@@ -173,9 +173,6 @@ public class GenericMachineRecipe implements Recipe<Container> {
         if (type == null || type == HbmFluids.NONE) {
             return ItemStack.EMPTY;
         }
-        if (ModItems.FLUID_ICON.isPresent()) {
-            return FluidIconItem.make(type, Math.max(1, fluid.amount()), fluid.pressure());
-        }
         if (HbmFluidContainerRules.canFillGasTank(type)
                 && ModItems.GAS_FULL.get() instanceof HbmFluidContainerItem gasTank) {
             return gasTank.createFilledStack(type, Math.max(1, fluid.amount()), fluid.pressure());
@@ -188,7 +185,8 @@ public class GenericMachineRecipe implements Recipe<Container> {
                 && ModItems.FLUID_PACK_FULL.get() instanceof HbmFluidContainerItem fluidPack) {
             return fluidPack.createFilledStack(type, Math.max(1, fluid.amount()), fluid.pressure());
         }
-        return ItemStack.EMPTY;
+        return ModItems.FLUID_ICON.isPresent()
+                ? FluidIconItem.make(type, Math.max(1, fluid.amount()), fluid.pressure()) : ItemStack.EMPTY;
     }
 
     public Component getDisplayName() {

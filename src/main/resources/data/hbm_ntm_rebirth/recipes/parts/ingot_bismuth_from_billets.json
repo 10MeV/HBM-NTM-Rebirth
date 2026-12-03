@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "hbm_ntm_rebirth:billet_bismuth"
+    },
+    {
+      "item": "hbm_ntm_rebirth:billet_bismuth"
+    },
+    {
+      "item": "hbm_ntm_rebirth:billet_bismuth"
+    }
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:ingot_bismuth",
+    "count": 2
+  }
+}

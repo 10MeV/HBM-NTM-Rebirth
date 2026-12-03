@@ -6,8 +6,10 @@ import com.hbm.ntm.bullet.BulletCasingEjectUtil;
 import com.hbm.ntm.bullet.BulletConfigSyncRegistry;
 import com.hbm.ntm.bullet.BulletKinematicsUtil;
 import com.hbm.ntm.bullet.BulletLaunchUtil;
+import com.hbm.ntm.bullet.LegacySednaBulletConfigs;
 import com.hbm.ntm.bullet.LegacySednaRuntimeBulletConfigs;
 import com.hbm.ntm.bullet.LegacySednaGunConfigs;
+import com.hbm.ntm.bullet.SednaBulletConfig;
 import com.hbm.ntm.bullet.SednaGunConfig;
 import com.hbm.ntm.bullet.SednaMagazineConfig;
 import com.hbm.ntm.bullet.SednaReceiverConfig;
@@ -44,6 +46,9 @@ import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -83,7 +88,7 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
     private static final String KEY_STATE = "state_";
     private static final String KEY_LAST_ANIM = "lastanim_";
     private static final String KEY_ANIM_TIMER = "animtimer_";
-    private static final String KEY_BAYONET_STRIKE = "bayonet_strike_";
+    private static final String KEY_ANIM_SEQUENCE = "animseq_";
     private static final String KEY_CANCEL_RELOAD = "cancel";
     private static final String KEY_EQUIPPED = "eqipped";
     protected static final int LEGACY_ANIM_RELOAD = 0;
@@ -186,7 +191,6 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
         }
         for (GunParts gun : allModeParts(stack)) {
             clearReleasedKeyStates(player, stack, gun.mode().configIndex());
-            tickBayonetStrike(player, stack, gun);
             tickLegacyGunRuntime(player, stack, gun);
             if (TrenchmasterArmorItem.hasTrenchmasterFullSet(player)
                     && gunState(stack, gun.mode().configIndex()) == SednaGunConfig.GunState.RELOADING) {
@@ -218,36 +222,24 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
             }
             int animation = legacyAnimation(stack, configIndex);
             int timer = legacyAnimationTimer(stack, configIndex);
+            long sequence = stack.getTag().getLong(KEY_ANIM_SEQUENCE + configIndex);
             ClientAnimationSyncState previous = byConfig.get(configIndex);
             if (previous == null || previous.item() != this || previous.slot() != slot
-                    || previous.animation() != animation || timer < previous.timer()) {
+                    || previous.animation() != animation || sequence != previous.sequence()
+                    || timer < previous.timer()) {
                 // HbmAnimationPacket(type, receiverIndex, gunIndex): configs are gun indices, not receivers.
                 ModMessages.sendLegacyItemAnimation(player, animation, 0, configIndex);
             }
-            byConfig.put(configIndex, new ClientAnimationSyncState(this, slot, animation, timer));
+            byConfig.put(configIndex, new ClientAnimationSyncState(this, slot, animation, timer, sequence));
         }
     }
 
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-        primaryParts(stack).ifPresent(parts -> {
-            SednaMagazineConfig magazine = parts.magazine();
-            if (magazine.kind() == SednaMagazineConfig.Kind.BELT) {
-                tooltip.add(Component.translatable("tooltip.hbm_ntm_rebirth.sedna_gun.belt_ammo")
-                        .withStyle(ChatFormatting.GRAY));
-            } else if (magazine.kind() == SednaMagazineConfig.Kind.INFINITE) {
-                tooltip.add(Component.translatable("tooltip.hbm_ntm_rebirth.sedna_gun.infinite_ammo")
-                        .withStyle(ChatFormatting.GRAY));
-            } else {
-                int count = magazineCount(stack, magazine);
-                tooltip.add(Component.translatable("tooltip.hbm_ntm_rebirth.sedna_gun.ammo",
-                        count, magazine.capacity()).withStyle(ChatFormatting.GRAY));
-            }
-            gunConfig.defaultAmmo().ifPresent(defaultAmmo -> tooltip.add(Component.translatable(
-                    "tooltip.hbm_ntm_rebirth.sedna_gun.default_ammo", defaultAmmo.ammoName(),
-                    defaultAmmo.amount()).withStyle(ChatFormatting.DARK_GRAY)));
-        });
-        appendLegacyWeaponInfo(stack, tooltip);
+        Player player = net.minecraftforge.fml.DistExecutor.unsafeRunForDist(
+                () -> () -> com.hbm.ntm.client.renderer.SednaGunItemRendererBridge.tooltipPlayer(),
+                () -> () -> null);
+        appendLegacyWeaponInfo(stack, player, tooltip);
     }
 
     public SednaGunConfig gunConfig() {
@@ -279,9 +271,7 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
             int bottomOffset = 0;
             for (String componentName : mode.hudComponentNames()) {
                 if (isDurabilityHudComponent(componentName)) {
-                    int durabilityLoss = mode.durability() <= 0.0F
-                            ? 50
-                            : (int) (50.0F * wear(stack, mode.configIndex()) / mode.durability());
+                    int durabilityLoss = legacyHudDurabilityLoss(stack, mode);
                     components.add(new LegacyHudComponent(componentName, mode.configIndex(), bottomOffset,
                             durabilityLoss, ItemStack.EMPTY, ""));
                 } else if (isAmmoHudComponent(componentName)) {
@@ -300,9 +290,11 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
     }
 
     public int legacyHudDurabilityLoss(ItemStack stack, SednaGunConfig.GunModeConfig mode) {
-        return mode.durability() <= 0.0F
+        SednaGunConfig.GunModeConfig effectiveMode = stack.isEmpty() ? mode
+                : SednaWeaponModEvaluator.effectiveMode(stack, gunConfig.legacyName(), mode);
+        return effectiveMode.durability() <= 0.0F
                 ? 50
-                : (int) (50.0F * wear(stack, mode.configIndex()) / mode.durability());
+                : (int) (50.0F * wear(stack, mode.configIndex()) / effectiveMode.durability());
     }
 
     public boolean fillLegacyHudAmmo(ItemStack stack, Player player, SednaGunConfig.GunModeConfig mode,
@@ -321,6 +313,27 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
                 : magazine.kind() == SednaMagazineConfig.Kind.INFINITE ? 9999 : magazineCount(stack, magazine);
         scratch.set(hudIconStack(magazine, bulletConfig), hudAmmoText(magazine, amount));
         return true;
+    }
+
+    /** The source magazine amount used by model parts and animation snapshots. */
+    public int legacyMagazineAmount(ItemStack stack, Player player, int configIndex, int receiverIndex) {
+        SednaGunConfig.GunModeConfig mode = gunConfig.configs().stream()
+                .filter(candidate -> candidate.configIndex() == configIndex).findFirst().orElse(null);
+        if (mode == null) {
+            return 0;
+        }
+        SednaMagazineConfig magazine = legacyHudMagazine(stack, mode, receiverIndex);
+        if (magazine == null) {
+            return 0;
+        }
+        if (magazine.kind() == SednaMagazineConfig.Kind.BELT) {
+            if (player == null) {
+                return 1;
+            }
+            BulletConfig selected = hudBulletConfigOrNull(stack, player, magazine);
+            return selected == null ? 0 : beltAmmoCount(player, selected);
+        }
+        return magazine.kind() == SednaMagazineConfig.Kind.INFINITE ? 9999 : magazineCount(stack, magazine);
     }
 
     @Override
@@ -358,6 +371,11 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
      * positive and the target is not yet locked.
      */
     private void tickLegacyContinuousFireSound(ItemStack stack, Level level, Entity entity, boolean selected) {
+        // ItemGunBaseNT.onUpdate runs client orchestras only for the held stack.
+        // A carried gun must not stop the selected gun's entity-owned loop handle.
+        if (!selected) {
+            return;
+        }
         AudioWrapper running = LEGACY_CONTINUOUS_FIRE_SOUNDS.get(entity.getId());
         String orchestra = primaryParts(stack).map(parts -> parts.mode().orchestraName()).orElse("");
         boolean supportsContinuousFire = "Orchestras.ORCHESTRA_FLAMER".equals(orchestra)
@@ -391,70 +409,274 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
 
     /**
      * Legacy {@code EntityAIFireGun} support.  The old Sedna implementation
-     * accepts an {@code EntityLiving} and a null inventory: a mob reloads from
-     * the first accepted bullet type instead of consuming a player's inventory.
-     * This is deliberately limited to the standard single-receiver gun path
-     * used by soot Skeletons.
+     * accepts an {@code EntityLiving} and a null inventory. Stored magazines
+     * refill without inventory; belts and infinite magazines never consume.
+     * Special configuration handlers still require their own source deciders.
      */
     public boolean supportsNpcGunRuntime(ItemStack stack) {
-        return primaryParts(stack).map(gun -> gun.mode().usesStandardConfigurationHandlers()
-                && (gun.magazine().kind() == SednaMagazineConfig.Kind.FULL_RELOAD
-                || gun.magazine().kind() == SednaMagazineConfig.Kind.SINGLE_RELOAD)).orElse(false);
+        List<GunParts> modes = allModeParts(stack);
+        return !modes.isEmpty() && modes.size() == gunConfig.configs().size()
+                && modes.stream().allMatch(gun -> {
+                    String decider = gun.mode().deciderName();
+                    boolean chemical = this instanceof ChemthrowerItem
+                            && gun.magazine().kind() == SednaMagazineConfig.Kind.FLUID
+                            && "ItemGunChemthrower.LAMBDA_CAN_FIRE".equals(gun.receiver().canFireHandlerName());
+                    return ("GunStateDecider.LAMBDA_STANDARD_DECIDER".equals(decider)
+                            || "XFactory9mm.LAMBDA_SECOND_UZI".equals(decider)
+                            || "XFactory762mm.LAMBDA_SECOND_MINIGUN".equals(decider)
+                            || "XFactory556mm.LAMBDA_STG77_DECIDER".equals(decider)
+                            || "GunFactory.LAMBDA_DEBUG_DECIDER".equals(decider))
+                            && (gun.mode().receivers().size() == 1
+                            || (isDebugDecider(gun) && gun.mode().receivers().size() == 2
+                            && partsForReceiver(stack, gun.mode().configIndex(), 1)
+                                    .map(second -> second.magazine().kind() == SednaMagazineConfig.Kind.FULL_RELOAD)
+                                    .orElse(false)))
+                            && ("Lego.LAMBDA_STANDARD_RELOAD".equals(gun.mode().pressReloadHandlerName())
+                            || (chemical && gun.mode().pressReloadHandlerName().isEmpty()))
+                            && (gun.mode().pressPrimaryHandlerName().isEmpty()
+                            || "Lego.LAMBDA_STANDARD_CLICK_PRIMARY".equals(gun.mode().pressPrimaryHandlerName()))
+                            && (gun.mode().releasePrimaryHandlerName().isEmpty()
+                            || "XFactoryAccelerator.LAMBDA_TAU_PRIMARY_RELEASE".equals(gun.mode().releasePrimaryHandlerName()))
+                            && (gun.mode().pressTertiaryHandlerName().isEmpty()
+                            || "Lego.LAMBDA_TOGGLE_AIM".equals(gun.mode().pressTertiaryHandlerName())
+                            || "XFactoryFolly.LAMBDA_TOGGLE_AIM".equals(gun.mode().pressTertiaryHandlerName()))
+                            && (gun.magazine().kind() == SednaMagazineConfig.Kind.FULL_RELOAD
+                            || gun.magazine().kind() == SednaMagazineConfig.Kind.SINGLE_RELOAD
+                            || gun.magazine().kind() == SednaMagazineConfig.Kind.BELT
+                            || gun.magazine().kind() == SednaMagazineConfig.Kind.INFINITE || chemical);
+                });
     }
 
     public boolean npcHasLoadedRound(ItemStack stack) {
         return primaryParts(stack).flatMap(gun -> npcLoadedRound(stack, gun.magazine())).isPresent();
     }
 
+    public boolean npcIsIdle(ItemStack stack) {
+        return primaryParts(stack).map(gun -> gunState(stack, gun.mode().configIndex())
+                == SednaGunConfig.GunState.IDLE).orElse(false);
+    }
+
+    public float npcHipfireSpread(ItemStack stack) {
+        return primaryParts(stack).map(gun -> gun.receiver().spreadHipfire()).orElse(0.0F);
+    }
+
+    public boolean npcPrimaryHeld(ItemStack stack) {
+        return primaryParts(stack).map(gun -> stack.hasTag()
+                && stack.getTag().getBoolean(KEY_PRIMARY + gun.mode().configIndex())).orElse(false);
+    }
+
+    public void npcHandlePrimary(LivingEntity shooter, LivingEntity target, ItemStack stack, boolean pressed) {
+        npcHandleKeybind(shooter, target, stack, HbmKeybind.GUN_PRIMARY, pressed);
+    }
+
+    /** EntityAIFireGun updates all four inputs, in this order, for every bind. */
+    public void npcHandleInput(LivingEntity shooter, LivingEntity target, ItemStack stack, @Nullable HbmKeybind bind) {
+        npcHandleKeybind(shooter, target, stack, HbmKeybind.GUN_PRIMARY, bind == HbmKeybind.GUN_PRIMARY);
+        npcHandleKeybind(shooter, target, stack, HbmKeybind.GUN_SECONDARY, bind == HbmKeybind.GUN_SECONDARY);
+        npcHandleKeybind(shooter, target, stack, HbmKeybind.GUN_TERTIARY, bind == HbmKeybind.GUN_TERTIARY);
+        npcHandleKeybind(shooter, target, stack, HbmKeybind.RELOAD, bind == HbmKeybind.RELOAD);
+    }
+
+    public void npcHandleKeybind(LivingEntity shooter, LivingEntity target, ItemStack stack,
+            HbmKeybind keybind, boolean pressed) {
+        if (!WeaponConfig.gunsEnabled() || shooter == null || shooter.level().isClientSide
+                || stack.isEmpty() || !supportsNpcGunRuntime(stack)) {
+            return;
+        }
+        String key = switch (keybind) {
+            case GUN_PRIMARY -> KEY_PRIMARY;
+            case GUN_SECONDARY -> KEY_SECONDARY;
+            case GUN_TERTIARY -> KEY_TERTIARY;
+            case RELOAD -> KEY_RELOAD;
+            default -> null;
+        };
+        if (key == null) {
+            return;
+        }
+        for (GunParts gun : allModeParts(stack)) {
+            int index = gun.mode().configIndex();
+            if (keyState(stack, key, index) == pressed) {
+                continue;
+            }
+            String handler = switch (keybind) {
+                case GUN_PRIMARY -> pressed ? gun.mode().pressPrimaryHandlerName() : gun.mode().releasePrimaryHandlerName();
+                case GUN_SECONDARY -> pressed ? gun.mode().pressSecondaryHandlerName() : gun.mode().releaseSecondaryHandlerName();
+                case GUN_TERTIARY -> pressed ? gun.mode().pressTertiaryHandlerName() : gun.mode().releaseTertiaryHandlerName();
+                case RELOAD -> pressed ? gun.mode().pressReloadHandlerName() : gun.mode().releaseReloadHandlerName();
+                default -> "";
+            };
+            switch (handler) {
+                case "Lego.LAMBDA_STANDARD_CLICK_PRIMARY" -> npcClickReceiver(shooter, stack, gun);
+                case "XFactory12ga.LAMBDA_SPAS_SECONDARY" -> npcClickSpecialSecondary(shooter, stack, gun, true);
+                case "XFactory10ga.LAMBDA_DOUBLE_SECONDARY" -> npcClickSpecialSecondary(shooter, stack, gun, false);
+                case "lambda:Lego.clickReceiver(receiver=1)" -> partsForReceiver(stack, index, 1)
+                        .ifPresent(second -> npcClickReceiver(shooter, stack, second));
+                case "Lego.LAMBDA_STANDARD_CLICK_SECONDARY" -> clickModeToggle(shooter, stack, index);
+                case "XFactory44.SMACK_A_FUCKER" -> beginMeleeInspect(stack, gun);
+                case "Lego.LAMBDA_STANDARD_RELOAD" -> npcBeginReload(stack, gun);
+                case "Lego.LAMBDA_TOGGLE_AIM" -> setAiming(stack, !isAiming(stack));
+                case "XFactoryFolly.LAMBDA_TOGGLE_AIM" -> toggleFollyAim(stack, index);
+                case "XFactoryRocket.LAMBDA_STINGER_SECONDARY_PRESS" -> stack.getOrCreateTag().putBoolean("lockingon", true);
+                case "XFactoryRocket.LAMBDA_STINGER_SECONDARY_RELEASE" -> stack.getOrCreateTag().putBoolean("lockingon", false);
+                case "XFactoryAccelerator.LAMBDA_TAU_PRIMARY_RELEASE",
+                     "XFactoryAccelerator.LAMBDA_TAU_SECONDARY_PRESS",
+                     "XFactoryAccelerator.LAMBDA_TAU_SECONDARY_RELEASE" -> {
+                    // Each source callback returns immediately for a null player.
+                }
+                default -> {
+                    if (pressed && keybind == HbmKeybind.GUN_SECONDARY && hasBayonetUpgrade(stack, gun)) {
+                        beginMeleeInspect(stack, gun);
+                    }
+                }
+            }
+            // Source callbacks observe the previous input state.
+            stack.getOrCreateTag().putBoolean(key + index, pressed);
+        }
+    }
+
     public void tickNpcGunRuntime(LivingEntity shooter, LivingEntity target, ItemStack stack, boolean primaryHeld) {
+        tickNpcGunRuntime(shooter, target, stack);
+    }
+
+    public void tickNpcGunRuntime(LivingEntity shooter, LivingEntity target, ItemStack stack) {
         if (!WeaponConfig.gunsEnabled() || shooter == null || target == null || stack.isEmpty()
                 || shooter.level().isClientSide) {
             return;
         }
-        primaryParts(stack).filter(gun -> supportsNpcGunRuntime(stack)).ifPresent(gun -> {
+        if (!supportsNpcGunRuntime(stack)) {
+            return;
+        }
+        setEquipped(stack, true);
+        for (GunParts gun : allModeParts(stack)) {
             int configIndex = gun.mode().configIndex();
+            playLegacyOrchestra(shooter, stack, gun);
             incrementLegacyAnimationTimer(stack, configIndex);
             int remaining = timer(stack, configIndex);
             if (remaining > 0) {
                 setTimer(stack, configIndex, remaining - 1);
             }
             if (remaining > 1) {
-                return;
+                continue;
             }
             switch (gunState(stack, configIndex)) {
                 case DRAWING, JAMMED -> {
                     setGunState(stack, configIndex, SednaGunConfig.GunState.IDLE);
                     setTimer(stack, configIndex, 0);
                 }
-                case RELOADING -> finishNpcReload(shooter, stack, gun);
-                case COOLDOWN -> finishNpcCooldown(shooter, target, stack, gun, primaryHeld);
+                case RELOADING -> {
+                    finishNpcReload(shooter, stack, gun);
+                    if (isDebugDecider(gun)) {
+                        partsForReceiver(stack, configIndex, 1)
+                                .ifPresent(second -> finishNpcReload(shooter, stack, second));
+                    }
+                }
+                case COOLDOWN -> {
+                    String decider = gun.mode().deciderName();
+                    boolean secondary = "XFactory9mm.LAMBDA_SECOND_UZI".equals(decider)
+                            || "XFactory762mm.LAMBDA_SECOND_MINIGUN".equals(decider)
+                            || "XFactory556mm.LAMBDA_STG77_DECIDER".equals(decider);
+                    finishNpcCooldown(shooter, target, stack, gun,
+                            keyState(stack, secondary ? KEY_SECONDARY : KEY_PRIMARY, configIndex)
+                                    && ("XFactory556mm.LAMBDA_STG77_DECIDER".equals(decider)
+                                    || gunMode(stack, configIndex) == 0));
+                    if (isDebugDecider(gun)) {
+                        partsForReceiver(stack, configIndex, 1).ifPresent(second ->
+                                finishNpcCooldown(shooter, target, stack, second,
+                                        keyState(stack, KEY_SECONDARY, configIndex) && gunMode(stack, configIndex) == 0));
+                    }
+                }
                 case IDLE -> {
                 }
             }
-        });
+        }
     }
 
     public boolean npcPressPrimary(LivingEntity shooter, LivingEntity target, ItemStack stack) {
         if (!WeaponConfig.gunsEnabled() || shooter == null || target == null || shooter.level().isClientSide) {
             return false;
         }
-        Optional<GunParts> parts = primaryParts(stack).filter(gun -> supportsNpcGunRuntime(stack));
-        if (parts.isEmpty() || gunState(stack, parts.get().mode().configIndex()) != SednaGunConfig.GunState.IDLE) {
+        if (!supportsNpcGunRuntime(stack)) {
             return false;
         }
-        return fireNpc(shooter, target, stack, parts.get());
+        boolean fired = false;
+        for (GunParts gun : allModeParts(stack)) {
+            if ("Lego.LAMBDA_STANDARD_CLICK_PRIMARY".equals(gun.mode().pressPrimaryHandlerName())) {
+                fired |= npcClickReceiver(shooter, stack, gun);
+            }
+        }
+        return fired;
+    }
+
+    private boolean npcClickReceiver(LivingEntity shooter, ItemStack stack, GunParts gun) {
+        SednaGunConfig.GunState state = gunState(stack, gun.mode().configIndex());
+        if (state == SednaGunConfig.GunState.RELOADING) {
+            setReloadCancel(stack, true);
+        }
+        if (state != SednaGunConfig.GunState.IDLE) {
+            return false;
+        }
+        if (fireNpc(shooter, stack, gun)) {
+            return true;
+        }
+        if (gun.receiver().doesDryFire()) {
+            playLegacyAnimation(stack, gun.mode().configIndex(), LEGACY_ANIM_CYCLE_DRY);
+            setGunState(stack, gun.mode().configIndex(), gun.receiver().refireAfterDry()
+                    ? SednaGunConfig.GunState.COOLDOWN : SednaGunConfig.GunState.DRAWING);
+            setTimer(stack, gun.mode().configIndex(), gun.receiver().delayAfterDryFire());
+        }
+        return false;
     }
 
     public boolean npcBeginReload(ItemStack stack) {
-        Optional<GunParts> parts = primaryParts(stack).filter(gun -> supportsNpcGunRuntime(stack));
-        if (parts.isEmpty()) {
+        if (!supportsNpcGunRuntime(stack)) {
             return false;
         }
-        GunParts gun = parts.get();
+        boolean reloading = false;
+        for (GunParts gun : allModeParts(stack)) {
+            if ("Lego.LAMBDA_STANDARD_RELOAD".equals(gun.mode().pressReloadHandlerName())) {
+                reloading |= npcBeginReload(stack, gun);
+            }
+        }
+        return reloading;
+    }
+
+    private void npcClickSpecialSecondary(LivingEntity shooter, ItemStack stack, GunParts gun, boolean spas) {
+        int index = gun.mode().configIndex();
+        SednaGunConfig.GunState state = gunState(stack, index);
+        if (state == SednaGunConfig.GunState.IDLE) {
+            int fired = fireNpcRounds(shooter, stack, gun,
+                    spas ? 1 + gun.receiver().roundsPerCycle() : 1, !spas);
+            if (fired > 0) {
+                if (spas) {
+                    playNpcFireSound(shooter, gun.receiver(), fired > 1 ? 0.9F : 1.0F);
+                }
+                setGunState(stack, index, SednaGunConfig.GunState.COOLDOWN);
+                setTimer(stack, index, spas ? 20 : gun.receiver().delayAfterFire());
+            } else if (gun.receiver().doesDryFire()) {
+                playLegacyAnimation(stack, index, LEGACY_ANIM_CYCLE_DRY);
+                setGunState(stack, index, !spas && gun.receiver().refireAfterDry()
+                        ? SednaGunConfig.GunState.COOLDOWN : SednaGunConfig.GunState.DRAWING);
+                setTimer(stack, index, gun.receiver().delayAfterDryFire());
+            }
+        }
+        if (state == SednaGunConfig.GunState.RELOADING) {
+            setReloadCancel(stack, true);
+        }
+    }
+
+    private boolean npcBeginReload(ItemStack stack, GunParts gun) {
         int configIndex = gun.mode().configIndex();
-        int loaded = magazineCount(stack, gun.magazine());
-        if (gunState(stack, configIndex) != SednaGunConfig.GunState.IDLE
-                || loaded >= Math.max(1, gun.magazine().capacity())) {
+        int loaded = npcMagazineAmount(stack, gun.magazine());
+        if (gunState(stack, configIndex) != SednaGunConfig.GunState.IDLE) {
+            return false;
+        }
+        setAiming(stack, false);
+        if (!npcCanReload(stack, gun.magazine())) {
+            playLegacyAnimation(stack, configIndex, LEGACY_ANIM_INSPECT);
+            if (!gun.mode().inspectCancel()) {
+                setGunState(stack, configIndex, SednaGunConfig.GunState.DRAWING);
+                setTimer(stack, configIndex, gun.mode().inspectDuration());
+            }
             return false;
         }
         setAmountBeforeReload(stack, gun.magazine(), loaded);
@@ -493,13 +715,13 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
         }
     }
 
-    private void appendLegacyWeaponInfo(ItemStack stack, List<Component> tooltip) {
+    private void appendLegacyWeaponInfo(ItemStack stack, @Nullable Player player, List<Component> tooltip) {
         for (SednaGunConfig.GunModeConfig mode : gunConfig.configs()) {
             SednaGunConfig.GunModeConfig effectiveMode =
                     SednaWeaponModEvaluator.effectiveMode(stack, gunConfig.legacyName(), mode);
             for (SednaReceiverConfig receiver : mode.receivers()) {
                 partsForReceiver(stack, mode.configIndex(), receiver.receiverIndex())
-                        .ifPresent(parts -> appendLegacyReceiverInfo(stack, tooltip, parts));
+                        .ifPresent(parts -> appendLegacyReceiverInfo(stack, player, tooltip, parts));
             }
             if (effectiveMode.durability() > 0.0F) {
                 int condition = Mth.clamp(
@@ -516,12 +738,22 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
                 .withStyle(legacyQualityStyle()));
     }
 
-    private void appendLegacyReceiverInfo(ItemStack stack, List<Component> tooltip, GunParts gun) {
+    private void appendLegacyReceiverInfo(ItemStack stack, @Nullable Player player, List<Component> tooltip, GunParts gun) {
+        BulletConfig bullet = player == null ? tooltipBulletConfig(stack, gun.magazine()).orElse(null)
+                : hudBulletConfigOrNull(stack, player, gun.magazine());
+        if (gun.magazine().kind() != SednaMagazineConfig.Kind.INFINITE) {
+            ItemStack icon = hudIconStack(gun.magazine(), bullet);
+            String amount = player == null ? hudAmmoText(gun.magazine(), magazineCount(stack, gun.magazine()))
+                    : hudAmmoText(stack, player, gun.magazine());
+            tooltip.add(Component.translatable("gui.weapon.ammo").append(": ")
+                    .append(icon.isEmpty() ? Component.empty() : icon.getHoverName())
+                    .append(" " + amount).withStyle(ChatFormatting.GRAY));
+        }
         float baseDamage = gun.receiver().baseDamage();
         tooltip.add(Component.translatable("gui.weapon.baseDamage")
                 .append(": " + formatLegacyDamage(baseDamage))
                 .withStyle(ChatFormatting.GRAY));
-        tooltipBulletConfig(stack, gun.magazine()).ifPresent(config -> {
+        Optional.ofNullable(bullet).ifPresent(config -> {
             String projectileSuffix = legacyProjectileTooltipSuffix(config, gun);
             tooltip.add(Component.translatable("gui.weapon.damageWithAmmo")
                     .append(": " + formatLegacyDamage(baseDamage * config.damageMin()) + projectileSuffix)
@@ -606,10 +838,8 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
             return;
         }
         String handler = gun.mode().pressSecondaryHandlerName();
-        if ("XFactory44.SMACK_A_FUCKER".equals(handler)) {
-            beginHangmanInspect(stack, gun);
-        } else if (hasBayonetUpgrade(stack, gun)) {
-            beginBayonetInspect(player, stack, gun);
+        if ("XFactory44.SMACK_A_FUCKER".equals(handler) || hasBayonetUpgrade(stack, gun)) {
+            beginMeleeInspect(stack, gun);
         } else if ("lambda:Lego.clickReceiver(receiver=1)".equals(handler)) {
             partsForReceiver(stack, configIndex, 1).ifPresent(receiverGun -> clickReceiver(player, stack, receiverGun));
         } else if ("Lego.LAMBDA_STANDARD_CLICK_PRIMARY".equals(handler)) {
@@ -629,6 +859,18 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
         }
         if ("Lego.LAMBDA_TOGGLE_AIM".equals(gun.mode().pressTertiaryHandlerName())) {
             setAiming(stack, !isAiming(stack));
+        } else if ("XFactoryFolly.LAMBDA_TOGGLE_AIM".equals(gun.mode().pressTertiaryHandlerName())) {
+            toggleFollyAim(stack, configIndex);
+        }
+    }
+
+    private void toggleFollyAim(ItemStack stack, int configIndex) {
+        if (gunState(stack, configIndex) == SednaGunConfig.GunState.IDLE) {
+            boolean wasAiming = isAiming(stack);
+            setAiming(stack, !wasAiming);
+            if (!wasAiming) {
+                playLegacyAnimation(stack, configIndex, LEGACY_ANIM_SPINUP);
+            }
         }
     }
 
@@ -647,7 +889,6 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
         handleEdgeKey(stack, KEY_TERTIARY, configIndex, false);
         handleEdgeKey(stack, KEY_RELOAD, configIndex, false);
         setReloadCancel(stack, false);
-        setBayonetStrikePending(stack, configIndex, false);
         if (HbmServerKeybinds.isPressed(player, HbmKeybind.GUN_PRIMARY)
                 || HbmServerKeybinds.isPressed(player, HbmKeybind.GUN_SECONDARY)
                 || HbmServerKeybinds.isPressed(player, HbmKeybind.GUN_TERTIARY)
@@ -664,12 +905,8 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
         SednaGunConfig.GunState state = gunState(stack, gun.mode().configIndex());
         if (state == SednaGunConfig.GunState.IDLE) {
             LoadedRound round = getLoadedRound(player, stack, gun.magazine()).orElse(null);
-            if (round != null) {
-                if (isLagInspectSelfFire(stack, gun)) {
-                    fireLagInspectSelf(player, stack, gun, round);
-                } else {
-                    fire(player.level(), player, stack, gun, round);
-                }
+            if (round != null && canFireRound(player, stack, gun)) {
+                fire(player.level(), player, stack, gun, round);
                 setGunState(stack, gun.mode().configIndex(), SednaGunConfig.GunState.COOLDOWN);
                 setTimer(stack, gun.mode().configIndex(), gun.receiver().delayAfterFire());
             } else if (gun.receiver().doesDryFire()) {
@@ -690,8 +927,7 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
         if (state == SednaGunConfig.GunState.IDLE) {
             LoadedRound round = getLoadedRound(player, stack, gun.magazine()).orElse(null);
             if (round != null) {
-                if (fireLimited(player.level(), player, stack, gun, round, 1) > 0) {
-                    playLegacyAnimation(stack, gun.mode().configIndex(), LEGACY_ANIM_CYCLE);
+                if (fireLimited(player.level(), player, stack, gun, round, 1, false) > 0) {
                     playFireSound(player.level(), player, gun.receiver());
                 }
                 setGunState(stack, gun.mode().configIndex(), SednaGunConfig.GunState.COOLDOWN);
@@ -715,9 +951,8 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
             LoadedRound round = getLoadedRound(player, stack, gun.magazine()).orElse(null);
             if (round != null) {
                 int shotsFired = fireLimited(player.level(), player, stack, gun, round,
-                        1 + gun.receiver().roundsPerCycle());
+                        1 + gun.receiver().roundsPerCycle(), false);
                 if (shotsFired > 0) {
-                    playLegacyAnimation(stack, gun.mode().configIndex(), LEGACY_ANIM_CYCLE);
                     playFireSound(player.level(), player, gun.receiver(), shotsFired > 1 ? 0.9F : 1.0F);
                 }
                 setGunState(stack, gun.mode().configIndex(), SednaGunConfig.GunState.COOLDOWN);
@@ -733,7 +968,7 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
         }
     }
 
-    private void clickModeToggle(ServerPlayer player, ItemStack stack, int configIndex) {
+    private void clickModeToggle(LivingEntity player, ItemStack stack, int configIndex) {
         if (gunState(stack, configIndex) != SednaGunConfig.GunState.IDLE) {
             return;
         }
@@ -755,33 +990,22 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
             setGunState(stack, configIndex, SednaGunConfig.GunState.RELOADING);
             setTimer(stack, configIndex, gun.receiver().reloadBeginDuration()
                     + (loaded <= 0 ? gun.receiver().reloadCockOnEmptyPre() : 0));
+            if (gun.mode().reloadRequiresTypeChange()) {
+                findReloadAmmo(player, stack, gun.magazine()).ifPresent(ammo ->
+                        stack.getOrCreateTag().putString(gun.magazine().nbtTypeKey(),
+                                ammo.config().legacyName()));
+            }
             return;
         }
         playLegacyAnimation(stack, configIndex, LEGACY_ANIM_INSPECT);
         if (!gun.mode().inspectCancel()) {
             setGunState(stack, configIndex, SednaGunConfig.GunState.DRAWING);
             setTimer(stack, configIndex, gun.mode().inspectDuration());
-            if (hasBayonetUpgrade(stack, gun)) {
-                setBayonetStrikePending(stack, configIndex, true);
-            }
         }
     }
 
-    private void beginBayonetInspect(ServerPlayer player, ItemStack stack, GunParts gun) {
-        int configIndex = gun.mode().configIndex();
-        SednaGunConfig.GunState state = gunState(stack, configIndex);
-        if (state != SednaGunConfig.GunState.IDLE && state != SednaGunConfig.GunState.COOLDOWN) {
-            return;
-        }
-        setAiming(stack, false);
-        playLegacyAnimation(stack, configIndex, LEGACY_ANIM_INSPECT);
-        setGunState(stack, configIndex, SednaGunConfig.GunState.DRAWING);
-        setTimer(stack, configIndex, gun.mode().inspectDuration());
-        setBayonetStrikePending(stack, configIndex, true);
-    }
-
-    /** Source XFactory44.SMACK_A_FUCKER: an inspect state transition, never a bayonet strike. */
-    private void beginHangmanInspect(ItemStack stack, GunParts gun) {
+    /** Source SMACK_A_FUCKER only starts INSPECT; the effective orchestra owns any hit. */
+    private void beginMeleeInspect(ItemStack stack, GunParts gun) {
         int configIndex = gun.mode().configIndex();
         if (gunState(stack, configIndex) != SednaGunConfig.GunState.IDLE
                 && legacyAnimation(stack, configIndex) != LEGACY_ANIM_CYCLE) {
@@ -791,83 +1015,88 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
         setGunState(stack, configIndex, SednaGunConfig.GunState.DRAWING);
         setTimer(stack, configIndex, gun.mode().inspectDuration());
         playLegacyAnimation(stack, configIndex, LEGACY_ANIM_INSPECT);
-        setBayonetStrikePending(stack, configIndex, false);
     }
 
-    private void tickBayonetStrike(ServerPlayer player, ItemStack stack, GunParts gun) {
-        int configIndex = gun.mode().configIndex();
-        if (!bayonetStrikePending(stack, configIndex)
-                || gunState(stack, configIndex) != SednaGunConfig.GunState.DRAWING
-                || timer(stack, configIndex) != BAYONET_DAMAGE_TIMER) {
-            return;
-        }
-        setBayonetStrikePending(stack, configIndex, false);
-        applyBayonetStrike(player);
-    }
-
-    private void applyBayonetStrike(ServerPlayer player) {
+    private void applyLegacyMeleeStrike(ServerPlayer player, float damage, String sound) {
         HitResult hit = RayTraceUtil.getMouseOver(player, BAYONET_REACH);
         if (hit instanceof EntityHitResult entityHit) {
             Entity target = entityHit.getEntity();
             if (target == player) {
                 return;
             }
-            target.hurt(player.damageSources().playerAttack(player), BAYONET_DAMAGE);
+            target.hurt(player.damageSources().playerAttack(player), damage);
             Vec3 motion = target.getDeltaMovement();
             target.setDeltaMovement(motion.x * 2.0D, motion.y, motion.z * 2.0D);
-            LegacySoundPlayer.playLegacyFireStab(player.level(), target.getX(), target.getY(), target.getZ(),
-                    1.0F, 0.9F, 0.2F);
+            playLegacyOrchestraSound(player.level(), target, sound, 0.9F + player.getRandom().nextFloat() * 0.2F);
             return;
         }
         if (hit instanceof BlockHitResult blockHit && blockHit.getType() == HitResult.Type.BLOCK) {
             BlockPos pos = blockHit.getBlockPos();
             BlockState state = player.level().getBlockState(pos);
-            SoundEvent sound = state.getSoundType(player.level(), pos, player).getStepSound();
+            SoundEvent stepSound = state.getSoundType(player.level(), pos, player).getStepSound();
             Vec3 location = blockHit.getLocation();
-            player.level().playSound(null, location.x, location.y, location.z, sound, SoundSource.PLAYERS,
+            player.level().playSound(null, location.x, location.y, location.z, stepSound, SoundSource.PLAYERS,
                     2.0F, 0.9F + player.getRandom().nextFloat() * 0.2F);
         }
     }
 
     private Optional<LoadedRound> npcLoadedRound(ItemStack stack, SednaMagazineConfig magazine) {
-        int count = magazineCount(stack, magazine);
+        if (this instanceof ChemthrowerItem && magazine.kind() == SednaMagazineConfig.Kind.FLUID) {
+            return getLoadedRound(null, stack, magazine);
+        }
+        int count = npcMagazineAmount(stack, magazine);
         if (count <= 0) {
             return Optional.empty();
+        }
+        return npcMagazineType(stack, magazine).map(config -> new LoadedRound(config, count));
+    }
+
+    private Optional<BulletConfig> npcMagazineType(ItemStack stack, SednaMagazineConfig magazine) {
+        List<BulletConfig> accepted = acceptedRuntimeConfigs(magazine);
+        if (magazine.kind() == SednaMagazineConfig.Kind.BELT
+                || magazine.kind() == SednaMagazineConfig.Kind.INFINITE) {
+            Optional<BulletConfig> first = accepted.stream().findFirst();
+            if (magazine.kind() == SednaMagazineConfig.Kind.BELT) {
+                first.ifPresent(config -> stack.getOrCreateTag().putString(magazine.nbtTypeKey(), config.legacyName()));
+            }
+            return first;
         }
         CompoundTag tag = stack.getTag();
         String legacyName = tag == null ? "" : tag.getString(magazine.nbtTypeKey());
         Optional<BulletConfig> stored = LegacySednaRuntimeBulletConfigs.byName(legacyName);
-        List<BulletConfig> accepted = acceptedRuntimeConfigs(magazine);
         if (stored.isPresent() && accepted.contains(stored.get())) {
-            return Optional.of(new LoadedRound(stored.get(), count));
+            return stored;
         }
-        return accepted.isEmpty() ? Optional.empty() : Optional.of(new LoadedRound(accepted.get(0), count));
+        return accepted.stream().findFirst();
+    }
+
+    private int npcMagazineAmount(ItemStack stack, SednaMagazineConfig magazine) {
+        return switch (magazine.kind()) {
+            case BELT -> 1;
+            case INFINITE -> 9999;
+            default -> magazineCount(stack, magazine);
+        };
+    }
+
+    private boolean npcCanReload(ItemStack stack, SednaMagazineConfig magazine) {
+        return (magazine.kind() == SednaMagazineConfig.Kind.FULL_RELOAD
+                || magazine.kind() == SednaMagazineConfig.Kind.SINGLE_RELOAD)
+                && npcMagazineAmount(stack, magazine) < magazine.capacity();
+    }
+
+    private void consumeNpcRound(ItemStack stack, SednaMagazineConfig magazine) {
+        if (magazine.kind() == SednaMagazineConfig.Kind.FULL_RELOAD
+                || magazine.kind() == SednaMagazineConfig.Kind.SINGLE_RELOAD) {
+            setMagazineCount(stack, magazine, Math.max(0, npcMagazineAmount(stack, magazine) - 1));
+        }
     }
 
     private void finishNpcReload(LivingEntity shooter, ItemStack stack, GunParts gun) {
         SednaMagazineConfig magazine = gun.magazine();
-        int capacity = Math.max(1, magazine.capacity());
-        int before = magazineCount(stack, magazine);
-        List<BulletConfig> accepted = acceptedRuntimeConfigs(magazine);
-        if (accepted.isEmpty()) {
-            setGunState(stack, gun.mode().configIndex(), SednaGunConfig.GunState.IDLE);
-            setTimer(stack, gun.mode().configIndex(), 0);
-            return;
-        }
-        stack.getOrCreateTag().putString(magazine.nbtTypeKey(), accepted.get(0).legacyName());
-        int after = magazine.kind() == SednaMagazineConfig.Kind.SINGLE_RELOAD
-                ? Math.min(capacity, before + 1)
-                : capacity;
-        setMagazineCount(stack, magazine, after);
-        setAmountAfterReload(stack, magazine, after);
+        reloadNpcMagazine(stack, magazine);
+        setAmountAfterReload(stack, magazine, npcMagazineAmount(stack, magazine));
 
         int configIndex = gun.mode().configIndex();
-        if (after < capacity) {
-            playLegacyAnimation(stack, configIndex, LEGACY_ANIM_RELOAD_CYCLE);
-            setGunState(stack, configIndex, SednaGunConfig.GunState.RELOADING);
-            setTimer(stack, configIndex, gun.receiver().reloadCycleDuration());
-            return;
-        }
         if (jamChance(stack, gun) > shooter.getRandom().nextFloat()) {
             playLegacyAnimation(stack, configIndex, LEGACY_ANIM_JAMMED);
             setGunState(stack, configIndex, SednaGunConfig.GunState.JAMMED);
@@ -878,6 +1107,40 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
             setTimer(stack, configIndex, gun.receiver().reloadEndDuration()
                     + (amountBeforeReload(stack, magazine) <= 0
                     ? gun.receiver().reloadCockOnEmptyPost() : 0));
+        }
+        setReloadCancel(stack, false);
+    }
+
+    private boolean reloadNpcMagazine(ItemStack stack, SednaMagazineConfig magazine) {
+        if (magazine.kind() != SednaMagazineConfig.Kind.FULL_RELOAD
+                && magazine.kind() != SednaMagazineConfig.Kind.SINGLE_RELOAD) {
+            return false;
+        }
+        Optional<BulletConfig> current = npcMagazineType(stack, magazine);
+        if (current.isEmpty()) {
+            return false;
+        }
+        stack.getOrCreateTag().putString(magazine.nbtTypeKey(), current.get().legacyName());
+        // standardReload(null) fills either kind at once, preserving a valid type.
+        setMagazineCount(stack, magazine, magazine.capacity());
+        return true;
+    }
+
+    private void reloadLegacyOrchestraMagazine(LivingEntity shooter, ItemStack stack, SednaMagazineConfig magazine) {
+        if (shooter instanceof Player player) {
+            // Source reloadAction does not own the decider's magafter snapshot.
+            CompoundTag tag = stack.getOrCreateTag();
+            String key = magazine.nbtAfterReloadKey();
+            boolean hadSnapshot = tag.contains(key);
+            int previous = tag.getInt(key);
+            tryReload(stack, player, magazine);
+            if (hadSnapshot) {
+                tag.putInt(key, previous);
+            } else {
+                tag.remove(key);
+            }
+        } else {
+            reloadNpcMagazine(stack, magazine);
         }
     }
 
@@ -897,156 +1160,264 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
         playFireSound(player.level(), player, gun.receiver());
         setGunState(stack, configIndex, SednaGunConfig.GunState.COOLDOWN);
         setTimer(stack, configIndex, gun.receiver().delayAfterFire());
-        EntityDamageUtil.attackEntityFromNt(player, com.hbm.ntm.damage.DamageClass.PHYSICAL, 1_000.0F,
+        EntityDamageUtil.attackEntityFromNt(player, com.hbm.ntm.radiation.ModDamageSources.indirect(player.level(),
+                        com.hbm.ntm.damage.DamageClass.PHYSICAL, player, player), 1_000.0F,
                 true, false, 1.0D, 5.0F, 0.0F);
     }
 
     private void finishNpcCooldown(LivingEntity shooter, LivingEntity target, ItemStack stack, GunParts gun,
             boolean primaryHeld) {
-        if (gun.receiver().refireOnHold() && primaryHeld && npcLoadedRound(stack, gun.magazine()).isPresent()) {
-            fireNpc(shooter, target, stack, gun);
+        if (gun.receiver().refireOnHold() && primaryHeld) {
+            if (!fireNpc(shooter, stack, gun)) {
+                if (gun.receiver().doesDryFireAfterAuto()) {
+                    playLegacyAnimation(stack, gun.mode().configIndex(), LEGACY_ANIM_CYCLE_DRY);
+                    setGunState(stack, gun.mode().configIndex(), gun.receiver().refireAfterDry()
+                            ? SednaGunConfig.GunState.COOLDOWN : SednaGunConfig.GunState.DRAWING);
+                    setTimer(stack, gun.mode().configIndex(), gun.receiver().delayAfterDryFire());
+                } else {
+                    setGunState(stack, gun.mode().configIndex(), SednaGunConfig.GunState.IDLE);
+                    setTimer(stack, gun.mode().configIndex(), 0);
+                }
+            }
             return;
         }
         if (gun.receiver().reloadOnEmpty() && npcLoadedRound(stack, gun.magazine()).isEmpty()) {
             setGunState(stack, gun.mode().configIndex(), SednaGunConfig.GunState.IDLE);
-            npcBeginReload(stack);
+            setAiming(stack, false);
+            if (npcCanReload(stack, gun.magazine())) {
+                npcBeginReload(stack, gun);
+            } else {
+                setTimer(stack, gun.mode().configIndex(), 0);
+            }
             return;
         }
         setGunState(stack, gun.mode().configIndex(), SednaGunConfig.GunState.IDLE);
         setTimer(stack, gun.mode().configIndex(), 0);
     }
 
-    private boolean fireNpc(LivingEntity shooter, LivingEntity target, ItemStack stack, GunParts gun) {
-        Optional<LoadedRound> loaded = npcLoadedRound(stack, gun.magazine());
-        if (loaded.isEmpty()) {
+    private boolean fireNpc(LivingEntity shooter, ItemStack stack, GunParts gun) {
+        if (this instanceof ChemthrowerItem chemthrower) {
+            if (!chemthrower.fireChemicalCycle(shooter, stack, gun)) {
+                return false;
+            }
+            setGunState(stack, gun.mode().configIndex(), SednaGunConfig.GunState.COOLDOWN);
+            setTimer(stack, gun.mode().configIndex(), gun.receiver().delayAfterFire());
+            return true;
+        }
+        int fired = fireNpcRounds(shooter, stack, gun, gun.receiver().roundsPerCycle(), true);
+        if (fired <= 0) {
             return false;
         }
-        LoadedRound round = loaded.get();
-        int shotsFired = 0;
-        int shots = Math.min(Math.max(1, gun.receiver().roundsPerCycle()), round.count());
-        for (int shot = 0; shot < shots; shot++) {
-            int projectiles = legacyProjectileCount(round.config(), gun, shooter.getRandom());
-            boolean firedShot = false;
-            for (int projectile = 0; projectile < projectiles; projectile++) {
-                BulletLaunchUtil.LaunchPlan plan = npcLaunchPlan(shooter, target, stack, gun, round.config());
-                if (!plan.valid()) {
-                    continue;
-                }
-                BulletProjectileEntity bullet = BulletProjectileEntity.fromLaunchPlan(shooter.level(), plan, shooter);
-                bullet.overrideDamage = standardFireDamage(stack, gun, round.config());
-                shooter.level().addFreshEntity(bullet);
-                firedShot = true;
-            }
-            if (firedShot) {
-                setMagazineCount(stack, gun.magazine(), Math.max(0, magazineCount(stack, gun.magazine()) - 1));
-                if (shouldApplyWear(gun)) {
-                    addWearClamped(stack, gun.mode().configIndex(), round.config().wear(), gun.mode().durability());
-                }
-                shotsFired++;
-            }
-        }
-        if (shotsFired <= 0) {
-            return false;
-        }
-        playLegacyAnimation(stack, gun.mode().configIndex(), LEGACY_ANIM_CYCLE);
-        playNpcFireSound(shooter, gun.receiver());
         setGunState(stack, gun.mode().configIndex(), SednaGunConfig.GunState.COOLDOWN);
         setTimer(stack, gun.mode().configIndex(), gun.receiver().delayAfterFire());
         return true;
     }
 
-    private BulletLaunchUtil.LaunchPlan npcLaunchPlan(LivingEntity shooter, LivingEntity target, ItemStack stack,
+    private int fireNpcRounds(LivingEntity shooter, ItemStack stack, GunParts gun, int rounds,
+            boolean soundAfterFirstRound) {
+        int shotsFired = 0;
+        int shots = Math.max(1, rounds);
+        for (int shot = 0; shot < shots; shot++) {
+            LoadedRound round = npcLoadedRound(stack, gun.magazine()).orElse(null);
+            if (round == null || !canFireNpcRound(stack, gun)) {
+                break;
+            }
+            playLegacyAnimation(stack, gun.mode().configIndex(), LEGACY_ANIM_CYCLE);
+            boolean aimed = isAiming(stack);
+            SednaReceiverConfig.Offset offset = aimed
+                    ? gun.receiver().projectileOffsetScoped() : gun.receiver().projectileOffset();
+            int projectiles = legacyProjectileCount(round.config(), gun, shooter.getRandom());
+            boolean ballistic = LegacySednaBulletConfigs.byName(round.config().legacyName())
+                    .map(config -> config.projectileType() == SednaBulletConfig.ProjectileType.BULLET
+                            || config.projectileType() == SednaBulletConfig.ProjectileType.BULLET_CHUNKLOADING)
+                    .orElse(false);
+            for (int projectile = 0; projectile < projectiles; projectile++) {
+                float damage = standardFireDamage(stack, gun, round.config());
+                float spread = npcSpread(stack, round.config(), gun, aimed);
+                BulletLaunchUtil.LaunchPlan plan = npcLaunchPlan(shooter, stack, gun, round.config(), offset, spread);
+                if (!plan.valid()) {
+                    continue;
+                }
+                BulletProjectileEntity bullet = BulletProjectileEntity.fromLaunchPlan(shooter.level(), plan, shooter,
+                        damage);
+                if (ballistic) applyLegacyShotLockon(shooter.level(), stack, bullet);
+                if (ballistic && projectile == 0 && round.config().blackPowder()) {
+                    ParticleUtil.spawnBlackPowder(shooter.level(), bullet.getX(), bullet.getY(), bullet.getZ(),
+                            bullet.getDeltaMovement().x, bullet.getDeltaMovement().y, bullet.getDeltaMovement().z,
+                            10, 0.25F, 0.5F, 10, 0.25F);
+                }
+                shooter.level().addFreshEntity(bullet);
+            }
+            consumeNpcRound(stack, gun.magazine());
+            if (shouldApplyWear(gun)) {
+                applyLegacyFireWear(stack, gun, round.config());
+            }
+            applyPanzerschreckNoShieldFire(shooter.level(), shooter, stack, gun);
+            shotsFired++;
+            if (shot == 0 && soundAfterFirstRound) {
+                playNpcFireSound(shooter, gun.receiver());
+            }
+        }
+        return shotsFired;
+    }
+
+    private boolean canFireNpcRound(ItemStack stack, GunParts gun) {
+        // The source lock-on predicate applies to every shooter. Folly's
+        // spin-up predicate, in contrast, is explicitly player-only.
+        return !"Lego.LAMBDA_LOCKON_CAN_FIRE".equals(gun.receiver().canFireHandlerName())
+                || stack.getOrCreateTag().getBoolean("lockedon");
+    }
+
+    private BulletLaunchUtil.LaunchPlan npcLaunchPlan(LivingEntity shooter, ItemStack stack,
             GunParts gun, BulletConfig config) {
         SednaReceiverConfig receiver = gun.receiver();
-        SednaReceiverConfig.Offset offset = receiver.projectileOffset();
-        Vec3 localOffset = new Vec3(offset.side(), offset.up(), offset.forward())
-                .xRot(-shooter.getXRot() * Mth.DEG_TO_RAD)
-                .yRot(-shooter.getYRot() * Mth.DEG_TO_RAD);
-        Vec3 position = new Vec3(shooter.getX(), shooter.getY() + shooter.getEyeHeight(), shooter.getZ())
-                .add(localOffset);
-        Vec3 targetCenter = new Vec3(target.getX(), target.getY() + target.getBbHeight() / 3.0D, target.getZ());
-        Vec3 motion = BulletKinematicsUtil.shootWithMk4Spread(targetCenter.subtract(position),
-                BulletKinematicsUtil.DEFAULT_THROW_FORCE, npcSpread(stack, config, gun), shooter.getRandom());
-        BulletLaunchUtil.Rotation rotation = BulletLaunchUtil.rotationFromMotion(motion);
-        return new BulletLaunchUtil.LaunchPlan(config, BulletConfigSyncRegistry.syncedState(config), position, motion,
-                rotation.yaw(), rotation.pitch(), BulletKinematicsUtil.ENTITY_SIZE,
-                BulletKinematicsUtil.RENDER_DISTANCE_WEIGHT, motion.lengthSqr() > 1.0E-7D);
+        SednaReceiverConfig.Offset offset = isAiming(stack)
+                ? receiver.projectileOffsetScoped() : receiver.projectileOffset();
+        return npcLaunchPlan(shooter, stack, gun, config, offset, npcSpread(stack, config, gun));
+    }
+
+    private BulletLaunchUtil.LaunchPlan npcLaunchPlan(LivingEntity shooter, ItemStack stack,
+            GunParts gun, BulletConfig config, SednaReceiverConfig.Offset offset, float spread) {
+        if (config.plink() == com.hbm.ntm.bullet.BulletPlink.ENERGY) {
+            return BulletLaunchUtil.sednaBeamLaunchPlan(config,
+                    new Vec3(shooter.getX(), shooter.getY() + shooter.getEyeHeight(), shooter.getZ()),
+                    shooter.getYRot(), shooter.getXRot(), spread,
+                    mainHandSide(shooter, offset.side()), offset.up(), offset.forward(), net.minecraft.util.RandomSource.create());
+        }
+        return BulletLaunchUtil.sednaBulletLaunchPlan(config,
+                new Vec3(shooter.getX(), shooter.getY() + shooter.getEyeHeight(), shooter.getZ()),
+                shooter.getYRot(), shooter.getXRot(), spread,
+                mainHandSide(shooter, offset.side()), offset.up(), offset.forward(), net.minecraft.util.RandomSource.create());
     }
 
     private float npcSpread(ItemStack stack, BulletConfig config, GunParts gun) {
+        return npcSpread(stack, config, gun, isAiming(stack));
+    }
+
+    private float npcSpread(ItemStack stack, BulletConfig config, GunParts gun, boolean aimed) {
         SednaReceiverConfig receiver = gun.receiver();
         float spread = config.spread() * receiver.spreadAmmoMultiplier() + receiver.spreadInnate()
-                + receiver.spreadHipfire();
+                + (aimed ? 0.0F : receiver.spreadHipfire());
         if (shouldApplyWear(gun)) {
             spread += legacyStandardWearSpread(stack, gun.mode().durability(), gun.mode().configIndex())
                     * receiver.spreadDurability();
         }
-        return Math.max(0.0F, spread);
+        return spread;
     }
 
     private void playNpcFireSound(LivingEntity shooter, SednaReceiverConfig receiver) {
+        playNpcFireSound(shooter, receiver, 1.0F);
+    }
+
+    private void playNpcFireSound(LivingEntity shooter, SednaReceiverConfig receiver, float pitchMultiplier) {
+        if (receiver.fireSoundName().isEmpty()) {
+            return;
+        }
         SoundEvent sound = receiver.fireSoundLocation().map(ForgeRegistries.SOUND_EVENTS::getValue)
                 .orElseGet(() -> LegacySoundIds.resolveEvent(receiver.fireSoundName()));
         if (sound != null) {
             shooter.level().playSound(null, shooter.getX(), shooter.getY(), shooter.getZ(), sound, SoundSource.HOSTILE,
-                    receiver.fireVolume(), receiver.firePitch());
+                    receiver.fireVolume(), receiver.firePitch() * pitchMultiplier);
         } else {
             LegacySoundPlayer.playSoundEffect(shooter.level(), shooter.getX(), shooter.getY(), shooter.getZ(),
-                    "weapon.shotgun", SoundSource.HOSTILE, receiver.fireVolume(), receiver.firePitch());
+                    "weapon.shotgun", SoundSource.HOSTILE, receiver.fireVolume(), receiver.firePitch() * pitchMultiplier);
         }
     }
 
     protected void fire(Level level, Player player, ItemStack stack, GunParts gun, LoadedRound round) {
-        int shotsFired = fireLimited(level, player, stack, gun, round, Math.max(1, gun.receiver().roundsPerCycle()));
-        if (shotsFired <= 0) {
-            return;
-        }
-        playLegacyAnimation(stack, gun.mode().configIndex(), LEGACY_ANIM_CYCLE);
-        playFireSound(level, player, gun.receiver());
+        fireLimited(level, player, stack, gun, round, Math.max(1, gun.receiver().roundsPerCycle()), true);
     }
 
     private int fireLimited(Level level, Player player, ItemStack stack, GunParts gun, LoadedRound round,
-            int maxShots) {
+            int maxShots, boolean soundAfterFirstRound) {
         SednaReceiverConfig receiver = gun.receiver();
         int rounds = Math.max(1, maxShots);
-        int shots = Math.min(rounds, round.count());
-        if (shots <= 0) {
-            return 0;
-        }
-
         int shotsFired = 0;
-        for (int shot = 0; shot < shots; shot++) {
-            int projectiles = legacyProjectileCount(round.config(), gun, player.getRandom());
-            boolean firedShot = false;
+        for (int shot = 0; shot < rounds; shot++) {
+            // Lego re-evaluates canFire and the magazine's current type after
+            // each round. A belt may advance to another ammo type, and ammo
+            // conservation may leave the last round available for the next shot.
+            LoadedRound current = shot == 0 ? round : getLoadedRound(player, stack, gun.magazine()).orElse(null);
+            if (current == null || current.count() <= 0 || !canFireRound(player, stack, gun)) {
+                break;
+            }
+            if (player instanceof ServerPlayer serverPlayer && isLagInspectSelfFire(stack, gun)) {
+                fireLagInspectSelf(serverPlayer, stack, gun, current);
+                shotsFired++;
+                if (shot == 0 && soundAfterFirstRound) {
+                    // clickReceiver also plays its receiver sound after the
+                    // first onFire; LAG's inspect callback has its own sound.
+                    playFireSound(level, player, receiver);
+                }
+                continue;
+            }
+            BulletConfig config = current.config();
+            // 1.7.10 Lego.doStandardFire sends HbmAnimationPacket before
+            // each invocation, including every round of a multi-round cycle.
+            // Deliver the same packet immediately so each round drives its
+            // own client recoil/animation instead of being collapsed by the
+            // next inventory tick snapshot.
+            if (player instanceof ServerPlayer serverPlayer) {
+                playLegacyAnimationImmediate(serverPlayer, stack, gun.mode().configIndex(), LEGACY_ANIM_CYCLE);
+            } else {
+                playLegacyAnimation(stack, gun.mode().configIndex(), LEGACY_ANIM_CYCLE);
+            }
+            boolean aimed = isAiming(stack);
+            SednaReceiverConfig.Offset offset = aimed
+                    ? receiver.projectileOffsetScoped() : receiver.projectileOffset();
+            boolean ballistic = LegacySednaBulletConfigs.byName(config.legacyName())
+                    .map(source -> source.projectileType() != SednaBulletConfig.ProjectileType.BEAM).orElse(false);
+            int projectiles = legacyProjectileCount(config, gun, player.getRandom());
             for (int i = 0; i < projectiles; i++) {
-                BulletProjectileEntity bullet = createBullet(level, player, stack, gun, round.config(), receiver,
-                        standardFireDamage(stack, gun, round.config()));
+                float damage = standardFireDamage(stack, gun, config);
+                float spread = spread(player, stack, config, gun, aimed);
+                BulletProjectileEntity bullet = createBullet(level, player, stack, gun, config, receiver,
+                        damage, offset, spread);
                 if (bullet == null) {
                     continue;
                 }
                 // Lego fires the BlackPowderCreator payload only for a shot's first projectile.
-                if (i == 0 && round.config().blackPowder()) {
+                if (ballistic) applyLegacyShotLockon(level, stack, bullet);
+                if (ballistic && i == 0 && config.blackPowder()) {
                     ParticleUtil.spawnBlackPowder(level, bullet.getX(), bullet.getY(), bullet.getZ(),
                             bullet.getDeltaMovement().x, bullet.getDeltaMovement().y, bullet.getDeltaMovement().z,
                             10, 0.25F, 0.5F, 10, 0.25F);
                 }
                 level.addFreshEntity(bullet);
-                firedShot = true;
             }
-            if (firedShot) {
-                LegacyHbmStatistics.awardBulletFired(player);
-                consumeRound(player, stack, gun.magazine(), round.config());
-                if (shouldApplyWear(gun)) {
-                    addWearClamped(stack, gun.mode().configIndex(), round.config().wear(), gun.mode().durability());
-                }
-                shotsFired++;
+            // doStandardFire owns one round even when its projectile count is
+            // zero; consumption/wear/statistics are outside the projectile loop.
+            LegacyHbmStatistics.awardBulletFired(player);
+            consumeRound(player, stack, gun.magazine(), config);
+            if (shouldApplyWear(gun)) {
+                applyLegacyFireWear(stack, gun, config);
+            }
+            applyPanzerschreckNoShieldFire(level, player, stack, gun);
+            shotsFired++;
+            // Lego.clickReceiver plays once after the first onFire, before
+            // any remaining rounds; SPAS secondary owns its end-of-burst sound.
+            if (shot == 0 && soundAfterFirstRound) {
+                playFireSound(level, player, receiver);
             }
         }
 
-        if (shotsFired > 0) {
-            applyPanzerschreckNoShieldFire(level, player, stack, gun);
-        }
         return shotsFired;
+    }
+
+    private static void applyLegacyShotLockon(Level level, ItemStack stack, BulletProjectileEntity bullet) {
+        if (stack.getOrCreateTag().getBoolean("lockedon") && level instanceof ServerLevel serverLevel) {
+            bullet.setHomingTargetEntity(serverLevel.getEntity(stack.getOrCreateTag().getInt("lockontarget")));
+        }
+    }
+
+    private void applyLegacyFireWear(ItemStack stack, GunParts gun, BulletConfig config) {
+        stack.getOrCreateTag().putFloat(KEY_WEAR + gun.mode().configIndex(),
+                Math.min(wear(stack, gun.mode().configIndex()) + config.wear(), gun.mode().durability()));
+    }
+
+    /** Additional source receiver predicates, re-evaluated before each onFire invocation. */
+    protected boolean canFireRound(Player player, ItemStack stack, GunParts gun) {
+        return true;
     }
 
     protected boolean shouldApplyWear(GunParts gun) {
@@ -1055,14 +1426,15 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
                 && !"XFactoryFolly.LAMBDA_FIRE".equals(handler);
     }
 
-    private void applyPanzerschreckNoShieldFire(Level level, Player player, ItemStack stack, GunParts gun) {
+    private void applyPanzerschreckNoShieldFire(Level level, LivingEntity shooter, ItemStack stack, GunParts gun) {
         if (!gunConfig.legacyName().equals("gun_panzerschreck")
                 || !SednaWeaponModEvaluator.hasUpgrade(stack, gun.mode().configIndex(),
                 SednaWeaponModEvaluator.ID_NO_SHIELD)) {
             return;
         }
-        HbmLivingProperties.addFire(player, 100);
-        EntityDamageUtil.attackEntityFromNt(player, level.damageSources().onFire(), 4.0F,
+        HbmLivingProperties.addFire(shooter, 100);
+        EntityDamageUtil.attackEntityFromNt(shooter, com.hbm.ntm.radiation.ModDamageSources.indirect(level,
+                        com.hbm.ntm.damage.DamageClass.FIRE, shooter, shooter), 4.0F,
                 true, false, 0.0D, 0.0F, 0.0F);
     }
 
@@ -1078,32 +1450,29 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
     }
 
     private void tickLegacyGunRuntime(ServerPlayer player, ItemStack stack, GunParts gun) {
+        playLegacyOrchestra(player, stack, gun);
+        incrementLegacyAnimationTimer(stack, gun.mode().configIndex());
+        tickStandardStateMachine(player, stack, gun);
+    }
+
+    protected void playLegacyOrchestra(LivingEntity player, ItemStack stack, GunParts gun) {
         playLegacyReloadOrchestra(player.level(), player, stack, gun);
         playLegacyCycleOrchestra(player, stack, gun);
         playLegacyDryfireOrchestra(player.level(), player, stack, gun);
         playLegacyJammedOrchestra(player.level(), player, stack, gun);
         playLegacyInspectOrchestra(player.level(), player, stack, gun);
         playLegacyEquipOrchestra(player.level(), player, stack, gun);
-        incrementLegacyAnimationTimer(stack, gun.mode().configIndex());
-        tickStandardStateMachine(player, stack, gun);
     }
 
-    private void playLegacyReloadOrchestra(Level level, ServerPlayer entity, ItemStack stack, GunParts gun) {
+    private void playLegacyReloadOrchestra(Level level, LivingEntity entity, ItemStack stack, GunParts gun) {
         int configIndex = gun.mode().configIndex();
         int animation = legacyAnimation(stack, configIndex);
         if (animation == LEGACY_ANIM_RELOAD_CYCLE) {
-            if (gunState(stack, configIndex) == SednaGunConfig.GunState.RELOADING) {
-                playLegacyReloadCycleOrchestra(level, entity, stack, gun);
-            }
+            playLegacyReloadCycleOrchestra(level, entity, stack, gun);
             return;
         }
         if (animation == LEGACY_ANIM_RELOAD_END) {
-            if (gunState(stack, configIndex) == SednaGunConfig.GunState.DRAWING) {
-                playLegacyReloadEndOrchestra(level, entity, stack, gun);
-            }
-            return;
-        }
-        if (gunState(stack, configIndex) != SednaGunConfig.GunState.RELOADING) {
+            playLegacyReloadEndOrchestra(level, entity, stack, gun);
             return;
         }
         if (animation != LEGACY_ANIM_RELOAD) {
@@ -1212,6 +1581,32 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
                     playLegacyOrchestraSound(level, entity, "GUN_MAG_INSERT", 1.0F);
                 }
             }
+            // Server events follow the source default JSON timeline, without
+            // reading a local client preference or adding a preference packet.
+            case "Orchestras.ORCHESTRA_AM180" -> {
+                if (elapsed == 6) {
+                    playLegacyOrchestraSound(level, entity, "GUN_MAG_REMOVE", 1.0F);
+                } else if (elapsed == 26) {
+                    playLegacyOrchestraSound(level, entity, "GUN_IMPACT", 0.25F, 1.0F);
+                } else if (elapsed == 48) {
+                    playLegacyOrchestraSound(level, entity, "GUN_MAG_INSERT", 1.0F);
+                } else if (elapsed == 54) {
+                    playLegacyOrchestraSound(level, entity, "GUN_PISTOL_COCK", 0.9F);
+                }
+            }
+            case "Orchestras.ORCHESTRA_STG77" -> {
+                if (elapsed == 0) {
+                    playLegacyOrchestraSound(level, entity, "GUN_REVOLVER_CLOSE", 0.9F);
+                } else if (elapsed == 16) {
+                    playLegacyOrchestraSound(level, entity, "GUN_MAG_REMOVE", 1.0F);
+                } else if (elapsed == 32) {
+                    playLegacyOrchestraSound(level, entity, "GUN_IMPACT", 0.25F, 1.25F);
+                } else if (elapsed == 38) {
+                    playLegacyOrchestraSound(level, entity, "GUN_MAG_INSERT", 1.0F);
+                } else if (elapsed == 43) {
+                    playLegacyOrchestraSound(level, entity, "GUN_REVOLVER_CLOSE", 1.0F);
+                }
+            }
             case "Orchestras.ORCHESTRA_LAG" -> {
                 if (elapsed == 8) {
                     playLegacyOrchestraSound(level, entity, "GUN_MAG_REMOVE", 1.0F);
@@ -1293,6 +1688,7 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
                     playLegacyOrchestraSound(level, entity, "GUN_MAG_REMOVE", 0.75F);
                 } else if (elapsed == 60) {
                     playLegacyOrchestraSound(level, entity, "GUN_IMPACT", 0.5F, 1.0F);
+                    reloadLegacyOrchestraMagazine(entity, stack, gun.magazine());
                 } else if (elapsed == 90) {
                     playLegacyOrchestraSound(level, entity, "GUN_MAG_INSERT", 0.75F);
                 } else if (elapsed == 100) {
@@ -1317,6 +1713,7 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
                     playLegacyOrchestraSound(level, entity, "GUN_MAG_REMOVE", 1.0F);
                 } else if (elapsed == 55) {
                     playLegacyOrchestraSound(level, entity, "GUN_IMPACT", 0.5F, 1.0F);
+                    reloadLegacyOrchestraMagazine(entity, stack, gun.magazine());
                 } else if (elapsed == 65) {
                     playLegacyOrchestraSound(level, entity, "GUN_MAG_INSERT", 1.0F);
                 } else if (elapsed == 74) {
@@ -1419,7 +1816,7 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
                 if (elapsed == 15) {
                     playLegacyOrchestraSound(level, entity, "GUN_LATCH_OPEN", 1.0F);
                 } else if (elapsed == 35) {
-                    playLegacyOrchestraSound(level, entity, "GUN_IMPACT", 0.5F);
+                    playLegacyOrchestraSound(level, entity, "GUN_IMPACT", 0.5F, 1.0F);
                 } else if (elapsed == 60) {
                     playLegacyOrchestraSound(level, entity, "GUN_REVOLVER_CLOSE", 1.0F, 0.75F);
                 } else if (elapsed == 70) {
@@ -1496,6 +1893,11 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
     private void playLegacyReloadCycleOrchestra(Level level, Entity entity, ItemStack stack, GunParts gun) {
         int elapsed = legacyAnimationTimer(stack, gun.mode().configIndex());
         switch (gun.mode().orchestraName()) {
+            case "Orchestras.ORCHESTRA_CONGOLAKE" -> {
+                if (elapsed == 0) {
+                    playLegacyOrchestraSound(level, entity, "GUN_GRENADE_RELOAD", 1.0F);
+                }
+            }
             case "Orchestras.ORCHESTRA_HENRY" -> {
                 if (elapsed == 0) {
                     playLegacyOrchestraSound(level, entity, "GUN_MAG_SMALL_INSERT", 1.0F);
@@ -1510,11 +1912,6 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
             case "Orchestras.ORCHESTRA_LIBERATOR" -> {
                 if (elapsed == 5) {
                     playLegacyOrchestraSound(level, entity, "GUN_MAG_SMALL_INSERT", 1.0F);
-                }
-            }
-            case "Orchestras.ORCHESTRA_CONGOLAKE" -> {
-                if (elapsed == 0) {
-                    playLegacyOrchestraSound(level, entity, "GUN_GRENADE_RELOAD", 1.0F);
                 }
             }
             case "Orchestras.ORCHESTRA_SPAS" -> {
@@ -1558,22 +1955,58 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
         }
     }
 
-    private void playLegacyCycleOrchestra(ServerPlayer player, ItemStack stack, GunParts gun) {
+    private static boolean hasLegacyCycleFlash(String orchestra) {
+        return switch (orchestra) {
+            case "Orchestras.DEBUG_ORCHESTRA", "Orchestras.ORCHESTRA_PEPPERBOX",
+                 "Orchestras.ORCHESTRA_ATLAS", "Orchestras.ORCHESTRA_DANI", "Orchestras.ORCHESTRA_HENRY",
+                 "Orchestras.ORCHESTRA_GREASEGUN", "Orchestras.ORCHESTRA_MARESLEG",
+                 "Orchestras.ORCHESTRA_MARESLEG_SHORT", "Orchestras.ORCHESTRA_MARESLEG_AKIMBO",
+                 "Orchestras.ORCHESTRA_NOPIP", "Orchestras.ORCHESTRA_CARBINE", "Orchestras.ORCHESTRA_AM180",
+                 "Orchestras.ORCHESTRA_LIBERATOR", "Orchestras.ORCHESTRA_CONGOLAKE", "Orchestras.ORCHESTRA_LAG",
+                 "Orchestras.ORCHESTRA_UZI", "Orchestras.ORCHESTRA_UZI_AKIMBO", "Orchestras.ORCHESTRA_SPAS",
+                 "Orchestras.ORCHESTRA_PANERSCHRECK", "Orchestras.ORCHESTRA_STINGER", "Orchestras.ORCHESTRA_STAR_F",
+                 "Orchestras.ORCHESTRA_STAR_F_AKIMBO", "Orchestras.ORCHESTRA_G3", "Orchestras.ORCHESTRA_MK108",
+                 "Orchestras.ORCHESTRA_AMAT", "Orchestras.ORCHESTRA_M2", "Orchestras.ORCHESTRA_SHREDDER",
+                 "Orchestras.ORCHESTRA_SHREDDER_SEXY", "Orchestras.ORCHESTRA_QUADRO",
+                 "Orchestras.ORCHESTRA_MINIGUN", "Orchestras.ORCHESTRA_MINIGUN_DUAL",
+                 "Orchestras.ORCHESTRA_MISSILE_LAUNCHER", "Orchestras.ORCHESTRA_LASER_PISTOL",
+                 "Orchestras.ORCHESTRA_STG77", "Orchestras.ORCHESTRA_LASRIFLE", "Orchestras.ORCHESTRA_COILGUN",
+                 "Orchestras.ORCHESTRA_HANGMAN", "Orchestras.ORCHESTRA_DOUBLE_BARREL",
+                 "Orchestras.ORCHESTRA_ABERRATOR", "Orchestras.ORCHESTRA_MAS36" -> true;
+            default -> false;
+        };
+    }
+
+    private void playLegacyCycleOrchestra(LivingEntity player, ItemStack stack, GunParts gun) {
         int configIndex = gun.mode().configIndex();
-        if (gunState(stack, configIndex) != SednaGunConfig.GunState.COOLDOWN
-                || legacyAnimation(stack, configIndex) != LEGACY_ANIM_CYCLE) {
+        int animation = legacyAnimation(stack, configIndex);
+        boolean sourceSpasAlternate = animation == LEGACY_ANIM_ALT_CYCLE
+                && "Orchestras.ORCHESTRA_SPAS".equals(gun.mode().orchestraName());
+        if (animation != LEGACY_ANIM_CYCLE && !sourceSpasAlternate) {
             return;
         }
         int elapsed = legacyAnimationTimer(stack, configIndex);
         boolean aiming = isAiming(stack);
         Level level = player.level();
+        String orchestra = gun.mode().orchestraName();
+        // WeaponModGreasegun replaces only CYCLE: eject at tick 1, without
+        // calling the base orchestra's flash packet. Other animations delegate.
+        boolean refurbishedGreasegun = "Orchestras.ORCHESTRA_GREASEGUN".equals(orchestra)
+                && SednaWeaponModEvaluator.hasUpgrade(stack, configIndex,
+                        SednaWeaponModEvaluator.ID_GREASEGUN_CLEAN);
         // 1.7.10 Orchestras dispatches the clientbound MuzzleFlashPacket at the
         // first CYCLE tick. Keep the same 100-block broadcast contract; the
         // client effect cache deliberately owns the actual render timestamp.
-        if (elapsed == 0 && level instanceof ServerLevel serverLevel) {
+        boolean flashAfterCasing = "Orchestras.ORCHESTRA_STAR_F".equals(orchestra)
+                || "Orchestras.ORCHESTRA_STAR_F_AKIMBO".equals(orchestra)
+                || "Orchestras.ORCHESTRA_G3".equals(orchestra);
+        boolean sendsFlash = hasLegacyCycleFlash(orchestra)
+                && (!"Orchestras.ORCHESTRA_COILGUN".equals(orchestra)
+                || gunConfig.legacyName().equals("gun_n_i_4_n_i"));
+        if (!refurbishedGreasegun && sendsFlash && !flashAfterCasing
+                && elapsed == 0 && level instanceof ServerLevel serverLevel) {
             ModMessages.sendMuzzleFlash(serverLevel, player, 100.0D);
         }
-        String orchestra = gun.mode().orchestraName();
         switch (orchestra) {
             case "Orchestras.DEBUG_ORCHESTRA", "Orchestras.ORCHESTRA_NOPIP" -> {
                 if (elapsed == 11) {
@@ -1601,7 +2034,7 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
                 }
             }
             case "Orchestras.ORCHESTRA_GREASEGUN" -> {
-                if (elapsed == 2) {
+                if (elapsed == (refurbishedGreasegun ? 1 : 2)) {
                     spawnLegacyCasing(player, stack, gun, 0.55D, aiming ? 0.0D : -0.125D,
                             aiming ? 0.0D : -0.25D, 0.0D, 0.18D, -0.12D, 0.01D,
                             -7.5F + player.getRandom().nextGaussian() * 5.0F,
@@ -1774,7 +2207,7 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
             }
             case "Orchestras.ORCHESTRA_STG77" -> {
                 if (elapsed == 0) {
-                    spawnLegacyCasing(player, stack, gun, 0.125D, aiming ? -0.125D : -0.25D,
+                    spawnLegacyCasing(player, stack, gun, aiming ? 0.125D : 0.25D, aiming ? -0.125D : -0.25D,
                             aiming ? -0.125D : -0.25D,
                             0.0D, 0.18D, -0.12D, 0.01D,
                             player.getRandom().nextGaussian() * 5.0F,
@@ -1819,31 +2252,41 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
             default -> {
             }
         }
+        if (!refurbishedGreasegun && sendsFlash && flashAfterCasing
+                && elapsed == 0 && level instanceof ServerLevel serverLevel) {
+            ModMessages.sendMuzzleFlash(serverLevel, player, 100.0D);
+        }
     }
 
-    private void spawnLegacyCasing(ServerPlayer player, ItemStack stack, GunParts gun, double frontOffset,
+    private void spawnLegacyCasing(LivingEntity player, ItemStack stack, GunParts gun, double frontOffset,
             double heightOffset, double sideOffset, double frontMotion, double heightMotion, double sideMotion,
             double motionVariance, double momentumPitch, double momentumYaw, boolean smoking, int smokeLife,
             double smokeLift, int nodeLife) {
         currentCasingName(stack, player, gun.magazine()).ifPresent(casingName ->
                 BulletCasingEjectUtil.execute(player.level(), BulletCasingEjectUtil.directFromShooter(player,
-                        frontOffset, heightOffset, sideOffset, frontMotion, heightMotion, sideMotion, motionVariance,
-                        (float) momentumPitch, (float) momentumYaw, casingName, smoking, smokeLife, smokeLift,
+                        frontOffset, heightOffset, mainHandSide(player, sideOffset), frontMotion, heightMotion,
+                        mainHandSide(player, sideMotion), motionVariance,
+                        (float) momentumPitch, (float) mainHandSide(player, momentumYaw), casingName, smoking, smokeLife, smokeLift,
                         nodeLife, player.getRandom())));
     }
 
-    private Optional<String> currentCasingName(ItemStack stack, Player player, SednaMagazineConfig magazine) {
-        return currentBulletConfig(stack, player, magazine)
+    private Optional<String> currentCasingName(ItemStack stack, LivingEntity shooter, SednaMagazineConfig magazine) {
+        return currentBulletConfig(stack, shooter instanceof Player player ? player : null, magazine)
                 .map(BulletConfig::spentCasingName)
                 .filter(name -> !name.isBlank());
     }
 
-    private Optional<BulletConfig> currentBulletConfig(ItemStack stack, Player player, SednaMagazineConfig magazine) {
+    private Optional<BulletConfig> currentBulletConfig(ItemStack stack, @Nullable Player player,
+            SednaMagazineConfig magazine) {
         CompoundTag tag = stack.getTag();
         Optional<BulletConfig> stored = tag == null
                 ? Optional.empty()
                 : LegacySednaRuntimeBulletConfigs.byName(tag.getString(magazine.nbtTypeKey()));
         List<BulletConfig> accepted = acceptedRuntimeConfigs(magazine);
+        if (player == null && (magazine.kind() == SednaMagazineConfig.Kind.BELT
+                || magazine.kind() == SednaMagazineConfig.Kind.INFINITE)) {
+            return accepted.stream().findFirst();
+        }
         if (magazine.kind() == SednaMagazineConfig.Kind.BELT) {
             Optional<BulletConfig> inventoryConfig = findBeltAmmo(player, magazine).map(RuntimeAmmo::config);
             if (inventoryConfig.isPresent()) {
@@ -2063,12 +2506,18 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
 
     private void playLegacyJammedOrchestra(Level level, Entity entity, ItemStack stack, GunParts gun) {
         int configIndex = gun.mode().configIndex();
-        if (gunState(stack, configIndex) != SednaGunConfig.GunState.JAMMED
-                || legacyAnimation(stack, configIndex) != LEGACY_ANIM_JAMMED) {
+        if (legacyAnimation(stack, configIndex) != LEGACY_ANIM_JAMMED) {
             return;
         }
         int elapsed = legacyAnimationTimer(stack, configIndex);
         switch (gun.mode().orchestraName()) {
+            case "Orchestras.ORCHESTRA_AM180" -> {
+                if (elapsed == 6) {
+                    playLegacyOrchestraSound(level, entity, "GUN_PISTOL_COCK", 0.8F);
+                } else if (elapsed == 20) {
+                    playLegacyOrchestraSound(level, entity, "GUN_PISTOL_COCK", 1.0F);
+                }
+            }
             case "Orchestras.ORCHESTRA_PEPPERBOX" -> {
                 if (elapsed == 28) {
                     playLegacyOrchestraSound(level, entity, "GUN_DRY_FIRE", 0.75F);
@@ -2207,12 +2656,28 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
         }
     }
 
-    private void playLegacyInspectOrchestra(Level level, ServerPlayer entity, ItemStack stack, GunParts gun) {
+    private void playLegacyInspectOrchestra(Level level, LivingEntity entity, ItemStack stack, GunParts gun) {
         int configIndex = gun.mode().configIndex();
         if (legacyAnimation(stack, configIndex) != LEGACY_ANIM_INSPECT) {
             return;
         }
         int elapsed = legacyAnimationTimer(stack, configIndex);
+        // Both source bayonet mods replace INSPECT and return instead of
+        // playing the base gun's bolt/magazine inspection sounds.
+        if (hasBayonetUpgrade(stack, gun)) {
+            if (elapsed == BAYONET_DAMAGE_TIMER && entity instanceof ServerPlayer player) {
+                applyLegacyMeleeStrike(player, BAYONET_DAMAGE, "GUN_STAB_A_FUCKER");
+            }
+            return;
+        }
+        // SMACK_A_FUCKER itself only starts the animation; the base Hangman
+        // orchestra, unlike the other base guns, owns a 10-damage hit at 16.
+        if ("Orchestras.ORCHESTRA_HANGMAN".equals(gun.mode().orchestraName())) {
+            if (elapsed == 16 && entity instanceof ServerPlayer player) {
+                applyLegacyMeleeStrike(player, 10.0F, "GUN_SMACK");
+            }
+            return;
+        }
         switch (gun.mode().orchestraName()) {
             case "Orchestras.DEBUG_ORCHESTRA", "Orchestras.ORCHESTRA_NOPIP" -> {
                 if (elapsed == 3) {
@@ -2241,9 +2706,27 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
                 }
             }
             case "Orchestras.ORCHESTRA_CARBINE" -> {
-                if (elapsed == 3) {
-                    playLegacyOrchestraSound(level, entity, "GUN_REVOLVER_COCK", 1.0F);
-                } else if (elapsed == 16) {
+                if (elapsed == 6) {
+                    playLegacyOrchestraSound(level, entity, "GUN_REVOLVER_CLOSE", 1.0F);
+                } else if (elapsed == 30) {
+                    playLegacyOrchestraSound(level, entity, "GUN_REVOLVER_CLOSE", 0.9F);
+                }
+            }
+            case "Orchestras.ORCHESTRA_AM180" -> {
+                if (elapsed == 6) {
+                    playLegacyOrchestraSound(level, entity, "GUN_MAG_REMOVE", 1.0F);
+                } else if (elapsed == 53) {
+                    playLegacyOrchestraSound(level, entity, "GUN_MAG_INSERT", 1.0F);
+                }
+            }
+            case "Orchestras.ORCHESTRA_STG77" -> {
+                if (elapsed == 0) {
+                    playLegacyOrchestraSound(level, entity, "GUN_REVOLVER_CLOSE", 0.9F);
+                } else if (elapsed == 11) {
+                    playLegacyOrchestraSound(level, entity, "GUN_MAG_SMALL_REMOVE", 1.0F);
+                } else if (elapsed == 72) {
+                    playLegacyOrchestraSound(level, entity, "GUN_MAG_SMALL_INSERT", 1.0F);
+                } else if (elapsed == 84) {
                     playLegacyOrchestraSound(level, entity, "GUN_REVOLVER_CLOSE", 1.0F);
                 }
             }
@@ -2325,6 +2808,10 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
                     playLegacyOrchestraSound(level, entity, "PLAYER_GULP", 1.0F);
                 } else if (elapsed == 50) {
                     playLegacyOrchestraSound(level, entity, "PLAYER_GROAN", 1.0F);
+                } else if (elapsed == 60) {
+                    entity.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, 600, 2));
+                    entity.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 600, 2));
+                    entity.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 200, 0));
                 }
             }
             case "Orchestras.ORCHESTRA_MINIGUN", "Orchestras.ORCHESTRA_MINIGUN_DUAL" -> {
@@ -2353,25 +2840,11 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
                     playLegacyOrchestraSound(level, entity, "GUN_REVOLVER_CLOSE", 1.0F);
                 }
             }
-            case "Orchestras.ORCHESTRA_BOLTER" -> {
-                if (elapsed == 5) {
-                    playLegacyOrchestraSound(level, entity, "GUN_REVOLVER_COCK", 0.75F);
-                } else if (elapsed == 19) {
-                    playLegacyOrchestraSound(level, entity, "GUN_REVOLVER_CLOSE", 0.8F);
-                }
-            }
             case "Orchestras.ORCHESTRA_DOUBLE_BARREL" -> {
                 if (elapsed == 5) {
                     playLegacyOrchestraSound(level, entity, "GUN_REVOLVER_COCK", 0.75F);
                 } else if (elapsed == 19) {
                     playLegacyOrchestraSound(level, entity, "GUN_REVOLVER_CLOSE", 0.8F);
-                }
-            }
-            case "Orchestras.ORCHESTRA_M2" -> {
-                if (elapsed == 0) {
-                    playLegacyOrchestraSound(level, entity, "GUN_BOLT_OPEN", 0.5F, 1.0F);
-                } else if (elapsed == 17) {
-                    playLegacyOrchestraSound(level, entity, "GUN_BOLT_CLOSE", 0.5F, 1.0F);
                 }
             }
             default -> {
@@ -2396,7 +2869,7 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
                     playLegacyOrchestraSound(level, entity, "GUN_LATCH_OPEN", 1.25F);
                 }
             }
-            case "Orchestras.ORCHESTRA_MK108" -> {
+            case "Orchestras.ORCHESTRA_AMAT" -> {
                 if (elapsed == 10) {
                     playLegacyOrchestraSound(level, entity, "GUN_REVOLVER_COCK", 0.5F, 1.25F);
                 } else if (elapsed == 15) {
@@ -2424,6 +2897,19 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
         CompoundTag tag = stack.getOrCreateTag();
         tag.putInt(KEY_LAST_ANIM + configIndex, animation);
         tag.putInt(KEY_ANIM_TIMER + configIndex, 0);
+        tag.putLong(KEY_ANIM_SEQUENCE + configIndex, tag.getLong(KEY_ANIM_SEQUENCE + configIndex) + 1L);
+    }
+
+    private void playLegacyAnimationImmediate(ServerPlayer player, ItemStack stack, int configIndex, int animation) {
+        playLegacyAnimation(stack, configIndex, animation);
+        ModMessages.sendLegacyItemAnimation(player, animation, 0, configIndex);
+        // Keep the tick-level de-duplication snapshot in step with the
+        // immediate packet, otherwise the next inventory tick retransmits the
+        // last round unnecessarily.
+        LEGACY_CLIENT_ANIMATION_SYNC.computeIfAbsent(player.getUUID(), ignored -> new HashMap<>())
+                .put(configIndex, new ClientAnimationSyncState(this, player.getInventory().selected,
+                        animation, legacyAnimationTimer(stack, configIndex),
+                        stack.getTag() == null ? 0L : stack.getTag().getLong(KEY_ANIM_SEQUENCE + configIndex)));
     }
 
     protected int legacyAnimation(ItemStack stack, int configIndex) {
@@ -2456,24 +2942,22 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
         }
         if (lastState == SednaGunConfig.GunState.RELOADING) {
             finishReloadCycle(player, stack, gun);
+            if (isDebugDecider(gun)) {
+                partsForReceiver(stack, configIndex, 1).ifPresent(second -> finishReloadCycle(player, stack, second));
+            }
             return;
         }
         if (lastState == SednaGunConfig.GunState.COOLDOWN) {
             finishCooldown(player, stack, gun);
+            if (isDebugDecider(gun)) {
+                partsForReceiver(stack, configIndex, 1).ifPresent(second -> finishCooldown(player, stack, second));
+            }
         }
     }
 
     private void finishReloadCycle(ServerPlayer player, ItemStack stack, GunParts gun) {
         SednaMagazineConfig magazine = gun.magazine();
         tryReload(stack, player, magazine);
-        if (isDebugDecider(gun)) {
-            // GunFactory.LAMBDA_DEBUG_DECIDER invokes deciderStandardReload for both receivers while
-            // preserving the shared RELOADING state.
-            partsForReceiver(stack, gun.mode().configIndex(), 1).ifPresent(secondary -> {
-                tryReload(stack, player, secondary.magazine());
-                setAmountAfterReload(stack, secondary.magazine(), magazineCount(stack, secondary.magazine()));
-            });
-        }
         boolean cancel = reloadCancel(stack);
         if (!cancel && canReload(player, stack, magazine)) {
             playLegacyAnimation(stack, gun.mode().configIndex(), LEGACY_ANIM_RELOAD_CYCLE);
@@ -2498,16 +2982,10 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
     }
 
     private void finishCooldown(ServerPlayer player, ItemStack stack, GunParts gun) {
-        GunParts activeGun = gun;
-        if (isDebugDecider(gun) && !HbmServerKeybinds.isPressed(player, HbmKeybind.GUN_PRIMARY)
-                && HbmServerKeybinds.isPressed(player, HbmKeybind.GUN_SECONDARY)) {
-            activeGun = partsForReceiver(stack, gun.mode().configIndex(), 1).orElse(gun);
-        }
-        boolean refireHeld = shouldAutoRefire(player, stack, activeGun);
-        gun = activeGun;
+        boolean refireHeld = shouldAutoRefire(player, stack, gun);
         if (gun.receiver().refireOnHold() && refireHeld) {
             LoadedRound round = getLoadedRound(player, stack, gun.magazine()).orElse(null);
-            if (round != null) {
+            if (round != null && canFireRound(player, stack, gun)) {
                 fire(player.level(), player, stack, gun, round);
                 setGunState(stack, gun.mode().configIndex(), SednaGunConfig.GunState.COOLDOWN);
                 setTimer(stack, gun.mode().configIndex(), gun.receiver().delayAfterFire());
@@ -2547,10 +3025,9 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
             return HbmServerKeybinds.isPressed(player, HbmKeybind.GUN_SECONDARY);
         }
         if ("GunFactory.LAMBDA_DEBUG_DECIDER".equals(decider)) {
-            boolean primaryHeld = HbmServerKeybinds.isPressed(player, HbmKeybind.GUN_PRIMARY);
             return modeAllowsAuto && (gun.receiver().receiverIndex() == 0
-                    ? primaryHeld
-                    : !primaryHeld && HbmServerKeybinds.isPressed(player, HbmKeybind.GUN_SECONDARY));
+                    ? HbmServerKeybinds.isPressed(player, HbmKeybind.GUN_PRIMARY)
+                    : HbmServerKeybinds.isPressed(player, HbmKeybind.GUN_SECONDARY));
         }
         if ("XFactory9mm.LAMBDA_SECOND_UZI".equals(decider)
                 || "XFactory762mm.LAMBDA_SECOND_MINIGUN".equals(decider)) {
@@ -2566,13 +3043,20 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
     @Nullable
     protected BulletProjectileEntity createBullet(Level level, Player player, ItemStack stack, GunParts gun,
             BulletConfig config, SednaReceiverConfig receiver, float overrideDamage) {
-        BulletLaunchUtil.LaunchPlan plan = launchPlan(player, stack, config, gun);
+        SednaReceiverConfig.Offset offset = isAiming(stack)
+                ? receiver.projectileOffsetScoped() : receiver.projectileOffset();
+        return createBullet(level, player, stack, gun, config, receiver, overrideDamage, offset,
+                spread(player, stack, config, gun));
+    }
+
+    protected BulletProjectileEntity createBullet(Level level, Player player, ItemStack stack, GunParts gun,
+            BulletConfig config, SednaReceiverConfig receiver, float overrideDamage,
+            SednaReceiverConfig.Offset offset, float spread) {
+        BulletLaunchUtil.LaunchPlan plan = launchPlan(player, config, offset, spread);
         if (!plan.valid()) {
             return null;
         }
-        BulletProjectileEntity bullet = BulletProjectileEntity.fromLaunchPlan(level, plan, player);
-        bullet.overrideDamage = overrideDamage;
-        return bullet;
+        return BulletProjectileEntity.fromLaunchPlan(level, plan, player, overrideDamage);
     }
 
     protected BulletLaunchUtil.LaunchPlan launchPlan(Player player, ItemStack stack, BulletConfig config,
@@ -2581,31 +3065,43 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
         SednaReceiverConfig.Offset offset = isAiming(stack)
                 ? receiver.projectileOffsetScoped()
                 : receiver.projectileOffset();
-        Vec3 localOffset = new Vec3(offset.side(), offset.up(), offset.forward())
-                .xRot(-player.getXRot() * Mth.DEG_TO_RAD)
-                .yRot(-player.getYRot() * Mth.DEG_TO_RAD);
-        Vec3 position = new Vec3(player.getX(), player.getY() + player.getEyeHeight(), player.getZ())
-                .add(localOffset);
-        Vec3 direction = BulletKinematicsUtil.directionFromRotation(player.getYRot(), player.getXRot());
-        Vec3 motion = BulletKinematicsUtil.shootWithMk4Spread(direction, BulletKinematicsUtil.DEFAULT_THROW_FORCE,
-                spread(player, stack, config, gun), player.getRandom());
-        BulletLaunchUtil.Rotation rotation = BulletLaunchUtil.rotationFromMotion(motion);
-        return new BulletLaunchUtil.LaunchPlan(config, BulletConfigSyncRegistry.syncedState(config), position, motion,
-                rotation.yaw(), rotation.pitch(), BulletKinematicsUtil.ENTITY_SIZE,
-                BulletKinematicsUtil.RENDER_DISTANCE_WEIGHT, true);
+        return launchPlan(player, config, offset, spread(player, stack, config, gun));
+    }
+
+    protected BulletLaunchUtil.LaunchPlan launchPlan(Player player, BulletConfig config,
+            SednaReceiverConfig.Offset offset, float spread) {
+        if (config.plink() == com.hbm.ntm.bullet.BulletPlink.ENERGY) {
+            return BulletLaunchUtil.sednaBeamLaunchPlan(config,
+                    new Vec3(player.getX(), player.getY() + player.getEyeHeight(), player.getZ()),
+                    player.getYRot(), player.getXRot(), spread, mainHandSide(player, offset.side()),
+                    offset.up(), offset.forward(), net.minecraft.util.RandomSource.create());
+        }
+        return BulletLaunchUtil.sednaBulletLaunchPlan(config,
+                new Vec3(player.getX(), player.getY() + player.getEyeHeight(), player.getZ()),
+                player.getYRot(), player.getXRot(), spread, mainHandSide(player, offset.side()),
+                offset.up(), offset.forward(), net.minecraft.util.RandomSource.create());
+    }
+
+    /** Modern main-arm bridge for the source right-hand local coordinate system. */
+    private static double mainHandSide(LivingEntity shooter, double side) {
+        return shooter.getMainArm() == HumanoidArm.LEFT ? -side : side;
     }
 
     protected float spread(Player player, ItemStack stack, BulletConfig config, GunParts gun) {
+        return spread(player, stack, config, gun, isAiming(stack));
+    }
+
+    protected float spread(Player player, ItemStack stack, BulletConfig config, GunParts gun, boolean aimed) {
         SednaReceiverConfig receiver = gun.receiver();
         float spread = config.spread() * receiver.spreadAmmoMultiplier() + receiver.spreadInnate();
-        if (!(stack.getItem() instanceof SednaGunItem) || !isAiming(stack)) {
+        if (!(stack.getItem() instanceof SednaGunItem) || !aimed) {
             spread += receiver.spreadHipfire();
         }
         if (shouldApplyWear(gun)) {
             spread += legacyStandardWearSpread(stack, gun.mode().durability(), gun.mode().configIndex())
                     * receiver.spreadDurability();
         }
-        return Math.max(0.0F, spread);
+        return spread;
     }
 
     protected float standardFireDamage(ItemStack stack, GunParts gun, BulletConfig config) {
@@ -2616,14 +3112,14 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
     }
 
     protected int legacyProjectileCount(BulletConfig config, GunParts gun, net.minecraft.util.RandomSource random) {
-        int projectiles = BulletLaunchUtil.rollProjectileCount(config, random);
-        return Math.max(0, (int) (projectiles * gun.receiver().splitProjectiles()));
+        int projectiles = config.bulletsMin();
+        if (config.bulletsMax() > projectiles) {
+            projectiles += random.nextInt(config.bulletsMax() - projectiles + 1);
+        }
+        return (int) (projectiles * gun.receiver().splitProjectiles());
     }
 
     protected float legacyStandardWearDamage(ItemStack stack, float durability, int configIndex) {
-        if (durability <= 0.0F) {
-            return 1.0F;
-        }
         float percent = wear(stack, configIndex) / durability;
         if (percent < 0.75F) {
             return 1.0F;
@@ -2632,9 +3128,6 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
     }
 
     protected float legacyStandardWearSpread(ItemStack stack, float durability, int configIndex) {
-        if (durability <= 0.0F) {
-            return 0.0F;
-        }
         float percent = wear(stack, configIndex) / durability;
         if (percent < 0.5F) {
             return 0.0F;
@@ -2647,6 +3140,9 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
     }
 
     protected void playFireSound(Level level, Player player, SednaReceiverConfig receiver, float pitchMultiplier) {
+        if (receiver.fireSoundName().isEmpty()) {
+            return;
+        }
         SoundEvent sound = receiver.fireSoundLocation()
                 .map(ForgeRegistries.SOUND_EVENTS::getValue)
                 .orElse(null);
@@ -2692,7 +3188,6 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
         CompoundTag tag = gunStack.getOrCreateTag();
         tag.putString(magazine.nbtTypeKey(), config.legacyName());
         tag.putInt(magazine.nbtCountKey(), after);
-        tag.putInt(magazine.nbtBeforeReloadKey(), before);
         tag.putInt(magazine.nbtAfterReloadKey(), after);
         return true;
     }
@@ -3045,21 +3540,31 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
     }
 
     private int amountBeforeReload(ItemStack stack, SednaMagazineConfig magazine) {
+        if (magazine.kind() == SednaMagazineConfig.Kind.INFINITE) {
+            return 9999;
+        }
         CompoundTag tag = stack.getTag();
-        return tag == null ? 0 : tag.getInt(magazine.nbtBeforeReloadKey());
+        return tag == null || magazine.nbtBeforeReloadKey().isEmpty() ? 0 : tag.getInt(magazine.nbtBeforeReloadKey());
     }
 
     private void setAmountBeforeReload(ItemStack stack, SednaMagazineConfig magazine, int count) {
-        stack.getOrCreateTag().putInt(magazine.nbtBeforeReloadKey(), Math.max(0, count));
+        if (!magazine.nbtBeforeReloadKey().isEmpty()) {
+            stack.getOrCreateTag().putInt(magazine.nbtBeforeReloadKey(), Math.max(0, count));
+        }
     }
 
     private void setAmountAfterReload(ItemStack stack, SednaMagazineConfig magazine, int count) {
-        stack.getOrCreateTag().putInt(magazine.nbtAfterReloadKey(), Math.max(0, count));
+        if (!magazine.nbtAfterReloadKey().isEmpty()) {
+            stack.getOrCreateTag().putInt(magazine.nbtAfterReloadKey(), Math.max(0, count));
+        }
     }
 
     private int amountAfterReload(ItemStack stack, SednaMagazineConfig magazine) {
+        if (magazine.kind() == SednaMagazineConfig.Kind.INFINITE) {
+            return 9999;
+        }
         CompoundTag tag = stack.getTag();
-        return tag == null ? 0 : tag.getInt(magazine.nbtAfterReloadKey());
+        return tag == null || magazine.nbtAfterReloadKey().isEmpty() ? 0 : tag.getInt(magazine.nbtAfterReloadKey());
     }
 
     protected int timer(ItemStack stack, int configIndex) {
@@ -3131,8 +3636,8 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
             setAiming(stack, false);
             setReloadCancel(stack, false);
             setEquipped(stack, false);
-            playLegacyAnimation(stack, configIndex, LEGACY_ANIM_CYCLE);
-            setBayonetStrikePending(stack, configIndex, false);
+            // ItemGunBaseNT's unselected branch sets the last animation only; it does not trigger one.
+            stack.getOrCreateTag().putInt(KEY_LAST_ANIM + configIndex, LEGACY_ANIM_CYCLE);
         }
     }
 
@@ -3157,15 +3662,6 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
     private boolean keyState(ItemStack stack, String key, int index) {
         CompoundTag tag = stack.getTag();
         return tag != null && tag.getBoolean(key + index);
-    }
-
-    private boolean bayonetStrikePending(ItemStack stack, int configIndex) {
-        CompoundTag tag = stack.getTag();
-        return tag != null && tag.getBoolean(KEY_BAYONET_STRIKE + configIndex);
-    }
-
-    private void setBayonetStrikePending(ItemStack stack, int configIndex, boolean pending) {
-        stack.getOrCreateTag().putBoolean(KEY_BAYONET_STRIKE + configIndex, pending);
     }
 
     private boolean hasBayonetUpgrade(ItemStack stack, GunParts gun) {
@@ -3372,7 +3868,7 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
         }
     }
 
-    private record ClientAnimationSyncState(SednaGunItem item, int slot, int animation, int timer) {
+    private record ClientAnimationSyncState(SednaGunItem item, int slot, int animation, int timer, long sequence) {
     }
 
     protected record RuntimeAmmo(

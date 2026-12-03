@@ -197,6 +197,8 @@ public class ChemicalPlantBlockEntity extends BlockEntity implements MenuProvide
     private Object audioLoop;
     @Nullable
     private String customName;
+    private AABB fallbackRenderBounds;
+    private LegacyMachineRenderBounds.Cache fixedRenderBoundsCache;
     @Nullable
     private ProcessingFactors cachedUpgradeFactors;
     private long appliedMaxPower = Long.MIN_VALUE;
@@ -548,8 +550,13 @@ public class ChemicalPlantBlockEntity extends BlockEntity implements MenuProvide
 
     @Override
     public AABB getRenderBoundingBox() {
-        return LegacyMachineRenderBounds.visibleMultiblockOr(this,
-                new AABB(worldPosition.offset(-1, 0, -1), worldPosition.offset(2, 3, 2)));
+        if (fallbackRenderBounds == null) {
+            fallbackRenderBounds = new AABB(worldPosition.offset(-1, 0, -1), worldPosition.offset(2, 3, 2));
+        }
+        if (fixedRenderBoundsCache == null) {
+            fixedRenderBoundsCache = new LegacyMachineRenderBounds.Cache();
+        }
+        return fixedRenderBoundsCache.visibleMultiblockOr(this, fallbackRenderBounds);
     }
 
     @Override

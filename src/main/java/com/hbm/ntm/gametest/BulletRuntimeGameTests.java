@@ -1,0 +1,1547 @@
+package com.hbm.ntm.gametest;
+
+import com.hbm.ntm.HbmNtm;
+import com.hbm.ntm.bullet.BulletBehaviorTag;
+import com.hbm.ntm.bullet.BulletConfig;
+import com.hbm.ntm.bullet.BulletLaunchUtil;
+import com.hbm.ntm.bullet.BulletProjectileTickUtil;
+import com.hbm.ntm.bullet.BulletRicochetUtil;
+import com.hbm.ntm.bullet.BulletRuntimeUtil;
+import com.hbm.ntm.bullet.LegacySednaRuntimeBulletConfigs;
+import com.hbm.ntm.entity.projectile.BulletProjectileEntity;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.event.RegisterGameTestsEvent;
+import net.minecraftforge.gametest.PrefixGameTestTemplate;
+
+/** Source contracts for shared NT/MK4 flight and impact handling. */
+@PrefixGameTestTemplate(false)
+public final class BulletRuntimeGameTests {
+    private BulletRuntimeGameTests() {
+    }
+
+    public static void register(RegisterGameTestsEvent event) {
+        event.register(BulletRuntimeGameTests.class);
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "energy_workspace", batch = "bulletRuntime")
+    public static void heavyChargeDebrisOnlyReplacesDestroyedBlocks(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos destroyed = helper.absolutePos(new BlockPos(4, 4, 4));
+        BlockPos originalAir = destroyed.east();
+        BlockPos outsideHeight = new BlockPos(destroyed.getX(), level.getMaxBuildHeight(), destroyed.getZ());
+        level.setBlockAndUpdate(destroyed.below(), Blocks.STONE.defaultBlockState());
+        level.setBlockAndUpdate(originalAir.below(), Blocks.STONE.defaultBlockState());
+        level.setBlockAndUpdate(destroyed, Blocks.STONE.defaultBlockState());
+        level.setBlockAndUpdate(originalAir, Blocks.AIR.defaultBlockState());
+
+        var affected = new java.util.LinkedHashSet<BlockPos>(java.util.List.of(destroyed, originalAir, outsideHeight));
+        var explosion = new com.hbm.ntm.explosion.vnt.ExplosionVnt(level,
+                destroyed.getX(), destroyed.getY(), destroyed.getZ(), 15.0F, null);
+        var processor = new com.hbm.ntm.explosion.vnt.standard.BlockProcessorStandard().setNoDrop()
+                .withBlockEffect(new com.hbm.ntm.explosion.vnt.standard.BlockMutatorDebris(
+                        com.hbm.ntm.registry.ModBlocks.legacyBlock("block_slag").get(), 1));
+        processor.process(explosion, level, Vec3.atCenterOf(destroyed), affected);
+
+        if (!level.getBlockState(destroyed).is(com.hbm.ntm.registry.ModBlocks.BLOCK_SLAG_BROKEN.get())) {
+            throw new AssertionError("Heavy charge must retain the legacy broken-slag crater lining");
+        }
+        if (!level.getBlockState(originalAir).isAir()) {
+            throw new AssertionError("Heavy charge must not build debris in positions that were already air");
+        }
+        if (affected.contains(originalAir) || affected.contains(outsideHeight) || !affected.contains(destroyed)) {
+            throw new AssertionError("Post effects must use the affected set pruned during destruction");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "bulletRuntime")
+    public static void sednaRicochetsAtGrazingAnglesOnly(GameTestHelper helper) {
+        BulletConfig config = LegacySednaRuntimeBulletConfigs.P9_SP;
+        RandomSource random = RandomSource.create(71);
+        for (Direction side : Direction.values()) {
+            Vec3 normal = Vec3.atLowerCornerOf(side.getNormal());
+            Vec3 tangent = side.getAxis() == Direction.Axis.Y ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
+            for (double degrees : new double[] {1, 4, 6, 45, 90}) {
+                Vec3 motion = tangent.scale(Math.cos(Math.toRadians(degrees)))
+                        .add(normal.scale(-Math.sin(Math.toRadians(degrees))));
+                var result = BulletRuntimeUtil.rollRicochet(config, motion, side, random);
+                if (result.ricochet() != (degrees < 5)) {
+                    throw new AssertionError("MK4 grazing angle " + degrees + " against " + side + ": " + result);
+                }
+                if (result.ricochet()) {
+                    assertNear(result.motion().length(), motion.length(), "reflection preserves speed");
+                    assertNear(result.motion().dot(normal), -motion.dot(normal), "reflection reverses normal");
+                }
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "bulletRuntime")
+    public static void genericNtRicochetsRetainProbabilityAndBounce(GameTestHelper helper) {
+        BulletConfig config = BulletConfig.builder("nt_contract_check")
+                .ricochet(true, 5, 100, 100, 0.8).build();
+        Vec3 motion = new Vec3(1, 0, 0);
+        var result = BulletRuntimeUtil.rollRicochet(config, motion, Direction.WEST, RandomSource.create(1));
+        if (!result.ricochet()) {
+            throw new AssertionError("NT HBRC=100 still reflects a head-on hit");
+        }
+        assertNear(result.motion().x, -0.8, "NT bounce modifier");
+        config = config.toBuilder().ricochet(true, 5, 100, 0, 0.8).build();
+        if (BulletRuntimeUtil.rollRicochet(config, motion, Direction.WEST, RandomSource.create(1)).ricochet()) {
+            throw new AssertionError("NT HBRC=0 cannot ricochet");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "energy_workspace", batch = "bulletRuntime")
+    public static void standardBulletStopsAtWallAndContinuesThroughGlass(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos wall = helper.absolutePos(new BlockPos(4, 4, 4));
+        Vec3 start = Vec3.atCenterOf(wall).add(0, 0, -2);
+        BulletConfig config = LegacySednaRuntimeBulletConfigs.P9_SP;
+        var plan = BulletLaunchUtil.directedMk4LaunchPlan(config, start, new Vec3(0, 0, 1), 1, 0,
+                RandomSource.create(1));
+        var bullet = BulletProjectileEntity.fromLaunchPlan(level, plan, null);
+        level.setBlockAndUpdate(wall, Blocks.STONE.defaultBlockState());
+        var solid = tick(bullet, config, start);
+        if (!solid.discardProjectile()) {
+            throw new AssertionError("A standard head-on wall hit must discard the bullet");
+        }
+        assertNear(solid.nextPosition().z, wall.getZ() + config.velocity(),
+                "throwable movement continues after the terminal teleport at the wall face");
+        bullet = BulletProjectileEntity.fromLaunchPlan(level, plan, null);
+        level.setBlockAndUpdate(wall, Blocks.GLASS.defaultBlockState());
+        var glass = tick(bullet, config, start);
+        if (glass.discardProjectile() || !level.getBlockState(wall).isAir()) {
+            throw new AssertionError("Standard bullets break glass and survive");
+        }
+        assertNear(glass.nextPosition().z, wall.getZ() + config.velocity(), "glass hit resumes from impact");
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "energy_workspace", batch = "bulletRuntime")
+    public static void explosiveImpactRunsBeforeGrazingRicochet(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos wall = helper.absolutePos(new BlockPos(4, 4, 4));
+        level.setBlockAndUpdate(wall, Blocks.STONE.defaultBlockState());
+        BulletConfig config = LegacySednaRuntimeBulletConfigs.R762_HE;
+        if (!config.hasBehavior(BulletBehaviorTag.STANDARD_RICOCHET)) {
+            throw new AssertionError("Source HE ammo retains the standard ricochet callback");
+        }
+        var result = BulletRicochetUtil.applyBlockHit(config, level, Vec3.atCenterOf(wall),
+                new Vec3(-0.01, 0, 1), Direction.EAST, RandomSource.create(1), null, wall);
+        if (result.ricocheted() || !result.blockImpact().discardProjectile() || !result.blockImpact().explosion()) {
+            throw new AssertionError("HE onImpact must explode and terminate before the ricochet callback");
+        }
+        helper.succeed();
+    }
+
+    private static BulletProjectileTickUtil.TickResult tick(BulletProjectileEntity bullet, BulletConfig config,
+            Vec3 previousPosition) {
+        return BulletProjectileTickUtil.applyEntityTick(config, bullet, null, null, 1, 1, false,
+                previousPosition, RandomSource.create(1), 10, false, 0, 0);
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "bulletRuntime")
+    public static void mk4ClientTracerFollowsInterpolatedDisplacement(GameTestHelper helper) throws Exception {
+        // Exercise the actual common-side client interpolation method without requiring a graphical client.
+        // Its particle presenters already reject a ServerLevel; no collision/impact path is invoked here.
+        var clientTick = BulletProjectileEntity.class.getDeclaredMethod("tickClientServerInterpolationOnly",
+                BulletConfig.class, Vec3.class);
+        clientTick.setAccessible(true);
+        for (BulletConfig config : new BulletConfig[] {LegacySednaRuntimeBulletConfigs.P9_SP,
+                LegacySednaRuntimeBulletConfigs.CT_HOOK, LegacySednaRuntimeBulletConfigs.ENERGY_LAS}) {
+            var bullet = new BulletProjectileEntity(helper.getLevel());
+            bullet.setConfig(config);
+            Vec3 start = Vec3.atCenterOf(helper.absolutePos(BlockPos.ZERO));
+            bullet.setPos(start);
+            bullet.lerpTo(start.x + 2, start.y + 2, start.z + 2, 0, 0, 2, false);
+            clientTick.invoke(bullet, config, start);
+            if (config == LegacySednaRuntimeBulletConfigs.P9_SP) {
+                if (Math.abs(bullet.getYRot() - 45) > 0.001) {
+                    throw new AssertionError("MK4 tracer yaw follows displacement: " + bullet.getYRot());
+                }
+                if (Math.abs(bullet.getXRot() - 35.2643897) > 0.001) {
+                    throw new AssertionError("MK4 tracer pitch follows displacement: " + bullet.getXRot());
+                }
+            } else {
+                assertNear(bullet.getYRot(), 0, "hook/beam keeps network orientation");
+                assertNear(bullet.getXRot(), 0, "hook/beam keeps network pitch");
+            }
+            assertNear(bullet.legacyInterpolatedClientVisualSpeed(1), Math.sqrt(3), "tracer uses approached distance");
+            Vec3 previous = bullet.position();
+            clientTick.invoke(bullet, config, previous);
+            previous = bullet.position();
+            clientTick.invoke(bullet, config, previous);
+            assertNear(bullet.position().distanceTo(previous), 0, "no client ballistics between corrections");
+        }
+        helper.succeed();
+    }
+
+    private static void assertNear(double actual, double expected, String message) {
+        if (Math.abs(actual - expected) > 1.0E-6) {
+            throw new AssertionError(message + ": expected " + expected + ", got " + actual);
+        }
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "bulletRuntime")
+    public static void akimboTooltipReportsBothMagazinesWithAmmoNames(GameTestHelper helper) {
+        var stack = new net.minecraft.world.item.ItemStack(com.hbm.ntm.registry.ModItems.GUN_UZI_AKIMBO.get());
+        stack.getOrCreateTag().putInt("magcount0", 7);
+        stack.getOrCreateTag().putInt("magcount1", 19);
+        stack.getOrCreateTag().putString("magtype0", "p9_sp");
+        stack.getOrCreateTag().putString("magtype1", "p9_fmj");
+        var tooltip = new java.util.ArrayList<net.minecraft.network.chat.Component>();
+        // Also checks dedicated-server class loading: the tooltip player bridge must never load client classes here.
+        stack.getItem().appendHoverText(stack, helper.getLevel(), tooltip,
+                net.minecraft.world.item.TooltipFlag.Default.NORMAL);
+        var ammo = tooltip.stream().filter(line -> line.getContents()
+                instanceof net.minecraft.network.chat.contents.TranslatableContents translated
+                && translated.getKey().equals("gui.weapon.ammo")).toList();
+        if (ammo.size() != 2 || !ammo.get(0).getString().contains("7 / 30")
+                || !ammo.get(1).getString().contains("19 / 30")) {
+            throw new AssertionError("Akimbo tooltip must report each receiver's magazine: " + tooltip);
+        }
+        String sp = com.hbm.ntm.registry.ModItems.AMMO_STANDARD_P9_SP.get().getDefaultInstance()
+                .getHoverName().getString();
+        String fmj = com.hbm.ntm.registry.ModItems.AMMO_STANDARD_P9_FMJ.get().getDefaultInstance()
+                .getHoverName().getString();
+        if (!ammo.get(0).getString().contains(sp) || !ammo.get(1).getString().contains(fmj)) {
+            throw new AssertionError("Tooltip ammo names must follow the two stored types: " + ammo);
+        }
+        if (tooltip.stream().anyMatch(line -> line.getString().contains("default_ammo"))) {
+            throw new AssertionError("Internal default-ammo metadata is not a source tooltip line");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "bulletRuntime")
+    public static void carriedGunsDoNotTriggerAnimationsEveryTick(GameTestHelper helper) {
+        var player = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(helper.getLevel());
+        var stack = new net.minecraft.world.item.ItemStack(com.hbm.ntm.registry.ModItems.GUN_UZI_AKIMBO.get());
+        var gun = (com.hbm.ntm.item.SednaGunItem) stack.getItem();
+        for (int index = 0; index < 2; index++) {
+            stack.getOrCreateTag().putLong("animseq_" + index, 71);
+            stack.getOrCreateTag().putInt("animtimer_" + index, 37);
+        }
+        gun.inventoryTick(stack, helper.getLevel(), player, 10, false);
+        var settled = stack.getTag().copy();
+        for (int tick = 0; tick < 40; tick++) {
+            gun.inventoryTick(stack, helper.getLevel(), player, 10, false);
+            if (!settled.equals(stack.getTag())) {
+                throw new AssertionError("Unselected gun changes NBT on every tick: " + stack.getTag());
+            }
+        }
+        for (int index = 0; index < 2; index++) {
+            if (stack.getTag().getLong("animseq_" + index) != 71
+                    || stack.getTag().getInt("animtimer_" + index) != 37) {
+                throw new AssertionError("Unselected CYCLE is a state reset, never playAnimation");
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "bulletRuntime")
+    public static void allGunLaunchOriginsFollowMainArmAndSourceAxes(GameTestHelper helper) throws Exception {
+        var player = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(helper.getLevel());
+        var parts = gunMethod("partsForReceiver");
+        var launch = gunMethod("launchPlan");
+        var previousArm = player.getMainArm();
+        int guns = 0;
+        int cases = 0;
+        try {
+            player.setPos(113, 157, -91);
+            for (var config : com.hbm.ntm.bullet.LegacySednaGunConfigs.all()) {
+                var item = net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(
+                        new net.minecraft.resources.ResourceLocation(HbmNtm.MOD_ID, config.legacyName()));
+                if (!(item instanceof com.hbm.ntm.item.SednaGunItem gun)) {
+                    throw new AssertionError("Missing registered gun: " + config.legacyName());
+                }
+                guns++;
+                var stack = new net.minecraft.world.item.ItemStack(gun);
+                for (var mode : config.configs()) for (var receiver : mode.receivers()) {
+                    var gunParts = ((java.util.Optional<?>) parts.invoke(gun, stack,
+                            mode.configIndex(), receiver.receiverIndex())).orElseThrow();
+                    for (var arm : net.minecraft.world.entity.HumanoidArm.values()) {
+                        player.setMainArm(arm);
+                        for (boolean aim : new boolean[] {false, true}) {
+                            stack.getOrCreateTag().putBoolean("aiming", aim);
+                            var offset = aim ? receiver.projectileOffsetScoped() : receiver.projectileOffset();
+                            for (float yaw : new float[] {-179, -90, 0, 73, 180}) {
+                                for (float pitch : new float[] {-89, -45, 0, 31, 89}) {
+                                    player.setYRot(yaw);
+                                    player.setXRot(pitch);
+                                    var plan = (BulletLaunchUtil.LaunchPlan) launch.invoke(gun, player, stack,
+                                            LegacySednaRuntimeBulletConfigs.P9_SP, gunParts);
+                                    double side = arm == net.minecraft.world.entity.HumanoidArm.LEFT
+                                            ? -offset.side() : offset.side();
+                                    // Independent source Vec3.rotateAroundX then rotateAroundY formula.
+                                    float px = -pitch * net.minecraft.util.Mth.DEG_TO_RAD;
+                                    float py = -yaw * net.minecraft.util.Mth.DEG_TO_RAD;
+                                    double localY = offset.up() * net.minecraft.util.Mth.cos(px)
+                                            + offset.forward() * net.minecraft.util.Mth.sin(px);
+                                    double localZ = offset.forward() * net.minecraft.util.Mth.cos(px)
+                                            - offset.up() * net.minecraft.util.Mth.sin(px);
+                                    Vec3 expected = player.getEyePosition().add(
+                                            side * net.minecraft.util.Mth.cos(py) + localZ * net.minecraft.util.Mth.sin(py), localY,
+                                            localZ * net.minecraft.util.Mth.cos(py) - side * net.minecraft.util.Mth.sin(py));
+                                    if (!plan.valid() || plan.position().distanceTo(expected) > 1.0E-5) {
+                                        throw new AssertionError(config.legacyName() + " " + arm + " aim=" + aim
+                                                + " at " + yaw + "/" + pitch + ": " + plan.position() + " != " + expected);
+                                    }
+                                    cases++;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if (guns != 68 || cases < 6800) {
+                throw new AssertionError("Incomplete gun origin coverage: " + guns + " guns / " + cases + " cases");
+            }
+        } finally {
+            player.setMainArm(previousArm);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "bulletRuntime")
+    public static void singleReloadKeepsOriginalEmptyStateThroughEveryCycle(GameTestHelper helper) throws Exception {
+        var player = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(helper.getLevel());
+        var inventory = player.getInventory();
+        inventory.clearContent();
+        var stack = new net.minecraft.world.item.ItemStack(com.hbm.ntm.registry.ModItems.GUN_HENRY.get());
+        var gun = (com.hbm.ntm.item.SednaGunItem) stack.getItem();
+        inventory.setItem(0, stack);
+        inventory.selected = 0;
+        inventory.setItem(1, new net.minecraft.world.item.ItemStack(
+                com.hbm.ntm.registry.ModItems.AMMO_STANDARD_M44_FMJ.get(), 64));
+        var tag = stack.getOrCreateTag();
+        tag.putBoolean("eqipped", true);
+        tag.putString("magtype0", "m44_fmj");
+        // Use the real enum serialization instead of relying on its storage representation.
+        gunMethod("setGunState").invoke(gun, stack, 0, com.hbm.ntm.bullet.SednaGunConfig.GunState.IDLE);
+        var parts = ((java.util.Optional<?>) gunMethod("partsForMode").invoke(gun, stack, 0)).orElseThrow();
+        com.hbm.ntm.network.HbmServerKeybinds.handle(player, com.hbm.ntm.network.HbmKeybind.RELOAD, true);
+        com.hbm.ntm.network.HbmServerKeybinds.handle(player, com.hbm.ntm.network.HbmKeybind.RELOAD, false);
+        for (int tick = 0; tick < 240; tick++) {
+            gunMethod("tickLegacyGunRuntime").invoke(gun, player, stack, parts);
+            if (tag.getInt("magprev0") != 0) {
+                throw new AssertionError("Single reload overwrote original empty-mag state at tick " + tick);
+            }
+        }
+        if (tag.getInt("magcount0") != 14 || tag.getInt("magafter0") != 14
+                || inventory.getItem(1).getCount() != 50
+                || gunMethod("gunState").invoke(gun, stack, 0) != com.hbm.ntm.bullet.SednaGunConfig.GunState.IDLE) {
+            throw new AssertionError("Henry must finish its single reload cycles at 14 and return IDLE: " + tag);
+        }
+        inventory.clearContent();
+        com.hbm.ntm.network.HbmServerKeybinds.clear(player);
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "bulletRuntime")
+    public static void ordinaryGunMagazinesReloadThroughTheirRuntime(GameTestHelper helper) throws Exception {
+        var player = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(helper.getLevel());
+        var inventory = player.getInventory();
+        int checked = 0;
+        try {
+            for (var config : com.hbm.ntm.bullet.LegacySednaGunConfigs.all()) {
+                var item = net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(
+                        new net.minecraft.resources.ResourceLocation(HbmNtm.MOD_ID, config.legacyName()));
+                var gun = (com.hbm.ntm.item.SednaGunItem) item;
+                for (var mode : config.configs()) {
+                    if (!mode.pressReloadHandlerName().equals("Lego.LAMBDA_STANDARD_RELOAD")) continue;
+                    var receiver = mode.receivers().get(0);
+                    var magazine = receiver.magazine().orElseThrow();
+                    if (magazine.kind() != com.hbm.ntm.bullet.SednaMagazineConfig.Kind.SINGLE_RELOAD
+                            && magazine.kind() != com.hbm.ntm.bullet.SednaMagazineConfig.Kind.FULL_RELOAD) continue;
+                    var bullet = magazine.acceptedBulletConfigNames().stream()
+                            .map(LegacySednaRuntimeBulletConfigs::byName).flatMap(java.util.Optional::stream)
+                            .filter(candidate -> candidate.ammo().itemId().getPath().startsWith("ammo_standard_"))
+                            .findFirst().orElse(null);
+                    if (bullet == null) continue;
+                    var ammoItem = net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(bullet.ammo().itemId());
+                    if (ammoItem == null || ammoItem == net.minecraft.world.item.Items.AIR) {
+                        throw new AssertionError("Missing ammo " + bullet.ammo().itemId());
+                    }
+                    inventory.clearContent();
+                    var stack = new net.minecraft.world.item.ItemStack(gun);
+                    inventory.setItem(0, stack);
+                    inventory.selected = 0;
+                    // A dedicated ammo slot is enough for all ordinary magazines in this test.
+                    inventory.setItem(1, new net.minecraft.world.item.ItemStack(ammoItem, 64));
+                    var tag = stack.getOrCreateTag();
+                    tag.putBoolean("eqipped", true);
+                    tag.putString(magazine.nbtTypeKey(), bullet.legacyName());
+                    gunMethod("setGunState").invoke(gun, stack, mode.configIndex(),
+                            com.hbm.ntm.bullet.SednaGunConfig.GunState.IDLE);
+                    var parts = ((java.util.Optional<?>) gunMethod("partsForMode").invoke(gun, stack,
+                            mode.configIndex())).orElseThrow();
+                    gunMethod("beginReloadOrInspect").invoke(gun, player, stack, parts);
+                    int sourceItems = (int) Math.ceil((double) magazine.capacity() / bullet.ammoCount());
+                    int expected = Math.min(magazine.capacity(), 64 * bullet.ammoCount());
+                    for (int tick = 0; tick < 3000; tick++) {
+                        gunMethod("tickLegacyGunRuntime").invoke(gun, player, stack, parts);
+                        if (gunMethod("gunState").invoke(gun, stack, mode.configIndex())
+                                == com.hbm.ntm.bullet.SednaGunConfig.GunState.IDLE) break;
+                    }
+                    if (tag.getInt(magazine.nbtCountKey()) != expected
+                            || tag.getInt(magazine.nbtBeforeReloadKey()) != 0
+                            || inventory.getItem(1).getCount() != Math.max(0, 64 - sourceItems)) {
+                        throw new AssertionError(config.legacyName() + " config " + mode.configIndex()
+                                + " reload failed: " + tag + "; inventory=" + inventory.getItem(1));
+                    }
+                    checked++;
+                }
+            }
+            if (checked < 40) throw new AssertionError("Insufficient ordinary reload coverage: " + checked);
+        } finally {
+            inventory.clearContent();
+            com.hbm.ntm.network.HbmServerKeybinds.clear(player);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "bulletRuntime")
+    public static void akimboTriggersConsumeOnlyTheirOwnMagazine(GameTestHelper helper) throws Exception {
+        var player = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(helper.getLevel());
+        var inventory = player.getInventory();
+        inventory.clearContent();
+        var stack = new net.minecraft.world.item.ItemStack(com.hbm.ntm.registry.ModItems.GUN_UZI_AKIMBO.get());
+        var gun = (com.hbm.ntm.item.SednaGunItem) stack.getItem();
+        inventory.setItem(0, stack);
+        inventory.selected = 0;
+        player.setPos(helper.absoluteVec(new Vec3(1, 2, 1)));
+        player.setXRot(-45);
+        var tag = stack.getOrCreateTag();
+        tag.putBoolean("eqipped", true);
+        for (int index = 0; index < 2; index++) {
+            tag.putString("magtype" + index, "p9_sp");
+            tag.putInt("magcount" + index, 30);
+            gunMethod("setGunState").invoke(gun, stack, index, com.hbm.ntm.bullet.SednaGunConfig.GunState.IDLE);
+        }
+        com.hbm.ntm.network.HbmServerKeybinds.handle(player, com.hbm.ntm.network.HbmKeybind.GUN_PRIMARY, true);
+        com.hbm.ntm.network.HbmServerKeybinds.handle(player, com.hbm.ntm.network.HbmKeybind.GUN_PRIMARY, false);
+        if (tag.getInt("magcount0") != 29 || tag.getInt("magcount1") != 30) {
+            throw new AssertionError("Primary akimbo trigger consumed wrong magazine: " + tag);
+        }
+        com.hbm.ntm.network.HbmServerKeybinds.handle(player, com.hbm.ntm.network.HbmKeybind.GUN_SECONDARY, true);
+        com.hbm.ntm.network.HbmServerKeybinds.handle(player, com.hbm.ntm.network.HbmKeybind.GUN_SECONDARY, false);
+        if (tag.getInt("magcount0") != 29 || tag.getInt("magcount1") != 29) {
+            throw new AssertionError("Secondary akimbo trigger consumed wrong magazine: " + tag);
+        }
+        inventory.clearContent();
+        com.hbm.ntm.network.HbmServerKeybinds.clear(player);
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "bulletRuntime")
+    public static void carriedGunsDoNotStopHeldGunLoop(GameTestHelper helper) throws Exception {
+        var player = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(helper.getLevel());
+        var field = com.hbm.ntm.item.SednaGunItem.class.getDeclaredField("LEGACY_CONTINUOUS_FIRE_SOUNDS");
+        field.setAccessible(true);
+        @SuppressWarnings("unchecked")
+        var sounds = (java.util.Map<Integer, com.hbm.ntm.sound.AudioWrapper>) field.get(null);
+        class ProbeAudio extends com.hbm.ntm.sound.AudioWrapper {
+            int queries;
+            int stops;
+            @Override public boolean isPlaying() { queries++; return stops == 0; }
+            @Override public void stopSound() { stops++; }
+        }
+        var probe = new ProbeAudio();
+        var previous = sounds.put(player.getId(), probe);
+        try {
+            int checked = 0;
+            for (var config : com.hbm.ntm.bullet.LegacySednaGunConfigs.all()) {
+                var item = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(
+                        new net.minecraft.resources.ResourceLocation(HbmNtm.MOD_ID, config.legacyName()));
+                if (!(item instanceof com.hbm.ntm.item.SednaGunItem gun)) {
+                    throw new AssertionError("Missing registered gun " + config.legacyName());
+                }
+                var stack = new net.minecraft.world.item.ItemStack(item);
+                gunMethod("tickLegacyContinuousFireSound").invoke(gun, stack, helper.getLevel(), player, false);
+                if (probe.queries != 0 || probe.stops != 0 || sounds.get(player.getId()) != probe) {
+                    throw new AssertionError("Carried gun interfered with held gun loop: " + config.legacyName());
+                }
+                checked++;
+            }
+            if (checked < 60) throw new AssertionError("Insufficient carried gun coverage: " + checked);
+            var stack = new net.minecraft.world.item.ItemStack(com.hbm.ntm.registry.ModItems.GUN_GREASEGUN.get());
+            gunMethod("tickLegacyContinuousFireSound").invoke(stack.getItem(), stack, helper.getLevel(), player, true);
+            if (probe.stops != 1 || sounds.containsKey(player.getId())) {
+                throw new AssertionError("Selected ordinary gun no longer stops previous loop");
+            }
+        } finally {
+            sounds.remove(player.getId());
+            if (previous != null) sounds.put(player.getId(), previous);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "bulletRuntime")
+    public static void durabilityHudUsesSourceModMultipliersPerConfig(GameTestHelper helper) {
+        var player = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(helper.getLevel());
+        Object[][] cases = {
+                {com.hbm.ntm.registry.ModItems.GUN_PEPPERBOX.get(), new int[0], 1.0F},
+                {com.hbm.ntm.registry.ModItems.GUN_PEPPERBOX.get(), new int[] {101}, 2.0F},
+                {com.hbm.ntm.registry.ModItems.GUN_GREASEGUN.get(), new int[] {206}, 3.0F},
+                {com.hbm.ntm.registry.ModItems.GUN_GREASEGUN.get(), new int[] {103, 206}, 6.0F},
+                {com.hbm.ntm.registry.ModItems.GUN_UZI.get(), new int[] {215}, 5.0F},
+                {com.hbm.ntm.registry.ModItems.GUN_UZI_AKIMBO.get(), new int[] {215}, 5.0F}
+        };
+        for (Object[] row : cases) {
+            var stack = new net.minecraft.world.item.ItemStack((net.minecraft.world.item.Item) row[0]);
+            var gun = (com.hbm.ntm.item.SednaGunItem) stack.getItem();
+            var tag = stack.getOrCreateTag();
+            for (var mode : gun.gunConfig().configs()) {
+                int index = mode.configIndex();
+                // Distinct source mods on each hand expose accidental reuse of the primary config.
+                int[] mods = index == 0 ? (int[]) row[1] : new int[] {107};
+                float multiplier = index == 0 ? (Float) row[2] : 2.0F;
+                tag.putIntArray("KEY_MOD_LIST_" + index, mods);
+                for (float fraction : new float[] {0.0F, 0.26F, 0.5F, 0.76F, 1.0F}) {
+                    tag.putFloat("wear_" + index, mode.durability() * multiplier * fraction);
+                    // Source casts after float wear / evaluated durability, not after the idealized fraction.
+                    int expected = (int) (50.0F * tag.getFloat("wear_" + index)
+                            / (mode.durability() * multiplier));
+                    if (gun.legacyHudDurabilityLoss(stack, mode) != expected) {
+                        throw new AssertionError("Wrong modified HUD durability for " + gun.gunConfig().legacyName()
+                                + " config " + index + " at " + fraction);
+                    }
+                    var component = gun.legacyHudComponents(stack, player).stream()
+                            .filter(value -> value.configIndex() == index
+                                    && value.componentName().contains("DURABILITY")).findFirst().orElseThrow();
+                    if (component.durabilityLoss() != expected) {
+                        throw new AssertionError("List HUD and scalar HUD disagree for config " + index);
+                    }
+                }
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "bulletRuntime")
+    public static void refurbishedGreasegunUsesItsSourceCasingTick(GameTestHelper helper) throws Exception {
+        var player = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(helper.getLevel());
+        var stack = new net.minecraft.world.item.ItemStack(com.hbm.ntm.registry.ModItems.GUN_GREASEGUN.get());
+        var gun = (com.hbm.ntm.item.SednaGunItem) stack.getItem();
+        var tag = stack.getOrCreateTag();
+        tag.putString("magtype0", "p9_sp");
+        tag.putInt("magcount0", 20);
+        for (boolean refurbished : new boolean[] {false, true}) {
+            tag.putIntArray("KEY_MOD_LIST_0", refurbished ? new int[] {206} : new int[0]);
+            var parts = ((java.util.Optional<?>) gunMethod("partsForMode").invoke(gun, stack, 0)).orElseThrow();
+            gunMethod("setGunState").invoke(gun, stack, 0, com.hbm.ntm.bullet.SednaGunConfig.GunState.COOLDOWN);
+            tag.putInt("lastanim_0", 3);
+            for (boolean aiming : new boolean[] {false, true}) {
+                tag.putBoolean("aiming", aiming);
+                for (int elapsed = 0; elapsed <= 3; elapsed++) {
+                    tag.putInt("animtimer_0", elapsed);
+                    player.getRandom().setSeed(710L);
+                    var expected = RandomSource.create(710L);
+                    // Actual casing creation draws two spin and three motion Gaussians.
+                    if (elapsed == (refurbished ? 1 : 2)) {
+                        for (int draw = 0; draw < 5; draw++) expected.nextGaussian();
+                    }
+                    gunMethod("playLegacyCycleOrchestra").invoke(gun, player, stack, parts);
+                    if (player.getRandom().nextLong() != expected.nextLong()) {
+                        throw new AssertionError("Wrong casing dispatch at " + elapsed + ", refurbished="
+                                + refurbished + ", aiming=" + aiming);
+                    }
+                }
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "bulletRuntime")
+    public static void engineChangesPreserveOnlyMatchingFuelOrEnergy(GameTestHelper helper) {
+        String[] engines = {"", "diesel", "aviation", "electric", "turbo"};
+        for (int before = 0; before < engines.length; before++) {
+            for (int after = 0; after < engines.length; after++) {
+                for (boolean canistersBefore : new boolean[] {false, true}) {
+                    for (boolean canistersAfter : new boolean[] {false, true}) {
+                        var stack = new net.minecraft.world.item.ItemStack(com.hbm.ntm.registry.ModItems.GUN_DRILL.get());
+                        installEngineMods(stack, engines[before], canistersBefore);
+                        // Empty selection returns before restore in the source. Keep a
+                        // source-backed drill bit installed so engine removal takes restore.
+                        stack.getOrCreateTag().putInt("magcount0", before == 3 ? 1_200_000 : 7000);
+                        stack.getOrCreateTag().putInt("magcount1", 73);
+                        // A stale NBT type must never define an engine's actual type.
+                        stack.getOrCreateTag().putString("magtype0", "DIESEL");
+                        installEngineMods(stack, engines[after], canistersAfter);
+                        int capacity = (after == 3 ? 1_000_000 : 4000) * (canistersAfter ? 3 : 1);
+                        int expected = before == after ? Math.min(before == 3 ? 1_200_000 : 7000, capacity) : 0;
+                        if (before == 0 && after == 0 && !canistersBefore && !canistersAfter) expected = 7000;
+                        if (stack.getOrCreateTag().getInt("magcount0") != expected
+                                || stack.getOrCreateTag().getInt("magcount1") != 73) {
+                            throw new AssertionError("Engine " + before + " -> " + after + ", canisters "
+                                    + canistersBefore + " -> " + canistersAfter + ": " + stack.getTag());
+                        }
+                    }
+                }
+            }
+        }
+        // A source changedMagState hook clamps negative amounts too.
+        var negative = new net.minecraft.world.item.ItemStack(com.hbm.ntm.registry.ModItems.GUN_DRILL.get());
+        negative.getOrCreateTag().putInt("magcount0", -4);
+        installEngineMods(negative, "", true);
+        if (negative.getTag().getInt("magcount0") != 0) throw new AssertionError("Negative engine amount survived");
+        helper.succeed();
+    }
+
+    private static void installEngineMods(net.minecraft.world.item.ItemStack gun, String engine, boolean canisters) {
+        var mods = new java.util.ArrayList<net.minecraft.world.item.ItemStack>();
+        mods.add(legacyItem("weapon_mod_special_drill_hss"));
+        if (!engine.isEmpty()) mods.add(legacyItem("weapon_mod_special_engine_" + engine));
+        if (canisters) mods.add(legacyItem("weapon_mod_special_canisters"));
+        com.hbm.ntm.bullet.SednaWeaponModInstallManager.install(gun, 0,
+                mods.toArray(net.minecraft.world.item.ItemStack[]::new));
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "bulletRuntime")
+    public static void magazineModsKeepSourceTypeAndConfigOwnership(GameTestHelper helper) {
+        var stack = new net.minecraft.world.item.ItemStack(com.hbm.ntm.registry.ModItems.GUN_UZI_AKIMBO.get());
+        var tag = stack.getOrCreateTag();
+        tag.putString("magtype0", "p9_sp");
+        tag.putString("magtype1", "p9_sp");
+        tag.putInt("magcount0", 40);
+        tag.putInt("magcount1", 17);
+        var silencer = legacyItem("weapon_mod_special_silencer");
+        var stackMag = legacyItem("weapon_mod_special_stack_mag");
+        // No source changedMagState hook: cosmetic installs must leave amount alone.
+        com.hbm.ntm.bullet.SednaWeaponModInstallManager.install(stack, 0, silencer);
+        assertMagazineCounts(stack, 40, 17);
+        com.hbm.ntm.bullet.SednaWeaponModInstallManager.install(stack, 0, silencer, stackMag);
+        assertMagazineCounts(stack, 40, 17); // 30 * 3 / 2 = 45.
+        com.hbm.ntm.bullet.SednaWeaponModInstallManager.install(stack, 0, silencer);
+        assertMagazineCounts(stack, 30, 17); // Removing StackMag triggers restore.
+        com.hbm.ntm.bullet.SednaWeaponModInstallManager.install(stack, 1, legacyItem("weapon_mod_caliber_p45"));
+        assertMagazineCounts(stack, 30, 0); // 9mm cannot become .45 rounds.
+        tag.putString("magtype1", "p45_fmj");
+        tag.putInt("magcount1", 23);
+        com.hbm.ntm.bullet.SednaWeaponModInstallManager.install(stack, 1,
+                legacyItem("weapon_mod_caliber_p45"), silencer, stackMag);
+        assertMagazineCounts(stack, 30, 23);
+        tag.putInt("magcount1", 35);
+        com.hbm.ntm.bullet.SednaWeaponModInstallManager.install(stack, 1,
+                legacyItem("weapon_mod_caliber_p45"), silencer);
+        assertMagazineCounts(stack, 30, 24);
+        // Source early return when nothing remains installed, and direct
+        // uninstall, do not invent a restore operation.
+        com.hbm.ntm.bullet.SednaWeaponModInstallManager.install(stack, 1);
+        assertMagazineCounts(stack, 30, 24);
+        com.hbm.ntm.bullet.SednaWeaponModInstallManager.uninstall(stack, 0);
+        assertMagazineCounts(stack, 30, 24);
+        helper.succeed();
+    }
+
+    private static void assertMagazineCounts(net.minecraft.world.item.ItemStack stack, int primary, int secondary) {
+        if (stack.getOrCreateTag().getInt("magcount0") != primary || stack.getTag().getInt("magcount1") != secondary) {
+            throw new AssertionError("Expected independent magazines " + primary + "/" + secondary + ": " + stack.getTag());
+        }
+    }
+
+    private static net.minecraft.world.item.ItemStack legacyItem(String name) {
+        var item = com.hbm.ntm.registry.ModItems.legacyItem(name);
+        if (item == null) throw new AssertionError("Missing source item " + name);
+        return new net.minecraft.world.item.ItemStack(item.get());
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "energy_workspace", batch = "bulletRuntime")
+    public static void bayonetInspectUsesAnimationTickAndOverridesBaseSounds(GameTestHelper helper) throws Exception {
+        var player = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(helper.getLevel());
+        var previous = player.position();
+        var origin = Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(4, 4, 4)));
+        var target = net.minecraft.world.entity.EntityType.ZOMBIE.create(helper.getLevel());
+        if (target == null) throw new AssertionError("Missing zombie");
+        target.setNoAi(true);
+        target.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(40);
+        target.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR).setBaseValue(0);
+        target.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.KNOCKBACK_RESISTANCE).setBaseValue(1);
+        target.moveTo(origin.x, origin.y, origin.z + 2, 0, 0);
+        helper.getLevel().addFreshEntity(target);
+        var sounds = new java.util.ArrayList<String>();
+        java.util.function.Consumer<net.minecraftforge.event.PlayLevelSoundEvent> listener = event ->
+                sounds.add(event.getSound().value().getLocation().toString());
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(listener);
+        try {
+            player.moveTo(origin.x, origin.y, origin.z, 0, 0);
+            for (String name : new String[] {"gun_carbine", "gun_mas36"}) {
+                var stack = legacyItem(name);
+                var gun = (com.hbm.ntm.item.SednaGunItem) stack.getItem();
+                var tag = stack.getOrCreateTag();
+                var plainParts = ((java.util.Optional<?>) gunMethod("partsForMode").invoke(gun, stack, 0)).orElseThrow();
+                tag.putInt("lastanim_0", 10);
+                sounds.clear();
+                for (int elapsed = 0; elapsed <= 31; elapsed++) {
+                    tag.putInt("animtimer_0", elapsed);
+                    gunMethod("playLegacyInspectOrchestra").invoke(gun, player.level(), player, stack, plainParts);
+                }
+                var plainSounds = new java.util.HashSet<>(sounds);
+                if (plainSounds.isEmpty()) throw new AssertionError("Ordinary inspect must play source sounds");
+                com.hbm.ntm.bullet.SednaWeaponModInstallManager.install(stack, 0, legacyItem("weapon_mod_special_bayonet"));
+                var parts = ((java.util.Optional<?>) gunMethod("partsForMode").invoke(gun, stack, 0)).orElseThrow();
+                for (boolean reloadInspect : new boolean[] {false, true}) {
+                    player.setYRot(0);
+                    player.setXRot(0);
+                    player.getInventory().clearContent();
+                    player.getInventory().setItem(0, stack);
+                    player.getInventory().selected = 0;
+                    tag.putBoolean("eqipped", true);
+                    tag.putInt("magcount0", 64); // Full: R enters INSPECT rather than reload.
+                    tag.putInt("lastanim_0", 3);
+                    tag.putBoolean("aiming", true);
+                    gunMethod("setGunState").invoke(gun, stack, 0, com.hbm.ntm.bullet.SednaGunConfig.GunState.IDLE);
+                    if (reloadInspect) {
+                        gunMethod("beginReloadOrInspect").invoke(gun, player, stack, parts);
+                    } else {
+                        tag.putBoolean("mouse2_0", false);
+                        gunMethod("handleSecondaryKey").invoke(gun, player, stack, parts, 0, true);
+                    }
+                    if (tag.getBoolean("aiming") || tag.getInt("lastanim_0") != 10) {
+                        throw new AssertionError("Bayonet must start INSPECT and clear aim: " + tag);
+                    }
+                    // Decouple countdown from animation to prove orchestra timing,
+                    // not the old pending/countdown condition, owns the hit.
+                    tag.putInt("timer_0", 100);
+                    target.setHealth(40);
+                    target.invulnerableTime = 0;
+                    target.setDeltaMovement(0.1, 0.2, 0.3);
+                    sounds.clear();
+                    for (int elapsed = 0; elapsed <= 31; elapsed++) {
+                        if (elapsed == 15) {
+                            var hit = com.hbm.ntm.util.RayTraceUtil.getMouseOver(player, 3.0D);
+                            if (!(hit instanceof net.minecraft.world.phys.EntityHitResult entityHit)
+                                    || entityHit.getEntity() != target) {
+                                throw new AssertionError("Bayonet fixture misses target: " + hit.getType()
+                                        + " at " + hit.getLocation() + ", eyes="
+                                        + player.getEyePosition() + ", view=" + player.getViewVector(1)
+                                        + ", target=" + target.getBoundingBox() + ", alive=" + target.isAlive()
+                                        + ", pickable=" + target.isPickable());
+                            }
+                        }
+                        gunMethod("tickLegacyGunRuntime").invoke(gun, player, stack, parts);
+                        assertNear(target.getHealth(), elapsed < 15 ? 40 : 25,
+                                name + " source bayonet damage at animation tick " + elapsed);
+                        if (elapsed == 15) {
+                            assertNear(target.getDeltaMovement().x, 0.2, "bayonet horizontal X momentum");
+                            assertNear(target.getDeltaMovement().z, 0.6, "bayonet horizontal Z momentum");
+                            assertNear(target.getDeltaMovement().y, 0.2, "bayonet vertical momentum");
+                        }
+                    }
+                    if (sounds.isEmpty() || sounds.stream().anyMatch(plainSounds::contains)) {
+                        throw new AssertionError("Bayonet delegated ordinary inspection audio: " + sounds);
+                    }
+                }
+            }
+            // Hangman's source orchestra, separately from SMACK_A_FUCKER,
+            // owns its 10-damage gunstock hit one tick after a bayonet.
+            var hangman = legacyItem("gun_hangman");
+            var gun = (com.hbm.ntm.item.SednaGunItem) hangman.getItem();
+            var parts = ((java.util.Optional<?>) gunMethod("partsForMode").invoke(gun, hangman, 0)).orElseThrow();
+            target.setHealth(40);
+            target.invulnerableTime = 0;
+            player.setYRot(0);
+            player.setXRot(0);
+            player.getInventory().setItem(0, hangman);
+            sounds.clear();
+            hangman.getOrCreateTag().putInt("lastanim_0", 10);
+            for (int elapsed = 0; elapsed <= 40; elapsed++) {
+                hangman.getOrCreateTag().putInt("animtimer_0", elapsed);
+                gunMethod("playLegacyInspectOrchestra").invoke(gun, player.level(), player, hangman, parts);
+                assertNear(target.getHealth(), elapsed < 16 ? 40 : 30, "Hangman source gunstock hit tick " + elapsed);
+            }
+            if (!sounds.stream().filter(sound -> sound.startsWith(HbmNtm.MOD_ID + ":"))
+                    .toList().equals(java.util.List.of(HbmNtm.MOD_ID + ":weapon.fire.smack"))) {
+                throw new AssertionError("Hangman must use its source smack sound: " + sounds);
+            }
+        } finally {
+            net.minecraftforge.common.MinecraftForge.EVENT_BUS.unregister(listener);
+            target.discard();
+            player.getInventory().clearContent();
+            player.moveTo(previous.x, previous.y, previous.z);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "bulletRuntime")
+    public static void bayonetSecondaryUsesSourceLastAnimationGuard(GameTestHelper helper) throws Exception {
+        var player = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(helper.getLevel());
+        for (String name : new String[] {"gun_carbine", "gun_mas36", "gun_hangman"}) {
+            var stack = legacyItem(name);
+            if (!name.equals("gun_hangman")) {
+                com.hbm.ntm.bullet.SednaWeaponModInstallManager.install(stack, 0, legacyItem("weapon_mod_special_bayonet"));
+            }
+            var gun = (com.hbm.ntm.item.SednaGunItem) stack.getItem();
+            var parts = ((java.util.Optional<?>) gunMethod("partsForMode").invoke(gun, stack, 0)).orElseThrow();
+            for (var state : com.hbm.ntm.bullet.SednaGunConfig.GunState.values()) {
+                for (int lastAnimation : new int[] {0, 3, 5, 10}) {
+                    var tag = stack.getOrCreateTag();
+                    gunMethod("setGunState").invoke(gun, stack, 0, state);
+                    tag.putInt("lastanim_0", lastAnimation);
+                    tag.putInt("animtimer_0", 77);
+                    tag.putBoolean("mouse2_0", false);
+                    gunMethod("handleSecondaryKey").invoke(gun, player, stack, parts, 0, true);
+                    boolean expected = state == com.hbm.ntm.bullet.SednaGunConfig.GunState.IDLE || lastAnimation == 3;
+                    if ((tag.getInt("animtimer_0") == 0) != expected) {
+                        throw new AssertionError(name + " incorrect secondary guard for " + state + "/" + lastAnimation);
+                    }
+                }
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "bulletRuntime")
+    public static void orchestraSoundsMatchSourcePhaseTickVolumeAndPitch(GameTestHelper helper) throws Exception {
+        record Sound(int tick, String name, float volume, float pitch) {}
+        record Sample(String owner, int animation, String method, java.util.List<Sound> expected) {}
+        var reloadSounds = java.util.List.of(new Sound(15, "GUN_LATCH_OPEN", 1, 1),
+                new Sound(35, "GUN_IMPACT", .5F, 1), new Sound(60, "GUN_REVOLVER_CLOSE", 1, .75F),
+                new Sound(70, "GUN_CANISTER_INSERT", 1, 1), new Sound(85, "GUN_VALVE", 1, 1));
+        var samples = java.util.List.of(
+                new Sample("gun_carbine", 10, "playLegacyInspectOrchestra", java.util.List.of(
+                        new Sound(6, "GUN_REVOLVER_CLOSE", 1, 1), new Sound(30, "GUN_REVOLVER_CLOSE", 1, .9F))),
+                new Sample("gun_amat", 9, "playLegacyEquipOrchestra", java.util.List.of(
+                        new Sound(10, "GUN_REVOLVER_COCK", .5F, 1.25F), new Sound(15, "GUN_REVOLVER_CLOSE", .5F, 1.25F))),
+                new Sample("gun_mk108", 9, "playLegacyEquipOrchestra", java.util.List.of()),
+                new Sample("gun_bolter", 10, "playLegacyInspectOrchestra", java.util.List.of()),
+                new Sample("gun_m2", 10, "playLegacyInspectOrchestra", java.util.List.of()),
+                new Sample("gun_missile_launcher", 10, "playLegacyInspectOrchestra", java.util.List.of(
+                        new Sound(0, "GUN_BOLT_OPEN", 1, .9F), new Sound(27, "GUN_BOLT_CLOSE", 1, .9F))),
+                new Sample("gun_spas12", 6, "playLegacyCycleOrchestra", java.util.List.of(
+                        new Sound(8, "GUN_SHOTGUN_COCK", 1, 1))),
+                new Sample("gun_congolake", 1, "playLegacyReloadOrchestra", java.util.List.of(
+                        new Sound(0, "GUN_GRENADE_RELOAD", 1, 1))),
+                new Sample("gun_am180", 0, "playLegacyReloadOrchestra", java.util.List.of(
+                        new Sound(6, "GUN_MAG_REMOVE", 1, 1), new Sound(26, "GUN_IMPACT", .25F, 1),
+                        new Sound(48, "GUN_MAG_INSERT", 1, 1), new Sound(54, "GUN_PISTOL_COCK", 1, .9F))),
+                new Sample("gun_am180", 11, "playLegacyJammedOrchestra", java.util.List.of(
+                        new Sound(6, "GUN_PISTOL_COCK", 1, .8F), new Sound(20, "GUN_PISTOL_COCK", 1, 1))),
+                new Sample("gun_am180", 10, "playLegacyInspectOrchestra", java.util.List.of(
+                        new Sound(6, "GUN_MAG_REMOVE", 1, 1), new Sound(53, "GUN_MAG_INSERT", 1, 1))),
+                new Sample("gun_stg77", 0, "playLegacyReloadOrchestra", java.util.List.of(
+                        new Sound(0, "GUN_REVOLVER_CLOSE", 1, .9F), new Sound(16, "GUN_MAG_REMOVE", 1, 1),
+                        new Sound(32, "GUN_IMPACT", .25F, 1.25F), new Sound(38, "GUN_MAG_INSERT", 1, 1),
+                        new Sound(43, "GUN_REVOLVER_CLOSE", 1, 1))),
+                new Sample("gun_stg77", 10, "playLegacyInspectOrchestra", java.util.List.of(
+                        new Sound(0, "GUN_REVOLVER_CLOSE", 1, .9F), new Sound(11, "GUN_MAG_SMALL_REMOVE", 1, 1),
+                        new Sound(72, "GUN_MAG_SMALL_INSERT", 1, 1), new Sound(84, "GUN_REVOLVER_CLOSE", 1, 1))),
+                new Sample("gun_flamer", 0, "playLegacyReloadOrchestra", reloadSounds),
+                new Sample("gun_flamer_daybreaker", 0, "playLegacyReloadOrchestra", reloadSounds),
+                new Sample("gun_drill", 0, "playLegacyReloadOrchestra", reloadSounds));
+        var player = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(helper.getLevel());
+        var actual = new java.util.ArrayList<Sound>();
+        var currentTick = new java.util.concurrent.atomic.AtomicInteger();
+        java.util.function.Consumer<net.minecraftforge.event.PlayLevelSoundEvent> listener = event ->
+                actual.add(new Sound(currentTick.get(), event.getSound().value().getLocation().toString(),
+                        event.getNewVolume(), event.getNewPitch()));
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(listener);
+        try {
+            for (var sample : samples) {
+                var stack = legacyItem(sample.owner());
+                var gun = (com.hbm.ntm.item.SednaGunItem) stack.getItem();
+                var parts = ((java.util.Optional<?>) gunMethod("partsForMode").invoke(gun, stack, 0)).orElseThrow();
+                var tag = stack.getOrCreateTag();
+                tag.putInt("lastanim_0", sample.animation());
+                gunMethod("setGunState").invoke(gun, stack, 0, sample.animation() == 11
+                        ? com.hbm.ntm.bullet.SednaGunConfig.GunState.JAMMED
+                        : sample.animation() == 6 ? com.hbm.ntm.bullet.SednaGunConfig.GunState.COOLDOWN
+                        : com.hbm.ntm.bullet.SednaGunConfig.GunState.RELOADING);
+                actual.clear();
+                for (int elapsed = 0; elapsed <= 130; elapsed++) {
+                    currentTick.set(elapsed);
+                    tag.putInt("animtimer_0", elapsed);
+                    if (sample.method().equals("playLegacyCycleOrchestra")) {
+                        gunMethod(sample.method()).invoke(gun, player, stack, parts);
+                    } else {
+                        gunMethod(sample.method()).invoke(gun, player.level(), player, stack, parts);
+                    }
+                }
+                var expected = sample.expected().stream().map(sound -> new Sound(sound.tick(),
+                        com.hbm.ntm.sound.LegacySoundIds.resolveEvent(sound.name()).getLocation().toString(),
+                        sound.volume(), sound.pitch())).toList();
+                if (!actual.equals(expected)) {
+                    throw new AssertionError(sample.owner() + " " + sample.animation() + " source sounds "
+                            + expected + ", actual " + actual);
+                }
+            }
+        } finally {
+            net.minecraftforge.common.MinecraftForge.EVENT_BUS.unregister(listener);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "bulletRuntime")
+    public static void multiRoundBeltsReevaluateAmmoAfterEachShot(GameTestHelper helper) throws Exception {
+        var player = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(helper.getLevel());
+        var inventory = player.getInventory();
+        try {
+            for (int storage = 0; storage < 3; storage++) {
+                inventory.clearContent();
+                var stack = legacyItem("gun_minigun");
+                stack.getOrCreateTag().putIntArray("KEY_MOD_LIST_0", new int[] {208});
+                inventory.setItem(0, stack);
+                inventory.selected = 0;
+                var ammo = new net.minecraft.world.item.ItemStack[] {
+                        legacyItem("ammo_standard_r762_sp"), legacyItem("ammo_standard_r762_fmj"),
+                        legacyItem("ammo_standard_r762_ap")};
+                net.minecraft.world.item.ItemStack bag = net.minecraft.world.item.ItemStack.EMPTY;
+                if (storage == 0) {
+                    for (int i = 0; i < ammo.length; i++) inventory.setItem(i + 1, ammo[i]);
+                } else {
+                    bag = legacyItem(storage == 1 ? "ammo_bag" : "ammo_bag_infinite");
+                    com.hbm.ntm.util.HbmItemStackUtil.setStacksToNbt(bag, ammo, false);
+                    inventory.setItem(1, bag);
+                }
+                var gun = (com.hbm.ntm.item.SednaGunItem) stack.getItem();
+                var parts = ((java.util.Optional<?>) gunMethod("partsForMode").invoke(gun, stack, 0)).orElseThrow();
+                gunMethod("setGunState").invoke(gun, stack, 0, com.hbm.ntm.bullet.SednaGunConfig.GunState.IDLE);
+                var before = projectileIds(helper);
+                gunMethod("clickReceiver").invoke(gun, player, stack, parts);
+                var spawned = newProjectiles(helper, before);
+                try {
+                    var expected = storage == 2 ? java.util.List.of("r762_sp", "r762_sp", "r762_sp")
+                            : java.util.List.of("r762_sp", "r762_fmj", "r762_ap");
+                    var actual = spawned.stream().map(bullet -> bullet.config().legacyName()).toList();
+                    if (!actual.equals(expected)) {
+                        throw new AssertionError("Mixed belt storage " + storage + " expected " + expected + ", got " + actual);
+                    }
+                    float expectedWear = 0;
+                    for (var bullet : spawned) expectedWear += bullet.config().wear();
+                    assertNear(stack.getTag().getFloat("wear_0"), expectedWear, "Mixed belt wear uses actual ammo");
+                    if (storage == 0) {
+                        for (int i = 1; i <= 3; i++) if (!inventory.getItem(i).isEmpty()) throw new AssertionError("Belt round not consumed");
+                    } else {
+                        var slots = com.hbm.ntm.util.HbmItemStackUtil.readStacksFromNbt(bag, com.hbm.ntm.item.AmmoBagItem.SLOT_COUNT);
+                        for (int i = 0; i < 3; i++) {
+                            if ((storage == 2 && slots.get(i).getCount() != 1)
+                                    || (storage == 1 && !slots.get(i).isEmpty())) throw new AssertionError("Incorrect bag consumption");
+                        }
+                    }
+                    if (storage != 2 && !stack.getTag().getString("magtype").equals("r762_ap")) {
+                        throw new AssertionError("Belt type cache did not follow last source round: " + stack.getTag());
+                    }
+                } finally {
+                    spawned.forEach(net.minecraft.world.entity.Entity::discard);
+                }
+            }
+        } finally {
+            inventory.clearContent();
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "bulletRuntime")
+    public static void burstRechecksLastRoundAfterAmmoConservation(GameTestHelper helper) throws Exception {
+        var player = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(helper.getLevel());
+        var inventory = player.getInventory();
+        boolean observedConservation = false;
+        try {
+            inventory.clearContent();
+            for (boolean armor : new boolean[] {false, true}) {
+                if (armor) {
+                    player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, legacyItem("trenchmaster_helmet"));
+                    player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, legacyItem("trenchmaster_plate"));
+                    player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, legacyItem("trenchmaster_legs"));
+                    player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, legacyItem("trenchmaster_boots"));
+                    if (!com.hbm.ntm.item.TrenchmasterArmorItem.hasTrenchmasterFullSet(player)) throw new AssertionError("Armor fixture incomplete");
+                }
+                for (int seed = 0; seed < (armor ? 24 : 1); seed++) {
+                    var stack = legacyItem("gun_uzi");
+                    inventory.setItem(0, stack);
+                    inventory.selected = 0;
+                    var tag = stack.getOrCreateTag();
+                    tag.putString("magtype0", "p9_sp");
+                    tag.putInt("magcount0", 1);
+                    tag.putIntArray("KEY_MOD_LIST_0", new int[] {2}); // Source test multi: rounds * 3.
+                    var gun = (com.hbm.ntm.item.SednaGunItem) stack.getItem();
+                    var parts = ((java.util.Optional<?>) gunMethod("partsForMode").invoke(gun, stack, 0)).orElseThrow();
+                    gunMethod("setGunState").invoke(gun, stack, 0, com.hbm.ntm.bullet.SednaGunConfig.GunState.IDLE);
+                    player.getRandom().setSeed(seed);
+                    var before = projectileIds(helper);
+                    gunMethod("clickReceiver").invoke(gun, player, stack, parts);
+                    var spawned = newProjectiles(helper, before);
+                    try {
+                        if (spawned.size() < 1 || spawned.size() > 3 || (!armor && spawned.size() != 1)
+                                || tag.getInt("magcount0") < 0 || tag.getInt("magcount0") > 1) {
+                            throw new AssertionError("Burst consumed phantom rounds or ignored source conservation: " + tag);
+                        }
+                        assertNear(tag.getFloat("wear_0"), spawned.size() * LegacySednaRuntimeBulletConfigs.P9_SP.wear(),
+                                "Every conserved shot still wears the gun");
+                        if (armor && spawned.size() > 1) observedConservation = true;
+                    } finally {
+                        spawned.forEach(net.minecraft.world.entity.Entity::discard);
+                    }
+                }
+            }
+            if (!observedConservation) throw new AssertionError("Burst stayed capped at initial count despite source ammo conservation");
+        } finally {
+            inventory.clearContent();
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "bulletRuntime")
+    public static void zeroProjectileRoundStillConsumesAndWears(GameTestHelper helper) throws Exception {
+        var awards = new java.util.concurrent.atomic.AtomicInteger();
+        // Forge FakePlayer.awardStat is intentionally a no-op; observe the
+        // production award call instead of expecting its statistics file to change.
+        var player = new net.minecraftforge.common.util.FakePlayer(helper.getLevel(),
+                new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "[GunRoundCheck]")) {
+            @Override
+            @SuppressWarnings("rawtypes")
+            public void awardStat(net.minecraft.stats.Stat stat, int amount) {
+                if (stat == com.hbm.ntm.registry.LegacyHbmStatistics.bulletsFired()) awards.addAndGet(amount);
+            }
+        };
+        var stack = legacyItem("gun_uzi");
+        var gun = (com.hbm.ntm.item.SednaGunItem) stack.getItem();
+        var tag = stack.getOrCreateTag();
+        tag.putString("magtype0", "p9_sp");
+        tag.putInt("magcount0", 2);
+        var source = LegacySednaRuntimeBulletConfigs.P9_SP;
+        var empty = source.toBuilder().ballistics(source.velocity(), source.spread(), source.wear(), 0, 0).build();
+        var roundClass = Class.forName("com.hbm.ntm.item.SednaGunItem$LoadedRound");
+        var ctor = roundClass.getDeclaredConstructor(BulletConfig.class, int.class);
+        ctor.setAccessible(true);
+        var round = ctor.newInstance(empty, 2);
+        var parts = ((java.util.Optional<?>) gunMethod("partsForMode").invoke(gun, stack, 0)).orElseThrow();
+        var before = projectileIds(helper);
+        int shots = (int) gunMethod("fireLimited").invoke(gun, player.level(), player, stack, parts, round, 1, false);
+        if (shots != 1 || tag.getInt("magcount0") != 1 || !newProjectiles(helper, before).isEmpty()
+                || awards.get() != 1) {
+            throw new AssertionError("Source consumption/statistics must be outside the projectile loop: " + tag
+                    + ", shots=" + shots + ", statistics calls=" + awards.get()
+                    + ", projectile count=" + newProjectiles(helper, before).size());
+        }
+        assertNear(tag.getFloat("wear_0"), source.wear(), "Zero-projectile source round still wears gun");
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "energy_workspace", batch = "bulletRuntime")
+    public static void eachRoundSendsCycleBeforeProjectilesWithoutTickDuplicate(GameTestHelper helper) throws Exception {
+        var player = new net.minecraftforge.common.util.FakePlayer(helper.getLevel(),
+                new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "[GunPacketCheck]"));
+        var actual = new java.util.ArrayList<String>();
+        var before = projectileIds(helper);
+        var wire = new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND) {
+            @Override
+            public void send(net.minecraft.network.protocol.Packet<?> packet) {
+                if (packet instanceof net.minecraft.network.protocol.game.ClientboundCustomPayloadPacket payload) {
+                    var data = new net.minecraft.network.FriendlyByteBuf(payload.getData().copy());
+                    try {
+                        // Forge's SimpleChannel prefixes its registered message discriminator.
+                        data.readVarInt();
+                        var decoded = com.hbm.ntm.network.packet.LegacyItemAnimationPacket.decode(data);
+                        if (data.isReadable()) throw new AssertionError("Unexpected animation payload suffix");
+                        actual.add(decoded.animationType() + ":" + decoded.receiverIndex() + ":" + decoded.itemIndex()
+                                + ":" + newProjectiles(helper, before).size());
+                    } finally {
+                        data.release();
+                    }
+                }
+            }
+        };
+        player.connection = new net.minecraft.server.network.ServerGamePacketListenerImpl(helper.getLevel().getServer(), wire, player);
+        var inventory = player.getInventory();
+        var soundProjectileCounts = new java.util.ArrayList<Integer>();
+        var soundPitches = new java.util.ArrayList<Float>();
+        java.util.function.Consumer<net.minecraftforge.event.PlayLevelSoundEvent> soundListener = event -> {
+            soundProjectileCounts.add(newProjectiles(helper, before).size());
+            soundPitches.add(event.getNewPitch());
+        };
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(soundListener);
+        try {
+            var stack = legacyItem("gun_uzi_akimbo");
+            inventory.setItem(0, stack);
+            inventory.selected = 0;
+            var tag = stack.getOrCreateTag();
+            tag.putString("magtype1", "p9_sp");
+            tag.putInt("magcount1", 3);
+            tag.putIntArray("KEY_MOD_LIST_1", new int[] {2});
+            var gun = (com.hbm.ntm.item.SednaGunItem) stack.getItem();
+            var parts = ((java.util.Optional<?>) gunMethod("partsForMode").invoke(gun, stack, 1)).orElseThrow();
+            gunMethod("setGunState").invoke(gun, stack, 1, com.hbm.ntm.bullet.SednaGunConfig.GunState.IDLE);
+            gunMethod("clickReceiver").invoke(gun, player, stack, parts);
+            var expected = java.util.List.of("3:0:1:0", "3:0:1:1", "3:0:1:2");
+            if (!actual.equals(expected) || tag.getInt("magcount1") != 0 || tag.getLong("animseq_1") != 3) {
+                throw new AssertionError("Every round must send source rail before projectile spawn: " + actual + " " + tag);
+            }
+            if (!soundProjectileCounts.equals(java.util.List.of(1))) {
+                throw new AssertionError("Normal burst sound must play once after first round: " + soundProjectileCounts);
+            }
+            gunMethod("syncLegacyClientAnimation").invoke(gun, player, stack, 0);
+            if (!actual.equals(expected)) throw new AssertionError("Tick snapshot duplicated the last immediate round: " + actual);
+            gunMethod("playLegacyAnimation").invoke(gun, stack, 1, 5);
+            gunMethod("syncLegacyClientAnimation").invoke(gun, player, stack, 0);
+            if (actual.size() != 4 || !actual.get(3).equals("5:0:1:3")) {
+                throw new AssertionError("Non-fire animation after burst must still synchronize: " + actual);
+            }
+            for (int available : new int[] {2, 1}) {
+                newProjectiles(helper, before).forEach(net.minecraft.world.entity.Entity::discard);
+                actual.clear();
+                soundProjectileCounts.clear();
+                soundPitches.clear();
+                inventory.clearContent();
+                com.hbm.ntm.item.SednaGunItem.clearServerRuntimeState(player.getUUID());
+                stack = legacyItem("gun_spas12");
+                inventory.setItem(0, stack);
+                tag = stack.getOrCreateTag();
+                tag.putString("magtype0", "g12_slug");
+                tag.putInt("magcount0", available);
+                gun = (com.hbm.ntm.item.SednaGunItem) stack.getItem();
+                parts = ((java.util.Optional<?>) gunMethod("partsForMode").invoke(gun, stack, 0)).orElseThrow();
+                gunMethod("setGunState").invoke(gun, stack, 0, com.hbm.ntm.bullet.SednaGunConfig.GunState.IDLE);
+                gunMethod("clickSpasSecondary").invoke(gun, player, stack, parts);
+                expected = available == 2 ? java.util.List.of("3:0:0:0", "3:0:0:1") : java.util.List.of("3:0:0:0");
+                if (!actual.equals(expected) || tag.getInt("magcount0") != 0
+                        || !soundProjectileCounts.equals(java.util.List.of(available))) {
+                    throw new AssertionError("SPAS secondary must send per round and sound once after burst: "
+                            + actual + " sounds=" + soundProjectileCounts + " " + tag);
+                }
+                assertNear(soundPitches.get(0), available == 2 ? .9F : 1F, "Source SPAS pitch by actual rounds");
+                gunMethod("syncLegacyClientAnimation").invoke(gun, player, stack, 0);
+                if (!actual.equals(expected)) throw new AssertionError("SPAS tick duplicated last round: " + actual);
+            }
+        } finally {
+            net.minecraftforge.common.MinecraftForge.EVENT_BUS.unregister(soundListener);
+            newProjectiles(helper, before).forEach(net.minecraft.world.entity.Entity::discard);
+            inventory.clearContent();
+            com.hbm.ntm.item.SednaGunItem.clearServerRuntimeState(player.getUUID());
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "energy_workspace", batch = "bulletRuntime")
+    public static void noShieldFireCallbackRunsPerRoundWithSourceDamage(GameTestHelper helper) throws Exception {
+        var sources = new java.util.ArrayList<net.minecraft.world.damagesource.DamageSource>();
+        var amounts = new java.util.ArrayList<Float>();
+        var spawnCounts = new java.util.ArrayList<Integer>();
+        var before = projectileIds(helper);
+        var player = new net.minecraftforge.common.util.FakePlayer(helper.getLevel(),
+                new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "[NoShieldCheck]")) {
+            @Override
+            public boolean canHarmPlayer(net.minecraft.world.entity.player.Player other) { return true; }
+            @Override
+            public boolean hurt(net.minecraft.world.damagesource.DamageSource source, float amount) {
+                sources.add(source); amounts.add(amount);
+                spawnCounts.add(newProjectiles(helper, before).size());
+                if (invulnerableTime != 0 || com.hbm.ntm.damage.EntityDamageUtil.allowSpecialCancel()) {
+                    throw new AssertionError("Source self-fire must bypass i-frames and special cancellation");
+                }
+                return true;
+            }
+        };
+        var inventory = player.getInventory();
+        try {
+            for (int scenario = 0; scenario < 3; scenario++) {
+                sources.clear(); amounts.clear(); spawnCounts.clear();
+                player.invulnerableTime = 10;
+                com.hbm.ntm.player.HbmLivingProperties.setFire(player, 0);
+                var stack = legacyItem("gun_panzerschreck");
+                inventory.setItem(0, stack); inventory.selected = 0;
+                var tag = stack.getOrCreateTag();
+                int rounds = scenario == 2 ? 3 : 1;
+                tag.putString("magtype0", "rocket_rpzb_he"); tag.putInt("magcount0", rounds);
+                tag.putIntArray("KEY_MOD_LIST_0", scenario == 0 ? new int[] {2} : new int[] {204, 2});
+                var gun = (com.hbm.ntm.item.SednaGunItem) stack.getItem();
+                var parts = ((java.util.Optional<?>) gunMethod("partsForMode").invoke(gun, stack, 0)).orElseThrow();
+                // The shipped source RPZB magazine is capacity 1 and cannot conserve ammo.
+                // A test-only capacity override exercises the shared per-round callback contract.
+                if (scenario == 2) parts = testMagazineCapacity(parts, 3);
+                gunMethod("setGunState").invoke(gun, stack, 0, com.hbm.ntm.bullet.SednaGunConfig.GunState.IDLE);
+                gunMethod("clickReceiver").invoke(gun, player, stack, parts);
+                var spawned = newProjectiles(helper, before);
+                int expectedDamageCalls = scenario == 0 ? 0 : rounds;
+                if (spawned.size() != rounds || sources.size() != expectedDamageCalls || tag.getInt("magcount0") != 0
+                        || com.hbm.ntm.player.HbmLivingProperties.getFire(player) != 100 * expectedDamageCalls) {
+                    throw new AssertionError("No-shield callback count differs: rounds=" + spawned.size()
+                            + ", calls=" + sources.size() + " " + tag);
+                }
+                for (int i = 0; i < sources.size(); i++) {
+                    var source = sources.get(i);
+                    if (!com.hbm.ntm.radiation.ModDamageSources.is(source, com.hbm.ntm.damage.DamageClass.FIRE)
+                            || source.getDirectEntity() != player || source.getEntity() != player
+                            || amounts.get(i) != 4F || spawnCounts.get(i) != i + 1) {
+                        throw new AssertionError("No-shield source FIRE/attacker/amount/order mismatch: " + source);
+                    }
+                }
+                spawned.forEach(net.minecraft.world.entity.Entity::discard);
+            }
+        } finally {
+            newProjectiles(helper, before).forEach(net.minecraft.world.entity.Entity::discard);
+            inventory.clearContent();
+            com.hbm.ntm.item.SednaGunItem.clearServerRuntimeState(player.getUUID());
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "energy_workspace", batch = "bulletRuntime")
+    public static void follyRechecksSpinupAfterFirstRound(GameTestHelper helper) throws Exception {
+        var player = new net.minecraftforge.common.util.FakePlayer(helper.getLevel(),
+                new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "[FollyGateCheck]"));
+        var inventory = player.getInventory();
+        var before = projectileIds(helper);
+        try {
+            for (int scenario = 0; scenario < 6; scenario++) {
+                var stack = legacyItem("gun_folly");
+                inventory.setItem(0, stack); inventory.selected = 0;
+                var tag = stack.getOrCreateTag();
+                int amount = scenario == 5 ? 2 : 1;
+                tag.putString("magtype0", "folly_sm"); tag.putInt("magcount0", amount);
+                tag.putIntArray("KEY_MOD_LIST_0", new int[] {2});
+                tag.putBoolean("aiming", scenario != 0);
+                tag.putInt("lastanim_0", scenario == 1 ? 3 : 7);
+                tag.putInt("animtimer_0", scenario == 2 ? 99 : 100);
+                var gun = (com.hbm.ntm.item.SednaGunItem) stack.getItem();
+                var parts = ((java.util.Optional<?>) gunMethod("partsForMode").invoke(gun, stack, 0)).orElseThrow();
+                if (scenario == 5) parts = testMagazineCapacity(parts, 2);
+                gunMethod("setGunState").invoke(gun, stack, 0, scenario == 3
+                        ? com.hbm.ntm.bullet.SednaGunConfig.GunState.RELOADING
+                        : com.hbm.ntm.bullet.SednaGunConfig.GunState.IDLE);
+                gunMethod("clickReceiver").invoke(gun, player, stack, parts);
+                var spawned = newProjectiles(helper, before);
+                if (scenario < 4) {
+                    if (!spawned.isEmpty() || tag.getInt("magcount0") != 1 || tag.getLong("animseq_0") != 0) {
+                        throw new AssertionError("Folly bypassed aiming/SPINUP/100-tick/state gate: " + scenario + " " + tag);
+                    }
+                    if (scenario == 3 && !tag.getBoolean("cancel")) throw new AssertionError("Folly must still cancel reload");
+                } else if (spawned.size() != 1 || tag.getLong("animseq_0") != 1 || tag.getInt("lastanim_0") != 3
+                        || tag.getFloat("wear_0") != 0F || tag.getInt("magcount0") != amount - 1) {
+                    throw new AssertionError("Folly must stop after first source CYCLE even with more ammo: " + tag
+                            + ", projectiles=" + spawned.size());
+                }
+                spawned.forEach(net.minecraft.world.entity.Entity::discard);
+            }
+        } finally {
+            newProjectiles(helper, before).forEach(net.minecraft.world.entity.Entity::discard);
+            inventory.clearContent();
+            com.hbm.ntm.item.SednaGunItem.clearServerRuntimeState(player.getUUID());
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "energy_workspace", batch = "bulletRuntime")
+    public static void lagInspectCallbackRepeatsPerRoundAndKeepsSourceWindow(GameTestHelper helper) throws Exception {
+        var damageSources = new java.util.ArrayList<net.minecraft.world.damagesource.DamageSource>();
+        var amounts = new java.util.ArrayList<Float>();
+        var player = new net.minecraftforge.common.util.FakePlayer(helper.getLevel(),
+                new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "[LagCallbackCheck]")) {
+            @Override
+            public boolean canHarmPlayer(net.minecraft.world.entity.player.Player other) { return true; }
+            @Override
+            public boolean hurt(net.minecraft.world.damagesource.DamageSource source, float amount) {
+                damageSources.add(source); amounts.add(amount);
+                if (invulnerableTime != 0 || com.hbm.ntm.damage.EntityDamageUtil.allowSpecialCancel()) {
+                    throw new AssertionError("LAG source self-hit must bypass i-frames/special cancel");
+                }
+                return true;
+            }
+        };
+        var sounds = new java.util.ArrayList<Float>();
+        java.util.function.Consumer<net.minecraftforge.event.PlayLevelSoundEvent> listener = e -> sounds.add(e.getNewPitch());
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(listener);
+        var before = projectileIds(helper);
+        try {
+            for (int elapsed : new int[] {20, 21, 59, 60}) {
+                sounds.clear(); damageSources.clear(); amounts.clear();
+                var stack = legacyItem("gun_lag");
+                player.getInventory().setItem(0, stack);player.getInventory().selected = 0;
+                var tag = stack.getOrCreateTag();
+                tag.putString("magtype0", "p9_sp");tag.putInt("magcount0", 3);
+                tag.putIntArray("KEY_MOD_LIST_0", new int[] {2});
+                tag.putInt("lastanim_0", 10);tag.putInt("animtimer_0", elapsed);
+                player.invulnerableTime = 10;
+                var gun = (com.hbm.ntm.item.SednaGunItem) stack.getItem();
+                var parts = ((java.util.Optional<?>) gunMethod("partsForMode").invoke(gun, stack, 0)).orElseThrow();
+                gunMethod("setGunState").invoke(gun, stack, 0, com.hbm.ntm.bullet.SednaGunConfig.GunState.IDLE);
+                gunMethod("clickReceiver").invoke(gun, player, stack, parts);
+                boolean selfHit = elapsed > 20 && elapsed < 60;
+                var spawned = newProjectiles(helper, before);
+                if (tag.getInt("magcount0") != 0 || tag.getFloat("wear_0") != 3F
+                        || spawned.size() != (selfHit ? 0 : 3) || sounds.size() != (selfHit ? 4 : 1)
+                        || damageSources.size() != (selfHit ? 3 : 0)
+                        || tag.getLong("animseq_0") != (selfHit ? 0L : 3L)) {
+                    throw new AssertionError("LAG callback window/burst mismatch @" + elapsed + " " + tag
+                            + " spawned=" + spawned.size() + " damage=" + damageSources.size() + " sounds=" + sounds.size());
+                }
+                for (int i = 0; i < damageSources.size(); i++) {
+                    var source = damageSources.get(i);
+                    if (!com.hbm.ntm.radiation.ModDamageSources.is(source, com.hbm.ntm.damage.DamageClass.PHYSICAL)
+                            || source.getEntity() != player || source.getDirectEntity() != player || amounts.get(i) != 1000F) {
+                        throw new AssertionError("LAG self-hit lost source attacker/damage: " + source);
+                    }
+                }
+                spawned.forEach(net.minecraft.world.entity.Entity::discard);
+            }
+        } finally {
+            net.minecraftforge.common.MinecraftForge.EVENT_BUS.unregister(listener);
+            newProjectiles(helper, before).forEach(net.minecraft.world.entity.Entity::discard);
+            player.getInventory().clearContent();
+            com.hbm.ntm.item.SednaGunItem.clearServerRuntimeState(player.getUUID());
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "energy_workspace", batch = "bulletRuntime")
+    public static void npcShotsFollowHeldPoseInsteadOfRetargeting(GameTestHelper helper) throws Exception {
+        var shooter = net.minecraft.world.entity.EntityType.ZOMBIE.create(helper.getLevel());
+        var target = net.minecraft.world.entity.EntityType.PIG.create(helper.getLevel());
+        shooter.setPos(Vec3.atCenterOf(helper.absolutePos(new BlockPos(4, 4, 4))));
+        var stack = legacyItem("gun_uzi");
+        var gun = (com.hbm.ntm.item.SednaGunItem) stack.getItem();
+        var before = projectileIds(helper);
+        try {
+            for (boolean left : new boolean[] {false, true}) for (boolean aim : new boolean[] {false, true}) {
+                shooter.setLeftHanded(left);
+                for (float yaw : new float[] {0, 90, -135}) for (float pitch : new float[] {-35, 0, 30}) {
+                    shooter.setYRot(yaw); shooter.setXRot(pitch);
+                    Vec3 firstMotion = null;
+                    for (int side : new int[] {-1, 1}) {
+                        target.setPos(shooter.position().add(side * 15, 2, -side * 15));
+                        var tag = stack.getOrCreateTag();
+                        tag.putString("magtype0", "p9_sp");tag.putInt("magcount0", 1);
+                        gunMethod("setAiming").invoke(gun, stack, aim);
+                        gunMethod("setGunState").invoke(gun, stack, 0, com.hbm.ntm.bullet.SednaGunConfig.GunState.IDLE);
+                        shooter.getRandom().setSeed(681);
+                        if (!gun.npcPressPrimary(shooter, target, stack)) throw new AssertionError("NPC did not fire");
+                        var spawned = newProjectiles(helper, before);
+                        if (spawned.size() != 1) throw new AssertionError("Expected one NPC projectile");
+                        var bullet = spawned.get(0);
+                        Vec3 direction = new Vec3(-Math.sin(Math.toRadians(yaw)) * Math.cos(Math.toRadians(pitch)),
+                                -Math.sin(Math.toRadians(pitch)), Math.cos(Math.toRadians(yaw)) * Math.cos(Math.toRadians(pitch)));
+                        if (bullet.getDeltaMovement().normalize().dot(direction) < .98) {
+                            throw new AssertionError("NPC shot deviated from its held yaw/pitch toward the target");
+                        }
+                        if (firstMotion != null && !firstMotion.equals(bullet.getDeltaMovement())) {
+                            throw new AssertionError("Moving target changed a seeded NPC shot without changing held pose");
+                        }
+                        firstMotion = bullet.getDeltaMovement();
+                        spawned.forEach(net.minecraft.world.entity.Entity::discard);
+                    }
+                }
+            }
+        } finally {
+            newProjectiles(helper, before).forEach(net.minecraft.world.entity.Entity::discard);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "bulletRuntime")
+    public static void npcNullInventoryReloadFillsAndPreservesType(GameTestHelper helper) throws Exception {
+        var shooter = net.minecraft.world.entity.EntityType.ZOMBIE.create(helper.getLevel());
+        var target = net.minecraft.world.entity.EntityType.PIG.create(helper.getLevel());
+        for (String name : new String[] {"gun_heavy_revolver", "gun_uzi"}) {
+            var stack = legacyItem(name);
+            var gun = (com.hbm.ntm.item.SednaGunItem) stack.getItem();
+            if (!gun.supportsNpcGunRuntime(stack)) throw new AssertionError("Fixture is outside existing NPC support: " + name);
+            var parts = ((java.util.Optional<?>) gunMethod("partsForMode").invoke(gun, stack, 0)).orElseThrow();
+            var accessor = parts.getClass().getDeclaredMethod("magazine");accessor.setAccessible(true);
+            var mag = (com.hbm.ntm.bullet.SednaMagazineConfig) accessor.invoke(parts);
+            String second = mag.acceptedBulletConfigNames().get(1);
+            for (int count : new int[] {0, 1}) {
+                var tag = stack.getOrCreateTag();
+                tag.putString(mag.nbtTypeKey(), second);tag.putInt(mag.nbtCountKey(), count);
+                gunMethod("setGunState").invoke(gun, stack, 0, com.hbm.ntm.bullet.SednaGunConfig.GunState.IDLE);
+                gunMethod("setAiming").invoke(gun, stack, true);
+                gunMethod("setReloadCancel").invoke(gun, stack, true);
+                if (!gun.npcBeginReload(stack)) throw new AssertionError("NPC reload failed");
+                if (gun.legacyIsAiming(stack)) throw new AssertionError("Source reload clears NPC aiming");
+                int duration = (int) gunMethod("timer").invoke(gun, stack, 0);
+                for (int tick = 0; tick < duration; tick++) gun.tickNpcGunRuntime(shooter, target, stack, false);
+                if (tag.getInt(mag.nbtCountKey()) != mag.capacity()
+                        || !tag.getString(mag.nbtTypeKey()).equals(second)
+                        || tag.getInt(mag.nbtBeforeReloadKey()) != count
+                        || tag.getInt(mag.nbtAfterReloadKey()) != mag.capacity()
+                        || (boolean) gunMethod("reloadCancel").invoke(gun, stack)
+                        || gunMethod("gunState").invoke(gun, stack, 0) != com.hbm.ntm.bullet.SednaGunConfig.GunState.DRAWING) {
+                    throw new AssertionError("Null-inventory reload did not fill/retain source state: " + tag);
+                }
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "energy_workspace", batch = "bulletRuntime")
+    public static void npcZeroProjectileRoundConsumesAndAnimatesEachRound(GameTestHelper helper) throws Exception {
+        var shooter = net.minecraft.world.entity.EntityType.ZOMBIE.create(helper.getLevel());
+        var stack = legacyItem("gun_uzi");
+        var gun = (com.hbm.ntm.item.SednaGunItem) stack.getItem();
+        var tag = stack.getOrCreateTag();
+        tag.putString("magtype0", "p9_sp");tag.putInt("magcount0", 2);
+        var parts = ((java.util.Optional<?>) gunMethod("partsForMode").invoke(gun, stack, 0)).orElseThrow();
+        var accessor = parts.getClass().getDeclaredMethod("receiver");accessor.setAccessible(true);
+        Object receiver = accessor.invoke(parts);
+        receiver = testRecordField(receiver, "roundsPerCycle", 3);
+        receiver = testRecordField(receiver, "splitProjectiles", .1F);
+        parts = testRecordField(parts, "receiver", receiver);
+        var before = projectileIds(helper);
+        if (!(boolean) gunMethod("fireNpc").invoke(gun, shooter, stack, parts)
+                || !newProjectiles(helper, before).isEmpty() || tag.getInt("magcount0") != 0
+                || tag.getLong("animseq_0") != 2) {
+            throw new AssertionError("NPC zero-projectile callbacks must consume/animate each available round: " + tag);
+        }
+        assertNear(tag.getFloat("wear_0"), 2 * LegacySednaRuntimeBulletConfigs.P9_SP.wear(), "NPC round wear");
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "energy_workspace", batch = "bulletRuntime")
+    public static void npcAiUsesSourceAccuracyAndInputEdgesEveryTick(GameTestHelper helper) throws Exception {
+        var shooter = net.minecraft.world.entity.EntityType.ZOMBIE.create(helper.getLevel());
+        var target = net.minecraft.world.entity.EntityType.PIG.create(helper.getLevel());
+        var stack = legacyItem("gun_uzi");
+        var gun = (com.hbm.ntm.item.SednaGunItem) stack.getItem();
+        shooter.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, stack);
+        var goal = new com.hbm.ntm.entity.ai.SednaGunMobAttackGoal(shooter);
+        if (!goal.requiresUpdateEveryTick()) throw new AssertionError("Source AI timers must run every tick");
+        var press = goal.getClass().getDeclaredMethod("pressPrimary", com.hbm.ntm.item.SednaGunItem.class,
+                net.minecraft.world.entity.LivingEntity.class, net.minecraft.world.item.ItemStack.class);
+        press.setAccessible(true);
+        var before = projectileIds(helper);
+        try {
+            var tag = stack.getOrCreateTag();tag.putString("magtype0", "p9_sp");tag.putInt("magcount0", 3);
+            gunMethod("setGunState").invoke(gun, stack, 0, com.hbm.ntm.bullet.SednaGunConfig.GunState.IDLE);
+            shooter.setYHeadRot(90);shooter.setXRot(12);shooter.getRandom().setSeed(173);
+            var expected = RandomSource.create(173);
+            float accuracy = 30F * (gun.npcHipfireSpread(stack) * 20F);
+            float yaw = 90 + (expected.nextFloat() - .5F) * accuracy;
+            float pitch = 12 + (expected.nextFloat() - .5F) * accuracy;
+            press.invoke(goal, gun, target, stack);
+            assertNear(shooter.getYRot(), yaw, "AI body yaw follows perturbed head");
+            assertNear(shooter.getYHeadRot(), yaw, "AI source head accuracy");
+            assertNear(shooter.getXRot(), pitch, "AI source pitch accuracy");
+            gunMethod("setGunState").invoke(gun, stack, 0, com.hbm.ntm.bullet.SednaGunConfig.GunState.IDLE);
+            press.invoke(goal, gun, target, stack);
+            if (newProjectiles(helper, before).size() != 1 || tag.getInt("magcount0") != 2) {
+                throw new AssertionError("Holding primary generated another press edge");
+            }
+            var second = legacyItem("gun_uzi");
+            second.getOrCreateTag().putString("magtype0", "p9_sp");second.getOrCreateTag().putInt("magcount0", 2);
+            gunMethod("setGunState").invoke(gun, second, 0, com.hbm.ntm.bullet.SednaGunConfig.GunState.IDLE);
+            shooter.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, second);
+            press.invoke(goal, gun, target, second);
+            if (newProjectiles(helper, before).size() != 2 || !gun.npcPrimaryHeld(stack) || !gun.npcPrimaryHeld(second)) {
+                throw new AssertionError("NPC input state must be owned by each gun stack");
+            }
+            shooter.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, stack);
+            press.invoke(goal, gun, target, stack);
+            if (newProjectiles(helper, before).size() != 2) throw new AssertionError("Returning to a held stack lost its input edge");
+            goal.stop();
+            press.invoke(goal, gun, target, stack);
+            if (newProjectiles(helper, before).size() != 3) throw new AssertionError("Stop must release the NPC input edge");
+        } finally {
+            newProjectiles(helper, before).forEach(net.minecraft.world.entity.Entity::discard);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "energy_workspace", batch = "bulletRuntime")
+    public static void npcCooldownHonorsModeDryAutoAndReloadBranch(GameTestHelper helper) throws Exception {
+        var shooter = net.minecraft.world.entity.EntityType.ZOMBIE.create(helper.getLevel());
+        var target = net.minecraft.world.entity.EntityType.PIG.create(helper.getLevel());
+        var stack = legacyItem("gun_uzi");
+        var gun = (com.hbm.ntm.item.SednaGunItem) stack.getItem();
+        var parts = ((java.util.Optional<?>) gunMethod("partsForMode").invoke(gun, stack, 0)).orElseThrow();
+        var accessor = parts.getClass().getDeclaredMethod("receiver");accessor.setAccessible(true);
+        Object receiver = accessor.invoke(parts);
+        receiver = testRecordField(receiver, "reloadOnEmpty", true);
+        receiver = testRecordField(receiver, "doesDryFireAfterAuto", false);
+        parts = testRecordField(parts, "receiver", receiver);
+        var before = projectileIds(helper);
+        try {
+            var tag = stack.getOrCreateTag();tag.putString("magtype0", "p9_sp");
+            for (int mode : new int[] {0, 1}) {
+                tag.putInt("magcount0", 1);
+                gunMethod("setGunMode").invoke(gun, stack, 0, mode);
+                gunMethod("finishNpcCooldown").invoke(gun, shooter, target, stack, parts, true);
+                var spawned = newProjectiles(helper, before);
+                if (spawned.size() != (mode == 0 ? 1 : 0) || tag.getInt("magcount0") != mode) {
+                    throw new AssertionError("NPC held auto fire must respect source mode=0 gate");
+                }
+                spawned.forEach(net.minecraft.world.entity.Entity::discard);
+            }
+            gunMethod("setGunMode").invoke(gun, stack, 0, 0);tag.putInt("magcount0", 0);
+            gunMethod("finishNpcCooldown").invoke(gun, shooter, target, stack, parts, true);
+            if (!gun.npcIsIdle(stack)) throw new AssertionError("Empty held auto with dry disabled must go IDLE before reload");
+            gunMethod("finishNpcCooldown").invoke(gun, shooter, target, stack, parts, false);
+            if (gunMethod("gunState").invoke(gun, stack, 0) != com.hbm.ntm.bullet.SednaGunConfig.GunState.RELOADING) {
+                throw new AssertionError("Source non-refire branch must reload on empty");
+            }
+            receiver = testRecordField(receiver, "doesDryFireAfterAuto", true);
+            receiver = testRecordField(receiver, "refireAfterDry", false);
+            parts = testRecordField(parts, "receiver", receiver);
+            gunMethod("finishNpcCooldown").invoke(gun, shooter, target, stack, parts, true);
+            if (gunMethod("gunState").invoke(gun, stack, 0) != com.hbm.ntm.bullet.SednaGunConfig.GunState.DRAWING
+                    || (int) gunMethod("timer").invoke(gun, stack, 0)
+                    != ((com.hbm.ntm.bullet.SednaReceiverConfig) receiver).delayAfterDryFire()) {
+                throw new AssertionError("Empty held auto must use source dry cooldown/state");
+            }
+        } finally {
+            newProjectiles(helper, before).forEach(net.minecraft.world.entity.Entity::discard);
+        }
+        helper.succeed();
+    }
+
+    private static Object testRecordField(Object source, String field, Object value) throws Exception {
+        var components = source.getClass().getRecordComponents();
+        var types = new Class<?>[components.length];var values = new Object[components.length];
+        for (int i = 0; i < components.length; i++) {
+            var access = components[i].getAccessor();access.setAccessible(true);
+            types[i] = components[i].getType();values[i] = components[i].getName().equals(field) ? value : access.invoke(source);
+        }
+        var ctor = source.getClass().getDeclaredConstructor(types);ctor.setAccessible(true);
+        return ctor.newInstance(values);
+    }
+
+    /** Test-only altered capacity; never registered or available as a gameplay item. */
+    private static Object testMagazineCapacity(Object parts, int capacity) throws Exception {
+        var components = parts.getClass().getRecordComponents();
+        var values = new Object[components.length];
+        var types = new Class<?>[components.length];
+        for (int i = 0; i < components.length; i++) {
+            var access = components[i].getAccessor();access.setAccessible(true);
+            values[i] = access.invoke(parts);types[i] = components[i].getType();
+            if (values[i] instanceof com.hbm.ntm.bullet.SednaMagazineConfig mag) {
+                values[i] = com.hbm.ntm.bullet.SednaMagazineConfig.singleReload(mag.legacyKey(), mag.legacyOwnerName(),
+                        mag.sourceClassName(), mag.index(), capacity, mag.acceptedBulletConfigNames());
+            }
+        }
+        var ctor = parts.getClass().getDeclaredConstructor(types);ctor.setAccessible(true);
+        return ctor.newInstance(values);
+    }
+
+    private static java.util.Set<Integer> projectileIds(GameTestHelper helper) {
+        var ids = new java.util.HashSet<Integer>();
+        for (var entity : helper.getLevel().getAllEntities()) if (entity instanceof BulletProjectileEntity) ids.add(entity.getId());
+        return ids;
+    }
+
+    private static java.util.List<BulletProjectileEntity> newProjectiles(GameTestHelper helper, java.util.Set<Integer> before) {
+        var result = new java.util.ArrayList<BulletProjectileEntity>();
+        for (var entity : helper.getLevel().getAllEntities()) {
+            if (entity instanceof BulletProjectileEntity bullet && !before.contains(entity.getId())) result.add(bullet);
+        }
+        result.sort(java.util.Comparator.comparingInt(net.minecraft.world.entity.Entity::getId));
+        return result;
+    }
+
+    private static java.lang.reflect.Method gunMethod(String name) {
+        for (var method : com.hbm.ntm.item.SednaGunItem.class.getDeclaredMethods()) {
+            if (method.getName().equals(name)) {
+                method.setAccessible(true);
+                return method;
+            }
+        }
+        throw new AssertionError("Missing production gun method: " + name);
+    }
+}

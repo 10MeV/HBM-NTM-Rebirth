@@ -395,6 +395,9 @@ public final class CommonForgeEvents {
             return;
         }
         if (event.phase == TickEvent.Phase.START) {
+            // Legacy NeutronHandler runs before tile ticks so every column
+            // consumes the previous tick's streams, independent of tile order.
+            NeutronHandler.tick(event.getServer());
             RTTYSystem.updateBroadcastQueue(event.getServer());
             RadarScanner.updateSystem(event.getServer().getAllLevels());
             for (ServerLevel level : event.getServer().getAllLevels()) {
@@ -421,7 +424,6 @@ public final class CommonForgeEvents {
             meltCraterColdBlocks(level);
             TomImpactWorldEffects.applyQueuedPostPopulation(level);
         }
-        NeutronHandler.tick(event.getServer());
         ThreadedPacketDispatcher.flush();
     }
 
@@ -434,6 +436,7 @@ public final class CommonForgeEvents {
         Player player = event.player;
         HbmPlayerProperties.tickRuntime(player);
         tickEquippedHbmArmor(player);
+        com.hbm.ntm.item.EnvSuitArmorItem.reconcileSprintBoost(player);
         DnsArmorItem.reconcileSprintBoost(player);
         NcrpaArmorItem.reconcileSprintBoost(player);
         FsbArmorItem.reconcileStepHeight(player);

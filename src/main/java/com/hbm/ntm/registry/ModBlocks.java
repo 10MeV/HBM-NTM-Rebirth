@@ -838,10 +838,6 @@ public final class ModBlocks {
     public static final RegistryObject<Block> MACHINE_BATTERY = machineBattery("machine_battery");
     public static final RegistryObject<Block> MACHINE_BATTERY_POTATO =
             machineBattery("machine_battery_potato", 10_000L);
-    public static final RegistryObject<Block> MACHINE_LITHIUM_BATTERY =
-            machineBattery("machine_lithium_battery", 50_000_000L);
-    public static final RegistryObject<Block> MACHINE_SCHRABIDIUM_BATTERY =
-            machineBattery("machine_schrabidium_battery", 25_000_000_000L);
     public static final RegistryObject<Block> MACHINE_DINEUTRONIUM_BATTERY =
             machineBattery("machine_dineutronium_battery", 1_000_000_000_000L);
     public static final RegistryObject<Block> CAPACITOR_COPPER =
@@ -975,7 +971,10 @@ public final class ModBlocks {
     public static final RegistryObject<Block> METEOR_PILLAR = meteorPillar("meteor_pillar");
     public static final RegistryObject<Block> METEOR_BATTERY = meteorPillar("meteor_battery");
     public static final RegistryObject<Block> VENT_CHLORINE_SEAL = registerBlockWithItem("vent_chlorine_seal", () -> new LegacyChlorineSealBlock(BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(3.0F, 5.0F).sound(SoundType.METAL)));
-    public static final RegistryObject<Block> BROADCASTER_PC = registerBlockWithItem("broadcaster_pc", () -> new PinkCloudBroadcasterBlock(BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(5.0F, 10.0F).sound(SoundType.METAL).requiresCorrectToolForDrops()));
+    public static final RegistryObject<Block> BROADCASTER_PC = registerBlockWithItem("broadcaster_pc",
+            () -> new PinkCloudBroadcasterBlock(BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
+                    .strength(5.0F, 10.0F).sound(SoundType.METAL).requiresCorrectToolForDrops()),
+            block -> new ObjMachineBlockItem(block.get(), new Item.Properties()));
     public static final RegistryObject<Block> GEYSIR_CHLORINE = registerBlockWithItem("geysir_chlorine", () -> new LegacyGeysirBlock(BlockBehaviour.Properties.of().strength(5.0F).sound(SoundType.STONE)));
     public static final RegistryObject<Block> GEYSIR_NETHER = registerBlockWithItem("geysir_nether", () -> new LegacyGeysirBlock(BlockBehaviour.Properties.of().strength(2.0F).lightLevel(s -> 15).sound(SoundType.STONE)));
     public static final RegistryObject<Block> ACID_BLOCK = acidLiquidBlock("acid_block");
@@ -1337,7 +1336,8 @@ public final class ModBlocks {
     public static final RegistryObject<Block> BLAST_DOOR = registerBlockWithItem("blast_door",
             () -> new BlastDoorBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.METAL).strength(10.0F, 1_000.0F).sound(SoundType.METAL)
-                    .requiresCorrectToolForDrops().noOcclusion()));
+                    .requiresCorrectToolForDrops().noOcclusion()),
+            block -> new ObjMachineBlockItem(block.get(), new Item.Properties()));
     // Old dummy_block_blast was controller-owned and deliberately had no item or loot route.
     public static final RegistryObject<Block> BLAST_DOOR_DUMMY = hiddenBlock("dummy_block_blast",
             () -> new BlastDoorDummyBlock(BlockBehaviour.Properties.of()
@@ -1669,7 +1669,6 @@ public final class ModBlocks {
             MACHINE_EPRESS,
             MACHINE_CONVEYOR_PRESS,
             MACHINE_ELECTRIC_FURNACE_OFF,
-            MACHINE_BOILER_OFF,
             MACHINE_SHREDDER,
             MACHINE_AUTOCRAFTER,
             MACHINE_DETECTOR,
@@ -1695,7 +1694,6 @@ public final class ModBlocks {
             MACHINE_ARMOR_TABLE,
             MACHINE_WEAPON_TABLE,
             MACHINE_SIREN,
-            FILING_CABINET,
             ANVIL_IRON,
             ANVIL_LEAD,
             ANVIL_STEEL,
@@ -2000,7 +1998,8 @@ public final class ModBlocks {
             GAS_FLAMMABLE,
             GAS_EXPLOSIVE,
             RAD_ABSORBER,
-            GEIGER
+            GEIGER,
+            MACHINE_BOILER_OFF
     );
 
     public static final List<RegistryObject<Block>> TURRET_TAB_BLOCKS = List.of(
@@ -2078,8 +2077,6 @@ public final class ModBlocks {
             MACHINE_RTG_FURNACE,
             MACHINE_BATTERY,
             MACHINE_BATTERY_POTATO,
-            MACHINE_LITHIUM_BATTERY,
-            MACHINE_SCHRABIDIUM_BATTERY,
             MACHINE_DINEUTRONIUM_BATTERY
     );
 
@@ -2383,7 +2380,7 @@ public final class ModBlocks {
     }
 
     public static final List<RegistryObject<Block>> BLOCK_TAB_BLOCKS = Stream.concat(
-            Stream.of(WASTE_EARTH, WASTE_MYCELIUM, BURNING_EARTH, IMPACT_DIRT, WASTE_LEAVES, WASTE_LOG, WASTE_PLANKS,
+            Stream.of(FILING_CABINET, WASTE_EARTH, WASTE_MYCELIUM, BURNING_EARTH, IMPACT_DIRT, WASTE_LEAVES, WASTE_LOG, WASTE_PLANKS,
                     FROZEN_GRASS, FROZEN_DIRT,
                     FROZEN_LOG, FROZEN_PLANKS, LEAVES_LAYER, OIL_SPILL, SELLAFIELD, SELLAFIELD_SLAKED,
             SELLAFIELD_BEDROCK, ORE_SELLAFIELD_DIAMOND, ORE_SELLAFIELD_EMERALD, ORE_SELLAFIELD_URANIUM_SCORCHED,
@@ -2627,7 +2624,8 @@ public final class ModBlocks {
                 .strength(5.0F, 10.0F)
                 .sound(SoundType.METAL)
                 .requiresCorrectToolForDrops()
-                .noOcclusion()));
+                .noOcclusion()),
+                block -> new ObjMachineBlockItem(block.get(), new Item.Properties()));
     }
 
     private static RegistryObject<Block> funnelMachine(String name) {
@@ -3006,9 +3004,8 @@ public final class ModBlocks {
     }
 
     /**
-     * DoorDecl doors use direct multiblock placement. Their present cube
-     * assets are deliberately only a temporary model carrier; runtime shape
-     * and interaction are supplied by GenericDoorBlock.
+     * DoorDecl doors use direct multiblock placement and the shared OBJ/Collada
+     * renderer. Runtime shapes and interactions are supplied by GenericDoorBlock.
      */
     private static RegistryObject<Block> genericDoor(String name, float hardness, float resistance,
             LegacyDoorDefinition definition) {
@@ -4182,7 +4179,10 @@ public final class ModBlocks {
                 .strength(5.0F, 30.0F)
                 .sound(SoundType.METAL)
                 .requiresCorrectToolForDrops()
-                .noOcclusion(), kind));
+                .noOcclusion(), kind),
+                block -> kind == DfcMachineBlock.Kind.CORE
+                        ? new BlockItem(block.get(), new Item.Properties())
+                        : new ObjMachineBlockItem(block.get(), new Item.Properties()));
     }
 
     private static RegistryObject<Block> icfController(String name) {
@@ -5012,7 +5012,7 @@ public final class ModBlocks {
                 .renderParts("Base", "Frame", "Slider", "Spinner")
                 .legacyItemScale(4.5D, 0.75D)
                 .yRotation(facing -> 270.0F - facing.toYRot())
-                .renderBoundingBox(pos -> new AABB(pos.offset(-2, 0, -2), pos.offset(3, 4, 3)))
+                .renderBoundingBox(LegacyMachineDefinition.fixedRenderBoundingBox(-2, 0, -2, 3, 4, 3))
                 .build();
     }
 
@@ -7668,7 +7668,7 @@ public final class ModBlocks {
                 .strength(5.0F, 10.0F)
                 .sound(SoundType.METAL)
                 .requiresCorrectToolForDrops()
-                .noOcclusion()));
+                .noOcclusion()), block -> new ObjMachineBlockItem(block.get(), new Item.Properties()));
     }
 
     private static RegistryObject<Block> machineRadarLarge(String name, LegacyMachineDefinition definition) {
@@ -8202,11 +8202,11 @@ public final class ModBlocks {
     }
 
     private static RegistryObject<Block> steelBeam(String name) {
-        return registerBlockWithItem(name, () -> new Block(BlockBehaviour.Properties.of()
+        return registerBlockWithItem(name, () -> new com.hbm.ntm.block.LegacySteelBeamBlock(BlockBehaviour.Properties.of()
                 .mapColor(MapColor.METAL)
                 .strength(5.0F, 15.0F)
                 .sound(SoundType.METAL)
-                .requiresCorrectToolForDrops()));
+                .requiresCorrectToolForDrops().noOcclusion()));
     }
 
     private static RegistryObject<Block> ashDigamma(String name) {

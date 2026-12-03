@@ -32,7 +32,8 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 
-public class StirlingBlockEntity extends HbmEnergyBlockEntity implements HbmPersistentBlockState, HbmEnergyProvider {
+public class StirlingBlockEntity extends HbmEnergyBlockEntity implements HbmPersistentBlockState, HbmEnergyProvider,
+        com.hbm.ntm.api.block.LegacyLookOverlayProvider {
     public static final double DIFFUSION = 0.1D;
     public static final double EFFICIENCY = 0.5D;
     public static final int MAX_HEAT_NORMAL = 300;
@@ -46,6 +47,9 @@ public class StirlingBlockEntity extends HbmEnergyBlockEntity implements HbmPers
     private boolean hasCog = true;
     private float spin;
     private float lastSpin;
+    private long visualPower;
+    private int visualHeat;
+    private boolean hasVisualSnapshot;
 
     public StirlingBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.STIRLING.get(), pos, state, new HbmEnergyStorage(0L, 0L, Long.MAX_VALUE));
@@ -97,15 +101,19 @@ public class StirlingBlockEntity extends HbmEnergyBlockEntity implements HbmPers
             stirling.energy.setPower(0L);
         }
 
-        if (stirling.hasCog && stirling.powerBuffer > 0L) {
-            stirling.tryProvideEnergyToPorts();
-        }
-
+        stirling.visualPower = stirling.powerBuffer;
+        stirling.visualHeat = stirling.heat;
+        stirling.hasVisualSnapshot = true;
         if (oldPower != stirling.powerBuffer || oldHeat != stirling.heat || oldCog != stirling.hasCog) {
             stirling.setChanged();
             level.sendBlockUpdated(pos, state, state, Block.UPDATE_CLIENTS);
         }
         stirling.networkPackNT(150);
+        // TileEntityStirling synchronizes generated power before consumers drain it.
+        // This is also the input to the client's flywheel animation and look overlay.
+        if (stirling.hasCog && stirling.powerBuffer > 0L) {
+            stirling.tryProvideEnergyToPorts();
+        }
         stirling.heat = 0;
     }
 
@@ -296,8 +304,8 @@ public class StirlingBlockEntity extends HbmEnergyBlockEntity implements HbmPers
     @Override
     public CompoundTag getClientSyncTag() {
         CompoundTag tag = super.getClientSyncTag();
-        tag.putLong("powerBuffer", powerBuffer);
-        tag.putInt("heat", heat);
+        tag.putLong("powerBuffer", hasVisualSnapshot ? visualPower : powerBuffer);
+        tag.putInt("heat", hasVisualSnapshot ? visualHeat : heat);
         tag.putBoolean("hasCog", hasCog);
         return tag;
     }
@@ -316,8 +324,8 @@ public class StirlingBlockEntity extends HbmEnergyBlockEntity implements HbmPers
     public void serializeLegacyBufPacket(FriendlyByteBuf data) {
         // TileEntityStirling deliberately does not call a parent serializer.
         // Its rotor and cog visibility consume precisely these three values.
-        data.writeLong(powerBuffer);
-        data.writeInt(heat);
+        data.writeLong(hasVisualSnapshot ? visualPower : powerBuffer);
+        data.writeInt(hasVisualSnapshot ? visualHeat : heat);
         data.writeBoolean(hasCog);
     }
 

@@ -207,7 +207,10 @@ public record HbmIngredient(Ingredient ingredient, int count, ItemStack exactSta
         }
         return Arrays.stream(ingredient.getItems())
                 .map(this::displayStack)
-                .filter(stack -> !stack.isEmpty())
+                // A union ingredient can also contain Forge's synthetic
+                // empty-tag barrier alongside its real alternatives.
+                .filter(stack -> !stack.isEmpty() && !stack.is(net.minecraft.world.item.Items.BARRIER)
+                        && !stack.is(com.hbm.ntm.registry.ModItems.NOTHING.get()))
                 .toList();
     }
 
@@ -280,7 +283,9 @@ public record HbmIngredient(Ingredient ingredient, int count, ItemStack exactSta
     }
 
     public boolean exceedsStackLimit() {
-        return stackLimit().filter(limit -> count > limit).isPresent();
+        // Every item permits at least one. Do not expand tags or dynamic fluid
+        // container lists during datapack reload to prove this trivial case.
+        return count > 1 && stackLimit().filter(limit -> count > limit).isPresent();
     }
 
     public List<ItemStack> remainingItems(ItemStack stack) {
@@ -475,11 +480,7 @@ public record HbmIngredient(Ingredient ingredient, int count, ItemStack exactSta
 
     private List<ItemStack> currentTagStacks(String tagId) {
         TagKey<Item> tag = TagKey.create(Registries.ITEM, new ResourceLocation(tagId));
-        return BuiltInRegistries.ITEM.getTag(tag)
-                .stream()
-                .flatMap(holders -> holders.stream())
-                .map(Holder::value)
-                .map(ItemStack::new)
+        return HbmRegistryUtil.itemTagStacks(tag).stream()
                 .map(this::displayStack)
                 .filter(stack -> !stack.isEmpty())
                 .toList();

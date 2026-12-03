@@ -85,6 +85,13 @@ final class LegacyJeiVisibility {
     }
 
     static boolean isVisibleGenericRecipe(GenericMachineRecipe recipe) {
+        // A missing tag or a sentinel is not a craftable recipe. Keep this
+        // shared across categories, independently of the optional secret gate.
+        if (recipe.getItemInputs().stream().anyMatch(input -> input.displayStacks().stream()
+                        .noneMatch(HbmJeiOutputStacks::isRealOutput))
+                || recipe.getItemOutputEntries().stream().anyMatch(output -> HbmJeiOutputStacks.of(output).isEmpty())) {
+            return false;
+        }
         if (!HbmClientConfig.hideSecretJeiRecipes()) {
             return true;
         }

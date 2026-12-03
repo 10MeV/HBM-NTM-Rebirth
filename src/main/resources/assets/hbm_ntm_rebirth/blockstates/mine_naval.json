@@ -1,7 +1,5 @@
 {
   "variants": {
-    "": {
-      "model": "hbm_ntm_rebirth:block/mine_naval"
-    }
+    "": { "model": "hbm_ntm_rebirth:block/mine_naval_particle" }
   }
 }

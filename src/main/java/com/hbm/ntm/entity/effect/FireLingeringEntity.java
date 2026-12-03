@@ -11,7 +11,9 @@ import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
@@ -60,31 +62,36 @@ public class FireLingeringEntity extends Entity {
     @Override
     public void tick() {
         super.tick();
+        refreshDimensions();
         if (level().isClientSide()) {
             spawnClientFlames();
             return;
         }
         if (tickCount >= getMaxAge()) {
             discard();
-            return;
         }
         affectEntities();
     }
 
     public FireLingeringEntity setArea(float width, float height) {
-        entityData.set(AREA_WIDTH, Math.max(0.0F, width));
-        entityData.set(AREA_HEIGHT, Math.max(0.0F, height));
+        entityData.set(AREA_WIDTH, width);
+        entityData.set(AREA_HEIGHT, height);
         return this;
     }
 
     public FireLingeringEntity setDuration(int duration) {
-        entityData.set(MAX_AGE, Math.max(1, duration));
+        entityData.set(MAX_AGE, duration);
         return this;
     }
 
     public FireLingeringEntity setFireType(int fireType) {
-        entityData.set(FIRE_TYPE, Math.max(TYPE_DIESEL, Math.min(TYPE_BLACK, fireType)));
+        entityData.set(FIRE_TYPE, fireType);
         return this;
+    }
+
+    @Override
+    public EntityDimensions getDimensions(Pose pose) {
+        return EntityDimensions.scalable(getAreaWidth(), getAreaHeight());
     }
 
     public int getFireType() {
@@ -108,7 +115,7 @@ public class FireLingeringEntity extends Entity {
         float height = getAreaHeight();
         AABB area = new AABB(getX() - width / 2.0F, getY(), getZ() - width / 2.0F,
                 getX() + width / 2.0F, getY() + height, getZ() + width / 2.0F);
-        List<Entity> affected = level().getEntities(this, area, Entity::isAlive);
+        List<Entity> affected = level().getEntities(this, area);
         for (Entity entity : affected) {
             if (entity instanceof LivingEntity living) {
                 affectLiving(living);
@@ -123,7 +130,8 @@ public class FireLingeringEntity extends Entity {
             case TYPE_BALEFIRE -> HbmLivingProperties.ensureBalefire(living, 100);
             case TYPE_PHOSPHORUS -> HbmLivingProperties.ensureFire(living, 300);
             case TYPE_BLACK -> HbmLivingProperties.ensureBlackFireOrAdd(living, 200, 5);
-            default -> HbmLivingProperties.ensureFire(living, 60);
+            case TYPE_DIESEL -> HbmLivingProperties.ensureFire(living, 60);
+            default -> { }
         }
     }
 
@@ -141,7 +149,8 @@ public class FireLingeringEntity extends Entity {
             if (hit.getType() == HitResult.Type.BLOCK) {
                 down = hit.getLocation();
             }
-            ParticleUtil.spawnLegacyFlameEffectClient(level(), x, down.y, z, flameMeta());
+            int meta = flameMeta();
+            if (meta >= 0) ParticleUtil.spawnLegacyFlameEffectClient(level(), x, down.y, z, meta);
         }
     }
 
@@ -149,8 +158,8 @@ public class FireLingeringEntity extends Entity {
         return switch (getFireType()) {
             case TYPE_BALEFIRE -> ParticleUtil.FLAMETHROWER_META_BALEFIRE;
             case TYPE_BLACK -> ParticleUtil.FLAMETHROWER_META_BLACK;
-            case TYPE_OXY -> ParticleUtil.FLAMETHROWER_META_OXY;
-            default -> ParticleUtil.FLAMETHROWER_META_FIRE;
+            case TYPE_DIESEL, TYPE_PHOSPHORUS -> ParticleUtil.FLAMETHROWER_META_FIRE;
+            default -> -1;
         };
     }
 

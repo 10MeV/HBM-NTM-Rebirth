@@ -26,5 +26,9 @@
   "output_items": [],
   "pools": [],
   "power": 100,
-  "source_order": 10
+  "source_order": 10,
+  "icon": {
+    "item": "hbm_ntm_rebirth:gas_full",
+    "nbt": "{hbm_fluid:\"BIOGAS\",hbm_fluid_amount:1000,hbm_fluid_pressure:0}"
+  }
 }

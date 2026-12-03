@@ -62,17 +62,23 @@ public class LegacyFloodlightItemRenderer extends BlockEntityWithoutLevelRendere
         if (displayContext == ItemDisplayContext.GUI) {
             poseStack.translate(0.5D, 0.625D, 0.0D);
             LegacyPoseRotations.rotateXDegrees(poseStack, 30.0F);
-            LegacyPoseRotations.rotateYDegrees(poseStack, 45.0F);
+            LegacyPoseRotations.rotateYDegrees(poseStack, 225.0F);
             poseStack.scale(0.0625F, 0.0625F, 0.0625F);
             poseStack.translate(0.0D, -1.5D, 0.0D);
             poseStack.scale(6.5F, 6.5F, 6.5F);
             return;
         }
 
-        poseStack.translate(0.5D, 0.25D, 0.5D);
+        if (displayContext.firstPerson()) {
+            // Vanilla's hand translation otherwise puts the compact mesh below the viewport.
+            double handX = displayContext == ItemDisplayContext.FIRST_PERSON_LEFT_HAND ? 0.8D : 0.2D;
+            poseStack.translate(handX, 0.65D, 0.5D);
+        } else {
+            poseStack.translate(0.5D, 0.25D, 0.5D);
+        }
         if (displayContext != ItemDisplayContext.THIRD_PERSON_LEFT_HAND
                 && displayContext != ItemDisplayContext.THIRD_PERSON_RIGHT_HAND) {
-            LegacyPoseRotations.rotateYDegrees(poseStack, 90.0F);
+            LegacyPoseRotations.rotateYDegrees(poseStack, 270.0F);
         }
         float scale = displayContext == ItemDisplayContext.GROUND ? 0.375F : 0.25F;
         if (displayContext.firstPerson()) {

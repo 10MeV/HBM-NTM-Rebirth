@@ -79,15 +79,16 @@ public final class BulletCasingEjectUtil {
         double yawCos = Math.cos(yawRadians);
         double yawSin = Math.sin(yawRadians);
 
-        double offsetY = adjustedHeightOffset * pitchCos - frontOffset * pitchSin;
-        double offsetZPitch = adjustedHeightOffset * pitchSin + frontOffset * pitchCos;
+        // CasingCreator uses Vec3.rotateAroundX(-pitch): y*cos + z*sin, z*cos - y*sin.
+        double offsetY = adjustedHeightOffset * pitchCos + frontOffset * pitchSin;
+        double offsetZPitch = frontOffset * pitchCos - adjustedHeightOffset * pitchSin;
         double x = shooter.getX() + sideOffset * yawCos + offsetZPitch * yawSin;
         double y = shooter.getY() + shooter.getEyeHeight() + offsetY;
         double z = shooter.getZ() + offsetZPitch * yawCos - sideOffset * yawSin;
 
         RandomSource roll = random == null ? shooter.getRandom() : random;
-        double motionYLocal = heightMotion * pitchCos - frontMotion * pitchSin;
-        double motionZPitch = heightMotion * pitchSin + frontMotion * pitchCos;
+        double motionYLocal = heightMotion * pitchCos + frontMotion * pitchSin;
+        double motionZPitch = frontMotion * pitchCos - heightMotion * pitchSin;
         double motionXLocal = sideMotion * yawCos + motionZPitch * yawSin;
         double motionZLocal = motionZPitch * yawCos - sideMotion * yawSin;
         Vec3 shooterMotion = shooter.getDeltaMovement();
@@ -112,8 +113,8 @@ public final class BulletCasingEjectUtil {
         double pitchRadians = -pitch * Mth.DEG_TO_RAD;
         double pitchCos = Math.cos(pitchRadians);
         double pitchSin = Math.sin(pitchRadians);
-        double motionYLocal = heightMotion * pitchCos - frontMotion * pitchSin;
-        double motionZPitch = heightMotion * pitchSin + frontMotion * pitchCos;
+        double motionYLocal = heightMotion * pitchCos + frontMotion * pitchSin;
+        double motionZPitch = frontMotion * pitchCos - heightMotion * pitchSin;
 
         double yawRadians = -yaw * Mth.DEG_TO_RAD;
         double yawCos = Math.cos(yawRadians);

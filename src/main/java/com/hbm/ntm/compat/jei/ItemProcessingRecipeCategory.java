@@ -27,8 +27,8 @@ import net.minecraft.world.level.ItemLike;
 public final class ItemProcessingRecipeCategory implements HbmJeiRecipeCategory<ItemProcessingRecipe> {
     private static final int UNIVERSAL_WIDTH = 166;
     private static final int UNIVERSAL_HEIGHT = 65;
-    private static final int SHREDDER_WIDTH = 176;
-    private static final int SHREDDER_HEIGHT = 85;
+    private static final int SHREDDER_WIDTH = 166;
+    private static final int SHREDDER_HEIGHT = 65;
     private static final ResourceLocation UNIVERSAL_NEI_TEXTURE =
             new ResourceLocation(HbmNtm.MOD_ID, "textures/gui/nei/gui_nei.png");
     private static final ResourceLocation SHREDDER_NEI_TEXTURE =
@@ -55,7 +55,7 @@ public final class ItemProcessingRecipeCategory implements HbmJeiRecipeCategory<
         if (machine == ItemProcessingRecipe.Machine.SHREDDER) {
             this.width = SHREDDER_WIDTH;
             this.height = SHREDDER_HEIGHT;
-            this.background = guiHelper.createDrawable(SHREDDER_NEI_TEXTURE, 0, 0, SHREDDER_WIDTH, SHREDDER_HEIGHT);
+            this.background = guiHelper.createDrawable(SHREDDER_NEI_TEXTURE, 5, 11, SHREDDER_WIDTH, SHREDDER_HEIGHT);
             this.slotBackground = null;
             this.machineBackground = null;
             this.shredderPower = guiHelper.createAnimatedDrawable(
@@ -125,7 +125,7 @@ public final class ItemProcessingRecipeCategory implements HbmJeiRecipeCategory<
 
         List<ItemStack> output = recipe.outputs().isEmpty()
                 ? List.of()
-                : recipe.outputs().get(0).displayStacks();
+                : HbmJeiOutputStacks.of(recipe.outputs().get(0));
         if (!output.isEmpty()) {
             builder.addOutputSlot(129, 24)
                     .addItemStacks(output);
@@ -154,7 +154,7 @@ public final class ItemProcessingRecipeCategory implements HbmJeiRecipeCategory<
         List<HbmItemOutput> outputs = recipe.outputs();
         int[][] outputCoords = outputCoords(outputs.size());
         for (int i = 0; i < outputs.size(); i++) {
-            List<ItemStack> stacks = outputs.get(i).displayStacks();
+            List<ItemStack> stacks = HbmJeiOutputStacks.of(outputs.get(i));
             if (!stacks.isEmpty()) {
                 int[] pos = outputCoords[i];
                 builder.addOutputSlot(pos[0], pos[1])

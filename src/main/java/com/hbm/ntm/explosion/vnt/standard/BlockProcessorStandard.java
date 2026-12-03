@@ -110,7 +110,10 @@ public class BlockProcessorStandard implements BlockProcessor {
 
         if (mutator != null) {
             for (BlockPos pos : orderedPositions) {
-                if (!level.isOutsideBuildHeight(pos) && level.getBlockState(pos).isAir()) {
+                // Legacy iterates the pruned affected set again: positions already air
+                // during destruction must not receive debris or other post effects.
+                if (affectedBlocks.contains(pos) && !level.isOutsideBuildHeight(pos)
+                        && level.getBlockState(pos).isAir()) {
                     mutator.mutatePost(explosion, pos);
                 }
             }

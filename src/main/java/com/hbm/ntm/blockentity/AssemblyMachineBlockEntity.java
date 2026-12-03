@@ -175,6 +175,8 @@ public class AssemblyMachineBlockEntity extends BlockEntity implements MenuProvi
     @Nullable
     private ProcessingFactors cachedUpgradeFactors;
     private long appliedMaxPower = Long.MIN_VALUE;
+    @Nullable
+    private AABB renderBounds;
 
     public AssemblyMachineBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.ASSEMBLY_MACHINE.get(), pos, state);
@@ -551,7 +553,10 @@ public class AssemblyMachineBlockEntity extends BlockEntity implements MenuProvi
 
     @Override
     public AABB getRenderBoundingBox() {
-        return new AABB(worldPosition.offset(-1, 0, -1), worldPosition.offset(2, 3, 2));
+        if (renderBounds == null) {
+            renderBounds = new AABB(worldPosition.offset(-1, 0, -1), worldPosition.offset(2, 3, 2));
+        }
+        return renderBounds;
     }
 
     @Override
@@ -944,6 +949,10 @@ public class AssemblyMachineBlockEntity extends BlockEntity implements MenuProvi
                     Mth.lerp(partialTick, prevAngles[2], angles[2]),
                     Mth.lerp(partialTick, prevAngles[3], angles[3])
             };
+        }
+
+        public double getPosition(float partialTick, int index) {
+            return Mth.lerp(partialTick, prevAngles[index], angles[index]);
         }
 
         private enum ArmActionState {

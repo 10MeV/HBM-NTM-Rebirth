@@ -3,6 +3,7 @@ package com.hbm.ntm.client.renderer;
 import com.hbm.ntm.block.SingleTurretBlock;
 import com.hbm.ntm.block.TurretBaseBlock;
 import com.hbm.ntm.client.obj.ObjTurretModels;
+import com.hbm.ntm.client.obj.LegacyWavefrontModel;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.hbm.ntm.client.render.LegacyPoseRotations;
 import net.minecraft.client.Minecraft;
@@ -19,7 +20,16 @@ import net.minecraft.world.phys.AABB;
 public class TurretItemRenderer extends BlockEntityWithoutLevelRenderer {
     private static final float LEGACY_GUI_MODEL_SCALE = 1.0F / 16.0F;
     private static final float WORLD_TARGET_SIZE = 0.86F;
-    private static final RenderSpec[] COMMON_SPECS = commonSpecs();
+    private static final RenderSpec[] COMMON_SPECS =
+            new RenderSpec[TurretBlockEntityRenderer.StaticTurretModel.values().length];
+    private static final LegacyWavefrontModel[] MODELS = {
+            ObjTurretModels.CHEKHOV, ObjTurretModels.JEREMY, ObjTurretModels.RICHARD,
+            ObjTurretModels.TAUON, ObjTurretModels.HOWARD, ObjTurretModels.HOWARD_DAMAGED,
+            ObjTurretModels.SENTRY, ObjTurretModels.MAXWELL, ObjTurretModels.ARTY,
+            ObjTurretModels.HIMARS, ObjTurretModels.FRITZ
+    };
+    private static final int[] MODEL_GENERATIONS = new int[MODELS.length];
+    private static final AABB[] GUI_BOUNDS = new AABB[TurretBlockEntityRenderer.StaticTurretModel.values().length];
 
     public static final TurretItemRenderer INSTANCE = new TurretItemRenderer(
             Minecraft.getInstance().getBlockEntityRenderDispatcher(),
@@ -43,20 +53,114 @@ public class TurretItemRenderer extends BlockEntityWithoutLevelRenderer {
         TurretBlockEntityRenderer.StaticTurretModel model = TurretBlockEntityRenderer.staticModelForBlock(block);
         poseStack.pushPose();
         if (displayContext == ItemDisplayContext.GUI) {
+            AABB projected = guiBounds(model);
+            var center = projected.getCenter();
+            float fit = (float) (0.82D / Math.max(projected.getXsize(), projected.getYsize()));
+            poseStack.translate(0.5D, 0.5D, 0.5D);
+            poseStack.scale(fit, fit, fit);
+            poseStack.translate(-center.x, -center.y, -center.z);
             applyLegacyGuiDisplayTransform(poseStack);
             applyLegacyInventoryTransform(model, poseStack);
         } else {
-            applyNonGuiDisplayTransform(displayContext, poseStack, COMMON_SPECS[model.ordinal()]);
+            applyNonGuiDisplayTransform(displayContext, poseStack, commonSpec(model));
         }
         TurretBlockEntityRenderer.renderLegacyItemModel(model, poseStack, buffer, packedLight, packedOverlay);
         poseStack.popPose();
     }
 
     private static void applyLegacyGuiDisplayTransform(PoseStack poseStack) {
-        poseStack.translate(0.5D, 0.625D, 0.5D);
         LegacyPoseRotations.rotateXDegrees(poseStack, 30.0F);
         LegacyPoseRotations.rotateYDegrees(poseStack, 45.0F);
         poseStack.scale(LEGACY_GUI_MODEL_SCALE, LEGACY_GUI_MODEL_SCALE, LEGACY_GUI_MODEL_SCALE);
+    }
+
+    private static void refreshGeometryCaches() {
+        boolean changed = false;
+        for (int i = 0; i < MODELS.length; i++) {
+            int generation = MODELS[i].geometryGeneration();
+            if (MODEL_GENERATIONS[i] != generation) changed = true;
+            MODEL_GENERATIONS[i] = generation;
+        }
+        if (changed) {
+            for (var type : TurretBlockEntityRenderer.StaticTurretModel.values()) {
+                GUI_BOUNDS[type.ordinal()] = null;
+                COMMON_SPECS[type.ordinal()] = null;
+            }
+        }
+    }
+
+    private static AABB guiBounds(TurretBlockEntityRenderer.StaticTurretModel model) {
+        refreshGeometryCaches();
+        if (GUI_BOUNDS[model.ordinal()] == null) {
+            GUI_BOUNDS[model.ordinal()] = projectedGuiBounds(model);
+        }
+        return GUI_BOUNDS[model.ordinal()];
+    }
+
+    private static RenderSpec commonSpec(TurretBlockEntityRenderer.StaticTurretModel model) {
+        // Item renderers may initialize before OBJ resources are ready. Derive the layout
+        // during rendering and invalidate it on reload, just like the inventory projection.
+        refreshGeometryCaches();
+        if (COMMON_SPECS[model.ordinal()] == null) {
+            COMMON_SPECS[model.ordinal()] = renderSpec(legacyCommonBounds(model));
+        }
+        return COMMON_SPECS[model.ordinal()];
+    }
+
+    private static AABB projectedGuiBounds(TurretBlockEntityRenderer.StaticTurretModel model) {
+        PoseStack pose = new PoseStack();
+        applyLegacyGuiDisplayTransform(pose);
+        applyLegacyInventoryTransform(model, pose);
+        return switch (model) {
+            case CHEKHOV, FRIENDLY -> {
+                pose.translate(-0.75D, 0, 0);
+                yield bounds(ObjTurretModels.CHEKHOV, pose, "Base", "Carriage", "Body", "Barrels");
+            }
+            case JEREMY -> {
+                pose.translate(-0.5D, 0, 0);
+                yield union(bounds(ObjTurretModels.CHEKHOV, pose, "Base", "Carriage"),
+                        bounds(ObjTurretModels.JEREMY, pose, "Gun"));
+            }
+            case RICHARD -> union(bounds(ObjTurretModels.CHEKHOV, pose, "Base", "Carriage"),
+                    bounds(ObjTurretModels.RICHARD, pose, "Launcher"));
+            case TAUON -> union(bounds(ObjTurretModels.CHEKHOV, pose, "Base", "Carriage"),
+                    bounds(ObjTurretModels.TAUON, pose, "Cannon", "Rotor"));
+            case FRITZ -> union(bounds(ObjTurretModels.CHEKHOV, pose, "Base", "Carriage"),
+                    bounds(ObjTurretModels.FRITZ, pose, "Gun"));
+            case MAXWELL -> union(bounds(ObjTurretModels.CHEKHOV, pose, "Base"),
+                    bounds(ObjTurretModels.HOWARD, pose, "Carriage"),
+                    bounds(ObjTurretModels.MAXWELL, pose, "Microwave"));
+            case HOWARD, HOWARD_DAMAGED -> {
+                pose.translate(-0.75D, 0, 0);
+                LegacyWavefrontModel body = model == TurretBlockEntityRenderer.StaticTurretModel.HOWARD_DAMAGED
+                        ? ObjTurretModels.HOWARD_DAMAGED : ObjTurretModels.HOWARD;
+                yield union(bounds(ObjTurretModels.CHEKHOV, pose, "Base"),
+                        bounds(body, pose, "Carriage", "Body", "BarrelsTop", "BarrelsBottom"));
+            }
+            case SENTRY, SENTRY_DAMAGED -> {
+                LegacyPoseRotations.rotateYDegrees(pose, 90);
+                yield bounds(ObjTurretModels.SENTRY, pose, "Base", "Pivot", "Body", "Drum", "BarrelL", "BarrelR");
+            }
+            case ARTY -> {
+                LegacyPoseRotations.rotateYDegrees(pose, -90);
+                pose.scale(0.5F, 0.5F, 0.5F);
+                AABB base = bounds(ObjTurretModels.ARTY, pose, "Base", "Carriage");
+                pose.translate(0, 3, 0);
+                LegacyPoseRotations.rotateXDegrees(pose, 45);
+                pose.translate(0, -3, 0);
+                yield union(base, bounds(ObjTurretModels.ARTY, pose, "Cannon", "Barrel"));
+            }
+            case HIMARS -> {
+                LegacyPoseRotations.rotateYDegrees(pose, -90);
+                pose.scale(0.5F, 0.5F, 0.5F);
+                yield union(bounds(ObjTurretModels.ARTY, pose, "Base"),
+                        bounds(ObjTurretModels.HIMARS, pose, "Carriage", "Launcher", "Crane", "TubeStandard"));
+            }
+        };
+    }
+
+    private static AABB bounds(LegacyWavefrontModel model, PoseStack pose, String... parts) {
+        return model.boundsOnlyTransformed(pose.last().pose(), parts);
     }
 
     private static void applyNonGuiDisplayTransform(ItemDisplayContext displayContext, PoseStack poseStack,
@@ -74,16 +178,6 @@ public class TurretItemRenderer extends BlockEntityWithoutLevelRenderer {
             poseStack.translate(0.0D, 0.1D, 0.0D);
             poseStack.scale(0.85F, 0.85F, 0.85F);
         }
-    }
-
-    private static RenderSpec[] commonSpecs() {
-        TurretBlockEntityRenderer.StaticTurretModel[] models =
-                TurretBlockEntityRenderer.StaticTurretModel.values();
-        RenderSpec[] specs = new RenderSpec[models.length];
-        for (TurretBlockEntityRenderer.StaticTurretModel model : models) {
-            specs[model.ordinal()] = renderSpec(legacyCommonBounds(model));
-        }
-        return specs;
     }
 
     private static RenderSpec renderSpec(AABB bounds) {

@@ -157,6 +157,7 @@ public class ProcessingMachineBlockEntity extends BlockEntity implements MenuPro
     private float prevAngle;
     @Nullable
     private String customName;
+    private AABB renderBounds;
 
     public ProcessingMachineBlockEntity(BlockPos pos, BlockState state) {
         this(pos, state, inferKind(state));
@@ -677,9 +678,12 @@ public class ProcessingMachineBlockEntity extends BlockEntity implements MenuPro
 
     @Override
     public AABB getRenderBoundingBox() {
-        return kind == Kind.CRYSTALLIZER
-                ? new AABB(worldPosition.offset(-1, 0, -1), worldPosition.offset(2, 10, 2))
-                : new AABB(worldPosition, worldPosition.offset(1, 4, 1));
+        if (renderBounds == null) {
+            renderBounds = kind == Kind.CRYSTALLIZER
+                    ? new AABB(worldPosition.offset(-1, 0, -1), worldPosition.offset(2, 10, 2))
+                    : new AABB(worldPosition, worldPosition.offset(1, 4, 1));
+        }
+        return renderBounds;
     }
 
     @Override

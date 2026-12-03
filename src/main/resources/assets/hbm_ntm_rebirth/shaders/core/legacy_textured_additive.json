@@ -1,9 +1,4 @@
 {
-  "blend": {
-    "func": "add",
-    "srcrgb": "srcalpha",
-    "dstrgb": "one"
-  },
   "vertex": "hbm_ntm_rebirth:legacy_textured_additive",
   "fragment": "hbm_ntm_rebirth:legacy_textured_additive",
   "attributes": [

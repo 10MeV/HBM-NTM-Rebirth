@@ -526,7 +526,7 @@ public class UniversalGrenadeItem extends ItemGenericGrenade implements HbmLegac
 
         incrementRad(level, x, y, z, blockDamage ? 1.5F : 1.0F);
         LegacySoundPlayer.playLegacyMukeExplosion(level, x, y, z);
-        ParticleUtil.spawnMuke(level, x, y + 0.5D, z, level.random.nextInt(100) == 0);
+        ParticleUtil.spawnMiniNukeVisual(level, x, y + 0.5D, z, ParticleUtil.TYPE_MUKE, level.random.nextInt(100) == 0);
     }
 
     private static void incrementRad(Level level, double x, double y, double z, float multiplier) {

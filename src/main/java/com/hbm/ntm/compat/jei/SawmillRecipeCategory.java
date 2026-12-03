@@ -99,7 +99,7 @@ public final class SawmillRecipeCategory implements HbmJeiRecipeCategory<Sawmill
     }
 
     private static List<ItemStack> tagStacks(TagKey<Item> tag) {
-        return Arrays.stream(Ingredient.of(tag).getItems())
+        return com.hbm.ntm.util.HbmRegistryUtil.itemTagStacks(tag).stream()
                 .map(ItemStack::copy)
                 .filter(stack -> !stack.isEmpty())
                 .toList();

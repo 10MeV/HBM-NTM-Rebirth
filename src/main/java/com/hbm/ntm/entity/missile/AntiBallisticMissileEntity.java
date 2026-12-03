@@ -59,6 +59,12 @@ public class AntiBallisticMissileEntity extends Entity implements LegacyMissileR
     }
 
     @Override
+    public void onAddedToWorld() {
+        super.onAddedToWorld();
+        loadNeighboringChunks();
+    }
+
+    @Override
     public void tick() {
         super.tick();
         if (level().isClientSide) {

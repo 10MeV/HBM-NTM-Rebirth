@@ -7,12 +7,12 @@ public interface HbmStandardFluidSender extends HbmFluidProvider {
 
     @Override
     default long getFluidAvailable(FluidType type, int pressure) {
-        return inspectSendingTanks(type, pressure).availableMb();
+        return HbmFluidTankSet.available(getSendingTanks(), type, pressure);
     }
 
     @Override
     default void useUpFluid(FluidType type, int pressure, long amount) {
-        useUpFluidReport(type, pressure, amount);
+        HbmFluidTankSet.useUp(getSendingTanks(), type, pressure, amount);
     }
 
     @Override

@@ -56,7 +56,9 @@ public class LegacyPylonRenderer<T extends HbmLegacyWireNodeBlockEntity> impleme
 
     @Override
     public boolean shouldRenderOffScreen(T blockEntity) {
-        return false;
+        return blockEntity.getBlockState().getBlock() instanceof LegacySmallPylonBlock
+                || blockEntity.getBlockState().getBlock() instanceof LegacyMediumPylonBlock
+                || blockEntity.getBlockState().getBlock() instanceof LegacyLargePylonBlock;
     }
 
     @Override
@@ -82,7 +84,8 @@ public class LegacyPylonRenderer<T extends HbmLegacyWireNodeBlockEntity> impleme
                 || LegacyMachineRenderShapes.renderChunkBakedStaticsInBer();
         if (renderStaticBody) {
             int modelLight = LegacyRenderLighting.resolveMultiblockLight(pylon, packedLight);
-            try (var cullingScope = LegacyBlockEntityRenderCulling.recordMachineSubmissionScope(pylon)) {
+            try (var cullingScope = LegacyBlockEntityRenderCulling.recordMachineSubmissionScope(pylon);
+                    var lightScope = LegacyRenderLighting.pushModelViewSampling(pylon, poseStack.last().pose())) {
                 renderPylonModel(state, poseStack, buffer, modelLight, packedOverlay);
             }
         }
@@ -96,7 +99,7 @@ public class LegacyPylonRenderer<T extends HbmLegacyWireNodeBlockEntity> impleme
         } else if (state.getBlock() instanceof LegacyLargePylonBlock) {
             renderLargePylon(getHorizontalFacing(state), poseStack, buffer, packedLight, packedOverlay);
         } else if (state.getBlock() instanceof LegacySmallPylonBlock) {
-            renderSmallPylon(poseStack, buffer, packedLight, packedOverlay);
+            renderSmallPylon(state, poseStack, buffer, packedLight, packedOverlay);
         } else if (state.getBlock() instanceof LegacyConnectorBlock block) {
             renderConnector(block.kind(), getFacing(state), poseStack, buffer, packedLight, packedOverlay);
         } else if (state.getBlock() instanceof LegacySubstationBlock) {
@@ -106,7 +109,19 @@ public class LegacyPylonRenderer<T extends HbmLegacyWireNodeBlockEntity> impleme
 
     public static void renderSmallPylon(PoseStack poseStack,
             MultiBufferSource buffer, int packedLight, int packedOverlay) {
-        LegacySmallPylonModel.render(poseStack, buffer, packedLight, packedOverlay);
+        renderSmallPylon(null, poseStack, buffer, packedLight, packedOverlay);
+    }
+
+    public static void renderSmallPylon(BlockState state, PoseStack poseStack,
+            MultiBufferSource buffer, int packedLight, int packedOverlay) {
+        boolean steel = state != null && state.is(com.hbm.ntm.registry.ModBlocks.RED_PYLON_STEEL.get());
+        poseStack.pushPose();
+        poseStack.translate(0.5D, 0.0D, 0.5D);
+        var model = ObjNetworkModels.PYLON_SMALL_LEGACY;
+        model.renderOnlyInCallOrder(ObjNetworkModels.texture(steel ? "pylon_steel" : "pylon"),
+                poseStack, buffer, packedLight, packedOverlay,
+                model.prepareRenderOnlyInCallOrder(steel ? "Pylon_steel" : "Pylon"));
+        poseStack.popPose();
     }
 
     public static void renderMediumPylon(LegacyMediumPylonBlock.Kind kind, Direction facing, PoseStack poseStack,
@@ -188,6 +203,10 @@ public class LegacyPylonRenderer<T extends HbmLegacyWireNodeBlockEntity> impleme
         double selfX = selfPos.getX();
         double selfY = selfPos.getY();
         double selfZ = selfPos.getZ();
+        BlockPos.MutableBlockPos lightPos = new BlockPos.MutableBlockPos();
+        LegacyTexturedLineRenderer.WireLightSampler wireLight = (x, y, z) ->
+                net.minecraft.client.renderer.LevelRenderer.getLightColor(level,
+                        lightPos.set(selfX + x, selfY + y, selfZ + z));
         LegacyTexturedLineRenderer.PylonLineBatch wireBatch = null;
         for (BlockPos remotePos : pylon.getWireConnections().connectedView()) {
             BlockEntity remote = level.getBlockEntity(remotePos);
@@ -224,7 +243,7 @@ public class LegacyPylonRenderer<T extends HbmLegacyWireNodeBlockEntity> impleme
                 LegacyTexturedLineRenderer.pylonLine(wireBatch,
                         startX, startY, startZ,
                         endX, endY, endZ,
-                        ClientConfig.renderCableHang(), wireColor);
+                        ClientConfig.renderCableHang(), wireColor, 255, wireLight);
             }
         }
     }
@@ -299,10 +318,7 @@ public class LegacyPylonRenderer<T extends HbmLegacyWireNodeBlockEntity> impleme
     }
 
     private static boolean usesChunkBakedPylonBody(BlockState state) {
-        return state.getBlock() instanceof LegacyMediumPylonBlock
-                || state.getBlock() instanceof LegacyLargePylonBlock
-                || state.getBlock() instanceof LegacySmallPylonBlock
-                || state.getBlock() instanceof LegacyConnectorBlock
+        return state.getBlock() instanceof LegacyConnectorBlock
                 || state.getBlock() instanceof LegacySubstationBlock;
     }
 

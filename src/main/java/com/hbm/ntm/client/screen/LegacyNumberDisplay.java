@@ -78,10 +78,10 @@ public class LegacyNumberDisplay {
     }
 
     public void drawNumber(GuiGraphics graphics, int guiLeft, int guiTop) {
-        drawNumber(graphics, guiLeft, guiTop, 0.0F);
+        drawNumberAtLayer(graphics, guiLeft, guiTop, 0.0F);
     }
 
-    public void drawNumber(GuiGraphics graphics, int guiLeft, int guiTop, float layer) {
+    public void drawNumberAtLayer(GuiGraphics graphics, int guiLeft, int guiTop, float layer) {
         if (isFloat) {
             formatForFloat();
         }
@@ -95,7 +95,7 @@ public class LegacyNumberDisplay {
 
     public void drawNumber(GuiGraphics graphics, int guiLeft, int guiTop, Number number, float layer) {
         setNumber(number);
-        drawNumber(graphics, guiLeft, guiTop, layer);
+        drawNumberAtLayer(graphics, guiLeft, guiTop, layer);
     }
 
     private void padOut(GuiGraphics graphics, int guiLeft, int guiTop, int gap) {

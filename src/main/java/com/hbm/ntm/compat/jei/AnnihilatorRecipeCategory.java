@@ -156,7 +156,8 @@ public final class AnnihilatorRecipeCategory implements HbmJeiRecipeCategory<Ann
     }
 
     private static List<ItemStack> oreDictStacks(String legacyOreName) {
-        return Arrays.stream(Ingredient.of(LegacyOreDictionaryMappings.itemTag(legacyOreName)).getItems())
+        return com.hbm.ntm.util.HbmRegistryUtil.itemTagStacks(
+                        LegacyOreDictionaryMappings.itemTag(legacyOreName)).stream()
                 .map(ItemStack::copy)
                 .filter(stack -> !stack.isEmpty())
                 .toList();

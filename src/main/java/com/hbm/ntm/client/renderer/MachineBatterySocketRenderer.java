@@ -44,7 +44,8 @@ public class MachineBatterySocketRenderer implements BlockEntityRenderer<Machine
 
     @Override
     public boolean shouldRenderOffScreen(MachineBatterySocketBlockEntity blockEntity) {
-        return false;
+        // Shared culling below tests the complete finite model bounds.
+        return true;
     }
 
     @Override

@@ -1,3 +1,4 @@
 {
-  "parent": "hbm_ntm_rebirth:block/transition_seal"
+  "parent": "minecraft:item/generated",
+  "textures": { "layer0": "hbm_ntm_rebirth:block/legacy_blocks/transition_seal" }
 }

@@ -20,8 +20,11 @@ public final class LegacyMultiblockLayout {
     private final List<BlockPos> offsets;
     private final Set<BlockPos> offsetSet;
     private final List<BlockPos> checkOnlyOffsets;
+    private final List<BlockPos> checkOffsets;
     private final Set<BlockPos> legacyExtraOffsets;
     private final Function<BlockPos, LegacyProxyMode> proxyModes;
+    private final LocalBounds renderBounds;
+    private final LocalBounds structureBounds;
 
     private LegacyMultiblockLayout(Iterable<BlockPos> offsets, Function<BlockPos, LegacyProxyMode> proxyModes) {
         this(offsets, List.of(), List.of(), proxyModes);
@@ -33,6 +36,11 @@ public final class LegacyMultiblockLayout {
         this.offsets = List.copyOf(copyOffsets(offsets));
         this.offsetSet = Set.copyOf(this.offsets);
         this.checkOnlyOffsets = List.copyOf(copyOffsets(checkOnlyOffsets));
+        Set<BlockPos> checks = copyOffsets(this.offsets);
+        checks.addAll(this.checkOnlyOffsets);
+        this.checkOffsets = List.copyOf(checks);
+        this.renderBounds = LocalBounds.of(this.checkOffsets);
+        this.structureBounds = LocalBounds.of(this.offsets);
         this.legacyExtraOffsets = Set.copyOf(copyOffsets(legacyExtraOffsets));
         this.proxyModes = proxyModes;
     }
@@ -201,9 +209,7 @@ public final class LegacyMultiblockLayout {
     }
 
     public List<BlockPos> checkOffsets() {
-        Set<BlockPos> merged = copyOffsets(offsets);
-        merged.addAll(checkOnlyOffsets);
-        return List.copyOf(merged);
+        return checkOffsets;
     }
 
     public boolean isProxyOffset(BlockPos offset) {
@@ -220,36 +226,48 @@ public final class LegacyMultiblockLayout {
     }
 
     public AABB renderBoundingBox(BlockPos corePos, double padding) {
-        return boundingBox(corePos, checkOffsets(), padding);
+        return renderBounds.at(corePos, padding);
     }
 
     public AABB structureBoundingBox(BlockPos corePos, double padding) {
-        return boundingBox(corePos, offsets, padding);
+        return structureBounds.at(corePos, padding);
     }
 
-    private static AABB boundingBox(BlockPos corePos, Iterable<BlockPos> offsets, double padding) {
-        int minX = 0;
-        int minY = 0;
-        int minZ = 0;
-        int maxX = 1;
-        int maxY = 1;
-        int maxZ = 1;
-        for (BlockPos offset : offsets) {
-            minX = Math.min(minX, offset.getX());
-            minY = Math.min(minY, offset.getY());
-            minZ = Math.min(minZ, offset.getZ());
-            maxX = Math.max(maxX, offset.getX() + 1);
-            maxY = Math.max(maxY, offset.getY() + 1);
-            maxZ = Math.max(maxZ, offset.getZ() + 1);
-        }
-        return new AABB(
-                corePos.getX() + minX - padding,
-                corePos.getY() + minY - padding,
-                corePos.getZ() + minZ - padding,
-                corePos.getX() + maxX + padding,
-                corePos.getY() + maxY + padding,
-                corePos.getZ() + maxZ + padding);
+    /** Immutable occupied offsets, excluding the extra check-only render footprint. */
+    public LocalBounds structureBounds() {
+        return structureBounds;
     }
+
+    public record LocalBounds(int minX, int minY, int minZ, int maxX, int maxY, int maxZ) {
+        private static LocalBounds of(Iterable<BlockPos> offsets) {
+            int minX = 0;
+            int minY = 0;
+            int minZ = 0;
+            int maxX = 1;
+            int maxY = 1;
+            int maxZ = 1;
+            for (BlockPos offset : offsets) {
+                minX = Math.min(minX, offset.getX());
+                minY = Math.min(minY, offset.getY());
+                minZ = Math.min(minZ, offset.getZ());
+                maxX = Math.max(maxX, offset.getX() + 1);
+                maxY = Math.max(maxY, offset.getY() + 1);
+                maxZ = Math.max(maxZ, offset.getZ() + 1);
+            }
+            return new LocalBounds(minX, minY, minZ, maxX, maxY, maxZ);
+        }
+
+        private AABB at(BlockPos corePos, double padding) {
+            return new AABB(
+                    corePos.getX() + minX - padding,
+                    corePos.getY() + minY - padding,
+                    corePos.getZ() + minZ - padding,
+                    corePos.getX() + maxX + padding,
+                    corePos.getY() + maxY + padding,
+                    corePos.getZ() + maxZ + padding);
+        }
+    }
+
 
     public VoxelShape shape(double height) {
         VoxelShape shape = Shapes.empty();

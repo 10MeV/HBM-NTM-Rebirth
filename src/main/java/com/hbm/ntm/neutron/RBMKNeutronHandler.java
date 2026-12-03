@@ -37,7 +37,8 @@ public final class RBMKNeutronHandler {
         }
         BlockPos pos = blockEntity.getBlockPos();
         NeutronNode node = streamWorld.getNode(pos);
-        return node instanceof RBMKNeutronNode rbmkNode ? rbmkNode : new RBMKNeutronNode(blockEntity, column);
+        return node instanceof RBMKNeutronNode rbmkNode && node.getBlockEntity() == blockEntity && node.isValid()
+                ? rbmkNode : new RBMKNeutronNode(blockEntity, column);
     }
 
     public static void spreadCardinalFlux(BlockEntity blockEntity, double fluxQuantity, double fluxRatio) {
@@ -131,7 +132,11 @@ public final class RBMKNeutronHandler {
         }
 
         public boolean hasLid() {
-            return Boolean.TRUE.equals(getData().get(DATA_HAS_LID));
+            // Legacy metadata was the source of truth. Modern blockstate writes
+            // can bypass the item/tool callback while the neutron node is cached.
+            boolean covered = ((RBMKNeutronColumn) getBlockEntity()).hasRBMKLid();
+            getData().put(DATA_HAS_LID, covered);
+            return covered;
         }
 
         public RBMKType rbmkType() {
@@ -144,23 +149,50 @@ public final class RBMKNeutronHandler {
         }
 
         public Iterable<BlockPos> getReaSimNodes() {
-            List<BlockPos> nodes = new ArrayList<>();
             int range = settings.fluxRange();
             BlockPos origin = getPos();
-            for (int x = -range; x <= range; x++) {
-                for (int z = -range; z <= range; z++) {
-                    if (x * x + z * z <= range * range) {
-                        nodes.add(origin.offset(x, 0, z));
+            // Cleanup usually finds an active rod early. Do not allocate the
+            // entire disk before the first lookup (once per cached node).
+            return () -> new Iterator<>() {
+                private int x = -range;
+                private int z = -range;
+                private BlockPos next;
+
+                @Override
+                public boolean hasNext() {
+                    while (next == null && x <= range) {
+                        int currentX = x;
+                        int currentZ = z++;
+                        if (z > range) {
+                            z = -range;
+                            x++;
+                        }
+                        if ((long) currentX * currentX + (long) currentZ * currentZ <= (long) range * range) {
+                            next = origin.offset(currentX, 0, currentZ);
+                        }
                     }
+                    return next != null;
                 }
-            }
-            return nodes;
+
+                @Override
+                public BlockPos next() {
+                    if (!hasNext()) {
+                        throw new java.util.NoSuchElementException();
+                    }
+                    BlockPos result = next;
+                    next = null;
+                    return result;
+                }
+            };
         }
 
         @Override
         public List<BlockPos> collectStaleNodePositions(NeutronNodeWorld.StreamWorld streamWorld) {
             List<BlockPos> stale = new ArrayList<>();
-            if (getBlockEntity() instanceof RBMKRodColumn rod && (!rod.hasFuelRod() || rod.lastFluxQuantity() == 0.0D)) {
+            // All modern column kinds share the rod interface. Only actual fuel
+            // columns may invalidate the nodes reached by an inactive rod.
+            if (rbmkType() == RBMKType.ROD && getBlockEntity() instanceof RBMKRodColumn rod
+                    && (!rod.hasFuelRod() || rod.lastFluxQuantity() == 0.0D)) {
                 if (rod instanceof RBMKReaSimRodColumn) {
                     for (BlockPos pos : getReaSimNodes()) {
                         stale.add(pos);
@@ -181,7 +213,7 @@ public final class RBMKNeutronHandler {
             boolean hasActiveRod = false;
             for (BlockPos pos : getReaSimNodes()) {
                 NeutronNode node = streamWorld.getNode(pos);
-                if (node != null
+                if (node instanceof RBMKNeutronNode rbmkNode && rbmkNode.rbmkType() == RBMKType.ROD
                         && node.getBlockEntity() instanceof RBMKRodColumn rod
                         && rod.hasFuelRod()
                         && rod.lastFluxQuantity() > 0.0D) {
@@ -348,8 +380,13 @@ public final class RBMKNeutronHandler {
         }
 
         private RBMKNeutronNode ensureOriginNode(NeutronNodeWorld.StreamWorld streamWorld) {
+            BlockEntity origin = getOrigin().getBlockEntity();
+            Level level = origin.getLevel();
+            if (level == null || origin.isRemoved() || level.getBlockEntity(getOrigin().getPos()) != origin) {
+                return null;
+            }
             NeutronNode node = streamWorld.getNode(getOrigin().getPos());
-            if (node instanceof RBMKNeutronNode rbmkNode) {
+            if (node instanceof RBMKNeutronNode rbmkNode && node.getBlockEntity() == origin && node.isValid()) {
                 return rbmkNode;
             }
             if (getOrigin().getBlockEntity() instanceof RBMKNeutronColumn) {
@@ -377,12 +414,14 @@ public final class RBMKNeutronHandler {
                     streamWorld.removeNode(pos);
                 }
                 NeutronNode node = streamWorld.getNode(corePos);
-                if (node instanceof RBMKNeutronNode rbmkNode) {
+                if (node instanceof RBMKNeutronNode rbmkNode && node.isValid()
+                        && node.getBlockEntity() == level.getBlockEntity(corePos)) {
                     return rbmkNode;
                 }
             } else {
                 NeutronNode node = streamWorld.getNode(pos);
-                if (node instanceof RBMKNeutronNode rbmkNode) {
+                if (node instanceof RBMKNeutronNode rbmkNode && node.isValid()
+                        && node.getBlockEntity() == level.getBlockEntity(pos)) {
                     return rbmkNode;
                 }
             }

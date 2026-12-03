@@ -900,8 +900,8 @@ public abstract class TurretBlockEntityBase extends HbmEnergyBlockEntity impleme
         if (!plan.valid()) {
             return false;
         }
-        BulletProjectileEntity bullet = BulletProjectileEntity.fromLaunchPlan(level, plan, null);
-        bullet.overrideDamage = legacyTurretDamage(config, baseDamage);
+        BulletProjectileEntity bullet = BulletProjectileEntity.fromLaunchPlan(level, plan, null,
+                legacyTurretDamage(config, baseDamage));
         bullet.setHomingTargetEntity(homingTarget);
         return level.addFreshEntity(bullet);
     }

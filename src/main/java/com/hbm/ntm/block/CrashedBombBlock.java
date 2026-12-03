@@ -97,7 +97,7 @@ public class CrashedBombBlock extends Block implements EntityBlock, RemoteDetona
                         .setBlockProcessor(new BlockProcessorStandard().setNoDrop())
                         .setEntityProcessor(new EntityProcessorCross(5.0D).withRangeMod(1.5F))
                         .setPlayerProcessor(new PlayerProcessorStandard()).explode();
-                ParticleUtil.spawnLegacyExplosionLarge(level, x, y, z);
+                ParticleUtil.spawnLegacyExplosionLarge(level, x, y, z, 35.0F * 2.0F * 1.5F);
             }
             case NUKE -> {
                 level.addFreshEntity(NukeExplosionMk5Entity.statFac(level, 35, x, y, z));

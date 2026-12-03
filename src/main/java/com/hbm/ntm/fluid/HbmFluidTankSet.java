@@ -7,6 +7,75 @@ public final class HbmFluidTankSet {
     private HbmFluidTankSet() {
     }
 
+    /** Standard MK2 hot path: query totals without allocating diagnostic details. */
+    public static long demand(Iterable<HbmFluidTank> tanks, FluidType type, int pressure) {
+        FluidType normalizedType = normalize(type);
+        int normalizedPressure = normalizePressure(pressure);
+        long amount = 0;
+        if (tanks != null) for (HbmFluidTank tank : tanks) {
+            if (tank != null && matches(tank, normalizedType, normalizedPressure)) amount += tank.getSpace();
+        }
+        return amount;
+    }
+
+    public static long available(Iterable<HbmFluidTank> tanks, FluidType type, int pressure) {
+        FluidType normalizedType = normalize(type);
+        int normalizedPressure = normalizePressure(pressure);
+        long amount = 0;
+        if (tanks != null) for (HbmFluidTank tank : tanks) {
+            if (tank != null && matches(tank, normalizedType, normalizedPressure)) amount += tank.getFill();
+        }
+        return amount;
+    }
+
+    /** IFluidStandardReceiverMK2's equal first pass followed by ordered remainder fill. */
+    public static long receive(Iterable<HbmFluidTank> tanks, FluidType type, int pressure, long amount) {
+        FluidType normalizedType = normalize(type);
+        int normalizedPressure = normalizePressure(pressure);
+        if (amount <= 0 || tanks == null || normalizedType == HbmFluids.NONE) return Math.max(0, amount);
+        int matching = countMatchingTanks(tanks, normalizedType, normalizedPressure);
+        long remaining = amount;
+        if (matching > 1) {
+            int firstRound = (int) Math.floor((double) amount / matching);
+            for (HbmFluidTank tank : tanks) if (tank != null && matches(tank, normalizedType, normalizedPressure)) {
+                remaining -= tank.fill(normalizedType, firstRound, normalizedPressure, false);
+            }
+        }
+        if (remaining > 0) for (HbmFluidTank tank : tanks) {
+            if (tank != null && matches(tank, normalizedType, normalizedPressure)) {
+                remaining -= tank.fill(normalizedType, (int) Math.min(Integer.MAX_VALUE, remaining),
+                        normalizedPressure, false);
+            }
+        }
+        return remaining;
+    }
+
+    /** IFluidStandardSenderMK2 uses the same two passes for removal. */
+    public static void useUp(Iterable<HbmFluidTank> tanks, FluidType type, int pressure, long amount) {
+        FluidType normalizedType = normalize(type);
+        int normalizedPressure = normalizePressure(pressure);
+        if (amount <= 0 || tanks == null || normalizedType == HbmFluids.NONE) return;
+        int matching = countMatchingTanks(tanks, normalizedType, normalizedPressure);
+        long remaining = amount;
+        if (matching > 1) {
+            int firstRound = (int) Math.floor((double) amount / matching);
+            for (HbmFluidTank tank : tanks) if (tank != null && matches(tank, normalizedType, normalizedPressure)) {
+                remaining -= tank.drain(firstRound, false);
+            }
+        }
+        if (remaining > 0) for (HbmFluidTank tank : tanks) {
+            if (tank != null && matches(tank, normalizedType, normalizedPressure)) {
+                remaining -= tank.drain((int) Math.min(Integer.MAX_VALUE, remaining), false);
+            }
+        }
+    }
+
+    private static int countMatchingTanks(Iterable<HbmFluidTank> tanks, FluidType type, int pressure) {
+        int matching = 0;
+        for (HbmFluidTank tank : tanks) if (tank != null && matches(tank, type, pressure)) matching++;
+        return matching;
+    }
+
     public static TankSetInspection inspectReceivingTanks(Iterable<HbmFluidTank> tanks, FluidType type, int pressure) {
         FluidType normalizedType = normalize(type);
         int normalizedPressure = normalizePressure(pressure);

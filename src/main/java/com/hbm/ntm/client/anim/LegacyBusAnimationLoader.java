@@ -34,7 +34,6 @@ public final class LegacyBusAnimationLoader {
     public static Map<String, LegacyBusAnimation> load(JsonObject json) {
         Map<String, LegacyBusAnimation> animations = new LinkedHashMap<>();
         Map<String, double[]> offsets = loadVec3Map(json.getAsJsonObject("offset"));
-        Map<String, double[]> rotModes = loadRotModes(json.has("rotmode") ? json.getAsJsonObject("rotmode") : null);
 
         JsonObject animRoot = json.getAsJsonObject("anim");
         if (animRoot == null) {
@@ -47,10 +46,11 @@ public final class LegacyBusAnimationLoader {
             for (Map.Entry<String, JsonElement> model : entryObject.entrySet()) {
                 String modelName = model.getKey();
                 double[] offset = offsets.getOrDefault(modelName, new double[3]);
-                double[] rotMode = rotModes.getOrDefault(modelName, new double[] { 0.0D, 1.0D, 2.0D });
+                // The source loader never inserts its parsed rotmode into the map: playback always uses XYZ.
+                double[] rotMode = new double[] { 0.0D, 1.0D, 2.0D };
                 animation.addBus(modelName, loadSequence(model.getValue().getAsJsonObject(), offset, rotMode));
             }
-            animation.setTimeMult(HbmClientConfig.legacyGunAnimationTimeMultiplier());
+            animation.prepareTimeBase(HbmClientConfig.legacyGunAnimationSpeed());
             animations.put(root.getKey(), animation);
         }
 

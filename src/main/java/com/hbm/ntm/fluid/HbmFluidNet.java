@@ -250,6 +250,8 @@ public class HbmFluidNet extends HbmNodeNet<HbmFluidReceiver, HbmFluidProvider, 
         long timestamp = System.currentTimeMillis();
         PressureDistribution providers = collectProviders(timestamp);
         PressureDemand receivers = collectReceivers(timestamp);
+        long[] received = new long[HbmFluidUser.HIGHEST_VALID_PRESSURE + 1];
+        long[] leftover = new long[received.length];
         long transferred = 0L;
 
         for (int pressure = 0; pressure <= HbmFluidUser.HIGHEST_VALID_PRESSURE; pressure++) {
@@ -260,14 +262,21 @@ public class HbmFluidNet extends HbmNodeNet<HbmFluidReceiver, HbmFluidProvider, 
             long attempted = Math.min(available, receivers.totalDemand[pressure]);
             lastAttemptedByPressure[pressure] = attempted;
             long used = distributePressure(receivers, pressure, attempted);
-            if (used <= 0L) {
-                continue;
-            }
-            ProviderRemovalStats removal = removeFromProviders(providers.providers[pressure], available, used, pressure);
+            received[pressure] = used;
             lastTransferredByPressure[pressure] = used;
-            lastProviderUseByPressure[pressure] = removal.requestedUse();
-            lastUnaccountedByPressure[pressure] = removal.unaccounted();
             transferred += used;
+        }
+
+        // FluidNetMK2 completes every pressure's receiver pass before debiting
+        // any provider, then settles all proportional debits before rounding.
+        for (int pressure = 0; pressure < received.length; pressure++) {
+            leftover[pressure] = removeFromProviders(providers.providers[pressure],
+                    providers.available[pressure], received[pressure], pressure);
+        }
+        for (int pressure = 0; pressure < received.length; pressure++) {
+            long unaccounted = removeProviderRemainder(providers.providers[pressure], leftover[pressure], pressure);
+            lastProviderUseByPressure[pressure] = received[pressure] - unaccounted;
+            lastUnaccountedByPressure[pressure] = Math.max(0, unaccounted);
         }
 
         fluidTracker += transferred;
@@ -342,27 +351,27 @@ public class HbmFluidNet extends HbmNodeNet<HbmFluidReceiver, HbmFluidProvider, 
         return used;
     }
 
-    private ProviderRemovalStats removeFromProviders(List<Entry<HbmFluidProvider>> providers, long available, long used, int pressure) {
+    private long removeFromProviders(List<Entry<HbmFluidProvider>> providers, long available, long used, int pressure) {
         long leftover = used;
-        long requestedUse = 0L;
         for (Entry<HbmFluidProvider> entry : providers) {
             double weight = available > 0L ? (double) entry.amount / (double) available : 0D;
             long toUse = (long) Math.max(used * weight, 0D);
             entry.value.useUpFluid(type, pressure, toUse);
-            requestedUse += toUse;
             leftover -= toUse;
         }
+        return leftover;
+    }
 
+    private long removeProviderRemainder(List<Entry<HbmFluidProvider>> providers, long leftover, int pressure) {
         int iterationsLeft = 100;
         while (iterationsLeft > 0 && leftover > 0L && !providers.isEmpty()) {
             iterationsLeft--;
             HbmFluidProvider provider = providers.get(rand.nextInt(providers.size())).value;
             long toUse = Math.min(leftover, provider.getFluidAvailable(type, pressure));
             provider.useUpFluid(type, pressure, toUse);
-            requestedUse += toUse;
             leftover -= toUse;
         }
-        return new ProviderRemovalStats(requestedUse, Math.max(0L, leftover));
+        return leftover;
     }
 
     private void pruneExpired(long timestamp) {
@@ -497,8 +506,6 @@ public class HbmFluidNet extends HbmNodeNet<HbmFluidReceiver, HbmFluidProvider, 
         }
     }
 
-    private record ProviderRemovalStats(long requestedUse, long unaccounted) {
-    }
 
     private static final class PressureBalanceAccumulator {
         private final int pressure;

@@ -2,6 +2,8 @@ package com.hbm.ntm.client.renderer;
 
 import com.hbm.ntm.HbmNtm;
 import com.hbm.ntm.client.obj.ObjWeaponModels;
+import com.hbm.ntm.client.obj.LegacyTexturedRenderMode;
+import com.hbm.ntm.client.obj.LegacyWavefrontModel;
 import com.hbm.ntm.client.render.LegacyPoseRotations;
 import com.hbm.ntm.entity.projectile.DynamiteStickEntity;
 import com.hbm.ntm.item.UniversalGrenadeItem;
@@ -10,6 +12,7 @@ import com.hbm.ntm.item.UniversalGrenadeItem.Fuze;
 import com.hbm.ntm.item.UniversalGrenadeItem.Shell;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.ThrownItemRenderer;
@@ -49,6 +52,19 @@ public final class UniversalGrenadeRenderer extends EntityRenderer<DynamiteStick
         if (entity.bounceCount() > 0) {
             LegacyPoseRotations.rotateZDegrees(poseStack, -80.0F);
         }
+        // ItemRenderGrenade#renderGrenade(stack, null) has additional body
+        // transforms; they differ from the ordinary dropped-item context.
+        switch (shell) {
+            case FRAG, STICK -> poseStack.translate(0.0D, -2.0D, 0.0D);
+            case TECH -> {
+                poseStack.scale(1.5F, 1.5F, 1.5F);
+                poseStack.translate(0.0D, -1.0D, 0.0D);
+            }
+            case NUKE -> {
+                poseStack.scale(1.5F, 1.5F, 1.5F);
+                poseStack.translate(0.0D, -3.0D, 0.0D);
+            }
+        }
         renderBody(shell, filling, fuze, poseStack, buffer, packedLight);
         poseStack.popPose();
         super.render(entity, yaw, partialTick, poseStack, buffer, packedLight);
@@ -62,17 +78,36 @@ public final class UniversalGrenadeRenderer extends EntityRenderer<DynamiteStick
             case TECH -> "Tech";
             case NUKE -> "Nuka";
         };
-        ObjWeaponModels.renderPart(ObjWeaponModels.GRENADES, part, shellTexture(shell), poseStack, buffer,
-                packedLight, OverlayTexture.NO_OVERLAY);
-        ObjWeaponModels.renderPart(ObjWeaponModels.GRENADES, part, bodyTexture(shell), poseStack, buffer,
-                packedLight, OverlayTexture.NO_OVERLAY, red(filling.bodyColor()), green(filling.bodyColor()),
-                blue(filling.bodyColor()), 255);
-        ObjWeaponModels.renderPart(ObjWeaponModels.GRENADES, part, fuzeTexture(shell), poseStack, buffer,
-                packedLight, OverlayTexture.NO_OVERLAY, red(fuze.bandColor()), green(fuze.bandColor()),
-                blue(fuze.bandColor()), 255);
-        ObjWeaponModels.renderPart(ObjWeaponModels.GRENADES, part, labelTexture(shell), poseStack, buffer,
-                shell == Shell.TECH ? 0xF000F0 : packedLight, OverlayTexture.NO_OVERLAY,
-                red(filling.labelColor()), green(filling.labelColor()), blue(filling.labelColor()), 255);
+        renderBase(part, shellTexture(shell), poseStack, buffer, packedLight);
+        renderLayer(part, bodyTexture(shell), filling.bodyColor(), poseStack, buffer, packedLight);
+        if (shell == Shell.TECH) {
+            renderLayer(part, fuzeTexture(shell), fuze.bandColor(), poseStack, buffer, packedLight);
+            // RenderArcFurnace.fullbright disables diffuse light and culling.
+            // The source light mask is binary alpha (0/255), so the shared
+            // lightmap-only cutout preserves its exact visible pixels.
+            renderPart(part, labelTexture(shell), filling.labelColor(), poseStack, buffer, LightTexture.FULL_BRIGHT,
+                    LegacyTexturedRenderMode.LIGHTMAP_ONLY_CUTOUT_NO_CULL);
+        } else {
+            renderLayer(part, labelTexture(shell), filling.labelColor(), poseStack, buffer, packedLight);
+            renderLayer(part, fuzeTexture(shell), fuze.bandColor(), poseStack, buffer, packedLight);
+        }
+    }
+
+    static void renderBase(String part, ResourceLocation texture, PoseStack poseStack, MultiBufferSource buffer,
+            int light) {
+        renderPart(part, texture, 0xFFFFFF, poseStack, buffer, light, LegacyTexturedRenderMode.CUTOUT_CULL);
+    }
+
+    static void renderLayer(String part, ResourceLocation texture, int color, PoseStack poseStack,
+            MultiBufferSource buffer, int light) {
+        renderPart(part, texture, color, poseStack, buffer, light,
+                LegacyTexturedRenderMode.TRANSLUCENT_CULL_DEPTH_WRITE);
+    }
+
+    private static void renderPart(String part, ResourceLocation texture, int color, PoseStack poseStack,
+            MultiBufferSource buffer, int light, LegacyTexturedRenderMode mode) {
+        ObjWeaponModels.GRENADES.renderPart(part, texture, poseStack, buffer, light, OverlayTexture.NO_OVERLAY,
+                red(color), green(color), blue(color), 255, false, mode, LegacyWavefrontModel.UvTransform.DEFAULT);
     }
 
     static ResourceLocation shellTexture(Shell shell) {

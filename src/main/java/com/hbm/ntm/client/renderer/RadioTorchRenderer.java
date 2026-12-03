@@ -67,7 +67,9 @@ public class RadioTorchRenderer implements BlockEntityRenderer<RadioTorchBlockEn
         Rotation rotation = legacyRotation(facing);
         try (var cullingScope = LegacyBlockEntityRenderCulling.recordMachineSubmissionScope(torch)) {
             MODEL.renderWithSprite(sprite, poseStack, buffer, light, packedOverlay, rotation.yaw(), rotation.pitch(),
-                    0.0F, false);
+                    0.0F, 255, 255, 255, 255, false,
+                    com.hbm.ntm.client.obj.LegacyTexturedRenderMode.LIGHTMAP_ONLY_CUTOUT_NO_CULL,
+                    LegacyWavefrontModel.UvTransform.DEFAULT);
         }
         poseStack.popPose();
     }

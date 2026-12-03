@@ -18,7 +18,6 @@ import com.hbm.ntm.client.obj.LegacyTexturedRenderMode;
 import com.hbm.ntm.client.obj.ObjWeaponModels;
 import com.hbm.ntm.client.particle.SpentCasingDefinition;
 import com.hbm.ntm.client.sound.LegacyClientSoundPlayer;
-import com.hbm.ntm.config.HbmClientConfig;
 import com.hbm.ntm.item.Ni4NiGunItem;
 import com.hbm.ntm.item.SednaGunItem;
 import com.hbm.ntm.util.RayTraceUtil;
@@ -55,22 +54,20 @@ import java.util.concurrent.ConcurrentHashMap;
 public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
     private static final double LEGACY_GUI_SLOT_PIXELS = 16.0D;
     private static final double LEGACY_GUI_UNIT = 1.0D / LEGACY_GUI_SLOT_PIXELS;
-    private static final double FIRST_PERSON_SCREEN_UNIT = 0.25D;
-    private static final int LEGACY_ANIM_RELOAD = 0;
-    private static final int LEGACY_ANIM_CYCLE = 3;
-    private static final int LEGACY_ANIM_JAMMED = 4;
-    private static final int LEGACY_ANIM_CYCLE_DRY = 5;
+    private static final double FIRST_PERSON_SCREEN_UNIT =
+            com.hbm.ntm.client.LegacySednaFirstPersonMotion.MODEL_SCREEN_UNIT;
+    private static final int LEGACY_ANIM_JAMMED = 11;
     // AnimationEnums.GunAnimation preserves this ordinal order: ALT_CYCLE, SPINUP.
     private static final int LEGACY_ANIM_ALT_CYCLE = 6;
     private static final int LEGACY_ANIM_SPINUP = 7;
-    private static final int LEGACY_ANIM_EQUIP = 9;
     private static final int LEGACY_ANIM_INSPECT = 10;
     private static final String LEGACY_LAST_ANIM_KEY = "lastanim_0";
-    private static final String LEGACY_ANIM_TIMER_KEY = "animtimer_0";
     private static final ResourceLocation FATMAN_MININUKE_TEXTURE = new ResourceLocation(HbmNtm.MOD_ID,
             "textures/models/weapons/fatman_mininuke.png");
     private static final ResourceLocation FATMAN_BALEFIRE_TEXTURE = new ResourceLocation(HbmNtm.MOD_ID,
             "textures/models/weapons/fatman_balefire.png");
+    private static final ResourceLocation FATMAN_BALEFIRE_GLINT = new ResourceLocation(HbmNtm.MOD_ID,
+            "textures/misc/glintbf.png");
     private static final ResourceLocation DANI_CELESTIAL_TEXTURE = new ResourceLocation(HbmNtm.MOD_ID,
             "textures/models/weapons/dani_celestial.png");
     private static final ResourceLocation DANI_LUNAR_TEXTURE = new ResourceLocation(HbmNtm.MOD_ID,
@@ -358,7 +355,7 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
         }
 
         LegacyWavefrontModel model = MODELS.computeIfAbsent(spec,
-                key -> new LegacyWavefrontModel(key.modelLocation(), key.textureLocation()).asVBO());
+                key -> ObjWeaponModels.sharedModel(key.modelLocation(), key.textureLocation()));
         String[] visibleParts = spec.visibleParts().toArray(String[]::new);
         AABB modelBounds = visibleParts.length == 0 ? model.boundsAll() : model.boundsOnly(visibleParts);
         AABB bounds = displayBounds(displayContext, modelBounds, spec);
@@ -368,6 +365,12 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
 
         poseStack.pushPose();
         applyDisplay(stack, displayContext, poseStack, bounds, spec);
+        renderModel(stack, displayContext, model, spec, poseStack, buffer, packedLight, packedOverlay);
+        poseStack.popPose();
+    }
+
+    private static void renderModel(ItemStack stack, ItemDisplayContext displayContext, LegacyWavefrontModel model,
+            RenderSpec spec, PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay) {
         if (spec.specialRender() == SpecialRender.DEBUG) {
             renderDebug(stack, displayContext, model, spec, poseStack, buffer, packedLight, packedOverlay);
         } else if (spec.specialRender() == SpecialRender.TESLA_CANNON) {
@@ -462,12 +465,113 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
             renderDrill(stack, displayContext, model, spec, poseStack, buffer, packedLight, packedOverlay);
         } else if (spec.specialRender().akimbo()) {
             renderAkimbo(stack, displayContext, model, spec, poseStack, buffer, packedLight, packedOverlay);
-        } else if (visibleParts.length == 0) {
+        } else if (spec.visibleParts().isEmpty()) {
             model.renderAll(spec.textureLocation(), poseStack, buffer, packedLight, packedOverlay);
         } else {
-            model.renderOnly(spec.textureLocation(), poseStack, buffer, packedLight, packedOverlay, visibleParts);
+            model.renderOnly(spec.textureLocation(), poseStack, buffer, packedLight, packedOverlay,
+                    spec.visibleParts().toArray(String[]::new));
         }
-        poseStack.popPose();
+    }
+
+    /** GUIWeaponTable calls setupModTable/renderModTable directly, without inventory icon transforms. */
+    public static void renderModTable(ItemStack stack, int configIndex, PoseStack poses, MultiBufferSource buffer,
+            int packedLight, int packedOverlay) {
+        RenderSpec spec = SPECS.get(currentLegacyName(stack));
+        if (spec == null || spec.specialRender() == SpecialRender.FIREEXT) {
+            return;
+        }
+        LegacyWavefrontModel model = MODELS.computeIfAbsent(spec,
+                key -> ObjWeaponModels.sharedModel(key.modelLocation(), key.textureLocation()));
+        ItemDisplayContext previousContext = LegacyItemRenderContext.enter(ItemDisplayContext.GUI);
+        poses.pushPose();
+        try {
+            applyModTableSetup(currentLegacyName(stack), poses);
+            renderModTableParts(stack, configIndex, model, spec, poses, buffer, packedLight, packedOverlay);
+        } finally {
+            poses.popPose();
+            LegacyItemRenderContext.restore(previousContext);
+        }
+    }
+
+    private static void renderModTableParts(ItemStack stack, int index, LegacyWavefrontModel model, RenderSpec spec,
+            PoseStack poses, MultiBufferSource buffer, int light, int overlay) {
+        switch (spec.specialRender()) {
+            case DANI -> model.renderAll(index == 1 ? DANI_CELESTIAL_TEXTURE : DANI_LUNAR_TEXTURE,
+                    poses, buffer, light, overlay);
+            case MINIGUN_DUAL -> ObjWeaponModels.renderOnly(model, spec.textureLocation(), poses, buffer,
+                    light, overlay, index == 0 ? "GunDual" : "Gun", "Barrels");
+            case MARESLEG_AKIMBO, EOTT -> ObjWeaponModels.renderOnly(model, spec.textureLocation(), poses, buffer,
+                    light, overlay, spec.visibleParts().toArray(String[]::new));
+            case UZI, UZI_AKIMBO -> renderUziAkimboParts(stack, model, index,
+                    spec.specialRender() == SpecialRender.UZI_AKIMBO && index == 0,
+                    poses, buffer, light, overlay);
+            case STAR_F -> renderStarF(stack, ItemDisplayContext.FIXED, model, spec, poses, buffer, light, overlay);
+            case STAR_F_AKIMBO -> renderStarFAkimboStaticParts(stack, model, index, poses, buffer, light, overlay);
+            case MAS36 -> {
+                ObjWeaponModels.renderOnly(model, spec.textureLocation(), poses, buffer, light, overlay,
+                        "Gun", "Stock", "Bolt");
+                if (hasUpgrade(stack, SednaWeaponModEvaluator.ID_SCOPE)) {
+                    ObjWeaponModels.renderPart(model, "Scope", spec.textureLocation(), poses, buffer, light, overlay);
+                }
+                if (hasUpgrade(stack, SednaWeaponModEvaluator.ID_MAS_BAYONET)) {
+                    ObjWeaponModels.renderPart(model, "Bayonet", spec.textureLocation(), poses, buffer, light, overlay);
+                }
+            }
+            default -> renderModel(stack, ItemDisplayContext.GUI, model, spec, poses, buffer, light, overlay);
+        }
+    }
+
+    private static void applyModTableSetup(String gun, PoseStack poses) {
+        switch (gun) {
+            case "gun_debug", "gun_flaregun" -> modTablePose(poses, -5, 90, 0, 0, 0);
+            case "gun_pepperbox", "gun_henry", "gun_henry_lincoln", "gun_stg77" -> modTablePose(poses, -7.5, 90, 0, 0, 0);
+            case "gun_light_revolver", "gun_light_revolver_atlas", "gun_light_revolver_dani" -> modTablePose(poses, -5, 90, 0, 1.5, 0);
+            case "gun_heavy_revolver", "gun_heavy_revolver_lilmac", "gun_heavy_revolver_protege" -> modTablePose(poses, -5, 90, 0, -.5, 0);
+            case "gun_greasegun" -> modTablePose(poses, -7.5, 90, 0, 2, 0);
+            case "gun_maresleg", "gun_maresleg_broken", "gun_liberator", "gun_fatman", "gun_drill", "gun_double_barrel", "gun_double_barrel_sacred_dragon" -> modTablePose(poses, -8.75, 90, 0, 0, 0);
+            case "gun_maresleg_akimbo" -> modTablePose(poses, -12.5, 90, 0, -.5, 1);
+            case "gun_panzerschreck", "gun_tau" -> modTablePose(poses, -10, 90, 0, 0, 0);
+            case "gun_carbine" -> modTablePose(poses, -7.75, 90, 0, 0, -1.75);
+            case "gun_minigun", "gun_minigun_lacunae", "gun_minigun_dual" -> modTablePose(poses, -6.25, 90, 0, 0, 0);
+            case "gun_am180" -> modTablePose(poses, -5, 90, 0, 0, -2);
+            case "gun_congolake" -> modTablePose(poses, -15, 90, 0, -1.25, 0);
+            case "gun_lag" -> modTablePose(poses, -7.5, 90, 0, .5, -2);
+            case "gun_uzi", "gun_uzi_akimbo" -> modTablePose(poses, -6.25, 90, 0, 1, -4);
+            case "gun_spas12" -> modTablePose(poses, -10, 90, 0, -.5, -4.25);
+            case "gun_stinger" -> modTablePose(poses, -7.5, -90, 0, -4, 0);
+            case "gun_star_f", "gun_star_f_akimbo" -> modTablePose(poses, -6.25, 90, 0, -.25, -5);
+            case "gun_g3", "gun_g3_zebra" -> modTablePose(poses, -5, 90, 0, .5, -.5);
+            case "gun_mk108" -> modTablePose(poses, -9.5, 90, 0, .5, -.25);
+            case "gun_amat", "gun_amat_subtlety", "gun_amat_penance" -> modTablePose(poses, -5.75, 90, 0, -.25, -1.5);
+            case "gun_m2" -> modTablePose(poses, -15, 90, 0, -1.5, -.5);
+            case "gun_aberrator", "gun_aberrator_eott" -> modTablePose(poses, -12.5, 90, 0, -1, .5);
+            case "gun_laser_pistol", "gun_laser_pistol_pew_pew", "gun_laser_pistol_morning_glory" -> modTablePose(poses, -10, 90, 0, -.5, 0);
+            case "gun_autoshotgun", "gun_autoshotgun_shredder" -> modTablePose(poses, -7.5, 90, 0, 0, 1.5);
+            case "gun_quadro" -> modTablePose(poses, -30, 90, 0, -1.125, 0);
+            case "gun_autoshotgun_sexy", "gun_autoshotgun_heretic" -> modTablePose(poses, -9.5, 90, 0, 0, 0);
+            case "gun_hangman" -> modTablePose(poses, -2.5, 90, 0, 0, 0);
+            case "gun_mas36" -> modTablePose(poses, -7.5, 90, 0, -.25, -2.5);
+            case "gun_bolter" -> modTablePose(poses, -12.5, 90, 0, -.5, 0);
+            case "gun_missile_launcher" -> modTablePose(poses, -10, 90, 0, -1, 0);
+            case "gun_lasrifle" -> modTablePose(poses, -6.25, 90, 0, -1, -1);
+            case "gun_tesla_cannon" -> modTablePose(poses, -8.75, 90, 0, .5, 0);
+            case "gun_coilgun" -> modTablePose(poses, -20, 90, 0, -.25, .5);
+            case "gun_flamer", "gun_flamer_topaz", "gun_flamer_daybreaker" -> modTablePose(poses, -7.5, 90, 0, 0, 1);
+            case "gun_chemthrower" -> modTablePose(poses, -10, 90, 0, -.5, -.5);
+            case "gun_folly" -> modTablePose(poses, -8.75, 90, 0, -1, 0);
+            case "gun_charge_thrower" -> modTablePose(poses, -8.5, 90, 0, 0, -1);
+            case "gun_n_i_4_n_i" -> modTablePose(poses, -15, 90, 0, -.5, 0);
+            default -> { }
+        }
+    }
+
+    private static void modTablePose(PoseStack poses, double scale, float yaw, double x, double y, double z) {
+        // Source GL_RESCALE_NORMAL normalizes the inverse of this negative uniform scale.
+        // PoseStack's negative-volume inverse-cube-root approximation cannot carry it.
+        poses.last().pose().scale((float) scale);
+        poses.last().normal().scale(-1.0F);
+        LegacyPoseRotations.rotateYDegrees(poses, yaw);
+        poses.translate(x, y, z);
     }
 
     /**
@@ -491,7 +595,7 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
             return;
         }
         LegacyWavefrontModel model = MODELS.computeIfAbsent(spec,
-                key -> new LegacyWavefrontModel(key.modelLocation(), key.textureLocation()).asVBO());
+                key -> ObjWeaponModels.sharedModel(key.modelLocation(), key.textureLocation()));
         String[] visibleParts = spec.visibleParts().toArray(String[]::new);
         AABB bounds = displayBounds(displayContext,
                 visibleParts.length == 0 ? model.boundsAll() : model.boundsOnly(visibleParts), spec);
@@ -500,8 +604,11 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
         }
 
         poseStack.pushPose();
+        // This facade is called directly from a layer, before ItemRenderer's usual centering translation.
+        poseStack.translate(-0.5D, -0.5D, -0.5D);
         applyDisplay(stack, displayContext, poseStack, bounds, spec);
-        int receiverIndex = displayContext == ItemDisplayContext.THIRD_PERSON_LEFT_HAND ? 0 : 1;
+        int receiverIndex = LegacyItemRenderContext.sourceLeftHand(
+                displayContext == ItemDisplayContext.THIRD_PERSON_LEFT_HAND) ? 0 : 1;
         switch (legacyName) {
             case "gun_debug" -> {
                 LegacyPoseRotations.rotateYDegrees(poseStack, 90.0F);
@@ -783,10 +890,8 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
     }
 
     private static void applyTeslaFirstPersonBodyAnimation(ItemStack stack, PoseStack poseStack) {
-        double equipX = legacyBusActive() ? LegacyHbmAnimations.getRelevantTransformation("EQUIP")[0]
-                : teslaFallbackEquipX(stack);
-        double recoilZ = legacyBusActive() ? LegacyHbmAnimations.getRelevantTransformation("RECOIL")[2]
-                : teslaFallbackRecoilZ(stack);
+        double equipX = LegacyHbmAnimations.getRelevantTransformation("EQUIP")[0];
+        double recoilZ = LegacyHbmAnimations.getRelevantTransformation("RECOIL")[2];
         poseStack.translate(0.0D, -2.0D, -2.0D);
         LegacyPoseRotations.rotateXDegrees(poseStack, (float) equipX);
         poseStack.translate(0.0D, 2.0D, 2.0D);
@@ -801,12 +906,11 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
     }
 
     private static double teslaCogAngle(ItemStack stack) {
-        return legacyBusActive() ? LegacyHbmAnimations.getRelevantTransformation("CYCLE")[2]
-                : teslaFallbackCogAngle(stack);
+        return LegacyHbmAnimations.getRelevantTransformation("CYCLE")[2];
     }
 
     private static int teslaFirstPersonVisibleCapacitors(ItemStack stack) {
-        int animatedCount = legacyBusActive() ? (int) LegacyHbmAnimations.getRelevantTransformation("COUNT")[0] : 0;
+        int animatedCount = (int) LegacyHbmAnimations.getRelevantTransformation("COUNT")[0];
         return Math.min(Math.max(animatedCount, teslaFirstPersonCapacitorCount(stack)), 8);
     }
 
@@ -814,124 +918,17 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
         return LegacyHbmAnimations.getRelevantAnim() != null;
     }
 
-    private static double teslaFallbackEquipX(ItemStack stack) {
-        if (teslaLegacyAnimation(stack) != LEGACY_ANIM_EQUIP) {
-            return 0.0D;
-        }
-        double millis = teslaLegacyAnimationMillis(stack);
-        if (millis > 1000.0D) {
-            return 0.0D;
-        }
-        return lerp(60.0D, 0.0D, sinDown(millis / 1000.0D));
-    }
-
-    private static double teslaFallbackRecoilZ(ItemStack stack) {
-        if (teslaLegacyAnimation(stack) != LEGACY_ANIM_CYCLE) {
-            return 0.0D;
-        }
-        double millis = teslaLegacyAnimationMillis(stack);
-        double recoil = isTeslaAiming(stack) ? -0.5D : -1.0D;
-        if (millis <= 100.0D) {
-            return lerp(0.0D, recoil, sinDown(millis / 100.0D));
-        }
-        if (millis <= 350.0D) {
-            return lerp(recoil, 0.0D, sinFull((millis - 100.0D) / 250.0D));
-        }
-        return 0.0D;
-    }
-
-    private static double teslaFallbackCogAngle(ItemStack stack) {
-        int animation = teslaLegacyAnimation(stack);
-        if (animation != LEGACY_ANIM_CYCLE && animation != LEGACY_ANIM_CYCLE_DRY) {
-            return 0.0D;
-        }
-        double millis = teslaLegacyAnimationMillis(stack);
-        if (millis <= 150.0D) {
-            return 0.0D;
-        }
-        if (millis <= 500.0D) {
-            return lerp(0.0D, 22.5D, (millis - 150.0D) / 350.0D);
-        }
-        return 0.0D;
-    }
-
     private static void renderTeslaYomi(ItemStack stack, PoseStack poseStack, MultiBufferSource buffer,
             int packedLight, int packedOverlay) {
-        boolean bus = legacyBusActive();
-        if (!bus && teslaLegacyAnimation(stack) != LEGACY_ANIM_INSPECT) {
-            return;
-        }
-        double millis = teslaLegacyAnimationMillis(stack);
-        if (!bus && millis > 2000.0D) {
-            return;
-        }
-
-        double[] position = bus ? LegacyHbmAnimations.getRelevantTransformation("YOMI") : teslaYomiPosition(millis);
-        double squeezeZ = bus ? LegacyHbmAnimations.getRelevantTransformation("SQUEEZE")[2] : teslaYomiSqueezeZ(millis);
+        double[] position = LegacyHbmAnimations.getRelevantTransformation("YOMI");
+        double[] squeeze = LegacyHbmAnimations.getRelevantTransformation("SQUEEZE");
         poseStack.pushPose();
         poseStack.translate(position[0], position[1], position[2]);
         LegacyPoseRotations.rotateYDegrees(poseStack, 135.0F);
-        poseStack.scale(1.0F, 1.0F, (float) squeezeZ);
+        poseStack.scale((float) squeeze[0], (float) squeeze[1], (float) squeeze[2]);
         ObjTrinketModels.YOMI_LEGACY.renderAll(ObjTrinketModels.YOMI_TEXTURE, poseStack, buffer,
                 packedLight, packedOverlay);
         poseStack.popPose();
-    }
-
-    private static double[] teslaYomiPosition(double millis) {
-        if (millis <= 500.0D) {
-            double progress = sinDown(millis / 500.0D);
-            return new double[] { lerp(8.0D, 4.0D, progress), lerp(-4.0D, -1.0D, progress), 0.0D };
-        }
-        if (millis <= 1500.0D) {
-            return new double[] { 4.0D, -1.0D, 0.0D };
-        }
-        double progress = sinUp((millis - 1500.0D) / 500.0D);
-        return new double[] { lerp(4.0D, 6.0D, progress), lerp(-1.0D, -6.0D, progress), 0.0D };
-    }
-
-    private static double teslaYomiSqueezeZ(double millis) {
-        if (millis <= 750.0D) {
-            return 1.0D;
-        }
-        if (millis <= 875.0D) {
-            return lerp(1.0D, 0.5D, (millis - 750.0D) / 125.0D);
-        }
-        if (millis <= 1000.0D) {
-            return lerp(0.5D, 1.0D, (millis - 875.0D) / 125.0D);
-        }
-        return 1.0D;
-    }
-
-    private static int teslaLegacyAnimation(ItemStack stack) {
-        var tag = stack.getTag();
-        return tag == null ? -1 : tag.getInt(LEGACY_LAST_ANIM_KEY);
-    }
-
-    private static double teslaLegacyAnimationMillis(ItemStack stack) {
-        var tag = stack.getTag();
-        return tag == null ? 0.0D : tag.getInt(LEGACY_ANIM_TIMER_KEY) * 50.0D;
-    }
-
-    private static boolean isTeslaAiming(ItemStack stack) {
-        return stack.getItem() instanceof SednaGunItem gunItem && gunItem.legacyIsAiming(stack);
-    }
-
-    private static double lerp(double start, double end, double progress) {
-        double clamped = Math.max(0.0D, Math.min(1.0D, progress));
-        return start + (end - start) * clamped;
-    }
-
-    private static double sinDown(double progress) {
-        return Math.sin(Math.max(0.0D, Math.min(1.0D, progress)) * Math.PI / 2.0D);
-    }
-
-    private static double sinUp(double progress) {
-        double clamped = Math.max(0.0D, Math.min(1.0D, progress));
-        return -Math.sin((clamped * Math.PI + Math.PI) / 2.0D) + 1.0D;
-    }
-
-    private static double sinFull(double progress) {
-        return (-Math.cos(Math.max(0.0D, Math.min(1.0D, progress)) * Math.PI) + 1.0D) / 2.0D;
     }
 
     private static void renderFatman(ItemStack stack, ItemDisplayContext displayContext, LegacyWavefrontModel model, RenderSpec spec, PoseStack poseStack,
@@ -954,8 +951,7 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
             } else {
                 ObjWeaponModels.renderPart(model, "Piston", spec.textureLocation(), poseStack, buffer, packedLight,
                         packedOverlay);
-                ObjWeaponModels.renderPart(model, "MiniNuke", fatmanNukeTexture(stack), poseStack, buffer, packedLight,
-                        packedOverlay);
+                renderFatmanNuke(stack, model, poseStack, buffer, packedLight, packedOverlay);
             }
             return;
         }
@@ -1003,8 +999,7 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
         if (loaded || nuke[0] != 0.0D || nuke[1] != 0.0D || nuke[2] != 0.0D) {
             poseStack.pushPose();
             poseStack.translate(nuke[0], nuke[1], nuke[2]);
-            ObjWeaponModels.renderPart(model, "MiniNuke", fatmanNukeTexture(stack), poseStack, buffer, packedLight,
-                    packedOverlay);
+            renderFatmanNuke(stack, model, poseStack, buffer, packedLight, packedOverlay);
             poseStack.popPose();
         }
     }
@@ -1015,6 +1010,23 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
             type = primaryMagazineType(stack);
         }
         return "nuke_balefire".equals(type) ? FATMAN_BALEFIRE_TEXTURE : FATMAN_MININUKE_TEXTURE;
+    }
+
+    private static void renderFatmanNuke(ItemStack stack, LegacyWavefrontModel model, PoseStack poseStack,
+            MultiBufferSource buffer, int packedLight, int packedOverlay) {
+        ResourceLocation texture = fatmanNukeTexture(stack);
+        ObjWeaponModels.renderPart(model, "MiniNuke", texture, poseStack, buffer, packedLight, packedOverlay);
+        if (!FATMAN_BALEFIRE_TEXTURE.equals(texture)) {
+            return;
+        }
+        Minecraft minecraft = Minecraft.getInstance();
+        float offset = (minecraft.player == null ? 0 : minecraft.player.tickCount) + minecraft.getFrameTime();
+        for (int layer = 0; layer < 3; layer++) {
+            float movement = offset * (0.001F + layer * 0.003F) * -6.0F;
+            ObjWeaponModels.renderPartGlintWithLegacyTextureMatrix(model, "MiniNuke", FATMAN_BALEFIRE_GLINT,
+                    poseStack, buffer, LightTexture.FULL_BRIGHT, packedOverlay, 0, 155, 29, 255,
+                    2.0F, 2.0F, 30.0F - layer * 60.0F, 0.0F, movement, true);
+        }
     }
 
     private static boolean isMagazineLoaded(ItemStack stack) {
@@ -1078,8 +1090,8 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
         if (magazine == null || magazine.nbtCountKey().isBlank() || magazine.capacity() <= 0) {
             return 0.0D;
         }
-        double fill = (double) tag.getInt(magazine.nbtCountKey()) / (double) Math.max(1, magazine.capacity());
-        return Math.max(0.0D, Math.min(1.0D, fill));
+        magazine = SednaWeaponModEvaluator.effectiveMagazine(stack, gunItem.gunConfig().legacyName(), 0, magazine);
+        return (double) tag.getInt(magazine.nbtCountKey()) / (double) magazine.capacity();
     }
 
     private static int primaryMagazineAmount(ItemStack stack) {
@@ -1095,12 +1107,7 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
         if (!(stack.getItem() instanceof SednaGunItem gunItem)) {
             return 0;
         }
-        Player player = Minecraft.getInstance().player;
-        if (player == null) {
-            return 0;
-        }
-        SednaMagazineConfig magazine = firstMagazineOfKind(gunItem, SednaMagazineConfig.Kind.BELT);
-        return magazine == null ? 0 : beltAmmoCount(player, magazine);
+        return gunItem.legacyMagazineAmount(stack, Minecraft.getInstance().player, 0, 0);
     }
 
     private static double magazineFillByOwner(ItemStack stack, String legacyOwnerName) {
@@ -1108,12 +1115,11 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
             return 0.0D;
         }
         CompoundTag tag = stack.getTag();
-        SednaMagazineConfig magazine = tag == null ? null : firstMagazineByOwner(gunItem, legacyOwnerName);
+        SednaMagazineConfig magazine = tag == null ? null : firstMagazineByOwner(stack, gunItem, legacyOwnerName);
         if (magazine == null || magazine.nbtCountKey().isBlank() || magazine.capacity() <= 0) {
             return 0.0D;
         }
-        double fill = (double) tag.getInt(magazine.nbtCountKey()) / (double) magazine.capacity();
-        return Math.max(0.0D, Math.min(1.0D, fill));
+        return (double) tag.getInt(magazine.nbtCountKey()) / (double) magazine.capacity();
     }
 
     private static SednaMagazineConfig firstLoadedMagazine(SednaGunItem gunItem, CompoundTag tag) {
@@ -1153,12 +1159,14 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
         return null;
     }
 
-    private static SednaMagazineConfig firstMagazineByOwner(SednaGunItem gunItem, String legacyOwnerName) {
+    private static SednaMagazineConfig firstMagazineByOwner(ItemStack stack, SednaGunItem gunItem,
+            String legacyOwnerName) {
         for (SednaGunConfig.GunModeConfig mode : gunItem.gunConfig().configs()) {
             for (SednaReceiverConfig receiver : mode.receivers()) {
                 SednaMagazineConfig magazine = receiver.magazineOrNull();
                 if (magazine != null && legacyOwnerName.equals(magazine.legacyOwnerName())) {
-                    return magazine;
+                    return SednaWeaponModEvaluator.effectiveMagazine(stack, gunItem.gunConfig().legacyName(),
+                            mode.configIndex(), magazine);
                 }
             }
         }
@@ -1202,10 +1210,10 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
         poseStack.translate(0.0D, -1.0D, 0.0D);
         ObjWeaponModels.renderPart(model, "Cog", spec.textureLocation(), poseStack, buffer, packedLight, packedOverlay);
         poseStack.popPose();
-        renderFollyAimingText(stack, poseStack, buffer);
+        renderFollyAimingText(stack, load[0], poseStack, buffer);
     }
 
-    private static void renderFollyAimingText(ItemStack stack, PoseStack poseStack, MultiBufferSource buffer) {
+    private static void renderFollyAimingText(ItemStack stack, double loadX, PoseStack poseStack, MultiBufferSource buffer) {
         boolean aiming = LegacySednaAimProgress.settledFullyAimed();
         if (aiming && !follyWasAiming) {
             follyAimStartMillis = System.currentTimeMillis();
@@ -1224,36 +1232,34 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
         }
         long elapsed = System.currentTimeMillis() - follyAimStartMillis;
         Font font = minecraft.font;
+        String splash = follyBootSplash(elapsed);
+        if (!follyJingle && !splash.isEmpty()) {
+            LegacyClientSoundPlayer.playSoundClient(player.getX(), player.getY(), player.getZ(),
+                    "hbm:weapon.fire.vstar", SoundSource.PLAYERS, 0.5F, 1.0F);
+            follyJingle = true;
+        }
         int color = follyTextColor(player);
 
-        if (elapsed > 5000L) {
+        if (elapsed > 5000L && loadX == 0.0D) {
             String msg = primaryMagazineAmount(stack) > 0 ? "+" : "No ammo";
             poseStack.pushPose();
             float crosshairSize = 0.01F;
-            poseStack.translate((font.width(msg) / 2.0D) * crosshairSize + 2.0D,
-                    1.0D + font.lineHeight * crosshairSize / 2.0D, -2.75D);
+            poseStack.translate((font.width(msg) / 2) * crosshairSize + 2.0F,
+                    1.0F + font.lineHeight * crosshairSize / 2.0F, -2.75F);
             poseStack.scale(crosshairSize, -crosshairSize, crosshairSize);
             LegacyPoseRotations.rotateYDegrees(poseStack, 180.0F);
             renderLegacyModelText(font, msg, color, poseStack, buffer);
             poseStack.popPose();
         }
 
-        String splash = follyBootSplash(elapsed);
-        if (!splash.isEmpty()) {
-            if (!follyJingle) {
-                LegacyClientSoundPlayer.playSoundClient(player.getX(), player.getY(), player.getZ(),
-                        "hbm:weapon.fire.vstar", SoundSource.PLAYERS, 0.5F, 1.0F);
-                follyJingle = true;
-            }
-            poseStack.pushPose();
-            float splashSize = 0.02F;
-            poseStack.translate((font.width(splash) / 2.0D) * splashSize + 2.0D,
-                    1.0D + font.lineHeight * splashSize / 2.0D, -2.75D);
-            poseStack.scale(splashSize, -splashSize, splashSize);
-            LegacyPoseRotations.rotateYDegrees(poseStack, 180.0F);
-            renderLegacyModelText(font, splash, color, poseStack, buffer);
-            poseStack.popPose();
-        }
+        poseStack.pushPose();
+        float splashSize = 0.02F;
+        poseStack.translate((font.width(splash) / 2) * splashSize + 2.0F,
+                1.0F + font.lineHeight * splashSize / 2.0F, -2.75F);
+        poseStack.scale(splashSize, -splashSize, splashSize);
+        LegacyPoseRotations.rotateYDegrees(poseStack, 180.0F);
+        renderLegacyModelText(font, splash, color, poseStack, buffer);
+        poseStack.popPose();
 
         if (follyHasTtyLines(elapsed)) {
             poseStack.pushPose();
@@ -1351,29 +1357,6 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
             return target + entityHit.getEntity().getName().getString();
         }
         return target + "N/A";
-    }
-
-    private static int beltAmmoCount(Player player, SednaMagazineConfig magazine) {
-        if (player.getAbilities().instabuild) {
-            return 8;
-        }
-        int count = 0;
-        for (String configName : magazine.acceptedBulletConfigNames()) {
-            BulletConfig config = LegacySednaRuntimeBulletConfigs.byName(configName).orElse(null);
-            if (config == null) {
-                continue;
-            }
-            Item item = ForgeRegistries.ITEMS.getValue(config.ammo().itemId());
-            if (item == null) {
-                continue;
-            }
-            for (ItemStack stack : player.getInventory().items) {
-                if (!stack.isEmpty() && stack.is(item)) {
-                    count += stack.getCount();
-                }
-            }
-        }
-        return count;
     }
 
     private static void renderFireExt(ItemStack stack, LegacyWavefrontModel model, RenderSpec spec,
@@ -1520,10 +1503,10 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
         double[] drumPush = LegacyHbmAnimations.getRelevantTransformation("DRUM_PUSH");
         double[] hammer = LegacyHbmAnimations.getRelevantTransformation("HAMMER");
 
-        poseStack.translate(recoil[0], recoil[1], recoil[2]);
-        LegacyPoseRotations.rotateXDegrees(poseStack, (float) (recoil[2] * 10.0D));
         poseStack.scale((float) spec.firstPerson().renderScale(), (float) spec.firstPerson().renderScale(),
                 (float) spec.firstPerson().renderScale());
+        poseStack.translate(recoil[0], recoil[1], recoil[2]);
+        LegacyPoseRotations.rotateXDegrees(poseStack, (float) (recoil[2] * 10.0D));
         poseStack.translate(0.0D, 0.0D, -7.0D);
         LegacyPoseRotations.rotateXDegrees(poseStack, -((float) equip[0]));
         poseStack.translate(0.0D, 0.0D, 7.0D);
@@ -1652,10 +1635,10 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
                 packedOverlay, (shellColor >>> 16) & 0xFF, (shellColor >>> 8) & 0xFF, shellColor & 0xFF, 0xFF);
         ObjWeaponModels.renderPart(model, "ShellFore", ObjEffectModels.CASINGS_TEXTURE, poseStack, buffer, packedLight,
                 packedOverlay, (foreColor >>> 16) & 0xFF, (foreColor >>> 8) & 0xFF, foreColor & 0xFF, 0xFF);
-        poseStack.popPose();
         if (stack.getItem() instanceof SednaGunItem gun) {
             ClientSednaGunEffects.renderSpas12Effects(gun, poseStack, buffer);
         }
+        poseStack.popPose();
         poseStack.popPose();
     }
 
@@ -1680,6 +1663,7 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
         LegacyPoseRotations.rotateXDegrees(poseStack, (float) lift[0]);
         poseStack.translate(0.0D, 0.0D, 4.0D);
         poseStack.translate(0.0D, 0.0D, recoil[2]);
+        renderShredderAimLabel(poseStack, buffer);
         ObjWeaponModels.renderPart(model, "Gun", spec.textureLocation(), poseStack, buffer, packedLight, packedOverlay);
 
         poseStack.pushPose();
@@ -1696,7 +1680,6 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
         if (stack.getItem() instanceof SednaGunItem gun) {
             ClientSednaGunEffects.renderShredderEffects(gun, poseStack, buffer);
         }
-        renderShredderAimLabel(poseStack, buffer);
     }
 
     private static void renderShredderAimLabel(PoseStack poseStack, MultiBufferSource buffer) {
@@ -1708,7 +1691,7 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
         float variance = 0.9F + Minecraft.getInstance().player.getRandom().nextFloat() * 0.1F;
         int color = 0xFF000000 | (Math.round(variance * 255.0F) << 8);
         poseStack.pushPose();
-        poseStack.translate((font.width("[> <]") / 2.0D) * scale, 3.25D, -1.75D);
+        poseStack.translate((font.width("[> <]") / 2) * scale, 3.25F, -1.75F);
         poseStack.scale(scale, -scale, scale);
         LegacyPoseRotations.rotateYDegrees(poseStack, 180.0F);
         renderLegacyModelText(font, "[> <]", color, poseStack, buffer);
@@ -1718,11 +1701,16 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
     private static void renderTau(ItemStack stack, ItemDisplayContext displayContext, LegacyWavefrontModel model,
             RenderSpec spec, PoseStack poseStack,
             MultiBufferSource buffer, int packedLight, int packedOverlay) {
-        double recoil = displayContext.firstPerson() ? tauRecoilZ(stack) : 0.0D;
+        if (!displayContext.firstPerson()) {
+            model.renderAll(spec.textureLocation(), poseStack, buffer, packedLight, packedOverlay);
+            return;
+        }
+        double recoil = LegacyHbmAnimations.getRelevantTransformation("RECOIL")[2];
         poseStack.pushPose();
         if (displayContext.firstPerson()) {
             poseStack.translate(0.0D, -1.0D, -4.0D);
-            LegacyPoseRotations.rotateXDegrees(poseStack, (float) tauEquipX(stack));
+            LegacyPoseRotations.rotateXDegrees(poseStack,
+                    (float) LegacyHbmAnimations.getRelevantTransformation("EQUIP")[0]);
             poseStack.translate(0.0D, 1.0D, 4.0D);
             poseStack.translate(0.0D, 0.0D, recoil);
             poseStack.translate(0.0D, 0.0D, -2.0D);
@@ -1735,63 +1723,14 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
         poseStack.pushPose();
         if (displayContext.firstPerson()) {
             poseStack.translate(0.0D, -0.25D, 0.0D);
-            LegacyPoseRotations.rotateZDegrees(poseStack, (float) tauRotorZ(stack));
+            LegacyPoseRotations.rotateZDegrees(poseStack,
+                    (float) LegacyHbmAnimations.getRelevantTransformation("ROTATE")[2]);
             poseStack.translate(0.0D, 0.25D, 0.0D);
         }
         ObjWeaponModels.renderPart(model, "Rotor", spec.textureLocation(), poseStack, buffer, packedLight,
                 packedOverlay);
         poseStack.popPose();
         poseStack.popPose();
-    }
-
-    private static double tauEquipX(ItemStack stack) {
-        if (legacyBusActive()) return LegacyHbmAnimations.getRelevantTransformation("EQUIP")[0];
-        int animation = teslaLegacyAnimation(stack);
-        double millis = teslaLegacyAnimationMillis(stack);
-        if (animation == LEGACY_ANIM_EQUIP) {
-            return millis <= 500.0D ? lerp(45.0D, 0.0D, sinFull(millis / 500.0D)) : 0.0D;
-        }
-        if (animation == LEGACY_ANIM_INSPECT) {
-            if (millis <= 150.0D) return lerp(0.0D, 2.0D, sinDown(millis / 150.0D));
-            if (millis <= 250.0D) return lerp(2.0D, 0.0D, sinFull((millis - 150.0D) / 100.0D));
-        }
-        return 0.0D;
-    }
-
-    private static double tauRecoilZ(ItemStack stack) {
-        if (legacyBusActive()) return LegacyHbmAnimations.getRelevantTransformation("RECOIL")[2];
-        int animation = teslaLegacyAnimation(stack);
-        double millis = teslaLegacyAnimationMillis(stack);
-        if (animation == LEGACY_ANIM_CYCLE) {
-            if (millis <= 50.0D) return lerp(0.0D, -0.5D, millis / 50.0D);
-            if (millis <= 200.0D) return lerp(-0.5D, 0.0D, sinFull((millis - 50.0D) / 150.0D));
-        }
-        if (animation == LEGACY_ANIM_ALT_CYCLE) {
-            if (millis <= 100.0D) return lerp(0.0D, -3.0D, sinDown(millis / 100.0D));
-            if (millis <= 350.0D) return lerp(-3.0D, 0.0D, sinFull((millis - 100.0D) / 250.0D));
-        }
-        return 0.0D;
-    }
-
-    private static double tauRotorZ(ItemStack stack) {
-        if (legacyBusActive()) return LegacyHbmAnimations.getRelevantTransformation("ROTATE")[2];
-        int animation = teslaLegacyAnimation(stack);
-        double millis = teslaLegacyAnimationMillis(stack);
-        if (animation == LEGACY_ANIM_CYCLE || animation == LEGACY_ANIM_ALT_CYCLE) {
-            if (millis <= 50.0D) return lerp(0.0D, -5.0D, sinDown(millis / 50.0D));
-            if (millis <= 150.0D) return lerp(-5.0D, 5.0D, sinFull((millis - 50.0D) / 100.0D));
-            if (millis <= 200.0D) return lerp(5.0D, 0.0D, sinUp((millis - 150.0D) / 50.0D));
-            return 0.0D;
-        }
-        if (animation == LEGACY_ANIM_INSPECT) {
-            return millis <= 1500.0D ? lerp(0.0D, -1080.0D, sinDown(millis / 1500.0D)) : -1080.0D;
-        }
-        if (animation == LEGACY_ANIM_SPINUP) {
-            if (millis <= 3000.0D) return lerp(0.0D, 2160.0D, sinUp(millis / 3000.0D));
-            if (millis <= 13_000.0D) return lerp(0.0D, 14_400.0D, (millis - 3000.0D) / 10_000.0D);
-            return 14_400.0D;
-        }
-        return 0.0D;
     }
 
     private static void renderGreasegun(ItemStack stack, ItemDisplayContext displayContext, LegacyWavefrontModel model, RenderSpec spec,
@@ -1811,7 +1750,12 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
             double[] bullet = LegacyHbmAnimations.getRelevantTransformation("BULLET");
             poseStack.translate(0.0D, -3.0D, -3.0D); LegacyPoseRotations.rotateXDegrees(poseStack, (float) equip[0]); poseStack.translate(0.0D, 3.0D, 3.0D);
             poseStack.translate(0.0D, -3.0D, -3.0D); LegacyPoseRotations.rotateXDegrees(poseStack, (float) lift[0]); poseStack.translate(0.0D, 3.0D, 3.0D);
-            LegacyPoseRotations.rotateZDegrees(poseStack, (float) turn[2]); poseStack.translate(0.0D, 0.0D, recoil[2]);
+            // ItemRenderGreasegun gates TURN on the current tick's aimingProgress,
+            // including the final aim-in tick before interpolation has reached one.
+            if (LegacySednaAimProgress.current() < 1.0F) {
+                LegacyPoseRotations.rotateZDegrees(poseStack, (float) turn[2]);
+            }
+            poseStack.translate(0.0D, 0.0D, recoil[2]);
             ObjWeaponModels.renderPart(model, "Gun", texture, poseStack, buffer, packedLight, packedOverlay);
             poseStack.pushPose(); poseStack.translate(0.0D, 0.0D, -4.0D - stock[2]); ObjWeaponModels.renderPart(model, "Stock", texture, poseStack, buffer, packedLight, packedOverlay); poseStack.popPose();
             poseStack.pushPose(); poseStack.translate(mag[0], mag[1], mag[2]); ObjWeaponModels.renderPart(model, "Magazine", texture, poseStack, buffer, packedLight, packedOverlay); if (bullet[0] != 1.0D) ObjWeaponModels.renderPart(model, "Bullet", texture, poseStack, buffer, packedLight, packedOverlay); poseStack.popPose();
@@ -2068,7 +2012,7 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
             RenderSpec spec, PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay) {
         boolean silenced = hasUpgrade(stack, SednaWeaponModEvaluator.ID_SILENCER);
         Am180AnimationPose animation = displayContext.firstPerson()
-                ? am180AnimationPose(stack) : Am180AnimationPose.IDENTITY;
+                ? am180AnimationPose() : Am180AnimationPose.IDENTITY;
 
         poseStack.pushPose();
         if (displayContext.firstPerson()) {
@@ -2077,6 +2021,7 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
             poseStack.translate(0.0D, 2.0D, 6.0D);
             LegacyPoseRotations.rotateZDegrees(poseStack, (float) animation.turnZ());
             poseStack.translate(0.0D, 0.0D, animation.recoilZ());
+            LegacyHbmAnimations.applyRelevantTransformation("Gun", poseStack);
         }
         ObjWeaponModels.renderPart(model, "Gun", spec.textureLocation(), poseStack, buffer, packedLight,
                 packedOverlay);
@@ -2084,12 +2029,18 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
             ObjWeaponModels.renderPart(model, "Silencer", spec.textureLocation(), poseStack, buffer, packedLight,
                     packedOverlay);
         }
+        poseStack.pushPose();
+        if (displayContext.firstPerson()) {
+            LegacyHbmAnimations.applyRelevantTransformation("Trigger", poseStack);
+        }
         ObjWeaponModels.renderPart(model, "Trigger", spec.textureLocation(), poseStack, buffer, packedLight,
                 packedOverlay);
+        poseStack.popPose();
 
         poseStack.pushPose();
         if (displayContext.firstPerson()) {
             poseStack.translate(0.0D, 0.0D, animation.boltZ());
+            LegacyHbmAnimations.applyRelevantTransformation("Bolt", poseStack);
         }
         ObjWeaponModels.renderPart(model, "Bolt", spec.textureLocation(), poseStack, buffer, packedLight,
                 packedOverlay);
@@ -2105,6 +2056,7 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
             poseStack.translate(0.0D, 2.3125D, 1.5D);
             LegacyPoseRotations.rotateXDegrees(poseStack, (float) animation.magSpinX());
             poseStack.translate(0.0D, -2.3125D, -1.5D);
+            LegacyHbmAnimations.applyRelevantTransformation("Mag", poseStack);
             poseStack.pushPose();
             poseStack.translate(0.0D, 0.0D, 1.5D);
             LegacyPoseRotations.rotateYDegrees(poseStack, -((float) (primaryMagazineAmount(stack) / 59.0D * 360.0D)));
@@ -2118,165 +2070,27 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
 
         ObjWeaponModels.renderPart(model, "MagPlate", spec.textureLocation(), poseStack, buffer, packedLight,
                 packedOverlay);
+        poseStack.popPose();
         if (displayContext.firstPerson() && stack.getItem() instanceof SednaGunItem gun) {
             ClientSednaGunEffects.renderAm180Effects(gun, silenced, animation.turnZ(), poseStack, buffer);
         }
         poseStack.popPose();
     }
 
-    private static Am180AnimationPose am180AnimationPose(ItemStack stack) {
-        if (legacyBusActive()) {
-            double[] equip = LegacyHbmAnimations.getRelevantTransformation("EQUIP");
-            double[] recoil = LegacyHbmAnimations.getRelevantTransformation("RECOIL");
-            double[] magazine = LegacyHbmAnimations.getRelevantTransformation("MAG");
-            double[] magTurn = LegacyHbmAnimations.getRelevantTransformation("MAGTURN");
-            double[] magSpin = LegacyHbmAnimations.getRelevantTransformation("MAGSPIN");
-            double[] bolt = LegacyHbmAnimations.getRelevantTransformation("BOLT");
-            double[] turn = LegacyHbmAnimations.getRelevantTransformation("TURN");
-            return new Am180AnimationPose(equip[0], recoil[2], magazine[0], magazine[1], magazine[2],
-                    magTurn[0], magTurn[2], magSpin[0], bolt[2], turn[2]);
-        }
-        int animation = teslaLegacyAnimation(stack);
-        double millis = teslaLegacyAnimationMillis(stack);
-        if (animation == LEGACY_ANIM_EQUIP) {
-            return new Am180AnimationPose(millis <= 500.0D ? lerp(45.0D, 0.0D, sinFull(millis / 500.0D)) : 0.0D,
-                    0.0D, 0.0D, 0.0D, 0.0D, 0.0D, 0.0D, 0.0D, 0.0D, 0.0D);
-        }
-        if (animation == LEGACY_ANIM_CYCLE) {
-            double recoil = isTeslaAiming(stack) ? -0.125D : -0.25D;
-            double recoilZ = millis <= 15.0D ? lerp(0.0D, recoil, sinDown(millis / 15.0D))
-                    : millis <= 50.0D ? lerp(recoil, 0.0D, sinFull((millis - 15.0D) / 35.0D)) : 0.0D;
-            return new Am180AnimationPose(0.0D, recoilZ, 0.0D, 0.0D, 0.0D, 0.0D, 0.0D, 0.0D, 0.0D, 0.0D);
-        }
-        if (animation == LEGACY_ANIM_CYCLE_DRY) {
-            return new Am180AnimationPose(0.0D, 0.0D, 0.0D, 0.0D, 0.0D, 0.0D, 0.0D, 0.0D,
-                    am180Bolt(millis, 550.0D), am180Turn(millis, 300.0D, 15.0D));
-        }
-        if (animation == LEGACY_ANIM_RELOAD) {
-            return new Am180AnimationPose(0.0D, 0.0D, am180ReloadMagX(millis), am180ReloadMagY(millis),
-                    am180ReloadMagZ(millis), am180ReloadMagTurnX(millis), am180ReloadMagTurnZ(millis), 0.0D,
-                    am180Bolt(millis, 2250.0D), am180Turn(millis, 2000.0D, 15.0D));
-        }
-        if (animation == LEGACY_ANIM_JAMMED) {
-            return new Am180AnimationPose(0.0D, 0.0D, 0.0D, 0.0D, 0.0D, 0.0D, 0.0D, 0.0D,
-                    am180Bolt(millis, 750.0D), am180Turn(millis, 500.0D, 45.0D));
-        }
-        if (animation == LEGACY_ANIM_INSPECT) {
-            return new Am180AnimationPose(0.0D, 0.0D, am180InspectMagX(millis), am180InspectMagY(millis),
-                    am180InspectMagZ(millis), am180InspectMagTurnX(millis), am180InspectMagTurnZ(millis),
-                    am180InspectMagSpinX(millis), 0.0D, 0.0D);
-        }
-        return Am180AnimationPose.IDENTITY;
-    }
-
-    private static double am180Bolt(double millis, double hold) {
-        if (millis <= hold) {
-            return 0.0D;
-        }
-        if (millis <= hold + 100.0D) {
-            return lerp(0.0D, -1.5D, sinUp((millis - hold) / 100.0D));
-        }
-        if (millis <= hold + 200.0D) {
-            return lerp(-1.5D, 0.0D, sinUp((millis - hold - 100.0D) / 100.0D));
-        }
-        return 0.0D;
-    }
-
-    private static double am180Turn(double millis, double wait, double angle) {
-        if (millis <= wait) {
-            return 0.0D;
-        }
-        if (millis <= wait + 250.0D) {
-            return lerp(0.0D, angle, sinFull((millis - wait) / 250.0D));
-        }
-        if (millis <= wait + 650.0D) {
-            return angle;
-        }
-        if (millis <= wait + 900.0D) {
-            return lerp(angle, 0.0D, sinFull((millis - wait - 650.0D) / 250.0D));
-        }
-        return 0.0D;
-    }
-
-    private static double am180ReloadMagX(double millis) {
-        if (millis <= 250.0D) return 0.0D;
-        if (millis <= 500.0D) return lerp(0.0D, 2.0D, sinFull((millis - 250.0D) / 250.0D));
-        if (millis <= 800.0D) return lerp(2.0D, -10.0D, sinUp((millis - 500.0D) / 300.0D));
-        if (millis <= 1300.0D) return lerp(3.0D, 2.0D, sinFull((millis - 800.0D) / 500.0D));
-        if (millis <= 1550.0D) return lerp(2.0D, 0.0D, sinFull((millis - 1300.0D) / 250.0D));
-        return 0.0D;
-    }
-
-    private static double am180ReloadMagY(double millis) {
-        if (millis <= 500.0D) return 0.0D;
-        if (millis <= 800.0D) return lerp(0.0D, 2.0D, sinUp((millis - 500.0D) / 300.0D));
-        if (millis <= 1300.0D) return lerp(-6.0D, 0.0D, sinFull((millis - 800.0D) / 500.0D));
-        return 0.0D;
-    }
-
-    private static double am180ReloadMagZ(double millis) {
-        if (millis <= 250.0D) return 0.0D;
-        if (millis <= 500.0D) return lerp(0.0D, -4.0D, sinFull((millis - 250.0D) / 250.0D));
-        if (millis <= 1300.0D) return -4.0D;
-        if (millis <= 1550.0D) return lerp(-4.0D, 0.0D, sinFull((millis - 1300.0D) / 250.0D));
-        return 0.0D;
-    }
-
-    private static double am180ReloadMagTurnX(double millis) {
-        if (millis <= 250.0D) return lerp(0.0D, 15.0D, sinFull(millis / 250.0D));
-        if (millis <= 1550.0D) return 15.0D;
-        if (millis <= 1800.0D) return lerp(15.0D, 0.0D, sinFull((millis - 1550.0D) / 250.0D));
-        return 0.0D;
-    }
-
-    private static double am180ReloadMagTurnZ(double millis) {
-        return millis <= 500.0D ? 0.0D : millis <= 800.0D
-                ? lerp(0.0D, 70.0D, sinFull((millis - 500.0D) / 300.0D)) : 0.0D;
-    }
-
-    private static double am180InspectMagX(double millis) {
-        if (millis <= 200.0D) return 0.0D;
-        if (millis <= 400.0D) return lerp(0.0D, 4.0D, sinFull((millis - 200.0D) / 200.0D));
-        if (millis <= 1300.0D) return 4.0D;
-        if (millis <= 1550.0D) return lerp(4.0D, 0.0D, sinFull((millis - 1300.0D) / 250.0D));
-        return 0.0D;
-    }
-
-    private static double am180InspectMagY(double millis) {
-        if (millis <= 400.0D) return millis <= 200.0D ? 0.0D : lerp(0.0D, -1.0D, sinFull((millis - 200.0D) / 200.0D));
-        if (millis <= 450.0D) return lerp(-1.0D, -1.5D, (millis - 400.0D) / 50.0D);
-        if (millis <= 550.0D) return lerp(-1.5D, 0.0D, (millis - 450.0D) / 100.0D);
-        if (millis <= 800.0D) return lerp(0.0D, 6.0D, sinDown((millis - 550.0D) / 250.0D));
-        if (millis <= 950.0D) return lerp(6.0D, 0.0D, sinUp((millis - 800.0D) / 150.0D));
-        if (millis <= 1050.0D) return lerp(0.0D, -1.0D, sinDown((millis - 950.0D) / 100.0D));
-        return millis <= 1300.0D ? -1.0D : 0.0D;
-    }
-
-    private static double am180InspectMagZ(double millis) {
-        if (millis <= 200.0D) return 0.0D;
-        if (millis <= 400.0D) return lerp(0.0D, -4.0D, sinFull((millis - 200.0D) / 200.0D));
-        if (millis <= 1300.0D) return -4.0D;
-        if (millis <= 1550.0D) return lerp(-4.0D, 0.0D, sinFull((millis - 1300.0D) / 250.0D));
-        return 0.0D;
-    }
-
-    private static double am180InspectMagTurnX(double millis) {
-        if (millis <= 250.0D) return lerp(0.0D, 15.0D, sinFull(millis / 250.0D));
-        if (millis <= 1650.0D) return 15.0D;
-        if (millis <= 1900.0D) return lerp(15.0D, 0.0D, sinFull((millis - 1650.0D) / 250.0D));
-        return 0.0D;
-    }
-
-    private static double am180InspectMagTurnZ(double millis) {
-        return 0.0D;
-    }
-
-    private static double am180InspectMagSpinX(double millis) {
-        if (millis <= 600.0D) return 0.0D;
-        if (millis <= 1100.0D) return lerp(0.0D, -400.0D, sinFull((millis - 600.0D) / 500.0D));
-        if (millis <= 1350.0D) return -400.0D;
-        if (millis <= 1600.0D) return lerp(-400.0D, -360.0D, (millis - 1350.0D) / 250.0D);
-        return -360.0D;
+    private static Am180AnimationPose am180AnimationPose() {
+        // Uppercase source buses are used by the optional legacy animation and
+        // EQUIP. JSON part buses use their authored names in renderAm180.
+        // An inactive rail is identity, as in HbmAnimations; do not synthesize
+        // an old animation from NBT after a JSON animation has ended.
+        double[] equip = LegacyHbmAnimations.getRelevantTransformation("EQUIP");
+        double[] recoil = LegacyHbmAnimations.getRelevantTransformation("RECOIL");
+        double[] magazine = LegacyHbmAnimations.getRelevantTransformation("MAG");
+        double[] magTurn = LegacyHbmAnimations.getRelevantTransformation("MAGTURN");
+        double[] magSpin = LegacyHbmAnimations.getRelevantTransformation("MAGSPIN");
+        double[] bolt = LegacyHbmAnimations.getRelevantTransformation("BOLT");
+        double[] turn = LegacyHbmAnimations.getRelevantTransformation("TURN");
+        return new Am180AnimationPose(equip[0], recoil[2], magazine[0], magazine[1], magazine[2],
+                magTurn[0], magTurn[2], magSpin[0], bolt[2], turn[2]);
     }
 
     private static void renderUzi(ItemStack stack, ItemDisplayContext displayContext, LegacyWavefrontModel model,
@@ -2543,9 +2357,11 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
             shells[i][2] = angle - 90.0D;
             double delta = Mth.lerp(reloadProgress, anglesUnloaded[i], anglesLoaded[i]);
             angle += delta;
-            double radians = -delta * Mth.DEG_TO_RAD;
-            double nextVx = vx * Math.cos(radians) - vy * Math.sin(radians);
-            double nextVy = vx * Math.sin(radians) + vy * Math.cos(radians);
+            // ItemRenderMK108 uses Vec3NT.rotateAroundZDeg(-delta), whose
+            // clockwise-positive convention differs from a model-space GL rotation.
+            double radians = -delta / 180.0D * Math.PI;
+            double nextVx = vx * Math.cos(radians) + vy * Math.sin(radians);
+            double nextVy = vy * Math.cos(radians) - vx * Math.sin(radians);
             vx = nextVx;
             vy = nextVy;
             x += vx;
@@ -2606,7 +2422,6 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
         poseStack.pushPose();
         LegacyBusAnimationTransforms.apply(poseStack, LegacyHbmAnimations.getRelevantTransformation("Gun"));
         ObjWeaponModels.renderPart(model, "Gun", spec.textureLocation(), poseStack, buffer, packedLight, packedOverlay);
-        poseStack.popPose();
 
         poseStack.pushPose();
         LegacyBusAnimationTransforms.apply(poseStack, LegacyHbmAnimations.getRelevantTransformation("Pump"));
@@ -2615,6 +2430,10 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
 
         poseStack.pushPose();
         LegacyBusAnimationTransforms.apply(poseStack, LegacyHbmAnimations.getRelevantTransformation("Sight"));
+        float aim = LegacySednaAimProgress.interpolated(Minecraft.getInstance().getFrameTime());
+        poseStack.translate(0.0D, 2.125D, 3.0D);
+        LegacyPoseRotations.rotateXDegrees(poseStack, aim * -90.0F);
+        poseStack.translate(0.0D, -2.125D, -3.0D);
         ObjWeaponModels.renderPart(model, "Sight", spec.textureLocation(), poseStack, buffer, packedLight, packedOverlay);
         poseStack.popPose();
 
@@ -2637,8 +2456,8 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
         if (showShell) {
             SpentCasingDefinition casing = LegacySednaRuntimeBulletConfigs.byName(primaryMagazineType(stack))
                     .map(config -> SpentCasingDefinition.fromName(config.spentCasingName())).orElse(null);
-            int shellColor = casing == null ? SpentCasingDefinition.COLOR_CASE_BRASS : casing.color(0);
-            int foreColor = casing == null ? SpentCasingDefinition.COLOR_CASE_BRASS : casing.color(1);
+            int shellColor = casing == null ? SpentCasingDefinition.COLOR_CASE_40MM : casing.color(0);
+            int foreColor = casing == null ? SpentCasingDefinition.COLOR_CASE_40MM : casing.color(1);
             poseStack.pushPose();
             LegacyBusAnimationTransforms.apply(poseStack, LegacyHbmAnimations.getRelevantTransformation("Shell"));
             ObjWeaponModels.renderPart(model, "Shell", ObjEffectModels.CASINGS_TEXTURE, poseStack, buffer, packedLight,
@@ -2651,6 +2470,7 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
             ClientSednaGunEffects.renderCongolakeEffects(gun, LegacyHbmAnimations.getRelevantTransformation("Gun"),
                     poseStack, buffer);
         }
+        poseStack.popPose();
     }
 
     private static void renderMk108FirstPerson(ItemStack stack, LegacyWavefrontModel model, RenderSpec spec,
@@ -2757,10 +2577,8 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
                 { p * 17.0D, p * -13.0D, -90.0D },
                 { p * 17.0D, p * -20.0D, -90.0D }
         };
-        int shellAmount = Integer.MAX_VALUE;
         for (int i = 0; i < shells.length; i++) {
-            boolean shell = shells.length + 1 - i < shellAmount + 2;
-            renderSexyShell(model, spec.textureLocation(), shells[i][0], shells[i][1], shells[i][2], shell,
+            renderSexyShell(model, spec.textureLocation(), shells[i][0], shells[i][1], shells[i][2], true,
                     poseStack, buffer, packedLight, packedOverlay);
         }
     }
@@ -2879,8 +2697,9 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
             double delta = Mth.lerp(reloadProgress, unloaded[i], loaded[i]);
             angle += delta;
             double radians = Math.toRadians(-delta);
-            double rotatedX = vectorX * Math.cos(radians) - vectorY * Math.sin(radians);
-            vectorY = vectorX * Math.sin(radians) + vectorY * Math.cos(radians);
+            // Vec3NT.rotateAroundZRad uses the legacy clockwise convention.
+            double rotatedX = vectorX * Math.cos(radians) + vectorY * Math.sin(radians);
+            vectorY = vectorY * Math.cos(radians) - vectorX * Math.sin(radians);
             vectorX = rotatedX;
             x += vectorX;
             y += vectorY;
@@ -3051,7 +2870,7 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
         Font font = Minecraft.getInstance().font;
         float scale = 0.04F;
         poseStack.pushPose();
-        poseStack.translate(0.025D - (font.width(text) / 2.0D) * scale, 2.11D, 2.91D);
+        poseStack.translate(0.025F - (font.width(text) / 2) * scale, 2.11F, 2.91F);
         poseStack.scale(scale, -scale, scale);
         LegacyPoseRotations.rotateXDegrees(poseStack, 45.0F);
         renderLegacyModelText(font, text, 0xFFFF0000, poseStack, buffer);
@@ -3065,11 +2884,7 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
             renderStg77Static(model, spec, poseStack, buffer, packedLight, packedOverlay);
             return;
         }
-        if (HbmClientConfig.legacyGunAnimations()) {
-            renderStg77Legacy(model, spec, poseStack, buffer, packedLight, packedOverlay);
-        } else {
-            renderStg77Json(model, spec, poseStack, buffer, packedLight, packedOverlay);
-        }
+        renderStg77Parts(model, spec, poseStack, buffer, packedLight, packedOverlay);
         if (stack.getItem() instanceof SednaGunItem gun) {
             double[] equip = LegacyHbmAnimations.getRelevantTransformation("EQUIP");
             double[] lift = LegacyHbmAnimations.getRelevantTransformation("LIFT");
@@ -3131,43 +2946,8 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
                 packedOverlay);
     }
 
-    /** Default 1.7.10 route: the authored stg77.json hierarchy through LegacyBusAnimationLoader. */
-    private static void renderStg77Json(LegacyWavefrontModel model, RenderSpec spec, PoseStack poseStack,
-            MultiBufferSource buffer, int packedLight, int packedOverlay) {
-        double[] equip = LegacyHbmAnimations.getRelevantTransformation("EQUIP");
-        poseStack.pushPose();
-        poseStack.translate(0.0D, -1.0D, -4.0D);
-        LegacyPoseRotations.rotateXDegrees(poseStack, (float) equip[0]);
-        poseStack.translate(0.0D, 1.0D, 4.0D);
-        LegacyHbmAnimations.applyRelevantTransformation("Gun", poseStack);
-        ObjWeaponModels.renderPart(model, "Gun", spec.textureLocation(), poseStack, buffer, packedLight, packedOverlay);
-        renderStg77JsonChild(model, spec, poseStack, buffer, packedLight, packedOverlay, "Magazine");
-        renderStg77JsonChild(model, spec, poseStack, buffer, packedLight, packedOverlay, "Lever");
-        renderStg77JsonChild(model, spec, poseStack, buffer, packedLight, packedOverlay, "Breech");
-        renderStg77JsonChild(model, spec, poseStack, buffer, packedLight, packedOverlay, "Handle");
-        renderStg77JsonChild(model, spec, poseStack, buffer, packedLight, packedOverlay, "Safety");
-        poseStack.popPose();
-
-        poseStack.pushPose();
-        poseStack.translate(0.0D, -1.0D, -4.0D);
-        LegacyPoseRotations.rotateXDegrees(poseStack, (float) equip[0]);
-        poseStack.translate(0.0D, 1.0D, 4.0D);
-        LegacyHbmAnimations.applyRelevantTransformation("Gun", poseStack);
-        LegacyHbmAnimations.applyRelevantTransformation("Barrel", poseStack);
-        ObjWeaponModels.renderPart(model, "Barrel", spec.textureLocation(), poseStack, buffer, packedLight, packedOverlay);
-        poseStack.popPose();
-    }
-
-    private static void renderStg77JsonChild(LegacyWavefrontModel model, RenderSpec spec, PoseStack poseStack,
-            MultiBufferSource buffer, int packedLight, int packedOverlay, String part) {
-        poseStack.pushPose();
-        LegacyHbmAnimations.applyRelevantTransformation(part, poseStack);
-        ObjWeaponModels.renderPart(model, part, spec.textureLocation(), poseStack, buffer, packedLight, packedOverlay);
-        poseStack.popPose();
-    }
-
-    /** Optional ClientConfig.GUN_ANIMS_LEGACY route, copied from ItemRenderSTG77's matrix order. */
-    private static void renderStg77Legacy(LegacyWavefrontModel model, RenderSpec spec, PoseStack poseStack,
+    /** Source ItemRenderSTG77 combines scalar and authored part buses in the same hierarchy. */
+    private static void renderStg77Parts(LegacyWavefrontModel model, RenderSpec spec, PoseStack poseStack,
             MultiBufferSource buffer, int packedLight, int packedOverlay) {
         double[] equip = LegacyHbmAnimations.getRelevantTransformation("EQUIP");
         double[] lift = LegacyHbmAnimations.getRelevantTransformation("LIFT");
@@ -3191,22 +2971,32 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
         poseStack.pushPose();
         LegacyPoseRotations.rotateZDegrees(poseStack, (float) inspectGun[2]);
         LegacyPoseRotations.rotateXDegrees(poseStack, (float) inspectGun[0]);
+        LegacyHbmAnimations.applyRelevantTransformation("Gun", poseStack);
         ObjWeaponModels.renderPart(model, "Gun", spec.textureLocation(), poseStack, buffer, packedLight, packedOverlay);
+        poseStack.pushPose();
+        LegacyHbmAnimations.applyRelevantTransformation("Magazine", poseStack);
         ObjWeaponModels.renderPart(model, "Magazine", spec.textureLocation(), poseStack, buffer, packedLight, packedOverlay);
+        poseStack.popPose();
         poseStack.pushPose();
         LegacyPoseRotations.rotateZDegrees(poseStack, (float) inspectLever[2]);
+        LegacyHbmAnimations.applyRelevantTransformation("Lever", poseStack);
         ObjWeaponModels.renderPart(model, "Lever", spec.textureLocation(), poseStack, buffer, packedLight, packedOverlay);
         poseStack.popPose();
         poseStack.pushPose();
         poseStack.translate(0.0D, 0.0D, bolt[2]);
+        poseStack.pushPose();
+        LegacyHbmAnimations.applyRelevantTransformation("Breech", poseStack);
         ObjWeaponModels.renderPart(model, "Breech", spec.textureLocation(), poseStack, buffer, packedLight, packedOverlay);
+        poseStack.popPose();
         poseStack.translate(0.125D, 0.0D, 0.0D);
         LegacyPoseRotations.rotateZDegrees(poseStack, (float) handle[2]);
         poseStack.translate(-0.125D, 0.0D, 0.0D);
+        LegacyHbmAnimations.applyRelevantTransformation("Handle", poseStack);
         ObjWeaponModels.renderPart(model, "Handle", spec.textureLocation(), poseStack, buffer, packedLight, packedOverlay);
         poseStack.popPose();
         poseStack.pushPose();
         poseStack.translate(safety[0], 0.0D, 0.0D);
+        LegacyHbmAnimations.applyRelevantTransformation("Safety", poseStack);
         ObjWeaponModels.renderPart(model, "Safety", spec.textureLocation(), poseStack, buffer, packedLight, packedOverlay);
         poseStack.popPose();
         poseStack.popPose();
@@ -3214,6 +3004,8 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
         poseStack.translate(inspectMove[0], inspectMove[1], inspectMove[2]);
         LegacyPoseRotations.rotateXDegrees(poseStack, (float) inspectBarrel[0]);
         LegacyPoseRotations.rotateZDegrees(poseStack, (float) inspectBarrel[2]);
+        LegacyHbmAnimations.applyRelevantTransformation("Gun", poseStack);
+        LegacyHbmAnimations.applyRelevantTransformation("Barrel", poseStack);
         ObjWeaponModels.renderPart(model, "Barrel", spec.textureLocation(), poseStack, buffer, packedLight, packedOverlay);
         poseStack.popPose();
         poseStack.popPose();
@@ -3237,12 +3029,14 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
             poseStack.translate(0.0D, -1.0D, -1.0D);
             LegacyPoseRotations.rotateXDegrees(poseStack, (float) swirl[0]);
             poseStack.translate(0.0D, 1.0D, 1.0D);
-            poseStack.translate(recoil[0], recoil[1], recoil[2]);
+            poseStack.translate(0.0D, 0.0D, recoil[2]);
             poseStack.translate(jolt[0], jolt[1], jolt[2]);
         }
         ObjWeaponModels.renderPart(model, "Gun", spec.textureLocation(), poseStack, buffer, packedLight,
                 packedOverlay);
-
+        if (displayContext.firstPerson()) {
+            renderLaserPistolAttachments(model, spec, poseStack, buffer, packedLight, packedOverlay);
+        }
         poseStack.pushPose();
         if (displayContext.firstPerson() && legacyBusActive()) {
             double[] latch = LegacyHbmAnimations.getRelevantTransformation("LATCH");
@@ -3253,13 +3047,8 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
         ObjWeaponModels.renderPart(model, "Latch", spec.textureLocation(), poseStack, buffer, packedLight,
                 packedOverlay);
         poseStack.popPose();
-        if (spec.visibleParts().contains("Capacitors")) {
-            ObjWeaponModels.renderPart(model, "Capacitors", spec.textureLocation(), poseStack, buffer, packedLight,
-                    packedOverlay);
-        }
-        if (spec.visibleParts().contains("Tape")) {
-            ObjWeaponModels.renderPart(model, "Tape", spec.textureLocation(), poseStack, buffer, packedLight,
-                    packedOverlay);
+        if (!displayContext.firstPerson()) {
+            renderLaserPistolAttachments(model, spec, poseStack, buffer, packedLight, packedOverlay);
         }
         if (displayContext.firstPerson()) {
             poseStack.pushPose();
@@ -3280,6 +3069,18 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
             }
         }
         poseStack.popPose();
+    }
+
+    private static void renderLaserPistolAttachments(LegacyWavefrontModel model, RenderSpec spec,
+            PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay) {
+        if (spec.visibleParts().contains("Capacitors")) {
+            ObjWeaponModels.renderPart(model, "Capacitors", spec.textureLocation(), poseStack, buffer, packedLight,
+                    packedOverlay);
+        }
+        if (spec.visibleParts().contains("Tape")) {
+            ObjWeaponModels.renderPart(model, "Tape", spec.textureLocation(), poseStack, buffer, packedLight,
+                    packedOverlay);
+        }
     }
 
     private static void renderPanzerschreck(ItemStack stack, ItemDisplayContext displayContext,
@@ -3362,7 +3163,7 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
         Font font = Minecraft.getInstance().font;
         float scale = 0.04F;
         poseStack.pushPose();
-        poseStack.translate(0.025D, -0.5D, (font.width(text) / 2.0D) * scale - 3.0D);
+        poseStack.translate(0.025F, -0.5F, (font.width(text) / 2) * scale - 3.0F);
         poseStack.scale(scale, -scale, scale);
         LegacyPoseRotations.rotateYDegrees(poseStack, 90.0F);
         LegacyPoseRotations.rotateXDegrees(poseStack, -45.0F);
@@ -3400,10 +3201,10 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
         ObjWeaponModels.renderPart(model, "Rockets", QUADRO_ROCKET_TEXTURE, poseStack, buffer, packedLight,
                 packedOverlay);
         poseStack.popPose();
+        renderQuadroAimLabel(poseStack, buffer);
         if (stack.getItem() instanceof SednaGunItem gun) {
             ClientSednaGunEffects.renderQuadroFlash(gun, poseStack, buffer);
         }
-        renderQuadroAimLabel(poseStack, buffer);
     }
 
     private static void renderQuadroAimLabel(PoseStack poseStack, MultiBufferSource buffer) {
@@ -3417,7 +3218,7 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
         poseStack.pushPose();
         poseStack.translate(-0.375D, 2.25D, 0.875D);
         LegacyPoseRotations.rotateYDegrees(poseStack, rotation);
-        poseStack.translate(-(font.width(label) / 2.0D) * scale, 0.0D, 0.0D);
+        poseStack.translate(-(font.width(label) / 2) * scale, 0.0D, 0.0D);
         poseStack.scale(scale, -scale, scale);
         renderLegacyModelText(font, label, 0xFF00FFFF, poseStack, buffer);
         poseStack.popPose();
@@ -3466,148 +3267,20 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
         ObjWeaponModels.renderPart(model, "Missile", spec.textureLocation(), poseStack, buffer, packedLight,
                 packedOverlay);
         poseStack.popPose();
+        poseStack.popPose();
+        renderMissileLauncherAutoLabel(stack, poseStack, buffer);
         if (stack.getItem() instanceof SednaGunItem gun) {
             ClientSednaGunEffects.renderMissileLauncherFlash(gun, poseStack, buffer);
         }
         poseStack.popPose();
-
-        renderMissileLauncherAutoLabel(stack, poseStack, buffer);
-        poseStack.popPose();
     }
 
     private static MissileLauncherAnimationPose missileLauncherAnimationPose(ItemStack stack) {
-        if (legacyBusActive()) {
-            double[] equip = LegacyHbmAnimations.getRelevantTransformation("EQUIP");
-            double[] barrel = LegacyHbmAnimations.getRelevantTransformation("BARREL");
-            double[] open = LegacyHbmAnimations.getRelevantTransformation("OPEN");
-            double[] missile = LegacyHbmAnimations.getRelevantTransformation("MISSILE");
-            return new MissileLauncherAnimationPose(equip[0], open[0], barrel[2], missile[0], missile[1], missile[2]);
-        }
-
-        int animation = teslaLegacyAnimation(stack);
-        double millis = teslaLegacyAnimationMillis(stack);
-        if (animation == LEGACY_ANIM_EQUIP) {
-            return new MissileLauncherAnimationPose(
-                    millis <= 1000.0D ? lerp(60.0D, 0.0D, sinDown(millis / 1000.0D)) : 0.0D,
-                    0.0D, 0.0D, 0.0D, 0.0D, 0.0D);
-        }
-        if (animation == LEGACY_ANIM_RELOAD) {
-            return new MissileLauncherAnimationPose(missileLauncherReloadEquipX(millis), missileLauncherReloadOpenX(millis),
-                    missileLauncherReloadBarrelZ(millis), missileLauncherReloadMissileX(millis), 0.0D,
-                    missileLauncherReloadMissileZ(millis));
-        }
-        if (animation == LEGACY_ANIM_JAMMED || animation == LEGACY_ANIM_INSPECT) {
-            return new MissileLauncherAnimationPose(missileLauncherJammedEquipX(millis), missileLauncherJammedOpenX(millis),
-                    missileLauncherJammedBarrelZ(millis), 0.0D, 0.0D, 0.0D);
-        }
-        return MissileLauncherAnimationPose.IDENTITY;
-    }
-
-    private static double missileLauncherReloadBarrelZ(double millis) {
-        if (millis <= 150.0D) {
-            return lerp(0.0D, 1.5D, millis / 150.0D);
-        }
-        if (millis <= 2250.0D) {
-            return 1.5D;
-        }
-        if (millis <= 2400.0D) {
-            return lerp(1.5D, 0.0D, (millis - 2250.0D) / 150.0D);
-        }
-        return 0.0D;
-    }
-
-    private static double missileLauncherReloadOpenX(double millis) {
-        if (millis <= 250.0D) {
-            return 0.0D;
-        }
-        if (millis <= 750.0D) {
-            return lerp(0.0D, 90.0D, sinFull((millis - 250.0D) / 500.0D));
-        }
-        if (millis <= 1750.0D) {
-            return 90.0D;
-        }
-        if (millis <= 2250.0D) {
-            return lerp(90.0D, 0.0D, sinFull((millis - 1750.0D) / 500.0D));
-        }
-        return 0.0D;
-    }
-
-    private static double missileLauncherReloadEquipX(double millis) {
-        if (millis <= 2250.0D) {
-            return 0.0D;
-        }
-        if (millis <= 2400.0D) {
-            return lerp(0.0D, -1.0D, sinDown((millis - 2250.0D) / 150.0D));
-        }
-        if (millis <= 2550.0D) {
-            return lerp(-1.0D, 0.0D, sinUp((millis - 2400.0D) / 150.0D));
-        }
-        return 0.0D;
-    }
-
-    private static double missileLauncherReloadMissileX(double millis) {
-        if (millis <= 750.0D) {
-            return -10.0D;
-        }
-        if (millis <= 1100.0D) {
-            return lerp(3.0D, 0.0D, sinFull((millis - 750.0D) / 350.0D));
-        }
-        return 0.0D;
-    }
-
-    private static double missileLauncherReloadMissileZ(double millis) {
-        if (millis <= 750.0D) {
-            return 0.0D;
-        }
-        if (millis <= 1100.0D) {
-            return lerp(2.0D, -6.0D, sinFull((millis - 750.0D) / 350.0D));
-        }
-        if (millis <= 1450.0D) {
-            return lerp(-6.0D, 0.0D, sinUp((millis - 1100.0D) / 350.0D));
-        }
-        return 0.0D;
-    }
-
-    private static double missileLauncherJammedBarrelZ(double millis) {
-        if (millis <= 150.0D) {
-            return lerp(0.0D, 1.5D, millis / 150.0D);
-        }
-        if (millis <= 1500.0D) {
-            return 1.5D;
-        }
-        if (millis <= 1650.0D) {
-            return lerp(1.5D, 0.0D, (millis - 1500.0D) / 150.0D);
-        }
-        return 0.0D;
-    }
-
-    private static double missileLauncherJammedOpenX(double millis) {
-        if (millis <= 250.0D) {
-            return 0.0D;
-        }
-        if (millis <= 750.0D) {
-            return lerp(0.0D, 90.0D, sinFull((millis - 250.0D) / 500.0D));
-        }
-        if (millis <= 1000.0D) {
-            return 90.0D;
-        }
-        if (millis <= 1500.0D) {
-            return lerp(90.0D, 0.0D, sinFull((millis - 1000.0D) / 500.0D));
-        }
-        return 0.0D;
-    }
-
-    private static double missileLauncherJammedEquipX(double millis) {
-        if (millis <= 1500.0D) {
-            return 0.0D;
-        }
-        if (millis <= 1650.0D) {
-            return lerp(0.0D, -1.0D, sinDown((millis - 1500.0D) / 150.0D));
-        }
-        if (millis <= 1800.0D) {
-            return lerp(-1.0D, 0.0D, sinUp((millis - 1650.0D) / 150.0D));
-        }
-        return 0.0D;
+        double[] equip = LegacyHbmAnimations.getRelevantTransformation("EQUIP");
+        double[] barrel = LegacyHbmAnimations.getRelevantTransformation("BARREL");
+        double[] open = LegacyHbmAnimations.getRelevantTransformation("OPEN");
+        double[] missile = LegacyHbmAnimations.getRelevantTransformation("MISSILE");
+        return new MissileLauncherAnimationPose(equip[0], open[0], barrel[2], missile[0], missile[1], missile[2]);
     }
 
     private static void renderMissileLauncherAutoLabel(ItemStack stack, PoseStack poseStack, MultiBufferSource buffer) {
@@ -3621,7 +3294,7 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
         float variance = 0.7F + Minecraft.getInstance().player.getRandom().nextFloat() * 0.3F;
         int color = 0xFF000000 | (Math.round(variance * 255.0F) << 16);
         poseStack.pushPose();
-        poseStack.translate(0.9375D, 2.25D, -0.5625D + (font.width("AUTO") / 2.0D) * scale);
+        poseStack.translate(0.9375F, 2.25F, -0.5625F + (font.width("AUTO") / 2) * scale);
         poseStack.scale(scale, -scale, scale);
         LegacyPoseRotations.rotateYDegrees(poseStack, 90.0F);
         renderLegacyModelText(font, "AUTO", color, poseStack, buffer);
@@ -3641,7 +3314,7 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
             poseStack.translate(0.0D, -1.0D, -6.0D);
             LegacyPoseRotations.rotateXDegrees(poseStack, (float) equip[0]);
             poseStack.translate(0.0D, 1.0D, 6.0D);
-            poseStack.translate(recoil[0], recoil[1], recoil[2]);
+            poseStack.translate(0.0D, 0.0D, recoil[2]);
         }
         ObjWeaponModels.renderPart(model, "Gun", spec.textureLocation(), poseStack, buffer, packedLight,
                 packedOverlay);
@@ -3782,9 +3455,19 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
             LegacyPoseRotations.rotateZDegrees(poseStack, (float) addRot[2]);
             LegacyPoseRotations.rotateYDegrees(poseStack, (float) addRot[1]);
         }
-        renderLagPart(model, spec, poseStack, buffer, packedLight, packedOverlay, "Grip", animated);
+        if (animated) {
+            LegacyHbmAnimations.applyRelevantTransformation("Grip", poseStack);
+        }
+        ObjWeaponModels.renderPart(model, "Grip", spec.textureLocation(), poseStack, buffer, packedLight, packedOverlay);
         renderLagPart(model, spec, poseStack, buffer, packedLight, packedOverlay, "Slide", animated);
+        poseStack.pushPose();
+        if (displayContext.firstPerson()) {
+            poseStack.translate(3.125D, 0.125D, 0.0D);
+            LegacyPoseRotations.rotateZDegrees(poseStack, -25.0F);
+            poseStack.translate(-3.125D, -0.125D, 0.0D);
+        }
         renderLagPart(model, spec, poseStack, buffer, packedLight, packedOverlay, "Hammer", animated);
+        poseStack.popPose();
         if (displayContext.firstPerson()) {
             if (primaryMagazineAmount(stack) > 0) {
                 renderLagPart(model, spec, poseStack, buffer, packedLight, packedOverlay, "Bullet", animated);
@@ -3813,11 +3496,11 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
             MultiBufferSource buffer, int packedLight, int packedOverlay) {
         poseStack.pushPose();
         if (displayContext.firstPerson()) {
-            double equip = m2EquipX(stack);
+            double equip = LegacyHbmAnimations.getRelevantTransformation("EQUIP")[0];
             poseStack.translate(0.0D, 1.0D, -2.25D);
             LegacyPoseRotations.rotateXDegrees(poseStack, (float) equip);
             poseStack.translate(0.0D, -1.0D, 2.25D);
-            poseStack.translate(0.0D, 0.0D, m2RecoilZ(stack));
+            poseStack.translate(0.0D, 0.0D, LegacyHbmAnimations.getRelevantTransformation("RECOIL")[2]);
         }
         poseStack.pushPose();
         LegacyPoseRotations.rotateYDegrees(poseStack, 180.0F);
@@ -3829,83 +3512,22 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
         poseStack.popPose();
     }
 
-    private static double m2EquipX(ItemStack stack) {
-        if (legacyBusActive()) return LegacyHbmAnimations.getRelevantTransformation("EQUIP")[0];
-        if (teslaLegacyAnimation(stack) != LEGACY_ANIM_EQUIP) {
-            return 0.0D;
-        }
-        double millis = teslaLegacyAnimationMillis(stack);
-        return millis <= 500.0D ? lerp(80.0D, 0.0D, sinFull(millis / 500.0D)) : 0.0D;
-    }
-
-    private static double m2RecoilZ(ItemStack stack) {
-        if (legacyBusActive()) return LegacyHbmAnimations.getRelevantTransformation("RECOIL")[2];
-        if (teslaLegacyAnimation(stack) != LEGACY_ANIM_CYCLE) {
-            return 0.0D;
-        }
-        double millis = teslaLegacyAnimationMillis(stack);
-        if (millis <= 25.0D) {
-            return lerp(0.0D, -0.25D, millis / 25.0D);
-        }
-        if (millis <= 100.0D) {
-            return lerp(-0.25D, 0.0D, (millis - 25.0D) / 75.0D);
-        }
-        return 0.0D;
-    }
-
     private static void renderCoilgun(ItemStack stack, ItemDisplayContext displayContext, LegacyWavefrontModel model,
             RenderSpec spec, PoseStack poseStack,
             MultiBufferSource buffer, int packedLight, int packedOverlay) {
         LegacyPoseRotations.rotateYDegrees(poseStack, -90.0F);
         if (displayContext.firstPerson()) {
-            double recoil = coilgunRecoil(stack);
+            double recoil = LegacyHbmAnimations.getRelevantTransformation("RECOIL")[0];
             poseStack.translate(-1.5D - recoil * 0.5D, 0.0D, 0.0D);
             LegacyPoseRotations.rotateZDegrees(poseStack, (float) (recoil * 45.0D));
             poseStack.translate(1.5D, 0.0D, 0.0D);
 
-            double reload = coilgunReload(stack);
+            double reload = LegacyHbmAnimations.getRelevantTransformation("RELOAD")[0];
             poseStack.translate(-2.5D, 0.0D, 0.0D);
             LegacyPoseRotations.rotateZDegrees(poseStack, (float) (reload * -45.0D));
             poseStack.translate(2.5D, 0.0D, 0.0D);
         }
         model.renderAll(spec.textureLocation(), poseStack, buffer, packedLight, packedOverlay);
-    }
-
-    private static double coilgunRecoil(ItemStack stack) {
-        if (legacyBusActive()) return LegacyHbmAnimations.getRelevantTransformation("RECOIL")[0];
-        if (teslaLegacyAnimation(stack) != LEGACY_ANIM_CYCLE) {
-            return 0.0D;
-        }
-        double target = isTeslaAiming(stack) ? 0.5D : 1.0D;
-        double millis = teslaLegacyAnimationMillis(stack);
-        if (millis <= 100.0D) {
-            return lerp(0.0D, target, millis / 100.0D);
-        }
-        if (millis <= 300.0D) {
-            return lerp(target, 0.0D, (millis - 100.0D) / 200.0D);
-        }
-        return 0.0D;
-    }
-
-    private static double coilgunReload(ItemStack stack) {
-        if (legacyBusActive()) return LegacyHbmAnimations.getRelevantTransformation("RELOAD")[0];
-        int animation = teslaLegacyAnimation(stack);
-        double millis = teslaLegacyAnimationMillis(stack);
-        if (animation == LEGACY_ANIM_EQUIP) {
-            return millis <= 250.0D ? lerp(1.0D, 0.0D, millis / 250.0D) : 0.0D;
-        }
-        if (animation == LEGACY_ANIM_RELOAD) {
-            if (millis <= 250.0D) {
-                return lerp(0.0D, 1.0D, millis / 250.0D);
-            }
-            if (millis <= 750.0D) {
-                return 1.0D;
-            }
-            if (millis <= 1_000.0D) {
-                return lerp(1.0D, 0.0D, (millis - 750.0D) / 250.0D);
-            }
-        }
-        return 0.0D;
     }
 
     private static void renderLegacyModelText(Font font, String text, int color, PoseStack poseStack,
@@ -3918,7 +3540,14 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
             LegacyWavefrontModel model, RenderSpec spec, PoseStack poseStack, MultiBufferSource buffer,
             int packedLight, int packedOverlay) {
         boolean animated = displayContext.firstPerson() && legacyBusActive();
+        boolean scoped = hasUpgrade(stack, SednaWeaponModEvaluator.ID_SCOPE);
+        boolean usingScope = displayContext.firstPerson() && scoped && LegacySednaAimProgress.settledFullyAimed();
         poseStack.pushPose();
+        if (usingScope) {
+            // The display setup already applied the ordinary 0.5 model scale.
+            poseStack.scale(7.0F, 7.0F, 7.0F);
+            poseStack.translate(-0.5D, -1.5D, -4.0D);
+        }
         if (animated) {
             double[] equip = LegacyHbmAnimations.getRelevantTransformation("EQUIP");
             double[] recoil = LegacyHbmAnimations.getRelevantTransformation("RECOIL");
@@ -3941,13 +3570,13 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
         }
         ObjWeaponModels.renderPart(model, "Gun", spec.textureLocation(), poseStack, buffer, packedLight,
                 packedOverlay);
-        if (hasUpgrade(stack, SednaWeaponModEvaluator.ID_SCOPE)) {
+        if (scoped && !usingScope) {
             ObjWeaponModels.renderPart(model, "Scope", spec.textureLocation(), poseStack, buffer, packedLight,
                     packedOverlay);
         }
         String loadedType = primaryMagazineType(stack);
-        boolean showAmmo = !loadedType.isBlank() && (!displayContext.firstPerson() || primaryMagazineAmount(stack) > 0
-                || chargeThrowerReloading());
+        boolean showAmmo = !loadedType.isBlank() && (primaryMagazineAmount(stack) > 0
+                || (displayContext.firstPerson() && chargeThrowerReloading()));
         if (showAmmo) {
             poseStack.pushPose();
             if (animated) {
@@ -4073,7 +3702,9 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
             poseStack.translate(6.0D, -3.0D, 0.0D);
             LegacyPoseRotations.rotateZDegrees(poseStack, (float) rotate[0]);
             poseStack.translate(-6.0D, 3.0D, 0.0D);
-            poseStack.translate(0.0D, 0.0D, recoil[2]);
+            // ItemRenderHeavyRevolver blends local Z recoil into -X as the sights align.
+            float aim = LegacySednaAimProgress.interpolated(Minecraft.getInstance().getFrameTime());
+            poseStack.translate(-recoilZ * aim, 0.0D, recoilZ + (0.0D - recoilZ) * aim);
             LegacyPoseRotations.rotateZDegrees(poseStack, (float) (recoil[2] * 10.0D));
         }
         if (displayContext.firstPerson() && stack.getItem() instanceof SednaGunItem gun) {
@@ -4146,6 +3777,11 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
     private static void renderDebug(ItemStack stack, ItemDisplayContext displayContext, LegacyWavefrontModel model,
             RenderSpec spec, PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay) {
         LegacyPoseRotations.rotateYDegrees(poseStack, 90.0F);
+        if (!displayContext.firstPerson()) {
+            ObjWeaponModels.renderOnly(model, spec.textureLocation(), poseStack, buffer, packedLight, packedOverlay,
+                    "Gun", "Cylinder", "Bullets", "Casings", "Pivot", "Hammer");
+            return;
+        }
         boolean animated = displayContext.firstPerson() && legacyBusActive();
         double recoilZ = 0.0D;
         if (animated) {
@@ -4194,10 +3830,11 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
         ObjWeaponModels.renderPart(model, "Casings", spec.textureLocation(), poseStack, buffer, packedLight, packedOverlay);
         poseStack.popPose();
         poseStack.pushPose();
-        if (animated) {
+        if (displayContext.firstPerson()) {
             poseStack.translate(4.0D, 1.25D, 0.0D);
+            double hammer = animated ? LegacyHbmAnimations.getRelevantTransformation("HAMMER")[2] : 0.0D;
             LegacyPoseRotations.rotateZDegrees(poseStack,
-                    (float) (-30.0D + 30.0D * LegacyHbmAnimations.getRelevantTransformation("HAMMER")[2]));
+                    (float) (-30.0D + 30.0D * hammer));
             poseStack.translate(-4.0D, -1.25D, 0.0D);
         }
         ObjWeaponModels.renderPart(model, "Hammer", spec.textureLocation(), poseStack, buffer, packedLight, packedOverlay);
@@ -4212,6 +3849,15 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
 
     private static void renderFlamer(ItemStack stack, ItemDisplayContext displayContext, LegacyWavefrontModel model,
             RenderSpec spec, PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay) {
+        if (!displayContext.firstPerson()) {
+            ObjWeaponModels.renderOnly(model, spec.textureLocation(), poseStack, buffer, packedLight, packedOverlay,
+                    "Gun", "Tank", "Gauge");
+            if (spec.visibleParts().contains("HeatShield")) {
+                ObjWeaponModels.renderPart(model, "HeatShield", spec.textureLocation(), poseStack, buffer,
+                        packedLight, packedOverlay);
+            }
+            return;
+        }
         boolean animated = displayContext.firstPerson() && legacyBusActive();
         poseStack.pushPose();
         if (animated) {
@@ -4269,9 +3915,7 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
             LegacyPoseRotations.rotateXDegrees(poseStack, (float) -equip[0]);
             poseStack.translate(0.0D, 2.0D, 4.0D);
         }
-        if (!displayContext.firstPerson()) {
-            LegacyPoseRotations.rotateYDegrees(poseStack, 90.0F);
-        }
+        LegacyPoseRotations.rotateYDegrees(poseStack, 90.0F);
         ObjWeaponModels.renderPart(model, "Gun", spec.textureLocation(), poseStack, buffer, packedLight,
                 packedOverlay);
         ObjWeaponModels.renderPart(model, "Hose", spec.textureLocation(), poseStack, buffer, packedLight,
@@ -4294,6 +3938,10 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
 
     private static void renderDrill(ItemStack stack, ItemDisplayContext displayContext, LegacyWavefrontModel model,
             RenderSpec spec, PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay) {
+        if (!displayContext.firstPerson()) {
+            model.renderAll(spec.textureLocation(), poseStack, buffer, packedLight, packedOverlay);
+            return;
+        }
         double equip = 0.0D;
         double deploy = 0.0D;
         double lift = 0.0D;
@@ -4371,15 +4019,29 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
         int light = colors == null ? 0xFFFFFF : colors[1];
         int grip = colors == null ? 0xFFFFFF : colors[2];
 
+        if (!displayContext.firstPerson()) {
+            renderTintedPart(model, "FrameLight", texture, poseStack, buffer, packedLight, packedOverlay, light);
+            renderTintedPart(model, "Cylinder", texture, poseStack, buffer, packedLight, packedOverlay, light);
+            renderTintedPart(model, "Grip", texture, poseStack, buffer, packedLight, packedOverlay, grip);
+            renderTintedPart(model, "FrameDark", texture, poseStack, buffer, packedLight, packedOverlay, dark);
+            renderNi4NiFullbrightPart(model, "CylinderHighlights", texture, poseStack, buffer, packedOverlay);
+            renderNi4NiFullbrightPart(model, "Barrel", texture, poseStack, buffer, packedOverlay);
+            for (String coin : new String[] { "Coin1", "Coin2", "Coin3", "Coin4" }) {
+                model.renderPartUntextured(coin, poseStack, buffer, 0, 255, 0, 255);
+            }
+            return;
+        }
+
         poseStack.pushPose();
         if (displayContext.firstPerson()) {
-            double equip = ni4NiEquipX(stack);
+            double equip = LegacyHbmAnimations.getRelevantTransformation("EQUIP")[0];
             poseStack.translate(0.0D, 0.0D, -2.25D);
             LegacyPoseRotations.rotateXDegrees(poseStack, (float) equip);
             poseStack.translate(0.0D, 0.0D, 2.25D);
 
             poseStack.translate(0.0D, -1.0D, -6.0D);
-            LegacyPoseRotations.rotateXDegrees(poseStack, (float) ni4NiRecoilX(stack));
+            LegacyPoseRotations.rotateXDegrees(poseStack,
+                    (float) LegacyHbmAnimations.getRelevantTransformation("RECOIL")[0]);
             poseStack.translate(0.0D, 1.0D, 6.0D);
         }
 
@@ -4390,70 +4052,24 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
         poseStack.pushPose();
         if (displayContext.firstPerson()) {
             poseStack.translate(0.0D, 1.1875D, 0.0D);
-            LegacyPoseRotations.rotateZDegrees(poseStack, (float) ni4NiDrumZ(stack));
+            LegacyPoseRotations.rotateZDegrees(poseStack,
+                    (float) LegacyHbmAnimations.getRelevantTransformation("DRUM")[2]);
             poseStack.translate(0.0D, -1.1875D, 0.0D);
         }
         renderTintedPart(model, "Cylinder", texture, poseStack, buffer, packedLight, packedOverlay, light);
-        ObjWeaponModels.renderPart(model, "CylinderHighlights", texture, poseStack, buffer, 0xF000F0, packedOverlay);
+        renderNi4NiFullbrightPart(model, "CylinderHighlights", texture, poseStack, buffer, packedOverlay);
         poseStack.popPose();
-        ObjWeaponModels.renderPart(model, "Barrel", texture, poseStack, buffer, 0xF000F0, packedOverlay);
+        renderNi4NiFullbrightPart(model, "Barrel", texture, poseStack, buffer, packedOverlay);
 
-        int coinCount = displayContext == ItemDisplayContext.GUI ? 4 : Ni4NiGunItem.getCoinCount(stack);
-        renderNi4NiCoin(model, "Coin1", coinCount, 4, 8, poseStack, buffer, 0xF000F0, packedOverlay);
-        renderNi4NiCoin(model, "Coin2", coinCount, 3, 7, poseStack, buffer, 0xF000F0, packedOverlay);
-        renderNi4NiCoin(model, "Coin3", coinCount, 2, 6, poseStack, buffer, 0xF000F0, packedOverlay);
-        renderNi4NiCoin(model, "Coin4", coinCount, 1, 5, poseStack, buffer, 0xF000F0, packedOverlay);
+        int coinCount = Ni4NiGunItem.getCoinCount(stack);
+        renderNi4NiCoin(model, "Coin1", coinCount, 4, 8, poseStack, buffer);
+        renderNi4NiCoin(model, "Coin2", coinCount, 3, 7, poseStack, buffer);
+        renderNi4NiCoin(model, "Coin3", coinCount, 2, 6, poseStack, buffer);
+        renderNi4NiCoin(model, "Coin4", coinCount, 1, 5, poseStack, buffer);
         if (displayContext.firstPerson() && stack.getItem() instanceof SednaGunItem gun) {
             ClientSednaGunEffects.renderNi4NiLaserFlash(gun, poseStack, buffer);
         }
         poseStack.popPose();
-    }
-
-    private static double ni4NiEquipX(ItemStack stack) {
-        if (legacyBusActive()) return LegacyHbmAnimations.getRelevantTransformation("EQUIP")[0];
-        int animation = teslaLegacyAnimation(stack);
-        double millis = teslaLegacyAnimationMillis(stack);
-        if (animation == LEGACY_ANIM_EQUIP) {
-            return millis <= 500.0D ? lerp(-720.0D, 0.0D, millis / 500.0D) : 0.0D;
-        }
-        if (animation == LEGACY_ANIM_INSPECT) {
-            if (millis <= 750.0D) {
-                return lerp(0.0D, -1080.0D, millis / 750.0D);
-            }
-            if (millis <= 850.0D) {
-                return -1080.0D;
-            }
-            if (millis <= 1600.0D) {
-                return lerp(-1080.0D, 0.0D, (millis - 850.0D) / 750.0D);
-            }
-        }
-        return 0.0D;
-    }
-
-    private static double ni4NiRecoilX(ItemStack stack) {
-        if (legacyBusActive()) return LegacyHbmAnimations.getRelevantTransformation("RECOIL")[0];
-        if (teslaLegacyAnimation(stack) != LEGACY_ANIM_CYCLE) {
-            return 0.0D;
-        }
-        double recoil = isTeslaAiming(stack) ? -5.0D : -30.0D;
-        double millis = teslaLegacyAnimationMillis(stack);
-        if (millis <= 100.0D) {
-            return lerp(0.0D, recoil, sinDown(millis / 100.0D));
-        }
-        if (millis <= 250.0D) {
-            return lerp(recoil, 0.0D, sinFull((millis - 100.0D) / 150.0D));
-        }
-        return 0.0D;
-    }
-
-    private static double ni4NiDrumZ(ItemStack stack) {
-        if (legacyBusActive()) return LegacyHbmAnimations.getRelevantTransformation("DRUM")[2];
-        if (teslaLegacyAnimation(stack) != LEGACY_ANIM_CYCLE) {
-            return 0.0D;
-        }
-        double millis = teslaLegacyAnimationMillis(stack);
-        return millis <= 50.0D ? 0.0D : millis <= 350.0D
-                ? lerp(0.0D, 120.0D, sinFull((millis - 50.0D) / 300.0D)) : 120.0D;
     }
 
     private static void renderTintedPart(LegacyWavefrontModel model, String part, ResourceLocation texture,
@@ -4462,18 +4078,21 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
                 (color >> 16) & 255, (color >> 8) & 255, color & 255, 255);
     }
 
+    private static void renderNi4NiFullbrightPart(LegacyWavefrontModel model, String part, ResourceLocation texture,
+            PoseStack poses, MultiBufferSource buffer, int overlay) {
+        // RenderArcFurnace.fullbright also disables directional GL lighting.
+        model.renderPart(part, texture, poses, buffer, LightTexture.FULL_BRIGHT, overlay,
+                255, 255, 255, 255, false, LegacyTexturedRenderMode.LIGHTMAP_ONLY_CUTOUT_NO_CULL,
+                LegacyWavefrontModel.UvTransform.DEFAULT);
+    }
+
     private static void renderNi4NiCoin(LegacyWavefrontModel model, String part, int coinCount, int threshold,
-            int redThreshold, PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay) {
+            int redThreshold, PoseStack poseStack, MultiBufferSource buffer) {
         if (coinCount < threshold) {
             return;
         }
         int red = coinCount >= redThreshold ? 255 : 0;
-        ObjWeaponModels.renderPart(model, part, specCoinTexture(), poseStack, buffer, packedLight, packedOverlay,
-                red, 255, 0, 255);
-    }
-
-    private static ResourceLocation specCoinTexture() {
-        return ObjWeaponModels.N_I_4_N_I_TEXTURE;
+        model.renderPartUntextured(part, poseStack, buffer, red, 255, 0, 255);
     }
 
     private static boolean hasUpgrade(ItemStack stack, int id) {
@@ -4624,6 +4243,7 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
 
     private static void renderAkimboThirdPerson(ItemStack stack, LegacyWavefrontModel model, RenderSpec spec,
             boolean leftHand, PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay) {
+        leftHand = LegacyItemRenderContext.sourceLeftHand(leftHand);
         switch (spec.specialRender()) {
             case MARESLEG_AKIMBO -> ObjWeaponModels.renderOnly(model, spec.textureLocation(), poseStack, buffer, packedLight,
                     packedOverlay, "Gun", "Lever");
@@ -5107,9 +4727,6 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
 
     private static void applyDisplay(ItemStack stack, ItemDisplayContext displayContext, PoseStack poseStack, AABB bounds,
             RenderSpec spec) {
-        Vec3 center = bounds.getCenter();
-        double maxSize = Math.max(bounds.getXsize(), Math.max(bounds.getYsize(), bounds.getZsize()));
-
         if (displayContext == ItemDisplayContext.GUI) {
             if (spec.specialRender().akimbo()) {
                 applyLegacyInventorySetupOnly(poseStack, spec);
@@ -5208,14 +4825,14 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
             return;
         }
 
-        poseStack.translate(0.5D, 0.5D, 0.5D);
-        float fitScale = (float) (0.82D / Math.max(1.0D, maxSize));
-        LegacyPoseRotations.rotateYDegrees(poseStack, (float) (180.0D + spec.modelYawDegrees()));
-        poseStack.scale(fitScale, fitScale, fitScale);
-        poseStack.translate(-center.x, -center.y, -center.z);
-
-        if (displayContext == ItemDisplayContext.GROUND) {
-            poseStack.scale(0.65F, 0.65F, 0.65F);
+        if (displayContext == ItemDisplayContext.THIRD_PERSON_LEFT_HAND
+                || displayContext == ItemDisplayContext.THIRD_PERSON_RIGHT_HAND) {
+            boolean leftHand = displayContext == ItemDisplayContext.THIRD_PERSON_LEFT_HAND;
+            com.hbm.ntm.client.render.LegacySednaItemTransforms.thirdPerson(currentLegacyName(stack), leftHand,
+                    LegacyItemRenderContext.sourceLeftHand(leftHand) && spec.specialRender().akimbo(),
+                    LegacyItemRenderContext.mirroredMainArm(), poseStack);
+        } else {
+            com.hbm.ntm.client.render.LegacySednaItemTransforms.ground(currentLegacyName(stack), poseStack);
         }
     }
 
@@ -5298,11 +4915,13 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
     }
 
     private static void applyLegacyFireExtInventoryDisplay(PoseStack poseStack, RenderSpec spec) {
-        poseStack.translate(0.5D, 0.5D, 0.5D);
+        // Standalone ItemRenderFireExt starts at the slot's top-left, without setupInv's (8,8).
+        poseStack.translate(0.0D, 1.0D, 0.5D);
         poseStack.scale((float) LEGACY_GUI_UNIT, (float) -LEGACY_GUI_UNIT, (float) -LEGACY_GUI_UNIT);
         poseStack.translate(2.0D, 14.0D, 0.0D);
         LegacyPoseRotations.rotateYDegrees(poseStack, -90.0F);
         LegacyPoseRotations.rotateXDegrees(poseStack, -135.0F);
+        LegacyPoseRotations.rotateYDegrees(poseStack, (float) (System.currentTimeMillis() / 10L % 360L));
         poseStack.scale((float) spec.inventory().scale(), (float) spec.inventory().scale(),
                 (float) -spec.inventory().scale());
     }
@@ -5393,13 +5012,13 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
         FirstPersonPose firstPerson = spec.firstPerson();
         boolean leftHand = displayContext == ItemDisplayContext.FIRST_PERSON_LEFT_HAND;
         if (leftHand) {
-            poseStack.scale(-1.0F, 1.0F, 1.0F);
+            LegacyPoseRotations.mirrorX(poseStack);
         }
         poseStack.scale((float) FIRST_PERSON_SCREEN_UNIT, (float) FIRST_PERSON_SCREEN_UNIT,
                 (float) FIRST_PERSON_SCREEN_UNIT);
-        LegacyPoseRotations.rotateYDegrees(poseStack, 180.0F);
+        // LegacySednaFirstPersonMotion already supplies the source 180-degree root.
         poseStack.translate(0.0D, 0.0D, firstPerson.setupZ());
-        applyLegacyAimTranslation(stack, spec, poseStack);
+        applyLegacyAimSetup(stack, spec, poseStack);
         poseStack.scale((float) firstPerson.renderScale(), (float) firstPerson.renderScale(),
                 (float) firstPerson.renderScale());
         if (spec.firstPersonYawDegrees() != 0.0D) {
@@ -5411,11 +5030,11 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
             RenderSpec spec) {
         boolean leftHand = displayContext == ItemDisplayContext.FIRST_PERSON_LEFT_HAND;
         if (leftHand) {
-            poseStack.scale(-1.0F, 1.0F, 1.0F);
+            LegacyPoseRotations.mirrorX(poseStack);
         }
         poseStack.scale((float) FIRST_PERSON_SCREEN_UNIT, (float) FIRST_PERSON_SCREEN_UNIT,
                 (float) FIRST_PERSON_SCREEN_UNIT);
-        LegacyPoseRotations.rotateYDegrees(poseStack, 180.0F);
+        // LegacySednaFirstPersonMotion already supplies the source 180-degree root.
         poseStack.translate(0.0D, 0.0D, spec.firstPerson().setupZ());
     }
 
@@ -5423,10 +5042,8 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
             RenderSpec spec) {
         boolean leftHand = displayContext == ItemDisplayContext.FIRST_PERSON_LEFT_HAND;
         if (leftHand) {
-            poseStack.scale(-1.0F, 1.0F, 1.0F);
+            LegacyPoseRotations.mirrorX(poseStack);
         }
-        poseStack.scale((float) FIRST_PERSON_SCREEN_UNIT, (float) FIRST_PERSON_SCREEN_UNIT,
-                (float) FIRST_PERSON_SCREEN_UNIT);
         LegacyPoseRotations.rotateZDegrees(poseStack, 25.0F);
         poseStack.translate(spec.firstPerson().aimX(), spec.firstPerson().aimY(), spec.firstPerson().aimZ());
         LegacyPoseRotations.rotateYDegrees(poseStack, 80.0F);
@@ -5439,13 +5056,13 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
         FirstPersonPose firstPerson = spec.firstPerson();
         boolean leftHand = displayContext == ItemDisplayContext.FIRST_PERSON_LEFT_HAND;
         if (leftHand) {
-            poseStack.scale(-1.0F, 1.0F, 1.0F);
+            LegacyPoseRotations.mirrorX(poseStack);
         }
         poseStack.scale((float) FIRST_PERSON_SCREEN_UNIT, (float) FIRST_PERSON_SCREEN_UNIT,
                 (float) FIRST_PERSON_SCREEN_UNIT);
-        LegacyPoseRotations.rotateYDegrees(poseStack, 180.0F);
+        // LegacySednaFirstPersonMotion already supplies the source 180-degree root.
         poseStack.translate(0.0D, 0.0D, firstPerson.setupZ());
-        applyLegacyAimTranslation(stack, spec, poseStack);
+        applyLegacyAimSetup(stack, spec, poseStack);
         poseStack.scale((float) firstPerson.renderScale(), (float) firstPerson.renderScale(),
                 (float) firstPerson.renderScale());
     }
@@ -5455,13 +5072,13 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
         FirstPersonPose firstPerson = spec.firstPerson();
         boolean leftHand = displayContext == ItemDisplayContext.FIRST_PERSON_LEFT_HAND;
         if (leftHand) {
-            poseStack.scale(-1.0F, 1.0F, 1.0F);
+            LegacyPoseRotations.mirrorX(poseStack);
         }
         poseStack.scale((float) FIRST_PERSON_SCREEN_UNIT, (float) FIRST_PERSON_SCREEN_UNIT,
                 (float) FIRST_PERSON_SCREEN_UNIT);
-        LegacyPoseRotations.rotateYDegrees(poseStack, 180.0F);
+        // LegacySednaFirstPersonMotion already supplies the source 180-degree root.
         poseStack.translate(0.0D, 0.0D, firstPerson.setupZ());
-        applyLegacyAimTranslation(stack, spec, poseStack);
+        applyLegacyAimSetup(stack, spec, poseStack);
         poseStack.scale((float) firstPerson.renderScale(), (float) firstPerson.renderScale(),
                 (float) firstPerson.renderScale());
     }
@@ -5471,16 +5088,15 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
         FirstPersonPose firstPerson = spec.firstPerson();
         boolean leftHand = displayContext == ItemDisplayContext.FIRST_PERSON_LEFT_HAND;
         if (leftHand) {
-            poseStack.scale(-1.0F, 1.0F, 1.0F);
+            LegacyPoseRotations.mirrorX(poseStack);
         }
         poseStack.scale((float) FIRST_PERSON_SCREEN_UNIT, (float) FIRST_PERSON_SCREEN_UNIT,
                 (float) FIRST_PERSON_SCREEN_UNIT);
-        LegacyPoseRotations.rotateYDegrees(poseStack, 180.0F);
+        // LegacySednaFirstPersonMotion already supplies the source 180-degree root.
         poseStack.translate(0.0D, 0.0D, firstPerson.setupZ());
-        applyLegacyAimTranslation(stack, spec, poseStack);
+        applyLegacyAimSetup(stack, spec, poseStack);
         poseStack.scale((float) firstPerson.renderScale(), (float) firstPerson.renderScale(),
                 (float) firstPerson.renderScale());
-        LegacyPoseRotations.rotateYDegrees(poseStack, 90.0F);
     }
 
     private static void applyLegacyDrillFirstPersonDisplay(ItemStack stack, ItemDisplayContext displayContext,
@@ -5488,18 +5104,15 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
         FirstPersonPose firstPerson = spec.firstPerson();
         boolean leftHand = displayContext == ItemDisplayContext.FIRST_PERSON_LEFT_HAND;
         if (leftHand) {
-            poseStack.scale(-1.0F, 1.0F, 1.0F);
+            LegacyPoseRotations.mirrorX(poseStack);
         }
         poseStack.scale((float) FIRST_PERSON_SCREEN_UNIT, (float) FIRST_PERSON_SCREEN_UNIT,
                 (float) FIRST_PERSON_SCREEN_UNIT);
-        LegacyPoseRotations.rotateYDegrees(poseStack, 180.0F);
+        // LegacySednaFirstPersonMotion already supplies the source 180-degree root.
         poseStack.translate(0.0D, 0.0D, firstPerson.setupZ());
-        applyLegacyAimTranslation(stack, spec, poseStack);
+        applyLegacyAimSetup(stack, spec, poseStack);
         poseStack.scale((float) firstPerson.renderScale(), (float) firstPerson.renderScale(),
                 (float) firstPerson.renderScale());
-        double deploy = legacyBusActive() ? LegacyHbmAnimations.getRelevantTransformation("DEPLOY")[0] : 0.0D;
-        LegacyPoseRotations.rotateYDegrees(poseStack, (float) (15.0D * (1.0D - deploy * 0.5D)));
-        LegacyPoseRotations.rotateXDegrees(poseStack, (float) (-10.0D * (1.0D - deploy * 0.5D)));
     }
 
     private static Map.Entry<String, RenderSpec> spec(String legacyName, String modelName, String textureName,
@@ -5609,20 +5222,20 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
             PoseStack poseStack, RenderSpec spec) {
         FirstPersonPose firstPerson = spec.firstPerson();
         if (displayContext == ItemDisplayContext.FIRST_PERSON_LEFT_HAND) {
-            poseStack.scale(-1.0F, 1.0F, 1.0F);
+            LegacyPoseRotations.mirrorX(poseStack);
         }
         poseStack.scale((float) FIRST_PERSON_SCREEN_UNIT, (float) FIRST_PERSON_SCREEN_UNIT,
                 (float) FIRST_PERSON_SCREEN_UNIT);
-        LegacyPoseRotations.rotateYDegrees(poseStack, 180.0F);
+        // LegacySednaFirstPersonMotion already supplies the source 180-degree root.
         poseStack.translate(0.0D, 0.0D, firstPerson.setupZ());
-        applyLegacyAimTranslation(stack, spec, poseStack);
+        applyLegacyAimSetup(stack, spec, poseStack);
         if (spec.firstPersonYawDegrees() != 0.0D) {
             LegacyPoseRotations.rotateYDegrees(poseStack, (float) spec.firstPersonYawDegrees());
         }
     }
 
-    /** Exact ItemRenderWeaponBase#standardAimingTransform inputs for every non-akimbo route that invokes it. */
-    private static void applyLegacyAimTranslation(ItemStack stack, RenderSpec spec, PoseStack poseStack) {
+    /** Source first-person aim translation and renderer-specific setup rotation. */
+    private static void applyLegacyAimSetup(ItemStack stack, RenderSpec spec, PoseStack poseStack) {
         FirstPersonPose hip = spec.firstPerson();
         double targetX = hip.aimX();
         double targetY = hip.aimY();
@@ -5696,6 +5309,11 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
             case "gun_uzi" -> {
                 targetX = 0.0D;
                 targetY = -4.375D / 8.0D;
+                targetZ = 1.0D;
+            }
+            case "gun_star_f" -> {
+                targetX = 0.0D;
+                targetY = -7.625D / 8.0D;
                 targetZ = 1.0D;
             }
             case "gun_mk108" -> {
@@ -5861,6 +5479,11 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
         poseStack.translate(hip.aimX() + (targetX - hip.aimX()) * progress,
                 hip.aimY() + (targetY - hip.aimY()) * progress,
                 hip.aimZ() + (targetZ - hip.aimZ()) * progress);
+        if ("gun_henry".equals(currentLegacyName(stack)) || "gun_henry_lincoln".equals(currentLegacyName(stack))) {
+            // ItemRenderHenry.setupFirstPerson rotates after the aim translation,
+            // before renderFirstPerson installs its model scale and animation rails.
+            LegacyPoseRotations.rotateXDegrees(poseStack, -2.5F * progress);
+        }
     }
 
     private static boolean hidesFirstPersonAtFullAim(ItemStack stack) {
@@ -5868,7 +5491,7 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
             return false;
         }
         return switch (currentLegacyName(stack)) {
-            case "gun_carbine", "gun_mas36", "gun_charge_thrower" ->
+            case "gun_carbine", "gun_mas36" ->
                     hasUpgrade(stack, SednaWeaponModEvaluator.ID_SCOPE);
             case "gun_g3" -> hasUpgrade(stack, SednaWeaponModEvaluator.ID_SCOPE);
             case "gun_g3_zebra", "gun_amat", "gun_amat_subtlety", "gun_amat_penance", "gun_stg77",

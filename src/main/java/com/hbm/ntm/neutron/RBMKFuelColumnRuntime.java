@@ -17,6 +17,20 @@ public final class RBMKFuelColumnRuntime {
             RBMKFuelRodState fuelState,
             boolean hasLid,
             double columnMaxHeat) {
+        return tickFuelRod(settings, thermalState, fluxState, fuelSpec, fuelState, hasLid,
+                columnMaxHeat, ignored -> {});
+    }
+
+    /** Legacy rod update calls the base thermal step after provision, before checking overheat. */
+    public static FuelColumnTickResult tickFuelRod(
+            RBMKRuntimeSettings settings,
+            RBMKThermalState thermalState,
+            RBMKRodFluxState fluxState,
+            RBMKFuelRodSpec fuelSpec,
+            RBMKFuelRodState fuelState,
+            boolean hasLid,
+            double columnMaxHeat,
+            java.util.function.Consumer<RBMKThermalState> baseThermalStep) {
         double enrichment = fuelState.enrichment(fuelSpec);
         double outgoingFluxRatio = fuelSpec.outputRatio(fluxState.fluxFastRatio(), enrichment);
         double incomingFlux = fuelSpec.inputFlux(fluxState, enrichment);
@@ -28,6 +42,8 @@ public final class RBMKFuelColumnRuntime {
 
         double leakRadiation = hasLid ? 0.0D : fluxState.fluxQuantity() * 0.05D;
         fluxState.setRodColor(fuelSpec.colorTint());
+
+        baseThermalStep.accept(thermalState);
 
         if (thermalState.heat() > columnMaxHeat) {
             fluxState.resetFluxAfterRodOverheat();

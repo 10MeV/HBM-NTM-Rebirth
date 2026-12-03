@@ -24,8 +24,8 @@
       "item": "hbm_ntm_rebirth:ingot_steel"
     },
     {
-      "item": "hbm_ntm_rebirth:scraps",
-      "nbt": "{amount:144,mat:41}"
+      "item": "hbm_ntm_rebirth:ingot_slag",
+      "count": 2
     }
   ],
   "source_order": 2

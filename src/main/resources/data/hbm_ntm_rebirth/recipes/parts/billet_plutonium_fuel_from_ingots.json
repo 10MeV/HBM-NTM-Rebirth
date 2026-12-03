@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "##"
+  ],
+  "key": {
+    "#": {
+      "item": "hbm_ntm_rebirth:ingot_plutonium_fuel"
+    }
+  },
+  "result": {
+    "item": "hbm_ntm_rebirth:billet_plutonium_fuel",
+    "count": 3
+  }
+}

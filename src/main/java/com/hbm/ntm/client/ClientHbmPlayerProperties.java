@@ -21,6 +21,24 @@ public final class ClientHbmPlayerProperties {
     private static int stamina;
     private static int dashCooldown;
     private static boolean registered;
+    private static HbmPlayerProperties.SyncData latestSyncData = HbmPlayerProperties.emptySyncedData();
+    private static net.minecraft.world.entity.player.Player mirroredPlayer;
+    private static boolean mirrorDirty = true;
+
+    /** Replays the authoritative cache into the common armor consumers, including login-before-player sync. */
+    public static void mirrorToPlayer(net.minecraft.world.entity.player.Player player) {
+        registerListener();
+        if (player != null && (mirrorDirty || mirroredPlayer != player)) {
+            if (mirroredPlayer != player) {
+                HbmPlayerProperties.applySyncedData(player, latestSyncData);
+            } else {
+                // Legacy ExtPropPacket did not overwrite the locally predicted dash counters.
+                HbmPlayerProperties.applyLegacySyncedData(player, latestSyncData);
+            }
+            mirroredPlayer = player;
+            mirrorDirty = false;
+        }
+    }
 
     public static boolean hasReceivedBook() {
         registerListener();
@@ -147,6 +165,9 @@ public final class ClientHbmPlayerProperties {
         dashCooldown = 0;
         LISTENERS.clear();
         registered = false;
+        latestSyncData = HbmPlayerProperties.emptySyncedData();
+        mirroredPlayer = null;
+        mirrorDirty = true;
     }
 
     private static void apply(CompoundTag data) {
@@ -154,6 +175,8 @@ public final class ClientHbmPlayerProperties {
     }
 
     private static void apply(HbmPlayerProperties.SyncData syncData) {
+        latestSyncData = syncData;
+        mirrorDirty = true;
         hasReceivedBook = syncData.hasReceivedBook();
         shield = syncData.shield();
         maxShield = syncData.maxShield();

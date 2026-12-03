@@ -253,7 +253,8 @@ public class DummyBlock extends Block implements EntityBlock, DummyPart, IConvey
 
     @Override
     public RenderShape getRenderShape(BlockState state) {
-        return RenderShape.INVISIBLE;
+        return com.hbm.ntm.block.LegacyMachineRenderShapes.renderChunkBakedStaticsInBer()
+                ? RenderShape.INVISIBLE : RenderShape.MODEL;
     }
 
     @Override

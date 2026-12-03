@@ -10,7 +10,7 @@
     },
     "facing=north,tilted=false": {
       "model": "hbm_ntm_rebirth:block/machines/bigasstank",
-      "y": 270
+      "y": 90
     },
     "facing=north,tilted=true": {
       "model": "hbm_ntm_rebirth:block/machine_bigasstank",
@@ -18,7 +18,7 @@
     },
     "facing=south,tilted=false": {
       "model": "hbm_ntm_rebirth:block/machines/bigasstank",
-      "y": 90
+      "y": 270
     },
     "facing=south,tilted=true": {
       "model": "hbm_ntm_rebirth:block/machine_bigasstank",

@@ -17,6 +17,11 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.registries.RegistryObject;
 
 public final class HazardExposureUtil {
+    // Vanilla fades blindness during its last 20 ticks. Keep short legacy
+    // hazards above that window and leave a full second for client updates.
+    private static final int MIN_BLINDNESS_DURATION = 60;
+    private static final int BLINDNESS_REFRESH_INTERVAL = 20;
+
     public static void updatePlayerInventory(Player player) {
         HazardExposureContext context = HazardExposureContext.of(player);
         applyMainInventoryHazards(player, context);
@@ -107,7 +112,7 @@ public final class HazardExposureUtil {
             }
             case BLINDING -> {
                 if (!ArmorUtil.hasProtection(entity, 3, HazardClass.LIGHT)) {
-                    entity.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, (int) Math.ceil(level), 0));
+                    applyBlindingHazard(entity, level);
                 }
             }
             case HYDROACTIVE -> {
@@ -124,6 +129,21 @@ public final class HazardExposureUtil {
                             level, null, true, false);
                 }
             }
+        }
+    }
+
+    private static void applyBlindingHazard(LivingEntity entity, float level) {
+        int duration = (int) Math.ceil(level);
+        // Preserve the legacy handling of non-positive modified hazard levels.
+        if (duration <= 0) {
+            entity.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, duration, 0));
+            return;
+        }
+
+        duration = Math.max(MIN_BLINDNESS_DURATION, duration);
+        MobEffectInstance current = entity.getEffect(MobEffects.BLINDNESS);
+        if (current == null || current.endsWithin(duration - BLINDNESS_REFRESH_INTERVAL)) {
+            entity.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, duration, 0));
         }
     }
 

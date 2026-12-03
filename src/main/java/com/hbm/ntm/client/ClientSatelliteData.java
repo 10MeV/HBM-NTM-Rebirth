@@ -32,6 +32,9 @@ public final class ClientSatelliteData {
     }
 
     private static SatelliteSnapshot readLegacyPanelSnapshot(ClientPanelData.PanelData data) {
+        if (data.legacyType() == com.hbm.ntm.satellite.SatelliteInterfaceItem.DISCONNECTED_PANEL_TYPE) {
+            return null;
+        }
         Satellite satellite;
         try {
             // SatPanelPacket creates the satellite inside the same broad

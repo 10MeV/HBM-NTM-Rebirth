@@ -4,35 +4,37 @@ import com.hbm.ntm.HbmNtm;
 import com.hbm.ntm.block.PinkCloudBroadcasterBlock;
 import com.hbm.ntm.blockentity.PinkCloudBroadcasterBlockEntity;
 import com.hbm.ntm.client.render.LegacyPoseRotations;
+import com.hbm.ntm.client.obj.LegacyStaticModelPart;
+import com.hbm.ntm.client.obj.LegacyRadioModels;
+import com.hbm.ntm.client.obj.LegacyTexturedRenderMode;
 import com.mojang.blaze3d.vertex.PoseStack;
-import net.minecraft.client.model.geom.ModelPart;
-import net.minecraft.client.model.geom.PartPose;
-import net.minecraft.client.model.geom.builders.CubeListBuilder;
-import net.minecraft.client.model.geom.builders.LayerDefinition;
-import net.minecraft.client.model.geom.builders.MeshDefinition;
-import net.minecraft.client.model.geom.builders.PartDefinition;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.phys.Vec3;
 
 /** Exact four-cuboid conversion of the legacy Techne ModelBroadcaster. */
 public class PinkCloudBroadcasterRenderer implements BlockEntityRenderer<PinkCloudBroadcasterBlockEntity> {
     private static final ResourceLocation TEXTURE = new ResourceLocation(HbmNtm.MOD_ID, "textures/models/model_broadcaster.png");
-    private final ModelPart root;
-    public PinkCloudBroadcasterRenderer(BlockEntityRendererProvider.Context context) { root = createLayer().bakeRoot(); }
-    private static LayerDefinition createLayer() {
-        MeshDefinition mesh = new MeshDefinition();
-        PartDefinition root = mesh.getRoot();
-        root.addOrReplaceChild("body", CubeListBuilder.create().texOffs(0, 0).mirror().addBox(0, 0, 0, 14, 10, 8), PartPose.offset(-7, 14, -4));
-        root.addOrReplaceChild("knob", CubeListBuilder.create().texOffs(4, 21).mirror().addBox(0, 0, 0, 2, 3, 2), PartPose.offset(-5, 11, -1));
-        root.addOrReplaceChild("antenna", CubeListBuilder.create().texOffs(0, 18).mirror().addBox(0, 0, 0, 1, 11, 1), PartPose.offset(-4.5F, 0, -0.5F));
-        root.addOrReplaceChild("dial", CubeListBuilder.create().texOffs(4, 18).mirror().addBox(0, 0, 0, 3, 2, 1), PartPose.offset(2, 12, -0.5F));
-        return LayerDefinition.create(mesh, 64, 32);
+    private static final LegacyStaticModelPart MODEL = LegacyRadioModels.BROADCASTER;
+    public PinkCloudBroadcasterRenderer(BlockEntityRendererProvider.Context context) { }
+
+    public static void renderItem(ItemDisplayContext context, PoseStack poseStack, MultiBufferSource buffer,
+            int packedLight, int packedOverlay) {
+        poseStack.pushPose();
+        poseStack.translate(0.5D, 0.5D, 0.5D);
+        LegacyPoseRotations.rotateXDegrees(poseStack, 30.0F);
+        LegacyPoseRotations.rotateYDegrees(poseStack, 45.0F);
+        poseStack.scale(0.55F, 0.55F, 0.55F);
+        poseStack.translate(0.0D, 1.0D, 0.0D);
+        LegacyPoseRotations.rotateZDegrees(poseStack, 180.0F);
+        MODEL.render(TEXTURE, poseStack, buffer, packedLight, packedOverlay,
+                LegacyTexturedRenderMode.CUTOUT_NO_CULL);
+        poseStack.popPose();
     }
     @Override public int getViewDistance() {
         return LegacyBlockEntityRenderDistances.machine();
@@ -53,8 +55,8 @@ public class PinkCloudBroadcasterRenderer implements BlockEntityRenderer<PinkClo
         LegacyPoseRotations.rotateZDegrees(poseStack, 180.0F);
         LegacyPoseRotations.rotateYDegrees(poseStack, rotation);
         try (var cullingScope = LegacyBlockEntityRenderCulling.recordMachineSubmissionScope(broadcaster)) {
-            root.render(poseStack, buffer.getBuffer(RenderType.entityCutoutNoCull(TEXTURE)), packedLight,
-                    OverlayTexture.NO_OVERLAY);
+            MODEL.render(TEXTURE, poseStack, buffer, packedLight, OverlayTexture.NO_OVERLAY,
+                    LegacyTexturedRenderMode.CUTOUT_NO_CULL);
         }
         poseStack.popPose();
     }

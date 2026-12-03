@@ -54,10 +54,14 @@ public class TauSparkParticle extends Particle {
     private int stepCount;
 
     public TauSparkParticle(ClientLevel level, double x, double y, double z, double motionX, double motionY, double motionZ, boolean small) {
-        super(level, x, y, z);
-        this.xd = motionX;
-        this.yd = small ? -Math.abs(motionY) : motionY;
-        this.zd = motionZ;
+        // ParticleSpark calls EntityFX's velocity constructor, which randomizes
+        // and normalizes its input and adds upward motion. The position-only
+        // constructor plus raw velocities lost that source spark impulse.
+        super(level, x, y, z, motionX, motionY, motionZ);
+        if (small) {
+            this.yd = -Math.abs(this.yd);
+            setSize(0.01F, 0.01F);
+        }
         this.threshold = small ? 3 : 4 + this.random.nextInt(3);
         this.lifetime = small ? 2 + this.random.nextInt(3) : 20 + this.random.nextInt(10);
         this.gravity = 0.5F;

@@ -154,6 +154,7 @@ public class RustedLaunchPadBlockEntity extends BlockEntity implements MenuProvi
         // the world.  Modern ServerLevel can reject that handoff; preserve the
         // loaded missile and launch code when it does.
         if (!serverLevel.addFreshEntity(missile)) {
+            missile.discard();
             return false;
         }
         LegacySoundPlayer.playSoundEffect(serverLevel, worldPosition.getX() + 0.5D, worldPosition.getY(),

@@ -8,12 +8,29 @@
   "automatic_culling": false,
   "render_type": "hbm_ntm_rebirth:legacy_lit_cutout",
   "transform": {
-    "translation": [0.5, 0.5, 0.5],
-    "rotation": [0, 0, 0],
+    "translation": [
+      0.5,
+      0.5,
+      0.5
+    ],
+    "rotation": [
+      0,
+      0,
+      0
+    ],
     "scale": 1.0
   },
   "visibility": {
-    "Core": true
+    "negY": false,
+    "negX": false,
+    "negZ": false,
+    "posX": false,
+    "posY": false,
+    "Core": true,
+    "posZ": false,
+    "CZ": false,
+    "CX": false,
+    "CY": false
   },
   "textures": {
     "particle": "hbm_ntm_rebirth:block/det_cord",

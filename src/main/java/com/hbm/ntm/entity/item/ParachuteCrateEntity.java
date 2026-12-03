@@ -29,18 +29,21 @@ public class ParachuteCrateEntity extends Entity {
     public void addItem(ItemStack stack) { if (!stack.isEmpty()) items.add(stack.copy()); }
 
     @Override public void tick() {
-        super.tick();
+        xo = xOld = getX();
+        yo = yOld = getY();
+        zo = zOld = getZ();
         setPos(getX() + getDeltaMovement().x, getY() + getDeltaMovement().y, getZ() + getDeltaMovement().z);
         if (getDeltaMovement().y > -0.2D) setDeltaMovement(getDeltaMovement().add(0.0D, -0.02D, 0.0D));
-        if (getY() > 600.0D) setPos(getX(), 600.0D, getZ());
+        if (getY() > 600.0D) setPosRaw(getX(), 600.0D, getZ());
         BlockPos hitPos = BlockPos.containing(getX(), getY(), getZ());
         if (!level().getBlockState(hitPos).isAir()) {
-            if (!level().isClientSide()) {
-                BlockPos cratePos = hitPos.above();
-                level().setBlock(cratePos, ModBlocks.CRATE_SUPPLY.get().defaultBlockState(), 3);
-                if (level().getBlockEntity(cratePos) instanceof SupplyCrateBlockEntity crate) crate.addItems(items);
-            }
             discard();
+            if (!level().isClientSide()) {
+                BlockPos cratePos = BlockPos.containing(getX(), getY() + 1.0D, getZ());
+                level().setBlock(cratePos, ModBlocks.CRATE_SUPPLY.get().defaultBlockState(), 3);
+                SupplyCrateBlockEntity crate = (SupplyCrateBlockEntity) level().getBlockEntity(cratePos);
+                if (crate != null) crate.addItems(items);
+            }
         }
     }
     @Override protected void defineSynchedData() { }

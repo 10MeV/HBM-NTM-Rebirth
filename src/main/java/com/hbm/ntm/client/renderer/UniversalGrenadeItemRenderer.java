@@ -10,10 +10,8 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.geom.EntityModelSet;
 import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
-import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher;
-import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 
@@ -33,11 +31,19 @@ public final class UniversalGrenadeItemRenderer extends BlockEntityWithoutLevelR
             return;
         }
         poseStack.pushPose();
+        // ItemRenderer shifts builtin/entity models by -0.5 on every axis.
+        // Restore the legacy item origin before applying its local matrices.
+        poseStack.translate(0.5D, 0.5D, 0.5D);
+        if (context == ItemDisplayContext.FIRST_PERSON_LEFT_HAND
+                || context == ItemDisplayContext.THIRD_PERSON_LEFT_HAND) {
+            poseStack.scale(-1.0F, 1.0F, 1.0F);
+        }
         switch (context) {
             case FIRST_PERSON_LEFT_HAND, FIRST_PERSON_RIGHT_HAND -> renderFirstPerson(stack, poseStack, buffer, packedLight);
             case GUI -> {
-                poseStack.translate(8.0D, 8.0D, 0.0D);
-                poseStack.scale(-1.0F, -1.0F, -1.0F);
+                // Legacy GUI pixels have Y down; modern item model space has
+                // Y up. The old (8,8) is the center restored above, not 8 blocks.
+                poseStack.scale(-0.0625F, 0.0625F, 0.0625F);
                 LegacyPoseRotations.rotateZDegrees(poseStack, 45.0F);
                 LegacyPoseRotations.rotateYDegrees(poseStack, 150.0F);
                 LegacyPoseRotations.rotateXDegrees(poseStack, 15.0F);
@@ -84,7 +90,7 @@ public final class UniversalGrenadeItemRenderer extends BlockEntityWithoutLevelR
                 if (renderRing[0] != 0.0D) {
                     poseStack.translate(ringMove[0], ringMove[1], ringMove[2]);
                     LegacyPoseRotations.rotateYDegrees(poseStack, (float) ringTurn[1]);
-                    renderStickCap(stack, poseStack, buffer, light);
+                    renderStickCap(stack, poseStack, buffer, light, true);
                 }
             }
             case TECH -> {
@@ -132,7 +138,7 @@ public final class UniversalGrenadeItemRenderer extends BlockEntityWithoutLevelR
                     poseStack.translate(0.0D, -2.0D, 0.0D);
                 }
                 renderBody(stack, poseStack, buffer, light);
-                renderStickCap(stack, poseStack, buffer, light);
+                renderStickCap(stack, poseStack, buffer, light, false);
             }
             case TECH -> {
                 if (context == Context.INVENTORY) {
@@ -165,22 +171,20 @@ public final class UniversalGrenadeItemRenderer extends BlockEntityWithoutLevelR
                 UniversalGrenadeItem.getFuze(stack), poseStack, buffer, light);
     }
 
-    private static void renderStickCap(ItemStack stack, PoseStack poseStack, MultiBufferSource buffer, int light) {
+    private static void renderStickCap(ItemStack stack, PoseStack poseStack, MultiBufferSource buffer, int light,
+            boolean firstPerson) {
         Filling filling = UniversalGrenadeItem.getFilling(stack);
-        renderPart("StickCap", Shell.STICK, poseStack, buffer, light);
-        ObjWeaponModels.renderPart(ObjWeaponModels.GRENADES, "StickCap", ObjWeaponModels.GRENADE_STICK_BODY_TEXTURE,
-                poseStack, buffer, light, OverlayTexture.NO_OVERLAY, red(filling.bodyColor()), green(filling.bodyColor()),
-                blue(filling.bodyColor()), 255);
+        if (firstPerson) {
+            renderPart("StickCap", Shell.STICK, poseStack, buffer, light);
+        }
+        UniversalGrenadeRenderer.renderLayer("StickCap", ObjWeaponModels.GRENADE_STICK_BODY_TEXTURE,
+                filling.bodyColor(), poseStack, buffer, light);
     }
 
     private static void renderPart(String part, Shell shell, PoseStack poseStack, MultiBufferSource buffer, int light) {
-        ObjWeaponModels.renderPart(ObjWeaponModels.GRENADES, part, UniversalGrenadeRenderer.shellTexture(shell),
-                poseStack, buffer, light, OverlayTexture.NO_OVERLAY);
+        UniversalGrenadeRenderer.renderBase(part, UniversalGrenadeRenderer.shellTexture(shell),
+                poseStack, buffer, light);
     }
-
-    private static int red(int color) { return color >> 16 & 255; }
-    private static int green(int color) { return color >> 8 & 255; }
-    private static int blue(int color) { return color & 255; }
 
     private enum Context { INVENTORY, EQUIPPED, ENTITY }
 }

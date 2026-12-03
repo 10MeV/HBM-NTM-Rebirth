@@ -21,7 +21,7 @@ import java.util.Map;
 import java.util.WeakHashMap;
 
 /**
- * Client transcription of 1.7.10 {@code RenderDoorGeneric} and its twelve
+ * Client transcription of 1.7.10 {@code RenderDoorGeneric} and its
  * source-backed {@code IRenderDoors} implementations.  The server owns the
  * authoritative state; this renderer intentionally derives all animation
  * positions from the synchronised state/openTicks/skin snapshot.
@@ -35,7 +35,8 @@ public final class GenericDoorRenderer implements BlockEntityRenderer<GenericDoo
 
     @Override
     public boolean shouldRenderOffScreen(GenericDoorBlockEntity door) {
-        return false;
+        // The shared culling check uses the complete finite door bounds.
+        return true;
     }
 
     @Override
@@ -56,11 +57,7 @@ public final class GenericDoorRenderer implements BlockEntityRenderer<GenericDoo
             return;
         }
         String id = door.definition().id();
-        if (!hasLegacyAssets(id)) {
-            // transition_seal deliberately remains on its temporary carrier until its legacy
-            // DAE/AnimatedModel animation format receives a separate migration.
-            return;
-        }
+        if (!hasLegacyAssets(id)) return;
         updateAudio(door, id);
         int light = LegacyRenderLighting.resolveMultiblockLight(door, packedLight);
         double ticks = interpolatedTicks(door, partialTick);
@@ -72,6 +69,14 @@ public final class GenericDoorRenderer implements BlockEntityRenderer<GenericDoo
         try (var cullingScope = LegacyBlockEntityRenderCulling.recordMachineSubmissionScope(door);
                 var animatedScope = LegacyBlockEntityRenderCulling.animatedModelFadeScope(door)) {
             switch (id) {
+                case "transition_seal" -> {
+                    poseStack.translate(0, 0, .5D);
+                    boolean reverse = door.state() == GenericDoorBlockEntity.STATE_OPEN
+                            || door.state() == GenericDoorBlockEntity.STATE_CLOSING;
+                    long elapsed = door.state() > GenericDoorBlockEntity.STATE_OPEN
+                            ? door.animationElapsedMillis() : 0L;
+                    ObjDoorModels.TRANSITION_SEAL.renderAnimated(elapsed, reverse, poseStack, buffer, light, packedOverlay);
+                }
                 case "vault_door" -> renderVault(door, progress, poseStack, buffer, light, packedLight, packedOverlay);
                 case "fire_door" -> renderFire(door, progress, poseStack, buffer, light, packedLight, packedOverlay);
                 case "sliding_blast_door" -> renderSlidingBlast(door, ticks, poseStack, buffer,
@@ -101,7 +106,7 @@ public final class GenericDoorRenderer implements BlockEntityRenderer<GenericDoo
 
     private static boolean hasLegacyAssets(String id) {
         return switch (id) {
-            case "vault_door", "fire_door", "sliding_blast_door", "sliding_seal_door",
+            case "transition_seal", "vault_door", "fire_door", "sliding_blast_door", "sliding_seal_door",
                     "secure_access_door", "round_airlock_door", "qe_sliding_door", "qe_containment",
                     "water_door", "silo_hatch", "silo_hatch_large", "large_vehicle_door", "cargo_door" -> true;
             default -> false;
@@ -149,9 +154,8 @@ public final class GenericDoorRenderer implements BlockEntityRenderer<GenericDoo
             case 6 -> ObjPheoDoorModels.LABEL_99_TEXTURE;
             default -> ObjPheoDoorModels.LABEL_101_TEXTURE;
         };
-        // DoorDecl's PULL bus is the first 2s; SLIDE starts after it and lasts 4s.
-        double pull = clamp(progress * 3.0D, 0.0D, 1.0D);
-        double slide = clamp((progress * 6.0D - 2.0D) / 4.0D, 0.0D, 1.0D) * 5.0D;
+        double pull = sampleBus(door, progress * 120.0D, "PULL", 2);
+        double slide = sampleBus(door, progress * 120.0D, "SLIDE", 0) * 5.0D;
         double roll = 360.0D * slide / (4.25D * Math.PI);
         renderPart(ObjPheoDoorModels.VAULT_DOOR, "Frame", doorTexture, stack, buffer, light, overlay);
         stack.pushPose();
@@ -184,37 +188,43 @@ public final class GenericDoorRenderer implements BlockEntityRenderer<GenericDoo
 
     private static void renderSlidingBlast(GenericDoorBlockEntity door, double ticks, PoseStack stack,
             net.minecraft.client.renderer.MultiBufferSource buffer, int light, int activityLight, int overlay) {
-        double opening = clamp((ticks - 7.0D) / 13.0D, 0.0D, 1.0D) * 2.125D;
-        double lock = door.state() == GenericDoorBlockEntity.STATE_OPEN ? 90.0D
-                : door.state() == GenericDoorBlockEntity.STATE_CLOSED ? 0.0D
-                : (door.state() == GenericDoorBlockEntity.STATE_OPENING
-                        ? clamp(ticks / 4.0D, 0.0D, 1.0D) * 90.0D
-                        : clamp((ticks - 4.0D) / 4.0D, 0.0D, 1.0D) * 90.0D);
+        double opening = clamp(sampleBus(door, ticks, "DOOR", 1), 0.0D, 1.0D) * 2.125D;
+        double lock = sampleBus(door, ticks, "LOCK", 0) * 90.0D;
         ResourceLocation texture = ObjPheoDoorModels.BLAST_DOOR_TEXTURE;
         renderPart(ObjPheoDoorModels.BLAST_DOOR, "Frame", texture, stack, buffer, light, overlay);
         stack.pushPose();
         stack.translate(0.0D, 0.0D, opening);
         renderClipped(ObjPheoDoorModels.BLAST_DOOR, "LeftDoor", texture, stack, buffer, activityLight, overlay,
-                0.0D, 0.0D, 1.0D, 2.5D);
+                new LegacyWavefrontModel.ClipPlane(0, 0, 1, 2.5D + opening),
+                new LegacyWavefrontModel.ClipPlane(0, 0, -1, 2.5D - opening));
         rotateLockAndRender(ObjPheoDoorModels.BLAST_DOOR, "RightLock", texture, lock, stack, buffer,
-                activityLight, overlay);
+                activityLight, overlay, opening);
         stack.popPose();
         stack.pushPose();
         stack.translate(0.0D, 0.0D, -opening);
         renderClipped(ObjPheoDoorModels.BLAST_DOOR, "RightDoor", texture, stack, buffer, activityLight, overlay,
-                0.0D, 0.0D, -1.0D, 2.5D);
+                new LegacyWavefrontModel.ClipPlane(0, 0, 1, 2.5D - opening),
+                new LegacyWavefrontModel.ClipPlane(0, 0, -1, 2.5D + opening));
         rotateLockAndRender(ObjPheoDoorModels.BLAST_DOOR, "LeftLock", texture, lock, stack, buffer,
-                activityLight, overlay);
+                activityLight, overlay, -opening);
         stack.popPose();
     }
 
     private static void rotateLockAndRender(LegacyWavefrontModel model, String part, ResourceLocation texture,
-            double lock, PoseStack stack, net.minecraft.client.renderer.MultiBufferSource buffer, int light, int overlay) {
+            double lock, PoseStack stack, net.minecraft.client.renderer.MultiBufferSource buffer, int light, int overlay,
+            double translationZ) {
         stack.pushPose();
         stack.translate(0.0D, 1.8125D, 0.0D);
         LegacyPoseRotations.rotateXDegrees(stack, (float) (90.0D + lock));
         stack.translate(0.0D, -1.8125D, 0.0D);
-        renderPart(model, part, texture, stack, buffer, light, overlay);
+        PoseStack local = new PoseStack();
+        local.translate(0, 0, translationZ);
+        local.translate(0, 1.8125D, 0);
+        LegacyPoseRotations.rotateXDegrees(local, (float) (90.0D + lock));
+        local.translate(0, -1.8125D, 0);
+        renderClipped(model, part, texture, stack, buffer, light, overlay,
+                new LegacyWavefrontModel.ClipPlane(0, 0, 1, 2.5D).toLocal(local.last().pose()),
+                new LegacyWavefrontModel.ClipPlane(0, 0, -1, 2.5D).toLocal(local.last().pose()));
         stack.popPose();
     }
 
@@ -225,7 +235,7 @@ public final class GenericDoorRenderer implements BlockEntityRenderer<GenericDoo
         renderPart(ObjPheoDoorModels.SEAL_DOOR, "Frame", ObjPheoDoorModels.SEAL_DOOR_TEXTURE, stack, buffer, light, overlay);
         stack.translate(0.0D, 0.0D, smoothstep(progress) * 0.9D);
         renderClipped(ObjPheoDoorModels.SEAL_DOOR, "Door", ObjPheoDoorModels.SEAL_DOOR_TEXTURE, stack, buffer,
-                activityLight, overlay, 0.0D, 0.0D, -1.0D, 0.5001D);
+                activityLight, overlay, 0.0D, 0.0D, -1.0D, 0.5001D - smoothstep(progress) * 0.9D);
         stack.popPose();
     }
 
@@ -259,12 +269,14 @@ public final class GenericDoorRenderer implements BlockEntityRenderer<GenericDoo
         stack.pushPose();
         stack.translate(0.0D, 0.0D, opening);
         renderClipped(ObjPheoDoorModels.AIRLOCK_DOOR, "Left", texture, stack, buffer, activityLight, overlay,
-                0.0D, 0.0D, 1.0D, 1.999D);
+                new LegacyWavefrontModel.ClipPlane(0, 0, 1, 1.999D + opening),
+                new LegacyWavefrontModel.ClipPlane(0, 0, -1, 1.999D - opening));
         stack.popPose();
         stack.pushPose();
         stack.translate(0.0D, 0.0D, -opening);
         renderClipped(ObjPheoDoorModels.AIRLOCK_DOOR, "Right", texture, stack, buffer, activityLight, overlay,
-                0.0D, 0.0D, -1.0D, 1.999D);
+                new LegacyWavefrontModel.ClipPlane(0, 0, 1, 1.999D - opening),
+                new LegacyWavefrontModel.ClipPlane(0, 0, -1, 1.999D + opening));
         stack.popPose();
         stack.popPose();
     }
@@ -300,28 +312,14 @@ public final class GenericDoorRenderer implements BlockEntityRenderer<GenericDoo
         renderPart(ObjPheoDoorModels.CONTAINMENT_DOOR, "Frame", texture, stack, buffer, light, overlay);
         stack.translate(0.0D, 2.25D * progress, 0.0D);
         renderClipped(ObjPheoDoorModels.CONTAINMENT_DOOR, "Door", texture, stack, buffer, activityLight, overlay,
-                0.0D, -1.0D, 0.0D, 3.0D);
+                0.0D, -1.0D, 0.0D, 3.0D - 2.25D * progress);
         stack.popPose();
     }
 
     private static void renderWater(GenericDoorBlockEntity door, double ticks, PoseStack stack,
             net.minecraft.client.renderer.MultiBufferSource buffer, int light, int activityLight, int overlay) {
-        double progress = clamp(ticks / 60.0D, 0.0D, 1.0D);
-        double doorProgress;
-        double bolt;
-        if (door.state() == GenericDoorBlockEntity.STATE_OPENING) {
-            doorProgress = smoothSin(clamp((ticks - 30.0D) / 30.0D, 0.0D, 1.0D));
-            bolt = smoothSin(clamp(ticks / 30.0D, 0.0D, 1.0D));
-        } else if (door.state() == GenericDoorBlockEntity.STATE_CLOSING) {
-            doorProgress = smoothSin(progress);
-            // The close bus holds BOLT at one for 1,200 ms (24 ticks), then
-            // returns it over 1,500 ms.  With openTicks counting down this is
-            // the exact 60..36 hold followed by the 36..0 return window.
-            bolt = ticks >= 36.0D ? 1.0D : smoothSin(clamp(ticks / 30.0D, 0.0D, 1.0D));
-        } else {
-            doorProgress = progress;
-            bolt = progress;
-        }
+        double doorProgress = sampleBus(door, ticks, "DOOR", 1);
+        double bolt = sampleBus(door, ticks, "BOLT", 2);
         ResourceLocation texture = door.skinIndex() == 1
                 ? ObjPheoDoorModels.WATER_DOOR_CLEAN_TEXTURE : ObjPheoDoorModels.WATER_DOOR_TEXTURE;
         stack.pushPose();
@@ -376,32 +374,25 @@ public final class GenericDoorRenderer implements BlockEntityRenderer<GenericDoo
         stack.pushPose();
         stack.translate(-opening, 0.0D, 0.0D);
         renderClipped(ObjPheoDoorModels.VEHICLE_DOOR, "Left", ObjPheoDoorModels.VEHICLE_DOOR_TEXTURE, stack, buffer,
-                activityLight, overlay, 1.0D, 0.0D, 0.0D, 3.4375D);
+                activityLight, overlay, new LegacyWavefrontModel.ClipPlane(1, 0, 0, 3.4375D - opening),
+                new LegacyWavefrontModel.ClipPlane(-1, 0, 0, 3.4375D + opening));
         stack.popPose();
         stack.pushPose();
         stack.translate(opening, 0.0D, 0.0D);
         renderClipped(ObjPheoDoorModels.VEHICLE_DOOR, "Right", ObjPheoDoorModels.VEHICLE_DOOR_TEXTURE, stack, buffer,
-                activityLight, overlay, -1.0D, 0.0D, 0.0D, 3.4375D);
+                activityLight, overlay, new LegacyWavefrontModel.ClipPlane(1, 0, 0, 3.4375D + opening),
+                new LegacyWavefrontModel.ClipPlane(-1, 0, 0, 3.4375D - opening));
         stack.popPose();
         stack.popPose();
     }
 
     /**
-     * Exact {@code RenderCargoDoor} part sequence.  The old BOT bus spans the
-     * whole 60-tick transition (two blocks), while TOP waits for the first 30
-     * ticks and then moves one block over the remaining 30 ticks.  On closing,
-     * the same sequence runs backwards: TOP stays raised until {@code ticks}
-     * reaches 30 and then descends.
+     * Exact RenderCargoDoor part sequence with distinct opening/closing TOP holds.
      */
     private static void renderCargo(GenericDoorBlockEntity door, double ticks, PoseStack stack,
             net.minecraft.client.renderer.MultiBufferSource buffer, int light, int activityLight, int overlay) {
-        double botProgress = clamp(ticks / 60.0D, 0.0D, 1.0D);
-        double topProgress = switch (door.state()) {
-            case GenericDoorBlockEntity.STATE_OPENING -> clamp((ticks - 30.0D) / 30.0D, 0.0D, 1.0D);
-            case GenericDoorBlockEntity.STATE_CLOSING -> clamp(ticks / 30.0D, 0.0D, 1.0D);
-            case GenericDoorBlockEntity.STATE_OPEN -> 1.0D;
-            default -> 0.0D;
-        };
+        double botProgress = sampleBus(door, ticks, "BOT", 1);
+        double topProgress = sampleBus(door, ticks, "TOP", 1);
         ResourceLocation texture = ObjPheoDoorModels.CARGO_DOOR_TEXTURE;
         renderPart(ObjPheoDoorModels.CARGO_DOOR, "Frame", texture, stack, buffer, light, overlay);
         stack.pushPose();
@@ -425,6 +416,12 @@ public final class GenericDoorRenderer implements BlockEntityRenderer<GenericDoo
             double x, double y, double z, double d) {
         model.renderPartClipped(part, texture, stack, buffer, light, overlay, 255, 255, 255, 255, false,
                 LegacyTexturedRenderMode.CUTOUT_NO_CULL, LegacyWavefrontModel.UvTransform.DEFAULT, x, y, z, d);
+    }
+
+    private static void renderClipped(LegacyWavefrontModel model, String part, ResourceLocation texture, PoseStack stack,
+            net.minecraft.client.renderer.MultiBufferSource buffer, int light, int overlay,
+            LegacyWavefrontModel.ClipPlane... planes) {
+        model.renderPartClipped(part, texture, stack, buffer, light, overlay, LegacyTexturedRenderMode.CUTOUT_NO_CULL, planes);
     }
 
     private void updateAudio(GenericDoorBlockEntity door, String id) {
@@ -478,7 +475,9 @@ public final class GenericDoorRenderer implements BlockEntityRenderer<GenericDoo
     }
 
     private static void playStart(GenericDoorBlockEntity door, String id, boolean opening) {
-        if (opening && "sliding_seal_door".equals(id)) {
+        if (opening && "transition_seal".equals(id)) {
+            play(door, ModSounds.DOOR_TRANSITION_SEAL_OPEN.get().getLocation(), 6.0F);
+        } else if (opening && "sliding_seal_door".equals(id)) {
             play(door, ModSounds.DOOR_SLIDING_SEAL_OPEN.get().getLocation(), 2.0F);
         } else if (opening && "water_door".equals(id)) {
             play(door, ModSounds.DOOR_LEVER.get().getLocation(), 2.0F);
@@ -532,8 +531,11 @@ public final class GenericDoorRenderer implements BlockEntityRenderer<GenericDoo
         return t * t * (3.0D - 2.0D * t);
     }
 
-    private static double smoothSin(double value) {
-        return Math.sin(clamp(value, 0.0D, 1.0D) * Math.PI * 0.5D);
+    private static double sampleBus(GenericDoorBlockEntity door, double openTicks, String bus, int dimension) {
+        double elapsedTicks = door.state() == GenericDoorBlockEntity.STATE_CLOSING
+                ? door.definition().timeToOpen() - openTicks : openTicks;
+        return com.hbm.ntm.client.anim.LegacyDoorAnimationPlans.sample(door.definition().id(), door.state(),
+                (int) (Math.max(0.0D, elapsedTicks) * 50.0D), bus, dimension);
     }
 
     private static double clamp(double value, double min, double max) {

@@ -521,10 +521,10 @@ public final class HbmFluids {
 
     private static void addLegacyFuelTraits() {
         long baseline = 100_000L;
-        double demandVeryLow = 0.125D;
-        double demandLow = 0.25D;
-        double demandMedium = 0.5D;
-        double demandHigh = 1.0D;
+        double demandVeryLow = 0.5D;
+        double demandLow = 1.0D;
+        double demandMedium = 1.5D;
+        double demandHigh = 2.0D;
         double flammabilityLow = 0.25D;
         double flammabilityNormal = 1.0D;
         double flammabilityHigh = 2.0D;

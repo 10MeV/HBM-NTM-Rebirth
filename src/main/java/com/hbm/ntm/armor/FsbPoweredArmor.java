@@ -51,7 +51,7 @@ public interface FsbPoweredArmor extends IBatteryItem {
         if (stack.isEmpty()) {
             return 0L;
         }
-        if (stack.hasTag()) {
+        if (stack.hasTag() && stack.getTag().contains(HbmBatteryItem.DEFAULT_CHARGE_TAG, net.minecraft.nbt.Tag.TAG_ANY_NUMERIC)) {
             return Math.min(stack.getTag().getLong(HbmBatteryItem.DEFAULT_CHARGE_TAG), getMaxCharge(stack));
         }
         long charge = getMaxCharge(stack);
@@ -64,7 +64,8 @@ public interface FsbPoweredArmor extends IBatteryItem {
         if (stack.isEmpty()) {
             return 0L;
         }
-        return stack.hasTag() ? Math.min(stack.getTag().getLong(HbmBatteryItem.DEFAULT_CHARGE_TAG), getMaxCharge(stack))
+        return stack.hasTag() && stack.getTag().contains(HbmBatteryItem.DEFAULT_CHARGE_TAG, net.minecraft.nbt.Tag.TAG_ANY_NUMERIC)
+                ? Math.min(stack.getTag().getLong(HbmBatteryItem.DEFAULT_CHARGE_TAG), getMaxCharge(stack))
                 : getMaxCharge(stack);
     }
 

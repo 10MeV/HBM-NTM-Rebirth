@@ -20,8 +20,8 @@ import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.level.ItemLike;
 
 public final class HbmOilRecipeCategory implements HbmJeiRecipeCategory<HbmOilRecipe> {
-    private static final int REFINERY_WIDTH = 176;
-    private static final int REFINERY_HEIGHT = 85;
+    private static final int REFINERY_WIDTH = 166;
+    private static final int REFINERY_HEIGHT = 65;
     private static final ResourceLocation REFINERY_NEI_TEXTURE =
             new ResourceLocation(HbmNtm.MOD_ID, "textures/gui/nei/gui_nei_refinery.png");
 
@@ -60,7 +60,7 @@ public final class HbmOilRecipeCategory implements HbmJeiRecipeCategory<HbmOilRe
         } else {
             this.width = REFINERY_WIDTH;
             this.height = REFINERY_HEIGHT;
-            this.background = guiHelper.createDrawable(REFINERY_NEI_TEXTURE, 0, 0, REFINERY_WIDTH, REFINERY_HEIGHT);
+            this.background = guiHelper.createDrawable(REFINERY_NEI_TEXTURE, 5, 11, REFINERY_WIDTH, REFINERY_HEIGHT);
             this.slotBackground = null;
             this.machineBackground = null;
             this.refineryPower = guiHelper.createAnimatedDrawable(
@@ -124,7 +124,7 @@ public final class HbmOilRecipeCategory implements HbmJeiRecipeCategory<HbmOilRe
     private void setLegacyUniversalRecipe(IRecipeLayoutBuilder builder, HbmOilRecipe recipe) {
         List<List<ItemStack>> inputs = new ArrayList<>();
         for (Ingredient ingredient : recipe.itemInputs()) {
-            inputs.add(List.of(ingredient.getItems()));
+            inputs.add(com.hbm.ntm.recipe.HbmIngredient.of(ingredient, 1).displayStacks());
         }
         for (HbmFluidStack fluid : recipe.fluidInputs()) {
             if (!fluid.isEmpty()) {
@@ -135,7 +135,7 @@ public final class HbmOilRecipeCategory implements HbmJeiRecipeCategory<HbmOilRe
 
         List<List<ItemStack>> outputs = new ArrayList<>();
         for (ItemStack stack : recipe.itemOutputs()) {
-            if (!stack.isEmpty()) {
+            if (HbmJeiOutputStacks.isRealOutput(stack)) {
                 outputs.add(List.of(stack));
             }
         }
@@ -175,7 +175,7 @@ public final class HbmOilRecipeCategory implements HbmJeiRecipeCategory<HbmOilRe
 
         if (!recipe.itemOutputs().isEmpty()) {
             ItemStack solid = recipe.itemOutputs().get(0);
-            if (!solid.isEmpty()) {
+            if (HbmJeiOutputStacks.isRealOutput(solid)) {
                 builder.addOutputSlot(111, 42)
                         .addItemStack(solid);
             }

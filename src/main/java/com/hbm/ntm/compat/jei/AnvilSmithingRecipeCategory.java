@@ -23,8 +23,8 @@ import net.minecraft.world.item.crafting.RecipeManager;
 import net.minecraft.world.level.ItemLike;
 
 public final class AnvilSmithingRecipeCategory implements HbmJeiRecipeCategory<AnvilSmithingRecipe> {
-    private static final int WIDTH = 176;
-    private static final int HEIGHT = 86;
+    private static final int WIDTH = 166;
+    private static final int HEIGHT = 65;
     private static final ResourceLocation LEGACY_NEI_TEXTURE =
             new ResourceLocation(HbmNtm.MOD_ID, "textures/gui/nei/gui_nei_smithing.png");
 
@@ -35,7 +35,7 @@ public final class AnvilSmithingRecipeCategory implements HbmJeiRecipeCategory<A
     AnvilSmithingRecipeCategory(RecipeType<AnvilSmithingRecipe> type, ItemLike catalyst, IGuiHelper guiHelper) {
         this.type = type;
         this.icon = guiHelper.createDrawableItemLike(catalyst);
-        this.background = guiHelper.createDrawable(LEGACY_NEI_TEXTURE, 0, 0, WIDTH, HEIGHT);
+        this.background = guiHelper.createDrawable(LEGACY_NEI_TEXTURE, 5, 11, WIDTH, HEIGHT);
     }
 
     @Override
@@ -92,7 +92,7 @@ public final class AnvilSmithingRecipeCategory implements HbmJeiRecipeCategory<A
     public void draw(AnvilSmithingRecipe recipe, IRecipeSlotsView recipeSlotsView,
             net.minecraft.client.gui.GuiGraphics guiGraphics, double mouseX, double mouseY) {
         drawBackground(guiGraphics);
-        guiGraphics.drawString(Minecraft.getInstance().font, "Tier " + recipe.tier(), 52, 43, 0x404040, false);
+        guiGraphics.drawString(Minecraft.getInstance().font, "Tier " + recipe.tier(), 52, 52, 0x404040, false);
     }
 
     static List<AnvilSmithingRecipe> recipes(RecipeManager recipeManager) {

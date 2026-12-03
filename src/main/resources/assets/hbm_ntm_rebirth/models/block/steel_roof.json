@@ -1,1 +1,219 @@
-{"parent":"minecraft:block/block","textures":{"texture":"hbm_ntm_rebirth:block/steel_roof","particle":"hbm_ntm_rebirth:block/steel_roof"},"elements":[{"from":[0,0,0],"to":[16,1,16],"faces":{"north":{"texture":"#texture"},"south":{"texture":"#texture"},"east":{"texture":"#texture"},"west":{"texture":"#texture"},"up":{"texture":"#texture"},"down":{"texture":"#texture"}}}]}
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "roof": "hbm_ntm_rebirth:block/steel_roof_model",
+    "particle": "hbm_ntm_rebirth:block/legacy_blocks/steel_roof"
+  },
+  "elements": [
+    {
+      "from": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "to": [
+        16.0,
+        1.0,
+        16.0
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            4.0,
+            0.0,
+            8.0,
+            8.0
+          ],
+          "texture": "#roof",
+          "rotation": 180
+        },
+        "down": {
+          "uv": [
+            8.0,
+            8.0,
+            12.0,
+            0.0
+          ],
+          "texture": "#roof",
+          "rotation": 180
+        },
+        "east": {
+          "uv": [
+            0.0,
+            8.0,
+            4.0,
+            8.5
+          ],
+          "texture": "#roof"
+        },
+        "north": {
+          "uv": [
+            4.0,
+            8.0,
+            8.0,
+            8.5
+          ],
+          "texture": "#roof"
+        },
+        "west": {
+          "uv": [
+            8.0,
+            8.0,
+            12.0,
+            8.5
+          ],
+          "texture": "#roof"
+        },
+        "south": {
+          "uv": [
+            12.0,
+            8.0,
+            16.0,
+            8.5
+          ],
+          "texture": "#roof"
+        }
+      }
+    },
+    {
+      "from": [
+        10.0,
+        1.0,
+        0.0
+      ],
+      "to": [
+        11.0,
+        2.0,
+        16.0
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            11.5,
+            7.5,
+            11.75,
+            15.5
+          ],
+          "texture": "#roof",
+          "rotation": 180
+        },
+        "down": {
+          "uv": [
+            11.75,
+            15.5,
+            12.0,
+            7.5
+          ],
+          "texture": "#roof",
+          "rotation": 180
+        },
+        "east": {
+          "uv": [
+            7.5,
+            15.5,
+            11.5,
+            16.0
+          ],
+          "texture": "#roof"
+        },
+        "north": {
+          "uv": [
+            11.5,
+            15.5,
+            11.75,
+            16.0
+          ],
+          "texture": "#roof"
+        },
+        "west": {
+          "uv": [
+            11.75,
+            15.5,
+            15.75,
+            16.0
+          ],
+          "texture": "#roof"
+        },
+        "south": {
+          "uv": [
+            15.75,
+            15.5,
+            16.0,
+            16.0
+          ],
+          "texture": "#roof"
+        }
+      }
+    },
+    {
+      "from": [
+        0.0,
+        1.0,
+        10.0
+      ],
+      "to": [
+        16.0,
+        3.0,
+        12.0
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            0.5,
+            8.5,
+            4.5,
+            9.5
+          ],
+          "texture": "#roof",
+          "rotation": 180
+        },
+        "down": {
+          "uv": [
+            4.5,
+            9.5,
+            8.5,
+            8.5
+          ],
+          "texture": "#roof",
+          "rotation": 180
+        },
+        "east": {
+          "uv": [
+            0.0,
+            9.5,
+            0.5,
+            10.5
+          ],
+          "texture": "#roof"
+        },
+        "north": {
+          "uv": [
+            0.5,
+            9.5,
+            4.5,
+            10.5
+          ],
+          "texture": "#roof"
+        },
+        "west": {
+          "uv": [
+            4.5,
+            9.5,
+            5.0,
+            10.5
+          ],
+          "texture": "#roof"
+        },
+        "south": {
+          "uv": [
+            5.0,
+            9.5,
+            9.0,
+            10.5
+          ],
+          "texture": "#roof"
+        }
+      }
+    }
+  ]
+}

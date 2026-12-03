@@ -30,14 +30,25 @@ public class DeathBlastEntity extends Entity {
     }
 
     @Override
+    public void onAddedToWorld() {
+        super.onAddedToWorld();
+        ExplosionChunkLoading.keepSatelliteChunkLoaded(this);
+    }
+
+    @Override
+    public void remove(RemovalReason reason) {
+        ExplosionChunkLoading.releaseSatelliteChunk(this);
+        super.remove(reason);
+    }
+
+    @Override
     protected void defineSynchedData() {
     }
 
     @Override
     public void tick() {
-        // EntityDeathBlast#onUpdate deliberately omitted super.onUpdate().
-        // Its ticksExisted therefore never advances on its own, including for
-        // the SatelliteLaser-created runtime entity.
+        // EntityDeathBlast omits super.onUpdate; ServerLevel still advances
+        // tickCount before tick(), so this source lifetime expires naturally.
         if (!level().isClientSide && tickCount >= MAX_AGE) {
             discard();
             detonateLegacyPayload();

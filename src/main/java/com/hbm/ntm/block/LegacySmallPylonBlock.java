@@ -31,7 +31,7 @@ public class LegacySmallPylonBlock extends HbmLegacyWireNodeBlock {
 
     @Override
     public RenderShape getRenderShape(BlockState state) {
-        return LegacyMachineRenderShapes.chunkBakedStaticOrEntity();
+        return RenderShape.ENTITYBLOCK_ANIMATED;
     }
 
     @Nullable

@@ -11,10 +11,13 @@ import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 public final class LegacySoundIds {
     private static final String LEGACY_HBM_NAMESPACE = "hbm";
     private static final String NTMSOUNDS_MARKER = "NTMSounds.";
+    private static final Pattern ACRONYM_BOUNDARY = Pattern.compile("([A-Z]+)([A-Z][a-z])");
+    private static final Pattern CAMEL_CASE_BOUNDARY = Pattern.compile("([a-z0-9])([A-Z])");
     private static final Set<String> LEGACY_HBM_SOUND_PREFIXES = Set.of(
             "alarm",
             "block",
@@ -75,8 +78,14 @@ public final class LegacySoundIds {
 
     public static String normalizePath(@Nullable String path) {
         String value = clean(path).replace('\\', '/');
-        value = value.replaceAll("([A-Z]+)([A-Z][a-z])", "$1_$2");
-        value = value.replaceAll("([a-z0-9])([A-Z])", "$1_$2");
+        for (int i = 0; i < value.length(); i++) {
+            char character = value.charAt(i);
+            if (character >= 'A' && character <= 'Z') {
+                value = ACRONYM_BOUNDARY.matcher(value).replaceAll("$1_$2");
+                value = CAMEL_CASE_BOUNDARY.matcher(value).replaceAll("$1_$2");
+                break;
+            }
+        }
         return value.toLowerCase(Locale.ROOT);
     }
 

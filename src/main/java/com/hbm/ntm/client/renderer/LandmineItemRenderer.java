@@ -17,13 +17,19 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.phys.AABB;
+
+import java.util.EnumMap;
+import java.util.Map;
 
 /**
  * Exact 1.7.10 {@code ItemRenderLibrary} item transforms for AP/HE/shrapnel/FAT/naval mines.
  * Their world TESR is intentionally not used as the inventory contract.
  */
 public final class LandmineItemRenderer extends BlockEntityWithoutLevelRenderer {
-    private static final float LEGACY_GUI_PIXELS = 16.0F;
+    private static final float GUI_X_ROTATION_DEGREES = 30.0F;
+    private static final double GUI_TARGET_OCCUPANCY = 0.90D;
+    private static final Map<MineKind, GuiSpec> GUI_SPECS = buildGuiSpecs();
 
     public static final LandmineItemRenderer INSTANCE = new LandmineItemRenderer(
             Minecraft.getInstance().getBlockEntityRenderDispatcher(), Minecraft.getInstance().getEntityModels());
@@ -45,12 +51,9 @@ public final class LandmineItemRenderer extends BlockEntityWithoutLevelRenderer 
 
         poseStack.pushPose();
         if (displayContext == ItemDisplayContext.GUI) {
-            applyLegacyGuiBase(poseStack);
+            applyCenteredGuiBase(kind, poseStack);
             applyInventory(kind, poseStack);
             applyCommon(kind, poseStack);
-            // The old ItemRenderBase has a negative unit scale.  LegacyWavefrontModel uses
-            // unmirrored modern OBJ coordinates, so cancel only that model-space mirror.
-            poseStack.scale(-1.0F, -1.0F, -1.0F);
         } else {
             applyLegacyNonInventoryBase(displayContext, poseStack);
             applyNonInventory(kind, poseStack);
@@ -60,11 +63,16 @@ public final class LandmineItemRenderer extends BlockEntityWithoutLevelRenderer 
         poseStack.popPose();
     }
 
-    private static void applyLegacyGuiBase(PoseStack poseStack) {
-        poseStack.translate(8.0D / LEGACY_GUI_PIXELS, 10.0D / LEGACY_GUI_PIXELS, 0.0D);
-        LegacyPoseRotations.rotateXDegrees(poseStack, 30.0F);
+    private static void applyCenteredGuiBase(MineKind kind, PoseStack poseStack) {
+        GuiSpec spec = GUI_SPECS.get(kind);
+        poseStack.translate(0.5D, 0.5D, 0.5D);
+        // The legacy -30 degree pitch was followed by scale(-1, -1, -1). Once the
+        // old GUI mirror is removed for the modern BEWLR frame, the equivalent
+        // upright inventory view uses the opposite pitch sign.
+        LegacyPoseRotations.rotateXDegrees(poseStack, GUI_X_ROTATION_DEGREES);
         LegacyPoseRotations.rotateYDegrees(poseStack, 45.0F);
-        poseStack.scale(-1.0F / LEGACY_GUI_PIXELS, -1.0F / LEGACY_GUI_PIXELS, -1.0F / LEGACY_GUI_PIXELS);
+        poseStack.scale(spec.scale(), spec.scale(), spec.scale());
+        poseStack.translate(-spec.centerX(), -spec.centerY(), -spec.centerZ());
     }
 
     private static void applyLegacyNonInventoryBase(ItemDisplayContext context, PoseStack poseStack) {
@@ -74,7 +82,9 @@ public final class LandmineItemRenderer extends BlockEntityWithoutLevelRenderer 
             poseStack.translate(0.5D, 0.25D, 0.0D);
         }
         poseStack.scale(0.25F, 0.25F, 0.25F);
-        if (context == ItemDisplayContext.GROUND) {
+        if (context == ItemDisplayContext.GROUND
+                || context == ItemDisplayContext.FIRST_PERSON_LEFT_HAND
+                || context == ItemDisplayContext.FIRST_PERSON_RIGHT_HAND) {
             LegacyPoseRotations.rotateYDegrees(poseStack, 90.0F);
         }
     }
@@ -117,12 +127,7 @@ public final class LandmineItemRenderer extends BlockEntityWithoutLevelRenderer 
 
     private static void render(MineKind kind, PoseStack poseStack, MultiBufferSource buffer, int packedLight,
             int packedOverlay) {
-        LegacyWavefrontModel model = switch (kind) {
-            case AP, SHRAP -> ObjBombModels.MINE_AP;
-            case HE -> ObjBombModels.MINE_MARELET;
-            case FAT -> ObjBombModels.MINE_FAT;
-            case NAVAL -> ObjBombModels.MINE_NAVAL;
-        };
+        LegacyWavefrontModel model = model(kind);
         ResourceLocation texture = switch (kind) {
             case AP -> ObjBombModels.MINE_AP_GRASS_TEXTURE;
             case SHRAP -> ObjBombModels.MINE_SHRAP_TEXTURE;
@@ -131,6 +136,45 @@ public final class LandmineItemRenderer extends BlockEntityWithoutLevelRenderer 
             case NAVAL -> ObjBombModels.rootTexture("nmine");
         };
         model.renderAll(texture, poseStack, buffer, packedLight, packedOverlay, LegacyTexturedRenderMode.CUTOUT_NO_CULL);
+    }
+
+    private static LegacyWavefrontModel model(MineKind kind) {
+        return switch (kind) {
+            case AP, SHRAP -> ObjBombModels.MINE_AP;
+            case HE -> ObjBombModels.MINE_MARELET;
+            case FAT -> ObjBombModels.MINE_FAT;
+            case NAVAL -> ObjBombModels.MINE_NAVAL;
+        };
+    }
+
+    private static Map<MineKind, GuiSpec> buildGuiSpecs() {
+        EnumMap<MineKind, GuiSpec> specs = new EnumMap<>(MineKind.class);
+        for (MineKind kind : MineKind.values()) {
+            LegacyWavefrontModel model = model(kind);
+
+            PoseStack legacyTransform = new PoseStack();
+            applyInventory(kind, legacyTransform);
+            applyCommon(kind, legacyTransform);
+            AABB transformed = LegacyTransformedBounds.transform(model.boundsAll(), legacyTransform.last().pose());
+            double centerX = (transformed.minX + transformed.maxX) * 0.5D;
+            double centerY = (transformed.minY + transformed.maxY) * 0.5D;
+            double centerZ = (transformed.minZ + transformed.maxZ) * 0.5D;
+
+            PoseStack projectedTransform = new PoseStack();
+            LegacyPoseRotations.rotateXDegrees(projectedTransform, GUI_X_ROTATION_DEGREES);
+            LegacyPoseRotations.rotateYDegrees(projectedTransform, 45.0F);
+            projectedTransform.translate(-centerX, -centerY, -centerZ);
+            applyInventory(kind, projectedTransform);
+            applyCommon(kind, projectedTransform);
+            AABB projected = LegacyTransformedBounds.transform(model.boundsAll(), projectedTransform.last().pose());
+            double projectedSize = Math.max(projected.getXsize(), projected.getYsize());
+            float scale = (float) (GUI_TARGET_OCCUPANCY / Math.max(1.0D, projectedSize));
+            specs.put(kind, new GuiSpec(centerX, centerY, centerZ, scale));
+        }
+        return Map.copyOf(specs);
+    }
+
+    private record GuiSpec(double centerX, double centerY, double centerZ, float scale) {
     }
 
     private enum MineKind {

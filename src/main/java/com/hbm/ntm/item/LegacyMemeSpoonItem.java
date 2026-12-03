@@ -44,8 +44,8 @@ public class LegacyMemeSpoonItem extends HbmAbilitySwordItem {
                         .setEntityProcessor(new EntityProcessorCrossSmooth(1.0D, EXPLOSION_DAMAGE)
                                 .setupPiercing(25.0F, 0.5F))
                         .setPlayerProcessor(new PlayerProcessorStandard());
-                LegacyParticleCreators.composeEffect(level, x, y, z, 10, 2.0F, 0.5F, 25.0F,
-                        5, 8, 20, 0.75F, 1.0F, -2.0F, 150.0F);
+                LegacyParticleCreators.composeExplosion(level, x, y, z, 10, 2.0F, 0.5F, 25.0F,
+                        5, 8, 20, 0.75F, 1.0F, -2.0F, 150.0F, 15.0F * 2.0F);
                 explosion.explode();
             }
         }

@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "hbm_ntm_rebirth:billet_polonium"
+    },
+    {
+      "item": "hbm_ntm_rebirth:billet_polonium"
+    },
+    {
+      "item": "hbm_ntm_rebirth:billet_polonium"
+    }
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:ingot_polonium",
+    "count": 2
+  }
+}

@@ -1,6 +1,7 @@
 package com.hbm.ntm.client.particle;
 
 import com.hbm.ntm.client.ClientForgeEvents;
+import com.hbm.ntm.entity.mob.EntityUndeadSoldier;
 import com.hbm.ntm.client.render.HbmRenderEffects;
 import com.hbm.ntm.client.render.HbmOverheadMarkers;
 import com.hbm.ntm.particle.LegacyCasingEjectors;
@@ -28,12 +29,10 @@ import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.AbstractSkeleton;
-import net.minecraft.world.entity.monster.Witch;
-import net.minecraft.world.entity.monster.Zombie;
-import net.minecraft.world.entity.monster.ZombifiedPiglin;
-import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
@@ -309,7 +308,7 @@ public final class HbmParticleEffects {
                 getFloat(data, "b", 1.0F),
                 getFloat(data, "pitch", 0.0F),
                 getFloat(data, "yaw", 0.0F),
-                Math.max(0.1F, getFloat(data, "scale", 1.0F)));
+                Math.max(0.1F, getFloat(data, "scale", 1.0F)), data.getBoolean("continuousShockwave"));
         if (particle != null) {
             Minecraft.getInstance().particleEngine.add(particle);
         }
@@ -452,14 +451,20 @@ public final class HbmParticleEffects {
 
     private static void addLegacyAura(ClientLevel level, double x, double y, double z,
             double motionX, double motionY, double motionZ, float red, float green, float blue) {
+        addLegacyAura(level, x, y, z, motionX, motionY, motionZ, red, green, blue, false);
+    }
+
+    private static void addLegacyAura(ClientLevel level, double x, double y, double z,
+            double motionX, double motionY, double motionZ, float red, float green, float blue, boolean decon) {
         if (!legacyVisibleParticleSetting(level)) {
             return;
         }
-        Particle particle = LegacyAuraParticle.create(level, x, y, z, motionX, motionY, motionZ, red, green, blue);
+        Particle particle = LegacyAuraParticle.create(level, x, y, z, motionX, motionY, motionZ, red, green, blue, decon);
         if (particle != null) {
             Minecraft.getInstance().particleEngine.add(particle);
         } else {
-            level.addParticle(ModParticleTypes.TOWN_AURA.get(), x, y, z, motionX, motionY, motionZ);
+            level.addParticle(decon ? ModParticleTypes.DECON_AURA.get() : ModParticleTypes.TOWN_AURA.get(),
+                    x, y, z, motionX, motionY, motionZ);
         }
     }
 
@@ -569,7 +574,9 @@ public final class HbmParticleEffects {
             return;
         }
         if (ParticleUtil.VANILLA_TOWN_AURA.equals(mode)) {
-            addTownAuraWithVelocity(level, x, y, z, motionX, motionY, motionZ);
+            float color = 0.5F + level.random.nextFloat() * 0.5F;
+            addLegacyAura(level, x, y, z, motionX, motionY, motionZ,
+                    0.8F * color, 0.9F * color, color, data.getBoolean("deconColor"));
             return;
         }
         Particle particle = createVanillaExtParticle(level, data, x, y, z, motionX, motionY, motionZ);
@@ -604,7 +611,7 @@ public final class HbmParticleEffects {
         } else if ("shock".equals(mode)) {
             spawnRadial(level, ModParticleTypes.EX_SMOKE.get(), x, y, z, count, Math.max(0.1D, data.getDouble("strength")));
         } else if ("shockRand".equals(mode)) {
-            spawnRadialRandom(level, ModParticleTypes.EX_SMOKE.get(), x, y, z, count, Math.max(0.1D, data.getDouble("strength")));
+            spawnRadialRandom(level, ModParticleTypes.EX_SMOKE.get(), x, y, z, count, data.getDouble("strength"));
         } else if ("wave".equals(mode)) {
             spawnRing(level, ModParticleTypes.EX_SMOKE.get(), x, y, z, count, Math.max(0.1D, data.getDouble("range")), 50);
         } else if ("foamSplash".equals(mode)) {
@@ -686,9 +693,20 @@ public final class HbmParticleEffects {
         RandomSource random = level.random;
         for (int i = 0; i < count; i++) {
             if (ParticleUtil.EXHAUST_SOYUZ.equals(mode)) {
-                level.addParticle(ModParticleTypes.ROCKET_FLAME.get(),
-                        x + random.nextGaussian() * width, y, z + random.nextGaussian() * width,
-                        0.0D, -0.75D + random.nextDouble() * 0.5D, 0.0D);
+                double particleX = x + random.nextGaussian() * width;
+                double particleZ = z + random.nextGaussian() * width;
+                double motionY = -0.75D + random.nextDouble() * 0.5D;
+                // ClientProxy adds this FX directly after its 350-block gate.
+                // ClientLevel.addParticle would apply vanilla's 32-block gate
+                // again, hiding the exhaust from ordinary launch spectators.
+                Particle particle = RocketFlameParticle.createLegacy(level, particleX, y, particleZ,
+                        0.0D, motionY, 0.0D, 1.0F, 300 + random.nextInt(50));
+                if (particle != null) {
+                    // The source assigns motion after construction. Modern
+                    // Particle's velocity constructor normalizes/randomizes it.
+                    particle.setParticleSpeed(0.0D, motionY, 0.0D);
+                    Minecraft.getInstance().particleEngine.add(particle);
+                }
             }
         }
     }
@@ -702,7 +720,9 @@ public final class HbmParticleEffects {
             case FlamethrowerParticle.META_BLACK -> ModParticleTypes.FLAMETHROWER_BLACK.get();
             default -> ModParticleTypes.FLAMETHROWER.get();
         };
-        level.addParticle(particle, x, y, z, 0.0D, 0.0D, 0.0D);
+        // FlameCreator.makeParticle adds directly to the engine; its callers already
+        // enforce their source range. ClientLevel adds a second, vanilla distance gate.
+        Minecraft.getInstance().particleEngine.createParticle(particle, x, y, z, 0.0D, 0.0D, 0.0D);
     }
 
     private static void spawnEntitySweat(ClientLevel level, CompoundTag data) {
@@ -929,11 +949,18 @@ public final class HbmParticleEffects {
 
     private static void spawnMuke(ClientLevel level, CompoundTag data, double x, double y, double z, boolean tiny) {
         boolean balefire = data.getBoolean("balefire");
+        boolean continuousShockwave = data.getBoolean("continuousShockwave");
 
-        Particle wave = MukeWaveParticle.create(level, x, y, z, 45.0F, 25);
+        Particle wave = continuousShockwave
+                ? MukeWaveParticle.createSmallNuke(level, x, y, z, 45.0F, 25)
+                : MukeWaveParticle.create(level, x, y, z, 45.0F, 25);
         if (wave != null) {
             Minecraft.getInstance().particleEngine.add(wave);
-            HbmRenderEffects.spawnNuclearWarpShockwave(x, y, z, 45.0F, 25);
+            if (continuousShockwave) {
+                HbmRenderEffects.spawnSmallNukeWarpShockwave(x, y, z, 45.0F, 25);
+            } else {
+                HbmRenderEffects.spawnNuclearWarpShockwave(x, y, z, 45.0F, 25);
+            }
         }
         if (!tiny) {
             Minecraft.getInstance().particleEngine.add(new MukeFlashParticle(level, x, y, z, balefire));
@@ -998,13 +1025,15 @@ public final class HbmParticleEffects {
         float cloudScale = Math.max(0.25F, getFloat(data, "cloudScale", 5.0F));
         float cloudSpeedMult = Math.max(0.1F, getFloat(data, "cloudSpeedMult", 1.0F));
         float waveScale = Math.max(4.0F, getFloat(data, "waveScale", 45.0F));
+        float damageRadius = getFloat(data, "damageRadius", 0.0F);
         float debrisVelocity = Math.max(0.0F, getFloat(data, "debrisVelocity", 1.0F));
         float debrisHorizontalDeviation = Math.max(0.0F, getFloat(data, "debrisHorizontalDeviation", 3.0F));
         float debrisVerticalOffset = getFloat(data, "debrisVerticalOffset", -2.0F);
         float soundRange = Math.max(1.0F, getFloat(data, "soundRange", 200.0F));
 
         HbmDelayedSounds.playExplosionLarge(x, y, z, soundRange);
-        Particle wave = MukeWaveParticle.create(level, x, y + 2.0D, z, waveScale, Math.max(1, (int) (25.0F * waveScale / 45.0F)));
+        Particle wave = MukeWaveParticle.createConventional(level, x, y + 2.0D, z, waveScale,
+                Math.max(1, (int) (25.0F * waveScale / 45.0F)), damageRadius);
         if (wave != null) {
             Minecraft.getInstance().particleEngine.add(wave);
         }
@@ -1062,6 +1091,9 @@ public final class HbmParticleEffects {
         }
 
         BlockState debrisState = nearbyBlockState(level, x, y, z);
+        if (debrisState.isAir()) {
+            return;
+        }
         for (int i = 0; i < debris; i++) {
             Particle particle = new TerrainParticle(level, x, y + 0.1D, z,
                     random.nextGaussian() * 0.2D,
@@ -1240,7 +1272,7 @@ public final class HbmParticleEffects {
         }
         ClientForgeEvents.vanishEntity(entity.getId());
         boolean gib = data.getBoolean("gib");
-        boolean skeletonEntity = living instanceof AbstractSkeleton || "SkeletonSoldier".equals(living.getClass().getSimpleName());
+        boolean skeletonEntity = living instanceof AbstractSkeleton;
         float force = Math.max(0.0F, getFloat(data, "force", 0.15F));
         float brightness = Mth.clamp(getFloat(data, "brightness", 1.0F), 0.0F, 1.0F);
         RandomSource random = level.random;
@@ -1248,7 +1280,7 @@ public final class HbmParticleEffects {
             spawnVillagerSkeletonBones(level, living, gib, skeletonEntity, force, brightness, random);
         } else if (usesZombieSkeleton(living)) {
             spawnZombieSkeletonBones(level, living, gib, skeletonEntity, force, brightness, random);
-        } else {
+        } else if (usesBipedSkeleton(living)) {
             spawnBipedSkeletonBones(level, living, gib, skeletonEntity, force, brightness, random);
         }
     }
@@ -1385,20 +1417,25 @@ public final class HbmParticleEffects {
     }
 
     private static boolean usesZombieSkeleton(LivingEntity entity) {
-        String name = entity.getClass().getSimpleName();
-        return entity instanceof Zombie || entity instanceof AbstractSkeleton || entity instanceof ZombifiedPiglin
-                || "EntityUndeadSoldier".equals(name)
-                || "ArmySoldier".equals(name)
-                || "PsychoSteve".equals(name)
-                || "SkeletonSoldier".equals(name)
-                || "ZombieFarmer".equals(name)
-                || "ZombieMiner".equals(name)
-                || "ZombiePigmanSoldier".equals(name)
-                || "ZombieSoldier".equals(name);
+        EntityType<?> type = entity.getType();
+        return type == EntityType.ZOMBIE || type == EntityType.HUSK || type == EntityType.DROWNED
+                || type == EntityType.ZOMBIE_VILLAGER || type == EntityType.ZOMBIFIED_PIGLIN
+                || type == EntityType.SKELETON || type == EntityType.STRAY || type == EntityType.WITHER_SKELETON
+                || entity.getClass() == EntityUndeadSoldier.class;
     }
 
     private static boolean usesVillagerSkeleton(LivingEntity entity) {
-        return entity instanceof Villager || entity instanceof Witch;
+        EntityType<?> type = entity.getType();
+        return type == EntityType.VILLAGER || type == EntityType.WANDERING_TRADER || type == EntityType.WITCH
+                || type == EntityType.VINDICATOR || type == EntityType.PILLAGER
+                || type == EntityType.EVOKER || type == EntityType.ILLUSIONER;
+    }
+
+    private static boolean usesBipedSkeleton(LivingEntity entity) {
+        // SkeletonCreator used an explicit skullanizer whitelist, never a generic living fallback.
+        // Modern illagers and piglins are an explicit extension requested for this port.
+        EntityType<?> type = entity.getType();
+        return entity instanceof Player || type == EntityType.PIGLIN || type == EntityType.PIGLIN_BRUTE;
     }
 
     private static Particle spawnNamedVanilla(ClientLevel level, String mode, double x, double y, double z, double motionX, double motionY, double motionZ) {
@@ -1497,6 +1534,9 @@ public final class HbmParticleEffects {
         protected LegacyVanillaExtTerrainParticle(ClientLevel level, double x, double y, double z,
                 double xSpeed, double ySpeed, double zSpeed, net.minecraft.world.level.block.state.BlockState state) {
             super(level, x, y, z, xSpeed, ySpeed, zSpeed, state);
+            // EntityBlockDustFX restores the supplied motion after EntityDiggingFX's
+            // randomized constructor. TerrainParticle alone keeps that random motion.
+            this.setParticleSpeed(xSpeed, ySpeed, zSpeed);
         }
 
         @Override
@@ -1550,14 +1590,18 @@ public final class HbmParticleEffects {
     }
 
     private static void spawnRadialRandom(ClientLevel level, ParticleOptions particle, double x, double y, double z, int count, double strength) {
-        double angle = level.random.nextDouble() * Math.PI * 2.0D;
+        // ClientProxy's shockRand rotates the strength vector by its sampled
+        // integer angle, then rotates it once per particle. Preserve signed
+        // strength and direct FX submission rather than vanilla's 32-block gate.
+        Vec3 direction = new Vec3(strength, 0.0D, 0.0D).yRot(level.random.nextInt(360));
         for (int i = 0; i < count; i++) {
-            double theta = angle + Math.PI * 2.0D * i / count;
             double multiplier = level.random.nextDouble();
-            level.addParticle(particle, x, y, z,
-                    Math.cos(theta) * strength * multiplier,
-                    0.0D,
-                    Math.sin(theta) * strength * multiplier);
+            Particle created = Minecraft.getInstance().particleEngine.createParticle(particle, x, y, z,
+                    direction.x * multiplier, 0.0D, direction.z * multiplier);
+            if (created != null) {
+                created.setParticleSpeed(direction.x * multiplier, 0.0D, direction.z * multiplier);
+            }
+            direction = direction.yRot((float) Math.PI * 2.0F / (float) count);
         }
     }
 
@@ -1588,18 +1632,16 @@ public final class HbmParticleEffects {
 
     private static BlockState nearbyBlockState(ClientLevel level, double x, double y, double z) {
         BlockPos.MutableBlockPos pos = NEARBY_BLOCK_POS.get().set(Mth.floor(x), Mth.floor(y), Mth.floor(z));
-        BlockState state = level.getBlockState(pos);
-        if (!state.isAir()) {
-            return state;
-        }
+        // ExplosionSmallCreator samples only the six neighbours. The client can
+        // still have the detonated block at the origin until its update arrives.
         BlockPos.MutableBlockPos neighbor = NEARBY_BLOCK_NEIGHBOR.get();
         for (Direction direction : DIRECTIONS) {
-            state = level.getBlockState(neighbor.setWithOffset(pos, direction));
+            BlockState state = level.getBlockState(neighbor.setWithOffset(pos, direction));
             if (!state.isAir()) {
                 return state;
             }
         }
-        return Blocks.STONE.defaultBlockState();
+        return Blocks.AIR.defaultBlockState();
     }
 
     private static BlockState[] sampleLegacyDebrisStates(ClientLevel level, double x, double y, double z,

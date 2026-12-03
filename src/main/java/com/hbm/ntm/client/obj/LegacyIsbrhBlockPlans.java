@@ -1090,7 +1090,7 @@ public final class LegacyIsbrhBlockPlans {
         return new FoundryChannelRenderPlan(new TranslationPlan(-0.5D, -0.5D, -0.5D), connections,
                 true, true, foundryColorPlan(0xFFFFFF, false),
                 new FoundryFluidStatePlan(false, 0, 0, 0, 0.0D, 0.0D, 0xFFFFFF, 0.125D),
-                foundryChannelShellFaces(connections), List.of());
+                foundryChannelShellFaces(connections, true), List.of());
     }
 
     public static FoundryChannelRenderPlan foundryChannelWorldPlan(int colorMultiplier, boolean anaglyph,
@@ -2423,49 +2423,53 @@ public final class LegacyIsbrhBlockPlans {
         LegacyAtlasCuboidRenderer.CuboidBounds fluidBounds = bounds(0.0D, fluid.startY(), 0.0D,
                 1.0D, fluid.startY() + fluid.level(), 1.0D);
         List<FoundryFluidSurfacePlan> surfaces = new ArrayList<>();
-        surfaces.add(new FoundryFluidSurfacePlan("tank_top", fluidBounds, "iconLava",
+        surfaces.add(new FoundryFluidSurfacePlan("tank_top", fluidBounds, List.of(Direction.UP), "iconLava",
                 fluid.displayColor(), true));
         if (con.posX()) {
-            surfaces.add(new FoundryFluidSurfacePlan("tank_pos_x", fluidBounds, "iconLava",
+            surfaces.add(new FoundryFluidSurfacePlan("tank_pos_x", fluidBounds, List.of(Direction.EAST), "iconLava",
                     fluid.displayColor(), true));
         }
         if (con.negX()) {
-            surfaces.add(new FoundryFluidSurfacePlan("tank_neg_x", fluidBounds, "iconLava",
+            surfaces.add(new FoundryFluidSurfacePlan("tank_neg_x", fluidBounds, List.of(Direction.WEST), "iconLava",
                     fluid.displayColor(), true));
         }
         if (con.posZ()) {
-            surfaces.add(new FoundryFluidSurfacePlan("tank_pos_z", fluidBounds, "iconLava",
+            surfaces.add(new FoundryFluidSurfacePlan("tank_pos_z", fluidBounds, List.of(Direction.SOUTH), "iconLava",
                     fluid.displayColor(), true));
         }
         if (con.negZ()) {
-            surfaces.add(new FoundryFluidSurfacePlan("tank_neg_z", fluidBounds, "iconLava",
+            surfaces.add(new FoundryFluidSurfacePlan("tank_neg_z", fluidBounds, List.of(Direction.NORTH), "iconLava",
                     fluid.displayColor(), true));
         }
         return List.copyOf(surfaces);
     }
 
     private static List<FoundryFaceDrawPlan> foundryChannelShellFaces(FoundryConnectionPlan con) {
+        return foundryChannelShellFaces(con, false);
+    }
+
+    private static List<FoundryFaceDrawPlan> foundryChannelShellFaces(FoundryConnectionPlan con, boolean inventory) {
         List<FoundryFaceDrawPlan> faces = new ArrayList<>();
         LegacyAtlasCuboidRenderer.CuboidBounds centerTop = bounds(0.375D, 0.0D, 0.375D, 0.625D, 0.125D, 0.625D);
         LegacyAtlasCuboidRenderer.CuboidBounds centerBottom = bounds(0.3125D, 0.0D, 0.3125D, 0.6875D, 0.125D, 0.6875D);
         faces.add(foundryBoundFace(Direction.UP, "iconBottom", centerTop, "top", false));
         faces.add(foundryBoundFace(Direction.DOWN, "iconBottom", centerBottom, "bottom", false));
-        addFoundryChannelArm(faces, "pos_x", con.posX(),
+        addFoundryChannelArm(faces, "pos_x", con.posX(), inventory,
                 bounds(0.625D, 0.0D, 0.3125D, 1.0D, 0.125D, 0.6875D),
                 bounds(0.625D, 0.0D, 0.3125D, 1.0D, 0.5D, 0.375D),
                 bounds(0.625D, 0.0D, 0.625D, 1.0D, 0.5D, 0.6875D),
                 bounds(0.625D, 0.0D, 0.3125D, 0.6875D, 0.5D, 0.6875D), Direction.EAST);
-        addFoundryChannelArm(faces, "neg_x", con.negX(),
+        addFoundryChannelArm(faces, "neg_x", con.negX(), inventory,
                 bounds(0.0D, 0.0D, 0.3125D, 0.375D, 0.125D, 0.6875D),
                 bounds(0.0D, 0.0D, 0.3125D, 0.375D, 0.5D, 0.375D),
                 bounds(0.0D, 0.0D, 0.625D, 0.375D, 0.5D, 0.6875D),
                 bounds(0.3125D, 0.0D, 0.3125D, 0.375D, 0.5D, 0.6875D), Direction.WEST);
-        addFoundryChannelArm(faces, "pos_z", con.posZ(),
+        addFoundryChannelArm(faces, "pos_z", con.posZ(), inventory,
                 bounds(0.3125D, 0.0D, 0.625D, 0.6875D, 0.125D, 1.0D),
                 bounds(0.3125D, 0.0D, 0.625D, 0.375D, 0.5D, 1.0D),
                 bounds(0.625D, 0.0D, 0.625D, 0.6875D, 0.5D, 1.0D),
                 bounds(0.3125D, 0.0D, 0.625D, 0.6875D, 0.5D, 0.6875D), Direction.SOUTH);
-        addFoundryChannelArm(faces, "neg_z", con.negZ(),
+        addFoundryChannelArm(faces, "neg_z", con.negZ(), inventory,
                 bounds(0.3125D, 0.0D, 0.0D, 0.6875D, 0.125D, 0.375D),
                 bounds(0.3125D, 0.0D, 0.0D, 0.375D, 0.5D, 0.375D),
                 bounds(0.625D, 0.0D, 0.0D, 0.6875D, 0.5D, 0.375D),
@@ -2474,18 +2478,34 @@ public final class LegacyIsbrhBlockPlans {
     }
 
     private static void addFoundryChannelArm(List<FoundryFaceDrawPlan> faces, String role, boolean connected,
+            boolean inventory,
             LegacyAtlasCuboidRenderer.CuboidBounds bottom, LegacyAtlasCuboidRenderer.CuboidBounds sideA,
             LegacyAtlasCuboidRenderer.CuboidBounds sideB, LegacyAtlasCuboidRenderer.CuboidBounds cap,
             Direction outward) {
+        String outwardColor = role.contains("_x") ? "x" : "z";
+        String wallColor = role.contains("_x") ? "z" : "x";
+        Direction wallNegative = role.contains("_x") ? Direction.NORTH : Direction.WEST;
+        Direction wallPositive = wallNegative.getOpposite();
         if (connected) {
             faces.add(foundryBoundFace(Direction.UP, "iconBottom", bottom, "top", false));
             faces.add(foundryBoundFace(Direction.DOWN, "iconBottom", bottom, "bottom", false));
+            if (inventory) faces.add(foundryBoundFace(outward, "iconSide", bottom, outwardColor, false));
             faces.add(foundryBoundFace(Direction.UP, "iconTop", sideA, "top", false));
+            faces.add(foundryBoundFace(wallNegative, "iconSide", sideA, wallColor, false));
+            faces.add(foundryBoundFace(wallPositive, "iconInner", sideA, wallColor, false));
+            if (inventory) faces.add(foundryBoundFace(outward, "iconSide", sideA, outwardColor, false));
             faces.add(foundryBoundFace(Direction.UP, "iconTop", sideB, "top", false));
-            faces.add(foundryBoundFace(outward, "iconSide", bottom, role.contains("_x") ? "x" : "z", false));
+            faces.add(foundryBoundFace(wallNegative, "iconInner", sideB, wallColor, false));
+            faces.add(foundryBoundFace(wallPositive, "iconSide", sideB, wallColor, false));
+            if (inventory) faces.add(foundryBoundFace(outward, "iconSide", sideB, outwardColor, false));
         } else {
             faces.add(foundryBoundFace(Direction.UP, "iconTop", cap, "top", false));
-            faces.add(foundryBoundFace(outward, "iconSide", cap, role.contains("_x") ? "x" : "z", false));
+            // RenderBlocks emitted the negative face first on either axis.
+            Direction negative = outward.getAxis() == Direction.Axis.X ? Direction.WEST : Direction.NORTH;
+            faces.add(foundryBoundFace(negative, outward == negative ? "iconSide" : "iconInner",
+                    cap, outwardColor, false));
+            faces.add(foundryBoundFace(negative.getOpposite(), outward == negative ? "iconInner" : "iconSide",
+                    cap, outwardColor, false));
         }
     }
 
@@ -2497,26 +2517,26 @@ public final class LegacyIsbrhBlockPlans {
         List<FoundryFluidSurfacePlan> surfaces = new ArrayList<>();
         surfaces.add(new FoundryFluidSurfacePlan("channel_center",
                 bounds(0.375D, 0.125D, 0.375D, 0.625D, 0.125D + fluid.level(), 0.625D),
-                "iconLava", fluid.displayColor(), true));
+                List.of(Direction.UP), "iconLava", fluid.displayColor(), true));
         if (con.posX()) {
             surfaces.add(new FoundryFluidSurfacePlan("channel_pos_x",
                     bounds(0.625D, 0.125D, 0.3125D, 1.0D, 0.125D + fluid.level(), 0.6875D),
-                    "iconLava", fluid.displayColor(), true));
+                    List.of(Direction.UP, Direction.EAST), "iconLava", fluid.displayColor(), true));
         }
         if (con.negX()) {
             surfaces.add(new FoundryFluidSurfacePlan("channel_neg_x",
                     bounds(0.0D, 0.125D, 0.3125D, 0.375D, 0.125D + fluid.level(), 0.6875D),
-                    "iconLava", fluid.displayColor(), true));
+                    List.of(Direction.UP, Direction.WEST), "iconLava", fluid.displayColor(), true));
         }
         if (con.posZ()) {
             surfaces.add(new FoundryFluidSurfacePlan("channel_pos_z",
                     bounds(0.3125D, 0.125D, 0.625D, 0.6875D, 0.125D + fluid.level(), 1.0D),
-                    "iconLava", fluid.displayColor(), true));
+                    List.of(Direction.UP, Direction.SOUTH), "iconLava", fluid.displayColor(), true));
         }
         if (con.negZ()) {
             surfaces.add(new FoundryFluidSurfacePlan("channel_neg_z",
                     bounds(0.3125D, 0.125D, 0.0D, 0.6875D, 0.125D + fluid.level(), 0.375D),
-                    "iconLava", fluid.displayColor(), true));
+                    List.of(Direction.UP, Direction.NORTH), "iconLava", fluid.displayColor(), true));
         }
         return List.copyOf(surfaces);
     }
@@ -3158,7 +3178,7 @@ public final class LegacyIsbrhBlockPlans {
     }
 
     public record FoundryFluidSurfacePlan(String role, LegacyAtlasCuboidRenderer.CuboidBounds bounds,
-                                          String iconRole, int color, boolean fullBright) {
+                                          List<Direction> directions, String iconRole, int color, boolean fullBright) {
     }
 
     public record PartitionerRenderPlan(int metadata, TranslationPlan translation, float inventoryYawRadians,

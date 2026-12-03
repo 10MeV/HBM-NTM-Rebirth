@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:block/cube",
-  "textures": {
+  "textures": {"particle": "hbm_ntm_rebirth:block/legacy_blocks/pneumatic_storage_access",
     "down": "hbm_ntm_rebirth:block/legacy_blocks/pneumatic_storage_access",
     "up": "hbm_ntm_rebirth:block/legacy_blocks/pneumatic_storage_access",
     "north": "hbm_ntm_rebirth:block/legacy_blocks/pneumatic_storage_access_front",

@@ -1,15 +1,21 @@
 {
+  "loader": "hbm_ntm_rebirth:legacy_lit_obj",
+  "model": "hbm_ntm_rebirth:models/blocks/scaffold.obj",
   "flip_v": true,
   "automatic_culling": false,
-  "loader": "hbm_ntm_rebirth:legacy_lit_obj",
   "shade_quads": false,
   "emissive_ambient": false,
   "legacy_normal_mode": "face",
-  "model": "hbm_ntm_rebirth:models/blocks/scaffold.obj",
   "render_type": "hbm_ntm_rebirth:legacy_lit_solid",
   "textures": {
-    "default": "hbm_ntm_rebirth:block/legacy_blocks/scaffold_steel",
-    "particle": "hbm_ntm_rebirth:block/legacy_blocks/scaffold_steel",
-    "texture0": "hbm_ntm_rebirth:block/legacy_blocks/scaffold_steel"
+    "default": "hbm_ntm_rebirth:block/legacy_blocks/deco_steel_orig",
+    "particle": "hbm_ntm_rebirth:block/legacy_blocks/deco_steel_orig"
+  },
+  "transform": {
+    "translation": [
+      0.5,
+      0,
+      0.5
+    ]
   }
 }

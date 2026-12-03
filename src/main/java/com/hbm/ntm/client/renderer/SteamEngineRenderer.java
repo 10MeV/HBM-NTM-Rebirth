@@ -31,7 +31,9 @@ public class SteamEngineRenderer implements BlockEntityRenderer<SteamEngineBlock
 
     @Override
     public boolean shouldRenderOffScreen(SteamEngineBlockEntity blockEntity) {
-        return false;
+        // The flywheel extends beyond the core render section. The shared finite
+        // bounds/frustum and 512-block check still run before submission.
+        return true;
     }
 
     @Override
@@ -69,6 +71,9 @@ public class SteamEngineRenderer implements BlockEntityRenderer<SteamEngineBlock
         LegacyPoseRotations.rotateYDegrees(poseStack, definition.postModelYRotation(state));
 
         try (var cullingScope = LegacyBlockEntityRenderCulling.recordMachineSubmissionScope(blockEntity)) {
+            // Keep the complete Base on the same finite, shared optimized OBJ
+            // route as the moving parts instead of an oversized core-only chunk model.
+            MODEL.renderOnlyInCallOrder(poseStack, buffer, packedLight, packedOverlay, BASE);
             try (var animatedFadeScope = LegacyBlockEntityRenderCulling.animatedModelFadeScope(blockEntity)) {
                 renderRotatingPart(MODEL, FLYWHEEL,
                         LegacyTileRenderPlans.STEAM_ENGINE_FLYWHEEL_PIVOT_X,

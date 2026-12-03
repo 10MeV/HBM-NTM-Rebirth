@@ -121,6 +121,17 @@ public class FluidBarrelBlockEntity extends FluidTankBlockEntity {
     }
 
     @Override
+    public long getProviderSpeed(FluidType type, int pressure) {
+        // TileEntityBarrel inherits the unrestricted MK2 sender, unlike the large tank.
+        return 1_000_000_000L;
+    }
+
+    @Override
+    public long getReceiverSpeed(FluidType type, int pressure) {
+        return 1_000_000_000L;
+    }
+
+    @Override
     protected int legacyNetworkPackRange() {
         return 50;
     }

@@ -127,6 +127,10 @@ public final class ClientItemRendererBridges {
         LegacyItemRendererBridge.accept(consumer, () -> TurretItemRenderer.INSTANCE);
     }
 
+    public static void acceptHimarsAmmo(Consumer<IClientItemExtensions> consumer) {
+        LegacyItemRendererBridge.accept(consumer, () -> HimarsAmmoItemRenderer.INSTANCE);
+    }
+
     public static void acceptVisibleMachine(Consumer<IClientItemExtensions> consumer) {
         LegacyItemRendererBridge.accept(consumer, () -> LegacyVisibleMachineItemRenderer.INSTANCE);
     }

@@ -58,6 +58,25 @@ public final class LegacyExplosionFluidCleanup {
         level.setBlock(pos, Blocks.AIR.defaultBlockState(), flags);
     }
 
+    /**
+     * A ray hit remains a cleanup center even if an earlier hit already erased it.
+     * Only actual liquid blocks in the neighborhood are removed; waterlogged solids
+     * keep their normal blast-resistance contract unless they are the hit itself.
+     */
+    public static void clearRayHitAndLiquidNeighborhood(Level level, BlockPos pos, int flags) {
+        if (level == null || pos == null || level.isOutsideBuildHeight(pos)) {
+            return;
+        }
+        BlockState state = level.getBlockState(pos);
+        if (state.isAir() || isLegacyLiquidBlock(state)) {
+            clearLegacyLiquidNeighborhood(level, pos, flags);
+        } else {
+            // Ordinary solid hits need no 27-block liquid scan. This also keeps
+            // the original resistance/neighbor behavior for waterlogged solids.
+            level.setBlock(pos, Blocks.AIR.defaultBlockState(), flags);
+        }
+    }
+
     private LegacyExplosionFluidCleanup() {
     }
 }

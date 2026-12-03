@@ -46,7 +46,7 @@ public final class LegacyMachineUpgradeManager {
                 case SHREDDER -> shredder = cappedLevel(shredder, tier, maxLevel);
                 case CENTRIFUGE -> centrifuge = cappedLevel(centrifuge, tier, maxLevel);
                 case CRYSTALLIZER -> crystallizer = cappedLevel(crystallizer, tier, maxLevel);
-                case STACK, EJECTOR -> {
+                case STACK, EJECTOR, GAS_CENTRIFUGE -> {
                 }
             }
         }
@@ -152,7 +152,7 @@ public final class LegacyMachineUpgradeManager {
                 case SHREDDER -> shredder;
                 case CENTRIFUGE -> centrifuge;
                 case CRYSTALLIZER -> crystallizer;
-                case STACK, EJECTOR -> 0;
+                case STACK, EJECTOR, GAS_CENTRIFUGE -> 0;
             };
         }
 

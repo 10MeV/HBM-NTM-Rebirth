@@ -20,8 +20,8 @@ import net.minecraft.world.level.ItemLike;
 
 public final class FluidContainerRecipeCategory
         implements HbmJeiRecipeCategory<FluidContainerRecipeCategory.DisplayRecipe> {
-    private static final int WIDTH = 176;
-    private static final int HEIGHT = 86;
+    private static final int WIDTH = 166;
+    private static final int HEIGHT = 65;
     private static final ResourceLocation LEGACY_NEI_TEXTURE =
             new ResourceLocation(HbmNtm.MOD_ID, "textures/gui/nei/gui_nei_fluid.png");
 
@@ -32,7 +32,7 @@ public final class FluidContainerRecipeCategory
     FluidContainerRecipeCategory(RecipeType<DisplayRecipe> type, ItemLike catalyst, IGuiHelper guiHelper) {
         this.type = type;
         this.icon = guiHelper.createDrawableItemLike(catalyst);
-        this.background = guiHelper.createDrawable(LEGACY_NEI_TEXTURE, 0, 0, WIDTH, HEIGHT);
+        this.background = guiHelper.createDrawable(LEGACY_NEI_TEXTURE, 5, 11, WIDTH, HEIGHT);
     }
 
     @Override

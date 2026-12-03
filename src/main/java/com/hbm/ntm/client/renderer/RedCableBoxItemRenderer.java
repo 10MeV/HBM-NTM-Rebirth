@@ -41,7 +41,7 @@ public class RedCableBoxItemRenderer extends BlockEntityWithoutLevelRenderer {
         }
 
         LegacyPoseRotations.rotateYDegrees(poseStack, 180.0F);
-        poseStack.scale(0.7F, 0.7F, 0.7F);
+        poseStack.scale(0.4F, 0.4F, 0.4F);
         if (displayContext == ItemDisplayContext.GROUND) {
             poseStack.scale(0.8F, 0.8F, 0.8F);
         } else if (displayContext.firstPerson()) {

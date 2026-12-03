@@ -4,6 +4,7 @@ import com.hbm.ntm.util.HbmRegistryUtil;
 
 import com.hbm.ntm.HbmNtm;
 import com.hbm.ntm.bullet.BulletConfig;
+import com.hbm.ntm.bullet.BulletBehaviorTag;
 import com.hbm.ntm.bullet.LegacyBulletConfigs;
 import com.hbm.ntm.bullet.BulletPlink;
 import com.hbm.ntm.bullet.BulletProjectileTickUtil;
@@ -60,6 +61,8 @@ import java.util.Random;
 import org.joml.Matrix4f;
 
 public class BulletProjectileRenderer extends EntityRenderer<BulletProjectileEntity> {
+    // LegoClient.renderBulletStandard(true): Tessellator brightness 240, block light 15 and sky light 0.
+    private static final int LEGACY_TRACER_FULL_BRIGHT = LightTexture.pack(15, 0);
     private static final ResourceLocation PROJECTILES_MODEL =
             new ResourceLocation(HbmNtm.MOD_ID, "models/projectiles/projectiles.obj");
     private static final ResourceLocation FATMAN_MODEL =
@@ -213,7 +216,10 @@ public class BulletProjectileRenderer extends EntityRenderer<BulletProjectileEnt
             super.render(entity, yaw, partialTick, poseStack, buffer, packedLight);
             return;
         }
-        if (style != BulletStyle.BLADE) {
+        // RenderBullet's seeded roll belongs to NT, not RenderBulletMK4. The MK4
+        // movement tag identifies its non-beam/non-hook path; both exceptions returned above.
+        if (style != BulletStyle.BLADE
+                && (config == null || !config.hasBehavior(BulletBehaviorTag.SEDNA_MOVEMENT_ROTATION))) {
             LegacyPoseRotations.rotateXDegrees(poseStack, LegacyRenderRandom.seeded(entity.getId()).nextInt(90) - 45.0F);
         }
 
@@ -229,9 +235,9 @@ public class BulletProjectileRenderer extends EntityRenderer<BulletProjectileEnt
                 renderProjectilePart(PROJECTILE_ROCKET, ROCKET, 0.5F, poseStack, buffer, packedLight);
                 if (trail == LegacySednaBulletAppearance.ROCKET_THRUST) {
                     poseStack.pushPose();
-                    poseStack.translate(0.375D, 0.0D, 0.0D);
+                    poseStack.translate(0.375D / 1.5D, 0.0D, 0.0D);
                     renderLegacySednaBullet(entity, partialTick, poseStack, buffer, 0x808080, 0xFFF2A7, 2.0D,
-                            0.03125D, 0.03125D * 0.25D);
+                            0.03125D, 0.03125D * 0.25D, LEGACY_TRACER_FULL_BRIGHT);
                     poseStack.popPose();
                 }
             }
@@ -267,13 +273,22 @@ public class BulletProjectileRenderer extends EntityRenderer<BulletProjectileEnt
 
     private static void renderLegacySednaBeam(BulletStyle style, BulletTrail trail, BulletProjectileEntity entity,
             float partialTick, PoseStack poseStack, MultiBufferSource buffer) {
-        double length = entity.beamLength();
-        if (length <= 0.0D) {
-            length = BulletProjectileTickUtil.LEGACY_BEAM_RANGE;
+        poseStack.pushPose();
+        try {
+            renderLegacySednaBeamGeometry(style, trail, entity, partialTick, poseStack, buffer);
+        } finally {
+            poseStack.popPose();
         }
-        double motionX = entity.getDeltaMovement().x;
-        double motionY = entity.getDeltaMovement().y;
-        double motionZ = entity.getDeltaMovement().z;
+    }
+
+    private static void renderLegacySednaBeamGeometry(BulletStyle style, BulletTrail trail, BulletProjectileEntity entity,
+            float partialTick, PoseStack poseStack, MultiBufferSource buffer) {
+        double length = entity.beamLength();
+        net.minecraft.world.phys.Vec3 heading = entity.beamMovement() != null
+                ? entity.beamMovement() : entity.getDeltaMovement();
+        double motionX = heading.x;
+        double motionY = heading.y;
+        double motionZ = heading.z;
         double motionLengthSqr = motionX * motionX + motionY * motionY + motionZ * motionZ;
         double deltaX;
         double deltaY;
@@ -293,8 +308,20 @@ public class BulletProjectileRenderer extends EntityRenderer<BulletProjectileEnt
             deltaY = Mth.sin(pitchRadians) * length;
             deltaZ = Mth.cos(yawRadians) * cosPitch * length;
         }
+        net.minecraft.world.phys.Vec3 muzzle = entity.beamVisualOrigin(partialTick);
+        if (muzzle != null && length > 0.0D) {
+            double shiftX = muzzle.x - Mth.lerp((double) partialTick, entity.xOld, entity.getX());
+            double shiftY = muzzle.y - Mth.lerp((double) partialTick, entity.yOld, entity.getY());
+            double shiftZ = muzzle.z - Mth.lerp((double) partialTick, entity.zOld, entity.getZ());
+            poseStack.translate(shiftX, shiftY, shiftZ);
+            // Preserve the already resolved world-space endpoint while the muzzle moves.
+            deltaX -= shiftX;
+            deltaY -= shiftY;
+            deltaZ -= shiftZ;
+            length = Math.sqrt(deltaX * deltaX + deltaY * deltaY + deltaZ * deltaZ);
+        }
         double age = Mth.clamp(1.0D - ((double) entity.tickCount - 2.0D + partialTick)
-                / Math.max(1.0D, entity.config() == null ? 1.0D : entity.config().maxAge()), 0.0D, 1.0D);
+                / (double) entity.config().maxAge(), 0.0D, 1.0D);
         if (age <= 0.0D) {
             return;
         }
@@ -582,9 +609,10 @@ public class BulletProjectileRenderer extends EntityRenderer<BulletProjectileEnt
     private static void renderLegacyRocketThrust(BulletProjectileEntity entity, float partialTick, PoseStack poseStack,
             MultiBufferSource buffer) {
         poseStack.pushPose();
-        poseStack.translate(0.375D, 0.0D, 0.0D);
+        // LegoClient's .375 translation precedes no scale; undo this renderer's NT root scale.
+        poseStack.translate(0.375D / 1.5D, 0.0D, 0.0D);
         renderLegacySednaBullet(entity, partialTick, poseStack, buffer, 0x808080, 0xFFF2A7, 2.0D,
-                0.03125D, 0.03125D * 0.25D);
+                0.03125D, 0.03125D * 0.25D, LEGACY_TRACER_FULL_BRIGHT);
         poseStack.popPose();
     }
 
@@ -644,8 +672,9 @@ public class BulletProjectileRenderer extends EntityRenderer<BulletProjectileEnt
         double yawRadians = -yaw * Mth.DEG_TO_RAD;
         double cosYaw = Math.cos(yawRadians);
         double sinYaw = Math.sin(yawRadians);
-        double offsetX = 0.125D * cosYaw + pitchRotatedZ * sinYaw;
-        double offsetZ = pitchRotatedZ * cosYaw - 0.125D * sinYaw;
+        double sideOffset = player.getMainArm() == net.minecraft.world.entity.HumanoidArm.LEFT ? -0.125D : 0.125D;
+        double offsetX = sideOffset * cosYaw + pitchRotatedZ * sinYaw;
+        double offsetZ = pitchRotatedZ * cosYaw - sideOffset * sinYaw;
         double deltaX = playerX - offsetX - bulletX;
         double deltaY = playerY + player.getEyeHeight() - offsetY - bulletY;
         double deltaZ = playerZ - offsetZ - bulletZ;
@@ -741,7 +770,7 @@ public class BulletProjectileRenderer extends EntityRenderer<BulletProjectileEnt
     private static void renderBullet(int trail, BulletProjectileEntity entity, float partialTick, PoseStack poseStack,
             MultiBufferSource buffer,
             int packedLight, ModelPart bulletCube) {
-        if (renderLegacySednaBullet(trail, entity, partialTick, poseStack, buffer)) {
+        if (renderLegacySednaBullet(trail, entity, partialTick, poseStack, buffer, packedLight)) {
             return;
         }
         if (trail == 2) {
@@ -759,28 +788,28 @@ public class BulletProjectileRenderer extends EntityRenderer<BulletProjectileEnt
 
     private static boolean renderLegacySednaBullet(int trail, BulletProjectileEntity entity, float partialTick,
             PoseStack poseStack,
-            MultiBufferSource buffer) {
+            MultiBufferSource buffer, int packedLight) {
         switch (trail) {
             case LegacySednaBulletAppearance.STANDARD ->
-                    renderLegacySednaBullet(entity, partialTick, poseStack, buffer, 0xFFBF00, 0xFFFFFF);
+                    renderLegacySednaBullet(entity, partialTick, poseStack, buffer, 0xFFBF00, 0xFFFFFF, packedLight);
             case LegacySednaBulletAppearance.AP ->
-                    renderLegacySednaBullet(entity, partialTick, poseStack, buffer, 0xFF6A00, 0xFFE28D);
+                    renderLegacySednaBullet(entity, partialTick, poseStack, buffer, 0xFF6A00, 0xFFE28D, packedLight);
             case LegacySednaBulletAppearance.EXPRESS ->
-                    renderLegacySednaBullet(entity, partialTick, poseStack, buffer, 0x9E082E, 0xFF8A79);
+                    renderLegacySednaBullet(entity, partialTick, poseStack, buffer, 0x9E082E, 0xFF8A79, packedLight);
             case LegacySednaBulletAppearance.DU ->
-                    renderLegacySednaBullet(entity, partialTick, poseStack, buffer, 0x5CCD41, 0xE9FF8D);
+                    renderLegacySednaBullet(entity, partialTick, poseStack, buffer, 0x5CCD41, 0xE9FF8D, packedLight);
             case LegacySednaBulletAppearance.HE ->
-                    renderLegacySednaBullet(entity, partialTick, poseStack, buffer, 0xD8CA00, 0xFFF19D);
+                    renderLegacySednaBullet(entity, partialTick, poseStack, buffer, 0xD8CA00, 0xFFF19D, LEGACY_TRACER_FULL_BRIGHT);
             case LegacySednaBulletAppearance.SM ->
-                    renderLegacySednaBullet(entity, partialTick, poseStack, buffer, 0x42A8DD, 0xFFFFFF);
+                    renderLegacySednaBullet(entity, partialTick, poseStack, buffer, 0x42A8DD, 0xFFFFFF, LEGACY_TRACER_FULL_BRIGHT);
             case LegacySednaBulletAppearance.BLACK ->
-                    renderLegacySednaBullet(entity, partialTick, poseStack, buffer, 0x000000, 0x7F006E);
+                    renderLegacySednaBullet(entity, partialTick, poseStack, buffer, 0x000000, 0x7F006E, LEGACY_TRACER_FULL_BRIGHT);
             case LegacySednaBulletAppearance.LEGENDARY ->
-                    renderLegacySednaBullet(entity, partialTick, poseStack, buffer, 0x7F006E, 0xFF7FED);
+                    renderLegacySednaBullet(entity, partialTick, poseStack, buffer, 0x7F006E, 0xFF7FED, LEGACY_TRACER_FULL_BRIGHT);
             case LegacySednaBulletAppearance.FRAGMENTATION ->
-                    renderLegacySednaBullet(entity, partialTick, poseStack, buffer, 0xFF6A00, 0xFFE28D);
+                    renderLegacySednaBullet(entity, partialTick, poseStack, buffer, 0xFF6A00, 0xFFE28D, LEGACY_TRACER_FULL_BRIGHT);
             case LegacySednaBulletAppearance.FLECHETTE ->
-                    renderLegacySednaBullet(entity, partialTick, poseStack, buffer, 0x8C8C8C, 0xCACACA);
+                    renderLegacySednaBullet(entity, partialTick, poseStack, buffer, 0x8C8C8C, 0xCACACA, packedLight);
             default -> {
                 return false;
             }
@@ -789,13 +818,14 @@ public class BulletProjectileRenderer extends EntityRenderer<BulletProjectileEnt
     }
 
     private static void renderLegacySednaBullet(BulletProjectileEntity entity, float partialTick, PoseStack poseStack,
-            MultiBufferSource buffer, int dark, int light) {
+            MultiBufferSource buffer, int dark, int light, int packedLight) {
         renderLegacySednaBullet(entity, partialTick, poseStack, buffer, dark, light, 1.0D, 0.03125D,
-                0.03125D * 0.25D);
+                0.03125D * 0.25D, packedLight);
     }
 
     private static void renderLegacySednaBullet(BulletProjectileEntity entity, float partialTick, PoseStack poseStack,
-            MultiBufferSource buffer, int dark, int light, double lengthMultiplier, double widthF, double widthB) {
+            MultiBufferSource buffer, int dark, int light, double lengthMultiplier, double widthF, double widthB,
+            int packedLight) {
         double length = entity.legacyInterpolatedClientVisualSpeed(partialTick) * lengthMultiplier / 1.5D;
         if (length <= 0.0D) {
             return;
@@ -803,8 +833,7 @@ public class BulletProjectileRenderer extends EntityRenderer<BulletProjectileEnt
         double scaledWidthF = widthF / 1.5D;
         double scaledWidthB = widthB / 1.5D;
         LegacyUntexturedQuadRenderer.DirectQuadBatch batch =
-                LegacyUntexturedQuadRenderer.directQuadBatch(poseStack, buffer,
-                        LegacyTexturedRenderMode.CUTOUT_NO_CULL);
+                LegacyUntexturedQuadRenderer.lightmappedQuadBatch(poseStack, buffer, packedLight);
         sednaQuad(batch, dark, light,
                 length, scaledWidthB, -scaledWidthB, length, scaledWidthB, scaledWidthB,
                 0.0D, scaledWidthF, scaledWidthF, 0.0D, scaledWidthF, -scaledWidthF);

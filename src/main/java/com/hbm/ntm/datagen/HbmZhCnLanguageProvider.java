@@ -23,6 +23,24 @@ public class HbmZhCnLanguageProvider extends LanguageProvider {
 
     @Override
     protected void addTranslations() {
+        add("block.hbm_ntm_rebirth.deepslate_ore_alexandrite", "\u6df1\u677f\u5ca9\u4e9a\u5386\u5c71\u5927\u53d8\u77f3\u77ff");
+        add("block.hbm_ntm_rebirth.deepslate_ore_aluminium", "\u6df1\u677f\u5ca9\u94dd\u77ff\u77f3");
+        add("block.hbm_ntm_rebirth.deepslate_ore_asbestos", "\u6df1\u677f\u5ca9\u77f3\u68c9\u77ff");
+        add("block.hbm_ntm_rebirth.deepslate_ore_beryllium", "\u6df1\u677f\u5ca9\u94cd\u77ff\u77f3");
+        add("block.hbm_ntm_rebirth.deepslate_ore_cinnebar", "\u6df1\u677f\u5ca9\u6731\u7802\u77ff\u77f3");
+        add("block.hbm_ntm_rebirth.deepslate_ore_cobalt", "\u6df1\u677f\u5ca9\u94b4\u77ff\u77f3");
+        add("block.hbm_ntm_rebirth.deepslate_ore_fluorite", "\u6df1\u677f\u5ca9\u6c1f\u77f3\u77ff\u77f3");
+        add("block.hbm_ntm_rebirth.deepslate_ore_lead", "\u6df1\u677f\u5ca9\u94c5\u77ff\u77f3");
+        add("block.hbm_ntm_rebirth.deepslate_ore_lignite", "\u6df1\u677f\u5ca9\u8910\u7164\u77ff\u77f3");
+        add("block.hbm_ntm_rebirth.deepslate_ore_niter", "\u6df1\u677f\u5ca9\u785d\u77f3\u77ff\u77f3");
+        add("block.hbm_ntm_rebirth.deepslate_ore_rare", "\u6df1\u677f\u5ca9\u7a00\u571f\u77ff\u77f3");
+        add("block.hbm_ntm_rebirth.deepslate_ore_sulfur", "\u6df1\u677f\u5ca9\u786b\u78fa\u77ff\u77f3");
+        add("block.hbm_ntm_rebirth.deepslate_ore_thorium", "\u6df1\u677f\u5ca9\u948d\u77ff\u77f3");
+        add("block.hbm_ntm_rebirth.deepslate_ore_titanium", "\u6df1\u677f\u5ca9\u949b\u77ff\u77f3");
+        add("block.hbm_ntm_rebirth.deepslate_ore_tungsten", "\u6df1\u677f\u5ca9\u94a8\u77ff\u77f3");
+        add("block.hbm_ntm_rebirth.deepslate_ore_uranium", "\u6df1\u677f\u5ca9\u94c0\u77ff\u77f3");
+
+        add("item.hbm_ntm_rebirth.upgrade_gc_speed", "\u6c14\u4f53\u79bb\u5fc3\u673a\u8d85\u9891\u5347\u7ea7");
         add("itemGroup.hbm_ntm_rebirth.parts", "HBM \u8d44\u6e90\u548c\u96f6\u4ef6");
         add("itemGroup.hbm_ntm_rebirth.machines", "HBM \u673a\u5668");
         add("itemGroup.hbm_ntm_rebirth.consumables", "HBM \u98df\u7269\u548c\u88c5\u5907");
@@ -2080,8 +2098,6 @@ public class HbmZhCnLanguageProvider extends LanguageProvider {
         add("block.hbm_ntm_rebirth.crane_unboxer.desc", "\u63a5\u6536\u6253\u5305\u597d\u7684\u7269\u54c1\u5e76\u89e3\u5305$\u7528\u87ba\u4e1d\u5200\u53f3\u952e\u5355\u51fb\u4ee5\u8bbe\u7f6e\u8f93\u51fa\u4fa7$\u624b\u6301\u87ba\u4e1d\u5200\u6309\u4f4fShift\u5355\u51fb\u4ee5\u8bbe\u7f6e\u8f93\u5165\u4fa7$\u5355\u51fb\u4e24\u6b21\u4ee5\u8bbe\u7f6e\u76f8\u53cd\u4fa7");
         add("block.hbm_ntm_rebirth.machine_battery", "\u84c4\u7535\u6c60\uff08\u9057\u7559\uff09");
         add("block.hbm_ntm_rebirth.machine_battery_potato", "\u9a6c\u94c3\u85af\u7535\u6c60\u7ec4\uff08\u9057\u7559\uff09");
-        add("block.hbm_ntm_rebirth.machine_lithium_battery", "\u9502\u84c4\u7535\u6c60\uff08\u9057\u7559\uff09");
-        add("block.hbm_ntm_rebirth.machine_schrabidium_battery", "Sa326\u84c4\u7535\u6c60\uff08\u9057\u7559\uff09");
         add("block.hbm_ntm_rebirth.machine_dineutronium_battery", "Spark\u84c4\u7535\u6c60\uff08\u9057\u7559\uff09");
         add("block.hbm_ntm_rebirth.machine_battery_redd", "FEnSU");
         add("block.hbm_ntm_rebirth.machine_battery_socket", "\u7535\u6c60\u5ea7");
@@ -2557,7 +2573,7 @@ public class HbmZhCnLanguageProvider extends LanguageProvider {
         add("block.hbm_ntm_rebirth.rad_absorber.1", "\u589e\u5f3a\u578b\u8f90\u5c04\u5438\u6536\u5668");
         add("block.hbm_ntm_rebirth.rad_absorber.2", "\u9ad8\u7ea7\u8f90\u5c04\u5438\u6536\u5668");
         add("block.hbm_ntm_rebirth.rad_absorber.3", "\u7cbe\u82f1\u8f90\u5c04\u5438\u6536\u5668");
-        add("block.hbm_ntm_rebirth.dummy_block", "\u865a\u62df\u65b9\u5757");
+        add("block.hbm_ntm_rebirth.dummy_block", "\u673a\u68b0\u7ed3\u6784\u5757");
         add("block.hbm_ntm_rebirth.waste_earth", "\u6b7b\u4ea1\u8349\u5730");
         add("block.hbm_ntm_rebirth.waste_mycelium", "\u53d1\u5149\u83cc\u4e1d");
         add("block.hbm_ntm_rebirth.burning_earth", "\u71c3\u70e7\u8349\u5730");
@@ -3723,17 +3739,17 @@ public class HbmZhCnLanguageProvider extends LanguageProvider {
         add("item.hbm_ntm_rebirth.designator_manual", "\u624b\u52a8\u76ee\u6807\u6307\u793a\u5668");
         add("item.hbm_ntm_rebirth.designator_arty_range", "\u8fdc\u7a0b\u706b\u70ae\u9065\u63a7\u5668");
         add("item.hbm_ntm_rebirth.sat_chip", "\u536b\u661fID\u82af\u7247");
-        add("item.hbm_ntm_rebirth.satellite.spy.name", "Spy Satellite");
-        add("item.hbm_ntm_rebirth.satellite.scanner.name", "Depth Scanning Satellite");
-        add("item.hbm_ntm_rebirth.satellite.radar.name", "Radar Satellite");
-        add("item.hbm_ntm_rebirth.satellite.miner_astro.name", "Asteroid Mining Ship");
-        add("item.hbm_ntm_rebirth.satellite.miner_lunar.name", "Lunar Mining Ship");
-        add("item.hbm_ntm_rebirth.satellite.precision_laser.name", "Orbital Precision Laser");
-        add("item.hbm_ntm_rebirth.satellite.death_ray.name", "Orbital Death Ray");
-        add("item.hbm_ntm_rebirth.satellite.xenium_resonator.name", "Xenium Resonator Satellite");
-        add("item.hbm_ntm_rebirth.satellite.relay.name", "Relay Satellite");
-        add("item.hbm_ntm_rebirth.satellite.detector.name", "Wideband Radio Emission Detector Satellite");
-        add("item.hbm_ntm_rebirth.satellite.ray_scan.name", "Narrowband Emission Scanning Satellite");
+        add("item.hbm_ntm_rebirth.satellite.spy.name", "\u95f4\u8c0d\u536b\u661f");
+        add("item.hbm_ntm_rebirth.satellite.scanner.name", "\u6df1\u5ea6\u626b\u63cf\u536b\u661f");
+        add("item.hbm_ntm_rebirth.satellite.radar.name", "\u96f7\u8fbe\u63a2\u6d4b\u536b\u661f");
+        add("item.hbm_ntm_rebirth.satellite.miner_astro.name", "\u5c0f\u884c\u661f\u91c7\u77ff\u98de\u8239");
+        add("item.hbm_ntm_rebirth.satellite.miner_lunar.name", "\u6708\u7403\u91c7\u77ff\u98de\u8239");
+        add("item.hbm_ntm_rebirth.satellite.precision_laser.name", "\u8f68\u9053\u7cbe\u786e\u6fc0\u5149\u70ae");
+        add("item.hbm_ntm_rebirth.satellite.death_ray.name", "\u8f68\u9053\u6b7b\u5149\u70ae");
+        add("item.hbm_ntm_rebirth.satellite.xenium_resonator.name", "X\u6676\u4f53\u5171\u632f\u536b\u661f");
+        add("item.hbm_ntm_rebirth.satellite.relay.name", "\u4e2d\u7ee7\u536b\u661f");
+        add("item.hbm_ntm_rebirth.satellite.detector.name", "\u5bbd\u5e26\u65e0\u7ebf\u7535\u63a2\u6d4b\u536b\u661f");
+        add("item.hbm_ntm_rebirth.satellite.ray_scan.name", "\u7a84\u5e26\u53d1\u5c04\u626b\u63cf\u536b\u661f");
         add("item.hbm_ntm_rebirth.sat_coord", "\u536b\u661f\u6307\u793a\u5668");
         add("item.hbm_ntm_rebirth.sat_designator", "\u536b\u661f\u6fc0\u5149\u6307\u793a\u5668");
         add("item.hbm_ntm_rebirth.sat_relay", "\u536b\u661f\u96f7\u8fbe\u4e2d\u7ee7\u5668");

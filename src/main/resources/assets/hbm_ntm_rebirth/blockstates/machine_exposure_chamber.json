@@ -1,8 +1,19 @@
 {
   "variants": {
-    "facing=east": { "model": "hbm_ntm_rebirth:block/machine_exposure_chamber" },
-    "facing=north": { "model": "hbm_ntm_rebirth:block/machine_exposure_chamber", "y": 90 },
-    "facing=south": { "model": "hbm_ntm_rebirth:block/machine_exposure_chamber", "y": 270 },
-    "facing=west": { "model": "hbm_ntm_rebirth:block/machine_exposure_chamber", "y": 180 }
+    "facing=east": {
+      "model": "hbm_ntm_rebirth:block/machine_exposure_chamber"
+    },
+    "facing=north": {
+      "model": "hbm_ntm_rebirth:block/machine_exposure_chamber",
+      "y": 270
+    },
+    "facing=south": {
+      "model": "hbm_ntm_rebirth:block/machine_exposure_chamber",
+      "y": 90
+    },
+    "facing=west": {
+      "model": "hbm_ntm_rebirth:block/machine_exposure_chamber",
+      "y": 180
+    }
   }
 }

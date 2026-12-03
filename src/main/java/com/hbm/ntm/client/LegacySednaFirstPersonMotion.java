@@ -2,11 +2,16 @@ package com.hbm.ntm.client;
 
 import com.hbm.ntm.client.render.LegacyPoseRotations;
 import com.hbm.ntm.item.SednaGunItem;
+import com.hbm.ntm.config.HbmClientConfig;
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.material.FogType;
+import org.joml.Matrix4f;
+import org.joml.Matrix4fc;
 
 /**
  * ItemRenderWeaponBase#setupTransformsAndRender on the 1.7.10 renderer owned the
@@ -15,9 +20,11 @@ import net.minecraft.world.item.ItemStack;
  * matrix and then installs the old Sedna-only one.
  */
 public final class LegacySednaFirstPersonMotion {
+    public static final float MODEL_SCREEN_UNIT = 0.25F;
     private static LocalPlayer owner;
     private static float previousCameraPitch;
     private static float cameraPitch;
+    private static final Matrix4f PROJECTION_CORRECTION = new Matrix4f();
 
     private LegacySednaFirstPersonMotion() {
     }
@@ -51,7 +58,43 @@ public final class LegacySednaFirstPersonMotion {
         }
         applyLegacyWeaponBaseRoot(minecraft, poseStack, partialTick,
                 turnMagnitude(gun.gunConfig().legacyName(), gun.legacyIsAiming(stack)),
-                gun.legacyIsAiming(stack) ? 0.1F : 0.5F, 0.75F);
+                gun.legacyIsAiming(stack) ? 0.1F : 0.5F, 0.75F, MODEL_SCREEN_UNIT);
+        applyModelProjection(poseStack, RenderSystem.getProjectionMatrix(),
+                modelFov(minecraft, gun, partialTick),
+                (float) minecraft.getWindow().getWidth() / minecraft.getWindow().getHeight());
+    }
+
+    private static float modelFov(Minecraft minecraft, SednaGunItem gun, float partialTick) {
+        float fov = HbmClientConfig.gunModelFov() ? minecraft.options.fov().get().floatValue()
+                : "gun_stg77".equals(gun.gunConfig().legacyName())
+                        ? 70.0F - LegacySednaAimProgress.interpolated(partialTick) * 65.0F : 70.0F;
+        LocalPlayer player = minecraft.player;
+        if (player != null && player.getHealth() <= 0.0F) {
+            float death = player.deathTime + partialTick;
+            fov /= (1.0F - 500.0F / (death + 500.0F)) * 2.0F + 1.0F;
+        }
+        if (minecraft.gameRenderer.getMainCamera().getFluidInCamera() == FogType.WATER) {
+            fov *= 60.0F / 70.0F;
+        }
+        return fov;
+    }
+
+    /**
+     * Reproduce the source gun projection's exact screen X/Y without changing the
+     * caller-owned deferred batch's global projection or modern depth convention.
+     * Both perspectives have clip W = -Z. A full inverse(P)*Plegacy is projective:
+     * feeding it through VertexConsumer would lose W when only XYZ is emitted.
+     * This affine correction instead solves the two screen rows directly and
+     * leaves the position Z/W and the lighting normal matrix untouched.
+     */
+    private static void applyModelProjection(PoseStack poseStack, Matrix4fc current, float fov, float aspect) {
+        float focal = (float) (1.0D / Math.tan(Math.toRadians(fov) * 0.5D));
+        PROJECTION_CORRECTION.identity()
+                .m00(focal / aspect / current.m00())
+                .m11(focal / current.m11())
+                .m20(-current.m20() / current.m00())
+                .m21(-current.m21() / current.m11());
+        poseStack.last().pose().mulLocal(PROJECTION_CORRECTION);
     }
 
     /**
@@ -61,11 +104,11 @@ public final class LegacySednaFirstPersonMotion {
      * overrides the two sway parameters.
      */
     public static void applyPowerArmorMelee(Minecraft minecraft, PoseStack poseStack, float partialTick) {
-        applyLegacyWeaponBaseRoot(minecraft, poseStack, partialTick, 2.75F, 2.0F, 0.5F);
+        applyLegacyWeaponBaseRoot(minecraft, poseStack, partialTick, 2.75F, 2.0F, 0.5F, 1.0F);
     }
 
     private static void applyLegacyWeaponBaseRoot(Minecraft minecraft, PoseStack poseStack, float partialTick,
-            float turnMagnitude, float swayMagnitude, float swayPeriod) {
+            float turnMagnitude, float swayMagnitude, float swayPeriod, float screenUnit) {
         LocalPlayer player = minecraft.player;
         if (player == null) {
             return;
@@ -91,13 +134,21 @@ public final class LegacySednaFirstPersonMotion {
         float distanceDelta = player.walkDist - player.walkDistO;
         float distanceInterp = -(player.walkDist + distanceDelta * partialTick);
         float camYaw = Mth.lerp(partialTick, player.oBob, player.bob);
+        applyLegacyViewBob(poseStack, distanceInterp, camYaw,
+                Mth.lerp(partialTick, previousCameraPitch, cameraPitch), swayMagnitude, swayPeriod, screenUnit);
+    }
+
+    private static void applyLegacyViewBob(PoseStack poseStack, float distanceInterp, float camYaw,
+            float camPitch, float swayMagnitude, float swayPeriod, float screenUnit) {
         float phase = distanceInterp * (float) Math.PI * swayPeriod;
-        poseStack.translate(Math.sin(phase) * camYaw * 0.5F * swayMagnitude,
-                -Math.abs(Math.cos(phase) * camYaw) * swayMagnitude, 0.0D);
-        LegacyPoseRotations.rotateZDegrees(poseStack, (float) (Math.sin(phase) * camYaw * 3.0F));
+        // Model setup applies screenUnit after this root. Convert root translations to
+        // the same units so T(unit * bob) * S(unit) = S(unit) * T(bob).
+        poseStack.translate(Mth.sin(phase) * camYaw * 0.5F * swayMagnitude * screenUnit,
+                -Math.abs(Mth.cos(phase) * camYaw) * swayMagnitude * screenUnit, 0.0F);
+        LegacyPoseRotations.rotateZDegrees(poseStack, Mth.sin(phase) * camYaw * 3.0F);
         LegacyPoseRotations.rotateXDegrees(poseStack,
-                (float) (Math.abs(Math.cos(phase - 0.2F) * camYaw) * 5.0F));
-        LegacyPoseRotations.rotateXDegrees(poseStack, Mth.lerp(partialTick, previousCameraPitch, cameraPitch));
+                Math.abs(Mth.cos(phase - 0.2F) * camYaw) * 5.0F);
+        LegacyPoseRotations.rotateXDegrees(poseStack, camPitch);
     }
 
     private static void undoVanillaViewBob(Minecraft minecraft, LocalPlayer player, PoseStack poseStack,
@@ -109,10 +160,11 @@ public final class LegacySednaFirstPersonMotion {
         float distanceInterp = -(player.walkDist + distanceDelta * partialTick);
         float camYaw = Mth.lerp(partialTick, player.oBob, player.bob);
         float phase = distanceInterp * (float) Math.PI;
-        float roll = (float) (Math.sin(phase) * camYaw * 3.0F);
-        float pitch = (float) (Math.abs(Math.cos(phase - 0.2F) * camYaw) * 5.0F);
-        float x = (float) (Math.sin(phase) * camYaw * 0.5F);
-        float y = (float) (-Math.abs(Math.cos(phase) * camYaw));
+        // Match GameRenderer#bobView's float lookup and operation order exactly.
+        float roll = Mth.sin(phase) * camYaw * 3.0F;
+        float pitch = Math.abs(Mth.cos(phase - 0.2F) * camYaw) * 5.0F;
+        float x = Mth.sin(phase) * camYaw * 0.5F;
+        float y = -Math.abs(Mth.cos(phase) * camYaw);
         LegacyPoseRotations.rotateXDegrees(poseStack, -pitch);
         LegacyPoseRotations.rotateZDegrees(poseStack, -roll);
         poseStack.translate(-x, -y, 0.0D);

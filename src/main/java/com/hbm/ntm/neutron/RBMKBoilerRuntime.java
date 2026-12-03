@@ -42,11 +42,13 @@ public final class RBMKBoilerRuntime {
         boilerState.setConsumption(waterUsed);
         boilerState.setOutput(steamProduced);
         boilerState.setFeedFill(boilerState.feedFill() - waterUsed);
-        boilerState.setSteamFill(boilerState.steamFill() + steamProduced);
+        // The state setter clamps to tank capacity. Test overflow before that
+        // clamp, otherwise the legacy full-tank vent branch can never execute.
+        long steamAfterProduction = (long) boilerState.steamFill() + steamProduced;
+        boilerState.setSteamFill((int) Math.min(steamAfterProduction, boilerState.steamMax()));
 
         boolean vented = false;
-        if (boilerState.steamFill() > boilerState.steamMax()) {
-            boilerState.setSteamFill(boilerState.steamMax());
+        if (steamAfterProduction > boilerState.steamMax()) {
             if (boilerState.ventDelay() <= 0) {
                 boilerState.setVentDelay(nextVentDelay == null ? 20 : nextVentDelay.getAsInt());
                 vented = true;

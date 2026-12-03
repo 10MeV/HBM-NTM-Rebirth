@@ -49,6 +49,7 @@ import com.hbm.ntm.client.screen.ArmorTableScreen;
 import com.hbm.ntm.client.screen.WeaponTableScreen;
 import com.hbm.ntm.client.renderer.SednaGunHudRenderer;
 import com.hbm.ntm.client.renderer.SednaGunItemRenderer;
+import com.hbm.ntm.client.renderer.LegacyItemRendererBridge;
 import com.hbm.ntm.client.renderer.PowerArmorWeaponItemRenderer;
 import com.hbm.ntm.client.sound.LegacyMovingEntitySound;
 import com.hbm.ntm.client.sound.LegacyNullSoundRedirects;
@@ -272,7 +273,11 @@ public final class ClientForgeEvents {
             }
             return;
         }
-        if (!(stack.getItem() instanceof SednaGunItem)) {
+        if (!(stack.getItem() instanceof SednaGunItem gun)) {
+            return;
+        }
+        // The old standalone FireExt renderer uses the vanilla item-hand root.
+        if ("gun_fireext".equals(gun.gunConfig().legacyName())) {
             return;
         }
         Minecraft minecraft = Minecraft.getInstance();
@@ -292,7 +297,8 @@ public final class ClientForgeEvents {
         PoseStack poseStack = event.getPoseStack();
         poseStack.pushPose();
         LegacySednaFirstPersonMotion.apply(minecraft, stack, poseStack, event.getPartialTick());
-        SednaGunItemRenderer.INSTANCE.renderByItem(stack, context, poseStack, event.getMultiBufferSource(),
+        LegacyItemRendererBridge.withDisplayContext(SednaGunItemRenderer.INSTANCE).renderByItem(
+                stack, context, poseStack, event.getMultiBufferSource(),
                 event.getPackedLight(), OverlayTexture.NO_OVERLAY);
         poseStack.popPose();
     }
@@ -532,6 +538,7 @@ public final class ClientForgeEvents {
             return;
         }
         hadLevel = true;
+        ClientHbmPlayerProperties.mirrorToPlayer(minecraft.player);
         HbmPlayerProperties.tickClientRuntime(minecraft.player);
         ClientBlockLightOverrides.tick(minecraft.level);
         ClientBlockLightOverrides.tickNo9(minecraft.level, minecraft.player);
@@ -658,6 +665,9 @@ public final class ClientForgeEvents {
         ItemStack chestplate = player.getItemBySlot(EquipmentSlot.CHEST);
         if (chestplate.getItem() instanceof FsbArmorItem armor) {
             armor.tickClientEquippedArmor(chestplate, player);
+        } else if (chestplate.getItem() instanceof com.hbm.ntm.item.EuphemiumArmorItem armor) {
+            // ArmorEuphemium's descent cap ran on both sides, like the powered jetpack prediction.
+            armor.tickEquippedArmor(chestplate, player.level(), player);
         }
     }
 
@@ -804,6 +814,8 @@ public final class ClientForgeEvents {
     }
 
     private static void clearNetworkState() {
+        HbmPlayerProperties.clearClientKeyStates();
+        HbmPlayerProperties.clearClientRuntime();
         ClientTileBinaryData.clearAll();
         ClientPermaSyncData.clearAll();
         ClientPollutionData.clearAll();
@@ -896,6 +908,9 @@ public final class ClientForgeEvents {
             return;
         }
         if (event.getRenderer().getModel() instanceof HumanoidModel<?> humanoid) {
+            // Forge 1.20.1 AddLayers only exposes the skin names, not the renderer map.
+            // Install once before vanilla iterates layers, including armor stands and custom humanoids.
+            com.hbm.ntm.client.renderer.LegacyArmorLayer.ensureInstalled(event.getRenderer());
             LEGACY_PART_VISIBILITY.put(event.getEntity().getId(),
                     LegacyObjArmorRenderer.hideLegacyPlayerParts(event.getEntity(), humanoid));
         }
@@ -905,25 +920,22 @@ public final class ClientForgeEvents {
     public static void onRenderLivingPost(RenderLivingEvent.Post<?, ?> event) {
         LegacyObjArmorRenderer.PartVisibilityState visibility = LEGACY_PART_VISIBILITY.remove(event.getEntity().getId());
         try {
-            if (event.getRenderer().getModel() instanceof HumanoidModel<?> humanoid) {
-                LegacyObjArmorRenderer.renderEquippedArmor(event.getEntity(), humanoid, event.getPoseStack(),
-                        event.getMultiBufferSource(), event.getPackedLight());
-                LegacyArmorCapeRenderer.renderEquippedCape(event.getEntity(), event.getPoseStack(),
-                        event.getMultiBufferSource(), event.getPackedLight());
-                LegacyHeadArmorRenderer.renderEquippedHeadArmor(event.getEntity(), humanoid, event.getPoseStack(),
-                        event.getMultiBufferSource(), event.getPackedLight());
-                if (event.getEntity() instanceof Player player) {
-                    LegacyJetpackRenderer.renderEquippedJetpack(player, humanoid, event.getPoseStack(),
-                            event.getMultiBufferSource(), event.getPackedLight());
-                    renderBackTesla(player, humanoid, event.getPoseStack(), event.getMultiBufferSource(), event.getPackedLight());
-                    renderWings(player, humanoid, event.getPoseStack(), event.getMultiBufferSource(), event.getPackedLight());
-                    LegacySpecialAccessoryRenderer.render(player, humanoid, event.getPoseStack(),
-                            event.getMultiBufferSource(), event.getPackedLight(), event.getPartialTick());
-                }
-            }
             HbmVatsRenderer.render(event.getEntity(), event.getPoseStack(), event.getMultiBufferSource());
         } finally {
             LegacyObjArmorRenderer.restoreLegacyPlayerParts(visibility);
+        }
+    }
+
+    public static void renderLegacyArmorLayer(LivingEntity entity, HumanoidModel<?> humanoid, PoseStack poseStack,
+            MultiBufferSource buffer, int packedLight, float partialTick) {
+        LegacyObjArmorRenderer.renderEquippedArmor(entity, humanoid, poseStack, buffer, packedLight);
+        LegacyArmorCapeRenderer.renderEquippedCape(entity, poseStack, buffer, packedLight);
+        LegacyHeadArmorRenderer.renderEquippedHeadArmor(entity, humanoid, poseStack, buffer, packedLight);
+        if (entity instanceof Player player) {
+            LegacyJetpackRenderer.renderEquippedJetpack(player, humanoid, poseStack, buffer, packedLight);
+            renderBackTesla(player, humanoid, poseStack, buffer, packedLight);
+            renderWings(player, humanoid, poseStack, buffer, packedLight);
+            LegacySpecialAccessoryRenderer.render(player, humanoid, poseStack, buffer, packedLight, partialTick);
         }
     }
 

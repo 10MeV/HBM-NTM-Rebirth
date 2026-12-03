@@ -135,7 +135,7 @@ public class BasicMachineBlockEntity extends BlockEntity implements MenuProvider
             blockEntity.speed = Math.max(0, blockEntity.speed - 1);
         }
 
-        if (canProcess && blockEntity.burnTime < FUEL_PER_OPERATION) {
+        if (blockEntity.burnTime < FUEL_PER_OPERATION) {
             blockEntity.consumeFuel();
         }
 

@@ -367,6 +367,21 @@ public final class ParticleUtil {
 
     public static void spawnPlasmaBlast(Level level, double x, double y, double z, float red, float green, float blue,
             float pitch, float yaw, float scale, double range) {
+        spawnPlasmaBlast(level, x, y, z, red, green, blue, pitch, yaw, scale, range, false);
+    }
+
+    public static void spawnMovingPlasmaBlast(Level level, double x, double y, double z, float red, float green, float blue,
+            float pitch, float yaw, float scale) {
+        spawnMovingPlasmaBlast(level, x, y, z, red, green, blue, pitch, yaw, scale, 150.0D);
+    }
+
+    public static void spawnMovingPlasmaBlast(Level level, double x, double y, double z, float red, float green, float blue,
+            float pitch, float yaw, float scale, double range) {
+        spawnPlasmaBlast(level, x, y, z, red, green, blue, pitch, yaw, scale, range, true);
+    }
+
+    private static void spawnPlasmaBlast(Level level, double x, double y, double z, float red, float green, float blue,
+            float pitch, float yaw, float scale, double range, boolean continuousShockwave) {
         CompoundTag data = new CompoundTag();
         data.putString("type", TYPE_PLASMA_BLAST);
         data.putFloat("r", red);
@@ -375,6 +390,9 @@ public final class ParticleUtil {
         data.putFloat("pitch", pitch);
         data.putFloat("yaw", yaw);
         data.putFloat("scale", scale);
+        if (continuousShockwave) {
+            data.putBoolean("continuousShockwave", true);
+        }
         spawnAux(level, x, y, z, data, range);
     }
 
@@ -401,14 +419,20 @@ public final class ParticleUtil {
     }
 
     public static void spawnEmitterPlasmaBlast(Level level, Vec3 position, int color, Direction direction, float girth) {
-        spawnPlasmaBlast(level, position, color, direction, girth * 5.0F);
+        if (position == null) {
+            return;
+        }
+        Direction dir = horizontalOrNorth(direction);
+        spawnMovingPlasmaBlast(level, position.x, position.y, position.z,
+                legacyColorComponent(color, 16), legacyColorComponent(color, 8), legacyColorComponent(color, 0),
+                legacyPlasmaPitch(dir), legacyPlasmaYaw(dir), girth * 5.0F);
     }
 
     public static void spawnArtilleryClusterSplitPlasmaBlast(Level level, Vec3 position) {
         if (position == null) {
             return;
         }
-        spawnPlasmaBlast(level, position.x, position.y, position.z,
+        spawnMovingPlasmaBlast(level, position.x, position.y, position.z,
                 1.0F, 1.0F, 1.0F, 0.0F, 0.0F, 50.0F, 500.0D);
     }
 
@@ -432,10 +456,19 @@ public final class ParticleUtil {
     }
 
     public static void spawnTinyTot(Level level, double x, double y, double z) {
-        spawnNuclearBurstVisual(level, x, y, z, TYPE_TINY_TOT, false);
+        spawnMiniNukeVisual(level, x, y, z, TYPE_TINY_TOT, false);
+    }
+
+    public static void spawnMiniNukeVisual(Level level, double x, double y, double z, String particle, boolean balefire) {
+        spawnNuclearBurstVisual(level, x, y, z, particle, balefire, true);
     }
 
     public static void spawnNuclearBurstVisual(Level level, double x, double y, double z, String particle, boolean balefire) {
+        spawnNuclearBurstVisual(level, x, y, z, particle, balefire, false);
+    }
+
+    public static void spawnNuclearBurstVisual(Level level, double x, double y, double z, String particle, boolean balefire,
+            boolean continuousShockwave) {
         if (particle == null || particle.isEmpty()) {
             return;
         }
@@ -443,6 +476,9 @@ public final class ParticleUtil {
         data.putString("type", particle);
         if (TYPE_MUKE.equals(particle) && balefire) {
             data.putBoolean("balefire", true);
+        }
+        if (continuousShockwave) {
+            data.putBoolean("continuousShockwave", true);
         }
         spawnAux(level, x, y, z, data, 250.0D);
     }
@@ -1030,6 +1066,13 @@ public final class ParticleUtil {
         spawnVanillaExt(level, x, y, z, VANILLA_TOWN_AURA, motionX, motionY, motionZ);
     }
 
+    public static void spawnDeconAura(Level level, double x, double y, double z,
+            double motionX, double motionY, double motionZ) {
+        CompoundTag data = vanillaExtTag(VANILLA_TOWN_AURA, motionX, motionY, motionZ);
+        data.putBoolean("deconColor", true);
+        spawnAux(level, x, y, z, data, 150.0D);
+    }
+
     public static void spawnVanillaExt(Level level, double x, double y, double z, String mode,
             double motionX, double motionY, double motionZ, int overrideAge, boolean noClip) {
         CompoundTag data = vanillaExtTag(mode, motionX, motionY, motionZ);
@@ -1119,15 +1162,27 @@ public final class ParticleUtil {
     }
 
     public static void spawnLegacyExplosionSmall(Level level, double x, double y, double z) {
-        spawnExplosionLarge(level, x, y, z, 10, 2.0F, 0.5F, 25.0F, 5, 8, 20, 0.75F, 1.0F, -2.0F, 150.0F);
+        spawnLegacyExplosionSmall(level, x, y, z, 0.0F);
+    }
+
+    public static void spawnLegacyExplosionSmall(Level level, double x, double y, double z, float damageRadius) {
+        spawnExplosionLarge(level, x, y, z, 10, 2.0F, 0.5F, 25.0F, 5, 8, 20, 0.75F, 1.0F, -2.0F, 150.0F, damageRadius);
     }
 
     public static void spawnLegacyExplosionStandard(Level level, double x, double y, double z) {
-        spawnExplosionLarge(level, x, y, z, 15, 5.0F, 1.0F, 45.0F, 10, 16, 50, 1.0F, 3.0F, -2.0F, 200.0F);
+        spawnLegacyExplosionStandard(level, x, y, z, 0.0F);
+    }
+
+    public static void spawnLegacyExplosionStandard(Level level, double x, double y, double z, float damageRadius) {
+        spawnExplosionLarge(level, x, y, z, 15, 5.0F, 1.0F, 45.0F, 10, 16, 50, 1.0F, 3.0F, -2.0F, 200.0F, damageRadius);
     }
 
     public static void spawnLegacyExplosionLarge(Level level, double x, double y, double z) {
-        spawnExplosionLarge(level, x, y, z, 30, 6.5F, 2.0F, 65.0F, 25, 16, 50, 1.25F, 3.0F, -2.0F, 350.0F);
+        spawnLegacyExplosionLarge(level, x, y, z, 0.0F);
+    }
+
+    public static void spawnLegacyExplosionLarge(Level level, double x, double y, double z, float damageRadius) {
+        spawnExplosionLarge(level, x, y, z, 30, 6.5F, 2.0F, 65.0F, 25, 16, 50, 1.25F, 3.0F, -2.0F, 350.0F, damageRadius);
     }
 
     public static void spawnLegacyShrapnelTrailFlame(Level level, double x, double y, double z) {
@@ -1167,18 +1222,27 @@ public final class ParticleUtil {
         if (level == null) {
             return;
         }
-        level.sendParticles(ParticleTypes.PORTAL, x, y, z, 1, motionX, motionY, motionZ, 0.0D);
+        level.sendParticles(ParticleTypes.PORTAL, x, y, z, 0, motionX, motionY, motionZ, 1.0D);
     }
 
     public static void spawnExplosionLarge(Level level, double x, double y, double z, int cloudCount, float cloudScale, float cloudSpeedMult,
             float waveScale, int debrisCount, int debrisSize, int debrisRetry, float debrisVelocity,
             float debrisHorizontalDeviation, float debrisVerticalOffset, float soundRange) {
+        spawnExplosionLarge(level, x, y, z, cloudCount, cloudScale, cloudSpeedMult, waveScale, debrisCount,
+                debrisSize, debrisRetry, debrisVelocity, debrisHorizontalDeviation, debrisVerticalOffset, soundRange, 0.0F);
+    }
+
+    /** A radial damage cutoff is required for a conventional shockwave; zero keeps only the other effects. */
+    public static void spawnExplosionLarge(Level level, double x, double y, double z, int cloudCount, float cloudScale, float cloudSpeedMult,
+            float waveScale, int debrisCount, int debrisSize, int debrisRetry, float debrisVelocity,
+            float debrisHorizontalDeviation, float debrisVerticalOffset, float soundRange, float damageRadius) {
         CompoundTag data = new CompoundTag();
         data.putString("type", TYPE_EXPLOSION_LARGE);
         data.putInt("cloudCount", cloudCount);
         data.putFloat("cloudScale", cloudScale);
         data.putFloat("cloudSpeedMult", cloudSpeedMult);
         data.putFloat("waveScale", waveScale);
+        data.putFloat("damageRadius", Float.isFinite(damageRadius) ? Math.max(0.0F, damageRadius) : 0.0F);
         data.putInt("debrisCount", debrisCount);
         data.putInt("debrisSize", Math.max(0, debrisSize));
         data.putInt("debrisRetry", Math.max(0, debrisRetry));

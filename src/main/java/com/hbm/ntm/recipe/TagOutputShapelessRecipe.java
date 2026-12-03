@@ -81,7 +81,7 @@ public final class TagOutputShapelessRecipe extends CustomRecipe {
     }
 
     private ItemStack resolveOutput() {
-        ItemStack[] entries = Ingredient.of(outputTag).getItems();
+        ItemStack[] entries = com.hbm.ntm.util.HbmRegistryUtil.itemTagStacks(outputTag).toArray(ItemStack[]::new);
         if (entries.length == 0) {
             return ItemStack.EMPTY;
         }

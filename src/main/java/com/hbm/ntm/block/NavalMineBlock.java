@@ -74,7 +74,7 @@ public class NavalMineBlock extends BaseEntityBlock implements IBomb, Toolable {
 
     @Override
     public RenderShape getRenderShape(BlockState state) {
-        return RenderShape.MODEL;
+        return RenderShape.ENTITYBLOCK_ANIMATED;
     }
 
     @Override

@@ -44,8 +44,8 @@ public class BigAssTankBlockEntity extends LegacyBigTankBlockEntity {
 
     @Override
     protected boolean isValidForInternalItemSlot(int slot, ItemStack stack) {
-        // TileEntityBarrel#isItemValidForSlot: only the two fluid-container
-        // input slots accept insertion; identifier/output slots are locked.
+        // TileEntityBarrel#isItemValidForSlot governs automation. The legacy
+        // container's ordinary Slots bypass it through plainMachineSlot.
         return getTankContainerAutomationItemHandler().isItemValid(slot, stack);
     }
 

@@ -7,12 +7,12 @@ public interface HbmStandardFluidReceiver extends HbmFluidReceiver {
 
     @Override
     default long getDemand(FluidType type, int pressure) {
-        return inspectReceivingTanks(type, pressure).demandMb();
+        return HbmFluidTankSet.demand(getReceivingTanks(), type, pressure);
     }
 
     @Override
     default long transferFluid(FluidType type, int pressure, long amount) {
-        return transferFluidReport(type, pressure, amount).remainderMb();
+        return HbmFluidTankSet.receive(getReceivingTanks(), type, pressure, amount);
     }
 
     @Override

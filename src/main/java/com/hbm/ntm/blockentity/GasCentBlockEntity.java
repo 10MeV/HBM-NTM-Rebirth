@@ -417,7 +417,7 @@ public class GasCentBlockEntity extends HbmEnergyAndFluidBlockEntity
 
     private static boolean isSpeedUpgrade(ItemStack stack) {
         return stack.getItem() instanceof ItemMachineUpgrade upgrade
-                && upgrade.getUpgradeType() == UpgradeType.SPEED;
+                && upgrade.getUpgradeType() == UpgradeType.GAS_CENTRIFUGE;
     }
 
     private Direction facing() {

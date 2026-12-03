@@ -94,6 +94,10 @@ public abstract class Satellite {
         return true;
     }
 
+    /** XSatelliteRegistry sends later deliveries to the existing frequency owner. */
+    public void onPartDelivered(ServerLevel level, ItemStack part) {
+    }
+
     public static boolean orbit(Level level, int legacyId, int frequency, double x, double y, double z) {
         return level instanceof ServerLevel serverLevel && orbit(serverLevel, legacyId, frequency, x, y, z);
     }

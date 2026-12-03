@@ -23,6 +23,10 @@ public final class SatelliteResonator extends Satellite {
     public boolean tryCoordAction(ServerLevel level, ServerPlayer player, int x, int y, int z) {
         playTeleportSound(level, player);
         player.stopRiding();
+        level.getChunk(x >> 4, z >> 4);
+        if (y < 0) {
+            y = com.hbm.ntm.world.WorldUtil.legacyGetHeightValue(level, x, z);
+        }
         player.teleportTo(level, x + 0.5D, y, z + 0.5D, player.getYRot(), player.getXRot());
         playTeleportSound(level, player);
         return true;

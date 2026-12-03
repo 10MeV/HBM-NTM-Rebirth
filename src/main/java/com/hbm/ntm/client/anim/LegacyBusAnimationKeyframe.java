@@ -76,6 +76,21 @@ public class LegacyBusAnimationKeyframe {
         this.easingType = easing;
     }
 
+    public LegacyBusAnimationKeyframe copy() {
+        LegacyBusAnimationKeyframe copy = new LegacyBusAnimationKeyframe(value, originalDuration, interpolationType, easingType);
+        copy.duration = duration;
+        copy.leftX = leftX;
+        copy.leftY = leftY;
+        copy.leftType = leftType;
+        copy.rightX = rightX;
+        copy.rightY = rightY;
+        copy.rightType = rightType;
+        copy.amplitude = amplitude;
+        copy.period = period;
+        copy.back = back;
+        return copy;
+    }
+
     public double interpolate(double startTime, double currentTime, LegacyBusAnimationKeyframe previous) {
         if (previous == null) {
             previous = new LegacyBusAnimationKeyframe();

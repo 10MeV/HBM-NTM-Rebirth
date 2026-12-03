@@ -39,7 +39,9 @@ public class FoundryCastingBlockEntity extends FoundryBaseBlockEntity implements
     private final ItemStackHandler items = new ItemStackHandler(2) {
         @Override
         protected void onContentsChanged(int slot) {
-            setChangedAndUpdate();
+            if (!loadingInventory) {
+                setChangedAndUpdate();
+            }
         }
 
         @Override
@@ -85,6 +87,7 @@ public class FoundryCastingBlockEntity extends FoundryBaseBlockEntity implements
     };
     private final LazyOptional<IItemHandler> externalItemHandler = LazyOptional.of(() -> externalItems);
     private int cooloff = 100;
+    private boolean loadingInventory;
 
     public FoundryCastingBlockEntity(BlockEntityType<?> entityType, BlockPos pos, BlockState state, int moldSize) {
         super(entityType, pos, state);
@@ -267,8 +270,15 @@ public class FoundryCastingBlockEntity extends FoundryBaseBlockEntity implements
 
     @Override
     public void load(CompoundTag tag) {
+        // Capacity depends on the mold. Restore it before the base validates
+        // molten contents, including the first client/chunk snapshot.
+        loadingInventory = true;
+        try {
+            HbmInventoryMenuHelper.loadLegacyOrForgeItemsCompound(tag, TAG_ITEMS, items);
+        } finally {
+            loadingInventory = false;
+        }
         super.load(tag);
-        HbmInventoryMenuHelper.loadLegacyOrForgeItemsCompound(tag, TAG_ITEMS, items);
     }
 
     @Override

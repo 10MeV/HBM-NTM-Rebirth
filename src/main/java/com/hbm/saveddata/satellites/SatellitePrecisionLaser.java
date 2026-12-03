@@ -90,6 +90,7 @@ public final class SatellitePrecisionLaser extends SatelliteBase {
     }
 
     public void deathBlast(ServerLevel level, int x, int z) {
+        level.getChunk(x >> 4, z >> 4);
         deathBlast(level, x + 0.5D, WorldUtil.legacyGetHeightValue(level, x, z), z + 0.5D);
     }
 

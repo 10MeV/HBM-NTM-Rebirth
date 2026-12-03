@@ -6,7 +6,8 @@ import com.hbm.ntm.block.FluidDuctExhaustBlock;
 import com.hbm.ntm.block.HbmFluidNodeBlock;
 import com.hbm.ntm.block.LegacyMachineRenderShapes;
 import com.hbm.ntm.blockentity.FluidPipeBlockEntity;
-import com.hbm.ntm.client.obj.LegacyAtlasCuboidRenderer;
+import com.hbm.ntm.client.model.LegacyBoxDuctFaceBaker;
+import com.hbm.ntm.client.model.LegacyBoxDuctFaceBaker.Plan;
 import com.hbm.ntm.client.obj.LegacyTexturedQuadRenderer;
 import com.hbm.ntm.client.obj.LegacyTexturedRenderMode;
 import com.hbm.ntm.fluid.HbmFluidDuctVariants;
@@ -86,121 +87,122 @@ public class FluidDuctBoxRenderer<T extends BlockEntity> implements BlockEntityR
                     | (down ? 4 : 0)
                     | (south ? 2 : 0)
                     | (north ? 1 : 0);
+            Plan rotation = LegacyBoxDuctFaceBaker.rotations(clampedMetadata, mask, false);
             int count = (north ? 1 : 0) + (east ? 1 : 0) + (south ? 1 : 0) + (west ? 1 : 0)
                     + (up ? 1 : 0) + (down ? 1 : 0);
             LegacyTexturedQuadRenderer.SpriteQuadBatch batch = LegacyTexturedQuadRenderer.spriteQuadBatch(
                     poseStack, buffer, LegacyTexturedRenderMode.CUTOUT_CULL, 255);
 
             if (mask == 0) {
-                renderBox(textures.junction(), batch, modelLight, packedOverlay, color,
+                renderBox(textures.junction(), batch, rotation, modelLight, packedOverlay, color,
                         bounds.junctionLower(), bounds.junctionLower(),
                         bounds.junctionLower(), bounds.junctionUpper(), bounds.junctionUpper(), bounds.junctionUpper());
             } else if ((mask & 0b001111) == 0) {
-                renderStraightX(textures, batch, modelLight, packedOverlay, color,
+                renderStraightX(textures, batch, rotation, modelLight, packedOverlay, color,
                         0.0D, bounds.lower(), bounds.lower(),
                         1.0D, bounds.upper(), bounds.upper());
             } else if ((mask & 0b111100) == 0) {
-                renderStraightZ(textures, batch, modelLight, packedOverlay, color,
+                renderStraightZ(textures, batch, rotation, modelLight, packedOverlay, color,
                         bounds.lower(), bounds.lower(), 0.0D,
                         bounds.upper(), bounds.upper(), 1.0D);
             } else if ((mask & 0b110011) == 0) {
-                renderStraightY(textures, batch, modelLight, packedOverlay, color,
+                renderStraightY(textures, batch, rotation, modelLight, packedOverlay, color,
                         bounds.lower(), 0.0D, bounds.lower(),
                         bounds.upper(), 1.0D, bounds.upper());
             } else {
                 boolean simpleCurve = count == 2;
                 double coreMin = simpleCurve ? bounds.lower() : bounds.junctionLower();
                 double coreMax = simpleCurve ? bounds.upper() : bounds.junctionUpper();
-                renderConnectedBox(textures, batch, modelLight, packedOverlay, color,
+                renderConnectedBox(textures, batch, rotation, modelLight, packedOverlay, color,
                         simpleCurve, north, east, south, west, up, down,
                         coreMin, coreMin, coreMin, coreMax, coreMax, coreMax);
-                renderArms(textures, batch, modelLight, packedOverlay, color,
+                renderArms(textures, batch, rotation, modelLight, packedOverlay, color,
                         bounds, simpleCurve, north, east, south, west, up, down);
             }
         }
     }
 
-    private static void renderArms(TextureSet textures, LegacyTexturedQuadRenderer.SpriteQuadBatch batch,
+    private static void renderArms(TextureSet textures, LegacyTexturedQuadRenderer.SpriteQuadBatch batch, Plan rotation,
             int packedLight, int packedOverlay, int color, FluidDuctBoxBlock.DuctBounds bounds, boolean curve,
             boolean north, boolean east, boolean south, boolean west, boolean up, boolean down) {
         double armLower = curve ? bounds.lower() : bounds.junctionLower();
         double armUpper = curve ? bounds.upper() : bounds.junctionUpper();
         if (north) {
-            renderConnectedBox(textures, batch, packedLight, packedOverlay, color,
+            renderConnectedBox(textures, batch, rotation, packedLight, packedOverlay, color,
                     curve, north, east, south, west, up, down,
                     bounds.lower(), bounds.lower(), 0.0D, bounds.upper(), bounds.upper(), armLower);
         }
         if (east) {
-            renderConnectedBox(textures, batch, packedLight, packedOverlay, color,
+            renderConnectedBox(textures, batch, rotation, packedLight, packedOverlay, color,
                     curve, north, east, south, west, up, down,
                     armUpper, bounds.lower(), bounds.lower(), 1.0D, bounds.upper(), bounds.upper());
         }
         if (south) {
-            renderConnectedBox(textures, batch, packedLight, packedOverlay, color,
+            renderConnectedBox(textures, batch, rotation, packedLight, packedOverlay, color,
                     curve, north, east, south, west, up, down,
                     bounds.lower(), bounds.lower(), armUpper, bounds.upper(), bounds.upper(), 1.0D);
         }
         if (west) {
-            renderConnectedBox(textures, batch, packedLight, packedOverlay, color,
+            renderConnectedBox(textures, batch, rotation, packedLight, packedOverlay, color,
                     curve, north, east, south, west, up, down,
                     0.0D, bounds.lower(), bounds.lower(), armLower, bounds.upper(), bounds.upper());
         }
         if (up) {
-            renderConnectedBox(textures, batch, packedLight, packedOverlay, color,
+            renderConnectedBox(textures, batch, rotation, packedLight, packedOverlay, color,
                     curve, north, east, south, west, up, down,
                     bounds.lower(), armUpper, bounds.lower(), bounds.upper(), 1.0D, bounds.upper());
         }
         if (down) {
-            renderConnectedBox(textures, batch, packedLight, packedOverlay, color,
+            renderConnectedBox(textures, batch, rotation, packedLight, packedOverlay, color,
                     curve, north, east, south, west, up, down,
                     bounds.lower(), 0.0D, bounds.lower(), bounds.upper(), armLower, bounds.upper());
         }
     }
 
-    private static void renderStraightX(TextureSet textures, LegacyTexturedQuadRenderer.SpriteQuadBatch batch,
+    private static void renderStraightX(TextureSet textures, LegacyTexturedQuadRenderer.SpriteQuadBatch batch, Plan rotation,
             int packedLight, int packedOverlay, int color, double minX, double minY, double minZ, double maxX,
             double maxY, double maxZ) {
-        LegacyAtlasCuboidRenderer.croppedCuboid(textures.straight(), textures.straight(), textures.straight(),
+        LegacyBoxDuctFaceBaker.renderCuboid(textures.straight(), textures.straight(), textures.straight(),
                 textures.straight(), textures.end(), textures.end(), batch, packedLight, packedOverlay,
-                color, 255, minX, minY, minZ, maxX, maxY, maxZ);
+                color, 255, rotation, minX, minY, minZ, maxX, maxY, maxZ);
     }
 
-    private static void renderStraightY(TextureSet textures, LegacyTexturedQuadRenderer.SpriteQuadBatch batch,
+    private static void renderStraightY(TextureSet textures, LegacyTexturedQuadRenderer.SpriteQuadBatch batch, Plan rotation,
             int packedLight, int packedOverlay, int color, double minX, double minY, double minZ, double maxX,
             double maxY, double maxZ) {
-        LegacyAtlasCuboidRenderer.croppedCuboid(textures.end(), textures.end(), textures.straight(),
+        LegacyBoxDuctFaceBaker.renderCuboid(textures.end(), textures.end(), textures.straight(),
                 textures.straight(), textures.straight(), textures.straight(), batch, packedLight,
-                packedOverlay, color, 255, minX, minY, minZ, maxX, maxY, maxZ);
+                packedOverlay, color, 255, rotation, minX, minY, minZ, maxX, maxY, maxZ);
     }
 
-    private static void renderStraightZ(TextureSet textures, LegacyTexturedQuadRenderer.SpriteQuadBatch batch,
+    private static void renderStraightZ(TextureSet textures, LegacyTexturedQuadRenderer.SpriteQuadBatch batch, Plan rotation,
             int packedLight, int packedOverlay, int color, double minX, double minY, double minZ, double maxX,
             double maxY, double maxZ) {
-        LegacyAtlasCuboidRenderer.croppedCuboid(textures.straight(), textures.straight(), textures.end(),
+        LegacyBoxDuctFaceBaker.renderCuboid(textures.straight(), textures.straight(), textures.end(),
                 textures.end(), textures.straight(), textures.straight(), batch, packedLight,
-                packedOverlay, color, 255, minX, minY, minZ, maxX, maxY, maxZ);
+                packedOverlay, color, 255, rotation, minX, minY, minZ, maxX, maxY, maxZ);
     }
 
-    private static void renderConnectedBox(TextureSet textures, LegacyTexturedQuadRenderer.SpriteQuadBatch batch,
+    private static void renderConnectedBox(TextureSet textures, LegacyTexturedQuadRenderer.SpriteQuadBatch batch, Plan rotation,
             int packedLight, int packedOverlay, int color, boolean curve, boolean north, boolean east, boolean south,
             boolean west, boolean up, boolean down, double minX, double minY, double minZ, double maxX, double maxY,
             double maxZ) {
-        LegacyAtlasCuboidRenderer.croppedCuboid(
+        LegacyBoxDuctFaceBaker.renderCuboid(
                 faceTexture(textures, Direction.UP, curve, north, east, south, west, up, down),
                 faceTexture(textures, Direction.DOWN, curve, north, east, south, west, up, down),
                 faceTexture(textures, Direction.NORTH, curve, north, east, south, west, up, down),
                 faceTexture(textures, Direction.SOUTH, curve, north, east, south, west, up, down),
                 faceTexture(textures, Direction.EAST, curve, north, east, south, west, up, down),
                 faceTexture(textures, Direction.WEST, curve, north, east, south, west, up, down),
-                batch, packedLight, packedOverlay, color, 255,
+                batch, packedLight, packedOverlay, color, 255, rotation,
                 minX, minY, minZ, maxX, maxY, maxZ);
     }
 
-    private static void renderBox(TextureAtlasSprite sprite, LegacyTexturedQuadRenderer.SpriteQuadBatch batch,
+    private static void renderBox(TextureAtlasSprite sprite, LegacyTexturedQuadRenderer.SpriteQuadBatch batch, Plan rotation,
             int packedLight, int packedOverlay, int color, double minX, double minY, double minZ, double maxX,
             double maxY, double maxZ) {
-        LegacyAtlasCuboidRenderer.croppedCuboid(sprite, batch, packedLight, packedOverlay,
-                color, 255, minX, minY, minZ, maxX, maxY, maxZ);
+        LegacyBoxDuctFaceBaker.renderCuboid(sprite, batch, packedLight, packedOverlay,
+                color, 255, rotation, minX, minY, minZ, maxX, maxY, maxZ);
     }
 
     private static TextureAtlasSprite faceTexture(TextureSet textures, Direction face, boolean curve, boolean north,

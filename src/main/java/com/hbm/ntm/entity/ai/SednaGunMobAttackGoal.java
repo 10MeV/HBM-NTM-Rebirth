@@ -1,6 +1,7 @@
 package com.hbm.ntm.entity.ai;
 
 import com.hbm.ntm.item.SednaGunItem;
+import com.hbm.ntm.network.HbmKeybind;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
@@ -25,6 +26,7 @@ public final class SednaGunMobAttackGoal extends Goal {
     public int burstTime = 10;
     public int minWait = 10;
     public int maxWait = 40;
+    public float inaccuracy = 30.0F;
     public boolean randomBurst = true;
 
     public SednaGunMobAttackGoal(Mob host) {
@@ -52,11 +54,21 @@ public final class SednaGunMobAttackGoal extends Goal {
     }
 
     @Override
+    public boolean requiresUpdateEveryTick() {
+        return true;
+    }
+
+    @Override
     public void stop() {
         host.getNavigation().stop();
         attackTimer = 0;
         state = FireState.IDLE;
         stateTimer = 0;
+        ItemStack stack = host.getMainHandItem();
+        SednaGunItem gun = gun(stack);
+        if (gun != null) {
+            gun.npcHandleInput(host, host.getTarget(), stack, null);
+        }
     }
 
     @Override
@@ -68,7 +80,11 @@ public final class SednaGunMobAttackGoal extends Goal {
             return;
         }
 
-        double distanceSquared = host.distanceToSqr(target);
+        // Source gun.onUpdate runs before this tick's input changes. In
+        // particular, an automatic refire uses the previous held state/pose.
+        gun.tickNpcGunRuntime(host, target, stack);
+
+        double distanceSquared = host.distanceToSqr(target.getX(), target.getY(), target.getZ());
         boolean canSeeTarget = host.getSensing().hasLineOfSight(target);
         attackTimer = canSeeTarget ? attackTimer + 1 : 0;
 
@@ -79,31 +95,50 @@ public final class SednaGunMobAttackGoal extends Goal {
         }
         host.getLookControl().setLookAt(target, 30.0F, 30.0F);
 
-        gun.tickNpcGunRuntime(host, target, stack, state == FireState.FIRING);
         if (--stateTimer < 0) {
             stateTimer = 0;
             if (state == FireState.WAIT) {
-                state = FireState.IDLE;
+                updateState(FireState.IDLE, 0, gun, target, stack);
             } else if (state != FireState.IDLE) {
-                state = FireState.WAIT;
-                stateTimer = waitDuration();
+                updateState(FireState.WAIT, waitDuration(), gun, target, stack);
             }
+        } else if (state == FireState.FIRING) {
+            pressPrimary(gun, target, stack);
         }
 
         if (!canSeeTarget || distanceSquared >= maxRange * maxRange || state != FireState.IDLE) {
             return;
         }
         if (!gun.npcHasLoadedRound(stack)) {
-            if (gun.npcBeginReload(stack)) {
-                state = FireState.RELOADING;
-                stateTimer = 20;
-            }
+            updateState(FireState.RELOADING, 20, gun, target, stack);
             return;
         }
-        if (gun.npcPressPrimary(host, target, stack)) {
-            state = FireState.FIRING;
-            stateTimer = randomBurst ? host.getRandom().nextInt(Math.max(1, burstTime)) : burstTime;
+        if (gun.npcIsIdle(stack)) {
+            int time = randomBurst ? host.getRandom().nextInt(Math.max(1, burstTime)) : burstTime;
+            updateState(FireState.FIRING, time, gun, target, stack);
         }
+    }
+
+    private void updateState(FireState next, int ticks, SednaGunItem gun, LivingEntity target, ItemStack stack) {
+        state = next;
+        stateTimer = ticks;
+        // EntityAIFireGun#updateState falls through from FIRING
+        // to RELOADING and then clearKeybinds. Preserve those input edges.
+        if (next == FireState.FIRING) {
+            pressPrimary(gun, target, stack);
+        }
+        if (next == FireState.FIRING || next == FireState.RELOADING) {
+            gun.npcHandleInput(host, target, stack, HbmKeybind.RELOAD);
+        }
+        gun.npcHandleInput(host, target, stack, null);
+    }
+
+    private void pressPrimary(SednaGunItem gun, LivingEntity target, ItemStack stack) {
+        float spread = inaccuracy * (gun.npcHipfireSpread(stack) * 20.0F);
+        host.setYHeadRot(host.getYHeadRot() + (host.getRandom().nextFloat() - 0.5F) * spread);
+        host.setXRot(host.getXRot() + (host.getRandom().nextFloat() - 0.5F) * spread);
+        host.setYRot(host.getYHeadRot());
+        gun.npcHandleInput(host, target, stack, HbmKeybind.GUN_PRIMARY);
     }
 
     private int waitDuration() {

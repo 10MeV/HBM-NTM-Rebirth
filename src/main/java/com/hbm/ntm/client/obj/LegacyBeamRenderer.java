@@ -305,41 +305,22 @@ public final class LegacyBeamRenderer {
 
     private static double[] primitiveAxes(double axisYx, double axisYy, double axisYz) {
         double[] axes = PRIMITIVE_AXES.get();
-        double fallbackX = Math.abs(axisYy) < 0.9D ? 0.0D : 1.0D;
-        double fallbackY = Math.abs(axisYy) < 0.9D ? 1.0D : 0.0D;
-        double fallbackZ = 0.0D;
-        double axisXx = fallbackY * axisYz - fallbackZ * axisYy;
-        double axisXy = fallbackZ * axisYx - fallbackX * axisYz;
-        double axisXz = fallbackX * axisYy - fallbackY * axisYx;
-        double axisXLength = Math.sqrt(axisXx * axisXx + axisXy * axisXy + axisXz * axisXz);
-        if (axisXLength <= 1.0E-10D) {
-            axisXx = 1.0D;
-            axisXy = 0.0D;
-            axisXz = 0.0D;
-        } else {
-            axisXx /= axisXLength;
-            axisXy /= axisXLength;
-            axisXz /= axisXLength;
-        }
-        double axisZx = axisYy * axisXz - axisYz * axisXy;
-        double axisZy = axisYz * axisXx - axisYx * axisXz;
-        double axisZz = axisYx * axisXy - axisYy * axisXx;
-        double axisZLength = Math.sqrt(axisZx * axisZx + axisZy * axisZy + axisZz * axisZz);
-        if (axisZLength <= 1.0E-10D) {
-            axisZx = 0.0D;
-            axisZy = 0.0D;
-            axisZz = 1.0D;
-        } else {
-            axisZx /= axisZLength;
-            axisZy /= axisZLength;
-            axisZz /= axisZLength;
-        }
-        axes[0] = axisXx;
-        axes[1] = axisXy;
-        axes[2] = axisXz;
-        axes[3] = axisZx;
-        axes[4] = axisZy;
-        axes[5] = axisZz;
+        // BeamPronter: RY(180 + yaw) RX(pitch - 90), with +Y as the skeleton.
+        // An arbitrary cross-product basis changes seeded arcs and can move them
+        // into the FEnSU wheel even though the start/end points still agree.
+        double yaw = Math.atan2(axisYx, axisYz);
+        double horizontal = Math.sqrt(axisYx * axisYx + axisYz * axisYz);
+        double pitch = Math.atan2(axisYy, horizontal);
+        double sinYaw = Math.sin(yaw);
+        double cosYaw = Math.cos(yaw);
+        double sinPitch = Math.sin(pitch);
+        double cosPitch = Math.cos(pitch);
+        axes[0] = -cosYaw;
+        axes[1] = 0.0D;
+        axes[2] = sinYaw;
+        axes[3] = -sinYaw * sinPitch;
+        axes[4] = cosPitch;
+        axes[5] = -cosYaw * sinPitch;
         return axes;
     }
 
@@ -367,7 +348,7 @@ public final class LegacyBeamRenderer {
 
     private static double beamPoint(double axisY, double axisX, double axisZ,
             double segmentLength, float size, int index, double angleCos, double angleSin) {
-        return axisY * segmentLength * index + axisX * angleCos * size + axisZ * angleSin * size;
+        return axisY * segmentLength * index + axisX * angleCos * size - axisZ * angleSin * size;
     }
 
     private static void emitSegmentQuads(VertexConsumer consumer, Matrix4f pose,

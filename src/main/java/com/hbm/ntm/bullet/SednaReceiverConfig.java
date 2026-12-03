@@ -46,8 +46,6 @@ public record SednaReceiverConfig(
         sourceClassName = clean(sourceClassName);
         magazineKey = clean(magazineKey);
         roundsPerCycle = Math.max(1, roundsPerCycle);
-        splitProjectiles = splitProjectiles <= 0.0F ? 1.0F : splitProjectiles;
-        spreadAmmoMultiplier = spreadAmmoMultiplier <= 0.0F ? 1.0F : spreadAmmoMultiplier;
         projectileOffset = projectileOffset == null ? Offset.ZERO : projectileOffset;
         projectileOffsetScoped = projectileOffsetScoped == null ? Offset.ZERO : projectileOffsetScoped;
         canFireHandlerName = clean(canFireHandlerName);

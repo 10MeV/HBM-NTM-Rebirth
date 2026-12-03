@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "hbm_ntm_rebirth:billet_silicon"
+    },
+    {
+      "item": "hbm_ntm_rebirth:billet_silicon"
+    },
+    {
+      "item": "hbm_ntm_rebirth:billet_silicon"
+    }
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:ingot_silicon",
+    "count": 2
+  }
+}

@@ -39,13 +39,14 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Registered 1.20.1 carrier for one legacy {@code BlockDoorGeneric/DoorDecl}.
- * The cube models remain a temporary visual carrier; every collision, ray
- * trace and dummy shape comes from {@link LegacyDoorDefinition} instead.
+ * OBJ and Collada doors render through their block entity. Collision, ray trace
+ * and dummy shapes come from {@link LegacyDoorDefinition}.
  */
 @SuppressWarnings("deprecation")
 public class GenericDoorBlock extends LegacyXrMultiblockBlock implements EntityBlock, Toolable,
         LegacyMultiblockPlaceable, LegacyMultiblock, MultiblockCoreBlock {
     private final LegacyDoorDefinition definition;
+    private final java.util.Map<Direction, AABB> renderBounds = new java.util.concurrent.ConcurrentHashMap<>();
 
     public GenericDoorBlock(Properties properties, LegacyDoorDefinition definition) {
         super(properties.noOcclusion());
@@ -54,6 +55,13 @@ public class GenericDoorBlock extends LegacyXrMultiblockBlock implements EntityB
 
     public LegacyDoorDefinition definition() {
         return definition;
+    }
+
+    public AABB renderBoundingBox(BlockState state, BlockPos corePos) {
+        return renderBounds.computeIfAbsent(state.getValue(FACING),
+                facing -> getLayout(state).renderBoundingBox(BlockPos.ZERO, 1.0D)
+                        .minmax(LegacyDoorRenderBounds.worldSweep(definition.id(), facing, BlockPos.ZERO)))
+                .move(corePos);
     }
 
     @Override
@@ -180,7 +188,7 @@ public class GenericDoorBlock extends LegacyXrMultiblockBlock implements EntityB
 
     @Override
     public RenderShape getRenderShape(BlockState state) {
-        return RenderShape.MODEL;
+        return RenderShape.ENTITYBLOCK_ANIMATED;
     }
 
     private VoxelShape shapeForCell(BlockGetter level, BlockPos corePos, BlockPos cellPos, Direction facing,

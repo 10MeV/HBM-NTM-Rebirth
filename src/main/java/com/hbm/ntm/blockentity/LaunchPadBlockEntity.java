@@ -399,6 +399,7 @@ public class LaunchPadBlockEntity extends HbmEnergyAndFluidBlockEntity
         // is not yet usable, so do not turn that modern failure into a consumed
         // missile/power/fuel launch.
         if (!level.addFreshEntity(missile)) {
+            missile.discard();
             return false;
         }
         LegacySoundPlayer.playSoundEffect(level, worldPosition.getX() + 0.5D, worldPosition.getY(),

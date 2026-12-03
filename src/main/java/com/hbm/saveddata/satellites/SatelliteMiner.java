@@ -8,7 +8,12 @@ import net.minecraft.world.item.Item;
 import java.util.HashMap;
 import java.util.Optional;
 
-public class SatelliteMiner extends Satellite {
+public class SatelliteMiner extends SatelliteBase {
+    @Override
+    public String getType() {
+        return "ASTEROID_MINER";
+    }
+
     private static final HashMap<Class<? extends SatelliteMiner>, String> CARGO = new HashMap<>();
 
     public long lastOp;

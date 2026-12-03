@@ -30,7 +30,7 @@ out vec3 fragNormal;
 out float vFadeAlpha;
 
 vec2 decodePackedLight(float packedLight) {
-    float value = floor(packedLight + 0.5);
+    float value = packedLight;
     float sky = floor(value / 16.0);
     float block = value - sky * 16.0;
     return vec2(block, sky) * 16.0;
@@ -98,7 +98,7 @@ void main() {
 
     texCoord = UV0;
     lightmapUV = (rawLightUv + vec2(8.0)) / 256.0;
-    vertexColor = vec4(InstColor.rgb * legacyStandardLight(eyeNormal), InstColor.a);
+    vertexColor = vec4(InstColor.rgb * (InstOverlay.w > 0.5 ? 1.0 : legacyStandardLight(eyeNormal)), InstColor.a);
     overlayColor = texelFetch(Sampler1, ivec2(InstOverlay.xy), 0);
     vertexDistance = length(viewPos.xyz);
     fragNormal = eyeNormal;

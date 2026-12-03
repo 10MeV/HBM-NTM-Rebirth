@@ -1,0 +1,6 @@
+{
+  "parent": "hbm_ntm_rebirth:block/radio_torch_ber_empty",
+  "textures": {
+    "particle": "hbm_ntm_rebirth:block/rtty_rec_off"
+  }
+}

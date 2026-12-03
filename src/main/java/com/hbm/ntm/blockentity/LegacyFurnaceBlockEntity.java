@@ -489,7 +489,21 @@ public class LegacyFurnaceBlockEntity extends BlockEntity implements MenuProvide
 
     @Override
     public void handleClientSyncTag(CompoundTag tag) {
-        load(tag);
+        // Runtime state travels in the legacy binary packet; menu slots have
+        // their own synchronization. An empty tracking tag is not a disk save.
+    }
+
+    @Override
+    public void handleUpdateTag(CompoundTag tag) {
+        handleClientSyncTag(tag);
+    }
+
+    @Override
+    public void onDataPacket(net.minecraft.network.Connection connection,
+            ClientboundBlockEntityDataPacket packet) {
+        if (packet.getTag() != null) {
+            handleClientSyncTag(packet.getTag());
+        }
     }
 
     @Override

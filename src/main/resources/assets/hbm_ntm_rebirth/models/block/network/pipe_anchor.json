@@ -14,5 +14,12 @@
   "textures": {
     "particle": "hbm_ntm_rebirth:block/network/pipe_anchor",
     "default": "hbm_ntm_rebirth:models/network/pipe_anchor"
+  },
+  "transform": {
+    "translation": [
+      0.5,
+      0,
+      0.5
+    ]
   }
 }

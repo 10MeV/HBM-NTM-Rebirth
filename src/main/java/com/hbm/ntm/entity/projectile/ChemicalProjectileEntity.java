@@ -8,13 +8,14 @@ import com.hbm.ntm.fluid.HbmFluids;
 import com.hbm.ntm.fluid.trait.CombustibleFluidTrait;
 import com.hbm.ntm.fluid.trait.FlammableFluidTrait;
 import com.hbm.ntm.fluid.trait.SimpleFluidTraits;
+import com.hbm.ntm.particle.ClientParticleBridge;
+import com.hbm.ntm.particle.ParticleUtil;
 import com.hbm.ntm.radiation.HazardType;
 import com.hbm.ntm.radiation.ModDamageSources;
 import com.hbm.ntm.radiation.RadiationUtil;
 import com.hbm.ntm.registry.ModEntityTypes;
 import com.hbm.ntm.util.EnchantmentUtil;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.Packet;
@@ -38,15 +39,12 @@ import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.network.NetworkHooks;
-import org.joml.Vector3f;
 
 import java.util.List;
 
 public class ChemicalProjectileEntity extends LegacyThrowableEntity {
     private static final EntityDataAccessor<Integer> FLUID_ID =
             SynchedEntityData.defineId(ChemicalProjectileEntity.class, EntityDataSerializers.INT);
-    private int cachedDustColor = Integer.MIN_VALUE;
-    private DustParticleOptions cachedDustParticle;
 
     public ChemicalProjectileEntity(EntityType<? extends ChemicalProjectileEntity> type, Level level) {
         super(type, level);
@@ -61,12 +59,13 @@ public class ChemicalProjectileEntity extends LegacyThrowableEntity {
     public void tick() {
         if (!level().isClientSide() && tickCount > maxAge()) {
             discard();
-            return;
         }
-        if (!level().isClientSide() && (style() == ChemicalStyle.GAS || style() == ChemicalStyle.GASFLAME)) {
-            float intensity = 1.0F - (float) tickCount / (float) Math.max(1, maxAge());
-            AABB area = getBoundingBox().inflate(intensity * 2.5F);
-            List<Entity> affected = level().getEntities(this, area, entity -> entity.isAlive() && entity != getOwner());
+        FluidType type = fluid();
+        if (!level().isClientSide() && (type.hasTrait(SimpleFluidTraits.Gaseous.class)
+                || type.hasTrait(SimpleFluidTraits.GaseousAtRoomTemperature.class))) {
+            double intensity = 1.0D - (double) tickCount / (double) maxAge();
+            AABB area = getBoundingBox().inflate(intensity * 2.5D);
+            List<Entity> affected = level().getEntities(getOwner(), area);
             for (Entity entity : affected) {
                 affect(entity, intensity);
             }
@@ -109,37 +108,34 @@ public class ChemicalProjectileEntity extends LegacyThrowableEntity {
             return;
         }
         if (type == HbmFluids.BALEFIRE) {
-            level().addParticle(ParticleTypes.SOUL_FIRE_FLAME, getX(), getY() - 0.125D, getZ(),
-                    0.0D, 0.0D, 0.0D);
+            spawnLegacyFireParticle(ParticleUtil.FLAMETHROWER_META_BALEFIRE);
         } else if (currentStyle == ChemicalStyle.LIQUID) {
             int color = type.getColor();
             float red = ((color >> 16) & 255) / 255.0F;
             float green = ((color >> 8) & 255) / 255.0F;
             float blue = (color & 255) / 255.0F;
             Vec3 motion = getDeltaMovement();
-            level().addParticle(liquidDustParticle(color, red, green, blue),
+            ParticleUtil.spawnVanillaExtColorDust(level(),
                     getX(), getY(), getZ(),
-                    motion.x + random.nextGaussian() * 0.05D,
-                    motion.y - 0.2D + random.nextGaussian() * 0.05D,
-                    motion.z + random.nextGaussian() * 0.05D);
+                    motion.x + level().random.nextGaussian() * 0.05D,
+                    motion.y - 0.2D + level().random.nextGaussian() * 0.05D,
+                    motion.z + level().random.nextGaussian() * 0.05D, red, green, blue);
         } else if (currentStyle == ChemicalStyle.BURNING) {
-            level().addParticle(ParticleTypes.FLAME, getX(), getY() - 0.125D, getZ(), 0.0D, 0.0D, 0.0D);
+            spawnLegacyFireParticle(ParticleUtil.FLAMETHROWER_META_FIRE);
         }
     }
 
-    private DustParticleOptions liquidDustParticle(int color, float red, float green, float blue) {
-        if (cachedDustParticle == null || cachedDustColor != color) {
-            cachedDustColor = color;
-            cachedDustParticle = new DustParticleOptions(new Vector3f(red, green, blue), 0.75F);
+    private void spawnLegacyFireParticle(int meta) {
+        if (ClientParticleBridge.isLocalPlayerWithin(getX(), getY(), getZ(), 100.0D)) {
+            ParticleUtil.spawnLegacyFlameEffectClient(level(), getX(), getY() - 0.125D, getZ(), meta);
         }
-        return cachedDustParticle;
     }
 
-    private void affect(Entity entity, float intensity) {
+    private void affect(Entity entity, double intensity) {
         ChemicalStyle currentStyle = style();
         FluidType type = fluid();
-        float adjustedIntensity = currentStyle == ChemicalStyle.LIQUID || currentStyle == ChemicalStyle.BURNING
-                ? 1.0F
+        double adjustedIntensity = currentStyle == ChemicalStyle.LIQUID || currentStyle == ChemicalStyle.BURNING
+                ? 1.0D
                 : intensity;
         LivingEntity living = entity instanceof LivingEntity livingEntity ? livingEntity : null;
 
@@ -147,7 +143,7 @@ public class ChemicalProjectileEntity extends LegacyThrowableEntity {
             EntityDamageUtil.attackEntityFromIgnoreIFrame(entity, ModDamageSources.radiation(level()), 1.0F);
             if (living != null) {
                 RadiationUtil.contaminate(living, HazardType.RADIATION, RadiationUtil.ContaminationType.CREATIVE,
-                        50.0F * adjustedIntensity);
+                        50.0F * (float) adjustedIntensity);
                 return;
             }
         }
@@ -172,9 +168,6 @@ public class ChemicalProjectileEntity extends LegacyThrowableEntity {
             teleportRandomly(entity);
         }
 
-        if (isExtinguishing()) {
-            entity.clearFire();
-        }
     }
 
     private static HbmFluidContactEffects.ChemicalContactStyle mapContactStyle(ChemicalStyle style) {
@@ -189,19 +182,12 @@ public class ChemicalProjectileEntity extends LegacyThrowableEntity {
         };
     }
 
-    private boolean isExtinguishing() {
-        FluidType type = fluid();
-        return style() == ChemicalStyle.LIQUID
-                && type.getTemperature() < 50
-                && !type.hasTrait(FlammableFluidTrait.class);
-    }
-
     @Override
     protected void onImpact(HitResult hit) {
         if (level().isClientSide()) {
             return;
         }
-        float intensity = 1.0F - (float) tickCount / (float) Math.max(1, maxAge());
+        double intensity = 1.0D - (double) tickCount / (double) maxAge();
         if (hit instanceof EntityHitResult entityHit) {
             affect(entityHit.getEntity(), intensity);
         } else if (hit.getType() == HitResult.Type.BLOCK) {
@@ -225,8 +211,7 @@ public class ChemicalProjectileEntity extends LegacyThrowableEntity {
 
     private void teleportRandomly(Entity entity) {
         double targetX = getX() + (random.nextDouble() - 0.5D) * 64.0D;
-        double targetY = Mth.clamp(getY() + random.nextInt(64) - 32.0D,
-                level().getMinBuildHeight() + 1.0D, level().getMaxBuildHeight() - 1.0D);
+        double targetY = getY() + (double) (random.nextInt(64) - 32);
         double targetZ = getZ() + (random.nextDouble() - 0.5D) * 64.0D;
         teleportTo(entity, targetX, targetY, targetZ);
     }
@@ -235,24 +220,27 @@ public class ChemicalProjectileEntity extends LegacyThrowableEntity {
         double startX = entity.getX();
         double startY = entity.getY();
         double startZ = entity.getZ();
-        double targetY = Mth.clamp(y, level().getMinBuildHeight() + 1.0D, level().getMaxBuildHeight() - 1.0D);
-        entity.setPos(x, targetY, z);
+        Level targetLevel = entity.level();
+        double targetY = y;
         boolean valid = false;
-        BlockPos cursor = BlockPos.containing(entity.getX(), entity.getY(), entity.getZ());
+        BlockPos cursor = BlockPos.containing(x, y, z);
 
-        if (level().isLoaded(cursor)) {
-            while (cursor.getY() > level().getMinBuildHeight()) {
+        if (!targetLevel.isOutsideBuildHeight(cursor) && targetLevel.isLoaded(cursor)) {
+            while (cursor.getY() > targetLevel.getMinBuildHeight()) {
                 BlockPos below = cursor.below();
-                if (level().getBlockState(below).blocksMotion()) {
+                if (targetLevel.getBlockState(below).blocksMotion()) {
                     valid = true;
                     break;
                 }
-                entity.setPos(entity.getX(), entity.getY() - 1.0D, entity.getZ());
+                targetY -= 1.0D;
                 cursor = cursor.below();
             }
 
-            if (valid && (!level().noCollision(entity) || level().containsAnyLiquid(entity.getBoundingBox()))) {
-                valid = false;
+            if (valid) {
+                entity.setPos(x, targetY, z);
+                if (!targetLevel.noCollision(entity) || targetLevel.containsAnyLiquid(entity.getBoundingBox())) {
+                    valid = false;
+                }
             }
         }
 
@@ -261,21 +249,21 @@ public class ChemicalProjectileEntity extends LegacyThrowableEntity {
             return false;
         }
 
-        if (level() instanceof ServerLevel serverLevel) {
-            for (int i = 0; i < 32; i++) {
-                double progress = i / 31.0D;
+        if (targetLevel instanceof ServerLevel serverLevel) {
+            for (int i = 0; i < 128; i++) {
+                double progress = i / 127.0D;
+                float motionX = (random.nextFloat() - 0.5F) * 0.2F;
+                float motionY = (random.nextFloat() - 0.5F) * 0.2F;
+                float motionZ = (random.nextFloat() - 0.5F) * 0.2F;
                 double px = Mth.lerp(progress, startX, entity.getX())
                         + (random.nextDouble() - 0.5D) * entity.getBbWidth() * 2.0D;
                 double py = Mth.lerp(progress, startY, entity.getY()) + random.nextDouble() * entity.getBbHeight();
                 double pz = Mth.lerp(progress, startZ, entity.getZ())
                         + (random.nextDouble() - 0.5D) * entity.getBbWidth() * 2.0D;
-                serverLevel.sendParticles(ParticleTypes.PORTAL, px, py, pz, 1,
-                        (random.nextFloat() - 0.5F) * 0.2F,
-                        (random.nextFloat() - 0.5F) * 0.2F,
-                        (random.nextFloat() - 0.5F) * 0.2F, 0.0D);
+                ParticleUtil.spawnPortalParticle(serverLevel, px, py, pz, motionX, motionY, motionZ);
             }
         }
-        level().playSound(null, startX, startY, startZ, SoundEvents.ENDERMAN_TELEPORT,
+        targetLevel.playSound(null, startX, startY, startZ, SoundEvents.ENDERMAN_TELEPORT,
                 SoundSource.HOSTILE, 1.0F, 1.0F);
         entity.playSound(SoundEvents.ENDERMAN_TELEPORT, 1.0F, 1.0F);
         return true;

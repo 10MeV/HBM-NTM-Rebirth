@@ -21,5 +21,9 @@
     "alt..lube"
   ],
   "power": 100,
-  "source_order": 15
+  "source_order": 15,
+  "icon": {
+    "item": "hbm_ntm_rebirth:canister_full",
+    "nbt": "{hbm_fluid:\"LUBRICANT\",hbm_fluid_amount:1000,hbm_fluid_pressure:0}"
+  }
 }

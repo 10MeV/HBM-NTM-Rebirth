@@ -24,7 +24,7 @@ public final class ExplosionNukeSmall {
 
         if (params.particle != null) {
             ParticleUtil.spawnNuclearBurstVisual(level, x, y + 0.5D, z, params.particle,
-                    ParticleUtil.TYPE_MUKE.equals(params.particle) && level.random.nextInt(100) == 0);
+                    ParticleUtil.TYPE_MUKE.equals(params.particle) && level.random.nextInt(100) == 0, params.miniNuke);
         }
 
         LegacySoundPlayer.playLegacyMukeExplosion(level, x, y, z);

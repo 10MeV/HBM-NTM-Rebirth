@@ -144,16 +144,7 @@ public class SoyuzLauncherBlockEntity extends HbmEnergyAndFluidBlockEntity
         if (!level.isClientSide) {
             return;
         }
-        // TileEntitySoyuzLauncher independently advances its client countdown.
-        // It only stops the loop on the !starting / !canLaunch branch; countdown
-        // reaching zero waits for the server's lift-off state sync.
-        if (!launcher.starting || !launcher.canLaunch()) {
-            launcher.countdown = MAX_COUNTDOWN;
-            launcher.updateAudioLoop(false);
-        } else if (launcher.countdown > 0) {
-            launcher.updateAudioLoop(true);
-            launcher.countdown--;
-        }
+        launcher.tickClientCountdown();
         if (LegacyClientAnimationLod.shouldSkipAnimationUpdate(level, pos)) {
             return;
         }
@@ -162,6 +153,20 @@ public class SoyuzLauncherBlockEntity extends HbmEnergyAndFluidBlockEntity
                                 pos.getX() + 1.5D, pos.getY() + 10.0D, pos.getZ() + 1.5D)).isEmpty()) {
             ParticleUtil.spawnSmokeShockRandom(level, pos.getX() + 0.5D, pos.getY() - 3.0D,
                     pos.getZ() + 0.5D, 50, level.random.nextGaussian() * 3.0D + 6.0D);
+        }
+    }
+
+    private void tickClientCountdown() {
+        // The server already clears starting whenever canLaunch fails. Nearby
+        // clients receive that state and rocketType, not the launch inventory;
+        // evaluating canLaunch locally would reset every observer's countdown.
+        // Reaching zero still waits for the server's lift-off state sync.
+        if (!starting) {
+            countdown = MAX_COUNTDOWN;
+            updateAudioLoop(false);
+        } else if (countdown > 0) {
+            updateAudioLoop(true);
+            countdown--;
         }
     }
 
@@ -216,7 +221,24 @@ public class SoyuzLauncherBlockEntity extends HbmEnergyAndFluidBlockEntity
         soyuz.setSkin(getRocketType());
         soyuz.setMode(mode);
         soyuz.setPos(worldPosition.getX() + 0.5D, worldPosition.getY() + 1.0D, worldPosition.getZ() + 0.5D);
-        level.addFreshEntity(soyuz);
+        // Configure the complete launch before exposing the entity to world
+        // observers. Keep the launcher's stacks intact until that handoff succeeds.
+        if (mode == MODE_SATELLITE) {
+            soyuz.setSatellitePayload(items.getStackInSlot(SLOT_SATELLITE));
+        } else if (mode == MODE_CARGO) {
+            List<ItemStack> payload = new ArrayList<>();
+            for (int slot = SLOT_CARGO_START; slot < SLOT_CARGO_END; slot++) {
+                payload.add(items.getStackInSlot(slot));
+            }
+            BlockPos target = designatorTarget();
+            soyuz.setTarget(target.getX(), target.getZ());
+            soyuz.setPayload(payload);
+        }
+        if (!level.addFreshEntity(soyuz)) {
+            soyuz.discard();
+            countdown = MAX_COUNTDOWN;
+            return;
+        }
         LegacySoundPlayer.playSoundEffect(level, worldPosition.getX(), worldPosition.getY(), worldPosition.getZ(),
                 "hbm:entity.soyuzTakeoff", SoundSource.PLAYERS, 100.0F, 1.1F);
 
@@ -225,23 +247,17 @@ public class SoyuzLauncherBlockEntity extends HbmEnergyAndFluidBlockEntity
         energy.setPower(energy.getPower() - powerRequired);
 
         if (mode == MODE_SATELLITE) {
-            soyuz.setSatellitePayload(items.getStackInSlot(SLOT_SATELLITE));
             if (orbitalStatus() == 2) {
                 items.setStackInSlot(SLOT_ORBITAL, ItemStack.EMPTY);
             }
             items.setStackInSlot(SLOT_SATELLITE, ItemStack.EMPTY);
         } else if (mode == MODE_CARGO) {
-            List<ItemStack> payload = new ArrayList<>();
             for (int slot = SLOT_CARGO_START; slot < SLOT_CARGO_END; slot++) {
                 // TileEntitySoyuzLauncher hands its slot reference straight to
                 // EntitySoyuz before clearing the launcher slot.  The entity and
                 // later recovered capsule therefore retain this exact stack.
-                payload.add(items.getStackInSlot(slot));
                 items.setStackInSlot(slot, ItemStack.EMPTY);
             }
-            BlockPos target = designatorTarget();
-            soyuz.setTarget(target.getX(), target.getZ());
-            soyuz.setPayload(payload);
         }
 
         items.setStackInSlot(SLOT_ROCKET, ItemStack.EMPTY);

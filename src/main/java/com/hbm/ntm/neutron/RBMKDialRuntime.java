@@ -6,12 +6,15 @@ import net.minecraft.world.level.GameRules;
 
 import java.util.EnumMap;
 import java.util.Map;
+import java.util.WeakHashMap;
 
 public final class RBMKDialRuntime {
     private static final int DOUBLE_SCALE = 1_000_000;
+    private static final RBMKDialPlanner.DialKey[] DIAL_KEYS = RBMKDialPlanner.DialKey.values();
     private static final EnumMap<RBMKDialPlanner.DialKey, GameRules.Key<?>> RULES =
             new EnumMap<>(RBMKDialPlanner.DialKey.class);
     private static boolean bootstrapped;
+    private static final Map<GameRules, DialSnapshot> SNAPSHOTS = new WeakHashMap<>();
 
     private RBMKDialRuntime() {
     }
@@ -23,13 +26,63 @@ public final class RBMKDialRuntime {
         for (RBMKDialPlanner.DialKey key : RBMKDialPlanner.DialKey.values()) {
             RULES.put(key, registerRule(key));
         }
-        NeutronHandler.setRBMKNeutronSettingsProvider(level -> settings(level).toNeutronSettings());
-        NeutronHandler.setRBMKRuntimeSettingsProvider(level -> settings(level).toRuntimeSettings());
+        NeutronHandler.setRBMKNeutronSettingsProvider(level -> snapshot(level).neutron);
+        NeutronHandler.setRBMKRuntimeSettingsProvider(level -> snapshot(level).runtime);
         bootstrapped = true;
     }
 
     public static RBMKDialSettings settings(ServerLevel level) {
-        return RBMKDialPlanner.refresh(readRules(level));
+        return snapshot(level).settings;
+    }
+
+    private static synchronized DialSnapshot snapshot(ServerLevel level) {
+        ensureBootstrapped();
+        if (level == null) {
+            return new DialSnapshot(RBMKDialPlanner.refresh(readRules(null)), new int[RULES.size()]);
+        }
+        GameRules rules = level.getGameRules();
+        DialSnapshot cached = SNAPSHOTS.get(rules);
+        boolean changed = cached == null;
+        int index = 0;
+        for (var key : DIAL_KEYS) {
+            int value = rawRule(rules, key, RULES.get(key));
+            if (cached != null && cached.raw[index] != value) {
+                changed = true;
+            }
+            index++;
+        }
+        if (!changed) {
+            return cached;
+        }
+        int[] raw = new int[RULES.size()];
+        index = 0;
+        for (var key : DIAL_KEYS) {
+            raw[index++] = rawRule(rules, key, RULES.get(key));
+        }
+        DialSnapshot updated = new DialSnapshot(RBMKDialPlanner.refresh(readRules(level)), raw);
+        SNAPSHOTS.put(rules, updated);
+        return updated;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static int rawRule(GameRules rules, RBMKDialPlanner.DialKey key, GameRules.Key<?> rule) {
+        return isBoolean(key)
+                ? (rules.getBoolean((GameRules.Key<GameRules.BooleanValue>) rule) ? 1 : 0)
+                : rules.getInt((GameRules.Key<GameRules.IntegerValue>) rule);
+    }
+
+    private static final class DialSnapshot {
+        private final RBMKDialSettings settings;
+        private final RBMKRuntimeSettings runtime;
+        private final RBMKNeutronSettings neutron;
+        private final int[] raw;
+
+        private DialSnapshot(RBMKDialSettings settings, int[] raw) {
+            this.settings = settings;
+            this.runtime = settings.toRuntimeSettings();
+            this.neutron = settings.toNeutronSettings();
+            this.raw = raw;
+        }
     }
 
     public static EnumMap<RBMKDialPlanner.DialKey, String> readRules(ServerLevel level) {

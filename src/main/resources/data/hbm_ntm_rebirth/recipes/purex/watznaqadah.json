@@ -52,5 +52,8 @@
   "pools": [],
   "auto_switch_group": "autoswitch.watz",
   "name_wrapper": "purex.recycle",
-  "source_order": 45
+  "source_order": 45,
+  "icon": {
+    "item": "hbm_ntm_rebirth:watz_pellet_depleted_nqd"
+  }
 }

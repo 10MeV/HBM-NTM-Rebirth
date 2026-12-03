@@ -23,5 +23,9 @@
   "output_items": [],
   "pools": [],
   "power": 100,
-  "source_order": 11
+  "source_order": 11,
+  "icon": {
+    "item": "hbm_ntm_rebirth:canister_full",
+    "nbt": "{hbm_fluid:\"BIOFUEL\",hbm_fluid_amount:1000,hbm_fluid_pressure:0}"
+  }
 }

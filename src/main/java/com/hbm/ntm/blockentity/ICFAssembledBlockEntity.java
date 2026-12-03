@@ -1,6 +1,7 @@
 package com.hbm.ntm.blockentity;
 
 import com.hbm.ntm.block.ICFAssembledBlock;
+import com.hbm.ntm.block.PWRAssembledBlock;
 import com.hbm.ntm.energy.HbmEnergyConnector;
 import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.registry.ModBlocks;
@@ -63,6 +64,14 @@ public class ICFAssembledBlockEntity extends BlockEntity implements HbmEnergyCon
         this.corePos = corePos.immutable();
         this.port = port;
         setChanged();
+    }
+
+    @Override
+    public void onLoad() {
+        super.onLoad();
+        if (level != null && level.isClientSide) {
+            PWRAssembledBlock.refreshConnectedTextureNeighborhood(level, worldPosition);
+        }
     }
 
     public void invalidateController() {
@@ -205,6 +214,9 @@ public class ICFAssembledBlockEntity extends BlockEntity implements HbmEnergyCon
     public void setRemoved() {
         invalidateForwardedCapabilities();
         super.setRemoved();
+        if (level != null && level.isClientSide) {
+            PWRAssembledBlock.refreshConnectedTextureNeighborhood(level, worldPosition);
+        }
     }
 
     @Override

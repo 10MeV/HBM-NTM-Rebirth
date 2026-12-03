@@ -32,7 +32,14 @@ public final class HbmBakedObjModelDiagnostics {
     }
 
     public static void reload(ResourceManager resourceManager) {
-        Snapshot scanned = scan(resourceManager);
+        apply(prepare(resourceManager));
+    }
+
+    public static Snapshot prepare(ResourceManager resourceManager) {
+        return scan(resourceManager);
+    }
+
+    public static void apply(Snapshot scanned) {
         snapshot = scanned;
         if (HbmClientConfig.renderBackendDiagnostics() && scanned.modelCount() > 0) {
             HbmNtm.LOGGER.info("[HBM RenderBackend] bakedObj resource audit: {}", scanned.summary(10));
@@ -55,6 +62,7 @@ public final class HbmBakedObjModelDiagnostics {
         Map<String, ReferencedForgeObjModel> forgeObjModels =
                 collectReachableForgeObjModels(modelBlocks, modelResources, failures);
         List<Entry> entries = new ArrayList<>();
+        Map<ResourceLocation, ObjStats> parsedObjects = new HashMap<>();
         for (ReferencedForgeObjModel referencedModel : forgeObjModels.values()) {
             JsonObject json = referencedModel.json();
             String modelKey = referencedModel.modelKey();
@@ -69,7 +77,11 @@ public final class HbmBakedObjModelDiagnostics {
                     failures.add(shortModelKey(modelKey) + ":missing-obj=" + shortPath(objLocation));
                     continue;
                 }
-                ObjStats objStats = parseObj(objResource.get());
+                ObjStats objStats = parsedObjects.get(objLocation);
+                if (objStats == null) {
+                    objStats = parseObj(objResource.get());
+                    parsedObjects.put(objLocation, objStats);
+                }
                 Set<String> hiddenGroups = hiddenGroups(json);
                 long visibleTriangles = objStats.groups().entrySet().stream()
                         .filter(group -> !hiddenGroups.contains(group.getKey()))
@@ -492,7 +504,7 @@ public final class HbmBakedObjModelDiagnostics {
         }
     }
 
-    private record Snapshot(
+    public record Snapshot(
             int modelCount,
             long totalVisibleTriangles,
             long totalVisibleFaceVertices,

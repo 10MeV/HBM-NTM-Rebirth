@@ -25,7 +25,7 @@ import org.joml.Quaternionf;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
-import java.util.HashMap;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -562,43 +562,37 @@ public final class HbmDeferredParticleRenderer {
 
     private static final class RenderPassParticleSheetConsumers {
         private MultiBufferSource buffer;
-        private VertexConsumer depthWriteConsumer;
-        private VertexConsumer additiveNoDepthWriteConsumer;
-        private final Map<ResourceLocation, VertexConsumer> texturedDepthWriteConsumers = new HashMap<>();
-        private final Map<ResourceLocation, VertexConsumer> texturedNoDepthWriteConsumers = new HashMap<>();
-        private final Map<ResourceLocation, VertexConsumer> texturedAdditiveNoDepthWriteConsumers = new HashMap<>();
+        private final Set<ResourceLocation> texturedDepthWriteTextures = new HashSet<>();
+        private final Set<ResourceLocation> texturedNoDepthWriteTextures = new HashSet<>();
+        private final Set<ResourceLocation> texturedAdditiveNoDepthWriteTextures = new HashSet<>();
         private boolean valid;
 
         private void begin(MultiBufferSource buffer) {
             this.buffer = buffer;
-            this.depthWriteConsumer = null;
-            this.additiveNoDepthWriteConsumer = null;
-            this.texturedDepthWriteConsumers.clear();
-            this.texturedNoDepthWriteConsumers.clear();
-            this.texturedAdditiveNoDepthWriteConsumers.clear();
+            this.texturedDepthWriteTextures.clear();
+            this.texturedNoDepthWriteTextures.clear();
+            this.texturedAdditiveNoDepthWriteTextures.clear();
             this.valid = true;
         }
 
         private void end() {
             this.buffer = null;
-            this.depthWriteConsumer = null;
-            this.additiveNoDepthWriteConsumer = null;
-            this.texturedDepthWriteConsumers.clear();
-            this.texturedNoDepthWriteConsumers.clear();
-            this.texturedAdditiveNoDepthWriteConsumers.clear();
+            this.texturedDepthWriteTextures.clear();
+            this.texturedNoDepthWriteTextures.clear();
+            this.texturedAdditiveNoDepthWriteTextures.clear();
             this.valid = false;
         }
 
         private void endUsedTexturedBatches(MultiBufferSource.BufferSource buffer) {
-            endUsedTexturedBatches(buffer, this.texturedDepthWriteConsumers, TEXTURED_DEPTH_WRITE);
-            endUsedTexturedBatches(buffer, this.texturedNoDepthWriteConsumers, TEXTURED_NO_DEPTH_WRITE);
-            endUsedTexturedBatches(buffer, this.texturedAdditiveNoDepthWriteConsumers,
+            endUsedTexturedBatches(buffer, this.texturedDepthWriteTextures, TEXTURED_DEPTH_WRITE);
+            endUsedTexturedBatches(buffer, this.texturedNoDepthWriteTextures, TEXTURED_NO_DEPTH_WRITE);
+            endUsedTexturedBatches(buffer, this.texturedAdditiveNoDepthWriteTextures,
                     TEXTURED_ADDITIVE_NO_DEPTH_WRITE);
         }
 
         private static void endUsedTexturedBatches(MultiBufferSource.BufferSource buffer,
-                Map<ResourceLocation, VertexConsumer> consumers, Map<ResourceLocation, RenderType> renderTypes) {
-            for (ResourceLocation texture : consumers.keySet()) {
+                Set<ResourceLocation> textures, Map<ResourceLocation, RenderType> renderTypes) {
+            for (ResourceLocation texture : textures) {
                 RenderType renderType = renderTypes.get(texture);
                 if (renderType != null) {
                     buffer.endBatch(renderType);
@@ -607,47 +601,35 @@ public final class HbmDeferredParticleRenderer {
         }
 
         private VertexConsumer depthWriteConsumer(MultiBufferSource buffer) {
-            if (!this.valid || this.buffer != buffer) {
-                return buffer.getBuffer(PARTICLE_SHEET_DEPTH_WRITE);
-            }
-            if (this.depthWriteConsumer == null) {
-                this.depthWriteConsumer = buffer.getBuffer(PARTICLE_SHEET_DEPTH_WRITE);
-            }
-            return this.depthWriteConsumer;
+            // These RenderTypes share BufferSource's fallback BufferBuilder.
+            // A cached consumer still points to that builder after another
+            // material has rebound it, so reselect the type before every use.
+            return buffer.getBuffer(PARTICLE_SHEET_DEPTH_WRITE);
         }
 
         private VertexConsumer additiveNoDepthWriteConsumer(MultiBufferSource buffer) {
-            if (!this.valid || this.buffer != buffer) {
-                return buffer.getBuffer(PARTICLE_SHEET_ADDITIVE_NO_DEPTH_WRITE);
-            }
-            if (this.additiveNoDepthWriteConsumer == null) {
-                this.additiveNoDepthWriteConsumer = buffer.getBuffer(PARTICLE_SHEET_ADDITIVE_NO_DEPTH_WRITE);
-            }
-            return this.additiveNoDepthWriteConsumer;
+            return buffer.getBuffer(PARTICLE_SHEET_ADDITIVE_NO_DEPTH_WRITE);
         }
 
         private VertexConsumer texturedDepthWriteConsumer(ResourceLocation texture, MultiBufferSource buffer) {
-            if (!this.valid || this.buffer != buffer) {
-                return buffer.getBuffer(texturedDepthWrite(texture));
+            if (this.valid && this.buffer == buffer) {
+                this.texturedDepthWriteTextures.add(texture);
             }
-            return this.texturedDepthWriteConsumers.computeIfAbsent(texture,
-                    key -> buffer.getBuffer(texturedDepthWrite(key)));
+            return buffer.getBuffer(texturedDepthWrite(texture));
         }
 
         private VertexConsumer texturedNoDepthWriteConsumer(ResourceLocation texture, MultiBufferSource buffer) {
-            if (!this.valid || this.buffer != buffer) {
-                return buffer.getBuffer(texturedNoDepthWrite(texture));
+            if (this.valid && this.buffer == buffer) {
+                this.texturedNoDepthWriteTextures.add(texture);
             }
-            return this.texturedNoDepthWriteConsumers.computeIfAbsent(texture,
-                    key -> buffer.getBuffer(texturedNoDepthWrite(key)));
+            return buffer.getBuffer(texturedNoDepthWrite(texture));
         }
 
         private VertexConsumer texturedAdditiveNoDepthWriteConsumer(ResourceLocation texture, MultiBufferSource buffer) {
-            if (!this.valid || this.buffer != buffer) {
-                return buffer.getBuffer(texturedAdditiveNoDepthWrite(texture));
+            if (this.valid && this.buffer == buffer) {
+                this.texturedAdditiveNoDepthWriteTextures.add(texture);
             }
-            return this.texturedAdditiveNoDepthWriteConsumers.computeIfAbsent(texture,
-                    key -> buffer.getBuffer(texturedAdditiveNoDepthWrite(key)));
+            return buffer.getBuffer(texturedAdditiveNoDepthWrite(texture));
         }
     }
 

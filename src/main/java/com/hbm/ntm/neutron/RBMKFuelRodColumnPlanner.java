@@ -199,9 +199,27 @@ public final class RBMKFuelRodColumnPlanner {
             RBMKFuelRodState fuelState,
             boolean hasLid,
             double columnMaxHeat) {
+        return planFuelRodTick(settings, thermalState, fluxState, legacyRodId, fuelState,
+                hasLid, columnMaxHeat, ignored -> {}, true);
+    }
+
+    /** Simulation does not format diagnostic text; callers request that separately when needed. */
+    public static ColumnTickPlan planFuelRodSimulation(
+            RBMKRuntimeSettings settings, RBMKThermalState thermalState, RBMKRodFluxState fluxState,
+            String legacyRodId, RBMKFuelRodState fuelState, boolean hasLid, double columnMaxHeat,
+            java.util.function.Consumer<RBMKThermalState> baseThermalStep) {
+        return planFuelRodTick(settings, thermalState, fluxState, legacyRodId, fuelState,
+                hasLid, columnMaxHeat, baseThermalStep, false);
+    }
+
+    private static ColumnTickPlan planFuelRodTick(
+            RBMKRuntimeSettings settings, RBMKThermalState thermalState, RBMKRodFluxState fluxState,
+            String legacyRodId, RBMKFuelRodState fuelState, boolean hasLid, double columnMaxHeat,
+            java.util.function.Consumer<RBMKThermalState> baseThermalStep, boolean includeDiagnostics) {
         Optional<RBMKFuelRodRegistry.Entry> entry = RBMKFuelRodRegistry.find(legacyRodId);
         if (entry.isEmpty() || fuelState == null) {
             RBMKFuelColumnRuntime.tickEmptyRodSlot(fluxState);
+            baseThermalStep.accept(thermalState);
             return ColumnTickPlan.empty();
         }
 
@@ -213,7 +231,8 @@ public final class RBMKFuelRodColumnPlanner {
                 spec,
                 fuelState,
                 hasLid,
-                columnMaxHeat);
+                columnMaxHeat,
+                baseThermalStep);
         return new ColumnTickPlan(
                 true,
                 entry.get().legacyRodId(),
@@ -225,7 +244,7 @@ public final class RBMKFuelRodColumnPlanner {
                 tick.overheated() && tick.meltdownSuppressed(),
                 tick.overheated() && !tick.meltdownSuppressed(),
                 spec.colorTint(),
-                fuelDiagnostics(spec, fuelState));
+                includeDiagnostics ? fuelDiagnostics(spec, fuelState) : FuelDiagnostics.EMPTY);
     }
 
     public static ColumnTickPlan planEmptyTick(RBMKRodFluxState fluxState) {

@@ -8,6 +8,7 @@ import com.hbm.ntm.client.obj.ObjMachineModels;
 import com.hbm.ntm.client.render.LegacyPoseRotations;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.core.Direction;
@@ -79,7 +80,8 @@ public class ChargerRenderer implements BlockEntityRenderer<ChargerBlockEntity> 
             try (var animatedFadeScope = LegacyBlockEntityRenderCulling.animatedModelFadeScope(charger)) {
                 poseStack.pushPose();
                 applySlideFrame(poseStack, extend);
-                renderPart(SLIDE, poseStack, buffer, packedLight, packedOverlay);
+                // RenderCharger draws Slide in its unlit, 240-lightmap second pass.
+                renderPart(SLIDE, poseStack, buffer, LightTexture.FULL_BRIGHT, packedOverlay);
                 poseStack.popPose();
             }
             poseStack.popPose();

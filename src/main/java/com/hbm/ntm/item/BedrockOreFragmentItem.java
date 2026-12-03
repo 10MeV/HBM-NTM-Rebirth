@@ -102,7 +102,7 @@ public class BedrockOreFragmentItem extends Item {
         // color, matching ItemAutogen's generated fragment icon contract.
         return material == null || material == Mats.MAT_BISMUTH
                 ? (material == null ? getType(stack).lightColor() : 0xFFFFFF)
-                : material.solidColorLight;
+                : 0xFFFFFF;
     }
 
     @Override

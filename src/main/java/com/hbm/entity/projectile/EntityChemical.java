@@ -1,11 +1,14 @@
 package com.hbm.entity.projectile;
 
 import com.hbm.ntm.entity.projectile.ChemicalProjectileEntity;
+import com.hbm.ntm.bullet.BulletLaunchUtil;
 import com.hbm.ntm.fluid.FluidType;
 import com.hbm.ntm.registry.ModEntityTypes;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 
 public class EntityChemical extends ChemicalProjectileEntity {
     public EntityChemical(EntityType<? extends ChemicalProjectileEntity> type, Level level) {
@@ -18,8 +21,8 @@ public class EntityChemical extends ChemicalProjectileEntity {
 
     public EntityChemical(Level level, LivingEntity thrower, double sideOffset, double heightOffset, double frontOffset) {
         this(level);
-        // 1.7.10 accepted these offset parameters but the constructor delegated without applying them.
-        shootFromThrower(thrower);
+        // User-approved correction: apply the source receiver's otherwise ignored muzzle offsets.
+        shootFromThrower(thrower, sideOffset, heightOffset, frontOffset);
     }
 
     @Override
@@ -28,7 +31,7 @@ public class EntityChemical extends ChemicalProjectileEntity {
         return this;
     }
 
-    private void shootFromThrower(LivingEntity thrower) {
+    private void shootFromThrower(LivingEntity thrower, double sideOffset, double heightOffset, double frontOffset) {
         if (thrower == null) {
             return;
         }
@@ -39,10 +42,10 @@ public class EntityChemical extends ChemicalProjectileEntity {
         double pitchRad = pitch * Math.PI / 180.0D;
         setYRot(yaw);
         setXRot(pitch);
-        setPos(
-                thrower.getX() - Math.cos(yawRad) * 0.16D,
-                thrower.getY() + thrower.getEyeHeight() - 0.1D,
-                thrower.getZ() - Math.sin(yawRad) * 0.16D);
+        double side = thrower.getMainArm() == HumanoidArm.LEFT ? -sideOffset : sideOffset;
+        Vec3 muzzle = BulletLaunchUtil.sednaMuzzlePosition(thrower.getEyePosition(), yaw, pitch,
+                side, heightOffset, frontOffset);
+        setPos(muzzle.x, muzzle.y, muzzle.z);
 
         double motionX = -Math.sin(yawRad) * Math.cos(pitchRad) * 0.4D;
         double motionZ = Math.cos(yawRad) * Math.cos(pitchRad) * 0.4D;

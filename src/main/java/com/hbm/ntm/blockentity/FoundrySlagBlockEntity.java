@@ -123,7 +123,7 @@ public class FoundrySlagBlockEntity extends BlockEntity {
 
     @Override
     public CompoundTag getUpdateTag() {
-        return super.getUpdateTag();
+        return saveWithoutMetadata();
     }
 
     @Nullable

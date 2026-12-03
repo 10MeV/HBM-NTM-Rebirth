@@ -1,4 +1,4 @@
-﻿{
+{
     "replace":  false,
     "values":  [
                    "hbm_ntm_rebirth:stone_cracked",
@@ -207,8 +207,6 @@
                    "hbm_ntm_rebirth:capacitor_tantalium",
                    "hbm_ntm_rebirth:capacitor_schrabidate",
                    "hbm_ntm_rebirth:machine_battery_potato",
-                   "hbm_ntm_rebirth:machine_lithium_battery",
-                   "hbm_ntm_rebirth:machine_schrabidium_battery",
                    "hbm_ntm_rebirth:machine_dineutronium_battery",
                    "hbm_ntm_rebirth:machine_battery_redd",
                    "hbm_ntm_rebirth:machine_battery_socket",

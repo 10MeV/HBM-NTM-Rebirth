@@ -1,3 +1,7 @@
 {
-  "parent": "hbm_ntm_rebirth:block/hev_battery"
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "hbm_ntm_rebirth:block/hev_battery"
+  },
+  "elements": []
 }

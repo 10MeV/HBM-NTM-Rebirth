@@ -16,18 +16,6 @@ import net.minecraft.util.Mth;
 
 public class GlyphidRenderer<T extends EntityGlyphid> extends EntityRenderer<T> {
     private static final LegacyWavefrontModel MODEL = ObjEntityModels.GLYPHID;
-    private static final String[] BODY_PARTS = {
-            "Body",
-            "ArmLeftUpper", "ArmLeftMid", "ArmLeftLower",
-            "ArmRightUpper", "ArmRightMid", "ArmRightLower",
-            "JawTop", "JawLeft", "JawRight",
-            "LegLeftUpper", "LegLeftLower",
-            "LegRightUpper", "LegRightLower"
-    };
-    private static final String[] ARMOR_PARTS = {
-            "ArmorFront", "ArmorLeft", "ArmorRight", "ArmLeftArmor", "ArmRightArmor"
-    };
-
     public GlyphidRenderer(EntityRendererProvider.Context context) {
         super(context);
         shadowRadius = 0.0F;
@@ -39,10 +27,6 @@ public class GlyphidRenderer<T extends EntityGlyphid> extends EntityRenderer<T> 
         ResourceLocation texture = getTextureLocation(entity);
         poseStack.pushPose();
         LegacyPoseRotations.rotateYDegrees(poseStack, 180.0F - Mth.rotLerp(partialTick, entity.yBodyRotO, entity.yBodyRot));
-        LegacyPoseRotations.rotateZDegrees(poseStack, 180.0F);
-        poseStack.translate(0.0D, -1.5D, 0.0D);
-        double scale = entity.getScale();
-        poseStack.scale((float) scale, (float) scale, (float) scale);
         int flashAlpha = 0;
         if (entity instanceof EntityGlyphidNuclear nuclear) {
             float swell = (nuclear.deathTicks + partialTick) / 95.0F;
@@ -55,15 +39,22 @@ public class GlyphidRenderer<T extends EntityGlyphid> extends EntityRenderer<T> 
             float overlay = (nuclear.deathTicks + partialTick) / 20.0F;
             flashAlpha = (int) Mth.clamp(overlay * 0.2F * 255.0F * (((int) (overlay * 10.0F) % 4 < 2) ? 0.75F : 1.0F), 0.0F, 255.0F);
         }
-        MODEL.renderOnlyInCallOrder(texture, poseStack, buffer, packedLight, OverlayTexture.NO_OVERLAY,
-                255, 255, 255, 255, false, BODY_PARTS);
-        if (flashAlpha > 0) {
-            // RenderLiving's 1.7.10 color multiplier is a white translucent overlay,
-            // not transparency applied to the base skin.
-            MODEL.renderOnlyUntextured(poseStack, buffer, 255, 255, 255, flashAlpha,
-                    LegacyTexturedRenderMode.TRANSLUCENT_NO_DEPTH_WRITE, BODY_PARTS);
+        // RenderLiving applies preRenderCallback before its Y offset and ModelBase,
+        // whose own Rx180 cancels the living-model inversion for this OBJ.
+        LegacyPoseRotations.rotateZDegrees(poseStack, 180.0F);
+        poseStack.translate(0.0D, -1.5078125D, 0.0D);
+        LegacyPoseRotations.rotateXDegrees(poseStack, 180.0F);
+        poseStack.translate(0.0D, -1.5D, 0.0D);
+        float walk = entity.walkAnimation.position(partialTick);
+        float bite = entity.getAttackAnim(partialTick);
+        renderModel(entity, walk, bite, texture, poseStack, buffer, packedLight, 0);
+        if (entity.getSubtype() == EntityGlyphid.TYPE_INFECTED) {
+            renderModel(entity, walk, bite, new ResourceLocation(com.hbm.ntm.HbmNtm.MOD_ID,
+                    "textures/entity/glyphid_infestation.png"), poseStack, buffer, packedLight, -1);
         }
-        renderArmor(entity, texture, poseStack, buffer, packedLight);
+        if (flashAlpha > 0) {
+            renderModel(entity, walk, bite, texture, poseStack, buffer, packedLight, flashAlpha);
+        }
         poseStack.popPose();
         super.render(entity, yaw, partialTick, poseStack, buffer, packedLight);
     }
@@ -73,15 +64,138 @@ public class GlyphidRenderer<T extends EntityGlyphid> extends EntityRenderer<T> 
         return entity.getSkin();
     }
 
-    private static void renderArmor(EntityGlyphid entity, ResourceLocation texture, PoseStack poseStack,
-            MultiBufferSource buffer, int packedLight) {
+    /** RenderGlyphid.ModelGlyphid: source joint hierarchy, six legs and bite animation. */
+    private static void renderModel(EntityGlyphid entity, float limbSwing, float swing,
+            ResourceLocation texture, PoseStack poseStack, MultiBufferSource buffer, int packedLight, int overlay) {
+        poseStack.pushPose();
+        double s = entity.getScale();
+        poseStack.scale((float) s, (float) s, (float) s);
         byte armor = entity.getArmorBits();
-        for (int i = 0; i < ARMOR_PARTS.length; i++) {
-            if ((armor & (1 << i)) == 0) {
-                continue;
+        double walkCycle = limbSwing;
+        double cy0 = Math.sin(walkCycle % (Math.PI * 2));
+        double cy1 = Math.sin(walkCycle % (Math.PI * 2) - Math.PI * 0.5);
+        double cy2 = Math.sin(walkCycle % (Math.PI * 2) - Math.PI);
+        double cy3 = Math.sin(walkCycle % (Math.PI * 2) - Math.PI * 0.75);
+        double bite = Mth.clamp(Math.sin(swing * Math.PI * 2 - Math.PI * 0.5), 0, 1) * 20;
+        double headTilt = Math.sin(swing * Math.PI) * 30;
+        part(texture, poseStack, buffer, packedLight, overlay, "Body");
+        if((armor & (1 << 0)) > 0) part(texture, poseStack, buffer, packedLight, overlay, "ArmorFront");
+        if((armor & (1 << 1)) > 0) part(texture, poseStack, buffer, packedLight, overlay, "ArmorLeft");
+        if((armor & (1 << 2)) > 0) part(texture, poseStack, buffer, packedLight, overlay, "ArmorRight");
+        /// LEFT ARM ///
+        poseStack.pushPose();
+        poseStack.translate(0.25, 0.625, 0.0625);
+        LegacyPoseRotations.rotateYDegrees(poseStack, (float) (10));
+        LegacyPoseRotations.rotateXDegrees(poseStack, (float) (35 + cy1 * 20));
+        poseStack.translate(-0.25, -0.625, -0.0625);
+        part(texture, poseStack, buffer, packedLight, overlay, "ArmLeftUpper");
+        poseStack.translate(0.25, 0.625, 0.4375);
+        LegacyPoseRotations.rotateXDegrees(poseStack, (float) (-75 - cy1 * 20 + cy0 * 20));
+        poseStack.translate(-0.25, -0.625, -0.4375);
+        part(texture, poseStack, buffer, packedLight, overlay, "ArmLeftMid");
+        poseStack.translate(0.25, 0.625, 0.9375);
+        LegacyPoseRotations.rotateXDegrees(poseStack, (float) (90 - cy0 * 45));
+        poseStack.translate(-0.25, -0.625, -0.9375);
+        part(texture, poseStack, buffer, packedLight, overlay, "ArmLeftLower");
+        if((armor & (1 << 3)) > 0) part(texture, poseStack, buffer, packedLight, overlay, "ArmLeftArmor");
+        poseStack.popPose();
+        /// RIGHT ARM ///
+        poseStack.pushPose();
+        poseStack.translate(-0.25, 0.625, 0.0625);
+        LegacyPoseRotations.rotateYDegrees(poseStack, (float) (-10));
+        LegacyPoseRotations.rotateXDegrees(poseStack, (float) (35 + cy2 * 20));
+        poseStack.translate(0.25, -0.625, -0.0625);
+        part(texture, poseStack, buffer, packedLight, overlay, "ArmRightUpper");
+        poseStack.translate(-0.25, 0.625, 0.4375);
+        LegacyPoseRotations.rotateXDegrees(poseStack, (float) (-75 - cy2 * 20 + cy3 * 20));
+        poseStack.translate(0.25, -0.625, -0.4375);
+        part(texture, poseStack, buffer, packedLight, overlay, "ArmRightMid");
+        poseStack.translate(-0.25, 0.625, 0.9375);
+        LegacyPoseRotations.rotateXDegrees(poseStack, (float) (90 - cy3 * 45));
+        poseStack.translate(0.25, -0.625, -0.9375);
+        part(texture, poseStack, buffer, packedLight, overlay, "ArmRightLower");
+        if((armor & (1 << 4)) > 0) part(texture, poseStack, buffer, packedLight, overlay, "ArmRightArmor");
+        poseStack.popPose();
+        poseStack.pushPose();
+        poseStack.translate(0, 0.5, 0.25);
+        LegacyPoseRotations.rotateZDegrees(poseStack, (float) (headTilt));
+        poseStack.translate(0, -0.5, -0.25);
+        poseStack.pushPose();
+        poseStack.translate(0, 0.5, 0.25);
+        LegacyPoseRotations.rotateXDegrees(poseStack, (float) (-bite));
+        poseStack.translate(0, -0.5, -0.25);
+        part(texture, poseStack, buffer, packedLight, overlay, "JawTop");
+        poseStack.popPose();
+        poseStack.pushPose();
+        poseStack.translate(0, 0.5, 0.25);
+        LegacyPoseRotations.rotateYDegrees(poseStack, (float) (bite));
+        LegacyPoseRotations.rotateXDegrees(poseStack, (float) (bite));
+        poseStack.translate(0, -0.5, -0.25);
+        part(texture, poseStack, buffer, packedLight, overlay, "JawLeft");
+        poseStack.popPose();
+        poseStack.pushPose();
+        poseStack.translate(0, 0.5, 0.25);
+        LegacyPoseRotations.rotateYDegrees(poseStack, (float) (-bite));
+        LegacyPoseRotations.rotateXDegrees(poseStack, (float) (bite));
+        poseStack.translate(0, -0.5, -0.25);
+        part(texture, poseStack, buffer, packedLight, overlay, "JawRight");
+        poseStack.popPose();
+        poseStack.popPose();
+        double steppy = 15;
+        double bend = 60;
+        for(int i = 0; i < 3; i++) {
+        double c0 = cy0 * (i == 1 ? -1 : 1);
+        double c1 = cy1 * (i == 1 ? -1 : 1);
+        poseStack.pushPose();
+        poseStack.translate(0, 0.25, 0);
+        LegacyPoseRotations.rotateYDegrees(poseStack, (float) (i * 30 - 15 + c0 * 7.5));
+        LegacyPoseRotations.rotateZDegrees(poseStack, (float) (steppy + c1 * steppy));
+        poseStack.translate(0, -0.25, 0);
+        part(texture, poseStack, buffer, packedLight, overlay, "LegLeftUpper");
+        poseStack.translate(0.5625, 0.25, 0);
+        LegacyPoseRotations.rotateZDegrees(poseStack, (float) (-bend - c1 * steppy));
+        poseStack.translate(-0.5625, -0.25, 0);
+        part(texture, poseStack, buffer, packedLight, overlay, "LegLeftLower");
+        poseStack.popPose();
+        poseStack.pushPose();
+        poseStack.translate(0, 0.25, 0);
+        LegacyPoseRotations.rotateYDegrees(poseStack, (float) (i * 30 - 45 + c0 * 7.5));
+        LegacyPoseRotations.rotateZDegrees(poseStack, (float) (-steppy + c1 * steppy));
+        poseStack.translate(0, -0.25, 0);
+        part(texture, poseStack, buffer, packedLight, overlay, "LegRightUpper");
+        poseStack.translate(-0.5625, 0.25, 0);
+        LegacyPoseRotations.rotateZDegrees(poseStack, (float) (bend - c1 * steppy));
+        poseStack.translate(0.5625, -0.25, 0);
+        part(texture, poseStack, buffer, packedLight, overlay, "LegRightLower");
+        poseStack.popPose();
+        }
+        if (entity instanceof EntityGlyphidNuclear) {
+            poseStack.translate(0.0D, 1.0D, 0.0D);
+            LegacyPoseRotations.rotateXDegrees(poseStack, 90.0F);
+            if (overlay > 0) {
+                com.hbm.ntm.client.obj.ObjProjectileModels.PROJECTILES.renderOnlyUntextured(
+                        poseStack, buffer, 255, 255, 255, overlay,
+                        LegacyTexturedRenderMode.TRANSLUCENT_NO_DEPTH_WRITE, "MiniNuke");
+            } else {
+                com.hbm.ntm.client.obj.ObjProjectileModels.PROJECTILES.renderOnlyInCallOrder(
+                    com.hbm.ntm.client.obj.ObjProjectileModels.MINI_NUKE_TEXTURE,
+                    poseStack, buffer, packedLight, OverlayTexture.NO_OVERLAY,
+                    255, 255, 255, 255, false, "MiniNuke");
             }
+        }
+        poseStack.popPose();
+    }
+
+    private static void part(ResourceLocation texture, PoseStack poseStack, MultiBufferSource buffer,
+            int packedLight, int overlay, String name) {
+        if (overlay > 0) {
+            MODEL.renderOnlyUntextured(poseStack, buffer, 255, 255, 255, overlay,
+                    LegacyTexturedRenderMode.TRANSLUCENT_NO_DEPTH_WRITE, name);
+        } else {
             MODEL.renderOnlyInCallOrder(texture, poseStack, buffer, packedLight, OverlayTexture.NO_OVERLAY,
-                    255, 255, 255, 255, false, ARMOR_PARTS[i]);
+                    255, 255, 255, 255, false, overlay < 0
+                            ? LegacyTexturedRenderMode.TRANSLUCENT_NO_DEPTH_WRITE
+                            : LegacyTexturedRenderMode.CUTOUT_NO_CULL, LegacyWavefrontModel.UvTransform.DEFAULT, name);
         }
     }
 }

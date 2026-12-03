@@ -5,6 +5,8 @@ import com.hbm.inventory.material.Mats;
 import com.hbm.inventory.material.NTMMaterial;
 import com.hbm.ntm.registry.ModBlocks;
 import com.hbm.ntm.registry.ModItems;
+import com.hbm.ntm.recipe.LegacyOreDictionaryMappings;
+import net.minecraft.world.item.crafting.Ingredient;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -183,6 +185,23 @@ public class FoundryMoldItem extends Item {
                 if (!block.isEmpty()) {
                     return block;
                 }
+            }
+            // ItemMold.MoldShape used ore-dictionary members, preferring HBM
+            // non-fragments before the first generic member. Modern vanilla
+            // metals (notably copper/iron/gold) must participate through tags.
+            for (String name : material.names) {
+                ItemStack[] entries = com.hbm.ntm.util.HbmRegistryUtil.itemTagStacks(
+                        LegacyOreDictionaryMappings.itemTag(shape.name() + name)).toArray(ItemStack[]::new);
+                if (entries.length == 0) {
+                    continue;
+                }
+                for (ItemStack entry : entries) {
+                    ResourceLocation id = BuiltInRegistries.ITEM.getKey(entry.getItem());
+                    if ("hbm_ntm_rebirth".equals(id.getNamespace()) && !id.getPath().contains("fragment")) {
+                        return entry.copyWithCount(amount);
+                    }
+                }
+                return entries[0].copyWithCount(amount);
             }
             for (String prefix : Mats.modernPathPrefixes(shape)) {
                 for (String materialName : Mats.modernPathNames(material)) {

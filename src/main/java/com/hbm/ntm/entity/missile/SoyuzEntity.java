@@ -56,6 +56,18 @@ public class SoyuzEntity extends Entity {
     }
 
     @Override
+    public void onAddedToWorld() {
+        super.onAddedToWorld();
+        com.hbm.ntm.entity.logic.ExplosionChunkLoading.keepSatelliteChunkLoaded(this);
+    }
+
+    @Override
+    public void remove(RemovalReason reason) {
+        com.hbm.ntm.entity.logic.ExplosionChunkLoading.releaseSatelliteChunk(this);
+        super.remove(reason);
+    }
+
+    @Override
     protected void defineSynchedData() {
         entityData.define(SKIN, 0);
     }
@@ -79,6 +91,7 @@ public class SoyuzEntity extends Entity {
         // an arbitrary spawn or reload orientation.
         moveTo(getX() + motion.x, getY() + motion.y, getZ() + motion.z,
                 0.0F, 0.0F);
+        com.hbm.ntm.entity.logic.ExplosionChunkLoading.keepSatelliteChunkLoaded(this);
 
         if (!level().isClientSide) {
             burnExhaustTargets();
@@ -138,7 +151,8 @@ public class SoyuzEntity extends Entity {
                 }
                 if (load != null && load.getItem() instanceof ISatelliteChip) {
                     int frequency = ISatelliteChip.getFrequencyFromStack(load);
-                    Satellite.orbit(serverLevel, load, frequency, getX(), getY(), getZ());
+                    com.hbm.saveddata.satellites.XSatelliteRegistry.orbit(
+                            serverLevel, load, frequency, getX(), getY(), getZ());
                 }
             } else if (mode == MODE_CAPSULE) {
                 SoyuzCapsuleEntity capsule = new SoyuzCapsuleEntity(serverLevel);

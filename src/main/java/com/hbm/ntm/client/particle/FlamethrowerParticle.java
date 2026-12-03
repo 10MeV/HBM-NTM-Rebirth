@@ -41,20 +41,20 @@ public class FlamethrowerParticle extends TextureSheetParticle implements HbmDef
         super(level, x, y, z);
         this.sprites = sprites;
         this.legacyType = legacyType;
-        this.lifetime = 20 + level.random.nextInt(10);
+        this.lifetime = 20 + this.random.nextInt(10);
         this.quadSize = 0.5F;
-        this.hasPhysics = false;
+        this.hasPhysics = true;
         this.xd = level.random.nextGaussian() * 0.02D;
         this.yd = 0.0D;
         this.zd = level.random.nextGaussian() * 0.02D;
         int visualId = NEXT_VISUAL_ID.incrementAndGet();
         this.rollSpeed = (visualId % 2 - 0.5F) * 30.0F * Mth.DEG_TO_RAD;
 
-        float initialColor = 15.0F + level.random.nextFloat() * 25.0F;
+        float initialColor = 15.0F + this.random.nextFloat() * 25.0F;
         if (legacyType == META_BALEFIRE) {
-            initialColor = 65.0F + level.random.nextFloat() * 35.0F;
+            initialColor = 65.0F + this.random.nextFloat() * 35.0F;
         } else if (legacyType == META_DIGAMMA) {
-            initialColor = -level.random.nextFloat() * 15.0F;
+            initialColor = -this.random.nextFloat() * 15.0F;
         }
         float hue = initialColor / 255.0F;
         Color color = Color.getHSBColor(hue, 1.0F, 1.0F);
@@ -77,9 +77,8 @@ public class FlamethrowerParticle extends TextureSheetParticle implements HbmDef
         this.xo = this.x;
         this.yo = this.y;
         this.zo = this.z;
-        if (this.age++ >= this.lifetime) {
+        if (++this.age >= this.lifetime) {
             this.remove();
-            return;
         }
         this.xd *= 0.91D;
         this.yd *= 0.91D;
@@ -88,7 +87,7 @@ public class FlamethrowerParticle extends TextureSheetParticle implements HbmDef
         this.oRoll = this.roll;
         this.roll += this.rollSpeed;
         this.move(this.xd, this.yd, this.zd);
-        this.updateVisuals((float) this.age / (float) this.lifetime);
+        this.updateVisuals((double) this.age / (double) this.lifetime);
         this.setSpriteFromAge(sprites);
         this.cacheSpriteUv();
     }
@@ -100,7 +99,8 @@ public class FlamethrowerParticle extends TextureSheetParticle implements HbmDef
 
     @Override
     public void renderDeferred(MultiBufferSource.BufferSource buffer, Camera camera, float partialTick) {
-        this.updateVisuals((this.age + partialTick) / (float) this.lifetime);
+        // Source interpolates position/rotation, but evaluates color and size at integer age.
+        this.updateVisuals((double) this.age / (double) this.lifetime);
         HbmDeferredParticleRenderer.emitTextureSheetParticleQuad(
                 HbmDeferredParticleRenderer.particleSheetDepthWriteConsumer(buffer), camera, partialTick,
                 this.xo, this.yo, this.zo, this.x, this.y, this.z,
@@ -116,28 +116,28 @@ public class FlamethrowerParticle extends TextureSheetParticle implements HbmDef
         this.cachedV1 = this.getV1();
     }
 
-    private void updateVisuals(float progress) {
-        float ageScaled = Mth.clamp(progress, 0.0F, 1.0F);
+    private void updateVisuals(double progress) {
+        double ageScaled = Mth.clamp(progress, 0.0D, 1.0D);
         if (this.legacyType == META_OXY) {
-            this.alpha = 1.0F - ageScaled;
-            float add = ageScaled * 1.25F - 0.25F;
+            this.alpha = (float) (1.0D - ageScaled);
+            float add = (float) ageScaled * 1.25F - 0.25F;
             this.rCol = clampColor(this.baseRed - add);
             this.gCol = clampColor(this.baseGreen - add * 0.75F);
             this.bCol = this.baseBlue;
         } else if (this.legacyType == META_BLACK) {
-            this.alpha = 1.0F - ageScaled;
-            float add = ageScaled * 2.0F - 0.25F;
+            this.alpha = (float) (1.0D - ageScaled);
+            float add = (float) ageScaled * 2.0F - 0.25F;
             this.rCol = clampColor(this.baseRed - add * 0.75F);
             this.gCol = clampColor(this.baseGreen - add);
             this.bCol = clampColor(this.baseBlue - add * 0.5F);
         } else {
             this.alpha = (float) Math.pow(1.0F - ageScaled, 0.5D) * 0.5F;
-            float add = 0.75F - ageScaled;
+            float add = 0.75F - (float) ageScaled;
             this.rCol = clampColor(this.baseRed + add);
             this.gCol = clampColor(this.baseGreen + add);
             this.bCol = clampColor(this.baseBlue + add);
         }
-        this.quadSize = (ageScaled * 1.25F + 0.25F) * 0.5F;
+        this.quadSize = (float) ((ageScaled * 1.25D + 0.25D) * 0.5F);
     }
 
     private static float clampColor(float color) {

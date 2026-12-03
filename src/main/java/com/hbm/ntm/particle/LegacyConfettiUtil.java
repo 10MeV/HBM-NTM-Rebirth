@@ -3,6 +3,7 @@ package com.hbm.ntm.particle;
 import com.hbm.ntm.damage.DamageClass;
 import com.hbm.ntm.entity.mob.EntityRADBeast;
 import com.hbm.ntm.registry.ModSounds;
+import com.hbm.ntm.radiation.ModDamageSources;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
@@ -16,8 +17,34 @@ import net.minecraft.world.entity.monster.MagmaCube;
 import net.minecraft.world.entity.monster.Skeleton;
 import net.minecraft.world.entity.monster.Slime;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.damagesource.DamageSource;
+
+import java.util.Locale;
 
 public final class LegacyConfettiUtil {
+    /** Source Sedna death effects use the actual source, including independent fire/explosion flags. */
+    public static void decideConfetti(LivingEntity entity, DamageSource source) {
+        if (entity == null || entity.isAlive() || source == null) {
+            return;
+        }
+        String type = source.getMsgId();
+        if (type.equals(DamageClass.LASER.name().toLowerCase(Locale.US))) {
+            pulverize(entity);
+        }
+        if (type.equals(DamageClass.ELECTRIC.name().toLowerCase(Locale.US))) {
+            pulverize(entity);
+        }
+        if (type.equals(DamageClass.PLASMA.name().toLowerCase(Locale.US))) {
+            cremate(entity);
+        }
+        if (ModDamageSources.isExplosion(source)) {
+            gib(entity);
+        }
+        if (ModDamageSources.isFireDamage(source)) {
+            cremate(entity);
+        }
+    }
+
     public static void decideConfetti(LivingEntity entity, DamageClass damageClass) {
         if (entity == null || entity.isAlive()) {
             return;

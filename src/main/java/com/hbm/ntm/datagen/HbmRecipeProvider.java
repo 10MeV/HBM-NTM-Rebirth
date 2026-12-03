@@ -2675,12 +2675,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
     }
 
     private static HbmItemOutput slagOutput(int amount) {
-        ItemStack stack = new ItemStack(item("scraps"));
-        CompoundTag tag = new CompoundTag();
-        tag.putInt("mat", Mats.MAT_SLAG.id);
-        tag.putInt("amount", amount);
-        stack.setTag(tag);
-        return HbmItemOutput.of(stack);
+        return blastOutput("ingot_slag", amount / MaterialShapes.INGOT.q(1));
     }
 
     private static void breedingReactorRecipes(Consumer<FinishedRecipe> consumer) {
@@ -8251,6 +8246,42 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .unlockedBy("has_gh336_billet", has(item("billet_gh336")))
                 .save(consumer, id("parts/ingot_gh336_from_billets"));
 
+        billetPair(consumer, "billet_cobalt", "ingot_cobalt", "nugget_cobalt");
+        billetPair(consumer, "billet_co60", "ingot_co60", "nugget_co60");
+        billetPair(consumer, "billet_sr90", "ingot_sr90", "nugget_sr90");
+        billetPair(consumer, "billet_uranium", "ingot_uranium", "nugget_uranium");
+        billetPair(consumer, "billet_u233", "ingot_u233", "nugget_u233");
+        billetPair(consumer, "billet_u235", "ingot_u235", "nugget_u235");
+        billetPair(consumer, "billet_u238", "ingot_u238", "nugget_u238");
+        billetPair(consumer, "billet_th232", "ingot_th232", "nugget_th232");
+        billetPair(consumer, "billet_plutonium", "ingot_plutonium", "nugget_plutonium");
+        billetPair(consumer, "billet_pu238", "ingot_pu238", "nugget_pu238");
+        billetPair(consumer, "billet_pu239", "ingot_pu239", "nugget_pu239");
+        billetPair(consumer, "billet_pu241", "ingot_pu241", "nugget_pu241");
+        billetPair(consumer, "billet_pu_mix", "ingot_pu_mix", "nugget_pu_mix");
+        billetPair(consumer, "billet_am241", "ingot_am241", "nugget_am241");
+        billetPair(consumer, "billet_am242", "ingot_am242", "nugget_am242");
+        billetPair(consumer, "billet_am_mix", "ingot_am_mix", "nugget_am_mix");
+        billetPair(consumer, "billet_neptunium", "ingot_neptunium", "nugget_neptunium");
+        billetPair(consumer, "billet_polonium", "ingot_polonium", "nugget_polonium");
+        billetPair(consumer, "billet_technetium", "ingot_technetium", "nugget_technetium");
+        billetPair(consumer, "billet_au198", "ingot_au198", "nugget_au198");
+        billetPair(consumer, "billet_pb209", "ingot_pb209", "nugget_pb209");
+        billetPair(consumer, "billet_ra226", "ingot_ra226", "nugget_ra226");
+        billetPair(consumer, "billet_actinium", "ingot_actinium", "nugget_actinium");
+        billetPair(consumer, "billet_schrabidium", "ingot_schrabidium", "nugget_schrabidium");
+        billetPair(consumer, "billet_uranium_fuel", "ingot_uranium_fuel", "nugget_uranium_fuel");
+        billetPair(consumer, "billet_thorium_fuel", "ingot_thorium_fuel", "nugget_thorium_fuel");
+        billetPair(consumer, "billet_plutonium_fuel", "ingot_plutonium_fuel", "nugget_plutonium_fuel");
+        billetPair(consumer, "billet_neptunium_fuel", "ingot_neptunium_fuel", "nugget_neptunium_fuel");
+        billetPair(consumer, "billet_mox_fuel", "ingot_mox_fuel", "nugget_mox_fuel");
+        billetPair(consumer, "billet_les", "ingot_les", "nugget_les");
+        billetPair(consumer, "billet_schrabidium_fuel", "ingot_schrabidium_fuel", "nugget_schrabidium_fuel");
+        billetPair(consumer, "billet_hes", "ingot_hes", "nugget_hes");
+        billetPair(consumer, "billet_nuclear_waste", "nuclear_waste", "nuclear_waste_tiny");
+        billetPair(consumer, "billet_zirconium", "ingot_zirconium", "nugget_zirconium");
+        billetPair(consumer, "billet_bismuth", "ingot_bismuth", "nugget_bismuth");
+
         billetPair(consumer, "billet_beryllium", "ingot_beryllium", "nugget_beryllium");
         billetPair(consumer, "billet_pu240", "ingot_pu240", "nugget_pu240");
         billetPair(consumer, "billet_silicon", "ingot_silicon", "nugget_silicon");
@@ -10173,6 +10204,12 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .unlockedBy("has_steel_ingot", has(forgeTag("ingots/steel")))
                 .save(consumer, id("blocks/steel_beam"));
 
+        ShapedRecipeBuilder.shaped(RecipeCategory.BUILDING_BLOCKS, ModBlocks.STEEL_BEAM.get(), 8)
+                .pattern("S").pattern("S").pattern("S")
+                .define('S', ModBlocks.STEEL_SCAFFOLD.get())
+                .unlockedBy("has_steel_scaffold", has(ModBlocks.STEEL_SCAFFOLD.get()))
+                .save(consumer, id("blocks/steel_beam_from_scaffold"));
+
         ShapedRecipeBuilder.shaped(RecipeCategory.BUILDING_BLOCKS, ModBlocks.STEEL_SCAFFOLD.get(), 8)
                 .pattern("SSS")
                 .pattern(" S ")
@@ -10399,6 +10436,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
 
     private static void chemicalPlantSourceRecipes(Consumer<FinishedRecipe> consumer) {
         GenericMachineRecipeBuilder.chemical("chem.hydrogen", 20, 400)
+                .icon(fluidContainerStack(ModItems.GAS_FULL.get(), 1, HbmFluids.HYDROGEN, 0, 0))
                 .inputLegacyOre("gemCoal", 1)
                 .inputFluid(HbmFluids.WATER, 8_000)
                 .outputFluid(HbmFluids.HYDROGEN, 500)
@@ -10407,6 +10445,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .save(consumer, id("chemical_plant/hydrogen"));
 
         GenericMachineRecipeBuilder.chemical("chem.hydrogencoke", 20, 400)
+                .icon(fluidContainerStack(ModItems.GAS_FULL.get(), 1, HbmFluids.HYDROGEN, 0, 0))
                 .inputLegacyOre("gemAnyCoke", 1)
                 .inputFluid(HbmFluids.WATER, 8_000)
                 .outputFluid(HbmFluids.HYDROGEN, 500)
@@ -10415,6 +10454,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .save(consumer, id("chemical_plant/hydrogencoke"));
 
         GenericMachineRecipeBuilder.chemical("chem.oxygen", 20, 400)
+                .icon(fluidContainerStack(ModItems.GAS_FULL.get(), 1, HbmFluids.OXYGEN, 0, 0))
                 .inputFluid(HbmFluids.AIR, 8_000)
                 .outputFluid(HbmFluids.OXYGEN, 500)
                 .customLocalization()
@@ -10422,6 +10462,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .save(consumer, id("chemical_plant/oxygen"));
 
         GenericMachineRecipeBuilder.chemical("chem.xenon", 300, 1_000)
+                .icon(fluidContainerStack(ModItems.GAS_FULL.get(), 1, HbmFluids.XENON, 0, 0))
                 .inputFluid(HbmFluids.AIR, 16_000)
                 .outputFluid(HbmFluids.XENON, 50)
                 .customLocalization()
@@ -10429,6 +10470,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .save(consumer, id("chemical_plant/xenon"));
 
         GenericMachineRecipeBuilder.chemical("chem.xenonoxy", 20, 1_000)
+                .icon(fluidContainerStack(ModItems.GAS_FULL.get(), 1, HbmFluids.XENON, 0, 0))
                 .inputFluid(HbmFluids.AIR, 8_000)
                 .inputFluid(HbmFluids.OXYGEN, 250)
                 .outputFluid(HbmFluids.XENON, 50)
@@ -10438,6 +10480,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .save(consumer, id("chemical_plant/xenonoxy"));
 
         GenericMachineRecipeBuilder.chemical("chem.helium3", 25, 2_000)
+                .icon(fluidContainerStack(ModItems.GAS_FULL.get(), 1, HbmFluids.HELIUM3, 0, 0))
                 .inputItem(ModBlocks.MOON_TURF.get(), 1)
                 .outputFluid(HbmFluids.HELIUM3, 125)
                 .customLocalization()
@@ -10467,6 +10510,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .save(consumer, id("chemical_plant/cccentrifuge"));
 
         GenericMachineRecipeBuilder.chemical("chem.ethanol", 50, 100)
+                .icon(fluidContainerStack(ModItems.CANISTER_FULL.get(), 1, HbmFluids.ETHANOL, 0, 0))
                 .inputItem(Items.SUGAR, 10)
                 .outputFluid(HbmFluids.ETHANOL, 1_000)
                 .customLocalization()
@@ -10474,6 +10518,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .save(consumer, id("chemical_plant/ethanol"));
 
         GenericMachineRecipeBuilder.chemical("chem.biogas", 60, 100)
+                .icon(fluidContainerStack(ModItems.GAS_FULL.get(), 1, HbmFluids.BIOGAS, 0, 0))
                 .inputItem(ModItems.BIOMASS.get(), 16)
                 .inputFluid(HbmFluids.AIR, 4_000)
                 .outputFluid(HbmFluids.BIOGAS, 2_000)
@@ -10482,6 +10527,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .save(consumer, id("chemical_plant/biogas"));
 
         GenericMachineRecipeBuilder.chemical("chem.biofuel", 60, 100)
+                .icon(fluidContainerStack(ModItems.CANISTER_FULL.get(), 1, HbmFluids.BIOFUEL, 0, 0))
                 .inputFluid(HbmFluids.BIOGAS, 1_500)
                 .inputFluid(HbmFluids.ETHANOL, 250)
                 .outputFluid(HbmFluids.BIOFUEL, 1_000)
@@ -10490,6 +10536,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .save(consumer, id("chemical_plant/biofuel"));
 
         GenericMachineRecipeBuilder.chemical("chem.reoil", 40, 100)
+                .icon(fluidContainerStack(ModItems.CANISTER_FULL.get(), 1, HbmFluids.RECLAIMED, 0, 0))
                 .inputFluid(HbmFluids.SMEAR, 1_000)
                 .outputFluid(HbmFluids.RECLAIMED, 800)
                 .customLocalization()
@@ -10497,6 +10544,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .save(consumer, id("chemical_plant/reoil"));
 
         GenericMachineRecipeBuilder.chemical("chem.gasoline", 40, 100)
+                .icon(fluidContainerStack(ModItems.CANISTER_FULL.get(), 1, HbmFluids.GASOLINE, 0, 0))
                 .inputFluid(HbmFluids.NAPHTHA, 1_000)
                 .outputFluid(HbmFluids.GASOLINE, 800)
                 .customLocalization()
@@ -10504,6 +10552,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .save(consumer, id("chemical_plant/gasoline"));
 
         GenericMachineRecipeBuilder.chemical("chem.coallube", 40, 100)
+                .icon(fluidContainerStack(ModItems.CANISTER_FULL.get(), 1, HbmFluids.LUBRICANT, 0, 0))
                 .inputFluid(HbmFluids.COALCREOSOTE, 1_000)
                 .outputFluid(HbmFluids.LUBRICANT, 1_000)
                 .pool(LegacyBlueprintPools.PREFIX_ALT + ".lube")
@@ -10512,6 +10561,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .save(consumer, id("chemical_plant/coallube"));
 
         GenericMachineRecipeBuilder.chemical("chem.heavylube", 40, 100)
+                .icon(fluidContainerStack(ModItems.CANISTER_FULL.get(), 1, HbmFluids.LUBRICANT, 0, 0))
                 .inputFluid(HbmFluids.HEAVYOIL, 2_000)
                 .outputFluid(HbmFluids.LUBRICANT, 1_000)
                 .pool(LegacyBlueprintPools.PREFIX_ALT + ".lube")
@@ -10520,6 +10570,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .save(consumer, id("chemical_plant/heavylube"));
 
         GenericMachineRecipeBuilder.chemical("chem.tarsand", 200, 100)
+                .icon(item("ore_oil_sand"))
                 .inputItem(block("ore_oil_sand"), 16)
                 .inputLegacyOre("anyTar", 1)
                 .outputItem(new ItemStack(Blocks.SAND, 16))
@@ -10904,6 +10955,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .save(consumer, id("chemical_plant/yellowcake"));
 
         GenericMachineRecipeBuilder.chemical("chem.uf6", 100, 500)
+                .icon(fluidIconStack(HbmFluids.UF6, 0, 0))
                 .inputItem(item("powder_yellowcake"), 1)
                 .inputLegacyOre("dustFluorite", 4)
                 .inputFluid(HbmFluids.WATER, 1_000)
@@ -10929,6 +10981,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .save(consumer, id("chemical_plant/sas3"));
 
         GenericMachineRecipeBuilder.chemical("chem.balefire", 100, 10_000)
+                .icon(fluidIconStack(HbmFluids.BALEFIRE, 0, 0))
                 .inputItem(item("egg_balefire_shard"), 1)
                 .inputFluid(HbmFluids.KEROSENE, 6_000)
                 .outputItem(item("powder_balefire"))
@@ -10937,6 +10990,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .save(consumer, id("chemical_plant/balefire"));
 
         GenericMachineRecipeBuilder.chemical("chem.dhc", 400, 500)
+                .icon(fluidIconStack(HbmFluids.DHC, 0, 0))
                 .inputFluid(HbmFluids.DEUTERIUM, 500)
                 .inputFluid(HbmFluids.REFORMGAS, 250)
                 .inputFluid(HbmFluids.SYNGAS, 250)
@@ -14939,6 +14993,15 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .define('D', forgeTag("plates/titanium")).define('T', block("machine_transformer"))
                 .unlockedBy("has_smelter_upgrade", has(item("upgrade_smelter")))
                 .save(consumer, id("parts/upgrade_shredder"));
+        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, item("upgrade_gc_speed"))
+                .pattern("GNG").pattern("RUR").pattern("GMG")
+                .define('G', item("coil_gold"))
+                .define('N', net.minecraft.tags.ItemTags.create(new ResourceLocation("forge", "ingots/niobium")))
+                .define('R', net.minecraft.tags.ItemTags.create(new ResourceLocation("forge", "ingots/rubber")))
+                .define('U', item("upgrade_template")).define('M', item("motor"))
+                .unlockedBy("has_upgrade_template", has(item("upgrade_template")))
+                .save(consumer, id("parts/upgrade_gc_speed"));
+
         ShapedRecipeBuilder.shaped(RecipeCategory.MISC, item("upgrade_centrifuge"))
                 .pattern("PHP").pattern("PUP").pattern("DTD")
                 .define('P', item("centrifuge_element")).define('H', Blocks.HOPPER)
@@ -18287,6 +18350,13 @@ public final class HbmRecipeProvider extends RecipeProvider {
 
         private void save(Consumer<FinishedRecipe> consumer, ResourceLocation recipeId) {
             validate(recipeId);
+            if (machine == GenericMachineRecipe.Machine.PUREX && icon.isEmpty()) {
+                if (internalName.equals("purex.thoriumsalt")) {
+                    icon = fluidIconStack(HbmFluids.THORIUM_SALT, 0, 0);
+                } else if (nameWrapper != null && !itemInputEntries.isEmpty()) {
+                    icon = itemInputEntries.get(0).displayStacks().stream().findFirst().orElse(ItemStack.EMPTY);
+                }
+            }
             consumer.accept(new FinishedRecipe() {
                 @Override
                 public void serializeRecipeData(JsonObject json) {

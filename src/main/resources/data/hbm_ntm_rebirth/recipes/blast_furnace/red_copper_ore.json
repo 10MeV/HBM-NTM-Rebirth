@@ -29,8 +29,8 @@
       "item": "hbm_ntm_rebirth:ingot_red_copper"
     },
     {
-      "item": "hbm_ntm_rebirth:scraps",
-      "nbt": "{amount:72,mat:41}"
+      "item": "hbm_ntm_rebirth:ingot_slag",
+      "count": 1
     }
   ],
   "source_order": 8

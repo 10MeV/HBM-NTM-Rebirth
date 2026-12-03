@@ -5,6 +5,7 @@ import com.hbm.ntm.item.UniversalGrenadeItem.Extra;
 import com.hbm.ntm.item.UniversalGrenadeItem.Filling;
 import com.hbm.ntm.item.UniversalGrenadeItem.Fuze;
 import com.hbm.ntm.item.UniversalGrenadeItem.Shell;
+import com.hbm.ntm.registry.ModItems;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.inventory.CraftingContainer;
@@ -87,6 +88,13 @@ public class GrenadeCraftingRecipe extends CustomRecipe {
             return ItemStack.EMPTY;
         }
         return UniversalGrenadeItem.make(shell, filling, fuze, extra);
+    }
+
+    @Override
+    public ItemStack getResultItem(RegistryAccess registryAccess) {
+        // GrenadeCraftingHandler#getRecipeOutput exposes the default grenade;
+        // the actual crafted stack still comes from the components in assemble.
+        return new ItemStack(ModItems.GRENADE_UNIVERSAL.get());
     }
 
     @Override

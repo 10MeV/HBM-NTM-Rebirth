@@ -400,7 +400,6 @@ public final class HbmJeiPlugin implements IModPlugin {
                         ModBlocks.MACHINE_DEUTERIUM_EXTRACTOR.get(), guiHelper),
                 new OreSlopperRecipeCategory(ORE_SLOPPER, ModBlocks.MACHINE_ORE_SLOPPER.get(), guiHelper),
                 new RadGenRecipeCategory(RADGEN, ModBlocks.MACHINE_RADGEN.get(), guiHelper),
-                new WoodBurnerRecipeCategory(WOOD_BURNER, ModBlocks.MACHINE_WOOD_BURNER.get(), guiHelper),
                 new TurbofanFuelRecipeCategory(TURBOFAN, ModBlocks.MACHINE_TURBOFAN.get(), guiHelper),
                 new TurbineGasFuelRecipeCategory(TURBINE_GAS, ModBlocks.MACHINE_TURBINEGAS.get(), guiHelper),
                 new ResearchReactorFuelRecipeCategory(RESEARCH_REACTOR, ModBlocks.REACTOR_RESEARCH.get(),
@@ -447,14 +446,14 @@ public final class HbmJeiPlugin implements IModPlugin {
         registration.addRecipes(FUSION_FLUID_BREEDER,
                 sortedFusionFluidBreeder(recipeManager.getAllRecipesFor(ModRecipes.FUSION_FLUID_BREEDER.type().get())));
         registration.addRecipes(PRESS, sortedPress(recipeManager.getAllRecipesFor(ModRecipes.PRESS.type().get())));
-        registration.addRecipes(REFINERY, HbmOilRecipe.refineryRecipes(recipeManager));
-        registration.addRecipes(CATALYTIC_CRACKER, HbmOilRecipe.crackingRecipes(recipeManager));
-        registration.addRecipes(CATALYTIC_REFORMER, HbmOilRecipe.reformingRecipes(recipeManager));
-        registration.addRecipes(VACUUM_DISTILL, HbmOilRecipe.vacuumRecipes(recipeManager));
-        registration.addRecipes(FRACTION_TOWER, HbmOilRecipe.fractioningRecipes(recipeManager));
-        registration.addRecipes(HYDROTREATER, HbmOilRecipe.hydrotreatingRecipes(recipeManager));
-        registration.addRecipes(COKER, HbmOilRecipe.cokingRecipes(recipeManager));
-        registration.addRecipes(SOLIDIFIER, HbmOilRecipe.solidificationRecipes(recipeManager));
+        registration.addRecipes(REFINERY, HbmOilRecipe.refineryRecipes(recipeManager).stream().filter(HbmOilRecipe::hasResolvedItems).toList());
+        registration.addRecipes(CATALYTIC_CRACKER, HbmOilRecipe.crackingRecipes(recipeManager).stream().filter(HbmOilRecipe::hasResolvedItems).toList());
+        registration.addRecipes(CATALYTIC_REFORMER, HbmOilRecipe.reformingRecipes(recipeManager).stream().filter(HbmOilRecipe::hasResolvedItems).toList());
+        registration.addRecipes(VACUUM_DISTILL, HbmOilRecipe.vacuumRecipes(recipeManager).stream().filter(HbmOilRecipe::hasResolvedItems).toList());
+        registration.addRecipes(FRACTION_TOWER, HbmOilRecipe.fractioningRecipes(recipeManager).stream().filter(HbmOilRecipe::hasResolvedItems).toList());
+        registration.addRecipes(HYDROTREATER, HbmOilRecipe.hydrotreatingRecipes(recipeManager).stream().filter(HbmOilRecipe::hasResolvedItems).toList());
+        registration.addRecipes(COKER, HbmOilRecipe.cokingRecipes(recipeManager).stream().filter(HbmOilRecipe::hasResolvedItems).toList());
+        registration.addRecipes(SOLIDIFIER, HbmOilRecipe.solidificationRecipes(recipeManager).stream().filter(HbmOilRecipe::hasResolvedItems).toList());
         registration.addRecipes(LIQUEFACTION,
                 sortedLiquefaction(recipeManager.getAllRecipesFor(ModRecipes.LIQUEFACTION.type().get())));
         registration.addRecipes(COMPRESSOR, HbmFluidCompressorRecipes.recipes(recipeManager));
@@ -493,7 +492,6 @@ public final class HbmJeiPlugin implements IModPlugin {
         registration.addRecipes(DEUTERIUM_TOWER, DeuteriumTowerRecipeRuntime.displayRecipes());
         registration.addRecipes(ORE_SLOPPER, OreSlopperRecipeRuntime.displayRecipes());
         registration.addRecipes(RADGEN, RadGenRecipeRuntime.displayRecipes(recipeManager));
-        registration.addRecipes(WOOD_BURNER, WoodBurnerRecipeRuntime.displayRecipes());
         registration.addRecipes(TURBOFAN, TurbofanRecipeRuntime.displayRecipes());
         registration.addRecipes(TURBINE_GAS, TurbineGasRecipeRuntime.displayRecipes());
         if (RtgConfig.doRtgsDecay()) {
@@ -604,8 +602,6 @@ public final class HbmJeiPlugin implements IModPlugin {
                 new int[] {0}, 11, 36);
         HbmItemRecipeTransferHandler.register(registration, OreSlopperMenu.class, ORE_SLOPPER,
                 new int[] {2}, 12, 36);
-        HbmItemRecipeTransferHandler.register(registration, WoodBurnerMenu.class, WOOD_BURNER,
-                new int[] {0}, 6, 36);
         HbmItemRecipeTransferHandler.register(registration, LiquefactorMenu.class, LIQUEFACTION,
                 new int[] {0}, 4, 36);
         HbmItemRecipeTransferHandler.register(registration, ParticleAcceleratorMenu.class, PARTICLE_ACCELERATOR,
@@ -711,7 +707,6 @@ public final class HbmJeiPlugin implements IModPlugin {
         registration.addRecipeCatalyst(new ItemStack(ModBlocks.MACHINE_DEUTERIUM_TOWER.get()), DEUTERIUM_TOWER);
         registration.addRecipeCatalyst(new ItemStack(ModBlocks.MACHINE_ORE_SLOPPER.get()), ORE_SLOPPER);
         registration.addRecipeCatalyst(new ItemStack(ModBlocks.MACHINE_RADGEN.get()), RADGEN);
-        registration.addRecipeCatalyst(new ItemStack(ModBlocks.MACHINE_WOOD_BURNER.get()), WOOD_BURNER);
         registration.addRecipeCatalyst(new ItemStack(ModBlocks.MACHINE_TURBOFAN.get()), TURBOFAN);
         registration.addRecipeCatalyst(new ItemStack(ModBlocks.MACHINE_TURBINEGAS.get()), TURBINE_GAS);
         if (RtgConfig.doRtgsDecay()) {

@@ -38,5 +38,8 @@
   ],
   "pools": [],
   "power": 1000,
-  "source_order": 51
+  "source_order": 51,
+  "icon": {
+    "item": "hbm_ntm_rebirth:ingot_schraranium"
+  }
 }

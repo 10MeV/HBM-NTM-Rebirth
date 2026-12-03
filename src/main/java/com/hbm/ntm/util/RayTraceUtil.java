@@ -8,13 +8,63 @@ import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import org.jetbrains.annotations.Nullable;
 
 public final class RayTraceUtil {
     private RayTraceUtil() {
+    }
+
+    /** 1.7.10 AxisAlignedBB.calculateIntercept, including surface and endpoint hits. */
+    @Nullable
+    public static Vec3 clipLegacyEntityBounds(AABB bounds, Vec3 start, Vec3 end) {
+        Vec3 closest = null;
+        for (int face = 0; face < 6; face++) {
+            int axis = face / 2;
+            double origin = axis == 0 ? start.x : axis == 1 ? start.y : start.z;
+            double delta = axis == 0 ? end.x - start.x : axis == 1 ? end.y - start.y : end.z - start.z;
+            if (delta * delta < 1.0000000116860974E-7D) {
+                continue;
+            }
+            double plane = switch (face) {
+                case 0 -> bounds.minX;
+                case 1 -> bounds.maxX;
+                case 2 -> bounds.minY;
+                case 3 -> bounds.maxY;
+                case 4 -> bounds.minZ;
+                default -> bounds.maxZ;
+            };
+            double fraction = (plane - origin) / delta;
+            if (!(fraction >= 0.0D && fraction <= 1.0D)) {
+                continue;
+            }
+            double x = start.x + (end.x - start.x) * fraction;
+            double y = start.y + (end.y - start.y) * fraction;
+            double z = start.z + (end.z - start.z) * fraction;
+            // Legacy Vec3.createVectorHelper normalizes negative zero.
+            Vec3 candidate = new Vec3(x == 0.0D ? 0.0D : x, y == 0.0D ? 0.0D : y, z == 0.0D ? 0.0D : z);
+            boolean inside = switch (axis) {
+                case 0 -> candidate.y >= bounds.minY && candidate.y <= bounds.maxY
+                        && candidate.z >= bounds.minZ && candidate.z <= bounds.maxZ;
+                case 1 -> candidate.x >= bounds.minX && candidate.x <= bounds.maxX
+                        && candidate.z >= bounds.minZ && candidate.z <= bounds.maxZ;
+                default -> candidate.x >= bounds.minX && candidate.x <= bounds.maxX
+                        && candidate.y >= bounds.minY && candidate.y <= bounds.maxY;
+            };
+            if (inside && (closest == null || start.distanceToSqr(candidate) < start.distanceToSqr(closest))) {
+                closest = candidate;
+            }
+        }
+        return closest;
+    }
+
+    /** Legacy Vec3.distanceTo used MathHelper.sqrt_double, whose result was a float. */
+    public static double legacyEntityHitDistance(double distanceSqr) {
+        return (double) (float) Math.sqrt(distanceSqr);
     }
 
     public static BlockHitResult rayTrace(Player player, double length, float partialTick) {

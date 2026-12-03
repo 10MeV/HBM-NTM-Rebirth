@@ -164,7 +164,7 @@ public class AutosawBlockEntity extends HbmFluidNetworkBlockEntity
             }
         }
         autosaw.audioLoop = LegacyMachineAudioBridge.updateLoop(autosaw.audioLoop, autosaw,
-                "hbm:block.turbofanOperate", autosaw.on, 32.0D, 24.0F, 0.35F, 0.9F);
+                "hbm:block.engine", autosaw.on, 32.0D, 10.0F, 1.0F, 1.0F);
     }
 
     @Override
@@ -402,7 +402,7 @@ public class AutosawBlockEntity extends HbmFluidNetworkBlockEntity
 
     private boolean tryCutBlock(Level level, BlockPos pos) {
         BlockState state = level.getBlockState(pos);
-        if (state.isAir() || state.getPistonPushReaction() == PushReaction.BLOCK) {
+        if (state.isAir() || shouldIgnore(state) || state.getPistonPushReaction() == PushReaction.BLOCK) {
             return false;
         }
         if (state.getBlock() instanceof BushBlock || state.is(BlockTags.LEAVES)) {
@@ -422,7 +422,8 @@ public class AutosawBlockEntity extends HbmFluidNetworkBlockEntity
     }
 
     private boolean shouldIgnore(BlockState state) {
-        return state.getBlock() instanceof LegacyTallPlantBlock plant && plant.shouldAutosawIgnore(state);
+        return state.is(BlockTags.SAPLINGS)
+                || state.getBlock() instanceof LegacyTallPlantBlock plant && plant.shouldAutosawIgnore(state);
     }
 
     private void cutCrop(Level level, BlockPos pos, BlockState state) {
@@ -549,7 +550,9 @@ public class AutosawBlockEntity extends HbmFluidNetworkBlockEntity
     }
 
     private static boolean canPlaceSapling(Level level, BlockPos pos, BlockState sapling) {
-        return sapling.canSurvive(level, pos);
+        BlockPos soilPos = pos.below();
+        return sapling.getBlock() instanceof net.minecraftforge.common.IPlantable plant
+                && level.getBlockState(soilPos).canSustainPlant(level, soilPos, Direction.UP, plant);
     }
 
     private static BlockPos columnKey(BlockPos pos) {

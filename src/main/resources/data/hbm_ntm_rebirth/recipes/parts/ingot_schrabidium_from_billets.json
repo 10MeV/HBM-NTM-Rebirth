@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "hbm_ntm_rebirth:billet_schrabidium"
+    },
+    {
+      "item": "hbm_ntm_rebirth:billet_schrabidium"
+    },
+    {
+      "item": "hbm_ntm_rebirth:billet_schrabidium"
+    }
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:ingot_schrabidium",
+    "count": 2
+  }
+}

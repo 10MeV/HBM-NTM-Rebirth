@@ -30,6 +30,8 @@ import com.hbm.ntm.satellite.SoyuzRocketItem;
 import com.hbm.ntm.satellite.SatelliteItem;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.IdentityHashMap;
+import java.util.Map;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.CreativeModeTab;
@@ -247,7 +249,7 @@ public final class ModCreativeTabs {
     }
 
     private static CreativeModeTab.Output deduplicating(CreativeModeTab.Output output) {
-        List<ItemStack> accepted = new ArrayList<>();
+        Map<Item, List<ItemStack>> accepted = new IdentityHashMap<>();
         return new CreativeModeTab.Output() {
             @Override
             public void accept(ItemStack stack, CreativeModeTab.TabVisibility visibility) {
@@ -256,12 +258,13 @@ public final class ModCreativeTabs {
                 }
                 ItemStack normalized = stack.copy();
                 normalized.setCount(1);
-                for (ItemStack previous : accepted) {
+                List<ItemStack> variants = accepted.computeIfAbsent(stack.getItem(), ignored -> new ArrayList<>());
+                for (ItemStack previous : variants) {
                     if (ItemStack.matches(previous, normalized)) {
                         return;
                     }
                 }
-                accepted.add(normalized.copy());
+                variants.add(normalized.copy());
                 output.accept(stack, visibility);
             }
         };

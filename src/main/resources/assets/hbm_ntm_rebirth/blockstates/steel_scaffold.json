@@ -4,8 +4,7 @@
       "model": "hbm_ntm_rebirth:block/steel_scaffold"
     },
     "axis=y": {
-      "model": "hbm_ntm_rebirth:block/steel_scaffold",
-      "x": 90
+      "model": "hbm_ntm_rebirth:block/steel_scaffold_horizontal"
     },
     "axis=z": {
       "model": "hbm_ntm_rebirth:block/steel_scaffold",

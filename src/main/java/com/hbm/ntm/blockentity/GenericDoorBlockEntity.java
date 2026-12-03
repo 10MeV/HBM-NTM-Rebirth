@@ -1,6 +1,7 @@
 package com.hbm.ntm.blockentity;
 
 import com.hbm.ntm.block.GenericDoorLogic;
+import com.hbm.ntm.block.GenericDoorBlock;
 import com.hbm.ntm.block.LegacyDoorDefinition;
 import com.hbm.ntm.sound.LegacySoundPlayer;
 import com.hbm.ntm.util.LegacyLockState;
@@ -22,6 +23,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.HashSet;
@@ -29,10 +31,8 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * Unregistered core of the 1.7.10 {@code TileEntityDoorGeneric} state
- * machine.  A future registered generic-door block must inject both its real
- * {@link BlockEntityType} and its {@link LegacyDoorDefinition}; this class
- * intentionally has no fallback type or guessed definition.
+ * Core of the registered 1.7.10 {@code TileEntityDoorGeneric} state machine.
+ * The carrier injects its real {@link BlockEntityType} and source declaration.
  */
 public class GenericDoorBlockEntity extends BlockEntity {
     public static final byte STATE_CLOSED = 0;
@@ -58,13 +58,13 @@ public class GenericDoorBlockEntity extends BlockEntity {
     private byte state = STATE_CLOSED;
     private int openTicks;
     private long animStartTime;
+    private long clientAnimationStartMillis;
     private int redstonePower;
     private boolean shouldUseBoundingBox;
     private byte skinIndex;
 
     /**
-     * Deliberate constructor injection prevents this pending class from ever
-     * masquerading as a registered BlockEntity with a placeholder type.
+     * Constructor injection keeps every carrier tied to its real type and declaration.
      */
     public GenericDoorBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state,
                                   LegacyDoorDefinition definition) {
@@ -74,6 +74,13 @@ public class GenericDoorBlockEntity extends BlockEntity {
 
     public LegacyDoorDefinition definition() {
         return definition;
+    }
+
+    @Override
+    public AABB getRenderBoundingBox() {
+        BlockState state = getBlockState();
+        return state.getBlock() instanceof GenericDoorBlock block
+                ? block.renderBoundingBox(state, worldPosition) : super.getRenderBoundingBox();
     }
 
     public byte state() {
@@ -86,6 +93,12 @@ public class GenericDoorBlockEntity extends BlockEntity {
 
     public long animStartTime() {
         return animStartTime;
+    }
+
+    public long animationElapsedMillis() {
+        return clientAnimationStartMillis == 0L
+                ? (long) (state == STATE_CLOSING ? definition.timeToOpen() - openTicks : openTicks) * 50L
+                : Math.max(0L, System.currentTimeMillis() - clientAnimationStartMillis);
     }
 
     public int redstonePower() {
@@ -110,15 +123,15 @@ public class GenericDoorBlockEntity extends BlockEntity {
     }
 
     /**
-     * The exact temporary extra-cell state that a future generic-door block
-     * must reconcile with its dummies. Closed doors have no temporary cells;
-     * open and transitional doors use the old range threshold.
+     * Temporary extra-cell state reconciled by the generic-door block.
+     * Closed doors have no temporary cells; closing uses the source's separate
+     * reverse traversal and boundary rule.
      */
     public Set<BlockPos> dynamicOpenCells(Direction facing) {
         if (state == STATE_CLOSED) {
             return Set.of();
         }
-        return GenericDoorLogic.openCells(definition, worldPosition, facing, openTicks);
+        return GenericDoorLogic.openCells(definition, worldPosition, facing, openTicks, state == STATE_CLOSING);
     }
 
     /**
@@ -349,12 +362,23 @@ public class GenericDoorBlockEntity extends BlockEntity {
 
     /** Reads only the runtime packet; it never calls {@link #load(CompoundTag)}. */
     private void applyRuntimeSnapshot(CompoundTag tag) {
+        byte previousState = state;
         state = readState(tag.getByte(TAG_STATE));
         openTicks = Math.max(0, Math.min(definition.timeToOpen(), tag.getInt(TAG_OPEN_TICKS)));
         animStartTime = tag.getLong(TAG_ANIM_START_TIME);
         redstonePower = tag.getInt(TAG_REDSTONE);
         shouldUseBoundingBox = tag.getBoolean(TAG_SHOULD_USE_BB);
         skinIndex = normalizeSkin(tag.getByte(TAG_SKIN));
+        if (state == STATE_OPENING || state == STATE_CLOSING) {
+            if (state != previousState || clientAnimationStartMillis == 0L) {
+                // TileEntityDoorGeneric#handleNewState starts its clock on the client.
+                // Backdate the initial snapshot to resume an in-progress door after chunk tracking.
+                int elapsedTicks = state == STATE_OPENING ? openTicks : definition.timeToOpen() - openTicks;
+                clientAnimationStartMillis = System.currentTimeMillis() - elapsedTicks * 50L;
+            }
+        } else {
+            clientAnimationStartMillis = 0L;
+        }
     }
 
     private boolean canAccess(@Nullable Player player) {

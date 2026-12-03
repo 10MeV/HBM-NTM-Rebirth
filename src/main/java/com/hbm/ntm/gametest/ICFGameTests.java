@@ -146,7 +146,7 @@ public final class ICFGameTests {
                 cable.refreshEnergyNode();
             }
         }
-        level.setBlock(batteryPos, ModBlocks.MACHINE_SCHRABIDIUM_BATTERY.get().defaultBlockState(), Block.UPDATE_ALL);
+        level.setBlock(batteryPos, ModBlocks.MACHINE_DINEUTRONIUM_BATTERY.get().defaultBlockState(), Block.UPDATE_ALL);
         assertTrue(level.getBlockEntity(batteryPos) instanceof MachineBatteryBlockEntity,
                 "source-backed high-discharge battery fixture creates its block entity");
         MachineBatteryBlockEntity battery = (MachineBatteryBlockEntity) level.getBlockEntity(batteryPos);

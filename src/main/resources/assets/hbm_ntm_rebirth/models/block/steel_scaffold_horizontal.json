@@ -1,0 +1,18 @@
+{
+  "parent": "hbm_ntm_rebirth:block/steel_scaffold",
+  "transform": {
+    "translation": [
+      1,
+      0.5,
+      0.5
+    ],
+    "rotation": {
+      "z": 90
+    },
+    "origin": [
+      -0.5,
+      -0.5,
+      -0.5
+    ]
+  }
+}

@@ -1,6 +1,7 @@
 package com.hbm.ntm.client.renderer;
 
 import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.entity.HumanoidArm;
 
 /**
  * Carries the active BEWLR display context into the shared OBJ backend.
@@ -11,6 +12,37 @@ import net.minecraft.world.item.ItemDisplayContext;
  */
 public final class LegacyItemRenderContext {
     private static final ThreadLocal<ItemDisplayContext> CURRENT = new ThreadLocal<>();
+    private static final ThreadLocal<HumanoidArm> MAIN_ARM = new ThreadLocal<>();
+
+    /** Entity ownership is absent from BEWLR's signature; held-item callers supply this narrow scope. */
+    public static MainArmScope withMainArm(HumanoidArm mainArm) {
+        HumanoidArm previous = MAIN_ARM.get();
+        MAIN_ARM.set(mainArm);
+        return new MainArmScope(previous);
+    }
+
+    public static boolean mirroredMainArm() {
+        return MAIN_ARM.get() == HumanoidArm.LEFT;
+    }
+
+    /** Map physical display hand back into the legacy right-main-arm model/config convention. */
+    public static boolean sourceLeftHand(boolean physicalLeftHand) {
+        return physicalLeftHand ^ mirroredMainArm();
+    }
+
+    public static final class MainArmScope implements AutoCloseable {
+        private final HumanoidArm previous;
+
+        private MainArmScope(HumanoidArm previous) {
+            this.previous = previous;
+        }
+
+        @Override
+        public void close() {
+            if (previous == null) MAIN_ARM.remove();
+            else MAIN_ARM.set(previous);
+        }
+    }
 
     static ItemDisplayContext enter(ItemDisplayContext displayContext) {
         ItemDisplayContext previous = CURRENT.get();

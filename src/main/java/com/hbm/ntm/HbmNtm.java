@@ -51,6 +51,7 @@ import com.hbm.ntm.gametest.OilSpotGameTests;
 import com.hbm.ntm.gametest.Mk2PileGameTests;
 import com.hbm.ntm.gametest.LegacySurfacePlantGameTests;
 import com.hbm.ntm.gametest.RuntimeLifecycleGameTests;
+import com.hbm.ntm.gametest.BulletRuntimeGameTests;
 import com.hbm.ntm.gametest.RBMKConsoleGameTests;
 import com.hbm.ntm.gametest.RBMKNeutronGameTests;
 import com.hbm.ntm.gametest.ICFGameTests;
@@ -151,6 +152,11 @@ public class HbmNtm {
      * game or default GameTest behaviour.
      */
     private void registerGameTests(RegisterGameTestsEvent event) {
+        if (Boolean.getBoolean("hbm_ntm.gametest.bulletOnly")) {
+            BulletRuntimeGameTests.register(event);
+            LOGGER.info("Registered only bullet runtime GameTests for this opt-in verification run.");
+            return;
+        }
         if (Boolean.getBoolean("hbm_ntm.gametest.rbmkNeutronOnly")) {
             RBMKNeutronGameTests.register(event);
             LOGGER.info("Registered only RBMK neutron GameTests for this opt-in verification run.");
@@ -205,6 +211,7 @@ public class HbmNtm {
         Mk2PileGameTests.register(event);
         LegacySurfacePlantGameTests.register(event);
         RuntimeLifecycleGameTests.register(event);
+        BulletRuntimeGameTests.register(event);
         RBMKConsoleGameTests.register(event);
         RBMKNeutronGameTests.register(event);
         ICFGameTests.register(event);

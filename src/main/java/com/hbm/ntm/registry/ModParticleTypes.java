@@ -15,6 +15,8 @@ public final class ModParticleTypes {
             PARTICLE_TYPES.register("radiation_fog", () -> new SimpleParticleType(false));
     public static final RegistryObject<SimpleParticleType> TOWN_AURA =
             PARTICLE_TYPES.register("town_aura", () -> new SimpleParticleType(false));
+    public static final RegistryObject<SimpleParticleType> DECON_AURA =
+            PARTICLE_TYPES.register("decon_aura", () -> new SimpleParticleType(false));
     public static final RegistryObject<SimpleParticleType> SCHRAB_FOG =
             PARTICLE_TYPES.register("schrab_fog", () -> new SimpleParticleType(false));
     public static final RegistryObject<SimpleParticleType> ROCKET_FLAME =

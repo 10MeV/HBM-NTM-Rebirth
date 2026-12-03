@@ -95,19 +95,22 @@ public class WeaponTableMenu extends AbstractContainerMenu {
             return result;
         }
         ItemStack stack = slot.getItem();
-        result = stack.copy();
-
         if (index == GUN_SLOT) {
             installDisplayedMods(stack);
-            clearInstalledDisplayedMods(stack);
-            configIndex = 0;
         }
+        result = stack.copy();
 
         if (index <= GUN_SLOT) {
             if (!moveItemStackTo(stack, PLAYER_INVENTORY_START, HOTBAR_END, true)) {
                 return ItemStack.EMPTY;
             }
-            slot.onTake(player, stack);
+            if (index == GUN_SLOT) {
+                // moveItemStackTo has consumed stack; its copy already carries the install.
+                clearInstalledDisplayedMods(result);
+                configIndex = 0;
+            } else {
+                slot.onTake(player, stack);
+            }
         } else if (stack.getItem() instanceof SednaGunItem) {
             if (!moveItemStackTo(stack, GUN_SLOT, GUN_SLOT + 1, false)) {
                 return ItemStack.EMPTY;
@@ -205,10 +208,11 @@ public class WeaponTableMenu extends AbstractContainerMenu {
 
         @Override
         public void set(ItemStack stack) {
-            configIndex = 0;
-            mods.clearContent();
+            // safeTake clears the slot before onTake. Keep the outgoing config/mods
+            // until that callback has installed and consumed them, as in the source.
             super.set(stack);
             if (!stack.isEmpty()) {
+                configIndex = 0;
                 loadInstalledMods(stack);
             }
         }

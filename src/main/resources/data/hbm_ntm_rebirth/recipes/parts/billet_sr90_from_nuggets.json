@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "###",
+    "###"
+  ],
+  "key": {
+    "#": {
+      "item": "hbm_ntm_rebirth:nugget_sr90"
+    }
+  },
+  "result": {
+    "item": "hbm_ntm_rebirth:billet_sr90",
+    "count": 1
+  }
+}

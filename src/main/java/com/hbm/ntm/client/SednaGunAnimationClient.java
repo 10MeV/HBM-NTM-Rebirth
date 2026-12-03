@@ -8,6 +8,7 @@ import com.hbm.ntm.client.anim.LegacyBusAnimationSequence;
 import com.hbm.ntm.client.anim.LegacyHbmAnimations;
 import com.hbm.ntm.config.HbmClientConfig;
 import com.hbm.ntm.item.SednaGunItem;
+import com.hbm.ntm.item.TrenchmasterArmorItem;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
@@ -18,12 +19,15 @@ public final class SednaGunAnimationClient {
     private static final int RELOAD_CYCLE = 1;
     private static final int RELOAD_END = 2;
     private static final int CYCLE = 3;
+    private static final int CYCLE_EMPTY = 4;
     private static final int CYCLE_DRY = 5;
     private static final int ALT_CYCLE = 6;
     private static final int SPINUP = 7;
     private static final int EQUIP = 9;
     private static final int INSPECT = 10;
     private static final int JAMMED = 11;
+    private static final ResourceLocation AM180_ANIMATION_FILE = new ResourceLocation(HbmNtm.MOD_ID,
+            "models/weapons/animations/am180.json");
     private static final ResourceLocation STG77_ANIMATION_FILE = new ResourceLocation(HbmNtm.MOD_ID,
             "models/weapons/animations/stg77.json");
     private static final ResourceLocation LAG_ANIMATION_FILE = new ResourceLocation(HbmNtm.MOD_ID,
@@ -42,7 +46,26 @@ public final class SednaGunAnimationClient {
             ClientSednaGunEffects.markCycle(gun, itemIndex);
             LegacySednaVisualRecoil.onCycle(gun, receiverIndex, itemIndex);
         }
-        LegacyBusAnimation animation = switch (gun.gunConfig().legacyName()) {
+        LegacyBusAnimation animation = selectAnimation(stack, gun, animationType, itemIndex);
+        if (animation == null && (animationType == ALT_CYCLE || animationType == CYCLE_EMPTY)) {
+            animation = selectAnimation(stack, gun, CYCLE, itemIndex);
+        }
+        if (animation != null) {
+            animation.prepareTimeBase(HbmClientConfig.legacyGunAnimationSpeed());
+            boolean reload = animationType == RELOAD || animationType == RELOAD_CYCLE;
+            if (reload && TrenchmasterArmorItem.hasTrenchmasterFullSet(Minecraft.getInstance().player)) {
+                animation = animation.copy();
+                animation.setTimeMult(.5D);
+            }
+            boolean hold = reload && gun.gunConfig().configs().stream().filter(mode -> mode.configIndex() == itemIndex).findFirst()
+                    .map(mode -> SednaWeaponModEvaluator.effectiveMode(stack, gun.gunConfig().legacyName(), mode)
+                            .reloadAnimationsSequential()).orElse(false);
+            LegacyHbmAnimations.start(selectedSlot, itemIndex, stack.getItem().getDescriptionId(), animation, hold);
+        }
+    }
+
+    private static LegacyBusAnimation selectAnimation(ItemStack stack, SednaGunItem gun, int animationType, int itemIndex) {
+        return switch (gun.gunConfig().legacyName()) {
             case "gun_debug" -> debug(animationType);
             case "gun_pepperbox" -> pepperbox(animationType);
             case "gun_light_revolver", "gun_light_revolver_atlas" -> atlas(animationType);
@@ -55,14 +78,14 @@ public final class SednaGunAnimationClient {
             case "gun_lasrifle" -> lasrifle(animationType);
             case "gun_aberrator", "gun_aberrator_eott" -> aberrator(stack, animationType);
             case "gun_bolter" -> bolter(animationType);
-            case "gun_stg77" -> stg77(stack, selectedSlot, animationType);
+            case "gun_stg77" -> stg77(stack, animationType);
             case "gun_carbine" -> carbine(stack, animationType,
                     SednaWeaponModEvaluator.hasUpgrade(stack, itemIndex, SednaWeaponModEvaluator.ID_CARBINE_BAYONET));
             case "gun_minigun", "gun_minigun_lacunae" -> minigun(stack, animationType);
             case "gun_minigun_dual" -> minigun(stack, animationType);
             case "gun_mas36" -> mas36(stack, animationType,
                     SednaWeaponModEvaluator.hasUpgrade(stack, itemIndex, SednaWeaponModEvaluator.ID_MAS_BAYONET));
-            case "gun_lag" -> lag(stack, selectedSlot, animationType);
+            case "gun_lag" -> lag(stack, animationType);
             case "gun_double_barrel", "gun_double_barrel_sacred_dragon" -> doubleBarrel(animationType);
             case "gun_heavy_revolver" -> heavyRevolver(animationType, false);
             case "gun_heavy_revolver_lilmac", "gun_heavy_revolver_protege" -> heavyRevolver(animationType, true);
@@ -73,7 +96,7 @@ public final class SednaGunAnimationClient {
             case "gun_quadro" -> quadro(animationType);
             case "gun_missile_launcher" -> missileLauncher(animationType);
             case "gun_chemthrower" -> chemthrower(animationType);
-            case "gun_flamer", "gun_flamer_topaz", "gun_flamer_daybreaker" -> flamer(stack, selectedSlot, animationType);
+            case "gun_flamer", "gun_flamer_topaz", "gun_flamer_daybreaker" -> flamer(stack, animationType);
             case "gun_fatman" -> fatman(animationType);
             case "gun_folly" -> folly(animationType);
             case "gun_maresleg" -> maresleg(stack, animationType,
@@ -81,7 +104,7 @@ public final class SednaGunAnimationClient {
             case "gun_maresleg_broken", "gun_maresleg_akimbo" -> maresleg(stack, animationType, true);
             case "gun_liberator" -> liberator(stack, animationType,
                     SednaWeaponModEvaluator.hasUpgrade(stack, itemIndex, SednaWeaponModEvaluator.ID_LIBERATOR_SPEEDLOADER));
-            case "gun_spas12" -> spas12(stack, selectedSlot, animationType);
+            case "gun_spas12" -> spas12(stack, animationType);
             case "gun_autoshotgun", "gun_autoshotgun_shredder" -> shredder(animationType);
             case "gun_autoshotgun_sexy", "gun_autoshotgun_heretic" -> sexy(stack, animationType);
             case "gun_uzi", "gun_uzi_akimbo" -> uzi(stack, animationType);
@@ -91,7 +114,7 @@ public final class SednaGunAnimationClient {
             case "gun_amat", "gun_amat_subtlety", "gun_amat_penance" -> amat(animationType);
             case "gun_greasegun" -> greasegun(stack, animationType);
             case "gun_flaregun" -> flaregun(animationType);
-            case "gun_congolake" -> congolake(stack, selectedSlot, animationType);
+            case "gun_congolake" -> congolake(stack, animationType);
             case "gun_mk108" -> mk108(stack, animationType);
             case "gun_m2" -> m2(animationType);
             case "gun_coilgun" -> coilgun(stack, animationType);
@@ -100,9 +123,6 @@ public final class SednaGunAnimationClient {
             case "gun_drill" -> drill(animationType);
             default -> null;
         };
-        if (animation != null) {
-            LegacyHbmAnimations.start(selectedSlot, itemIndex, stack.getItem().getDescriptionId(), animation, false);
-        }
     }
 
     /** Exact XFactory12ga Maresleg lambda, including its source short variant override. */
@@ -432,7 +452,7 @@ public final class SednaGunAnimationClient {
     }
 
     /** XFactory12ga.LAMBDA_SPAS_ANIMS: authored source JSON for every event except EQUIP. */
-    private static LegacyBusAnimation spas12(ItemStack stack, int selectedSlot, int type) {
+    private static LegacyBusAnimation spas12(ItemStack stack, int type) {
         if (type == EQUIP) return new LegacyBusAnimation().addBus("EQUIP",
                 seq().addPos(-60, 0, 0, 0).addPos(0, 0, -3, 500, IType.SIN_DOWN));
         String animationName = switch (type) {
@@ -447,8 +467,7 @@ public final class SednaGunAnimationClient {
             default -> null;
         };
         if (animationName != null) {
-            ClientItemAnimationHandler.handle(selectedSlot, 0, stack.getItem().getDescriptionId(),
-                    SPAS12_ANIMATION_FILE, animationName, false);
+            return ClientItemAnimationHandler.getAnimation(SPAS12_ANIMATION_FILE, animationName);
         }
         return null;
     }
@@ -740,7 +759,7 @@ public final class SednaGunAnimationClient {
     }
 
     /** XFactory40mm.LAMBDA_CONGOLAKE_ANIMS: all non-inline rails are authored JSON. */
-    private static LegacyBusAnimation congolake(ItemStack stack, int selectedSlot, int type) {
+    private static LegacyBusAnimation congolake(ItemStack stack, int type) {
         int ammo = primaryMagazineCount(stack);
         String animationName = switch (type) {
             case EQUIP -> "Equip";
@@ -753,8 +772,7 @@ public final class SednaGunAnimationClient {
             default -> null;
         };
         if (animationName != null) {
-            ClientItemAnimationHandler.handle(selectedSlot, 0, stack.getItem().getDescriptionId(),
-                    CONGOLAKE_ANIMATION_FILE, animationName, false);
+            return ClientItemAnimationHandler.getAnimation(CONGOLAKE_ANIMATION_FILE, animationName);
         }
         return null;
     }
@@ -800,6 +818,20 @@ public final class SednaGunAnimationClient {
     }
 
     private static LegacyBusAnimation am180(ItemStack stack, int type) {
+        if (!HbmClientConfig.legacyGunAnimations()) {
+            String name = switch (type) {
+                case CYCLE -> "Fire";
+                case CYCLE_DRY -> "FireDry";
+                case RELOAD -> "Reload";
+                case JAMMED -> "Jammed";
+                case INSPECT -> "Inspect";
+                default -> null;
+            };
+            if (name != null) {
+                return ClientItemAnimationHandler.getAnimation(AM180_ANIMATION_FILE, name);
+            }
+            if (type != EQUIP) return null;
+        }
         boolean aiming = gunAiming(stack);
         if (type == EQUIP) return new LegacyBusAnimation().addBus("EQUIP", seq().addPos(45, 0, 0, 0).addPos(0, 0, 0, 500, IType.SIN_FULL));
         if (type == CYCLE) return new LegacyBusAnimation().addBus("RECOIL", seq().addPos(0, 0, aiming ? -.125 : -.25, 15, IType.SIN_DOWN).addPos(0, 0, 0, 35, IType.SIN_FULL));
@@ -826,7 +858,9 @@ public final class SednaGunAnimationClient {
         if (type == EQUIP) return new LegacyBusAnimation().addBus("EQUIP", seq().addPos(60, 0, 0, 0).addPos(0, 0, 0, 1000, IType.SIN_DOWN));
         if (type == CYCLE) return new LegacyBusAnimation()
                 .addBus("RECOIL", seq().addPos(0, 0, aiming ? -.5 : -1, 100, IType.SIN_DOWN).addPos(0, 0, 0, 250, IType.SIN_FULL))
-                .addBus("CYCLE", seq().addPos(0, 0, 0, 150).addPos(0, 0, 22.5, 350));
+                .addBus("CYCLE", seq().addPos(0, 0, 0, 150).addPos(0, 0, 22.5, 350))
+                .addBus("COUNT", seq().addPos(stack.getItem() instanceof SednaGunItem gun
+                        ? gun.legacyMagazineAmount(stack, Minecraft.getInstance().player, 0, 0) : 0, 0, 0, 0));
         if (type == CYCLE_DRY) return new LegacyBusAnimation().addBus("CYCLE", seq().addPos(0, 0, 0, 150).addPos(0, 0, 22.5, 350));
         if (type == INSPECT) return new LegacyBusAnimation()
                 .addBus("YOMI", seq().addPos(8, -4, 0, 0).addPos(4, -1, 0, 500, IType.SIN_DOWN).addPos(4, -1, 0, 1000).addPos(6, -6, 0, 500, IType.SIN_UP))
@@ -882,7 +916,7 @@ public final class SednaGunAnimationClient {
     }
 
     /** Exact default JSON and optional legacy rails of XFactory556mm.LAMBDA_STG77_ANIMS. */
-    private static LegacyBusAnimation stg77(ItemStack stack, int selectedSlot, int type) {
+    private static LegacyBusAnimation stg77(ItemStack stack, int type) {
         if (!HbmClientConfig.legacyGunAnimations()) {
             String animationName = switch (type) {
                 case CYCLE -> "Fire";
@@ -892,8 +926,7 @@ public final class SednaGunAnimationClient {
                 default -> null;
             };
             if (animationName != null) {
-                ClientItemAnimationHandler.handle(selectedSlot, 0, stack.getItem().getDescriptionId(),
-                        STG77_ANIMATION_FILE, animationName, false);
+                return ClientItemAnimationHandler.getAnimation(STG77_ANIMATION_FILE, animationName);
             }
             if (type != EQUIP) return null;
         }
@@ -921,7 +954,7 @@ public final class SednaGunAnimationClient {
     }
 
     /** XFactory9mm.LAMBDA_LAG_ANIMS: authored JSON for every animated event except the equip rail. */
-    private static LegacyBusAnimation lag(ItemStack stack, int selectedSlot, int type) {
+    private static LegacyBusAnimation lag(ItemStack stack, int type) {
         if (type == EQUIP) {
             return new LegacyBusAnimation().addBus("EQUIP",
                     seq().addPos(-90, 0, 0, 0).addPos(0, 0, 0, 350, IType.SIN_DOWN));
@@ -935,8 +968,7 @@ public final class SednaGunAnimationClient {
             default -> null;
         };
         if (animationName != null) {
-            ClientItemAnimationHandler.handle(selectedSlot, 0, stack.getItem().getDescriptionId(),
-                    LAG_ANIMATION_FILE, animationName, false);
+            return ClientItemAnimationHandler.getAnimation(LAG_ANIMATION_FILE, animationName);
         }
         return null;
     }
@@ -1322,11 +1354,9 @@ public final class SednaGunAnimationClient {
     }
 
     /** XFactoryFlamer rails: Reload is the authored source JSON; the remaining rails are inline. */
-    private static LegacyBusAnimation flamer(ItemStack stack, int selectedSlot, int type) {
+    private static LegacyBusAnimation flamer(ItemStack stack, int type) {
         if (type == RELOAD) {
-            ClientItemAnimationHandler.handle(selectedSlot, 0, stack.getItem().getDescriptionId(),
-                    FLAMETHROWER_ANIMATION_FILE, "Reload", false);
-            return null;
+            return ClientItemAnimationHandler.getAnimation(FLAMETHROWER_ANIMATION_FILE, "Reload");
         }
         if (type == EQUIP) return new LegacyBusAnimation().addBus("EQUIP",
                 seq().addPos(-45, 0, 0, 0).addPos(0, 0, 0, 500, IType.SIN_DOWN));
@@ -1428,6 +1458,7 @@ public final class SednaGunAnimationClient {
 
     private static LegacyBusAnimation tau(int type) {
         if (type == EQUIP) return new LegacyBusAnimation().addBus("EQUIP", seq().addPos(45, 0, 0, 0).addPos(0, 0, 0, 500, IType.SIN_FULL));
+        if (type == CYCLE_DRY) return new LegacyBusAnimation();
         if (type == CYCLE || type == ALT_CYCLE) {
             double recoil = type == CYCLE ? -.5 : -3;
             int in = type == CYCLE ? 50 : 100, out = type == CYCLE ? 150 : 250;
@@ -1446,7 +1477,7 @@ public final class SednaGunAnimationClient {
         return seq().addPos(0, 0, -5, 50, IType.SIN_DOWN).addPos(0, 0, 5, 100, IType.SIN_FULL).addPos(0, 0, 0, 50, IType.SIN_UP);
     }
 
-    private static LegacyBusAnimationSequence seq() { return new LegacyBusAnimationSequence(); }
+    private static LegacyBusAnimationSequence seq() { return new LegacyBusAnimationSequence(HbmClientConfig.legacyGunAnimationSpeed()); }
     private static boolean gunAiming(ItemStack stack) { return stack.getItem() instanceof SednaGunItem gun && gun.legacyIsAiming(stack); }
     private static int primaryMagazineCount(ItemStack stack) {
         if (!(stack.getItem() instanceof SednaGunItem gun) || stack.getTag() == null) return 0;

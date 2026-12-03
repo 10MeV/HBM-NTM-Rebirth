@@ -39,6 +39,7 @@ import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
+import net.minecraft.world.entity.ai.util.DefaultRandomPos;
 import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.ai.targeting.TargetingConditions;
@@ -133,6 +134,11 @@ public class EntityGlyphid extends Monster implements IResistanceProvider {
         goalSelector.addGoal(2, new MeleeAttackGoal(this, 1.0D, false));
         goalSelector.addGoal(5, new WaterAvoidingRandomStrollGoal(this, 1.0D) {
             @Override
+            protected Vec3 getPosition() {
+                // EntityCreature.updateWanderPath samples +/-6 X/Z and +/-3 Y.
+                return DefaultRandomPos.getPos(EntityGlyphid.this, 6, 3);
+            }
+            @Override
             public boolean canUse() {
                 return EntityGlyphid.this.getCurrentTask() == TASK_IDLE && super.canUse();
             }
@@ -147,6 +153,18 @@ public class EntityGlyphid extends Monster implements IResistanceProvider {
         targetSelector.addGoal(1, new HurtByTargetGoal(this));
         targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, 10, true, false,
                 player -> !hasEffect(MobEffects.BLINDNESS)));
+    }
+
+    @Override
+    public void setSpeed(float speed) {
+        // 1.7.10 Glyphids use the old EntityCreature AI: movementSpeed is the
+        // forward input (normalized at 1), while getAIMoveSpeed returns 0.1.
+        // Modern MoveControl instead uses the attribute as world movement speed.
+        // Preserve the source attributes and translate that old locomotion contract.
+        // Mob.setSpeed also writes the forward input. Keep the two legacy
+        // quantities separate or the 0.1 scale would be applied twice.
+        super.setSpeed(speed == 0.0F ? 0.0F : 0.1F);
+        setZza(speed);
     }
 
     @Override
@@ -240,6 +258,22 @@ public class EntityGlyphid extends Monster implements IResistanceProvider {
     /** Source EntityGlyphid#swingDuration(), overridden by the Behemoth. */
     protected int getGlyphidSwingDuration() {
         return 15;
+    }
+
+    @Override
+    protected void updateSwingTime() {
+        // EntityGlyphid.updateArmSwingProgress overrides the vanilla six-tick
+        // swing, including the Behemoth's 100-tick attack wind-up.
+        int duration = getGlyphidSwingDuration();
+        if (swinging) {
+            if (++swingTime >= duration) {
+                swingTime = 0;
+                swinging = false;
+            }
+        } else {
+            swingTime = 0;
+        }
+        attackAnim = (float) swingTime / duration;
     }
 
     protected boolean isGlyphidSwingInProgress() {
@@ -530,7 +564,11 @@ public class EntityGlyphid extends Monster implements IResistanceProvider {
     }
 
     public boolean getCanSpawnHere() {
-        return level().getDifficulty() != Difficulty.PEACEFUL && checkSpawnObstruction(level());
+        // The old predicate separately checked entities, solid collision and liquids.
+        // Mob.checkSpawnObstruction alone does not reject block collision in 1.20.1.
+        return level().getDifficulty() != Difficulty.PEACEFUL
+                && level().isUnobstructed(this) && level().noCollision(this)
+                && !level().containsAnyLiquid(getBoundingBox());
     }
 
     @Override

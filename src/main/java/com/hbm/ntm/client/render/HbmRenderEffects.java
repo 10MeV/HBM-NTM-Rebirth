@@ -78,6 +78,18 @@ public final class HbmRenderEffects {
                 .withMeshSegments(configuredSegments()));
     }
 
+    public static void spawnSmallNukeWarpShockwave(double x, double y, double z, float waveScale, int lifetime) {
+        if (!enabled()) {
+            return;
+        }
+        // Mini nukes have no five-second Torex flash to outlast. Match their
+        // particle's moving front and cubic fade instead of extending a fixed shell.
+        spawnWarpWorldShockwave(x, y, z, WarpWorldShockwaveSpec.linear(waveScale / Math.max(1, lifetime), lifetime, 0.0F)
+                .withYOffset(MUKE_WAVE_RENDER_Y_OFFSET)
+                .withIntensity(configuredIntensity())
+                .withMeshSegments(configuredSegments()));
+    }
+
     public static void spawnTorexWarpShockwave(double x, double y, double z) {
         spawnTorexWarpShockwave(x, y, z, 0);
     }

@@ -5,6 +5,7 @@ import com.hbm.ntm.client.obj.LegacyTexturedRenderMode;
 import com.hbm.ntm.client.obj.LegacyUntexturedQuadRenderer;
 import com.hbm.ntm.client.obj.LegacyWavefrontModel;
 import com.hbm.ntm.client.render.LegacyParticleModelRenderContext;
+import com.hbm.ntm.client.render.LegacyParticleModelBatch;
 import com.hbm.ntm.client.render.LegacyPoseRotations;
 import com.hbm.ntm.sound.LegacySoundPlayer;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -14,7 +15,6 @@ import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.Camera;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleRenderType;
@@ -49,9 +49,11 @@ public class SpentCasingParticle extends Particle {
     private static final LegacyWavefrontModel.SelectionHandle SHOTGUN_CASE =
             MODEL.prepareRenderOnlyInCallOrder("ShotgunCase");
     private static boolean casingModelBatchActive;
+    private static final LegacyParticleModelBatch MODEL_BATCH = new LegacyParticleModelBatch();
     private static final ParticleRenderType RENDER_TYPE = new ParticleRenderType() {
         @Override
         public void begin(BufferBuilder builder, TextureManager textureManager) {
+            MODEL_BATCH.begin();
             casingModelBatchActive = false;
             RenderSystem.depthMask(true);
             RenderSystem.disableBlend();
@@ -59,7 +61,11 @@ public class SpentCasingParticle extends Particle {
 
         @Override
         public void end(Tesselator tesselator) {
-            flushCasingModelBatch(Minecraft.getInstance().renderBuffers().bufferSource());
+            try {
+                MODEL_BATCH.end();
+            } finally {
+                casingModelBatchActive = false;
+            }
         }
 
         @Override
@@ -275,7 +281,7 @@ public class SpentCasingParticle extends Particle {
                 -Mth.lerp(partialTick, this.prevRotationPitch, this.rotationPitch));
         poseStack.scale(this.definition.scaleX(), this.definition.scaleY(), this.definition.scaleZ());
 
-        MultiBufferSource.BufferSource buffer = Minecraft.getInstance().renderBuffers().bufferSource();
+        MultiBufferSource.BufferSource buffer = MODEL_BATCH.buffer();
         boolean hasSmokeTrail = this.smokeNodeCount > 0;
         if (hasSmokeTrail) {
             // Legacy rendering presents the casing before its own ribbon.  Close an earlier
@@ -294,11 +300,11 @@ public class SpentCasingParticle extends Particle {
 
         if (hasSmokeTrail) {
             flushCasingModelBatch(buffer);
-            renderSmokeTrail(camera, partialTick);
+            renderSmokeTrail(camera, partialTick, packedLight);
         }
     }
 
-    private void renderSmokeTrail(Camera camera, float partialTick) {
+    private void renderSmokeTrail(Camera camera, float partialTick, int packedLight) {
         double renderX = Mth.lerp(partialTick, this.xo, this.x);
         double renderY = Mth.lerp(partialTick, this.yo, this.y);
         double renderZ = Mth.lerp(partialTick, this.zo, this.z);
@@ -323,13 +329,13 @@ public class SpentCasingParticle extends Particle {
         float width = this.definition.scaleX() * 0.5F * MODEL_SCALE;
         float yaw = camera.getYRot() * Mth.DEG_TO_RAD;
         float offX = Mth.cos(-yaw) * width;
-        float offZ = Mth.sin(-yaw) * width;
+        float offZ = -Mth.sin(-yaw) * width;
         float timeAlpha = 1.0F - this.age / (float) Math.max(1, this.maxSmokeGen);
         PoseStack poseStack = this.smokePose;
         poseStack.setIdentity();
-        MultiBufferSource.BufferSource buffer = Minecraft.getInstance().renderBuffers().bufferSource();
-        VertexConsumer smokeConsumer = buffer.getBuffer(LegacyUntexturedQuadRenderer.translucentNoCullType());
-        PoseStack.Pose pose = poseStack.last();
+        MultiBufferSource.BufferSource buffer = MODEL_BATCH.buffer();
+        var smokeBatch = LegacyUntexturedQuadRenderer.lightmappedTranslucentDepthWriteQuadBatch(
+                poseStack, buffer, packedLight);
         for (int i = 0; i + 1 < this.smokeNodeCount; i++) {
             int pastIndex = i + 1;
             int nodeAlpha = Mth.clamp((int) (255.0F * this.smokeNodeAlpha[i] * Math.max(0.0F, timeAlpha)), 0, 255);
@@ -340,21 +346,21 @@ public class SpentCasingParticle extends Particle {
             double pastX = originX + this.smokeNodeX[pastIndex];
             double pastY = originY + this.smokeNodeY[pastIndex];
             double pastZ = originZ + this.smokeNodeZ[pastIndex];
-            LegacyUntexturedQuadRenderer.quad(smokeConsumer, pose,
+            LegacyUntexturedQuadRenderer.quadDirect(smokeBatch,
                     nodeX, nodeY, nodeZ,
                     nodeX + offX, nodeY, nodeZ + offZ,
                     pastX + offX, pastY, pastZ + offZ,
                     pastX, pastY, pastZ,
                     0xFFFFFF, nodeAlpha, 0, 0, pastAlpha);
 
-            LegacyUntexturedQuadRenderer.quad(smokeConsumer, pose,
+            LegacyUntexturedQuadRenderer.quadDirect(smokeBatch,
                     nodeX, nodeY, nodeZ,
                     nodeX - offX, nodeY, nodeZ - offZ,
                     pastX - offX, pastY, pastZ - offZ,
                     pastX, pastY, pastZ,
                     0xFFFFFF, nodeAlpha, 0, 0, pastAlpha);
         }
-        buffer.endBatch(LegacyUntexturedQuadRenderer.translucentNoCullType());
+        buffer.endBatch(LegacyUntexturedQuadRenderer.lightmappedTranslucentDepthWriteNoCullType());
         this.previousSmokeRenderX = renderX;
         this.previousSmokeRenderY = renderY;
         this.previousSmokeRenderZ = renderZ;

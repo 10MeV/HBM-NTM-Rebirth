@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "##"
+  ],
+  "key": {
+    "#": {
+      "item": "hbm_ntm_rebirth:ingot_silicon"
+    }
+  },
+  "result": {
+    "item": "hbm_ntm_rebirth:billet_silicon",
+    "count": 3
+  }
+}

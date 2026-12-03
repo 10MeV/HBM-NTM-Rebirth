@@ -23,6 +23,8 @@ public final class HbmInstancedGlCompat {
     private static boolean cachedArbVertexAttribDivisor;
     private static boolean cachedCoreDrawArraysInstanced;
     private static boolean cachedArbDrawArraysInstanced;
+    private static boolean cachedCoreDrawElementsInstanced;
+    private static boolean cachedArbDrawElementsInstanced;
 
     private HbmInstancedGlCompat() {
     }
@@ -64,6 +66,11 @@ public final class HbmInstancedGlCompat {
 
     public static int requiredVertexAttribs() {
         return REQUIRED_VERTEX_ATTRIBS;
+    }
+
+    public static boolean supportsDrawElementsInstancing() {
+        return supportsDrawArraysInstancing()
+                && (cachedCoreDrawElementsInstanced || cachedArbDrawElementsInstanced);
     }
 
     public static int maxVertexAttribs() {
@@ -128,6 +135,9 @@ public final class HbmInstancedGlCompat {
             cachedCoreDrawArraysInstanced = capabilities.glDrawArraysInstanced != 0L;
             cachedArbDrawArraysInstanced = capabilities.glDrawArraysInstancedARB != 0L
                     || capabilities.GL_ARB_draw_instanced;
+            cachedCoreDrawElementsInstanced = capabilities.glDrawElementsInstanced != 0L;
+            cachedArbDrawElementsInstanced = capabilities.glDrawElementsInstancedARB != 0L
+                    || capabilities.GL_ARB_draw_instanced;
             cachedInstancingDispatchContext = context;
             cachedInstancingDispatchResolved = true;
             return true;
@@ -155,6 +165,17 @@ public final class HbmInstancedGlCompat {
             ARBDrawInstanced.glDrawArraysInstancedARB(mode, first, count, instanceCount);
         } else {
             throw new InstancingUnavailableException("Draw arrays instanced unavailable in current GL context");
+        }
+    }
+
+    public static void drawElementsInstanced(int mode, int count, int type, long indices, int instanceCount) {
+        boolean resolved = resolveInstancingDispatchCapabilities();
+        if (resolved && cachedCoreDrawElementsInstanced) {
+            GL31.glDrawElementsInstanced(mode, count, type, indices, instanceCount);
+        } else if (resolved && cachedArbDrawElementsInstanced) {
+            ARBDrawInstanced.glDrawElementsInstancedARB(mode, count, type, indices, instanceCount);
+        } else {
+            throw new InstancingUnavailableException("Draw elements instanced unavailable in current GL context");
         }
     }
 

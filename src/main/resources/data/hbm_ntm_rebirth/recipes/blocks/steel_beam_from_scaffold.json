@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "S",
+    "S",
+    "S"
+  ],
+  "key": {
+    "S": {
+      "item": "hbm_ntm_rebirth:steel_scaffold"
+    }
+  },
+  "result": {
+    "item": "hbm_ntm_rebirth:steel_beam",
+    "count": 8
+  }
+}

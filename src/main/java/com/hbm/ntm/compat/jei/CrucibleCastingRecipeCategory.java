@@ -99,7 +99,7 @@ public final class CrucibleCastingRecipeCategory
             for (Mold mold : FoundryMoldItem.molds()) {
                 ItemStack output = mold.getOutput(material);
                 ItemStack basin = basin(mold);
-                if (output.isEmpty() || basin.isEmpty()) {
+                if (!HbmJeiOutputStacks.isRealOutput(output) || basin.isEmpty()) {
                     continue;
                 }
                 ItemStack input = FoundryScrapsItem.create(new MaterialStack(material, mold.cost()), true);

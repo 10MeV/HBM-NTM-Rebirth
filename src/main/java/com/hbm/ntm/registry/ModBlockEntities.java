@@ -636,8 +636,6 @@ public final class ModBlockEntities {
                     BlockEntityType.Builder.of(MachineBatteryBlockEntity::new,
                             ModBlocks.MACHINE_BATTERY.get(),
                             ModBlocks.MACHINE_BATTERY_POTATO.get(),
-                            ModBlocks.MACHINE_LITHIUM_BATTERY.get(),
-                            ModBlocks.MACHINE_SCHRABIDIUM_BATTERY.get(),
                             ModBlocks.MACHINE_DINEUTRONIUM_BATTERY.get()).build(null));
 
     public static final RegistryObject<BlockEntityType<FensuBlockEntity>> MACHINE_FENSU =

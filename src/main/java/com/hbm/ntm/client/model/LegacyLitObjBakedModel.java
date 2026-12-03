@@ -23,6 +23,9 @@ import org.jetbrains.annotations.Nullable;
 
 /** Baked OBJ wrapper that carries continuous legacy normal lighting in world vertex color. */
 public final class LegacyLitObjBakedModel extends BakedModelWrapper<BakedModel> {
+    public static BakedQuad staticWorldQuad(BakedQuad source) {
+        return transformQuad(source, false, false, false);
+    }
     private static final float LIGHT_POWER = 0.6F;
     private static final float AMBIENT_LIGHT = 0.4F;
     private static final float L0_X = 0.16169041F;
@@ -174,7 +177,7 @@ public final class LegacyLitObjBakedModel extends BakedModelWrapper<BakedModel> 
      * cull-enabled render layers. The back copy keeps the source normal, UV, color and light
      * values; only its winding is reversed, matching fixed-function two-sided visibility.
      */
-    private static BakedQuad reverseWinding(BakedQuad source) {
+    public static BakedQuad reverseWinding(BakedQuad source) {
         int[] sourceVertices = source.getVertices();
         int[] reversed = new int[sourceVertices.length];
         int[] order = sameVertex(sourceVertices, 2, 3)

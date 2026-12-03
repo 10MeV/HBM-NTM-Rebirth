@@ -104,6 +104,19 @@ public class FsbArmorItem extends ArmorItem implements ArmorDashProvider {
     }
 
     @Override
+    @Nullable
+    public String getArmorTexture(ItemStack stack, Entity entity, EquipmentSlot slot, String type) {
+        // Even an empty custom armor model makes HumanoidArmorLayer resolve its texture buffer.
+        // These OBJ sets used the starmetal placeholder in ModItemsArmor, not material-name layers.
+        if (fsbMaterial == HbmArmorMaterials.BISMUTH || fsbMaterial == HbmArmorMaterials.DIESEL) {
+            boolean secondLayer = fsbMaterial == HbmArmorMaterials.BISMUTH
+                    ? getType() == Type.CHESTPLATE : getType() == Type.LEGGINGS;
+            return HbmNtm.MOD_ID + ":textures/models/armor/starmetal_layer_" + (secondLayer ? "2" : "1") + ".png";
+        }
+        return null;
+    }
+
+    @Override
     public void initializeClient(Consumer<IClientItemExtensions> consumer) {
         LegacyObjArmorRenderer.acceptFsbArmorExtensions(consumer);
     }
@@ -237,7 +250,8 @@ public class FsbArmorItem extends ArmorItem implements ArmorDashProvider {
             return;
         }
         stepHeight.addTransientModifier(new AttributeModifier(STEP_HEIGHT_UUID, "FSB step height",
-                chestplate.fullSetTraits.stepSize(), AttributeModifier.Operation.ADDITION));
+                chestplate.fullSetTraits.stepSize() + 0.003D - player.maxUpStep(),
+                AttributeModifier.Operation.ADDITION));
     }
 
     public static boolean hasFullFsbSet(Player player, boolean ignoreCharge) {

@@ -76,7 +76,7 @@ public class SoyuzRocketItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.literal("Skin:"));
+        tooltip.add(Component.translatable("item.hbm_ntm_rebirth.missile_soyuz.skin").append(":"));
         int skin = getRawSkin(stack);
         if (isValidSkin(skin)) {
             tooltip.add(Component.translatable("item.hbm_ntm_rebirth.missile_soyuz.skin." + skin)

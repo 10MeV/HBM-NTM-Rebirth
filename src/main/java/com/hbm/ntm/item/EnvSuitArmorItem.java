@@ -30,17 +30,8 @@ public class EnvSuitArmorItem extends FsbPoweredArmorItem {
             return;
         }
 
-        AttributeInstance speed = player.getAttribute(Attributes.MOVEMENT_SPEED);
-        if (speed != null) {
-            speed.removeModifier(SPRINT_SPEED_UUID);
-        }
         if (!hasFullSet(player)) {
             return;
-        }
-
-        if (player.isSprinting() && speed != null) {
-            speed.addTransientModifier(new AttributeModifier(SPRINT_SPEED_UUID, "SQUIRREL SPEED",
-                    0.1D, AttributeModifier.Operation.ADDITION));
         }
 
         if (player.isInWater()) {
@@ -54,6 +45,23 @@ public class EnvSuitArmorItem extends FsbPoweredArmorItem {
             player.hasImpulse = true;
         } else if (!level.isClientSide && canRemoveEnvNightVision(player)) {
             player.removeEffect(MobEffects.NIGHT_VISION);
+        }
+    }
+
+    public static void reconcileSprintBoost(Player player) {
+        AttributeInstance speed = player.getAttribute(Attributes.MOVEMENT_SPEED);
+        if (speed == null) {
+            return;
+        }
+        ItemStack chest = player.getItemBySlot(EquipmentSlot.CHEST);
+        boolean enabled = chest.getItem() instanceof EnvSuitArmorItem env && env.hasFullSet(player);
+        AttributeModifier existing = speed.getModifier(SPRINT_SPEED_UUID);
+        if (existing != null && "SQUIRREL SPEED".equals(existing.getName())) {
+            speed.removeModifier(SPRINT_SPEED_UUID);
+        }
+        if (enabled && player.isSprinting()) {
+            speed.addTransientModifier(new AttributeModifier(SPRINT_SPEED_UUID, "SQUIRREL SPEED",
+                    0.1D, AttributeModifier.Operation.ADDITION));
         }
     }
 

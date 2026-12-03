@@ -173,7 +173,7 @@ public class FsbFueledArmorItem extends ArmorFSB implements IFillableItem {
             return 0;
         }
         CompoundTag tag = stack.getTag();
-        if (tag == null) {
+        if (tag == null || !tag.contains(TAG_FUEL, net.minecraft.nbt.Tag.TAG_ANY_NUMERIC)) {
             setFill(stack, maxFuel);
             return maxFuel;
         }

@@ -1,0 +1,126 @@
+"""Materialize ItemAutogen's legacy RGB remap as publishable item textures.
+
+Requires Pillow. Reads only source palettes and existing shared texture models;
+explicit legacy texture overrides are preserved. Run from the clean port root.
+"""
+import argparse
+import json
+import re
+from pathlib import Path
+
+from PIL import Image
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--legacy-root", type=Path, required=True)
+    args = parser.parse_args()
+    legacy = args.legacy_root
+    modern_mats = Path("src/main/java/com/hbm/inventory/material/Mats.java").read_text(encoding="utf-8")
+    legacy_mats = (legacy / "src/main/java/com/hbm/inventory/material/Mats.java").read_text(encoding="utf-8")
+    palettes = {}
+    for line in legacy_mats.splitlines():
+        material = re.search(r"NTMMaterial\s+(MAT_\w+)\s*=", line)
+        colors = re.findall(r"0x([0-9A-Fa-f]{6})\b", line)
+        if material and len(colors) >= 3:
+            palettes[material[1]] = tuple(int(c, 16) for c in colors[-3:])
+    aliases = {}
+    for material, names in re.findall(r"registerModernMaterial\((MAT_\w+),\s*([^;]+)\);", modern_mats):
+        for name in re.findall(r'"([^"]+)"', names):
+            if material in palettes:
+                aliases[name] = palettes[material]
+
+    textures = {
+        "ingot_raw", "wire_fine", "wire_dense", "bolt", "shell", "pipe",
+        "plate_cast", "plate_welded", "part_barrel_light", "part_barrel_heavy",
+        "part_receiver_light", "part_receiver_heavy", "part_mechanism", "part_stock", "part_grip",
+    }
+    root = Path("src/main/resources/assets/hbm_ntm_rebirth")
+    output = root / "textures/item/autogen"
+    output.mkdir(parents=True, exist_ok=True)
+    count = 0
+    for model in sorted((root / "models/item").glob("*.json")):
+        data = json.loads(model.read_text(encoding="utf-8-sig"))
+        layer = data.get("textures", {}).get("layer0", "")
+        texture = layer.removeprefix("hbm_ntm_rebirth:item/")
+        if texture.startswith("autogen/"):
+            # Subsequent runs still derive the input from the preserved legacy shape.
+            texture = json.loads(Path(__file__).with_name("legacy-autogen-texture-sources.json").read_text(encoding="utf-8")).get(model.stem)
+        if texture not in textures:
+            continue
+        material = next((name for name in sorted(aliases, key=len, reverse=True)
+                         if model.stem.endswith("_" + name)), None)
+        if material is None:
+            raise ValueError(f"No source material for shared texture model: {model}")
+        light, dark, molten = aliases[material]
+        remap(legacy, texture, output / f"{model.stem}.png", light, dark, molten)
+        sources[model.stem] = texture
+        data["textures"]["layer0"] = f"hbm_ntm_rebirth:item/autogen/{model.stem}"
+        model.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        count += 1
+    Path(__file__).with_name("legacy-autogen-texture-sources.json").write_text(json.dumps(sources, sort_keys=True, indent=2) + "\n", encoding="utf-8")
+    # NBT-backed ItemAutogen families need the same source remap, not a flat tint.
+    records = []
+    for line in modern_mats.splitlines():
+        match = re.search(r"NTMMaterial\s+(MAT_\w+)\s*=\s*make\w*\(([^,]+),", line)
+        if not match or match[1] not in palettes:
+            continue
+        expression = match[2].replace("_VS", "0").replace("_AS", "30").replace("_ES", "20000")
+        material_id = sum(int(part.strip().replace("_", "")) for part in expression.split("+"))
+        remap(legacy, "scraps", output / f"scraps_{material_id}.png", *palettes[match[1]])
+        records.append(material_id)
+    scraps = root / "models/item/scraps.json"
+    data = json.loads(scraps.read_text(encoding="utf-8-sig"))
+    old_overrides = [entry for entry in data.get("overrides", [])
+                     if "hbm_ntm_rebirth:material" not in entry["predicate"]]
+    data["overrides"] = []
+    for material_id in sorted(records):
+        name = f"autogen/scraps_{material_id}"
+        write_model(root, name, name)
+        data["overrides"].append({"predicate": {"hbm_ntm_rebirth:material": material_id + 1},
+                                  "model": "hbm_ntm_rebirth:item/" + name})
+    data["overrides"].extend(old_overrides)
+    scraps.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    fragment_index = 1
+    for line in modern_mats.splitlines():
+        match = re.search(r"NTMMaterial\s+(MAT_\w+)\s*=\s*make\w*\(([^,]+),", line)
+        if not match or not re.search(r"setAutogen\([^)]*\bFRAGMENT\b", line):
+            continue
+        expression = match[2].replace("_VS", "0").replace("_AS", "30").replace("_ES", "20000")
+        material_id = sum(int(part.strip().replace("_", "")) for part in expression.split("+"))
+        if match[1] == "MAT_BISMUTH":
+            texture = "bedrock_ore_fragment_bismuth"
+        else:
+            texture = f"autogen/fragment_{material_id}"
+            remap(legacy, "bedrock_ore_fragment", output / f"fragment_{material_id}.png", *palettes[match[1]])
+        write_model(root, f"bedrock_ore_fragment_variant_{fragment_index}", texture)
+        fragment_index += 1
+    print(f"Materialized {count} split items, {len(records)} solid scraps and {fragment_index - 1} fragments")
+
+
+def write_model(root, name, texture):
+    path = root / f"models/item/{name}.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"parent": "minecraft:item/generated", "textures": {
+        "layer0": "hbm_ntm_rebirth:item/" + texture}}, indent=2) + "\n", encoding="utf-8")
+
+
+def remap(legacy, texture, output, light, dark, molten):
+    image = Image.open(legacy / f"src/main/resources/assets/hbm/textures/items/{texture}.png").convert("RGBA")
+    pixels = []
+    for r, g, b, a in image.getdata():
+        if light != dark:
+            rgb = [int(((light >> shift) & 255) + (value - 255) / (80 - 255)
+                       * (((dark >> shift) & 255) - ((light >> shift) & 255))) & 255
+                   for shift, value in zip((16, 8, 0), (r, g, b))]
+        else:
+            rgb = [value * ((molten >> shift) & 255) // 255
+                   for shift, value in zip((16, 8, 0), (r, g, b))]
+        pixels.append((*rgb, a))
+    image.putdata(pixels)
+    image.save(output)
+
+
+sources = {}
+if __name__ == "__main__":
+    main()

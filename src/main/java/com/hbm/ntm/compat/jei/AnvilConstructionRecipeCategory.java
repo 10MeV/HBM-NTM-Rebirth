@@ -29,8 +29,8 @@ import net.minecraft.world.level.block.Block;
 import net.minecraftforge.registries.RegistryObject;
 
 public final class AnvilConstructionRecipeCategory implements HbmJeiRecipeCategory<AnvilConstructionRecipe> {
-    private static final int WIDTH = 176;
-    private static final int HEIGHT = 86;
+    private static final int WIDTH = 166;
+    private static final int HEIGHT = 65;
     private static final int TEXTURE_SIZE = 256;
     private static final ResourceLocation LEGACY_NEI_TEXTURE =
             new ResourceLocation(HbmNtm.MOD_ID, "textures/gui/nei/gui_nei_anvil.png");
@@ -43,7 +43,7 @@ public final class AnvilConstructionRecipeCategory implements HbmJeiRecipeCatego
             IGuiHelper guiHelper) {
         this.type = type;
         this.icon = guiHelper.createDrawableItemLike(catalyst);
-        this.background = guiHelper.createDrawable(LEGACY_NEI_TEXTURE, 0, 0, WIDTH, HEIGHT);
+        this.background = guiHelper.createDrawable(LEGACY_NEI_TEXTURE, 5, 11, WIDTH, HEIGHT);
     }
 
     @Override

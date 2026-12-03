@@ -23,6 +23,7 @@ public class PlasmaBlastParticle extends TextureSheetParticle implements HbmDefe
     private final float pitch;
     private final float yaw;
     private final float blastScale;
+    private final boolean continuousExpansion;
     private float cachedU0;
     private float cachedU1;
     private float cachedV0;
@@ -30,11 +31,17 @@ public class PlasmaBlastParticle extends TextureSheetParticle implements HbmDefe
 
     private PlasmaBlastParticle(ClientLevel level, double x, double y, double z, SpriteSet sprites,
             float red, float green, float blue, float pitch, float yaw, float scale) {
+        this(level, x, y, z, sprites, red, green, blue, pitch, yaw, scale, false);
+    }
+
+    private PlasmaBlastParticle(ClientLevel level, double x, double y, double z, SpriteSet sprites,
+            float red, float green, float blue, float pitch, float yaw, float scale, boolean continuousExpansion) {
         super(level, x, y, z);
         this.sprites = sprites;
         this.pitch = pitch;
         this.yaw = yaw;
         this.blastScale = scale;
+        this.continuousExpansion = continuousExpansion;
         this.rCol = red;
         this.gCol = green;
         this.bCol = blue;
@@ -47,6 +54,12 @@ public class PlasmaBlastParticle extends TextureSheetParticle implements HbmDefe
     public static PlasmaBlastParticle create(ClientLevel level, double x, double y, double z,
             float red, float green, float blue, float pitch, float yaw, float scale) {
         return sharedSprites == null ? null : new PlasmaBlastParticle(level, x, y, z, sharedSprites, red, green, blue, pitch, yaw, scale);
+    }
+
+    public static PlasmaBlastParticle create(ClientLevel level, double x, double y, double z,
+            float red, float green, float blue, float pitch, float yaw, float scale, boolean continuousExpansion) {
+        return sharedSprites == null ? null : new PlasmaBlastParticle(level, x, y, z, sharedSprites,
+                red, green, blue, pitch, yaw, scale, continuousExpansion);
     }
 
     @Override
@@ -69,12 +82,12 @@ public class PlasmaBlastParticle extends TextureSheetParticle implements HbmDefe
     @Override
     public void renderDeferred(MultiBufferSource.BufferSource buffer, Camera camera, float partialTick) {
         float renderAge = this.age + partialTick;
-        float alpha = 1.0F - renderAge / (float) this.lifetime;
+        float alpha = waveAlpha(renderAge);
         if (alpha <= 0.0F) {
             return;
         }
         VertexConsumer consumer = HbmDeferredParticleRenderer.particleSheetAdditiveNoDepthWriteConsumer(buffer);
-        float scale = (1.0F - (float) Math.exp(renderAge * -0.125D)) * this.blastScale;
+        float scale = waveRadius(renderAge);
         Vec3 cameraPos = camera.getPosition();
         float x = (float) (Mth.lerp(partialTick, this.xo, this.x) - cameraPos.x());
         float y = (float) (Mth.lerp(partialTick, this.yo, this.y) - cameraPos.y());
@@ -88,6 +101,21 @@ public class PlasmaBlastParticle extends TextureSheetParticle implements HbmDefe
                 scale, 0.0F, scale, this.cachedU0, this.cachedV0,
                 scale, 0.0F, -scale, this.cachedU0, this.cachedV1,
                 this.rCol, this.gCol, this.bCol, alpha);
+    }
+
+    private float waveRadius(float renderAge) {
+        if (this.continuousExpansion) {
+            return this.blastScale * Mth.clamp(renderAge / this.lifetime, 0.0F, 1.0F);
+        }
+        return (1.0F - (float) Math.exp(renderAge * -0.125D)) * this.blastScale;
+    }
+
+    private float waveAlpha(float renderAge) {
+        if (this.continuousExpansion) {
+            float remaining = 1.0F - Mth.clamp(renderAge / this.lifetime, 0.0F, 1.0F);
+            return remaining * remaining * remaining;
+        }
+        return 1.0F - renderAge / (float) this.lifetime;
     }
 
     private void cacheSpriteUv() {

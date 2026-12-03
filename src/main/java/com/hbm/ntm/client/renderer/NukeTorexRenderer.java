@@ -3,7 +3,6 @@ package com.hbm.ntm.client.renderer;
 import com.hbm.ntm.HbmNtm;
 import com.hbm.ntm.client.obj.LegacyBillboardRenderer;
 import com.hbm.ntm.client.obj.LegacyBillboardRenderer.CameraBasis;
-import com.hbm.ntm.client.obj.LegacyTexturedRenderMode;
 import com.hbm.ntm.client.render.LegacyRenderRandom;
 import com.hbm.ntm.entity.effect.NukeTorexEntity;
 import com.hbm.ntm.entity.effect.NukeTorexEntity.Cloudlet;
@@ -35,9 +34,9 @@ public class NukeTorexRenderer extends EntityRenderer<NukeTorexEntity> {
     private static final ResourceLocation FLARE_TEXTURE =
             new ResourceLocation(HbmNtm.MOD_ID, "textures/particle/flare.png");
     private static final RenderType CLOUDLET_RENDER_TYPE =
-            LegacyTexturedRenderMode.TRANSLUCENT_DEPTH_WRITE.renderType(CLOUDLET_TEXTURE);
+            LegacyBillboardRenderer.translucentNoFogRenderType(CLOUDLET_TEXTURE);
     private static final RenderType FLARE_RENDER_TYPE =
-            LegacyTexturedRenderMode.ADDITIVE_NO_DEPTH_WRITE.renderType(FLARE_TEXTURE);
+            LegacyBillboardRenderer.additiveNoFogRenderType(FLARE_TEXTURE);
     private static final List<Cloudlet> CLOUDLET_SCRATCH = new ArrayList<>();
     private static final Comparator<Cloudlet> GLOBAL_FAR_TO_NEAR =
             Comparator.comparingDouble((Cloudlet cloudlet) -> cloudlet.renderSortDistanceSq).reversed();

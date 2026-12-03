@@ -23,7 +23,6 @@ import net.minecraftforge.fluids.FluidStack;
 import net.minecraftforge.fluids.capability.IFluidHandler;
 import net.minecraftforge.items.IItemHandler;
 import net.minecraftforge.registries.ForgeRegistries;
-import net.minecraftforge.client.model.data.ModelData;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -78,12 +77,6 @@ public class PWRAssembledBlockEntity extends BlockEntity implements RORValueProv
         if (level != null && level.isClientSide) {
             PWRAssembledBlock.refreshConnectedTextureNeighborhood(level, worldPosition);
         }
-    }
-
-    @Override
-    public @NotNull ModelData getModelData() {
-        return ModelData.builder().with(PwrConnectedTextureData.CONNECTION_MASK,
-                PwrConnectedTextureData.connectionMask(level, worldPosition)).build();
     }
 
     @Nullable
@@ -239,6 +232,9 @@ public class PWRAssembledBlockEntity extends BlockEntity implements RORValueProv
     public void setRemoved() {
         invalidateForwardedCapabilities();
         super.setRemoved();
+        if (level != null && level.isClientSide) {
+            PWRAssembledBlock.refreshConnectedTextureNeighborhood(level, worldPosition);
+        }
     }
 
     @Override

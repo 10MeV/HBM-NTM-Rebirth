@@ -7,6 +7,7 @@ import com.hbm.ntm.client.obj.LegacyWavefrontModel;
 import com.hbm.ntm.client.obj.ObjMachineModels;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.hbm.ntm.client.render.LegacyPoseRotations;
+import com.hbm.ntm.client.render.LegacyPoseStackPool;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
@@ -73,51 +74,65 @@ public class AssemblyMachineRenderer implements BlockEntityRenderer<AssemblyMach
         int modelLight = LegacyRenderLighting.resolveMultiblockLight(assembler, packedLight);
 
         try (var cullingScope = LegacyBlockEntityRenderCulling.recordMachineSubmissionScope(assembler)) {
-            poseStack.pushPose();
-            poseStack.translate(0.5D, 0.0D, 0.5D);
-            LegacyPoseRotations.rotateYDegrees(poseStack, 90.0F + blockstateModelYRotation(state));
+            PoseStack machinePose = LegacyPoseStackPool.acquire(poseStack);
+            try {
+                machinePose.translate(0.5D, 0.0D, 0.5D);
+                LegacyPoseRotations.rotateYDegrees(machinePose, 90.0F + blockstateModelYRotation(state));
 
-            renderStaticBaseFrame(assembler.shouldRenderFrame(), poseStack, buffer, modelLight, packedOverlay);
+                renderStaticBaseFrame(assembler.shouldRenderFrame(), machinePose, buffer, modelLight, packedOverlay);
 
-            try (var animatedFadeScope = LegacyBlockEntityRenderCulling.animatedModelFadeScope(assembler)) {
-                poseStack.pushPose();
-                LegacyPoseRotations.rotateYDegrees(poseStack, (float) assembler.getRing(partialTick));
-                renderModelPart("Ring", poseStack, buffer, packedLight, packedOverlay);
-                renderAssemblyMachineArm(poseStack, buffer, packedLight, packedOverlay,
-                        1, 1.0D, 1.0D, assembler.getArm(0).getPositions(partialTick));
-                renderAssemblyMachineArm(poseStack, buffer, packedLight, packedOverlay,
-                        2, -1.0D, -1.0D, assembler.getArm(1).getPositions(partialTick));
-                poseStack.popPose();
+                try (var animatedFadeScope = LegacyBlockEntityRenderCulling.animatedModelFadeScope(assembler)) {
+                    PoseStack ringPose = LegacyPoseStackPool.acquire(machinePose);
+                    try {
+                        LegacyPoseRotations.rotateYDegrees(ringPose, (float) assembler.getRing(partialTick));
+                        renderModelPart("Ring", ringPose, buffer, packedLight, packedOverlay);
+                        renderAssemblyMachineArm(ringPose, buffer, packedLight, packedOverlay,
+                                1, 1.0D, 1.0D, assembler.getArm(0), partialTick);
+                        renderAssemblyMachineArm(ringPose, buffer, packedLight, packedOverlay,
+                                2, -1.0D, -1.0D, assembler.getArm(1), partialTick);
+                    } finally {
+                        LegacyPoseStackPool.release(ringPose);
+                    }
+                }
+
+                double iconDistanceSq = LegacyRecipeIconRenderer.playerDistanceSq(assembler);
+                if (LegacyRecipeIconRenderer.shouldRenderAtDistance(iconDistanceSq)) {
+                    LegacyRecipeIconRenderer.renderInLegacyMachineSpace(assembler.getSelectedRecipeDefinition(),
+                            assembler.getLevel(), machinePose, buffer, packedLight);
+                }
+            } finally {
+                LegacyPoseStackPool.release(machinePose);
             }
-
-            double iconDistanceSq = LegacyRecipeIconRenderer.playerDistanceSq(assembler);
-            if (LegacyRecipeIconRenderer.shouldRenderAtDistance(iconDistanceSq)) {
-                LegacyRecipeIconRenderer.renderInLegacyMachineSpace(assembler.getSelectedRecipeDefinition(),
-                        assembler.getLevel(), poseStack, buffer, packedLight);
-            }
-
-            poseStack.popPose();
         }
     }
 
     private static void renderAssemblyMachineArm(PoseStack poseStack, MultiBufferSource buffer, int packedLight,
-            int packedOverlay, int suffix, double zSign, double rotationSign, double[] arm) {
-        poseStack.pushPose();
-        renderPivotedPart("ArmLower" + suffix, poseStack, buffer, packedLight, packedOverlay,
-                LegacyTileRenderPlans.ASSEMBLY_ARM_LOWER_PIVOT_Y,
-                LegacyTileRenderPlans.ASSEMBLY_ARM_LOWER_PIVOT_Z * zSign,
-                rotationSign * armValue(arm, 0));
-        renderPivotedPart("ArmUpper" + suffix, poseStack, buffer, packedLight, packedOverlay,
-                LegacyTileRenderPlans.ASSEMBLY_ARM_UPPER_PIVOT_Y,
-                LegacyTileRenderPlans.ASSEMBLY_ARM_UPPER_PIVOT_Z * zSign,
-                rotationSign * armValue(arm, 1));
-        renderPivotedPart("Head" + suffix, poseStack, buffer, packedLight, packedOverlay,
-                LegacyTileRenderPlans.ASSEMBLY_ARM_HEAD_PIVOT_Y,
-                LegacyTileRenderPlans.ASSEMBLY_ARM_HEAD_PIVOT_Z * zSign,
-                rotationSign * armValue(arm, 2));
-        poseStack.translate(0.0D, armValue(arm, 3), 0.0D);
-        renderModelPart("Spike" + suffix, poseStack, buffer, packedLight, packedOverlay);
-        poseStack.popPose();
+            int packedOverlay, int suffix, double zSign, double rotationSign,
+            AssemblyMachineBlockEntity.AssemblerArm arm, float partialTick) {
+        // Snapshot all joints before any draw, matching the original array-valued API.
+        double lower = arm.getPosition(partialTick, 0);
+        double upper = arm.getPosition(partialTick, 1);
+        double head = arm.getPosition(partialTick, 2);
+        double striker = arm.getPosition(partialTick, 3);
+        PoseStack armPose = LegacyPoseStackPool.acquire(poseStack);
+        try {
+            renderPivotedPart(suffix == 1 ? "ArmLower1" : "ArmLower2", armPose, buffer, packedLight, packedOverlay,
+                    LegacyTileRenderPlans.ASSEMBLY_ARM_LOWER_PIVOT_Y,
+                    LegacyTileRenderPlans.ASSEMBLY_ARM_LOWER_PIVOT_Z * zSign,
+                    rotationSign * lower);
+            renderPivotedPart(suffix == 1 ? "ArmUpper1" : "ArmUpper2", armPose, buffer, packedLight, packedOverlay,
+                    LegacyTileRenderPlans.ASSEMBLY_ARM_UPPER_PIVOT_Y,
+                    LegacyTileRenderPlans.ASSEMBLY_ARM_UPPER_PIVOT_Z * zSign,
+                    rotationSign * upper);
+            renderPivotedPart(suffix == 1 ? "Head1" : "Head2", armPose, buffer, packedLight, packedOverlay,
+                    LegacyTileRenderPlans.ASSEMBLY_ARM_HEAD_PIVOT_Y,
+                    LegacyTileRenderPlans.ASSEMBLY_ARM_HEAD_PIVOT_Z * zSign,
+                    rotationSign * head);
+            armPose.translate(0.0D, striker, 0.0D);
+            renderModelPart(suffix == 1 ? "Spike1" : "Spike2", armPose, buffer, packedLight, packedOverlay);
+        } finally {
+            LegacyPoseStackPool.release(armPose);
+        }
     }
 
     private static void renderPivotedPart(String partName, PoseStack poseStack, MultiBufferSource buffer,
@@ -126,10 +141,6 @@ public class AssemblyMachineRenderer implements BlockEntityRenderer<AssemblyMach
         LegacyPoseRotations.rotateXDegrees(poseStack, (float) angleDegrees);
         poseStack.translate(0.0D, -pivotY, -pivotZ);
         renderModelPart(partName, poseStack, buffer, packedLight, packedOverlay);
-    }
-
-    private static double armValue(double[] arm, int index) {
-        return arm != null && arm.length > index ? arm[index] : 0.0D;
     }
 
     private static void renderModelPart(String partName, PoseStack poseStack, MultiBufferSource buffer,

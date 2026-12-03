@@ -263,7 +263,13 @@ public class MicrowaveBlockEntity extends HbmEnergyBlockEntity implements MenuPr
 
     @Override
     public void handleClientSyncTag(CompoundTag tag) {
-        load(tag);
+        // Like the legacy runtime packet, this is state only. Inventory arrives
+        // through the open container; persistent load would erase those slots
+        // because this tag deliberately has no Inventory compound.
+        super.handleClientSyncTag(tag);
+        if (tag.contains("power")) energy.setPower(tag.getLong("power"));
+        if (tag.contains("cookTime")) time = tag.getInt("cookTime");
+        if (tag.contains("speed")) speed = Math.max(0, Math.min(5, tag.getInt("speed")));
     }
 
     @Override

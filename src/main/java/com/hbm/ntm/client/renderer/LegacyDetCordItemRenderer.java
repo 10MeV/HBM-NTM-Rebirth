@@ -46,6 +46,7 @@ public final class LegacyDetCordItemRenderer extends BlockEntityWithoutLevelRend
             LegacyPoseRotations.rotateXDegrees(poseStack, 30.0F);
             LegacyPoseRotations.rotateYDegrees(poseStack, 45.0F);
             LegacyPoseRotations.rotateYDegrees(poseStack, 180.0F);
+            poseStack.scale(0.625F, 0.625F, 0.625F);
             poseStack.scale(1.25F, 1.25F, 1.25F);
         } else {
             poseStack.translate(0.5D, 0.25D, 0.0D);

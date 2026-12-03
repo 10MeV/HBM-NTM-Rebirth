@@ -30,7 +30,7 @@ public class ExplosionEffectEnergy implements ExplosionEffect {
 
         float yaw = level.random.nextFloat() * 180.0F;
         for (int i = 0; i < 3; i++) {
-            ParticleUtil.spawnPlasmaBlast(level, position.x, position.y + 0.125D, position.z,
+            ParticleUtil.spawnMovingPlasmaBlast(level, position.x, position.y + 0.125D, position.z,
                     red, green, blue, -60.0F + 60.0F * i, yaw, scale);
         }
     }

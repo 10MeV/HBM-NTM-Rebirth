@@ -7,6 +7,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import com.hbm.ntm.util.Vec3NT;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Optional;
@@ -89,17 +90,15 @@ public final class BulletHomingUtil {
         if (targetCenter == null || position == null || currentMotion == null) {
             return currentMotion;
         }
-        double speed = currentMotion.length();
-        Vec3 delta = targetCenter.subtract(position);
-        if (speed <= 1.0E-7D || delta.lengthSqr() <= 1.0E-7D) {
-            return currentMotion;
-        }
+        Vec3NT legacyMotion = new Vec3NT(currentMotion);
+        double speed = legacyMotion.lengthVector();
+        Vec3NT delta = new Vec3NT(targetCenter.subtract(position));
         float turn = Math.min(0.005F * ticksExisted, 1.0F);
-        Vec3 blended = new Vec3(
-                lerp(currentMotion.x, delta.x, turn),
-                lerp(currentMotion.y, delta.y, turn),
-                lerp(currentMotion.z, delta.z, turn));
-        return blended.lengthSqr() <= 1.0E-7D ? currentMotion : blended.normalize().scale(speed);
+        Vec3NT blended = new Vec3NT(
+                lerp(legacyMotion.xCoord, delta.xCoord, turn),
+                lerp(legacyMotion.yCoord, delta.yCoord, turn),
+                lerp(legacyMotion.zCoord, delta.zCoord, turn));
+        return blended.normalizeSelf().multiply(speed).immutable();
     }
 
     private static double lerp(double from, double to, float amount) {

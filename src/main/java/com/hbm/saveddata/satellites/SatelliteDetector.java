@@ -65,8 +65,10 @@ public final class SatelliteDetector extends SatelliteBase {
             case HIGH -> INACCURACY_HIGH;
         };
         BURSTS.add(new RadiationBurst(level.dimension(), level.getGameTime() + lifetime, intensity,
-                (int) Math.floor(x) + (int) (level.getRandom().nextGaussian() * inaccuracy),
-                (int) Math.floor(z) + (int) (level.getRandom().nextGaussian() * inaccuracy)));
+                // RadiationBurst used int += double: truncate the complete
+                // coordinate plus noise, including opposite-sign offsets.
+                (int) ((int) Math.floor(x) + level.getRandom().nextGaussian() * inaccuracy),
+                (int) ((int) Math.floor(z) + level.getRandom().nextGaussian() * inaccuracy)));
     }
 
     public static void updateSystem(Level level) {

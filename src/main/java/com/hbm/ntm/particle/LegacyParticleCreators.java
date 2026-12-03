@@ -98,9 +98,17 @@ public final class LegacyParticleCreators {
             float cloudScale, float cloudSpeedMult, float waveScale, int debrisCount, int debrisSize,
             int debrisRetry, float debrisVelocity, float debrisHorizontalDeviation, float debrisVerticalOffset,
             float soundRange) {
+        composeExplosion(level, x, y, z, cloudCount, cloudScale, cloudSpeedMult, waveScale, debrisCount,
+                debrisSize, debrisRetry, debrisVelocity, debrisHorizontalDeviation, debrisVerticalOffset, soundRange, 0.0F);
+    }
+
+    public static void composeExplosion(Level level, double x, double y, double z, int cloudCount,
+            float cloudScale, float cloudSpeedMult, float waveScale, int debrisCount, int debrisSize,
+            int debrisRetry, float debrisVelocity, float debrisHorizontalDeviation, float debrisVerticalOffset,
+            float soundRange, float damageRadius) {
         ParticleUtil.spawnExplosionLarge(level, x, y, z, cloudCount, cloudScale, cloudSpeedMult,
                 waveScale, debrisCount, debrisSize, debrisRetry, debrisVelocity, debrisHorizontalDeviation,
-                debrisVerticalOffset, soundRange);
+                debrisVerticalOffset, soundRange, damageRadius);
     }
 
     public static void composeEffect(Level level, double x, double y, double z, int cloudCount,

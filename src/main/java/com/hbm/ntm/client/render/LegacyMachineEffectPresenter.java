@@ -12,6 +12,7 @@ import com.hbm.ntm.client.obj.LegacyUntexturedQuadRenderer;
 import com.hbm.ntm.client.obj.LegacyWavefrontModel;
 import com.hbm.ntm.client.renderer.LegacyTileRenderPlans;
 import com.hbm.ntm.client.render.culling.HbmRenderFrameCulling;
+import com.hbm.ntm.client.render.shader.HbmShaderCompatibilityDetector;
 import com.hbm.ntm.client.render.culling.HbmRenderFrameCulling.MachineRendererSubmissionScope;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
@@ -757,6 +758,9 @@ public final class LegacyMachineEffectPresenter {
         try {
             parts.accept(task);
             if (task.hasTexturedObjParts()) {
+                if (presentObjPartInShadow(resolvedStage, task)) {
+                    return;
+                }
                 QUEUES.get(resolvedStage).add(task);
                 queuedTasks++;
                 queued = true;
@@ -780,6 +784,9 @@ public final class LegacyMachineEffectPresenter {
         try {
             parts.accept(task);
             if (task.hasUntexturedObjParts()) {
+                if (presentObjPartInShadow(resolvedStage, task)) {
+                    return;
+                }
                 QUEUES.get(resolvedStage).add(task);
                 queuedTasks++;
                 queued = true;
@@ -804,6 +811,9 @@ public final class LegacyMachineEffectPresenter {
         try {
             task.add(model, selection, red, green, blue, alpha, renderMode);
             if (task.hasUntexturedObjParts()) {
+                if (presentObjPartInShadow(resolvedStage, task)) {
+                    return;
+                }
                 QUEUES.get(resolvedStage).add(task);
                 queuedTasks++;
                 queued = true;
@@ -812,6 +822,24 @@ public final class LegacyMachineEffectPresenter {
             if (!queued) {
                 releaseTask(task);
             }
+        }
+    }
+
+    private static boolean presentObjPartInShadow(PresentStage stage, QueuedTask task) {
+        if (stage != PresentStage.AFTER_BLOCK_ENTITIES
+                || !HbmShaderCompatibilityDetector.isRenderingShadowPass()) {
+            return false;
+        }
+        // A shadow-space pose must be consumed in that pass, never replayed with the main projection.
+        // OBJ part tasks submit to the shared backend/caller buffer and do not use PresentContext.
+        try {
+            task.run();
+            presentedTasks++;
+            currentFramePresentedTasks++;
+            return true;
+        } catch (RuntimeException exception) {
+            failedTasks++;
+            throw exception;
         }
     }
 
@@ -1147,6 +1175,9 @@ public final class LegacyMachineEffectPresenter {
                 int alpha) {
             for (AtlasSpriteConsumerEntry entry : atlasSpriteConsumers) {
                 if (entry.matches(buffer, renderMode, alpha)) {
+                    // The fallback BufferBuilder is shared across RenderTypes.
+                    // Reacquire after another group may have changed its mode.
+                    entry.consumer = LegacyTexturedQuadRenderer.spriteAtlasConsumer(buffer, renderMode, alpha);
                     return entry.consumer;
                 }
             }
@@ -1211,6 +1242,16 @@ public final class LegacyMachineEffectPresenter {
                         // RenderType setup enables additive/alpha blending for this late batch.
                         RenderSystem.disableBlend();
                         bufferSource.endBatch(LegacyUntexturedQuadRenderer.type(entry.renderMode, entry.alpha));
+                    }
+                }
+                for (AtlasSpriteConsumerEntry entry : atlasSpriteConsumers) {
+                    if (entry.buffer instanceof MultiBufferSource.BufferSource bufferSource) {
+                        // Atlas effects have the same draw ownership as direct textures.
+                        // Leaving foundry's white additive highlight to a later pass
+                        // replaces the material color with an opaque gray surface.
+                        RenderSystem.disableBlend();
+                        bufferSource.endBatch(entry.renderMode.withAlpha(entry.alpha)
+                                .renderType(net.minecraft.world.inventory.InventoryMenu.BLOCK_ATLAS));
                     }
                 }
             } finally {

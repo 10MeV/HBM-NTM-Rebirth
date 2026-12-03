@@ -12,6 +12,7 @@ import com.hbm.ntm.fluid.HbmFluidStack;
 import com.hbm.ntm.recipe.GenericMachineRecipe;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.hbm.ntm.client.render.LegacyPoseRotations;
+import com.hbm.ntm.client.render.LegacyPoseStackPool;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
@@ -77,54 +78,62 @@ public class ChemicalPlantRenderer implements BlockEntityRenderer<ChemicalPlantB
         try (var cullingScope = LegacyBlockEntityRenderCulling.recordMachineSubmissionScope(chemicalPlant);
                 LegacyRenderLighting.ModelViewSamplingScope ignored =
                 LegacyRenderLighting.pushModelViewSampling(chemicalPlant, poseStack.last().pose())) {
-            poseStack.pushPose();
-            poseStack.translate(0.5D, 0.0D, 0.5D);
-            LegacyPoseRotations.rotateYDegrees(poseStack, definition.yRotation(state));
-            Vec3 translation = definition.modelTranslation(state);
-            poseStack.translate(translation.x, translation.y, translation.z);
-            LegacyPoseRotations.rotateYDegrees(poseStack, definition.postModelYRotation(state));
-            ResourceLocation texture = definition.textureLocation();
+            PoseStack machinePose = LegacyPoseStackPool.acquire(poseStack);
+            try {
+                machinePose.translate(0.5D, 0.0D, 0.5D);
+                LegacyPoseRotations.rotateYDegrees(machinePose, definition.yRotation(state));
+                Vec3 translation = definition.modelTranslation(state);
+                machinePose.translate(translation.x, translation.y, translation.z);
+                LegacyPoseRotations.rotateYDegrees(machinePose, definition.postModelYRotation(state));
+                ResourceLocation texture = definition.textureLocation();
 
-            renderStaticBaseFrame(model, chemicalPlant.shouldRenderFrame(), texture, poseStack, buffer,
-                    modelLight, packedOverlay);
+                renderStaticBaseFrame(model, chemicalPlant.shouldRenderFrame(), texture, machinePose, buffer,
+                        modelLight, packedOverlay);
 
-            try (var animatedFadeScope = LegacyBlockEntityRenderCulling.animatedModelFadeScope(chemicalPlant)) {
-                double sliderX = LegacyObjTransforms.softPeakSine(
-                        anim * LegacyTileRenderPlans.CHEMICAL_PLANT_SLIDER_ANIM_SCALE)
-                        * LegacyTileRenderPlans.CHEMICAL_PLANT_SLIDER_TRAVEL_SCALE;
-                renderTranslatedPart(model, "Slider", sliderX, 0.0D, 0.0D, texture,
-                        poseStack, buffer, packedLight, packedOverlay);
-                double spinnerAngle = anim * LegacyTileRenderPlans.CHEMICAL_PLANT_SPINNER_ROTATION_SCALE % 360.0D;
-                renderRotatingYPart(model, "Spinner",
-                        LegacyTileRenderPlans.CHEMICAL_PLANT_SPINNER_PIVOT_X, 0.0D,
-                        LegacyTileRenderPlans.CHEMICAL_PLANT_SPINNER_PIVOT_Z, spinnerAngle,
-                        texture, poseStack, buffer, packedLight, packedOverlay);
+                try (var animatedFadeScope = LegacyBlockEntityRenderCulling.animatedModelFadeScope(chemicalPlant)) {
+                    double sliderX = LegacyObjTransforms.softPeakSine(
+                            anim * LegacyTileRenderPlans.CHEMICAL_PLANT_SLIDER_ANIM_SCALE)
+                            * LegacyTileRenderPlans.CHEMICAL_PLANT_SLIDER_TRAVEL_SCALE;
+                    renderTranslatedPart(model, "Slider", sliderX, 0.0D, 0.0D, texture,
+                            machinePose, buffer, packedLight, packedOverlay);
+                    double spinnerAngle = anim * LegacyTileRenderPlans.CHEMICAL_PLANT_SPINNER_ROTATION_SCALE % 360.0D;
+                    renderRotatingYPart(model, "Spinner",
+                            LegacyTileRenderPlans.CHEMICAL_PLANT_SPINNER_PIVOT_X, 0.0D,
+                            LegacyTileRenderPlans.CHEMICAL_PLANT_SPINNER_PIVOT_Z, spinnerAngle,
+                            texture, machinePose, buffer, packedLight, packedOverlay);
+                }
+
+                renderProcessingFluid(chemicalPlant, model, machinePose, buffer, packedLight, packedOverlay, anim);
+            } finally {
+                LegacyPoseStackPool.release(machinePose);
             }
-
-            renderProcessingFluid(chemicalPlant, model, poseStack, buffer, packedLight, packedOverlay, anim);
-
-            poseStack.popPose();
         }
     }
 
     private static void renderTranslatedPart(LegacyWavefrontModel model, String partName,
             double translateX, double translateY, double translateZ, ResourceLocation texture, PoseStack poseStack,
             MultiBufferSource buffer, int packedLight, int packedOverlay) {
-        poseStack.pushPose();
-        poseStack.translate(translateX, translateY, translateZ);
-        renderModelPart(model, partName, texture, poseStack, buffer, packedLight, packedOverlay);
-        poseStack.popPose();
+        PoseStack translatedPose = LegacyPoseStackPool.acquire(poseStack);
+        try {
+            translatedPose.translate(translateX, translateY, translateZ);
+            renderModelPart(model, partName, texture, translatedPose, buffer, packedLight, packedOverlay);
+        } finally {
+            LegacyPoseStackPool.release(translatedPose);
+        }
     }
 
     private static void renderRotatingYPart(LegacyWavefrontModel model, String partName,
             double pivotX, double pivotY, double pivotZ, double angleDegrees, ResourceLocation texture,
             PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay) {
-        poseStack.pushPose();
-        poseStack.translate(pivotX, pivotY, pivotZ);
-        LegacyPoseRotations.rotateYDegrees(poseStack, (float) angleDegrees);
-        poseStack.translate(-pivotX, -pivotY, -pivotZ);
-        renderModelPart(model, partName, texture, poseStack, buffer, packedLight, packedOverlay);
-        poseStack.popPose();
+        PoseStack rotatingPose = LegacyPoseStackPool.acquire(poseStack);
+        try {
+            rotatingPose.translate(pivotX, pivotY, pivotZ);
+            LegacyPoseRotations.rotateYDegrees(rotatingPose, (float) angleDegrees);
+            rotatingPose.translate(-pivotX, -pivotY, -pivotZ);
+            renderModelPart(model, partName, texture, rotatingPose, buffer, packedLight, packedOverlay);
+        } finally {
+            LegacyPoseStackPool.release(rotatingPose);
+        }
     }
 
     private static void renderProcessingFluid(ChemicalPlantBlockEntity chemicalPlant, LegacyWavefrontModel model,

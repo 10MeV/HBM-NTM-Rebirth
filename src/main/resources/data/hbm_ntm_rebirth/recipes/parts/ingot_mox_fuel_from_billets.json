@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "hbm_ntm_rebirth:billet_mox_fuel"
+    },
+    {
+      "item": "hbm_ntm_rebirth:billet_mox_fuel"
+    },
+    {
+      "item": "hbm_ntm_rebirth:billet_mox_fuel"
+    }
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:ingot_mox_fuel",
+    "count": 2
+  }
+}

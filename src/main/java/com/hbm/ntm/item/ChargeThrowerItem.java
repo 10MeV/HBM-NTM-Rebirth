@@ -3,12 +3,11 @@ package com.hbm.ntm.item;
 import com.hbm.ntm.bullet.BulletBehaviorTag;
 import com.hbm.ntm.bullet.BulletConfig;
 import com.hbm.ntm.bullet.SednaGunConfig;
-import com.hbm.ntm.bullet.SednaReceiverConfig;
 import com.hbm.ntm.entity.projectile.BulletProjectileEntity;
 import com.hbm.ntm.network.HbmKeybind;
-import com.hbm.ntm.network.HbmServerKeybinds;
+import com.hbm.ntm.player.HbmPlayerProperties;
 import com.hbm.ntm.util.ArmorUtil;
-import net.minecraft.server.level.ServerPlayer;
+import com.hbm.ntm.util.Vec3NT;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -25,13 +24,10 @@ public class ChargeThrowerItem extends SednaGunItem {
     @Override
     public void inventoryTick(ItemStack stack, Level level, Entity entity, int slot, boolean selected) {
         super.inventoryTick(stack, level, entity, slot, selected);
-        if (level.isClientSide) {
-            return;
-        }
         if (gunState(stack, 0) == SednaGunConfig.GunState.RELOADING && getLastHook(stack) != -1) {
             setLastHook(stack, -1);
         }
-        if (!selected || !(entity instanceof ServerPlayer player)) {
+        if (!selected || !(entity instanceof Player player)) {
             if (getLastHook(stack) != -1) {
                 setLastHook(stack, -1);
             }
@@ -40,36 +36,28 @@ public class ChargeThrowerItem extends SednaGunItem {
         applyHookMotion(stack, player);
     }
 
-    @Override
-    protected BulletProjectileEntity createBullet(Level level, Player player, ItemStack stack, GunParts gun,
-            BulletConfig config, SednaReceiverConfig receiver, float overrideDamage) {
-        BulletProjectileEntity bullet = super.createBullet(level, player, stack, gun, config, receiver, overrideDamage);
-        if (bullet != null && config.hasBehavior(BulletBehaviorTag.CHARGE_HOOK_STICK)) {
-            setLastHook(stack, bullet.getId());
-            bullet.noPhysics = false;
-        }
-        return bullet;
-    }
-
-    private void applyHookMotion(ItemStack stack, ServerPlayer player) {
+    private void applyHookMotion(ItemStack stack, Player player) {
         Entity entity = player.level().getEntity(getLastHook(stack));
         if (!(entity instanceof BulletProjectileEntity bullet) || !bullet.isAlive()
                 || bullet.config() == null
                 || !bullet.config().hasBehavior(BulletBehaviorTag.CHARGE_HOOK_STICK)
-                || !bullet.inGround()) {
+                || !(bullet.legacyMovementSpeed() < 0.01D)) {
             return;
         }
 
-        Vec3 delta = bullet.position().subtract(player.getX(), player.getY() + player.getEyeHeight(), player.getZ());
-        double line = delta.length();
-        if (HbmServerKeybinds.isPressed(player, HbmKeybind.GUN_PRIMARY)) {
-            Vec3 pull = delta.normalize().scale(0.1D);
-            player.setDeltaMovement(player.getDeltaMovement().add(pull.x, pull.y + 0.04D, pull.z));
+        Vec3NT delta = new Vec3NT(bullet.getX() - player.getX(),
+                bullet.getY() - player.getY() - player.getEyeHeight(), bullet.getZ() - player.getZ());
+        double line = delta.lengthVector();
+        if (HbmPlayerProperties.getKeyPressed(player, HbmKeybind.GUN_PRIMARY)) {
+            delta.normalizeSelf().multiply(0.1D);
+            Vec3 motion = player.getDeltaMovement();
+            player.setDeltaMovement(new Vec3(motion.x + delta.xCoord, motion.y + (delta.yCoord + 0.04D),
+                    motion.z + delta.zCoord));
             player.hurtMarked = true;
-            if (line < 2.0D) {
-                bullet.discard();
+            if (!player.level().isClientSide() && line < 2.0D) {
+                bullet.applyLegacyExplosionDeath();
             }
-        } else if (!HbmServerKeybinds.isPressed(player, HbmKeybind.GUN_SECONDARY)) {
+        } else if (!HbmPlayerProperties.getKeyPressed(player, HbmKeybind.GUN_SECONDARY)) {
             constrainToHookLength(player, bullet, line);
         } else {
             player.setDeltaMovement(player.getDeltaMovement().scale(0.5D));
@@ -82,25 +70,28 @@ public class ChargeThrowerItem extends SednaGunItem {
         ArmorUtil.resetFlightTime(player);
     }
 
-    private void constrainToHookLength(ServerPlayer player, BulletProjectileEntity bullet, double line) {
+    private void constrainToHookLength(Player player, BulletProjectileEntity bullet, double line) {
         Vec3 motion = player.getDeltaMovement();
-        Vec3 next = new Vec3(player.getX() + motion.x, player.getY() + player.getEyeHeight() + motion.y,
+        Vec3NT next = new Vec3NT(player.getX() + motion.x, player.getY() + player.getEyeHeight() + motion.y,
                 player.getZ() + motion.z);
-        Vec3 delta = bullet.position().subtract(next);
-        if (delta.length() <= line) {
-            return;
-        }
-        Vec3 newNext = bullet.position().subtract(delta.normalize().scale(line));
-        Vec3 velocity = newNext.subtract(player.getX(), player.getY() + player.getEyeHeight(), player.getZ());
-        if (velocity.length() < 3.0D) {
-            player.setDeltaMovement(velocity);
-            player.hurtMarked = true;
+        Vec3NT delta = new Vec3NT(bullet.getX() - next.xCoord, bullet.getY() - next.yCoord,
+                bullet.getZ() - next.zCoord);
+        if (delta.lengthVector() > line) {
+            delta.normalizeSelf().multiply(line);
+            Vec3NT newNext = new Vec3NT(bullet.getX() - delta.xCoord, bullet.getY() - delta.yCoord,
+                    bullet.getZ() - delta.zCoord);
+            Vec3NT velocity = new Vec3NT(newNext.xCoord - player.getX(),
+                    newNext.yCoord - player.getY() - player.getEyeHeight(), newNext.zCoord - player.getZ());
+            if (velocity.lengthVector() < 3.0D) {
+                player.setDeltaMovement(velocity.immutable());
+                player.hurtMarked = true;
+            }
         }
     }
 
     public static int getLastHook(ItemStack stack) {
         return stack.getTag() == null || !stack.getTag().contains(KEY_LAST_HOOK)
-                ? -1
+                ? 0
                 : stack.getTag().getInt(KEY_LAST_HOOK);
     }
 

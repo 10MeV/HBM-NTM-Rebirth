@@ -9,9 +9,8 @@ import com.hbm.entity.projectile.EntityChemical;
 import com.hbm.ntm.fluid.FluidType;
 import com.hbm.ntm.fluid.HbmFillableItemCapabilityProvider;
 import com.hbm.ntm.fluid.HbmFluids;
-import com.hbm.ntm.sound.LegacySoundPlayer;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -35,7 +34,7 @@ public class ChemthrowerItem extends SednaGunItem implements IFillableItem {
 
     @Override
     public boolean acceptsFluid(FluidType type, ItemStack stack) {
-        return type != null && type != HbmFluids.NONE && (getFluidType(stack) == type || getFill(stack) == 0);
+        return type != null && (getFluidType(stack) == type || getFill(stack) == 0);
     }
 
     @Override
@@ -77,8 +76,7 @@ public class ChemthrowerItem extends SednaGunItem implements IFillableItem {
 
     @Override
     protected Optional<LoadedRound> getLoadedRound(Player player, ItemStack stack, SednaMagazineConfig magazine) {
-        if (magazine.kind() != SednaMagazineConfig.Kind.FLUID || getFill(stack) < CONSUMPTION
-                || getFluidType(stack) == HbmFluids.NONE) {
+        if (magazine.kind() != SednaMagazineConfig.Kind.FLUID || getFill(stack) < CONSUMPTION) {
             return Optional.empty();
         }
         return Optional.of(new LoadedRound(LegacySednaRuntimeBulletConfigs.FLAME_DIESEL, getFill(stack)));
@@ -86,29 +84,34 @@ public class ChemthrowerItem extends SednaGunItem implements IFillableItem {
 
     @Override
     protected void fire(Level level, Player player, ItemStack stack, GunParts gun, LoadedRound round) {
-        FluidType type = getFluidType(stack);
-        if (type == HbmFluids.NONE || getFill(stack) < CONSUMPTION) {
-            return;
-        }
-        // ItemGunChemthrower.LAMBDA_FIRE begins with ItemGunBaseNT.playAnimation(CYCLE).
-        // Besides the first-person animation, SednaGunItem uses this state to retain the
-        // source ORCHESTRA_CHEMTHROWER loop for its five-tick firing window.
-        playLegacyAnimation(stack, gun.mode().configIndex(), LEGACY_ANIM_CYCLE);
-        SednaReceiverConfig receiver = gun.receiver();
-        SednaReceiverConfig.Offset offset = receiver.projectileOffset();
-        EntityChemical chemical = new EntityChemical(level, player, offset.side(), offset.up(), offset.forward());
-        chemical.setFluid(type);
-        level.addFreshEntity(chemical);
-
-        // MagazineFluid#useUpAmmo subtracts stored fluid directly; it has no creative-player exemption.
-        setFill(stack, Math.max(0, getFill(stack) - CONSUMPTION));
-        addWearClamped(stack, gun.mode().configIndex(), 1, gun.mode().durability());
-        LegacySoundPlayer.playLegacyFlamethrowerShoot(player, 1.0F, 1.0F);
+        fireChemicalCycle(player, stack, gun);
     }
 
-    @Override
-    protected void clickPrimary(ServerPlayer player, ItemStack stack, GunParts gun) {
-        super.clickPrimary(player, stack, gun);
+    protected boolean fireChemicalCycle(LivingEntity shooter, ItemStack stack, GunParts gun) {
+        boolean fired = false;
+        for (int shot = 0; shot < Math.max(1, gun.receiver().roundsPerCycle()); shot++) {
+            if (!fireChemical(shooter, stack, gun)) {
+                break;
+            }
+            fired = true;
+        }
+        return fired;
+    }
+
+    /** Source ItemGunChemthrower.LAMBDA_FIRE for both players and NPCs. */
+    protected boolean fireChemical(LivingEntity shooter, ItemStack stack, GunParts gun) {
+        FluidType type = getFluidType(stack);
+        if (getFill(stack) < CONSUMPTION) {
+            return false;
+        }
+        playLegacyAnimation(stack, gun.mode().configIndex(), LEGACY_ANIM_CYCLE);
+        SednaReceiverConfig.Offset offset = gun.receiver().projectileOffset();
+        EntityChemical chemical = new EntityChemical(shooter.level(), shooter, offset.side(), offset.up(), offset.forward());
+        chemical.setFluid(type);
+        shooter.level().addFreshEntity(chemical);
+        setFill(stack, Math.max(0, getFill(stack) - CONSUMPTION));
+        addWearClamped(stack, gun.mode().configIndex(), 1, gun.mode().durability());
+        return true;
     }
 
     private FluidType getFluidType(ItemStack stack) {
@@ -121,7 +124,7 @@ public class ChemthrowerItem extends SednaGunItem implements IFillableItem {
     }
 
     private void setFill(ItemStack stack, int amount) {
-        setMagazineCount(stack, magazine(), Math.min(Math.max(0, amount), magazine().capacity()));
+        setMagazineCount(stack, magazine(), amount);
     }
 
     private SednaMagazineConfig magazine() {

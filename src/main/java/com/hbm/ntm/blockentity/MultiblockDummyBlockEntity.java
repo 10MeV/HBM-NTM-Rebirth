@@ -72,6 +72,8 @@ public class MultiblockDummyBlockEntity extends BlockEntity implements HbmEnergy
     private LegacyProxyMode proxyMode = LegacyProxyMode.none();
     private boolean legacyExtra;
     private boolean dropCoreOnRemoval;
+    private BlockPos renderBoundsPosition;
+    private AABB cachedRenderBounds;
     /**
      * Capability consumers cache the optional returned by this dummy position.
      * Do not expose a core/delegate-owned optional directly: its lifecycle is
@@ -89,7 +91,11 @@ public class MultiblockDummyBlockEntity extends BlockEntity implements HbmEnergy
         // local RBMK column segment. Do not let Forge derive this box from the
         // dummy collision shape: that path resolves the owning core and can
         // rebuild a large legacy layout once per dummy per render frame.
-        return new AABB(worldPosition);
+        if (cachedRenderBounds == null || !worldPosition.equals(renderBoundsPosition)) {
+            cachedRenderBounds = new AABB(worldPosition);
+            renderBoundsPosition = worldPosition.immutable();
+        }
+        return cachedRenderBounds;
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, MultiblockDummyBlockEntity blockEntity) {
@@ -648,8 +654,29 @@ public class MultiblockDummyBlockEntity extends BlockEntity implements HbmEnergy
     @Override
     public void onLoad() {
         super.onLoad();
+        refreshStaticColumnModel();
         refreshAdjacentEnergyConnections();
         refreshAdjacentFluidConnections();
+    }
+
+    @Override
+    public void handleUpdateTag(CompoundTag tag) {
+        super.handleUpdateTag(tag);
+        refreshStaticColumnModel();
+    }
+
+    @Override
+    public void onDataPacket(net.minecraft.network.Connection connection, ClientboundBlockEntityDataPacket packet) {
+        CompoundTag tag = packet.getTag();
+        if (tag != null) handleUpdateTag(tag);
+    }
+
+    private void refreshStaticColumnModel() {
+        if (level != null && level.isClientSide) {
+            requestModelDataUpdate();
+            BlockState state = getBlockState();
+            level.sendBlockUpdated(worldPosition, state, state, Block.UPDATE_CLIENTS);
+        }
     }
 
     @Nullable

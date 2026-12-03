@@ -1,5 +1,5 @@
 {
   "variants": {
-    "": { "model": "hbm_ntm_rebirth:block/empty" }
+    "": { "model": "hbm_ntm_rebirth:block/mine_shrap_particle" }
   }
 }

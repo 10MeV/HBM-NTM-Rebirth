@@ -19,13 +19,12 @@ public class SupplyCrateBlockEntity extends BlockEntity {
     public void addItems(List<ItemStack> stacks) { for (ItemStack stack : stacks) if (!stack.isEmpty()) items.add(stack.copy()); setChanged(); }
     public void clearItems() { items.clear(); setChanged(); }
     public void loadFromPlacedStack(ItemStack stack) {
-        items.clear();
         CompoundTag tag = stack.getTag();
         if (tag == null) return;
         int amount = tag.getInt("amount");
         for (int i = 0; i < amount; i++) {
             ItemStack item = ItemStack.of(tag.getCompound("slot" + i));
-            if (!item.isEmpty()) items.add(item);
+            items.add(item);
         }
         setChanged();
     }
@@ -33,7 +32,9 @@ public class SupplyCrateBlockEntity extends BlockEntity {
         ItemStack stack = new ItemStack(getBlockState().getBlock());
         CompoundTag tag = stack.getOrCreateTag();
         tag.putInt("amount", items.size());
-        for (int i = 0; i < items.size(); i++) tag.put("slot" + i, items.get(i).save(new CompoundTag()));
+        for (int i = 0; i < items.size(); i++) {
+            if (!items.get(i).isEmpty()) tag.put("slot" + i, items.get(i).save(new CompoundTag()));
+        }
         return stack;
     }
     @Override protected void saveAdditional(CompoundTag tag) {
@@ -42,6 +43,6 @@ public class SupplyCrateBlockEntity extends BlockEntity {
     }
     @Override public void load(CompoundTag tag) {
         super.load(tag); items.clear(); ListTag list = tag.getList("items", Tag.TAG_COMPOUND);
-        for (int i = 0; i < list.size(); i++) { ItemStack item = ItemStack.of(list.getCompound(i)); if (!item.isEmpty()) items.add(item); }
+        for (int i = 0; i < list.size(); i++) items.add(ItemStack.of(list.getCompound(i)));
     }
 }

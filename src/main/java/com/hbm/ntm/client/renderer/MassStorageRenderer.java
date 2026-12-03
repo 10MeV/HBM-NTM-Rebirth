@@ -89,7 +89,8 @@ public class MassStorageRenderer implements BlockEntityRenderer<MassStorageBlock
         Minecraft minecraft = Minecraft.getInstance();
         poseStack.pushPose();
         poseStack.translate(8.0D, 6.5D, -0.002D);
-        poseStack.scale(8.0F, -8.0F, 8.0F);
+        // RenderMassStorage flattened GUI item depth to 0.0001 block.
+        poseStack.scale(8.0F, -8.0F, 0.0001F);
         minecraft.getItemRenderer().renderStatic(type, ItemDisplayContext.GUI,
                 LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, poseStack, buffer, storage.getLevel(), 0);
         poseStack.popPose();

@@ -51,9 +51,9 @@ public class LegacyFurnaceMenu extends AbstractContainerMenu {
     }
 
     private void addSteelSlots(Inventory playerInventory) {
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(), 0, 35, 17));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(), 1, 35, 35));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(), 2, 35, 53));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), 0, 35, 17));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), 1, 35, 35));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), 2, 35, 53));
         addSlot(HbmInventoryMenuHelper.smeltingOutputSlot(playerInventory.player,
                 blockEntity.getItems(), 3, 125, 17, null));
         addSlot(HbmInventoryMenuHelper.smeltingOutputSlot(playerInventory.player,

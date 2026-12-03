@@ -596,11 +596,12 @@ public final class ModEntityTypes {
     public static final RegistryObject<EntityType<FireLingeringEntity>> FIRE_LINGERING =
             ENTITY_TYPES.register("entity_fire_lingering", () -> EntityType.Builder
                     .<FireLingeringEntity>of(FireLingeringEntity::new, MobCategory.MISC)
-                    .sized(6.0F, 2.0F)
+                    .sized(0.6F, 1.8F)
                     .clientTrackingRange(legacyTrackingRange(250))
                     .updateInterval(1)
                     .setShouldReceiveVelocityUpdates(false)
                     .fireImmune()
+                    .noSave()
                     .noSummon()
                     .build("entity_fire_lingering"));
 
@@ -1144,14 +1145,14 @@ public final class ModEntityTypes {
             ENTITY_TYPES.register("entity_c130", () -> EntityType.Builder
                     .<C130Entity>of(C130Entity::new, MobCategory.MISC)
                     .sized(8.0F, 4.0F)
-                    .clientTrackingRange(legacyTrackingRange(1000))
+                    .clientTrackingRange(legacyTrackingRange(250))
                     .updateInterval(1)
                     .build("entity_c130"));
 
     public static final RegistryObject<EntityType<ParachuteCrateEntity>> PARACHUTE_CRATE =
             ENTITY_TYPES.register("entity_parachute_crate", () -> EntityType.Builder
                     .<ParachuteCrateEntity>of(ParachuteCrateEntity::new, MobCategory.MISC)
-                    .sized(0.25F, 0.25F)
+                    .sized(0.6F, 1.8F)
                     .clientTrackingRange(legacyTrackingRange(1000))
                     .updateInterval(1)
                     .fireImmune()

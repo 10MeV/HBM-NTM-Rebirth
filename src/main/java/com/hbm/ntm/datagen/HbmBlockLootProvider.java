@@ -183,8 +183,6 @@ public class HbmBlockLootProvider extends BlockLootSubProvider {
         addNoDrop(ModBlocks.MACHINE_RTG_FURNACE.get());
         dropSelf(ModBlocks.MACHINE_BATTERY.get());
         dropSelf(ModBlocks.MACHINE_BATTERY_POTATO.get());
-        dropSelf(ModBlocks.MACHINE_LITHIUM_BATTERY.get());
-        dropSelf(ModBlocks.MACHINE_SCHRABIDIUM_BATTERY.get());
         dropSelf(ModBlocks.MACHINE_DINEUTRONIUM_BATTERY.get());
         dropSelf(ModBlocks.CAPACITOR_COPPER.get());
         dropSelf(ModBlocks.CAPACITOR_GOLD.get());

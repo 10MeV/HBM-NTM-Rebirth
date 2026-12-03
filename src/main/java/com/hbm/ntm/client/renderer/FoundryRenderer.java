@@ -30,13 +30,16 @@ import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.util.RandomSource;
+import net.minecraftforge.client.model.data.ModelData;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 public class FoundryRenderer<T extends BlockEntity> implements BlockEntityRenderer<T> {
-    private static final TextureAtlasSprite LAVA = sprite("lava_gray");
+    private static final ResourceLocation LAVA = sprite("lava_gray");
     private static final TextureSet BASIN_TEXTURES = simpleTextures("basin");
     private static final TextureSet MOLD_TEXTURES = simpleTextures("mold");
     private static final TextureSet CHANNEL_TEXTURES = simpleTextures("channel");
@@ -121,11 +124,11 @@ public class FoundryRenderer<T extends BlockEntity> implements BlockEntityRender
             LegacyIsbrhBlockPlans.FoundryOpenVesselRenderPlan plan = casting.getMoldSize() == 0
                     ? LegacyIsbrhBlockPlans.foundryMoldWorldPlan(0xFFFFFF, false)
                     : LegacyIsbrhBlockPlans.foundryBasinWorldPlan(0xFFFFFF, false);
-            renderFaces(plan.faces(), plan.colorPlan(), textureSet(plan.kind()), poseStack, buffer, modelLight,
+            renderFaces(withBounds(plan.faces(), castingBounds(plan.kind())), plan.colorPlan(), textureSet(plan.kind()), poseStack, buffer, modelLight,
                     packedOverlay);
         }
-        renderCastingFluid(casting, poseStack, buffer, packedOverlay);
         renderCastingItems(casting, poseStack, buffer, packedLight);
+        renderCastingFluid(casting, poseStack, buffer, packedOverlay);
     }
 
     private static void renderChannel(FoundryChannelBlockEntity channel, PoseStack poseStack, MultiBufferSource buffer,
@@ -195,23 +198,24 @@ public class FoundryRenderer<T extends BlockEntity> implements BlockEntityRender
         double min = 0.125D;
         double max = 0.875D;
         int color = casting.getMaterialType().moltenColor;
-        LegacyTexturedQuadRenderer.spritePixelQuadDirect(LAVA, poseStack, buffer, LightTexture.FULL_BRIGHT,
-                packedOverlay, LegacyTexturedRenderMode.CUTOUT_NO_CULL, 0.0F, 1.0F, 0.0F,
-                min, y, min, 0.0D, 16.0D,
-                min, y, max, 16.0D, 16.0D,
-                max, y, max, 16.0D, 0.0D,
-                max, y, min, 0.0D, 0.0D,
-                color, 255);
-        double highlightY = y + 0.001D;
         LegacyMachineEffectPresenter.enqueueAtlasSpriteQuadGroup(PresentStage.AFTER_BLOCK_ENTITIES, poseStack,
-                buffer, LegacyTexturedRenderMode.ADDITIVE_NO_DEPTH_WRITE,
-                quads -> LegacyTexturedQuadRenderer.spritePixelQuadDirect(LAVA, quads,
+                buffer, LegacyTexturedRenderMode.LIGHTMAP_ONLY_CUTOUT_NO_CULL,
+                quads -> LegacyTexturedQuadRenderer.spritePixelQuadDirect(LegacyTexturedQuadRenderer.blockSprite(LAVA), quads,
+                LightTexture.FULL_BRIGHT, packedOverlay, 0.0F, 1.0F, 0.0F,
+                min, y, min, min * 16, max * 16,
+                min, y, max, max * 16, max * 16,
+                max, y, max, max * 16, min * 16,
+                max, y, min, min * 16, min * 16,
+                color, 255));
+        LegacyMachineEffectPresenter.enqueueAtlasSpriteQuadGroup(PresentStage.AFTER_BLOCK_ENTITIES, poseStack,
+                buffer, LegacyTexturedRenderMode.LIGHTMAP_ONLY_ADDITIVE_NO_DEPTH_WRITE,
+                quads -> LegacyTexturedQuadRenderer.spritePixelQuadDirect(LegacyTexturedQuadRenderer.blockSprite(LAVA), quads,
                         LightTexture.FULL_BRIGHT, packedOverlay, 0.0F, 1.0F, 0.0F,
-                        min, highlightY, min, 0.0D, 16.0D,
-                        min, highlightY, max, 16.0D, 16.0D,
-                        max, highlightY, max, 16.0D, 0.0D,
-                        max, highlightY, min, 0.0D, 0.0D,
-                        color, 77));
+                        min, y, min, min * 16, max * 16,
+                        min, y, max, max * 16, max * 16,
+                        max, y, max, max * 16, min * 16,
+                        max, y, min, min * 16, min * 16,
+                        0xFFFFFF, 77));
     }
 
     private static void renderCastingItems(FoundryCastingBlockEntity casting, PoseStack poseStack,
@@ -222,21 +226,116 @@ public class FoundryRenderer<T extends BlockEntity> implements BlockEntityRender
         }
         ItemStack output = casting.getOutputStack();
         if (!output.isEmpty()) {
-            renderFlatItem(output, casting.getMoldSize() == 0 ? 0.25D : 0.875D, poseStack, buffer, packedLight,
-                    casting);
+            double height = casting.getMoldSize() == 0 ? 0.25D : 0.875D;
+            if (output.getItem() instanceof BlockItem blockItem) {
+                renderCastBlock(blockItem, height, poseStack, buffer, packedLight);
+            } else {
+                renderFlatItem(output, height, poseStack, buffer, packedLight, casting);
+            }
         }
+    }
+
+    private static void renderCastBlock(BlockItem item, double height, PoseStack poseStack,
+            MultiBufferSource buffer, int packedLight) {
+        // RenderFoundry#drawBlock uses the block's top icon, not its item model.
+        BlockState state = item.getBlock().defaultBlockState();
+        var model = Minecraft.getInstance().getBlockRenderer().getBlockModel(state);
+        var top = model.getQuads(state, Direction.UP, RandomSource.create(0), ModelData.EMPTY, null);
+        TextureAtlasSprite sprite = top.isEmpty() ? model.getParticleIcon(ModelData.EMPTY) : top.get(0).getSprite();
+        LegacyTexturedQuadRenderer.spritePixelQuadDirect(sprite, poseStack, buffer, packedLight,
+                OverlayTexture.NO_OVERLAY, LegacyTexturedRenderMode.CUTOUT_NO_CULL, 0, 1, 0,
+                .125, height, .125, 0, 16,
+                .125, height, .875, 16, 16,
+                .875, height, .875, 16, 0,
+                .875, height, .125, 0, 0, 0xFFFFFF, 77);
     }
 
     private static void renderFlatItem(ItemStack stack, double height, PoseStack poseStack, MultiBufferSource buffer,
             int packedLight, BlockEntity blockEntity) {
+        var itemRenderer = Minecraft.getInstance().getItemRenderer();
+        var model = itemRenderer.getModel(stack, blockEntity.getLevel(), null, 0);
+        if (!model.isGui3d() && !model.isCustomRenderer()) {
+            TextureAtlasSprite icon = model.getParticleIcon(ModelData.EMPTY);
+            LegacyMachineEffectPresenter.enqueueAtlasSpriteQuadGroup(PresentStage.AFTER_BLOCK_ENTITIES, poseStack,
+                    buffer, LegacyTexturedRenderMode.CUTOUT_NO_CULL,
+                    quads -> LegacyTexturedQuadRenderer.spritePixelQuadDirect(icon, quads, packedLight,
+                            OverlayTexture.NO_OVERLAY, 0, 1, 0,
+                            .125, height, .125, 0, 0,
+                            .125, height, .875, 0, 16,
+                            .875, height, .875, 16, 16,
+                            .875, height, .125, 16, 0, 0xFFFFFF, 255));
+            return;
+        }
         poseStack.pushPose();
-        poseStack.translate(0.5D, height + 0.015D, 0.5D);
+        poseStack.translate(0.5D, height, 0.5D);
         LegacyPoseRotations.rotateXDegrees(poseStack, 90.0F);
-        poseStack.scale(0.375F, 0.375F, 0.375F);
-        Minecraft.getInstance().getItemRenderer().renderStatic(stack, ItemDisplayContext.FIXED,
+        // The source GUI image is 16 pixels at 12/256 block per pixel.
+        // GUI Y grows downwards: its top edge maps to Z=.125 after Rx90.
+        poseStack.scale(0.75F, -0.75F, 0.0001F);
+        Minecraft.getInstance().getItemRenderer().renderStatic(stack, ItemDisplayContext.GUI,
                 packedLight, OverlayTexture.NO_OVERLAY, poseStack, buffer,
                 blockEntity.getLevel(), 0);
         poseStack.popPose();
+    }
+
+    public static void renderStaticShell(String kind, BlockState state, boolean inventory, PoseStack poseStack,
+            MultiBufferSource buffer) {
+        Iterable<LegacyIsbrhBlockPlans.FoundryFaceDrawPlan> faces;
+        LegacyIsbrhBlockPlans.FoundryColorPlan colors;
+        if (kind.equals("channel")) {
+            var plan = inventory ? LegacyIsbrhBlockPlans.foundryChannelInventoryPlan()
+                    : LegacyIsbrhBlockPlans.foundryChannelWorldPlan(0xFFFFFF, false,
+                            state.getValue(com.hbm.ntm.block.FoundryChannelBlock.EAST),
+                            state.getValue(com.hbm.ntm.block.FoundryChannelBlock.WEST),
+                            state.getValue(com.hbm.ntm.block.FoundryChannelBlock.SOUTH),
+                            state.getValue(com.hbm.ntm.block.FoundryChannelBlock.NORTH), 0, 1, 0xFFFFFF);
+            faces = plan.shellFaces();
+            colors = plan.colorPlan();
+        } else if (kind.equals("tank") && !inventory) {
+            var plan = LegacyIsbrhBlockPlans.foundryTankWorldPlan(0xFFFFFF, false,
+                    state.getValue(com.hbm.ntm.block.FoundryTankBlock.EAST),
+                    state.getValue(com.hbm.ntm.block.FoundryTankBlock.WEST),
+                    state.getValue(com.hbm.ntm.block.FoundryTankBlock.SOUTH),
+                    state.getValue(com.hbm.ntm.block.FoundryTankBlock.NORTH),
+                    state.getValue(com.hbm.ntm.block.FoundryTankBlock.UP),
+                    state.getValue(com.hbm.ntm.block.FoundryTankBlock.DOWN),
+                    state.getValue(com.hbm.ntm.block.FoundryTankBlock.OUTLET_EAST),
+                    state.getValue(com.hbm.ntm.block.FoundryTankBlock.OUTLET_WEST),
+                    state.getValue(com.hbm.ntm.block.FoundryTankBlock.OUTLET_SOUTH),
+                    state.getValue(com.hbm.ntm.block.FoundryTankBlock.OUTLET_NORTH), 0, 1, 0xFFFFFF);
+            faces = plan.shellFaces();
+            colors = plan.colorPlan();
+        } else if (kind.equals("outlet") || kind.equals("slagtap")) {
+            var plan = LegacyIsbrhBlockPlans.foundryOutletInventoryPlan();
+            faces = withBounds(plan.faces(), plan.coreBounds());
+            colors = plan.colorPlan();
+        } else {
+            // RenderFoundryTank's inventory shell is identical to the deep basin.
+            var plan = kind.equals("mold") ? LegacyIsbrhBlockPlans.foundryMoldInventoryPlan()
+                    : LegacyIsbrhBlockPlans.foundryBasinInventoryPlan();
+            faces = withBounds(plan.faces(), castingBounds(kind));
+            colors = plan.colorPlan();
+        }
+        if (inventory) {
+            // Legacy inventory emits white faces and lets item lighting use their normals.
+            colors = new LegacyIsbrhBlockPlans.FoundryColorPlan(0xFFFFFF, false, 0xFFFFFF,
+                    1, 1, 1, 1, 1, 1, 1);
+        }
+        renderFaces(faces, colors, textureSet(kind), poseStack, buffer, 0, 0);
+    }
+
+    private static java.util.List<LegacyIsbrhBlockPlans.FoundryFaceDrawPlan> withBounds(
+            java.util.List<LegacyIsbrhBlockPlans.FoundryFaceDrawPlan> faces,
+            LegacyAtlasCuboidRenderer.CuboidBounds bounds) {
+        if (bounds == null) return faces;
+        return faces.stream().map(face -> new LegacyIsbrhBlockPlans.FoundryFaceDrawPlan(face.direction(),
+                face.iconRole(), face.boundsOverride() == null ? bounds : face.boundsOverride(),
+                face.offsetX(), face.offsetY(), face.offsetZ(), face.colorRole(),
+                face.alternateUResetRequired(), face.fullBright())).toList();
+    }
+
+    private static LegacyAtlasCuboidRenderer.CuboidBounds castingBounds(String kind) {
+        return new LegacyAtlasCuboidRenderer.CuboidBounds(0, 0, 0, 1, kind.equals("mold") ? .5 : 1, 1);
     }
 
     private static void renderFaces(Iterable<LegacyIsbrhBlockPlans.FoundryFaceDrawPlan> faces,
@@ -246,6 +345,9 @@ public class FoundryRenderer<T extends BlockEntity> implements BlockEntityRender
                 buffer, LegacyTexturedRenderMode.CUTOUT_NO_CULL, 255);
         for (LegacyIsbrhBlockPlans.FoundryFaceDrawPlan face : faces) {
             int light = face.fullBright() ? LightTexture.FULL_BRIGHT : packedLight;
+            if (buffer instanceof com.hbm.ntm.client.model.LegacyStaticQuadCollector collector) {
+                collector.sprite(textures.sprite(face.iconRole()), com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS);
+            }
             renderFace(face, textures.sprite(face.iconRole()), batch, light, packedOverlay,
                     faceColor(colors, face.colorRole()));
         }
@@ -261,6 +363,9 @@ public class FoundryRenderer<T extends BlockEntity> implements BlockEntityRender
                 continue;
             }
             int light = face.fullBright() ? LightTexture.FULL_BRIGHT : packedLight;
+            if (buffer instanceof com.hbm.ntm.client.model.LegacyStaticQuadCollector collector) {
+                collector.sprite(textures.sprite(face.iconRole()), com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS);
+            }
             renderFace(face, textures.sprite(face.iconRole()), batch, light, packedOverlay,
                     faceColor(colors, face.colorRole()));
         }
@@ -273,79 +378,37 @@ public class FoundryRenderer<T extends BlockEntity> implements BlockEntityRender
     private static void renderFluidSurfaces(Iterable<LegacyIsbrhBlockPlans.FoundryFluidSurfacePlan> surfaces,
             TextureSet textures, PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay) {
         LegacyTexturedQuadRenderer.SpriteQuadBatch batch = LegacyTexturedQuadRenderer.spriteQuadBatch(poseStack,
-                buffer, LegacyTexturedRenderMode.CUTOUT_NO_CULL, 255);
+                buffer, LegacyTexturedRenderMode.LIGHTMAP_ONLY_CUTOUT_NO_CULL, 255);
         for (LegacyIsbrhBlockPlans.FoundryFluidSurfacePlan surface : surfaces) {
             int light = surface.fullBright() ? LightTexture.FULL_BRIGHT : packedLight;
             LegacyAtlasCuboidRenderer.CuboidBounds bounds = surface.bounds();
             if (bounds == null) {
                 continue;
             }
-            LegacyAtlasCuboidRenderer.croppedCuboid(textures.sprite(surface.iconRole()), batch,
-                    light, packedOverlay, surface.color(), 255, bounds.minX(), bounds.minY(), bounds.minZ(),
-                    bounds.maxX(), bounds.maxY(), bounds.maxZ());
+            for (Direction direction : surface.directions()) {
+                renderFace(new LegacyIsbrhBlockPlans.FoundryFaceDrawPlan(direction, surface.iconRole(), bounds,
+                                0, 0, 0, "top", false, surface.fullBright()),
+                        textures.sprite(surface.iconRole()), batch, light, packedOverlay, surface.color());
+            }
         }
     }
 
     private static void renderFace(LegacyIsbrhBlockPlans.FoundryFaceDrawPlan face, TextureAtlasSprite sprite,
             LegacyTexturedQuadRenderer.SpriteQuadBatch batch, int packedLight, int packedOverlay, int color) {
-        LegacyAtlasCuboidRenderer.CuboidBounds bounds = face.boundsOverride();
-        double minX = bounds == null ? 0.0D : bounds.minX();
-        double minY = bounds == null ? 0.0D : bounds.minY();
-        double minZ = bounds == null ? 0.0D : bounds.minZ();
-        double maxX = bounds == null ? 1.0D : bounds.maxX();
-        double maxY = bounds == null ? 1.0D : bounds.maxY();
-        double maxZ = bounds == null ? 1.0D : bounds.maxZ();
-        minX += face.offsetX();
-        maxX += face.offsetX();
-        minY += face.offsetY();
-        maxY += face.offsetY();
-        minZ += face.offsetZ();
-        maxZ += face.offsetZ();
-
-        switch (face.direction()) {
-            case UP -> LegacyTexturedQuadRenderer.spritePixelQuadDirect(sprite, batch, packedLight,
-                    packedOverlay, 0.0F, 1.0F, 0.0F,
-                    maxX, maxY, minZ, 16.0D, 0.0D,
-                    minX, maxY, minZ, 0.0D, 0.0D,
-                    minX, maxY, maxZ, 0.0D, 16.0D,
-                    maxX, maxY, maxZ, 16.0D, 16.0D,
-                    color, 255);
-            case DOWN -> LegacyTexturedQuadRenderer.spritePixelQuadDirect(sprite, batch, packedLight,
-                    packedOverlay, 0.0F, -1.0F, 0.0F,
-                    maxX, minY, minZ, 16.0D, 0.0D,
-                    minX, minY, minZ, 0.0D, 0.0D,
-                    minX, minY, maxZ, 0.0D, 16.0D,
-                    maxX, minY, maxZ, 16.0D, 16.0D,
-                    color, 255);
-            case SOUTH -> LegacyTexturedQuadRenderer.spritePixelQuadDirect(sprite, batch, packedLight,
-                    packedOverlay, 0.0F, 0.0F, 1.0F,
-                    maxX, maxY, maxZ, 16.0D, 0.0D,
-                    minX, maxY, maxZ, 0.0D, 0.0D,
-                    minX, minY, maxZ, 0.0D, 16.0D,
-                    maxX, minY, maxZ, 16.0D, 16.0D,
-                    color, 255);
-            case NORTH -> LegacyTexturedQuadRenderer.spritePixelQuadDirect(sprite, batch, packedLight,
-                    packedOverlay, 0.0F, 0.0F, -1.0F,
-                    maxX, maxY, minZ, 16.0D, 0.0D,
-                    minX, maxY, minZ, 0.0D, 0.0D,
-                    minX, minY, minZ, 0.0D, 16.0D,
-                    maxX, minY, minZ, 16.0D, 16.0D,
-                    color, 255);
-            case EAST -> LegacyTexturedQuadRenderer.spritePixelQuadDirect(sprite, batch, packedLight,
-                    packedOverlay, 1.0F, 0.0F, 0.0F,
-                    maxX, maxY, maxZ, 16.0D, 0.0D,
-                    maxX, maxY, minZ, 0.0D, 0.0D,
-                    maxX, minY, minZ, 0.0D, 16.0D,
-                    maxX, minY, maxZ, 16.0D, 16.0D,
-                    color, 255);
-            case WEST -> LegacyTexturedQuadRenderer.spritePixelQuadDirect(sprite, batch, packedLight,
-                    packedOverlay, -1.0F, 0.0F, 0.0F,
-                    minX, maxY, minZ, 16.0D, 0.0D,
-                    minX, maxY, maxZ, 0.0D, 0.0D,
-                    minX, minY, maxZ, 0.0D, 16.0D,
-                    minX, minY, minZ, 16.0D, 16.0D,
-                    color, 255);
-        }
+        var bounds = face.boundsOverride() == null
+                ? new LegacyAtlasCuboidRenderer.CuboidBounds(0, 0, 0, 1, 1, 1) : face.boundsOverride();
+        var quad = LegacyAtlasCuboidRenderer.croppedCuboidPlan(bounds).faces().stream()
+                .filter(candidate -> candidate.direction() == face.direction()).findFirst().orElseThrow();
+        var a = quad.vertices().get(0);
+        var b = quad.vertices().get(1);
+        var c = quad.vertices().get(2);
+        var d = quad.vertices().get(3);
+        LegacyTexturedQuadRenderer.spritePixelQuadDirect(sprite, batch, packedLight, packedOverlay,
+                quad.normalX(), quad.normalY(), quad.normalZ(),
+                a.x() + face.offsetX(), a.y() + face.offsetY(), a.z() + face.offsetZ(), a.u(), a.v(),
+                b.x() + face.offsetX(), b.y() + face.offsetY(), b.z() + face.offsetZ(), b.u(), b.v(),
+                c.x() + face.offsetX(), c.y() + face.offsetY(), c.z() + face.offsetZ(), c.u(), c.v(),
+                d.x() + face.offsetX(), d.y() + face.offsetY(), d.z() + face.offsetZ(), d.u(), d.v(), color, 255);
     }
 
     private static int faceColor(LegacyIsbrhBlockPlans.FoundryColorPlan colors, String role) {
@@ -434,8 +497,8 @@ public class FoundryRenderer<T extends BlockEntity> implements BlockEntityRender
         };
     }
 
-    private static TextureAtlasSprite sprite(String name) {
-        return LegacyTexturedQuadRenderer.blockSprite(HbmNtm.MOD_ID, "block/" + name);
+    private static ResourceLocation sprite(String name) {
+        return new ResourceLocation(HbmNtm.MOD_ID, "block/" + name);
     }
 
     private static TextureSet simpleTextures(String kind) {
@@ -459,8 +522,8 @@ public class FoundryRenderer<T extends BlockEntity> implements BlockEntityRender
                 null, null, null, LAVA);
     }
 
-    private static TextureSet outletTextures(String kind, TextureAtlasSprite filterFallback,
-            TextureAtlasSprite lockFallback) {
+    private static TextureSet outletTextures(String kind, ResourceLocation filterFallback,
+            ResourceLocation lockFallback) {
         return new TextureSet(
                 sprite("foundry_" + kind + "_top"),
                 sprite("foundry_" + kind + "_bottom"),
@@ -473,12 +536,12 @@ public class FoundryRenderer<T extends BlockEntity> implements BlockEntityRender
                 LAVA);
     }
 
-    private record TextureSet(TextureAtlasSprite top, TextureAtlasSprite bottom, TextureAtlasSprite inner,
-            TextureAtlasSprite side, TextureAtlasSprite sideOutlet, TextureAtlasSprite sideUpper,
-            TextureAtlasSprite sideUpperOutlet, TextureAtlasSprite front, TextureAtlasSprite filter,
-            TextureAtlasSprite lock, TextureAtlasSprite lava) {
+    private record TextureSet(ResourceLocation top, ResourceLocation bottom, ResourceLocation inner,
+            ResourceLocation side, ResourceLocation sideOutlet, ResourceLocation sideUpper,
+            ResourceLocation sideUpperOutlet, ResourceLocation front, ResourceLocation filter,
+            ResourceLocation lock, ResourceLocation lava) {
         TextureAtlasSprite sprite(String role) {
-            return switch (role) {
+            return LegacyTexturedQuadRenderer.blockSprite(switch (role) {
                 case "iconBottom" -> bottom;
                 case "iconInner" -> inner;
                 case "iconSide" -> side;
@@ -490,7 +553,7 @@ public class FoundryRenderer<T extends BlockEntity> implements BlockEntityRender
                 case "iconLock" -> lock == null ? top : lock;
                 case "iconLava" -> lava;
                 default -> top;
-            };
+            });
         }
     }
 }

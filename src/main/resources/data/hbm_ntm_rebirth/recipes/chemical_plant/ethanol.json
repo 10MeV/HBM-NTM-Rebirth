@@ -21,5 +21,9 @@
   "output_items": [],
   "pools": [],
   "power": 100,
-  "source_order": 9
+  "source_order": 9,
+  "icon": {
+    "item": "hbm_ntm_rebirth:canister_full",
+    "nbt": "{hbm_fluid:\"ETHANOL\",hbm_fluid_amount:1000,hbm_fluid_pressure:0}"
+  }
 }

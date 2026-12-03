@@ -1,3 +1,4 @@
 {
-  "parent": "hbm_ntm_rebirth:block/red_cable_classic_core"
+  "parent": "minecraft:block/block",
+  "textures": { "particle": "hbm_ntm_rebirth:block/legacy_blocks/red_cable_classic" }
 }

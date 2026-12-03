@@ -4,6 +4,7 @@ import com.hbm.ntm.HbmNtm;
 import com.hbm.ntm.client.obj.LegacyTexturedRenderMode;
 import com.hbm.ntm.client.obj.LegacyWavefrontModel;
 import com.hbm.ntm.client.render.LegacyParticleModelRenderContext;
+import com.hbm.ntm.client.render.LegacyParticleModelBatch;
 import com.hbm.ntm.client.render.LegacyPoseRotations;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
@@ -12,7 +13,6 @@ import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.Camera;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleRenderType;
@@ -46,9 +46,11 @@ public class SkeletonParticle extends Particle {
             MODEL.prepareRenderOnlyInCallOrder("SkullVillager");
     private static RenderType activeSkeletonRenderType;
     private static ResourceLocation activeSkeletonTexture;
+    private static final LegacyParticleModelBatch MODEL_BATCH = new LegacyParticleModelBatch();
     private static final ParticleRenderType RENDER_TYPE = new ParticleRenderType() {
         @Override
         public void begin(BufferBuilder builder, TextureManager textureManager) {
+            MODEL_BATCH.begin();
             activeSkeletonRenderType = null;
             activeSkeletonTexture = null;
             RenderSystem.depthMask(true);
@@ -58,7 +60,12 @@ public class SkeletonParticle extends Particle {
 
         @Override
         public void end(Tesselator tesselator) {
-            flushSkeletonBatch(Minecraft.getInstance().renderBuffers().bufferSource());
+            try {
+                MODEL_BATCH.end();
+            } finally {
+                activeSkeletonRenderType = null;
+                activeSkeletonTexture = null;
+            }
         }
 
         @Override
@@ -169,9 +176,11 @@ public class SkeletonParticle extends Particle {
         LegacyPoseRotations.rotateXDegrees(poseStack, Mth.lerp(partialTick, this.prevRotationPitch, this.rotationPitch));
         LegacyPoseRotations.rotateYDegrees(poseStack, -90.0F);
 
-        MultiBufferSource.BufferSource buffer = Minecraft.getInstance().renderBuffers().bufferSource();
+        MultiBufferSource.BufferSource buffer = MODEL_BATCH.buffer();
         ResourceLocation texture = textureLocation();
-        RenderType renderType = LegacyTexturedRenderMode.TRANSLUCENT_NO_DEPTH_WRITE.renderType(texture);
+        // ParticleSkeleton enables back-face culling and keeps depth writes enabled.
+        // Its closed surfaces include coincident, oppositely wound triangles.
+        RenderType renderType = LegacyTexturedRenderMode.TRANSLUCENT_CULL_DEPTH_WRITE.renderType(texture);
         if (activeSkeletonRenderType != null && activeSkeletonRenderType != renderType) {
             // Preserve the particle list order across texture changes; only same-texture runs batch.
             flushSkeletonBatch(buffer);
@@ -189,12 +198,13 @@ public class SkeletonParticle extends Particle {
         LegacyWavefrontModel.SelectionHandle handle = skeletonHandle(partName);
         if (handle != null) {
             MODEL.renderOnlyInCallOrder(texture, poseStack, buffer, packedLight, OverlayTexture.NO_OVERLAY,
-                    red, green, blue, alpha, false, LegacyTexturedRenderMode.TRANSLUCENT_NO_DEPTH_WRITE,
+                    red, green, blue, alpha, false, LegacyTexturedRenderMode.TRANSLUCENT_CULL_DEPTH_WRITE,
                     LegacyWavefrontModel.UvTransform.DEFAULT, handle);
             return;
         }
-        MODEL.renderPartTranslucent(partName, texture, poseStack, buffer, packedLight, OverlayTexture.NO_OVERLAY,
-                red, green, blue, alpha);
+        MODEL.renderOnlyInCallOrder(texture, poseStack, buffer, packedLight, OverlayTexture.NO_OVERLAY,
+                red, green, blue, alpha, false, LegacyTexturedRenderMode.TRANSLUCENT_CULL_DEPTH_WRITE,
+                LegacyWavefrontModel.UvTransform.DEFAULT, partName);
     }
 
     private static LegacyWavefrontModel.SelectionHandle skeletonHandle(String partName) {
@@ -212,7 +222,7 @@ public class SkeletonParticle extends Particle {
             return;
         }
         buffer.endBatch(activeSkeletonRenderType);
-        buffer.endBatch(LegacyTexturedRenderMode.TRANSLUCENT_NO_DEPTH_WRITE.renderType(activeSkeletonTexture,
+        buffer.endBatch(LegacyTexturedRenderMode.TRANSLUCENT_CULL_DEPTH_WRITE.renderType(activeSkeletonTexture,
                 VertexFormat.Mode.TRIANGLES));
         activeSkeletonRenderType = null;
         activeSkeletonTexture = null;

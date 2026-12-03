@@ -133,7 +133,9 @@ public abstract class FoundryBaseBlockEntity extends BlockEntity implements ICru
 
     @Override
     public CompoundTag getUpdateTag() {
-        return super.getUpdateTag();
+        // The vanilla implementation is empty; both chunk tracking and live
+        // packets need the complete legacy foundry snapshot (including slots).
+        return saveWithoutMetadata();
     }
 
     @Nullable

@@ -25,5 +25,9 @@
     "alt..xenonoxy"
   ],
   "power": 1000,
-  "source_order": 4
+  "source_order": 4,
+  "icon": {
+    "item": "hbm_ntm_rebirth:gas_full",
+    "nbt": "{hbm_fluid:\"XENON\",hbm_fluid_amount:1000,hbm_fluid_pressure:0}"
+  }
 }

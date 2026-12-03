@@ -23,9 +23,13 @@ public final class NuclearExplosionUtil {
     public static boolean spawnNuclear(Level level, int radius, double x, double y, double z) {
         boolean spawned = spawnNuclearCore(level, radius, x, y, z);
         if (spawned) {
-            add(level, NukeTorexEntity.createStandard(level, x, y, z, radius));
+            spawnStandardNuclearCloud(level, radius, x, y, z);
         }
         return spawned;
+    }
+
+    public static boolean spawnStandardNuclearCloud(Level level, int radius, double x, double y, double z) {
+        return add(level, NukeTorexEntity.createStandard(level, x, y, z, radius));
     }
 
     private static boolean spawnNuclearLoaded(Level level, int radius, double x, double y, double z) {

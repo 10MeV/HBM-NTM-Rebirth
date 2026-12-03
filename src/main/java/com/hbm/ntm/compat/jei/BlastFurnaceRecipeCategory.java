@@ -88,7 +88,7 @@ public final class BlastFurnaceRecipeCategory implements HbmJeiRecipeCategory<Bl
             int[] pos = outputCoords[i];
             var slot = builder.addOutputSlot(pos[0], pos[1])
                     .setBackground(slotBackground, -1, -1);
-            List<ItemStack> stacks = output.displayStacks();
+            List<ItemStack> stacks = HbmJeiOutputStacks.of(output);
             if (!stacks.isEmpty()) {
                 slot.addItemStacks(stacks);
             }

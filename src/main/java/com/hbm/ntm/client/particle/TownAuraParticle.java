@@ -16,6 +16,7 @@ public class TownAuraParticle extends TextureSheetParticle {
     private static final float LEGACY_QUAD_SIZE = 0.025F;
     private static final double LEGACY_LIFETIME_BASE = 8.0D;
     private static SpriteSet sharedSprites;
+    private static SpriteSet deconSprites;
     private final SpriteSet sprites;
     private float cachedU0;
     private float cachedU1;
@@ -78,12 +79,24 @@ public class TownAuraParticle extends TextureSheetParticle {
         return sharedSprites;
     }
 
+    public static SpriteSet deconSprites() {
+        return deconSprites;
+    }
+
     public static class Provider implements ParticleProvider<SimpleParticleType> {
         private final SpriteSet sprites;
 
         public Provider(SpriteSet sprites) {
+            this(sprites, false);
+        }
+
+        public Provider(SpriteSet sprites, boolean decon) {
             this.sprites = sprites;
-            sharedSprites = sprites;
+            if (decon) {
+                deconSprites = sprites;
+            } else {
+                sharedSprites = sprites;
+            }
         }
 
         @Override

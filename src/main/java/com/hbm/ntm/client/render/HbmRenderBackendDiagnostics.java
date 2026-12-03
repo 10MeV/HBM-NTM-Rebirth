@@ -194,16 +194,16 @@ public final class HbmRenderBackendDiagnostics {
             glBannerLogged = true;
             boolean divisorCore = capabilities.glVertexAttribDivisor != 0L;
             boolean divisorArb = capabilities.glVertexAttribDivisorARB != 0L;
-            boolean drawInstancedCore = capabilities.glDrawArraysInstanced != 0L;
-            boolean drawInstancedArb = capabilities.glDrawArraysInstancedARB != 0L;
-            boolean drawIndirectSingle = capabilities.glDrawArraysIndirect != 0L || capabilities.GL_ARB_draw_indirect;
-            boolean drawIndirectMulti = capabilities.glMultiDrawArraysIndirect != 0L
+            boolean drawInstancedCore = capabilities.glDrawElementsInstanced != 0L;
+            boolean drawInstancedArb = capabilities.glDrawElementsInstancedARB != 0L;
+            boolean drawIndirectSingle = capabilities.glDrawElementsIndirect != 0L || capabilities.GL_ARB_draw_indirect;
+            boolean drawIndirectMulti = capabilities.glMultiDrawElementsIndirect != 0L
                     || capabilities.GL_ARB_multi_draw_indirect;
-            boolean baseInstance = capabilities.glDrawArraysInstancedBaseInstance != 0L
+            boolean baseInstance = capabilities.glDrawElementsInstancedBaseVertexBaseInstance != 0L
                     || capabilities.GL_ARB_base_instance;
             String message = String.format(
                     "[HBM RenderBackend] GL capabilities: vendor='%s', renderer='%s', version='%s', maxVertexAttribs=%d/%d, "
-                            + "instancing(drawArrays=%s,divisor=%s,core=%s/%s,arb=%s/%s), "
+                            + "instancing(drawElements=%s,divisor=%s,core=%s/%s,arb=%s/%s), "
                             + "mdi(drawIndirect=%s,multiDrawIndirect=%s,baseInstance=%s)",
                     glString(GL11.GL_VENDOR),
                     glString(GL11.GL_RENDERER),
@@ -258,7 +258,7 @@ public final class HbmRenderBackendDiagnostics {
                         + "mdi(available=%s,dispatchDisabled=%s,drawIndirect=%s,multi=%s,baseInstance=%s,eligible=%d,draws=%d,dispatch=%d/%d,commands=%d,noSlot=%d/%d,partialFail=%d,stale=%d/%d,dispatchDisable=%d,repackFail=%d,initFail=%d,atlasParts=%d,atlasBytes=%d) "
                         + "iris(singleDraws=%d,shadowDraws=%d,upload=%d/%d,fallback=%d/%d,lightmapFail=%d,lightmapSlot=%d/%d,lightmapStaging=%d/%d/%d,shaderAttr=%d/%d/%d/%d/%d,queue=%d/%d,queueFlushes=%d,queueDraws=%d,queueFallback=%d/%d,queueDup=%d,persistentBegin=%d,reuse=%d,end=%d,draw=%d,persistentShadow=%d,restore=%d/%d/%d,applyFail=%d,lastApplyFailure=%s) "
                         + "light(sample=%d/%d/%d,probe=%d/%d/%d,sliced=%d/%d/%d,prune=%d/%d,cache=%d/%d/%d) "
-                        + "sampler(invalid=%d/%d/%d)",
+                        + "sampler(invalid=%d/%d/%d) guiBuffered=%s",
                 flags.frameGeneration(),
                 backend.name(),
                 flags.experimentalGpuBackendEnabled(),
@@ -474,7 +474,8 @@ public final class HbmRenderBackendDiagnostics {
                 probeCache.slicedCachedProbes(),
                 HbmRenderFrameLight.invalidSamplerBindings(),
                 HbmRenderFrameLight.currentFrameInvalidSamplerBindings(),
-                HbmRenderFrameLight.lastFrameInvalidSamplerBindings());
+                HbmRenderFrameLight.lastFrameInvalidSamplerBindings(),
+                LegacyWavefrontModel.guiBufferedMeshSnapshot());
     }
 
     private static InstancedFrameCounts instancedCounts(RenderBackendSnapshot backend,

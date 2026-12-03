@@ -23,6 +23,24 @@ public class HbmLanguageProvider extends LanguageProvider {
 
     @Override
     protected void addTranslations() {
+        add("block.hbm_ntm_rebirth.deepslate_ore_alexandrite", "Deepslate Alexandrite Ore");
+        add("block.hbm_ntm_rebirth.deepslate_ore_aluminium", "Deepslate Aluminium-Bearing Ore");
+        add("block.hbm_ntm_rebirth.deepslate_ore_asbestos", "Deepslate Asbestos Ore");
+        add("block.hbm_ntm_rebirth.deepslate_ore_beryllium", "Deepslate Beryllium Ore");
+        add("block.hbm_ntm_rebirth.deepslate_ore_cinnebar", "Deepslate Cinnabar Ore");
+        add("block.hbm_ntm_rebirth.deepslate_ore_cobalt", "Deepslate Cobalt Ore");
+        add("block.hbm_ntm_rebirth.deepslate_ore_fluorite", "Deepslate Fluorite Ore");
+        add("block.hbm_ntm_rebirth.deepslate_ore_lead", "Deepslate Lead Ore");
+        add("block.hbm_ntm_rebirth.deepslate_ore_lignite", "Deepslate Lignite Ore");
+        add("block.hbm_ntm_rebirth.deepslate_ore_niter", "Deepslate Niter Ore");
+        add("block.hbm_ntm_rebirth.deepslate_ore_rare", "Deepslate Rare Earth Ore");
+        add("block.hbm_ntm_rebirth.deepslate_ore_sulfur", "Deepslate Sulfur Ore");
+        add("block.hbm_ntm_rebirth.deepslate_ore_thorium", "Deepslate Thorium Ore");
+        add("block.hbm_ntm_rebirth.deepslate_ore_titanium", "Deepslate Titanium Ore");
+        add("block.hbm_ntm_rebirth.deepslate_ore_tungsten", "Deepslate Tungsten Ore");
+        add("block.hbm_ntm_rebirth.deepslate_ore_uranium", "Deepslate Uranium Ore");
+
+        add("item.hbm_ntm_rebirth.upgrade_gc_speed", "Gas Centrifuge Overclocking Upgrade");
         add("itemGroup.hbm_ntm_rebirth.parts", "NTM Resources and Parts");
         add("itemGroup.hbm_ntm_rebirth.machines", "NTM Machines");
         add("itemGroup.hbm_ntm_rebirth.consumables", "NTM Consumables and Gear");
@@ -2095,8 +2113,6 @@ public class HbmLanguageProvider extends LanguageProvider {
         add("block.hbm_ntm_rebirth.crane_unboxer.desc", "Receives boxes and extracts their contents$Right-click with screwdriver to set output side$Shift-click with screwdriver to set the input side$Click twice to set the opposite side");
         add("block.hbm_ntm_rebirth.machine_battery", "Energy Storage Block (LEGACY)");
         add("block.hbm_ntm_rebirth.machine_battery_potato", "Potato Battery Block (LEGACY)");
-        add("block.hbm_ntm_rebirth.machine_lithium_battery", "Li-Ion Energy Storage Block (LEGACY)");
-        add("block.hbm_ntm_rebirth.machine_schrabidium_battery", "Schrabidium Energy Storage Block (LEGACY)");
         add("block.hbm_ntm_rebirth.machine_dineutronium_battery", "Spark Energy Storage Block (LEGACY)");
         add("block.hbm_ntm_rebirth.machine_fensu", "FEnSU (LEGACY)");
         add("block.hbm_ntm_rebirth.machine_battery_redd", "FEnSU");
@@ -2569,7 +2585,7 @@ public class HbmLanguageProvider extends LanguageProvider {
         add("block.hbm_ntm_rebirth.rad_absorber.1", "Enhanced Radiation Absorber");
         add("block.hbm_ntm_rebirth.rad_absorber.2", "Advanced Radiation Absorber");
         add("block.hbm_ntm_rebirth.rad_absorber.3", "Elite Radiation Absorber");
-        add("block.hbm_ntm_rebirth.dummy_block", "Dummy Block");
+        add("block.hbm_ntm_rebirth.dummy_block", "Machine Structure Block");
         add("block.hbm_ntm_rebirth.waste_earth", "Dead Grass");
         add("block.hbm_ntm_rebirth.waste_mycelium", "Glowing Mycelium");
         add("block.hbm_ntm_rebirth.burning_earth", "Burning Grass");

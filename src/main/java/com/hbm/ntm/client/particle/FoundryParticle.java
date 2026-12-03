@@ -114,13 +114,25 @@ public class FoundryParticle extends Particle {
         double dirOZ = dirZ * offset;
         quad(consumer, pX, pY, pZ, rotXW, girth, rotZW, -rotXW, girth, -rotZW, -rotXW, -length, -rotZW, rotXW, -length, rotZW, uMax, length + add + girth, uMin, add);
         quad(consumer, pX, pY, pZ, dirXG + rotXW, 0, dirZG + rotZW, dirXG - rotXW, 0, dirZG - rotZW, dirXG - rotXW, -length, dirZG - rotZW, dirXG + rotXW, -length, dirZG + rotZW, uMax, length + add, uMin, add);
-        quad(consumer, pX, pY, pZ, rotXW, girth, rotZW, dirXG + rotXW, 0, dirZG + rotZW, dirXG + rotXW, -length, dirZG + rotZW, rotXW, -length, rotZW, 0, length + add + girth, girth, add);
-        quad(consumer, pX, pY, pZ, -rotXW, girth, -rotZW, dirXG - rotXW, 0, dirZG - rotZW, dirXG - rotXW, -length, dirZG - rotZW, -rotXW, -length, -rotZW, 0, length + add + girth, girth, add);
+        lowerSide(consumer, pX, pY, pZ, rotXW, rotZW, dirXG, dirZG, girth, add);
+        lowerSide(consumer, pX, pY, pZ, -rotXW, -rotZW, dirXG, dirZG, girth, add);
         quad(consumer, pX, pY, pZ, rotXW, 0, rotZW, -rotXW, 0, -rotZW, -rotXW - dirOX, base, -rotZW - dirOZ, rotXW - dirOX, base, rotZW - dirOZ, uMax, offset - add, uMin, -add);
         quad(consumer, pX, pY, pZ, rotXW, girth, rotZW, -rotXW, girth, -rotZW, -rotXW - dirOX, base + girth, -rotZW - dirOZ, rotXW - dirOX, base + girth, rotZW - dirOZ, uMax, offset - add + 0.25D, uMin, -add + 0.25D);
         quad(consumer, pX, pY, pZ, rotXW, 0, rotZW, rotXW, girth, rotZW, rotXW - dirOX, base + girth, rotZW - dirOZ, rotXW - dirOX, base, rotZW - dirOZ, girth, offset - add + 0.75D, 0, -add + 0.75D);
         quad(consumer, pX, pY, pZ, -rotXW, 0, -rotZW, -rotXW, girth, -rotZW, -rotXW - dirOX, base + girth, -rotZW - dirOZ, -rotXW - dirOX, base, -rotZW - dirOZ, girth, offset - add + 0.75D, 0, -add + 0.75D);
         quad(consumer, pX, pY, pZ, dirXG + rotXW, 0, dirZG + rotZW, dirXG - rotXW, 0, dirZG - rotZW, -rotXW, girth, -rotZW, rotXW, girth, rotZW, uMax, add + 0.75D, uMin, add + 0.875D);
+    }
+
+    private void lowerSide(VertexConsumer consumer, double pX, double pY, double pZ,
+            double rotXW, double rotZW, double dirXG, double dirZG, double girth, double add) {
+        // The bend's two upper vertices have different V coordinates. A
+        // rectangular UV helper stretches the source texture along this edge.
+        LegacyTexturedQuadRenderer.emitPositionColorTexLightmapQuadIdentityDirect(consumer, LightTexture.FULL_BRIGHT,
+                pX + rotXW, pY + girth, pZ + rotZW, 0, length + add + girth,
+                pX + dirXG + rotXW, pY, pZ + dirZG + rotZW, girth, length + add,
+                pX + dirXG + rotXW, pY - length, pZ + dirZG + rotZW, girth, add,
+                pX + rotXW, pY - length, pZ + rotZW, 0, add,
+                LegacyTexturedQuadRenderer.rgb(red, green, blue), 255);
     }
 
     private void quad(VertexConsumer consumer, double pX, double pY, double pZ,
@@ -146,6 +158,7 @@ public class FoundryParticle extends Particle {
     }
 
     private static Direction2 rotateAroundUp(int x, int z) {
+        // ForgeDirection.ROTATION_MATRIX[UP]: NORTH -> EAST -> SOUTH -> WEST.
         return new Direction2(-z, x);
     }
 

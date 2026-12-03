@@ -3,6 +3,7 @@ package com.hbm.ntm.client.render;
 import com.hbm.ntm.config.HbmClientConfig;
 import com.hbm.ntm.client.render.shader.HbmIrisExtendedShaderAccess;
 import com.hbm.ntm.client.render.shader.HbmShaderCompatibilityDetector;
+import com.mojang.blaze3d.systems.RenderSystem;
 import java.util.concurrent.atomic.AtomicLong;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.ParticleStatus;
@@ -11,13 +12,21 @@ import net.minecraftforge.client.event.RenderLevelStageEvent;
 public final class HbmRenderFrameFlags {
     private static final AtomicLong FRAME_GENERATION = new AtomicLong();
     private static volatile Snapshot current = Snapshot.initial();
+    private static Snapshot immediateShadow;
 
     private HbmRenderFrameFlags() {
     }
 
     public static Snapshot beginFrame(Minecraft minecraft, RenderLevelStageEvent event) {
+        immediateShadow = null;
+        current = capture(minecraft, event.getPartialTick(),
+                HbmShaderCompatibilityDetector.isRenderingShadowPass());
+        return current;
+    }
+
+    private static Snapshot capture(Minecraft minecraft, float partialTick, boolean shadowPass) {
         ParticleStatus particleStatus = minecraft.options.particles().get();
-        boolean shaderActive = HbmShaderCompatibilityDetector.isExternalShaderActive();
+        boolean shaderActive = shadowPass || HbmShaderCompatibilityDetector.isExternalShaderActive();
         long shaderPipelineGeneration = HbmShaderCompatibilityDetector.tickPipelineGeneration();
         HbmIrisExtendedShaderAccess.tickPass();
         boolean irisExtendedShaderAvailable = HbmShaderCompatibilityDetector.canUseIrisExtendedShader();
@@ -30,9 +39,10 @@ public final class HbmRenderFrameFlags {
         boolean experimentalInstancing = HbmClientConfig.experimentalInstancing();
         boolean gpuBackendRequested = experimentalGpuBackend || safeGpuBackend || experimentalInstancing;
         boolean gpuBackendAllowed = gpuBackendRequested
+                && !shadowPass
                 && (!shaderActive || !HbmClientConfig.disableGpuBackendWithShaders());
         boolean instancingShaderReady = HbmOptimizedRenderShaders.instancingShaderReady();
-        boolean instancingGlReady = HbmInstancedGlCompat.supportsDrawArraysInstancing();
+        boolean instancingGlReady = HbmInstancedGlCompat.supportsDrawElementsInstancing();
         boolean safeInstancing = safeGpuBackend;
         boolean instancingRequested = experimentalInstancing || safeInstancing;
         boolean instancingEnabled = instancingRequested && gpuBackendAllowed
@@ -44,7 +54,7 @@ public final class HbmRenderFrameFlags {
         boolean occlusionCullingEnabled = HbmClientConfig.experimentalOcclusionCulling();
         Snapshot snapshot = new Snapshot(
                 FRAME_GENERATION.incrementAndGet(),
-                event.getPartialTick(),
+                partialTick,
                 minecraft.options.renderDistance().get(),
                 HbmClientConfig.modelUpdateDistanceBlocks(),
                 HbmClientConfig.modelStaticRenderDistanceBlocks(),
@@ -70,20 +80,36 @@ public final class HbmRenderFrameFlags {
                 instancingGlReady,
                 shaderActive,
                 gpuBackendAllowed,
-                HbmShaderCompatibilityDetector.isRenderingShadowPass(),
+                shadowPass,
                 shaderPipelineGeneration,
                 irisExtendedShaderAvailable,
                 irisExtendedShaderPathEnabled);
-        current = snapshot;
         return snapshot;
     }
 
     public static void endFrame() {
+        immediateShadow = null;
         current = Snapshot.initial();
     }
 
     public static Snapshot current() {
-        return current;
+        Snapshot snapshot = current;
+        // Oculus renders block entity shadows before the ordinary Forge BER frame.
+        // Only the explicitly enabled companion may draw immediately in that pass;
+        // never open an ordinary GPU/instancing queue outside its flush window.
+        if (snapshot.frameGeneration() == 0L
+                && RenderSystem.isOnRenderThread()
+                && HbmClientConfig.experimentalGpuBackend()
+                && HbmClientConfig.experimentalIrisExtendedShaderPath()
+                && HbmShaderCompatibilityDetector.isRenderingShadowPass()
+                && HbmShaderCompatibilityDetector.canUseIrisExtendedShader()) {
+            if (immediateShadow == null) {
+                Minecraft minecraft = Minecraft.getInstance();
+                immediateShadow = capture(minecraft, minecraft.getFrameTime(), true);
+            }
+            return immediateShadow;
+        }
+        return snapshot;
     }
 
     public record Snapshot(

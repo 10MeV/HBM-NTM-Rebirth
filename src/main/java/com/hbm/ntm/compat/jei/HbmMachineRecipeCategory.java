@@ -165,7 +165,7 @@ public final class HbmMachineRecipeCategory implements HbmJeiRecipeCategory<Gene
         }
 
         LegacyNeiUniversalLayout.addInputSlots(builder, slotBackground, inputs);
-        LegacyNeiUniversalLayout.addOutputSlots(builder, slotBackground, recipe.getDisplayItemOutputs());
+        LegacyNeiUniversalLayout.addOutputSlots(builder, slotBackground, recipe.getItemOutputEntries().stream().map(HbmJeiOutputStacks::of).toList());
         LegacyNeiUniversalLayout.addMachineCatalyst(builder, machineBackground, machineStacks);
     }
 
@@ -173,7 +173,7 @@ public final class HbmMachineRecipeCategory implements HbmJeiRecipeCategory<Gene
             boolean materialOutputs) {
         LegacyNeiUniversalLayout.addInputSlots(builder, slotBackground, itemInputs(recipe));
         LegacyNeiUniversalLayout.addOutputSlots(builder, slotBackground,
-                materialOutputs ? arcMaterialOutputs(recipe) : recipe.getDisplayItemOutputs());
+                materialOutputs ? arcMaterialOutputs(recipe) : recipe.getItemOutputEntries().stream().map(HbmJeiOutputStacks::of).toList());
         LegacyNeiUniversalLayout.addMachineCatalyst(builder, machineBackground, machineStacks);
     }
 
@@ -186,7 +186,7 @@ public final class HbmMachineRecipeCategory implements HbmJeiRecipeCategory<Gene
     }
 
     private static List<List<ItemStack>> genericOutputs(GenericMachineRecipe recipe) {
-        List<List<ItemStack>> outputs = new ArrayList<>(recipe.getDisplayItemOutputs());
+        List<List<ItemStack>> outputs = new ArrayList<>(recipe.getItemOutputEntries().stream().map(HbmJeiOutputStacks::of).toList());
         for (HbmFluidStack fluid : recipe.getFluidOutputs()) {
             if (!fluid.isEmpty()) {
                 outputs.add(List.of(FluidIconItem.make(fluid.type(), fluid.amount(), fluid.pressure())));

@@ -34,9 +34,9 @@ public class SilexMenu extends AbstractContainerMenu {
     public SilexMenu(int containerId, Inventory inventory, SilexBlockEntity blockEntity) {
         super(ModMenuTypes.SILEX.get(), containerId);
         this.blockEntity = blockEntity;
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(), SilexBlockEntity.SLOT_INPUT, 80, 12));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(), SilexBlockEntity.SLOT_IDENTIFIER, 8, 24));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(), SilexBlockEntity.SLOT_CONTAINER_IN, 26, 24));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), SilexBlockEntity.SLOT_INPUT, 80, 12));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), SilexBlockEntity.SLOT_IDENTIFIER, 8, 24));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), SilexBlockEntity.SLOT_CONTAINER_IN, 26, 24));
         addSlot(HbmInventoryMenuHelper.takeOnlySlot(blockEntity.getItems(), SilexBlockEntity.SLOT_CONTAINER_OUT, 44, 24));
         addSlot(HbmInventoryMenuHelper.craftingOutputSlot(inventory.player, blockEntity.getItems(), SilexBlockEntity.SLOT_OUTPUT, 116, 90));
         addSlot(HbmInventoryMenuHelper.craftingOutputSlot(inventory.player, blockEntity.getItems(), 5, 134, 72));

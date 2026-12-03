@@ -14,7 +14,6 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraftforge.items.ItemStackHandler;
-import net.minecraftforge.items.SlotItemHandler;
 import org.jetbrains.annotations.Nullable;
 
 public class NuclearDeviceMenu extends AbstractContainerMenu {
@@ -44,7 +43,7 @@ public class NuclearDeviceMenu extends AbstractContainerMenu {
         this.layout = Layout.forKind(kind);
 
         for (SlotPos slot : layout.deviceSlots()) {
-            addSlot(new SlotItemHandler(items, slot.index(), slot.x(), slot.y()));
+            addSlot(HbmInventoryMenuHelper.plainMachineSlot(items, slot.index(), slot.x(), slot.y()));
         }
         this.playerInventoryStart = layout.deviceSlots().length;
         addPlayerInventory(playerInventory);

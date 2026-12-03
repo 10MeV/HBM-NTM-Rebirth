@@ -52,7 +52,16 @@ public final class BulletKinematicsUtil {
     }
 
     public static Vec3 shootWithMk4Spread(Vec3 direction, float velocity, float inaccuracy, RandomSource random) {
-        return shootWithSpread(direction, velocity, inaccuracy, random, MK4_HEADING_FORCE_MULTIPLIER);
+        return shootLegacyMk4Submunition(direction, velocity, inaccuracy,
+                random == null ? RandomSource.create() : random);
+    }
+
+    /** EntityThrowableNT heading used by the MK4 submunition constructor, including zero-vector arithmetic. */
+    static Vec3 shootLegacyMk4Submunition(Vec3 direction, float velocity, float inaccuracy, RandomSource random) {
+        double length = (double) (float) Math.sqrt(direction.lengthSqr());
+        return new Vec3(direction.x / length + random.nextGaussian() * (double) inaccuracy,
+                direction.y / length + random.nextGaussian() * (double) inaccuracy,
+                direction.z / length + random.nextGaussian() * (double) inaccuracy).scale((double) velocity);
     }
 
     public static Vec3 shootWithSpread(Vec3 direction, float velocity, float inaccuracy, RandomSource random,
@@ -78,7 +87,7 @@ public final class BulletKinematicsUtil {
         return movementDelta(config, motion, 0.0F);
     }
 
-    public static Vec3 movementDelta(BulletConfig config, Vec3 motion, float acceleration) {
+    public static Vec3 movementDelta(BulletConfig config, Vec3 motion, double acceleration) {
         if (config == null || motion == null) {
             return Vec3.ZERO;
         }
@@ -103,8 +112,8 @@ public final class BulletKinematicsUtil {
         if (config == null) {
             return new LifetimeCheck(true, false);
         }
-        boolean zeroMaxAge = config.maxAge() == 0;
-        boolean agedOut = config.maxAge() > 0 && ticksExisted > config.maxAge();
+        boolean zeroMaxAge = !config.hasBehavior(BulletBehaviorTag.SEDNA_PROJECTILE) && config.maxAge() == 0;
+        boolean agedOut = ticksExisted > config.maxAge();
         return new LifetimeCheck(zeroMaxAge, agedOut);
     }
 

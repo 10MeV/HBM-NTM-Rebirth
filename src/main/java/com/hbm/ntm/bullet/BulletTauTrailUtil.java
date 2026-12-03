@@ -6,7 +6,8 @@ import org.jetbrains.annotations.Nullable;
 public final class BulletTauTrailUtil {
     public static TauTrailAppend appendClientNode(BulletConfig config, boolean clientSide,
             boolean hasExistingNodes, Vec3 motion) {
-        if (config == null || !clientSide || config.style() != BulletStyle.TAU || motion == null) {
+        if (config == null || !clientSide || config.hasBehavior(BulletBehaviorTag.SEDNA_PROJECTILE)
+                || config.style() != BulletStyle.TAU || motion == null) {
             return TauTrailAppend.NONE;
         }
 

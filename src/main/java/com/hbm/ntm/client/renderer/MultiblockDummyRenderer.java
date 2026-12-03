@@ -25,6 +25,7 @@ public class MultiblockDummyRenderer implements BlockEntityRenderer<MultiblockDu
 
     @Override
     public boolean shouldRender(MultiblockDummyBlockEntity dummy, Vec3 cameraPos) {
+        if (!com.hbm.ntm.block.LegacyMachineRenderShapes.renderChunkBakedStaticsInBer()) return false;
         Level level = dummy.getLevel();
         return level != null
                 && resolveColumnCore(level, dummy) != null
@@ -35,6 +36,7 @@ public class MultiblockDummyRenderer implements BlockEntityRenderer<MultiblockDu
     @Override
     public void render(MultiblockDummyBlockEntity dummy, float partialTick, PoseStack poseStack,
             MultiBufferSource buffer, int packedLight, int packedOverlay) {
+        if (!com.hbm.ntm.block.LegacyMachineRenderShapes.renderChunkBakedStaticsInBer()) return;
         Level level = dummy.getLevel();
         if (level == null) {
             return;

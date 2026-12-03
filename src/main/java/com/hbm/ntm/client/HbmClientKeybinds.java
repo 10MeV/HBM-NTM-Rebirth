@@ -1,18 +1,24 @@
 package com.hbm.ntm.client;
 
 import com.hbm.ntm.HbmNtm;
+import com.hbm.ntm.item.SednaGunItem;
 import com.hbm.ntm.network.HbmKeybind;
 import com.hbm.ntm.network.ModMessages;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.InputEvent;
 import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
 import net.minecraftforge.client.settings.KeyConflictContext;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.EnumMap;
 import java.util.Map;
 
+@Mod.EventBusSubscriber(modid = HbmNtm.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
 public final class HbmClientKeybinds {
     private static final String CATEGORY = "key.categories." + HbmNtm.MOD_ID;
     private static final Map<HbmKeybind, KeyMapping> MAPPINGS = new EnumMap<>(HbmKeybind.class);
@@ -46,7 +52,7 @@ public final class HbmClientKeybinds {
 
     public static void tick() {
         Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.player == null || minecraft.level == null) {
+        if (!acceptsGameplayInput(minecraft)) {
             clearPressedStates();
             return;
         }
@@ -54,9 +60,75 @@ public final class HbmClientKeybinds {
         for (Map.Entry<HbmKeybind, KeyMapping> entry : MAPPINGS.entrySet()) {
             HbmKeybind keybind = entry.getKey();
             boolean pressed = entry.getValue().isDown();
-            boolean previous = STATES.getOrDefault(keybind, false);
-            if (pressed != previous) {
-                STATES.put(keybind, pressed);
+            updateState(keybind, pressed);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onMouseButton(InputEvent.MouseButton.Post event) {
+        handleGunInput(InputConstants.Type.MOUSE.getOrCreate(event.getButton()), event.getAction());
+    }
+
+    @SubscribeEvent
+    public static void onKey(InputEvent.Key event) {
+        handleGunInput(InputConstants.getKey(event.getKey(), event.getScanCode()), event.getAction());
+    }
+
+    private static void handleGunInput(InputConstants.Key input, int action) {
+        if (action != GLFW.GLFW_PRESS && action != GLFW.GLFW_RELEASE) {
+            return;
+        }
+        if (!acceptsGameplayInput(Minecraft.getInstance())) {
+            clearPressedStates();
+            return;
+        }
+        for (Map.Entry<HbmKeybind, KeyMapping> entry : MAPPINGS.entrySet()) {
+            KeyMapping mapping = entry.getValue();
+            if (isGunKey(entry.getKey()) && mapping.getKey().equals(input)) {
+                // Preserve both edges even when press and release occur between client ticks.
+                boolean pressed = action == GLFW.GLFW_PRESS && mapping.isActiveAndMatches(input);
+                // As in handleOverlap, update every matching binding as well as the transmitted edge.
+                // Otherwise the next tick can resurrect an overlapping mapping's stale pressed flag.
+                mapping.setDown(pressed);
+                updateState(entry.getKey(), pressed);
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public static void onInteraction(InputEvent.InteractionKeyMappingTriggered event) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (!acceptsGameplayInput(minecraft)
+                || !(minecraft.player.getMainHandItem().getItem() instanceof SednaGunItem)
+                || (!event.isAttack() && !event.isPickBlock())) {
+            return;
+        }
+        for (Map.Entry<HbmKeybind, KeyMapping> entry : MAPPINGS.entrySet()) {
+            if (isGunKey(entry.getKey())
+                    && entry.getValue().isActiveAndMatches(event.getKeyMapping().getKey())) {
+                // HbmKeybinds.handleOverlap: shoot instead of attack, scope instead of pick.
+                event.setCanceled(true);
+                event.setSwingHand(false);
+                return;
+            }
+        }
+    }
+
+    private static boolean isGunKey(HbmKeybind keybind) {
+        return keybind == HbmKeybind.GUN_PRIMARY || keybind == HbmKeybind.GUN_SECONDARY
+                || keybind == HbmKeybind.GUN_TERTIARY || keybind == HbmKeybind.RELOAD;
+    }
+
+    private static boolean acceptsGameplayInput(Minecraft minecraft) {
+        return minecraft.player != null && minecraft.level != null && minecraft.screen == null
+                && minecraft.isWindowActive();
+    }
+
+    private static void updateState(HbmKeybind keybind, boolean pressed) {
+        com.hbm.ntm.player.HbmPlayerProperties.setClientKeyPressed(Minecraft.getInstance().player, keybind, pressed);
+        if (pressed != STATES.getOrDefault(keybind, false)) {
+            STATES.put(keybind, pressed);
+            if (Minecraft.getInstance().getConnection() != null) {
                 ModMessages.sendKeybind(keybind, pressed);
             }
         }
@@ -64,11 +136,14 @@ public final class HbmClientKeybinds {
 
     private static void clearPressedStates() {
         for (Map.Entry<HbmKeybind, Boolean> entry : STATES.entrySet()) {
-            if (entry.getValue()) {
+            if (entry.getValue() && Minecraft.getInstance().getConnection() != null) {
                 ModMessages.sendKeybind(entry.getKey(), false);
             }
         }
         STATES.clear();
+        com.hbm.ntm.player.HbmPlayerProperties.clearClientKeyStates();
+        // A release can be swallowed by a screen or focus change; do not resurrect it on close.
+        MAPPINGS.values().forEach(mapping -> mapping.setDown(false));
     }
 
     private static void key(HbmKeybind keybind, String name, int keyCode) {

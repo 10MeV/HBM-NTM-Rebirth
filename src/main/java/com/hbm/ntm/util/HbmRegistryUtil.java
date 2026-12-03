@@ -23,6 +23,16 @@ public final class HbmRegistryUtil {
         return ForgeRegistries.ITEMS.getHolder(id).map(holder -> holder.get());
     }
 
+    /** Real current members only; Forge Ingredient#getItems can synthesize a missing-tag barrier. */
+    public static java.util.List<net.minecraft.world.item.ItemStack> itemTagStacks(
+            net.minecraft.tags.TagKey<Item> tag) {
+        return net.minecraft.core.registries.BuiltInRegistries.ITEM.getTag(tag).stream()
+                .flatMap(holders -> holders.stream())
+                .map(net.minecraft.core.Holder::value)
+                .map(net.minecraft.world.item.ItemStack::new)
+                .filter(stack -> !stack.isEmpty()).toList();
+    }
+
     public static ResourceLocation blockKey(Block block) {
         return ForgeRegistries.BLOCKS.getKey(block);
     }

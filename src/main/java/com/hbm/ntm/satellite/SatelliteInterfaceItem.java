@@ -15,6 +15,8 @@ import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.fml.DistExecutor;
 
 public class SatelliteInterfaceItem extends SatelliteChipItem implements HbmCoordinateActionReceiver {
+    public static final String KEY_NBT_CONNECTED = "connected";
+    public static final int DISCONNECTED_PANEL_TYPE = -1;
     private static final int ACTION_COORD = 0;
     private static final int ACTION_LASER = 1;
 
@@ -49,12 +51,19 @@ public class SatelliteInterfaceItem extends SatelliteChipItem implements HbmCoor
     @Override
     public void inventoryTick(ItemStack stack, Level level, Entity entity, int slot, boolean selected) {
         super.inventoryTick(stack, level, entity, slot, selected);
-        if (level.isClientSide || !(entity instanceof ServerPlayer player) || player.tickCount % 2 != 0
+        if (level.isClientSide || !(entity instanceof ServerPlayer player)
                 || !isLegacyHeldMainHandStack(player, stack)) {
             return;
         }
         Satellite satellite = SatelliteSavedData.get(player.serverLevel()).getSatellite(getFrequency(stack));
+        // Current ItemSatInterface publishes connection loss too. Preserve the
+        // existing panel protocol while clearing a stale panel on the same cadence.
+        stack.getOrCreateTag().putBoolean(KEY_NBT_CONNECTED, satellite != null);
+        if (player.tickCount % 2 != 0) {
+            return;
+        }
         if (satellite == null) {
+            ModMessages.syncSatellitePanelData(player, DISCONNECTED_PANEL_TYPE, new CompoundTag());
             return;
         }
         CompoundTag data = new CompoundTag();

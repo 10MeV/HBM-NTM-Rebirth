@@ -26,7 +26,9 @@ public final class HbmFluidThermalExchange {
             return ThermalResult.empty();
         }
 
-        int heatPerOperation = Math.max((int) Math.ceil(step.heatRequired() / (trait.getEfficiency(heatingType) * machineEfficiency)), 1);
+        // TileEntityHeatBoiler truncates the positive per-operation requirement;
+        // rounding upward can stall an otherwise valid source conversion.
+        int heatPerOperation = Math.max((int) (step.heatRequired() / (trait.getEfficiency(heatingType) * machineEfficiency)), 1);
         int operations = Math.min(input.getFill() / step.amountRequired(), output.getSpaceFor(step.producedType()) / step.amountProduced());
         operations = Math.min(operations, availableHeat / heatPerOperation);
         operations = Math.min(operations, maxInputMb / step.amountRequired());

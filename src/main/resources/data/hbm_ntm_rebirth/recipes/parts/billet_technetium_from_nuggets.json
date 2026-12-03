@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "###",
+    "###"
+  ],
+  "key": {
+    "#": {
+      "item": "hbm_ntm_rebirth:nugget_technetium"
+    }
+  },
+  "result": {
+    "item": "hbm_ntm_rebirth:billet_technetium",
+    "count": 1
+  }
+}

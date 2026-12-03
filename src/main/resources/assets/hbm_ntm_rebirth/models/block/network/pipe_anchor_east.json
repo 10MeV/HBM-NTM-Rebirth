@@ -1,0 +1,23 @@
+{
+  "parent": "hbm_ntm_rebirth:block/network/pipe_anchor",
+  "transform": {
+    "translation": [
+      0,
+      0.5,
+      0.5
+    ],
+    "rotation": [
+      {
+        "x": 90
+      },
+      {
+        "z": 270
+      }
+    ],
+    "origin": [
+      -0.5,
+      -0.5,
+      -0.5
+    ]
+  }
+}

@@ -1,3 +1,3 @@
 {
-  "parent": "hbm_ntm_rebirth:block/dfc_receiver"
+  "parent": "minecraft:builtin/entity"
 }

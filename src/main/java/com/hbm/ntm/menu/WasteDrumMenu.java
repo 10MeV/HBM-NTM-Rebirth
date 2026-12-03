@@ -12,7 +12,6 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraftforge.items.SlotItemHandler;
 
 public class WasteDrumMenu extends AbstractContainerMenu {
     private static final int MACHINE_SLOT_COUNT = WasteDrumBlockEntity.SLOT_COUNT;
@@ -35,7 +34,7 @@ public class WasteDrumMenu extends AbstractContainerMenu {
         super(ModMenuTypes.WASTE_DRUM.get(), containerId);
         this.blockEntity = blockEntity;
         for (int i = 0; i < SLOT_POSITIONS.length; i++) {
-            addSlot(new SlotItemHandler(blockEntity.getItems(), i, SLOT_POSITIONS[i][0], SLOT_POSITIONS[i][1]));
+            addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), i, SLOT_POSITIONS[i][0], SLOT_POSITIONS[i][1]));
         }
         HbmInventoryMenuHelper.addPlayerInventoryAndHotbar(this::addSlot, playerInventory, 8, 107, 165);
     }

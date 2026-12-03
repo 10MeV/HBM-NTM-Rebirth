@@ -36,9 +36,9 @@ public final class BulletStuckStateUtil {
         }
         RandomSource roll = random == null ? RandomSource.create() : random;
         return new Vec3(
-                motion.x * roll.nextFloat() * RELEASE_RANDOM_MOTION_SCALE,
-                motion.y * roll.nextFloat() * RELEASE_RANDOM_MOTION_SCALE,
-                motion.z * roll.nextFloat() * RELEASE_RANDOM_MOTION_SCALE);
+                motion.x * (double) (roll.nextFloat() * RELEASE_RANDOM_MOTION_SCALE),
+                motion.y * (double) (roll.nextFloat() * RELEASE_RANDOM_MOTION_SCALE),
+                motion.z * (double) (roll.nextFloat() * RELEASE_RANDOM_MOTION_SCALE));
     }
 
     private BulletStuckStateUtil() {

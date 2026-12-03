@@ -155,7 +155,9 @@ public abstract class CustomMissileLauncherBlockEntity extends HbmEnergyAndFluid
         // NONE-type tanks, so preserving this order also preserves same-tick
         // loading immediately after a missile is inserted.
         updateTankTypes();
-        processFluidItemLoadTransfers(items, SLOT_FUEL_INPUT, SLOT_FUEL_OUTPUT, 2, fuelTank(), oxidizerTank());
+        // Legacy slots are 2 -> 6 and 3 -> 7 (adjacent tanks), unlike the
+        // alternating input/output pairs on ordinary launch pads.
+        processFluidItemLoadTransfers(items, SLOT_FUEL_INPUT, SLOT_FUEL_OUTPUT, 1, fuelTank(), oxidizerTank());
         HbmEnergyUtil.chargeStorageFromItem(items.getStackInSlot(SLOT_BATTERY), energy, energy.getReceiverSpeed());
         loadSolidFuel();
 
@@ -223,6 +225,7 @@ public abstract class CustomMissileLauncherBlockEntity extends HbmEnergyAndFluid
         // after handing the missile to the world. ServerLevel can reject that
         // handoff, so preserve the complete launcher state on modern failure.
         if (!serverLevel.addFreshEntity(missile)) {
+            missile.discard();
             return false;
         }
         LegacySoundPlayer.playSoundEffect(serverLevel, worldPosition.getX(), worldPosition.getY(),

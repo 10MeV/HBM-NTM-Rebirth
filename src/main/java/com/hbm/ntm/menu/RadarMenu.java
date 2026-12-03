@@ -17,7 +17,6 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraftforge.items.SlotItemHandler;
 
 public class RadarMenu extends AbstractContainerMenu {
     private final RadarBlockEntity blockEntity;
@@ -32,7 +31,7 @@ public class RadarMenu extends AbstractContainerMenu {
         this.blockEntity = blockEntity;
 
         for (RadarMenuLayout.MachineSlot slot : RadarMenuLayout.machineSlots()) {
-            addSlot(new SlotItemHandler(blockEntity.getItems(), slot.slot(), slot.x(), slot.y()));
+            addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), slot.slot(), slot.x(), slot.y()));
         }
         addPlayerInventory(playerInventory);
         addRadarDataSlots();

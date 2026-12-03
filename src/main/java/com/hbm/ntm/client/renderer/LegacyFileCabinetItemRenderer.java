@@ -37,24 +37,16 @@ public class LegacyFileCabinetItemRenderer extends BlockEntityWithoutLevelRender
     }
 
     private static void applyDisplay(ItemDisplayContext displayContext, PoseStack poseStack) {
+        var bounds = com.hbm.ntm.client.obj.ObjUtilityModels.FILE_CABINET.boundsAll();
+        poseStack.translate(0.5D, 0.5D, 0.5D);
         if (displayContext == ItemDisplayContext.GUI) {
-            poseStack.translate(0.5D, 0.375D, 0.0D);
             LegacyPoseRotations.rotateXDegrees(poseStack, 30.0F);
-            LegacyPoseRotations.rotateYDegrees(poseStack, 45.0F);
-            poseStack.scale(0.0625F, 0.0625F, 0.0625F);
-            poseStack.translate(-1.0D, 0.5D, -1.0D);
+            LegacyPoseRotations.rotateYDegrees(poseStack, 225.0F);
+            poseStack.scale(0.65F, 0.65F, 0.65F);
+        } else {
             LegacyPoseRotations.rotateYDegrees(poseStack, 180.0F);
-            poseStack.scale(4.0F, 4.0F, 4.0F);
-            poseStack.translate(0.0D, -1.25D, 0.0D);
-            poseStack.scale(2.75F, 2.75F, 2.75F);
-            return;
+            poseStack.scale(0.4F, 0.4F, 0.4F);
         }
-
-        poseStack.translate(0.5D, 0.25D, 0.5D);
-        poseStack.scale(0.5F, 0.5F, 0.5F);
-        if (displayContext != ItemDisplayContext.THIRD_PERSON_LEFT_HAND
-                && displayContext != ItemDisplayContext.THIRD_PERSON_RIGHT_HAND) {
-            LegacyPoseRotations.rotateYDegrees(poseStack, 180.0F);
-        }
+        poseStack.translate(-bounds.getCenter().x, -bounds.getCenter().y, -bounds.getCenter().z);
     }
 }

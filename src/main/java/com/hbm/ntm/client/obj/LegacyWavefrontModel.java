@@ -6,7 +6,7 @@ import com.hbm.ntm.client.render.HbmOptimizedRenderShaders;
 import com.hbm.ntm.client.render.HbmGlVaoSafety;
 import com.hbm.ntm.client.render.HbmMdiRenderDiag;
 import com.hbm.ntm.client.render.HbmRenderFrameLight;
-import com.hbm.ntm.client.render.LegacyParticleModelRenderContext;
+import com.hbm.ntm.client.render.LegacyModelViewRenderContext;
 import com.hbm.ntm.client.renderer.LegacyItemRenderContext;
 import com.hbm.ntm.client.render.HbmRenderFrameFlags;
 import com.hbm.ntm.client.render.HbmRenderBackendDiagnostics;
@@ -19,12 +19,14 @@ import com.hbm.ntm.config.HbmClientConfig;
 import com.mojang.blaze3d.shaders.Uniform;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.BufferUploader;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormatElement;
 import com.mojang.blaze3d.vertex.VertexBuffer;
+import com.mojang.blaze3d.vertex.VertexSorting;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
@@ -43,6 +45,7 @@ import net.minecraft.world.phys.AABB;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
+import org.joml.Vector4f;
 import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL13;
@@ -59,6 +62,7 @@ import org.lwjgl.opengl.GL44;
 import org.lwjgl.opengl.GLCapabilities;
 import org.lwjgl.opengl.ARBDrawIndirect;
 import org.lwjgl.opengl.ARBMultiDrawIndirect;
+import org.lwjgl.opengl.ARBTimerQuery;
 import org.lwjgl.system.MemoryUtil;
 
 import java.io.BufferedReader;
@@ -70,7 +74,11 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.ShortBuffer;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import it.unimi.dsi.fastutil.Hash;
+import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenCustomHashMap;
+import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
@@ -98,18 +106,27 @@ public final class LegacyWavefrontModel {
     private static final Matrix3f IDENTITY_NORMAL = new Matrix3f();
     private static final RenderBackend RENDER_BACKEND = new ExperimentalGpuPreparedRenderBackend(new CpuPreparedRenderBackend());
     private static final CacheMetrics CACHE_METRICS = new CacheMetrics();
+    private static final int TRANSIENT_QUAD_CACHE_LIMIT = 512;
+    private static final Map<TexturedQuadKey, PreparedBatch> TRANSIENT_QUAD_CACHE =
+            new LinkedHashMap<>(64, 0.75F, true);
 
     private final ResourceLocation modelLocation;
     private final ResourceLocation textureLocation;
     private final Map<String, List<Group>> groupsByName = new LinkedHashMap<>();
     private final List<Group> groupOrder = new ArrayList<>();
+    private int diagnosticFaceCount;
+    private int diagnosticFaceVertices;
     private final Map<SelectionCacheKey, SelectionCacheEntry> selectionCache = new LinkedHashMap<>();
+    private final Map<ClippedBatchKey, PreparedBatch> clippedBatchCache = new LinkedHashMap<>(16, 0.75F, true);
+    private int clippedCacheVertices;
+    private final Map<Set<String>, AABB> selectedBoundsCache = new LinkedHashMap<>();
+    private AABB allBounds;
     private final Set<String> missingPartWarnings = new LinkedHashSet<>();
     private volatile boolean smoothing = true;
     private boolean loaded;
     private boolean failed;
     private boolean mixedMode;
-    private boolean vboRequested;
+    private volatile boolean vboRequested;
     private LegacyWavefrontModel vboView;
     private int selectionGeneration;
     private PreparedBatch allPreparedBatch;
@@ -119,12 +136,56 @@ public final class LegacyWavefrontModel {
     }
 
     public LegacyWavefrontModel(ResourceLocation modelLocation, ResourceLocation textureLocation, boolean mixedMode) {
+        this(modelLocation, textureLocation, mixedMode, true);
+    }
+
+    private LegacyWavefrontModel(ResourceLocation modelLocation, ResourceLocation textureLocation,
+            boolean mixedMode, boolean managedReload) {
         this.modelLocation = modelLocation;
         this.textureLocation = textureLocation;
         this.mixedMode = mixedMode;
-        synchronized (ALL_MODELS) {
-            ALL_MODELS.add(this);
+        if (managedReload) {
+            synchronized (ALL_MODELS) {
+                ALL_MODELS.add(this);
+            }
         }
+    }
+
+    /** CPU-only format adapter: preserves indexed triangle positions, UVs and per-vertex normals. */
+    static PreparedMesh prepareTriangleMesh(ResourceLocation source, String name, float[] positions,
+            float[] normals, float[] uv, int[] indices, boolean flipV) {
+        if (indices.length % 9 != 0) throw new IllegalArgumentException("Incomplete indexed triangle: " + name);
+        List<Face> faces = new ArrayList<>(indices.length / 9);
+        for (int start = 0; start < indices.length; start += 9) {
+            List<Vector3f> vertices = new ArrayList<>(3);
+            List<Vector3f> faceNormals = new ArrayList<>(3);
+            List<UV> faceUvs = new ArrayList<>(3);
+            for (int v = 0; v < 3; v++) {
+                int p = indices[start + v * 3] * 3;
+                int n = indices[start + v * 3 + 1] * 3;
+                int t = indices[start + v * 3 + 2] * 2;
+                vertices.add(new Vector3f(positions[p], positions[p + 1], positions[p + 2]));
+                faceNormals.add(new Vector3f(normals[n], normals[n + 1], normals[n + 2]));
+                faceUvs.add(new UV(uv[t], flipV ? 1.0F - uv[t + 1] : uv[t + 1]));
+            }
+            faces.add(new Face(vertices, faceUvs, faceNormals, calculateFaceNormal(vertices), averageUv(faceUvs)));
+        }
+        List<Group> groups = List.of(new Group(name, faces));
+        PreparedBatch batch = PreparedBatch.from(groups, source + "|COLLADA|" + name);
+        return new PreparedMesh(new PreparedModel(groups, batch, null));
+    }
+
+    /** Reload ownership belongs to the format adapter; submission uses the normal shared backend. */
+    static LegacyWavefrontModel fromPreparedMesh(ResourceLocation source, ResourceLocation texture, PreparedMesh mesh) {
+        LegacyWavefrontModel model = new LegacyWavefrontModel(source, texture, false, false);
+        model.vboRequested = true;
+        model.installPrepared(mesh.data);
+        return model;
+    }
+
+    static final class PreparedMesh {
+        private final PreparedModel data;
+        private PreparedMesh(PreparedModel data) { this.data = data; }
     }
 
     public LegacyWavefrontModel(ResourceLocation modelLocation) {
@@ -141,6 +202,12 @@ public final class LegacyWavefrontModel {
 
     public ResourceLocation textureLocation() {
         return textureLocation;
+    }
+
+    /** Invalidates derived geometry bounds alongside prepared selection handles on reload. */
+    public synchronized int geometryGeneration() {
+        ensureLoaded();
+        return selectionGeneration;
     }
 
     public LegacyWavefrontModel noSmooth() {
@@ -323,6 +390,54 @@ public final class LegacyWavefrontModel {
         RENDER_BACKEND.renderTexturedTransient(batch, textureLocation, poseStack, buffer, packedLight,
                 packedOverlay, red, green, blue, alpha, legacyShadow, smoothing, renderMode, uvTransform,
                 RenderBackendFallbackReason.TEXTURED_CLIPPED);
+    }
+
+    /** Intersection of source clip planes, expressed in object coordinates. */
+    public void renderPartClipped(String name, ResourceLocation textureLocation, PoseStack poseStack,
+            MultiBufferSource buffer, int light, int overlay, LegacyTexturedRenderMode mode, ClipPlane... planes) {
+        PreparedBatch batch;
+        synchronized (this) {
+            rejectMixedModeDirectRender();
+            ensureLoaded();
+            if (failed) return;
+            List<Group> groups = groupsByName.get(normalize(name));
+            if (groups == null || groups.isEmpty()) {
+                warnMissingPart(name);
+                return;
+            }
+            ClippedBatchKey key = new ClippedBatchKey(normalize(name), List.copyOf(Arrays.asList(planes)));
+            batch = clippedBatchCache.get(key);
+            if (batch == null) {
+                List<PreparedVertex> quads = new ArrayList<>();
+                List<PreparedVertex> triangles = new ArrayList<>();
+                for (Group group : groups) {
+                    for (Face face : group.faces()) {
+                        Face clipped = face;
+                        for (ClipPlane plane : planes) {
+                            clipped = clipFace(clipped, plane.x(), plane.y(), plane.z(), plane.d());
+                            if (clipped == null) break;
+                        }
+                        if (clipped != null) Group.prepareFace(clipped, quads, triangles);
+                    }
+                }
+                batch = PreparedBatch.of(modelLocation + "|clipped-planes|" + normalize(name), quads, triangles);
+                cacheClippedBatch(key, batch);
+            }
+        }
+        RENDER_BACKEND.renderTexturedTransient(batch, textureLocation, poseStack, buffer, light, overlay,
+                255, 255, 255, 255, false, smoothing, mode, UvTransform.DEFAULT,
+                RenderBackendFallbackReason.TEXTURED_CLIPPED);
+    }
+
+    public record ClipPlane(double x, double y, double z, double d) {
+        /** Substitute modelToFrame * localVertex into the frame-space plane equation. */
+        public ClipPlane toLocal(org.joml.Matrix4fc modelToFrame) {
+            return new ClipPlane(
+                    x * modelToFrame.m00() + y * modelToFrame.m01() + z * modelToFrame.m02() + d * modelToFrame.m03(),
+                    x * modelToFrame.m10() + y * modelToFrame.m11() + z * modelToFrame.m12() + d * modelToFrame.m13(),
+                    x * modelToFrame.m20() + y * modelToFrame.m21() + z * modelToFrame.m22() + d * modelToFrame.m23(),
+                    x * modelToFrame.m30() + y * modelToFrame.m31() + z * modelToFrame.m32() + d * modelToFrame.m33());
+        }
     }
 
     public void renderPartUntextured(String partName, PoseStack poseStack, MultiBufferSource buffer,
@@ -614,6 +729,12 @@ public final class LegacyWavefrontModel {
         if (batch.empty()) {
             return false;
         }
+        if (buffer instanceof com.hbm.ntm.client.model.LegacyStaticQuadCollector collector) {
+            emitPreparedVertices(batch.quadVertices(), collector.sprite(sprite, VertexFormat.Mode.QUADS),
+                    poseStack.last().pose(), poseStack.last().normal(), packedLight, packedOverlay,
+                    color >> 16 & 255, color >> 8 & 255, color & 255, alpha, false, false, UvTransform.DEFAULT);
+            return true;
+        }
         RENDER_BACKEND.renderTexturedTransient(batch, InventoryMenu.BLOCK_ATLAS, poseStack, buffer, packedLight,
                 packedOverlay, color >> 16 & 255, color >> 8 & 255, color & 255, alpha, false, false,
                 renderMode, UvTransform.DEFAULT, RenderBackendFallbackReason.SPRITE_DIRECT_QUAD);
@@ -781,8 +902,15 @@ public final class LegacyWavefrontModel {
 
     public void renderOnlyInCallOrderWithSprite(TextureAtlasSprite sprite, PoseStack poseStack,
             MultiBufferSource buffer, int packedLight, int packedOverlay, SelectionHandle selection) {
+        renderOnlyInCallOrderWithSprite(sprite, poseStack, buffer, packedLight, packedOverlay, selection,
+                false, LegacyTexturedRenderMode.CUTOUT_NO_CULL);
+    }
+
+    public void renderOnlyInCallOrderWithSprite(TextureAtlasSprite sprite, PoseStack poseStack,
+            MultiBufferSource buffer, int packedLight, int packedOverlay, SelectionHandle selection,
+            boolean legacyShadow, LegacyTexturedRenderMode mode) {
         renderSelectionWithSprite(sprite, poseStack, buffer, packedLight, packedOverlay, 255, 255, 255, 255,
-                false, true, LegacyTexturedRenderMode.CUTOUT_NO_CULL, UvTransform.DEFAULT, selection);
+                legacyShadow, true, mode, UvTransform.DEFAULT, selection);
     }
 
     public void renderOnlyInCallOrder(ResourceLocation textureLocation, PoseStack poseStack, MultiBufferSource buffer,
@@ -818,7 +946,7 @@ public final class LegacyWavefrontModel {
         }
         renderPreparedBatch(batch, textureLocation, poseStack, buffer, packedLight, packedOverlay,
                 red, green, blue, alpha, legacyShadow, smoothing, renderMode, uvTransform);
-        warnMissingNamedGroups(selection.rawNames());
+        selection.warnMissingNamedGroups(this);
     }
 
     private void renderSelectionWithSprite(TextureAtlasSprite sprite, PoseStack poseStack, MultiBufferSource buffer,
@@ -831,7 +959,7 @@ public final class LegacyWavefrontModel {
         }
         renderPreparedBatchWithSprite(batch, sprite, poseStack, buffer, packedLight, packedOverlay,
                 red, green, blue, alpha, legacyShadow, partBrightness, renderMode, uvTransform);
-        warnMissingNamedGroups(selection.rawNames());
+        selection.warnMissingNamedGroups(this);
     }
 
     private void renderSelectionUntextured(PoseStack poseStack, MultiBufferSource buffer, int red, int green,
@@ -841,7 +969,7 @@ public final class LegacyWavefrontModel {
             return;
         }
         renderPreparedBatchUntextured(batch, poseStack, buffer, red, green, blue, alpha, renderMode);
-        warnMissingNamedGroups(selection.rawNames());
+        selection.warnMissingNamedGroups(this);
     }
 
     private void renderSelectionUntexturedClipped(PoseStack poseStack, MultiBufferSource buffer, int red, int green,
@@ -852,17 +980,17 @@ public final class LegacyWavefrontModel {
             return;
         }
         if (groups.isEmpty()) {
-            warnMissingNamedGroups(selection.rawNames());
+            selection.warnMissingNamedGroups(this);
             return;
         }
         PreparedBatch batch = PreparedBatch.clippedFrom(groups, "clipped-selection", clipX, clipY, clipZ, clipD);
         if (batch.empty()) {
-            warnMissingNamedGroups(selection.rawNames());
+            selection.warnMissingNamedGroups(this);
             return;
         }
         RENDER_BACKEND.renderUntexturedTransient(batch, poseStack, buffer, red, green, blue, alpha, renderMode,
                 RenderBackendFallbackReason.UNTEXTURED_CLIPPED);
-        warnMissingNamedGroups(selection.rawNames());
+        selection.warnMissingNamedGroups(this);
     }
 
     public void renderAllExcept(PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay, String... excludedGroupNames) {
@@ -1032,6 +1160,40 @@ public final class LegacyWavefrontModel {
         RENDER_BACKEND.clear(reason);
     }
 
+    public record GuiBufferedMeshSnapshot(long draws, long uploads, int entries, int pending, int indexed,
+            long cpuBytes, long gpuBytes, long sourceVertices, long gpuVertices,
+            long provenComparisons, long byteComparisons, long byteComparisonNanos,
+            long copyNanos, long submitNanos, long timedSubmits, long gpuNanos, long gpuSamples) { }
+
+    public static GuiBufferedMeshSnapshot guiBufferedMeshSnapshot() {
+        GuiBufferedMeshCache cache = GUI_BUFFERED_MESH_CACHE;
+        int pending = 0;
+        int indexed = 0;
+        long gpuBytes = 0;
+        long sourceVertices = 0;
+        long gpuVertices = 0;
+        for (var saved : cache.entries.entrySet()) {
+            GpuMesh mesh = saved.getValue().mesh;
+            if (mesh == null) {
+                pending++;
+                continue;
+            }
+            int sourceCount = saved.getKey().state().vertexCount();
+            sourceVertices += sourceCount;
+            gpuBytes += mesh.byteSize();
+            if (mesh.vertexBuffer() instanceof GuiIndexedVertexBuffer gui && gui.guiIndexBufferId != 0) {
+                indexed++;
+                gpuVertices += (gui.uploadedByteSize - (long) gui.guiIndexCount * Integer.BYTES) / 36;
+            } else {
+                gpuVertices += sourceCount;
+            }
+        }
+        return new GuiBufferedMeshSnapshot(cache.draws, cache.uploads, cache.entries.size(), pending, indexed,
+                cache.byteCount, gpuBytes, sourceVertices, gpuVertices,
+                cache.provenComparisons, cache.byteComparisons, cache.byteComparisonNanos,
+                cache.copyNanos, cache.submitNanos, cache.timedSubmits, cache.gpuNanos, cache.gpuSamples);
+    }
+
     public static void invalidateIrisCompanionShaderAttributeCaches() {
         RENDER_BACKEND.invalidateIrisCompanionShaderAttributeCaches();
     }
@@ -1084,12 +1246,8 @@ public final class LegacyWavefrontModel {
                     allPreparedBatchModels++;
                 }
                 groupCount += model.groupOrder.size();
-                for (Group group : model.groupOrder) {
-                    faceCount += group.faces().size();
-                    for (Face face : group.faces()) {
-                        faceVertices += face.vertices().size();
-                    }
-                }
+                faceCount += model.diagnosticFaceCount;
+                faceVertices += model.diagnosticFaceVertices;
                 selectionCacheEntries += model.selectionCache.size();
                 for (SelectionCacheEntry entry : model.selectionCache.values()) {
                     if (entry.groups.isEmpty()) {
@@ -1179,7 +1337,10 @@ public final class LegacyWavefrontModel {
         if (failed) {
             return new AABB(0.0D, 0.0D, 0.0D, 1.0D, 1.0D, 1.0D);
         }
-        return boundsOf(groupOrder);
+        if (allBounds == null) {
+            allBounds = boundsOf(groupOrder);
+        }
+        return allBounds;
     }
 
     public synchronized AABB boundsOnly(String... groupNames) {
@@ -1188,25 +1349,119 @@ public final class LegacyWavefrontModel {
             return new AABB(0.0D, 0.0D, 0.0D, 1.0D, 1.0D, 1.0D);
         }
         Set<String> included = normalizedSet(groupNames);
+        AABB cached = selectedBoundsCache.get(included);
+        if (cached != null) {
+            return cached;
+        }
         List<Group> selected = new ArrayList<>();
         for (Group group : groupOrder) {
             if (included.contains(normalize(group.name()))) {
                 selected.add(group);
             }
         }
-        return selected.isEmpty() ? boundsAll() : boundsOf(selected);
+        AABB bounds = selected.isEmpty() ? boundsAll() : boundsOf(selected);
+        if (selectedBoundsCache.size() >= SELECTION_CACHE_LIMIT) {
+            selectedBoundsCache.remove(selectedBoundsCache.keySet().iterator().next());
+        }
+        selectedBoundsCache.put(included, bounds);
+        return bounds;
+    }
+
+    /** Exact selected face-vertex bounds after an affine part/view transform.
+     * Callers cache derived layout by geometryGeneration; matrices are not model cache keys.
+     */
+    public synchronized AABB boundsOnlyTransformed(org.joml.Matrix4fc matrix, String... groupNames) {
+        ensureLoaded();
+        Set<String> included = normalizedSet(groupNames);
+        List<Group> selected = selectedOnly(included);
+        if (selected.isEmpty()) selected = groupOrder;
+        double minX = Double.POSITIVE_INFINITY, minY = Double.POSITIVE_INFINITY, minZ = Double.POSITIVE_INFINITY;
+        double maxX = Double.NEGATIVE_INFINITY, maxY = Double.NEGATIVE_INFINITY, maxZ = Double.NEGATIVE_INFINITY;
+        boolean found = false;
+        for (Group group : selected) for (Face face : group.faces()) for (Vector3f vertex : face.vertices()) {
+            double x = matrix.m00() * vertex.x() + matrix.m10() * vertex.y() + matrix.m20() * vertex.z() + matrix.m30();
+            double y = matrix.m01() * vertex.x() + matrix.m11() * vertex.y() + matrix.m21() * vertex.z() + matrix.m31();
+            double z = matrix.m02() * vertex.x() + matrix.m12() * vertex.y() + matrix.m22() * vertex.z() + matrix.m32();
+            minX = Math.min(minX, x); minY = Math.min(minY, y); minZ = Math.min(minZ, z);
+            maxX = Math.max(maxX, x); maxY = Math.max(maxY, y); maxZ = Math.max(maxZ, z);
+            found = true;
+        }
+        return found ? new AABB(minX, minY, minZ, maxX, maxY, maxZ) : emptyBounds();
     }
 
     public static void reloadAll(ResourceManager resourceManager) {
+        applyReload(prepareReload(resourceManager), resourceManager);
+    }
+
+    /** CPU-only preparation. Never touches a live model or the render backend. */
+    public static PreparedReload prepareReload(ResourceManager resourceManager) {
         List<LegacyWavefrontModel> models;
         synchronized (ALL_MODELS) {
             models = new ArrayList<>(ALL_MODELS);
         }
-        LegacyTexturedRenderMode.clearCachedRenderTypes();
-        RENDER_BACKEND.clear(RenderBackendClearReason.RESOURCE_RELOAD);
+        Map<LegacyWavefrontModel, PreparedModel> prepared = new java.util.IdentityHashMap<>();
         for (LegacyWavefrontModel model : models) {
-            model.reload(resourceManager);
+            try (InputStream stream = resourceManager.open(model.modelLocation)) {
+                List<Group> groups = parseGroups(stream);
+                PreparedBatch batch = null;
+                if (model.vboRequested) {
+                    for (Group group : groups) group.ensurePrepared();
+                    batch = PreparedBatch.from(groups, model.stableBatchKey("ALL", List.of(), groups));
+                    CACHE_METRICS.recordAllPreparedBatchBuild();
+                }
+                prepared.put(model, new PreparedModel(groups, batch, null));
+            } catch (IOException | RuntimeException exception) {
+                prepared.put(model, new PreparedModel(List.of(), null, exception));
+            }
         }
+        return new PreparedReload(prepared);
+    }
+
+    /** Render-thread commit: invalidate GPU/selection handles, then publish the prepared CPU data. */
+    public static void applyReload(PreparedReload prepared, ResourceManager resourceManager) {
+        LegacyTexturedRenderMode.clearCachedRenderTypes();
+        GUI_VERTEX_CACHE.remove();
+        ITEM_VERTEX_CACHE.remove();
+        synchronized (TRANSIENT_QUAD_CACHE) {
+            TRANSIENT_QUAD_CACHE.clear();
+        }
+        RENDER_BACKEND.clear(RenderBackendClearReason.RESOURCE_RELOAD);
+        List<LegacyWavefrontModel> models;
+        synchronized (ALL_MODELS) {
+            models = new ArrayList<>(ALL_MODELS);
+        }
+        for (LegacyWavefrontModel model : models) {
+            PreparedModel data = prepared.models.get(model);
+            if (data == null) {
+                // A renderer registered after the prepare snapshot still loads before reload completes.
+                model.reload(resourceManager);
+            } else {
+                model.installPrepared(data);
+            }
+        }
+    }
+
+    public static final class PreparedReload {
+        private final Map<LegacyWavefrontModel, PreparedModel> models;
+
+        private PreparedReload(Map<LegacyWavefrontModel, PreparedModel> models) {
+            this.models = models;
+        }
+    }
+
+    private record PreparedModel(List<Group> groups, PreparedBatch batch, Exception failure) { }
+
+    private synchronized void installPrepared(PreparedModel data) {
+        destroy();
+        loaded = true;
+        if (data.failure() != null) {
+            failed = true;
+            HbmNtm.LOGGER.warn("Unable to load legacy OBJ model {}", modelLocation, data.failure());
+            return;
+        }
+        for (Group group : data.groups()) registerGroup(group);
+        allPreparedBatch = data.batch();
+        if (vboRequested && allPreparedBatch == null) prepareStaticGeometry();
     }
 
     private static void renderPreparedBatch(PreparedBatch batch, ResourceLocation textureLocation, PoseStack poseStack,
@@ -1235,21 +1490,15 @@ public final class LegacyWavefrontModel {
             if (clipped != null) {
                 int vertexCount = clipped.vertices().size();
                 if (vertexCount == 3) {
-                    if (triangleConsumer == null) {
-                        triangleConsumer = buffer.getBuffer(alphaMode.renderType(textureLocation, VertexFormat.Mode.TRIANGLES));
-                    }
+                    triangleConsumer = buffer.getBuffer(alphaMode.renderType(textureLocation, VertexFormat.Mode.TRIANGLES));
                     emitFace(clipped, triangleConsumer, triangleConsumer, position, normal, packedLight, packedOverlay,
                             red, green, blue, alpha, legacyShadow, smoothing, uvTransform);
                 } else if (vertexCount == 4) {
-                    if (quadConsumer == null) {
-                        quadConsumer = buffer.getBuffer(alphaMode.renderType(textureLocation, VertexFormat.Mode.QUADS));
-                    }
+                    quadConsumer = buffer.getBuffer(alphaMode.renderType(textureLocation, VertexFormat.Mode.QUADS));
                     emitFace(clipped, quadConsumer, quadConsumer, position, normal, packedLight, packedOverlay,
                             red, green, blue, alpha, legacyShadow, smoothing, uvTransform);
                 } else {
-                    if (triangleConsumer == null) {
-                        triangleConsumer = buffer.getBuffer(alphaMode.renderType(textureLocation, VertexFormat.Mode.TRIANGLES));
-                    }
+                    triangleConsumer = buffer.getBuffer(alphaMode.renderType(textureLocation, VertexFormat.Mode.TRIANGLES));
                     emitFace(clipped, triangleConsumer, triangleConsumer, position, normal, packedLight, packedOverlay,
                             red, green, blue, alpha, legacyShadow, smoothing, uvTransform);
                 }
@@ -1263,6 +1512,17 @@ public final class LegacyWavefrontModel {
             MultiBufferSource buffer, int packedLight, int packedOverlay, int red, int green, int blue, int alpha,
             boolean legacyShadow, boolean partBrightness, LegacyTexturedRenderMode renderMode, UvTransform uvTransform) {
         if (batch == null || batch.empty()) {
+            return;
+        }
+        if (buffer instanceof com.hbm.ntm.client.model.LegacyStaticQuadCollector collector) {
+            emitPreparedVerticesWithSprite(batch.quadVertices(), sprite,
+                    collector.sprite(sprite, VertexFormat.Mode.QUADS), poseStack.last().pose(),
+                    poseStack.last().normal(), packedLight, packedOverlay, red, green, blue, alpha,
+                    legacyShadow, partBrightness, uvTransform);
+            emitPreparedVerticesWithSprite(batch.triangleVertices(), sprite,
+                    collector.sprite(sprite, VertexFormat.Mode.TRIANGLES), poseStack.last().pose(),
+                    poseStack.last().normal(), packedLight, packedOverlay, red, green, blue, alpha,
+                    legacyShadow, partBrightness, uvTransform);
             return;
         }
         RENDER_BACKEND.renderSprite(batch, sprite, poseStack, buffer, packedLight, packedOverlay,
@@ -1285,16 +1545,12 @@ public final class LegacyWavefrontModel {
             }
             int vertexCount = clipped.vertices().size();
             if (vertexCount == 4) {
-                if (quadConsumer == null) {
-                    quadConsumer = buffer.getBuffer(
-                            LegacyUntexturedQuadRenderer.type(resolvedRenderMode, alpha, VertexFormat.Mode.QUADS));
-                }
+                quadConsumer = buffer.getBuffer(
+                        LegacyUntexturedQuadRenderer.type(resolvedRenderMode, alpha, VertexFormat.Mode.QUADS));
                 emitFaceUntextured(clipped, quadConsumer, triangleConsumer, position, red, green, blue, alpha);
             } else {
-                if (triangleConsumer == null) {
-                    triangleConsumer = buffer.getBuffer(
-                            LegacyUntexturedQuadRenderer.type(resolvedRenderMode, alpha, VertexFormat.Mode.TRIANGLES));
-                }
+                triangleConsumer = buffer.getBuffer(
+                        LegacyUntexturedQuadRenderer.type(resolvedRenderMode, alpha, VertexFormat.Mode.TRIANGLES));
                 emitFaceUntextured(clipped, quadConsumer, triangleConsumer, position, red, green, blue, alpha);
             }
             emittedVertices += emittedVertexCount(clipped);
@@ -1313,27 +1569,713 @@ public final class LegacyWavefrontModel {
     private static void emitPreparedVertices(List<PreparedVertex> vertices, VertexConsumer consumer, Matrix4f position,
             Matrix3f normal, int packedLight, int packedOverlay, int red, int green, int blue, int alpha,
             boolean legacyShadow, boolean smoothing, UvTransform uvTransform) {
+        Vector4f positionScratch = new Vector4f();
+        Vector3f normalScratch = new Vector3f();
         for (PreparedVertex vertex : vertices) {
             emitPreparedVertex(vertex, consumer, position, normal, packedLight, packedOverlay,
+                    red, green, blue, alpha, legacyShadow, smoothing, uvTransform, positionScratch, normalScratch);
+        }
+    }
+
+    private static final int GUI_BULK_VERTEX_LIMIT = 4096;
+    private static final ThreadLocal<ByteBuffer> GUI_BULK_BYTES = ThreadLocal.withInitial(
+            () -> ByteBuffer.allocateDirect(GUI_BULK_VERTEX_LIMIT * 36).order(ByteOrder.nativeOrder()));
+    private static final int GUI_VERTEX_CACHE_BYTE_LIMIT = 64 * 1024 * 1024;
+    private static final int GUI_VERTEX_CACHE_ENTRY_LIMIT = 1024;
+    private static final ThreadLocal<GuiVertexCache> GUI_VERTEX_CACHE = ThreadLocal.withInitial(GuiVertexCache::new);
+    // Keep stationary hand/item poses out of the GUI budget. Animated inputs only
+    // retain bounded pending keys until an entire exact state is observed again.
+    private static final ThreadLocal<GuiVertexCache> ITEM_VERTEX_CACHE = ThreadLocal.withInitial(
+            () -> new GuiVertexCache(16 * 1024 * 1024, 256));
+    private static final GuiBufferedMeshCache GUI_BUFFERED_MESH_CACHE = new GuiBufferedMeshCache();
+
+    private static boolean guiBufferedMeshesAllowed() {
+        return RenderSystem.isOnRenderThread() && HbmClientConfig.safeObjStaticBatching()
+                && !HbmShaderCompatibilityDetector.isExternalShaderActive()
+                && !HbmShaderCompatibilityDetector.isRenderingShadowPass();
+    }
+
+    private static RenderType bufferedTexturedRenderType(LegacyTexturedRenderMode mode,
+            ResourceLocation texture, VertexFormat.Mode primitive, MultiBufferSource buffer) {
+        RenderType original = mode.renderType(texture, primitive);
+        if (!LegacyItemRenderContext.isGui() || mode.translucent()
+                || buffer.getClass() != MultiBufferSource.BufferSource.class || !guiBufferedMeshesAllowed()
+                || (primitive != VertexFormat.Mode.QUADS && primitive != VertexFormat.Mode.TRIANGLES)) {
+            return original;
+        }
+        return GUI_BUFFERED_MESH_CACHE.types.computeIfAbsent(original, GuiBufferedRenderType::new);
+    }
+
+    private static VertexConsumer bufferedTexturedConsumer(LegacyTexturedRenderMode mode,
+            ResourceLocation texture, VertexFormat.Mode primitive, MultiBufferSource buffer) {
+        RenderType type = bufferedTexturedRenderType(mode, texture, primitive, buffer);
+        VertexConsumer consumer = buffer.getBuffer(type);
+        if (type instanceof GuiBufferedRenderType gui && consumer.getClass() == BufferBuilder.class) {
+            GUI_BUFFERED_MESH_CACHE.beginEmission((BufferBuilder) consumer, gui.original);
+        }
+        return consumer;
+    }
+
+    private static boolean guiTriangleConsolidationAllowed(LegacyTexturedRenderMode mode, MultiBufferSource buffer) {
+        return LegacyItemRenderContext.isGui() && buffer.getClass() == MultiBufferSource.BufferSource.class
+                && (mode == LegacyTexturedRenderMode.CUTOUT_NO_CULL
+                        || mode == LegacyTexturedRenderMode.CUTOUT_DOUBLE_SIDED
+                        || mode == LegacyTexturedRenderMode.CUTOUT_CULL
+                        || mode == LegacyTexturedRenderMode.CUTOUT_REVERSED_CULL)
+                && !HbmRenderFrameCulling.inMachineRendererScope() && guiBufferedMeshesAllowed()
+                && HbmIrisExtendedShaderAccess.supportsTriangleBatchConsolidation(
+                        GameRenderer.getRendertypeEntityCutoutShader());
+    }
+
+    /** Identity denotes one private, immutable packed byte array; it never retains that array. */
+    private static final class GuiPackedVertexToken {
+        private final int byteCount;
+
+        private GuiPackedVertexToken(int byteCount) {
+            this.byteCount = byteCount;
+        }
+    }
+
+    private record GuiBatchProof(List<GuiPackedVertexToken> segments, int byteCount) { }
+
+    private static final class GuiEmissionLedger {
+        private final RenderType type;
+        private final List<GuiPackedVertexToken> segments = new ArrayList<>();
+        private int byteCount;
+        private boolean complete;
+
+        private GuiEmissionLedger(RenderType type, boolean startsEmpty) {
+            this.type = type;
+            this.complete = startsEmpty;
+        }
+
+        private void append(GuiPackedVertexToken token) {
+            if (!complete) return;
+            if (token == null || segments.size() >= 1024 || token.byteCount > GuiBufferedMeshCache.BYTE_LIMIT - byteCount) {
+                complete = false;
+                segments.clear();
+                return;
+            }
+            segments.add(token);
+            byteCount += token.byteCount;
+        }
+
+        private GuiBatchProof proof(RenderType original, BufferBuilder.DrawState state) {
+            return complete && type == original && !segments.isEmpty()
+                    && state.format() == DefaultVertexFormat.NEW_ENTITY
+                    && state.vertexBufferSize() == byteCount
+                    ? new GuiBatchProof(List.copyOf(segments), byteCount) : null;
+        }
+    }
+
+    /** Draw at the caller's normal flush, after all of this material's vertices have been appended. */
+    private static final class GuiBufferedRenderType extends RenderType {
+        private final RenderType original;
+
+        private GuiBufferedRenderType(RenderType original) {
+            super("hbm_gui_buffered_" + original, original.format(), original.mode(), original.bufferSize(),
+                    original.affectsCrumbling(), false, original::setupRenderState, original::clearRenderState);
+            this.original = original;
+        }
+
+        @Override
+        public void end(BufferBuilder builder, VertexSorting sorting) {
+            GuiEmissionLedger emission = GUI_BUFFERED_MESH_CACHE.emissions.remove(builder);
+            if (builder.getClass() != BufferBuilder.class || !guiBufferedMeshesAllowed()
+                    || GUI_BUFFERED_MESH_CACHE.disabled) {
+                original.end(builder, sorting);
+                return;
+            }
+            if (!builder.building()) return;
+            BufferBuilder.RenderedBuffer rendered = builder.end();
+            GuiBufferedMeshCache cache = GUI_BUFFERED_MESH_CACHE;
+            boolean timed = HbmClientConfig.renderBackendDiagnostics();
+            long started = timed ? System.nanoTime() : 0L;
+            GuiGpuTimingQuery query = timed ? cache.beginGpuTiming() : null;
+            try {
+                setupRenderState();
+                try {
+                    cache.draw(original, rendered,
+                            emission == null ? null : emission.proof(original, rendered.drawState()));
+                } finally {
+                    clearRenderState();
+                }
+            } finally {
+                if (timed) {
+                    cache.endGpuTiming(query);
+                    cache.submitNanos += System.nanoTime() - started;
+                    cache.timedSubmits++;
+                }
+            }
+        }
+    }
+
+    private record GuiGpuTimingQuery(int start, int end) { }
+
+    private record GuiBufferedMeshKey(RenderType type, BufferBuilder.DrawState state,
+            long first, long middle, long last, GuiBatchProof proof) {
+        private static GuiBufferedMeshKey of(RenderType type, BufferBuilder.RenderedBuffer rendered) {
+            return of(type, rendered, null);
+        }
+
+        private static GuiBufferedMeshKey of(RenderType type, BufferBuilder.RenderedBuffer rendered, GuiBatchProof proof) {
+            ByteBuffer bytes = rendered.vertexBuffer();
+            int size = bytes.remaining();
+            // These samples only select a bucket. Reuse requires complete immutable-segment
+            // provenance or a full byte comparison, never equality of these samples alone.
+            return new GuiBufferedMeshKey(type, rendered.drawState(), bytes.getLong(0),
+                    bytes.getLong(size / 2 - 4), bytes.getLong(size - 8), proof);
+        }
+    }
+
+    private static final class GuiBufferedMeshEntry {
+        private ByteBuffer bytes;
+        private GpuMesh mesh;
+
+        private void remember(ByteBuffer source) {
+            bytes = MemoryUtil.memAlloc(source.remaining()).order(ByteOrder.nativeOrder());
+            bytes.put(source.duplicate()).flip();
+        }
+
+        private boolean matches(ByteBuffer source) {
+            return bytes.mismatch(source) == -1;
+        }
+    }
+
+    private static final class GuiBufferedMeshCache {
+        private static final int BYTE_LIMIT = 64 * 1024 * 1024;
+        private static final int ENTRY_LIMIT = 512;
+        private final Map<RenderType, RenderType> types = new java.util.IdentityHashMap<>();
+        private final Map<GuiBufferedMeshKey, GuiBufferedMeshEntry> entries =
+                new LinkedHashMap<>(64, 0.75F, true);
+        private final Map<BufferBuilder, GuiEmissionLedger> emissions = new java.util.IdentityHashMap<>();
+        private int byteCount;
+        private boolean disabled;
+        private long draws;
+        private long uploads;
+        private long provenComparisons;
+        private long byteComparisons;
+        private long byteComparisonNanos;
+        private long copyNanos;
+        private long submitNanos;
+        private long timedSubmits;
+        private long gpuNanos;
+        private long gpuSamples;
+        private int timingQueries;
+        private boolean timingUnavailable;
+        private final ArrayDeque<GuiGpuTimingQuery> pendingTimings = new ArrayDeque<>();
+        private final ArrayDeque<GuiGpuTimingQuery> freeTimings = new ArrayDeque<>();
+        private BufferBuilder replayBuilder;
+
+        private GuiGpuTimingQuery beginGpuTiming() {
+            // Scramble the sample phase so a fixed draws-per-frame count cannot repeatedly
+            // sample only the same small mesh (e.g. gcd(32, 276) would miss three quarters).
+            long sample = timedSubmits * 0x9E3779B97F4A7C15L;
+            sample ^= sample >>> 32;
+            if (timingUnavailable || (sample & 31L) != 0L) return null;
+            GLCapabilities capabilities = GL.getCapabilities();
+            if (!capabilities.OpenGL33 && !capabilities.GL_ARB_timer_query) {
+                timingUnavailable = true;
+                return null;
+            }
+            GuiGpuTimingQuery query = null;
+            try {
+                while (!pendingTimings.isEmpty()
+                        && GL15.glGetQueryObjecti(pendingTimings.peekFirst().end(), GL15.GL_QUERY_RESULT_AVAILABLE) != 0) {
+                    GuiGpuTimingQuery completed = pendingTimings.peekFirst();
+                    long start = ARBTimerQuery.glGetQueryObjectui64(completed.start(), GL15.GL_QUERY_RESULT);
+                    long end = ARBTimerQuery.glGetQueryObjectui64(completed.end(), GL15.GL_QUERY_RESULT);
+                    pendingTimings.removeFirst();
+                    if (end >= start) {
+                        gpuNanos += end - start;
+                        gpuSamples++;
+                    }
+                    freeTimings.addLast(completed);
+                }
+                query = freeTimings.pollFirst();
+                if (query == null) {
+                    if (timingQueries >= 16) return null;
+                    int[] ids = new int[2];
+                    GL15.glGenQueries(ids);
+                    query = new GuiGpuTimingQuery(ids[0], ids[1]);
+                    if (query.start() == 0 || query.end() == 0) {
+                        throw new IllegalStateException("Cannot allocate GUI GPU timing queries");
+                    }
+                    timingQueries++;
+                }
+                ARBTimerQuery.glQueryCounter(query.start(), ARBTimerQuery.GL_TIMESTAMP);
+                return query;
+            } catch (RuntimeException failure) {
+                if (query != null) freeTimings.addLast(query);
+                timingUnavailable = true;
+                HbmNtm.LOGGER.debug("GUI OBJ GPU timing unavailable", failure);
+                return null;
+            }
+        }
+
+        private void endGpuTiming(GuiGpuTimingQuery query) {
+            if (query == null) return;
+            try {
+                ARBTimerQuery.glQueryCounter(query.end(), ARBTimerQuery.GL_TIMESTAMP);
+                pendingTimings.addLast(query);
+            } catch (RuntimeException failure) {
+                freeTimings.addLast(query);
+                timingUnavailable = true;
+                HbmNtm.LOGGER.debug("GUI OBJ GPU timing submission unavailable", failure);
+            }
+        }
+
+        private void beginEmission(BufferBuilder builder, RenderType type) {
+            GuiEmissionLedger current = emissions.get(builder);
+            if (current == null || builder.isCurrentBatchEmpty()) {
+                if (emissions.size() >= 64) emissions.clear();
+                emissions.put(builder, new GuiEmissionLedger(type, builder.isCurrentBatchEmpty()));
+            } else if (current.type != type) {
+                current.complete = false;
+                current.segments.clear();
+            }
+        }
+
+        private void recordEmission(BufferBuilder builder, GuiPackedVertexToken token) {
+            GuiEmissionLedger current = emissions.get(builder);
+            if (current != null) current.append(token);
+        }
+
+        private boolean matches(GuiBufferedMeshEntry entry, BufferBuilder.RenderedBuffer rendered, GuiBatchProof proof) {
+            if (proof != null) {
+                // The map key has already compared every segment's identity and order. Each token
+                // was registered only after its immutable bytes were successfully appended.
+                provenComparisons++;
+                return true;
+            }
+            byteComparisons++;
+            long start = System.nanoTime();
+            boolean matches = entry.matches(rendered.vertexBuffer());
+            byteComparisonNanos += System.nanoTime() - start;
+            return matches;
+        }
+
+        private void draw(RenderType type, BufferBuilder.RenderedBuffer rendered, GuiBatchProof proof) {
+            BufferBuilder.DrawState state = rendered.drawState();
+            if (rendered.isEmpty() || !state.sequentialIndex() || state.indexOnly()
+                    || state.format() != DefaultVertexFormat.NEW_ENTITY || state.vertexBufferSize() > BYTE_LIMIT) {
+                BufferUploader.drawWithShader(rendered);
+                return;
+            }
+            GuiBufferedMeshKey key = GuiBufferedMeshKey.of(type, rendered, proof);
+            GuiBufferedMeshEntry entry = entries.get(key);
+            if (entry != null && entry.bytes != null && !matches(entry, rendered, proof)) {
+                entries.remove(key);
+                remove(entry);
+                entry = null;
+            }
+            if (entry == null) {
+                int size = state.vertexBufferSize();
+                while (!entries.isEmpty() && (entries.size() >= ENTRY_LIMIT || byteCount + size > BYTE_LIMIT)) {
+                    var iterator = entries.entrySet().iterator();
+                    GuiBufferedMeshEntry oldest = iterator.next().getValue();
+                    iterator.remove();
+                    remove(oldest);
+                }
+                entry = new GuiBufferedMeshEntry();
+                entries.put(key, entry);
+                BufferUploader.drawWithShader(rendered);
+                return;
+            }
+            if (entry.bytes == null) {
+                int size = state.vertexBufferSize();
+                // The current entry has just become MRU; older pending/static entries go first.
+                while (byteCount + size > BYTE_LIMIT) {
+                    var iterator = entries.entrySet().iterator();
+                    GuiBufferedMeshEntry oldest = iterator.next().getValue();
+                    iterator.remove();
+                    remove(oldest);
+                }
+                entry.remember(rendered.vertexBuffer());
+                byteCount += size;
+                BufferUploader.drawWithShader(rendered);
+                return;
+            }
+            if (entry.mesh == null) {
+                try {
+                    entry.mesh = ExperimentalGpuPreparedRenderBackend.uploadVertexBuffer(rendered,
+                            entry.bytes.remaining(), "caller-flushed GUI mesh",
+                            HbmIrisExtendedShaderAccess.supportsIndexedQuadVertexReuse(RenderSystem.getShader()));
+                    uploads++;
+                } catch (RuntimeException failure) {
+                    // The shared upload helper has released rendered, so rebuild only this failed batch.
+                    disabled = true;
+                    HbmNtm.LOGGER.error("Legacy OBJ GUI buffered upload failed; using caller buffer", failure);
+                    replay(state, entry.bytes);
+                    return;
+                }
+            } else {
+                if (entry.mesh.indexBufferId() != 0
+                        && !HbmIrisExtendedShaderAccess.supportsIndexedQuadVertexReuse(RenderSystem.getShader())) {
+                    BufferUploader.drawWithShader(rendered);
+                    return;
+                }
+                rendered.release();
+            }
+            // Match BufferUploader's end-of-batch binding contract: leave the draw buffer bound.
+            // VertexBuffer.bind invalidates its immediate-buffer cache, so the next ordinary
+            // caller flush rebinds correctly. No per-draw glGet/restore round trip is needed.
+            entry.mesh.vertexBuffer().bind();
+            entry.mesh.vertexBuffer().drawWithShader(RenderSystem.getModelViewMatrix(),
+                    RenderSystem.getProjectionMatrix(), RenderSystem.getShader());
+            draws++;
+        }
+
+        private void replay(BufferBuilder.DrawState state, ByteBuffer bytes) {
+            if (replayBuilder == null) replayBuilder = new BufferBuilder(256);
+            replayBuilder.begin(state.mode(), state.format());
+            replayBuilder.putBulkData(bytes.duplicate());
+            BufferUploader.drawWithShader(replayBuilder.end());
+        }
+
+        private void remove(GuiBufferedMeshEntry entry) {
+            ExperimentalGpuPreparedRenderBackend.safeClose(entry.mesh, "evicted caller-flushed GUI mesh");
+            if (entry.bytes != null) {
+                byteCount -= entry.bytes.remaining();
+                MemoryUtil.memFree((Buffer) entry.bytes);
+                entry.bytes = null;
+            }
+        }
+
+        private void clear() {
+            for (GuiBufferedMeshEntry entry : entries.values()) {
+                remove(entry);
+            }
+            entries.clear();
+            emissions.clear();
+            types.clear();
+            byteCount = 0;
+            disabled = false;
+            draws = 0;
+            uploads = 0;
+            provenComparisons = 0;
+            byteComparisons = 0;
+            byteComparisonNanos = 0;
+            copyNanos = 0;
+            submitNanos = 0;
+            timedSubmits = 0;
+            gpuNanos = 0;
+            gpuSamples = 0;
+            pendingTimings.addAll(freeTimings);
+            freeTimings.clear();
+            while (!pendingTimings.isEmpty()) {
+                GuiGpuTimingQuery query = pendingTimings.removeFirst();
+                GlObjectDeleteGuard.restoreStep(null, () -> GL15.glDeleteQueries(query.start()));
+                GlObjectDeleteGuard.restoreStep(null, () -> GL15.glDeleteQueries(query.end()));
+            }
+            timingQueries = 0;
+            timingUnavailable = false;
+        }
+    }
+
+    /** Uses vanilla attributes/uniforms with the library's exact-corner indexing algorithm. */
+    private static final class GuiIndexedVertexBuffer extends VertexBuffer {
+        private int guiIndexBufferId;
+        private int guiIndexCount;
+        private long uploadedByteSize;
+
+        private GuiIndexedVertexBuffer() {
+            super(Usage.STATIC);
+        }
+
+        @Override
+        public void upload(BufferBuilder.RenderedBuffer rendered) {
+            ByteBuffer corners = null;
+            boolean handedOff = false;
+            try {
+                BufferBuilder.DrawState state = rendered.drawState();
+                corners = MemoryUtil.memAlloc(state.vertexBufferSize()).order(ByteOrder.nativeOrder());
+                corners.put(rendered.vertexBuffer()).flip();
+                try (IndexedInstancedGeometry geometry = IndexedInstancedGeometry.compact(corners,
+                        state.mode() == VertexFormat.Mode.QUADS, 36)) {
+                    ByteBuffer vertices = geometry.vertexBytes();
+                    ByteBuffer indices = geometry.indexBytes();
+                    long indexedSize = (long) vertices.remaining() + indices.remaining();
+                    uploadedByteSize = state.vertexBufferSize();
+                    handedOff = true;
+                    super.upload(rendered);
+                    if (indexedSize < uploadedByteSize) {
+                        guiIndexBufferId = GL15.glGenBuffers();
+                        if (guiIndexBufferId == 0) throw new IllegalStateException("Cannot allocate GUI OBJ index buffer");
+                        // super.upload has set the vanilla format and left this mesh's VBO/VAO bound.
+                        GL15.glBufferData(GL15.GL_ARRAY_BUFFER, vertices, GL15.GL_STATIC_DRAW);
+                        GL15.glBindBuffer(GL15.GL_ELEMENT_ARRAY_BUFFER, guiIndexBufferId);
+                        GL15.glBufferData(GL15.GL_ELEMENT_ARRAY_BUFFER, indices, GL15.GL_STATIC_DRAW);
+                        guiIndexCount = indices.remaining() / Integer.BYTES;
+                        uploadedByteSize = indexedSize;
+                    }
+                }
+            } finally {
+                if (corners != null) MemoryUtil.memFree((Buffer) corners);
+                if (!handedOff) rendered.release();
+            }
+        }
+
+        @Override
+        public void draw() {
+            if (guiIndexBufferId == 0) {
+                super.draw();
+            } else {
+                RenderSystem.drawElements(GL11.GL_TRIANGLES, guiIndexCount, GL11.GL_UNSIGNED_INT);
+            }
+        }
+
+        @Override
+        public void close() {
+            try {
+                super.close();
+            } finally {
+                if (guiIndexBufferId != 0) {
+                    GL15.glDeleteBuffers(guiIndexBufferId);
+                    guiIndexBufferId = 0;
+                }
+            }
+        }
+    }
+
+    /** Only called with this library's NEW_ENTITY textured RenderTypes and a caller-owned buffer. */
+    private static void emitTexturedPreparedVertices(List<PreparedVertex> vertices, VertexConsumer consumer,
+            Matrix4f position, Matrix3f normal, int packedLight, int packedOverlay,
+            int red, int green, int blue, int alpha, boolean legacyShadow, boolean smoothing, UvTransform uvTransform) {
+        if (consumer.getClass() == BufferBuilder.class
+                && !HbmShaderCompatibilityDetector.isExternalShaderActive()
+                && !HbmShaderCompatibilityDetector.isRenderingShadowPass()) {
+            if (LegacyItemRenderContext.isGui()) {
+                emitGuiPreparedVertices(vertices, (BufferBuilder) consumer, position, normal, packedLight, packedOverlay,
+                        red, green, blue, alpha, legacyShadow, smoothing, uvTransform);
+            } else if (LegacyItemRenderContext.isActive()) {
+                emitCachedPreparedVertices(vertices, (BufferBuilder) consumer, position, normal, packedLight, packedOverlay,
+                        red, green, blue, alpha, legacyShadow, smoothing, uvTransform, ITEM_VERTEX_CACHE.get());
+            } else {
+                emitPreparedVerticesBulk(vertices, (BufferBuilder) consumer, position, normal, packedLight, packedOverlay,
+                        red, green, blue, alpha, legacyShadow, smoothing, uvTransform);
+            }
+        } else {
+            emitPreparedVertices(vertices, consumer, position, normal, packedLight, packedOverlay,
                     red, green, blue, alpha, legacyShadow, smoothing, uvTransform);
         }
     }
 
+    private static void emitGuiPreparedVertices(List<PreparedVertex> vertices, BufferBuilder builder,
+            Matrix4f position, Matrix3f normal, int packedLight, int packedOverlay,
+            int red, int green, int blue, int alpha, boolean legacyShadow, boolean smoothing, UvTransform uvTransform) {
+        emitCachedPreparedVertices(vertices, builder, position, normal, packedLight, packedOverlay,
+                red, green, blue, alpha, legacyShadow, smoothing, uvTransform, GUI_VERTEX_CACHE.get());
+    }
+
+    private static void emitCachedPreparedVertices(List<PreparedVertex> vertices, BufferBuilder builder,
+            Matrix4f position, Matrix3f normal, int packedLight, int packedOverlay,
+            int red, int green, int blue, int alpha, boolean legacyShadow, boolean smoothing, UvTransform uvTransform,
+            GuiVertexCache cache) {
+        if (vertices.isEmpty()) {
+            return;
+        }
+        if (vertices.size() > cache.byteLimit / 36 || !position.isFinite() || !normal.isFinite()) {
+            emitPreparedVerticesBulk(vertices, builder, position, normal, packedLight, packedOverlay,
+                    red, green, blue, alpha, legacyShadow, smoothing, uvTransform);
+            return;
+        }
+        GuiVertexKey key = new GuiVertexKey(vertices, position, normal, position.properties(), packedLight, packedOverlay,
+                red, green, blue, alpha, legacyShadow, smoothing, uvTransform);
+        GuiVertexEntry entry = cache.entries.get(key);
+        if (entry == null) {
+            // Remember a first observation without retaining packed geometry.
+            // Continuously changing poses (e.g. the spinning FireExt icon) never
+            // need a large allocation unless the exact input actually repeats.
+            cache.entries.put(key.snapshot(), new GuiVertexEntry());
+            cache.trim(0);
+            emitPreparedVerticesBulk(vertices, builder, position, normal, packedLight, packedOverlay,
+                    red, green, blue, alpha, legacyShadow, smoothing, uvTransform);
+            return;
+        }
+        if (entry.bytes == null) {
+            int byteCount = vertices.size() * 36;
+            cache.trim(byteCount);
+            ByteBuffer bytes = ByteBuffer.allocate(byteCount).order(ByteOrder.nativeOrder());
+            Vector4f positionScratch = new Vector4f();
+            Vector3f normalScratch = new Vector3f();
+            for (PreparedVertex vertex : vertices) {
+                putPreparedVertexBytes(bytes, vertex, position, normal, packedLight, packedOverlay,
+                        red, green, blue, alpha, legacyShadow, smoothing, uvTransform, positionScratch, normalScratch);
+            }
+            bytes.flip();
+            entry.bytes = bytes;
+            entry.token = new GuiPackedVertexToken(byteCount);
+            cache.byteCount += byteCount;
+        }
+        entry.bytes.rewind();
+        boolean timedCopy = HbmClientConfig.renderBackendDiagnostics()
+                && GUI_BUFFERED_MESH_CACHE.emissions.containsKey(builder);
+        long copyStarted = timedCopy ? System.nanoTime() : 0L;
+        builder.putBulkData(entry.bytes);
+        if (timedCopy) GUI_BUFFERED_MESH_CACHE.copyNanos += System.nanoTime() - copyStarted;
+        GUI_BUFFERED_MESH_CACHE.recordEmission(builder, entry.token);
+    }
+
+    private static final class GuiVertexEntry {
+        private ByteBuffer bytes;
+        private GuiPackedVertexToken token;
+    }
+
+    private static final class GuiVertexCache {
+        private final Map<GuiVertexKey, GuiVertexEntry> entries = new LinkedHashMap<>(64, 0.75F, true);
+        private final Map<List<PreparedVertex>, List<PreparedVertex>> triangleExpansions =
+                new java.util.IdentityHashMap<>();
+        private int expandedReferences;
+        private final int byteLimit;
+        private final int entryLimit;
+        private int byteCount;
+
+        private GuiVertexCache() {
+            this(GUI_VERTEX_CACHE_BYTE_LIMIT, GUI_VERTEX_CACHE_ENTRY_LIMIT);
+        }
+
+        private GuiVertexCache(int byteLimit, int entryLimit) {
+            this.byteLimit = byteLimit;
+            this.entryLimit = entryLimit;
+        }
+
+        private List<PreparedVertex> triangles(List<PreparedVertex> quads) {
+            List<PreparedVertex> cached = triangleExpansions.get(quads);
+            if (cached != null) return cached;
+            int count = Math.multiplyExact(quads.size() / 4, 6);
+            List<PreparedVertex> triangles = new ArrayList<>(count);
+            for (int first = 0; first + 3 < quads.size(); first += 4) {
+                triangles.add(quads.get(first));
+                triangles.add(quads.get(first + 1));
+                triangles.add(quads.get(first + 2));
+                triangles.add(quads.get(first + 2));
+                triangles.add(quads.get(first + 3));
+                triangles.add(quads.get(first));
+            }
+            triangles = List.copyOf(triangles);
+            if (count <= 262144) {
+                if (triangleExpansions.size() >= 512 || expandedReferences + count > 262144) {
+                    triangleExpansions.clear();
+                    expandedReferences = 0;
+                }
+                triangleExpansions.put(quads, triangles);
+                expandedReferences += count;
+            }
+            return triangles;
+        }
+
+        private void trim(int incomingBytes) {
+            while (entries.size() > entryLimit
+                    || byteCount + incomingBytes > byteLimit) {
+                var iterator = entries.entrySet().iterator();
+                GuiVertexEntry evicted = iterator.next().getValue();
+                if (evicted.bytes != null) {
+                    byteCount -= evicted.bytes.capacity();
+                }
+                iterator.remove();
+            }
+        }
+    }
+
+    /** PreparedBatch owns immutable geometry; query matrices are copied only on insertion. */
+    private record GuiVertexKey(List<PreparedVertex> vertices, Matrix4f position, Matrix3f normal,
+            int positionProperties, int packedLight, int packedOverlay, int red, int green, int blue, int alpha,
+            boolean legacyShadow, boolean smoothing, UvTransform uvTransform) {
+        private GuiVertexKey snapshot() {
+            return new GuiVertexKey(vertices, new Matrix4f(position), new Matrix3f(normal), positionProperties,
+                    packedLight, packedOverlay, red, green, blue, alpha, legacyShadow, smoothing, uvTransform);
+        }
+
+        @Override
+        public boolean equals(Object value) {
+            return value instanceof GuiVertexKey other && vertices == other.vertices
+                    && positionProperties == other.positionProperties
+                    && position.equals(other.position) && normal.equals(other.normal)
+                    && packedLight == other.packedLight && packedOverlay == other.packedOverlay
+                    && red == other.red && green == other.green && blue == other.blue && alpha == other.alpha
+                    && legacyShadow == other.legacyShadow && smoothing == other.smoothing
+                    && uvTransform.equals(other.uvTransform);
+        }
+
+        @Override
+        public int hashCode() {
+            int result = System.identityHashCode(vertices);
+            result = 31 * result + position.hashCode();
+            result = 31 * result + normal.hashCode();
+            result = 31 * result + positionProperties;
+            result = 31 * result + packedLight;
+            result = 31 * result + packedOverlay;
+            result = 31 * result + red;
+            result = 31 * result + green;
+            result = 31 * result + blue;
+            result = 31 * result + alpha;
+            result = 31 * result + Boolean.hashCode(legacyShadow);
+            result = 31 * result + Boolean.hashCode(smoothing);
+            return 31 * result + uvTransform.hashCode();
+        }
+    }
+
+    private static void emitPreparedVerticesBulk(List<PreparedVertex> vertices, BufferBuilder builder,
+            Matrix4f position, Matrix3f normal, int packedLight, int packedOverlay,
+            int red, int green, int blue, int alpha, boolean legacyShadow, boolean smoothing, UvTransform uvTransform) {
+        ByteBuffer bytes = GUI_BULK_BYTES.get();
+        bytes.clear();
+        Vector4f positionScratch = new Vector4f();
+        Vector3f normalScratch = new Vector3f();
+        for (PreparedVertex vertex : vertices) {
+            putPreparedVertexBytes(bytes, vertex, position, normal, packedLight, packedOverlay,
+                    red, green, blue, alpha, legacyShadow, smoothing, uvTransform, positionScratch, normalScratch);
+            if (!bytes.hasRemaining()) {
+                bytes.flip();
+                builder.putBulkData(bytes);
+                bytes.clear();
+            }
+        }
+        if (bytes.position() != 0) {
+            bytes.flip();
+            builder.putBulkData(bytes);
+        }
+    }
+
+    private static void putPreparedVertexBytes(ByteBuffer bytes, PreparedVertex vertex, Matrix4f position,
+            Matrix3f normal, int packedLight, int packedOverlay, int red, int green, int blue, int alpha,
+            boolean legacyShadow, boolean smoothing, UvTransform uvTransform,
+            Vector4f positionScratch, Vector3f normalScratch) {
+        Vector3f vertexNormal = smoothing ? vertex.smoothNormal() : vertex.faceNormal();
+        Vector3f point = vertex.position();
+        positionScratch.set(point.x(), point.y(), point.z(), 1.0F).mul(position);
+        normalScratch.set(vertexNormal).mul(normal);
+        float shadow = legacyShadow ? legacyShadowFactor(normalScratch) : 1.0F;
+        bytes.putFloat(positionScratch.x()).putFloat(positionScratch.y()).putFloat(positionScratch.z());
+        bytes.put((byte) clampColor(red * shadow)).put((byte) clampColor(green * shadow))
+                .put((byte) clampColor(blue * shadow)).put((byte) alpha);
+        bytes.putFloat(transformU(vertex.uv(), vertex.averageUv(), uvTransform))
+                .putFloat(transformV(vertex.uv(), vertex.averageUv(), uvTransform));
+        bytes.putShort((short) packedOverlay).putShort((short) (packedOverlay >> 16));
+        bytes.putShort((short) packedLight).putShort((short) (packedLight >> 16));
+        bytes.put(com.mojang.blaze3d.vertex.BufferVertexConsumer.normalIntValue(normalScratch.x()))
+                .put(com.mojang.blaze3d.vertex.BufferVertexConsumer.normalIntValue(normalScratch.y()))
+                .put(com.mojang.blaze3d.vertex.BufferVertexConsumer.normalIntValue(normalScratch.z())).put((byte) 0);
+    }
+
     private static void emitPreparedVertex(PreparedVertex vertex, VertexConsumer consumer, Matrix4f position,
             Matrix3f normal, int packedLight, int packedOverlay, int red, int green, int blue, int alpha,
-            boolean legacyShadow, boolean smoothing, UvTransform uvTransform) {
+            boolean legacyShadow, boolean smoothing, UvTransform uvTransform,
+            Vector4f positionScratch, Vector3f normalScratch) {
         Vector3f vertexNormal = smoothing ? vertex.smoothNormal() : vertex.faceNormal();
         float shadow = legacyShadow ? legacyShadowFactor(normal, vertexNormal) : 1.0F;
         UV uv = vertex.uv();
         UV average = vertex.averageUv();
         Vector3f point = vertex.position();
-        consumer.vertex(position, point.x(), point.y(), point.z())
-                .color(clampColor(red * shadow), clampColor(green * shadow), clampColor(blue * shadow), alpha)
-                .uv(transformU(uv, average, uvTransform), transformV(uv, average, uvTransform))
-                .overlayCoords(packedOverlay)
-                .uv2(packedLight)
-                .normal(normal, vertexNormal.x(), vertexNormal.y(), vertexNormal.z())
-                .endVertex();
+        positionScratch.set(point.x(), point.y(), point.z(), 1.0F).mul(position);
+        normalScratch.set(vertexNormal).mul(normal);
+        // BufferBuilder's NEW_ENTITY fastFormat writes one complete vertex; wrappers retain their own API path.
+        consumer.vertex(positionScratch.x(), positionScratch.y(), positionScratch.z(),
+                clampColor(red * shadow) / 255.0F, clampColor(green * shadow) / 255.0F,
+                clampColor(blue * shadow) / 255.0F, alpha / 255.0F,
+                transformU(uv, average, uvTransform), transformV(uv, average, uvTransform),
+                packedOverlay, packedLight, normalScratch.x(), normalScratch.y(), normalScratch.z());
     }
 
     private static void emitPreparedVerticesWithSprite(List<PreparedVertex> vertices, TextureAtlasSprite sprite,
@@ -1594,7 +2536,13 @@ public final class LegacyWavefrontModel {
     private void destroy() {
         groupsByName.clear();
         groupOrder.clear();
+        diagnosticFaceCount = 0;
+        diagnosticFaceVertices = 0;
         selectionCache.clear();
+        clippedBatchCache.clear();
+        clippedCacheVertices = 0;
+        selectedBoundsCache.clear();
+        allBounds = null;
         allPreparedBatch = null;
         missingPartWarnings.clear();
         loaded = false;
@@ -1603,6 +2551,11 @@ public final class LegacyWavefrontModel {
     }
 
     private void load(InputStream stream) throws IOException {
+        for (Group group : parseGroups(stream)) registerGroup(group);
+    }
+
+    private static List<Group> parseGroups(InputStream stream) throws IOException {
+        List<Group> groups = new ArrayList<>();
         List<Vector3f> vertices = new ArrayList<>();
         List<Vector3f> normals = new ArrayList<>();
         List<UV> uvs = new ArrayList<>();
@@ -1611,7 +2564,7 @@ public final class LegacyWavefrontModel {
         try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) {
             String line;
             while ((line = reader.readLine()) != null) {
-                line = line.replaceAll("\\s+", " ").trim();
+                line = normalizeObjLine(line);
                 if (line.isEmpty() || line.startsWith("#")) {
                     continue;
                 }
@@ -1624,16 +2577,44 @@ public final class LegacyWavefrontModel {
                 } else if (line.startsWith("g ") || line.startsWith("o ")) {
                     String name = line.substring(2).trim();
                     currentGroup = new Group(name, new ArrayList<>());
-                    registerGroup(currentGroup);
+                    groups.add(currentGroup);
                 } else if (line.startsWith("f ")) {
                     if (currentGroup == null) {
                         currentGroup = new Group("Default", new ArrayList<>());
-                        registerGroup(currentGroup);
+                        groups.add(currentGroup);
                     }
                     currentGroup.faces().add(parseFace(line, vertices, uvs, normals));
                 }
             }
         }
+        return List.copyOf(groups);
+    }
+
+    /** Exactly matches the source's ASCII \\s+ replacement followed by String.trim(). */
+    private static String normalizeObjLine(String line) {
+        int start = 0, end = line.length();
+        while (start < end && line.charAt(start) <= ' ') start++;
+        while (end > start && line.charAt(end - 1) <= ' ') end--;
+        StringBuilder normalized = null;
+        for (int index = start; index < end; index++) {
+            char value = line.charAt(index);
+            if (value == ' ' || value >= '\t' && value <= '\r') {
+                int next = index + 1;
+                while (next < end) {
+                    char following = line.charAt(next);
+                    if (following != ' ' && (following < '\t' || following > '\r')) break;
+                    next++;
+                }
+                if (normalized == null && (value != ' ' || next != index + 1)) {
+                    normalized = new StringBuilder(end - start).append(line, start, index);
+                }
+                if (normalized != null) normalized.append(' ');
+                index = next - 1;
+            } else if (normalized != null) {
+                normalized.append(value);
+            }
+        }
+        return normalized == null ? line.substring(start, end) : normalized.toString();
     }
 
     private static Vector3f parseVector(String line) {
@@ -1813,6 +2794,18 @@ public final class LegacyWavefrontModel {
             double x1, double y1, double z1, float u1, float v1,
             double x2, double y2, double z2, float u2, float v2,
             double x3, double y3, double z3, float u3, float v3) {
+        TexturedQuadKey key = new TexturedQuadKey(
+                Float.floatToRawIntBits(normalX), Float.floatToRawIntBits(normalY), Float.floatToRawIntBits(normalZ),
+                Float.floatToRawIntBits((float) x0), Float.floatToRawIntBits((float) y0), Float.floatToRawIntBits((float) z0), Float.floatToRawIntBits(u0), Float.floatToRawIntBits(v0),
+                Float.floatToRawIntBits((float) x1), Float.floatToRawIntBits((float) y1), Float.floatToRawIntBits((float) z1), Float.floatToRawIntBits(u1), Float.floatToRawIntBits(v1),
+                Float.floatToRawIntBits((float) x2), Float.floatToRawIntBits((float) y2), Float.floatToRawIntBits((float) z2), Float.floatToRawIntBits(u2), Float.floatToRawIntBits(v2),
+                Float.floatToRawIntBits((float) x3), Float.floatToRawIntBits((float) y3), Float.floatToRawIntBits((float) z3), Float.floatToRawIntBits(u3), Float.floatToRawIntBits(v3));
+        synchronized (TRANSIENT_QUAD_CACHE) {
+            PreparedBatch cached = TRANSIENT_QUAD_CACHE.get(key);
+            if (cached != null) {
+                return cached;
+            }
+        }
         Vector3f normal = new Vector3f(normalX, normalY, normalZ);
         UV averageUv = new UV((u0 + u1 + u2 + u3) * 0.25F, (v0 + v1 + v2 + v3) * 0.25F);
         List<PreparedVertex> vertices = List.of(
@@ -1824,7 +2817,21 @@ public final class LegacyWavefrontModel {
                         normal, normal, averageUv),
                 new PreparedVertex(new Vector3f((float) x3, (float) y3, (float) z3), new UV(u3, v3),
                         normal, normal, averageUv));
-        return PreparedBatch.of("direct-textured-quad", vertices, List.of());
+        PreparedBatch batch = PreparedBatch.of("direct-textured-quad", vertices, List.of());
+        synchronized (TRANSIENT_QUAD_CACHE) {
+            if (TRANSIENT_QUAD_CACHE.size() >= TRANSIENT_QUAD_CACHE_LIMIT) {
+                TRANSIENT_QUAD_CACHE.remove(TRANSIENT_QUAD_CACHE.keySet().iterator().next());
+            }
+            TRANSIENT_QUAD_CACHE.put(key, batch);
+        }
+        return batch;
+    }
+
+    private record TexturedQuadKey(int nx, int ny, int nz,
+            int x0, int y0, int z0, int u0, int v0,
+            int x1, int y1, int z1, int u1, int v1,
+            int x2, int y2, int z2, int u2, int v2,
+            int x3, int y3, int z3, int u3, int v3) {
     }
 
     private static UntexturedVertexColor vertexColor(double x, double y, double z, int color, int alpha) {
@@ -1923,6 +2930,10 @@ public final class LegacyWavefrontModel {
 
     private void registerGroup(Group group) {
         groupOrder.add(group);
+        diagnosticFaceCount += group.faces().size();
+        for (Face face : group.faces()) {
+            diagnosticFaceVertices += face.vertices().size();
+        }
         groupsByName.computeIfAbsent(normalize(group.name()), ignored -> new ArrayList<>()).add(group);
     }
 
@@ -2037,8 +3048,31 @@ public final class LegacyWavefrontModel {
             warnMissingPart(partName);
             return null;
         }
-        return PreparedBatch.clippedFrom(groups, "clipped:" + normalize(partName), clipX, clipY, clipZ, clipD);
+        ClippedBatchKey key = new ClippedBatchKey(normalize(partName),
+                List.of(new ClipPlane(clipX, clipY, clipZ, clipD)));
+        PreparedBatch batch = clippedBatchCache.get(key);
+        if (batch == null) {
+            batch = PreparedBatch.clippedFrom(groups, "clipped:" + normalize(partName), clipX, clipY, clipZ, clipD);
+            cacheClippedBatch(key, batch);
+        }
+        return batch;
     }
+
+    private void cacheClippedBatch(ClippedBatchKey key, PreparedBatch batch) {
+        // Animated planes may never repeat; bound both entry count and retained geometry.
+        int vertices = batch.vertexCount();
+        if (vertices > 32_768) return;
+        while (!clippedBatchCache.isEmpty()
+                && (clippedBatchCache.size() >= 32 || clippedCacheVertices + vertices > 32_768)) {
+            var iterator = clippedBatchCache.entrySet().iterator();
+            clippedCacheVertices -= iterator.next().getValue().vertexCount();
+            iterator.remove();
+        }
+        clippedBatchCache.put(key, batch);
+        clippedCacheVertices += vertices;
+    }
+
+    private record ClippedBatchKey(String part, List<ClipPlane> planes) { }
 
     private SelectionCacheEntry selectedEntry(SelectionCacheMode mode, String... names) {
         SelectionCacheKey key = new SelectionCacheKey(mode, normalizedList(names));
@@ -2368,6 +3402,10 @@ public final class LegacyWavefrontModel {
 
     private static float legacyShadowFactor(Matrix3f normalMatrix, Vector3f faceNormal) {
         Vector3f transformed = new Vector3f(faceNormal).mul(normalMatrix);
+        return legacyShadowFactor(transformed);
+    }
+
+    private static float legacyShadowFactor(Vector3f transformed) {
         float brightness = (transformed.y() + 0.7F) * 0.9F - Math.abs(transformed.x()) * 0.1F + Math.abs(transformed.z()) * 0.1F;
         return Math.max(0.45F, brightness);
     }
@@ -2826,9 +3864,6 @@ public final class LegacyWavefrontModel {
         private LegacyTexturedRenderMode renderMode;
         private UvTransform uvTransform;
         private RenderBackendFallbackReason fallbackReason = RenderBackendFallbackReason.NONE;
-        private LegacyTexturedRenderMode cachedAlphaMode;
-        private VertexConsumer quadConsumer;
-        private VertexConsumer triangleConsumer;
 
         public void render(PoseStack poseStack) {
             if (batch == null || batch.empty()) {
@@ -2838,11 +3873,7 @@ public final class LegacyWavefrontModel {
             Matrix4f position = pose.pose();
             Matrix3f normal = pose.normal();
             LegacyTexturedRenderMode alphaMode = renderModeForPose(renderMode, position).withAlpha(alpha);
-            if (alphaMode != cachedAlphaMode) {
-                cachedAlphaMode = alphaMode;
-                quadConsumer = null;
-                triangleConsumer = null;
-            }
+            boolean consolidate = guiTriangleConsolidationAllowed(alphaMode, buffer);
             if (optimizedBackend != null && fallbackReason != RenderBackendFallbackReason.NONE) {
                 optimizedBackend.recordGpuFallback(fallbackReason, batch.vertexCount(),
                         ExperimentalGpuPreparedRenderBackend.fallbackDetail("gpu-textured-sequence",
@@ -2854,20 +3885,18 @@ public final class LegacyWavefrontModel {
             List<PreparedVertex> quadVertices = batch.quadVertices();
             if (!quadVertices.isEmpty()) {
                 cpuBackend.recordTexturedDrawCall();
-                if (quadConsumer == null) {
-                    quadConsumer = buffer.getBuffer(alphaMode.renderType(textureLocation, VertexFormat.Mode.QUADS));
-                }
-                emitPreparedVertices(quadVertices, quadConsumer, position, normal, packedLight, packedOverlay,
+                VertexConsumer quadConsumer = bufferedTexturedConsumer(alphaMode, textureLocation,
+                        consolidate ? VertexFormat.Mode.TRIANGLES : VertexFormat.Mode.QUADS, buffer);
+                emitTexturedPreparedVertices(consolidate ? GUI_VERTEX_CACHE.get().triangles(quadVertices) : quadVertices,
+                        quadConsumer, position, normal, packedLight, packedOverlay,
                         red, green, blue, alpha, legacyShadow, smoothing, uvTransform);
             }
             List<PreparedVertex> triangleVertices = batch.triangleVertices();
             if (!triangleVertices.isEmpty()) {
                 cpuBackend.recordTexturedDrawCall();
-                if (triangleConsumer == null) {
-                    triangleConsumer = buffer.getBuffer(alphaMode.renderType(textureLocation,
-                            VertexFormat.Mode.TRIANGLES));
-                }
-                emitPreparedVertices(triangleVertices, triangleConsumer, position, normal, packedLight,
+                VertexConsumer triangleConsumer = bufferedTexturedConsumer(alphaMode, textureLocation,
+                        VertexFormat.Mode.TRIANGLES, buffer);
+                emitTexturedPreparedVertices(triangleVertices, triangleConsumer, position, normal, packedLight,
                         packedOverlay, red, green, blue, alpha, legacyShadow, smoothing, uvTransform);
             }
         }
@@ -2881,9 +3910,6 @@ public final class LegacyWavefrontModel {
             renderMode = null;
             uvTransform = null;
             fallbackReason = RenderBackendFallbackReason.NONE;
-            cachedAlphaMode = null;
-            quadConsumer = null;
-            triangleConsumer = null;
         }
 
         private void prepare(ExperimentalGpuPreparedRenderBackend optimizedBackend,
@@ -2907,9 +3933,6 @@ public final class LegacyWavefrontModel {
             this.renderMode = renderMode;
             this.uvTransform = uvTransform;
             this.fallbackReason = fallbackReason == null ? RenderBackendFallbackReason.NONE : fallbackReason;
-            this.cachedAlphaMode = null;
-            this.quadConsumer = null;
-            this.triangleConsumer = null;
         }
     }
 
@@ -3164,7 +4187,7 @@ public final class LegacyWavefrontModel {
                     }
                 });
         private final Set<IrisCompanionMeshKey> failedIrisKeys = ConcurrentHashMap.newKeySet();
-        private final MdiDrawArraysAtlas mdiAtlas = new MdiDrawArraysAtlas();
+        private final MdiIndexedAtlas mdiAtlas = new MdiIndexedAtlas();
         private final Map<InstancedMeshKey, InstancedMesh> instancedMeshes = Collections.synchronizedMap(
                 new LinkedHashMap<InstancedMeshKey, InstancedMesh>(MAX_GPU_MESHES + 1, 0.75F, true) {
                     @Override
@@ -3177,19 +4200,39 @@ public final class LegacyWavefrontModel {
                     }
                 });
         private final Set<InstancedMeshKey> failedInstancedKeys = ConcurrentHashMap.newKeySet();
-        private final Map<InstancedBatchKey, InstancedBatch> pendingInstancedBatches = new LinkedHashMap<>();
+        private final InstancedMeshKeyCache instancedMeshKeys = new InstancedMeshKeyCache();
+        private final Object2ObjectLinkedOpenCustomHashMap<InstancedBatch, InstancedBatch> pendingInstancedBatches =
+                new Object2ObjectLinkedOpenCustomHashMap<>(InstancedBatch.KEY_STRATEGY);
+        private final InstancedBatchArena instancedBatchArena = new InstancedBatchArena();
+        private final InstancedBatch instancedBatchLookup = new InstancedBatch();
+        private final java.util.IdentityHashMap<InstancedMesh, InstancedBatch> pendingInstancedIdentityBatches =
+                new java.util.IdentityHashMap<>();
+        private final InstancedInstanceArena instancedInstanceArena = new InstancedInstanceArena();
         private final Map<IrisCompanionQueueKey, IrisCompanionQueuedBatch> pendingIrisCompanionBatches =
                 new LinkedHashMap<>();
         private final List<InstancedBatch> instancedFlushScratch = new ArrayList<>();
         private final List<IrisCompanionQueuedBatch> irisCompanionFlushScratch = new ArrayList<>();
+        private final IrisCompanionInstancePool irisCompanionInstancePool = new IrisCompanionInstancePool();
+        private IrisRenderBatchKey lastIrisRenderBatchKey;
+        private final List<IrisCompanionMesh> irisTransientFlushMeshes = new ArrayList<>();
+        private static final int MAX_RETAINED_IRIS_DYNAMIC_MESHES = 32;
+        private static final long MAX_RETAINED_IRIS_DYNAMIC_BYTES = 8L * 1024L * 1024L;
+        private final List<IrisCompanionMesh> irisDynamicMeshPool = new ArrayList<>();
+        private long irisDynamicMeshPoolBytes;
+        private long irisDynamicMeshPoolGeneration;
+        private long irisDynamicMeshPoolReuses;
+        private long irisDynamicMeshPoolRetains;
         private final List<IrisCompanionQueuedDraw> irisNormalAlphaDrawScratch = new ArrayList<>();
+        private static final int MAX_RETAINED_IRIS_QUEUED_POSITIONS = 4;
+        private final ArrayDeque<Matrix4f> irisQueuedPositions = new ArrayDeque<>();
         private final List<MdiPreparedGroup> mdiPreparedGroupScratch = new ArrayList<>();
         private final List<InstancedBatch> mdiPreparedBatchScratch = new ArrayList<>();
         private final List<InstancedBatch> mdiNoSlotBatchScratch = new ArrayList<>();
         private final List<InstancedBatch> mdiEligibleBatchScratch = new ArrayList<>();
         private final Map<MdiDrawGroupKey, MdiDrawGroup> mdiDrawGroupScratch = new LinkedHashMap<>();
         private final List<MdiDrawGroup> mdiDrawGroupPool = new ArrayList<>();
-        private final Set<InstancedInstance> instancedDuplicateScratch = new HashSet<>();
+        private final Set<InstancedInstance> instancedDuplicateScratch = new ObjectOpenHashSet<>();
+        private final InstancedDuplicateFilter instancedDuplicateFilter = new InstancedDuplicateFilter();
         private final Set<IrisCompanionQueuedInstance> irisCompanionDuplicateScratch = new HashSet<>();
         private final Set<InstancedBatch> mdiDrawnBatchScratch = new HashSet<>();
         private PreparedBatch lastInstancedMeshBatch;
@@ -3203,6 +4246,7 @@ public final class LegacyWavefrontModel {
         private InstancedMesh lastPendingInstancedMesh;
         private ResourceLocation lastPendingInstancedTexture;
         private LegacyTexturedRenderMode lastPendingInstancedRenderMode;
+        private final IrisCompanionQueueKeyCache irisCompanionQueueKeys = new IrisCompanionQueueKeyCache();
         private IrisCompanionQueuedBatch lastPendingIrisCompanionBatch;
         private GpuMeshKind lastPendingIrisCompanionKind;
         private String lastPendingIrisCompanionStablePartKey;
@@ -3442,10 +4486,10 @@ public final class LegacyWavefrontModel {
         private volatile boolean mdiDrawIndirectSupported;
         private volatile boolean mdiMultiDrawIndirectSupported;
         private volatile boolean mdiBaseInstanceSupported;
-        private volatile boolean mdiCoreDrawArraysIndirectSupported;
-        private volatile boolean mdiArbDrawArraysIndirectSupported;
-        private volatile boolean mdiCoreMultiDrawArraysIndirectSupported;
-        private volatile boolean mdiArbMultiDrawArraysIndirectSupported;
+        private volatile boolean mdiCoreDrawElementsIndirectSupported;
+        private volatile boolean mdiArbDrawElementsIndirectSupported;
+        private volatile boolean mdiCoreMultiDrawElementsIndirectSupported;
+        private volatile boolean mdiArbMultiDrawElementsIndirectSupported;
         private volatile boolean mdiCommandMemoryBarrierSupported;
         private volatile boolean mdiDispatchDisabled;
         private ShaderInstance optimizedUniformShader;
@@ -3547,6 +4591,12 @@ public final class LegacyWavefrontModel {
                     return;
                 }
                 if (canUseIrisDynamicUvTransientCompanionPath(flags, alphaMode, alpha, legacyShadow, uvTransform)) {
+                    if (!HbmShaderCompatibilityDetector.isRenderingShadowPass()
+                            && supportsIrisCompanionNormalAlphaTail(alphaMode)
+                            && queueIrisCompanion(batch, textureLocation, poseStack, buffer, packedLight, packedOverlay,
+                                    red, green, blue, alpha, smoothing, alphaMode, uvTransform)) {
+                        return;
+                    }
                     try {
                         if (drawIrisTransientCompanionBatch(batch, null, textureLocation, poseStack, packedLight,
                                 packedOverlay, red, green, blue, alpha, smoothing, alphaMode, uvTransform,
@@ -3675,6 +4725,12 @@ public final class LegacyWavefrontModel {
             HbmRenderFrameFlags.Snapshot flags = HbmRenderFrameFlags.current();
             try {
                 if (canUseIrisDynamicUvTransientCompanionPath(flags, alphaMode, alpha, legacyShadow, uvTransform)) {
+                    if (!HbmShaderCompatibilityDetector.isRenderingShadowPass()
+                            && supportsIrisCompanionNormalAlphaTail(alphaMode)
+                            && queueIrisCompanionSprite(batch, sprite, poseStack, buffer, packedLight, packedOverlay,
+                                    red, green, blue, alpha, alphaMode, uvTransform)) {
+                        return;
+                    }
                     try {
                         if (drawIrisTransientCompanionBatch(batch, sprite, InventoryMenu.BLOCK_ATLAS, poseStack,
                                 packedLight, packedOverlay, red, green, blue, alpha, false, alphaMode, uvTransform,
@@ -4186,12 +5242,6 @@ public final class LegacyWavefrontModel {
             if (batch.empty()) {
                 return RenderBackendFallbackReason.NONE;
             }
-            // The old fixed-function path could disable directional lights while retaining the world
-            // lightmap.  The optimized OBJ GPU path always applies legacyStandardLight, so this material
-            // must stay on the CPU/static RenderType path backed by the lightmap-only text shader.
-            if (renderMode == LegacyTexturedRenderMode.LIGHTMAP_ONLY_CUTOUT_NO_CULL) {
-                return RenderBackendFallbackReason.GPU_UNSUPPORTED_RENDER_MODE;
-            }
             if (LegacyTexturedRenderMode.rawLightmapCoordinates(renderMode)) {
                 return RenderBackendFallbackReason.GPU_RAW_LIGHTMAP_COORDINATES;
             }
@@ -4353,7 +5403,9 @@ public final class LegacyWavefrontModel {
             // queued OBJ paths would otherwise replace the complete model-view matrix with that
             // local pose, making 3D particles rotate with the camera. The caller-owned CPU buffer
             // path composes the two transforms at flush time and also preserves particle ordering.
-            if (LegacyParticleModelRenderContext.isActive()) {
+            // Orthographic entity previews also keep their screen transform in RenderSystem's
+            // model-view, outside the local entity pose supplied to the armor layer.
+            if (LegacyModelViewRenderContext.isActive()) {
                 return RenderBackendFallbackReason.GPU_CALLER_OWNED_MODEL_VIEW;
             }
             // Every BEWLR context must submit to the caller-owned MultiBufferSource. GUI,
@@ -4441,7 +5493,8 @@ public final class LegacyWavefrontModel {
                 return RenderBackendFallbackReason.GPU_LEGACY_SHADOW;
             }
             if (renderMode == LegacyTexturedRenderMode.GLINT_NO_DEPTH_WRITE
-                    || renderMode == LegacyTexturedRenderMode.GLINT_EQUAL_DEPTH) {
+                    || renderMode == LegacyTexturedRenderMode.GLINT_EQUAL_DEPTH
+                    || renderMode == LegacyTexturedRenderMode.LIGHTMAP_ONLY_GLINT_EQUAL_DEPTH) {
                 return RenderBackendFallbackReason.GPU_UNSUPPORTED_GLINT;
             }
             if (isDepthWriteTransparentMode(renderMode)) {
@@ -4471,7 +5524,8 @@ public final class LegacyWavefrontModel {
         private static RenderBackendFallbackReason untexturedMaterialFallbackReason(
                 LegacyTexturedRenderMode renderMode, int alpha) {
             if (renderMode == LegacyTexturedRenderMode.GLINT_NO_DEPTH_WRITE
-                    || renderMode == LegacyTexturedRenderMode.GLINT_EQUAL_DEPTH) {
+                    || renderMode == LegacyTexturedRenderMode.GLINT_EQUAL_DEPTH
+                    || renderMode == LegacyTexturedRenderMode.LIGHTMAP_ONLY_GLINT_EQUAL_DEPTH) {
                 return RenderBackendFallbackReason.GPU_UNSUPPORTED_GLINT;
             }
             if (isDepthWriteTransparentMode(renderMode)) {
@@ -4499,6 +5553,7 @@ public final class LegacyWavefrontModel {
 
         private static boolean supportsSingleMeshUntexturedTransparent(LegacyTexturedRenderMode renderMode) {
             return renderMode == LegacyTexturedRenderMode.ADDITIVE_NO_DEPTH_WRITE
+                    || renderMode == LegacyTexturedRenderMode.LIGHTMAP_ONLY_ADDITIVE_NO_DEPTH_WRITE
                     || renderMode == LegacyTexturedRenderMode.ADDITIVE_CULL_NO_DEPTH_WRITE
                     || renderMode == LegacyTexturedRenderMode.ADDITIVE_DEPTH_WRITE
                     || renderMode == LegacyTexturedRenderMode.TRANSLUCENT
@@ -4513,12 +5568,11 @@ public final class LegacyWavefrontModel {
         private static boolean canUseIrisUntexturedSingleMeshPath(HbmRenderFrameFlags.Snapshot flags,
                 LegacyTexturedRenderMode renderMode, int alpha) {
             boolean safeSolidCompanion = !renderMode.translucent() && alpha == 255;
-            boolean transparentMainPassCompanion = supportsSingleMeshUntexturedTransparent(renderMode)
-                    && !flags.shaderShadowPass();
+            boolean transparentCompanion = supportsSingleMeshUntexturedTransparent(renderMode);
             return flags.experimentalGpuBackendEnabled()
                     && flags.irisExtendedShaderPathEnabled()
                     && flags.shaderPackDetected()
-                    && (safeSolidCompanion || transparentMainPassCompanion)
+                    && (safeSolidCompanion || transparentCompanion)
                     && RenderSystem.isOnRenderThread();
         }
 
@@ -4535,17 +5589,21 @@ public final class LegacyWavefrontModel {
         private static boolean canQueueIrisUntexturedCompanionPath(HbmRenderFrameFlags.Snapshot flags,
                 LegacyTexturedRenderMode renderMode, int alpha) {
             return canUseIrisUntexturedSingleMeshPath(flags, renderMode, alpha)
-                    && !renderMode.translucent()
-                    && alpha == 255
+                    && ((!renderMode.translucent() && alpha == 255)
+                            || supportsIrisCompanionNormalAlphaTail(renderMode))
                     && !HbmShaderCompatibilityDetector.isRenderingShadowPass();
         }
 
         private static boolean canUseIrisSingleMeshPath(HbmRenderFrameFlags.Snapshot flags,
                 LegacyTexturedRenderMode renderMode, int alpha, boolean legacyShadow, UvTransform uvTransform) {
             boolean safeOpaqueCompanion = !renderMode.translucent() && alpha == 255;
-            boolean depthWriteTransparentCompanion = isDepthWriteTransparentMode(renderMode)
-                    && !flags.shaderShadowPass();
-            return flags.experimentalGpuBackendEnabled()
+            boolean depthWriteTransparentCompanion = (isDepthWriteTransparentMode(renderMode)
+                    && !flags.shaderShadowPass()) || supportsIrisCompanionNormalAlphaTail(renderMode);
+            // Iris companion shaders do not carry our per-instance unlit flag.
+            // Use the shared lightmap-only RenderType fallback for these materials.
+            return renderMode != LegacyTexturedRenderMode.LIGHTMAP_ONLY_CUTOUT_NO_CULL
+                    && renderMode != LegacyTexturedRenderMode.LIGHTMAP_ONLY_ADDITIVE_NO_DEPTH_WRITE
+                    && flags.experimentalGpuBackendEnabled()
                     && flags.irisExtendedShaderPathEnabled()
                     && flags.shaderPackDetected()
                     && (safeOpaqueCompanion || depthWriteTransparentCompanion)
@@ -4561,7 +5619,11 @@ public final class LegacyWavefrontModel {
                     && (isDepthWriteTransparentMode(renderMode)
                     || supportsIrisCompanionAdditiveTail(renderMode)
                     || supportsIrisCompanionNormalAlphaTail(renderMode));
-            return flags.experimentalGpuBackendEnabled()
+            // Iris companion shaders do not carry our per-instance unlit flag.
+            // Use the shared lightmap-only RenderType fallback for these materials.
+            return renderMode != LegacyTexturedRenderMode.LIGHTMAP_ONLY_CUTOUT_NO_CULL
+                    && renderMode != LegacyTexturedRenderMode.LIGHTMAP_ONLY_ADDITIVE_NO_DEPTH_WRITE
+                    && flags.experimentalGpuBackendEnabled()
                     && flags.irisExtendedShaderPathEnabled()
                     && flags.shaderPackDetected()
                     && (safeOpaqueCompanion || transparentMainPassCompanion)
@@ -4572,11 +5634,15 @@ public final class LegacyWavefrontModel {
 
         private static boolean canUseIrisDynamicUvTransientCompanionPath(HbmRenderFrameFlags.Snapshot flags,
                 LegacyTexturedRenderMode renderMode, int alpha, boolean legacyShadow, UvTransform uvTransform) {
-            return canUseIrisTexturedTransientCompanionPath(flags, renderMode, alpha, legacyShadow,
-                    UvTransform.DEFAULT)
-                    && !flags.shaderShadowPass()
-                    && !uvTransform.gpuMeshCacheable()
-                    && !HbmShaderCompatibilityDetector.isRenderingShadowPass();
+            boolean shadowNormalAlpha = supportsIrisCompanionNormalAlphaTail(renderMode)
+                    && flags.experimentalGpuBackendEnabled()
+                    && flags.irisExtendedShaderPathEnabled()
+                    && flags.shaderPackDetected()
+                    && !legacyShadow
+                    && RenderSystem.isOnRenderThread();
+            return !uvTransform.gpuMeshCacheable()
+                    && (canUseIrisTexturedTransientCompanionPath(flags, renderMode, alpha, legacyShadow,
+                            UvTransform.DEFAULT) || shadowNormalAlpha);
         }
 
         private static boolean canQueueIrisCompanionPath(HbmRenderFrameFlags.Snapshot flags,
@@ -4584,7 +5650,11 @@ public final class LegacyWavefrontModel {
             boolean safeOpaqueCompanion = !renderMode.translucent() && alpha == 255;
             boolean safeAdditiveTail = supportsIrisCompanionAdditiveTail(renderMode);
             boolean safeNormalAlphaTail = supportsIrisCompanionNormalAlphaTail(renderMode);
-            return flags.experimentalGpuBackendEnabled()
+            // Iris companion shaders do not carry our per-instance unlit flag.
+            // Use the shared lightmap-only RenderType fallback for these materials.
+            return renderMode != LegacyTexturedRenderMode.LIGHTMAP_ONLY_CUTOUT_NO_CULL
+                    && renderMode != LegacyTexturedRenderMode.LIGHTMAP_ONLY_ADDITIVE_NO_DEPTH_WRITE
+                    && flags.experimentalGpuBackendEnabled()
                     && flags.irisExtendedShaderPathEnabled()
                     && flags.shaderPackDetected()
                     && (safeOpaqueCompanion || safeAdditiveTail || safeNormalAlphaTail)
@@ -4636,6 +5706,7 @@ public final class LegacyWavefrontModel {
 
         private static boolean supportsInstancedAdditiveTail(LegacyTexturedRenderMode renderMode) {
             return renderMode == LegacyTexturedRenderMode.ADDITIVE_NO_DEPTH_WRITE
+                    || renderMode == LegacyTexturedRenderMode.LIGHTMAP_ONLY_ADDITIVE_NO_DEPTH_WRITE
                     || renderMode == LegacyTexturedRenderMode.ADDITIVE_CULL_NO_DEPTH_WRITE;
         }
 
@@ -4645,7 +5716,8 @@ public final class LegacyWavefrontModel {
 
         private static boolean isGlintRenderMode(LegacyTexturedRenderMode renderMode) {
             return renderMode == LegacyTexturedRenderMode.GLINT_NO_DEPTH_WRITE
-                    || renderMode == LegacyTexturedRenderMode.GLINT_EQUAL_DEPTH;
+                    || renderMode == LegacyTexturedRenderMode.GLINT_EQUAL_DEPTH
+                    || renderMode == LegacyTexturedRenderMode.LIGHTMAP_ONLY_GLINT_EQUAL_DEPTH;
         }
 
         private static boolean supportsInstancedTail(LegacyTexturedRenderMode renderMode) {
@@ -5059,9 +6131,11 @@ public final class LegacyWavefrontModel {
             PoseStack.Pose pose = poseStack.last();
             Matrix4f modelView = pose.pose();
             boolean sampleSlicedLight = packedLight != LightTexture.FULL_BRIGHT && useSlicedLight;
-            batch.instances().add(InstancedInstance.from(pose, buffer, packedLight, packedOverlay,
+            batch.addInstance(instancedInstanceArena.add(pose, buffer, packedLight, packedOverlay,
                     red, green, blue, alpha, uvTransform, fadeAlpha,
-                    mesh.sampleInstanceLightProbe(modelView, packedLight, sampleSlicedLight)));
+                    mesh.sampleInstanceLightProbe(modelView, packedLight, sampleSlicedLight),
+                    renderMode == LegacyTexturedRenderMode.LIGHTMAP_ONLY_ADDITIVE_NO_DEPTH_WRITE
+                            || renderMode == LegacyTexturedRenderMode.LIGHTMAP_ONLY_CUTOUT_NO_CULL));
             instancedQueuedInstances++;
             currentFrameInstancedQueuedInstances++;
             if (isInstancedAdditiveMode(effectiveRenderMode)) {
@@ -5070,7 +6144,7 @@ public final class LegacyWavefrontModel {
             }
             if (HbmRenderFrameCulling.shouldRecordObjInstancedHotParts()) {
                 HbmRenderFrameCulling.recordObjInstancedQueue(
-                        instancedHotPartKey(mesh, textureLocation, effectiveRenderMode),
+                        batch.hotPartKey(),
                         mesh.vertexCount(), 1, newBatch, faded);
             } else {
                 HbmRenderFrameCulling.recordObjInstancedQueue(1, newBatch, faded);
@@ -5190,8 +6264,8 @@ public final class LegacyWavefrontModel {
                     vertices.size(), sourceMode, smoothing, uvTransform, textureLocation, effectiveRenderMode,
                     vertices);
             boolean newBatch = batch.instances().isEmpty();
-            batch.instances().add(IrisCompanionQueuedInstance.from(poseStack.last(), buffer, packedLight,
-                    packedOverlay, red, green, blue, alpha, fadeAlpha));
+            irisCompanionInstancePool.add(batch, poseStack.last(), buffer, packedLight,
+                    packedOverlay, red, green, blue, alpha, fadeAlpha);
             irisQueuedInstances++;
             currentFrameIrisQueuedInstances++;
             if (HbmRenderFrameCulling.shouldRecordObjInstancedHotParts()) {
@@ -5213,12 +6287,11 @@ public final class LegacyWavefrontModel {
             if (cached != null) {
                 return cached;
             }
-            InstancedMeshKey key = new InstancedMeshKey(kind, batch.stableKey(), batch.geometryKey(), sprite,
-                    vertices.size(), sourceMode, smoothing);
-            if (failedInstancedKeys.contains(key)) {
-                throw new IllegalStateException("Instanced mesh upload previously failed for " + key);
-            }
             synchronized (instancedMeshes) {
+                InstancedMeshKey key = instancedMeshKeys.keyFor(batch, sourceMode, smoothing, kind, sprite, vertices);
+                if (failedInstancedKeys.contains(key)) {
+                    throw new IllegalStateException("Instanced mesh upload previously failed for " + key);
+                }
                 InstancedMesh existing = instancedMeshes.get(key);
                 if (existing != null) {
                     rememberLastInstancedMesh(batch, sourceMode, smoothing, kind, sprite, vertices, existing);
@@ -5287,11 +6360,29 @@ public final class LegacyWavefrontModel {
                     && sameNullable(lastPendingInstancedTexture, textureLocation)) {
                 return cached;
             }
-            InstancedBatchKey key = new InstancedBatchKey(mesh.key(), textureLocation, renderMode);
-            InstancedBatch batch = pendingInstancedBatches.get(key);
-            if (batch == null) {
-                batch = new InstancedBatch(key, mesh, textureLocation, renderMode);
-                pendingInstancedBatches.put(key, batch);
+            boolean stableIdentity = mesh != null && mesh.key() != null
+                    && (mesh.key().sprite() == null || mesh.key().sprite().getClass() == TextureAtlasSprite.class)
+                    && (textureLocation == null || textureLocation.getClass() == ResourceLocation.class);
+            InstancedBatch batch = stableIdentity ? pendingInstancedIdentityBatches.get(mesh) : null;
+            boolean knownMesh = batch != null;
+            if (batch == null || batch.renderMode() != renderMode
+                    || !sameNullable(batch.textureLocation(), textureLocation)) {
+                instancedBatchLookup.prepare(mesh, textureLocation, renderMode);
+                try {
+                    batch = pendingInstancedBatches.get(instancedBatchLookup);
+                } finally {
+                    instancedBatchLookup.reset();
+                }
+                if (batch == null) {
+                    batch = instancedBatchArena.add(mesh, textureLocation, renderMode);
+                    pendingInstancedBatches.put(batch, batch);
+                }
+                if (stableIdentity && batch.mesh().key() == mesh.key()
+                        && (batch.textureLocation() == null
+                                || batch.textureLocation().getClass() == ResourceLocation.class)
+                        && (knownMesh || pendingInstancedIdentityBatches.size() < InstancedBatchArena.MAX_RETAINED_BATCHES)) {
+                    pendingInstancedIdentityBatches.put(mesh, batch);
+                }
             }
             lastPendingInstancedBatch = batch;
             lastPendingInstancedMesh = mesh;
@@ -5301,7 +6392,12 @@ public final class LegacyWavefrontModel {
         }
 
         private void clearPendingInstancedBatches() {
+            pendingInstancedIdentityBatches.clear();
+            boolean trimOversized = pendingInstancedBatches.size() > InstancedBatchArena.MAX_RETAINED_BATCHES;
             pendingInstancedBatches.clear();
+            if (trimOversized) {
+                pendingInstancedBatches.trim(InstancedBatchArena.MAX_RETAINED_BATCHES);
+            }
             lastPendingInstancedBatch = null;
             lastPendingInstancedMesh = null;
             lastPendingInstancedTexture = null;
@@ -5327,7 +6423,7 @@ public final class LegacyWavefrontModel {
                     && lastPendingIrisCompanionRenderMode == renderMode) {
                 return cached;
             }
-            IrisCompanionQueueKey key = new IrisCompanionQueueKey(kind, stablePartKey, geometryKey, sprite,
+            IrisCompanionQueueKey key = irisCompanionQueueKeys.keyFor(kind, stablePartKey, geometryKey, sprite,
                     sourceVertices, sourceMode, smoothing, uvTransform, textureLocation, renderMode);
             IrisCompanionQueuedBatch batch = pendingIrisCompanionBatches.get(key);
             if (batch == null) {
@@ -5365,6 +6461,13 @@ public final class LegacyWavefrontModel {
             lastPendingIrisCompanionUvTransform = null;
             lastPendingIrisCompanionTexture = null;
             lastPendingIrisCompanionRenderMode = null;
+        }
+
+        private void discardPendingIrisCompanionBatches() {
+            for (IrisCompanionQueuedBatch batch : pendingIrisCompanionBatches.values()) {
+                irisCompanionInstancePool.release(batch);
+            }
+            clearPendingIrisCompanionBatches();
         }
 
         private boolean canAttemptGpuMeshUpload() {
@@ -5451,24 +6554,32 @@ public final class LegacyWavefrontModel {
         private InstancedMesh uploadInstancedMesh(InstancedMeshKey key, VertexFormat.Mode sourceMode,
                 boolean smoothing, List<PreparedVertex> vertices) {
             InstancedMeshBounds bounds = InstancedMeshBounds.of(vertices);
-            ByteBuffer vertexBytes = buildInstancedVertexBytes(key.kind(), sourceMode, vertices, smoothing,
-                    key.sprite(), bounds);
+
             int vao = 0;
             int vbo = 0;
             int instanceVbo = 0;
+            int indexVbo = 0;
+            boolean geometryTransferred = false;
             int previousVao = GL11.glGetInteger(GL30.GL_VERTEX_ARRAY_BINDING);
             int previousArrayBuffer = GL11.glGetInteger(GL15.GL_ARRAY_BUFFER_BINDING);
+            IndexedInstancedGeometry geometry = buildInstancedGeometry(key.kind(), sourceMode, vertices,
+                    smoothing, key.sprite(), bounds);
             try {
+                ByteBuffer vertexBytes = geometry.vertexBytes();
+                ByteBuffer indexBytes = geometry.indexBytes();
                 vao = GL30.glGenVertexArrays();
                 vbo = GL15.glGenBuffers();
                 instanceVbo = GL15.glGenBuffers();
-                if (vao == 0 || vbo == 0 || instanceVbo == 0) {
+                indexVbo = GL15.glGenBuffers();
+                if (vao == 0 || vbo == 0 || instanceVbo == 0 || indexVbo == 0) {
                     throw new IllegalStateException("Failed to allocate instanced OBJ GL buffers");
                 }
                 HbmGlVaoSafety.bindVertexArray(vao);
                 GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, vbo);
                 GL15.glBufferData(GL15.GL_ARRAY_BUFFER, vertexBytes, GL15.GL_STATIC_DRAW);
                 int vertexStride = INSTANCED_VERTEX_STRIDE_BYTES;
+                GL15.glBindBuffer(GL15.GL_ELEMENT_ARRAY_BUFFER, indexVbo);
+                GL15.glBufferData(GL15.GL_ELEMENT_ARRAY_BUFFER, indexBytes, GL15.GL_STATIC_DRAW);
                 GL20.glEnableVertexAttribArray(0);
                 GL20.glVertexAttribPointer(0, 3, GL11.GL_FLOAT, false, vertexStride, 0L);
                 GL20.glEnableVertexAttribArray(1);
@@ -5486,11 +6597,15 @@ public final class LegacyWavefrontModel {
                             (long) (attribute - 3) * 16L);
                     HbmInstancedGlCompat.vertexAttribDivisor(attribute, 1);
                 }
-                return new InstancedMesh(key, sourceMode, List.copyOf(vertices), bounds, lightSampleKey(key),
-                        vao, vbo, instanceVbo,
-                        vertexBytes.limit() / vertexStride, vertexBytes.limit(), new AtomicInteger(),
+                InstancedMesh mesh = new InstancedMesh(key, sourceMode, List.copyOf(vertices), bounds, geometry,
+                        lightSampleKey(key),
+                        vao, vbo, indexVbo, instanceVbo,
+                        vertexBytes.limit() / vertexStride, indexBytes.limit() / Integer.BYTES,
+                        (long) vertexBytes.limit() + indexBytes.limit(), new AtomicInteger(),
                         new AtomicBoolean());
-            } catch (RuntimeException exception) {
+                geometryTransferred = true;
+                return mesh;
+            } catch (RuntimeException | Error exception) {
                 Throwable cleanupFailure = null;
                 if (vao != 0) {
                     int targetVao = vao;
@@ -5501,6 +6616,11 @@ public final class LegacyWavefrontModel {
                     int targetVbo = vbo;
                     cleanupFailure = GlObjectDeleteGuard.restoreStep(cleanupFailure,
                             () -> GL15.glDeleteBuffers(targetVbo));
+                }
+                if (indexVbo != 0) {
+                    int targetIndexVbo = indexVbo;
+                    cleanupFailure = GlObjectDeleteGuard.restoreStep(cleanupFailure,
+                            () -> GL15.glDeleteBuffers(targetIndexVbo));
                 }
                 if (instanceVbo != 0) {
                     int targetInstanceVbo = instanceVbo;
@@ -5513,33 +6633,29 @@ public final class LegacyWavefrontModel {
                 }
                 throw exception;
             } finally {
+                if (!geometryTransferred) {
+                    geometry.close();
+                }
                 GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, previousArrayBuffer);
                 HbmGlVaoSafety.bindVertexArray(previousVao);
             }
         }
 
-        private ByteBuffer buildInstancedVertexBytes(GpuMeshKind kind, VertexFormat.Mode sourceMode,
+        private IndexedInstancedGeometry buildInstancedGeometry(GpuMeshKind kind, VertexFormat.Mode sourceMode,
                 List<PreparedVertex> vertices, boolean smoothing, TextureAtlasSprite sprite,
                 InstancedMeshBounds bounds) {
-            int outputVertices = sourceMode == VertexFormat.Mode.QUADS ? vertices.size() / 4 * 6 : vertices.size();
-            ByteBuffer bytes = ByteBuffer.allocateDirect(Math.max(1, outputVertices) * INSTANCED_VERTEX_STRIDE_BYTES)
-                    .order(ByteOrder.nativeOrder());
-            if (sourceMode == VertexFormat.Mode.QUADS) {
-                for (int i = 0; i + 3 < vertices.size(); i += 4) {
-                    putInstancedVertex(bytes, vertices.get(i), smoothing, kind, sprite, bounds);
-                    putInstancedVertex(bytes, vertices.get(i + 1), smoothing, kind, sprite, bounds);
-                    putInstancedVertex(bytes, vertices.get(i + 2), smoothing, kind, sprite, bounds);
-                    putInstancedVertex(bytes, vertices.get(i + 2), smoothing, kind, sprite, bounds);
-                    putInstancedVertex(bytes, vertices.get(i + 3), smoothing, kind, sprite, bounds);
-                    putInstancedVertex(bytes, vertices.get(i), smoothing, kind, sprite, bounds);
+            int vertexCount = sourceMode == VertexFormat.Mode.QUADS ? vertices.size() / 4 * 4 : vertices.size();
+            ByteBuffer corners = MemoryUtil.memAlloc(Math.multiplyExact(Math.max(1, vertexCount),
+                    INSTANCED_VERTEX_STRIDE_BYTES)).order(ByteOrder.nativeOrder());
+            try {
+                for (int i = 0; i < vertexCount; i++) {
+                    putInstancedVertex(corners, vertices.get(i), smoothing, kind, sprite, bounds);
                 }
-            } else {
-                for (PreparedVertex vertex : vertices) {
-                    putInstancedVertex(bytes, vertex, smoothing, kind, sprite, bounds);
-                }
+                corners.flip();
+                return IndexedInstancedGeometry.compact(corners, sourceMode == VertexFormat.Mode.QUADS);
+            } finally {
+                MemoryUtil.memFree((Buffer) corners);
             }
-            bytes.flip();
-            return bytes;
         }
 
         private void putInstancedVertex(ByteBuffer bytes, PreparedVertex vertex, boolean smoothing,
@@ -5835,21 +6951,28 @@ public final class LegacyWavefrontModel {
                     "cached untextured mesh");
         }
 
-        private GpuMesh uploadVertexBuffer(BufferBuilder.RenderedBuffer renderedBuffer, long byteSize, String context) {
+        private static GpuMesh uploadVertexBuffer(BufferBuilder.RenderedBuffer renderedBuffer, long byteSize, String context) {
+            return uploadVertexBuffer(renderedBuffer, byteSize, context, false);
+        }
+
+        private static GpuMesh uploadVertexBuffer(BufferBuilder.RenderedBuffer renderedBuffer, long byteSize,
+                String context, boolean indexGuiCorners) {
             GlObjectDeleteGuard guard = GlObjectDeleteGuard.snapshot();
             VertexBuffer vertexBuffer = null;
             boolean renderedBufferHandedOff = false;
             boolean meshCreated = false;
             Throwable uploadFailure = null;
             try {
-                vertexBuffer = new VertexBuffer(VertexBuffer.Usage.STATIC);
+                vertexBuffer = indexGuiCorners ? new GuiIndexedVertexBuffer() : new VertexBuffer(VertexBuffer.Usage.STATIC);
                 vertexBuffer.bind();
                 // VertexBuffer.upload releases RenderedBuffer in its own finally block on 1.20.1.
                 renderedBufferHandedOff = true;
                 vertexBuffer.upload(renderedBuffer);
                 int arrayObjectId = GL11.glGetInteger(GL30.GL_VERTEX_ARRAY_BINDING);
                 int vertexBufferId = GL11.glGetInteger(GL15.GL_ARRAY_BUFFER_BINDING);
-                GpuMesh mesh = new GpuMesh(vertexBuffer, byteSize, arrayObjectId, vertexBufferId,
+                int indexBufferId = vertexBuffer instanceof GuiIndexedVertexBuffer gui ? gui.guiIndexBufferId : 0;
+                long uploadedBytes = vertexBuffer instanceof GuiIndexedVertexBuffer gui ? gui.uploadedByteSize : byteSize;
+                GpuMesh mesh = new GpuMesh(vertexBuffer, uploadedBytes, arrayObjectId, vertexBufferId, indexBufferId,
                         new AtomicBoolean());
                 meshCreated = true;
                 return mesh;
@@ -5931,7 +7054,11 @@ public final class LegacyWavefrontModel {
                 return true;
             }
             LegacyTexturedRenderMode effectiveRenderMode = fadeRenderMode(renderMode, fadeAlpha < 0.999F);
-            ShaderInstance shader = HbmIrisExtendedShaderAccess.getBlockEntityShader(shadowPass);
+            ShaderInstance shader = kind == GpuMeshKind.UNTEXTURED
+                    ? (shadowPass ? HbmIrisExtendedShaderAccess.getUntexturedShadowShader(false)
+                            : HbmIrisExtendedShaderAccess.getUntexturedMainShader(false))
+                    : HbmIrisExtendedShaderAccess.getBlockEntityShader(shadowPass,
+                            effectiveRenderMode.translucent());
             if (shader == null) {
                 recordIrisCompanionFallback(RenderBackendFallbackReason.IRIS_SHADER_UNAVAILABLE, batch.vertexCount(),
                         fallbackDetail("iris-single-shader", RenderBackendFallbackReason.IRIS_SHADER_UNAVAILABLE,
@@ -5974,7 +7101,11 @@ public final class LegacyWavefrontModel {
             }
             LegacyTexturedRenderMode effectiveRenderMode = fadeRenderMode(renderMode, fadeAlpha < 0.999F);
             boolean shadowPass = HbmShaderCompatibilityDetector.isRenderingShadowPass();
-            ShaderInstance shader = HbmIrisExtendedShaderAccess.getBlockEntityShader(shadowPass);
+            ShaderInstance shader = kind == GpuMeshKind.UNTEXTURED
+                    ? (shadowPass ? HbmIrisExtendedShaderAccess.getUntexturedShadowShader(false)
+                            : HbmIrisExtendedShaderAccess.getUntexturedMainShader(false))
+                    : HbmIrisExtendedShaderAccess.getBlockEntityShader(shadowPass,
+                            effectiveRenderMode.translucent());
             if (shader == null) {
                 recordIrisCompanionFallback(RenderBackendFallbackReason.IRIS_SHADER_UNAVAILABLE, batch.vertexCount(),
                         fallbackDetail("iris-transient-shader", RenderBackendFallbackReason.IRIS_SHADER_UNAVAILABLE,
@@ -6006,7 +7137,9 @@ public final class LegacyWavefrontModel {
                 PoseStack poseStack, LegacyTexturedRenderMode renderMode, float lineWidth) {
             clearIrisCompanionFallback();
             boolean shadowPass = HbmShaderCompatibilityDetector.isRenderingShadowPass();
-            ShaderInstance shader = HbmIrisExtendedShaderAccess.getBlockEntityShader(shadowPass);
+            ShaderInstance shader = shadowPass
+                    ? HbmIrisExtendedShaderAccess.getUntexturedShadowShader(true)
+                    : HbmIrisExtendedShaderAccess.getUntexturedMainShader(true);
             if (shader == null) {
                 recordIrisCompanionFallback(RenderBackendFallbackReason.IRIS_SHADER_UNAVAILABLE, lines.size() * 2,
                         "iris-transient-lines: shader unavailable");
@@ -6060,7 +7193,9 @@ public final class LegacyWavefrontModel {
                 PoseStack poseStack, LegacyTexturedRenderMode renderMode, String detail) {
             clearIrisCompanionFallback();
             boolean shadowPass = HbmShaderCompatibilityDetector.isRenderingShadowPass();
-            ShaderInstance shader = HbmIrisExtendedShaderAccess.getBlockEntityShader(shadowPass);
+            ShaderInstance shader = shadowPass
+                    ? HbmIrisExtendedShaderAccess.getUntexturedShadowShader(false)
+                    : HbmIrisExtendedShaderAccess.getUntexturedMainShader(false);
             if (shader == null) {
                 recordIrisCompanionFallback(RenderBackendFallbackReason.IRIS_SHADER_UNAVAILABLE, vertices.size(),
                         "iris-transient-vertex-color-" + detail + ": shader unavailable");
@@ -6110,7 +7245,7 @@ public final class LegacyWavefrontModel {
                 drawIrisCompanionMesh(mesh, textureLocation, effectiveRenderMode, poseStack, packedLight,
                         packedOverlay, red, green, blue, alpha, shader, shadowPass, fadeAlpha);
             } finally {
-                safeClose(mesh, "transient Iris companion mesh");
+                releaseIrisDynamicMesh(mesh);
             }
         }
 
@@ -6128,6 +7263,23 @@ public final class LegacyWavefrontModel {
             IrisCompanionMeshKey key = new IrisCompanionMeshKey(queueKey.kind(), queueKey.stablePartKey(),
                     queueKey.geometryKey(), queueKey.sprite(), queueKey.sourceVertices(), queueKey.sourceMode(),
                     queueKey.smoothing(), queueKey.uvTransform());
+            if (!queueKey.uvTransform().gpuMeshCacheable()) {
+                irisUploadAttempts.incrementAndGet();
+                try {
+                    if (!canAttemptIrisCompanionUpload()) {
+                        throw new IrisCompanionTemporarilyUnavailableException(
+                                "Iris companion upload unavailable in the current render context");
+                    }
+                    IrisCompanionMesh created = uploadIrisCompanionMesh(key, queueKey.sourceMode(),
+                            instance.packedLight(), instance.packedOverlay(), instance.red(), instance.green(),
+                            instance.blue(), instance.alpha(), queueKey.smoothing(), vertices);
+                    irisTransientFlushMeshes.add(created);
+                    return created;
+                } catch (RuntimeException exception) {
+                    irisUploadFailures.incrementAndGet();
+                    throw exception;
+                }
+            }
             return irisCompanionMeshFor(key, queueKey.sourceMode(), instance.packedLight(), instance.packedOverlay(),
                     instance.red(), instance.green(), instance.blue(), instance.alpha(), queueKey.smoothing(),
                     vertices);
@@ -6275,15 +7427,16 @@ public final class LegacyWavefrontModel {
                 throw new IllegalStateException("No vertices for Iris companion mesh");
             }
             BufferBuilder builder = irisUploadBuilderFor(Math.max(256, triangleVertices.size() * 56));
-            builder.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.NEW_ENTITY);
+            // Iris derives quad normals, mid-UV and tangents before we expand the draw geometry.
+            builder.begin(sourceMode, DefaultVertexFormat.NEW_ENTITY);
             if (key.kind() == GpuMeshKind.UNTEXTURED) {
-                emitPreparedVertices(triangleVertices, builder, IDENTITY_POSITION, IDENTITY_NORMAL,
+                emitPreparedVertices(vertices, builder, IDENTITY_POSITION, IDENTITY_NORMAL,
                         LightTexture.FULL_BRIGHT, 0, 255, 255, 255, 255, false, false, UvTransform.DEFAULT);
             } else if (key.sprite() == null) {
-                emitPreparedVertices(triangleVertices, builder, IDENTITY_POSITION, IDENTITY_NORMAL, packedLight,
+                emitPreparedVertices(vertices, builder, IDENTITY_POSITION, IDENTITY_NORMAL, packedLight,
                         packedOverlay, red, green, blue, alpha, false, smoothing, key.uvTransform());
             } else {
-                emitPreparedVerticesWithSprite(triangleVertices, key.sprite(), builder, IDENTITY_POSITION,
+                emitPreparedVerticesWithSprite(vertices, key.sprite(), builder, IDENTITY_POSITION,
                         IDENTITY_NORMAL, packedLight, packedOverlay, red, green, blue, alpha, false, false,
                         key.uvTransform());
             }
@@ -6300,11 +7453,33 @@ public final class LegacyWavefrontModel {
             BufferBuilder.DrawState drawState = renderedBuffer.drawState();
             VertexFormat actualFormat = drawState.format();
             ByteBuffer vertexBytes = renderedBuffer.vertexBuffer();
+            ByteBuffer expandedVertexBytes = null;
+            int vertexCount = drawState.vertexCount();
             int vao = 0;
             int vbo = 0;
+            int quadIndexVbo = 0;
             int previousVao = GL11.glGetInteger(GL30.GL_VERTEX_ARRAY_BINDING);
             int previousArrayBuffer = GL11.glGetInteger(GL15.GL_ARRAY_BUFFER_BINDING);
+            IrisCompanionMesh reused = null;
+            int failedReusedVao = 0;
+            int failedReusedVbo = 0;
             try {
+                if (drawState.mode() == VertexFormat.Mode.QUADS) {
+                    expandedVertexBytes = expandIrisQuadVertexBytes(vertexBytes, vertexCount,
+                            actualFormat.getVertexSize());
+                    vertexBytes = expandedVertexBytes;
+                    vertexCount = Math.multiplyExact(vertexCount / 4, 6);
+                }
+                reused = takeIrisDynamicMesh(key, actualFormat, vertexCount, vertexBytes.remaining(),
+                        glDrawMode, preserveVertexColors);
+                if (reused != null) {
+                    GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, reused.vboId);
+                    // Replace the store so earlier GPU draws keep their original vertex bytes.
+                    GL15.glBufferData(GL15.GL_ARRAY_BUFFER, vertexBytes, GL15.GL_STREAM_DRAW);
+                    reused.key = key;
+                    reused.lightSampleKey = lightSampleKey(key);
+                    return reused;
+                }
                 vao = GL30.glGenVertexArrays();
                 vbo = GL15.glGenBuffers();
                 if (vao == 0 || vbo == 0) {
@@ -6313,7 +7488,11 @@ public final class LegacyWavefrontModel {
                 HbmGlVaoSafety.bindVertexArray(vao);
                 GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, vbo);
                 GL15.glBufferData(GL15.GL_ARRAY_BUFFER, vertexBytes, GL15.GL_STATIC_DRAW);
-                IrisCompanionMesh mesh = new IrisCompanionMesh(key, vao, vbo, drawState.vertexCount(),
+                if (drawState.mode() == VertexFormat.Mode.QUADS && key.sourceMode() == VertexFormat.Mode.QUADS
+                        && glDrawMode == GL11.GL_TRIANGLES && key.sourceVertices() == drawState.vertexCount()) {
+                    quadIndexVbo = uploadIrisQuadReuseIndices(vertexCount);
+                }
+                IrisCompanionMesh mesh = new IrisCompanionMesh(key, vao, vbo, quadIndexVbo, vertexCount,
                         Math.max(0L, vertexBytes.limit()), actualFormat, lightWeights, bounds, lightSampleKey(key),
                         glDrawMode, preserveVertexColors,
                         this::recordIrisLightmapSlotReuse, this::recordIrisLightmapSlotUpload,
@@ -6322,10 +7501,21 @@ public final class LegacyWavefrontModel {
                         this::recordIrisShaderAttributeGenerationInvalidation,
                         this::recordIrisShaderAttributePrimedSkip,
                         this::recordIrisShaderAttributeVaoBindFailure);
+                mesh.dynamicStorageGeneration = irisDynamicMeshPoolGeneration;
                 mesh.bindStandardAttributes();
                 return mesh;
             } catch (RuntimeException exception) {
+                if (reused != null) {
+                    failedReusedVao = reused.vaoId;
+                    failedReusedVbo = reused.vboId;
+                    safeClose(reused, "failed dynamic Iris mesh refresh");
+                }
                 Throwable cleanupFailure = null;
+                if (quadIndexVbo != 0) {
+                    int targetQuadIndexVbo = quadIndexVbo;
+                    cleanupFailure = GlObjectDeleteGuard.restoreStep(cleanupFailure,
+                            () -> GL15.glDeleteBuffers(targetQuadIndexVbo));
+                }
                 if (vbo != 0) {
                     int targetVbo = vbo;
                     cleanupFailure = GlObjectDeleteGuard.restoreStep(cleanupFailure,
@@ -6343,18 +7533,118 @@ public final class LegacyWavefrontModel {
                 throw exception;
             } finally {
                 Throwable cleanupFailure = null;
+                if (expandedVertexBytes != null) {
+                    ByteBuffer expanded = expandedVertexBytes;
+                    cleanupFailure = GlObjectDeleteGuard.restoreStep(cleanupFailure,
+                            () -> MemoryUtil.memFree((Buffer) expanded));
+                }
                 // This path reads RenderedBuffer directly instead of calling VertexBuffer.upload,
                 // so it must release the reusable builder batch itself after glBufferData copied it.
                 cleanupFailure = GlObjectDeleteGuard.restoreStep(cleanupFailure, renderedBuffer::release);
+                int restoreArrayBuffer = previousArrayBuffer == failedReusedVbo ? 0 : previousArrayBuffer;
+                int restoreVao = previousVao == failedReusedVao ? 0 : previousVao;
                 cleanupFailure = GlObjectDeleteGuard.restoreStep(cleanupFailure,
-                        () -> GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, previousArrayBuffer));
+                        () -> GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, restoreArrayBuffer));
                 cleanupFailure = GlObjectDeleteGuard.restoreStep(cleanupFailure,
-                        () -> HbmGlVaoSafety.bindVertexArray(previousVao));
+                        () -> HbmGlVaoSafety.bindVertexArray(restoreVao));
                 if (cleanupFailure != null) {
                     HbmNtm.LOGGER.error("Legacy OBJ Iris companion rendered buffer/state cleanup failed",
                             cleanupFailure);
                 }
             }
+        }
+
+        private IrisCompanionMesh takeIrisDynamicMesh(IrisCompanionMeshKey key, VertexFormat format,
+                int vertexCount, long byteSize, int glDrawMode, boolean preserveVertexColors) {
+            if (key.uvTransform().gpuMeshCacheable() || preserveVertexColors) {
+                return null;
+            }
+            synchronized (irisMeshes) {
+                for (int i = irisDynamicMeshPool.size() - 1; i >= 0; i--) {
+                    IrisCompanionMesh mesh = irisDynamicMeshPool.get(i);
+                    if (mesh.matchesDynamicStorage(key, format, vertexCount, byteSize, glDrawMode)) {
+                        irisDynamicMeshPool.remove(i);
+                        irisDynamicMeshPoolBytes -= mesh.retainedStorageBytes();
+                        irisDynamicMeshPoolReuses++;
+                        return mesh;
+                    }
+                }
+            }
+            return null;
+        }
+
+        private void releaseIrisDynamicMesh(IrisCompanionMesh mesh) {
+            if (mesh == null) {
+                return;
+            }
+            long bytes = mesh.retainedStorageBytes();
+            synchronized (irisMeshes) {
+                if (!mesh.closed && !mesh.key.uvTransform().gpuMeshCacheable() && !mesh.preserveVertexColors
+                        && mesh.dynamicStorageGeneration == irisDynamicMeshPoolGeneration
+                        && irisDynamicMeshPool.size() < MAX_RETAINED_IRIS_DYNAMIC_MESHES
+                        && bytes <= MAX_RETAINED_IRIS_DYNAMIC_BYTES - irisDynamicMeshPoolBytes) {
+                    irisDynamicMeshPool.add(mesh);
+                    irisDynamicMeshPoolBytes += bytes;
+                    irisDynamicMeshPoolRetains++;
+                    return;
+                }
+            }
+            safeClose(mesh, "unretained dynamic Iris companion mesh");
+        }
+
+        private static int uploadIrisQuadReuseIndices(int vertexCount) {
+            ByteBuffer indices = null;
+            int buffer = 0;
+            boolean uploaded = false;
+            try {
+                indices = IndexedInstancedGeometry.expandedQuadReuseIndices(vertexCount);
+                buffer = GL15.glGenBuffers();
+                if (buffer == 0) {
+                    return 0;
+                }
+                GL15.glBindBuffer(GL15.GL_ELEMENT_ARRAY_BUFFER, buffer);
+                GL15.glBufferData(GL15.GL_ELEMENT_ARRAY_BUFFER, indices, GL15.GL_STATIC_DRAW);
+                if (GL15.glGetBufferParameteri(GL15.GL_ELEMENT_ARRAY_BUFFER, GL15.GL_BUFFER_SIZE)
+                        != indices.remaining()) {
+                    return 0;
+                }
+                uploaded = true;
+                return buffer;
+            } catch (RuntimeException | OutOfMemoryError unavailable) {
+                // Optional vertex reuse must not force an otherwise valid mesh off its GPU path.
+                HbmNtm.LOGGER.debug("Iris quad index allocation unavailable; retaining GPU arrays: {}",
+                        unavailable.toString());
+                return 0;
+            } finally {
+                if (!uploaded && buffer != 0) {
+                    GL15.glBindBuffer(GL15.GL_ELEMENT_ARRAY_BUFFER, 0);
+                    GL15.glDeleteBuffers(buffer);
+                }
+                if (indices != null) {
+                    MemoryUtil.memFree((Buffer) indices);
+                }
+            }
+        }
+
+        private static ByteBuffer expandIrisQuadVertexBytes(ByteBuffer source, int vertexCount, int stride) {
+            if (vertexCount < 0 || vertexCount % 4 != 0 || stride <= 0
+                    || source.remaining() != Math.multiplyExact(vertexCount, stride)) {
+                throw new IllegalArgumentException("Invalid Iris quad vertex layout");
+            }
+            int expandedBytes = Math.multiplyExact(Math.multiplyExact(vertexCount / 4, 6), stride);
+            ByteBuffer expanded = MemoryUtil.memAlloc(expandedBytes);
+            long input = MemoryUtil.memAddress(source);
+            long output = MemoryUtil.memAddress(expanded);
+            for (int first = 0; first < vertexCount; first += 4) {
+                long quad = input + (long) first * stride;
+                MemoryUtil.memCopy(quad, output, (long) stride * 3);
+                output += (long) stride * 3;
+                MemoryUtil.memCopy(quad + (long) stride * 2, output, (long) stride * 2);
+                output += (long) stride * 2;
+                MemoryUtil.memCopy(quad, output, stride);
+                output += stride;
+            }
+            return expanded;
         }
 
         private static float[] buildIrisCompanionLightWeights(List<PreparedVertex> vertices,
@@ -6444,7 +7734,7 @@ public final class LegacyWavefrontModel {
                     : renderMode.renderType(textureLocation, VertexFormat.Mode.TRIANGLES);
             int previousVao = HbmGlVaoSafety.currentBinding();
             int previousArrayBuffer = GL11.glGetInteger(GL15.GL_ARRAY_BUFFER_BINDING);
-            IrisRenderBatchKey batchKey = new IrisRenderBatchKey(textureLocation, renderMode, shadowPass,
+            IrisRenderBatchKey batchKey = irisRenderBatchKey(textureLocation, renderMode, shadowPass,
                     mesh.linePrimitive());
             boolean success = false;
             try {
@@ -6461,7 +7751,7 @@ public final class LegacyWavefrontModel {
                 mesh.bind();
                 mesh.prepareForShader(shader);
                 int lightmapSlot = preparedLightmapSlot;
-                if (!shadowPass && lightmapSlot < 0 && requiresPerVertexLightmap(packedLight)) {
+                if (!shadowPass && lightmapSlot == -1 && requiresPerVertexLightmap(packedLight)) {
                     lightmapSlot = mesh.preparePerVertexLightmapSlot(modelView, packedLight,
                             HbmRenderFrameFlags.current().useSlicedLight());
                     if (mesh.consumeLightmapStorageFailureFlag()) {
@@ -6479,7 +7769,14 @@ public final class LegacyWavefrontModel {
                 setIrisCompanionFadeAlpha(shader, fadeAlpha);
                 HbmIrisRenderBatch.uploadDrawMatrices(modelView);
                 mesh.bindVaoIfNeeded();
-                GL11.glDrawArrays(mesh.glDrawMode(), 0, mesh.vertexCount());
+                // The source material owns blending, including when an unlit Iris program defaults to additive.
+                renderMode.applyBlendStateAfterShader();
+                if (mesh.quadIndexVboId != 0
+                        && HbmIrisExtendedShaderAccess.supportsIndexedQuadVertexReuse(shader)) {
+                    GL11.glDrawElements(mesh.glDrawMode(), mesh.vertexCount(), GL11.GL_UNSIGNED_INT, 0L);
+                } else {
+                    GL11.glDrawArrays(mesh.glDrawMode(), 0, mesh.vertexCount());
+                }
                 HbmIrisRenderBatch.recordDraw(shadowPass);
                 irisDrawCalls++;
                 currentFrameIrisDrawCalls++;
@@ -6544,7 +7841,21 @@ public final class LegacyWavefrontModel {
                 }
             } finally {
                 batches.clear();
+                // Both arenas cover entries removed by duplicate coalescing or successful MDI draws.
+                instancedBatchArena.release();
+                instancedInstanceArena.release();
             }
+        }
+
+        private IrisRenderBatchKey irisRenderBatchKey(ResourceLocation textureLocation,
+                LegacyTexturedRenderMode renderMode, boolean shadowPass, boolean linePrimitive) {
+            IrisRenderBatchKey key = lastIrisRenderBatchKey;
+            if (key == null || key.renderMode() != renderMode || key.shadowPass() != shadowPass
+                    || key.linePrimitive() != linePrimitive || !sameNullable(key.textureLocation(), textureLocation)) {
+                key = new IrisRenderBatchKey(textureLocation, renderMode, shadowPass, linePrimitive);
+                lastIrisRenderBatchKey = key;
+            }
+            return key;
         }
 
         private void flushIrisCompanionBatches(Matrix4f projectionMatrix) {
@@ -6560,17 +7871,23 @@ public final class LegacyWavefrontModel {
                 irisQueuedFlushes++;
                 currentFrameIrisQueuedFlushes++;
                 boolean shadowPass = HbmShaderCompatibilityDetector.isRenderingShadowPass();
-                ShaderInstance shader = HbmIrisExtendedShaderAccess.getBlockEntityShader(shadowPass);
-                if (shader == null) {
-                    drawIrisQueuedCpuFallbacks(batches, RenderBackendFallbackReason.IRIS_SHADER_UNAVAILABLE);
-                    return;
-                }
                 List<IrisCompanionQueuedDraw> normalAlphaDraws = null;
+                ShaderInstance normalAlphaShader = null;
                 for (IrisCompanionQueuedBatch batch : batches) {
                     if (batch.instances().isEmpty()) {
                         continue;
                     }
+                    ShaderInstance shader = batch.key().kind() == GpuMeshKind.UNTEXTURED
+                            ? (shadowPass ? HbmIrisExtendedShaderAccess.getUntexturedShadowShader(false)
+                                    : HbmIrisExtendedShaderAccess.getUntexturedMainShader(false))
+                            : HbmIrisExtendedShaderAccess.getBlockEntityShader(shadowPass,
+                                    batch.key().renderMode().translucent());
+                    if (shader == null) {
+                        drawIrisQueuedCpuFallback(batch, RenderBackendFallbackReason.IRIS_SHADER_UNAVAILABLE);
+                        continue;
+                    }
                     if (isIrisCompanionNormalAlphaMode(batch.key().renderMode())) {
+                        normalAlphaShader = shader;
                         recordIrisEligibleBatch();
                         try {
                             if (normalAlphaDraws == null) {
@@ -6605,10 +7922,18 @@ public final class LegacyWavefrontModel {
                                 batch.key(), exception);
                     }
                 }
-                drawIrisNormalAlphaQueuedDraws(normalAlphaDraws, shader, projectionMatrix, shadowPass);
+                drawIrisNormalAlphaQueuedDraws(normalAlphaDraws, normalAlphaShader, projectionMatrix, shadowPass);
             } finally {
                 irisNormalAlphaDrawScratch.clear();
+                // All sorted draws and duplicate-set entries have finished using these instances.
+                for (IrisCompanionQueuedBatch batch : batches) {
+                    irisCompanionInstancePool.release(batch);
+                }
                 batches.clear();
+                for (IrisCompanionMesh mesh : irisTransientFlushMeshes) {
+                    releaseIrisDynamicMesh(mesh);
+                }
+                irisTransientFlushMeshes.clear();
             }
         }
 
@@ -6646,21 +7971,28 @@ public final class LegacyWavefrontModel {
             if (firstPerVertexLightmapIndex < 0) {
                 return NO_LIGHTMAP_SLOTS;
             }
-            if (!mesh.ensureLightmapSlotStorage(instances.size())) {
-                recordIrisLightmapStorageFailure();
-                return NO_LIGHTMAP_SLOTS;
-            }
             int[] slots = irisQueuedLightmapSlotScratch(instances.size());
             boolean useSlicedLight = HbmRenderFrameFlags.current().useSlicedLight();
             for (int i = firstPerVertexLightmapIndex; i < instances.size(); i++) {
                 IrisCompanionQueuedInstance instance = instances.get(i);
+                instance.preparedLightProbe = null;
                 if (!requiresPerVertexLightmap(instance.packedLight())) {
                     continue;
                 }
-                slots[i] = mesh.preparePerVertexLightmapSlot(instance.position(), instance.packedLight(),
-                        instances.size(), useSlicedLight);
+                LegacyRenderLighting.SlicedLightProbe probe;
+                Matrix4f position = acquireIrisQueuedPosition(instance);
+                try {
+                    probe = mesh.samplePerVertexLightProbe(position, instance.packedLight(), useSlicedLight);
+                } finally {
+                    releaseIrisQueuedPosition(position);
+                }
+                slots[i] = mesh.preparePerVertexLightmapSlot(probe, instances.size());
+                if (slots[i] >= 0) {
+                    instance.preparedLightProbe = probe;
+                }
                 if (mesh.consumeLightmapStorageFailureFlag()) {
                     recordIrisLightmapStorageFailure();
+                    return NO_LIGHTMAP_SLOTS;
                 }
             }
             mesh.finishPreparedLightmapWrites();
@@ -6716,11 +8048,20 @@ public final class LegacyWavefrontModel {
             draws.sort((left, right) -> Float.compare(right.instance().sortDepthSq(), left.instance().sortDepthSq()));
             for (IrisCompanionQueuedDraw draw : draws) {
                 try {
+                    ShaderInstance drawShader = draw.batch().key().kind() == GpuMeshKind.UNTEXTURED
+                            ? (shadowPass ? HbmIrisExtendedShaderAccess.getUntexturedShadowShader(false)
+                                    : HbmIrisExtendedShaderAccess.getUntexturedMainShader(false))
+                            : HbmIrisExtendedShaderAccess.getBlockEntityShader(shadowPass, true);
+                    if (drawShader == null) {
+                        drawIrisQueuedCpuFallback(draw.batch(), draw.instance(),
+                                RenderBackendFallbackReason.IRIS_SHADER_UNAVAILABLE);
+                        continue;
+                    }
                     if (draw.mesh() != null) {
-                        drawIrisQueuedInstance(draw.batch(), draw.instance(), shader, draw.mesh(),
+                        drawIrisQueuedInstance(draw.batch(), draw.instance(), drawShader, draw.mesh(),
                                 draw.preparedLightmapSlot(), projectionMatrix, shadowPass);
                     } else {
-                        drawIrisQueuedInstance(draw.batch(), draw.instance(), shader, projectionMatrix, shadowPass);
+                        drawIrisQueuedInstance(draw.batch(), draw.instance(), drawShader, projectionMatrix, shadowPass);
                     }
                 } catch (RuntimeException exception) {
                     drawIrisQueuedCpuFallback(draw.batch(), draw.instance(),
@@ -6764,12 +8105,37 @@ public final class LegacyWavefrontModel {
         private void drawIrisQueuedInstance(IrisCompanionQueuedBatch batch, IrisCompanionQueuedInstance instance,
                 ShaderInstance shader, IrisCompanionMesh mesh, int preparedLightmapSlot, Matrix4f projectionMatrix,
                 boolean shadowPass) {
-            drawIrisCompanionMesh(mesh, batch.key().textureLocation(), batch.key().renderMode(),
-                    instance.position(), instance.packedLight(), instance.packedOverlay(), instance.red(),
-                    instance.green(), instance.blue(), instance.alpha(), shader, shadowPass,
-                    preparedLightmapSlot, projectionMatrix, instance.fadeAlpha());
+            if (!shadowPass && preparedLightmapSlot >= 0 && instance.preparedLightProbe != null
+                    && !mesh.matchesLightmapSlot(preparedLightmapSlot, instance.preparedLightProbe)) {
+                preparedLightmapSlot = mesh.preparePerVertexLightmapSlot(instance.preparedLightProbe,
+                        batch.instances().size());
+                if (preparedLightmapSlot == -1) {
+                    throw new IllegalStateException("Iris prepared lightmap slot could not be restored");
+                }
+            }
+            Matrix4f position = acquireIrisQueuedPosition(instance);
+            try {
+                drawIrisCompanionMesh(mesh, batch.key().textureLocation(), batch.key().renderMode(),
+                        position, instance.packedLight(), instance.packedOverlay(), instance.red(),
+                        instance.green(), instance.blue(), instance.alpha(), shader, shadowPass,
+                        preparedLightmapSlot, projectionMatrix, instance.fadeAlpha());
+            } finally {
+                releaseIrisQueuedPosition(position);
+            }
             irisQueuedDrawCalls++;
             currentFrameIrisQueuedDrawCalls++;
+        }
+
+        // Synchronous consumers copy matrix data. Borrowing keeps nested calls from aliasing an active pose.
+        private Matrix4f acquireIrisQueuedPosition(IrisCompanionQueuedInstance instance) {
+            Matrix4f position = irisQueuedPositions.pollFirst();
+            return instance.writePosition(position != null ? position : new Matrix4f());
+        }
+
+        private void releaseIrisQueuedPosition(Matrix4f position) {
+            if (irisQueuedPositions.size() < MAX_RETAINED_IRIS_QUEUED_POSITIONS) {
+                irisQueuedPositions.addFirst(position);
+            }
         }
 
         private void drawIrisQueuedCpuFallbacks(List<IrisCompanionQueuedBatch> batches,
@@ -7069,24 +8435,31 @@ public final class LegacyWavefrontModel {
             recordMdiNoSlot(noSlotBatches);
             int pendingBatchCount = preparedBatches.size() + noSlotBatches.size();
             int droppedNoSlotCount = noSlotBatches.size();
-            boolean drew = false;
-            int completedGroups = 0;
-            for (int groupIndex = 0; groupIndex < preparedGroups.size(); groupIndex++) {
-                MdiPreparedGroup prepared = preparedGroups.get(groupIndex);
-                try {
-                    drawMdiPreparedGroup(prepared, projectionMatrix, pendingBatchCount, droppedNoSlotCount, flags);
-                    drew = true;
-                    completedGroups++;
-                } catch (MdiPreparedGroupDrawException exception) {
-                    if (drew || exception.drawSubmitted()) {
-                        List<InstancedBatch> suppressFallbackBatches = submittedMdiBatches(preparedGroups,
-                                completedGroups, prepared, exception.submittedCommandCount());
-                        throw new MdiPartialDrawException(exception, suppressFallbackBatches);
+            boolean ownsUploadWindow = mdiAtlas.beginUploadWindow(preparedGroups);
+            try {
+                boolean drew = false;
+                int completedGroups = 0;
+                for (int groupIndex = 0; groupIndex < preparedGroups.size(); groupIndex++) {
+                    MdiPreparedGroup prepared = preparedGroups.get(groupIndex);
+                    try {
+                        drawMdiPreparedGroup(prepared, projectionMatrix, pendingBatchCount, droppedNoSlotCount, flags);
+                        drew = true;
+                        completedGroups++;
+                    } catch (MdiPreparedGroupDrawException exception) {
+                        if (drew || exception.drawSubmitted()) {
+                            List<InstancedBatch> suppressFallbackBatches = submittedMdiBatches(preparedGroups,
+                                    completedGroups, prepared, exception.submittedCommandCount());
+                            throw new MdiPartialDrawException(exception, suppressFallbackBatches);
+                        }
+                        throw exception;
                     }
-                    throw exception;
+                }
+                return drew ? new MdiDrawResult(true, preparedBatches) : MdiDrawResult.FAILED;
+            } finally {
+                if (ownsUploadWindow) {
+                    mdiAtlas.endUploadWindow();
                 }
             }
-            return drew ? new MdiDrawResult(true, preparedBatches) : MdiDrawResult.FAILED;
         }
 
         private MdiDrawGroups collectMdiDrawGroups(List<InstancedBatch> batches, int totalInstances) {
@@ -7275,31 +8648,25 @@ public final class LegacyWavefrontModel {
                         prepared.key().textureLocation());
                 RenderSystem.setupShaderLights(shader);
                 shader.apply();
+                prepared.key().renderMode().applyBlendStateAfterShader();
                 if (!untextured) {
                     HbmRenderFrameLight.bindBlockLitSamplerTextures(shader, prepared.key().textureLocation());
                 }
                 OptimizedDrawStateGuard.setPrimitiveRestart(false);
                 HbmGlVaoSafety.bindVertexArray(mdiAtlas.vaoId());
                 mdiAtlas.enableVertexAttribArraysOnBoundVao();
-                GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, mdiAtlas.instanceVboId());
-                mdiAtlas.ensureInstanceCapacity(prepared.instanceBytes().limit());
-                mdiAtlas.orphanInstanceBufferIfConfigured(flags);
-                GL15.glBufferSubData(GL15.GL_ARRAY_BUFFER, 0L, prepared.instanceBytes());
-                GL15.glBindBuffer(GL40.GL_DRAW_INDIRECT_BUFFER, mdiAtlas.indirectBufferId());
-                mdiAtlas.ensureIndirectCapacity(prepared.commandBytes().limit());
-                mdiAtlas.orphanIndirectBufferIfConfigured(flags);
-                GL15.glBufferSubData(GL40.GL_DRAW_INDIRECT_BUFFER, 0L, prepared.commandBytes());
+                long indirectWindowOffset = mdiAtlas.uploadPreparedGroup(prepared, flags);
                 barrierMdiIndirectCommandsIfAvailable();
-                boolean canMultiDraw = mdiCoreMultiDrawArraysIndirectSupported
-                        || mdiArbMultiDrawArraysIndirectSupported;
-                boolean canSingleDraw = mdiCoreDrawArraysIndirectSupported
-                        || mdiArbDrawArraysIndirectSupported;
+                boolean canMultiDraw = mdiCoreMultiDrawElementsIndirectSupported
+                        || mdiArbMultiDrawElementsIndirectSupported;
+                boolean canSingleDraw = mdiCoreDrawElementsIndirectSupported
+                        || mdiArbDrawElementsIndirectSupported;
                 if (canMultiDraw) {
-                    if (mdiCoreMultiDrawArraysIndirectSupported) {
-                        GL43.glMultiDrawArraysIndirect(GL11.GL_TRIANGLES, 0L, prepared.commandCount(),
+                    if (mdiCoreMultiDrawElementsIndirectSupported) {
+                        GL43.glMultiDrawElementsIndirect(GL11.GL_TRIANGLES, GL11.GL_UNSIGNED_INT, indirectWindowOffset, prepared.commandCount(),
                                 MdiPreparedGroup.COMMAND_STRIDE_BYTES);
                     } else {
-                        ARBMultiDrawIndirect.glMultiDrawArraysIndirect(GL11.GL_TRIANGLES, 0L,
+                        ARBMultiDrawIndirect.glMultiDrawElementsIndirect(GL11.GL_TRIANGLES, GL11.GL_UNSIGNED_INT, indirectWindowOffset,
                                 prepared.commandCount(), MdiPreparedGroup.COMMAND_STRIDE_BYTES);
                     }
                     drawSubmitted = true;
@@ -7308,17 +8675,17 @@ public final class LegacyWavefrontModel {
                     drawCalls = 1;
                 } else if (canSingleDraw) {
                     for (int i = 0; i < prepared.commandCount(); i++) {
-                        long commandOffset = (long) i * MdiPreparedGroup.COMMAND_STRIDE_BYTES;
-                        if (mdiCoreDrawArraysIndirectSupported) {
-                            GL40.glDrawArraysIndirect(GL11.GL_TRIANGLES, commandOffset);
+                        long commandOffset = indirectWindowOffset + (long) i * MdiPreparedGroup.COMMAND_STRIDE_BYTES;
+                        if (mdiCoreDrawElementsIndirectSupported) {
+                            GL40.glDrawElementsIndirect(GL11.GL_TRIANGLES, GL11.GL_UNSIGNED_INT, commandOffset);
                         } else {
-                            ARBDrawIndirect.glDrawArraysIndirect(GL11.GL_TRIANGLES, commandOffset);
+                            ARBDrawIndirect.glDrawElementsIndirect(GL11.GL_TRIANGLES, GL11.GL_UNSIGNED_INT, commandOffset);
                         }
                         drawSubmitted = true;
                         submittedCommandCount = i + 1;
                     }
                 } else {
-                    throw new IllegalStateException("Draw arrays indirect unavailable during MDI dispatch");
+                    throw new IllegalStateException("Draw elements indirect unavailable during MDI dispatch");
                 }
                 recordMdiDraw(drawCalls, prepared.commandCount(), multiDraw, prepared.key().renderMode());
                 logMdiDispatchDiagnostics(prepared, multiDraw ? "MULTI" : "IND_LOOP", drawCalls,
@@ -7544,8 +8911,8 @@ public final class LegacyWavefrontModel {
             long removed = 0L;
             Set<InstancedInstance> seen = instancedDuplicateScratch;
             try {
-                for (InstancedBatch batch : batches) {
-                    removed += batch.removeDuplicateInstances(seen);
+                for (int i = 0; i < batches.size(); i++) {
+                    removed += batches.get(i).removeDuplicateInstances(seen, instancedDuplicateFilter);
                 }
             } finally {
                 seen.clear();
@@ -7698,7 +9065,7 @@ public final class LegacyWavefrontModel {
             }
             for (MdiSubDraw subDraw : prepared.subDraws()) {
                 String subDrawMessage = String.format(Locale.ROOT,
-                        "Legacy OBJ MDI subdraw command=%d kind=%s part=%s sourceMode=%s sourceVertices=%d firstVertex=%d vertexCount=%d baseInstance=%d instanceCount=%d",
+                        "Legacy OBJ MDI subdraw command=%d kind=%s part=%s sourceMode=%s sourceVertices=%d firstVertex=%d vertexCount=%d baseInstance=%d instanceCount=%d firstIndex=%d indexCount=%d",
                         subDraw.commandIndex(),
                         subDraw.meshKey().kind(),
                         subDraw.meshKey().stablePartKey(),
@@ -7707,7 +9074,7 @@ public final class LegacyWavefrontModel {
                         subDraw.firstVertex(),
                         subDraw.vertexCount(),
                         subDraw.baseInstance(),
-                        subDraw.instanceCount());
+                        subDraw.instanceCount(), subDraw.firstIndex(), subDraw.indexCount());
                 HbmNtm.LOGGER.info(subDrawMessage);
             }
         }
@@ -7787,20 +9154,20 @@ public final class LegacyWavefrontModel {
                     if (capabilities == null) {
                         return;
                     }
-                    boolean coreDrawIndirect = capabilities.glDrawArraysIndirect != 0L;
+                    boolean coreDrawIndirect = capabilities.glDrawElementsIndirect != 0L;
                     boolean arbDrawIndirect = capabilities.GL_ARB_draw_indirect;
-                    boolean coreMultiDrawIndirect = capabilities.glMultiDrawArraysIndirect != 0L;
+                    boolean coreMultiDrawIndirect = capabilities.glMultiDrawElementsIndirect != 0L;
                     boolean arbMultiDrawIndirect = capabilities.GL_ARB_multi_draw_indirect;
                     boolean singleDrawIndirect = coreDrawIndirect || arbDrawIndirect;
                     boolean multiDrawIndirect = coreMultiDrawIndirect || arbMultiDrawIndirect;
                     mdiDrawIndirectSupported = singleDrawIndirect || multiDrawIndirect;
                     mdiMultiDrawIndirectSupported = multiDrawIndirect;
-                    mdiBaseInstanceSupported = capabilities.glDrawArraysInstancedBaseInstance != 0L
+                    mdiBaseInstanceSupported = capabilities.glDrawElementsInstancedBaseVertexBaseInstance != 0L
                             || capabilities.GL_ARB_base_instance;
-                    mdiCoreDrawArraysIndirectSupported = coreDrawIndirect;
-                    mdiArbDrawArraysIndirectSupported = arbDrawIndirect;
-                    mdiCoreMultiDrawArraysIndirectSupported = coreMultiDrawIndirect;
-                    mdiArbMultiDrawArraysIndirectSupported = arbMultiDrawIndirect;
+                    mdiCoreDrawElementsIndirectSupported = coreDrawIndirect;
+                    mdiArbDrawElementsIndirectSupported = arbDrawIndirect;
+                    mdiCoreMultiDrawElementsIndirectSupported = coreMultiDrawIndirect;
+                    mdiArbMultiDrawElementsIndirectSupported = arbMultiDrawIndirect;
                     mdiCommandMemoryBarrierSupported = capabilities.glMemoryBarrier != 0L;
                 } catch (RuntimeException exception) {
                     clearMdiCapabilityCache();
@@ -7814,10 +9181,10 @@ public final class LegacyWavefrontModel {
             mdiDrawIndirectSupported = false;
             mdiMultiDrawIndirectSupported = false;
             mdiBaseInstanceSupported = false;
-            mdiCoreDrawArraysIndirectSupported = false;
-            mdiArbDrawArraysIndirectSupported = false;
-            mdiCoreMultiDrawArraysIndirectSupported = false;
-            mdiArbMultiDrawArraysIndirectSupported = false;
+            mdiCoreDrawElementsIndirectSupported = false;
+            mdiArbDrawElementsIndirectSupported = false;
+            mdiCoreMultiDrawElementsIndirectSupported = false;
+            mdiArbMultiDrawElementsIndirectSupported = false;
             mdiCommandMemoryBarrierSupported = false;
         }
 
@@ -7862,17 +9229,20 @@ public final class LegacyWavefrontModel {
                 setupOptimizedInstancedShader(boundShader, !untextured, projectionMatrix, batch.textureLocation());
                 RenderSystem.setupShaderLights(boundShader);
                 boundShader.apply();
+                batch.renderMode().applyBlendStateAfterShader();
                 if (!untextured) {
                     HbmRenderFrameLight.bindBlockLitSamplerTextures(boundShader, batch.textureLocation());
                 }
                 HbmGlVaoSafety.bindVertexArray(mesh.vaoId());
                 mesh.enableVertexAttribArraysOnBoundVao();
+                OptimizedDrawStateGuard.setPrimitiveRestart(false);
                 GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, mesh.instanceVboId());
                 for (int start = 0; start < instanceCount; start += maxInstancesPerDraw) {
                     int end = Math.min(start + maxInstancesPerDraw, instanceCount);
                     ByteBuffer instanceBytes = instancedSliceBytes(batch, start, end);
                     uploadInstancedSliceToBoundVbo(mesh, instanceBytes, flags);
-                    HbmInstancedGlCompat.drawArraysInstanced(GL11.GL_TRIANGLES, 0, mesh.vertexCount(), end - start);
+                    HbmInstancedGlCompat.drawElementsInstanced(GL11.GL_TRIANGLES, mesh.indexCount(),
+                            GL11.GL_UNSIGNED_INT, 0L, end - start);
                     submittedInstances = end;
                     recordInstancedDrawCall(batch.renderMode());
                 }
@@ -8437,6 +9807,11 @@ public final class LegacyWavefrontModel {
 
         @Override
         public void clear(RenderBackendClearReason reason) {
+            if (RenderSystem.isOnRenderThread()) {
+                GUI_BUFFERED_MESH_CACHE.clear();
+            } else {
+                RenderSystem.recordRenderCall(GUI_BUFFERED_MESH_CACHE::clear);
+            }
             HbmIrisRenderBatch.invalidateCaches();
             List<GpuMesh> toClose;
             List<IrisCompanionMesh> irisToClose;
@@ -8449,6 +9824,12 @@ public final class LegacyWavefrontModel {
             }
             synchronized (irisMeshes) {
                 irisToClose = new ArrayList<>(irisMeshes.values());
+                irisToClose.addAll(irisDynamicMeshPool);
+                irisToClose.addAll(irisTransientFlushMeshes);
+                irisDynamicMeshPool.clear();
+                irisTransientFlushMeshes.clear();
+                irisDynamicMeshPoolBytes = 0L;
+                irisDynamicMeshPoolGeneration++;
                 irisMeshes.clear();
                 failedIrisKeys.clear();
                 irisMeshBytes.set(0L);
@@ -8457,9 +9838,17 @@ public final class LegacyWavefrontModel {
                 instancedToClose = new ArrayList<>(instancedMeshes.values());
                 instancedMeshes.clear();
                 failedInstancedKeys.clear();
+                instancedMeshKeys.clear();
+                irisCompanionQueueKeys.clear();
                 clearLastInstancedMesh();
                 clearPendingInstancedBatches();
-                clearPendingIrisCompanionBatches();
+                instancedBatchLookup.reset();
+                instancedBatchArena.clear();
+                instancedInstanceArena.clear();
+                instancedDuplicateFilter.clear();
+                discardPendingIrisCompanionBatches();
+                irisCompanionInstancePool.clear();
+                lastIrisRenderBatchKey = null;
                 clearInstancedUploadScratch();
             }
             closeLater(toClose);
@@ -8492,6 +9881,11 @@ public final class LegacyWavefrontModel {
         public void invalidateIrisCompanionShaderAttributeCaches() {
             synchronized (irisMeshes) {
                 for (IrisCompanionMesh mesh : irisMeshes.values()) {
+                    if (mesh.invalidateShaderAttributeCache()) {
+                        recordIrisShaderAttributeGenerationInvalidation();
+                    }
+                }
+                for (IrisCompanionMesh mesh : irisDynamicMeshPool) {
                     if (mesh.invalidateShaderAttributeCache()) {
                         recordIrisShaderAttributeGenerationInvalidation();
                     }
@@ -8585,7 +9979,9 @@ public final class LegacyWavefrontModel {
                     "Legacy OBJ render backend flush failed at {}; discarding pending instanced/companion batches",
                     stage, throwable);
             clearPendingInstancedBatches();
-            clearPendingIrisCompanionBatches();
+            instancedBatchArena.release();
+            instancedInstanceArena.release();
+            discardPendingIrisCompanionBatches();
             try {
                 HbmIrisRenderBatch.closePersistentIfActive();
             } catch (Throwable closeFailure) {
@@ -8603,7 +9999,9 @@ public final class LegacyWavefrontModel {
             long irisInstances = countPendingIrisCompanionInstances();
 
             clearPendingInstancedBatches();
-            clearPendingIrisCompanionBatches();
+            instancedBatchArena.release();
+            instancedInstanceArena.release();
+            discardPendingIrisCompanionBatches();
             staleInstancedBatches += instancedBatches;
             staleInstancedInstances += instancedInstances;
             staleIrisCompanionBatches += irisBatches;
@@ -9131,29 +10529,74 @@ public final class LegacyWavefrontModel {
                                                IrisCompanionMesh mesh, int preparedLightmapSlot) {
         }
 
-        private final class MdiDrawArraysAtlas {
+        private final class MdiIndexedAtlas {
             private static final int INITIAL_VERTEX_BYTES = 256 * 1024;
+            private static final int INITIAL_INDEX_BYTES = 64 * 1024;
             private static final int INITIAL_INSTANCE_BYTES = 4096 * InstancedInstance.FLOATS * 4;
             private static final int INITIAL_INDIRECT_BYTES = 4096 * MdiPreparedGroup.COMMAND_STRIDE_BYTES;
             private static final long MAX_VERTEX_BYTES = 32L * 1024L * 1024L;
+            private static final long MAX_INDEX_BYTES = 32L * 1024L * 1024L;
             private static final long MAX_INSTANCE_BYTES = 16L * 1024L * 1024L;
             private static final long MAX_INDIRECT_BYTES = 1024L * 1024L;
 
             private final Map<InstancedMeshKey, MdiSlot> slots = new LinkedHashMap<>();
             private int vaoId;
             private int vertexVboId;
+            private int indexVboId;
             private int instanceVboId;
             private int indirectBufferId;
             private long vertexCapacityBytes;
+            private long indexCapacityBytes;
             private long instanceCapacityBytes;
             private long indirectCapacityBytes;
             private long vertexUsedBytes;
+            private long indexUsedBytes;
             private final List<ByteBuffer> instancePrepareScratch = new ArrayList<>();
             private final List<ByteBuffer> commandPrepareScratch = new ArrayList<>();
             private int prepareScratchCursor;
+            private final MdiUploadWindow uploadWindow = new MdiUploadWindow();
             private int layoutGeneration;
             private boolean initializationFailed;
             private boolean offThreadInitWarningLogged;
+
+            private boolean beginUploadWindow(List<MdiPreparedGroup> groups) {
+                return uploadWindow.begin(groups, layoutGeneration, MAX_INSTANCE_BYTES, MAX_INDIRECT_BYTES);
+            }
+
+            private void endUploadWindow() {
+                uploadWindow.end();
+            }
+
+            private long uploadPreparedGroup(MdiPreparedGroup prepared, HbmRenderFrameFlags.Snapshot flags) {
+                int windowOffset = uploadWindow.commandOffset(prepared, layoutGeneration);
+                GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, instanceVboId());
+                if (windowOffset >= 0) {
+                    if (!uploadWindow.uploaded) {
+                        ensureInstanceCapacity(uploadWindow.instances.limit());
+                        orphanInstanceBufferIfConfigured(flags);
+                        GL15.glBufferSubData(GL15.GL_ARRAY_BUFFER, 0L, uploadWindow.instances);
+                        GL15.glBindBuffer(GL40.GL_DRAW_INDIRECT_BUFFER, indirectBufferId());
+                        ensureIndirectCapacity(uploadWindow.commands.limit());
+                        orphanIndirectBufferIfConfigured(flags);
+                        GL15.glBufferSubData(GL40.GL_DRAW_INDIRECT_BUFFER, 0L, uploadWindow.commands);
+                        // Both uploads must succeed before any later group can reuse them.
+                        uploadWindow.uploaded = true;
+                    } else {
+                        GL15.glBindBuffer(GL40.GL_DRAW_INDIRECT_BUFFER, indirectBufferId());
+                    }
+                    return windowOffset;
+                }
+                // A nested/unpacked upload replaces these VBO contents; the outer window must upload again.
+                uploadWindow.uploaded = false;
+                ensureInstanceCapacity(prepared.instanceBytes().limit());
+                orphanInstanceBufferIfConfigured(flags);
+                GL15.glBufferSubData(GL15.GL_ARRAY_BUFFER, 0L, prepared.instanceBytes());
+                GL15.glBindBuffer(GL40.GL_DRAW_INDIRECT_BUFFER, indirectBufferId());
+                ensureIndirectCapacity(prepared.commandBytes().limit());
+                orphanIndirectBufferIfConfigured(flags);
+                GL15.glBufferSubData(GL40.GL_DRAW_INDIRECT_BUFFER, 0L, prepared.commandBytes());
+                return 0L;
+            }
 
             private synchronized void beginPreparePass() {
                 prepareScratchCursor = 0;
@@ -9206,12 +10649,12 @@ public final class LegacyWavefrontModel {
                                 + (long) preparedInstances * InstancedInstance.FLOATS * 4L);
                         preparedInstances++;
                     }
-                    MdiPreparedGroup.writeDrawArraysIndirectCommand(commandBaseAddress
+                    MdiPreparedGroup.writeDrawElementsIndirectCommand(commandBaseAddress
                             + (long) commandCount * MdiPreparedGroup.COMMAND_STRIDE_BYTES,
-                            slot.vertexCount(), batchInstances, slot.firstVertex(), baseInstance);
+                            slot.indexCount(), batchInstances, slot.firstIndex(), slot.firstVertex(), baseInstance);
                     if (captureSubDraws) {
                         subDraws.add(new MdiSubDraw(commandCount, batch.mesh().key(), slot.firstVertex(),
-                                slot.vertexCount(), baseInstance, batchInstances));
+                                slot.vertexCount(), baseInstance, batchInstances, slot.firstIndex(), slot.indexCount()));
                     }
                     if (preparedBatches != null) {
                         preparedBatches.add(batch);
@@ -9275,13 +10718,17 @@ public final class LegacyWavefrontModel {
                 try {
                     vaoId = GL30.glGenVertexArrays();
                     vertexVboId = GL15.glGenBuffers();
+                    indexVboId = GL15.glGenBuffers();
                     instanceVboId = GL15.glGenBuffers();
                     indirectBufferId = GL15.glGenBuffers();
-                    if (vaoId == 0 || vertexVboId == 0 || instanceVboId == 0 || indirectBufferId == 0) {
+                    if (vaoId == 0 || vertexVboId == 0 || indexVboId == 0 || instanceVboId == 0 || indirectBufferId == 0) {
                         throw new IllegalStateException("Failed to allocate legacy OBJ MDI atlas buffers");
                     }
                     HbmGlVaoSafety.bindVertexArray(vaoId);
                     GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, vertexVboId);
+                    indexCapacityBytes = INITIAL_INDEX_BYTES;
+                    GL15.glBindBuffer(GL15.GL_ELEMENT_ARRAY_BUFFER, indexVboId);
+                    GL15.glBufferData(GL15.GL_ELEMENT_ARRAY_BUFFER, indexCapacityBytes, GL15.GL_STATIC_DRAW);
                     vertexCapacityBytes = INITIAL_VERTEX_BYTES;
                     GL15.glBufferData(GL15.GL_ARRAY_BUFFER, vertexCapacityBytes, GL15.GL_STATIC_DRAW);
                     GL20.glEnableVertexAttribArray(0);
@@ -9325,67 +10772,62 @@ public final class LegacyWavefrontModel {
                 if (existing != null) {
                     return existing;
                 }
-                ByteBuffer vertexBytes = buildInstancedVertexBytes(mesh.key().kind(), mesh.sourceMode(),
-                        mesh.sourceVertices(), mesh.key().smoothing(), mesh.key().sprite(), mesh.bounds());
-                ByteBuffer retainedVertexBytes = null;
+                ByteBuffer vertexBytes = mesh.geometry().vertexBytes();
+                ByteBuffer indexBytes = mesh.geometry().indexBytes();
                 MdiBindingGuard guard = MdiBindingGuard.snapshot(false);
                 try {
                     int byteSize = vertexBytes.limit();
                     if (byteSize <= 0 || byteSize % INSTANCED_VERTEX_STRIDE_BYTES != 0) {
                         throw new IllegalStateException("Invalid legacy OBJ MDI slot vertex bytes: " + byteSize);
                     }
-                    if (!ensureVertexCapacity(byteSize)) {
+                    if (!ensureGeometryCapacity(byteSize, indexBytes.limit())) {
                         return null;
                     }
-                    retainedVertexBytes = copyMdiVertexBytes(vertexBytes);
                     int firstVertex = (int) (vertexUsedBytes / INSTANCED_VERTEX_STRIDE_BYTES);
+                    int firstIndex = (int) (indexUsedBytes / Integer.BYTES);
+                    HbmGlVaoSafety.bindVertexArray(vaoId);
                     GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, vertexVboId);
-                    GL15.glBufferSubData(GL15.GL_ARRAY_BUFFER, vertexUsedBytes, retainedVertexBytes.duplicate());
-                    MdiSlot created = new MdiSlot(mesh, firstVertex,
-                            byteSize / INSTANCED_VERTEX_STRIDE_BYTES, byteSize, retainedVertexBytes);
-                    retainedVertexBytes = null;
-                    slots.put(mesh.key(), created);
+                    GL15.glBufferSubData(GL15.GL_ARRAY_BUFFER, vertexUsedBytes, vertexBytes);
+                    GL15.glBindBuffer(GL15.GL_ELEMENT_ARRAY_BUFFER, indexVboId);
+                    GL15.glBufferSubData(GL15.GL_ELEMENT_ARRAY_BUFFER, indexUsedBytes, indexBytes);
+                    MdiSlot created = new MdiSlot(mesh, firstVertex, mesh.vertexCount(), byteSize, firstIndex);
+                    try {
+                        slots.put(mesh.key(), created);
+                    } catch (RuntimeException | Error failure) {
+                        created.close();
+                        throw failure;
+                    }
                     vertexUsedBytes += byteSize;
+                    indexUsedBytes += indexBytes.limit();
                     return created;
-                } catch (RuntimeException exception) {
-                    freeNativeScratch(retainedVertexBytes, "legacy OBJ MDI retained vertex copy after slot failure");
-                    throw exception;
                 } finally {
                     guard.restore();
                 }
             }
 
-            private ByteBuffer copyMdiVertexBytes(ByteBuffer vertexBytes) {
-                ByteBuffer copy = MemoryUtil.memAlloc(vertexBytes.limit()).order(ByteOrder.nativeOrder());
-                try {
-                    copy.put(vertexBytes.duplicate());
-                    copy.flip();
-                    return copy;
-                } catch (RuntimeException exception) {
-                    freeNativeScratch(copy, "legacy OBJ MDI retained vertex copy after copy failure");
-                    throw exception;
-                }
-            }
-
-            private boolean ensureVertexCapacity(int incomingBytes) {
-                long requiredBytes = vertexUsedBytes + incomingBytes;
-                if (requiredBytes <= vertexCapacityBytes) {
+            private boolean ensureGeometryCapacity(int incomingVertexBytes, int incomingIndexBytes) {
+                long requiredVertexBytes = vertexUsedBytes + incomingVertexBytes;
+                long requiredIndexBytes = indexUsedBytes + incomingIndexBytes;
+                if (requiredVertexBytes <= vertexCapacityBytes && requiredIndexBytes <= indexCapacityBytes) {
                     return true;
                 }
-                if (requiredBytes > MAX_VERTEX_BYTES) {
+                if (requiredVertexBytes > MAX_VERTEX_BYTES || requiredIndexBytes > MAX_INDEX_BYTES) {
                     return false;
                 }
-                long newCapacity = Math.max(requiredBytes, Math.max(INITIAL_VERTEX_BYTES, vertexCapacityBytes) * 2L);
-                while (newCapacity < requiredBytes) {
-                    newCapacity *= 2L;
+                long nextVertexCapacity = Math.min(MAX_VERTEX_BYTES,
+                        Math.max(requiredVertexBytes, Math.max(INITIAL_VERTEX_BYTES, vertexCapacityBytes) * 2L));
+                long nextIndexCapacity = Math.min(MAX_INDEX_BYTES,
+                        Math.max(requiredIndexBytes, Math.max(INITIAL_INDEX_BYTES, indexCapacityBytes) * 2L));
+                if (requiredVertexBytes <= vertexCapacityBytes) {
+                    nextVertexCapacity = vertexCapacityBytes;
                 }
-                if (newCapacity > MAX_VERTEX_BYTES) {
-                    newCapacity = MAX_VERTEX_BYTES;
+                if (requiredIndexBytes <= indexCapacityBytes) {
+                    nextIndexCapacity = indexCapacityBytes;
                 }
                 MdiBindingGuard guard = MdiBindingGuard.snapshot(false);
                 try {
-                    GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, vertexVboId);
-                    return repackSlotsIntoBoundVertexBuffer("vertex capacity grow", newCapacity);
+                    return repackSlotsIntoBoundVertexBuffer("geometry capacity grow", nextVertexCapacity,
+                            nextIndexCapacity);
                 } finally {
                     guard.restore();
                 }
@@ -9411,55 +10853,70 @@ public final class LegacyWavefrontModel {
                 removed.close();
                 if (slots.isEmpty()) {
                     vertexUsedBytes = 0L;
+                    indexUsedBytes = 0L;
                     layoutGeneration++;
                     return;
                 }
                 if (vertexVboId == 0 || vertexCapacityBytes <= 0L) {
                     clearSlots();
                     vertexUsedBytes = 0L;
+                    indexUsedBytes = 0L;
                     layoutGeneration++;
                     return;
                 }
                 MdiBindingGuard guard = MdiBindingGuard.snapshot(false);
                 try {
                     GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, vertexVboId);
-                    repackSlotsIntoBoundVertexBuffer("instanced mesh eviction", vertexCapacityBytes);
+                    repackSlotsIntoBoundVertexBuffer("instanced mesh eviction", vertexCapacityBytes, indexCapacityBytes);
                 } finally {
                     guard.restore();
                 }
             }
 
-            private boolean repackSlotsIntoBoundVertexBuffer(String context, long targetCapacityBytes) {
+            private boolean repackSlotsIntoBoundVertexBuffer(String context, long targetCapacityBytes,
+                    long targetIndexCapacityBytes) {
                 List<MdiRepackEntry> entries = new ArrayList<>(slots.size());
                 long usedBytes = 0L;
+                long usedIndexBytes = 0L;
                 try {
                     for (MdiSlot slot : slots.values()) {
                         ByteBuffer bytes = slot.vertexBytes();
                         int byteSize = slot.byteSize();
                         if (byteSize <= 0 || byteSize % INSTANCED_VERTEX_STRIDE_BYTES != 0) {
-                            throw new IllegalStateException("Invalid legacy OBJ MDI repack vertex bytes: "
-                                    + byteSize);
+                            throw new IllegalStateException("Invalid legacy OBJ MDI repack vertex bytes: " + byteSize);
                         }
                         int firstVertex = (int) (usedBytes / INSTANCED_VERTEX_STRIDE_BYTES);
+                        int firstIndex = (int) (usedIndexBytes / Integer.BYTES);
                         entries.add(new MdiRepackEntry(slot, bytes, firstVertex,
-                                byteSize / INSTANCED_VERTEX_STRIDE_BYTES, byteSize, usedBytes));
+                                byteSize / INSTANCED_VERTEX_STRIDE_BYTES, byteSize, usedBytes, firstIndex,
+                                usedIndexBytes));
                         usedBytes += byteSize;
+                        usedIndexBytes += (long) slot.indexCount() * Integer.BYTES;
                     }
+                    HbmGlVaoSafety.bindVertexArray(vaoId);
+                    GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, vertexVboId);
                     GL15.glBufferData(GL15.GL_ARRAY_BUFFER, targetCapacityBytes, GL15.GL_STATIC_DRAW);
                     vertexCapacityBytes = targetCapacityBytes;
+                    GL15.glBindBuffer(GL15.GL_ELEMENT_ARRAY_BUFFER, indexVboId);
+                    indexCapacityBytes = targetIndexCapacityBytes;
+                    GL15.glBufferData(GL15.GL_ELEMENT_ARRAY_BUFFER, indexCapacityBytes, GL15.GL_STATIC_DRAW);
                     for (MdiRepackEntry entry : entries) {
                         GL15.glBufferSubData(GL15.GL_ARRAY_BUFFER, entry.byteOffset(), entry.vertexBytes().duplicate());
+                        GL15.glBufferSubData(GL15.GL_ELEMENT_ARRAY_BUFFER, entry.indexByteOffset(),
+                                entry.slot().indexBytes());
                     }
                     for (MdiRepackEntry entry : entries) {
-                        entry.slot().update(entry.firstVertex(), entry.vertexCount(), entry.byteSize());
+                        entry.slot().update(entry.firstVertex(), entry.vertexCount(), entry.byteSize(), entry.firstIndex());
                     }
                     vertexUsedBytes = usedBytes;
+                    indexUsedBytes = usedIndexBytes;
                     layoutGeneration++;
                     return true;
                 } catch (RuntimeException exception) {
                     recordMdiAtlasRepackFailure();
                     clearSlots();
                     vertexUsedBytes = 0L;
+                    indexUsedBytes = 0L;
                     layoutGeneration++;
                     HbmNtm.LOGGER.warn(
                             "Legacy OBJ MDI atlas repack failed during {}; clearing atlas slots for instanced fallback",
@@ -9476,7 +10933,7 @@ public final class LegacyWavefrontModel {
             }
 
             private record MdiRepackEntry(MdiSlot slot, ByteBuffer vertexBytes, int firstVertex,
-                                           int vertexCount, int byteSize, long byteOffset) {
+                                           int vertexCount, int byteSize, long byteOffset, int firstIndex, long indexByteOffset) {
             }
 
             private void ensureInstanceCapacity(int requiredBytes) {
@@ -9569,17 +11026,14 @@ public final class LegacyWavefrontModel {
                             previousDrawIndirectBuffer);
                 }
 
-                private void restoreAfterDeleting(int deletedVao, int deletedArrayBufferA, int deletedArrayBufferB,
-                        int deletedDrawIndirectBuffer) {
+                private void restoreAfterDeleting(int deletedVao, int... deletedBuffers) {
                     boolean deletedPreviousVao = previousVao == deletedVao;
                     int restoredArrayBuffer = GlObjectDeleteGuard.deletedBufferBinding(previousArrayBuffer,
-                            deletedArrayBufferA, deletedArrayBufferB, deletedDrawIndirectBuffer);
-                    int restoredElementArrayBuffer = deletedPreviousVao
-                            ? 0
-                            : GlObjectDeleteGuard.deletedBufferBinding(previousElementArrayBuffer, deletedArrayBufferA,
-                                    deletedArrayBufferB, deletedDrawIndirectBuffer);
+                            deletedBuffers);
+                    int restoredElementArrayBuffer = deletedPreviousVao ? 0
+                            : GlObjectDeleteGuard.deletedBufferBinding(previousElementArrayBuffer, deletedBuffers);
                     int restoredDrawIndirectBuffer = GlObjectDeleteGuard.deletedBufferBinding(previousDrawIndirectBuffer,
-                            deletedArrayBufferA, deletedArrayBufferB, deletedDrawIndirectBuffer);
+                            deletedBuffers);
                     restore(deletedPreviousVao ? 0 : previousVao, restoredArrayBuffer, restoredElementArrayBuffer,
                             restoredDrawIndirectBuffer);
                 }
@@ -9633,7 +11087,7 @@ public final class LegacyWavefrontModel {
             }
 
             private synchronized long byteCapacity() {
-                return vertexCapacityBytes + instanceCapacityBytes + indirectCapacityBytes;
+                return vertexCapacityBytes + indexCapacityBytes + instanceCapacityBytes + indirectCapacityBytes;
             }
 
             private synchronized boolean initializationFailed() {
@@ -9671,14 +11125,18 @@ public final class LegacyWavefrontModel {
                 MdiBindingGuard guard = MdiBindingGuard.snapshot(true);
                 int deletedVao = vaoId;
                 int deletedVertexVbo = vertexVboId;
+                int deletedIndexVbo = indexVboId;
                 int deletedInstanceVbo = instanceVboId;
                 int deletedIndirectBuffer = indirectBufferId;
                 clearSlots();
                 clearPrepareScratch();
+                uploadWindow.clear();
                 initializationFailed = false;
                 offThreadInitWarningLogged = false;
                 vertexUsedBytes = 0L;
+                indexUsedBytes = 0L;
                 vertexCapacityBytes = 0L;
+                indexCapacityBytes = 0L;
                 instanceCapacityBytes = 0L;
                 indirectCapacityBytes = 0L;
                 layoutGeneration++;
@@ -9694,6 +11152,11 @@ public final class LegacyWavefrontModel {
                                 () -> GL15.glDeleteBuffers(deletedVertexVbo));
                         vertexVboId = 0;
                     }
+                    if (deletedIndexVbo != 0) {
+                        failure = OptimizedDrawStateGuard.restoreStep(failure,
+                                () -> GL15.glDeleteBuffers(deletedIndexVbo));
+                        indexVboId = 0;
+                    }
                     if (deletedInstanceVbo != 0) {
                         failure = OptimizedDrawStateGuard.restoreStep(failure,
                                 () -> GL15.glDeleteBuffers(deletedInstanceVbo));
@@ -9705,7 +11168,7 @@ public final class LegacyWavefrontModel {
                         indirectBufferId = 0;
                     }
                 } finally {
-                    guard.restoreAfterDeleting(deletedVao, deletedVertexVbo, deletedInstanceVbo,
+                    guard.restoreAfterDeleting(deletedVao, deletedVertexVbo, deletedIndexVbo, deletedInstanceVbo,
                             deletedIndirectBuffer);
                 }
                 if (failure != null) {
@@ -9717,17 +11180,18 @@ public final class LegacyWavefrontModel {
         private static final class MdiSlot {
             private final InstancedMesh mesh;
             private int firstVertex;
+            private int firstIndex;
             private int vertexCount;
             private long byteSize;
-            private ByteBuffer vertexBytes;
+            private IndexedInstancedGeometry geometry;
 
-            private MdiSlot(InstancedMesh mesh, int firstVertex, int vertexCount, long byteSize,
-                    ByteBuffer vertexBytes) {
+            private MdiSlot(InstancedMesh mesh, int firstVertex, int vertexCount, long byteSize, int firstIndex) {
                 this.mesh = mesh;
+                this.firstIndex = firstIndex;
                 this.firstVertex = firstVertex;
                 this.vertexCount = vertexCount;
                 this.byteSize = byteSize;
-                this.vertexBytes = vertexBytes;
+                this.geometry = mesh.geometry().retain();
             }
 
             private InstancedMesh mesh() {
@@ -9736,6 +11200,14 @@ public final class LegacyWavefrontModel {
 
             private int firstVertex() {
                 return firstVertex;
+            }
+
+            private int firstIndex() {
+                return firstIndex;
+            }
+
+            private int indexCount() {
+                return mesh.indexCount();
             }
 
             private int vertexCount() {
@@ -9747,24 +11219,32 @@ public final class LegacyWavefrontModel {
             }
 
             private ByteBuffer vertexBytes() {
-                if (vertexBytes == null) {
-                    throw new IllegalStateException("Legacy OBJ MDI slot vertex bytes already freed");
+                if (geometry == null) {
+                    throw new IllegalStateException("Legacy OBJ MDI slot geometry already released");
                 }
-                vertexBytes.position(0);
-                vertexBytes.limit((int) byteSize);
-                return vertexBytes;
+                return geometry.vertexBytes();
             }
 
-            private void update(int firstVertex, int vertexCount, long byteSize) {
+            private ByteBuffer indexBytes() {
+                if (geometry == null) {
+                    throw new IllegalStateException("Legacy OBJ MDI slot geometry already released");
+                }
+                return geometry.indexBytes();
+            }
+
+            private void update(int firstVertex, int vertexCount, long byteSize, int firstIndex) {
+                this.firstIndex = firstIndex;
                 this.firstVertex = firstVertex;
                 this.vertexCount = vertexCount;
                 this.byteSize = byteSize;
             }
 
             private void close() {
-                ByteBuffer retained = vertexBytes;
-                vertexBytes = null;
-                freeNativeScratch(retained, "legacy OBJ MDI retained vertex copy clear");
+                IndexedInstancedGeometry retained = geometry;
+                geometry = null;
+                if (retained != null) {
+                    retained.close();
+                }
             }
         }
 
@@ -9917,19 +11397,18 @@ public final class LegacyWavefrontModel {
             private static final int CACHED_PROGRAM_SLOTS = 4;
             private static final int MIN_LIGHTMAP_SLOT_CAPACITY = 64;
             private static final int CLIENT_MAPPED_BUFFER_BARRIER_BIT = 0x00004000;
-            private static final int IRIS_ATTRIB_ENTITY = 11;
-            private static final int IRIS_ATTRIB_MID_TEX = 12;
-            private static final int IRIS_ATTRIB_TANGENT = 13;
 
-            private final IrisCompanionMeshKey key;
+            private IrisCompanionMeshKey key;
             private int vaoId;
             private int vboId;
+            private int quadIndexVboId;
             private final int vertexCount;
             private final long byteSize;
             private final VertexFormat format;
             private final float[] lightWeights;
+            private final boolean finiteLightWeights;
             private final InstancedMeshBounds bounds;
-            private final long lightSampleKey;
+            private long lightSampleKey;
             private final int glDrawMode;
             private final boolean preserveVertexColors;
             private final Runnable lightmapSlotReuseRecorder;
@@ -9943,6 +11422,8 @@ public final class LegacyWavefrontModel {
             private final Map<String, Integer> elementOffsets = new LinkedHashMap<>();
             private final Map<String, VertexFormatElement> elementByName = new LinkedHashMap<>();
             private final int[] cachedPrograms = new int[CACHED_PROGRAM_SLOTS];
+            private final int[][] cachedExtendedLocations = new int[CACHED_PROGRAM_SLOTS][9];
+            private final int[] boundExtendedLocations = {-2, -2, -2, -2, -2, -2, -2, -2, -2};
             private int colorLocation = -1;
             private int uv1Location = -1;
             private int uv2Location = -1;
@@ -9967,13 +11448,17 @@ public final class LegacyWavefrontModel {
             private final it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap lightmapSlotByKey =
                     new it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap();
             private long[] lightmapSlotKeys = new long[0];
+            private LegacyRenderLighting.SlicedLightProbe[] lightmapSlotProbes =
+                    new LegacyRenderLighting.SlicedLightProbe[0];
+            private int[] lightmapSlotNext = new int[0];
+            private int lightmapSlotCount;
             private int lightmapEvictCursor;
             private long cachedProgramGeneration = -1L;
             private int nextProgramSlot;
-            private boolean irisExtendedAttributesPrimed;
             private boolean closed;
+            private long dynamicStorageGeneration;
 
-            private IrisCompanionMesh(IrisCompanionMeshKey key, int vaoId, int vboId, int vertexCount,
+            private IrisCompanionMesh(IrisCompanionMeshKey key, int vaoId, int vboId, int quadIndexVboId, int vertexCount,
                     long byteSize, VertexFormat format, float[] lightWeights, InstancedMeshBounds bounds,
                     long lightSampleKey, int glDrawMode, boolean preserveVertexColors,
                     Runnable lightmapSlotReuseRecorder, Runnable lightmapSlotUploadRecorder,
@@ -9985,10 +11470,12 @@ public final class LegacyWavefrontModel {
                 this.key = key;
                 this.vaoId = vaoId;
                 this.vboId = vboId;
+                this.quadIndexVboId = quadIndexVboId;
                 this.vertexCount = vertexCount;
                 this.byteSize = byteSize;
                 this.format = format;
                 this.lightWeights = lightWeights;
+                this.finiteLightWeights = finiteLightmapWeights(lightWeights);
                 this.bounds = bounds;
                 this.lightSampleKey = lightSampleKey;
                 this.glDrawMode = glDrawMode;
@@ -10003,6 +11490,32 @@ public final class LegacyWavefrontModel {
                 this.shaderAttributeVaoBindFailureRecorder = shaderAttributeVaoBindFailureRecorder;
                 Arrays.fill(this.cachedPrograms, -1);
                 captureElementOffsets(format);
+            }
+
+            private boolean matchesDynamicStorage(IrisCompanionMeshKey next, VertexFormat nextFormat,
+                    int nextVertexCount, long nextByteSize, int nextGlDrawMode) {
+                return !closed && !preserveVertexColors && !key.uvTransform().gpuMeshCacheable()
+                        && key.kind() == next.kind()
+                        && java.util.Objects.equals(key.stablePartKey(), next.stablePartKey())
+                        && key.geometryKey().equals(next.geometryKey())
+                        && key.sprite() == next.sprite()
+                        && key.sourceVertices() == next.sourceVertices()
+                        && key.sourceMode() == next.sourceMode()
+                        && key.smoothing() == next.smoothing()
+                        && format.equals(nextFormat)
+                        && vertexCount == nextVertexCount && byteSize == nextByteSize
+                        && glDrawMode == nextGlDrawMode;
+            }
+
+            private long retainedStorageBytes() {
+                long lightmapBytes = (long) vertexCount * lightmapAllocatedSlots * Integer.BYTES;
+                return byteSize() + (long) lightWeights.length * Float.BYTES + lightmapBytes
+                        + (lightmapStagingVboId != 0 ? lightmapBytes : 0L)
+                        + (lightmapScratch == null ? 0L : lightmapScratch.capacity())
+                        + (long) lightmapSlotScratch.length * Short.BYTES
+                        + (long) lightmapSlotKeys.length * Long.BYTES
+                        + (long) lightmapSlotNext.length * Integer.BYTES
+                        + (long) lightmapSlotProbes.length * Long.BYTES;
             }
 
             private void captureElementOffsets(VertexFormat format) {
@@ -10040,7 +11553,6 @@ public final class LegacyWavefrontModel {
                     }
                     offset += element.getByteSize();
                 }
-                primeIrisExtendedAttributes(stride);
             }
 
             private void bind() {
@@ -10076,35 +11588,97 @@ public final class LegacyWavefrontModel {
                     nextProgramSlot = 0;
                 }
                 int programId = shader.getId();
-                for (int cached : cachedPrograms) {
-                    if (cached == programId) {
-                        shaderAttributeCacheHitRecorder.run();
-                        return;
+                int cachedSlot = -1;
+                for (int i = 0; i < CACHED_PROGRAM_SLOTS; i++) {
+                    if (cachedPrograms[i] == programId) {
+                        cachedSlot = i;
+                        break;
                     }
                 }
-                shaderAttributeCacheMissRecorder.run();
-                if (!irisExtendedAttributesPrimed && !ensureCompanionVaoBound()) {
-                    shaderAttributeVaoBindFailureRecorder.run();
-                    HbmNtm.LOGGER.warn("Legacy OBJ Iris companion mesh failed to bind VAO {} for shader attributes",
-                            vaoId);
+                if (cachedSlot < 0) {
+                    shaderAttributeCacheMissRecorder.run();
+                    cachedSlot = nextProgramSlot;
+                    int[] locations = cachedExtendedLocations[cachedSlot];
+                    locations[0] = GL20.glGetAttribLocation(programId, "iris_Entity");
+                    locations[1] = GL20.glGetAttribLocation(programId, "mc_midTexCoord");
+                    locations[2] = GL20.glGetAttribLocation(programId, "at_tangent");
+                    locations[3] = standardShaderAttribute(programId, "Position");
+                    locations[4] = standardShaderAttribute(programId, "Color");
+                    locations[5] = standardShaderAttribute(programId, "UV0");
+                    locations[6] = standardShaderAttribute(programId, "UV1");
+                    locations[7] = standardShaderAttribute(programId, "UV2");
+                    locations[8] = standardShaderAttribute(programId, "Normal");
+                    cachedPrograms[cachedSlot] = programId;
+                    nextProgramSlot = (nextProgramSlot + 1) % CACHED_PROGRAM_SLOTS;
+                } else {
+                    shaderAttributeCacheHitRecorder.run();
+                }
+                int[] locations = cachedExtendedLocations[cachedSlot];
+                if (Arrays.equals(locations, boundExtendedLocations)) {
+                    shaderAttributePrimedSkipRecorder.run();
                     return;
                 }
+                if (!ensureCompanionVaoBound()) {
+                    shaderAttributeVaoBindFailureRecorder.run();
+                    throw new IllegalStateException("Legacy OBJ Iris companion VAO unavailable for shader attributes");
+                }
                 int stride = format.getVertexSize();
-                if (irisExtendedAttributesPrimed) {
-                    shaderAttributePrimedSkipRecorder.run();
-                } else {
-                    int previousArrayBuffer = GL11.glGetInteger(GL15.GL_ARRAY_BUFFER_BINDING);
-                    try {
-                        GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, vboId);
-                        bindIrisAttribute(programId, "iris_Entity", stride);
-                        bindIrisAttribute(programId, "mc_midTexCoord", stride);
-                        bindIrisAttribute(programId, "at_tangent", stride);
-                    } finally {
-                        GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, previousArrayBuffer);
+                for (int i = 0; i < locations.length; i++) {
+                    for (int j = 0; j < i; j++) {
+                        if (locations[i] >= 0 && locations[i] == locations[j]) {
+                            throw new IllegalStateException("Iris active attributes overlap at slot " + locations[i]);
+                        }
                     }
                 }
-                cachedPrograms[nextProgramSlot] = programId;
-                nextProgramSlot = (nextProgramSlot + 1) % CACHED_PROGRAM_SLOTS;
+                validateIrisAttribute(locations[0], "iris_Entity");
+                validateIrisAttribute(locations[1], "mc_midTexCoord");
+                validateIrisAttribute(locations[2], "at_tangent");
+                int previousArrayBuffer = GL11.glGetInteger(GL15.GL_ARRAY_BUFFER_BINDING);
+                try {
+                    GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, vboId);
+                    for (int oldLocation : boundExtendedLocations) {
+                        if (oldLocation >= 0) {
+                            GL20.glDisableVertexAttribArray(oldLocation);
+                        }
+                    }
+                    // Upload primes NEW_ENTITY slots; a POSITION_COLOR/line shader can use fewer
+                    // standard slots and legally place extended attributes inside the old 0..5 range.
+                    for (int location = 0; location <= 5; location++) {
+                        GL20.glDisableVertexAttribArray(location);
+                    }
+                    bindIrisAttributeAtLocation(locations[3], "Position", stride);
+                    bindIrisAttributeAtLocation(locations[4], "Color", stride);
+                    bindIrisAttributeAtLocation(locations[5], "UV0", stride);
+                    bindIrisAttributeAtLocation(locations[6], "UV1", stride);
+                    bindIrisAttributeAtLocation(locations[7], "UV2", stride);
+                    bindIrisAttributeAtLocation(locations[8], "Normal", stride);
+                    colorLocation = locations[4];
+                    uv1Location = locations[6];
+                    uv2Location = locations[7];
+                    if (colorLocation >= 0 && !preserveVertexColors) {
+                        GL20.glDisableVertexAttribArray(colorLocation);
+                    }
+                    if (uv1Location >= 0) {
+                        GL20.glDisableVertexAttribArray(uv1Location);
+                    }
+                    if (uv2Location >= 0) {
+                        GL20.glDisableVertexAttribArray(uv2Location);
+                    }
+                    bindIrisAttributeAtLocation(locations[0], "iris_Entity", stride);
+                    bindIrisAttributeAtLocation(locations[1], "mc_midTexCoord", stride);
+                    bindIrisAttributeAtLocation(locations[2], "at_tangent", stride);
+                    System.arraycopy(locations, 0, boundExtendedLocations, 0, locations.length);
+                } catch (RuntimeException exception) {
+                    Arrays.fill(boundExtendedLocations, -2);
+                    throw exception;
+                } finally {
+                    GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, previousArrayBuffer);
+                }
+            }
+
+            private static int standardShaderAttribute(int programId, String name) {
+                int location = GL20.glGetAttribLocation(programId, "iris_" + name);
+                return location >= 0 ? location : GL20.glGetAttribLocation(programId, name);
             }
 
             private boolean invalidateShaderAttributeCache() {
@@ -10115,22 +11689,6 @@ public final class LegacyWavefrontModel {
                 return hadCachedState;
             }
 
-            private void primeIrisExtendedAttributes(int stride) {
-                if (!elementOffsets.containsKey("iris_Entity")) {
-                    irisExtendedAttributesPrimed = false;
-                    return;
-                }
-                int previousArrayBuffer = GL11.glGetInteger(GL15.GL_ARRAY_BUFFER_BINDING);
-                try {
-                    GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, vboId);
-                    bindIrisAttributeAtLocation(IRIS_ATTRIB_ENTITY, "iris_Entity", stride);
-                    bindIrisAttributeAtLocation(IRIS_ATTRIB_MID_TEX, "mc_midTexCoord", stride);
-                    bindIrisAttributeAtLocation(IRIS_ATTRIB_TANGENT, "at_tangent", stride);
-                    irisExtendedAttributesPrimed = true;
-                } finally {
-                    GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, previousArrayBuffer);
-                }
-            }
 
             private void applyDrawAttributes(int packedLight, int packedOverlay, int red, int green, int blue,
                     int alpha, boolean allowPerVertexLightmap) {
@@ -10154,7 +11712,9 @@ public final class LegacyWavefrontModel {
                         bindLightmapSlot(preparedLightmapSlot);
                     } else {
                         GL20.glDisableVertexAttribArray(uv2Location);
-                        HbmIrisRenderBatch.applyConstantLightmap(uv2Location, packedLight);
+                        int constantLight = allowPerVertexLightmap && preparedLightmapSlot < -1
+                                ? preparedLightmapSlot & Integer.MAX_VALUE : packedLight;
+                        HbmIrisRenderBatch.applyConstantLightmap(uv2Location, constantLight);
                     }
                 }
             }
@@ -10200,20 +11760,52 @@ public final class LegacyWavefrontModel {
                 if (uv2Location < 0 || vertexCount <= 0 || lightWeights.length < vertexCount * 3) {
                     return -1;
                 }
+                int uniformLight = finiteLightWeights ? uniformLightmapSlot(probe) : -1;
+                if (uniformLight != -1) {
+                    lightmapStorageFailure = false;
+                    return uniformLight;
+                }
                 if (!ensureLightmapSlotStorage(requiredSlots)) {
                     lightmapStorageFailure = true;
                     return -1;
                 }
-                long allocation = allocateLightmapSlot(lightmapKey(probe));
+                long allocation = allocateLightmapSlot(lightmapKey(probe), probe);
                 int slot = (int) (allocation & 0xFFFF_FFFFL);
                 boolean reused = (allocation >>> 32) != 0L;
                 if (reused) {
                     lightmapSlotReuseRecorder.run();
                 } else {
-                    uploadLightmapSlot(slot, probe);
+                    try {
+                        uploadLightmapSlot(slot, probe);
+                    } catch (RuntimeException exception) {
+                        clearLightmapSlotCache(lightmapAllocatedSlots);
+                        throw exception;
+                    }
                     lightmapSlotUploadRecorder.run();
                 }
                 return slot;
+            }
+
+            private static boolean finiteLightmapWeights(float[] weights) {
+                for (float weight : weights) {
+                    if (!Float.isFinite(weight)) {
+                        return false;
+                    }
+                }
+                return true;
+            }
+
+            private static int uniformLightmapSlot(LegacyRenderLighting.SlicedLightProbe probe) {
+                int packedLight = probe.probe(0);
+                for (int i = 1; i < 16; i++) {
+                    if (probe.probe(i) != packedLight) {
+                        return -1;
+                    }
+                }
+                // -1 remains unprepared; all other negative values carry a draw-owned constant.
+                return Integer.MIN_VALUE | LightTexture.pack(
+                        Math.max(0, Math.min(15, LightTexture.block(packedLight))),
+                        Math.max(0, Math.min(15, LightTexture.sky(packedLight))));
             }
 
             private boolean ensureLightmapSlotStorage(int requiredSlots) {
@@ -10306,9 +11898,7 @@ public final class LegacyWavefrontModel {
                 lightmapAllocatedSlots = targetSlots;
                 perVertexLightmapActive = false;
                 lightmapCurrentSlot = -1;
-                lightmapSlotByKey.clear();
-                lightmapSlotKeys = new long[targetSlots];
-                lightmapEvictCursor = 0;
+                clearLightmapSlotCache(targetSlots);
                 clearLightmapDirtyRange();
                 lightmapPersistentDirty = false;
                 return true;
@@ -10354,9 +11944,7 @@ public final class LegacyWavefrontModel {
                 lightmapAllocatedSlots = 0;
                 perVertexLightmapActive = false;
                 lightmapCurrentSlot = -1;
-                lightmapSlotByKey.clear();
-                lightmapSlotKeys = new long[0];
-                lightmapEvictCursor = 0;
+                clearLightmapSlotCache(0);
                 clearLightmapDirtyRange();
                 lightmapPersistentDirty = false;
                 lightmapStagingAvailable = false;
@@ -10418,32 +12006,74 @@ public final class LegacyWavefrontModel {
                 }
             }
 
-            private long allocateLightmapSlot(long lightmapKey) {
+            private void clearLightmapSlotCache(int capacity) {
+                lightmapSlotByKey.clear();
+                lightmapSlotKeys = new long[capacity];
+                lightmapSlotProbes = new LegacyRenderLighting.SlicedLightProbe[capacity];
+                lightmapSlotNext = new int[capacity];
+                Arrays.fill(lightmapSlotNext, -1);
+                lightmapSlotCount = 0;
+                lightmapEvictCursor = 0;
+            }
+
+            private boolean matchesLightmapSlot(int slot, LegacyRenderLighting.SlicedLightProbe probe) {
+                if (slot < 0 || slot >= lightmapSlotCount) {
+                    return false;
+                }
+                LegacyRenderLighting.SlicedLightProbe cached = lightmapSlotProbes[slot];
+                if (cached == probe) {
+                    return true;
+                }
+                if (cached == null || probe == null) {
+                    return false;
+                }
+                for (int i = 0; i < 16; i++) {
+                    if (cached.probe(i) != probe.probe(i)) {
+                        return false;
+                    }
+                }
+                return true;
+            }
+
+            private long allocateLightmapSlot(long lightmapKey, LegacyRenderLighting.SlicedLightProbe probe) {
                 if (lightmapKey == 0L) {
                     lightmapKey = 1L;
                 }
-                int cachedSlot = lightmapSlotByKey.getOrDefault(lightmapKey, -1);
                 int capacity = Math.max(MIN_LIGHTMAP_SLOT_CAPACITY, lightmapAllocatedSlots);
-                if (cachedSlot >= 0 && cachedSlot < capacity) {
-                    return (1L << 32) | (cachedSlot & 0xFFFF_FFFFL);
+                for (int cachedSlot = lightmapSlotByKey.getOrDefault(lightmapKey, -1); cachedSlot >= 0;
+                        cachedSlot = lightmapSlotNext[cachedSlot]) {
+                    if (matchesLightmapSlot(cachedSlot, probe)) {
+                        return (1L << 32) | (cachedSlot & 0xFFFF_FFFFL);
+                    }
                 }
                 int slot;
-                if (lightmapSlotByKey.size() < capacity) {
-                    slot = lightmapSlotByKey.size();
+                if (lightmapSlotCount < capacity) {
+                    slot = lightmapSlotCount++;
                 } else {
                     slot = lightmapEvictCursor++;
                     if (lightmapEvictCursor >= capacity) {
                         lightmapEvictCursor = 0;
                     }
-                    long evictedKey = slot < lightmapSlotKeys.length ? lightmapSlotKeys[slot] : 0L;
-                    if (evictedKey != 0L) {
-                        lightmapSlotByKey.remove(evictedKey);
+                    long evictedKey = lightmapSlotKeys[slot];
+                    int head = lightmapSlotByKey.getOrDefault(evictedKey, -1);
+                    if (head == slot) {
+                        if (lightmapSlotNext[slot] < 0) {
+                            lightmapSlotByKey.remove(evictedKey);
+                        } else {
+                            lightmapSlotByKey.put(evictedKey, lightmapSlotNext[slot]);
+                        }
+                    } else {
+                        for (int previous = head; previous >= 0; previous = lightmapSlotNext[previous]) {
+                            if (lightmapSlotNext[previous] == slot) {
+                                lightmapSlotNext[previous] = lightmapSlotNext[slot];
+                                break;
+                            }
+                        }
                     }
                 }
-                if (slot >= lightmapSlotKeys.length) {
-                    lightmapSlotKeys = Arrays.copyOf(lightmapSlotKeys, Math.max(capacity, slot + 1));
-                }
                 lightmapSlotKeys[slot] = lightmapKey;
+                lightmapSlotProbes[slot] = probe;
+                lightmapSlotNext[slot] = lightmapSlotByKey.getOrDefault(lightmapKey, -1);
                 lightmapSlotByKey.put(lightmapKey, slot);
                 return slot & 0xFFFF_FFFFL;
             }
@@ -10732,6 +12362,9 @@ public final class LegacyWavefrontModel {
             }
 
             private void bindIrisAttributeAtLocation(int location, String name, int stride) {
+                if (location < 0) {
+                    return;
+                }
                 Integer offset = elementOffsets.get(name);
                 VertexFormatElement element = elementByName.get(name);
                 if (offset == null || element == null) {
@@ -10746,6 +12379,12 @@ public final class LegacyWavefrontModel {
                             stride, offset);
                 }
                 GL20.glEnableVertexAttribArray(location);
+            }
+
+            private void validateIrisAttribute(int location, String name) {
+                if (location >= 0 && (!elementOffsets.containsKey(name) || !elementByName.containsKey(name))) {
+                    throw new IllegalStateException("Iris companion format lacks active attribute " + name);
+                }
             }
 
             private static void bindStandardAttribute(int location, VertexFormatElement element, int stride,
@@ -10777,7 +12416,8 @@ public final class LegacyWavefrontModel {
             }
 
             private static boolean shouldNormalizeIrisAttribute(String name, VertexFormatElement element) {
-                return "at_tangent".equals(name) || element.getUsage() == VertexFormatElement.Usage.NORMAL;
+                return "at_tangent".equals(name) || element.getUsage() == VertexFormatElement.Usage.NORMAL
+                        || element.getUsage() == VertexFormatElement.Usage.COLOR;
             }
 
             private static boolean isStandardIntegerAttribute(VertexFormatElement element) {
@@ -10799,7 +12439,8 @@ public final class LegacyWavefrontModel {
             }
 
             private static boolean isIrisIntegerAttribute(String name, VertexFormatElement element, int type) {
-                if ("at_tangent".equals(name)) {
+                if ("at_tangent".equals(name) || element.getUsage() == VertexFormatElement.Usage.COLOR
+                        || element.getUsage() == VertexFormatElement.Usage.NORMAL) {
                     return false;
                 }
                 return isIntegerAttribute(element, type);
@@ -10810,7 +12451,7 @@ public final class LegacyWavefrontModel {
             }
 
             private long byteSize() {
-                return byteSize;
+                return byteSize + (quadIndexVboId == 0 ? 0L : (long) vertexCount * Integer.BYTES);
             }
 
             private void close() {
@@ -10823,9 +12464,11 @@ public final class LegacyWavefrontModel {
                 int deletedVbo = vboId;
                 int deletedLightmapVbo = lightmapVboId;
                 int deletedStagingVbo = lightmapStagingVboId;
+                int deletedQuadIndexVbo = quadIndexVboId;
                 ByteBuffer scratchToFree = lightmapScratch;
                 vaoId = 0;
                 vboId = 0;
+                quadIndexVboId = 0;
                 lightmapScratch = null;
                 lightmapShortView = null;
                 Throwable failure = null;
@@ -10856,20 +12499,23 @@ public final class LegacyWavefrontModel {
                     perVertexLightmapActive = false;
                     lightmapCurrentSlot = -1;
                     HbmIrisRenderBatch.invalidateLightmapAttributeCache();
-                    lightmapSlotByKey.clear();
-                    lightmapSlotKeys = new long[0];
-                    lightmapEvictCursor = 0;
+                    clearLightmapSlotCache(0);
                     clearLightmapDirtyRange();
                     lightmapPersistentDirty = false;
                     if (deletedVbo != 0) {
                         failure = GlObjectDeleteGuard.restoreStep(failure, () -> GL15.glDeleteBuffers(deletedVbo));
+                    }
+                    if (deletedQuadIndexVbo != 0) {
+                        failure = GlObjectDeleteGuard.restoreStep(failure,
+                                () -> GL15.glDeleteBuffers(deletedQuadIndexVbo));
                     }
                     if (deletedVao != 0) {
                         failure = GlObjectDeleteGuard.restoreStep(failure,
                                 () -> GL30.glDeleteVertexArrays(deletedVao));
                     }
                 } finally {
-                    guard.restoreAfterDeleting(deletedVao, deletedVbo, deletedLightmapVbo, deletedStagingVbo);
+                    guard.restoreAfterDeleting(deletedVao, deletedVbo, deletedLightmapVbo, deletedStagingVbo,
+                            deletedQuadIndexVbo);
                     if (scratchToFree != null) {
                         MemoryUtil.memFree((Buffer) scratchToFree);
                     }
@@ -11040,22 +12686,25 @@ public final class LegacyWavefrontModel {
             Matrix3f normal = pose.normal();
             LegacyTexturedRenderMode alphaMode = renderModeForPose(renderMode, position).withAlpha(alpha);
             recordTextureAndMode(textureLocation, alphaMode);
+            boolean consolidate = guiTriangleConsolidationAllowed(alphaMode, buffer);
             List<PreparedVertex> quadVertices = batch.quadVertices();
             if (!quadVertices.isEmpty()) {
                 recordTexturedDrawCall();
                 if (quadConsumer == null) {
-                    quadConsumer = buffer.getBuffer(alphaMode.renderType(textureLocation, VertexFormat.Mode.QUADS));
+                    quadConsumer = bufferedTexturedConsumer(alphaMode, textureLocation,
+                            consolidate ? VertexFormat.Mode.TRIANGLES : VertexFormat.Mode.QUADS, buffer);
                 }
-                emitPreparedVertices(quadVertices, quadConsumer, position, normal, packedLight, packedOverlay,
+                emitTexturedPreparedVertices(consolidate ? GUI_VERTEX_CACHE.get().triangles(quadVertices) : quadVertices,
+                        quadConsumer, position, normal, packedLight, packedOverlay,
                         red, green, blue, alpha, legacyShadow, smoothing, uvTransform);
             }
             List<PreparedVertex> triangleVertices = batch.triangleVertices();
             if (!triangleVertices.isEmpty()) {
                 recordTexturedDrawCall();
                 if (triangleConsumer == null) {
-                    triangleConsumer = buffer.getBuffer(alphaMode.renderType(textureLocation, VertexFormat.Mode.TRIANGLES));
+                    triangleConsumer = bufferedTexturedConsumer(alphaMode, textureLocation, VertexFormat.Mode.TRIANGLES, buffer);
                 }
-                emitPreparedVertices(triangleVertices, triangleConsumer, position, normal, packedLight, packedOverlay,
+                emitTexturedPreparedVertices(triangleVertices, triangleConsumer, position, normal, packedLight, packedOverlay,
                         red, green, blue, alpha, legacyShadow, smoothing, uvTransform);
             }
         }
@@ -11837,7 +13486,7 @@ public final class LegacyWavefrontModel {
                               int blue, int alpha, UvTransform uvTransform, boolean smoothing) {
     }
 
-    private record GpuMesh(VertexBuffer vertexBuffer, long byteSize, int arrayObjectId, int vertexBufferId,
+    private record GpuMesh(VertexBuffer vertexBuffer, long byteSize, int arrayObjectId, int vertexBufferId, int indexBufferId,
                            AtomicBoolean closed) {
         private void close() {
             if (!closed.compareAndSet(false, true)) {
@@ -11848,7 +13497,7 @@ public final class LegacyWavefrontModel {
             try {
                 failure = GlObjectDeleteGuard.restoreStep(failure, vertexBuffer::close);
             } finally {
-                guard.restoreAfterDeleting(arrayObjectId, vertexBufferId);
+                guard.restoreAfterDeleting(arrayObjectId, vertexBufferId, indexBufferId);
             }
             if (failure != null) {
                 throw new IllegalStateException("Legacy OBJ cached GPU mesh cleanup failed", failure);
@@ -11904,9 +13553,100 @@ public final class LegacyWavefrontModel {
                                          ResourceLocation textureLocation, LegacyTexturedRenderMode renderMode) {
     }
 
+    /** Bounded immutable query-key reuse; authoritative map equality/order remains unchanged. */
+    private static final class IrisCompanionQueueKeyCache {
+        private static final int QUERY_SETS = 128;
+        private static final int QUERY_WAYS = 4;
+        private final IrisCompanionQueueKey[] queryKeys = new IrisCompanionQueueKey[QUERY_SETS * QUERY_WAYS];
+        private final byte[] nextQueryWays = new byte[QUERY_SETS];
+
+        private IrisCompanionQueueKey keyFor(GpuMeshKind kind, String stablePartKey,
+                PreparedGeometryKey geometryKey, TextureAtlasSprite sprite, int sourceVertices,
+                VertexFormat.Mode sourceMode, boolean smoothing, UvTransform uvTransform,
+                ResourceLocation textureLocation, LegacyTexturedRenderMode renderMode) {
+            if ((uvTransform != null && !uvTransform.gpuMeshCacheable())
+                    || (sprite != null && sprite.getClass() != TextureAtlasSprite.class)
+                    || (textureLocation != null && textureLocation.getClass() != ResourceLocation.class)) {
+                return new IrisCompanionQueueKey(kind, stablePartKey, geometryKey, sprite, sourceVertices,
+                        sourceMode, smoothing, uvTransform, textureLocation, renderMode);
+            }
+            int hash = System.identityHashCode(geometryKey) ^ System.identityHashCode(textureLocation);
+            int set = (hash ^ (hash >>> 16)) & (QUERY_SETS - 1);
+            int first = set * QUERY_WAYS;
+            int empty = -1;
+            for (int way = 0; way < QUERY_WAYS; way++) {
+                int slot = first + way;
+                IrisCompanionQueueKey key = queryKeys[slot];
+                if (key == null) {
+                    if (empty < 0) empty = slot;
+                } else if (key.kind() == kind && key.stablePartKey() == stablePartKey
+                        && key.geometryKey() == geometryKey && key.sprite() == sprite
+                        && key.sourceVertices() == sourceVertices && key.sourceMode() == sourceMode
+                        && key.smoothing() == smoothing && key.uvTransform() == uvTransform
+                        && key.textureLocation() == textureLocation && key.renderMode() == renderMode) {
+                    return key;
+                }
+            }
+            IrisCompanionQueueKey key = new IrisCompanionQueueKey(kind, stablePartKey, geometryKey, sprite,
+                    sourceVertices, sourceMode, smoothing, uvTransform, textureLocation, renderMode);
+            int slot = empty >= 0 ? empty : first + nextQueryWays[set];
+            queryKeys[slot] = key;
+            nextQueryWays[set] = (byte) ((slot - first + 1) % QUERY_WAYS);
+            return key;
+        }
+
+        private void clear() {
+            Arrays.fill(queryKeys, null);
+            Arrays.fill(nextQueryWays, (byte) 0);
+        }
+    }
+
     private record InstancedMeshKey(GpuMeshKind kind, String stablePartKey, PreparedGeometryKey geometryKey,
                                     TextureAtlasSprite sprite, int sourceVertices, VertexFormat.Mode sourceMode,
                                     boolean smoothing) {
+    }
+
+    /** Bounded memo of immutable query keys; the mesh map still owns equality, LRU and mesh lifetime. */
+    private static final class InstancedMeshKeyCache {
+        private static final int SETS = 128;
+        private static final int WAYS = 4;
+        private final PreparedBatch[] batches = new PreparedBatch[SETS * WAYS];
+        private final Object[] vertexLists = new Object[SETS * WAYS];
+        private final InstancedMeshKey[] keys = new InstancedMeshKey[SETS * WAYS];
+        private final byte[] nextWays = new byte[SETS];
+
+        private InstancedMeshKey keyFor(PreparedBatch batch, VertexFormat.Mode sourceMode, boolean smoothing,
+                GpuMeshKind kind, TextureAtlasSprite sprite, List<PreparedVertex> vertices) {
+            int hash = System.identityHashCode(batch);
+            int set = (hash ^ (hash >>> 16)) & (SETS - 1);
+            int first = set * WAYS;
+            int empty = -1;
+            for (int way = 0; way < WAYS; way++) {
+                int slot = first + way;
+                InstancedMeshKey key = keys[slot];
+                if (key == null) {
+                    if (empty < 0) empty = slot;
+                } else if (batches[slot] == batch && vertexLists[slot] == vertices
+                        && key.kind() == kind && key.sprite() == sprite && key.sourceMode() == sourceMode
+                        && key.smoothing() == smoothing && key.sourceVertices() == vertices.size()) {
+                    return key;
+                }
+            }
+            int slot = empty >= 0 ? empty : first + (nextWays[set]++ & (WAYS - 1));
+            InstancedMeshKey key = new InstancedMeshKey(kind, batch.stableKey(), batch.geometryKey(), sprite,
+                    vertices.size(), sourceMode, smoothing);
+            batches[slot] = batch;
+            vertexLists[slot] = vertices;
+            keys[slot] = key;
+            return key;
+        }
+
+        private void clear() {
+            Arrays.fill(batches, null);
+            Arrays.fill(vertexLists, null);
+            Arrays.fill(keys, null);
+            Arrays.fill(nextWays, (byte) 0);
+        }
     }
 
     private record InstancedBatchKey(InstancedMeshKey meshKey, ResourceLocation textureLocation,
@@ -11999,23 +13739,133 @@ public final class LegacyWavefrontModel {
     }
 
     private record MdiSubDraw(int commandIndex, InstancedMeshKey meshKey, int firstVertex, int vertexCount,
-                              int baseInstance, int instanceCount) {
+                              int baseInstance, int instanceCount, int firstIndex, int indexCount) {
     }
 
     private record MdiPreparedGroup(MdiDrawGroupKey key, List<InstancedBatch> batches, ByteBuffer instanceBytes,
                                     ByteBuffer commandBytes, int commandCount, int instanceCount,
                                     int atlasLayoutGeneration, List<MdiSubDraw> subDraws) {
-        private static final int COMMAND_PACKED_BYTES = 16;
+        private static final int COMMAND_PACKED_BYTES = 20;
         private static final int COMMAND_STRIDE_BYTES = 32;
 
-        private static void writeDrawArraysIndirectCommand(long address, int count, int primCount,
-                int first, int baseInstance) {
+        private static void writeDrawElementsIndirectCommand(long address, int count, int primCount,
+                int firstIndex, int baseVertex, int baseInstance) {
             MemoryUtil.memPutInt(address, count);
             MemoryUtil.memPutInt(address + 4L, primCount);
-            MemoryUtil.memPutInt(address + 8L, first);
-            MemoryUtil.memPutInt(address + 12L, baseInstance);
-            MemoryUtil.memPutLong(address + COMMAND_PACKED_BYTES, 0L);
-            MemoryUtil.memPutLong(address + COMMAND_PACKED_BYTES + 8L, 0L);
+            MemoryUtil.memPutInt(address + 8L, firstIndex);
+            MemoryUtil.memPutInt(address + 12L, baseVertex);
+            MemoryUtil.memPutInt(address + 16L, baseInstance);
+            MemoryUtil.memPutInt(address + COMMAND_PACKED_BYTES, 0);
+            MemoryUtil.memPutLong(address + COMMAND_PACKED_BYTES + 4L, 0L);
+        }
+    }
+
+    /** One flush's complete records and commands; material groups keep their original draw order. */
+    private static final class MdiUploadWindow {
+        private ByteBuffer instances;
+        private ByteBuffer commands;
+        private MdiPreparedGroup[] groups = new MdiPreparedGroup[0];
+        private int[] commandOffsets = new int[0];
+        private int count;
+        private int generation;
+        private boolean active;
+        private boolean uploaded;
+
+        private boolean begin(List<MdiPreparedGroup> source, int generation,
+                long maxInstanceBytes, long maxCommandBytes) {
+            if (active || source.size() <= 1) {
+                return false;
+            }
+            long instanceBytes = 0L;
+            long commandBytes = 0L;
+            for (MdiPreparedGroup group : source) {
+                if (group == null || group.atlasLayoutGeneration() != generation
+                        || group.instanceBytes().position() != 0 || group.commandBytes().position() != 0
+                        || group.instanceBytes().limit() != (long) group.instanceCount() * InstancedInstance.FLOATS * 4L
+                        || group.commandBytes().limit() != (long) group.commandCount() * MdiPreparedGroup.COMMAND_STRIDE_BYTES) {
+                    return false;
+                }
+                instanceBytes += group.instanceBytes().limit();
+                commandBytes += group.commandBytes().limit();
+            }
+            if (instanceBytes > maxInstanceBytes || commandBytes > maxCommandBytes
+                    || instanceBytes > Integer.MAX_VALUE || commandBytes > Integer.MAX_VALUE) {
+                return false;
+            }
+            instances = ensureScratch(instances, (int) instanceBytes);
+            commands = ensureScratch(commands, (int) commandBytes);
+            if (groups.length < source.size()) {
+                groups = new MdiPreparedGroup[source.size()];
+                commandOffsets = new int[source.size()];
+            }
+            long instanceBase = MemoryUtil.memAddress(instances);
+            long commandBase = MemoryUtil.memAddress(commands);
+            int nextInstanceByte = 0;
+            int nextCommandByte = 0;
+            for (int i = 0; i < source.size(); i++) {
+                MdiPreparedGroup group = source.get(i);
+                groups[i] = group;
+                commandOffsets[i] = nextCommandByte;
+                MemoryUtil.memCopy(MemoryUtil.memAddress(group.instanceBytes()), instanceBase + nextInstanceByte,
+                        group.instanceBytes().limit());
+                MemoryUtil.memCopy(MemoryUtil.memAddress(group.commandBytes()), commandBase + nextCommandByte,
+                        group.commandBytes().limit());
+                int baseInstance = nextInstanceByte / (InstancedInstance.FLOATS * 4);
+                for (int command = 0; command < group.commandCount(); command++) {
+                    long address = commandBase + nextCommandByte
+                            + (long) command * MdiPreparedGroup.COMMAND_STRIDE_BYTES + 16L;
+                    MemoryUtil.memPutInt(address, MemoryUtil.memGetInt(address) + baseInstance);
+                }
+                nextInstanceByte += group.instanceBytes().limit();
+                nextCommandByte += group.commandBytes().limit();
+            }
+            instances.position(0).limit(nextInstanceByte);
+            commands.position(0).limit(nextCommandByte);
+            this.generation = generation;
+            count = source.size();
+            uploaded = false;
+            active = true;
+            return true;
+        }
+
+        private int commandOffset(MdiPreparedGroup group, int currentGeneration) {
+            if (active && generation == currentGeneration) {
+                for (int i = 0; i < count; i++) {
+                    if (groups[i] == group) {
+                        return commandOffsets[i];
+                    }
+                }
+            }
+            return -1;
+        }
+
+        private static ByteBuffer ensureScratch(ByteBuffer scratch, int bytes) {
+            if (scratch == null || scratch.capacity() < bytes) {
+                ByteBuffer replacement = MemoryUtil.memAlloc(Math.max(bytes, 1)).order(ByteOrder.nativeOrder());
+                if (scratch != null) {
+                    MemoryUtil.memFree((Buffer) scratch);
+                }
+                return replacement;
+            }
+            scratch.clear();
+            return scratch;
+        }
+
+        private void end() {
+            Arrays.fill(groups, 0, count, null);
+            count = 0;
+            active = false;
+            uploaded = false;
+        }
+
+        private void clear() {
+            end();
+            if (instances != null) MemoryUtil.memFree((Buffer) instances);
+            if (commands != null) MemoryUtil.memFree((Buffer) commands);
+            instances = null;
+            commands = null;
+            groups = new MdiPreparedGroup[0];
+            commandOffsets = new int[0];
         }
     }
 
@@ -12146,6 +13996,8 @@ public final class LegacyWavefrontModel {
         private final IrisCompanionQueueKey key;
         private final List<PreparedVertex> sourceVertices;
         private final List<IrisCompanionQueuedInstance> instances = new ArrayList<>();
+        // Separate ownership survives duplicate removal from the ordered draw list.
+        private IrisCompanionQueuedInstance ownedInstances;
 
         private IrisCompanionQueuedBatch(IrisCompanionQueueKey key, List<PreparedVertex> sourceVertices) {
             this.key = key;
@@ -12169,46 +14021,90 @@ public final class LegacyWavefrontModel {
         }
     }
 
+    private static final class IrisCompanionInstancePool {
+        private static final int MAX_RETAINED_INSTANCES = 2048;
+        private final ArrayDeque<IrisCompanionQueuedInstance> available = new ArrayDeque<>();
+
+        private void add(IrisCompanionQueuedBatch batch, PoseStack.Pose pose, MultiBufferSource buffer,
+                int packedLight, int packedOverlay, int red, int green, int blue, int alpha, float fadeAlpha) {
+            IrisCompanionQueuedInstance instance = available.pollFirst();
+            if (instance == null) {
+                instance = new IrisCompanionQueuedInstance();
+            }
+            instance.prepare(pose, buffer, packedLight, packedOverlay, red, green, blue, alpha, fadeAlpha);
+            instance.nextOwned = batch.ownedInstances;
+            batch.ownedInstances = instance;
+            batch.instances().add(instance);
+        }
+
+        private void release(IrisCompanionQueuedBatch batch) {
+            batch.instances().clear();
+            IrisCompanionQueuedInstance instance = batch.ownedInstances;
+            batch.ownedInstances = null;
+            while (instance != null) {
+                IrisCompanionQueuedInstance next = instance.nextOwned;
+                instance.nextOwned = null;
+                instance.buffer = null;
+                instance.preparedLightProbe = null;
+                if (available.size() < MAX_RETAINED_INSTANCES) {
+                    available.addFirst(instance);
+                }
+                instance = next;
+            }
+        }
+
+        private void clear() {
+            // Only available objects belong to the pool; active flush batches retain ownership.
+            available.clear();
+        }
+    }
+
     private static final class IrisCompanionQueuedInstance {
-        private final float p0;
-        private final float p1;
-        private final float p2;
-        private final float p3;
-        private final float p4;
-        private final float p5;
-        private final float p6;
-        private final float p7;
-        private final float p8;
-        private final float p9;
-        private final float p10;
-        private final float p11;
-        private final float p12;
-        private final float p13;
-        private final float p14;
-        private final float p15;
-        private final float n0;
-        private final float n1;
-        private final float n2;
-        private final float n3;
-        private final float n4;
-        private final float n5;
-        private final float n6;
-        private final float n7;
-        private final float n8;
-        private final MultiBufferSource buffer;
-        private final int packedLight;
-        private final int packedOverlay;
-        private final int red;
-        private final int green;
-        private final int blue;
-        private final int alpha;
-        private final float fadeAlpha;
+        private float p0;
+        private float p1;
+        private float p2;
+        private float p3;
+        private float p4;
+        private float p5;
+        private float p6;
+        private float p7;
+        private float p8;
+        private float p9;
+        private float p10;
+        private float p11;
+        private float p12;
+        private float p13;
+        private float p14;
+        private float p15;
+        private float n0;
+        private float n1;
+        private float n2;
+        private float n3;
+        private float n4;
+        private float n5;
+        private float n6;
+        private float n7;
+        private float n8;
+        private MultiBufferSource buffer;
+        private int packedLight;
+        private int packedOverlay;
+        private int red;
+        private int green;
+        private int blue;
+        private int alpha;
+        private float fadeAlpha;
         private int contentHash;
         private boolean contentHashComputed;
-        private final float sortDepthSq;
+        private float sortDepthSq;
+        private LegacyRenderLighting.SlicedLightProbe preparedLightProbe;
 
-        private IrisCompanionQueuedInstance(PoseStack.Pose pose, MultiBufferSource buffer, int packedLight,
+        private IrisCompanionQueuedInstance nextOwned;
+
+        private void prepare(PoseStack.Pose pose, MultiBufferSource buffer, int packedLight,
                 int packedOverlay, int red, int green, int blue, int alpha, float fadeAlpha) {
+            contentHash = 0;
+            contentHashComputed = false;
+            preparedLightProbe = null;
             Matrix4f position = pose.pose();
             Matrix3f normal = pose.normal();
             this.p0 = position.m00();
@@ -12247,14 +14143,13 @@ public final class LegacyWavefrontModel {
             this.sortDepthSq = viewSortDepthSq(position);
         }
 
-        private static IrisCompanionQueuedInstance from(PoseStack.Pose pose, MultiBufferSource buffer, int packedLight,
-                int packedOverlay, int red, int green, int blue, int alpha, float fadeAlpha) {
-            return new IrisCompanionQueuedInstance(pose, buffer, packedLight, packedOverlay, red, green, blue, alpha,
-                    fadeAlpha);
-        }
-
         private Matrix4f position() {
             return new Matrix4f(p0, p1, p2, p3, p4, p5, p6, p7,
+                    p8, p9, p10, p11, p12, p13, p14, p15);
+        }
+
+        private Matrix4f writePosition(Matrix4f target) {
+            return target.set(p0, p1, p2, p3, p4, p5, p6, p7,
                     p8, p9, p10, p11, p12, p13, p14, p15);
         }
 
@@ -12404,23 +14299,188 @@ public final class LegacyWavefrontModel {
         }
     }
 
-    private static final class InstancedBatch {
-        private final InstancedBatchKey key;
-        private final InstancedMesh mesh;
-        private final ResourceLocation textureLocation;
-        private final LegacyTexturedRenderMode renderMode;
-        private final List<InstancedInstance> instances = new ArrayList<>();
+    /** Reuses batch/list capacity; no pooled key may be mutated while the pending map owns it. */
+    private static final class InstancedBatchArena {
+        private static final int MAX_RETAINED_BATCHES = 512;
+        private final ArrayList<InstancedBatch> batches = new ArrayList<>();
+        private int used;
 
-        private InstancedBatch(InstancedBatchKey key, InstancedMesh mesh, ResourceLocation textureLocation,
+        private InstancedBatch add(InstancedMesh mesh, ResourceLocation textureLocation,
                 LegacyTexturedRenderMode renderMode) {
-            this.key = key;
+            InstancedBatch batch;
+            if (used < batches.size()) {
+                batch = batches.get(used);
+            } else {
+                batch = new InstancedBatch();
+                batches.add(batch);
+            }
+            used++;
+            batch.prepare(mesh, textureLocation, renderMode);
+            return batch;
+        }
+
+        private void release() {
+            for (int i = 0; i < used; i++) {
+                batches.get(i).reset();
+            }
+            used = 0;
+            if (batches.size() > MAX_RETAINED_BATCHES) {
+                batches.subList(MAX_RETAINED_BATCHES, batches.size()).clear();
+                batches.trimToSize();
+            }
+        }
+
+        private void clear() {
+            release();
+            batches.clear();
+            batches.trimToSize();
+        }
+    }
+
+    /** Transform signatures only reject equality; every duplicate still passes full instance equality. */
+    private static final class InstancedDuplicateFilter {
+        private static final int MAX_INSTANCES = 2048;
+        private int[] firstIndices = new int[0];
+        private int[] signatures = new int[0];
+        private boolean[] duplicates = new boolean[0];
+
+        private int tryRemove(List<InstancedInstance> entries) {
+            return tryRemove(entries, true);
+        }
+
+        private int tryRemove(List<InstancedInstance> entries, boolean translationOnly) {
+            int size = entries.size();
+            if (size <= 4 || size > MAX_INSTANCES) {
+                return -1;
+            }
+            int capacity = 1;
+            while (capacity < size * 2) {
+                capacity <<= 1;
+            }
+            if (firstIndices.length < capacity) {
+                firstIndices = new int[capacity];
+                signatures = new int[capacity];
+            }
+            if (duplicates.length < size) {
+                duplicates = new boolean[size];
+            }
+            Arrays.fill(firstIndices, 0, capacity, 0);
+            Arrays.fill(duplicates, 0, size, false);
+            int removed = 0;
+            for (int read = 0; read < size; read++) {
+                InstancedInstance entry = entries.get(read);
+                if (entry == null) {
+                    return -1;
+                }
+                // Necessary equality components only; collisions still require full equality or original retry.
+                int signature = 1;
+                int firstComponent = translationOnly ? 12 : 0;
+                int endComponent = translationOnly ? 15 : 16;
+                for (int component = firstComponent; component < endComponent; component++) {
+                    signature = 31 * signature + Float.floatToIntBits(entry.value(component));
+                }
+                int slot = it.unimi.dsi.fastutil.HashCommon.mix(signature) & (capacity - 1);
+                while (firstIndices[slot] != 0 && signatures[slot] != signature) {
+                    slot = (slot + 1) & (capacity - 1);
+                }
+                if (firstIndices[slot] == 0) {
+                    firstIndices[slot] = read + 1;
+                    signatures[slot] = signature;
+                } else if (entry.equals(entries.get(firstIndices[slot] - 1))) {
+                    duplicates[read] = true;
+                    removed++;
+                } else {
+                    // No list writes have occurred; retain the original full-matrix prefilter for aliases.
+                    return translationOnly ? tryRemove(entries, false) : -1;
+                }
+            }
+            if (removed > 0) {
+                int write = 0;
+                for (int read = 0; read < size; read++) {
+                    if (!duplicates[read]) {
+                        if (write != read) {
+                            entries.set(write, entries.get(read));
+                        }
+                        write++;
+                    }
+                }
+                entries.subList(write, size).clear();
+            }
+            return removed;
+        }
+
+        private void clear() {
+            firstIndices = new int[0];
+            signatures = new int[0];
+            duplicates = new boolean[0];
+        }
+    }
+
+    private static final class InstancedBatch {
+        private static final Hash.Strategy<InstancedBatch> KEY_STRATEGY = new Hash.Strategy<>() {
+            @Override
+            public int hashCode(InstancedBatch batch) {
+                return batch == null ? 0 : batch.keyHash;
+            }
+
+            @Override
+            public boolean equals(InstancedBatch left, InstancedBatch right) {
+                return left == right || left != null && right != null
+                        && left.mesh.key().equals(right.mesh.key())
+                        && java.util.Objects.equals(left.textureLocation, right.textureLocation)
+                        && left.renderMode == right.renderMode;
+            }
+        };
+        private InstancedBatchKey key;
+        private InstancedMesh mesh;
+        private ResourceLocation textureLocation;
+        private LegacyTexturedRenderMode renderMode;
+        private int keyHash;
+        private int peakInstances;
+        private String hotPartKey;
+        private final ArrayList<InstancedInstance> instances = new ArrayList<>();
+
+        private void prepare(InstancedMesh mesh, ResourceLocation textureLocation,
+                LegacyTexturedRenderMode renderMode) {
             this.mesh = mesh;
             this.textureLocation = textureLocation;
             this.renderMode = renderMode;
+            this.keyHash = (31 * mesh.key().hashCode() + java.util.Objects.hashCode(textureLocation)) * 31
+                    + java.util.Objects.hashCode(renderMode);
+        }
+
+        private void addInstance(InstancedInstance instance) {
+            instances.add(instance);
+            peakInstances = Math.max(peakInstances, instances.size());
+        }
+
+        private void reset() {
+            // Only after this batch is detached from the pending map and all consumers have finished.
+            instances.clear();
+            if (peakInstances > 16384) {
+                instances.trimToSize();
+            }
+            peakInstances = 0;
+            hotPartKey = null;
+            key = null;
+            mesh = null;
+            textureLocation = null;
+            renderMode = null;
+            keyHash = 0;
         }
 
         private InstancedBatchKey key() {
+            if (key == null) {
+                key = new InstancedBatchKey(mesh.key(), textureLocation, renderMode);
+            }
             return key;
+        }
+
+        private String hotPartKey() {
+            if (hotPartKey == null) {
+                hotPartKey = ExperimentalGpuPreparedRenderBackend.instancedHotPartKey(mesh, textureLocation, renderMode);
+            }
+            return hotPartKey;
         }
 
         private InstancedMesh mesh() {
@@ -12457,126 +14517,182 @@ public final class LegacyWavefrontModel {
         private int removeDuplicateInstances(Set<InstancedInstance> seen) {
             return removeDuplicateEntries(instances, seen);
         }
+
+        private int removeDuplicateInstances(Set<InstancedInstance> seen, InstancedDuplicateFilter filter) {
+            int removed = filter.tryRemove(instances);
+            return removed >= 0 ? removed : removeDuplicateEntries(instances, seen);
+        }
+    }
+
+    /** Modernized-style native stream, with reusable views for sorting and CPU fallback. */
+    private static final class InstancedInstanceArena {
+        private static final int MAX_RETAINED_RECORDS = 16384;
+        private static final int RECORD_BYTES = (InstancedInstance.FLOATS + 9) * Float.BYTES;
+        private final ArrayList<InstancedInstance> views = new ArrayList<>();
+        private ByteBuffer records;
+        private long baseAddress;
+        private int capacity;
+        private int used;
+
+        private InstancedInstance add(PoseStack.Pose pose, MultiBufferSource buffer, int packedLight,
+                int packedOverlay, int red, int green, int blue, int alpha, UvTransform uvTransform,
+                float fadeAlpha, LegacyRenderLighting.InstanceLightProbe lightProbe, boolean unlit) {
+            ensureCapacity(Math.addExact(used, 1));
+            InstancedInstance instance;
+            if (used < views.size()) {
+                instance = views.get(used);
+            } else {
+                instance = new InstancedInstance(this, used);
+                views.add(instance);
+            }
+            used++;
+            instance.set(pose, buffer, packedLight, packedOverlay, red, green, blue, alpha,
+                    uvTransform, fadeAlpha, lightProbe, unlit);
+            return instance;
+        }
+
+        private void ensureCapacity(int required) {
+            if (required <= capacity) {
+                return;
+            }
+            int maximum = Integer.MAX_VALUE / RECORD_BYTES;
+            if (required > maximum) {
+                throw new IllegalStateException("OBJ instance stream exceeds native buffer capacity");
+            }
+            int nextCapacity = (int) Math.min(maximum, Math.max(required, Math.max(64L, capacity * 2L)));
+            ByteBuffer replacement = MemoryUtil.memAlloc(nextCapacity * RECORD_BYTES).order(ByteOrder.nativeOrder());
+            long replacementAddress = MemoryUtil.memAddress(replacement);
+            if (records != null) {
+                MemoryUtil.memCopy(baseAddress, replacementAddress, (long) used * RECORD_BYTES);
+                MemoryUtil.memFree((Buffer) records);
+            }
+            records = replacement;
+            baseAddress = replacementAddress;
+            capacity = nextCapacity;
+        }
+
+        private long address(int index) {
+            // Resolve after growth: views never retain pointers into a previous native allocation.
+            return baseAddress + (long) index * RECORD_BYTES;
+        }
+
+        private void release() {
+            for (int i = 0; i < used; i++) {
+                views.get(i).clearReferences();
+            }
+            used = 0;
+            if (views.size() > MAX_RETAINED_RECORDS) {
+                views.subList(MAX_RETAINED_RECORDS, views.size()).clear();
+                views.trimToSize();
+            }
+            if (capacity > MAX_RETAINED_RECORDS) {
+                freeRecords();
+            }
+        }
+
+        private void clear() {
+            release();
+            views.clear();
+            freeRecords();
+        }
+
+        private void freeRecords() {
+            if (records != null) {
+                MemoryUtil.memFree((Buffer) records);
+                records = null;
+            }
+            baseAddress = 0L;
+            capacity = 0;
+        }
     }
 
     private static final class InstancedInstance {
         private static final int FLOATS = 40;
+        private final InstancedInstanceArena arena;
+        private final int index;
 
-        private final float f0;
-        private final float f1;
-        private final float f2;
-        private final float f3;
-        private final float f4;
-        private final float f5;
-        private final float f6;
-        private final float f7;
-        private final float f8;
-        private final float f9;
-        private final float f10;
-        private final float f11;
-        private final float f12;
-        private final float f13;
-        private final float f14;
-        private final float f15;
-        private final float f16;
-        private final float f17;
-        private final float f18;
-        private final float f19;
-        private final float f20;
-        private final float f21;
-        private final float f22;
-        private final float f23;
-        private final float f24;
-        private final float f25;
-        private final float f26;
-        private final float f27;
-        private final float f28;
-        private final float f29;
-        private final float f30;
-        private final float f31;
-        private final float f32;
-        private final float f33;
-        private final float f34;
-        private final float f35;
-        private final float f36;
-        private final float f37;
-        private final float f38;
-        private final float f39;
-        private final float n0;
-        private final float n1;
-        private final float n2;
-        private final float n3;
-        private final float n4;
-        private final float n5;
-        private final float n6;
-        private final float n7;
-        private final float n8;
-        private final MultiBufferSource buffer;
-        private final int packedLight;
-        private final int packedOverlay;
-        private final int red;
-        private final int green;
-        private final int blue;
-        private final int alpha;
-        private final UvTransform uvTransform;
+        private InstancedInstance(InstancedInstanceArena arena, int index) {
+            this.arena = arena;
+            this.index = index;
+        }
+
+        private float value(int component) {
+            return MemoryUtil.memGetFloat(arena.address(index) + (long) component * Float.BYTES);
+        }
+
+        private void clearReferences() {
+            buffer = null;
+            uvTransform = null;
+        }
+
+        private MultiBufferSource buffer;
+        private int packedLight;
+        private int packedOverlay;
+        private int red;
+        private int green;
+        private int blue;
+        private int alpha;
+        private UvTransform uvTransform;
         private int dataHash;
         private boolean dataHashComputed;
-        private final float sortDepthSq;
+        private float sortDepthSq;
 
-        private InstancedInstance(PoseStack.Pose pose, MultiBufferSource buffer, int packedLight,
+        private void set(PoseStack.Pose pose, MultiBufferSource buffer, int packedLight,
                 int packedOverlay, int red, int green, int blue, int alpha, UvTransform uvTransform,
-                float fadeAlpha, LegacyRenderLighting.SlicedLightProbe lightProbe) {
+                float fadeAlpha, LegacyRenderLighting.InstanceLightProbe lightProbe, boolean unlit) {
+            long address = arena.address(index);
+            dataHashComputed = false;
             Matrix4f modelView = pose.pose();
             Matrix3f normal = pose.normal();
-            this.f0 = finiteOrDefault(modelView.m00(), 1.0F);
-            this.f1 = finiteOrDefault(modelView.m01(), 0.0F);
-            this.f2 = finiteOrDefault(modelView.m02(), 0.0F);
-            this.f3 = finiteOrDefault(modelView.m03(), 0.0F);
-            this.f4 = finiteOrDefault(modelView.m10(), 0.0F);
-            this.f5 = finiteOrDefault(modelView.m11(), 1.0F);
-            this.f6 = finiteOrDefault(modelView.m12(), 0.0F);
-            this.f7 = finiteOrDefault(modelView.m13(), 0.0F);
-            this.f8 = finiteOrDefault(modelView.m20(), 0.0F);
-            this.f9 = finiteOrDefault(modelView.m21(), 0.0F);
-            this.f10 = finiteOrDefault(modelView.m22(), 1.0F);
-            this.f11 = finiteOrDefault(modelView.m23(), 0.0F);
-            this.f12 = finiteOrDefault(modelView.m30(), 0.0F);
-            this.f13 = finiteOrDefault(modelView.m31(), 0.0F);
-            this.f14 = finiteOrDefault(modelView.m32(), 0.0F);
-            this.f15 = finiteOrDefault(modelView.m33(), 1.0F);
-            this.f16 = packedLightFloat(lightProbe, 0);
-            this.f17 = packedLightFloat(lightProbe, 1);
-            this.f18 = packedLightFloat(lightProbe, 2);
-            this.f19 = packedLightFloat(lightProbe, 3);
-            this.f20 = packedLightFloat(lightProbe, 4);
-            this.f21 = packedLightFloat(lightProbe, 5);
-            this.f22 = packedLightFloat(lightProbe, 6);
-            this.f23 = packedLightFloat(lightProbe, 7);
-            this.f24 = packedLightFloat(lightProbe, 8);
-            this.f25 = packedLightFloat(lightProbe, 9);
-            this.f26 = packedLightFloat(lightProbe, 10);
-            this.f27 = packedLightFloat(lightProbe, 11);
-            this.f28 = packedLightFloat(lightProbe, 12);
-            this.f29 = packedLightFloat(lightProbe, 13);
-            this.f30 = packedLightFloat(lightProbe, 14);
-            this.f31 = packedLightFloat(lightProbe, 15);
-            this.f32 = red / 255.0F;
-            this.f33 = green / 255.0F;
-            this.f34 = blue / 255.0F;
-            this.f35 = alpha / 255.0F;
-            this.f36 = packedOverlay & 0xFFFF;
-            this.f37 = packedOverlay >>> 16 & 0xFFFF;
-            this.f38 = finiteClampedUnitOrDefault(fadeAlpha, 1.0F);
-            this.f39 = 0.0F;
-            this.n0 = normal.m00();
-            this.n1 = normal.m01();
-            this.n2 = normal.m02();
-            this.n3 = normal.m10();
-            this.n4 = normal.m11();
-            this.n5 = normal.m12();
-            this.n6 = normal.m20();
-            this.n7 = normal.m21();
-            this.n8 = normal.m22();
+            MemoryUtil.memPutFloat(address + 0L, finiteOrDefault(modelView.m00(), 1.0F));
+            MemoryUtil.memPutFloat(address + 4L, finiteOrDefault(modelView.m01(), 0.0F));
+            MemoryUtil.memPutFloat(address + 8L, finiteOrDefault(modelView.m02(), 0.0F));
+            MemoryUtil.memPutFloat(address + 12L, finiteOrDefault(modelView.m03(), 0.0F));
+            MemoryUtil.memPutFloat(address + 16L, finiteOrDefault(modelView.m10(), 0.0F));
+            MemoryUtil.memPutFloat(address + 20L, finiteOrDefault(modelView.m11(), 1.0F));
+            MemoryUtil.memPutFloat(address + 24L, finiteOrDefault(modelView.m12(), 0.0F));
+            MemoryUtil.memPutFloat(address + 28L, finiteOrDefault(modelView.m13(), 0.0F));
+            MemoryUtil.memPutFloat(address + 32L, finiteOrDefault(modelView.m20(), 0.0F));
+            MemoryUtil.memPutFloat(address + 36L, finiteOrDefault(modelView.m21(), 0.0F));
+            MemoryUtil.memPutFloat(address + 40L, finiteOrDefault(modelView.m22(), 1.0F));
+            MemoryUtil.memPutFloat(address + 44L, finiteOrDefault(modelView.m23(), 0.0F));
+            MemoryUtil.memPutFloat(address + 48L, finiteOrDefault(modelView.m30(), 0.0F));
+            MemoryUtil.memPutFloat(address + 52L, finiteOrDefault(modelView.m31(), 0.0F));
+            MemoryUtil.memPutFloat(address + 56L, finiteOrDefault(modelView.m32(), 0.0F));
+            MemoryUtil.memPutFloat(address + 60L, finiteOrDefault(modelView.m33(), 1.0F));
+            MemoryUtil.memPutFloat(address + 64L, packedLightFloat(lightProbe, 0));
+            MemoryUtil.memPutFloat(address + 68L, packedLightFloat(lightProbe, 1));
+            MemoryUtil.memPutFloat(address + 72L, packedLightFloat(lightProbe, 2));
+            MemoryUtil.memPutFloat(address + 76L, packedLightFloat(lightProbe, 3));
+            MemoryUtil.memPutFloat(address + 80L, packedLightFloat(lightProbe, 4));
+            MemoryUtil.memPutFloat(address + 84L, packedLightFloat(lightProbe, 5));
+            MemoryUtil.memPutFloat(address + 88L, packedLightFloat(lightProbe, 6));
+            MemoryUtil.memPutFloat(address + 92L, packedLightFloat(lightProbe, 7));
+            MemoryUtil.memPutFloat(address + 96L, packedLightFloat(lightProbe, 8));
+            MemoryUtil.memPutFloat(address + 100L, packedLightFloat(lightProbe, 9));
+            MemoryUtil.memPutFloat(address + 104L, packedLightFloat(lightProbe, 10));
+            MemoryUtil.memPutFloat(address + 108L, packedLightFloat(lightProbe, 11));
+            MemoryUtil.memPutFloat(address + 112L, packedLightFloat(lightProbe, 12));
+            MemoryUtil.memPutFloat(address + 116L, packedLightFloat(lightProbe, 13));
+            MemoryUtil.memPutFloat(address + 120L, packedLightFloat(lightProbe, 14));
+            MemoryUtil.memPutFloat(address + 124L, packedLightFloat(lightProbe, 15));
+            MemoryUtil.memPutFloat(address + 128L, red / 255.0F);
+            MemoryUtil.memPutFloat(address + 132L, green / 255.0F);
+            MemoryUtil.memPutFloat(address + 136L, blue / 255.0F);
+            MemoryUtil.memPutFloat(address + 140L, alpha / 255.0F);
+            MemoryUtil.memPutFloat(address + 144L, packedOverlay & 0xFFFF);
+            MemoryUtil.memPutFloat(address + 148L, packedOverlay >>> 16 & 0xFFFF);
+            MemoryUtil.memPutFloat(address + 152L, finiteClampedUnitOrDefault(fadeAlpha, 1.0F));
+            MemoryUtil.memPutFloat(address + 156L, unlit ? 1.0F : 0.0F);
+            MemoryUtil.memPutFloat(address + 160L, normal.m00());
+            MemoryUtil.memPutFloat(address + 164L, normal.m01());
+            MemoryUtil.memPutFloat(address + 168L, normal.m02());
+            MemoryUtil.memPutFloat(address + 172L, normal.m10());
+            MemoryUtil.memPutFloat(address + 176L, normal.m11());
+            MemoryUtil.memPutFloat(address + 180L, normal.m12());
+            MemoryUtil.memPutFloat(address + 184L, normal.m20());
+            MemoryUtil.memPutFloat(address + 188L, normal.m21());
+            MemoryUtil.memPutFloat(address + 192L, normal.m22());
             this.buffer = buffer;
             this.packedLight = packedLight;
             this.packedOverlay = packedOverlay;
@@ -12586,13 +14702,6 @@ public final class LegacyWavefrontModel {
             this.alpha = alpha;
             this.uvTransform = uvTransform;
             this.sortDepthSq = viewSortDepthSq(modelView);
-        }
-
-        private static InstancedInstance from(PoseStack.Pose pose, MultiBufferSource buffer, int packedLight,
-                int packedOverlay, int red, int green, int blue, int alpha, UvTransform uvTransform,
-                float fadeAlpha, LegacyRenderLighting.SlicedLightProbe lightProbe) {
-            return new InstancedInstance(pose, buffer, packedLight, packedOverlay, red, green, blue, alpha,
-                    uvTransform, fadeAlpha, lightProbe);
         }
 
         private static float finiteOrDefault(float value, float fallback) {
@@ -12606,52 +14715,13 @@ public final class LegacyWavefrontModel {
             return Mth.clamp(value, 0.0F, 1.0F);
         }
 
-        private static float packedLightFloat(LegacyRenderLighting.SlicedLightProbe lightProbe, int index) {
+        private static float packedLightFloat(LegacyRenderLighting.InstanceLightProbe lightProbe, int index) {
             int packedLight = lightProbe.probe(index);
             return LightTexture.block(packedLight) + LightTexture.sky(packedLight) * 16.0F;
         }
 
         private void write(long address) {
-            MemoryUtil.memPutFloat(address, f0);
-            MemoryUtil.memPutFloat(address + 4L, f1);
-            MemoryUtil.memPutFloat(address + 8L, f2);
-            MemoryUtil.memPutFloat(address + 12L, f3);
-            MemoryUtil.memPutFloat(address + 16L, f4);
-            MemoryUtil.memPutFloat(address + 20L, f5);
-            MemoryUtil.memPutFloat(address + 24L, f6);
-            MemoryUtil.memPutFloat(address + 28L, f7);
-            MemoryUtil.memPutFloat(address + 32L, f8);
-            MemoryUtil.memPutFloat(address + 36L, f9);
-            MemoryUtil.memPutFloat(address + 40L, f10);
-            MemoryUtil.memPutFloat(address + 44L, f11);
-            MemoryUtil.memPutFloat(address + 48L, f12);
-            MemoryUtil.memPutFloat(address + 52L, f13);
-            MemoryUtil.memPutFloat(address + 56L, f14);
-            MemoryUtil.memPutFloat(address + 60L, f15);
-            MemoryUtil.memPutFloat(address + 64L, f16);
-            MemoryUtil.memPutFloat(address + 68L, f17);
-            MemoryUtil.memPutFloat(address + 72L, f18);
-            MemoryUtil.memPutFloat(address + 76L, f19);
-            MemoryUtil.memPutFloat(address + 80L, f20);
-            MemoryUtil.memPutFloat(address + 84L, f21);
-            MemoryUtil.memPutFloat(address + 88L, f22);
-            MemoryUtil.memPutFloat(address + 92L, f23);
-            MemoryUtil.memPutFloat(address + 96L, f24);
-            MemoryUtil.memPutFloat(address + 100L, f25);
-            MemoryUtil.memPutFloat(address + 104L, f26);
-            MemoryUtil.memPutFloat(address + 108L, f27);
-            MemoryUtil.memPutFloat(address + 112L, f28);
-            MemoryUtil.memPutFloat(address + 116L, f29);
-            MemoryUtil.memPutFloat(address + 120L, f30);
-            MemoryUtil.memPutFloat(address + 124L, f31);
-            MemoryUtil.memPutFloat(address + 128L, f32);
-            MemoryUtil.memPutFloat(address + 132L, f33);
-            MemoryUtil.memPutFloat(address + 136L, f34);
-            MemoryUtil.memPutFloat(address + 140L, f35);
-            MemoryUtil.memPutFloat(address + 144L, f36);
-            MemoryUtil.memPutFloat(address + 148L, f37);
-            MemoryUtil.memPutFloat(address + 152L, f38);
-            MemoryUtil.memPutFloat(address + 156L, f39);
+            MemoryUtil.memCopy(arena.address(index), address, (long) FLOATS * Float.BYTES);
         }
 
         private float sortDepthSq() {
@@ -12659,12 +14729,12 @@ public final class LegacyWavefrontModel {
         }
 
         private Matrix4f position() {
-            return new Matrix4f(f0, f1, f2, f3, f4, f5, f6, f7,
-                    f8, f9, f10, f11, f12, f13, f14, f15);
+            return new Matrix4f(value(0), value(1), value(2), value(3), value(4), value(5), value(6), value(7),
+                    value(8), value(9), value(10), value(11), value(12), value(13), value(14), value(15));
         }
 
         private Matrix3f normal() {
-            return new Matrix3f(n0, n1, n2, n3, n4, n5, n6, n7, n8);
+            return new Matrix3f(value(40), value(41), value(42), value(43), value(44), value(45), value(46), value(47), value(48));
         }
 
         private MultiBufferSource buffer() {
@@ -12700,7 +14770,7 @@ public final class LegacyWavefrontModel {
         }
 
         private float fadeAlpha() {
-            return f38;
+            return value(38);
         }
 
         @Override
@@ -12711,46 +14781,46 @@ public final class LegacyWavefrontModel {
             if (!(object instanceof InstancedInstance other)) {
                 return false;
             }
-            return same(f0, other.f0)
-                    && same(f1, other.f1)
-                    && same(f2, other.f2)
-                    && same(f3, other.f3)
-                    && same(f4, other.f4)
-                    && same(f5, other.f5)
-                    && same(f6, other.f6)
-                    && same(f7, other.f7)
-                    && same(f8, other.f8)
-                    && same(f9, other.f9)
-                    && same(f10, other.f10)
-                    && same(f11, other.f11)
-                    && same(f12, other.f12)
-                    && same(f13, other.f13)
-                    && same(f14, other.f14)
-                    && same(f15, other.f15)
-                    && same(f16, other.f16)
-                    && same(f17, other.f17)
-                    && same(f18, other.f18)
-                    && same(f19, other.f19)
-                    && same(f20, other.f20)
-                    && same(f21, other.f21)
-                    && same(f22, other.f22)
-                    && same(f23, other.f23)
-                    && same(f24, other.f24)
-                    && same(f25, other.f25)
-                    && same(f26, other.f26)
-                    && same(f27, other.f27)
-                    && same(f28, other.f28)
-                    && same(f29, other.f29)
-                    && same(f30, other.f30)
-                    && same(f31, other.f31)
-                    && same(f32, other.f32)
-                    && same(f33, other.f33)
-                    && same(f34, other.f34)
-                    && same(f35, other.f35)
-                    && same(f36, other.f36)
-                    && same(f37, other.f37)
-                    && same(f38, other.f38)
-                    && same(f39, other.f39);
+            return same(value(0), other.value(0))
+                    && same(value(1), other.value(1))
+                    && same(value(2), other.value(2))
+                    && same(value(3), other.value(3))
+                    && same(value(4), other.value(4))
+                    && same(value(5), other.value(5))
+                    && same(value(6), other.value(6))
+                    && same(value(7), other.value(7))
+                    && same(value(8), other.value(8))
+                    && same(value(9), other.value(9))
+                    && same(value(10), other.value(10))
+                    && same(value(11), other.value(11))
+                    && same(value(12), other.value(12))
+                    && same(value(13), other.value(13))
+                    && same(value(14), other.value(14))
+                    && same(value(15), other.value(15))
+                    && same(value(16), other.value(16))
+                    && same(value(17), other.value(17))
+                    && same(value(18), other.value(18))
+                    && same(value(19), other.value(19))
+                    && same(value(20), other.value(20))
+                    && same(value(21), other.value(21))
+                    && same(value(22), other.value(22))
+                    && same(value(23), other.value(23))
+                    && same(value(24), other.value(24))
+                    && same(value(25), other.value(25))
+                    && same(value(26), other.value(26))
+                    && same(value(27), other.value(27))
+                    && same(value(28), other.value(28))
+                    && same(value(29), other.value(29))
+                    && same(value(30), other.value(30))
+                    && same(value(31), other.value(31))
+                    && same(value(32), other.value(32))
+                    && same(value(33), other.value(33))
+                    && same(value(34), other.value(34))
+                    && same(value(35), other.value(35))
+                    && same(value(36), other.value(36))
+                    && same(value(37), other.value(37))
+                    && same(value(38), other.value(38))
+                    && same(value(39), other.value(39));
         }
 
         @Override
@@ -12764,46 +14834,46 @@ public final class LegacyWavefrontModel {
 
         private int computeDataHash() {
             int result = 1;
-            result = appendHash(result, f0);
-            result = appendHash(result, f1);
-            result = appendHash(result, f2);
-            result = appendHash(result, f3);
-            result = appendHash(result, f4);
-            result = appendHash(result, f5);
-            result = appendHash(result, f6);
-            result = appendHash(result, f7);
-            result = appendHash(result, f8);
-            result = appendHash(result, f9);
-            result = appendHash(result, f10);
-            result = appendHash(result, f11);
-            result = appendHash(result, f12);
-            result = appendHash(result, f13);
-            result = appendHash(result, f14);
-            result = appendHash(result, f15);
-            result = appendHash(result, f16);
-            result = appendHash(result, f17);
-            result = appendHash(result, f18);
-            result = appendHash(result, f19);
-            result = appendHash(result, f20);
-            result = appendHash(result, f21);
-            result = appendHash(result, f22);
-            result = appendHash(result, f23);
-            result = appendHash(result, f24);
-            result = appendHash(result, f25);
-            result = appendHash(result, f26);
-            result = appendHash(result, f27);
-            result = appendHash(result, f28);
-            result = appendHash(result, f29);
-            result = appendHash(result, f30);
-            result = appendHash(result, f31);
-            result = appendHash(result, f32);
-            result = appendHash(result, f33);
-            result = appendHash(result, f34);
-            result = appendHash(result, f35);
-            result = appendHash(result, f36);
-            result = appendHash(result, f37);
-            result = appendHash(result, f38);
-            result = appendHash(result, f39);
+            result = appendHash(result, value(0));
+            result = appendHash(result, value(1));
+            result = appendHash(result, value(2));
+            result = appendHash(result, value(3));
+            result = appendHash(result, value(4));
+            result = appendHash(result, value(5));
+            result = appendHash(result, value(6));
+            result = appendHash(result, value(7));
+            result = appendHash(result, value(8));
+            result = appendHash(result, value(9));
+            result = appendHash(result, value(10));
+            result = appendHash(result, value(11));
+            result = appendHash(result, value(12));
+            result = appendHash(result, value(13));
+            result = appendHash(result, value(14));
+            result = appendHash(result, value(15));
+            result = appendHash(result, value(16));
+            result = appendHash(result, value(17));
+            result = appendHash(result, value(18));
+            result = appendHash(result, value(19));
+            result = appendHash(result, value(20));
+            result = appendHash(result, value(21));
+            result = appendHash(result, value(22));
+            result = appendHash(result, value(23));
+            result = appendHash(result, value(24));
+            result = appendHash(result, value(25));
+            result = appendHash(result, value(26));
+            result = appendHash(result, value(27));
+            result = appendHash(result, value(28));
+            result = appendHash(result, value(29));
+            result = appendHash(result, value(30));
+            result = appendHash(result, value(31));
+            result = appendHash(result, value(32));
+            result = appendHash(result, value(33));
+            result = appendHash(result, value(34));
+            result = appendHash(result, value(35));
+            result = appendHash(result, value(36));
+            result = appendHash(result, value(37));
+            result = appendHash(result, value(38));
+            result = appendHash(result, value(39));
             return result;
         }
 
@@ -12823,16 +14893,151 @@ public final class LegacyWavefrontModel {
         return x * x + y * y + z * z;
     }
 
+    /** Exact emitted-corner indexing. Mesh and atlas each own one reference to these native bytes. */
+    private static final class IndexedInstancedGeometry implements AutoCloseable {
+        private static final int VERTEX_BYTES = 44;
+        private ByteBuffer vertices;
+        private ByteBuffer indices;
+        private int references = 1;
+
+        private IndexedInstancedGeometry(ByteBuffer vertices, ByteBuffer indices) {
+            this.vertices = vertices;
+            this.indices = indices;
+        }
+
+        /** Preserve the expanded 0,1,2,2,3,0 corner stream using identical records in the existing VBO. */
+        private static ByteBuffer expandedQuadReuseIndices(int vertexCount) {
+            if (vertexCount < 0 || vertexCount % 6 != 0) {
+                throw new IllegalArgumentException("Invalid expanded Iris quad count");
+            }
+            ByteBuffer indices = MemoryUtil.memAlloc(Math.multiplyExact(vertexCount, Integer.BYTES))
+                    .order(ByteOrder.nativeOrder());
+            for (int first = 0; first < vertexCount; first += 6) {
+                indices.putInt(first).putInt(first + 1).putInt(first + 2);
+                indices.putInt(first + 2).putInt(first + 4).putInt(first);
+            }
+            return indices.flip();
+        }
+
+        private static IndexedInstancedGeometry compact(ByteBuffer corners, boolean quads) {
+            return compact(corners, quads, VERTEX_BYTES);
+        }
+
+        private static IndexedInstancedGeometry compact(ByteBuffer corners, boolean quads, int stride) {
+            int cornerCount = corners.remaining() / stride;
+            int indexCount = quads ? Math.multiplyExact(cornerCount / 4, 6) : cornerCount;
+            int tableSize = 1;
+            while (tableSize < cornerCount * 2L) {
+                tableSize = Math.multiplyExact(tableSize, 2);
+            }
+            int[] table = new int[tableSize];
+            int[] remap = new int[cornerCount];
+            int uniqueCount = 0;
+            for (int corner = 0; corner < cornerCount; corner++) {
+                int sourceOffset = corner * stride;
+                int bucket = vertexHash(corners, sourceOffset, stride) & (tableSize - 1);
+                while (table[bucket] != 0
+                        && !sameVertex(corners, sourceOffset, (table[bucket] - 1) * stride, stride)) {
+                    bucket = (bucket + 1) & (tableSize - 1);
+                }
+                int sharedIndex = table[bucket] - 1;
+                if (sharedIndex < 0) {
+                    sharedIndex = uniqueCount++;
+                    if (sharedIndex != corner) {
+                        MemoryUtil.memCopy(MemoryUtil.memAddress(corners) + sourceOffset,
+                                MemoryUtil.memAddress(corners) + (long) sharedIndex * stride, stride);
+                    }
+                    table[bucket] = sharedIndex + 1;
+                }
+                remap[corner] = sharedIndex;
+            }
+            ByteBuffer vertices = null;
+            ByteBuffer indices = null;
+            boolean transferred = false;
+            try {
+                vertices = MemoryUtil.memAlloc(Math.multiplyExact(uniqueCount, stride))
+                        .order(ByteOrder.nativeOrder());
+                if (vertices.remaining() > 0) {
+                    MemoryUtil.memCopy(MemoryUtil.memAddress(corners), MemoryUtil.memAddress(vertices),
+                            vertices.remaining());
+                }
+                indices = MemoryUtil.memAlloc(Math.multiplyExact(indexCount, Integer.BYTES))
+                        .order(ByteOrder.nativeOrder());
+                if (quads) {
+                    for (int i = 0; i + 3 < cornerCount; i += 4) {
+                        indices.putInt(remap[i]).putInt(remap[i + 1]).putInt(remap[i + 2]);
+                        indices.putInt(remap[i + 2]).putInt(remap[i + 3]).putInt(remap[i]);
+                    }
+                } else {
+                    for (int sharedIndex : remap) {
+                        indices.putInt(sharedIndex);
+                    }
+                }
+                indices.flip();
+                IndexedInstancedGeometry geometry = new IndexedInstancedGeometry(vertices, indices);
+                transferred = true;
+                return geometry;
+            } finally {
+                if (!transferred) {
+                    if (vertices != null) MemoryUtil.memFree((Buffer) vertices);
+                    if (indices != null) MemoryUtil.memFree((Buffer) indices);
+                }
+            }
+        }
+
+        private static int vertexHash(ByteBuffer corners, int offset, int stride) {
+            int hash = 1;
+            for (int word = 0; word < stride; word += Integer.BYTES) {
+                hash = 31 * hash + corners.getInt(offset + word);
+            }
+            return hash ^ (hash >>> 16);
+        }
+
+        private static boolean sameVertex(ByteBuffer corners, int leftOffset, int rightOffset, int stride) {
+            for (int word = 0; word < stride; word += Integer.BYTES) {
+                if (corners.getInt(leftOffset + word) != corners.getInt(rightOffset + word)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        private synchronized IndexedInstancedGeometry retain() {
+            if (references <= 0) throw new IllegalStateException("OBJ geometry already released");
+            references = Math.addExact(references, 1);
+            return this;
+        }
+
+        private ByteBuffer vertexBytes() {
+            if (vertices == null) throw new IllegalStateException("OBJ vertices already released");
+            return vertices.asReadOnlyBuffer().order(ByteOrder.nativeOrder());
+        }
+
+        private ByteBuffer indexBytes() {
+            if (indices == null) throw new IllegalStateException("OBJ indices already released");
+            return indices.asReadOnlyBuffer().order(ByteOrder.nativeOrder());
+        }
+
+        @Override
+        public synchronized void close() {
+            if (references <= 0 || --references > 0) return;
+            MemoryUtil.memFree((Buffer) vertices);
+            MemoryUtil.memFree((Buffer) indices);
+            vertices = null;
+            indices = null;
+        }
+    }
+
     private record InstancedMesh(InstancedMeshKey key, VertexFormat.Mode sourceMode,
-                                 List<PreparedVertex> sourceVertices, InstancedMeshBounds bounds,
-                                 long lightSampleKey, int vaoId, int vboId, int instanceVboId,
-                                 int vertexCount, long byteSize, AtomicInteger instanceCapacityBytes,
+                                 List<PreparedVertex> sourceVertices, InstancedMeshBounds bounds, IndexedInstancedGeometry geometry,
+                                 long lightSampleKey, int vaoId, int vboId, int indexVboId, int instanceVboId,
+                                 int vertexCount, int indexCount, long byteSize, AtomicInteger instanceCapacityBytes,
                                  AtomicBoolean closed) {
         private LegacyRenderLighting.LightProbe sampleLightProbe(Matrix4f modelView, int packedLight) {
             return bounds.sampleLightProbe(modelView, lightSampleKey, packedLight);
         }
 
-        private LegacyRenderLighting.SlicedLightProbe sampleInstanceLightProbe(Matrix4f modelView, int packedLight,
+        private LegacyRenderLighting.InstanceLightProbe sampleInstanceLightProbe(Matrix4f modelView, int packedLight,
                 boolean useSlicedLight) {
             if (packedLight == LightTexture.FULL_BRIGHT) {
                 return LegacyRenderLighting.SlicedLightProbe.uniform(packedLight);
@@ -12840,7 +15045,7 @@ public final class LegacyWavefrontModel {
             if (useSlicedLight) {
                 return bounds.sampleSlicedLightProbe(modelView, lightSampleKey, packedLight);
             }
-            return LegacyRenderLighting.SlicedLightProbe.from(sampleLightProbe(modelView, packedLight));
+            return bounds.sampleImmediateLightProbe(modelView, lightSampleKey, packedLight);
         }
 
         private void enableVertexAttribArraysOnBoundVao() {
@@ -12867,13 +15072,22 @@ public final class LegacyWavefrontModel {
                     int targetVbo = vboId;
                     failure = GlObjectDeleteGuard.restoreStep(failure, () -> GL15.glDeleteBuffers(targetVbo));
                 }
+                if (indexVboId != 0) {
+                    int targetIndexVbo = indexVboId;
+                    failure = GlObjectDeleteGuard.restoreStep(failure,
+                            () -> GL15.glDeleteBuffers(targetIndexVbo));
+                }
                 if (instanceVboId != 0) {
                     int targetInstanceVbo = instanceVboId;
                     failure = GlObjectDeleteGuard.restoreStep(failure,
                             () -> GL15.glDeleteBuffers(targetInstanceVbo));
                 }
             } finally {
-                guard.restoreAfterDeleting(vaoId, vboId, instanceVboId);
+                try {
+                    guard.restoreAfterDeleting(vaoId, vboId, indexVboId, instanceVboId);
+                } finally {
+                    geometry.close();
+                }
             }
             if (failure != null) {
                 throw new IllegalStateException("Legacy OBJ instanced mesh cleanup failed", failure);
@@ -12976,6 +15190,12 @@ public final class LegacyWavefrontModel {
                     maxX, maxY, maxZ, packedLight);
         }
 
+        private LegacyRenderLighting.InstanceLightProbe sampleImmediateLightProbe(Matrix4f modelView,
+                long partIdentityHash, int packedLight) {
+            return LegacyRenderLighting.sampleImmediateModelViewLight(modelView, partIdentityHash,
+                    minX, minY, minZ, maxX, maxY, maxZ, packedLight);
+        }
+
         private LegacyRenderLighting.SlicedLightProbe sampleSlicedLightProbe(Matrix4f modelView, long partIdentityHash,
                 int packedLight) {
             return LegacyRenderLighting.sampleModelViewSlicedLight(modelView, partIdentityHash, minX, minY, minZ,
@@ -13052,6 +15272,8 @@ public final class LegacyWavefrontModel {
         private int generation = Integer.MIN_VALUE;
         private List<Group> groups = List.of();
         private PreparedBatch batch;
+        private LegacyWavefrontModel warningModel;
+        private int warningGeneration = Integer.MIN_VALUE;
 
         private SelectionHandle(SelectionCacheMode mode, List<String> requestedNames, List<String> normalizedNames,
                 String[] rawNames) {
@@ -13089,8 +15311,12 @@ public final class LegacyWavefrontModel {
             return batch;
         }
 
-        private String[] rawNames() {
-            return rawNames;
+        private void warnMissingNamedGroups(LegacyWavefrontModel model) {
+            if (warningModel != model || warningGeneration != model.selectionGeneration) {
+                model.warnMissingNamedGroups(rawNames);
+                warningModel = model;
+                warningGeneration = model.selectionGeneration;
+            }
         }
 
         public List<String> requestedNames() {

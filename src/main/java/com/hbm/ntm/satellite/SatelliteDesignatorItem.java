@@ -32,7 +32,8 @@ public class SatelliteDesignatorItem extends SatelliteChipItem {
                 if (hit != null && (hit.getType() == HitResult.Type.BLOCK || hit.getType() == HitResult.Type.MISS)) {
                     Direction direction = hit.getDirection();
                     BlockPos target = hit.getBlockPos().relative(direction);
-                    if (satellite.satelliteInterface() == Satellite.SatelliteInterface.SAT_COORD) {
+                    if (satellite instanceof com.hbm.saveddata.satellites.SatelliteBase
+                            || satellite.satelliteInterface() == Satellite.SatelliteInterface.SAT_COORD) {
                         // ItemSatDesignator invoked the legacy virtual action;
                         // do not narrow public registered satellites to the
                         // optional modern try... result API.

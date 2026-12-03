@@ -585,6 +585,19 @@ public final class ObjWeaponModels {
                 texture(name)).asVBO();
     }
 
+    /** Reuse ResourceManager's weapon geometry; each render call still supplies its own skin. */
+    public static LegacyWavefrontModel sharedModel(ResourceLocation location, ResourceLocation texture) {
+        Map<String, PreparedPart> parts = PREPARED_PARTS.get(location);
+        if (parts != null && !parts.isEmpty()) {
+            return parts.values().iterator().next().model();
+        }
+        return SHARED_EXTRA_MODELS.computeIfAbsent(location,
+                key -> new LegacyWavefrontModel(key, texture).asVBO());
+    }
+
+    private static final Map<ResourceLocation, LegacyWavefrontModel> SHARED_EXTRA_MODELS =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
     private static ResourceLocation modelLocation(String name) {
         String path = switch (name) {
             case "shimmer_axe", "shimmer_sledge" -> "models/" + name + ".obj";
@@ -655,16 +668,27 @@ public final class ObjWeaponModels {
             ResourceLocation texture, PoseStack poseStack, MultiBufferSource buffer, int packedLight,
             int packedOverlay, int red, int green, int blue, int alpha, float uScale, float vScale,
             float rotationDegrees, float uTranslate, float vTranslate) {
+        renderPartGlintWithLegacyTextureMatrix(model, partName, texture, poseStack, buffer, packedLight,
+                packedOverlay, red, green, blue, alpha, uScale, vScale, rotationDegrees, uTranslate, vTranslate, false);
+    }
+
+    public static void renderPartGlintWithLegacyTextureMatrix(LegacyWavefrontModel model, String partName,
+            ResourceLocation texture, PoseStack poseStack, MultiBufferSource buffer, int packedLight,
+            int packedOverlay, int red, int green, int blue, int alpha, float uScale, float vScale,
+            float rotationDegrees, float uTranslate, float vTranslate, boolean lightmapOnly) {
+        LegacyTexturedRenderMode mode = lightmapOnly ? LegacyTexturedRenderMode.LIGHTMAP_ONLY_GLINT_EQUAL_DEPTH
+                : LegacyTexturedRenderMode.GLINT_EQUAL_DEPTH;
         PreparedPart prepared = preparedPart(model, partName);
+        LegacyWavefrontModel.UvTransform uv = lightmapOnly || prepared != null
+                ? LegacyWavefrontModel.legacyTextureMatrixDynamic(uScale, vScale, rotationDegrees, uTranslate, vTranslate)
+                : LegacyWavefrontModel.legacyTextureMatrix(uScale, vScale, rotationDegrees, uTranslate, vTranslate);
         if (prepared != null) {
             prepared.model().renderOnlyInCallOrder(texture, poseStack, buffer, packedLight, packedOverlay,
-                    red, green, blue, alpha, false, LegacyTexturedRenderMode.GLINT_EQUAL_DEPTH,
-                    legacyTextureMatrix(uScale, vScale, rotationDegrees, uTranslate, vTranslate),
-                    prepared.selection());
+                    red, green, blue, alpha, false, mode, uv, prepared.selection());
             return;
         }
-        model.renderPartGlintWithLegacyTextureMatrix(partName, texture, poseStack, buffer, packedLight, packedOverlay,
-                red, green, blue, alpha, uScale, vScale, rotationDegrees, uTranslate, vTranslate);
+        model.renderPart(partName, texture, poseStack, buffer, packedLight, packedOverlay,
+                red, green, blue, alpha, false, mode, uv);
     }
 
     public static void renderLanceSpear(PoseStack poseStack, MultiBufferSource buffer, int packedLight,

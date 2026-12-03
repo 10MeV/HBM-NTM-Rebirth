@@ -46,15 +46,15 @@ public class RotaryFurnaceMenu extends AbstractContainerMenu {
     public RotaryFurnaceMenu(int containerId, Inventory playerInventory, RotaryFurnaceBlockEntity blockEntity) {
         super(ModMenuTypes.ROTARY_FURNACE.get(), containerId);
         this.blockEntity = blockEntity;
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(),
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(),
                 RotaryFurnaceBlockEntity.SLOT_INPUT_0, 8, 18));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(),
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(),
                 RotaryFurnaceBlockEntity.SLOT_INPUT_1, 26, 18));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(),
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(),
                 RotaryFurnaceBlockEntity.SLOT_INPUT_2, 44, 18));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(),
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(),
                 RotaryFurnaceBlockEntity.SLOT_FLUID_ID, 8, 54));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(),
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(),
                 RotaryFurnaceBlockEntity.SLOT_FUEL, 44, 54));
         HbmInventoryMenuHelper.addPlayerInventoryAndHotbar(this::addSlot, playerInventory, 8, 104, 162);
         addDataSlots();

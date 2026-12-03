@@ -17,7 +17,8 @@ public class Vec3NT {
     }
 
     public Vec3NT(double x, double y, double z) {
-        setComponents(x, y, z);
+        // The inherited 1.7.10 Vec3 constructor canonicalized signed zero.
+        setComponents(x == 0.0D ? 0.0D : x, y == 0.0D ? 0.0D : y, z == 0.0D ? 0.0D : z);
     }
 
     public Vec3NT(Vec3 vec) {
@@ -43,6 +44,13 @@ public class Vec3NT {
     public Vec3NT normalizeSelf() {
         double length = lengthVector();
         return length < 1.0E-4D ? multiply(0.0D) : multiply(1.0D / length);
+    }
+
+    /** Immutable normalization inherited from vanilla Vec3 in 1.7.10; division is intentional. */
+    public Vec3 normalize() {
+        double length = lengthVector();
+        return length < 1.0E-4D ? Vec3.ZERO
+                : new Vec3NT(xCoord / length, yCoord / length, zCoord / length).immutable();
     }
 
     public Vec3NT add(double x, double y, double z) {
@@ -79,7 +87,7 @@ public class Vec3NT {
     }
 
     public double lengthVector() {
-        return Math.sqrt(xCoord * xCoord + yCoord * yCoord + zCoord * zCoord);
+        return (double) (float) Math.sqrt(xCoord * xCoord + yCoord * yCoord + zCoord * zCoord);
     }
 
     public Vec3NT setComponents(double x, double y, double z) {

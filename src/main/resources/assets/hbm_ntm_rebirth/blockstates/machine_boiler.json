@@ -6,7 +6,7 @@
     },
     "facing=east,visual=normal": {
       "model": "hbm_ntm_rebirth:block/machines/boiler",
-      "y": 90
+      "y": 270
     },
     "facing=east,visual=overpressure": {
       "model": "hbm_ntm_rebirth:block/machine_boiler",
@@ -39,7 +39,7 @@
     },
     "facing=west,visual=normal": {
       "model": "hbm_ntm_rebirth:block/machines/boiler",
-      "y": 270
+      "y": 90
     },
     "facing=west,visual=overpressure": {
       "model": "hbm_ntm_rebirth:block/machine_boiler",

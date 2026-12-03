@@ -36,9 +36,6 @@ public class PWRAssembledBlock extends Block implements EntityBlock {
 
     @Override
     public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moving) {
-        if (level.isClientSide && !state.is(newState.getBlock())) {
-            refreshConnectedTextureNeighborhood(level, pos);
-        }
         if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof PWRAssembledBlockEntity assembled) {
             assembled.invalidateController();
             assembled.restoreOriginalBlock();
@@ -46,30 +43,10 @@ public class PWRAssembledBlock extends Block implements EntityBlock {
         super.onRemove(state, level, pos, newState, moving);
     }
 
-    @Override
-    public void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean moving) {
-        super.onPlace(state, level, pos, oldState, moving);
-        if (level.isClientSide && !state.is(oldState.getBlock())) {
-            refreshConnectedTextureNeighborhood(level, pos);
-        }
-    }
-
-    @Override
-    public void neighborChanged(BlockState state, Level level, BlockPos pos, Block neighborBlock, BlockPos neighborPos,
-            boolean moving) {
-        super.neighborChanged(state, level, pos, neighborBlock, neighborPos, moving);
-        if (level.isClientSide) {
-            refreshConnectedTextureNeighborhood(level, pos);
-        }
-    }
-
-    /** CTContext reads diagonal cells, so refresh the complete 3x3x3 dependency neighborhood. */
+    /** Shared PWR/ICF refresh; the baked model reads fresh neighbours from the chunk snapshot. */
     public static void refreshConnectedTextureNeighborhood(Level level, BlockPos center) {
+        if (!level.isClientSide) return;
         for (BlockPos pos : BlockPos.betweenClosed(center.offset(-1, -1, -1), center.offset(1, 1, 1))) {
-            BlockEntity entity = level.getBlockEntity(pos);
-            if (entity instanceof PWRAssembledBlockEntity) {
-                entity.requestModelDataUpdate();
-            }
             ClientGeometryInvalidationBridge.schedule(pos);
         }
     }

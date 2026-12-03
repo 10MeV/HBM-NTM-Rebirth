@@ -311,14 +311,14 @@ public final class LegacySednaRuntimeBulletConfigs {
                 .selfDamageDelay(config.selfDamageDelay())
                 .blackPowder(config.blackPowder())
                 .blockDamage(true)
-                .appearance(style(config), trail(config), plink(config), particle(config))
+                .appearance(style(config), trail(config), plink(config), "")
                 .renderRotations(config.renderRotations())
                 .spentCasingName(config.spentCasingName())
                 .casingItem(config.casingItemName(), config.casingItemStackSize(), config.casingItemAmount())
                 .damageType(damageType(config.damageClass()))
                 .damageFlags(damageProjectile(config.damageClass()), damageFire(config.damageClass()),
                         damageExplosion(config.damageClass()), damageBypass(config.damageClass())),
-                config), config).ballistics(config.velocity(), config.spread(), Math.max(0.0F, config.wear()),
+                config), config).ballistics(config.velocity(), config.spread(), config.wear(),
                 config.projectilesMin(), config.projectilesMax()).build();
         BY_NAME.put(built.legacyName(), built);
         return built;
@@ -355,6 +355,11 @@ public final class LegacySednaRuntimeBulletConfigs {
             return BulletStyle.BOLT;
         }
         String renderer = config.rendererName();
+        // RenderBulletMK4 only draws an explicitly installed renderer. Flamer and
+        // FireExt configurations have none; their onUpdate particles are the visual.
+        if (renderer.isBlank()) {
+            return BulletStyle.NONE;
+        }
         if (renderer.contains("FLARE")) {
             return BulletStyle.NORMAL;
         }
@@ -506,18 +511,15 @@ public final class LegacySednaRuntimeBulletConfigs {
         return BulletPlink.BULLET;
     }
 
-    private static String particle(SednaBulletConfig config) {
-        if (config.hasBehavior(SednaBehaviorTag.ROCKET_ACCELERATE)) {
-            return "smoke";
-        }
-        if (config.hasBehavior(SednaBehaviorTag.BALEFIRE_VISUAL)) {
-            return "reddust";
-        }
-        return "";
-    }
-
     private static BulletConfig.Builder applyBehaviors(BulletConfig.Builder builder, SednaBulletConfig config) {
+        builder.behavior(BulletBehaviorTag.SEDNA_PROJECTILE);
         builder.behavior(BulletBehaviorTag.VNT_CROSS_KNOCKBACK_IMMUNE);
+        // EntityBulletBaseMK4 corrects its client render rotation after EntityThrowableInterp moves it.
+        // EntityBulletBeamBase is a separate, stationary class; MK4 explicitly exempts the CT hook.
+        if (config.projectileType() != SednaBulletConfig.ProjectileType.BEAM
+                && !config.hasBehavior(SednaBehaviorTag.CHARGE_HOOK_STICK)) {
+            builder.behavior(BulletBehaviorTag.SEDNA_MOVEMENT_ROTATION);
+        }
         for (SednaBehaviorTag behavior : config.behaviors()) {
             builder.behavior(mapBehavior(behavior));
         }
@@ -540,7 +542,7 @@ public final class LegacySednaRuntimeBulletConfigs {
             return builder.explosive(3.5F);
         }
         if (config.hasBehavior(SednaBehaviorTag.DEMO_EXPLODE)) {
-            return builder.explosive(5.0F);
+            return builder.explosive("cluster_submunition".equals(config.legacyName()) ? 7.5F : 5.0F);
         }
         if (config.hasBehavior(SednaBehaviorTag.INCENDIARY_EXPLODE)
                 || config.hasBehavior(SednaBehaviorTag.PHOSPHORUS_EXPLODE)) {
@@ -580,6 +582,9 @@ public final class LegacySednaRuntimeBulletConfigs {
     }
 
     private static float standardExplosiveRadius(SednaBulletConfig config) {
+        if (config.legacyName().startsWith("g12_")) {
+            return 2.0F;
+        }
         if (config.hasBehavior(SednaBehaviorTag.TURRET_240_STANDARD_EXPLODE)) {
             return 10.0F;
         }
@@ -591,7 +596,7 @@ public final class LegacySednaRuntimeBulletConfigs {
 
     private static float tinyExplosiveRadius(SednaBulletConfig config) {
         return switch (config.legacyName()) {
-            case "g10_explosive", "r762_he" -> 1.5F;
+            case "g10_explosive", "r762_he", "grenade_pellets" -> 1.5F;
             default -> 2.0F;
         };
     }

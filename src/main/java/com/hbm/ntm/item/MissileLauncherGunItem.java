@@ -49,18 +49,7 @@ public class MissileLauncherGunItem extends SednaGunItem {
         setLockedOn(stack, false);
     }
 
-    @Override
-    protected BulletProjectileEntity createBullet(Level level, Player player, ItemStack stack, GunParts gun,
-            BulletConfig config, SednaReceiverConfig receiver, float overrideDamage) {
-        BulletProjectileEntity bullet = super.createBullet(level, player, stack, gun, config, receiver, overrideDamage);
-        if (bullet != null && level instanceof ServerLevel serverLevel && isLockedOn(stack)) {
-            Entity target = serverLevel.getEntity(lockonTargetId(stack));
-            if (target != null && target.isAlive()) {
-                bullet.setHomingTargetEntity(target);
-            }
-        }
-        return bullet;
-    }
+
 
     private int lockonTargetId(ItemStack stack) {
         CompoundTag tag = stack.getTag();

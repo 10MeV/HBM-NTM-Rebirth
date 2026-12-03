@@ -39,6 +39,18 @@ public class SoyuzCapsuleEntity extends Entity {
     }
 
     @Override
+    public void onAddedToWorld() {
+        super.onAddedToWorld();
+        com.hbm.ntm.entity.logic.ExplosionChunkLoading.keepSatelliteChunkLoaded(this);
+    }
+
+    @Override
+    public void remove(RemovalReason reason) {
+        com.hbm.ntm.entity.logic.ExplosionChunkLoading.releaseSatelliteChunk(this);
+        super.remove(reason);
+    }
+
+    @Override
     protected void defineSynchedData() {
         // Entity requires this modern lifecycle hook, but the 1.7.10 capsule
         // registered no data watcher entries.
@@ -61,6 +73,7 @@ public class SoyuzCapsuleEntity extends Entity {
             nextY = 600.0D;
         }
         setPos(getX() + getDeltaMovement().x, nextY, getZ() + getDeltaMovement().z);
+        com.hbm.ntm.entity.logic.ExplosionChunkLoading.keepSatelliteChunkLoaded(this);
 
         if (getDeltaMovement().y > -0.2D) {
             setDeltaMovement(getDeltaMovement().x, getDeltaMovement().y - 0.02D, getDeltaMovement().z);

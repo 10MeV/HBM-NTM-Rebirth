@@ -28,6 +28,7 @@ uniform vec3 accretionDiskInnerColor;
 uniform vec3 accretionDiskOuterColor;
 
 in vec2 texCoord;
+flat in mat4 inverseWorldMatrix;
 out vec4 fragColor;
 
 float worldPosToViewDistance(vec3 worldPos);
@@ -131,7 +132,7 @@ vec3 clipToView(vec2 uv, float rawDepth)
 vec3 clipToWorld(vec2 uv, float rawDepth)
 {
     vec4 clipPos = vec4(uv * 2.0 - 1.0, rawDepth * 2.0 - 1.0, 1.0);
-    vec4 worldPos = inverse(projectionMatrix * modelViewMatrix) * clipPos;
+    vec4 worldPos = inverseWorldMatrix * clipPos;
     return worldPos.xyz / worldPos.w + cameraPos;
 }
 
@@ -303,22 +304,26 @@ void GasDisc(inout vec3 color, inout float alpha, vec3 pos, float lodBias)
     rcB.z = distFromDisc * 1.5;
     rcB *= 0.95;
 
-    float noise1B = 1.0;
-    vec3 rcTmpB = rcB;
-    rcTmpB.y += time * speed;
-    noise1B *= noise(rcTmpB * 3.0) * 0.5 + 0.5;
-    rcTmpB.y = rcB.y - time * speed;
-    noise1B *= noise(rcTmpB * 6.0) * 0.5 + 0.5;
-
-    if (lodBias < 0.7)
+    // Outside the seam the B samples have exactly zero blend weight.
+    float noise1 = noise1A;
+    if (seamBlend > 0.0)
     {
-        rcTmpB.y = rcB.y + time * speed;
-        noise1B *= noise(rcTmpB * 12.0) * 0.5 + 0.5;
+        float noise1B = 1.0;
+        vec3 rcTmpB = rcB;
+        rcTmpB.y += time * speed;
+        noise1B *= noise(rcTmpB * 3.0) * 0.5 + 0.5;
         rcTmpB.y = rcB.y - time * speed;
-        noise1B *= noise(rcTmpB * 24.0) * 0.5 + 0.5;
-    }
+        noise1B *= noise(rcTmpB * 6.0) * 0.5 + 0.5;
 
-    float noise1 = mix(noise1A, noise1B, seamBlend);
+        if (lodBias < 0.7)
+        {
+            rcTmpB.y = rcB.y + time * speed;
+            noise1B *= noise(rcTmpB * 12.0) * 0.5 + 0.5;
+            rcTmpB.y = rcB.y - time * speed;
+            noise1B *= noise(rcTmpB * 24.0) * 0.5 + 0.5;
+        }
+        noise1 = mix(noise1A, noise1B, seamBlend);
+    }
 
     float noise2A = 2.0;
     rcTmpA = rcA + 30.0;
@@ -338,25 +343,28 @@ void GasDisc(inout vec3 color, inout float alpha, vec3 pos, float lodBias)
         noise2A *= noise(rcTmpA * 92.0) * 0.5 + 0.5;
     }
 
-    float noise2B = 2.0;
-    rcTmpB = rcB + 30.0;
-    noise2B *= noise(rcTmpB * 3.0) * 0.5 + 0.5;
-    rcTmpB.y = rcB.y + 30.0 + time * speed;
-    noise2B *= noise(rcTmpB * 6.0) * 0.5 + 0.5;
-    rcTmpB.y = rcB.y + 30.0 - time * speed;
-    noise2B *= noise(rcTmpB * 12.0) * 0.5 + 0.5;
-
-    if (lodBias < 0.5)
+    float noise2 = noise2A;
+    if (seamBlend > 0.0)
     {
+        float noise2B = 2.0;
+        vec3 rcTmpB = rcB + 30.0;
+        noise2B *= noise(rcTmpB * 3.0) * 0.5 + 0.5;
         rcTmpB.y = rcB.y + 30.0 + time * speed;
-        noise2B *= noise(rcTmpB * 24.0) * 0.5 + 0.5;
+        noise2B *= noise(rcTmpB * 6.0) * 0.5 + 0.5;
         rcTmpB.y = rcB.y + 30.0 - time * speed;
-        noise2B *= noise(rcTmpB * 48.0) * 0.5 + 0.5;
-        rcTmpB.y = rcB.y + 30.0 + time * speed;
-        noise2B *= noise(rcTmpB * 92.0) * 0.5 + 0.5;
-    }
+        noise2B *= noise(rcTmpB * 12.0) * 0.5 + 0.5;
 
-    float noise2 = mix(noise2A, noise2B, seamBlend);
+        if (lodBias < 0.5)
+        {
+            rcTmpB.y = rcB.y + 30.0 + time * speed;
+            noise2B *= noise(rcTmpB * 24.0) * 0.5 + 0.5;
+            rcTmpB.y = rcB.y + 30.0 - time * speed;
+            noise2B *= noise(rcTmpB * 48.0) * 0.5 + 0.5;
+            rcTmpB.y = rcB.y + 30.0 + time * speed;
+            noise2B *= noise(rcTmpB * 92.0) * 0.5 + 0.5;
+        }
+        noise2 = mix(noise2A, noise2B, seamBlend);
+    }
 
     float fineNoise = noise1 * 0.998 + 0.002;
     dustColor *= mix(1.0, fineNoise, diskNoiseStrength);
@@ -369,9 +377,15 @@ void GasDisc(inout vec3 color, inout float alpha, vec3 pos, float lodBias)
 
     vec2 colorUvA = vec2(colorAngleA, rcA.x) * vec2(0.15, 0.27) + vec2(time * speed * 0.5 * 0.15, 0.0);
     vec2 colorUvB = vec2(colorAngleB, rcB.x) * vec2(0.15, 0.27) + vec2(time * speed * 0.5 * 0.15, 0.0);
-    vec3 colorTexA = pow(texture(ColorSampler, colorUvA).rgb, vec3(2.0)) * 4.0;
-    vec3 colorTexB = pow(texture(ColorSampler, colorUvB).rgb, vec3(2.0)) * 4.0;
-    vec3 colorTex = mix(colorTexA, colorTexB, seamBlend);
+    // The dynamic color ramp has one mip level and GL_LINEAR min/mag filters.
+    // Explicit LOD keeps implicit derivatives out of the divergent march loop.
+    vec3 colorTexA = pow(textureLod(ColorSampler, colorUvA, 0.0).rgb, vec3(2.0)) * 4.0;
+    vec3 colorTex = colorTexA;
+    if (seamBlend > 0.0)
+    {
+        vec3 colorTexB = pow(textureLod(ColorSampler, colorUvB, 0.0).rgb, vec3(2.0)) * 4.0;
+        colorTex = mix(colorTexA, colorTexB, seamBlend);
+    }
     dustColor *= mix(vec3(1.0), colorTex, diskTextureStrength) * accretionDiskColor;
 
     float invIter = 2000.0 / float(MAX_ITERATIONS);
@@ -463,12 +477,11 @@ vec3 traceLensedRay(vec3 localRo, vec3 localRd, float distToEntity, out bool swa
     mat3 invTilt = getInvTiltMatrix();
     return invTilt * eyevec;
 }
+
 struct RenderResult
 {
     vec3 color;
     float alpha;
-    vec3 lensedDir;
-    bool swallowed;
     float nearestHitViewDist;
 };
 
@@ -490,10 +503,6 @@ RenderResult renderBlackhole3D(vec3 localRo, vec3 localRd, vec2 screenUV, float 
     float alpha = 0.0;
     float traveledDistance = 0.0;
 
-    vec3 lensEyeVec = normalize(localRd);
-    vec3 lensRayPos = localRo * effectScale;
-    bool swallowed = false;
-
     float nearestHitLocalDist = -1.0;
 
     float distFactor = saturateF((distToEntity - scale * 0.5) / (scale * 8.0));
@@ -506,7 +515,27 @@ RenderResult renderBlackhole3D(vec3 localRo, vec3 localRd, vec2 screenUV, float 
 
     float dither = rand(screenUV + fract(time)) * ditherStrength;
     vec3 raypos = eyepos + eyevec * dither * stepLen;
-    lensRayPos += lensEyeVec * dither * stepLen;
+
+    // Haze alone never reaches the composite: main uses volume color only
+    // when the core/disc contributes alpha. Reject those misses with the same
+    // trajectory before evaluating haze and the expensive disc material.
+    // Bounds deliberately enclose the original core/disc tests with slack.
+    vec3 probePos = raypos;
+    vec3 probeDir = eyevec;
+    bool mayHitVolume = false;
+    for (int i = 0; i < MAX_ITERATIONS; i++)
+    {
+        if (i >= iterations) break;
+        WarpSpace(probeDir, probePos, invIterations);
+        probePos += probeDir * stepLen;
+        if (dot(probePos, probePos) < 0.25 ||
+            (abs(probePos.y) < 0.55 && dot(probePos.xz, probePos.xz) < 60.0))
+        {
+            mayHitVolume = true;
+            break;
+        }
+    }
+    if (!mayHitVolume) return RenderResult(vec3(0.0), 0.0, -1.0);
 
     for (int i = 0; i < MAX_ITERATIONS; i++)
     {
@@ -515,16 +544,6 @@ RenderResult renderBlackhole3D(vec3 localRo, vec3 localRd, vec2 screenUV, float 
         WarpSpace(eyevec, raypos, invIterations);
         raypos += eyevec * stepLen;
         traveledDistance += stepLen;
-
-        WarpSpace(lensEyeVec, lensRayPos, invIterations);
-        lensRayPos += lensEyeVec * stepLen;
-
-        float lensDist2 = dot(lensRayPos, lensRayPos);
-        float coreR = CORE_RADIUS * 0.8;
-        if (lensDist2 < coreR * coreR)
-        {
-            swallowed = true;
-        }
 
         float distSq = dot(raypos, raypos);
         float coreEdgeSoftness = max(0.001, lensBoundarySoftness * 0.02);
@@ -585,13 +604,9 @@ RenderResult renderBlackhole3D(vec3 localRo, vec3 localRd, vec2 screenUV, float 
         nearestHitViewDist = -hitView.z;
     }
 
-    lensEyeVec = invTilt * lensEyeVec;
-
     RenderResult result;
     result.color = color;
     result.alpha = alpha;
-    result.lensedDir = lensEyeVec;
-    result.swallowed = swallowed;
     result.nearestHitViewDist = nearestHitViewDist;
     return result;
 }

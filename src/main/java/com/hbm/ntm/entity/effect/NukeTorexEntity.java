@@ -51,6 +51,7 @@ public class NukeTorexEntity extends ExplosionChunkLoadingEntity implements IEnt
     public boolean didPlaySound;
     public boolean didShake;
     private boolean didSpawnWarpShockwave;
+    private boolean pendingClientSoundInitialization;
     private int clientSyncedAge = -1;
 
     public NukeTorexEntity(EntityType<? extends NukeTorexEntity> type, Level level) {
@@ -192,9 +193,7 @@ public class NukeTorexEntity extends ExplosionChunkLoadingEntity implements IEnt
         xo = getX();
         yo = getY();
         zo = getZ();
-        boolean shockwavePassedPlayer = hasShockwaveReachedClientPlayer(syncedAge);
-        didPlaySound = shockwavePassedPlayer;
-        didShake = shockwavePassedPlayer;
+        suppressPastClientShockwave(syncedAge);
         if (cloudlets.isEmpty() || syncedAge > tickCount + 20) {
             warmStartClientSimulation(syncedAge);
         }
@@ -250,6 +249,10 @@ public class NukeTorexEntity extends ExplosionChunkLoadingEntity implements IEnt
         double x = getX();
         double y = getY();
         double z = getZ();
+
+        if (spawnSound && pendingClientSoundInitialization) {
+            suppressPastClientShockwave(tickCount);
+        }
 
         if (tickCount == 1) {
             setScale((float) simulationScale);
@@ -376,12 +379,47 @@ public class NukeTorexEntity extends ExplosionChunkLoadingEntity implements IEnt
             return;
         }
 
+        if (hasConsumedClientShockwave()) {
+            didPlaySound = true;
+            didShake = true;
+            return;
+        }
+
         double soundRange = (tickCount * 1.5D + 1.0D) * 1.5D;
         if (player.distanceToSqr(x, y, z) < soundRange * soundRange) {
             LegacySoundPlayer.playLegacyNuclearExplosionClient(level(), x, y, z, 10_000.0F, 1.0F);
             didPlaySound = true;
+            rememberConsumedClientShockwave();
             applyClientShockwaveShake(player);
         }
+    }
+
+    private void suppressPastClientShockwave(int age) {
+        if (didPlaySound) {
+            return;
+        }
+        if (localClientPlayer() == null) {
+            pendingClientSoundInitialization = true;
+            return;
+        }
+        pendingClientSoundInitialization = false;
+        if (hasConsumedClientShockwave() || hasShockwaveReachedClientPlayer(age)) {
+            // Consumption is monotonic: an age correction or re-tracking must not re-arm it.
+            didPlaySound = true;
+            didShake = true;
+            rememberConsumedClientShockwave();
+        }
+    }
+
+    private boolean hasConsumedClientShockwave() {
+        return DistExecutor.unsafeRunForDist(
+                () -> () -> com.hbm.ntm.client.NukeTorexClientEffects.hasConsumedShockwave(this),
+                () -> () -> false);
+    }
+
+    private void rememberConsumedClientShockwave() {
+        DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () ->
+                com.hbm.ntm.client.NukeTorexClientEffects.rememberConsumedShockwave(this));
     }
 
     private boolean hasShockwaveReachedClientPlayer(int age) {
@@ -462,9 +500,7 @@ public class NukeTorexEntity extends ExplosionChunkLoadingEntity implements IEnt
         clientSyncedAge = age;
         random.setSeed(clientWarmStartSeed());
         if (age > 0) {
-            boolean shockwavePassedPlayer = hasShockwaveReachedClientPlayer(age);
-            didPlaySound = shockwavePassedPlayer;
-            didShake = shockwavePassedPlayer;
+            suppressPastClientShockwave(age);
             warmStartClientSimulation(age);
         }
     }

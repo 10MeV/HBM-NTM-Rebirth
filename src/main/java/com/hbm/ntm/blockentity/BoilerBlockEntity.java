@@ -235,6 +235,11 @@ public class BoilerBlockEntity extends HbmFluidNetworkBlockEntity implements Hbm
         blockEntity.pullHeatFromBelow(level, pos);
         blockEntity.captureLegacyPacketPreConversion();
         blockEntity.pullHeatFromTomFire(level, pos);
+        HeatableFluidTrait heating = blockEntity.feedTank.getTankType().getTrait(HeatableFluidTrait.class);
+        HeatingStep step = heating == null ? null : heating.getFirstStep();
+        boolean outputBlocked = heating != null && heating.getEfficiency(HeatingType.BOILER) > 0.0D
+                && step != null && step.amountProduced() > 0
+                && blockEntity.steamTank.getMaxFill() - blockEntity.steamTank.getFill() < step.amountProduced();
         HbmFluidThermalExchange.ThermalResult result = blockEntity.tryBoil(blockEntity.heat, false);
         blockEntity.active = result.converted();
         blockEntity.legacyPacketSteamTank = copyPacketTank(blockEntity.steamTank);
@@ -242,8 +247,10 @@ public class BoilerBlockEntity extends HbmFluidNetworkBlockEntity implements Hbm
             level.playSound(null, pos.getX() + 0.5D, pos.getY() + 2.0D, pos.getZ() + 0.5D,
                     ModSounds.BLOCK_BOILER_GROAN.get(), SoundSource.BLOCKS, 0.5F, 1.0F);
         }
-        if (!blockEntity.profile.industrial && !result.converted() && blockEntity.steamTank.getMaxFill() > 0
-                && blockEntity.steamTank.getFill() >= blockEntity.steamTank.getMaxFill()
+        // The source tests outputOps before conversion, including a remainder
+        // smaller than one complete output step (not only an exactly full tank).
+        if (!blockEntity.profile.industrial && blockEntity.steamTank.getMaxFill() > 0
+                && outputBlocked
                 && BoilerConfig.canExplode()) {
             blockEntity.burst(level, pos);
             state = blockEntity.syncVisualBlockState(level, pos, state);
@@ -258,9 +265,16 @@ public class BoilerBlockEntity extends HbmFluidNetworkBlockEntity implements Hbm
         state = blockEntity.syncVisualBlockState(level, pos, state);
         if (result.converted()) {
             blockEntity.setChanged();
-            level.sendBlockUpdated(pos, state, state, Block.UPDATE_CLIENTS);
         }
         blockEntity.networkPackNT(25);
+    }
+
+    @Override
+    protected void onFluidContentsChanged() {
+        // The legacy per-tick binary packet owns runtime values. A parallel
+        // UPDATE_CLIENTS snapshot samples after conversion/output and alternates
+        // with the source pre-conversion/pre-output sample in the overlay.
+        setChanged();
     }
 
     public static void clientTick(Level level, BlockPos pos, BlockState state, BoilerBlockEntity blockEntity) {

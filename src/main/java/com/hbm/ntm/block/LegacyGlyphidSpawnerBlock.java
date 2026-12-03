@@ -15,6 +15,9 @@ import org.jetbrains.annotations.Nullable;
 
 public class LegacyGlyphidSpawnerBlock extends BaseEntityBlock {
     public static final IntegerProperty VARIANT = IntegerProperty.create("variant", 0, 2);
+    @Override public net.minecraft.world.level.block.RenderShape getRenderShape(BlockState state) {
+        return net.minecraft.world.level.block.RenderShape.MODEL;
+    }
     public LegacyGlyphidSpawnerBlock(Properties p){super(p);registerDefaultState(stateDefinition.any().setValue(VARIANT,0));}
     public static BlockState withLegacyVariant(BlockState s,int v){return s.hasProperty(VARIANT)?s.setValue(VARIANT,Math.max(0,Math.min(2,v))):s;}
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<net.minecraft.world.level.block.Block,BlockState> b){b.add(VARIANT);}

@@ -40,6 +40,7 @@ public final class BombConfig {
     public static ForgeConfigSpec.IntValue LIMIT_EXPLOSION_LIFESPAN;
     public static ForgeConfigSpec.BooleanValue CHUNK_LOADING;
     public static ForgeConfigSpec.IntValue EXPLOSION_ALGORITHM;
+    public static ForgeConfigSpec.IntValue MK5_WORKER_THREADS;
 
     static void define(ForgeConfigSpec.Builder builder) {
         builder.push("nukes");
@@ -81,6 +82,9 @@ public final class BombConfig {
         EXPLOSION_ALGORITHM = builder
                 .comment("Legacy 6.06_explosionAlgorithm: 0 legacy batched, 1 threaded DDA, 2 threaded DDA with damage accumulation. DDA uses main-thread snapshots and block mutation with background ray calculation.")
                 .defineInRange("explosionAlgorithm", 2, 0, 2);
+        MK5_WORKER_THREADS = builder
+                .comment("Maximum background calculation threads per MK5 DDA explosion. 0 keeps automatic CPU-minus-one selection. This only controls scheduling; ray density, precision and main-thread world mutation are unchanged.")
+                .defineInRange("mk5WorkerThreads", 0, 0, 256);
         builder.pop();
     }
 
@@ -170,6 +174,10 @@ public final class BombConfig {
 
     public static int explosionAlgorithm() {
         return intValue(EXPLOSION_ALGORITHM, 2);
+    }
+
+    public static int mk5WorkerThreads() {
+        return intValue(MK5_WORKER_THREADS, 0);
     }
 
     private static int intValue(ForgeConfigSpec.IntValue value, int fallback) {

@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "hbm_ntm_rebirth:item/plate_cast"
+    "layer0": "hbm_ntm_rebirth:item/autogen/plate_cast_arsenic_bronze"
   }
 }

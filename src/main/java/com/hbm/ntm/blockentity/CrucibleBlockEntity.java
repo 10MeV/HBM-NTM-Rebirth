@@ -608,20 +608,14 @@ public class CrucibleBlockEntity extends BlockEntity
                 6.0D, true, stacks, MaterialShapes.NUGGET.q(3), impact);
         if (result.moved() != null && result.impact() != null) {
             double sourceX = pos.getX() + 0.5D + direction.getStepX() * 1.875D;
-            double sourceY = pos.getY() + 0.25D;
+            double sourceY = pos.getY();
             double sourceZ = pos.getZ() + 0.5D + direction.getStepZ() * 1.875D;
-            com.hbm.ntm.particle.ParticleUtil.spawnFoundryPour(level, result.impact(),
+            com.hbm.ntm.particle.ParticleUtil.spawnFoundryPour(level, new Vec3(sourceX, sourceY, sourceZ),
                     result.moved().material.moltenColor, direction,
-                    (float) distance(result.impact(), sourceX, sourceY, sourceZ));
+                    Math.max(1.0F, pos.getY() - (float) (Math.ceil(result.impact().y) - 0.875D)));
         }
     }
 
-    private static double distance(Vec3 point, double x, double y, double z) {
-        double dx = point.x - x;
-        double dy = point.y - y;
-        double dz = point.z - z;
-        return Math.sqrt(dx * dx + dy * dy + dz * dz);
-    }
 
     private int firstSmeltableSlot() {
         for (int slot = SLOT_INPUT_START; slot < SLOT_INPUT_END; slot++) {

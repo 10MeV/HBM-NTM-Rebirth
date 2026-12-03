@@ -8,5 +8,6 @@
   "render_type": "minecraft:cutout",
   "textures": {
     "particle": "hbm_ntm_rebirth:block/red_cable_base"
-  }
+  },
+  "parent": "minecraft:block/block"
 }

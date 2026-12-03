@@ -149,11 +149,27 @@ public final class LegacyObjArmorRenderer {
         poseStack.scale(LegacyAccessoryRenderHelper.BIPED_MODEL_SCALE,
                 LegacyAccessoryRenderHelper.BIPED_MODEL_SCALE,
                 LegacyAccessoryRenderHelper.BIPED_MODEL_SCALE);
+        translateLegacyOrigin(poseStack, parts);
         for (String part : parts) {
             ObjArmorModels.renderPart(spec.model(), part, texture, poseStack, buffer, packedLight,
                     OverlayTexture.NO_OVERLAY);
         }
         poseStack.popPose();
+    }
+
+    private static void translateLegacyOrigin(PoseStack poseStack, String... parts) {
+        if (parts.length == 0) {
+            return;
+        }
+        // ModelRendererObj subtracts the fixed mesh origin after applying the animated biped pivot.
+        // OBJ vertices are in whole-body coordinates, unlike vanilla's part-local cubes.
+        switch (parts[0]) {
+            case "LeftArm" -> poseStack.translate(-5.0D, -2.0D, 0.0D);
+            case "RightArm" -> poseStack.translate(5.0D, -2.0D, 0.0D);
+            case "LeftLeg", "LeftBoot", "LeftFoot" -> poseStack.translate(-1.9D, -12.0D, 0.0D);
+            case "RightLeg", "RightBoot", "RightFoot" -> poseStack.translate(1.9D, -12.0D, 0.0D);
+            default -> { }
+        }
     }
 
     private static void renderTranslucentPart(Spec spec, net.minecraft.client.model.geom.ModelPart modelPart,
@@ -272,7 +288,7 @@ public final class LegacyObjArmorRenderer {
         if (path.startsWith("fau_")) {
             return FAU;
         }
-        if (path.startsWith("dns_") || path.startsWith("dnt_")) {
+        if (path.startsWith("dns_")) {
             return DNT;
         }
         if (path.startsWith("bismuth_")) {
@@ -436,10 +452,13 @@ public final class LegacyObjArmorRenderer {
 
         private static void applyLegacyItemBaseTransform(ItemDisplayContext displayContext, PoseStack poseStack) {
             if (displayContext == ItemDisplayContext.GUI) {
-                poseStack.translate(0.5D, 0.625D, 0.0D);
+                // T(0,1,.5) S(1/16,-1/16,1/16) bridges modern item units to GUI pixels.
+                // Composed with ItemRenderBase's T(8,10,0) Rx(-30) Ry(45) S(-1):
+                // only Y changes direction; reflecting Z would display the armor's back.
+                poseStack.translate(0.5D, 0.375D, 0.5D);
                 LegacyPoseRotations.rotateXDegrees(poseStack, 30.0F);
                 LegacyPoseRotations.rotateYDegrees(poseStack, 45.0F);
-                poseStack.scale(-0.0625F, -0.0625F, -0.0625F);
+                poseStack.scale(-0.0625F, 0.0625F, -0.0625F);
                 return;
             }
 

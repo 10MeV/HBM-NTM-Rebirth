@@ -177,6 +177,7 @@ import com.hbm.ntm.client.renderer.PoleSatelliteReceiverRenderer;
 import com.hbm.ntm.client.renderer.LegacyFallingBlockRenderer;
 import com.hbm.ntm.client.renderer.LegacyLanternBlockEntityRenderer;
 import com.hbm.ntm.client.renderer.LandmineRenderer;
+import com.hbm.ntm.client.renderer.NavalMineRenderer;
 import com.hbm.ntm.client.renderer.LegacyLargeTurbineRenderer;
 import com.hbm.ntm.client.renderer.LegacyLightBlockEntityRenderer;
 import com.hbm.ntm.client.renderer.LegacyPedestalRenderer;
@@ -649,6 +650,8 @@ public final class ClientModEvents {
                     (stack, level, entity, seed) -> FoundryMoldItem.modelVariant(stack));
             ItemProperties.register(ModItems.FOUNDRY_SCRAPS.get(), new ResourceLocation(HbmNtm.MOD_ID, "scraps"),
                     (stack, level, entity, seed) -> FoundryScrapsItem.modelVariant(stack));
+            ItemProperties.register(ModItems.FOUNDRY_SCRAPS.get(), new ResourceLocation(HbmNtm.MOD_ID, "material"),
+                    (stack, level, entity, seed) -> FoundryScrapsItem.materialModelVariant(stack));
             ItemProperties.register(ModItems.BEDROCK_ORE.get(), BedrockOreItem.VARIANT_PROPERTY,
                     (stack, level, entity, seed) -> BedrockOreItem.modelVariant(stack));
             ItemProperties.register(ModItems.BEDROCK_ORE_FRAGMENT.get(), BedrockOreFragmentItem.VARIANT_PROPERTY,
@@ -681,7 +684,7 @@ public final class ClientModEvents {
                             ? 0.0F
                             : stack.getTag().getInt(LegacyStateBlockItem.TAG_VARIANT));
             java.util.List.of(ModBlocks.LIGHTSTONE, ModBlocks.CONCRETE_SLAB, ModBlocks.CONCRETE_BRICK_SLAB,
-                            ModBlocks.BRICK_SLAB, ModBlocks.STONES_SLAB)
+                            ModBlocks.BRICK_SLAB, ModBlocks.STONES_SLAB, ModBlocks.MASS_STORAGE)
                     .forEach(block -> ItemProperties.register(block.get().asItem(),
                             new ResourceLocation(HbmNtm.MOD_ID, "legacy_variant"),
                             (stack, level, entity, seed) -> stack.getTag() == null
@@ -918,6 +921,7 @@ public final class ClientModEvents {
         event.registerBlockEntityRenderer(ModBlockEntities.BALEFIRE_BOMB.get(), BalefireBombRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.CRASHED_BOMB.get(), CrashedBombRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.LANDMINE.get(), LandmineRenderer::new);
+        event.registerBlockEntityRenderer(ModBlockEntities.NAVAL_MINE.get(), NavalMineRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.LEGACY_CHARGE.get(), LegacyChargeBlockEntityRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.TURRET_CHEKHOV.get(), TurretBlockEntityRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.TURRET_FRIENDLY.get(), TurretBlockEntityRenderer::new);
@@ -1069,8 +1073,18 @@ public final class ClientModEvents {
         for (String skin : event.getSkins()) {
             PlayerRenderer renderer = event.getSkin(skin);
             if (renderer != null) {
+                com.hbm.ntm.client.renderer.LegacyHeldItemOwnerLayer.install(renderer);
                 renderer.addLayer(new SednaRemoteMuzzleFlashLayer(renderer));
+                addLegacyArmorLayer(renderer);
             }
+        }
+    }
+
+    private static <T extends net.minecraft.world.entity.LivingEntity,
+            M extends net.minecraft.client.model.EntityModel<T>> void addLegacyArmorLayer(
+            net.minecraft.client.renderer.entity.LivingEntityRenderer<T, M> renderer) {
+        if (renderer.getModel() instanceof net.minecraft.client.model.HumanoidModel<?>) {
+            com.hbm.ntm.client.renderer.LegacyArmorLayer.ensureInstalled(renderer);
         }
     }
 
@@ -1093,6 +1107,65 @@ public final class ClientModEvents {
         event.register("red_wire_coated_loader", new RedWireCoatedModelLoader());
         event.register("platemetal_loader", new PlatemetalModelLoader());
         event.register("small_pylon_loader", new SmallPylonModelLoader());
+    }
+
+    @SubscribeEvent
+    public static void bakeClassicCable(ModelEvent.ModifyBakingResult event) {
+        var block = com.hbm.ntm.registry.ModBlocks.RED_CABLE_CLASSIC.get();
+        for (var state : block.getStateDefinition().getPossibleStates()) {
+            var location = net.minecraft.client.renderer.block.BlockModelShaper.stateToModelLocation(state);
+            event.getModels().computeIfPresent(location, (key, original) ->
+                    new com.hbm.ntm.client.model.ClassicCableBakedModel(original, false));
+        }
+        var location = new net.minecraft.client.resources.model.ModelResourceLocation(
+                new net.minecraft.resources.ResourceLocation(HbmNtm.MOD_ID, "red_cable_classic"), "inventory");
+        event.getModels().computeIfPresent(location, (key, original) ->
+                new com.hbm.ntm.client.model.ClassicCableBakedModel(original, true));
+    }
+
+    @SubscribeEvent
+    public static void bakeHevBattery(ModelEvent.ModifyBakingResult event) {
+        for (var state : com.hbm.ntm.registry.ModBlocks.HEV_BATTERY.get().getStateDefinition().getPossibleStates()) {
+            var location = net.minecraft.client.renderer.block.BlockModelShaper.stateToModelLocation(state);
+            event.getModels().computeIfPresent(location, (key, original) ->
+                    new com.hbm.ntm.client.model.HevBatteryBakedModel(original, false));
+        }
+        var itemLocation = new net.minecraft.client.resources.model.ModelResourceLocation(
+                new net.minecraft.resources.ResourceLocation(HbmNtm.MOD_ID, "hev_battery_block"), "inventory");
+        event.getModels().computeIfPresent(itemLocation, (key, original) ->
+                new com.hbm.ntm.client.model.HevBatteryBakedModel(original, true));
+    }
+
+    @SubscribeEvent
+    public static void bakeFoundryStaticLayers(ModelEvent.ModifyBakingResult event) {
+        for (String kind : java.util.List.of("mold", "basin", "channel", "tank", "outlet", "slagtap")) {
+            var id = new net.minecraft.resources.ResourceLocation(HbmNtm.MOD_ID, "foundry_" + kind);
+            var block = net.minecraftforge.registries.ForgeRegistries.BLOCKS.getValue(id);
+            if (block == null) continue;
+            if (kind.equals("channel") || kind.equals("tank") || kind.equals("mold") || kind.equals("basin")) {
+                for (var state : block.getStateDefinition().getPossibleStates()) {
+                    var location = net.minecraft.client.renderer.block.BlockModelShaper.stateToModelLocation(state);
+                    event.getModels().computeIfPresent(location, (key, original) ->
+                            new com.hbm.ntm.client.model.FoundryStaticBakedModel(original, kind, false));
+                }
+            }
+            var location = new net.minecraft.client.resources.model.ModelResourceLocation(id, "inventory");
+            event.getModels().computeIfPresent(location, (key, original) ->
+                    new com.hbm.ntm.client.model.FoundryStaticBakedModel(original, kind, true));
+        }
+    }
+
+    @SubscribeEvent
+    public static void bakeRbmkStaticLayers(ModelEvent.ModifyBakingResult event) {
+        for (var block : net.minecraftforge.registries.ForgeRegistries.BLOCKS) {
+            boolean dummy = block == com.hbm.ntm.registry.ModBlocks.DUMMY_BLOCK.get();
+            if (!dummy && !(block instanceof com.hbm.ntm.block.RBMKColumnBlock)) continue;
+            for (var state : block.getStateDefinition().getPossibleStates()) {
+                var location = net.minecraft.client.renderer.block.BlockModelShaper.stateToModelLocation(state);
+                event.getModels().computeIfPresent(location, (key, original) ->
+                        new com.hbm.ntm.client.model.RBMKColumnStaticBakedModel(original, dummy));
+            }
+        }
     }
 
     private static void registerAuditHarnesses(FMLClientSetupEvent event) {
@@ -1388,6 +1461,7 @@ public final class ClientModEvents {
         event.registerSpriteSet(ModParticleTypes.ASHES.get(), AshesParticle.Provider::new);
         event.registerSpriteSet(ModParticleTypes.MUKE_WAVE.get(), MukeWaveParticle.Provider::new);
         event.registerSpriteSet(ModParticleTypes.TOWN_AURA.get(), TownAuraParticle.Provider::new);
+        event.registerSpriteSet(ModParticleTypes.DECON_AURA.get(), sprites -> new TownAuraParticle.Provider(sprites, true));
         event.registerSpriteSet(ModParticleTypes.SCHRAB_FOG.get(), SchrabFogParticle.Provider::new);
         event.registerSpriteSet(ModParticleTypes.DEAD_LEAF.get(), DeadLeafParticle.Provider::new);
         event.registerSpriteSet(ModParticleTypes.GIBLET_MEAT.get(), sprites -> new GibletParticle.Provider(sprites, GibletParticle.TYPE_MEAT));

@@ -1,6 +1,7 @@
 package com.hbm.ntm.compat.jei;
 
 import com.hbm.ntm.recipe.ICFPelletRecipeRuntime;
+import com.hbm.ntm.registry.ModItems;
 import java.util.Locale;
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
 import mezz.jei.api.gui.builder.ITooltipBuilder;
@@ -9,6 +10,7 @@ import mezz.jei.api.gui.drawable.IDrawableStatic;
 import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
 import mezz.jei.api.helpers.IGuiHelper;
 import mezz.jei.api.recipe.IFocusGroup;
+import mezz.jei.api.recipe.RecipeIngredientRole;
 import mezz.jei.api.recipe.RecipeType;
 import mezz.jei.api.recipe.category.IRecipeCategory;
 import net.minecraft.network.chat.Component;
@@ -57,6 +59,13 @@ public final class ICFPelletRecipeCategory implements IRecipeCategory<ICFPelletR
     @Override
     public void setRecipe(IRecipeLayoutBuilder builder, ICFPelletRecipeRuntime.DisplayPellet recipe,
             IFocusGroup focuses) {
+        builder.addInputSlot(8, 20).setStandardSlotBackground().addItemLike(ModItems.ICF_PELLET_EMPTY.get());
+        builder.addInputSlot(28, 20).addItemStacks(recipe.firstInputs()).setStandardSlotBackground();
+        builder.addInputSlot(48, 20).addItemStacks(recipe.secondInputs()).setStandardSlotBackground();
+        if (recipe.muon()) {
+            builder.addSlot(RecipeIngredientRole.CATALYST, 28, 40)
+                    .setStandardSlotBackground().addItemLike(ModItems.PARTICLE_MUON.get());
+        }
         builder.addOutputSlot(116, 20)
                 .addItemStack(recipe.output())
                 .setOutputSlotBackground();
@@ -81,6 +90,7 @@ public final class ICFPelletRecipeCategory implements IRecipeCategory<ICFPelletR
                 recipe.reactionMultiplier())));
         if (recipe.muon()) {
             tooltip.add(Component.literal("Muon catalyzed"));
+            tooltip.add(Component.literal("1 muon / 16 pellets"));
         }
     }
 

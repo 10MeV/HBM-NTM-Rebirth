@@ -40,6 +40,8 @@ public class FluidDuctBoxBakedModel implements BakedModel {
     private final TextureSet[] materialTextures;
     private final TextureAtlasSprite particleSprite;
     private final ItemTransforms transforms;
+    private final ThreadLocal<LegacyBoxDuctFaceBaker.Plan> bakingRotation =
+            new ThreadLocal<>();
     private final Map<Integer, List<BakedQuad>> quadCache = new ConcurrentHashMap<>();
 
     public FluidDuctBoxBakedModel(TextureSet[] materialTextures, TextureAtlasSprite particleSprite,
@@ -79,6 +81,16 @@ public class FluidDuctBoxBakedModel implements BakedModel {
     }
 
     private List<BakedQuad> buildQuads(int key) {
+        bakingRotation.set(LegacyBoxDuctFaceBaker.rotations(key == ITEM_KEY ? 0 : key / 64,
+                key == ITEM_KEY ? -1 : key & 63, false));
+        try {
+            return buildRotatedQuads(key);
+        } finally {
+            bakingRotation.remove();
+        }
+    }
+
+    private List<BakedQuad> buildRotatedQuads(int key) {
         if (key == ITEM_KEY) {
             List<BakedQuad> itemQuads = new ArrayList<>(6);
             addStraightZ(itemQuads, 0, 2.0F, 2.0F, 0.0F, 14.0F, 14.0F, 16.0F);
@@ -238,8 +250,8 @@ public class FluidDuctBoxBakedModel implements BakedModel {
             int tintIndex) {
         BlockElementFace face = new BlockElementFace(null, tintIndex, "#box",
                 new BlockFaceUV(uv(direction, from, to), 0));
-        return FACE_BAKERY.bakeQuad(from, to, face, sprite, direction, BlockModelRotation.X0_Y0, null, true,
-                MODEL_ID);
+        return LegacyBoxDuctFaceBaker.apply(FACE_BAKERY.bakeQuad(from, to, face, sprite, direction,
+                BlockModelRotation.X0_Y0, null, true, MODEL_ID), direction, sprite, bakingRotation.get());
     }
 
     private TextureSet textures(int metadata) {

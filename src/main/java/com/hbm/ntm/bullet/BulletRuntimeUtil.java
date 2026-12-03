@@ -35,6 +35,16 @@ public final class BulletRuntimeUtil {
     }
 
     public static RicochetRoll rollRicochet(BulletConfig config, Vec3 motion, Direction side, RandomSource random) {
+        if (config.hasBehavior(BulletBehaviorTag.STANDARD_RICOCHET)) {
+            // MK4 BulletConfig.LAMBDA_STANDARD_RICOCHET uses grazing angle, not NT's HBRC roll.
+            if (side == null || motion == null) {
+                return new RicochetRoll(false, motion, false, false, 0.0D);
+            }
+            double angle = legacyMk4SurfaceAngle(motion, side);
+            boolean ricochet = angle <= config.ricochetAngle();
+            return new RicochetRoll(ricochet, ricochet ? reflect(motion, side) : motion,
+                    false, false, angle);
+        }
         boolean highChance = random.nextInt(100) < config.higherBoundRicochetChance();
         if (!config.ricochets() || !highChance || side == null || motion == null || motion.lengthSqr() == 0.0D) {
             return new RicochetRoll(false, motion, highChance, false, 0.0D);
@@ -44,6 +54,18 @@ public final class BulletRuntimeUtil {
         double angle = Math.abs(crossAngleDegrees(motion, face) - 90.0D);
         Vec3 reflected = reflect(motion, side).scale(config.bounceModifier());
         return new RicochetRoll(true, reflected, true, false, angle);
+    }
+
+    /** Shared BulletConfig/XFactory12ga contract: old Vec3 float lengths and unclamped acos. */
+    public static double legacyMk4SurfaceAngle(Vec3 motion, Direction side) {
+        double length = (double) (float) Math.sqrt(motion.lengthSqr());
+        Vec3 velocity = length < 1.0E-4D ? Vec3.ZERO
+                : new Vec3(motion.x / length, motion.y / length, motion.z / length);
+        double dot = side.getStepX() * velocity.x + side.getStepY() * velocity.y + side.getStepZ() * velocity.z;
+        double bottom = (double) (float) Math.sqrt(velocity.lengthSqr());
+        double angle = Math.acos(dot / bottom) * 180.0D / Math.PI;
+        if (angle >= 180.0D) angle -= 180.0D;
+        return Math.abs(angle - 90.0D);
     }
 
     private static Vec3 reflect(Vec3 motion, Direction side) {

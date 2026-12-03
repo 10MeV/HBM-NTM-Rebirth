@@ -126,8 +126,11 @@ public class MissileEntity extends Entity implements LegacyMissileRadarDetectabl
         this.targetZ = (int) targetZ;
         setPos(startX, startY, startZ);
         setDeltaMovement(0.0D, 2.0D, 0.0D);
-        double distance = Math.max(1.0D, Math.sqrt((this.targetX - this.startX) * (this.targetX - this.startX)
-                + (this.targetZ - this.startZ) * (this.targetZ - this.startZ)));
+        // The legacy Vec3 squares doubles. Squaring integer block coordinates
+        // first overflows on ordinary long-range launches (about 46k blocks).
+        double deltaX = (double) this.targetX - this.startX;
+        double deltaZ = (double) this.targetZ - this.startZ;
+        double distance = Math.max(1.0D, Math.sqrt(deltaX * deltaX + deltaZ * deltaZ));
         this.decelY = 2.0D / distance;
         this.accelXZ = 1.0D / distance;
         this.velocity = 0.0D;
@@ -167,12 +170,7 @@ public class MissileEntity extends Entity implements LegacyMissileRadarDetectabl
     public void tick() {
         super.tick();
         if (level().isClientSide) {
-            tickClientInterpolation();
-            // EntityMissileBaseNT invokes spawnContrail for every client flight
-            // tick.  This remains true after EntityMissileCustom exhausts its
-            // fuel: hasPropulsion only changes its server-side trajectory, not
-            // whether the already-flying missile renders its legacy trail.
-            spawnContrail();
+            tickClientFlight();
             return;
         }
 
@@ -219,6 +217,15 @@ public class MissileEntity extends Entity implements LegacyMissileRadarDetectabl
         }
     }
 
+    protected void tickClientFlight() {
+        tickClientInterpolation();
+        // EntityMissileBaseNT advances this counter on both sides before
+        // spawnContrail. Custom missile exhaust uses it as its particle count.
+        advanceFlightVelocity();
+        // The legacy client emits exhaust even after custom fuel is depleted.
+        spawnContrail();
+    }
+
     protected HitResult traceNextBlockHit() {
         // EntityThrowableNT asks World#rayTraceBlocks for a zero-length segment
         // on a newly launched missile's first tick (velocity starts at zero).
@@ -240,9 +247,7 @@ public class MissileEntity extends Entity implements LegacyMissileRadarDetectabl
         // EntityMissileBaseNT raises velocity before its propulsion check.  This remains
         // true after a custom missile exhausts fuel because EntityThrowableNT also uses
         // velocity as the movement multiplier for the ballistic descent.
-        if (velocity < 4.0D) {
-            velocity += Mth.clamp(tickCount / 60.0D * 0.05D, 0.0D, 0.05D);
-        }
+        advanceFlightVelocity();
         if (hasPropulsion()) {
             // Preserve the legacy guard-before-add ordering.  A tick that begins below
             // four may step slightly above it; clamping it back to exactly four shifts
@@ -274,6 +279,12 @@ public class MissileEntity extends Entity implements LegacyMissileRadarDetectabl
             motion = new Vec3(motion.x * 0.99D, vertical, motion.z * 0.99D);
         }
         setDeltaMovement(motion);
+    }
+
+    private void advanceFlightVelocity() {
+        if (velocity < 4.0D) {
+            velocity += Mth.clamp(tickCount / 60.0D * 0.05D, 0.0D, 0.05D);
+        }
     }
 
     protected void updateRotationFromMotion(Vec3 motion) {
@@ -467,10 +478,11 @@ public class MissileEntity extends Entity implements LegacyMissileRadarDetectabl
     }
 
     private void spawnLegacyStandardVisual(Variant variant) {
+        float damageRadius = variant.explosionStrength() * 2.0F * 2.0F;
         switch (variant) {
-            case GENERIC, INCENDIARY -> ParticleUtil.spawnLegacyExplosionSmall(level(), getX(), getY(), getZ());
-            case STRONG, INCENDIARY_STRONG, STEALTH -> ParticleUtil.spawnLegacyExplosionStandard(level(), getX(), getY(), getZ());
-            case BURST, INFERNO -> ParticleUtil.spawnLegacyExplosionLarge(level(), getX(), getY(), getZ());
+            case GENERIC, INCENDIARY -> ParticleUtil.spawnLegacyExplosionSmall(level(), getX(), getY(), getZ(), damageRadius);
+            case STRONG, INCENDIARY_STRONG, STEALTH -> ParticleUtil.spawnLegacyExplosionStandard(level(), getX(), getY(), getZ(), damageRadius);
+            case BURST, INFERNO -> ParticleUtil.spawnLegacyExplosionLarge(level(), getX(), getY(), getZ(), damageRadius);
             default -> {
             }
         }
@@ -550,6 +562,14 @@ public class MissileEntity extends Entity implements LegacyMissileRadarDetectabl
 
     public void clearChunkLoader() {
         clearForcedChunk();
+    }
+
+    @Override
+    public void onAddedToWorld() {
+        super.onAddedToWorld();
+        // Adopt a restored ticket before the first flight tick can cross a
+        // boundary. The launch constructor already does this for fresh missiles.
+        forceCurrentChunk();
     }
 
     @Override

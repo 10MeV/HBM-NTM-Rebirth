@@ -11,6 +11,32 @@ import java.util.List;
  * Shared plans from the old RenderDecoItem TESR item renderer.
  */
 public final class LegacyDecoItemRenderer {
+    /** RenderDecoItem inherits RenderItem's renderInFrame size and orientation. */
+    public static void renderFramedItem(net.minecraft.world.item.ItemStack stack,
+            net.minecraft.world.level.Level level, com.mojang.blaze3d.vertex.PoseStack pose,
+            net.minecraft.client.renderer.MultiBufferSource buffer, int light, int overlay) {
+        var renderer = net.minecraft.client.Minecraft.getInstance().getItemRenderer();
+        boolean block3d = stack.getItem() instanceof net.minecraft.world.item.BlockItem
+                && renderer.getModel(stack, level, null, 0).isGui3d();
+        pose.pushPose();
+        try {
+            if (block3d) {
+                pose.scale(1.25F, 1.25F, 1.25F);
+                pose.translate(0.0D, 0.05D, 0.0D);
+                com.hbm.ntm.client.render.LegacyPoseRotations.rotateYDegrees(pose, -90.0F);
+                pose.scale(0.25F, 0.25F, 0.25F);
+            } else {
+                pose.scale(0.5128205F, 0.5128205F, 0.5128205F);
+                pose.translate(0.0D, -0.05D, 0.0D);
+                com.hbm.ntm.client.render.LegacyPoseRotations.rotateYDegrees(pose, 180.0F);
+            }
+            renderer.renderStatic(stack, net.minecraft.world.item.ItemDisplayContext.NONE,
+                    light, overlay, pose, buffer, level, 0);
+        } finally {
+            pose.popPose();
+        }
+    }
+
     public static final ResourceLocation VANILLA_ITEM_GLINT =
             new ResourceLocation("minecraft", "textures/misc/enchanted_item_glint.png");
     public static final int GLINT_COLOR = 0x8040CC;

@@ -3,9 +3,11 @@ package com.hbm.ntm.bullet;
 import com.hbm.ntm.item.SednaGunItem;
 import com.hbm.ntm.item.WeaponModItem;
 import com.hbm.ntm.registry.ModItems;
+import com.hbm.ntm.util.HbmEnchantmentUtil;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraftforge.registries.RegistryObject;
 
 import java.util.ArrayList;
@@ -33,6 +35,7 @@ public final class SednaWeaponModInstallManager {
 
     public static void install(ItemStack gunStack, int configIndex, ItemStack... mods) {
         MagazineSnapshot snapshot = saveMagState(gunStack, configIndex);
+        boolean changedMagState = changesMagState(SednaWeaponModEvaluator.installedModIds(gunStack, configIndex));
         uninstall(gunStack, configIndex);
 
         if (!(gunStack.getItem() instanceof SednaGunItem gunItem)) {
@@ -48,14 +51,43 @@ public final class SednaWeaponModInstallManager {
         }
         int[] modIds = ids.stream().mapToInt(Integer::intValue).toArray();
         SednaWeaponModEvaluator.sortByLegacyPriority(modIds);
+        for (int id : modIds) {
+            changeDrillFortune(gunStack, id, true);
+        }
         gunStack.getOrCreateTag().putIntArray(SednaWeaponModEvaluator.KEY_MOD_LIST + configIndex, modIds);
-        restoreMagState(gunStack, configIndex, snapshot);
+        if (changedMagState || changesMagState(modIds)) {
+            restoreMagState(gunStack, configIndex, snapshot);
+        }
     }
 
     public static void uninstall(ItemStack gunStack, int configIndex) {
         CompoundTag tag = gunStack.getTag();
         if (tag != null) {
+            for (int id : SednaWeaponModEvaluator.installedModIds(gunStack, configIndex)) {
+                changeDrillFortune(gunStack, id, false);
+            }
             tag.remove(SednaWeaponModEvaluator.KEY_MOD_LIST + configIndex);
+        }
+    }
+
+    private static void changeDrillFortune(ItemStack stack, int id, boolean installing) {
+        if (!(stack.getItem() instanceof SednaGunItem gun)
+                || !gun.gunConfig().legacyName().equals("gun_drill")) {
+            return;
+        }
+        int bonus = switch (id) {
+            case SednaWeaponModEvaluator.ID_DRILL_MAGNET -> 2;
+            case SednaWeaponModEvaluator.ID_DRILL_SIFTER -> 1;
+            default -> 0;
+        };
+        if (bonus == 0) {
+            return;
+        }
+        int level = HbmEnchantmentUtil.getEnchantmentLevel(stack, Enchantments.BLOCK_FORTUNE)
+                + (installing ? bonus : -bonus);
+        HbmEnchantmentUtil.removeEnchantment(stack, Enchantments.BLOCK_FORTUNE);
+        if (level > 0) {
+            HbmEnchantmentUtil.addEnchantment(stack, Enchantments.BLOCK_FORTUNE, level);
         }
     }
 
@@ -87,8 +119,27 @@ public final class SednaWeaponModInstallManager {
         List<ItemStack> recognized = new ArrayList<>();
         for (RegistryObject<Item> entry : ModItems.WEAPON_MOD_ITEMS) {
             ItemStack candidate = new ItemStack(entry.get());
+            // Source addDefault() accepts test mods without adding recognizedMods.
+            if (candidate.getItem() instanceof WeaponModItem mod
+                    && mod.spec().legacyFamily().equals("weapon_mod_test")) {
+                continue;
+            }
             if (isApplicable(gunStack, candidate, configIndex, false)) {
-                recognized.add(candidate);
+                // init() registers Speedloader before the other special mods,
+                // although its item metadata follows Choke in EnumModSpecial.
+                int insertAt = recognized.size();
+                if (candidate.getItem() instanceof WeaponModItem mod
+                        && mod.spec().legacyFamily().equals("weapon_mod_special")
+                        && mod.spec().legacyEntry().equals("speedloader")) {
+                    for (int i = 0; i < recognized.size(); i++) {
+                        WeaponModItem previous = (WeaponModItem) recognized.get(i).getItem();
+                        if (previous.spec().legacyFamily().equals("weapon_mod_special")) {
+                            insertAt = i;
+                            break;
+                        }
+                    }
+                }
+                recognized.add(insertAt, candidate);
             }
         }
         return List.copyOf(recognized);
@@ -256,25 +307,48 @@ public final class SednaWeaponModInstallManager {
 
     private static Integer caliberId(String owner, String entry) {
         return switch (entry) {
-            case "p9" -> owner(owner, "gun_henry") ? 300
-                    : owner(owner, "gun_star_f") ? 301
-                    : owner(owner, "gun_star_f_akimbo") ? 302 : null;
-            case "p45" -> owner(owner, "gun_henry") ? 310
-                    : owner(owner, "gun_greasegun") ? 311
-                    : owner(owner, "gun_uzi") ? 312
-                    : owner(owner, "gun_uzi_akimbo") ? 313
-                    : owner(owner, "gun_lag") ? 314 : null;
-            case "p22" -> owner(owner, "gun_henry") ? 320
-                    : owner(owner, "gun_uzi") ? 321
-                    : owner(owner, "gun_uzi_akimbo") ? 322 : null;
-            case "m357" -> owner(owner, "gun_henry") ? 330 : owner(owner, "gun_lag") ? 331 : null;
+            case "p9" -> switch (owner) {
+                case "gun_henry" -> 300;
+                case "gun_star_f" -> 301;
+                case "gun_star_f_akimbo" -> 302;
+                default -> null;
+            };
+            case "p45" -> switch (owner) {
+                case "gun_henry" -> 310;
+                case "gun_greasegun" -> 311;
+                case "gun_uzi" -> 312;
+                case "gun_uzi_akimbo" -> 313;
+                case "gun_lag" -> 314;
+                default -> null;
+            };
+            case "p22" -> switch (owner) {
+                case "gun_henry" -> 320;
+                case "gun_uzi" -> 321;
+                case "gun_uzi_akimbo" -> 322;
+                default -> null;
+            };
+            case "m357" -> switch (owner) {
+                case "gun_henry" -> 330;
+                case "gun_lag" -> 331;
+                default -> null;
+            };
             case "m44" -> owner(owner, "gun_lag") ? 340 : null;
-            case "r556" -> owner(owner, "gun_henry") ? 350
-                    : owner(owner, "gun_carbine") ? 351
-                    : owner(owner, "gun_minigun", "gun_minigun_dual") ? 352 : null;
-            case "r762" -> owner(owner, "gun_henry") ? 360 : owner(owner, "gun_g3") ? 361 : null;
-            case "bmg50" -> owner(owner, "gun_henry") ? 370
-                    : owner(owner, "gun_minigun", "gun_minigun_dual") ? 371 : null;
+            case "r556" -> switch (owner) {
+                case "gun_henry" -> 350;
+                case "gun_carbine" -> 351;
+                case "gun_minigun", "gun_minigun_dual" -> 352;
+                default -> null;
+            };
+            case "r762" -> switch (owner) {
+                case "gun_henry" -> 360;
+                case "gun_g3" -> 361;
+                default -> null;
+            };
+            case "bmg50" -> switch (owner) {
+                case "gun_henry" -> 370;
+                case "gun_minigun", "gun_minigun_dual" -> 371;
+                default -> null;
+            };
             default -> null;
         };
     }
@@ -413,9 +487,8 @@ public final class SednaWeaponModInstallManager {
         }
         SednaMagazineConfig mag = magazine.get();
         CompoundTag tag = gunStack.getTag();
-        String type = tag == null || mag.nbtTypeKey().isEmpty() ? "" : tag.getString(mag.nbtTypeKey());
         int count = tag == null || mag.nbtCountKey().isEmpty() ? 0 : tag.getInt(mag.nbtCountKey());
-        return new MagazineSnapshot(type, count);
+        return new MagazineSnapshot(magazineType(gunStack, mag), count);
     }
 
     private static void restoreMagState(ItemStack gunStack, int configIndex, MagazineSnapshot snapshot) {
@@ -430,11 +503,9 @@ public final class SednaWeaponModInstallManager {
         if (mag.nbtCountKey().isEmpty()) {
             return;
         }
-        if (!snapshot.type().isEmpty() && !acceptsType(mag, snapshot.type())) {
-            gunStack.getOrCreateTag().putInt(mag.nbtCountKey(), 0);
-            return;
-        }
-        gunStack.getOrCreateTag().putInt(mag.nbtCountKey(), Math.min(snapshot.count(), mag.capacity()));
+        int count = java.util.Objects.equals(snapshot.type(), magazineType(gunStack, mag))
+                ? Math.max(0, Math.min(snapshot.count(), mag.capacity())) : 0;
+        gunStack.getOrCreateTag().putInt(mag.nbtCountKey(), count);
     }
 
     private static Optional<SednaMagazineConfig> primaryMagazine(ItemStack gunStack, int configIndex) {
@@ -452,8 +523,50 @@ public final class SednaWeaponModInstallManager {
                         gunItem.gunConfig().legacyName(), configIndex, magazine));
     }
 
-    private static boolean acceptsType(SednaMagazineConfig magazine, String type) {
-        return magazine.acceptedBulletConfigNames().contains(type) || magazine.acceptedFluidNames().contains(type);
+    /** The source hooks come from these four mod classes, not every magazine evaluator. */
+    private static boolean changesMagState(int[] ids) {
+        for (int id : ids) {
+            boolean changes = switch (id) {
+                case SednaWeaponModEvaluator.ID_STACK_MAG, SednaWeaponModEvaluator.ID_CANISTERS,
+                        SednaWeaponModEvaluator.ID_ENGINE_DIESEL, SednaWeaponModEvaluator.ID_ENGINE_AVIATION,
+                        SednaWeaponModEvaluator.ID_ENGINE_ELECTRIC, SednaWeaponModEvaluator.ID_ENGINE_TURBO,
+                        300, 301, 302, 310, 311, 312, 313, 314, 320, 321, 322, 330, 331, 340,
+                        350, 351, 352, 360, 361, 370, 371 -> true;
+                default -> false;
+            };
+            if (changes) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Modern names stand in for source BulletConfig/FluidType object identity. */
+    private static String magazineType(ItemStack stack, SednaMagazineConfig magazine) {
+        // Engine types are defined by the magazine, never by magtype NBT.
+        if (magazine.kind() == SednaMagazineConfig.Kind.LIQUID_ENGINE) {
+            return magazine.acceptedFluidNames().isEmpty() ? null
+                    : "fluid:" + magazine.acceptedFluidNames().get(0);
+        }
+        if (magazine.kind() == SednaMagazineConfig.Kind.ELECTRIC_ENGINE) {
+            return null;
+        }
+        CompoundTag tag = stack.getTag();
+        String stored = tag == null ? "" : tag.getString(magazine.nbtTypeKey());
+        if (magazine.kind() == SednaMagazineConfig.Kind.FLUID) {
+            return "fluid:" + stored;
+        }
+        List<String> accepted = magazine.acceptedBulletConfigNames();
+        if (accepted.contains(stored)) {
+            return "bullet:" + stored;
+        }
+        // SingleTypeBase falls back to the first accepted config when the
+        // stored config exists but is incompatible with the replacement mag.
+        // Missing modern type NBT uses that same default throughout Sedna.
+        if (!accepted.isEmpty() && (stored.isEmpty() || LegacySednaBulletConfigs.byName(stored).isPresent())) {
+            return "bullet:" + accepted.get(0);
+        }
+        return null;
     }
 
     private static boolean owner(String owner, String... owners) {

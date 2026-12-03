@@ -144,8 +144,8 @@ public final class HbmClientConfig {
                 .comment("Enables the source-backed safe OBJ GPU mesh cache and ordinary static OBJ instancing for world renderers without shader packs. Disable this if packaged-jar validation finds rendering regressions.")
                 .define("safeObjStaticBatching", true);
         RENDER_EXPERIMENTAL_GPU_BACKEND = builder
-                .comment("Modernized render pipeline: enables the experimental OBJ GPU backend. CPU fallback remains authoritative.")
-                .define("experimentalGpuBackend", false);
+                .comment("Enables the OBJ GPU backend by default. CPU fallback protects contexts where GPU execution cannot proceed safely.")
+                .define("experimentalGpuBackend", true);
         RENDER_EXPERIMENTAL_INSTANCING = builder
                 .comment("Modernized render pipeline: explicitly requests the OBJ GPU backend and static OBJ part hardware instancing outside the safe no-shader route. The default safe route can enable ordinary instancing through safeObjStaticBatching.")
                 .define("experimentalInstancing", false);
@@ -162,8 +162,8 @@ public final class HbmClientConfig {
                 .comment("Modernized render pipeline: enables experimental ray-cache occlusion culling for eligible visible machine block entity renderers.")
                 .define("experimentalOcclusionCulling", false);
         RENDER_EXPERIMENTAL_IRIS_EXTENDED_SHADER_PATH = builder
-                .comment("Modernized render pipeline: enables the experimental Iris/Oculus ExtendedShader companion path for eligible OBJ companion meshes.")
-                .define("experimentalIrisExtendedShaderPath", false);
+                .comment("Uses the Iris/Oculus ExtendedShader GPU companion for OBJ models while shader packs are active.")
+                .define("experimentalIrisExtendedShaderPath", true);
         RENDER_DISABLE_GPU_BACKEND_WITH_SHADERS = builder
                 .comment("Disables vanilla-unsafe experimental GPU/instancing paths while Iris/Oculus shader packs are active; the explicit experimental Iris/Oculus companion path can still be used when enabled.")
                 .define("disableGpuBackendWithShaders", true);
@@ -212,8 +212,11 @@ public final class HbmClientConfig {
     }
 
     public static double legacyGunAnimationTimeMultiplier() {
-        double speed = GUN_ANIMATION_SPEED == null ? 1.0D : GUN_ANIMATION_SPEED.get();
-        return 1.0D / Math.max(0.001D, speed);
+        return 1.0D / legacyGunAnimationSpeed();
+    }
+
+    public static double legacyGunAnimationSpeed() {
+        return Math.max(0.001D, GUN_ANIMATION_SPEED == null ? 1.0D : GUN_ANIMATION_SPEED.get());
     }
 
     public static boolean legacyGunAnimations() {
@@ -289,7 +292,7 @@ public final class HbmClientConfig {
     }
 
     public static boolean experimentalGpuBackend() {
-        return booleanValue(RENDER_EXPERIMENTAL_GPU_BACKEND, false);
+        return booleanValue(RENDER_EXPERIMENTAL_GPU_BACKEND, true);
     }
 
     public static boolean experimentalInstancing() {
@@ -313,7 +316,7 @@ public final class HbmClientConfig {
     }
 
     public static boolean experimentalIrisExtendedShaderPath() {
-        return booleanValue(RENDER_EXPERIMENTAL_IRIS_EXTENDED_SHADER_PATH, false);
+        return booleanValue(RENDER_EXPERIMENTAL_IRIS_EXTENDED_SHADER_PATH, true);
     }
 
     public static boolean disableGpuBackendWithShaders() {

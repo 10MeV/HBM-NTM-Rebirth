@@ -9,6 +9,8 @@ import com.hbm.ntm.block.RedWireCoatedCt;
 import com.hbm.ntm.block.RedWireCoatedBlock;
 import com.hbm.ntm.blockentity.RedCableBlockEntity;
 import com.hbm.ntm.client.obj.LegacyAtlasCuboidRenderer;
+import com.hbm.ntm.client.model.LegacyBoxDuctFaceBaker;
+import com.hbm.ntm.client.model.LegacyBoxDuctFaceBaker.Plan;
 import com.hbm.ntm.client.obj.LegacyTexturedQuadRenderer;
 import com.hbm.ntm.client.obj.LegacyTexturedRenderMode;
 import com.hbm.ntm.client.obj.LegacyWavefrontModel;
@@ -116,7 +118,8 @@ public class RedCableRenderer implements BlockEntityRenderer<RedCableBlockEntity
         BoxCableBounds bounds = BOX_CABLE_BOUNDS_BY_SIZE[clampedSize];
         LegacyTexturedQuadRenderer.SpriteQuadBatch batch = LegacyTexturedQuadRenderer.spriteQuadBatch(
                 poseStack, buffer, LegacyTexturedRenderMode.CUTOUT_NO_CULL, 255);
-        renderBoxCableStraightZ(textures, batch, packedLight, packedOverlay,
+        Plan rotation = LegacyBoxDuctFaceBaker.rotations(clampedSize, -1, true);
+        renderBoxCableStraightZ(textures, batch, rotation, packedLight, packedOverlay,
                 bounds.lower(), bounds.lower(), 0.0D,
                 bounds.upper(), bounds.upper(), 1.0D);
     }
@@ -160,120 +163,121 @@ public class RedCableRenderer implements BlockEntityRenderer<RedCableBlockEntity
                 | (down ? 4 : 0)
                 | (south ? 2 : 0)
                 | (north ? 1 : 0);
+        Plan rotation = LegacyBoxDuctFaceBaker.rotations(clampedSize, mask, true);
         int count = (north ? 1 : 0) + (east ? 1 : 0) + (south ? 1 : 0) + (west ? 1 : 0)
                 + (up ? 1 : 0) + (down ? 1 : 0);
         LegacyTexturedQuadRenderer.SpriteQuadBatch batch = LegacyTexturedQuadRenderer.spriteQuadBatch(
                 poseStack, buffer, LegacyTexturedRenderMode.CUTOUT_NO_CULL, 255);
 
         if (mask == 0) {
-            renderBoxCableCube(textures.junction(), batch, packedLight, packedOverlay,
+            renderBoxCableCube(textures.junction(), batch, rotation, packedLight, packedOverlay,
                     bounds.lower(), bounds.lower(), bounds.lower(), bounds.upper(), bounds.upper(), bounds.upper());
         } else if ((mask & 0b001111) == 0) {
-            renderBoxCableStraightX(textures, batch, packedLight, packedOverlay,
+            renderBoxCableStraightX(textures, batch, rotation, packedLight, packedOverlay,
                     0.0D, bounds.lower(), bounds.lower(),
                     1.0D, bounds.upper(), bounds.upper());
         } else if ((mask & 0b111100) == 0) {
-            renderBoxCableStraightZ(textures, batch, packedLight, packedOverlay,
+            renderBoxCableStraightZ(textures, batch, rotation, packedLight, packedOverlay,
                     bounds.lower(), bounds.lower(), 0.0D,
                     bounds.upper(), bounds.upper(), 1.0D);
         } else if ((mask & 0b110011) == 0) {
-            renderBoxCableStraightY(textures, batch, packedLight, packedOverlay,
+            renderBoxCableStraightY(textures, batch, rotation, packedLight, packedOverlay,
                     bounds.lower(), 0.0D, bounds.lower(),
                     bounds.upper(), 1.0D, bounds.upper());
         } else {
             boolean curve = count == 2;
-            renderBoxCableConnected(textures, batch, packedLight, packedOverlay, curve,
+            renderBoxCableConnected(textures, batch, rotation, packedLight, packedOverlay, curve,
                     north, east, south, west, up, down,
                     bounds.lower(), bounds.lower(), bounds.lower(), bounds.upper(), bounds.upper(), bounds.upper());
-            renderBoxCableArms(textures, batch, packedLight, packedOverlay, bounds,
+            renderBoxCableArms(textures, batch, rotation, packedLight, packedOverlay, bounds,
                     curve, north, east, south, west, up, down);
         }
     }
 
-    private static void renderBoxCableArms(BoxCableTextures textures, LegacyTexturedQuadRenderer.SpriteQuadBatch batch,
+    private static void renderBoxCableArms(BoxCableTextures textures, LegacyTexturedQuadRenderer.SpriteQuadBatch batch, Plan rotation,
             int packedLight, int packedOverlay, BoxCableBounds bounds, boolean curve, boolean north, boolean east,
             boolean south, boolean west, boolean up, boolean down) {
         if (north) {
-            renderBoxCableConnected(textures, batch, packedLight, packedOverlay, curve,
+            renderBoxCableConnected(textures, batch, rotation, packedLight, packedOverlay, curve,
                     north, east, south, west, up, down,
                     bounds.lower(), bounds.lower(), 0.0D, bounds.upper(), bounds.upper(), bounds.lower());
         }
         if (east) {
-            renderBoxCableConnected(textures, batch, packedLight, packedOverlay, curve,
+            renderBoxCableConnected(textures, batch, rotation, packedLight, packedOverlay, curve,
                     north, east, south, west, up, down,
                     bounds.upper(), bounds.lower(), bounds.lower(), 1.0D, bounds.upper(), bounds.upper());
         }
         if (south) {
-            renderBoxCableConnected(textures, batch, packedLight, packedOverlay, curve,
+            renderBoxCableConnected(textures, batch, rotation, packedLight, packedOverlay, curve,
                     north, east, south, west, up, down,
                     bounds.lower(), bounds.lower(), bounds.upper(), bounds.upper(), bounds.upper(), 1.0D);
         }
         if (west) {
-            renderBoxCableConnected(textures, batch, packedLight, packedOverlay, curve,
+            renderBoxCableConnected(textures, batch, rotation, packedLight, packedOverlay, curve,
                     north, east, south, west, up, down,
                     0.0D, bounds.lower(), bounds.lower(), bounds.lower(), bounds.upper(), bounds.upper());
         }
         if (up) {
-            renderBoxCableConnected(textures, batch, packedLight, packedOverlay, curve,
+            renderBoxCableConnected(textures, batch, rotation, packedLight, packedOverlay, curve,
                     north, east, south, west, up, down,
                     bounds.lower(), bounds.upper(), bounds.lower(), bounds.upper(), 1.0D, bounds.upper());
         }
         if (down) {
-            renderBoxCableConnected(textures, batch, packedLight, packedOverlay, curve,
+            renderBoxCableConnected(textures, batch, rotation, packedLight, packedOverlay, curve,
                     north, east, south, west, up, down,
                     bounds.lower(), 0.0D, bounds.lower(), bounds.upper(), bounds.lower(), bounds.upper());
         }
     }
 
     private static void renderBoxCableStraightX(BoxCableTextures textures,
-            LegacyTexturedQuadRenderer.SpriteQuadBatch batch,
+            LegacyTexturedQuadRenderer.SpriteQuadBatch batch, Plan rotation,
             int packedLight, int packedOverlay, double minX, double minY, double minZ, double maxX, double maxY,
             double maxZ) {
-        LegacyAtlasCuboidRenderer.croppedCuboid(textures.straight(), textures.straight(), textures.straight(),
+        LegacyBoxDuctFaceBaker.renderCuboid(textures.straight(), textures.straight(), textures.straight(),
                 textures.straight(), textures.end(), textures.end(), batch, packedLight, packedOverlay,
-                0xFFFFFF, 255, minX, minY, minZ, maxX, maxY, maxZ);
+                0xFFFFFF, 255, rotation, minX, minY, minZ, maxX, maxY, maxZ);
     }
 
     private static void renderBoxCableStraightY(BoxCableTextures textures,
-            LegacyTexturedQuadRenderer.SpriteQuadBatch batch,
+            LegacyTexturedQuadRenderer.SpriteQuadBatch batch, Plan rotation,
             int packedLight, int packedOverlay, double minX, double minY, double minZ, double maxX, double maxY,
             double maxZ) {
-        LegacyAtlasCuboidRenderer.croppedCuboid(textures.end(), textures.end(), textures.straight(),
+        LegacyBoxDuctFaceBaker.renderCuboid(textures.end(), textures.end(), textures.straight(),
                 textures.straight(), textures.straight(), textures.straight(), batch, packedLight,
-                packedOverlay, 0xFFFFFF, 255, minX, minY, minZ, maxX, maxY,
+                packedOverlay, 0xFFFFFF, 255, rotation, minX, minY, minZ, maxX, maxY,
                 maxZ);
     }
 
     private static void renderBoxCableStraightZ(BoxCableTextures textures,
-            LegacyTexturedQuadRenderer.SpriteQuadBatch batch,
+            LegacyTexturedQuadRenderer.SpriteQuadBatch batch, Plan rotation,
             int packedLight, int packedOverlay, double minX, double minY, double minZ, double maxX, double maxY,
             double maxZ) {
-        LegacyAtlasCuboidRenderer.croppedCuboid(textures.straight(), textures.straight(), textures.end(),
+        LegacyBoxDuctFaceBaker.renderCuboid(textures.straight(), textures.straight(), textures.end(),
                 textures.end(), textures.straight(), textures.straight(), batch, packedLight,
-                packedOverlay, 0xFFFFFF, 255, minX, minY, minZ, maxX, maxY,
+                packedOverlay, 0xFFFFFF, 255, rotation, minX, minY, minZ, maxX, maxY,
                 maxZ);
     }
 
     private static void renderBoxCableConnected(BoxCableTextures textures,
-            LegacyTexturedQuadRenderer.SpriteQuadBatch batch, int packedLight, int packedOverlay, boolean curve,
+            LegacyTexturedQuadRenderer.SpriteQuadBatch batch, Plan rotation, int packedLight, int packedOverlay, boolean curve,
             boolean north, boolean east, boolean south, boolean west, boolean up, boolean down, double minX,
             double minY, double minZ, double maxX, double maxY, double maxZ) {
-        LegacyAtlasCuboidRenderer.croppedCuboid(
+        LegacyBoxDuctFaceBaker.renderCuboid(
                 boxCableFaceTexture(textures, Direction.UP, curve, north, east, south, west, up, down),
                 boxCableFaceTexture(textures, Direction.DOWN, curve, north, east, south, west, up, down),
                 boxCableFaceTexture(textures, Direction.NORTH, curve, north, east, south, west, up, down),
                 boxCableFaceTexture(textures, Direction.SOUTH, curve, north, east, south, west, up, down),
                 boxCableFaceTexture(textures, Direction.EAST, curve, north, east, south, west, up, down),
                 boxCableFaceTexture(textures, Direction.WEST, curve, north, east, south, west, up, down),
-                batch, packedLight, packedOverlay, 0xFFFFFF, 255,
+                batch, packedLight, packedOverlay, 0xFFFFFF, 255, rotation,
                 minX, minY, minZ, maxX, maxY, maxZ);
     }
 
-    private static void renderBoxCableCube(TextureAtlasSprite sprite, LegacyTexturedQuadRenderer.SpriteQuadBatch batch,
+    private static void renderBoxCableCube(TextureAtlasSprite sprite, LegacyTexturedQuadRenderer.SpriteQuadBatch batch, Plan rotation,
             int packedLight, int packedOverlay, double minX, double minY, double minZ, double maxX, double maxY,
             double maxZ) {
-        LegacyAtlasCuboidRenderer.croppedCuboid(sprite, batch, packedLight, packedOverlay,
-                0xFFFFFF, 255, minX, minY, minZ, maxX, maxY, maxZ);
+        LegacyBoxDuctFaceBaker.renderCuboid(sprite, batch, packedLight, packedOverlay,
+                0xFFFFFF, 255, rotation, minX, minY, minZ, maxX, maxY, maxZ);
     }
 
     private static TextureAtlasSprite boxCableFaceTexture(BoxCableTextures textures, Direction face, boolean curve,

@@ -1,0 +1,29 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "GNG",
+    "RUR",
+    "GMG"
+  ],
+  "key": {
+    "G": {
+      "item": "hbm_ntm_rebirth:coil_gold"
+    },
+    "N": {
+      "tag": "forge:ingots/niobium"
+    },
+    "R": {
+      "tag": "forge:ingots/rubber"
+    },
+    "U": {
+      "item": "hbm_ntm_rebirth:upgrade_template"
+    },
+    "M": {
+      "item": "hbm_ntm_rebirth:motor"
+    }
+  },
+  "result": {
+    "item": "hbm_ntm_rebirth:upgrade_gc_speed"
+  }
+}

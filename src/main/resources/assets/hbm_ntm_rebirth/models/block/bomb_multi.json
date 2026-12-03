@@ -3,14 +3,28 @@
   "shade_quads": false,
   "emissive_ambient": false,
   "legacy_normal_mode": "face",
+  "legacy_double_sided": true,
   "model": "hbm_ntm_rebirth:models/bomb_generic.obj",
   "flip_v": true,
   "automatic_culling": false,
   "render_type": "hbm_ntm_rebirth:legacy_lit_cutout",
   "transform": {
-    "translation": [0.5, 0.5, 0.5],
-    "rotation": [180, 0, 0],
-    "scale": 1.0
+    "translation": [
+      0.5,
+      -0.5,
+      -0.5
+    ],
+    "rotation": [
+      180,
+      0,
+      0
+    ],
+    "scale": 1.0,
+    "origin": [
+      0,
+      0,
+      0
+    ]
   },
   "visibility": {
     "Cylinder": true

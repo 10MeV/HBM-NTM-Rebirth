@@ -5,15 +5,15 @@
     },
     "facing=east": {
       "model": "hbm_ntm_rebirth:block/machine_autosaw",
-      "y": 90
+      "y": 0
     },
     "facing=south": {
       "model": "hbm_ntm_rebirth:block/machine_autosaw",
-      "y": 180
+      "y": 0
     },
     "facing=west": {
       "model": "hbm_ntm_rebirth:block/machine_autosaw",
-      "y": 270
+      "y": 0
     }
   }
 }

@@ -1,6 +1,7 @@
 package com.hbm.ntm.client.model;
 
 import com.hbm.ntm.HbmNtm;
+import com.hbm.ntm.block.ICFAssembledBlock;
 import com.hbm.ntm.block.PWRAssembledBlock;
 import com.hbm.ntm.blockentity.PwrConnectedTextureData;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -18,9 +19,11 @@ import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.client.resources.model.BlockModelRotation;
 import net.minecraft.core.Direction;
+import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraftforge.client.model.data.ModelData;
 import org.jetbrains.annotations.NotNull;
@@ -49,6 +52,15 @@ public final class PwrConnectedTextureBakedModel implements BakedModel {
     }
 
     @Override
+    public @NotNull ModelData getModelData(@NotNull BlockAndTintGetter level, @NotNull BlockPos pos,
+            @NotNull BlockState state, @NotNull ModelData data) {
+        // The chunk snapshot contains the complete assembly, unlike a BE mask
+        // cached while individual assembly block updates were still arriving.
+        return data.derive().with(PwrConnectedTextureData.CONNECTION_MASK,
+                PwrConnectedTextureData.connectionMask(level, pos)).build();
+    }
+
+    @Override
     @Deprecated
     public List<BakedQuad> getQuads(@Nullable BlockState state, @Nullable Direction side, RandomSource random) {
         return getQuads(state, side, random, ModelData.EMPTY, null);
@@ -59,8 +71,9 @@ public final class PwrConnectedTextureBakedModel implements BakedModel {
             @NotNull RandomSource random, @NotNull ModelData data,
             @Nullable net.minecraft.client.renderer.RenderType renderType) {
         if (side != null || renderType != null && renderType != net.minecraft.client.renderer.RenderType.solid()) return List.of();
-        boolean isPort = state != null && state.hasProperty(PWRAssembledBlock.PORT)
-                && state.getValue(PWRAssembledBlock.PORT);
+        boolean isPort = state != null && (state.getBlock() instanceof ICFAssembledBlock
+                ? state.getValue(ICFAssembledBlock.PORT)
+                : state.hasProperty(PWRAssembledBlock.PORT) && state.getValue(PWRAssembledBlock.PORT));
         Long connections = data.get(PwrConnectedTextureData.CONNECTION_MASK);
         long key = ((connections == null ? 0L : connections) << 1) | (isPort ? 1L : 0L);
         return quadCache.computeIfAbsent(key, ignored -> buildQuads(isPort, connections == null ? 0L : connections));
@@ -127,7 +140,7 @@ public final class PwrConnectedTextureBakedModel implements BakedModel {
             case SOUTH -> pair(a0, b0, low, a1, b1, high);
             case NORTH -> pair(right ? 0.0F : 8.0F, b0, low, right ? 8.0F : 16.0F, b1, high);
             case WEST -> pair(low, b0, right ? 8.0F : 0.0F, high, b1, right ? 16.0F : 8.0F);
-            case EAST -> pair(low, b0, right ? 0.0F : 8.0F, high, b1, right ? 16.0F : 8.0F);
+            case EAST -> pair(low, b0, right ? 0.0F : 8.0F, high, b1, right ? 8.0F : 16.0F);
         };
     }
 

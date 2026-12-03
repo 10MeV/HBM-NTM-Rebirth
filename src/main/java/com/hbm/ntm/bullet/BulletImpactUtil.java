@@ -28,22 +28,26 @@ import com.hbm.ntm.explosion.vnt.standard.PlayerProcessorStandard;
 import com.hbm.ntm.fluid.HbmExtinguishType;
 import com.hbm.ntm.fluid.HbmFluidRepairable;
 import com.hbm.ntm.particle.ParticleUtil;
+import com.hbm.ntm.particle.LegacyConfettiUtil;
 import com.hbm.ntm.player.HbmLivingProperties;
 import com.hbm.ntm.radiation.ArmorUtil;
 import com.hbm.ntm.registry.ModBlocks;
 import com.hbm.ntm.registry.ModEffects;
 import com.hbm.ntm.sound.LegacySoundPlayer;
+import com.hbm.ntm.util.LegacyPolaroidVariant;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseFireBlock;
@@ -57,7 +61,6 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
@@ -80,6 +83,20 @@ public final class BulletImpactUtil {
     public static BlockImpactResult applyBlockImpactEffects(BulletConfig config, Level level, Vec3 position,
             @Nullable Entity source, @Nullable BlockPos hitBlock, @Nullable Direction hitSide, boolean inGround,
             float impactDamage) {
+        return applyBlockImpactEffects(config, level, position, source, hitBlock, hitSide, inGround, impactDamage,
+                true);
+    }
+
+    static BlockImpactResult applyBlockImpactEffects(BulletConfig config, Level level, Vec3 position,
+            @Nullable Entity source, @Nullable BlockPos hitBlock, @Nullable Direction hitSide, boolean inGround,
+            float impactDamage, boolean touchBlock) {
+        return applyBlockImpactEffects(config, level, position, source, hitBlock, hitSide, inGround, impactDamage,
+                touchBlock, null);
+    }
+
+    static BlockImpactResult applyBlockImpactEffects(BulletConfig config, Level level, Vec3 position,
+            @Nullable Entity source, @Nullable BlockPos hitBlock, @Nullable Direction hitSide, boolean inGround,
+            float impactDamage, boolean touchBlock, @Nullable Entity projectile) {
         if (config == null || level == null || position == null) {
             return BlockImpactResult.NONE;
         }
@@ -88,6 +105,15 @@ public final class BulletImpactUtil {
         if (level.isClientSide()) {
             return new BlockImpactResult(discard, false, false, false, false, false, false, false, false, false,
                     false, Collections.emptyList());
+        }
+
+        if (config.hasBehavior(BulletBehaviorTag.SHREDDER_BEAM_SPLIT)) {
+            return applyShredderBeamImpact(config, level, projectile, source, position,
+                    hitBlock == null ? null : hitSide, impactDamage);
+        }
+
+        if (hitBlock != null) {
+            position = legacyBeamBlockImpactPosition(config, position, hitSide);
         }
 
         boolean fire = applyIncendiaryBlocks(config, level, position);
@@ -110,12 +136,14 @@ public final class BulletImpactUtil {
                 impactDamage(config, impactDamage));
         List<BulletSpecialSpawnUtil.SpawnRequest> spawnRequests =
                 BulletSpecialSpawnUtil.collectImpactSpawnRequests(config, level, source, position, null, hitSide,
-                        impactDamage(config, impactDamage));
-        BlockBreakResult blockBreak = applyBlockBreak(config, level, hitBlock, source);
+                        impactDamage(config, impactDamage), true);
+        BlockBreakResult blockBreak = touchBlock ? applyBlockBreak(config, level, hitBlock, source)
+                : BlockBreakResult.NONE;
         return new BlockImpactResult(discard, fire || lingeringFire, emp, jolt, explosion, shrapnel, nuke,
                 specialBehavior || lingeringFire || extinguish || extinguisherRepair || extinguisherPlacement,
                 blockBreak.destroyedBlock() || blockBreak.brokeGlass() || blockBreak.shotDetonated(),
-                blockBreak.shotDetonated(), extinguish, spawnRequests);
+                blockBreak.shotDetonated(), extinguish, spawnRequests,
+                hitBlock != null && config.plink() == BulletPlink.ENERGY ? position : null);
     }
 
     public static EntityImpactResult applyEntityImpactEffects(BulletConfig config, Entity target,
@@ -130,36 +158,34 @@ public final class BulletImpactUtil {
 
     public static EntityImpactResult applyEntityImpactEffects(BulletConfig config, Entity target,
             @Nullable Entity source, @Nullable Vec3 position, @Nullable RandomSource random, float impactDamage) {
+        return applyEntityImpactEffects(config, target, source, position, random, impactDamage, null);
+    }
+
+    static EntityImpactResult applyEntityImpactEffects(BulletConfig config, Entity target,
+            @Nullable Entity source, @Nullable Vec3 position, @Nullable RandomSource random, float impactDamage,
+            @Nullable Entity projectile) {
         if (config == null || target == null) {
             return EntityImpactResult.NONE;
         }
-        EntityHurtResult hurt = applyEntityHurtEffects(config, target, random);
+        if (config.hasBehavior(BulletBehaviorTag.SHREDDER_BEAM_SPLIT)) {
+            BlockImpactResult block = applyShredderBeamImpact(config, target.level(), projectile, source,
+                    position == null ? target.position() : position, null, impactDamage);
+            return new EntityImpactResult(false, EntityHurtResult.NONE, block);
+        }
+        boolean lightning = hasAnyBehavior(config, BulletBehaviorTag.LIGHTNING_BEAM_HIT,
+                BulletBehaviorTag.LIGHTNING_BEAM_SPLIT);
+        EntityHurtResult hurt = lightning ? EntityHurtResult.NONE : applyEntityHurtEffects(config, target, random);
         Vec3 impact = position == null ? target.position() : position;
         BlockImpactResult block = applyBlockImpactEffects(config, target.level(), impact, source, null, null,
                 false, impactDamage);
-        List<BulletSpecialSpawnUtil.SpawnRequest> splitSubBeams =
-                BulletSpecialSpawnUtil.collectLightningSplitSubBeams(config, target.level(), source, target, impact,
-                        random, impactDamage(config, impactDamage));
-        block = withAdditionalSpawnRequests(block, splitSubBeams);
+        if (lightning) {
+            // XFactoryEnergy applies slowdown only after the explosion, sounds and plasma packets.
+            hurt = applyEntityHurtEffects(config, target, random);
+        }
+        // Each child hits synchronously before the next target's position/range is read.
+        BulletSpecialSpawnUtil.spawnLightningSplitSubBeams(config, target.level(), source, target, impact,
+                impactDamage(config, impactDamage));
         return new EntityImpactResult(block.discardProjectile(), hurt, block);
-    }
-
-    private static BlockImpactResult withAdditionalSpawnRequests(BlockImpactResult result,
-            List<BulletSpecialSpawnUtil.SpawnRequest> additional) {
-        if (result == null) {
-            return BlockImpactResult.NONE;
-        }
-        if (additional == null || additional.isEmpty()) {
-            return result;
-        }
-        List<BulletSpecialSpawnUtil.SpawnRequest> merged =
-                new ArrayList<>(result.spawnRequests().size() + additional.size());
-        merged.addAll(result.spawnRequests());
-        merged.addAll(additional);
-        return new BlockImpactResult(result.discardProjectile(), result.placedFire(), result.emp(), result.jolt(),
-                result.explosion(), result.shrapnel(), result.nuke(), result.specialBehavior(),
-                result.brokeOrDestroyedBlock(), result.shotDetonated(), result.extinguishedFire(),
-                Collections.unmodifiableList(merged));
     }
 
     public static EntityHurtResult applyEntityHurtEffects(BulletConfig config, Entity target) {
@@ -251,8 +277,95 @@ public final class BulletImpactUtil {
         return !config.penetrates();
     }
 
+    /** XFactoryTool's onImpact runs before MK4's inGround/dead dispatcher gate. */
+    static BlockImpactResult applyLegacyChargeHookImpact(Entity projectile, Vec3 hitPosition,
+            BlockPos hitBlock, @Nullable Direction side) {
+        Vec3 motion = projectile.getDeltaMovement();
+        com.hbm.ntm.util.Vec3NT offset = new com.hbm.ntm.util.Vec3NT(-motion.x, -motion.y, -motion.z)
+                .normalizeSelf().multiply(0.05D);
+        Vec3 stuckPosition = hitPosition.add(offset.xCoord, offset.yCoord, offset.zCoord);
+        projectile.setPos(stuckPosition.x, stuckPosition.y, stuckPosition.z);
+        if (projectile instanceof com.hbm.ntm.entity.projectile.BulletProjectileEntity bullet) {
+            bullet.getStuck(hitBlock, side);
+        }
+        return new BlockImpactResult(false, false, false, false, false, false, false, false,
+                false, false, false, Collections.emptyList(), stuckPosition);
+    }
+
     public static boolean shouldDiscardAfterEntityImpact(BulletConfig config) {
         return config != null && !config.penetrates();
+    }
+
+    static boolean usesLegacyFireExtinguisher(BulletConfig config) {
+        return config.hasBehavior(BulletBehaviorTag.SEDNA_PROJECTILE)
+                && hasAnyBehavior(config, BulletBehaviorTag.FIRE_EXTINGUISH_WATER,
+                        BulletBehaviorTag.FIRE_EXTINGUISH_FOAM, BulletBehaviorTag.FIRE_EXTINGUISH_SAND);
+    }
+
+    /** Complete XFactoryTool onRicochet callback, including the entity-hit MOP's zero block fields. */
+    static BlockImpactResult applyLegacyFireExtinguisherImpact(BulletConfig config, Level level,
+            @Nullable Entity projectile, BlockPos hitBlock, @Nullable Direction side) {
+        if (level.isClientSide() || projectile == null || projectile.isRemoved()
+                || projectile instanceof com.hbm.ntm.entity.projectile.BulletProjectileEntity bullet && bullet.inGround()) {
+            return BlockImpactResult.NONE;
+        }
+        boolean water = config.hasBehavior(BulletBehaviorTag.FIRE_EXTINGUISH_WATER);
+        boolean foam = config.hasBehavior(BulletBehaviorTag.FIRE_EXTINGUISH_FOAM);
+        boolean fizz = false;
+        if (water || foam) {
+            for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++) {
+                BlockPos pos = hitBlock.offset(dx, dy, dz);
+                BlockState state = level.getBlockState(pos);
+                if (water ? state.is(Blocks.FIRE) || isLegacyFoam(state) : isLegacyFireMaterial(state)) {
+                    level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
+                    fizz = true;
+                }
+            }
+        }
+        BlockEntity core = CompatExternal.getCoreFromPos(level, hitBlock);
+        if (core instanceof HbmFluidRepairable repairable) {
+            repairable.tryExtinguish(water ? HbmExtinguishType.WATER
+                    : foam ? HbmExtinguishType.FOAM : HbmExtinguishType.SAND);
+            if (!water) return fireExtinguisherResult(false, fizz, true);
+        }
+        boolean placed = false;
+        if (!water) {
+            BlockPos target = hitBlock;
+            if (level.random.nextBoolean() && side != null) target = target.relative(side);
+            BlockState state = level.getBlockState(target);
+            BlockState layer = (foam ? ModBlocks.FOAM_LAYER.get() : ModBlocks.SAND_BORON_LAYER.get()).defaultBlockState();
+            boolean sameLayer = state.is(layer.getBlock());
+            // Legacy foam is always replaceable; sand explicitly accepts its own layer.
+            if ((state.canBeReplaced() || sameLayer) && layer.canSurvive(level, target)) {
+                BlockState next = sameLayer
+                        ? state.getValue(LegacyLayeringBlock.LAYERS) < 7
+                                ? state.setValue(LegacyLayeringBlock.LAYERS, state.getValue(LegacyLayeringBlock.LAYERS) + 1)
+                                : (foam ? ModBlocks.BLOCK_FOAM.get() : ModBlocks.SAND_BORON.get()).defaultBlockState()
+                        : layer;
+                level.setBlock(target, next, 3);
+                placed = true;
+                if (!foam && isLegacyFireMaterial(state)) fizz = true;
+            }
+        }
+        if (fizz) {
+            LegacySoundPlayer.playSoundEffect(level, projectile.getX(), projectile.getY(), projectile.getZ(),
+                    "random.fizz", 1.0F, 1.5F + level.random.nextFloat() * 0.5F);
+        }
+        if (water) {
+            if (projectile instanceof com.hbm.ntm.entity.projectile.BulletProjectileEntity bullet) {
+                bullet.applyLegacyExplosionDeath();
+            } else projectile.discard();
+        }
+        return fireExtinguisherResult(water, fizz, placed || core instanceof HbmFluidRepairable);
+    }
+
+    private static BlockImpactResult fireExtinguisherResult(boolean discard, boolean fizz, boolean special) {
+        return new BlockImpactResult(discard, false, false, false, false, false, false, special,
+                false, false, fizz, Collections.emptyList());
+    }
+
+    private static boolean isLegacyFireMaterial(BlockState state) {
+        return state.getBlock() instanceof BaseFireBlock || state.is(ModBlocks.FIRE_DIGAMMA.get());
     }
 
     private static boolean applyIncendiaryBlocks(BulletConfig config, Level level, Vec3 position) {
@@ -324,6 +437,66 @@ public final class BulletImpactUtil {
         return level.addFreshEntity(entity);
     }
 
+    static EntityHurtResult applyLegacyFlamerEntityIgnite(BulletConfig config, Entity target) {
+        if (!(target instanceof LivingEntity living) || target.level().isClientSide()) return EntityHurtResult.NONE;
+        applyEntityIgnite(config, living);
+        return new EntityHurtResult(true, false, false, false, false, 0);
+    }
+
+    static BlockImpactResult applyLegacyFlamerImpact(BulletConfig config, Level level, @Nullable Entity projectile,
+            @Nullable Entity owner, Vec3 position, @Nullable BlockPos hitBlock, @Nullable Direction side, float damage) {
+        if (level.isClientSide()) return BlockImpactResult.NONE;
+        boolean daybreaker = config.hasBehavior(BulletBehaviorTag.STANDARD_EXPLODE);
+        boolean gas = config.hasBehavior(BulletBehaviorTag.FLAME_LINGER_GAS);
+        boolean balefire = config.hasBehavior(BulletBehaviorTag.FLAME_LINGER_BALEFIRE);
+        if (daybreaker) {
+            WeaponExplosionUtil.smooth(level, position.x, position.y, position.z, config.explosive(), owner,
+                    damage, 1.0D, false, config.armorThresholdNegation(), config.armorPiercingPercent()).explode();
+            if (!gas && hitBlock != null) spawnLegacyFlamerFire(config, level, projectile, position);
+            killLegacyFlamer(projectile);
+        } else {
+            if (hitBlock == null || side == null || projectile != null && (projectile.isRemoved()
+                    || projectile instanceof com.hbm.ntm.entity.projectile.BulletProjectileEntity bullet
+                    && bullet.inGround())) return BlockImpactResult.NONE;
+            if (!balefire) {
+                BlockState block = level.getBlockState(hitBlock);
+                if (block.isFlammable(level, hitBlock, side.getOpposite())) {
+                    BlockPos firePosition = hitBlock.relative(side);
+                    if (level.getBlockState(firePosition).isAir()) {
+                        level.setBlock(firePosition, Blocks.FIRE.defaultBlockState(), 3);
+                        return new BlockImpactResult(false, true, false, false, false, false, false, false,
+                                false, false, false, Collections.emptyList(),
+                                projectile == null ? null : projectile.position());
+                    }
+                }
+                killLegacyFlamer(projectile);
+            }
+            if (!gas) spawnLegacyFlamerFire(config, level, projectile, position);
+        }
+        return new BlockImpactResult(true, !gas, false, false, daybreaker, false, false, !gas,
+                false, false, false, Collections.emptyList(), projectile == null ? null : projectile.position());
+    }
+
+    private static void killLegacyFlamer(@Nullable Entity projectile) {
+        if (projectile instanceof com.hbm.ntm.entity.projectile.BulletProjectileEntity bullet) {
+            bullet.applyLegacyExplosionDeath();
+        }
+    }
+
+    private static void spawnLegacyFlamerFire(BulletConfig config, Level level, @Nullable Entity projectile,
+            Vec3 position) {
+        LegacyLingeringFire fire = legacyFlamerLingeringFire(config, false);
+        if (fire == null) return;
+        AABB bounds = new AABB(position, position).inflate((double) (fire.width() / 2.0F) + 0.5D,
+                (double) (fire.height() / 2.0F) + 0.5D, (double) (fire.width() / 2.0F) + 0.5D);
+        if (level.getEntitiesOfClass(FireLingeringEntity.class, bounds).isEmpty()) {
+            FireLingeringEntity entity = FireLingeringEntity.create(level, position.x, position.y, position.z,
+                    fire.fireType(), fire.width(), fire.height(), fire.duration());
+            level.addFreshEntity(entity);
+        }
+        killLegacyFlamer(projectile);
+    }
+
     @Nullable
     private static LegacyLingeringFire legacyFlamerLingeringFire(BulletConfig config, boolean flameBlockIgnited) {
         String legacyName = config.legacyName();
@@ -382,19 +555,20 @@ public final class BulletImpactUtil {
     private static boolean placeLegacyLingeringFireBlocks(Level level, Vec3 position, int radius) {
         BlockPos center = legacyFloorPos(position.x, position.y, position.z);
         boolean placed = false;
-        for (BlockPos pos : BlockPos.betweenClosed(center.offset(-radius, -radius, -radius),
-                center.offset(radius, radius, radius))) {
-            if (!level.getBlockState(pos).isAir()) {
-                continue;
-            }
-            for (Direction direction : Direction.values()) {
-                BlockPos neighbor = pos.relative(direction);
-                if (level.getBlockState(neighbor).isFlammable(level, neighbor, direction.getOpposite())) {
-                    BlockState fire = BaseFireBlock.getState(level, pos);
-                    if (fire.canSurvive(level, pos) && level.setBlock(pos, fire, 3)) {
-                        placed = true;
+        for (int dx = -radius; dx <= radius; dx++) {
+            for (int dy = -radius; dy <= radius; dy++) {
+                for (int dz = -radius; dz <= radius; dz++) {
+                    BlockPos pos = center.offset(dx, dy, dz);
+                    if (!level.getBlockState(pos).isAir()) {
+                        continue;
                     }
-                    break;
+                    for (Direction direction : Direction.values()) {
+                        BlockPos neighbor = pos.relative(direction);
+                        if (level.getBlockState(neighbor).isFlammable(level, neighbor, direction.getOpposite())) {
+                            placed |= level.setBlock(pos, Blocks.FIRE.defaultBlockState(), 3);
+                            break;
+                        }
+                    }
                 }
             }
         }
@@ -641,6 +815,79 @@ public final class BulletImpactUtil {
         return true;
     }
 
+    /** Complete simple Lego onImpact callbacks; death remains at the bullet's current position. */
+    static BlockImpactResult applyLegacyLegoExplosion(BulletConfig config, Level level, @Nullable Entity projectile,
+            @Nullable Entity owner, @Nullable Entity target, Vec3 hitPosition, @Nullable Direction side, float damage) {
+        if (level.isClientSide()) return BlockImpactResult.NONE;
+        if (config.hasBehavior(BulletBehaviorTag.FOLLY_NUKE_IMPACT)) {
+            if (projectile != null && (target != null && projectile.tickCount < 2 || projectile.isRemoved())) {
+                return BlockImpactResult.NONE;
+            }
+            if (projectile instanceof com.hbm.ntm.entity.projectile.BulletProjectileEntity bullet) {
+                bullet.applyLegacyExplosionDeath();
+            }
+            NuclearExplosionUtil.spawnNuclearCore(level, 100, hitPosition.x, hitPosition.y, hitPosition.z);
+            NuclearExplosionUtil.spawnStandardNuclearCloud(level, 100, hitPosition.x, hitPosition.y, hitPosition.z);
+            return new BlockImpactResult(true, false, false, false, false, false, true, false,
+                    false, false, false, Collections.emptyList(),
+                    projectile == null ? null : projectile.position());
+        }
+        if (BulletDamageUtil.usesLegacyMiniNuke(config)) {
+            return applyLegacyMiniNukeImpact(config, level, projectile, owner, target, hitPosition, damage);
+        }
+        if (hasAnyBehavior(config, BulletBehaviorTag.CHARGE_MORTAR_EXPLODE,
+                BulletBehaviorTag.CHARGE_MORTAR_CHARGE_EXPLODE)) {
+            if (target != null && target == owner && projectile != null && projectile.tickCount < 3) {
+                return BlockImpactResult.NONE;
+            }
+            applyLegacySpecialVntImpact(config, level, hitPosition, owner, damage);
+            if (projectile instanceof com.hbm.ntm.entity.projectile.BulletProjectileEntity bullet) {
+                bullet.applyLegacyExplosionDeath();
+            }
+            return new BlockImpactResult(true, false, false, false, true, false, false, false,
+                    false, false, false, Collections.emptyList(),
+                    projectile == null ? null : projectile.position());
+        }
+        LegacyLingeringFire lingering = hasAnyBehavior(config, BulletBehaviorTag.INCENDIARY_EXPLODE,
+                BulletBehaviorTag.PHOSPHORUS_EXPLODE) ? legacyLingeringFire(config) : null;
+        boolean grenadePellet = config.hasBehavior(BulletBehaviorTag.GRENADE_TINY_EXPLOSIVE_PELLET)
+                || config.hasBehavior(BulletBehaviorTag.GRENADE_HEAVY_EXPLOSIVE_PELLET);
+        if (grenadePellet && projectile != null && projectile.tickCount < 2) {
+            return BlockImpactResult.NONE;
+        }
+        if (target != null && projectile != null && projectile.tickCount < 3
+                && (config.legacyName().startsWith("rocket_")
+                || target == owner && (config.hasBehavior(BulletBehaviorTag.TINY_EXPLODE) && !grenadePellet
+                || config.hasBehavior(BulletBehaviorTag.HEAT_EXPLODE)
+                || lingering != null
+                || config.hasBehavior(BulletBehaviorTag.DEMO_EXPLODE)
+                && !"cluster_submunition".equals(config.legacyName())))) {
+            return BlockImpactResult.NONE;
+        }
+        if (config.hasBehavior(BulletBehaviorTag.TINY_EXPLODE)) {
+            Vec3 position = tinyExplosionPosition(hitPosition, side);
+            WeaponExplosionUtil.explodeTinySmooth(level, position.x, position.y, position.z, config.explosive(),
+                    owner, damage, 0.5D, config.armorThresholdNegation(), config.armorPiercingPercent(), 0.25D);
+        } else {
+            boolean demo = config.hasBehavior(BulletBehaviorTag.DEMO_EXPLODE);
+            WeaponExplosionUtil.smooth(level, hitPosition.x, hitPosition.y, hitPosition.z,
+                    config.explosive(), owner, damage, 1.0D, demo,
+                    demo ? 0.0F : config.armorThresholdNegation(), demo ? 0.0F : config.armorPiercingPercent()).explode();
+        }
+        if (lingering != null) {
+            FireLingeringEntity fire = FireLingeringEntity.create(level, hitPosition.x, hitPosition.y,
+                    hitPosition.z, lingering.fireType(), lingering.width(), lingering.height(), lingering.duration());
+            level.addFreshEntity(fire);
+        }
+        if (projectile instanceof com.hbm.ntm.entity.projectile.BulletProjectileEntity bullet) {
+            bullet.applyLegacyExplosionDeath();
+        }
+        if (lingering != null) placeLegacyLingeringFireBlocks(level, hitPosition, lingering.blockRadius());
+        return new BlockImpactResult(true, lingering != null, false, false, true, false, false, lingering != null,
+                false, false, false,
+                Collections.emptyList(), projectile == null ? null : projectile.position());
+    }
+
     private static Vec3 tinyExplosionPosition(Vec3 position, @Nullable Direction hitSide) {
         if (hitSide == null) {
             return position;
@@ -668,7 +915,7 @@ public final class BulletImpactUtil {
             ExplosionVnt explosion = new ExplosionVnt(level, position.x, position.y, position.z, 5.0F, source);
             explosion.setBlockAllocator(new BlockAllocatorBulkie(60.0D, 8))
                     .setBlockProcessor(new BlockProcessorStandard())
-                    .setEntityProcessor(new EntityProcessorCrossSmooth(1.0D, Math.max(1.0F, impactDamage))
+                    .setEntityProcessor(new EntityProcessorCrossSmooth(1.0D, impactDamage)
                             .setupPiercing(config.armorThresholdNegation(), config.armorPiercingPercent()))
                     .setPlayerProcessor(new PlayerProcessorStandard())
                     .setEffects(new ExplosionEffectWeapon(10, 2.5F, 1.0F))
@@ -678,14 +925,14 @@ public final class BulletImpactUtil {
         if (config.hasBehavior(BulletBehaviorTag.CHARGE_MORTAR_CHARGE_EXPLODE)) {
             BlockProcessorStandard processor = new BlockProcessorStandard().setNoDrop();
             processor.withBlockEffect(new BlockMutatorDebris(ModBlocks.legacyBlock("block_slag").get(), 1));
-            ParticleUtil.spawnLegacyExplosionSmall(level, position.x, position.y + 0.5D, position.z);
             ExplosionVnt explosion = new ExplosionVnt(level, position.x, position.y, position.z, 15.0F, source);
             explosion.setBlockAllocator(new BlockAllocatorStandard())
                     .setBlockProcessor(processor)
-                    .setEntityProcessor(new EntityProcessorCrossSmooth(1.0D, Math.max(1.0F, impactDamage))
+                    .setEntityProcessor(new EntityProcessorCrossSmooth(1.0D, impactDamage)
                             .setupPiercing(config.armorThresholdNegation(), config.armorPiercingPercent()))
-                    .setPlayerProcessor(new PlayerProcessorStandard())
-                    .explode();
+                    .setPlayerProcessor(new PlayerProcessorStandard());
+            ParticleUtil.spawnLegacyExplosionSmall(level, position.x, position.y + 0.5D, position.z, 15.0F * 2.0F);
+            explosion.explode();
             return true;
         }
         return false;
@@ -702,6 +949,46 @@ public final class BulletImpactUtil {
                 .setPlayerProcessor(new PlayerProcessorStandard())
                 .setEffects(new ExplosionEffectWeapon(10, 2.5F, 1.0F))
                 .explode();
+    }
+
+    private static BlockImpactResult applyLegacyMiniNukeImpact(BulletConfig config, Level level,
+            @Nullable Entity projectile, @Nullable Entity owner, @Nullable Entity target, Vec3 position, float damage) {
+        if (projectile != null && (projectile.isRemoved()
+                || target != null && target == owner && projectile.tickCount < 3)) {
+            return BlockImpactResult.NONE;
+        }
+        if (projectile instanceof com.hbm.ntm.entity.projectile.BulletProjectileEntity bullet) {
+            bullet.applyLegacyExplosionDeath();
+        }
+        boolean high = config.hasBehavior(BulletBehaviorTag.MINI_NUKE_HIGH);
+        boolean hive = config.hasBehavior(BulletBehaviorTag.MINI_NUKE_HIVE);
+        boolean demo = config.hasBehavior(BulletBehaviorTag.MINI_NUKE_DEMO);
+        boolean balefire = config.hasBehavior(BulletBehaviorTag.MINI_NUKE_BALEFIRE);
+        boolean tiny = config.hasBehavior(BulletBehaviorTag.MINI_NUKE_TINYTOT);
+        if (high) {
+            NuclearExplosionUtil.spawnNuclearCore(level, 35, position.x, position.y, position.z);
+        } else {
+            explodeMiniNukeVnt(level, position, demo ? 15.0F : tiny || hive ? 5.0F : 10.0F,
+                    hive ? 1.0D : 2.0D, damage, demo || balefire, hive || balefire);
+            if (!hive) incrementMiniNukeRadiation(level, position, demo || balefire ? 1.5F : tiny ? 0.25F : 1.0F);
+        }
+        if (!hive) {
+            Vec3 bulletPosition = projectile == null ? position : projectile.position();
+            SatelliteDetector.reportEvent(level, SatelliteDetector.DURATION_LOW, BurstIntensity.LOW,
+                    bulletPosition.x, bulletPosition.z);
+            LegacySoundPlayer.playLegacyMukeExplosion(level, position.x, position.y + 0.5D, position.z);
+            CompoundTag data = new CompoundTag();
+            data.putString("type", tiny ? ParticleUtil.TYPE_TINY_TOT : ParticleUtil.TYPE_MUKE);
+            data.putBoolean("balefire", balefire || LegacyPolaroidVariant.isActive(LegacyPolaroidVariant.P11)
+                    || level.random.nextInt(100) == 0);
+            if (!high) {
+                data.putBoolean("continuousShockwave", true);
+            }
+            ParticleUtil.spawnAux(level, position.x, position.y + 0.5D, position.z,
+                    position.x, position.y, position.z, data, 250.0D);
+        }
+        return new BlockImpactResult(true, false, false, false, !high, false, high, false, false, false, false,
+                Collections.emptyList(), projectile == null ? null : projectile.position());
     }
 
     private static boolean applyMiniNukeImpact(BulletConfig config, Level level, Vec3 position, float impactDamage) {
@@ -751,7 +1038,7 @@ public final class BulletImpactUtil {
                     ? new BlockMutatorBalefire()
                     : new BlockMutatorFire()));
         }
-        explosion.setEntityProcessor(new EntityProcessorCrossSmooth(nodeDistance, Math.max(1.0F, damage))
+        explosion.setEntityProcessor(new EntityProcessorCrossSmooth(nodeDistance, damage)
                 .withRangeMod(1.5F))
                 .setPlayerProcessor(new PlayerProcessorStandard());
         if (specialEffect && !blockDamage) {
@@ -777,7 +1064,7 @@ public final class BulletImpactUtil {
 
     private static void spawnMiniNukeMush(Level level, Vec3 position, boolean balefire) {
         LegacySoundPlayer.playLegacyMukeExplosion(level, position.x, position.y + 0.5D, position.z);
-        ParticleUtil.spawnMuke(level, position.x, position.y + 0.5D, position.z,
+        ParticleUtil.spawnMiniNukeVisual(level, position.x, position.y + 0.5D, position.z, ParticleUtil.TYPE_MUKE,
                 balefire || level.random.nextInt(100) == 0);
     }
 
@@ -827,26 +1114,23 @@ public final class BulletImpactUtil {
             @Nullable Entity source, @Nullable Direction hitSide, float impactDamage) {
         if (hasAnyBehavior(config, BulletBehaviorTag.LIGHTNING_BEAM_HIT,
                 BulletBehaviorTag.LIGHTNING_BEAM_SPLIT)) {
-            applyLightningBeamHit(level, offsetBeamBlockImpact(position, hitSide), source, impactDamage);
+            applyLightningBeamHit(level, position, source, impactDamage);
             return true;
         }
         if (config.hasBehavior(BulletBehaviorTag.BATTERY_SOCKET_DISCHARGE_BEAM)) {
             applyBatterySocketDischarge(level, position, source);
             return true;
         }
-        if (config.hasBehavior(BulletBehaviorTag.SHREDDER_BEAM_SPLIT)) {
-            applyShredderPulse(level, position, hitSide);
-            if (hitSide != null) {
-                applyShredderBeamBlockDamage(config, level, position, source, impactDamage);
-            }
-            return true;
-        }
         return false;
     }
 
-    private static Vec3 offsetBeamBlockImpact(Vec3 position, @Nullable Direction hitSide) {
-        return hitSide == null ? position : position.add(hitSide.getStepX() * 0.5D,
-                hitSide.getStepY() * 0.5D, hitSide.getStepZ() * 0.5D);
+    static Vec3 legacyBeamBlockImpactPosition(BulletConfig config, Vec3 position, @Nullable Direction hitSide) {
+        if (hitSide == null) return position;
+        double offset = hasAnyBehavior(config, BulletBehaviorTag.LIGHTNING_BEAM_HIT,
+                BulletBehaviorTag.LIGHTNING_BEAM_SPLIT) ? 0.5D
+                : config.hasBehavior(BulletBehaviorTag.SHREDDER_BEAM_SPLIT) ? 0.1D : 0.0D;
+        return offset == 0.0D ? position : position.add(hitSide.getStepX() * offset,
+                hitSide.getStepY() * offset, hitSide.getStepZ() * offset);
     }
 
     private static void applyLightningBeamHit(Level level, Vec3 position, @Nullable Entity source,
@@ -865,8 +1149,8 @@ public final class BulletImpactUtil {
 
         float yaw = level.random.nextFloat() * 180.0F;
         for (int i = 0; i < 3; i++) {
-            ParticleUtil.spawnPlasmaBlast(level, position.x, position.y, position.z,
-                    0.5F, 0.5F, 1.0F, -60.0F + 60.0F * i, yaw, 2.0F);
+            ParticleUtil.spawnMovingPlasmaBlast(level, position.x, position.y, position.z,
+                    0.5F, 0.5F, 1.0F, -60.0F + 60.0F * i, yaw, 2.0F, 100.0D);
         }
     }
 
@@ -885,14 +1169,19 @@ public final class BulletImpactUtil {
     }
 
     public static void applyShredderPulse(Level level, Vec3 position, @Nullable Direction hitSide) {
+        applyShredderPulse(level, position, hitSide, 0.0F, 0.0F);
+    }
+
+    private static void applyShredderPulse(Level level, Vec3 position, @Nullable Direction hitSide,
+            float yaw, float pitch) {
         if (level == null || level.isClientSide() || position == null) {
             return;
         }
         Vec3 pulse = hitSide == null ? position : position.add(hitSide.getStepX() * 0.05D,
                 hitSide.getStepY() * 0.05D, hitSide.getStepZ() * 0.05D);
-        float yaw = 0.0F;
-        float pitch = 0.0F;
         if (hitSide != null) {
+            yaw = 0.0F;
+            pitch = 0.0F;
             switch (hitSide) {
                 case NORTH -> pitch = 90.0F;
                 case SOUTH -> {
@@ -911,28 +1200,56 @@ public final class BulletImpactUtil {
                 }
             }
         }
-        ParticleUtil.spawnPlasmaBlast(level, pulse.x, pulse.y, pulse.z, 0.5F, 0.5F, 1.0F, pitch, yaw, 0.75F);
+        ParticleUtil.spawnMovingPlasmaBlast(level, pulse.x, pulse.y, pulse.z, 0.5F, 0.5F, 1.0F, pitch, yaw, 0.75F, 100.0D);
     }
 
     public static int applyShredderPulseDamage(BulletConfig config, Level level, Vec3 position,
             @Nullable Entity source, float impactDamage, double radius) {
-        if (config == null || level == null || level.isClientSide() || position == null || impactDamage <= 0.0F) {
+        return applyShredderPulseDamage(config, level, position, source, impactDamage, radius, null);
+    }
+
+    static int applyShredderPulseDamage(BulletConfig config, Level level, Vec3 position,
+            @Nullable Entity source, float impactDamage, double radius, @Nullable Entity projectile) {
+        if (config == null || level == null || level.isClientSide() || position == null) {
             return 0;
         }
         AABB area = new AABB(position, position).inflate(radius);
         int damaged = 0;
-        for (Entity entity : level.getEntities((Entity) null, area, Entity::isAlive)) {
-            if (EntityDamageUtil.attackEntityFromNt(entity, config.damageSource(level, null, source), impactDamage,
-                    true, false, 0.0D, 0.0F, 0.0F)) {
+        java.util.List<Entity> candidates = level.getEntities(projectile, area);
+        DamageSource damageSource = config.damageSource(level, projectile, source);
+        for (Entity entity : candidates) {
+            if (!entity.isAlive()) continue;
+            boolean applied;
+            if (entity instanceof LivingEntity living) {
+                applied = EntityDamageUtil.attackEntityFromNt(living, damageSource, impactDamage,
+                        true, false, 0.0D, 0.0F, 0.0F);
+                if (!living.isAlive()) LegacyConfettiUtil.decideConfetti(living, damageSource);
+            } else {
+                applied = entity.hurt(damageSource, impactDamage);
+            }
+            if (applied) {
                 damaged++;
             }
         }
         return damaged;
     }
 
-    private static int applyShredderBeamBlockDamage(BulletConfig config, Level level, Vec3 position,
-            @Nullable Entity source, float impactDamage) {
-        return applyShredderPulseDamage(config, level, position, source, impactDamage, 0.75D);
+    private static BlockImpactResult applyShredderBeamImpact(BulletConfig config, Level level,
+            @Nullable Entity projectile, @Nullable Entity source, Vec3 position, @Nullable Direction side,
+            float damage) {
+        if (level.isClientSide()) return BlockImpactResult.NONE;
+        BulletConfig submunition = BulletSpecialSpawnUtil.shredderSubmunition(config);
+        if (submunition == null) return BlockImpactResult.NONE;
+        int projectiles = BulletLaunchUtil.rollProjectileCount(submunition, level.random);
+        Vec3 impact = legacyBeamBlockImpactPosition(config, position, side);
+        applyShredderPulse(level, impact, side, projectile == null ? 0.0F : -projectile.getYRot(),
+                projectile == null ? 0.0F : -projectile.getXRot());
+        if (side != null) {
+            applyShredderPulseDamage(config, level, impact, source, damage, 0.75D, projectile);
+        }
+        BulletSpecialSpawnUtil.spawnShredderSubmunitions(submunition, level, source, impact, side, damage, projectiles);
+        return new BlockImpactResult(false, false, false, false, false, false, false, true, false, false, false,
+                Collections.emptyList(), side == null ? null : impact);
     }
 
     private static BlockBreakResult applyBlockBreak(BulletConfig config, Level level,
@@ -981,6 +1298,10 @@ public final class BulletImpactUtil {
     }
 
     private static float impactDamage(BulletConfig config, float impactDamage) {
+        if (hasAnyBehavior(config, BulletBehaviorTag.LIGHTNING_BEAM_HIT,
+                BulletBehaviorTag.LIGHTNING_BEAM_SPLIT)) {
+            return impactDamage;
+        }
         return impactDamage > 0.0F ? impactDamage : fixedExplosionDamage(config);
     }
 
@@ -988,7 +1309,14 @@ public final class BulletImpactUtil {
             boolean explosion, boolean shrapnel, boolean nuke, boolean specialBehavior,
             boolean brokeOrDestroyedBlock, boolean shotDetonated,
             boolean extinguishedFire,
-            List<BulletSpecialSpawnUtil.SpawnRequest> spawnRequests) {
+            List<BulletSpecialSpawnUtil.SpawnRequest> spawnRequests, @Nullable Vec3 impactPosition) {
+        public BlockImpactResult(boolean discardProjectile, boolean placedFire, boolean emp, boolean jolt,
+                boolean explosion, boolean shrapnel, boolean nuke, boolean specialBehavior,
+                boolean brokeOrDestroyedBlock, boolean shotDetonated, boolean extinguishedFire,
+                List<BulletSpecialSpawnUtil.SpawnRequest> spawnRequests) {
+            this(discardProjectile, placedFire, emp, jolt, explosion, shrapnel, nuke, specialBehavior,
+                    brokeOrDestroyedBlock, shotDetonated, extinguishedFire, spawnRequests, null);
+        }
         public static final BlockImpactResult NONE = new BlockImpactResult(false, false, false, false, false, false,
                 false, false, false, false, false, Collections.emptyList());
     }

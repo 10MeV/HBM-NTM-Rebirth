@@ -8,7 +8,7 @@
     },
     "facing=north,tilted=false": {
       "model": "hbm_ntm_rebirth:block/reactors/zirnox",
-      "y": 90
+      "y": 270
     },
     "facing=north,tilted=true": {
       "model": "hbm_ntm_rebirth:block/reactor_zirnox",
@@ -16,7 +16,7 @@
     },
     "facing=south,tilted=false": {
       "model": "hbm_ntm_rebirth:block/reactors/zirnox",
-      "y": 270
+      "y": 90
     },
     "facing=south,tilted=true": {
       "model": "hbm_ntm_rebirth:block/reactor_zirnox",

@@ -15,7 +15,7 @@ import org.jetbrains.annotations.Nullable;
 /** Source-backed carrier for {@code DecoSteelPoles}. */
 public class LegacySteelPoleBlock extends Block {
     public static final DirectionProperty FACING = DirectionProperty.create("facing", Direction.Plane.HORIZONTAL);
-    private static final VoxelShape SHAPE = box(7.0D, 0.0D, 7.0D, 9.0D, 16.0D, 9.0D);
+    private static final VoxelShape SHAPE = box(0.0D, 0.0D, 0.0D, 16.0D, 16.0D, 16.0D);
 
     public LegacySteelPoleBlock(Properties properties) {
         super(properties);

@@ -1,6 +1,23 @@
 {
-  "parent": "minecraft:block/cube_all",
+  "loader": "hbm_ntm_rebirth:legacy_lit_obj",
+  "model": "hbm_ntm_rebirth:models/blocks/beam.obj",
+  "flip_v": true,
+  "automatic_culling": false,
+  "shade_quads": false,
+  "emissive_ambient": false,
+  "legacy_normal_mode": "face",
+  "render_type": "hbm_ntm_rebirth:legacy_lit_solid",
   "textures": {
-    "all": "hbm_ntm_rebirth:block/steel_beam"
-  }
+    "default": "hbm_ntm_rebirth:block/legacy_blocks/steel_beam",
+    "particle": "hbm_ntm_rebirth:block/legacy_blocks/steel_beam"
+  },
+  "transform": {
+    "translation": [
+      0.5,
+      0,
+      0.5
+    ]
+  },
+  "mtl_override": "hbm_ntm_rebirth:models/blocks/steel_structure.mtl",
+  "legacy_default_material": "steel"
 }

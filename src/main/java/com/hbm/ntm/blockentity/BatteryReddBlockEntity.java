@@ -415,7 +415,7 @@ public class BatteryReddBlockEntity extends HbmEnergyNetworkBlockEntity
 
     @Override
     public AABB getRenderBoundingBox() {
-        return new AABB(worldPosition.offset(-4, 0, -4), worldPosition.offset(5, 10, 5));
+        return LegacyMachineRenderBounds.visibleMultiblockOr(this, super.getRenderBoundingBox());
     }
 
     @Override

@@ -53,6 +53,7 @@ public class HbmInfiniteFluidItem extends HbmFluidContainerItem {
 
     @Override
     public Component getName(ItemStack stack) {
-        return Component.literal(displayName);
+        return this == ModItems.FLUID_BARREL_INFINITE.get()
+                ? Component.translatable(getDescriptionId(stack)) : Component.literal(displayName);
     }
 }

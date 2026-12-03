@@ -85,10 +85,14 @@ public class FluidDuctItemRenderer extends BlockEntityWithoutLevelRenderer {
 
         poseStack.pushPose();
         applyBlockDisplay(displayContext, poseStack);
-        LegacyAtlasCuboidRenderer.croppedCuboid(textures.straight(), textures.straight(), textures.end(),
-                textures.end(), textures.straight(), textures.straight(),
-                poseStack, buffer, packedLight, packedOverlay, 0xFFFFFF, 255,
-                LegacyTexturedRenderMode.CUTOUT_NO_CULL, bounds.lower(), bounds.lower(), 0.0D,
+        var batch = LegacyTexturedQuadRenderer.spriteQuadBatch(poseStack, buffer,
+                LegacyTexturedRenderMode.CUTOUT_NO_CULL, 255);
+        com.hbm.ntm.client.model.LegacyBoxDuctFaceBaker.renderCuboid(
+                sprite(textures.straight()), sprite(textures.straight()), sprite(textures.end()),
+                sprite(textures.end()), sprite(textures.straight()), sprite(textures.straight()),
+                batch, packedLight, packedOverlay, 0xFFFFFF, 255,
+                com.hbm.ntm.client.model.LegacyBoxDuctFaceBaker.rotations(clampedMetadata, -1, false),
+                bounds.lower(), bounds.lower(), 0.0D,
                 bounds.upper(), bounds.upper(), 1.0D);
         poseStack.popPose();
     }
@@ -98,12 +102,12 @@ public class FluidDuctItemRenderer extends BlockEntityWithoutLevelRenderer {
         if (displayContext == ItemDisplayContext.GUI) {
             LegacyPoseRotations.rotateXDegrees(poseStack, 30.0F);
             LegacyPoseRotations.rotateYDegrees(poseStack, 45.0F);
-            poseStack.scale(0.72F, 0.72F, 0.72F);
+            poseStack.scale(0.625F, 0.625F, 0.625F);
             return;
         }
 
         LegacyPoseRotations.rotateYDegrees(poseStack, 180.0F);
-        poseStack.scale(0.7F, 0.7F, 0.7F);
+        poseStack.scale(0.4F, 0.4F, 0.4F);
         if (displayContext == ItemDisplayContext.GROUND) {
             poseStack.scale(0.8F, 0.8F, 0.8F);
         } else if (displayContext.firstPerson()) {
@@ -116,8 +120,8 @@ public class FluidDuctItemRenderer extends BlockEntityWithoutLevelRenderer {
         poseStack.translate(-0.5D, -0.5D, -0.5D);
     }
 
-    private static TextureAtlasSprite sprite(String texture) {
-        return LegacyTexturedQuadRenderer.blockSprite(HbmNtm.MOD_ID, "block/" + texture);
+    private static TextureAtlasSprite sprite(ResourceLocation texture) {
+        return LegacyTexturedQuadRenderer.blockSprite(texture);
     }
 
     private static ResourceLocation[] buildPipeTextures(boolean overlay) {
@@ -135,11 +139,13 @@ public class FluidDuctItemRenderer extends BlockEntityWithoutLevelRenderer {
         for (int metadata = 0; metadata < textures.length; metadata++) {
             String prefix = exhaust ? "boxduct_exhaust"
                     : "boxduct_" + HbmFluidDuctVariants.boxMaterialTexture(metadata);
-            textures[metadata] = new BoxDuctItemTextures(sprite(prefix + "_straight"), sprite(prefix + "_end"));
+            textures[metadata] = new BoxDuctItemTextures(
+                    new ResourceLocation(HbmNtm.MOD_ID, "block/" + prefix + "_straight"),
+                    new ResourceLocation(HbmNtm.MOD_ID, "block/" + prefix + "_end"));
         }
         return textures;
     }
 
-    private record BoxDuctItemTextures(TextureAtlasSprite straight, TextureAtlasSprite end) {
+    private record BoxDuctItemTextures(ResourceLocation straight, ResourceLocation end) {
     }
 }

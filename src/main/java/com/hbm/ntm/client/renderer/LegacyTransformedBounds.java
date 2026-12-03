@@ -26,6 +26,13 @@ final class LegacyTransformedBounds {
         return accumulator.toAabb();
     }
 
+    static AABB transform(AABB bounds, org.joml.Matrix4fc matrix) {
+        return transform(bounds, (x, y, z, accumulator) -> accumulator.include(
+                matrix.m00() * x + matrix.m10() * y + matrix.m20() * z + matrix.m30(),
+                matrix.m01() * x + matrix.m11() * y + matrix.m21() * z + matrix.m31(),
+                matrix.m02() * x + matrix.m12() * y + matrix.m22() * z + matrix.m32()));
+    }
+
     static double sinDeg(float degrees) {
         return Math.sin(degrees * Mth.DEG_TO_RAD);
     }

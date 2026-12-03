@@ -1,21 +1,16 @@
 package com.hbm.ntm.item;
 
-import com.hbm.ntm.bullet.BulletConfig;
 import com.hbm.ntm.bullet.SednaGunConfig;
-import com.hbm.ntm.bullet.SednaReceiverConfig;
-import com.hbm.ntm.entity.projectile.BulletProjectileEntity;
 import com.hbm.ntm.network.HbmKeybind;
 import com.hbm.ntm.sound.LegacySoundPlayer;
+import com.hbm.ntm.util.Vec3NT;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Optional;
@@ -113,83 +108,49 @@ public class StingerGunItem extends SednaGunItem {
     }
 
     @Override
-    protected void clickPrimary(ServerPlayer player, ItemStack stack, GunParts gun) {
-        SednaGunConfig.GunState state = gunState(stack, gun.mode().configIndex());
-        if (state == SednaGunConfig.GunState.RELOADING) {
-            super.clickPrimary(player, stack, gun);
-            return;
-        }
-        if (state != SednaGunConfig.GunState.IDLE) {
-            return;
-        }
-        LoadedRound round = getLoadedRound(player, stack, gun.magazine()).orElse(null);
-        if (round != null && isLockedOn(stack)) {
-            fire(player.level(), player, stack, gun, round);
-            resetLockon(stack);
-            setGunState(stack, gun.mode().configIndex(), SednaGunConfig.GunState.COOLDOWN);
-            setTimer(stack, gun.mode().configIndex(), gun.receiver().delayAfterFire());
-        } else if (gun.receiver().doesDryFire()) {
-            // Lego.LAMBDA_LOCKON_CAN_FIRE returns false until lock-on completes;
-            // Lego.clickReceiver therefore emits the normal dry-cycle animation.
-            playLegacyAnimation(stack, gun.mode().configIndex(), LEGACY_ANIM_CYCLE_DRY);
-            setGunState(stack, gun.mode().configIndex(), gun.receiver().refireAfterDry()
-                    ? SednaGunConfig.GunState.COOLDOWN
-                    : SednaGunConfig.GunState.DRAWING);
-            setTimer(stack, gun.mode().configIndex(), gun.receiver().delayAfterDryFire());
-        }
+    protected boolean canFireRound(Player player, ItemStack stack, GunParts gun) {
+        return isLockedOn(stack);
     }
 
-    @Override
-    protected BulletProjectileEntity createBullet(Level level, Player player, ItemStack stack, GunParts gun,
-            BulletConfig config, SednaReceiverConfig receiver, float overrideDamage) {
-        BulletProjectileEntity bullet = super.createBullet(level, player, stack, gun, config, receiver, overrideDamage);
-        if (bullet != null && level instanceof ServerLevel serverLevel && isLockedOn(stack)) {
-            Entity target = serverLevel.getEntity(lockonTargetId(stack));
-            if (target != null && target.isAlive()) {
-                bullet.setHomingTargetEntity(target);
-            }
-        }
-        return bullet;
-    }
+
 
     @Nullable
     static Entity findLockonTarget(ServerPlayer player, double distance, double angleThresholdDegrees) {
-        Vec3 origin = player.getEyePosition();
-        Vec3 delta = player.getLookAngle().scale(distance);
-        Vec3 end = origin.add(delta);
+        if (player == null) return null;
+        double x = player.getX();
+        double y = player.getY() + player.getEyeHeight();
+        double z = player.getZ();
+        Vec3NT delta = new Vec3NT(player.getViewVector(1.0F)).multiply(distance);
+        Vec3NT end = new Vec3NT(delta.immutable()).add(x, y, z);
         // ItemGunStinger#getLockonTarget rotates the already world-space end point around
         // the world origin before deriving its candidate AABB. Retain that observable
         // legacy quirk rather than broadening the scan cone with a modern approximation.
-        double angleRadians = angleThresholdDegrees * Mth.DEG_TO_RAD;
-        Vec3 left = rotateLegacyAroundY(end, -angleRadians).add(0.0D, 10.0D, 0.0D);
-        Vec3 right = rotateLegacyAroundY(end, angleRadians).add(0.0D, -10.0D, 0.0D);
+        Vec3NT left = new Vec3NT(delta.immutable()).add(x, y, z)
+                .rotateAroundYDeg(-angleThresholdDegrees).add(0.0D, 10.0D, 0.0D);
+        Vec3NT right = new Vec3NT(delta.immutable()).add(x, y, z)
+                .rotateAroundYDeg(angleThresholdDegrees).add(0.0D, -10.0D, 0.0D);
+        Vec3NT origin = new Vec3NT(x, y, z);
         AABB search = new AABB(
-                Math.min(Math.min(origin.x, end.x), Math.min(left.x, right.x)),
-                Math.min(Math.min(origin.y, end.y), Math.min(left.y, right.y)),
-                Math.min(Math.min(origin.z, end.z), Math.min(left.z, right.z)),
-                Math.max(Math.max(origin.x, end.x), Math.max(left.x, right.x)),
-                Math.max(Math.max(origin.y, end.y), Math.max(left.y, right.y)),
-                Math.max(Math.max(origin.z, end.z), Math.max(left.z, right.z)));
+                Vec3NT.getMinX(end, left, right, origin), Vec3NT.getMinY(end, left, right, origin),
+                Vec3NT.getMinZ(end, left, right, origin), Vec3NT.getMaxX(end, left, right, origin),
+                Vec3NT.getMaxY(end, left, right, origin), Vec3NT.getMaxZ(end, left, right, origin));
         Entity closest = null;
         double closestAngle = 360.0D;
-        for (Entity entity : player.level().getEntities(player, search,
-                candidate -> candidate.isPickable() && candidate.getBbHeight() >= 0.5F)) {
-            Vec3 toEntity = entity.position().add(0.0D, entity.getBbHeight() * 0.5D, 0.0D).subtract(origin);
-            double angle = Math.abs(Math.acos(toEntity.dot(delta) / (toEntity.length() * delta.length()))
-                    * 180.0D / Math.PI);
+        Vec3NT toEntity = new Vec3NT();
+        for (Entity entity : player.level().getEntities(player, search, candidate -> true)) {
+            if (entity.getBbHeight() < 0.5F || !entity.isPickable()) continue;
+            toEntity.setComponents(entity.getX() - x, entity.getY() + entity.getBbHeight() / 2.0D - y,
+                    entity.getZ() - z);
+            double product = toEntity.xCoord * delta.xCoord + toEntity.yCoord * delta.yCoord
+                    + toEntity.zCoord * delta.zCoord;
+            double bottom = toEntity.lengthVector() * delta.lengthVector();
+            double angle = Math.abs(Math.acos(product / bottom) * 180.0D / Math.PI);
             if (angle < closestAngle && angle < angleThresholdDegrees) {
                 closestAngle = angle;
                 closest = entity;
             }
         }
         return closest;
-    }
-
-    private static Vec3 rotateLegacyAroundY(Vec3 vector, double angleRadians) {
-        double cosine = Math.cos(angleRadians);
-        double sine = Math.sin(angleRadians);
-        return new Vec3(vector.x * cosine + vector.z * sine, vector.y,
-                vector.z * cosine - vector.x * sine);
     }
 
     private void progressLockon(ServerPlayer player, ItemStack stack) {
@@ -221,7 +182,7 @@ public class StingerGunItem extends SednaGunItem {
     }
 
     private void setLockonProgress(ItemStack stack, int progress) {
-        stack.getOrCreateTag().putInt(KEY_LOCKON_PROGRESS, Math.max(0, progress));
+        stack.getOrCreateTag().putInt(KEY_LOCKON_PROGRESS, progress);
     }
 
     private int lockonTargetId(ItemStack stack) {

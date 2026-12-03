@@ -115,6 +115,17 @@ public class HbmBlockStateProvider extends BlockStateProvider {
         cubeWithItem(ModBlocks.PRESS_PREHEATER, "press_preheater");
         electricPressWithItemRenderer(ModBlocks.MACHINE_EPRESS, "machine_epress");
         conveyorPressWithItem();
+        legacyMachineStaticWithCustomItem(ModBlocks.ZIRNOX_DESTROYED, "reactors/zirnox_destroyed",
+                facing -> inverseLegacyYaw(solidifierRotation(facing)));
+        legacyMachineStaticWithCustomItem(ModBlocks.MACHINE_MICROWAVE, "machine_microwave",
+                facing -> inverseLegacyYaw(cargoElevatorRotation(facing)));
+        legacyMachineStaticWithCustomItem(ModBlocks.MACHINE_AUTOSAW, "machine_autosaw",
+                facing -> inverseLegacyYaw(noRotation(facing)));
+        getVariantBuilder(ModBlocks.MACHINE_THRESHER.get()).forAllStates(state ->
+                ConfiguredModel.builder()
+                        .modelFile(new ModelFile.UncheckedModelFile(modLoc("block/machine_thresher")))
+                        .rotationY((360 - (int) state.getValue(HorizontalMachineBlock.FACING).toYRot()) % 360)
+                        .build());
         pistonInserterWithItemRenderer();
         sidedCubeWithItem(ModBlocks.MACHINE_ELECTRIC_FURNACE_OFF,
                 "machine_electric_furnace_bottom",
@@ -131,9 +142,10 @@ public class HbmBlockStateProvider extends BlockStateProvider {
                 "machine_boiler_side",
                 "machine_boiler_side");
         legacyMachineStaticWithCustomItem(ModBlocks.CHARGER, "charger",
-                HbmBlockStateProvider::solidifierRotation);
+                facing -> inverseLegacyYaw(solidifierRotation(facing)));
         powerDetectorWithItem();
-        hiddenBerBlockWithItem(ModBlocks.REFUELER);
+        legacyMachineStaticWithCustomItem(ModBlocks.REFUELER, "refueler",
+                facing -> inverseLegacyYaw(solidifierRotation(facing)));
         radioBoxWithItemRenderer();
         radioReceiverWithItemRenderer();
         teslaStaticWithItemRenderer();
@@ -238,20 +250,6 @@ public class HbmBlockStateProvider extends BlockStateProvider {
                 "battery_potato_front",
                 "battery_potato_side",
                 "battery_potato_side");
-        sidedCubeWithItem(ModBlocks.MACHINE_LITHIUM_BATTERY,
-                "battery_lithium_top",
-                "battery_lithium_top",
-                "battery_lithium_side",
-                "battery_lithium_front",
-                "battery_lithium_side",
-                "battery_lithium_side");
-        sidedCubeWithItem(ModBlocks.MACHINE_SCHRABIDIUM_BATTERY,
-                "battery_schrabidium_top",
-                "battery_schrabidium_top",
-                "battery_schrabidium_side",
-                "battery_schrabidium_front",
-                "battery_schrabidium_side",
-                "battery_schrabidium_side");
         sidedCubeWithItem(ModBlocks.MACHINE_DINEUTRONIUM_BATTERY,
                 "battery_dineutronium_top",
                 "battery_dineutronium_top",
@@ -264,8 +262,10 @@ public class HbmBlockStateProvider extends BlockStateProvider {
         legacyCapacitorWithItem(ModBlocks.CAPACITOR_NIOBIUM, "capacitor_niobium_block", "niobium");
         legacyCapacitorWithItem(ModBlocks.CAPACITOR_TANTALIUM, "capacitor_tantalium_block", "tantalium");
         legacyCapacitorWithItem(ModBlocks.CAPACITOR_SCHRABIDATE, "capacitor_schrabidate_block", "schrabidate");
-        visibleMachineWithItemRenderer(ModBlocks.MACHINE_FENSU, "machines/fensu");
-        visibleMachineWithItemRenderer(ModBlocks.MACHINE_BATTERY_REDD, "machines/fensu2");
+        legacyMachineStaticWithCustomItem(ModBlocks.MACHINE_FENSU, "machine_fensu",
+                facing -> inverseLegacyYaw(solidifierRotation(facing)));
+        legacyMachineStaticWithCustomItem(ModBlocks.MACHINE_BATTERY_REDD, "machine_battery_redd",
+                facing -> inverseLegacyYaw(bat9000Rotation(facing)));
         batterySocketWithItemRenderer();
         storageCrateWithItem(ModBlocks.CRATE_IRON, "crate_iron");
         storageCrateWithItem(ModBlocks.CRATE_STEEL, "crate_steel");
@@ -273,7 +273,14 @@ public class HbmBlockStateProvider extends BlockStateProvider {
         storageCrateWithItem(ModBlocks.CRATE_TUNGSTEN, "crate_tungsten");
         safeWithItem();
         massStorageWithItem();
-        existingModelWithCustomItem(ModBlocks.MACHINE_RADAR, "machines/radar");
+        legacyMachineStaticWithCustomItem(ModBlocks.MACHINE_RADAR, "machine_radar",
+                HbmBlockStateProvider::fixed180Rotation);
+        legacyMachineStaticWithCustomItem(ModBlocks.LAUNCH_PAD, "launch_pad",
+                facing -> inverseLegacyYaw(cargoElevatorRotation(facing)));
+        legacyMachineStaticWithCustomItem(ModBlocks.LAUNCH_PAD_LARGE, "launch_pad_large",
+                facing -> inverseLegacyYaw(cargoElevatorRotation(facing)));
+        legacyMachineStaticWithCustomItem(ModBlocks.LAUNCH_PAD_RUSTED, "launch_pad_rusted",
+                facing -> inverseLegacyYaw(cargoElevatorRotation(facing)));
         visibleMachineWithItemRenderer(ModBlocks.MACHINE_RADAR_LARGE, "machines/radar_large");
         visibleMachineWithItemRenderer(ModBlocks.MACHINE_SATLINK, "machines/satlink");
         legacyMachineStaticWithCustomItem(ModBlocks.MACHINE_RADAR_SCREEN, "radar_screen",
@@ -385,9 +392,9 @@ public class HbmBlockStateProvider extends BlockStateProvider {
                 HbmBlockStateProvider::solidifierRotation);
         refineryWithItemRenderer();
         legacyMachineStaticWithCustomItem(ModBlocks.MACHINE_CATALYTIC_CRACKER, "machine_catalytic_cracker",
-                HbmBlockStateProvider::catalyticRotation);
+                facing -> inverseLegacyYaw(solidifierRotation(facing)));
         legacyMachineStaticWithCustomItem(ModBlocks.MACHINE_CATALYTIC_REFORMER, "machine_catalytic_reformer",
-                HbmBlockStateProvider::catalyticRotation);
+                facing -> inverseLegacyYaw(solidifierRotation(facing)));
         legacyMachineStaticWithCustomItem(ModBlocks.MACHINE_VACUUM_DISTILL, "machine_vacuum_distill",
                 HbmBlockStateProvider::noRotation);
         legacyMachineStaticWithCustomItem(ModBlocks.MACHINE_FRACTION_TOWER, "machine_fraction_tower",
@@ -395,11 +402,13 @@ public class HbmBlockStateProvider extends BlockStateProvider {
         legacyMachineStaticWithCustomItem(ModBlocks.MACHINE_HYDROTREATER, "machine_hydrotreater",
                 HbmBlockStateProvider::noRotation);
         visibleMachineWithItemRenderer(ModBlocks.MACHINE_COKER, "machines/coker");
-        visibleMachineWithItemRenderer(ModBlocks.MACHINE_PYROOVEN, "machines/pyrooven");
-        visibleMachineWithItemRenderer(ModBlocks.MACHINE_SOLIDIFIER, "machines/solidifier");
+        legacyMachineStaticWithCustomItem(ModBlocks.MACHINE_PYROOVEN, "machine_pyrooven",
+                facing -> inverseLegacyYaw(southZeroRotation(facing)));
+        legacyMachineStaticWithCustomItem(ModBlocks.MACHINE_SOLIDIFIER, "machine_solidifier",
+                HbmBlockStateProvider::eastZeroStaticRotation);
         visibleMachineWithItemRenderer(ModBlocks.MACHINE_COMPRESSOR, "machines/compressor");
         legacyMachineStaticWithCustomItem(ModBlocks.MACHINE_BAT9000, "machine_bat9000",
-                HbmBlockStateProvider::bat9000Rotation);
+                facing -> inverseLegacyYaw(bat9000Rotation(facing)));
         bigAssTankWithItemRenderer();
         legacyMachineStaticWithCustomItem(ModBlocks.MACHINE_FLUIDTANK, "machine_fluidtank",
                 HbmBlockStateProvider::southZeroRotation);
@@ -407,16 +416,19 @@ public class HbmBlockStateProvider extends BlockStateProvider {
         hexafluorideTankWithCustomItem(ModBlocks.MACHINE_PUF6_TANK, "machine_puf6_tank");
         existingModelWithCustomItemNoRotation(ModBlocks.MACHINE_STORAGE_DRUM, "machine_storage_drum");
         legacyMachineStaticWithCustomItem(ModBlocks.MACHINE_WELL, "machine_well",
-                HbmBlockStateProvider::southZeroRotation);
-        visibleMachineWithItemRenderer(ModBlocks.MACHINE_PUMPJACK, "machines/pumpjack");
+                facing -> inverseLegacyYaw(southZeroRotation(facing)));
+        legacyMachineStaticWithCustomItem(ModBlocks.MACHINE_PUMPJACK, "machine_pumpjack",
+                facing -> inverseLegacyYaw(solidifierRotation(facing)));
         visibleMachineWithItemRenderer(ModBlocks.MACHINE_FRACKING_TOWER, "machines/fracking_tower");
         legacyMachineStaticWithCustomItem(ModBlocks.MACHINE_CENTRIFUGE, "machine_centrifuge",
                 HbmBlockStateProvider::centrifugeRotation);
         legacyMachineStaticWithCustomItem(ModBlocks.MACHINE_GASCENT, "machine_gascent",
-                HbmBlockStateProvider::gasCentRotation);
+                facing -> inverseLegacyYaw(bat9000Rotation(facing)));
         oreSlopperWithItemRenderer();
-        visibleMachineWithItemRenderer(ModBlocks.MACHINE_SAWMILL, "machines/sawmill");
-        visibleMachineWithItemRenderer(ModBlocks.MACHINE_CRUCIBLE, "machines/crucible_heat");
+        legacyMachineStaticWithCustomItem(ModBlocks.MACHINE_SAWMILL, "machine_sawmill",
+                facing -> inverseLegacyYaw(southZeroRotation(facing)));
+        legacyMachineStaticWithCustomItem(ModBlocks.MACHINE_CRUCIBLE, "machine_crucible",
+                facing -> inverseLegacyYaw(solidifierRotation(facing)));
         gasFlareWithItemRenderer();
         legacyMachineStaticWithCustomItem(ModBlocks.CHIMNEY_BRICK, "chimney_brick",
                 HbmBlockStateProvider::fixed180Rotation);
@@ -429,15 +441,19 @@ public class HbmBlockStateProvider extends BlockStateProvider {
         visibleMachineWithItemRenderer(ModBlocks.MACHINE_HEPHAESTUS, "machines/hephaestus");
         heatBoilerWithItemRenderer();
         industrialBoilerWithItemRenderer();
-        visibleMachineWithItemRenderer(ModBlocks.MACHINE_COMBUSTION_ENGINE, "machines/combustion_engine");
-        visibleMachineWithItemRenderer(ModBlocks.MACHINE_DIESEL, "machines/dieselgen");
+        legacyMachineStaticWithCustomItem(ModBlocks.MACHINE_COMBUSTION_ENGINE, "machine_combustion_engine",
+                facing -> inverseLegacyYaw(solidifierRotation(facing)));
+        legacyMachineStaticWithCustomItem(ModBlocks.MACHINE_DIESEL, "machine_diesel",
+                facing -> inverseLegacyYaw(solidifierRotation(facing)));
         visibleMachineWithItemRenderer(ModBlocks.MACHINE_INDUSTRIAL_GENERATOR, "machines/igen");
         visibleMachineWithItemRenderer(ModBlocks.PUMP_STEAM, "machines/pump");
         visibleMachineWithItemRenderer(ModBlocks.PUMP_ELECTRIC, "machines/pump_electric");
         legacyMachineStaticWithCustomItem(ModBlocks.HEATER_HEATEX, "heater_heatex",
-                HbmBlockStateProvider::solidifierRotation);
-        visibleMachineWithItemRenderer(ModBlocks.HEATER_FIREBOX, "machines/firebox");
-        visibleMachineWithItemRenderer(ModBlocks.HEATER_OVEN, "machines/heating_oven");
+                facing -> inverseLegacyYaw(solidifierRotation(facing)));
+        legacyMachineStaticWithCustomItem(ModBlocks.HEATER_FIREBOX, "heater_firebox",
+                facing -> inverseLegacyYaw(solidifierRotation(facing)));
+        legacyMachineStaticWithCustomItem(ModBlocks.HEATER_OVEN, "heater_oven",
+                facing -> inverseLegacyYaw(solidifierRotation(facing)));
         ashpitWithItemRenderer();
         legacyMachineStaticWithCustomItem(ModBlocks.HEATER_OILBURNER, "heater_oilburner",
                 HbmBlockStateProvider::noRotation);
@@ -448,7 +464,8 @@ public class HbmBlockStateProvider extends BlockStateProvider {
         visibleMachineWithItemRenderer(ModBlocks.MACHINE_LPW2, "reactors/lpw2");
         researchReactorWithItemRenderer();
         zirnoxWithItemRenderer();
-        electricPressWithItemRenderer(ModBlocks.MACHINE_REACTOR_BREEDING, "machine_reactor_breeding");
+        legacyMachineStaticWithCustomItem(ModBlocks.MACHINE_REACTOR_BREEDING, "machine_reactor_breeding",
+                facing -> inverseLegacyYaw(solidifierRotation(facing)));
         simpleCubeWithItem(ModBlocks.STRUCT_WATZ_CORE, "legacy_blocks/struct_watz_core");
         watzPillarWithItem(ModBlocks.WATZ_ELEMENT, "watz_element");
         watzPillarWithItem(ModBlocks.WATZ_COOLER, "watz_cooler");
@@ -477,36 +494,47 @@ public class HbmBlockStateProvider extends BlockStateProvider {
         visibleMachineWithItemRenderer(ModBlocks.MACHINE_PRECASS, "machines/precass");
         visibleMachineWithItemRenderer(ModBlocks.MACHINE_PUREX, "machines/purex");
         legacyMachineStaticWithCustomItem(ModBlocks.MACHINE_SILEX, "machine_silex",
-                HbmBlockStateProvider::solidifierRotation);
+                facing -> inverseLegacyYaw(solidifierRotation(facing)));
         visibleMachineWithItemRenderer(ModBlocks.MACHINE_EXPOSURE_CHAMBER, "machines/exposure_chamber");
         visibleMachineWithItemRenderer(ModBlocks.MACHINE_CYCLOTRON, "machines/cyclotron");
-        visibleMachineWithItemRenderer(ModBlocks.MACHINE_CRYSTALLIZER, "machines/acidizer");
+        legacyMachineStaticWithCustomItem(ModBlocks.MACHINE_CRYSTALLIZER, "machine_crystallizer",
+                facing -> inverseLegacyYaw(solidifierRotation(facing)));
         legacyMachineStaticWithCustomItem(ModBlocks.MACHINE_ELECTROLYSER, "machine_electrolyser",
                 HbmBlockStateProvider::pyroOvenRotation);
-        visibleMachineWithItemRenderer(ModBlocks.MACHINE_ARC_WELDER, "machines/arc_welder");
-        visibleMachineWithItemRenderer(ModBlocks.MACHINE_SOLDERING_STATION, "machines/soldering_station");
+        legacyMachineStaticWithCustomItem(ModBlocks.MACHINE_ARC_WELDER, "machine_arc_welder",
+                facing -> inverseLegacyYaw(solidifierRotation(facing)));
+        legacyMachineStaticWithCustomItem(ModBlocks.MACHINE_SOLDERING_STATION, "machine_soldering_station",
+                facing -> inverseLegacyYaw(solidifierRotation(facing)));
         visibleMachineWithItemRenderer(ModBlocks.MACHINE_MIXER, "machines/mixer");
         legacyMachineStaticWithCustomItem(ModBlocks.MACHINE_RADIOLYSIS, "machine_radiolysis",
-                HbmBlockStateProvider::radiolysisRotation);
+                facing -> inverseLegacyYaw(radiolysisRotation(facing)));
         visibleMachineWithItemRenderer(ModBlocks.MACHINE_RTG_GREY, "machines/rtg");
-        visibleMachineWithItemRenderer(ModBlocks.MACHINE_RADGEN, "machines/radgen");
+        legacyMachineStaticWithCustomItem(ModBlocks.MACHINE_RADGEN, "machine_radgen",
+                HbmBlockStateProvider::eastZeroStaticRotation);
         visibleMachineWithItemRenderer(ModBlocks.MACHINE_ROTARY_FURNACE, "machines/rotary_furnace");
-        visibleMachineWithItemRenderer(ModBlocks.MACHINE_STEAM_ENGINE, "machines/steam_engine");
+        legacyMachineStaticWithCustomItem(ModBlocks.MACHINE_STEAM_ENGINE, "machine_steam_engine",
+                facing -> inverseLegacyYaw(bat9000Rotation(facing)));
         legacyMachineStaticWithCustomItem(ModBlocks.MACHINE_SOLAR_BOILER, "machine_solar_boiler",
-                HbmBlockStateProvider::solidifierRotation);
+                facing -> inverseLegacyYaw(solidifierRotation(facing)));
         solarMirrorBaseWithFullItem(ModBlocks.SOLAR_MIRROR);
         legacyMachineStaticWithCustomItem(ModBlocks.MACHINE_TOWER_SMALL, "machine_tower_small",
                 HbmBlockStateProvider::noRotation);
         visibleMachineWithItemRenderer(ModBlocks.MACHINE_TOWER_LARGE, "machines/tower_large");
-        visibleMachineWithItemRenderer(ModBlocks.MACHINE_TURBOFAN, "machines/turbofan");
-        visibleMachineWithItemRenderer(ModBlocks.MACHINE_TURBINEGAS, "machines/turbinegas");
-        visibleMachineWithItemRenderer(ModBlocks.MACHINE_AMMO_PRESS, "machines/ammo_press");
-        visibleMachineWithItemRenderer(ModBlocks.FURNACE_IRON, "machines/furnace_iron");
-        visibleMachineWithItemRenderer(ModBlocks.FURNACE_STEEL, "machines/furnace_steel");
+        legacyMachineStaticWithCustomItem(ModBlocks.MACHINE_TURBOFAN, "machine_turbofan",
+                facing -> inverseLegacyYaw(solidifierRotation(facing)));
+        legacyMachineStaticWithCustomItem(ModBlocks.MACHINE_TURBINEGAS, "machine_turbinegas",
+                facing -> inverseLegacyYaw(solidifierRotation(facing)));
+        legacyMachineStaticWithCustomItem(ModBlocks.MACHINE_AMMO_PRESS, "machine_ammo_press",
+                facing -> inverseLegacyYaw(solidifierRotation(facing)));
+        legacyMachineStaticWithCustomItem(ModBlocks.FURNACE_IRON, "furnace_iron",
+                facing -> inverseLegacyYaw(southZeroRotation(facing)));
+        legacyMachineStaticWithCustomItem(ModBlocks.FURNACE_STEEL, "furnace_steel",
+                facing -> inverseLegacyYaw(solidifierRotation(facing)));
         visibleMachineWithItemRenderer(ModBlocks.FURNACE_COMBINATION, "machines/combination_oven");
         blastFurnaceWithItemRenderer();
         arcFurnaceWithItemRenderer();
-        visibleMachineWithItemRenderer(ModBlocks.MACHINE_ANNIHILATOR, "machines/annihilator");
+        legacyMachineStaticWithCustomItem(ModBlocks.MACHINE_ANNIHILATOR, "machine_annihilator",
+                facing -> inverseLegacyYaw(solidifierRotation(facing)));
         legacyMachineStaticWithCustomItem(ModBlocks.MACHINE_FEL, "machine_fel",
                 HbmBlockStateProvider::felStaticRotation);
         visibleMachineWithItemRenderer(ModBlocks.MACHINE_ORBUS, "machines/orbus");
@@ -516,12 +544,15 @@ public class HbmBlockStateProvider extends BlockStateProvider {
                 HbmBlockStateProvider::excavatorStaticRotation);
         visibleMachineWithItemRenderer(ModBlocks.MACHINE_STRAND_CASTER, "machines/strand_caster");
         legacyMachineStaticWithCustomItem(ModBlocks.MACHINE_WOOD_BURNER, "machine_wood_burner",
-                HbmBlockStateProvider::southZeroRotation);
-        visibleMachineWithItemRenderer(ModBlocks.MACHINE_STIRLING, "machines/stirling");
-        visibleMachineWithItemRenderer(ModBlocks.MACHINE_STIRLING_STEEL, "machines/stirling");
-        visibleMachineWithItemRenderer(ModBlocks.MACHINE_STIRLING_CREATIVE, "machines/stirling");
+                facing -> inverseLegacyYaw(southZeroRotation(facing)));
+        legacyMachineStaticWithCustomItem(ModBlocks.MACHINE_STIRLING, "machine_stirling",
+                facing -> inverseLegacyYaw(southZeroRotation(facing)));
+        legacyMachineStaticWithCustomItem(ModBlocks.MACHINE_STIRLING_STEEL, "machine_stirling_steel",
+                facing -> inverseLegacyYaw(southZeroRotation(facing)));
+        legacyMachineStaticWithCustomItem(ModBlocks.MACHINE_STIRLING_CREATIVE, "machine_stirling_creative",
+                facing -> inverseLegacyYaw(southZeroRotation(facing)));
         legacyMachineStaticWithCustomItem(ModBlocks.MACHINE_DEUTERIUM_TOWER, "machine_deuterium_tower",
-                HbmBlockStateProvider::southZeroRotation);
+                facing -> inverseLegacyYaw(southZeroRotation(facing)));
         simpleSidedCubeWithItem(ModBlocks.MACHINE_DEUTERIUM_EXTRACTOR,
                 "deuterium_extractor_top_water",
                 "deuterium_extractor_top_water",
@@ -577,7 +608,7 @@ public class HbmBlockStateProvider extends BlockStateProvider {
         ventWithItem(ModBlocks.VENT_CLOUD, "vent_cloud");
         ventWithItem(ModBlocks.VENT_PINK_CLOUD, "vent_pink_cloud");
         cubeTopWithItem(ModBlocks.VENT_CHLORINE_SEAL, "vent_chlorine_seal_side", "vent_chlorine_seal_top");
-        simpleCubeWithItem(ModBlocks.BROADCASTER_PC, "broadcaster_pc");
+        customBlockItem(ModBlocks.BROADCASTER_PC);
         geysirWithItem(ModBlocks.GEYSIR_CHLORINE, "minecraft:block/stone", "geysir_stone");
         geysirWithItem(ModBlocks.GEYSIR_NETHER, "minecraft:block/netherrack", "geysir_nether");
         simpleCubeWithItem("dirt_dead", "dirt_dead");
@@ -606,7 +637,14 @@ public class HbmBlockStateProvider extends BlockStateProvider {
         radAbsorberWithItem();
         simpleCubeWithItem(ModBlocks.DUMMY_BLOCK, "block_steel");
         steelScaffoldWithItem();
-        simpleCubeWithItem(ModBlocks.STEEL_BEAM, "steel_beam");
+        getVariantBuilder(ModBlocks.STEEL_POLES.get()).forAllStates(state -> {
+            // DecoSteelPoles yaw metadata + RenderTapeBlock's -90 degree offset.
+            Direction facing = state.getValue(com.hbm.ntm.block.LegacySteelPoleBlock.FACING);
+            return ConfiguredModel.builder()
+                    .modelFile(new ModelFile.UncheckedModelFile(modLoc("block/steel_poles")))
+                    .rotationY((int) facing.toYRot()).build();
+        });
+        simpleBlock(ModBlocks.STEEL_BEAM.get(), new ModelFile.UncheckedModelFile(modLoc("block/steel_beam")));
         steelGrateWithItem(ModBlocks.STEEL_GRATE, "steel_grate");
         steelGrateWithItem(ModBlocks.STEEL_GRATE_WIDE, "steel_grate_wide");
         chainWithItem();
@@ -695,10 +733,10 @@ public class HbmBlockStateProvider extends BlockStateProvider {
         floatBombWithItem();
         thermoBombWithItem(ModBlocks.THERM_ENDO, "therm_endo");
         thermoBombWithItem(ModBlocks.THERM_EXO, "therm_exo");
-        landmineWithItem(ModBlocks.MINE_AP, "models/bombs/ap_mine.obj", "models/bombs/mine_ap_grass");
-        landmineWithItem(ModBlocks.MINE_HE, "models/bombs/marelet.obj", "models/bombs/mine_marelet");
-        landmineWithItem(ModBlocks.MINE_SHRAP, "models/bombs/ap_mine.obj", "models/bombs/mine_shrapnel");
-        landmineWithItem(ModBlocks.MINE_FAT, "models/mine_fat.obj", "models/mine_fat");
+        landmineWithItem(ModBlocks.MINE_AP);
+        landmineWithItem(ModBlocks.MINE_HE);
+        landmineWithItem(ModBlocks.MINE_SHRAP);
+        landmineWithItem(ModBlocks.MINE_FAT);
         navalMineWithItem();
         tntBaseWithItem(ModBlocks.DYNAMITE, "dynamite");
         tntBaseWithItem(ModBlocks.TNT_NTM, "tnt");
@@ -772,31 +810,22 @@ public class HbmBlockStateProvider extends BlockStateProvider {
     }
 
     private void navalMineWithItem() {
-        ResourceLocation texture = modLoc("block/bombs/naval_mine");
-        ModelFile model = models().getBuilder("mine_naval")
-                .customLoader(net.minecraftforge.client.model.generators.loaders.ObjModelBuilder::begin)
-                .modelLocation(new ResourceLocation(HbmNtm.MOD_ID, "models/block/bombs/naval_mine.obj"))
-                .flipV(true)
-                .end()
-                .texture("particle", texture)
-                .texture("default", texture)
-                .texture("texture0", texture);
+        ModelFile model = landmineParticleModel(ModBlocks.MINE_NAVAL);
         simpleBlock(ModBlocks.MINE_NAVAL.get(), model);
-        simpleBlockItem(ModBlocks.MINE_NAVAL.get(), model);
+        customBlockItem(ModBlocks.MINE_NAVAL);
     }
 
-    private void landmineWithItem(RegistryObject<Block> block, String objModel, String textureName) {
-        ModelFile empty = new ModelFile.UncheckedModelFile(modLoc("block/empty"));
+    private void landmineWithItem(RegistryObject<Block> block) {
+        ModelFile model = landmineParticleModel(block);
         getVariantBuilder(block.get())
-                .forAllStates(state -> ConfiguredModel.builder().modelFile(empty).build());
-        itemModels().getBuilder(block.getId().getPath())
-                .customLoader(net.minecraftforge.client.model.generators.loaders.ObjModelBuilder::begin)
-                .modelLocation(modLoc(objModel))
-                .flipV(true)
-                .end()
-                .texture("particle", modLoc(textureName))
-                .texture("default", modLoc(textureName))
-                .texture("texture0", modLoc(textureName));
+                .forAllStates(state -> ConfiguredModel.builder().modelFile(model).build());
+        customBlockItem(block);
+    }
+
+    private ModelFile landmineParticleModel(RegistryObject<Block> block) {
+        String name = block.getId().getPath();
+        return models().withExistingParent(name + "_particle", modLoc("block/empty"))
+                .texture("particle", modLoc("block/legacy_blocks/" + name));
     }
 
     private void barrelWithItem(RegistryObject<Block> block, String textureName) {
@@ -911,7 +940,9 @@ public class HbmBlockStateProvider extends BlockStateProvider {
         getVariantBuilder(ModBlocks.MACHINE_BIGASSTANK.get())
                 .forAllStates(state -> ConfiguredModel.builder()
                         .modelFile(state.getValue(BigAssTankBlock.TILTED) ? marker : body)
-                        .rotationY(bat9000Rotation(state.getValue(HorizontalMachineBlock.FACING)))
+                        .rotationY(state.getValue(BigAssTankBlock.TILTED)
+                                ? bat9000Rotation(state.getValue(HorizontalMachineBlock.FACING))
+                                : inverseLegacyYaw(bat9000Rotation(state.getValue(HorizontalMachineBlock.FACING))))
                         .build());
         customBlockItem(ModBlocks.MACHINE_BIGASSTANK);
     }
@@ -922,7 +953,9 @@ public class HbmBlockStateProvider extends BlockStateProvider {
         getVariantBuilder(ModBlocks.MACHINE_BLAST_FURNACE.get())
                 .forAllStates(state -> ConfiguredModel.builder()
                         .modelFile(state.getValue(BlastFurnaceBlock.TILTED) ? marker : body)
-                        .rotationY(eastZeroRotation(state.getValue(HorizontalMachineBlock.FACING)))
+                        .rotationY(state.getValue(BlastFurnaceBlock.TILTED)
+                                ? eastZeroRotation(state.getValue(HorizontalMachineBlock.FACING))
+                                : inverseLegacyYaw(eastZeroRotation(state.getValue(HorizontalMachineBlock.FACING))))
                         .build());
         customBlockItem(ModBlocks.MACHINE_BLAST_FURNACE);
     }
@@ -957,7 +990,9 @@ public class HbmBlockStateProvider extends BlockStateProvider {
         getVariantBuilder(ModBlocks.REACTOR_ZIRNOX.get())
                 .forAllStates(state -> ConfiguredModel.builder()
                         .modelFile(state.getValue(ZirnoxReactorBlock.TILTED) ? marker : body)
-                        .rotationY(zirnoxRotation(state.getValue(HorizontalMachineBlock.FACING)))
+                        .rotationY(state.getValue(ZirnoxReactorBlock.TILTED)
+                                ? zirnoxRotation(state.getValue(HorizontalMachineBlock.FACING))
+                                : inverseLegacyYaw(zirnoxRotation(state.getValue(HorizontalMachineBlock.FACING))))
                         .build());
         customBlockItem(ModBlocks.REACTOR_ZIRNOX);
     }
@@ -969,7 +1004,9 @@ public class HbmBlockStateProvider extends BlockStateProvider {
                 .forAllStates(state -> ConfiguredModel.builder()
                         .modelFile(state.getValue(HeatBoilerBlock.VISUAL)
                                 == HeatBoilerBlock.BoilerVisualState.NORMAL ? normal : dynamicMarker)
-                        .rotationY(southZeroRotation(state.getValue(HorizontalMachineBlock.FACING)))
+                        .rotationY(state.getValue(HeatBoilerBlock.VISUAL) == HeatBoilerBlock.BoilerVisualState.NORMAL
+                                ? inverseLegacyYaw(southZeroRotation(state.getValue(HorizontalMachineBlock.FACING)))
+                                : southZeroRotation(state.getValue(HorizontalMachineBlock.FACING)))
                         .build());
         customBlockItem(ModBlocks.MACHINE_BOILER);
     }
@@ -990,11 +1027,11 @@ public class HbmBlockStateProvider extends BlockStateProvider {
                     Direction facing = state.getValue(DfcMachineBlock.FACING);
                     ConfiguredModel.Builder<?> builder = ConfiguredModel.builder().modelFile(model);
                     switch (facing) {
-                        case DOWN -> builder.rotationX(90).rotationY(90);
-                        case UP -> builder.rotationX(270).rotationY(90);
+                        case DOWN -> builder.rotationX(270).rotationY(270);
+                        case UP -> builder.rotationX(90).rotationY(270);
                         case NORTH -> builder.rotationY(180);
-                        case EAST -> builder.rotationY(90);
-                        case WEST -> builder.rotationY(270);
+                        case EAST -> builder.rotationY(270);
+                        case WEST -> builder.rotationY(90);
                         case SOUTH -> {
                         }
                     }
@@ -1019,7 +1056,9 @@ public class HbmBlockStateProvider extends BlockStateProvider {
         getVariantBuilder(block.get())
                 .forAllStates(state -> ConfiguredModel.builder()
                         .modelFile(model)
-                        .rotationY(electricPressRotation(state.getValue(HorizontalMachineBlock.FACING)))
+                        .rotationY(block == ModBlocks.MACHINE_EPRESS
+                                ? (360 - electricPressRotation(state.getValue(HorizontalMachineBlock.FACING))) % 360
+                                : electricPressRotation(state.getValue(HorizontalMachineBlock.FACING)))
                         .build());
         customBlockItem(block);
     }
@@ -1040,7 +1079,7 @@ public class HbmBlockStateProvider extends BlockStateProvider {
         getVariantBuilder(ModBlocks.MACHINE_MISSILE_ASSEMBLY.get())
                 .forAllStates(state -> ConfiguredModel.builder()
                         .modelFile(model)
-                        .rotationY(missileAssemblyRotation(state.getValue(HorizontalMachineBlock.FACING)))
+                        .rotationY(inverseLegacyYaw(missileAssemblyRotation(state.getValue(HorizontalMachineBlock.FACING))))
                         .build());
         customBlockItem(ModBlocks.MACHINE_MISSILE_ASSEMBLY);
     }
@@ -1090,11 +1129,27 @@ public class HbmBlockStateProvider extends BlockStateProvider {
         };
     }
 
+    /** Forge BlockModelRotation negates Y; keep chunk shells in the legacy positive BER pose. */
+    private static int inverseLegacyYaw(int legacyYaw) {
+        return Math.floorMod(-legacyYaw, 360);
+    }
+
     private static int solidifierRotation(Direction facing) {
         return switch (facing) {
             case NORTH -> 90;
             case WEST -> 180;
             case SOUTH -> 270;
+            default -> 0;
+        };
+    }
+
+    // Solidifier and RadGen bake their shells but retain the legacy positive yaw for dynamic parts.
+    // BlockModelRotation negates JSON yaw, so invert quarter turns to keep every layer aligned.
+    private static int eastZeroStaticRotation(Direction facing) {
+        return switch (facing) {
+            case NORTH -> 270;
+            case WEST -> 180;
+            case SOUTH -> 90;
             default -> 0;
         };
     }
@@ -1415,9 +1470,9 @@ public class HbmBlockStateProvider extends BlockStateProvider {
 
     private static int fileCabinetRotation(Direction facing) {
         return switch (facing) {
-            case EAST -> 90;
+            case EAST -> 270;
             case NORTH -> 180;
-            case WEST -> 270;
+            case WEST -> 90;
             default -> 0;
         };
     }
@@ -1545,7 +1600,7 @@ public class HbmBlockStateProvider extends BlockStateProvider {
         getVariantBuilder(ModBlocks.MACHINE_LARGE_TURBINE.get())
                 .forAllStates(state -> ConfiguredModel.builder()
                         .modelFile(model)
-                        .rotationY(largeTurbineRotation(state.getValue(HorizontalMachineBlock.FACING)))
+                        .rotationY(inverseLegacyYaw(largeTurbineRotation(state.getValue(HorizontalMachineBlock.FACING))))
                         .build());
         customBlockItem(ModBlocks.MACHINE_LARGE_TURBINE);
     }
@@ -1596,7 +1651,7 @@ public class HbmBlockStateProvider extends BlockStateProvider {
         getVariantBuilder(ModBlocks.RADIOBOX.get())
                 .forAllStates(state -> ConfiguredModel.builder()
                         .modelFile(model)
-                        .rotationY(southZeroRotation(state.getValue(RadioboxBlock.FACING)))
+                        .rotationY(radioReceiverRotation(state.getValue(RadioboxBlock.FACING)))
                         .build());
         customBlockItem(ModBlocks.RADIOBOX);
     }
@@ -1616,12 +1671,8 @@ public class HbmBlockStateProvider extends BlockStateProvider {
         getVariantBuilder(ModBlocks.MACHINE_CONVEYOR_PRESS.get())
                 .forAllStates(state -> ConfiguredModel.builder()
                         .modelFile(model)
-                        .rotationY(switch (state.getValue(HorizontalMachineBlock.FACING)) {
-                            case NORTH -> 90;
-                            case WEST -> 180;
-                            case SOUTH -> 270;
-                            default -> 0;
-                        })
+                        .rotationY(inverseLegacyYaw(solidifierRotation(
+                                state.getValue(HorizontalMachineBlock.FACING))))
                         .build());
         customBlockItem(ModBlocks.MACHINE_CONVEYOR_PRESS);
     }
@@ -1862,14 +1913,7 @@ public class HbmBlockStateProvider extends BlockStateProvider {
     }
 
     private void steelScaffoldWithItem() {
-        ModelFile model = models().getBuilder("steel_scaffold")
-                .customLoader(net.minecraftforge.client.model.generators.loaders.ObjModelBuilder::begin)
-                .modelLocation(new ResourceLocation(HbmNtm.MOD_ID, "models/blocks/scaffold.obj"))
-                .flipV(true)
-                .end()
-                .texture("particle", new ResourceLocation(HbmNtm.MOD_ID, "block/legacy_blocks/scaffold_steel"))
-                .texture("default", new ResourceLocation(HbmNtm.MOD_ID, "block/legacy_blocks/scaffold_steel"))
-                .texture("texture0", new ResourceLocation(HbmNtm.MOD_ID, "block/legacy_blocks/scaffold_steel"));
+        ModelFile model = new ModelFile.UncheckedModelFile(modLoc("block/steel_scaffold"));
         getVariantBuilder(ModBlocks.STEEL_SCAFFOLD.get())
                 .forAllStates(state -> scaffoldModel(state.getValue(SteelScaffoldBlock.AXIS), model));
         simpleBlockItem(ModBlocks.STEEL_SCAFFOLD.get(), model);
@@ -1955,7 +1999,8 @@ public class HbmBlockStateProvider extends BlockStateProvider {
     private ConfiguredModel[] scaffoldModel(Direction.Axis axis, ModelFile model) {
         ConfiguredModel.Builder<?> builder = ConfiguredModel.builder().modelFile(model);
         switch (axis) {
-            case Y -> builder.rotationX(90);
+            case Y -> builder.modelFile(new ModelFile.UncheckedModelFile(
+                    modLoc("block/steel_scaffold_horizontal")));
             case Z -> builder.rotationY(90);
             case X -> {
             }
@@ -2037,15 +2082,12 @@ public class HbmBlockStateProvider extends BlockStateProvider {
     }
 
     private void icfAssembledBlock() {
-        ModelFile normal = models().cubeAll("icf_block", new ResourceLocation(HbmNtm.MOD_ID,
-                "block/legacy_blocks/icf_block"));
-        ModelFile port = models().cubeAll("icf_block_port", new ResourceLocation(HbmNtm.MOD_ID,
-                "block/legacy_blocks/icf_block_port"));
+        ModelFile connected = models().getExistingFile(modLoc("block/icf_block_connected"));
         getVariantBuilder(ModBlocks.ICF_BLOCK.get())
                 .partialState().with(ICFAssembledBlock.PORT, false)
-                .modelForState().modelFile(normal).addModel()
+                .modelForState().modelFile(connected).addModel()
                 .partialState().with(ICFAssembledBlock.PORT, true)
-                .modelForState().modelFile(port).addModel();
+                .modelForState().modelFile(connected).addModel();
     }
 
     private void simpleCubeAllStatesWithItem(RegistryObject<Block> block, String textureName) {
@@ -2702,7 +2744,8 @@ public class HbmBlockStateProvider extends BlockStateProvider {
                     .setModels(new ConfiguredModel(lower))
                     .partialState().with(LegacyTallPlantBlock.HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER)
                     .setModels(new ConfiguredModel(upper));
-            simpleBlockItem(block.get(), lower);
+            itemModels().getBuilder(name).parent(new ModelFile.UncheckedModelFile("minecraft:item/generated"))
+                    .texture("layer0", modLoc("block/" + kind.textureName() + ".lower"));
         }
     }
 
@@ -3066,17 +3109,9 @@ public class HbmBlockStateProvider extends BlockStateProvider {
     }
 
     private ConfiguredModel[] anchorModel(Direction facing, ModelFile model) {
-        ConfiguredModel.Builder<?> builder = ConfiguredModel.builder().modelFile(model);
-        switch (facing) {
-            case DOWN -> builder.rotationX(180);
-            case NORTH -> builder.rotationX(90).rotationY(180);
-            case SOUTH -> builder.rotationX(90);
-            case WEST -> builder.rotationX(90).rotationY(90);
-            case EAST -> builder.rotationX(90).rotationY(270);
-            case UP -> {
-            }
-        }
-        return builder.build();
+        String suffix = facing == Direction.UP ? "" : "_" + facing.getName();
+        return ConfiguredModel.builder().modelFile(new ModelFile.UncheckedModelFile(
+                modLoc("block/network/pipe_anchor" + suffix))).build();
     }
 
     private void fluidPumpWithItem() {
@@ -3093,8 +3128,8 @@ public class HbmBlockStateProvider extends BlockStateProvider {
     private static int fluidPumpRotation(Direction facing) {
         return switch (facing) {
             case NORTH -> 180;
-            case EAST -> 90;
-            case WEST -> 270;
+            case EAST -> 270;
+            case WEST -> 90;
             default -> 0;
         };
     }
@@ -3108,7 +3143,7 @@ public class HbmBlockStateProvider extends BlockStateProvider {
                     .from(0.0F, 0.0F, 0.0F)
                     .to(16.0F, 4.0F, 16.0F)
                     .face(Direction.DOWN).texture("#side").cullface(Direction.DOWN).end()
-                    .face(Direction.UP).texture("#top").end()
+                    .face(Direction.UP).texture("#top").rotation(net.minecraftforge.client.model.generators.ModelBuilder.FaceRotation.UPSIDE_DOWN).end()
                     .face(Direction.NORTH).texture("#side").cullface(Direction.NORTH).end()
                     .face(Direction.SOUTH).texture("#side").cullface(Direction.SOUTH).end()
                     .face(Direction.WEST).texture("#side").cullface(Direction.WEST).end()
@@ -3142,7 +3177,7 @@ public class HbmBlockStateProvider extends BlockStateProvider {
                     .from(0.0F, 0.0F, 0.0F)
                     .to(16.0F, 4.0F, 16.0F)
                     .face(Direction.DOWN).texture("#side").cullface(Direction.DOWN).end()
-                    .face(Direction.UP).texture("#top").end()
+                    .face(Direction.UP).texture("#top").rotation(net.minecraftforge.client.model.generators.ModelBuilder.FaceRotation.UPSIDE_DOWN).end()
                     .face(Direction.NORTH).texture("#side").cullface(Direction.NORTH).end()
                     .face(Direction.SOUTH).texture("#side").cullface(Direction.SOUTH).end()
                     .face(Direction.WEST).texture("#side").cullface(Direction.WEST).end()
@@ -3198,7 +3233,10 @@ public class HbmBlockStateProvider extends BlockStateProvider {
                     .rotationY(((int) state.getValue(HorizontalMachineBlock.FACING).toYRot() + 180) % 360)
                     .build();
         });
-        simpleBlockItem(ModBlocks.MASS_STORAGE.get(), iron);
+        itemModels().getBuilder("mass_storage").parent(iron)
+                .override().predicate(modLoc("legacy_variant"), 1).model(desh).end()
+                .override().predicate(modLoc("legacy_variant"), 2).model(tungsten).end()
+                .override().predicate(modLoc("legacy_variant"), 3).model(wood).end();
     }
 
     private ModelFile massStorageModel(String name, String top, String front, String side) {

@@ -34,7 +34,7 @@ public final class LegacyTexturedLineRenderer {
     public static PylonLineBatch pylonLineBatch(ResourceLocation texture, PoseStack poseStack,
             MultiBufferSource buffer, int packedLight, int packedOverlay) {
         return pylonLineBatch(texture, poseStack, buffer, packedLight, packedOverlay,
-                LegacyTexturedRenderMode.CUTOUT_NO_CULL);
+                LegacyTexturedRenderMode.LIGHTMAP_ONLY_CUTOUT_NO_CULL);
     }
 
     public static PylonLineBatch pylonLineBatch(ResourceLocation texture, PoseStack poseStack,
@@ -53,9 +53,16 @@ public final class LegacyTexturedLineRenderer {
 
     public static void pylonLine(PylonLineBatch batch, double x0, double y0, double z0,
             double x1, double y1, double z1, boolean hang, int color, int alpha) {
+        pylonLine(batch, x0, y0, z0, x1, y1, z1, hang, color, alpha, null);
+    }
+
+    public static void pylonLine(PylonLineBatch batch, double x0, double y0, double z0,
+            double x1, double y1, double z1, boolean hang, int color, int alpha, WireLightSampler lightSampler) {
         WireOffsets offsets = pylonWireOffsets(x0, y0, z0, x1, y1, z1, PYLON_WIRE_GIRTH);
         if (!hang) {
-            wrappedLineSegment(batch.consumer(), batch.pose(), batch.packedLight(), batch.packedOverlay(),
+            int light = lightSampler == null ? batch.packedLight()
+                    : lightSampler.sample((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+            wrappedLineSegment(batch.consumer(), batch.pose(), light, batch.packedOverlay(),
                     x0, y0, z0, x1, y1, z1,
                     offsets.iX(), offsets.iY(), offsets.iZ(), offsets.jX(), offsets.jZ(),
                     PYLON_WIRE_U_WRAP_PER_BLOCK, color, alpha);
@@ -72,7 +79,11 @@ public final class LegacyTexturedLineRenderer {
             double k = i + 1.0D;
             double sagJ = pylonSag(j, safeCount, sag);
             double sagK = pylonSag(k, safeCount, sag);
-            wrappedLineSegment(batch.consumer(), batch.pose(), batch.packedLight(), batch.packedOverlay(),
+            double midpoint = (j + 0.5D) / safeCount;
+            int light = lightSampler == null ? batch.packedLight()
+                    : lightSampler.sample(x0 + deltaX * midpoint,
+                            y0 + deltaY * midpoint - (sagJ + sagK) / 2.0D, z0 + deltaZ * midpoint);
+            wrappedLineSegment(batch.consumer(), batch.pose(), light, batch.packedOverlay(),
                     x0 + deltaX * j / safeCount,
                     y0 + deltaY * j / safeCount - sagJ,
                     z0 + deltaZ * j / safeCount,
@@ -213,6 +224,11 @@ public final class LegacyTexturedLineRenderer {
 
     public record PylonLineBatch(VertexConsumer consumer, PoseStack.Pose pose,
             int packedLight, int packedOverlay) {
+    }
+
+    @FunctionalInterface
+    public interface WireLightSampler {
+        int sample(double x, double y, double z);
     }
 
     private LegacyTexturedLineRenderer() {

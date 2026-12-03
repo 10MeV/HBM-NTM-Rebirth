@@ -80,6 +80,12 @@ public final class ClientSednaGunEffects {
         EFFECTS.clear();
     }
 
+    /** Source local-player lastShot[index], also used by third-person renderEquipped/Akimbo. */
+    public static long lastShotMillis(SednaGunItem gun, int configIndex) {
+        EffectState state = stateOrNull(gun, configIndex);
+        return state == null ? 0L : state.lastShotMillis;
+    }
+
     /** Source {@code renderSmokeNodes(nodes, nodeWidthScale)} using the existing transparent quad facade. */
     public static void renderSmoke(SednaGunItem gun, int configIndex, double nodeWidthScale, PoseStack poseStack,
             MultiBufferSource buffer) {
@@ -87,8 +93,13 @@ public final class ClientSednaGunEffects {
         if (state == null || state.smokeNodes.size() <= 1) {
             return;
         }
-        LegacyUntexturedQuadRenderer.QuadBatch batch = LegacyUntexturedQuadRenderer.quadBatch(poseStack, buffer,
-                LegacyTexturedRenderMode.TRANSLUCENT_NO_DEPTH_WRITE);
+        Player player = Minecraft.getInstance().player;
+        if (player == null) {
+            return;
+        }
+        // WeaponBase installs player-position brightness before drawing smoke; only its flash is fullbright.
+        int packedLight = net.minecraft.client.renderer.LevelRenderer.getLightColor(player.level(), player.blockPosition());
+        var batch = LegacyUntexturedQuadRenderer.lightmappedTranslucentQuadBatch(poseStack, buffer, packedLight);
         for (int i = 0; i < state.smokeNodes.size() - 1; i++) {
             SmokeNode node = state.smokeNodes.get(i);
             SmokeNode past = state.smokeNodes.get(i + 1);
@@ -96,13 +107,13 @@ public final class ClientSednaGunEffects {
             int pastAlpha = LegacyUntexturedQuadRenderer.alpha((float) past.alpha);
             double nodeWidth = node.width * nodeWidthScale;
             double pastWidth = past.width * nodeWidthScale;
-            LegacyUntexturedQuadRenderer.quad(batch,
+            LegacyUntexturedQuadRenderer.quadDirect(batch,
                     node.forward, node.lift, node.side,
                     node.forward, node.lift, node.side + nodeWidth,
                     past.forward, past.lift, past.side + pastWidth,
                     past.forward, past.lift, past.side,
                     0xFFFFFF, nodeAlpha, 0, 0, pastAlpha);
-            LegacyUntexturedQuadRenderer.quad(batch,
+            LegacyUntexturedQuadRenderer.quadDirect(batch,
                     node.forward, node.lift, node.side,
                     node.forward, node.lift, node.side - nodeWidth,
                     past.forward, past.lift, past.side - pastWidth,

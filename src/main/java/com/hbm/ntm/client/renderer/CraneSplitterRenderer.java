@@ -11,24 +11,24 @@ import com.hbm.ntm.client.render.LegacyPoseRotations;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
-import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 public class CraneSplitterRenderer implements BlockEntityRenderer<CraneSplitterBlockEntity> {
-    private static final TextureAtlasSprite TOP_LEFT = sprite("crane_splitter_top_left");
-    private static final TextureAtlasSprite TOP_RIGHT = sprite("crane_splitter_top_right");
-    private static final TextureAtlasSprite FRONT_LEFT = sprite("crane_splitter_front_left");
-    private static final TextureAtlasSprite FRONT_RIGHT = sprite("crane_splitter_front_right");
-    private static final TextureAtlasSprite BACK_LEFT = sprite("crane_splitter_back_left");
-    private static final TextureAtlasSprite BACK_RIGHT = sprite("crane_splitter_back_right");
-    private static final TextureAtlasSprite LEFT = sprite("crane_splitter_left");
-    private static final TextureAtlasSprite RIGHT = sprite("crane_splitter_right");
-    private static final TextureAtlasSprite BELT = sprite("crane_splitter_belt");
-    private static final TextureAtlasSprite INNER = sprite("crane_splitter_inner");
-    private static final TextureAtlasSprite INNER_SIDE = sprite("crane_splitter_inner_side");
+    private static final ResourceLocation TOP_LEFT = sprite("crane_splitter_top_left");
+    private static final ResourceLocation TOP_RIGHT = sprite("crane_splitter_top_right");
+    private static final ResourceLocation FRONT_LEFT = sprite("crane_splitter_front_left");
+    private static final ResourceLocation FRONT_RIGHT = sprite("crane_splitter_front_right");
+    private static final ResourceLocation BACK_LEFT = sprite("crane_splitter_back_left");
+    private static final ResourceLocation BACK_RIGHT = sprite("crane_splitter_back_right");
+    private static final ResourceLocation LEFT = sprite("crane_splitter_left");
+    private static final ResourceLocation RIGHT = sprite("crane_splitter_right");
+    private static final ResourceLocation BELT = sprite("crane_splitter_belt");
+    private static final ResourceLocation INNER = sprite("crane_splitter_inner");
+    private static final ResourceLocation INNER_SIDE = sprite("crane_splitter_inner_side");
     private static final LegacyWavefrontModel.SelectionHandle TOP =
             ObjBlockModels.SPLITTER.prepareRenderOnlyInCallOrder("Top");
     private static final LegacyWavefrontModel.SelectionHandle BOTTOM =
@@ -95,6 +95,10 @@ public class CraneSplitterRenderer implements BlockEntityRenderer<CraneSplitterB
         poseStack.pushPose();
         if (displayContext == ItemDisplayContext.GUI) {
             poseStack.translate(0.5D, 0.5D, 0.5D);
+            LegacyPoseRotations.rotateXDegrees(poseStack, 30.0F);
+            LegacyPoseRotations.rotateYDegrees(poseStack, 225.0F);
+            // Standard block caller, followed by RenderSplitter's own .625 scale.
+            poseStack.scale(0.625F, 0.625F, 0.625F);
             poseStack.scale(0.625F, 0.625F, 0.625F);
             LegacyPoseRotations.rotateYDegrees(poseStack, -90.0F);
             poseStack.translate(0.0D, -0.5D, 0.5D);
@@ -118,40 +122,40 @@ public class CraneSplitterRenderer implements BlockEntityRenderer<CraneSplitterB
         poseStack.pushPose();
         poseStack.translate(offsetX + 0.5D, 0.0D, offsetZ + 0.5D);
         LegacyPoseRotations.rotateYDegrees(poseStack, CraneSplitterBlock.legacyRenderRotationDegrees(state));
-        drawSplitter(left, poseStack, buffer, packedLight, packedOverlay);
+        drawSplitter(left, poseStack, buffer, packedLight, packedOverlay, true);
         poseStack.popPose();
     }
 
     private static void renderInventoryHalf(boolean left, PoseStack poseStack,
             MultiBufferSource buffer, int packedLight, int packedOverlay) {
-        drawSplitter(left, poseStack, buffer, packedLight, packedOverlay);
+        drawSplitter(left, poseStack, buffer, packedLight, packedOverlay, false);
     }
 
     private static void drawSplitter(boolean left, PoseStack poseStack, MultiBufferSource buffer,
-            int packedLight, int packedOverlay) {
-        renderPart(TOP, left ? TOP_LEFT : TOP_RIGHT, poseStack, buffer, packedLight, packedOverlay);
-        renderPart(BOTTOM, left ? TOP_RIGHT : TOP_LEFT, poseStack, buffer, packedLight, packedOverlay);
+            int packedLight, int packedOverlay, boolean legacyShadow) {
+        renderPart(TOP, left ? TOP_LEFT : TOP_RIGHT, poseStack, buffer, packedLight, packedOverlay, legacyShadow);
+        renderPart(BOTTOM, left ? TOP_RIGHT : TOP_LEFT, poseStack, buffer, packedLight, packedOverlay, legacyShadow);
         if (left) {
-            renderPart(LEFT_PART, LEFT, poseStack, buffer, packedLight, packedOverlay);
+            renderPart(LEFT_PART, LEFT, poseStack, buffer, packedLight, packedOverlay, legacyShadow);
         } else {
-            renderPart(RIGHT_PART, RIGHT, poseStack, buffer, packedLight, packedOverlay);
+            renderPart(RIGHT_PART, RIGHT, poseStack, buffer, packedLight, packedOverlay, legacyShadow);
         }
-        renderPart(BACK, left ? BACK_LEFT : BACK_RIGHT, poseStack, buffer, packedLight, packedOverlay);
-        renderPart(FRONT, left ? FRONT_LEFT : FRONT_RIGHT, poseStack, buffer, packedLight, packedOverlay);
-        renderPart(INNER_PART, INNER, poseStack, buffer, packedLight, packedOverlay);
-        renderPart(INNER_LEFT, INNER_SIDE, poseStack, buffer, packedLight, packedOverlay);
-        renderPart(INNER_RIGHT, INNER_SIDE, poseStack, buffer, packedLight, packedOverlay);
-        renderPart(INNER_TOP, INNER_SIDE, poseStack, buffer, packedLight, packedOverlay);
-        renderPart(INNER_BOTTOM, BELT, poseStack, buffer, packedLight, packedOverlay);
+        renderPart(BACK, left ? BACK_LEFT : BACK_RIGHT, poseStack, buffer, packedLight, packedOverlay, legacyShadow);
+        renderPart(FRONT, left ? FRONT_LEFT : FRONT_RIGHT, poseStack, buffer, packedLight, packedOverlay, legacyShadow);
+        renderPart(INNER_PART, INNER, poseStack, buffer, packedLight, packedOverlay, legacyShadow);
+        renderPart(INNER_LEFT, INNER_SIDE, poseStack, buffer, packedLight, packedOverlay, legacyShadow);
+        renderPart(INNER_RIGHT, INNER_SIDE, poseStack, buffer, packedLight, packedOverlay, legacyShadow);
+        renderPart(INNER_TOP, INNER_SIDE, poseStack, buffer, packedLight, packedOverlay, legacyShadow);
+        renderPart(INNER_BOTTOM, BELT, poseStack, buffer, packedLight, packedOverlay, legacyShadow);
     }
 
-    private static void renderPart(LegacyWavefrontModel.SelectionHandle handle, TextureAtlasSprite sprite,
-            PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay) {
-        ObjBlockModels.SPLITTER.renderOnlyInCallOrderWithSprite(sprite, poseStack, buffer, packedLight, packedOverlay,
-                handle);
+    private static void renderPart(LegacyWavefrontModel.SelectionHandle handle, ResourceLocation sprite,
+            PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay, boolean legacyShadow) {
+        ObjBlockModels.SPLITTER.renderOnlyInCallOrderWithSprite(LegacyTexturedQuadRenderer.blockSprite(sprite), poseStack, buffer, packedLight, packedOverlay,
+                handle, legacyShadow, com.hbm.ntm.client.obj.LegacyTexturedRenderMode.CUTOUT_CULL);
     }
 
-    private static TextureAtlasSprite sprite(String name) {
-        return LegacyTexturedQuadRenderer.blockSprite(ObjBlockModels.texture(name));
+    private static ResourceLocation sprite(String name) {
+        return new ResourceLocation(com.hbm.ntm.HbmNtm.MOD_ID, "block/" + name);
     }
 }

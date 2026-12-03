@@ -1,5 +1,6 @@
 package com.hbm.ntm.client.obj;
 
+import com.hbm.ntm.client.render.HbmOptimizedRenderShaders;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
@@ -15,6 +16,16 @@ import org.lwjgl.opengl.GL11;
 
 public final class LegacyUntexturedQuadRenderer {
     private static final int LEGACY_EFFECT_BUFFER_SIZE = 262_144;
+    private static final RenderType LEGACY_LIGHTMAPPED_NO_CULL = RenderType.create(
+            "hbm_legacy_lightmapped_no_cull", DefaultVertexFormat.POSITION_COLOR_LIGHTMAP,
+            VertexFormat.Mode.QUADS, LEGACY_EFFECT_BUFFER_SIZE, false, false,
+            RenderType.CompositeState.builder()
+                    // This vanilla program matches integer UV2 and smooth colors in POSITION_COLOR_LIGHTMAP.
+                    .setShaderState(new RenderStateShard.ShaderStateShard(GameRenderer::getRendertypeTextBackgroundShader))
+                    .setLightmapState(new RenderStateShard.LightmapStateShard(true))
+                    .setCullState(new RenderStateShard.CullStateShard(false))
+                    .setWriteMaskState(new RenderStateShard.WriteMaskStateShard(true, true))
+                    .createCompositeState(false));
     private static final RenderStateShard.TransparencyStateShard LIGHTNING_TRANSPARENCY =
             new RenderStateShard.TransparencyStateShard("hbm_legacy_lightning_transparency",
                     () -> {
@@ -38,6 +49,26 @@ public final class LegacyUntexturedQuadRenderer {
                         RenderSystem.disableBlend();
                         RenderSystem.defaultBlendFunc();
                     });
+    private static final RenderType LEGACY_LIGHTMAPPED_TRANSLUCENT_DEPTH_WRITE_NO_CULL = RenderType.create(
+            "hbm_legacy_lightmapped_translucent_depth_write_no_cull", DefaultVertexFormat.POSITION_COLOR_LIGHTMAP,
+            VertexFormat.Mode.QUADS, LEGACY_EFFECT_BUFFER_SIZE, false, true,
+            RenderType.CompositeState.builder()
+                    .setShaderState(new RenderStateShard.ShaderStateShard(HbmOptimizedRenderShaders::legacyUntexturedLightmappedAlphaShader))
+                    .setLightmapState(new RenderStateShard.LightmapStateShard(true))
+                    .setTransparencyState(NORMAL_ALPHA_TRANSPARENCY)
+                    .setCullState(new RenderStateShard.CullStateShard(false))
+                    .setWriteMaskState(new RenderStateShard.WriteMaskStateShard(true, true))
+                    .createCompositeState(false));
+    private static final RenderType LEGACY_LIGHTMAPPED_TRANSLUCENT_NO_CULL = RenderType.create(
+            "hbm_legacy_lightmapped_translucent_no_cull", DefaultVertexFormat.POSITION_COLOR_LIGHTMAP,
+            VertexFormat.Mode.QUADS, LEGACY_EFFECT_BUFFER_SIZE, false, true,
+            RenderType.CompositeState.builder()
+                    .setShaderState(new RenderStateShard.ShaderStateShard(HbmOptimizedRenderShaders::legacyUntexturedLightmappedAlphaShader))
+                    .setLightmapState(new RenderStateShard.LightmapStateShard(true))
+                    .setTransparencyState(NORMAL_ALPHA_TRANSPARENCY)
+                    .setCullState(new RenderStateShard.CullStateShard(false))
+                    .setWriteMaskState(new RenderStateShard.WriteMaskStateShard(true, false))
+                    .createCompositeState(false));
     private static final RenderStateShard.TexturingStateShard FRONT_FACE_CW =
             new RenderStateShard.TexturingStateShard("hbm_legacy_untextured_front_face_cw",
                     () -> GL11.glFrontFace(GL11.GL_CW),
@@ -51,7 +82,7 @@ public final class LegacyUntexturedQuadRenderer {
             false,
             true,
             RenderType.CompositeState.builder()
-                    .setShaderState(new RenderStateShard.ShaderStateShard(GameRenderer::getRendertypeLightningShader))
+                    .setShaderState(new RenderStateShard.ShaderStateShard(HbmOptimizedRenderShaders::legacyUntexturedAdditiveShader))
                     .setTransparencyState(LIGHTNING_TRANSPARENCY)
                     .setCullState(new RenderStateShard.CullStateShard(false))
                     .setWriteMaskState(new RenderStateShard.WriteMaskStateShard(true, false))
@@ -65,7 +96,7 @@ public final class LegacyUntexturedQuadRenderer {
             false,
             true,
             RenderType.CompositeState.builder()
-                    .setShaderState(new RenderStateShard.ShaderStateShard(GameRenderer::getRendertypeLightningShader))
+                    .setShaderState(new RenderStateShard.ShaderStateShard(HbmOptimizedRenderShaders::legacyUntexturedAdditiveShader))
                     .setTransparencyState(LIGHTNING_TRANSPARENCY)
                     .setCullState(new RenderStateShard.CullStateShard(false))
                     .setWriteMaskState(new RenderStateShard.WriteMaskStateShard(true, true))
@@ -79,14 +110,14 @@ public final class LegacyUntexturedQuadRenderer {
             false,
             true,
             RenderType.CompositeState.builder()
-                    .setShaderState(new RenderStateShard.ShaderStateShard(GameRenderer::getRendertypeLightningShader))
+                    .setShaderState(new RenderStateShard.ShaderStateShard(HbmOptimizedRenderShaders::legacyUntexturedAdditiveShader))
                     .setTransparencyState(LIGHTNING_TRANSPARENCY)
                     .setCullState(new RenderStateShard.CullStateShard(true))
                     .setWriteMaskState(new RenderStateShard.WriteMaskStateShard(true, false))
                     .createCompositeState(false));
     private static final RenderType LEGACY_ADDITIVE_REVERSED_CULL = createType(
             "hbm_legacy_additive_reversed_cull",
-            new RenderStateShard.ShaderStateShard(GameRenderer::getRendertypeLightningShader),
+            new RenderStateShard.ShaderStateShard(HbmOptimizedRenderShaders::legacyUntexturedAdditiveShader),
             LIGHTNING_TRANSPARENCY, false, true, VertexFormat.Mode.QUADS, true, true);
 
     private static final RenderType LEGACY_TRANSLUCENT_NO_CULL = RenderType.create(
@@ -167,21 +198,21 @@ public final class LegacyUntexturedQuadRenderer {
 
     private static final RenderType LEGACY_ADDITIVE_NO_CULL_TRIANGLES = createType(
             "hbm_legacy_additive_no_cull_triangles",
-            new RenderStateShard.ShaderStateShard(GameRenderer::getRendertypeLightningShader),
+            new RenderStateShard.ShaderStateShard(HbmOptimizedRenderShaders::legacyUntexturedAdditiveShader),
             LIGHTNING_TRANSPARENCY,
             false,
             true,
             VertexFormat.Mode.TRIANGLES);
     private static final RenderType LEGACY_ADDITIVE_DEPTH_WRITE_NO_CULL_TRIANGLES = createType(
             "hbm_legacy_additive_depth_write_no_cull_triangles",
-            new RenderStateShard.ShaderStateShard(GameRenderer::getRendertypeLightningShader),
+            new RenderStateShard.ShaderStateShard(HbmOptimizedRenderShaders::legacyUntexturedAdditiveShader),
             LIGHTNING_TRANSPARENCY,
             true,
             true,
             VertexFormat.Mode.TRIANGLES);
     private static final RenderType LEGACY_ADDITIVE_CULL_TRIANGLES = createType(
             "hbm_legacy_additive_cull_triangles",
-            new RenderStateShard.ShaderStateShard(GameRenderer::getRendertypeLightningShader),
+            new RenderStateShard.ShaderStateShard(HbmOptimizedRenderShaders::legacyUntexturedAdditiveShader),
             LIGHTNING_TRANSPARENCY,
             false,
             true,
@@ -189,7 +220,7 @@ public final class LegacyUntexturedQuadRenderer {
             true);
     private static final RenderType LEGACY_ADDITIVE_REVERSED_CULL_TRIANGLES = createType(
             "hbm_legacy_additive_reversed_cull_triangles",
-            new RenderStateShard.ShaderStateShard(GameRenderer::getRendertypeLightningShader),
+            new RenderStateShard.ShaderStateShard(HbmOptimizedRenderShaders::legacyUntexturedAdditiveShader),
             LIGHTNING_TRANSPARENCY, false, true, VertexFormat.Mode.TRIANGLES, true, true);
     private static final RenderType LEGACY_TRANSLUCENT_NO_CULL_TRIANGLES = createType(
             "hbm_legacy_translucent_no_cull_triangles",
@@ -269,6 +300,10 @@ public final class LegacyUntexturedQuadRenderer {
         return LEGACY_TRANSLUCENT_NO_CULL;
     }
 
+    public static RenderType lightmappedTranslucentDepthWriteNoCullType() {
+        return LEGACY_LIGHTMAPPED_TRANSLUCENT_DEPTH_WRITE_NO_CULL;
+    }
+
     public static RenderType translucentDepthWriteNoCullType() {
         return LEGACY_TRANSLUCENT_DEPTH_WRITE_NO_CULL;
     }
@@ -304,7 +339,7 @@ public final class LegacyUntexturedQuadRenderer {
             case ADDITIVE_CULL_NO_DEPTH_WRITE -> triangles ? LEGACY_ADDITIVE_CULL_TRIANGLES : LEGACY_ADDITIVE_CULL;
             case ADDITIVE_REVERSED_CULL_NO_DEPTH_WRITE -> triangles
                     ? LEGACY_ADDITIVE_REVERSED_CULL_TRIANGLES : LEGACY_ADDITIVE_REVERSED_CULL;
-            case ADDITIVE_NO_DEPTH_WRITE -> triangles ? LEGACY_ADDITIVE_NO_CULL_TRIANGLES : LEGACY_ADDITIVE_NO_CULL;
+            case ADDITIVE_NO_DEPTH_WRITE, LIGHTMAP_ONLY_ADDITIVE_NO_DEPTH_WRITE -> triangles ? LEGACY_ADDITIVE_NO_CULL_TRIANGLES : LEGACY_ADDITIVE_NO_CULL;
             case TRANSLUCENT_DEPTH_WRITE -> triangles ? LEGACY_TRANSLUCENT_DEPTH_WRITE_NO_CULL_TRIANGLES : LEGACY_TRANSLUCENT_DEPTH_WRITE_NO_CULL;
             case TRANSLUCENT_CULL_DEPTH_WRITE -> triangles ? LEGACY_TRANSLUCENT_DEPTH_WRITE_CULL_TRIANGLES : LEGACY_TRANSLUCENT_DEPTH_WRITE_CULL;
             case TRANSLUCENT_REVERSED_CULL_DEPTH_WRITE -> triangles
@@ -317,7 +352,7 @@ public final class LegacyUntexturedQuadRenderer {
                     triangles ? LEGACY_SOLID_REVERSED_CULL_TRIANGLES : LEGACY_SOLID_REVERSED_CULL;
             case CUTOUT_NO_CULL, CUTOUT_DOUBLE_SIDED, LIGHTMAP_ONLY_CUTOUT_NO_CULL ->
                     triangles ? LEGACY_SOLID_NO_CULL_TRIANGLES : LEGACY_SOLID_NO_CULL;
-            case GLINT_NO_DEPTH_WRITE, GLINT_EQUAL_DEPTH -> triangles ? LEGACY_ADDITIVE_NO_CULL_TRIANGLES : LEGACY_ADDITIVE_NO_CULL;
+            case GLINT_NO_DEPTH_WRITE, GLINT_EQUAL_DEPTH, LIGHTMAP_ONLY_GLINT_EQUAL_DEPTH -> triangles ? LEGACY_ADDITIVE_NO_CULL_TRIANGLES : LEGACY_ADDITIVE_NO_CULL;
         };
     }
 
@@ -533,14 +568,49 @@ public final class LegacyUntexturedQuadRenderer {
         return new DirectQuadBatch(poseStack, buffer, renderMode, renderAlpha);
     }
 
+    /** Untextured, without directional lighting, retaining the old caller's lightmap coordinates. */
+    public static DirectQuadBatch lightmappedQuadBatch(PoseStack poseStack, MultiBufferSource buffer,
+            int packedLight) {
+        return new DirectQuadBatch(poseStack, buffer, packedLight, LEGACY_LIGHTMAPPED_NO_CULL);
+    }
+
+    public static DirectQuadBatch lightmappedTranslucentDepthWriteQuadBatch(PoseStack poseStack,
+            MultiBufferSource buffer, int packedLight) {
+        return new DirectQuadBatch(poseStack, buffer, packedLight,
+                LEGACY_LIGHTMAPPED_TRANSLUCENT_DEPTH_WRITE_NO_CULL);
+    }
+
+    public static DirectQuadBatch lightmappedTranslucentQuadBatch(PoseStack poseStack,
+            MultiBufferSource buffer, int packedLight) {
+        return new DirectQuadBatch(poseStack, buffer, packedLight, LEGACY_LIGHTMAPPED_TRANSLUCENT_NO_CULL);
+    }
+
     public static final class DirectQuadBatch {
         private final VertexConsumer consumer;
         private final PoseStack.Pose pose;
+        private final int packedLight;
 
         private DirectQuadBatch(PoseStack poseStack, MultiBufferSource buffer, LegacyTexturedRenderMode renderMode,
                 int renderAlpha) {
             this.consumer = consumer(buffer, renderMode, renderAlpha);
             this.pose = poseStack.last();
+            this.packedLight = -1;
+        }
+
+        private DirectQuadBatch(PoseStack poseStack, MultiBufferSource buffer, int packedLight, RenderType renderType) {
+            this.consumer = buffer.getBuffer(renderType);
+            this.pose = poseStack.last();
+            this.packedLight = packedLight;
+        }
+
+        private void vertex(double x, double y, double z, int color, int alpha) {
+            if (packedLight < 0) {
+                LegacyUntexturedQuadRenderer.vertex(consumer, pose, x, y, z, color, alpha);
+            } else {
+                consumer.vertex(pose.pose(), (float) x, (float) y, (float) z)
+                        .color(color >> 16 & 255, color >> 8 & 255, color & 255, alpha)
+                        .uv2(packedLight).endVertex();
+            }
         }
     }
 
@@ -570,10 +640,10 @@ public final class LegacyUntexturedQuadRenderer {
                             double x1, double y1, double z1, int color1, int alpha1,
                             double x2, double y2, double z2, int color2, int alpha2,
                             double x3, double y3, double z3, int color3, int alpha3) {
-        vertex(batch.consumer, batch.pose, x0, y0, z0, color0, clampAlpha(alpha0));
-        vertex(batch.consumer, batch.pose, x1, y1, z1, color1, clampAlpha(alpha1));
-        vertex(batch.consumer, batch.pose, x2, y2, z2, color2, clampAlpha(alpha2));
-        vertex(batch.consumer, batch.pose, x3, y3, z3, color3, clampAlpha(alpha3));
+        batch.vertex(x0, y0, z0, color0, clampAlpha(alpha0));
+        batch.vertex(x1, y1, z1, color1, clampAlpha(alpha1));
+        batch.vertex(x2, y2, z2, color2, clampAlpha(alpha2));
+        batch.vertex(x3, y3, z3, color3, clampAlpha(alpha3));
     }
 
     public static void quadDirect(DirectQuadBatch batch,

@@ -4,6 +4,11 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.util.Mth;
 
 public final class LegacyPoseRotations {
+    /** Exact inverse-transpose for an X reflection, avoiding PoseStack's negative-volume rescale approximation. */
+    public static void mirrorX(PoseStack poses) {
+        poses.last().pose().scale(-1.0F, 1.0F, 1.0F);
+        poses.last().normal().scale(-1.0F, 1.0F, 1.0F);
+    }
     private LegacyPoseRotations() {
     }
 

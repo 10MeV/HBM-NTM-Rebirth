@@ -38,10 +38,9 @@ public class BlastFurnaceBlock extends LegacyVisibleMultiblockMachineBlock {
 
     @Override
     public RenderShape getRenderShape(BlockState state) {
-        if (state.hasProperty(TILTED) && state.getValue(TILTED)) {
-            return super.getRenderShape(state);
-        }
-        return LegacyMachineRenderShapes.chunkBakedStaticOrEntity();
+        // The tall source model cannot live in only the core's chunk section:
+        // section occlusion can hide its upper chimney from nearby cameras.
+        return RenderShape.ENTITYBLOCK_ANIMATED;
     }
 
     @Override

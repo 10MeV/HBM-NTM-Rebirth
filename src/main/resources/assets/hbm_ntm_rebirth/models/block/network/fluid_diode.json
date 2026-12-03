@@ -9,5 +9,12 @@
   "textures": {
     "particle": "hbm_ntm_rebirth:block/network/fluid_diode",
     "default": "hbm_ntm_rebirth:models/network/fluid_diode"
+  },
+  "transform": {
+    "translation": [
+      0.5,
+      0,
+      0.5
+    ]
   }
 }

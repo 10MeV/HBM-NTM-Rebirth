@@ -90,8 +90,16 @@ public final class LegacyArtilleryImpactExecutor {
         Vec3 center = legacyImpactCenter(hit, motion);
         Vec3 visualHit = explosionCreatorHit == null ? hit : explosionCreatorHit;
         BlockPos legacyBlockPos = impactBlockPos == null ? BlockPos.containing(hit) : impactBlockPos;
+        float damageRadius = 0.0F;
         for (ImpactEffect effect : profile.effects()) {
-            applyEffect(level, hit, center, visualHit, legacyBlockPos, source, profile.kind(), effect);
+            if (effect instanceof StandardExplosionEffect standard) {
+                damageRadius = Math.max(damageRadius, standard.size() * 2.0F * standard.rangeMod());
+            } else if (effect instanceof VanillaExplosionEffect vanilla) {
+                damageRadius = Math.max(damageRadius, vanilla.size() * 2.0F);
+            }
+        }
+        for (ImpactEffect effect : profile.effects()) {
+            applyEffect(level, hit, center, visualHit, legacyBlockPos, source, profile.kind(), effect, damageRadius);
         }
     }
 
@@ -103,13 +111,13 @@ public final class LegacyArtilleryImpactExecutor {
     }
 
     private static void applyEffect(Level level, Vec3 hit, Vec3 center, Vec3 visualHit, BlockPos impactBlockPos,
-            @Nullable Entity source, ImpactKind kind, ImpactEffect effect) {
+            @Nullable Entity source, ImpactKind kind, ImpactEffect effect, float damageRadius) {
         if (effect instanceof StandardExplosionEffect standard) {
             applyStandardExplosion(level, center, source, standard);
         } else if (effect instanceof VanillaExplosionEffect vanilla) {
             applyVanillaExplosion(level, center, source, vanilla);
         } else if (effect instanceof ExplosionCreatorEffect creator) {
-            applyExplosionCreator(level, visualHit, creator);
+            applyExplosionCreator(level, visualHit, creator, damageRadius);
         } else if (effect instanceof SoundEffect sound) {
             playLegacySound(level, sourcePositionOrHit(source, hit), sound);
         } else if (effect instanceof PhosphorusAreaEffect phosphorus) {
@@ -151,10 +159,10 @@ public final class LegacyArtilleryImpactExecutor {
         level.explode(source, center.x, center.y, center.z, effect.size(), false, interaction);
     }
 
-    private static void applyExplosionCreator(Level level, Vec3 hit, ExplosionCreatorEffect effect) {
+    private static void applyExplosionCreator(Level level, Vec3 hit, ExplosionCreatorEffect effect, float damageRadius) {
         ParticleUtil.spawnExplosionLarge(level, hit.x, hit.y, hit.z, effect.size(), effect.cloudScale(),
                 effect.cloudSpeed(), effect.flameScale(), effect.smokeCount(), effect.debrisCount(),
-                effect.ashCount(), effect.lift(), effect.smokeScale(), effect.yMotion(), effect.lifetime());
+                effect.ashCount(), effect.lift(), effect.smokeScale(), effect.yMotion(), effect.lifetime(), damageRadius);
     }
 
     private static void playLegacySound(Level level, Vec3 position, SoundEffect effect) {

@@ -13,6 +13,8 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.Consumer;
+import com.hbm.ntm.entity.projectile.BulletProjectileEntity;
 
 public final class BulletSpecialSpawnUtil {
     public static final double LEGACY_GRENADE_PROJECTILE_Y_OFFSET = 0.05D;
@@ -22,10 +24,7 @@ public final class BulletSpecialSpawnUtil {
     public static final float LEGACY_GRENADE_HEAVY_PELLET_DAMAGE = 30.0F;
     public static final float LEGACY_GRENADE_LASER_DAMAGE = 30.0F;
     public static final double LEGACY_GRENADE_LASER_RANGE = 15.0D;
-    private static final double LEGACY_GRENADE_LASER_RANGE_SQ =
-            LEGACY_GRENADE_LASER_RANGE * LEGACY_GRENADE_LASER_RANGE;
     public static final double LIGHTNING_SPLIT_RANGE = 20.0D;
-    private static final double LIGHTNING_SPLIT_RANGE_SQ = LIGHTNING_SPLIT_RANGE * LIGHTNING_SPLIT_RANGE;
     public static final float SHREDDER_SUBMUNITION_GUN_SPREAD = 0.2F;
     public static final double SHREDDER_BLOCK_SIDE_OFFSET = 0.1D;
 
@@ -91,11 +90,9 @@ public final class BulletSpecialSpawnUtil {
         if (level == null || position == null || level.isClientSide()) {
             return Collections.emptyList();
         }
-        RandomSource roll = random == null ? level.random : random;
         Vec3 origin = position.add(0.0D, LEGACY_GRENADE_LASER_Y_OFFSET, 0.0D);
         AABB area = new AABB(origin, origin).inflate(LEGACY_GRENADE_LASER_RANGE);
-        List<LivingEntity> potentialTargets = new ArrayList<>(level.getEntitiesOfClass(LivingEntity.class, area,
-                LivingEntity::isAlive));
+        List<LivingEntity> potentialTargets = new ArrayList<>(level.getEntitiesOfClass(LivingEntity.class, area));
         Collections.shuffle(potentialTargets);
         List<SpawnRequest> requests = new ArrayList<>(potentialTargets.size());
         for (LivingEntity target : potentialTargets) {
@@ -103,18 +100,19 @@ public final class BulletSpecialSpawnUtil {
                 continue;
             }
             double deltaX = target.getX() - origin.x;
-            double deltaY = target.getY() + target.getBbHeight() / 2.0D - origin.y;
+            double deltaY = target.getY() + target.getBbHeight() / 2.0F - origin.y;
             double deltaZ = target.getZ() - origin.z;
             double deltaSqr = deltaX * deltaX + deltaY * deltaY + deltaZ * deltaZ;
-            if (deltaSqr > LEGACY_GRENADE_LASER_RANGE_SQ || deltaSqr <= 1.0E-7D) {
+            double range = com.hbm.ntm.util.RayTraceUtil.legacyEntityHitDistance(deltaSqr);
+            if (range > LEGACY_GRENADE_LASER_RANGE) {
                 continue;
             }
             Vec3 delta = new Vec3(deltaX, deltaY, deltaZ);
-            BulletLaunchUtil.LaunchPlan plan = BulletLaunchUtil.directedMk4LaunchPlan(
-                    LegacySednaRuntimeBulletConfigs.GRENADE_LASER, origin, delta.normalize(), 1.0F, 0.0F, roll);
+            BulletLaunchUtil.LaunchPlan plan = BulletLaunchUtil.directedBeamLaunchPlan(
+                    LegacySednaRuntimeBulletConfigs.GRENADE_LASER, origin, delta, range);
             requests.add(new SpawnRequest(SpawnType.GRENADE_LASER_BEAM,
                     LegacySednaRuntimeBulletConfigs.GRENADE_LASER, plan, thrower, target, position,
-                    LEGACY_GRENADE_LASER_DAMAGE));
+                    LEGACY_GRENADE_LASER_DAMAGE * LegacySednaRuntimeBulletConfigs.GRENADE_LASER.damageMin()));
         }
         return Collections.unmodifiableList(requests);
     }
@@ -122,37 +120,48 @@ public final class BulletSpecialSpawnUtil {
     public static List<SpawnRequest> collectLightningSplitSubBeams(BulletConfig config, Level level,
             @Nullable Entity shooter, Entity hitEntity, Vec3 impactPosition, @Nullable RandomSource random,
             float impactDamage) {
+        List<SpawnRequest> requests = new ArrayList<>();
+        visitLightningSplitSubBeams(config, level, shooter, hitEntity, impactPosition, impactDamage, requests::add);
+        return Collections.unmodifiableList(requests);
+    }
+
+    public static void spawnLightningSplitSubBeams(BulletConfig config, Level level,
+            @Nullable Entity shooter, Entity hitEntity, Vec3 impactPosition, float impactDamage) {
+        visitLightningSplitSubBeams(config, level, shooter, hitEntity, impactPosition, impactDamage,
+                request -> BulletProjectileEntity.spawn(level, request));
+    }
+
+    private static void visitLightningSplitSubBeams(BulletConfig config, Level level,
+            @Nullable Entity shooter, Entity hitEntity, Vec3 impactPosition, float impactDamage,
+            Consumer<SpawnRequest> accept) {
         if (config == null || level == null || impactPosition == null || hitEntity == null
                 || level.isClientSide() || !config.hasBehavior(BulletBehaviorTag.LIGHTNING_BEAM_SPLIT)) {
-            return Collections.emptyList();
+            return;
         }
-        RandomSource roll = random == null ? level.random : random;
         AABB area = new AABB(impactPosition, impactPosition).inflate(LIGHTNING_SPLIT_RANGE);
-        List<LivingEntity> potentialTargets = new ArrayList<>(level.getEntitiesOfClass(LivingEntity.class, area,
-                LivingEntity::isAlive));
+        List<LivingEntity> potentialTargets = new ArrayList<>(level.getEntitiesOfClass(LivingEntity.class, area));
         Collections.shuffle(potentialTargets);
 
         BulletConfig subBeam = LegacySednaRuntimeBulletConfigs.ENERGY_TESLA_IR_SUB;
-        float damage = impactDamage > 0.0F ? impactDamage * subBeam.damageMax() : 0.0F;
-        List<SpawnRequest> requests = new ArrayList<>(potentialTargets.size());
+        float damage = impactDamage * subBeam.damageMin();
         for (LivingEntity target : potentialTargets) {
             if (target == shooter || target == hitEntity) {
                 continue;
             }
             double deltaX = target.getX() - impactPosition.x;
-            double deltaY = target.getY() + target.getBbHeight() / 2.0D - impactPosition.y;
+            double deltaY = target.getY() + target.getBbHeight() / 2.0F - impactPosition.y;
             double deltaZ = target.getZ() - impactPosition.z;
             double deltaSqr = deltaX * deltaX + deltaY * deltaY + deltaZ * deltaZ;
-            if (deltaSqr > LIGHTNING_SPLIT_RANGE_SQ || deltaSqr <= 1.0E-7D) {
+            double range = com.hbm.ntm.util.RayTraceUtil.legacyEntityHitDistance(deltaSqr);
+            if (range > LIGHTNING_SPLIT_RANGE) {
                 continue;
             }
             Vec3 delta = new Vec3(deltaX, deltaY, deltaZ);
-            BulletLaunchUtil.LaunchPlan plan = BulletLaunchUtil.directedMk4LaunchPlan(subBeam, impactPosition,
-                    delta.normalize(), 1.0F, 0.0F, roll);
-            requests.add(new SpawnRequest(SpawnType.LIGHTNING_SPLIT_SUB_BEAM, subBeam, plan, shooter, target,
+            BulletLaunchUtil.LaunchPlan plan = BulletLaunchUtil.directedBeamLaunchPlan(subBeam, impactPosition,
+                    delta, range);
+            accept.accept(new SpawnRequest(SpawnType.LIGHTNING_SPLIT_SUB_BEAM, subBeam, plan, shooter, target,
                     impactPosition, damage));
         }
-        return Collections.unmodifiableList(requests);
     }
 
     public static List<SpawnRequest> collectImpactSpawnRequests(BulletConfig config, Level level,
@@ -163,12 +172,21 @@ public final class BulletSpecialSpawnUtil {
     public static List<SpawnRequest> collectImpactSpawnRequests(BulletConfig config, Level level,
             @Nullable Entity shooter, Vec3 impactPosition, @Nullable RandomSource random,
             @Nullable Direction blockSide, float impactDamage) {
+        return collectImpactSpawnRequests(config, level, shooter, impactPosition, random, blockSide, impactDamage,
+                false);
+    }
+
+    static List<SpawnRequest> collectImpactSpawnRequests(BulletConfig config, Level level,
+            @Nullable Entity shooter, Vec3 impactPosition, @Nullable RandomSource random,
+            @Nullable Direction blockSide, float impactDamage, boolean positionResolved) {
         if (config == null || level == null || impactPosition == null || level.isClientSide()
                 || !config.hasBehavior(BulletBehaviorTag.SHREDDER_BEAM_SPLIT)) {
             return Collections.emptyList();
         }
 
-        return collectShredderSubmunitions(config, level, shooter, impactPosition, random, blockSide,
+        Vec3 resolvedPosition = positionResolved ? impactPosition
+                : BulletImpactUtil.legacyBeamBlockImpactPosition(config, impactPosition, blockSide);
+        return collectShredderSubmunitions(config, level, shooter, resolvedPosition, random, blockSide,
                 impactDamage);
     }
 
@@ -182,29 +200,34 @@ public final class BulletSpecialSpawnUtil {
 
         RandomSource roll = random == null ? level.random : random;
         int projectiles = BulletLaunchUtil.rollProjectileCount(submunition, roll);
-        if (projectiles <= 0) {
-            return Collections.emptyList();
-        }
-
-        Vec3 origin = blockSide == null ? impactPosition : impactPosition.add(blockSide.getStepX() * SHREDDER_BLOCK_SIDE_OFFSET,
-                blockSide.getStepY() * SHREDDER_BLOCK_SIDE_OFFSET,
-                blockSide.getStepZ() * SHREDDER_BLOCK_SIDE_OFFSET);
-        float damage = impactDamage > 0.0F ? impactDamage * submunition.damageMax() : 0.0F;
-        float deviation = submunition.spread() + SHREDDER_SUBMUNITION_GUN_SPREAD;
-        List<SpawnRequest> requests = new ArrayList<>(projectiles);
-        for (int i = 0; i < projectiles; i++) {
-            Vec3 heading = blockSide == null ? randomUnitVector(roll)
-                    : new Vec3(blockSide.getStepX(), blockSide.getStepY(), blockSide.getStepZ());
-            BulletLaunchUtil.LaunchPlan plan = BulletLaunchUtil.directedMk4LaunchPlan(submunition, origin, heading,
-                    BulletKinematicsUtil.DEFAULT_THROW_FORCE, deviation, roll);
-            requests.add(new SpawnRequest(SpawnType.SHREDDER_SUBMUNITION, submunition, plan, shooter, null,
-                    impactPosition, damage));
-        }
+        List<SpawnRequest> requests = new ArrayList<>();
+        visitShredderSubmunitions(submunition, level, shooter, impactPosition, roll, blockSide, impactDamage,
+                projectiles, requests::add);
         return Collections.unmodifiableList(requests);
     }
 
+    static void spawnShredderSubmunitions(BulletConfig submunition, Level level, @Nullable Entity shooter,
+            Vec3 impactPosition, @Nullable Direction blockSide, float impactDamage, int projectiles) {
+        visitShredderSubmunitions(submunition, level, shooter, impactPosition, level.random, blockSide,
+                impactDamage, projectiles, request -> BulletProjectileEntity.spawn(level, request));
+    }
+
+    private static void visitShredderSubmunitions(BulletConfig submunition, Level level, @Nullable Entity shooter,
+            Vec3 impactPosition, RandomSource roll, @Nullable Direction blockSide, float impactDamage,
+            int projectiles, Consumer<SpawnRequest> accept) {
+        float damage = impactDamage * submunition.damageMax();
+        for (int i = 0; i < projectiles; i++) {
+            Vec3 heading = blockSide == null ? randomUnitVector(roll)
+                    : new Vec3(blockSide.getStepX(), blockSide.getStepY(), blockSide.getStepZ());
+            BulletLaunchUtil.LaunchPlan plan = BulletLaunchUtil.mk4SubmunitionLaunchPlan(submunition, impactPosition,
+                    heading, SHREDDER_SUBMUNITION_GUN_SPREAD, RandomSource.create());
+            accept.accept(new SpawnRequest(SpawnType.SHREDDER_SUBMUNITION, submunition, plan, shooter, null,
+                    impactPosition, damage));
+        }
+    }
+
     @Nullable
-    private static BulletConfig shredderSubmunition(BulletConfig config) {
+    static BulletConfig shredderSubmunition(BulletConfig config) {
         return switch (config.legacyName()) {
             case "g12_shredder" -> LegacySednaRuntimeBulletConfigs.G12_SUB;
             case "g12_shredder_slug" -> LegacySednaRuntimeBulletConfigs.G12_SUB_SLUG;
@@ -225,11 +248,9 @@ public final class BulletSpecialSpawnUtil {
     }
 
     private static Vec3 randomUnitVector(RandomSource random) {
-        Vec3 vector;
-        do {
-            vector = new Vec3(random.nextGaussian(), random.nextGaussian(), random.nextGaussian());
-        } while (vector.lengthSqr() <= 1.0E-7D);
-        return vector.normalize();
+        Vec3 vector = new Vec3(random.nextGaussian(), random.nextGaussian(), random.nextGaussian());
+        double length = (double) (float) Math.sqrt(vector.lengthSqr());
+        return vector.scale(length < 1.0E-4D ? 0.0D : 1.0D / length);
     }
 
     public enum SpawnType {

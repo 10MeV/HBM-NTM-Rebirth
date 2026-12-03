@@ -68,7 +68,7 @@ public final class HazardTooltipUtil {
         tooltip.add(Component.literal(formatLegacyRadiation(radiation) + "RAD/s")
                 .withStyle(ChatFormatting.YELLOW));
         if (stack.getCount() > 1) {
-            tooltip.add(Component.literal("Stack: " + formatLegacyRadiation(radiation * stack.getCount()) + "RAD/s")
+            tooltip.add(Component.literal("Stack: " + formatLegacyRadiation(radiation, stack.getCount()) + "RAD/s")
                     .withStyle(ChatFormatting.YELLOW));
         }
     }
@@ -111,11 +111,17 @@ public final class HazardTooltipUtil {
     }
 
     private static String formatLegacyRadiation(float value) {
-        return Double.toString(Math.floor(value * 1000.0D) / 1000.0D);
+        return formatLegacyRadiation(value, 1);
+    }
+
+    private static String formatLegacyRadiation(float value, int count) {
+        // HazardTypeRadiation multiplies floats before Math.floor promotes to
+        // double. Premature double arithmetic displays yellowcake's 1.05F as 1.049.
+        return Double.toString(Math.floor(value * 1000 * count) / 1000.0D);
     }
 
     private static String formatLegacyDigamma(float value) {
-        return Double.toString(Math.floor(value * 10000.0D) / 10.0D);
+        return Double.toString(Math.floor(value * 10000) / 10.0D);
     }
 
     private static String format(double value) {

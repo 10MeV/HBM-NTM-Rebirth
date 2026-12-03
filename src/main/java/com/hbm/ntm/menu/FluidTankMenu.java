@@ -15,7 +15,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraftforge.items.SlotItemHandler;
 
 import java.util.List;
 
@@ -39,12 +38,14 @@ public class FluidTankMenu extends AbstractContainerMenu {
         super(ModMenuTypes.FLUID_TANK.get(), containerId);
         this.blockEntity = blockEntity;
 
-        addSlot(new SlotItemHandler(blockEntity.getItems(), FluidTankBlockEntity.SLOT_TYPE_INPUT, 8, 17));
-        addSlot(new SlotItemHandler(blockEntity.getItems(), FluidTankBlockEntity.SLOT_TYPE_OUTPUT, 8, 53));
-        addSlot(new SlotItemHandler(blockEntity.getItems(), FluidTankBlockEntity.SLOT_LOAD_INPUT, 35, 17));
-        addSlot(new SlotItemHandler(blockEntity.getItems(), FluidTankBlockEntity.SLOT_LOAD_OUTPUT, 35, 53));
-        addSlot(new SlotItemHandler(blockEntity.getItems(), FluidTankBlockEntity.SLOT_UNLOAD_INPUT, 125, 17));
-        addSlot(new SlotItemHandler(blockEntity.getItems(), FluidTankBlockEntity.SLOT_UNLOAD_OUTPUT, 125, 53));
+        // ContainerBarrel / ContainerMachineFluidTank use ordinary Slot instances:
+        // GUI insertion must not inherit TileEntityBarrel's automation whitelist.
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), FluidTankBlockEntity.SLOT_TYPE_INPUT, 8, 17));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), FluidTankBlockEntity.SLOT_TYPE_OUTPUT, 8, 53));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), FluidTankBlockEntity.SLOT_LOAD_INPUT, 35, 17));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), FluidTankBlockEntity.SLOT_LOAD_OUTPUT, 35, 53));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), FluidTankBlockEntity.SLOT_UNLOAD_INPUT, 125, 17));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), FluidTankBlockEntity.SLOT_UNLOAD_OUTPUT, 125, 53));
         addPlayerInventory(playerInventory);
         addDataSlots();
     }

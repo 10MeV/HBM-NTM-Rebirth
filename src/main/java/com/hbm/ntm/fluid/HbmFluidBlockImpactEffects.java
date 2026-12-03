@@ -1,6 +1,7 @@
 package com.hbm.ntm.fluid;
 
 import com.hbm.handler.radiation.ChunkRadiationManager;
+import com.hbm.ntm.block.LegacyMultiSlabBlock;
 import com.hbm.ntm.compat.CompatExternal;
 import com.hbm.ntm.fluid.trait.FlammableFluidTrait;
 import com.hbm.ntm.fluid.trait.VentRadiationFluidTrait;
@@ -8,7 +9,6 @@ import com.hbm.ntm.registry.ModBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.BaseFireBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -28,6 +28,9 @@ public final class HbmFluidBlockImpactEffects {
         ChemicalImpactStyle impactStyle = style == null ? ChemicalImpactStyle.NULL : style;
         float radiation = applyBlockImpactRadiation(level, pos, type, CHEMICAL_PROJECTILE_RELEASE_MB);
         int firePlaced = impactStyle.placesFire() ? placeAdjacentFire(level, pos, type == HbmFluids.BALEFIRE) : 0;
+        if (impactStyle.placesFire()) {
+            firePlaced += placeAdjacentFire(level, pos, type == HbmFluids.BALEFIRE);
+        }
         int fireExtinguished = isExtinguishing(type, impactStyle) ? extinguishAdjacentFire(level, pos) : 0;
         HbmExtinguishType extinguishType = extinguishingType(type);
         boolean repaired = tryExtinguishRepairable(level, pos, extinguishType);
@@ -77,7 +80,7 @@ public final class HbmFluidBlockImpactEffects {
             }
             BlockState fire = balefire
                     ? ModBlocks.BALEFIRE.get().defaultBlockState()
-                    : BaseFireBlock.getState(level, firePos);
+                    : Blocks.FIRE.defaultBlockState();
             if (level.setBlock(firePos, fire, 3)) {
                 placed++;
             }
@@ -179,8 +182,9 @@ public final class HbmFluidBlockImpactEffects {
         if (!isLegacyBlock(state.getBlock(), "concrete_brick_slab")) {
             return null;
         }
-        BlockState mossy = legacyDefaultState("concrete_brick_slab_mossy");
-        return mossy == null ? null : mossy;
+        return state.hasProperty(LegacyMultiSlabBlock.VARIANT)
+                && state.getValue(LegacyMultiSlabBlock.VARIANT) == 0
+                ? state.setValue(LegacyMultiSlabBlock.VARIANT, 1) : null;
     }
 
     @Nullable
@@ -189,7 +193,7 @@ public final class HbmFluidBlockImpactEffects {
             return null;
         }
         BlockState mossy = legacyDefaultState("brick_concrete_mossy_stairs");
-        return mossy == null ? null : mossy;
+        return mossy == null ? null : mossy.getBlock().withPropertiesOf(state);
     }
 
     @Nullable

@@ -25,6 +25,12 @@ public class FluidDuctBoxBlock extends FluidPipeBlock {
     public static final IntegerProperty LEGACY_METADATA = IntegerProperty.create("legacy_metadata", 0,
             LEGACY_METADATA_COUNT - 1);
 
+    // Shape depends only on connection mask and size, never on texture/style/visual state.
+    private static final java.util.concurrent.atomic.AtomicReferenceArray<VoxelShape> COLLISION_SHAPES =
+            new java.util.concurrent.atomic.AtomicReferenceArray<>(320);
+    private static final java.util.concurrent.atomic.AtomicReferenceArray<VoxelShape> OUTLINE_SHAPES =
+            new java.util.concurrent.atomic.AtomicReferenceArray<>(320);
+
     public FluidDuctBoxBlock(Properties properties) {
         super(properties);
         registerDefaultState(defaultBlockState().setValue(LEGACY_METADATA, 0));
@@ -52,6 +58,17 @@ public class FluidDuctBoxBlock extends FluidPipeBlock {
     }
 
     protected static VoxelShape collisionShapeForState(BlockState state) {
+        int key = cachedShapeKey(state);
+        VoxelShape shape = COLLISION_SHAPES.get(key);
+        if (shape == null) {
+            shape = buildCollisionShapeForState(state);
+            COLLISION_SHAPES.compareAndSet(key, null, shape);
+            shape = COLLISION_SHAPES.get(key);
+        }
+        return shape;
+    }
+
+    private static VoxelShape buildCollisionShapeForState(BlockState state) {
         boolean north = state.getValue(NORTH);
         boolean east = state.getValue(EAST);
         boolean south = state.getValue(SOUTH);
@@ -102,6 +119,17 @@ public class FluidDuctBoxBlock extends FluidPipeBlock {
     }
 
     protected static VoxelShape selectedShapeForState(BlockState state) {
+        int key = cachedShapeKey(state);
+        VoxelShape shape = OUTLINE_SHAPES.get(key);
+        if (shape == null) {
+            shape = buildSelectedShapeForState(state);
+            OUTLINE_SHAPES.compareAndSet(key, null, shape);
+            shape = OUTLINE_SHAPES.get(key);
+        }
+        return shape;
+    }
+
+    private static VoxelShape buildSelectedShapeForState(BlockState state) {
         boolean north = state.getValue(NORTH);
         boolean east = state.getValue(EAST);
         boolean south = state.getValue(SOUTH);
@@ -185,6 +213,13 @@ public class FluidDuctBoxBlock extends FluidPipeBlock {
         double junctionLower = 0.0625D + step * 0.0625D;
         double junctionUpper = 0.9375D - step * 0.0625D;
         return new DuctBounds(lower, upper, junctionLower, junctionUpper);
+    }
+
+    private static int cachedShapeKey(BlockState state) {
+        int mask = (state.getValue(EAST) ? 32 : 0) | (state.getValue(WEST) ? 16 : 0)
+                | (state.getValue(UP) ? 8 : 0) | (state.getValue(DOWN) ? 4 : 0)
+                | (state.getValue(SOUTH) ? 2 : 0) | (state.getValue(NORTH) ? 1 : 0);
+        return legacySizeStep(state.hasProperty(LEGACY_METADATA) ? state.getValue(LEGACY_METADATA) : 0) * 64 + mask;
     }
 
     private static int connectionCount(boolean north, boolean east, boolean south, boolean west, boolean up,

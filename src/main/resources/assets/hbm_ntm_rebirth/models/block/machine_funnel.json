@@ -1,12 +1,24 @@
 {
-  "parent": "minecraft:block/cube",
+  "parent": "minecraft:block/block",
+  "loader": "hbm_ntm_rebirth:legacy_lit_obj",
+  "model": "hbm_ntm_rebirth:models/blocks/funnel.obj",
+  "flip_v": true,
+  "automatic_culling": false,
+  "legacy_normal_mode": "face",
+  "render_type": "hbm_ntm_rebirth:legacy_lit_cutout",
+  "transform": {
+    "translation": [
+      0.5,
+      0,
+      0.5
+    ]
+  },
   "textures": {
-    "particle": "hbm_ntm_rebirth:block/machine_funnel_side",
-    "down": "hbm_ntm_rebirth:block/machine_funnel_bottom",
-    "up": "hbm_ntm_rebirth:block/machine_funnel_top",
-    "north": "hbm_ntm_rebirth:block/machine_funnel_side",
-    "east": "hbm_ntm_rebirth:block/machine_funnel_side",
-    "south": "hbm_ntm_rebirth:block/machine_funnel_side",
-    "west": "hbm_ntm_rebirth:block/machine_funnel_side"
-  }
+    "top": "hbm_ntm_rebirth:block/machine_funnel_top",
+    "bottom": "hbm_ntm_rebirth:block/machine_funnel_bottom",
+    "side": "hbm_ntm_rebirth:block/machine_funnel_side",
+    "particle": "hbm_ntm_rebirth:block/machine_funnel_side"
+  },
+  "shade_quads": false,
+  "emissive_ambient": false
 }

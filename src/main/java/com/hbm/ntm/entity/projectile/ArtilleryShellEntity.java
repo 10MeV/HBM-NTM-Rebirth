@@ -13,14 +13,12 @@ import com.hbm.ntm.particle.ParticleUtil;
 import com.hbm.ntm.registry.ModEntityTypes;
 import com.hbm.ntm.sound.LegacySoundPlayer;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
@@ -32,8 +30,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -52,8 +48,6 @@ public class ArtilleryShellEntity extends LegacyThrowableEntity implements Radar
     private boolean shouldWhistle;
     private boolean didWhistle;
     private ItemStack cargo = ItemStack.EMPTY;
-    private BlockPos stuckBlockPos;
-    private Block stuckBlock = Blocks.AIR;
     private long forcedChunk = Long.MIN_VALUE;
     private int turnProgress;
     private double syncPosX;
@@ -152,7 +146,6 @@ public class ArtilleryShellEntity extends LegacyThrowableEntity implements Radar
         if (level().isClientSide()) {
             return;
         }
-        checkStuckBlock();
         if (isRemoved()) {
             return;
         }
@@ -304,28 +297,8 @@ public class ArtilleryShellEntity extends LegacyThrowableEntity implements Radar
     }
 
     private void stickCargo(BlockHitResult hit) {
-        inGround = true;
-        ticksInGround = 0;
-        stuckBlockPos = hit.getBlockPos().immutable();
-        stuckBlock = level().getBlockState(stuckBlockPos).getBlock();
-        setDeltaMovement(Vec3.ZERO);
         setPos(hit.getLocation().x, hit.getLocation().y, hit.getLocation().z);
-    }
-
-    private void checkStuckBlock() {
-        if (!inGround || stuckBlockPos == null || level().getBlockState(stuckBlockPos).is(stuckBlock)) {
-            return;
-        }
-        Vec3 motion = getDeltaMovement();
-        inGround = false;
-        stuckBlockPos = null;
-        stuckBlock = Blocks.AIR;
-        setDeltaMovement(
-                motion.x * random.nextFloat() * 0.2F,
-                motion.y * random.nextFloat() * 0.2F,
-                motion.z * random.nextFloat() * 0.2F);
-        ticksInGround = 0;
-        ticksInAir = 0;
+        setStuckBlock(hit.getBlockPos());
     }
 
     @Override
@@ -379,16 +352,6 @@ public class ArtilleryShellEntity extends LegacyThrowableEntity implements Radar
         targetY = tag.getDouble("targetY");
         targetZ = tag.getDouble("targetZ");
         cargo = tag.contains("cargo") ? ItemStack.of(tag.getCompound("cargo")) : ItemStack.EMPTY;
-        if (tag.contains("xTile")) {
-            stuckBlockPos = new BlockPos(tag.getInt("xTile"), tag.getInt("yTile"), tag.getInt("zTile"));
-            String blockName = tag.getString("stuckBlock");
-            ResourceLocation blockId = ResourceLocation.tryParse(blockName);
-            stuckBlock = blockId == null ? Blocks.AIR
-                    : BuiltInRegistries.BLOCK.getOptional(blockId).orElse(Blocks.AIR);
-        } else {
-            stuckBlockPos = null;
-            stuckBlock = Blocks.AIR;
-        }
         forcedChunk = Long.MIN_VALUE;
     }
 
@@ -404,12 +367,7 @@ public class ArtilleryShellEntity extends LegacyThrowableEntity implements Radar
         if (!cargo.isEmpty()) {
             tag.put("cargo", cargo.save(new CompoundTag()));
         }
-        if (stuckBlockPos != null) {
-            tag.putInt("xTile", stuckBlockPos.getX());
-            tag.putInt("yTile", stuckBlockPos.getY());
-            tag.putInt("zTile", stuckBlockPos.getZ());
-            tag.putString("stuckBlock", BuiltInRegistries.BLOCK.getKey(stuckBlock).toString());
-        }
+
     }
 
     @Override

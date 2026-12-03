@@ -51,7 +51,17 @@ public final class GenericMachineRecipeRuntime {
         if (internalName == null || internalName.isBlank() || NULL_RECIPE.equals(internalName)) {
             return null;
         }
-        return index(level, machine).byInternalName(internalName);
+        // A name lookup needs the first entry in LEGACY_ORDER, not the complete
+        // blueprint/duplicate index. Keep stable-sort ties in manager order and
+        // read a fresh recipe snapshot so reloads need no separate cache lifetime.
+        GenericMachineRecipe selected = null;
+        for (GenericMachineRecipe recipe : level.getRecipeManager().getAllRecipesFor(machine.type())) {
+            if (recipe.getMachine() == machine && internalName.equals(recipe.getInternalName())
+                    && (selected == null || GenericMachineRecipe.LEGACY_ORDER.compare(recipe, selected) < 0)) {
+                selected = recipe;
+            }
+        }
+        return selected;
     }
 
     public static List<GenericMachineRecipe> findByPool(Level level, GenericMachineRecipe.Machine machine, String pool) {

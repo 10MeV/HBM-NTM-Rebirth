@@ -74,7 +74,12 @@ public class LegacyAuraParticle extends TextureSheetParticle {
 
     public static LegacyAuraParticle create(ClientLevel level, double x, double y, double z,
             double xSpeed, double ySpeed, double zSpeed, float red, float green, float blue) {
-        SpriteSet sprites = TownAuraParticle.sharedSprites();
+        return create(level, x, y, z, xSpeed, ySpeed, zSpeed, red, green, blue, false);
+    }
+
+    public static LegacyAuraParticle create(ClientLevel level, double x, double y, double z,
+            double xSpeed, double ySpeed, double zSpeed, float red, float green, float blue, boolean decon) {
+        SpriteSet sprites = decon ? TownAuraParticle.deconSprites() : TownAuraParticle.sharedSprites();
         if (sprites == null) {
             return null;
         }

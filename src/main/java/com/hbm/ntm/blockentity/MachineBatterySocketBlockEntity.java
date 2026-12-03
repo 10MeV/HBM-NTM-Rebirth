@@ -62,6 +62,12 @@ import java.util.function.Supplier;
 
 public class MachineBatterySocketBlockEntity extends HbmEnergyNetworkBlockEntity implements MenuProvider, RORValueProvider,
         RORInteractive, LegacyLookOverlayProvider, ControlReceiver, CopiableSettings {
+    @Override
+    public net.minecraft.world.phys.AABB getRenderBoundingBox() {
+        // TileEntityBatterySocket: the frame and battery extend beyond the core.
+        return new net.minecraft.world.phys.AABB(-1, 0, -1, 2, 2, 2).move(worldPosition);
+    }
+
     private static final String TAG_INVENTORY = "Inventory";
     private static final String TAG_RED_LOW = "redLow";
     private static final String TAG_RED_HIGH = "redHigh";

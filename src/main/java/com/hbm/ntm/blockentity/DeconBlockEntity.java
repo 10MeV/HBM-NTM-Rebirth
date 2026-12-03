@@ -37,7 +37,7 @@ public class DeconBlockEntity extends BlockEntity {
     }
 
     private static void spawnAura(Level level, BlockPos pos) {
-        ParticleUtil.spawnVanillaExtTownAura(level,
+        ParticleUtil.spawnDeconAura(level,
                 pos.getX() + 0.125D + level.random.nextDouble() * 0.75D,
                 pos.getY() + 1.1D,
                 pos.getZ() + 0.125D + level.random.nextDouble() * 0.75D,

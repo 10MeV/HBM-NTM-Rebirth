@@ -14,17 +14,15 @@ import net.minecraftforge.api.distmarker.OnlyIn;
  */
 @OnlyIn(Dist.CLIENT)
 public final class LegacyParticleModelRenderContext {
-    private static final ThreadLocal<Integer> DEPTH = new ThreadLocal<>();
     private static final Scope SCOPE = new Scope();
 
     public static Scope enter() {
-        Integer depth = DEPTH.get();
-        DEPTH.set(depth == null ? 1 : depth + 1);
+        LegacyModelViewRenderContext.enter();
         return SCOPE;
     }
 
     public static boolean isActive() {
-        return DEPTH.get() != null;
+        return LegacyModelViewRenderContext.isActive();
     }
 
     public static final class Scope implements AutoCloseable {
@@ -33,12 +31,7 @@ public final class LegacyParticleModelRenderContext {
 
         @Override
         public void close() {
-            Integer depth = DEPTH.get();
-            if (depth == null || depth <= 1) {
-                DEPTH.remove();
-            } else {
-                DEPTH.set(depth - 1);
-            }
+            LegacyModelViewRenderContext.exit();
         }
     }
 

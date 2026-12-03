@@ -49,7 +49,7 @@ public abstract class LegacyPylonBlock extends LegacyXrMultiblockBlock implement
 
     @Override
     public RenderShape getRenderShape(BlockState state) {
-        return LegacyMachineRenderShapes.chunkBakedStaticOrEntity();
+        return RenderShape.ENTITYBLOCK_ANIMATED;
     }
 
     @Override

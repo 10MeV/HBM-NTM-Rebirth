@@ -72,7 +72,8 @@ public class FluidBarrelRenderer implements BlockEntityRenderer<FluidBarrelBlock
 
     private static boolean hasRenderableFluid(FluidBarrelBlockEntity barrel) {
         FluidType type = barrel.getTank().getTankType();
-        return type != null && type != HbmFluids.NONE && barrel.getTank().getFill() > 0;
+        // RenderFluidBarrel displays the selected fluid's label even while empty.
+        return type != null && type != HbmFluids.NONE;
     }
 
     private static void renderConnectorIfConnected(FluidBarrelBlockEntity barrel, Direction direction, float yawDegrees,

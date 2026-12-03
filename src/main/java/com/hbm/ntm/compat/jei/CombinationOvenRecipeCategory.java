@@ -67,7 +67,7 @@ public final class CombinationOvenRecipeCategory implements HbmJeiRecipeCategory
 
         List<List<ItemStack>> outputs = new ArrayList<>();
         recipe.outputItem().ifPresent(output -> {
-            List<ItemStack> stacks = output.displayStacks();
+            List<ItemStack> stacks = HbmJeiOutputStacks.of(output);
             if (!stacks.isEmpty()) {
                 outputs.add(stacks);
             }

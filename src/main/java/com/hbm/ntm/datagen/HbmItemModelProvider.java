@@ -102,7 +102,8 @@ public class HbmItemModelProvider extends ItemModelProvider {
     private net.minecraftforge.client.model.generators.ItemModelBuilder bedrockOreFragmentVariantModel(
             String path, @Nullable com.hbm.inventory.material.NTMMaterial material) {
         String texture = material == com.hbm.inventory.material.Mats.MAT_BISMUTH
-                ? "bedrock_ore_fragment_bismuth" : "bedrock_ore_fragment";
+                ? "bedrock_ore_fragment_bismuth" : material == null
+                        ? "bedrock_ore_fragment" : "autogen/fragment_" + material.id;
         return getBuilder(path)
                 .parent(new ModelFile.UncheckedModelFile("minecraft:item/generated"))
                 .texture("layer0", modLoc("item/" + texture));
@@ -150,7 +151,11 @@ public class HbmItemModelProvider extends ItemModelProvider {
             return;
         }
         if (item instanceof LegacyArtilleryAmmoItem ammo) {
-            generatedItem(path, ammo.type().itemTexture());
+            if (ammo.type() instanceof com.hbm.ntm.artillery.LegacyArtilleryAmmoCatalog.HimarsRocket) {
+                builtinEntityItem(path);
+            } else {
+                generatedItem(path, ammo.type().itemTexture());
+            }
             return;
         }
         if (item instanceof LegacyBigSwordItem) {
@@ -495,7 +500,7 @@ public class HbmItemModelProvider extends ItemModelProvider {
             return;
         }
         if (path.equals("grenade_universal")) {
-            generatedItem(path, path);
+            builtinEntityItem(path);
             return;
         }
         if (path.startsWith("ammo_standard_")) {

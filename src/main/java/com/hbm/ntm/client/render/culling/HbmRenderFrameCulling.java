@@ -2,6 +2,7 @@ package com.hbm.ntm.client.render.culling;
 
 import com.hbm.ntm.HbmNtm;
 import com.hbm.ntm.client.render.shader.HbmShaderCompatibilityDetector;
+import com.hbm.ntm.client.render.shader.HbmIrisExtendedShaderAccess;
 import com.hbm.ntm.client.render.HbmRenderFrameFlags;
 import com.hbm.ntm.config.HbmClientConfig;
 import java.util.IdentityHashMap;
@@ -44,7 +45,8 @@ public final class HbmRenderFrameCulling {
     private static final double MODEL_FADE_ZONE_BLOCKS = 16.0D;
     private static final AtomicLong FRAME_GENERATION = new AtomicLong();
     private static final Map<Long, OcclusionCacheEntry> OCCLUSION_CACHE = new LinkedHashMap<>(1024, 0.75F, true);
-    private static final Map<BlockEntity, VisibilityCacheEntry> VISIBILITY_CACHE = new IdentityHashMap<>();
+    private static Map<BlockEntity, VisibilityCacheEntry> VISIBILITY_CACHE = new IdentityHashMap<>();
+    private static final int MAX_RETAINED_VISIBILITY_ENTRIES = 16384;
     private static final BlockPos.MutableBlockPos RAYCAST_POS = new BlockPos.MutableBlockPos();
     private static volatile Frustum blockEntityFrustum;
     private static volatile Vec3 cameraPosition = Vec3.ZERO;
@@ -66,7 +68,7 @@ public final class HbmRenderFrameCulling {
         blockEntityFrustum = event.getFrustum();
         Matrix4f projection = event.getProjectionMatrix();
         projectionCaptured = projection != null;
-        VISIBILITY_CACHE.clear();
+        pruneVisibilityEntries(frame);
         pruneOcclusionCache(minecraft);
     }
 
@@ -122,8 +124,9 @@ public final class HbmRenderFrameCulling {
     public static boolean shouldRender(BlockEntity blockEntity, AABB bounds, double maxDistanceSq) {
         FrameStats stats = currentStats;
         long frame = stats.frameGeneration;
+        VisibilityCacheEntry cached = null;
         if (blockEntity != null && bounds != null) {
-            VisibilityCacheEntry cached = VISIBILITY_CACHE.get(blockEntity);
+            cached = VISIBILITY_CACHE.get(blockEntity);
             if (cached != null && cached.matches(frame, bounds, maxDistanceSq)) {
                 stats.visibilityCacheHits++;
                 return cached.visible;
@@ -132,7 +135,11 @@ public final class HbmRenderFrameCulling {
         }
         boolean visible = shouldRender(bounds, maxDistanceSq) && shouldRenderOcclusion(blockEntity, bounds);
         if (blockEntity != null && bounds != null) {
-            VISIBILITY_CACHE.put(blockEntity, new VisibilityCacheEntry(frame, bounds, maxDistanceSq, visible));
+            if (cached == null) {
+                cached = new VisibilityCacheEntry();
+                VISIBILITY_CACHE.put(blockEntity, cached);
+            }
+            cached.update(frame, bounds, maxDistanceSq, visible);
         }
         return visible;
     }
@@ -216,11 +223,13 @@ public final class HbmRenderFrameCulling {
         }
         MachineRendererSubmissionScope previous = MACHINE_RENDERER_SCOPE.get();
         MACHINE_RENDERER_SCOPE.set(captured);
+        int previousIrisEntityId = HbmIrisExtendedShaderAccess.pushMissingMachineEntityId();
         try {
             task.run();
         } finally {
+            HbmIrisExtendedShaderAccess.restoreMissingMachineEntityId(previousIrisEntityId);
             if (previous == null) {
-                MACHINE_RENDERER_SCOPE.remove();
+                MACHINE_RENDERER_SCOPE.set(null);
             } else {
                 MACHINE_RENDERER_SCOPE.set(previous);
             }
@@ -886,18 +895,32 @@ public final class HbmRenderFrameCulling {
         }
     }
 
-    private static final class VisibilityCacheEntry {
-        private final long frame;
-        private final double minX;
-        private final double minY;
-        private final double minZ;
-        private final double maxX;
-        private final double maxY;
-        private final double maxZ;
-        private final long maxDistanceSqBits;
-        private final boolean visible;
+    private static void pruneVisibilityEntries(long frame) {
+        // Reuse storage, never a prior frame's result. Removed/unseen entities are retained for at most one frame.
+        if (VISIBILITY_CACHE.size() > MAX_RETAINED_VISIBILITY_ENTRIES) {
+            VISIBILITY_CACHE = new IdentityHashMap<>();
+            return;
+        }
+        var entries = VISIBILITY_CACHE.values().iterator();
+        while (entries.hasNext()) {
+            if (entries.next().frame < frame - 1L) {
+                entries.remove();
+            }
+        }
+    }
 
-        private VisibilityCacheEntry(long frame, AABB bounds, double maxDistanceSq, boolean visible) {
+    private static final class VisibilityCacheEntry {
+        private long frame;
+        private double minX;
+        private double minY;
+        private double minZ;
+        private double maxX;
+        private double maxY;
+        private double maxZ;
+        private long maxDistanceSqBits;
+        private boolean visible;
+
+        private void update(long frame, AABB bounds, double maxDistanceSq, boolean visible) {
             this.frame = frame;
             this.minX = bounds.minX;
             this.minY = bounds.minY;
@@ -934,6 +957,7 @@ public final class HbmRenderFrameCulling {
         private float staticModelFade;
         private boolean animatedModelFadeCached;
         private float animatedModelFade;
+        private final int previousIrisEntityId;
 
         private MachineRendererSubmissionScope(BlockEntity blockEntity, float modelFadeOverride,
                 MachineRendererSubmissionScope previous) {
@@ -946,6 +970,9 @@ public final class HbmRenderFrameCulling {
             this.modelFadeOverride = modelFadeOverride;
             this.previous = previous;
             this.restorePrevious = restorePrevious;
+            this.previousIrisEntityId = restorePrevious
+                    ? HbmIrisExtendedShaderAccess.pushMissingMachineEntityId()
+                    : Integer.MIN_VALUE;
         }
 
         private static MachineRendererSubmissionScope noop() {
@@ -988,8 +1015,9 @@ public final class HbmRenderFrameCulling {
             if (!restorePrevious) {
                 return;
             }
+            HbmIrisExtendedShaderAccess.restoreMissingMachineEntityId(previousIrisEntityId);
             if (previous == null) {
-                MACHINE_RENDERER_SCOPE.remove();
+                MACHINE_RENDERER_SCOPE.set(null);
             } else {
                 MACHINE_RENDERER_SCOPE.set(previous);
             }

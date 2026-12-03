@@ -1,6 +1,11 @@
 package com.hbm.ntm.client.screen;
 
 import com.hbm.ntm.client.render.LegacyPoseRotations;
+import com.hbm.ntm.client.renderer.SednaGunItemRenderer;
+import com.mojang.blaze3d.platform.Lighting;
+import com.mojang.blaze3d.systems.RenderSystem;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import com.hbm.ntm.HbmNtm;
 import com.hbm.ntm.menu.WeaponTableMenu;
 import net.minecraft.client.gui.GuiGraphics;
@@ -9,10 +14,13 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
+import org.joml.Vector3f;
 
 public class WeaponTableScreen extends AbstractContainerScreen<WeaponTableMenu> {
     private static final ResourceLocation TEXTURE = new ResourceLocation(HbmNtm.MOD_ID,
             "textures/gui/machine/gui_weapon_modifier.png");
+    private static final Vector3f PREVIEW_LIGHT_0 = new Vector3f(0.2F, -1.0F, 0.7F).normalize();
+    private static final Vector3f PREVIEW_LIGHT_1 = new Vector3f(-0.2F, -1.0F, -0.7F).normalize();
     private double yaw = 20.0D;
     private double pitch = -10.0D;
 
@@ -74,11 +82,20 @@ public class WeaponTableScreen extends AbstractContainerScreen<WeaponTableMenu> 
             return;
         }
         graphics.pose().pushPose();
-        graphics.pose().translate(leftPos + 88.0D, topPos + 57.0D, 120.0D);
-        LegacyPoseRotations.rotateYDegrees(graphics.pose(), (float) yaw);
-        LegacyPoseRotations.rotateXDegrees(graphics.pose(), (float) pitch);
-        graphics.pose().scale(4.5F, 4.5F, 1.0F);
-        graphics.renderItem(gun, -8, -8);
-        graphics.pose().popPose();
+        try {
+            graphics.flush();
+            graphics.pose().translate(leftPos + 88.0D, topPos + 57.0D, 100.0D);
+            // Source enables standard lighting under a temporary 180-degree X matrix.
+            RenderSystem.setShaderLights(PREVIEW_LIGHT_0, PREVIEW_LIGHT_1);
+            RenderSystem.enableDepthTest();
+            LegacyPoseRotations.rotateYDegrees(graphics.pose(), (float) yaw);
+            LegacyPoseRotations.rotateXDegrees(graphics.pose(), (float) pitch);
+            SednaGunItemRenderer.renderModTable(gun, menu.getConfigIndex(), graphics.pose(),
+                    graphics.bufferSource(), LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
+            graphics.flush();
+        } finally {
+            graphics.pose().popPose();
+            Lighting.setupFor3DItems();
+        }
     }
 }

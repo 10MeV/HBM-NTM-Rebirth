@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "hbm_ntm_rebirth:billet_les"
+    },
+    {
+      "item": "hbm_ntm_rebirth:billet_les"
+    },
+    {
+      "item": "hbm_ntm_rebirth:billet_les"
+    }
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:ingot_les",
+    "count": 2
+  }
+}

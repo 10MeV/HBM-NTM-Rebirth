@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "hbm_ntm_rebirth:billet_sr90"
+    }
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:nugget_sr90",
+    "count": 6
+  }
+}

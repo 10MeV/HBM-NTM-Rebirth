@@ -4,8 +4,623 @@
     "layer0": "hbm_ntm_rebirth:item/scraps"
   },
   "overrides": [
-    { "predicate": { "hbm_ntm_rebirth:scraps": 1.0 }, "model": "hbm_ntm_rebirth:item/scraps_liquid" },
-    { "predicate": { "hbm_ntm_rebirth:scraps": 2.0 }, "model": "hbm_ntm_rebirth:item/scraps_additive" },
-    { "predicate": { "hbm_ntm_rebirth:scraps": 3.0 }, "model": "hbm_ntm_rebirth:item/scraps_bismuth" }
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 1
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_0"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 2
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_1"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 4
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_3"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 5
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_4"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 31
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_30"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 32
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_31"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 34
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_33"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 35
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_34"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 36
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_35"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 37
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_36"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 38
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_37"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 39
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_38"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 40
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_39"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 41
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_40"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 42
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_41"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 43
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_42"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 44
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_43"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 45
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_44"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 46
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_45"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 47
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_46"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 48
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_47"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 49
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_48"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 50
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_49"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 51
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_50"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 301
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_300"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 401
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_400"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 402
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_401"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 501
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_500"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 502
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_501"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 601
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_600"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 602
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_601"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 700
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_699"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 701
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_700"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 901
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_900"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 1101
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_1100"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 1102
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_1101"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 1301
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_1300"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 1401
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_1400"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 1402
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_1401"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 1431
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_1430"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 1501
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_1500"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 1601
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_1600"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 1702
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_1701"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 1703
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_1702"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 2001
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_2000"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 2201
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_2200"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 2601
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_2600"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 2602
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_2601"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 2701
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_2700"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 2761
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_2760"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 2901
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_2900"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 2902
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_2901"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 2903
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_2902"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 2904
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_2903"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 3301
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_3300"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 3801
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_3800"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 4001
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_4000"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 4101
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_4100"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 4400
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_4399"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 4801
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_4800"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 5701
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_5700"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 6001
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_6000"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 7301
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_7300"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 7401
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_7400"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 7700
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_7699"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 7901
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_7900"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 7999
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_7998"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 8002
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_8001"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 8201
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_8200"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 8210
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_8209"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 8301
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_8300"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 8411
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_8410"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 8827
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_8826"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 8928
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_8927"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 9033
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_9032"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 9201
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_9200"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 9234
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_9233"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 9236
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_9235"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 9239
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_9238"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 9338
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_9337"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 9401
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_9400"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 9402
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_9401"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 9439
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_9438"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 9440
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_9439"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 9441
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_9440"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 9442
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_9441"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 9502
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_9501"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 9542
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_9541"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 9543
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_9542"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 12601
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_12600"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 12602
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_12601"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 12627
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_12626"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 12628
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_12627"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 12837
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_12836"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 20001
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_20000"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 20002
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_20001"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 20003
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_20002"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 20004
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_20003"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 20005
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_20004"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 20006
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_20005"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:scraps": 1.0
+      },
+      "model": "hbm_ntm_rebirth:item/scraps_liquid"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:scraps": 2.0
+      },
+      "model": "hbm_ntm_rebirth:item/scraps_additive"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:scraps": 3.0
+      },
+      "model": "hbm_ntm_rebirth:item/scraps_bismuth"
+    }
   ]
 }

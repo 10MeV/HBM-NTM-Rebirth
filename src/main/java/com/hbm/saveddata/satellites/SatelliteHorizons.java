@@ -10,7 +10,16 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 
-public class SatelliteHorizons extends Satellite {
+public class SatelliteHorizons extends SatelliteBase {
+    public static final String CMD_FIRE = "fire";
+    // The current legacy source deliberately uses this spelling for CANFIRE.
+    public static final String CMD_CANFIRE = "settarget";
+
+    @Override
+    public String getType() {
+        return "PAYLOAD_UNKNOWN";
+    }
+
     boolean used = false;
 
     public SatelliteHorizons() {
@@ -24,6 +33,7 @@ public class SatelliteHorizons extends Satellite {
 
     @Override
     public void onOrbit(ServerLevel level, double x, double y, double z) {
+        super.onOrbit(level, x, y, z);
         for (ServerPlayer player : level.players()) {
             AchievementHandler.award(player, AchievementHandler.HORIZONS_START);
         }
@@ -44,12 +54,25 @@ public class SatelliteHorizons extends Satellite {
     }
 
     @Override
+    public void onCommandImpl(ServerLevel level, String... command) {
+        if (command == null || command.length == 0) {
+            return;
+        }
+        if (CMD_FIRE.equals(command[0])) {
+            tryCoordAction(level, null, targetX, -1, targetZ);
+        } else if (CMD_CANFIRE.equals(command[0])) {
+            tx = Boolean.toString(!used).toUpperCase(java.util.Locale.US);
+        }
+    }
+
+    @Override
     public void onCoordAction(ServerLevel level, ServerPlayer player, int x, int y, int z) {
         tryCoordAction(level, player, x, y, z);
     }
 
     @Override
     public boolean tryCoordAction(ServerLevel level, ServerPlayer player, int x, int y, int z) {
+        setTarget(x, z);
         if (used) {
             return false;
         }

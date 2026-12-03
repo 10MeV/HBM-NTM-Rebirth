@@ -62,7 +62,7 @@ public class AutosawRenderer implements BlockEntityRenderer<AutosawBlockEntity> 
                 LegacyRenderLighting.pushModelViewSampling(autosaw, poseStack.last().pose())) {
             poseStack.pushPose();
             poseStack.translate(0.5D, 0.0D, 0.5D);
-            LegacyPoseRotations.rotateYDegrees(poseStack, rotation(state));
+            // The old autosaw yaw is world-relative, independent of placement metadata.
             double turn = autosaw.getYaw(partialTick);
             double angle = LegacyTileRenderPlans.AUTOSAW_DEFAULT_ANGLE - autosaw.getPitch(partialTick);
             double bladeSpin = autosaw.getSpin(partialTick);
@@ -96,13 +96,12 @@ public class AutosawRenderer implements BlockEntityRenderer<AutosawBlockEntity> 
     private static void renderPivotedX(LegacyWavefrontModel.SelectionHandle handle, double pivotY, double pivotZ,
             double angleDegrees, double translateX, PoseStack poseStack, MultiBufferSource buffer,
             int packedLight, int packedOverlay) {
-        poseStack.pushPose();
-        poseStack.translate(translateX, 0.0D, 0.0D);
         poseStack.translate(0.0D, pivotY, pivotZ);
         LegacyPoseRotations.rotateXDegrees(poseStack, (float) angleDegrees);
         poseStack.translate(0.0D, -pivotY, -pivotZ);
+        poseStack.translate(translateX, 0.0D, 0.0D);
         renderPart(handle, poseStack, buffer, packedLight, packedOverlay);
-        poseStack.popPose();
+        poseStack.translate(-translateX, 0.0D, 0.0D);
     }
 
     private static void renderPivotedY(LegacyWavefrontModel.SelectionHandle handle, double pivotY, double pivotZ,
@@ -119,7 +118,7 @@ public class AutosawRenderer implements BlockEntityRenderer<AutosawBlockEntity> 
     private static void renderPart(LegacyWavefrontModel.SelectionHandle handle, PoseStack poseStack,
             MultiBufferSource buffer, int packedLight, int packedOverlay) {
         ObjMachineModels.AUTOSAW.renderOnlyInCallOrder(ObjMachineModels.AUTOSAW_TEXTURE, poseStack, buffer,
-                packedLight, packedOverlay, handle);
+                packedLight, packedOverlay, handle, com.hbm.ntm.client.obj.LegacyTexturedRenderMode.CUTOUT_CULL);
     }
 
     static void renderModelPart(String partName, PoseStack poseStack, MultiBufferSource buffer,
@@ -130,7 +129,9 @@ public class AutosawRenderer implements BlockEntityRenderer<AutosawBlockEntity> 
             return;
         }
         ObjMachineModels.AUTOSAW.renderPart(partName, ObjMachineModels.AUTOSAW_TEXTURE, poseStack, buffer,
-                packedLight, packedOverlay);
+                packedLight, packedOverlay, 255, 255, 255, 255, false,
+                com.hbm.ntm.client.obj.LegacyTexturedRenderMode.CUTOUT_CULL,
+                LegacyWavefrontModel.UvTransform.DEFAULT);
     }
 
     private static LegacyWavefrontModel.SelectionHandle handle(String partName) {

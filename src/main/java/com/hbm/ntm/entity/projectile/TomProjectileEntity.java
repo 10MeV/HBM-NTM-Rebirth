@@ -29,6 +29,18 @@ public final class TomProjectileEntity extends Entity {
     }
 
     @Override
+    public void onAddedToWorld() {
+        super.onAddedToWorld();
+        com.hbm.ntm.entity.logic.ExplosionChunkLoading.keepSatelliteChunkLoaded(this);
+    }
+
+    @Override
+    public void remove(RemovalReason reason) {
+        com.hbm.ntm.entity.logic.ExplosionChunkLoading.releaseSatelliteChunk(this);
+        super.remove(reason);
+    }
+
+    @Override
     protected void defineSynchedData() {
     }
 
@@ -44,6 +56,7 @@ public final class TomProjectileEntity extends Entity {
 
         // EntityTom owns movement instead of EntityThrowable's raytrace path.
         setPos(getX() + getDeltaMovement().x, getY() + getDeltaMovement().y, getZ() + getDeltaMovement().z);
+        com.hbm.ntm.entity.logic.ExplosionChunkLoading.keepSatelliteChunkLoaded(this);
 
         if (tickCount % 100 == 0) {
             LegacySoundPlayer.playSoundEffect(level(), getX(), getY(), getZ(), "hbm:alarm.chime",

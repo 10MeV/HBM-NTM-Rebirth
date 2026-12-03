@@ -1,3 +1,23 @@
 {
-  "parent": "hbm_ntm_rebirth:block/mass_storage_iron"
+  "parent": "hbm_ntm_rebirth:block/mass_storage_iron",
+  "overrides": [
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:legacy_variant": 1
+      },
+      "model": "hbm_ntm_rebirth:block/mass_storage_desh"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:legacy_variant": 2
+      },
+      "model": "hbm_ntm_rebirth:block/mass_storage_tungsten"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:legacy_variant": 3
+      },
+      "model": "hbm_ntm_rebirth:block/mass_storage_wood"
+    }
+  ]
 }

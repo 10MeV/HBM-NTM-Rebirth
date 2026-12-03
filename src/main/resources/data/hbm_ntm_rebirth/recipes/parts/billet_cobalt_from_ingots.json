@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "##"
+  ],
+  "key": {
+    "#": {
+      "item": "hbm_ntm_rebirth:ingot_cobalt"
+    }
+  },
+  "result": {
+    "item": "hbm_ntm_rebirth:billet_cobalt",
+    "count": 3
+  }
+}

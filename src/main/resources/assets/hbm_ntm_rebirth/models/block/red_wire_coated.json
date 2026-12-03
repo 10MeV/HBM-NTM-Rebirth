@@ -6,5 +6,6 @@
   "render_type": "minecraft:cutout",
   "textures": {
     "particle": "hbm_ntm_rebirth:block/red_wire_coated"
-  }
+  },
+  "parent": "minecraft:block/block"
 }

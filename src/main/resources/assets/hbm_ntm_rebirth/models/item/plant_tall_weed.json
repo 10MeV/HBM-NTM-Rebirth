@@ -1,1 +1,6 @@
-{ "parent": "hbm_ntm_rebirth:block/plant_tall_weed_lower" }
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "hbm_ntm_rebirth:block/plant_tall.weed.lower"
+  }
+}

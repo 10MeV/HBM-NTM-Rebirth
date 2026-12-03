@@ -7,6 +7,7 @@ import com.mojang.blaze3d.vertex.VertexFormat;
 import com.hbm.ntm.client.render.HbmOptimizedRenderShaders;
 import com.hbm.ntm.client.render.HbmRenderFrameFlags;
 import com.hbm.ntm.client.render.culling.HbmRenderFrameCulling;
+import com.hbm.ntm.client.render.shader.HbmShaderCompatibilityDetector;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.RenderStateShard;
 import net.minecraft.client.renderer.RenderType;
@@ -30,11 +31,13 @@ public enum LegacyTexturedRenderMode {
     TRANSLUCENT_CULL_DEPTH_WRITE,
     TRANSLUCENT_REVERSED_CULL_DEPTH_WRITE,
     ADDITIVE_NO_DEPTH_WRITE,
+    LIGHTMAP_ONLY_ADDITIVE_NO_DEPTH_WRITE,
     ADDITIVE_CULL_NO_DEPTH_WRITE,
     ADDITIVE_REVERSED_CULL_NO_DEPTH_WRITE,
     ADDITIVE_DEPTH_WRITE,
     GLINT_NO_DEPTH_WRITE,
-    GLINT_EQUAL_DEPTH;
+    GLINT_EQUAL_DEPTH,
+    LIGHTMAP_ONLY_GLINT_EQUAL_DEPTH;
 
     private static final RenderStateShard.TransparencyStateShard NORMAL_ALPHA_TRANSPARENCY =
             new RenderStateShard.TransparencyStateShard("hbm_legacy_textured_alpha_transparency",
@@ -84,9 +87,11 @@ public enum LegacyTexturedRenderMode {
     private static final RenderStateShard.ShaderStateShard ENTITY_CUTOUT_SHADER =
             new RenderStateShard.ShaderStateShard(GameRenderer::getRendertypeEntityCutoutShader);
     private static final RenderStateShard.ShaderStateShard LIGHTMAP_ONLY_SHADER =
-            new RenderStateShard.ShaderStateShard(GameRenderer::getRendertypeTextShader);
+            new RenderStateShard.ShaderStateShard(HbmOptimizedRenderShaders::legacyLightmapOnlyCutoutShader);
     private static final RenderStateShard.ShaderStateShard LEGACY_TEXTURED_ADDITIVE_SHADER =
             new RenderStateShard.ShaderStateShard(HbmOptimizedRenderShaders::legacyTexturedAdditiveShader);
+    private static final RenderStateShard.ShaderStateShard LIGHTMAP_ONLY_ADDITIVE_SHADER =
+            new RenderStateShard.ShaderStateShard(HbmOptimizedRenderShaders::legacyUnlitAdditiveShader);
     private static final int LEGACY_OBJ_BUFFER_SIZE = 1_048_576;
     private static final Map<Key, RenderType> CACHE = new ConcurrentHashMap<>();
 
@@ -139,6 +144,8 @@ public enum LegacyTexturedRenderMode {
                     false, false, true, true);
             case TRANSLUCENT_REVERSED_CULL_DEPTH_WRITE -> new RenderModeStatePlan(true, BlendFunction.NORMAL_ALPHA,
                     true, DepthTest.LEQUAL, false, false, true, true);
+            case LIGHTMAP_ONLY_ADDITIVE_NO_DEPTH_WRITE -> new RenderModeStatePlan(true, BlendFunction.ADDITIVE,
+                    false, DepthTest.LEQUAL, false, true, true, false);
             case ADDITIVE_NO_DEPTH_WRITE -> new RenderModeStatePlan(true, BlendFunction.ADDITIVE, false, DepthTest.LEQUAL,
                     false, true, true, true);
             case ADDITIVE_CULL_NO_DEPTH_WRITE -> new RenderModeStatePlan(true, BlendFunction.ADDITIVE, false, DepthTest.LEQUAL,
@@ -149,13 +156,27 @@ public enum LegacyTexturedRenderMode {
                     false, true, true, true);
             case GLINT_NO_DEPTH_WRITE -> new RenderModeStatePlan(true, BlendFunction.GLINT, false, DepthTest.LEQUAL,
                     false, true, true, true);
-            case GLINT_EQUAL_DEPTH -> new RenderModeStatePlan(true, BlendFunction.GLINT, false, DepthTest.EQUAL,
+            case GLINT_EQUAL_DEPTH, LIGHTMAP_ONLY_GLINT_EQUAL_DEPTH -> new RenderModeStatePlan(true, BlendFunction.GLINT, false, DepthTest.EQUAL,
                     false, true, true, true);
         };
     }
 
     public LegacyTexturedRenderMode withAlpha(int alpha) {
         return this;
+    }
+
+    /** Reapply the material blend after a shared optimized shader applies its opaque program state. */
+    public void applyBlendStateAfterShader() {
+        switch (this) {
+            case LIGHTMAP_ONLY_ADDITIVE_NO_DEPTH_WRITE, ADDITIVE_NO_DEPTH_WRITE,
+                    ADDITIVE_CULL_NO_DEPTH_WRITE, ADDITIVE_REVERSED_CULL_NO_DEPTH_WRITE,
+                    ADDITIVE_DEPTH_WRITE -> ADDITIVE_TRANSPARENCY.setupRenderState();
+            case GLINT_NO_DEPTH_WRITE, GLINT_EQUAL_DEPTH, LIGHTMAP_ONLY_GLINT_EQUAL_DEPTH -> GLINT_TRANSPARENCY.setupRenderState();
+            case TRANSLUCENT, TRANSLUCENT_NO_DEPTH_WRITE, TRANSLUCENT_DEPTH_WRITE,
+                    TRANSLUCENT_CULL_DEPTH_WRITE, TRANSLUCENT_REVERSED_CULL_DEPTH_WRITE ->
+                    NORMAL_ALPHA_TRANSPARENCY.setupRenderState();
+            default -> RenderSystem.disableBlend();
+        }
     }
 
     private static RenderType createCustom(String name, ResourceLocation texture,
@@ -183,8 +204,17 @@ public enum LegacyTexturedRenderMode {
             RenderStateShard.TransparencyStateShard transparency, boolean depthWrite,
             RenderStateShard.DepthTestStateShard depthTest, boolean cull, boolean reversedFrontFace,
             VertexFormat.Mode drawMode, boolean blockLitShader) {
+        return createCustom(name, texture, transparency, depthWrite, depthTest, cull, reversedFrontFace,
+                drawMode, blockLitShader, false);
+    }
+
+    private static RenderType createCustom(String name, ResourceLocation texture,
+            RenderStateShard.TransparencyStateShard transparency, boolean depthWrite,
+            RenderStateShard.DepthTestStateShard depthTest, boolean cull, boolean reversedFrontFace,
+            VertexFormat.Mode drawMode, boolean blockLitShader, boolean lightmapOnly) {
         RenderType.CompositeState.CompositeStateBuilder builder = RenderType.CompositeState.builder()
-                        .setShaderState(additiveTransparency(transparency)
+                        .setShaderState(lightmapOnly ? glintTransparency(transparency)
+                                ? LIGHTMAP_ONLY_SHADER : LIGHTMAP_ONLY_ADDITIVE_SHADER : additiveTransparency(transparency)
                                 ? LEGACY_TEXTURED_ADDITIVE_SHADER
                                 : !blockLitShader || glintTransparency(transparency)
                                         ? new RenderStateShard.ShaderStateShard(
@@ -237,7 +267,11 @@ public enum LegacyTexturedRenderMode {
                 && (rawLightmapCoordinates(mode)
                 || (HbmRenderFrameCulling.inMachineRendererScope()
                 && !flags.shaderPackDetected()
-                && !flags.shaderShadowPass()));
+                && !flags.shaderShadowPass()
+                // Shadow BERs can run before the ordinary Forge frame snapshot.
+                && (flags.frameGeneration() != 0L
+                || (!HbmShaderCompatibilityDetector.isExternalShaderActive()
+                && !HbmShaderCompatibilityDetector.isRenderingShadowPass()))));
     }
 
     public static boolean rawLightmapCoordinates(LegacyTexturedRenderMode mode) {
@@ -278,6 +312,8 @@ public enum LegacyTexturedRenderMode {
                 case TRANSLUCENT_CULL_DEPTH_WRITE -> createCustom(name, texture, NORMAL_ALPHA_TRANSPARENCY, true, LEQUAL_DEPTH_TEST, true, drawMode, blockLitShader);
                 case TRANSLUCENT_REVERSED_CULL_DEPTH_WRITE -> createCustom(name, texture,
                         NORMAL_ALPHA_TRANSPARENCY, true, LEQUAL_DEPTH_TEST, true, true, drawMode, blockLitShader);
+                case LIGHTMAP_ONLY_ADDITIVE_NO_DEPTH_WRITE -> createCustom(name, texture, ADDITIVE_TRANSPARENCY,
+                        false, LEQUAL_DEPTH_TEST, false, false, drawMode, false, true);
                 case ADDITIVE_NO_DEPTH_WRITE -> createCustom(name, texture, ADDITIVE_TRANSPARENCY, false, LEQUAL_DEPTH_TEST, false, drawMode, blockLitShader);
                 case ADDITIVE_CULL_NO_DEPTH_WRITE -> createCustom(name, texture, ADDITIVE_TRANSPARENCY, false, LEQUAL_DEPTH_TEST, true, drawMode, blockLitShader);
                 case ADDITIVE_REVERSED_CULL_NO_DEPTH_WRITE -> createCustom(name, texture, ADDITIVE_TRANSPARENCY,
@@ -285,6 +321,8 @@ public enum LegacyTexturedRenderMode {
                 case ADDITIVE_DEPTH_WRITE -> createCustom(name, texture, ADDITIVE_TRANSPARENCY, true, LEQUAL_DEPTH_TEST, false, drawMode, blockLitShader);
                 case GLINT_NO_DEPTH_WRITE -> createCustom(name, texture, GLINT_TRANSPARENCY, false, LEQUAL_DEPTH_TEST, false, drawMode, false);
                 case GLINT_EQUAL_DEPTH -> createCustom(name, texture, GLINT_TRANSPARENCY, false, EQUAL_DEPTH_TEST, false, drawMode, false);
+                case LIGHTMAP_ONLY_GLINT_EQUAL_DEPTH -> createCustom(name, texture, GLINT_TRANSPARENCY,
+                        false, EQUAL_DEPTH_TEST, false, false, drawMode, false, true);
             };
         }
     }

@@ -50,6 +50,7 @@ public class ItemMachineUpgrade extends Item {
         NULLIFIER,
         SHREDDER,
         CENTRIFUGE,
+        GAS_CENTRIFUGE,
         CRYSTALLIZER,
         STACK,
         EJECTOR

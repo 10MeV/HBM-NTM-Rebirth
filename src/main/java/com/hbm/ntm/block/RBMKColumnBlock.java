@@ -64,6 +64,9 @@ public class RBMKColumnBlock extends BaseEntityBlock
     public static final EnumProperty<LidType> LID = EnumProperty.create("lid", LidType.class);
 
     private final Kind kind;
+    // Layouts contain immutable relative offsets; world validity is still checked on every use.
+    private final java.util.concurrent.atomic.AtomicReferenceArray<LegacyMultiblockLayout> columnLayouts =
+            new java.util.concurrent.atomic.AtomicReferenceArray<>(16);
 
     public RBMKColumnBlock(BlockBehaviour.Properties properties, Kind kind) {
         super(properties);
@@ -133,7 +136,7 @@ public class RBMKColumnBlock extends BaseEntityBlock
 
     @Override
     public RenderShape getRenderShape(BlockState state) {
-        return RenderShape.ENTITYBLOCK_ANIMATED;
+        return LegacyMachineRenderShapes.chunkBakedStaticOrEntity();
     }
 
     @Nullable
@@ -443,14 +446,28 @@ public class RBMKColumnBlock extends BaseEntityBlock
 
     private LegacyMultiblockLayout layoutForCurrentHeight(BlockState state) {
         int heightAbove = columnHeightAbove();
+        LegacyMultiblockLayout cached = columnLayouts.get(heightAbove);
+        if (cached != null) {
+            return cached;
+        }
+        LegacyMultiblockLayout built = buildColumnLayout(heightAbove);
+        columnLayouts.compareAndSet(heightAbove, null, built);
+        return columnLayouts.get(heightAbove);
+    }
+
+    private LegacyMultiblockLayout buildColumnLayout(int heightAbove) {
         List<BlockPos> offsets = new ArrayList<>(heightAbove + 1);
         offsets.add(BlockPos.ZERO);
         for (int y = 1; y <= heightAbove; y++) {
             offsets.add(new BlockPos(0, y, 0));
         }
         List<BlockPos> legacyExtraOffsets = heightAbove <= 0 ? List.of() : List.of(new BlockPos(0, heightAbove, 0));
+        LegacyProxyMode bodyMode = proxyMode(new BlockPos(0, -1, 0), heightAbove);
+        LegacyProxyMode topMode = proxyMode(new BlockPos(0, heightAbove, 0), heightAbove);
         return LegacyMultiblockLayout.ofOffsets(offsets)
-                .withProxyModes(offset -> proxyMode(offset, heightAbove))
+                .withProxyModes(offset -> offset.equals(BlockPos.ZERO) ? LegacyProxyMode.none()
+                        : offset.getX() == 0 && offset.getZ() == 0 && offset.getY() == heightAbove
+                                ? topMode : bodyMode)
                 .withLegacyExtraOffsets(legacyExtraOffsets);
     }
 

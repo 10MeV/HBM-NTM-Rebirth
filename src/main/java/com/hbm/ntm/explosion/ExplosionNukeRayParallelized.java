@@ -6,6 +6,7 @@ import com.hbm.ntm.util.HbmBlockStateUtil;
 import com.hbm.ntm.util.HbmConcurrentBitSet;
 import com.hbm.ntm.world.SubChunkKey;
 import com.hbm.ntm.world.SubChunkSnapshot;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.nbt.CompoundTag;
@@ -28,9 +29,9 @@ import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ThreadFactory;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.atomic.AtomicReferenceArray;
 import java.util.concurrent.atomic.DoubleAdder;
 import java.util.function.BiConsumer;
 
@@ -73,16 +74,19 @@ public class ExplosionNukeRayParallelized extends ExplosionNukeRayBatched {
     private final int rayCount;
     private final BiConsumer<Integer, Integer> chunkLoader;
     private final List<SubChunkKey> cacheKeys;
-    private final Map<SubChunkKey, SubChunkSnapshot> snapshots;
+    // Populated on the server thread, published by executor submission, then
+    // read-only until the last worker releases it. No boxed keys in the DDA loop.
+    private final Long2ObjectOpenHashMap<ResistanceSnapshot> snapshots;
     private final Map<BlockState, Float> resistanceCache = new HashMap<>();
     private final ConcurrentMap<ChunkPos, HbmConcurrentBitSet> destructionMap;
-    private final ConcurrentMap<ChunkPos, ConcurrentMap<Integer, DoubleAdder>> damageMap;
+    private final ConcurrentMap<ChunkPos, ChunkDamage> damageMap;
     private final ArrayDeque<ChunkPos> orderedChunks = new ArrayDeque<>();
     private final AtomicInteger nextRay = new AtomicInteger();
     private final AtomicInteger activeWorkers = new AtomicInteger();
     private final AtomicReference<Throwable> workerFailure = new AtomicReference<>();
 
     private int cacheCursor;
+    private int nextDestructionBit;
     private volatile boolean cacheComplete;
     private volatile boolean workersStarted;
     private volatile boolean traceComplete;
@@ -93,6 +97,7 @@ public class ExplosionNukeRayParallelized extends ExplosionNukeRayBatched {
     private boolean failureReported;
     private boolean batchedSaveFallback;
     private ExecutorService executor;
+    private int workerCount;
 
     public ExplosionNukeRayParallelized(Level level, double x, double y, double z, int strength, int speed, int radius) {
         this(level, x, y, z, strength, speed, radius, (chunkX, chunkZ) -> {
@@ -119,7 +124,7 @@ public class ExplosionNukeRayParallelized extends ExplosionNukeRayBatched {
                 * RESOLUTION_FACTOR));
         this.chunkLoader = chunkLoader;
         this.cacheKeys = SubChunkKey.aroundSphere(level, new BlockPos(originX, originY, originZ), this.radius, 14);
-        this.snapshots = new HashMap<>(Math.max(16, cacheKeys.size()));
+        this.snapshots = new Long2ObjectOpenHashMap<>(Math.max(16, cacheKeys.size()));
         int chunkCapacity = Math.max(16, (int) cacheKeys.stream().map(SubChunkKey::chunkLong).distinct().count());
         this.destructionMap = new ConcurrentHashMap<>(chunkCapacity);
         this.damageMap = new ConcurrentHashMap<>(chunkCapacity);
@@ -148,13 +153,17 @@ public class ExplosionNukeRayParallelized extends ExplosionNukeRayBatched {
     private void cacheSection(SubChunkKey key) {
         chunkLoader.accept(key.getChunkXPos(), key.getChunkZPos());
         SubChunkSnapshot snapshot = SubChunkSnapshot.getSnapshot(ddaLevel, key, BombConfig.chunkLoadingEnabled());
-        snapshots.put(key, snapshot);
         if (!snapshot.isEmpty()) {
-            for (BlockState state : snapshot.paletteSnapshot()) {
+            List<BlockState> palette = snapshot.paletteSnapshot();
+            float[] resistances = new float[palette.size()];
+            for (int i = 1; i < palette.size(); i++) {
+                BlockState state = palette.get(i);
                 if (!state.isAir()) {
-                    resistanceCache.computeIfAbsent(state, ExplosionNukeRayParallelized::readNukeResistance);
+                    resistances[i] = resistanceCache.computeIfAbsent(state,
+                            ExplosionNukeRayParallelized::readNukeResistance);
                 }
             }
+            snapshots.put(key.sectionLong(), new ResistanceSnapshot(snapshot.dataCopy(), resistances));
         }
     }
 
@@ -171,19 +180,38 @@ public class ExplosionNukeRayParallelized extends ExplosionNukeRayBatched {
             return;
         }
 
-        int workerCount = Math.max(1, Math.min(rayCount,
-                Runtime.getRuntime().availableProcessors() - 1));
-        activeWorkers.set(workerCount);
+        resistanceCache.clear();
+        int configuredThreads = BombConfig.mk5WorkerThreads();
+        int threadLimit = configuredThreads > 0 ? configuredThreads
+                : Math.max(1, Runtime.getRuntime().availableProcessors() - 1);
+        workerCount = Math.min((rayCount - 1) / RAY_CLAIM_SIZE + 1, threadLimit);
         int poolId = POOL_SEQUENCE.incrementAndGet();
+        AtomicInteger threadSequence = new AtomicInteger();
         ThreadFactory threadFactory = runnable -> {
             Thread thread = new Thread(runnable,
-                    "HBM-MK5-DDA-" + poolId + "-" + activeWorkers.get());
+                    "HBM-MK5-DDA-" + poolId + "-" + threadSequence.incrementAndGet());
             thread.setDaemon(true);
             return thread;
         };
         executor = Executors.newFixedThreadPool(workerCount, threadFactory);
-        for (int i = 0; i < workerCount; i++) {
-            executor.execute(this::traceWorker);
+        submitWorkers(workerCount, this::traceWorker, this::finishTracing);
+    }
+
+    private void submitWorkers(int count, Runnable worker, Runnable phaseFinished) {
+        activeWorkers.set(count);
+        for (int i = 0; i < count; i++) {
+            try {
+                executor.execute(worker);
+            } catch (Throwable throwable) {
+                workerFailure.compareAndSet(null, throwable);
+                cancelled = true;
+                // Rejected/unsubmitted tasks have no finally block to count
+                // them down. Already accepted tasks still own their cleanup.
+                if (activeWorkers.addAndGet(-(count - i)) == 0) {
+                    phaseFinished.run();
+                }
+                return;
+            }
         }
     }
 
@@ -194,7 +222,7 @@ public class ExplosionNukeRayParallelized extends ExplosionNukeRayBatched {
                 if (firstRay >= rayCount) {
                     break;
                 }
-                int endRay = Math.min(rayCount, firstRay + RAY_CLAIM_SIZE);
+                int endRay = firstRay + Math.min(RAY_CLAIM_SIZE, rayCount - firstRay);
                 for (int ray = firstRay; ray < endRay && !cancelled; ray++) {
                     traceRay(ray);
                 }
@@ -209,20 +237,79 @@ public class ExplosionNukeRayParallelized extends ExplosionNukeRayBatched {
         }
     }
 
-    private void finishTracing() {
+    private synchronized void finishTracing() {
         traceComplete = true;
         if (!cancelled && workerFailure.get() == null && algorithm == 2) {
-            runConsolidation();
-        } else {
-            consolidationComplete = true;
+            // All adders are quiescent now. Disjoint page ranges give a voxel
+            // exactly one reader without changing sums or per-block tests.
+            List<Map.Entry<ChunkPos, ChunkDamage>> chunks =
+                    new ArrayList<>(damageMap.entrySet());
+            if (!chunks.isEmpty()) {
+                if (chunks.size() >= workerCount) {
+                    AtomicInteger nextChunk = new AtomicInteger();
+                    submitWorkers(workerCount, () -> consolidateWorker(chunks, nextChunk), this::finishConsolidation);
+                    return;
+                }
+                ConsolidationPlan plan = new ConsolidationPlan(chunks, bitSetSize >>> ChunkDamage.PAGE_SHIFT,
+                        workerCount);
+                AtomicInteger nextTask = new AtomicInteger();
+                submitWorkers(Math.min(workerCount, plan.taskCount()),
+                        () -> consolidateWorker(plan, nextTask), this::finishConsolidation);
+                return;
+            }
         }
+        finishConsolidation();
+    }
+
+    private void consolidateWorker(List<Map.Entry<ChunkPos, ChunkDamage>> chunks, AtomicInteger nextChunk) {
+        try {
+            int index;
+            while (!cancelled && !Thread.currentThread().isInterrupted()
+                    && (index = nextChunk.getAndIncrement()) < chunks.size()) {
+                consolidateChunk(chunks.get(index));
+            }
+        } catch (Throwable throwable) {
+            workerFailure.compareAndSet(null, throwable);
+            cancelled = true;
+        } finally {
+            if (activeWorkers.decrementAndGet() == 0) {
+                finishConsolidation();
+            }
+        }
+    }
+
+    private void consolidateWorker(ConsolidationPlan plan, AtomicInteger nextTask) {
+        try {
+            int index;
+            while (!cancelled && !Thread.currentThread().isInterrupted()
+                    && (index = nextTask.getAndIncrement()) < plan.taskCount()) {
+                int slice = index % plan.slicesPerChunk;
+                int firstPage = slice * plan.pagesPerTask;
+                consolidatePages(plan.chunks.get(index / plan.slicesPerChunk), firstPage,
+                        Math.min(firstPage + plan.pagesPerTask, plan.pageCount));
+            }
+        } catch (Throwable throwable) {
+            workerFailure.compareAndSet(null, throwable);
+            cancelled = true;
+        } finally {
+            if (activeWorkers.decrementAndGet() == 0) {
+                finishConsolidation();
+            }
+        }
+    }
+
+    private synchronized void finishConsolidation() {
         damageMap.clear();
         snapshots.clear();
-        resistanceCache.clear();
+        if (cancelled) {
+            destructionMap.clear();
+        }
         ExecutorService currentExecutor = executor;
         if (currentExecutor != null) {
             currentExecutor.shutdown();
         }
+        // Publish only after every worker has stopped accessing the snapshots.
+        consolidationComplete = true;
     }
 
     private void traceRay(int rayIndex) {
@@ -244,6 +331,12 @@ public class ExplosionNukeRayParallelized extends ExplosionNukeRayBatched {
         double tMaxZ = firstBoundary(explosionZ, z, stepZ, tDeltaZ);
         double currentRayPosition = 0.0D;
         float energy = strength * INITIAL_ENERGY_FACTOR;
+        long previousSection = SectionPos.asLong(originX >> 4, originY >> 4, originZ >> 4);
+        ResistanceSnapshot snapshot = snapshots.get(previousSection);
+        int previousChunkX = Integer.MIN_VALUE;
+        int previousChunkZ = Integer.MIN_VALUE;
+        ChunkDamage chunkDamage = null;
+        HbmConcurrentBitSet chunkDestruction = null;
 
         while (energy > 0.0F && !cancelled && !Thread.currentThread().isInterrupted()) {
             if (y < minBuildHeight || y >= maxBuildHeight || currentRayPosition >= radius - PROCESSING_EPSILON) {
@@ -259,12 +352,15 @@ public class ExplosionNukeRayParallelized extends ExplosionNukeRayBatched {
             }
 
             if (segmentLength > PROCESSING_EPSILON) {
-                SubChunkKey snapshotKey = SubChunkKey.ofBlock(x, y, z);
-                SubChunkSnapshot snapshot = snapshots.get(snapshotKey);
-                if (snapshot != null && !snapshot.isEmpty()) {
-                    BlockState state = snapshot.getBlockStateUnchecked(x & 15, y & 15, z & 15);
-                    if (!state.isAir()) {
-                        float resistance = cachedResistance(state);
+                long section = SectionPos.asLong(x >> 4, y >> 4, z >> 4);
+                if (section != previousSection) {
+                    previousSection = section;
+                    snapshot = snapshots.get(section);
+                }
+                if (snapshot != null) {
+                    int paletteIndex = snapshot.paletteIndex(x, y, z);
+                    if (paletteIndex != 0) {
+                        float resistance = snapshot.resistances[paletteIndex];
                         if (resistance >= NUKE_RESISTANCE_CUTOFF) {
                             energy = 0.0F;
                         } else {
@@ -272,14 +368,26 @@ public class ExplosionNukeRayParallelized extends ExplosionNukeRayBatched {
                             energy -= damage;
                             if (damage > 0.0F) {
                                 int bitIndex = bitIndex(x, y, z);
-                                ChunkPos chunkPos = new ChunkPos(x >> 4, z >> 4);
+                                int chunkX = x >> 4;
+                                int chunkZ = z >> 4;
+                                if (chunkX != previousChunkX || chunkZ != previousChunkZ) {
+                                    previousChunkX = chunkX;
+                                    previousChunkZ = chunkZ;
+                                    chunkDamage = null;
+                                    chunkDestruction = null;
+                                }
                                 if (algorithm == 2) {
-                                    damageMap.computeIfAbsent(chunkPos, ignored -> new ConcurrentHashMap<>(256))
-                                            .computeIfAbsent(bitIndex, ignored -> new DoubleAdder())
-                                            .add(damage);
+                                    if (chunkDamage == null) {
+                                        chunkDamage = damageMap.computeIfAbsent(new ChunkPos(chunkX, chunkZ),
+                                                ignored -> new ChunkDamage(bitSetSize));
+                                    }
+                                    chunkDamage.getOrCreate(bitIndex).add(damage);
                                 } else if (energy > 0.0F) {
-                                    destructionMap.computeIfAbsent(chunkPos,
-                                            ignored -> new HbmConcurrentBitSet(bitSetSize)).set(bitIndex);
+                                    if (chunkDestruction == null) {
+                                        chunkDestruction = destructionMap.computeIfAbsent(new ChunkPos(chunkX, chunkZ),
+                                                ignored -> new HbmConcurrentBitSet(bitSetSize));
+                                    }
+                                    chunkDestruction.set(bitIndex);
                                 }
                             }
                         }
@@ -309,35 +417,48 @@ public class ExplosionNukeRayParallelized extends ExplosionNukeRayBatched {
         }
     }
 
-    private void runConsolidation() {
-        for (Map.Entry<ChunkPos, ConcurrentMap<Integer, DoubleAdder>> chunkEntry : damageMap.entrySet()) {
-            ChunkPos chunkPos = chunkEntry.getKey();
-            HbmConcurrentBitSet destructionBits = null;
-            for (Map.Entry<Integer, DoubleAdder> damageEntry : chunkEntry.getValue().entrySet()) {
-                int bitIndex = damageEntry.getKey();
-                float accumulatedDamage = (float) damageEntry.getValue().sum();
+    private void consolidateChunk(Map.Entry<ChunkPos, ChunkDamage> chunkEntry) {
+        consolidatePages(chunkEntry, 0, chunkEntry.getValue().pages.length());
+    }
+
+    private void consolidatePages(Map.Entry<ChunkPos, ChunkDamage> chunkEntry, int firstPage, int endPage) {
+        ChunkPos chunkPos = chunkEntry.getKey();
+        ChunkDamage chunkDamage = chunkEntry.getValue();
+        HbmConcurrentBitSet destructionBits = null;
+        for (int pageIndex = firstPage; pageIndex < endPage; pageIndex++) {
+            if (cancelled || Thread.currentThread().isInterrupted()) {
+                return;
+            }
+            AtomicReferenceArray<DoubleAdder> page = chunkDamage.pages.get(pageIndex);
+            if (page == null) {
+                continue;
+            }
+            int y = minBuildHeight + pageIndex;
+            ResistanceSnapshot snapshot = snapshots.get(SectionPos.asLong(chunkPos.x, y >> 4, chunkPos.z));
+            if (snapshot == null) {
+                continue;
+            }
+            for (int offset = 0; offset < ChunkDamage.PAGE_SIZE; offset++) {
+                DoubleAdder adder = page.get(offset);
+                if (adder == null) {
+                    continue;
+                }
+                float accumulatedDamage = (float) adder.sum();
                 if (accumulatedDamage <= 0.0F) {
                     continue;
                 }
-                int y = minBuildHeight + (bitIndex >>> 8);
-                int x = (chunkPos.x << 4) | ((bitIndex >>> 4) & 15);
-                int z = (chunkPos.z << 4) | (bitIndex & 15);
-                SubChunkSnapshot snapshot = snapshots.get(SubChunkKey.ofBlock(x, y, z));
-                if (snapshot == null || snapshot.isEmpty()) {
-                    continue;
-                }
-                BlockState state = snapshot.getBlockStateUnchecked(x & 15, y & 15, z & 15);
-                if (state.isAir() || accumulatedDamage < cachedResistance(state) * RESOLUTION_FACTOR) {
+                int paletteIndex = snapshot.paletteIndex(offset >>> 4, y, offset & 15);
+                if (paletteIndex == 0
+                        || accumulatedDamage < snapshot.resistances[paletteIndex] * RESOLUTION_FACTOR) {
                     continue;
                 }
                 if (destructionBits == null) {
                     destructionBits = destructionMap.computeIfAbsent(chunkPos,
                             ignored -> new HbmConcurrentBitSet(bitSetSize));
                 }
-                destructionBits.set(bitIndex);
+                destructionBits.set((pageIndex << ChunkDamage.PAGE_SHIFT) | offset);
             }
         }
-        consolidationComplete = true;
     }
 
     @Override
@@ -375,19 +496,22 @@ public class ExplosionNukeRayParallelized extends ExplosionNukeRayBatched {
             if (bits == null || bits.isEmpty()) {
                 destructionMap.remove(chunkPos);
                 orderedChunks.removeFirst();
+                nextDestructionBit = 0;
                 continue;
             }
             chunkLoader.accept(chunkPos.x, chunkPos.z);
             ddaLevel.getChunk(chunkPos.x, chunkPos.z);
-            int bit = bits.nextSetBit(0);
+            int bit = bits.nextSetBit(nextDestructionBit);
             while (bit >= 0 && System.nanoTime() < deadline) {
                 clearBit(chunkPos, bit);
                 bits.clear(bit);
-                bit = bits.nextSetBit(bit + 1);
+                nextDestructionBit = bit + 1;
+                bit = bits.nextSetBit(nextDestructionBit);
             }
             if (bits.isEmpty()) {
                 destructionMap.remove(chunkPos);
                 orderedChunks.removeFirst();
+                nextDestructionBit = 0;
             }
         }
         if (orderedChunks.isEmpty() && destructionMap.isEmpty()) {
@@ -403,10 +527,8 @@ public class ExplosionNukeRayParallelized extends ExplosionNukeRayBatched {
         int x = (chunkPos.x << 4) | ((bitIndex >>> 4) & 15);
         int z = (chunkPos.z << 4) | (bitIndex & 15);
         BlockPos pos = new BlockPos(x, y, z);
-        BlockState state = ddaLevel.getBlockState(pos);
-        if (!state.isAir() || !state.getFluidState().isEmpty()) {
-            LegacyExplosionFluidCleanup.clearBlockOrLegacyLiquidNeighborhood(ddaLevel, pos, Block.UPDATE_ALL);
-        }
+        // The bit records the original ray hit, not the current state after nearby clears.
+        LegacyExplosionFluidCleanup.clearRayHitAndLiquidNeighborhood(ddaLevel, pos, Block.UPDATE_ALL);
     }
 
     @Override
@@ -423,20 +545,16 @@ public class ExplosionNukeRayParallelized extends ExplosionNukeRayBatched {
         cancelDda(true);
     }
 
-    private void cancelDda(boolean complete) {
+    private synchronized void cancelDda(boolean complete) {
         cancelled = true;
         ExecutorService currentExecutor = executor;
         if (currentExecutor != null) {
-            currentExecutor.shutdownNow();
-            try {
-                currentExecutor.awaitTermination(100L, TimeUnit.MILLISECONDS);
-            } catch (InterruptedException interrupted) {
-                Thread.currentThread().interrupt();
-            }
+            // Let already queued tasks enter their finally blocks and decrement
+            // activeWorkers. shutdownNow would discard queued tasks outright.
+            currentExecutor.shutdown();
         }
-        // HashMap snapshots are read by workers. If a worker did not react to
-        // interruption within the short join window, the last worker owns the
-        // cleanup in finishTracing() instead of racing a HashMap.clear().
+        // Never join workers on the server thread. The last worker owns cleanup
+        // while any task is still using the immutable snapshots.
         if (activeWorkers.get() == 0) {
             snapshots.clear();
             resistanceCache.clear();
@@ -444,6 +562,7 @@ public class ExplosionNukeRayParallelized extends ExplosionNukeRayBatched {
         damageMap.clear();
         destructionMap.clear();
         orderedChunks.clear();
+        nextDestructionBit = 0;
         if (complete) {
             destroyComplete = true;
         }
@@ -539,11 +658,6 @@ public class ExplosionNukeRayParallelized extends ExplosionNukeRayBatched {
         return Math.abs((originX >> 4) - chunkPos.x) + Math.abs((originZ >> 4) - chunkPos.z);
     }
 
-    private float cachedResistance(BlockState state) {
-        Float resistance = resistanceCache.get(state);
-        return resistance == null ? NUKE_RESISTANCE_CUTOFF : resistance;
-    }
-
     private static float readNukeResistance(BlockState state) {
         if (state.getBlock() instanceof LiquidBlock) {
             return 0.1F;
@@ -596,5 +710,62 @@ public class ExplosionNukeRayParallelized extends ExplosionNukeRayBatched {
     }
 
     private record Direction(double x, double y, double z) {
+    }
+
+    /** Split only when whole chunks cannot keep the available workers busy. */
+    private static final class ConsolidationPlan {
+        private final List<Map.Entry<ChunkPos, ChunkDamage>> chunks;
+        private final int pageCount;
+        private final int pagesPerTask;
+        private final int slicesPerChunk;
+
+        private ConsolidationPlan(List<Map.Entry<ChunkPos, ChunkDamage>> chunks, int pageCount, int workers) {
+            this.chunks = chunks;
+            this.pageCount = pageCount;
+            int targetTasks = workers * 4;
+            int desiredSlices = chunks.size() >= workers ? 1
+                    : Math.min(pageCount, Math.max(1, (targetTasks - 1) / chunks.size() + 1));
+            pagesPerTask = (pageCount - 1) / desiredSlices + 1;
+            slicesPerChunk = (pageCount - 1) / pagesPerTask + 1;
+        }
+
+        private int taskCount() {
+            return chunks.size() * slicesPerChunk;
+        }
+    }
+
+    /** Sparse Y planes; only publication needs CAS, accumulation stays DoubleAdder. */
+    private static final class ChunkDamage {
+        private static final int PAGE_SHIFT = 8;
+        private static final int PAGE_SIZE = 1 << PAGE_SHIFT;
+        private final AtomicReferenceArray<AtomicReferenceArray<DoubleAdder>> pages;
+
+        private ChunkDamage(int bitCount) {
+            pages = new AtomicReferenceArray<>(bitCount >>> PAGE_SHIFT);
+        }
+
+        private DoubleAdder getOrCreate(int bitIndex) {
+            int pageIndex = bitIndex >>> PAGE_SHIFT;
+            AtomicReferenceArray<DoubleAdder> page = pages.get(pageIndex);
+            if (page == null) {
+                AtomicReferenceArray<DoubleAdder> candidate = new AtomicReferenceArray<>(PAGE_SIZE);
+                AtomicReferenceArray<DoubleAdder> existing = pages.compareAndExchange(pageIndex, null, candidate);
+                page = existing == null ? candidate : existing;
+            }
+            int offset = bitIndex & (PAGE_SIZE - 1);
+            DoubleAdder adder = page.get(offset);
+            if (adder == null) {
+                DoubleAdder candidate = new DoubleAdder();
+                DoubleAdder existing = page.compareAndExchange(offset, null, candidate);
+                adder = existing == null ? candidate : existing;
+            }
+            return adder;
+        }
+    }
+
+    private record ResistanceSnapshot(short[] data, float[] resistances) {
+        private int paletteIndex(int x, int y, int z) {
+            return data[((y & 15) << 8) | ((z & 15) << 4) | (x & 15)];
+        }
     }
 }

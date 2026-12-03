@@ -19,6 +19,8 @@ public class LegacyBusAnimationSequence {
     private final List<List<LegacyBusAnimationKeyframe>> transformKeyframes = new ArrayList<>(9);
     public double[] offset = new double[3];
     public double[] rotMode = new double[] { 0.0D, 1.0D, 2.0D };
+    private boolean timeBasePrepared;
+    private double timeBaseSpeed = 1.0D;
 
     public LegacyBusAnimationSequence() {
         for (int i = 0; i < 9; i++) {
@@ -26,7 +28,17 @@ public class LegacyBusAnimationSequence {
         }
     }
 
+    /** Gun-local constructor: holdUntil must observe the already scaled preceding keyframes. */
+    public LegacyBusAnimationSequence(double speed) {
+        this();
+        timeBasePrepared = true;
+        timeBaseSpeed = Math.max(.001D, speed);
+    }
+
     public LegacyBusAnimationSequence addKeyframe(Dimension dimension, LegacyBusAnimationKeyframe keyframe) {
+        if (timeBasePrepared) {
+            keyframe.originalDuration = keyframe.duration = (int) (keyframe.originalDuration / timeBaseSpeed);
+        }
         transformKeyframes.get(dimension.ordinal()).add(keyframe);
         return this;
     }
@@ -75,6 +87,32 @@ public class LegacyBusAnimationSequence {
             }
         }
         return this;
+    }
+
+    public LegacyBusAnimationSequence copy() {
+        LegacyBusAnimationSequence copy = new LegacyBusAnimationSequence();
+        copy.offset = offset.clone();
+        copy.rotMode = rotMode.clone();
+        for (Dimension dimension : Dimension.values()) {
+            for (LegacyBusAnimationKeyframe keyframe : transformKeyframes.get(dimension.ordinal())) {
+                copy.addKeyframe(dimension, keyframe.copy());
+            }
+        }
+        copy.timeBasePrepared = timeBasePrepared;
+        copy.timeBaseSpeed = timeBaseSpeed;
+        return copy;
+    }
+
+    /** The legacy keyframe constructor applies the gun speed before recording originalDuration. */
+    void prepareTimeBase(double speed) {
+        if (timeBasePrepared) return;
+        for (List<LegacyBusAnimationKeyframe> keyframes : transformKeyframes) {
+            for (LegacyBusAnimationKeyframe keyframe : keyframes) {
+                keyframe.originalDuration = keyframe.duration = (int) (keyframe.originalDuration / Math.max(.001D, speed));
+            }
+        }
+        timeBasePrepared = true;
+        timeBaseSpeed = Math.max(.001D, speed);
     }
 
     public double[] getTransformation(int millis) {

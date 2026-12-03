@@ -380,8 +380,6 @@ public final class SednaWeaponModEvaluator {
                         .withCombat(10.0F, 0.25F)
                         .withArea(3)
                         .withHarvestLevel(5);
-                case ID_DRILL_MAGNET -> stats.withFortuneBonus(stats.fortuneBonus() + 2);
-                case ID_DRILL_SIFTER -> stats.withFortuneBonus(stats.fortuneBonus() + 1);
                 default -> stats;
             };
         }
@@ -646,8 +644,7 @@ public final class SednaWeaponModEvaluator {
             float dtNegation,
             float piercing,
             int area,
-            int harvestLevel,
-            int fortuneBonus) {
+            int harvestLevel) {
 
         public DrillStats {
             reach = Math.max(0.0D, reach);
@@ -655,27 +652,22 @@ public final class SednaWeaponModEvaluator {
             piercing = Math.max(0.0F, piercing);
             area = Math.max(0, area);
             harvestLevel = Math.max(0, harvestLevel);
-            fortuneBonus = Math.max(0, fortuneBonus);
         }
 
         private DrillStats withReach(double reach) {
-            return new DrillStats(reach, dtNegation, piercing, area, harvestLevel, fortuneBonus);
+            return new DrillStats(reach, dtNegation, piercing, area, harvestLevel);
         }
 
         private DrillStats withCombat(float dtNegation, float piercing) {
-            return new DrillStats(reach, dtNegation, piercing, area, harvestLevel, fortuneBonus);
+            return new DrillStats(reach, dtNegation, piercing, area, harvestLevel);
         }
 
         private DrillStats withArea(int area) {
-            return new DrillStats(reach, dtNegation, piercing, area, harvestLevel, fortuneBonus);
+            return new DrillStats(reach, dtNegation, piercing, area, harvestLevel);
         }
 
         private DrillStats withHarvestLevel(int harvestLevel) {
-            return new DrillStats(reach, dtNegation, piercing, area, harvestLevel, fortuneBonus);
-        }
-
-        private DrillStats withFortuneBonus(int fortuneBonus) {
-            return new DrillStats(reach, dtNegation, piercing, area, harvestLevel, fortuneBonus);
+            return new DrillStats(reach, dtNegation, piercing, area, harvestLevel);
         }
     }
 

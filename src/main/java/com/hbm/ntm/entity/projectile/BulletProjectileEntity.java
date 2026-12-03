@@ -20,18 +20,22 @@ import com.hbm.ntm.bullet.BulletSpecialSpawnUtil;
 import com.hbm.ntm.bullet.BulletStuckStateUtil;
 import com.hbm.ntm.bullet.BulletSyncedState;
 import com.hbm.ntm.bullet.BulletTauTrailUtil;
+import com.hbm.ntm.bullet.BulletUpdateBehaviorUtil;
 import com.hbm.ntm.bullet.Ni4NiCoinRicochetUtil;
 import com.hbm.ntm.registry.ModEntityTypes;
+import com.hbm.ntm.sound.LegacySoundPlayer;
 import com.hbm.ntm.util.TrackerUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -42,6 +46,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.common.world.ForgeChunkManager;
 import net.minecraftforge.network.NetworkHooks;
+import net.minecraftforge.entity.IEntityAdditionalSpawnData;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -49,7 +54,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 
-public class BulletProjectileEntity extends Entity implements RadarDetectable {
+public class BulletProjectileEntity extends Entity implements RadarDetectable, IEntityAdditionalSpawnData {
     private static final EntityDataAccessor<Integer> CONFIG_ID =
             SynchedEntityData.defineId(BulletProjectileEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Byte> STYLE =
@@ -62,13 +67,14 @@ public class BulletProjectileEntity extends Entity implements RadarDetectable {
             SynchedEntityData.defineId(BulletProjectileEntity.class, EntityDataSerializers.BYTE);
     private static final EntityDataAccessor<Boolean> IN_GROUND =
             SynchedEntityData.defineId(BulletProjectileEntity.class, EntityDataSerializers.BOOLEAN);
-    private static final EntityDataAccessor<Float> BEAM_LENGTH =
-            SynchedEntityData.defineId(BulletProjectileEntity.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Long> BEAM_LENGTH =
+            SynchedEntityData.defineId(BulletProjectileEntity.class, EntityDataSerializers.LONG);
     private static final EntityDataAccessor<Integer> OWNER_ID =
             SynchedEntityData.defineId(BulletProjectileEntity.class, EntityDataSerializers.INT);
 
     private BulletConfig config;
     private UUID ownerUuid;
+    @Nullable private Entity sednaLockonTarget;
     private int ticksInAir;
     private int ticksInGround;
     public int throwableShake;
@@ -77,7 +83,7 @@ public class BulletProjectileEntity extends Entity implements RadarDetectable {
     private boolean hasTauTrailNodes;
     private boolean enteredPortal;
     private int ricochets;
-    private float acceleration;
+    private double acceleration;
     private final List<BulletTauTrailUtil.TauTrailNode> tauTrailNodes = new ArrayList<>();
     private double prevTauRenderX;
     private double prevTauRenderY;
@@ -94,8 +100,13 @@ public class BulletProjectileEntity extends Entity implements RadarDetectable {
     private double velocityZ;
     private double previousClientVisualSpeed;
     private double clientVisualSpeed;
+    private double legacyMovementSpeed;
     private long forcedChunk = Long.MIN_VALUE;
     private int visualOnlyBeamTicks;
+    private boolean beamInitialized;
+    private Vec3 beamMovement;
+    @Nullable private Vec3 beamMuzzleOffset;
+    @Nullable private net.minecraft.util.RandomSource launchRandom;
     public float overrideDamage;
 
     public BulletProjectileEntity(EntityType<? extends BulletProjectileEntity> type, Level level) {
@@ -115,6 +126,51 @@ public class BulletProjectileEntity extends Entity implements RadarDetectable {
         return bullet;
     }
 
+    /** Final damage must be assigned before the legacy beam constructor's immediate hitscan. */
+    public static BulletProjectileEntity fromLaunchPlan(Level level, BulletLaunchUtil.LaunchPlan plan,
+            @Nullable Entity shooter, float damage) {
+        BulletProjectileEntity bullet = fromLaunchPlan(level, plan, shooter);
+        bullet.overrideDamage = damage;
+        bullet.initializeBeamAtSpawn();
+        return bullet;
+    }
+
+    public boolean beamInitialized() {
+        return beamInitialized;
+    }
+
+    @Nullable
+    public Vec3 beamMovement() {
+        return beamMovement;
+    }
+
+    /** User-requested visual binding; the server's original hitscan stays fixed. */
+    @Nullable
+    public Vec3 beamVisualOrigin(float partialTick) {
+        if (beamMuzzleOffset == null || !(getOwner() instanceof LivingEntity owner) || owner.isRemoved()) {
+            return null;
+        }
+        return BulletLaunchUtil.sednaMuzzlePosition(owner.getEyePosition(partialTick),
+                owner.getViewYRot(partialTick), owner.getViewXRot(partialTick),
+                beamMuzzleOffset.x, beamMuzzleOffset.y, beamMuzzleOffset.z);
+    }
+
+    private void initializeBeamAtSpawn() {
+        BulletConfig currentConfig = config();
+        if (beamInitialized || level().isClientSide() || currentConfig == null
+                || currentConfig.plink() != BulletPlink.ENERGY || visualOnlyBeamTicks > 0) {
+            return;
+        }
+        beamInitialized = true;
+        BulletProjectileTickUtil.TickResult result = BulletProjectileTickUtil.initializeBeamAtSpawn(
+                currentConfig, this, getOwner(), projectileRandom(), overrideDamage);
+        setBeamLength(result.beamLength());
+        applyPortalState(result);
+        applyEntityHitState(result.hit());
+        spawnRequestedProjectiles(result);
+        Ni4NiCoinRicochetUtil.apply(this, currentConfig, result, overrideDamage);
+    }
+
     public static boolean spawn(Level level, BulletSpecialSpawnUtil.SpawnRequest request) {
         if (level == null || request == null || level.isClientSide()) {
             return false;
@@ -123,8 +179,7 @@ public class BulletProjectileEntity extends Entity implements RadarDetectable {
         if (plan == null || !plan.valid()) {
             return false;
         }
-        BulletProjectileEntity bullet = fromLaunchPlan(level, plan, request.shooter());
-        bullet.overrideDamage = request.overrideDamage();
+        BulletProjectileEntity bullet = fromLaunchPlan(level, plan, request.shooter(), request.overrideDamage());
         return level.addFreshEntity(bullet);
     }
 
@@ -161,10 +216,13 @@ public class BulletProjectileEntity extends Entity implements RadarDetectable {
             return;
         }
         setConfig(plan.config());
+        launchRandom = plan.projectileRandom();
+        beamMovement = plan.beamMovement();
+        beamMuzzleOffset = plan.beamMuzzleOffset();
         setPos(plan.position().x, plan.position().y, plan.position().z);
         setDeltaMovement(plan.motion());
         if (plan.config() != null && plan.config().plink() == BulletPlink.ENERGY) {
-            entityData.set(BEAM_LENGTH, (float) BulletProjectileTickUtil.LEGACY_BEAM_RANGE);
+            setBeamLength(BulletProjectileTickUtil.LEGACY_BEAM_RANGE);
         }
         setYRot(plan.yaw());
         setXRot(plan.pitch());
@@ -175,13 +233,28 @@ public class BulletProjectileEntity extends Entity implements RadarDetectable {
     @Override
     public void tick() {
         Vec3 previousPosition = position();
-        super.tick();
-
         BulletConfig currentConfig = config();
         if (currentConfig == null) {
             discardWithLegacyTeleport();
             return;
         }
+
+        // NT checks before its superclass; MK4 checks after the completed throwable tick.
+        if (!level().isClientSide() && !currentConfig.hasBehavior(BulletBehaviorTag.SEDNA_PROJECTILE)
+                && visualOnlyBeamTicks <= 0) {
+            if (currentConfig.maxAge() == 0) {
+                BulletUpdateBehaviorUtil.KnownUpdateResult update =
+                        BulletUpdateBehaviorUtil.applyKnownPreMoveUpdate(currentConfig, this, getOwner(),
+                                getDeltaMovement(), homingTarget(), previousPosition, acceleration, overrideDamage);
+                setDeltaMovement(update.motion());
+                setHomingTarget(update.homingTarget());
+                acceleration = update.acceleration();
+                discard();
+                return;
+            }
+            if (tickCount > currentConfig.maxAge()) discard();
+        }
+        super.tick();
 
         if (throwableShake > 0) {
             throwableShake--;
@@ -202,45 +275,97 @@ public class BulletProjectileEntity extends Entity implements RadarDetectable {
                 ticksInGround++;
                 forceCurrentChunkIfConfigured(currentConfig);
                 if (BulletStuckStateUtil.shouldDespawnInGround(ticksInGround)) {
-                    discardWithLegacyTeleport();
+                    applyLegacyExplosionDeath();
                 }
+                if (usesCompletedTickExpiry(currentConfig) && tickCount > currentConfig.maxAge()) {
+                    applyLegacyExplosionDeath();
+                }
+                applyCompletedTickUpdates(currentConfig, previousPosition);
                 return;
             }
             releaseFromGround();
+            BulletUpdateBehaviorUtil.KnownPostMoveResult releasedLockOn =
+                    BulletUpdateBehaviorUtil.applyKnownPostMoveUpdate(currentConfig, this, getOwner(),
+                            homingTarget(), position(), getDeltaMovement(), acceleration);
+            setDeltaMovement(releasedLockOn.motion());
+            syncLegacyLockOnRotation(currentConfig, releasedLockOn.homingTarget());
+            if (usesCompletedTickExpiry(currentConfig) && tickCount > currentConfig.maxAge()) {
+                applyLegacyExplosionDeath();
+            }
+            applyCompletedTickUpdates(currentConfig, previousPosition);
+            return;
         }
 
         int activeTicksInAir = ticksInAir + 1;
         BulletProjectileTickUtil.TickResult result = BulletProjectileTickUtil.applyEntityTick(currentConfig, this,
                 getOwner(), homingTarget(), tickCount, activeTicksInAir, hasTauTrailNodes, previousPosition,
-                random, overrideDamage, inGround(), acceleration, beamLength());
+                projectileRandom(), overrideDamage, inGround(), acceleration, beamLength());
         ticksInAir = activeTicksInAir;
         acceleration = result.acceleration();
-        if (currentConfig.plink() == BulletPlink.ENERGY && result.beamLength() > 0.0D) {
-            entityData.set(BEAM_LENGTH, (float) result.beamLength());
+        if (currentConfig.plink() == BulletPlink.ENERGY) {
+            setBeamLength(result.beamLength());
         }
 
-        boolean stuckByHook = applyChargeHookStick(currentConfig, result);
-        if (!stuckByHook) {
-            setPos(result.nextPosition().x, result.nextPosition().y, result.nextPosition().z);
-            setDeltaMovement(result.nextMotion());
-            updateRotationFromMovement(position().subtract(previousPosition));
-        }
+        setPos(result.nextPosition().x, result.nextPosition().y, result.nextPosition().z);
+        setDeltaMovement(result.nextMotion());
+        updateRotationFromMovement(position().subtract(previousPosition));
         forceCurrentChunkIfConfigured(currentConfig);
-        if (stuckByHook || result.hit().blockHit().ricocheted()) {
+        if (result.hit().blockHit().ricocheted()
+                && !currentConfig.hasBehavior(BulletBehaviorTag.SHREDDER_RICOCHET)
+                && !currentConfig.hasBehavior(BulletBehaviorTag.STANDARD_RICOCHET)) {
             TrackerUtil.sendTeleport(this);
         }
         setHomingTarget(result.homingTarget());
+        syncLegacyLockOnRotation(currentConfig, result.homingTarget());
         hasTauTrailNodes = hasTauTrailNodes || result.tauTrail().appended();
         appendTauTrailNode(result.tauTrail());
         enteredPortal |= result.enteredPortal();
         applyPortalState(result);
         applyEntityHitState(result.hit());
         boolean exceededRicochetLimit = applyRicochetState(currentConfig, result.hit());
+        if (exceededRicochetLimit && result.hit().scan().blockHit() != null) {
+            Vec3 hitPosition = result.hit().scan().blockHit().location();
+            setPos(hitPosition.x, hitPosition.y, hitPosition.z);
+        }
         spawnRequestedProjectiles(result);
-        Ni4NiCoinRicochetUtil.apply(this, currentConfig, result, overrideDamage);
+        if (!beamInitialized && currentConfig.plink() == BulletPlink.ENERGY) {
+            beamInitialized = true;
+            Ni4NiCoinRicochetUtil.apply(this, currentConfig, result, overrideDamage);
+        }
 
-        if (result.discardProjectile() || exceededRicochetLimit) {
+        if (usesCompletedTickExpiry(currentConfig) && tickCount > currentConfig.maxAge()) {
+            applyLegacyExplosionDeath();
+        } else if ((result.discardProjectile() || exceededRicochetLimit) && !isRemoved()) {
             discardWithLegacyTeleport();
+        }
+        applyCompletedTickUpdates(currentConfig, previousPosition);
+    }
+
+    private static boolean usesCompletedTickExpiry(BulletConfig config) {
+        return config.hasBehavior(BulletBehaviorTag.SEDNA_PROJECTILE);
+    }
+
+    private void applyCompletedTickUpdates(BulletConfig config, Vec3 previousPosition) {
+        legacyMovementSpeed = position().subtract(previousPosition).length();
+        if (config.hasBehavior(BulletBehaviorTag.ROCKET_ACCELERATE)
+                || config.hasBehavior(BulletBehaviorTag.ROCKET_STEER)) {
+            BulletUpdateBehaviorUtil.KnownPostMoveResult rocket =
+                    BulletUpdateBehaviorUtil.applyRocketUpdate(config, this, getOwner(), acceleration);
+            acceleration = rocket.acceleration();
+            setDeltaMovement(rocket.motion());
+        }
+        BulletUpdateBehaviorUtil.applyCoilBreakInPath(config, level(), previousPosition, position());
+        BulletUpdateBehaviorUtil.applyFireExtinguisherWaterUpdate(config, this);
+        BulletUpdateBehaviorUtil.applyChargeHookUpdate(config, this, getOwner());
+        BulletUpdateBehaviorUtil.applyAirdropFlare(config, this, getOwner());
+    }
+
+    private void syncLegacyLockOnRotation(BulletConfig config, @Nullable Entity target) {
+        if (!level().isClientSide() && config.hasBehavior(BulletBehaviorTag.SEDNA_PROJECTILE)
+                && config.plink() != BulletPlink.ENERGY && !inGround()
+                && target != null && !target.isRemoved()) {
+            // The legacy tracker forced its next rotation update by changing lastYaw.
+            TrackerUtil.sendTeleport(this);
         }
     }
 
@@ -250,9 +375,6 @@ public class BulletProjectileEntity extends Entity implements RadarDetectable {
                 BulletTauTrailUtil.appendClientNode(currentConfig, true, hasTauTrailNodes, motion);
         hasTauTrailNodes = hasTauTrailNodes || tauTrail.appended();
         appendTauTrailNode(tauTrail);
-        BulletFlightVisualUtil.spawnBlackPowderBurst(currentConfig, level(), previousPosition, motion, tickCount,
-                random);
-
         if (turnProgress > 0) {
             double interpX = getX() + (syncPosX - getX()) / (double) turnProgress;
             double interpY = getY() + (syncPosY - getY()) / (double) turnProgress;
@@ -267,36 +389,28 @@ public class BulletProjectileEntity extends Entity implements RadarDetectable {
         }
 
         Vec3 currentPosition = position();
+        Vec3 movement = currentPosition.subtract(previousPosition);
         previousClientVisualSpeed = clientVisualSpeed;
-        clientVisualSpeed = currentPosition.subtract(previousPosition).length();
+        clientVisualSpeed = movement.length();
+        legacyMovementSpeed = clientVisualSpeed;
+        if (currentConfig.hasBehavior(BulletBehaviorTag.SEDNA_MOVEMENT_ROTATION)) {
+            updateRotationFromMovement(movement);
+        }
         BulletFlightVisualUtil.spawnFlamethrowerTrail(currentConfig, level(), currentPosition);
-        BulletFlightVisualUtil.spawnFireExtinguisherTrail(currentConfig, level(), currentPosition, motion, random);
+        BulletFlightVisualUtil.spawnFireExtinguisherTrail(currentConfig, level(), currentPosition, motion, projectileRandom());
         BulletFlightVisualUtil.spawnVanillaTrail(currentConfig, level(), previousPosition, currentPosition);
-    }
-
-    private boolean applyChargeHookStick(BulletConfig currentConfig, BulletProjectileTickUtil.TickResult result) {
-        if (currentConfig == null || result == null
-                || !currentConfig.hasBehavior(BulletBehaviorTag.CHARGE_HOOK_STICK)) {
-            return false;
-        }
-        BulletProjectileHitUtil.HitApplication hit = result.hit();
-        if (hit == null || hit.scan() == null || hit.scan().primaryHit() != BulletCollisionUtil.PrimaryHit.BLOCK
-                || hit.scan().blockHit() == null) {
-            return false;
-        }
-        BulletCollisionUtil.BlockCollision blockHit = hit.scan().blockHit();
-        Vec3 motion = hit.resultingMotion().lengthSqr() > 1.0E-7D ? hit.resultingMotion() : getDeltaMovement();
-        Vec3 offset = motion.lengthSqr() > 1.0E-7D ? motion.normalize().scale(-0.05D) : Vec3.ZERO;
-        Vec3 stuckPosition = blockHit.location().add(offset);
-        setPos(stuckPosition.x, stuckPosition.y, stuckPosition.z);
-        getStuck(blockHit.blockPos(), blockHit.side());
-        return true;
+        applyCompletedTickUpdates(currentConfig, previousPosition);
     }
 
     @Nullable
     public BulletConfig config() {
         if (config == null) {
             config = BulletConfigSyncRegistry.pullConfig(configId()).orElse(null);
+            // setConfig runs on the server; the client resolves CONFIG_ID lazily, so apply render flags here too.
+            if (config != null && (config.plink() == BulletPlink.ENERGY
+                    || config.hasBehavior(BulletBehaviorTag.CHARGE_HOOK_STICK))) {
+                noCulling = true;
+            }
         }
         return config;
     }
@@ -325,12 +439,12 @@ public class BulletProjectileEntity extends Entity implements RadarDetectable {
         return entityData.get(STUCK_IN);
     }
 
-    public float beamLength() {
-        return entityData.get(BEAM_LENGTH);
+    public double beamLength() {
+        return Double.longBitsToDouble(entityData.get(BEAM_LENGTH));
     }
 
     private void setBeamLength(double beamLength) {
-        entityData.set(BEAM_LENGTH, (float) Math.max(0.0D, beamLength));
+        entityData.set(BEAM_LENGTH, Double.doubleToRawLongBits(beamLength));
     }
 
     public void setStuckIn(int side) {
@@ -346,6 +460,7 @@ public class BulletProjectileEntity extends Entity implements RadarDetectable {
         entityData.set(IN_GROUND, true);
         setDeltaMovement(Vec3.ZERO);
         setStuckIn(BulletStuckStateUtil.legacySide(side));
+        TrackerUtil.sendTeleport(this);
     }
 
     public void getStuck(int x, int y, int z, int side) {
@@ -433,15 +548,21 @@ public class BulletProjectileEntity extends Entity implements RadarDetectable {
 
     @Nullable
     private Entity homingTarget() {
+        // MK4 stored an Entity reference, independently of NT's integer tag/zero sentinel.
+        if (config() != null && config().hasBehavior(BulletBehaviorTag.SEDNA_PROJECTILE)) {
+            return sednaLockonTarget;
+        }
         int targetId = entityData.get(HOMING_TARGET);
         if (targetId == BulletHomingStateUtil.NO_TARGET_ID || !(level() instanceof ServerLevel serverLevel)) {
             return null;
         }
         Entity target = serverLevel.getEntity(targetId);
-        return target != null && target.isAlive() ? target : null;
+        return target != null && (config().hasBehavior(BulletBehaviorTag.SEDNA_PROJECTILE)
+                ? !target.isRemoved() : target.isAlive()) ? target : null;
     }
 
     private void setHomingTarget(@Nullable Entity target) {
+        sednaLockonTarget = target;
         entityData.set(HOMING_TARGET, BulletHomingStateUtil.targetId(target));
     }
 
@@ -468,8 +589,59 @@ public class BulletProjectileEntity extends Entity implements RadarDetectable {
         if (currentConfig == null || hit == null || !hit.blockHit().ricocheted()) {
             return false;
         }
+        if (currentConfig.hasBehavior(BulletBehaviorTag.SHREDDER_RICOCHET)
+                || currentConfig.hasBehavior(BulletBehaviorTag.STANDARD_RICOCHET)) return false;
         ricochets++;
         return currentConfig.maxRicochetCount() > 0 && ricochets > currentConfig.maxRicochetCount();
+    }
+
+    /** XFactory12ga performs its count/death/reflect/teleport inside the callback, before remaining movement. */
+    public void applyLegacyShredderRicochetState(BulletConfig currentConfig, Vec3 hitPosition,
+            Vec3 reflectedMotion, boolean reflected) {
+        if (reflected) ricochets++;
+        if (!reflected || ricochets > currentConfig.maxRicochetCount()) {
+            setPos(hitPosition.x, hitPosition.y, hitPosition.z);
+            discard();
+            TrackerUtil.sendTeleport(this);
+        }
+        if (reflected) {
+            setDeltaMovement(reflectedMotion);
+            setPos(hitPosition.x, hitPosition.y, hitPosition.z);
+            TrackerUtil.sendTeleport(this);
+        }
+    }
+
+    /** Standard MK4 plays its ricochet sound after reflection, before moving to the hit. */
+    public void applyLegacyStandardRicochetState(BulletConfig currentConfig, Vec3 hitPosition,
+            Vec3 reflectedMotion, boolean reflected) {
+        if (reflected) ricochets++;
+        if (!reflected || ricochets > currentConfig.maxRicochetCount()) {
+            setPos(hitPosition.x, hitPosition.y, hitPosition.z);
+            discard();
+            TrackerUtil.sendTeleport(this);
+        }
+        if (reflected) {
+            setDeltaMovement(reflectedMotion);
+            LegacySoundPlayer.playSoundAtEntity(this, "hbm:weapon.ricochet", SoundSource.PLAYERS, 0.25F, 1.0F);
+            setPos(hitPosition.x, hitPosition.y, hitPosition.z);
+            TrackerUtil.sendTeleport(this);
+        }
+    }
+
+    /** Source standard hit changes bullet.damage before setDead and death effects. */
+    public void applyLegacyStandardEntityHitState(@Nullable Vec3 hitPosition, float damage, boolean terminate) {
+        overrideDamage = damage;
+        if (terminate) {
+            if (hitPosition != null) setPos(hitPosition.x, hitPosition.y, hitPosition.z);
+            discard();
+            TrackerUtil.sendTeleport(this);
+        }
+    }
+
+    /** Lego explosions call setDead without first moving the projectile to the hit. */
+    public void applyLegacyExplosionDeath() {
+        discard();
+        TrackerUtil.sendTeleport(this);
     }
 
     private void applyPortalState(BulletProjectileTickUtil.TickResult result) {
@@ -488,18 +660,31 @@ public class BulletProjectileEntity extends Entity implements RadarDetectable {
 
     private void releaseFromGround() {
         entityData.set(IN_GROUND, false);
-        setDeltaMovement(BulletStuckStateUtil.releasedMotion(getDeltaMovement(), random));
+        setDeltaMovement(BulletStuckStateUtil.releasedMotion(getDeltaMovement(), projectileRandom()));
         ticksInGround = 0;
         ticksInAir = 0;
     }
 
+    /** Continues the constructor's random stream after a staged Sedna launch plan. */
+    public net.minecraft.util.RandomSource projectileRandom() {
+        return launchRandom == null ? random : launchRandom;
+    }
+
     private void updateRotationFromMovement(Vec3 movement) {
-        if (movement == null || movement.lengthSqr() <= 1.0E-7D || inGround() || onGround()) {
+        boolean sedna = config().hasBehavior(BulletBehaviorTag.SEDNA_PROJECTILE);
+        if (movement == null || (sedna ? !(movement.lengthSqr() > 0.0D) : movement.lengthSqr() <= 1.0E-7D)
+                || inGround() || onGround()) {
             return;
         }
-        double horizontal = Math.sqrt(movement.x * movement.x + movement.z * movement.z);
-        setYRot((float) (Mth.atan2(movement.x, movement.z) * Mth.RAD_TO_DEG));
-        setXRot((float) (Mth.atan2(movement.y, horizontal) * Mth.RAD_TO_DEG));
+        if (sedna) {
+            float horizontal = (float) Math.sqrt(movement.x * movement.x + movement.z * movement.z);
+            setYRot((float) (Math.atan2(movement.x, movement.z) * 180.0D / Math.PI));
+            setXRot((float) (Math.atan2(movement.y, (double) horizontal) * 180.0D / Math.PI));
+        } else {
+            double horizontal = Math.sqrt(movement.x * movement.x + movement.z * movement.z);
+            setYRot((float) (Mth.atan2(movement.x, movement.z) * Mth.RAD_TO_DEG));
+            setXRot((float) (Mth.atan2(movement.y, horizontal) * Mth.RAD_TO_DEG));
+        }
         while (getXRot() - xRotO < -180.0F) {
             xRotO -= 360.0F;
         }
@@ -532,7 +717,7 @@ public class BulletProjectileEntity extends Entity implements RadarDetectable {
         entityData.define(HOMING_TARGET, BulletHomingStateUtil.NO_TARGET_ID);
         entityData.define(STUCK_IN, (byte) BulletStuckStateUtil.LEGACY_DEFAULT_STUCK_SIDE);
         entityData.define(IN_GROUND, false);
-        entityData.define(BEAM_LENGTH, 0.0F);
+        entityData.define(BEAM_LENGTH, Double.doubleToRawLongBits(0.0D));
         entityData.define(OWNER_ID, -1);
     }
 
@@ -577,6 +762,10 @@ public class BulletProjectileEntity extends Entity implements RadarDetectable {
         return Mth.lerp(Mth.clamp(partialTick, 0.0F, 1.0F), previousClientVisualSpeed, clientVisualSpeed);
     }
 
+    public double legacyMovementSpeed() {
+        return legacyMovementSpeed;
+    }
+
     @Override
     public void lerpMotion(double x, double y, double z) {
         velocityX = x;
@@ -606,8 +795,46 @@ public class BulletProjectileEntity extends Entity implements RadarDetectable {
         return NetworkHooks.getEntitySpawningPacket(this);
     }
 
+    @Override
+    public void writeSpawnData(FriendlyByteBuf buffer) {
+        boolean beam = config() != null && config().plink() == BulletPlink.ENERGY;
+        buffer.writeBoolean(beam);
+        if (beam) {
+            buffer.writeDouble(beamLength());
+            buffer.writeFloat(getYRot());
+            buffer.writeFloat(getXRot());
+            Vec3 heading = beamMovement != null ? beamMovement : getDeltaMovement();
+            buffer.writeDouble(heading.x);
+            buffer.writeDouble(heading.y);
+            buffer.writeDouble(heading.z);
+            buffer.writeBoolean(beamMuzzleOffset != null);
+            if (beamMuzzleOffset != null) {
+                buffer.writeDouble(beamMuzzleOffset.x);
+                buffer.writeDouble(beamMuzzleOffset.y);
+                buffer.writeDouble(beamMuzzleOffset.z);
+            }
+        }
+    }
+
+    @Override
+    public void readSpawnData(FriendlyByteBuf buffer) {
+        beamMuzzleOffset = null;
+        if (buffer.readBoolean()) {
+            setBeamLength(buffer.readDouble());
+            setYRot(buffer.readFloat());
+            setXRot(buffer.readFloat());
+            yRotO = getYRot();
+            xRotO = getXRot();
+            beamMovement = new Vec3(buffer.readDouble(), buffer.readDouble(), buffer.readDouble());
+            if (buffer.readBoolean()) {
+                beamMuzzleOffset = new Vec3(buffer.readDouble(), buffer.readDouble(), buffer.readDouble());
+            }
+            noCulling = true;
+        }
+    }
+
     private void forceCurrentChunk() {
-        if (!(level() instanceof ServerLevel serverLevel)) {
+        if (isRemoved() || !(level() instanceof ServerLevel serverLevel)) {
             return;
         }
         ChunkPos chunk = chunkPosition();

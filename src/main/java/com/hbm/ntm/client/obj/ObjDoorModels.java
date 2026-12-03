@@ -5,6 +5,9 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.resources.ResourceLocation;
 
 public final class ObjDoorModels {
+    public static final LegacyColladaModel TRANSITION_SEAL = new LegacyColladaModel(
+            new ResourceLocation(HbmNtm.MOD_ID, "models/doors/seal.dae"),
+            new ResourceLocation(HbmNtm.MOD_ID, "textures/models/doors/transition_seal.png"), 24040);
     public static final LegacyWavefrontModel SILO_HATCH_LEGACY = doorLegacyModel("silo_hatch").asVBO();
     public static final LegacyWavefrontModel SILO_HATCH_LARGE_LEGACY = doorLegacyModel("silo_hatch_large").asVBO();
     public static final LegacyWavefrontModel BLAST_DOOR_BASE_LEGACY = rootLegacyModel("blast_door_base");

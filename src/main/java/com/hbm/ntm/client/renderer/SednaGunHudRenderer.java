@@ -3,7 +3,10 @@ package com.hbm.ntm.client.renderer;
 import com.hbm.ntm.HbmNtm;
 import com.hbm.ntm.bullet.LegacySednaGunConfigs;
 import com.hbm.ntm.bullet.SednaGunConfig;
+import com.hbm.ntm.bullet.SednaWeaponModEvaluator;
+import com.hbm.ntm.client.LegacySednaAimProgress;
 import com.hbm.ntm.item.SednaGunItem;
+import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.ResourceLocation;
@@ -27,6 +30,7 @@ public final class SednaGunHudRenderer {
         if (!(stack.getItem() instanceof SednaGunItem gun)) {
             return;
         }
+        renderScope(graphics, screenWidth, screenHeight, stack);
         try {
             List<SednaGunConfig.GunModeConfig> modes = gun.gunConfig().configs();
             for (int modeIndex = 0; modeIndex < modes.size(); modeIndex++) {
@@ -56,6 +60,46 @@ public final class SednaGunHudRenderer {
         } finally {
             AMMO_SCRATCH.clear();
         }
+    }
+
+    /** ModEventHandlerClient's HOTBAR scope pass, paired with the source model-hide predicate. */
+    private static void renderScope(GuiGraphics graphics, int screenWidth, int screenHeight, ItemStack stack) {
+        ResourceLocation texture = scopeTexture(stack);
+        if (texture == null) {
+            return;
+        }
+        graphics.flush();
+        RenderSystem.disableDepthTest();
+        RenderSystem.depthMask(false);
+        try {
+            LegacyScreenQuadRenderer.scope16x9(texture, graphics, screenWidth, screenHeight);
+        } finally {
+            RenderSystem.depthMask(true);
+            RenderSystem.enableDepthTest();
+        }
+    }
+
+    private static ResourceLocation scopeTexture(ItemStack stack) {
+        if (!LegacySednaAimProgress.settledFullyAimed() || !(stack.getItem() instanceof SednaGunItem gun)) {
+            return null;
+        }
+        for (SednaGunConfig.GunModeConfig mode : gun.gunConfig().configs()) {
+            if (mode.configIndex() != 0) {
+                continue;
+            }
+            String path = SednaWeaponModEvaluator.effectiveMode(stack, gun.gunConfig().legacyName(), mode)
+                    .scopeTexture();
+            if (path.isEmpty()) {
+                return null;
+            }
+            ResourceLocation texture = ResourceLocation.tryParse(path);
+            if (texture == null) {
+                return null;
+            }
+            return "hbm".equals(texture.getNamespace())
+                    ? new ResourceLocation(HbmNtm.MOD_ID, texture.getPath()) : texture;
+        }
+        return null;
     }
 
     private static void renderDurability(GuiGraphics graphics, int screenWidth, int screenHeight,

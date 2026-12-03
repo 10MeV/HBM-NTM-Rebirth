@@ -64,7 +64,9 @@ public final class HbmPlayerProperties {
 
     private static final int NOTICE_MILLIS = 1_000;
     private static final Map<UUID, EnumSet<HbmKeybind>> PRESSED_KEYS = new ConcurrentHashMap<>();
+    private static final Map<UUID, EnumSet<HbmKeybind>> CLIENT_PRESSED_KEYS = new ConcurrentHashMap<>();
     private static final Map<UUID, RuntimeData> RUNTIME_DATA = new ConcurrentHashMap<>();
+    private static final Map<UUID, RuntimeData> CLIENT_RUNTIME_DATA = new ConcurrentHashMap<>();
 
     public static boolean hasReceivedBook(Player player) {
         return getTag(player).getBoolean(KEY_HAS_RECEIVED_BOOK);
@@ -265,7 +267,7 @@ public final class HbmPlayerProperties {
         if (player == null || keybind == null) {
             return false;
         }
-        EnumSet<HbmKeybind> keys = PRESSED_KEYS.get(player.getUUID());
+        EnumSet<HbmKeybind> keys = keyStates(player).get(player.getUUID());
         return keys != null && keys.contains(keybind);
     }
 
@@ -341,13 +343,34 @@ public final class HbmPlayerProperties {
         }
     }
 
+    /** Local prediction mirror of HbmKeybinds#props.setKeyPressed; never dispatches server actions. */
+    public static void setClientKeyPressed(Player player, HbmKeybind keybind, boolean pressed) {
+        if (player == null || !player.level().isClientSide || keybind == null) {
+            return;
+        }
+        if (pressed) {
+            CLIENT_PRESSED_KEYS.computeIfAbsent(player.getUUID(), ignored -> EnumSet.noneOf(HbmKeybind.class))
+                    .add(keybind);
+        } else {
+            clearKeyState(player, keybind);
+        }
+    }
+
+    public static void clearClientKeyStates() {
+        CLIENT_PRESSED_KEYS.clear();
+    }
+
+    private static Map<UUID, EnumSet<HbmKeybind>> keyStates(Player player) {
+        return player.level().isClientSide ? CLIENT_PRESSED_KEYS : PRESSED_KEYS;
+    }
+
     public static boolean isJetpackActive(Player player) {
         return isBackpackEnabled(player) && getKeyPressed(player, HbmKeybind.JETPACK);
     }
 
     public static void clearKeyStates(Player player) {
         if (player != null) {
-            PRESSED_KEYS.remove(player.getUUID());
+            keyStates(player).remove(player.getUUID());
         }
     }
 
@@ -355,13 +378,14 @@ public final class HbmPlayerProperties {
         if (player == null || keybind == null) {
             return;
         }
-        EnumSet<HbmKeybind> keys = PRESSED_KEYS.get(player.getUUID());
+        Map<UUID, EnumSet<HbmKeybind>> states = keyStates(player);
+        EnumSet<HbmKeybind> keys = states.get(player.getUUID());
         if (keys == null) {
             return;
         }
         keys.remove(keybind);
         if (keys.isEmpty()) {
-            PRESSED_KEYS.remove(player.getUUID());
+            states.remove(player.getUUID());
         }
     }
 
@@ -451,8 +475,16 @@ public final class HbmPlayerProperties {
 
     public static void clearRuntime(Player player) {
         if (player != null) {
-            RUNTIME_DATA.remove(player.getUUID());
+            runtimeStates(player).remove(player.getUUID());
         }
+    }
+
+    public static void clearClientRuntime() {
+        CLIENT_RUNTIME_DATA.clear();
+    }
+
+    private static Map<UUID, RuntimeData> runtimeStates(Player player) {
+        return player.level().isClientSide ? CLIENT_RUNTIME_DATA : RUNTIME_DATA;
     }
 
     public static void tickRuntime(Player player) {
@@ -469,9 +501,10 @@ public final class HbmPlayerProperties {
         syncRuntimeIfChanged(player, data);
     }
 
-    /** Client-side counterpart of the legacy faux-ladder update only. */
+    /** EntityEffectHandler ran dashing and faux-ladder movement on both logical sides. */
     public static void tickClientRuntime(Player player) {
-        if (player != null) {
+        if (player != null && player.level().isClientSide) {
+            handleDashing(player);
             handleFauxLadder(player);
         }
     }
@@ -546,6 +579,8 @@ public final class HbmPlayerProperties {
             data.dashCooldown--;
             if (player instanceof ServerPlayer serverPlayer) {
                 setKeyPressed(serverPlayer, HbmKeybind.DASH, false);
+            } else {
+                clearKeyState(player, HbmKeybind.DASH);
             }
         }
 
@@ -991,7 +1026,7 @@ public final class HbmPlayerProperties {
         if (player == null) {
             return new RuntimeData();
         }
-        return RUNTIME_DATA.computeIfAbsent(player.getUUID(), ignored -> new RuntimeData());
+        return runtimeStates(player).computeIfAbsent(player.getUUID(), ignored -> new RuntimeData());
     }
 
     private static final class RuntimeData {

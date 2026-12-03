@@ -23,6 +23,13 @@ public record HbmOilRecipe(
         List<ItemStack> itemOutputs,
         List<HbmFluidStack> fluidOutputs) {
 
+    public boolean hasResolvedItems() {
+        return itemInputs.stream().allMatch(input -> !com.hbm.ntm.recipe.HbmIngredient.of(input, 1)
+                        .displayStacks().isEmpty())
+                && itemOutputs.stream().allMatch(HbmJeiOutputStacks::isRealOutput)
+                && (!itemOutputs.isEmpty() || fluidOutputs.stream().anyMatch(output -> !output.isEmpty()));
+    }
+
     public static HbmOilRecipe cracking(FluidType input, PairRecipe recipe) {
         List<HbmFluidStack> outputs = new ArrayList<>();
         outputs.add(recipe.left());

@@ -155,7 +155,7 @@ public class FoundryOutletBlockEntity extends FoundryBaseBlockEntity implements 
             return stack;
         }
         MaterialStack left = target.acceptor().pour(level, target.pos(), target.hit(), Direction.UP, stack);
-        spawnPourParticle(level, side, stack.material.moltenColor, target.hit(), 4.0F);
+        spawnPourParticle(level, side, stack.material.moltenColor, target.pos().getY() + 1);
         return left;
     }
 
@@ -187,7 +187,7 @@ public class FoundryOutletBlockEntity extends FoundryBaseBlockEntity implements 
             didFlow |= fillNewSlag(level, hit.getBlockPos().above(), stack);
         }
         if (didFlow) {
-            spawnPourParticle(level, side, stack.material.moltenColor, hit.getLocation(), 15.0F);
+            spawnPourParticle(level, side, stack.material.moltenColor, hit.getBlockPos().getY());
         }
         return stack.amount <= 0 ? null : stack;
     }
@@ -259,10 +259,10 @@ public class FoundryOutletBlockEntity extends FoundryBaseBlockEntity implements 
         return hit.getType() == HitResult.Type.BLOCK ? hit : null;
     }
 
-    private void spawnPourParticle(Level level, Direction side, int color, Vec3 hit, float fallbackLength) {
+    private void spawnPourParticle(Level level, Direction side, int color, int hitBlockY) {
         Direction direction = side.getOpposite();
-        float length = hit == null ? fallbackLength
-                : Math.max(1.0F, (float) (worldPosition.getY() - Math.ceil(hit.y) + (slagTap ? 0.0D : 0.875D)));
+        float length = Math.max(1.0F,
+                (float) (worldPosition.getY() - hitBlockY + (slagTap ? 0.0D : 0.875D)));
         ParticleUtil.spawnFoundryOutletPour(level, worldPosition, direction, color, length);
     }
 

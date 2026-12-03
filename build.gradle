@@ -16,6 +16,13 @@ base {
 // may opt into an isolated, ignored output directory with -PhbmBuildDir=... .
 if (project.hasProperty('hbmBuildDir')) {
     layout.buildDirectory.set(project.file(project.property('hbmBuildDir')))
+    // ForgeGradle captures JavaCompile's destination before this build-directory override.
+    // Keep compiled classes beside the resources/runtime outputs selected by run-client.
+    afterEvaluate {
+        tasks.named('compileJava', JavaCompile).configure {
+            destinationDirectory.set(layout.buildDirectory.dir('classes/java/main'))
+        }
+    }
 }
 
 // `runClient` loads mod classes directly from the selected build directory for
@@ -188,6 +195,9 @@ minecraft {
             if (project.hasProperty('oreSlopperGameTestOnly')) {
                 property 'hbm_ntm.gametest.oreSlopperOnly', 'true'
             }
+            if (project.hasProperty('bulletGameTestOnly')) {
+                property 'hbm_ntm.gametest.bulletOnly', 'true'
+            }
         }
 
         data {
@@ -260,6 +270,8 @@ dependencies {
     compileOnly fg.deobf("mezz.jei:jei-${mc_version}-common-api:${jei_version}")
     compileOnly fg.deobf("mezz.jei:jei-${mc_version}-forge-api:${jei_version}")
     runtimeOnly fg.deobf("mezz.jei:jei-${mc_version}-forge:${jei_version}")
+    // Optional Jade API; the annotated plugin is discovered only when Jade is installed.
+    compileOnly fg.deobf("maven.modrinth:jade:11.13.3+forge")
 
     // Optional production/modpack optimization stack. HBM has no hard API
     // linkage, so these must not pollute the Parchment-named userdev runtime.
@@ -329,7 +341,9 @@ tasks.register('prepareEmbeddiumOculusDevRun', Sync) {
 }
 
 tasks.named('processResources', ProcessResources).configure {
-    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    // A repeated destination must be resolved at its source, rather than
+    // silently letting source-directory order choose a published resource.
+    duplicatesStrategy = DuplicatesStrategy.FAIL
 
     var replaceProperties = [
             minecraft_version_range: minecraft_version_range,

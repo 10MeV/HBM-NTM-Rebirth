@@ -261,7 +261,7 @@ public class ExplosionNukeRayBatched implements ExplosionRay {
                     }
                     toRemove.add(blockPos);
                     if (LegacyExplosionFluidCleanup.isLegacyLiquidBlock(state)) {
-                        addFluidCleanup(blockPos, toRemove, loadedFluidChunks);
+                        loadFluidCleanupNeighborhood(blockPos, loadedFluidChunks);
                     }
                 }
             }
@@ -284,22 +284,15 @@ public class ExplosionNukeRayBatched implements ExplosionRay {
     }
 
     private void clearLegacyExplosionBlock(BlockPos blockPos, int flags) {
-        LegacyExplosionFluidCleanup.clearBlockOrLegacyLiquidNeighborhood(level, blockPos, flags);
+        LegacyExplosionFluidCleanup.clearRayHitAndLiquidNeighborhood(level, blockPos, flags);
     }
 
-    private void addFluidCleanup(BlockPos center, Set<BlockPos> toRemove, Set<Long> loadedFluidChunks) {
+    private void loadFluidCleanupNeighborhood(BlockPos center, Set<Long> loadedFluidChunks) {
+        // Keep only original ray hits as cleanup centers. Adding liquid neighbors
+        // to toRemove and expanding them again would silently double the radius.
         for (int x = -1; x <= 1; x++) {
-            for (int y = -1; y <= 1; y++) {
-                for (int z = -1; z <= 1; z++) {
-                    BlockPos fluidPos = center.offset(x, y, z);
-                    if (level.isOutsideBuildHeight(fluidPos)) {
-                        continue;
-                    }
-                    loadFluidCleanupChunk(fluidPos.getX() >> 4, fluidPos.getZ() >> 4, loadedFluidChunks);
-                    if (LegacyExplosionFluidCleanup.isLegacyLiquidBlock(level.getBlockState(fluidPos))) {
-                        toRemove.add(fluidPos);
-                    }
-                }
+            for (int z = -1; z <= 1; z++) {
+                loadFluidCleanupChunk((center.getX() + x) >> 4, (center.getZ() + z) >> 4, loadedFluidChunks);
             }
         }
     }

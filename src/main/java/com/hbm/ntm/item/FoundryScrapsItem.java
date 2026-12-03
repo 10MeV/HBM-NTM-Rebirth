@@ -85,16 +85,21 @@ public class FoundryScrapsItem extends Item {
     }
 
     /**
-     * {@code ItemAutogen} tinted its shared scraps icon with moltenColor,
-     * except for its explicit solid-bismuth icon override.  Liquid scraps
-     * always used their material's molten color, including nonstandard NBT.
+     * Solid ItemAutogen remaps are materialized in their selected sprites.
+     * Liquid scraps keep the legacy molten-color tint, including nonstandard NBT.
      */
     public static int getTintColor(ItemStack stack, int tintIndex) {
         MaterialStack material = getMaterial(stack);
         if (material == null || (!isLiquid(stack) && material.material == Mats.MAT_BISMUTH)) {
             return 0xFFFFFF;
         }
-        return material.material.moltenColor;
+        return isLiquid(stack) ? material.material.moltenColor : 0xFFFFFF;
+    }
+
+    /** Solid source-remapped sprites are selected independently of liquid/additive icons. */
+    public static float materialModelVariant(ItemStack stack) {
+        MaterialStack material = getMaterial(stack);
+        return material == null || isLiquid(stack) ? 0.0F : material.material.id + 1.0F;
     }
 
     private static boolean isLiquid(ItemStack stack) {

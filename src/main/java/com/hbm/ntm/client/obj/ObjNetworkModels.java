@@ -15,6 +15,7 @@ public final class ObjNetworkModels {
 
     public static final LegacyWavefrontModel CONNECTOR_LEGACY = legacyModel("connector").noSmooth().asVBO();
     public static final LegacyWavefrontModel CONNECTOR_SUPER_LEGACY = legacyModel("connector_super").noSmooth().asVBO();
+    public static final LegacyWavefrontModel PYLON_SMALL_LEGACY = legacyModel("pylon").asVBO();
     public static final LegacyWavefrontModel PYLON_LARGE_LEGACY = legacyModel("pylon_large").noSmooth().asVBO();
     public static final LegacyWavefrontModel PYLON_MEDIUM_LEGACY = legacyModel("pylon_medium").noSmooth().asVBO();
     public static final LegacyWavefrontModel SUBSTATION_LEGACY = legacyModel("substation").asVBO();
@@ -40,7 +41,7 @@ public final class ObjNetworkModels {
 
     public static ResourceLocation texture(String name) {
         return switch (name) {
-            case "connector", "connector_super", "pylon_large", "pylon_medium",
+            case "connector", "connector_super", "pylon", "pylon_steel", "pylon_large", "pylon_medium",
                  "pylon_medium_steel", "substation", "pipe_anchor", "fluid_diode",
                  "wire", "wire_greyscale" ->
                     new ResourceLocation(HbmNtm.MOD_ID, "textures/models/network/" + name + ".png");

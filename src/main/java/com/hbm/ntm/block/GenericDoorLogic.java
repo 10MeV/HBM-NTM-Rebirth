@@ -9,9 +9,7 @@ import java.util.Set;
 
 /**
  * Server-side coordinate transcription for {@code TileEntityDoorGeneric}'s
- * temporary "extra" cells.  This is intentionally separate from the block
- * implementation: the generic-door blocks are not registered yet, while a
- * later block can use this exact set to add/remove its dummy cells.
+ * temporary "extra" cells, shared by the registered door block and state machine.
  */
 public final class GenericDoorLogic {
     private GenericDoorLogic() {
@@ -24,6 +22,11 @@ public final class GenericDoorLogic {
      */
     public static Set<BlockPos> openCells(LegacyDoorDefinition definition, BlockPos corePos,
                                           Direction facing, int openTicks) {
+        return openCells(definition, corePos, facing, openTicks, false);
+    }
+
+    public static Set<BlockPos> openCells(LegacyDoorDefinition definition, BlockPos corePos,
+                                          Direction facing, int openTicks, boolean closing) {
         if (!facing.getAxis().isHorizontal()) {
             throw new IllegalArgumentException("generic doors require a horizontal facing");
         }
@@ -31,14 +34,14 @@ public final class GenericDoorLogic {
         Set<BlockPos> result = new LinkedHashSet<>();
         for (int rangeIndex = 0; rangeIndex < definition.doorOpenRanges().size(); rangeIndex++) {
             LegacyDoorDefinition.DoorOpenRange range = definition.doorOpenRanges().get(rangeIndex);
-            float time = definition.doorRangeOpenTime(openTicks, rangeIndex);
+            float time = closing ? Float.POSITIVE_INFINITY : definition.doorRangeOpenTime(openTicks, rangeIndex);
             int length = Math.abs(range.tangentAmount1());
             int sign = Integer.signum(range.tangentAmount1());
 
             for (int j = 0; j < length; j++) {
-                // Deliberately keeps the legacy (length - 1) denominator: a
-                // one-cell range therefore has 0 / 0 and is never rejected.
-                if ((float) j / Math.abs(length - 1) > time) {
+                // Keep the signed source amount inside abs(amount - 1), including
+                // NaN for positive single-cell ranges.
+                if ((float) j / Math.abs(range.tangentAmount1() - 1) > time) {
                     break;
                 }
                 for (int k = 0; k < range.tangentAmount2(); k++) {
@@ -46,6 +49,21 @@ public final class GenericDoorLogic {
                     BlockPos worldPos = corePos.offset(rotateForLegacyDoor(facing, local));
                     if (!worldPos.equals(corePos)) {
                         result.add(worldPos.immutable());
+                    }
+                }
+            }
+        }
+        if (closing) {
+            // The source starts with the open cells, then removes every cell
+            // reached by any closing range. This also preserves overlapping ranges.
+            for (int rangeIndex = 0; rangeIndex < definition.doorOpenRanges().size(); rangeIndex++) {
+                var range = definition.doorOpenRanges().get(rangeIndex);
+                float time = definition.doorRangeOpenTime(openTicks, rangeIndex);
+                int sign = Integer.signum(range.tangentAmount1());
+                for (int j = Math.abs(range.tangentAmount1()) - 1; j >= 0; j--) {
+                    if ((float) j / Math.abs(range.tangentAmount1() - 1) < time) break;
+                    for (int k = 0; k < range.tangentAmount2(); k++) {
+                        result.remove(corePos.offset(rotateForLegacyDoor(facing, rangeCell(range, j, k, sign))));
                     }
                 }
             }
@@ -69,7 +87,7 @@ public final class GenericDoorLogic {
             int length = Math.abs(range.tangentAmount1());
             int sign = Integer.signum(range.tangentAmount1());
             for (int j = 0; j < length; j++) {
-                if ((float) j / Math.abs(length - 1) > time) {
+                if ((float) j / Math.abs(range.tangentAmount1() - 1) > time) {
                     break;
                 }
                 for (int k = 0; k < range.tangentAmount2(); k++) {

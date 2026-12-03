@@ -1,5 +1,6 @@
 package com.hbm.ntm.fuel;
 
+import com.hbm.ntm.HbmNtm;
 import com.hbm.ntm.util.HbmItemStackUtil;
 import java.util.ArrayList;
 import java.util.List;
@@ -49,6 +50,12 @@ public final class LegacyBurnTimeModule {
     }
 
     public FuelAsh getAshFromFuel(ItemStack stack) {
+        // Legacy plankWood/logWood became vanilla planks/logs item tags.
+        if (stack.is(net.minecraft.tags.ItemTags.PLANKS)
+                || stack.is(net.minecraft.tags.ItemTags.LOGS)
+                || stack.is(net.minecraft.tags.ItemTags.SAPLINGS)) {
+            return FuelAsh.WOOD;
+        }
         for (String tag : lowerTagNames(stack)) {
             if (tag.contains("coke") || tag.contains("coal") || tag.contains("lignite")) {
                 return FuelAsh.COAL;
@@ -228,11 +235,18 @@ public final class LegacyBurnTimeModule {
     }
 
     private static int getLegacyFuelTime(ItemStack stack) {
+        int explicit = getHbmBurnTime(stack);
+        return explicit > 0 ? explicit : ForgeHooks.getBurnTime(stack, RecipeType.SMELTING);
+    }
+
+    /** The legacy FuelHandler table, without calling Forge's fuel event recursively. */
+    public static int getHbmBurnTime(ItemStack stack) {
         if (stack == null || stack.isEmpty()) {
             return 0;
         }
-        String name = itemName(stack);
-        if (name != null) {
+        ResourceLocation id = ForgeRegistries.ITEMS.getKey(stack.getItem());
+        if (id != null && HbmNtm.MOD_ID.equals(id.getNamespace())) {
+            String name = id.getPath();
             int explicit = switch (name) {
                 case "solid_fuel" -> SINGLE * 16;
                 case "solid_fuel_presto" -> SINGLE * 40;
@@ -249,7 +263,7 @@ public final class LegacyBurnTimeModule {
                 case "block_scrap" -> SINGLE * 2;
                 case "powder_fire" -> 6400;
                 case "lignite", "powder_lignite" -> 1200;
-                case "coke" -> SINGLE * 16;
+                case "coke_coal", "coke_lignite", "coke_petroleum" -> SINGLE * 16;
                 case "block_coke" -> SINGLE * 160;
                 case "coal_infernal" -> 4800;
                 case "crystal_coal" -> 6400;
@@ -265,7 +279,7 @@ public final class LegacyBurnTimeModule {
                 return explicit;
             }
         }
-        return ForgeHooks.getBurnTime(stack, RecipeType.SMELTING);
+        return 0;
     }
 
     private static List<String> lowerTagNames(ItemStack stack) {

@@ -72,6 +72,12 @@ public abstract class LegacyXrMultiblockBlock extends HorizontalMachineBlock imp
     }
 
     private LegacyMultiblockLayout cachedLayout(BlockState state) {
+        if (state != null) {
+            LegacyMultiblockLayout cached = layoutCache.get(state);
+            if (cached != null) {
+                return cached;
+            }
+        }
         return layoutCache.computeIfAbsent(state, this::getLayout);
     }
 

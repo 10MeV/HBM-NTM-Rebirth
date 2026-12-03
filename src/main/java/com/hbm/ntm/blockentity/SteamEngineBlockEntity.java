@@ -107,7 +107,6 @@ public class SteamEngineBlockEntity extends HbmEnergyAndFluidBlockEntity
 
         if (result.converted()) {
             engine.setChanged();
-            level.sendBlockUpdated(pos, state, state, Block.UPDATE_CLIENTS);
         }
         // TileEntitySteamEngine's binary packet is the client-side visual
         // snapshot for this tick. Keep it after the modern update-tag path so
@@ -115,6 +114,13 @@ public class SteamEngineBlockEntity extends HbmEnergyAndFluidBlockEntity
         // authority even when the real spent-steam tank was drained into a
         // receiver before the update tag was built.
         engine.networkPackNT(150);
+    }
+
+    @Override
+    protected void onFluidContentsChanged() {
+        // Runtime tank/rotor state is sent once through the legacy tick snapshot.
+        // Do not reset interpolation with an additional post-output update tag.
+        setChanged();
     }
 
     private TurbineResult runConversion() {
@@ -156,6 +162,14 @@ public class SteamEngineBlockEntity extends HbmEnergyAndFluidBlockEntity
 
     public float getRotor() {
         return rotor;
+    }
+
+    @Override
+    public net.minecraft.world.phys.AABB getRenderBoundingBox() {
+        // Replace the legacy infinite box with this machine's finite full layout.
+        return LegacyMachineRenderBounds.visibleMultiblockOr(this,
+                new net.minecraft.world.phys.AABB(worldPosition.offset(-3, 0, -3),
+                        worldPosition.offset(4, 4, 4)));
     }
 
     public float getLastRotor() {

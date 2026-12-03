@@ -1,17 +1,57 @@
 package com.hbm.ntm.client.obj;
 
+import com.hbm.ntm.client.render.HbmOptimizedRenderShaders;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderStateShard;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 import org.joml.Quaternionf;
 
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
 public final class LegacyBillboardRenderer {
     private static final ThreadLocal<CameraBasis> CAMERA_BASIS_SCRATCH =
             ThreadLocal.withInitial(CameraBasis::new);
+    private static final Map<MaterialKey, RenderType> NO_FOG_MATERIALS = new ConcurrentHashMap<>();
+
+    public static RenderType translucentNoFogRenderType(ResourceLocation texture) {
+        return NO_FOG_MATERIALS.computeIfAbsent(new MaterialKey(texture, false), MaterialKey::create);
+    }
+
+    public static RenderType additiveNoFogRenderType(ResourceLocation texture) {
+        return NO_FOG_MATERIALS.computeIfAbsent(new MaterialKey(texture, true), MaterialKey::create);
+    }
+
+    private record MaterialKey(ResourceLocation texture, boolean additive) {
+        private RenderType create() {
+            return RenderType.create("hbm_billboard_no_fog_" + (additive ? "additive_" : "alpha_") + texture,
+                    DefaultVertexFormat.NEW_ENTITY, VertexFormat.Mode.QUADS, 1_048_576, false, false,
+                    RenderType.CompositeState.builder()
+                            .setShaderState(new RenderStateShard.ShaderStateShard(additive
+                                    ? HbmOptimizedRenderShaders::legacyBillboardAdditiveShader
+                                    : HbmOptimizedRenderShaders::legacyBillboardAlphaShader))
+                            .setTextureState(new RenderStateShard.TextureStateShard(texture, false, false))
+                            .setTransparencyState(new RenderStateShard.TransparencyStateShard(
+                                    "hbm_billboard_blend", () -> HbmOptimizedRenderShaders.applyBillboardBlend(additive),
+                                    () -> {
+                                        RenderSystem.disableBlend();
+                                        RenderSystem.defaultBlendFunc();
+                                    }))
+                            .setDepthTestState(new RenderStateShard.DepthTestStateShard("hbm_billboard_lequal", 515))
+                            .setCullState(new RenderStateShard.CullStateShard(false))
+                            .setWriteMaskState(new RenderStateShard.WriteMaskStateShard(true, false))
+                            .createCompositeState(false));
+        }
+    }
 
     public static CameraBasis currentCameraBasis() {
         return cameraBasis(Minecraft.getInstance().gameRenderer.getMainCamera());

@@ -148,7 +148,7 @@ public class ThresherBlockEntity extends HbmFluidNetworkBlockEntity
             }
         }
         thresher.audioLoop = LegacyMachineAudioBridge.updateLoop(thresher.audioLoop, thresher,
-                "hbm:block.turbofanOperate", thresher.on && !thresher.suspended, 15.0D, 10.0F, 1.0F, 1.0F);
+                "hbm:block.engine", thresher.on && !thresher.suspended, 15.0D, 10.0F, 1.0F, 1.0F);
     }
 
     public HbmFluidTank getTank() {

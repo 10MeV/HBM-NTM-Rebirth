@@ -169,7 +169,7 @@ public class GasCentMenu extends AbstractContainerMenu {
 
     private boolean hasSpeedUpgrade() {
         ItemStack stack = blockEntity.getItems().getStackInSlot(GasCentBlockEntity.SLOT_UPGRADE);
-        return stack.getItem() instanceof ItemMachineUpgrade upgrade && upgrade.getUpgradeType() == UpgradeType.SPEED;
+        return stack.getItem() instanceof ItemMachineUpgrade upgrade && upgrade.getUpgradeType() == UpgradeType.GAS_CENTRIFUGE;
     }
 
     @Override
@@ -208,7 +208,7 @@ public class GasCentMenu extends AbstractContainerMenu {
             return HbmInventoryMenuHelper.moveStackToAnyRange(slots, stack,
                     GasCentBlockEntity.SLOT_IDENTIFIER, GasCentBlockEntity.SLOT_IDENTIFIER + 1);
         }
-        if (stack.getItem() instanceof ItemMachineUpgrade upgrade && upgrade.getUpgradeType() == UpgradeType.SPEED) {
+        if (stack.getItem() instanceof ItemMachineUpgrade upgrade && upgrade.getUpgradeType() == UpgradeType.GAS_CENTRIFUGE) {
             return HbmInventoryMenuHelper.moveStackToAnyRange(slots, stack,
                     GasCentBlockEntity.SLOT_UPGRADE, GasCentBlockEntity.SLOT_UPGRADE + 1);
         }

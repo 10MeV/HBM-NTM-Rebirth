@@ -20,15 +20,22 @@ public class MukeWaveParticle extends TextureSheetParticle implements HbmDeferre
 
     private final SpriteSet sprites;
     private final float waveScale;
+    private final boolean continuousExpansion;
     private float cachedU0;
     private float cachedU1;
     private float cachedV0;
     private float cachedV1;
 
     private MukeWaveParticle(ClientLevel level, double x, double y, double z, float waveScale, int lifetime, SpriteSet sprites) {
+        this(level, x, y, z, waveScale, lifetime, sprites, false);
+    }
+
+    private MukeWaveParticle(ClientLevel level, double x, double y, double z, float waveScale, int lifetime,
+            SpriteSet sprites, boolean continuousExpansion) {
         super(level, x, y, z);
         this.sprites = sprites;
         this.waveScale = waveScale;
+        this.continuousExpansion = continuousExpansion;
         this.lifetime = Math.max(1, lifetime);
         this.hasPhysics = false;
         this.alpha = 1.0F;
@@ -38,6 +45,21 @@ public class MukeWaveParticle extends TextureSheetParticle implements HbmDeferre
 
     public static MukeWaveParticle create(ClientLevel level, double x, double y, double z, float waveScale, int lifetime) {
         return sharedSprites == null ? null : new MukeWaveParticle(level, x, y, z, waveScale, lifetime, sharedSprites);
+    }
+
+    public static MukeWaveParticle createSmallNuke(ClientLevel level, double x, double y, double z,
+            float waveScale, int lifetime) {
+        return sharedSprites == null ? null : new MukeWaveParticle(level, x, y, z, waveScale, lifetime, sharedSprites, true);
+    }
+
+    public static MukeWaveParticle createConventional(ClientLevel level, double x, double y, double z,
+            float waveScale, int lifetime, float damageRadius) {
+        if (sharedSprites == null || !Float.isFinite(damageRadius) || damageRadius <= 0.0F
+                || !Float.isFinite(waveScale) || waveScale <= 0.0F) {
+            return null;
+        }
+        float endRadius = Math.min(waveScale, damageRadius * 1.2F);
+        return new MukeWaveParticle(level, x, y, z, endRadius, lifetime, sharedSprites, true);
     }
 
     @Override
@@ -58,12 +80,12 @@ public class MukeWaveParticle extends TextureSheetParticle implements HbmDeferre
     @Override
     public void renderDeferred(MultiBufferSource.BufferSource buffer, Camera camera, float partialTick) {
         float progressAge = this.age + partialTick;
-        float alpha = 1.0F - progressAge / (float) this.lifetime;
+        float alpha = waveAlpha(progressAge);
         if (alpha <= 0.0F) {
             return;
         }
         VertexConsumer consumer = HbmDeferredParticleRenderer.particleSheetAdditiveNoDepthWriteConsumer(buffer);
-        float scale = (float) (1.0D - Math.exp(progressAge * -0.125D)) * this.waveScale;
+        float scale = waveRadius(progressAge);
         var cameraPos = camera.getPosition();
         double x = Mth.lerp(partialTick, this.xo, this.x) - cameraPos.x();
         double y = Mth.lerp(partialTick, this.yo, this.y) - cameraPos.y() - 0.25D;
@@ -74,6 +96,23 @@ public class MukeWaveParticle extends TextureSheetParticle implements HbmDeferre
                 x + scale, y, z + scale, this.cachedU0, this.cachedV0,
                 x + scale, y, z - scale, this.cachedU0, this.cachedV1,
                 1.0F, 1.0F, 1.0F, alpha);
+    }
+
+    private float waveRadius(float progressAge) {
+        if (this.continuousExpansion) {
+            // Keep moving until the same frame in which the wave fades out; an
+            // exponential radius leaves a stationary ring near its asymptote.
+            return this.waveScale * Mth.clamp(progressAge / this.lifetime, 0.0F, 1.0F);
+        }
+        return (float) (1.0D - Math.exp(progressAge * -0.125D)) * this.waveScale;
+    }
+
+    private float waveAlpha(float progressAge) {
+        if (this.continuousExpansion) {
+            float remaining = 1.0F - Mth.clamp(progressAge / this.lifetime, 0.0F, 1.0F);
+            return remaining * remaining * remaining;
+        }
+        return 1.0F - progressAge / (float) this.lifetime;
     }
 
     private void cacheSpriteUv() {

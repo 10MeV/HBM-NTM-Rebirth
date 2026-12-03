@@ -38,8 +38,8 @@ public class RadioboxBlock extends BaseEntityBlock {
 
     private static final VoxelShape NORTH_SHAPE = box(4.0D, 1.0D, 0.0D, 12.0D, 15.0D, 5.0D);
     private static final VoxelShape SOUTH_SHAPE = box(4.0D, 1.0D, 11.0D, 12.0D, 15.0D, 16.0D);
-    private static final VoxelShape WEST_SHAPE = box(11.0D, 1.0D, 4.0D, 16.0D, 15.0D, 12.0D);
-    private static final VoxelShape EAST_SHAPE = box(0.0D, 1.0D, 4.0D, 5.0D, 15.0D, 12.0D);
+    private static final VoxelShape WEST_SHAPE = box(0.0D, 1.0D, 4.0D, 5.0D, 15.0D, 12.0D);
+    private static final VoxelShape EAST_SHAPE = box(11.0D, 1.0D, 4.0D, 16.0D, 15.0D, 12.0D);
 
     public RadioboxBlock(Properties properties) {
         super(properties);

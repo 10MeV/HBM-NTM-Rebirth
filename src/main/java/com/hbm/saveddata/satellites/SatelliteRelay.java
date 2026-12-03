@@ -5,7 +5,12 @@ import com.hbm.ntm.util.AchievementHandler;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 
-public class SatelliteRelay extends Satellite {
+public class SatelliteRelay extends SatelliteBase {
+    @Override
+    public String getType() {
+        return "RX/TX";
+    }
+
     public SatelliteRelay() {
         this.satIface = Interfaces.NONE;
     }

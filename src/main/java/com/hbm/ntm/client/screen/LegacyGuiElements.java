@@ -826,6 +826,7 @@ public final class LegacyGuiElements {
                     " * Centrifuge");
             case CRYSTALLIZER -> Component.translatableWithFallback("upgrade.gui.crystallizer",
                     " * Crystallizer");
+            case GAS_CENTRIFUGE -> Component.translatable("item.hbm_ntm_rebirth.upgrade_gc_speed");
             case STACK -> Component.translatableWithFallback("upgrade.gui.stack",
                     " * Stack Ejection: Stacks to level %s", maxLevel);
             case EJECTOR -> Component.translatableWithFallback("upgrade.gui.ejector",

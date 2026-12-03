@@ -1,22 +1,26 @@
 package com.hbm.ntm.client.renderer;
 
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import java.util.Arrays;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 
 public final class LegacyLightSampleCache {
     private static final int SOLID_SAMPLE_SENTINEL = Integer.MIN_VALUE;
     private static final long PRUNE_EVERY_FRAMES = 600L;
     private static final long STALE_AFTER_FRAMES = 600L;
     private static final Long2ObjectOpenHashMap<CachedLight> CACHE = new Long2ObjectOpenHashMap<>();
-    private static final Long2ObjectOpenHashMap<CachedNonSolidLight> NON_SOLID_CACHE =
-            new Long2ObjectOpenHashMap<>();
+    private static long membershipGeneration;
+    private static int cachedLightPositions;
+    private static int cachedNonSolidPositions;
     private static final ThreadLocal<BlockPos.MutableBlockPos> SAMPLE_POS =
             ThreadLocal.withInitial(BlockPos.MutableBlockPos::new);
+    private static volatile SamplePositionSlot samplePositionSlot;
     private static final Direction[] NON_SOLID_NEIGHBORS = {
             Direction.UP,
             Direction.NORTH,
@@ -35,7 +39,7 @@ public final class LegacyLightSampleCache {
     private static int lastNonSolidX;
     private static int lastNonSolidY;
     private static int lastNonSolidZ;
-    private static CachedNonSolidLight lastNonSolidEntry;
+    private static CachedLight lastNonSolidEntry;
     private static long lastNonSolidFrame = -1L;
     private static long frameGeneration;
     private static long samples;
@@ -53,6 +57,7 @@ public final class LegacyLightSampleCache {
     }
 
     public static void beginFrame() {
+        bindSamplePosition();
         lastFrameSamples = currentFrameSamples;
         lastFrameHits = currentFrameHits;
         lastFrameMisses = currentFrameMisses;
@@ -76,7 +81,10 @@ public final class LegacyLightSampleCache {
 
     public static void clear() {
         CACHE.clear();
-        NON_SOLID_CACHE.clear();
+        membershipGeneration++;
+        cachedLightPositions = 0;
+        cachedNonSolidPositions = 0;
+        samplePositionSlot = null;
         invalidateFastSlots();
         clears++;
     }
@@ -101,13 +109,13 @@ public final class LegacyLightSampleCache {
         }
         long key = BlockPos.asLong(x, y, z);
         CachedLight cached = CACHE.get(key);
-        if (cached != null && cached.frame() == frame) {
+        if (cached != null && cached.lightPresent && cached.frame() == frame) {
             promoteSampleSlot(x, y, z, cached.packedLight(), frame);
             hits++;
             currentFrameHits++;
             return cached.packedLight();
         }
-        BlockPos.MutableBlockPos pos = SAMPLE_POS.get();
+        BlockPos.MutableBlockPos pos = samplePosition();
         pos.set(x, y, z);
         int light = LevelRenderer.getLightColor(level, pos);
         cacheLight(key, cached, x, y, z, light, frame);
@@ -125,29 +133,48 @@ public final class LegacyLightSampleCache {
     }
 
     public static int sampleNonSolid(Level level, int x, int y, int z, int packedLightFallback) {
+        return sampleNonSolid(level, x, y, z, packedLightFallback, null);
+    }
+
+    static int sampleNonSolid(Level level, double x, double y, double z, int packedLightFallback,
+            SampleSequence sequence) {
+        return sampleNonSolid(level, Mth.floor(x), Mth.floor(y), Mth.floor(z), packedLightFallback, sequence);
+    }
+
+    static int sampleNonSolid(Level level, int x, int y, int z, int packedLightFallback,
+            SampleSequence sequence) {
+        int sequenceIndex = sequence == null ? -1 : sequence.next();
         samples++;
         currentFrameSamples++;
         long frame = frameGeneration;
         if (lastNonSolidValid && lastNonSolidFrame == frame
                 && lastNonSolidX == x && lastNonSolidY == y && lastNonSolidZ == z
-                && lastNonSolidEntry != null && lastNonSolidEntry.frame() == frame) {
+                && lastNonSolidEntry != null && lastNonSolidEntry.nonSolidPresent
+                && lastNonSolidEntry.nonSolidFrame() == frame) {
             hits++;
             currentFrameHits++;
             return lastNonSolidEntry.resolve(packedLightFallback);
         }
         long key = BlockPos.asLong(x, y, z);
-        CachedNonSolidLight cached = NON_SOLID_CACHE.get(key);
-        if (cached != null && cached.frame() == frame) {
+        CachedLight cached = sequence == null ? CACHE.get(key) : sequence.entry(key, sequenceIndex);
+        if (cached != null && cached.nonSolidPresent && cached.nonSolidFrame() == frame) {
             promoteNonSolidSlot(x, y, z, cached, frame);
             hits++;
             currentFrameHits++;
             return cached.resolve(packedLightFallback);
         }
-        BlockPos.MutableBlockPos pos = SAMPLE_POS.get();
+        return sampleNonSolidMiss(level, x, y, z, packedLightFallback, key, cached, frame);
+    }
+
+    private static int sampleNonSolidMiss(Level level, int x, int y, int z, int packedLightFallback,
+            long key, CachedLight cached, long frame) {
+        BlockPos.MutableBlockPos pos = samplePosition();
         pos.set(x, y, z);
+        BlockState state;
         try {
-            if (level.getBlockState(pos).isSolidRender(level, pos)) {
-                int neighborLight = brightestNonSolidNeighbor(level, x, y, z);
+            state = level.getBlockState(pos);
+            if (state.isSolidRender(level, pos)) {
+                int neighborLight = brightestNonSolidNeighbor(level, x, y, z, pos);
                 if (neighborLight != SOLID_SAMPLE_SENTINEL) {
                     cacheNonSolidLight(key, cached, x, y, z, neighborLight, true, frame);
                     misses++;
@@ -165,69 +192,140 @@ public final class LegacyLightSampleCache {
             currentFrameMisses++;
             return packedLightFallback;
         }
-        int light = LevelRenderer.getLightColor(level, pos);
-        cacheLight(key, x, y, z, light, frame);
+        int light = LevelRenderer.getLightColor(level, state, pos);
+        cached = cacheLight(key, cached, x, y, z, light, frame);
         cacheNonSolidLight(key, cached, x, y, z, light, false, frame);
         misses++;
         currentFrameMisses++;
         return light;
     }
 
-    private static int brightestNonSolidNeighbor(Level level, int x, int y, int z) {
+    private static int brightestNonSolidNeighbor(Level level, int x, int y, int z,
+            BlockPos.MutableBlockPos samplePos) {
         int resolved = SOLID_SAMPLE_SENTINEL;
-        BlockPos.MutableBlockPos samplePos = SAMPLE_POS.get();
-        for (Direction direction : NON_SOLID_NEIGHBORS) {
-            int sampleX = x + direction.getStepX();
-            int sampleY = y + direction.getStepY();
-            int sampleZ = z + direction.getStepZ();
-            samplePos.set(sampleX, sampleY, sampleZ);
-            try {
-                if (level.getBlockState(samplePos).isSolidRender(level, samplePos)) {
-                    continue;
-                }
-                int light = LevelRenderer.getLightColor(level, samplePos);
-                cacheLight(BlockPos.asLong(sampleX, sampleY, sampleZ), sampleX, sampleY, sampleZ,
-                        light, frameGeneration);
-                resolved = resolved == SOLID_SAMPLE_SENTINEL ? light : brightest(resolved, light);
-            } catch (RuntimeException ignored) {
-                // Try the remaining sides before falling back to the caller-provided packed light.
+        resolved = sampleNeighbor(level, x, y + 1, z, samplePos, resolved);
+        resolved = sampleNeighbor(level, x, y, z - 1, samplePos, resolved);
+        resolved = sampleNeighbor(level, x, y, z + 1, samplePos, resolved);
+        resolved = sampleNeighbor(level, x - 1, y, z, samplePos, resolved);
+        resolved = sampleNeighbor(level, x + 1, y, z, samplePos, resolved);
+        return sampleNeighbor(level, x, y - 1, z, samplePos, resolved);
+    }
+
+    private static int sampleNeighbor(Level level, int x, int y, int z,
+            BlockPos.MutableBlockPos samplePos, int resolved) {
+        samplePos.set(x, y, z);
+        try {
+            BlockState state = level.getBlockState(samplePos);
+            if (state.isSolidRender(level, samplePos)) {
+                return resolved;
+            }
+            int light = LevelRenderer.getLightColor(level, state, samplePos);
+            cacheLight(BlockPos.asLong(x, y, z), x, y, z, light, frameGeneration);
+            return resolved == SOLID_SAMPLE_SENTINEL ? light : brightest(resolved, light);
+        } catch (RuntimeException ignored) {
+            return resolved;
+        }
+    }
+
+    private static void bindSamplePosition() {
+        Thread thread = Thread.currentThread();
+        SamplePositionSlot slot = samplePositionSlot;
+        if (slot == null || slot.owner() != thread) {
+            samplePositionSlot = new SamplePositionSlot(thread, SAMPLE_POS.get());
+        }
+    }
+
+    private static BlockPos.MutableBlockPos samplePosition() {
+        SamplePositionSlot slot = samplePositionSlot;
+        return slot != null && slot.owner() == Thread.currentThread() ? slot.position() : SAMPLE_POS.get();
+    }
+
+    private record SamplePositionSlot(Thread owner, BlockPos.MutableBlockPos position) {
+    }
+
+    /** Caller-owned entry addresses; frame validity and world sampling remain authoritative. */
+    static final class SampleSequence {
+        private final long[] keys;
+        private final CachedLight[] entries;
+        private long generation = -1L;
+        private int cursor;
+
+        SampleSequence(int capacity) {
+            keys = new long[capacity];
+            entries = new CachedLight[capacity];
+        }
+
+        void reset() {
+            cursor = 0;
+            refreshGeneration();
+        }
+
+        private void refreshGeneration() {
+            if (generation != membershipGeneration) {
+                Arrays.fill(entries, null);
+                generation = membershipGeneration;
             }
         }
-        return resolved;
+
+        private int next() {
+            return cursor++;
+        }
+
+        private CachedLight entry(long key, int index) {
+            refreshGeneration();
+            if (index < 0 || index >= entries.length) {
+                return CACHE.get(key);
+            }
+            CachedLight cached = entries[index];
+            if (cached != null && keys[index] == key) {
+                return cached;
+            }
+            cached = CACHE.get(key);
+            entries[index] = cached;
+            keys[index] = key;
+            return cached;
+        }
     }
 
     private static void cacheLight(long key, int x, int y, int z, int packedLight, long frame) {
         cacheLight(key, CACHE.get(key), x, y, z, packedLight, frame);
     }
 
-    private static void cacheLight(long key, CachedLight cached, int x, int y, int z,
+    private static CachedLight cacheLight(long key, CachedLight cached, int x, int y, int z,
             int packedLight, long frame) {
         if (cached == null) {
             cached = new CachedLight();
             CACHE.put(key, cached);
         }
+        if (!cached.lightPresent) {
+            cached.lightPresent = true;
+            cachedLightPositions++;
+        }
         cached.update(packedLight, frame);
         promoteSampleSlot(x, y, z, packedLight, frame);
+        return cached;
     }
 
-    private static void cacheNonSolidLight(long key, CachedNonSolidLight cached, int x, int y, int z,
+    private static void cacheNonSolidLight(long key, CachedLight cached, int x, int y, int z,
             int packedLight, boolean fallbackFloor, long frame) {
         if (cached == null) {
-            cached = new CachedNonSolidLight();
-            NON_SOLID_CACHE.put(key, cached);
+            cached = CACHE.get(key);
+            if (cached == null) {
+                cached = new CachedLight();
+                CACHE.put(key, cached);
+            }
         }
-        cached.update(packedLight, fallbackFloor, frame);
+        if (!cached.nonSolidPresent) {
+            cached.nonSolidPresent = true;
+            cachedNonSolidPositions++;
+        }
+        cached.updateNonSolid(packedLight, fallbackFloor, frame);
         promoteNonSolidSlot(x, y, z, cached, frame);
     }
 
-    private static void cacheSolidSample(long key, CachedNonSolidLight cached, int x, int y, int z,
+    private static void cacheSolidSample(long key, CachedLight cached, int x, int y, int z,
             long frame) {
-        if (cached == null) {
-            cached = new CachedNonSolidLight();
-            NON_SOLID_CACHE.put(key, cached);
-        }
-        cached.updateSolid(frame);
-        promoteNonSolidSlot(x, y, z, cached, frame);
+        cacheNonSolidLight(key, cached, x, y, z, SOLID_SAMPLE_SENTINEL, false, frame);
     }
 
     private static void promoteSampleSlot(int x, int y, int z, int packedLight, long frame) {
@@ -239,7 +337,7 @@ public final class LegacyLightSampleCache {
         lastSampleFrame = frame;
     }
 
-    private static void promoteNonSolidSlot(int x, int y, int z, CachedNonSolidLight cached, long frame) {
+    private static void promoteNonSolidSlot(int x, int y, int z, CachedLight cached, long frame) {
         lastNonSolidValid = true;
         lastNonSolidX = x;
         lastNonSolidY = y;
@@ -263,15 +361,29 @@ public final class LegacyLightSampleCache {
     }
 
     private static void pruneStale(long frame) {
-        CACHE.entrySet().removeIf(entry -> frame - entry.getValue().frame() > STALE_AFTER_FRAMES);
-        NON_SOLID_CACHE.entrySet().removeIf(entry -> frame - entry.getValue().frame() > STALE_AFTER_FRAMES);
+        membershipGeneration++;
+        var entries = CACHE.long2ObjectEntrySet().fastIterator();
+        while (entries.hasNext()) {
+            CachedLight cached = entries.next().getValue();
+            if (cached.lightPresent && frame - cached.frame() > STALE_AFTER_FRAMES) {
+                cached.lightPresent = false;
+                cachedLightPositions--;
+            }
+            if (cached.nonSolidPresent && frame - cached.nonSolidFrame() > STALE_AFTER_FRAMES) {
+                cached.nonSolidPresent = false;
+                cachedNonSolidPositions--;
+            }
+            if (!cached.lightPresent && !cached.nonSolidPresent) {
+                entries.remove();
+            }
+        }
         clears++;
     }
 
     public static Snapshot snapshot() {
         return new Snapshot(
                 frameGeneration,
-                CACHE.size() + NON_SOLID_CACHE.size(),
+                cachedLightPositions + cachedNonSolidPositions,
                 samples,
                 hits,
                 misses,
@@ -300,8 +412,13 @@ public final class LegacyLightSampleCache {
     }
 
     private static final class CachedLight {
+        private boolean lightPresent;
         private int packedLight;
         private long frame;
+        private boolean nonSolidPresent;
+        private int nonSolidLight;
+        private boolean fallbackFloor;
+        private long nonSolidFrame;
 
         private void update(int packedLight, long frame) {
             this.packedLight = packedLight;
@@ -315,32 +432,22 @@ public final class LegacyLightSampleCache {
         private long frame() {
             return frame;
         }
-    }
 
-    private static final class CachedNonSolidLight {
-        private int packedLight;
-        private boolean fallbackFloor;
-        private long frame;
-
-        private void update(int packedLight, boolean fallbackFloor, long frame) {
-            this.packedLight = packedLight;
+        private void updateNonSolid(int packedLight, boolean fallbackFloor, long frame) {
+            this.nonSolidLight = packedLight;
             this.fallbackFloor = fallbackFloor;
-            this.frame = frame;
+            this.nonSolidFrame = frame;
         }
 
-        private void updateSolid(long frame) {
-            update(SOLID_SAMPLE_SENTINEL, false, frame);
-        }
-
-        private long frame() {
-            return frame;
+        private long nonSolidFrame() {
+            return nonSolidFrame;
         }
 
         private int resolve(int packedLightFallback) {
-            if (packedLight == SOLID_SAMPLE_SENTINEL) {
+            if (nonSolidLight == SOLID_SAMPLE_SENTINEL) {
                 return packedLightFallback;
             }
-            return fallbackFloor ? brightest(packedLightFallback, packedLight) : packedLight;
+            return fallbackFloor ? brightest(packedLightFallback, nonSolidLight) : nonSolidLight;
         }
     }
 }

@@ -115,6 +115,30 @@ public record LegacyMachineDefinition(
         return particleStateFactory == null ? MultiblockHelper.steelParticleState() : particleStateFactory.apply(state);
     }
 
+    /** Explicit immutable geometry; unknown Function callbacks remain uncached. */
+    public static FixedRenderBounds fixedRenderBoundingBox(int minX, int minY, int minZ,
+            int maxX, int maxY, int maxZ) {
+        return new FixedRenderBounds(minX, minY, minZ, maxX, maxY, maxZ);
+    }
+
+    public static final class FixedRenderBounds implements Function<BlockPos, AABB> {
+        private final int minX, minY, minZ, maxX, maxY, maxZ;
+
+        private FixedRenderBounds(int minX, int minY, int minZ, int maxX, int maxY, int maxZ) {
+            this.minX = minX;
+            this.minY = minY;
+            this.minZ = minZ;
+            this.maxX = maxX;
+            this.maxY = maxY;
+            this.maxZ = maxZ;
+        }
+
+        @Override
+        public AABB apply(BlockPos pos) {
+            return new AABB(pos.offset(minX, minY, minZ), pos.offset(maxX, maxY, maxZ));
+        }
+    }
+
     public static Builder builder(ResourceLocation modelLocation, ResourceLocation textureLocation) {
         return new Builder(modelLocation, textureLocation);
     }

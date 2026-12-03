@@ -70,6 +70,7 @@ import com.hbm.ntm.client.obj.ObjFusionModels;
 import com.hbm.ntm.client.obj.ObjMachineModels;
 import com.hbm.ntm.client.render.LegacyMachineEffectPresenter;
 import com.hbm.ntm.client.render.LegacyPoseRotations;
+import com.hbm.ntm.client.render.LegacyPoseStackPool;
 import com.hbm.ntm.client.render.LegacyMachineEffectPresenter.PresentStage;
 import com.hbm.ntm.client.render.LegacyMachineEffectPresenter.TexturedObjPartGroup;
 import com.hbm.ntm.client.render.LegacyMachineEffectPresenter.UntexturedQuadGroup;
@@ -324,6 +325,8 @@ public class LegacyVisibleMachineRenderer<T extends BlockEntity> implements Bloc
         // section leaves it. Keep that BE in the global submission set; render()
         // still applies its finite beam bounds and the shared 512-block cutoff.
         return blockEntity instanceof FelBlockEntity
+                || blockEntity instanceof BatteryReddBlockEntity
+                || blockEntity instanceof com.hbm.ntm.blockentity.BlastFurnaceBlockEntity
                 || HbmShaderCompatibilityDetector.shouldRenderBlockEntityOffScreen();
     }
 
@@ -371,77 +374,77 @@ public class LegacyVisibleMachineRenderer<T extends BlockEntity> implements Bloc
                         HbmRenderFrameCulling.pushMachineRendererSubmissionScope(blockEntity);
                 LegacyRenderLighting.ModelViewSamplingScope ignored =
                 LegacyRenderLighting.pushModelViewSampling(blockEntity, poseStack.last().pose())) {
-            poseStack.pushPose();
-            poseStack.translate(0.5D, 0.0D, 0.5D);
-            LegacyPoseRotations.rotateYDegrees(poseStack, definition.yRotation(state));
-            Vec3 translation = definition.modelTranslation(state);
-            poseStack.translate(translation.x, translation.y, translation.z);
-            LegacyPoseRotations.rotateYDegrees(poseStack, definition.postModelYRotation(state));
+            PoseStack machinePose = LegacyPoseStackPool.acquire(poseStack);
+            try {
+                machinePose.translate(0.5D, 0.0D, 0.5D);
+                LegacyPoseRotations.rotateYDegrees(machinePose, definition.yRotation(state));
+                Vec3 translation = definition.modelTranslation(state);
+                machinePose.translate(translation.x, translation.y, translation.z);
+                LegacyPoseRotations.rotateYDegrees(machinePose, definition.postModelYRotation(state));
 
-            LegacyTexturedRenderMode renderMode = LegacyMachinePartRenderContexts.renderMode(definition.renderMode());
-            if (definition.renderProfile() == LegacyMachineRenderProfile.DEFAULT) {
-                if (definition.renderAll()) {
-                    if (rendersChunkBakedStaticBodyOnly(state)) {
-                        HbmRenderFrameCulling.recordMachineRendererSubmission(blockEntity, 0,
-                                MachineRenderRoute.DEFAULT_RENDER_ALL, 0);
-                        poseStack.popPose();
-                        return;
-                    }
-                    if (rendersChunkBakedDefaultRenderAllBodyOnly(state)) {
-                        HbmRenderFrameCulling.recordMachineRendererSubmission(blockEntity, 0,
-                                MachineRenderRoute.DEFAULT_RENDER_ALL, 0);
+                LegacyTexturedRenderMode renderMode = LegacyMachinePartRenderContexts.renderMode(definition.renderMode());
+                if (definition.renderProfile() == LegacyMachineRenderProfile.DEFAULT) {
+                    if (definition.renderAll()) {
+                        if (rendersChunkBakedStaticBodyOnly(state)) {
+                            HbmRenderFrameCulling.recordMachineRendererSubmission(blockEntity, 0,
+                                    MachineRenderRoute.DEFAULT_RENDER_ALL, 0);
+                            return;
+                        }
+                        if (rendersChunkBakedDefaultRenderAllBodyOnly(state)) {
+                            HbmRenderFrameCulling.recordMachineRendererSubmission(blockEntity, 0,
+                                    MachineRenderRoute.DEFAULT_RENDER_ALL, 0);
+                        } else {
+                            HbmRenderFrameCulling.recordMachineRendererSubmission(blockEntity, 0,
+                                    MachineRenderRoute.DEFAULT_RENDER_ALL, 0);
+                            model.renderAll(definition.textureLocation(), machinePose, buffer, modelLight, packedOverlay,
+                                    renderMode);
+                        }
                     } else {
-                        HbmRenderFrameCulling.recordMachineRendererSubmission(blockEntity, 0,
-                                MachineRenderRoute.DEFAULT_RENDER_ALL, 0);
-                        model.renderAll(definition.textureLocation(), poseStack, buffer, modelLight, packedOverlay,
-                                renderMode);
+                        if (rendersChunkBakedDefaultPartsOnly(state)) {
+                            HbmRenderFrameCulling.recordMachineRendererSubmission(blockEntity, 0,
+                                    MachineRenderRoute.DEFAULT_PARTS, 0);
+                        } else {
+                            LegacyMachinePartRenderSelection.Selection selection =
+                                    LegacyMachinePartRenderSelection.world(definition);
+                            HbmRenderFrameCulling.recordMachineRendererSubmission(blockEntity, 0,
+                                    MachineRenderRoute.DEFAULT_PARTS, partRunCount(selection));
+                            renderParts(definition, selection, model, machinePose, buffer, modelLight, packedOverlay);
+                        }
                     }
                 } else {
-                    if (rendersChunkBakedDefaultPartsOnly(state)) {
-                        HbmRenderFrameCulling.recordMachineRendererSubmission(blockEntity, 0,
-                                MachineRenderRoute.DEFAULT_PARTS, 0);
+                    if (definition.renderAll()) {
+                        boolean direct = renderProfileDirect(blockEntity, partialTick, definition, model, machinePose, buffer,
+                                modelLight, packedLight, packedOverlay, renderMode);
+                        if (!direct) {
+                            HbmRenderFrameCulling.recordMachineRendererSubmission(blockEntity, 0,
+                                    MachineRenderRoute.PROFILE_FALLBACK_RENDER_ALL, 0);
+                            model.renderAll(definition.textureLocation(), machinePose, buffer, modelLight, packedOverlay,
+                                    renderMode);
+                        } else {
+                            HbmRenderFrameCulling.recordMachineRendererSubmission(blockEntity, 0,
+                                    MachineRenderRoute.PROFILE_DIRECT, 0);
+                            return;
+                        }
                     } else {
-                        LegacyMachinePartRenderSelection.Selection selection =
-                                LegacyMachinePartRenderSelection.world(definition);
-                        HbmRenderFrameCulling.recordMachineRendererSubmission(blockEntity, 0,
-                                MachineRenderRoute.DEFAULT_PARTS, partRunCount(selection));
-                        renderParts(definition, selection, model, poseStack, buffer, modelLight, packedOverlay);
+                        boolean direct = renderProfileDirect(blockEntity, partialTick, definition, model, machinePose, buffer,
+                                modelLight, packedLight, packedOverlay, renderMode);
+                        if (!direct) {
+                            LegacyMachinePartRenderSelection.Selection selection =
+                                    LegacyMachinePartRenderSelection.world(definition);
+                            HbmRenderFrameCulling.recordMachineRendererSubmission(blockEntity, 0,
+                                    MachineRenderRoute.PROFILE_FALLBACK_PARTS, partRunCount(selection));
+                            renderParts(definition, selection, model, machinePose, buffer, modelLight, packedOverlay);
+                        } else {
+                            HbmRenderFrameCulling.recordMachineRendererSubmission(blockEntity, 0,
+                                    MachineRenderRoute.PROFILE_DIRECT, 0);
+                        }
                     }
                 }
-            } else {
-                if (definition.renderAll()) {
-                    boolean direct = renderProfileDirect(blockEntity, partialTick, definition, model, poseStack, buffer,
-                            modelLight, packedLight, packedOverlay, renderMode);
-                    if (!direct) {
-                        HbmRenderFrameCulling.recordMachineRendererSubmission(blockEntity, 0,
-                                MachineRenderRoute.PROFILE_FALLBACK_RENDER_ALL, 0);
-                        model.renderAll(definition.textureLocation(), poseStack, buffer, modelLight, packedOverlay,
-                                renderMode);
-                    } else {
-                        HbmRenderFrameCulling.recordMachineRendererSubmission(blockEntity, 0,
-                                MachineRenderRoute.PROFILE_DIRECT, 0);
-                        poseStack.popPose();
-                        return;
-                    }
-                } else {
-                    boolean direct = renderProfileDirect(blockEntity, partialTick, definition, model, poseStack, buffer,
-                            modelLight, packedLight, packedOverlay, renderMode);
-                    if (!direct) {
-                        LegacyMachinePartRenderSelection.Selection selection =
-                                LegacyMachinePartRenderSelection.world(definition);
-                        HbmRenderFrameCulling.recordMachineRendererSubmission(blockEntity, 0,
-                                MachineRenderRoute.PROFILE_FALLBACK_PARTS, partRunCount(selection));
-                        renderParts(definition, selection, model, poseStack, buffer, modelLight, packedOverlay);
-                    } else {
-                        HbmRenderFrameCulling.recordMachineRendererSubmission(blockEntity, 0,
-                                MachineRenderRoute.PROFILE_DIRECT, 0);
-                    }
-                }
+
+                renderFelBeam(blockEntity, machinePose, buffer);
+            } finally {
+                LegacyPoseStackPool.release(machinePose);
             }
-
-            renderFelBeam(blockEntity, poseStack, buffer);
-
-            poseStack.popPose();
         }
         renderSolarBoilerBeams(blockEntity, poseStack, buffer);
     }
@@ -910,11 +913,6 @@ public class LegacyVisibleMachineRenderer<T extends BlockEntity> implements Bloc
     private static boolean rendersChunkBakedStaticBodyOnly(BlockState state) {
         if (renderChunkBakedStaticsInBer()) {
             return false;
-        }
-        if (state.getBlock() instanceof BlastFurnaceBlock
-                && state.hasProperty(BlastFurnaceBlock.TILTED)
-                && !state.getValue(BlastFurnaceBlock.TILTED)) {
-            return true;
         }
         if (state.getBlock() instanceof GasFlareBlock
                 && state.hasProperty(GasFlareBlock.TILTED)
@@ -1769,13 +1767,13 @@ public class LegacyVisibleMachineRenderer<T extends BlockEntity> implements Bloc
                 buffer, group -> {
             renderBatteryReddPart(group, model, "Plasma", BATTERY_REDD_PLASMA_TEXTURE, plasmaLight,
                     packedOverlay, colorByte(1.0F), colorByte(0.25F), colorByte(0.75F), plasmaAlpha,
-                    LegacyTexturedRenderMode.ADDITIVE_NO_DEPTH_WRITE,
+                    LegacyTexturedRenderMode.LIGHTMAP_ONLY_ADDITIVE_NO_DEPTH_WRITE,
                     legacyTextureMatrixUvTransform(1.0F, 1.0F, 0.0F, (float) mainOsc));
             if (extraLayers) {
                 renderBatteryReddPart(group, model, "Plasma", BATTERY_REDD_PLASMA_SPARKLE_TEXTURE,
                         plasmaLight, packedOverlay,
                         colorByte(2.0F), colorByte(0.5F), colorByte(1.5F), sparkleAlpha,
-                        LegacyTexturedRenderMode.ADDITIVE_NO_DEPTH_WRITE,
+                        LegacyTexturedRenderMode.LIGHTMAP_ONLY_ADDITIVE_NO_DEPTH_WRITE,
                         legacyTextureMatrixUvTransform(1.0F, 1.0F,
                                 (float) sparkleSpin, (float) sparkleOsc));
             }
@@ -2462,8 +2460,8 @@ public class LegacyVisibleMachineRenderer<T extends BlockEntity> implements Bloc
         LegacyPoseRotations.rotateYDegrees(poseStack, 90.0F);
         LegacyPoseRotations.rotateXDegrees(poseStack, -90.0F);
         poseStack.scale(1.5F, 1.5F, 1.5F);
-        Minecraft.getInstance().getItemRenderer().renderStatic(stack, ItemDisplayContext.FIXED,
-                activityLight, OverlayTexture.NO_OVERLAY, poseStack, buffer, blockEntity.getLevel(), 0);
+        LegacyDecoItemRenderer.renderFramedItem(stack, blockEntity.getLevel(), poseStack, buffer,
+                activityLight, OverlayTexture.NO_OVERLAY);
         poseStack.popPose();
     }
 

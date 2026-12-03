@@ -25,6 +25,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.items.IItemHandler;
+import net.minecraftforge.items.IItemHandlerModifiable;
 import net.minecraftforge.items.ItemStackHandler;
 import net.minecraftforge.items.SlotItemHandler;
 
@@ -40,7 +41,7 @@ public final class HbmInventoryMenuHelper {
     }
 
     public static SlotItemHandler outputSlot(IItemHandler items, int slot, int x, int y) {
-        return new SlotItemHandler(items, slot, x, y) {
+        return new MenuItemSlot(items, slot, x, y) {
             @Override
             public boolean mayPlace(ItemStack stack) {
                 return false;
@@ -59,7 +60,7 @@ public final class HbmInventoryMenuHelper {
 
     private static SlotItemHandler outputSlot(Player player, IItemHandler items, int slot, int x, int y,
             OutputExperienceGetter experienceGetter) {
-        return new SlotItemHandler(items, slot, x, y) {
+        return new MenuItemSlot(items, slot, x, y) {
             private int removeCount;
 
             @Override
@@ -113,7 +114,7 @@ public final class HbmInventoryMenuHelper {
     }
 
     public static SlotItemHandler upgradeSlot(IItemHandler items, int slot, int x, int y) {
-        return new SlotItemHandler(items, slot, x, y) {
+        return new MenuItemSlot(items, slot, x, y) {
             @Override
             public boolean mayPlace(ItemStack stack) {
                 return stack.getItem() instanceof ItemMachineUpgrade;
@@ -968,7 +969,39 @@ public final class HbmInventoryMenuHelper {
         }
     }
 
-    private static class LegacyMachineSlot extends SlotItemHandler {
+    /** GUI Slot removal is independent of the inventory's automation extraction policy. */
+    private static class MenuItemSlot extends SlotItemHandler {
+        private final IItemHandler items;
+        private final int itemSlot;
+
+        private MenuItemSlot(IItemHandler items, int slot, int x, int y) {
+            super(items, slot, x, y);
+            this.items = items;
+            this.itemSlot = slot;
+        }
+
+        @Override
+        public boolean mayPickup(Player player) {
+            return items instanceof IItemHandlerModifiable || super.mayPickup(player);
+        }
+
+        @Override
+        public ItemStack remove(int amount) {
+            if (!(items instanceof IItemHandlerModifiable modifiable)) {
+                return super.remove(amount);
+            }
+            ItemStack current = getItem();
+            if (amount <= 0 || current.isEmpty()) {
+                return ItemStack.EMPTY;
+            }
+            int taken = Math.min(amount, current.getCount());
+            ItemStack result = current.copyWithCount(taken);
+            modifiable.setStackInSlot(itemSlot, current.copyWithCount(current.getCount() - taken));
+            return result;
+        }
+    }
+
+    private static class LegacyMachineSlot extends MenuItemSlot {
         private final IItemHandler items;
         private final int itemSlot;
 
@@ -994,9 +1027,14 @@ public final class HbmInventoryMenuHelper {
         }
     }
 
-    private static class PlainMachineSlot extends SlotItemHandler {
+    private static class PlainMachineSlot extends MenuItemSlot {
+        private final IItemHandler items;
+        private final int itemSlot;
+
         private PlainMachineSlot(IItemHandler items, int slot, int x, int y) {
             super(items, slot, x, y);
+            this.items = items;
+            this.itemSlot = slot;
         }
 
         @Override
@@ -1006,12 +1044,12 @@ public final class HbmInventoryMenuHelper {
 
         @Override
         public int getMaxStackSize() {
-            return Math.max(super.getMaxStackSize(), hasItem() ? getItem().getCount() : 1);
+            return Math.max(items.getSlotLimit(itemSlot), hasItem() ? getItem().getCount() : 1);
         }
 
         @Override
         public int getMaxStackSize(ItemStack stack) {
-            return Math.max(super.getMaxStackSize(stack), hasItem() ? getItem().getCount() : 1);
+            return Math.min(getMaxStackSize(), stack.getMaxStackSize());
         }
     }
 

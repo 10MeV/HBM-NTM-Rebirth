@@ -27,13 +27,25 @@ public final class OrbitalLaserEntity extends Entity {
     }
 
     @Override
+    public void onAddedToWorld() {
+        super.onAddedToWorld();
+        ExplosionChunkLoading.keepSatelliteChunkLoaded(this);
+    }
+
+    @Override
+    public void remove(RemovalReason reason) {
+        ExplosionChunkLoading.releaseSatelliteChunk(this);
+        super.remove(reason);
+    }
+
+    @Override
     protected void defineSynchedData() {
     }
 
     @Override
     public void tick() {
         // EntityOrbitalLaser#onUpdate did not call super.onUpdate().  Retain
-        // that source timing rather than introducing modern movement/age state.
+        // that source timing. ServerLevel advances tickCount before tick().
         if (!level().isClientSide && tickCount >= MAX_AGE) {
             discard();
         }

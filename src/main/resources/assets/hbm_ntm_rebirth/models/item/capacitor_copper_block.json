@@ -1,6 +1,3 @@
 {
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "hbm_ntm_rebirth:block/legacy_blocks/capacitor_copper_top"
-  }
+  "parent": "hbm_ntm_rebirth:block/capacitor_copper_up"
 }

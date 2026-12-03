@@ -19,7 +19,7 @@ import net.minecraftforge.client.model.geometry.IGeometryBakingContext;
 import net.minecraftforge.client.model.geometry.IGeometryLoader;
 import net.minecraftforge.client.model.geometry.IUnbakedGeometry;
 
-/** Bakes the two legacy BlockPWR connected-texture palettes. */
+/** Shared four-fragment shell renderer for the legacy BlockPWR and BlockICF palettes. */
 public final class PwrConnectedTextureModelLoader implements IGeometryLoader<PwrConnectedTextureModelLoader.Geometry> {
     @Override
     public Geometry read(JsonObject json, JsonDeserializationContext context) throws JsonParseException {

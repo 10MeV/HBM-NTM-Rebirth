@@ -106,6 +106,7 @@ import com.hbm.ntm.item.JetpackTankItem;
 import com.hbm.ntm.item.KeyPinItem;
 import com.hbm.ntm.item.LegacyToolItem;
 import com.hbm.ntm.item.LegacyArtilleryAmmoItem;
+import com.hbm.ntm.item.HimarsAmmoItem;
 import com.hbm.ntm.item.LegacyBombWaffleItem;
 import com.hbm.ntm.item.LegacyBdclItem;
 import com.hbm.ntm.item.LegacyBigSwordItem;
@@ -501,6 +502,7 @@ public final class ModItems {
     public static final RegistryObject<Item> UPGRADE_NULLIFIER = machineUpgrade("upgrade_nullifier", UpgradeType.NULLIFIER, 1);
     public static final RegistryObject<Item> UPGRADE_SHREDDER = machineUpgrade("upgrade_shredder", UpgradeType.SHREDDER, 1);
     public static final RegistryObject<Item> UPGRADE_CENTRIFUGE = machineUpgrade("upgrade_centrifuge", UpgradeType.CENTRIFUGE, 1);
+    public static final RegistryObject<Item> UPGRADE_GC_SPEED = machineUpgrade("upgrade_gc_speed", UpgradeType.GAS_CENTRIFUGE, 1);
     public static final RegistryObject<Item> UPGRADE_CRYSTALLIZER = machineUpgrade("upgrade_crystallizer", UpgradeType.CRYSTALLIZER, 1);
     public static final RegistryObject<Item> UPGRADE_SCREM = simpleStackOneItem("upgrade_screm");
     public static final RegistryObject<Item> UPGRADE_RADIUS = simpleStackSizeItem("upgrade_radius", 16);
@@ -720,7 +722,7 @@ public final class ModItems {
     public static final RegistryObject<Item> AMMO_FIREEXT_2 = simpleItem("ammo_fireext_2");
     public static final RegistryObject<Item> AMMO_SECRET_FOLLY_SM = simpleItem("ammo_secret_folly_sm");
     public static final RegistryObject<Item> AMMO_SECRET_FOLLY_NUKE = simpleItem("ammo_secret_folly_nuke");
-    // GunFactory registers this debug round outside the ordinary weapon-tab inventory.
+    // Source debug round; exposed with the hidden ammunition at the user's request.
     public static final RegistryObject<Item> AMMO_DEBUG = simpleItem("ammo_debug");
     public static final RegistryObject<Item> AMMO_SECRET_P35_800 = simpleItem("ammo_secret_p35_800");
     public static final RegistryObject<Item> AMMO_SECRET_BMG50_BLACK = simpleItem("ammo_secret_bmg50_black");
@@ -4250,6 +4252,7 @@ public final class ModItems {
             AMMO_STANDARD_BMG50_DU,
             AMMO_STANDARD_BMG50_HE,
             AMMO_STANDARD_BMG50_SM,
+            AMMO_SECRET_BMG50_BLACK,
             AMMO_STANDARD_B75,
             AMMO_STANDARD_B75_INC,
             AMMO_STANDARD_B75_EXP,
@@ -4321,6 +4324,12 @@ public final class ModItems {
             AMMO_STANDARD_STONE_AP,
             AMMO_STANDARD_STONE_IRON,
             AMMO_STANDARD_STONE_SHOT,
+            AMMO_SECRET_FOLLY_SM,
+            AMMO_SECRET_FOLLY_NUKE,
+            AMMO_SECRET_P35_800,
+            AMMO_SECRET_P35_800_BL,
+            AMMO_DEBUG,
+            AMMO_DGK,
             AMMO_SHELL_STOCK,
             AMMO_SHELL_EXPLOSIVE,
             AMMO_SHELL_APFSDS_T,
@@ -5846,9 +5855,9 @@ public final class ModItems {
         return registerLegacy(type.legacyName(), () -> new LegacyArtilleryAmmoItem(new Item.Properties(), type));
     }
 
-    private static RegistryObject<Item> himarsAmmo(LegacyArtilleryAmmoCatalog.AmmoType type) {
+    private static RegistryObject<Item> himarsAmmo(LegacyArtilleryAmmoCatalog.HimarsRocket type) {
         return registerLegacy(type.legacyName(),
-                () -> new LegacyArtilleryAmmoItem(new Item.Properties().stacksTo(1), type));
+                () -> new HimarsAmmoItem(new Item.Properties().stacksTo(1), type));
     }
 
     private static RegistryObject<Item> expensiveModeItem(String name) {

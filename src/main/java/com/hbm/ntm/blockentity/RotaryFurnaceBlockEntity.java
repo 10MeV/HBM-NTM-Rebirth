@@ -748,29 +748,23 @@ public class RotaryFurnaceBlockEntity extends HbmFluidBlockEntity
             return;
         }
         Direction rot = legacyDownSide(facing(state));
-        int previous = output.amount;
         CrucibleUtil.ImpactHolder impact = new CrucibleUtil.ImpactHolder();
-        MaterialStack leftover = CrucibleUtil.pourSingleStack(level,
+        CrucibleUtil.PourResult result = CrucibleUtil.pourSingleStackDetailed(level,
                 pos.getX() + 0.5D + rot.getStepX() * 2.875D,
                 pos.getY() + 1.25D,
                 pos.getZ() + 0.5D + rot.getStepZ() * 2.875D,
                 6.0D, true, output, MaterialShapes.INGOT.q(1), impact);
+        MaterialStack leftover = result.leftover();
         output = leftover == null || leftover.isEmpty() ? null : leftover;
-        if (output != null && previous != output.amount && impact.value() != null) {
+        if (result.moved() != null && result.impact() != null) {
             double sourceX = pos.getX() + 0.5D + rot.getStepX() * 2.875D;
-            double sourceY = pos.getY() + 1.25D;
+            double sourceY = pos.getY() + 0.75D;
             double sourceZ = pos.getZ() + 0.5D + rot.getStepZ() * 2.875D;
-            ParticleUtil.spawnFoundryPour(level, impact.value(), output.material.moltenColor, rot,
-                    (float) distance(impact.value(), sourceX, sourceY, sourceZ));
+            ParticleUtil.spawnFoundryPour(level, new Vec3(sourceX, sourceY, sourceZ), result.moved().material.moltenColor, rot,
+                    Math.max(1.0F, pos.getY() + 1.0F - (float) (Math.ceil(result.impact().y) - 1.125D)));
         }
     }
 
-    private static double distance(Vec3 point, double x, double y, double z) {
-        double dx = point.x - x;
-        double dy = point.y - y;
-        double dz = point.z - z;
-        return Math.sqrt(dx * dx + dy * dy + dz * dz);
-    }
 
     private void pollute(PollutionType type, float amount) {
         if (amount <= 0.0F) {

@@ -14,8 +14,7 @@ public final class BulletFlightVisualUtil {
 
     public static int spawnClientTickVisuals(BulletConfig config, Level level, Vec3 previousPosition,
             Vec3 currentPosition, Vec3 motion, int ticksExisted, RandomSource random) {
-        return spawnBlackPowderBurst(config, level, currentPosition, motion, ticksExisted, random)
-                + spawnFlamethrowerTrail(config, level, currentPosition)
+        return spawnFlamethrowerTrail(config, level, currentPosition)
                 + spawnFireExtinguisherTrail(config, level, currentPosition, motion, random)
                 + spawnVanillaTrail(config, level, previousPosition, currentPosition);
     }
@@ -48,31 +47,6 @@ public final class BulletFlightVisualUtil {
             spawned++;
         }
         return spawned;
-    }
-
-    public static int spawnBlackPowderBurst(BulletConfig config, Level level, Vec3 position, Vec3 motion,
-            int ticksExisted, RandomSource random) {
-        if (config == null || level == null || !level.isClientSide() || !config.blackPowder()
-                || ticksExisted != 1 || position == null || motion == null) {
-            return 0;
-        }
-
-        RandomSource roll = random == null ? level.random : random;
-        for (int i = 0; i < 15; i++) {
-            double modifier = roll.nextDouble();
-            ParticleUtil.spawnVanillaExt(level, position.x, position.y, position.z, ParticleUtil.VANILLA_SMOKE,
-                    (motion.x + roll.nextGaussian() * 0.05D) * modifier,
-                    (motion.y + roll.nextGaussian() * 0.05D) * modifier,
-                    (motion.z + roll.nextGaussian() * 0.05D) * modifier);
-        }
-
-        ParticleUtil.spawnVanillaExt(level,
-                position.x + motion.x * 0.5D,
-                position.y + motion.y * 0.5D,
-                position.z + motion.z * 0.5D,
-                ParticleUtil.VANILLA_FLAME,
-                0.0D, 0.0D, 0.0D);
-        return 16;
     }
 
     public static int spawnFlamethrowerTrail(BulletConfig config, Level level, Vec3 position) {
@@ -119,7 +93,7 @@ public final class BulletFlightVisualUtil {
 
     private static void spawnFireExtinguisherDust(Level level, Vec3 position, Vec3 motion, RandomSource random,
             BlockState state, double deviation) {
-        RandomSource roll = random == null ? level.random : random;
+        RandomSource roll = level.random;
         ParticleUtil.spawnVanillaExtBlockDust(level, position.x, position.y, position.z,
                 motion.x + roll.nextGaussian() * deviation,
                 motion.y - 0.2D + roll.nextGaussian() * deviation,

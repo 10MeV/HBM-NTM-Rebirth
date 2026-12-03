@@ -1,1 +1,23 @@
-{"parent":"minecraft:block/block","textures":{"texture":"hbm_ntm_rebirth:block/deco_steel_poles","particle":"hbm_ntm_rebirth:block/deco_steel_poles"},"elements":[{"from":[7,0,7],"to":[9,16,9],"faces":{"north":{"texture":"#texture"},"south":{"texture":"#texture"},"east":{"texture":"#texture"},"west":{"texture":"#texture"},"up":{"texture":"#texture"},"down":{"texture":"#texture"}}}]}
+{
+  "loader": "hbm_ntm_rebirth:legacy_lit_obj",
+  "model": "hbm_ntm_rebirth:models/blocks/pole.obj",
+  "flip_v": true,
+  "automatic_culling": false,
+  "shade_quads": false,
+  "emissive_ambient": false,
+  "legacy_normal_mode": "face",
+  "render_type": "hbm_ntm_rebirth:legacy_lit_solid",
+  "textures": {
+    "default": "hbm_ntm_rebirth:block/legacy_blocks/steel_beam",
+    "particle": "hbm_ntm_rebirth:block/legacy_blocks/steel_beam"
+  },
+  "transform": {
+    "translation": [
+      0.5,
+      0,
+      0.5
+    ]
+  },
+  "mtl_override": "hbm_ntm_rebirth:models/blocks/steel_structure.mtl",
+  "legacy_default_material": "steel"
+}

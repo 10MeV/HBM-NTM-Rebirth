@@ -7,9 +7,22 @@
   "automatic_culling": false,
   "render_type": "hbm_ntm_rebirth:legacy_lit_cutout",
   "transform": {
-    "translation": [0.5, 0.0, 0.5],
-    "rotation": [0, 0, 0],
-    "scale": 1.0
+    "translation": [
+      -0.5,
+      0,
+      -0.5
+    ],
+    "rotation": [
+      0,
+      180,
+      0
+    ],
+    "scale": 1.0,
+    "origin": [
+      0,
+      0,
+      0
+    ]
   },
   "visibility": {
     "Cube_Cube.001": true
@@ -18,5 +31,7 @@
     "particle": "hbm_ntm_rebirth:block/machine_forcefield",
     "default": "hbm_ntm_rebirth:models/forcefield_base",
     "texture0": "hbm_ntm_rebirth:models/forcefield_base"
-  }
+  },
+  "mtl_override": "hbm_ntm_rebirth:models/block/machines/hbm_default.mtl",
+  "legacy_default_material": "default"
 }

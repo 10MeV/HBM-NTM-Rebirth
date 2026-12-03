@@ -9,6 +9,7 @@ import com.hbm.ntm.client.obj.LegacyTexturedRenderMode;
 import com.hbm.ntm.client.obj.LegacyUntexturedQuadRenderer;
 import com.hbm.ntm.client.obj.ObjRbmkModels;
 import com.hbm.ntm.client.render.LegacyMachineEffectPresenter;
+import com.hbm.ntm.client.render.LegacyPoseStackPool;
 import com.hbm.ntm.client.render.LegacyMachineEffectPresenter.PresentStage;
 import com.hbm.ntm.client.render.LegacyMachineEffectPresenter.UntexturedQuadGroup;
 import com.hbm.ntm.multiblock.MultiblockHelper;
@@ -66,19 +67,17 @@ public class RBMKColumnRenderer implements BlockEntityRenderer<RBMKColumnBlockEn
             return;
         }
         BlockState state = column.getBlockState();
-        int modelLight = LegacyRenderLighting.resolveMultiblockLight(column, packedLight);
-        if (state.getBlock() instanceof RBMKColumnBlock block && block.kind().rod()) {
-            try (var cullingScope = LegacyBlockEntityRenderCulling.recordMachineSubmissionScope(column)) {
+        if (com.hbm.ntm.block.LegacyMachineRenderShapes.renderChunkBakedStaticsInBer()) {
+            int modelLight = LegacyRenderLighting.resolveMultiblockLight(column, packedLight);
+            if (state.getBlock() instanceof RBMKColumnBlock block && block.kind().rod()) {
+                try (var cullingScope = LegacyBlockEntityRenderCulling.recordMachineSubmissionScope(column)) {
+                    renderStaticSegment(blockRenderer, state, 0, columnHeightAbove(), poseStack, buffer, modelLight);
+                }
+            } else {
                 renderStaticSegment(blockRenderer, state, 0, columnHeightAbove(), poseStack, buffer, modelLight);
             }
-        } else {
-            renderStaticSegment(blockRenderer, state, 0, columnHeightAbove(), poseStack, buffer, modelLight);
         }
         if (!hasDynamicSegments(column.kind())) {
-            return;
-        }
-        if (column.getLevel() != null
-                && !MultiblockHelper.isOperationalCoreLayoutComplete(column.getLevel(), column.getBlockPos())) {
             return;
         }
         renderDynamicSegment(column, 0, partialTick, poseStack, buffer, packedLight, packedOverlay);
@@ -91,7 +90,9 @@ public class RBMKColumnRenderer implements BlockEntityRenderer<RBMKColumnBlockEn
 
     @Override
     public boolean shouldRender(RBMKColumnBlockEntity blockEntity, Vec3 cameraPos) {
-        return BlockEntityRenderer.super.shouldRender(blockEntity, cameraPos)
+        return (com.hbm.ntm.block.LegacyMachineRenderShapes.renderChunkBakedStaticsInBer()
+                || hasDynamicSegments(blockEntity.kind()))
+                && BlockEntityRenderer.super.shouldRender(blockEntity, cameraPos)
                 && LegacyBlockEntityRenderCulling.shouldRenderMachine(blockEntity, getViewDistance());
     }
 
@@ -196,12 +197,15 @@ public class RBMKColumnRenderer implements BlockEntityRenderer<RBMKColumnBlockEn
                 columnRenderArrays().sameColumnAbove());
         ResourceLocation texture = controlTexture(kind.automatic(), color);
 
-        poseStack.pushPose();
-        poseStack.translate(0.5D, plan.lidWorldY(), 0.5D);
-        try (var cullingScope = LegacyBlockEntityRenderCulling.recordMachineSubmissionScope(column)) {
-            ObjRbmkModels.renderControlRodPart(plan.part(), texture, poseStack, buffer, packedLight, packedOverlay);
+        PoseStack controlPose = LegacyPoseStackPool.acquire(poseStack);
+        try {
+            controlPose.translate(0.5D, plan.lidWorldY(), 0.5D);
+            try (var cullingScope = LegacyBlockEntityRenderCulling.recordMachineSubmissionScope(column)) {
+                ObjRbmkModels.renderControlRodPart(plan.part(), texture, controlPose, buffer, packedLight, packedOverlay);
+            }
+        } finally {
+            LegacyPoseStackPool.release(controlPose);
         }
-        poseStack.popPose();
     }
 
     private static void renderCherenkovColumn(UntexturedQuadGroup group, int columnOffset) {
@@ -289,9 +293,7 @@ public class RBMKColumnRenderer implements BlockEntityRenderer<RBMKColumnBlockEn
         // its bottom face against the opaque top section and emits only the
         // top plus four sides.  Submitting a full cuboid creates a coplanar
         // bottom/top pair; culling cannot safely repair that face ownership.
-        LegacyAtlasCuboidRenderer.croppedTopAndSides(top, side, side, side, side,
-                poseStack, buffer, packedLight, OverlayTexture.NO_OVERLAY, 0xFFFFFF, 255,
-                LegacyTexturedRenderMode.CUTOUT_NO_CULL, 0.0D, 1.0D, 0.0D, 1.0D, 1.25D, 1.0D);
+        renderRaisedLidSlab(top, side, poseStack, buffer, packedLight);
     }
 
     private static void renderColumnLidSlab(RBMKColumnBlock block, RBMKColumnBlock.LidType lid,
@@ -300,9 +302,22 @@ public class RBMKColumnRenderer implements BlockEntityRenderer<RBMKColumnBlockEn
         String material = prefix + (lid == RBMKColumnBlock.LidType.GLASS ? "_glass" : "_cover");
         TextureAtlasSprite top = blockSprite(material + "_top");
         TextureAtlasSprite side = blockSprite(material + "_side");
-        LegacyAtlasCuboidRenderer.croppedTopAndSides(top, side, side, side, side,
-                poseStack, buffer, packedLight, OverlayTexture.NO_OVERLAY, 0xFFFFFF, 255,
-                LegacyTexturedRenderMode.CUTOUT_NO_CULL, 0.0D, 1.0D, 0.0D, 1.0D, 1.25D, 1.0D);
+        renderRaisedLidSlab(top, side, poseStack, buffer, packedLight);
+    }
+
+    private static void renderRaisedLidSlab(TextureAtlasSprite top, TextureAtlasSprite side,
+            PoseStack poseStack, MultiBufferSource buffer, int packedLight) {
+        // RenderBlocks used local bounds 0..0.25 at the air block above the
+        // column. Keep those bounds so side V selects icon pixels 12..16.
+        poseStack.pushPose();
+        try {
+            poseStack.translate(0.0D, 1.0D, 0.0D);
+            LegacyAtlasCuboidRenderer.croppedTopAndSides(top, side, side, side, side,
+                    poseStack, buffer, packedLight, OverlayTexture.NO_OVERLAY, 0xFFFFFF, 255,
+                    LegacyTexturedRenderMode.CUTOUT_NO_CULL, 0.0D, 0.0D, 0.0D, 1.0D, 0.25D, 1.0D);
+        } finally {
+            poseStack.popPose();
+        }
     }
 
     private static FuelChannelSprites fuelChannelTextures(RBMKColumnBlock.Kind kind) {

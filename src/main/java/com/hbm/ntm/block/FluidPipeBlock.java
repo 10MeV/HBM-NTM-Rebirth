@@ -60,6 +60,12 @@ public class FluidPipeBlock extends HbmFluidNodeBlock {
     private static final VoxelShape ISOLATED_COLLISION_SHAPE = Shapes.or(WEST_ARM, EAST_ARM, DOWN_ARM, UP_ARM,
             NORTH_ARM, SOUTH_ARM);
 
+    // Shape depends only on connection mask and size, never on texture/style/visual state.
+    private static final java.util.concurrent.atomic.AtomicReferenceArray<VoxelShape> COLLISION_SHAPES =
+            new java.util.concurrent.atomic.AtomicReferenceArray<>(64);
+    private static final java.util.concurrent.atomic.AtomicReferenceArray<VoxelShape> OUTLINE_SHAPES =
+            new java.util.concurrent.atomic.AtomicReferenceArray<>(64);
+
     public FluidPipeBlock(Properties properties) {
         super(properties);
         registerDefaultState(defaultBlockState()
@@ -155,6 +161,17 @@ public class FluidPipeBlock extends HbmFluidNodeBlock {
     }
 
     private static VoxelShape collisionShapeForState(BlockState state) {
+        int key = cachedShapeKey(state);
+        VoxelShape shape = COLLISION_SHAPES.get(key);
+        if (shape == null) {
+            shape = buildCollisionShapeForState(state);
+            COLLISION_SHAPES.compareAndSet(key, null, shape);
+            shape = COLLISION_SHAPES.get(key);
+        }
+        return shape;
+    }
+
+    private static VoxelShape buildCollisionShapeForState(BlockState state) {
         boolean north = state.getValue(NORTH);
         boolean east = state.getValue(EAST);
         boolean south = state.getValue(SOUTH);
@@ -187,6 +204,17 @@ public class FluidPipeBlock extends HbmFluidNodeBlock {
     }
 
     private static VoxelShape selectedShapeForState(BlockState state) {
+        int key = cachedShapeKey(state);
+        VoxelShape shape = OUTLINE_SHAPES.get(key);
+        if (shape == null) {
+            shape = buildSelectedShapeForState(state);
+            OUTLINE_SHAPES.compareAndSet(key, null, shape);
+            shape = OUTLINE_SHAPES.get(key);
+        }
+        return shape;
+    }
+
+    private static VoxelShape buildSelectedShapeForState(BlockState state) {
         boolean north = state.getValue(NORTH);
         boolean east = state.getValue(EAST);
         boolean south = state.getValue(SOUTH);
@@ -214,6 +242,13 @@ public class FluidPipeBlock extends HbmFluidNodeBlock {
                 east ? 16.0D : 11.0D,
                 up ? 16.0D : 11.0D,
                 south ? 16.0D : 11.0D);
+    }
+
+    private static int cachedShapeKey(BlockState state) {
+        int mask = (state.getValue(EAST) ? 32 : 0) | (state.getValue(WEST) ? 16 : 0)
+                | (state.getValue(UP) ? 8 : 0) | (state.getValue(DOWN) ? 4 : 0)
+                | (state.getValue(SOUTH) ? 2 : 0) | (state.getValue(NORTH) ? 1 : 0);
+        return mask;
     }
 
     private static int connectionMask(boolean north, boolean east, boolean south, boolean west, boolean up, boolean down) {

@@ -8,7 +8,6 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.Util;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 
@@ -22,7 +21,7 @@ public class C130Renderer extends EntityRenderer<C130Entity> {
         LegacyPoseRotations.rotateZDegrees(poseStack, 90.0F);
         LegacyPoseRotations.rotateZDegrees(poseStack, Mth.lerp(partialTick, entity.xRotO, entity.getXRot()));
         ObjEntityModels.C130.renderPart("Plane", ObjEntityModels.C130_TEXTURE, poseStack, buffer, packedLight, OverlayTexture.NO_OVERLAY);
-        double spin = Util.getMillis() * 15.0D % 360.0D;
+        double spin = System.currentTimeMillis() * 15.0D % 360.0D;
         renderPropeller("Prop1", 10.0D, 4.2D, -20.5D, spin, poseStack, buffer, packedLight);
         renderPropeller("Prop2", 10.0D, 4.2D, -11.16D, spin, poseStack, buffer, packedLight);
         renderPropeller("Prop3", 10.0D, 4.2D, 11.16D, spin, poseStack, buffer, packedLight);

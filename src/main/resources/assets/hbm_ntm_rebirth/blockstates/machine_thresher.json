@@ -1,19 +1,20 @@
 {
   "variants": {
     "facing=north": {
-      "model": "hbm_ntm_rebirth:block/machine_thresher"
-    },
-    "facing=east": {
-      "model": "hbm_ntm_rebirth:block/machine_thresher",
-      "y": 90
-    },
-    "facing=south": {
       "model": "hbm_ntm_rebirth:block/machine_thresher",
       "y": 180
     },
-    "facing=west": {
+    "facing=east": {
       "model": "hbm_ntm_rebirth:block/machine_thresher",
       "y": 270
+    },
+    "facing=south": {
+      "model": "hbm_ntm_rebirth:block/machine_thresher",
+      "y": 0
+    },
+    "facing=west": {
+      "model": "hbm_ntm_rebirth:block/machine_thresher",
+      "y": 90
     }
   }
 }

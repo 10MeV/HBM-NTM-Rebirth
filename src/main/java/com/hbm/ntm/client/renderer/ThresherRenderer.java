@@ -93,13 +93,15 @@ public class ThresherRenderer implements BlockEntityRenderer<ThresherBlockEntity
     private static void renderPivotedX(LegacyWavefrontModel.SelectionHandle handle, double pivotY, double pivotZ,
             double angleDegrees, double translateX, PoseStack poseStack, MultiBufferSource buffer,
             int packedLight, int packedOverlay) {
-        poseStack.pushPose();
-        poseStack.translate(translateX, 0.0D, 0.0D);
         poseStack.translate(0.0D, pivotY, pivotZ);
         LegacyPoseRotations.rotateXDegrees(poseStack, (float) angleDegrees);
         poseStack.translate(0.0D, -pivotY, -pivotZ);
+        poseStack.translate(translateX, 0.0D, 0.0D);
         renderPart(handle, poseStack, buffer, packedLight, packedOverlay);
-        poseStack.popPose();
+        // Front's 0.01 shift is retained for the following wheel in RenderThresher.
+        if (handle != FRONT) {
+            poseStack.translate(-translateX, 0.0D, 0.0D);
+        }
     }
 
     private static void renderPart(LegacyWavefrontModel.SelectionHandle handle, PoseStack poseStack,
@@ -140,9 +142,9 @@ public class ThresherRenderer implements BlockEntityRenderer<ThresherBlockEntity
                 : Direction.NORTH;
         return switch (facing) {
             case EAST -> 90.0F;
-            case SOUTH -> 180.0F;
+            case SOUTH -> 0.0F;
             case WEST -> 270.0F;
-            default -> 0.0F;
+            default -> 180.0F;
         };
     }
 

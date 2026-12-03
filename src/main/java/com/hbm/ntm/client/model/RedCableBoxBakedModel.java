@@ -43,6 +43,8 @@ public class RedCableBoxBakedModel implements BakedModel {
     private final TextureAtlasSprite junctionSprite;
     private final TextureAtlasSprite particleSprite;
     private final ItemTransforms transforms;
+    private final ThreadLocal<LegacyBoxDuctFaceBaker.Plan> bakingRotation =
+            new ThreadLocal<>();
     private final Map<Integer, List<BakedQuad>> quadCache = new ConcurrentHashMap<>();
 
     public RedCableBoxBakedModel(TextureAtlasSprite straightSprite, TextureAtlasSprite[] endSprites,
@@ -90,6 +92,16 @@ public class RedCableBoxBakedModel implements BakedModel {
     }
 
     private List<BakedQuad> buildQuads(int key) {
+        bakingRotation.set(LegacyBoxDuctFaceBaker.rotations(key == ITEM_KEY ? 0 : key / 64,
+                key == ITEM_KEY ? -1 : key & 63, true));
+        try {
+            return buildRotatedQuads(key);
+        } finally {
+            bakingRotation.remove();
+        }
+    }
+
+    private List<BakedQuad> buildRotatedQuads(int key) {
         if (key == ITEM_KEY) {
             List<BakedQuad> itemQuads = new ArrayList<>(6);
             BoxBounds bounds = boundsForSize(0);
@@ -235,8 +247,8 @@ public class RedCableBoxBakedModel implements BakedModel {
 
     private BakedQuad bakeFace(Vector3f from, Vector3f to, Direction direction, TextureAtlasSprite sprite) {
         BlockElementFace face = new BlockElementFace(null, -1, "#box", new BlockFaceUV(uv(direction, from, to), 0));
-        return FACE_BAKERY.bakeQuad(from, to, face, sprite, direction, BlockModelRotation.X0_Y0, null, true,
-                MODEL_ID);
+        return LegacyBoxDuctFaceBaker.apply(FACE_BAKERY.bakeQuad(from, to, face, sprite, direction,
+                BlockModelRotation.X0_Y0, null, true, MODEL_ID), direction, sprite, bakingRotation.get());
     }
 
     private static float[] uv(Direction direction, Vector3f from, Vector3f to) {
