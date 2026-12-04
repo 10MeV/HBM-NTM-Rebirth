@@ -26,6 +26,6 @@ public class LegacySpeedyStairsBlock extends StairBlock {
         }
     }
     @Override public void appendHoverText(ItemStack stack, @Nullable net.minecraft.world.level.BlockGetter level, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.literal("Increases speed by 50%").withStyle(ChatFormatting.BLUE));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.20d69c3a048e").withStyle(ChatFormatting.BLUE));
     }
 }

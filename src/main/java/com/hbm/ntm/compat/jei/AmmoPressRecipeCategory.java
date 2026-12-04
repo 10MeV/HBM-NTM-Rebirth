@@ -48,7 +48,7 @@ public final class AmmoPressRecipeCategory implements HbmJeiRecipeCategory<AmmoP
 
     @Override
     public Component getTitle() {
-        return Component.translatableWithFallback("block.hbm_ntm_rebirth.machine_ammo_press", "Ammo Press");
+        return Component.translatable("block.hbm_ntm_rebirth.machine_ammo_press");
     }
 
     @Override

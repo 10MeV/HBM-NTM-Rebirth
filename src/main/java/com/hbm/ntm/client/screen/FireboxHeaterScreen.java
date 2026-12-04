@@ -65,8 +65,7 @@ public class FireboxHeaterScreen extends AbstractContainerScreen<FireboxHeaterMe
             if (!isHovering(44 + slot * 18, 27, 16, 16, mouseX, mouseY) || menu.getSlot(slot).hasItem()) {
                 continue;
             }
-            List<Component> description = FireboxHeaterBlockEntity.burnModule().getDescription().stream()
-                    .map(text -> (Component) Component.literal(text)).toList();
+            List<Component> description = FireboxHeaterBlockEntity.burnModule().getDescription();
             if (!description.isEmpty()) {
                 graphics.renderComponentTooltip(font, description, mouseX, mouseY);
             }

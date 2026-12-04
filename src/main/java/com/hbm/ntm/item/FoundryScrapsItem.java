@@ -125,11 +125,11 @@ public class FoundryScrapsItem extends Item {
         if (material == null) {
             return;
         }
-        tooltip.add(Component.literal(Mats.formatAmount(material.amount, flag.isAdvanced()))
+        tooltip.add(Mats.formatAmountComponent(material.amount, flag.isAdvanced())
                 .withStyle(ChatFormatting.GRAY));
         if (stack.hasTag() && stack.getTag().getBoolean(TAG_LIQUID)
                 && material.material.smeltable == SmeltingBehavior.ADDITIVE) {
-            tooltip.add(Component.literal("Additive, not castable!").withStyle(ChatFormatting.DARK_RED));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.87a9a67dccdb").withStyle(ChatFormatting.DARK_RED));
         }
     }
 }

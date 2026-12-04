@@ -84,16 +84,16 @@ public class LegacyCigaretteItem extends Item {
     @Override
     public void appendHoverText(ItemStack stack, Level level, List<Component> tooltip, TooltipFlag flag) {
         if (kind == Kind.CIGARETTE) {
-            tooltip.add(Component.literal("\u2713 Asbestos filter").withStyle(ChatFormatting.RED));
-            tooltip.add(Component.literal("\u2713 High in tar").withStyle(ChatFormatting.RED));
-            tooltip.add(Component.literal("\u2713 Tobacco contains 100% Polonium-210").withStyle(ChatFormatting.RED));
-            tooltip.add(Component.literal("\u2713 Yum").withStyle(ChatFormatting.RED));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.6b2dd206d2a7").withStyle(ChatFormatting.RED));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.509a50c42ace").withStyle(ChatFormatting.RED));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.bd5a4f0ac3e9").withStyle(ChatFormatting.RED));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.2c00d273fb4e").withStyle(ChatFormatting.RED));
             return;
         }
 
         int color = (int) (Util.getMillis() % 2000L * GREAT_COLORS.length / 2000L);
-        tooltip.add(Component.literal("This can't be good for me, but I feel ")
-                .append(Component.literal("GREAT").withStyle(GREAT_COLORS[color])));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.428dfdbec898")
+                .append(Component.translatable("text.hbm_ntm_rebirth.8dfe79064b12").withStyle(GREAT_COLORS[color])));
     }
 
     public enum Kind {

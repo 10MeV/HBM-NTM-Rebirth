@@ -46,9 +46,9 @@ public final class ResearchReactorPlateFuelItem extends Item {
             return;
         }
 
-        tooltip.add(Component.literal("[Research Reactor Plate Fuel]").withStyle(ChatFormatting.YELLOW));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.261f049a073b").withStyle(ChatFormatting.YELLOW));
         tooltip.add(Component.literal("   " + functionDescription(spec)).withStyle(ChatFormatting.DARK_AQUA));
-        tooltip.add(Component.literal("   Yield of " + HbmMathUtil.getShortNumber(spec.lifetime()) + " events")
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.b5acf36bae1a", HbmMathUtil.getShortNumber(spec.lifetime()))
                 .withStyle(ChatFormatting.DARK_AQUA));
     }
 

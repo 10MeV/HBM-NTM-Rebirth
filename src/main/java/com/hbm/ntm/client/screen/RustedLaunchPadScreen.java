@@ -58,8 +58,7 @@ public class RustedLaunchPadScreen extends AbstractContainerScreen<RustedLaunchP
         renderBackground(graphics);
         super.render(graphics, mouseX, mouseY, partialTick);
         if (isHovering(26, 36, 16, 16, mouseX, mouseY)) {
-            graphics.renderTooltip(font, Component.translatableWithFallback(
-                    "gui.hbm_ntm_rebirth.launch_pad_rusted.release", "Release Missile"), mouseX, mouseY);
+            graphics.renderTooltip(font, Component.translatable("gui.hbm_ntm_rebirth.launch_pad_rusted.release"), mouseX, mouseY);
         }
         renderTooltip(graphics, mouseX, mouseY);
     }

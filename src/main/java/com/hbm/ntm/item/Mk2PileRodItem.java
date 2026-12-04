@@ -106,10 +106,10 @@ public final class Mk2PileRodItem extends Item {
             TooltipFlag flag) {
         RodType type = type(stack);
         if (type.life > 0.0D) {
-            tooltip.add(Component.literal("Lifetime: " + Math.round(type.life)));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.545dac799a2a", Math.round(type.life)));
             double depletion = depletionPercent(stack);
             if (depletion > 0.0D) {
-                tooltip.add(Component.literal("Depletion: " + Math.round(depletion) + "%"));
+                tooltip.add(Component.translatable("text.hbm_ntm_rebirth.fb5f7be4bb67", Math.round(depletion)));
             }
         }
         tooltip.add(Component.translatable("item.hbm_ntm_rebirth.pile_rod."

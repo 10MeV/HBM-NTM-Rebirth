@@ -84,7 +84,7 @@ public final class HbmRenderEffects {
         }
         // Mini nukes have no five-second Torex flash to outlast. Match their
         // particle's moving front and cubic fade instead of extending a fixed shell.
-        spawnWarpWorldShockwave(x, y, z, WarpWorldShockwaveSpec.linear(waveScale / Math.max(1, lifetime), lifetime, 0.0F)
+        spawnWarpWorldShockwave(x, y, z, WarpWorldShockwaveSpec.smallNuke(waveScale, lifetime)
                 .withYOffset(MUKE_WAVE_RENDER_Y_OFFSET)
                 .withIntensity(configuredIntensity())
                 .withMeshSegments(configuredSegments()));
@@ -190,7 +190,9 @@ public final class HbmRenderEffects {
                 continue;
             }
             float radius = shockwave.radius(progressAge);
-            setUniform(intensityUniform, Mth.clamp(alpha * shockwave.spec.intensity, 0.0F, 8.0F));
+            boolean smallNuke = shockwave.spec.radiusMode == RadiusMode.SMALL_NUKE_LINEAR;
+            setUniform(useTypeUniform, smallNuke ? 4 : 1);
+            setUniform(intensityUniform, Mth.clamp((smallNuke ? 1.0F : alpha) * shockwave.spec.intensity, 0.0F, 8.0F));
 
             Tesselator tesselator = Tesselator.getInstance();
             BufferBuilder builder = tesselator.getBuilder();
@@ -486,6 +488,12 @@ public final class HbmRenderEffects {
                     OUTER_EDGE_OFFSET, 0.0F, 1.0F, SPHERE_SEGMENTS);
         }
 
+        public static WarpWorldShockwaveSpec smallNuke(float waveScale, int lifetime) {
+            int duration = Math.max(1, lifetime);
+            return new WarpWorldShockwaveSpec(RadiusMode.SMALL_NUKE_LINEAR, waveScale / duration, duration,
+                    duration * 0.6F, OUTER_EDGE_OFFSET, 0.0F, 1.0F, SPHERE_SEGMENTS);
+        }
+
         public static WarpWorldShockwaveSpec torex() {
             int lifetime = NUCLEAR_FLASH_COVER_TICKS + TOREX_SHOCK_POST_FLASH_VISIBLE_TICKS;
             return linear(TOREX_SHOCK_RADIUS_PER_TICK, lifetime, NUCLEAR_FLASH_COVER_TICKS)
@@ -539,7 +547,8 @@ public final class HbmRenderEffects {
 
     private enum RadiusMode {
         MUKE_EXPONENTIAL,
-        LINEAR
+        LINEAR,
+        SMALL_NUKE_LINEAR
     }
 
     private static final class Shockwave {
@@ -560,7 +569,7 @@ public final class HbmRenderEffects {
         }
 
         private float radius(float progressAge) {
-            if (this.spec.radiusMode == RadiusMode.LINEAR) {
+            if (this.spec.radiusMode == RadiusMode.LINEAR || this.spec.radiusMode == RadiusMode.SMALL_NUKE_LINEAR) {
                 return progressAge * this.spec.radiusScale + this.spec.outerEdgeOffset;
             }
             return (float) (1.0D - Math.exp(progressAge * -0.125D)) * this.spec.radiusScale + this.spec.outerEdgeOffset;

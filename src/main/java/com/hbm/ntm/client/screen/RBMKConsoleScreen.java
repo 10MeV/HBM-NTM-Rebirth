@@ -338,7 +338,7 @@ public class RBMKConsoleScreen extends AbstractContainerScreen<RBMKConsoleMenu> 
             RBMKConsolePlanner.ColumnSnapshot column = columnAt(console().columns(), y * GRID_SIZE + x);
             if (column != null && column.type() != null) {
                 List<Component> lines = new ArrayList<>();
-                lines.add(Component.literal(column.type().toString()));
+                lines.add(Component.translatable("display.hbm_ntm_rebirth.rbmk.column." + column.type().name().toLowerCase(java.util.Locale.ROOT)));
                 RBMKConsolePlanner.FancyStatsPlan stats = RBMKConsolePlanner.fancyStats(column);
                 for (RBMKConsolePlanner.FancyStatLine line : stats.lines()) {
                     lines.add(fancyStat(line));
@@ -348,15 +348,15 @@ public class RBMKConsoleScreen extends AbstractContainerScreen<RBMKConsoleMenu> 
             }
         }
         if (isHovering(61, 70, 10, 10, mouseX, mouseY)) {
-            graphics.renderTooltip(font, Component.literal("Select all control rods"), mouseX, mouseY);
+            graphics.renderTooltip(font, Component.translatable("text.hbm_ntm_rebirth.c2ea1357dcd9"), mouseX, mouseY);
             return;
         }
         if (isHovering(72, 70, 10, 10, mouseX, mouseY)) {
-            graphics.renderTooltip(font, Component.literal("Deselect all"), mouseX, mouseY);
+            graphics.renderTooltip(font, Component.translatable("text.hbm_ntm_rebirth.967549497036"), mouseX, mouseY);
             return;
         }
         if (isHovering(70, 82, 12, 12, mouseX, mouseY)) {
-            graphics.renderTooltip(font, Component.literal("Cycle steam channel compressor setting"), mouseX, mouseY);
+            graphics.renderTooltip(font, Component.translatable("text.hbm_ntm_rebirth.9d6525dc55bc"), mouseX, mouseY);
             return;
         }
         ChatFormatting[] colors = {ChatFormatting.RED, ChatFormatting.YELLOW, ChatFormatting.GREEN,
@@ -364,8 +364,8 @@ public class RBMKConsoleScreen extends AbstractContainerScreen<RBMKConsoleMenu> 
         for (int color = 0; color < colors.length; color++) {
             if (isHovering(6 + color * 11, 70, 10, 10, mouseX, mouseY)) {
                 graphics.renderComponentTooltip(font, List.of(
-                        Component.literal("Left click: Select " + colorName(color) + " group").withStyle(colors[color]),
-                        Component.literal("Right click: Assign " + colorName(color) + " group").withStyle(colors[color])),
+                        Component.translatable("text.hbm_ntm_rebirth.2c992bc735db", colorName(color)).withStyle(colors[color]),
+                        Component.translatable("text.hbm_ntm_rebirth.bf8cdf426eb6", colorName(color)).withStyle(colors[color])),
                         mouseX, mouseY);
                 return;
             }
@@ -377,14 +377,13 @@ public class RBMKConsoleScreen extends AbstractContainerScreen<RBMKConsoleMenu> 
                 if (isHovering(6 + 40 * column, 8 + 21 * row, 18, 18, mouseX, mouseY)) {
                     RBMKConsolePlanner.ScreenType type = id < screens.length
                             ? screens[id].type() : RBMKConsolePlanner.ScreenType.NONE;
-                    graphics.renderTooltip(font, Component.translatableWithFallback(
-                            "rbmk.console." + type.name().toLowerCase(Locale.ROOT),
-                            type.name() + " " + (id + 1)).withStyle(ChatFormatting.YELLOW), mouseX, mouseY);
+                    graphics.renderTooltip(font, Component.translatable(
+                            "rbmk.console." + type.name().toLowerCase(Locale.ROOT))
+                            .withStyle(ChatFormatting.YELLOW), mouseX, mouseY);
                     return;
                 }
                 if (isHovering(24 + 40 * column, 8 + 21 * row, 18, 18, mouseX, mouseY)) {
-                    graphics.renderTooltip(font, Component.translatableWithFallback("rbmk.console.assign",
-                            "Assign selection to screen " + (id + 1), id + 1), mouseX, mouseY);
+                    graphics.renderTooltip(font, Component.translatable("rbmk.console.assign", id + 1), mouseX, mouseY);
                     return;
                 }
             }

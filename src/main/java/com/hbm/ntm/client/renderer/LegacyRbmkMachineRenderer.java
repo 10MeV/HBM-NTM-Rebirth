@@ -71,7 +71,7 @@ public final class LegacyRbmkMachineRenderer {
         poseStack.pushPose();
         poseStack.translate(TERMINAL_TEXT_X, TERMINAL_TEXT_Y, TERMINAL_TEXT_Z);
         for (int i = 0; i < TERMINAL_LINE_COUNT; i++) {
-            String label = i == 0 ? workingLine : historyValue(history, i - 1);
+            String label = i == 0 ? workingLine : com.hbm.ntm.neutron.RBMKTerminalText.historyLine(history, i - 1);
             String clipped = clippedTerminalLine(font, label, i == 0, cursor);
             renderTerminalLine(font, poseStack, buffer, clipped, color);
         }
@@ -112,7 +112,7 @@ public final class LegacyRbmkMachineRenderer {
         TerminalLine[] lines = new TerminalLine[TERMINAL_LINE_COUNT];
         int color = repeating ? TERMINAL_COLOR_REPEAT : TERMINAL_COLOR_NORMAL;
         for (int i = 0; i < lines.length; i++) {
-            String label = i == 0 ? workingLine : historyValue(history, i - 1);
+            String label = i == 0 ? workingLine : com.hbm.ntm.neutron.RBMKTerminalText.historyLine(history, i - 1);
             String clipped = clippedTerminalLine(stringWidth, charWidth, label, i == 0, cursor);
             lines[i] = new TerminalLine(clipped, color, i);
         }

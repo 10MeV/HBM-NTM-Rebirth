@@ -43,7 +43,7 @@ public class LegacyMediumPylonBlock extends LegacyPylonBlock {
     public void appendHoverText(ItemStack stack, @Nullable BlockGetter level, List<Component> tooltip,
             TooltipFlag flag) {
         super.appendHoverText(stack, level, tooltip, flag);
-        appendLegacyWireTooltip(tooltip, "Triple", 45);
+        appendLegacyWireTooltip(tooltip, "display.hbm_ntm_rebirth.wire.triple", 45);
     }
 
     public enum Kind {

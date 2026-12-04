@@ -78,7 +78,8 @@ public final class HbmItemOutput {
         int totalWeight = totalPositiveWeight();
         List<DisplayOption> options = new ArrayList<>(entries.size());
         for (Entry entry : entries) {
-            float effectiveChance = totalWeight <= 0 ? 0.0F : (float) entry.weight() / (float) totalWeight * entry.chance();
+            float effectiveChance = totalWeight <= 0 ? entry.chance() / entries.size()
+                    : (float) Math.max(0, entry.weight()) / (float) totalWeight * entry.chance();
             options.add(new DisplayOption(entry.stack(), effectiveChance, labelFor(entry.stack(), effectiveChance)));
         }
         return List.copyOf(options);

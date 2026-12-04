@@ -108,10 +108,10 @@ public class LegacyEmitterBlock extends BaseEntityBlock implements Toolable {
     @Override
     public void appendHoverText(ItemStack stack, @Nullable BlockGetter level, List<Component> tooltip,
             TooltipFlag flag) {
-        tooltip.add(Component.literal("Use screwdriver to widen beam").withStyle(ChatFormatting.GOLD));
-        tooltip.add(Component.literal("Use defuser to narrow beam").withStyle(ChatFormatting.GOLD));
-        tooltip.add(Component.literal("Use hand drill to cycle special effects").withStyle(ChatFormatting.GOLD));
-        tooltip.add(Component.literal("Use dye to change color").withStyle(ChatFormatting.GOLD));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.8a909d4a9d0c").withStyle(ChatFormatting.GOLD));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.49ea5d686056").withStyle(ChatFormatting.GOLD));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.96c61feffec6").withStyle(ChatFormatting.GOLD));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.de1ef48a4550").withStyle(ChatFormatting.GOLD));
     }
 
     @Nullable

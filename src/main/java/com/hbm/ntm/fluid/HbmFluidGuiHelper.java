@@ -200,7 +200,7 @@ public final class HbmFluidGuiHelper {
         MutableComponent info = displayType.getDisplayName().copy()
                 .append(Component.literal(": " + fill + " / " + capacity + " mB"));
         if (pressure != 0) {
-            info.append(Component.literal(" | Pressure: " + pressure + " PU").withStyle(ChatFormatting.RED));
+            info.append(Component.translatable("hbmfluid.info.pressure_inline", pressure).withStyle(ChatFormatting.RED));
         }
         return info;
     }
@@ -281,8 +281,8 @@ public final class HbmFluidGuiHelper {
             tooltip.add(type.getDisplayName());
             tooltip.add(Component.literal(fill + " / " + capacity + " mB"));
             if (pressure != 0) {
-                tooltip.add(Component.literal("Pressure: " + pressure + " PU").withStyle(ChatFormatting.RED));
-                tooltip.add(Component.literal("Pressurized, use compressor!")
+                tooltip.add(Component.translatable("hbmfluid.info.pressure", pressure).withStyle(ChatFormatting.RED));
+                tooltip.add(Component.translatable("hbmfluid.info.pressurized")
                         .withStyle(HbmMathUtil.getBlink() ? ChatFormatting.RED : ChatFormatting.DARK_RED));
             }
             type.appendInfo(tooltip, showHidden);
@@ -357,8 +357,8 @@ public final class HbmFluidGuiHelper {
             tooltip.add(type.getDisplayName());
             tooltip.add(Component.literal(fill + " / " + capacity + " mB"));
             if (pressure != 0) {
-                tooltip.add(Component.literal("Pressure: " + pressure + " PU").withStyle(ChatFormatting.RED));
-                tooltip.add(Component.literal("Pressurized, use compressor!")
+                tooltip.add(Component.translatable("hbmfluid.info.pressure", pressure).withStyle(ChatFormatting.RED));
+                tooltip.add(Component.translatable("hbmfluid.info.pressurized")
                         .withStyle(HbmMathUtil.getBlink() ? ChatFormatting.RED : ChatFormatting.DARK_RED));
             }
             type.appendInfo(tooltip, showHidden);

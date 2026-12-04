@@ -39,8 +39,7 @@ public final class OreSlopperRecipeCategory implements HbmJeiRecipeCategory<OreS
 
     @Override
     public Component getTitle() {
-        return Component.translatableWithFallback("block.hbm_ntm_rebirth.machine_ore_slopper",
-                "Bedrock Ore Processor");
+        return Component.translatable("block.hbm_ntm_rebirth.machine_ore_slopper");
     }
 
     @Override

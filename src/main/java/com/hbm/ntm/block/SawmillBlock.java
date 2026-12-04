@@ -125,7 +125,7 @@ public class SawmillBlock extends LegacyVisibleMultiblockMachineBlock {
         CompoundTag tag = stack.getTag();
         if (tag != null && tag.contains(HbmPersistentBlockState.TAG_PERSISTENT, Tag.TAG_COMPOUND)
                 && tag.getCompound(HbmPersistentBlockState.TAG_PERSISTENT).getBoolean("missingBlade")) {
-            tooltip.add(Component.literal("Blade missing!").withStyle(ChatFormatting.RED));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.b045e74a53b4").withStyle(ChatFormatting.RED));
         }
     }
 

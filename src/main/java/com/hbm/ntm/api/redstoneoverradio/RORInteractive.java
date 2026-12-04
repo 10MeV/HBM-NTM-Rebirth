@@ -6,9 +6,9 @@ public interface RORInteractive extends RORInfo {
     String NAME_SEPARATOR = "!";
     String PARAM_SEPARATOR = ":";
 
-    String EX_NULL = "Exception: Null Command";
-    String EX_NAME = "Exception: Multiple Name Separators";
-    String EX_FORMAT = "Exception: Parameter in Invalid Format";
+    String EX_NULL = "error.hbm_ntm_rebirth.ror.null_command";
+    String EX_NAME = "error.hbm_ntm_rebirth.ror.multiple_separators";
+    String EX_FORMAT = "error.hbm_ntm_rebirth.ror.invalid_parameter";
 
     String runRORFunction(String name, String[] params);
 

@@ -36,7 +36,7 @@ public class FT_Pheromone extends PheromoneFluidTrait {
 
     @Override
     public void addInfo(List<Component> info) {
-        info.add(Component.literal(type == 1 ? "[Glyphid Pheromones]" : "[Modified Pheromones]")
+        info.add((type == 1 ? Component.translatable("text.hbm_ntm_rebirth.d8a9c2046c63") : Component.translatable("text.hbm_ntm_rebirth.75c8d54351ce"))
                 .withStyle(type == 1 ? ChatFormatting.AQUA : ChatFormatting.BLUE));
     }
 

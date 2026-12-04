@@ -50,7 +50,7 @@ public final class ToolingRecipeCategory implements HbmJeiRecipeCategory<Tooling
 
     @Override
     public Component getTitle() {
-        return Component.literal("Tooling");
+        return Component.translatable("text.hbm_ntm_rebirth.71ef53929575");
     }
 
     @Override
@@ -131,9 +131,7 @@ public final class ToolingRecipeCategory implements HbmJeiRecipeCategory<Tooling
         ItemStack stack = new ItemStack(ModBlocks.WATZ_END.get());
         CompoundTag state = stack.getOrCreateTagElement("BlockStateTag");
         state.putString("riveted", "true");
-        stack.setHoverName(Component.translatableWithFallback(
-                "block.hbm_ntm_rebirth.watz_end_riveted",
-                "Watz Reactor Stability Element (Riveted)"));
+        stack.setHoverName(Component.translatable("block.hbm_ntm_rebirth.watz_end_riveted"));
         return stack;
     }
 

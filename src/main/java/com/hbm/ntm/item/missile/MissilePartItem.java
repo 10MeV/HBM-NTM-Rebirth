@@ -33,7 +33,7 @@ public class MissilePartItem extends Item {
         }
         CustomMissilePartProfile.PartLore lore = CustomMissilePartProfile.loreFromPartItem(this);
         if (lore != null && lore.title() != null) {
-            tooltip.add(Component.literal("\"" + lore.title() + "\"").withStyle(ChatFormatting.DARK_PURPLE));
+            tooltip.add(Component.literal("\"").append(Component.translatable(lore.title())).append("\"").withStyle(ChatFormatting.DARK_PURPLE));
         }
 
         switch (type) {
@@ -83,7 +83,7 @@ public class MissilePartItem extends Item {
                     .append(Component.literal(" " + lore.author())).withStyle(ChatFormatting.WHITE));
         }
         if (lore.witty() != null) {
-            tooltip.add(Component.literal("   \"" + lore.witty() + "\"")
+            tooltip.add(Component.literal("   \"").append(Component.translatable(lore.witty())).append("\"")
                     .withStyle(ChatFormatting.GOLD, ChatFormatting.ITALIC));
         }
     }

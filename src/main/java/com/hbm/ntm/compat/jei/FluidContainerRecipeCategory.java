@@ -42,7 +42,7 @@ public final class FluidContainerRecipeCategory
 
     @Override
     public Component getTitle() {
-        return Component.literal("Fluid Containers");
+        return Component.translatable("text.hbm_ntm_rebirth.2f554802e18c");
     }
 
     @Override
@@ -67,8 +67,8 @@ public final class FluidContainerRecipeCategory
 
     @Override
     public void setRecipe(IRecipeLayoutBuilder builder, DisplayRecipe recipe, IFocusGroup focuses) {
-        builder.addInputSlot(30, 24)
-                .addItemStack(recipe.fluid());
+        JeiFluidSlots.addIconStack(builder, builder.addInputSlot(30, 24),
+                mezz.jei.api.recipe.RecipeIngredientRole.INPUT, recipe.fluid());
         if (!recipe.empty().isEmpty()) {
             builder.addInputSlot(48, 24)
                     .addItemStack(recipe.empty());

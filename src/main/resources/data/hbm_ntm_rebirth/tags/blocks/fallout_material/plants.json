@@ -1,0 +1,17 @@
+{
+  "replace": false,
+  "values": [
+    "hbm_ntm_rebirth:mush",
+    "hbm_ntm_rebirth:plant_flower_cd0",
+    "hbm_ntm_rebirth:plant_flower_cd1",
+    "hbm_ntm_rebirth:plant_flower_foxglove",
+    "hbm_ntm_rebirth:plant_flower_nightshade",
+    "hbm_ntm_rebirth:plant_flower_tobacco",
+    "hbm_ntm_rebirth:plant_flower_weed",
+    "hbm_ntm_rebirth:plant_reeds",
+    "hbm_ntm_rebirth:plant_tall_cd2",
+    "hbm_ntm_rebirth:plant_tall_cd3",
+    "hbm_ntm_rebirth:plant_tall_cd4",
+    "hbm_ntm_rebirth:plant_tall_weed"
+  ]
+}

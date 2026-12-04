@@ -29,7 +29,7 @@ public class ItemModWD40 extends ItemArmorMod {
 
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.literal("Highly reduces damage taken by armor, +2 HP").withStyle(blink()));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.a7f73df97d78").withStyle(blink()));
         tooltip.add(Component.empty());
         super.appendHoverText(stack, level, tooltip, flag);
     }
@@ -38,7 +38,7 @@ public class ItemModWD40 extends ItemArmorMod {
     public void addDesc(List<Component> tooltip, ItemStack stack, ItemStack armor) {
         tooltip.add(Component.literal("  ")
                 .append(stack.getHoverName())
-                .append(Component.literal(" (-80% armor wear / +2 HP)"))
+                .append(Component.translatable("text.hbm_ntm_rebirth.c0eeba5435c8"))
                 .withStyle(blink()));
     }
 

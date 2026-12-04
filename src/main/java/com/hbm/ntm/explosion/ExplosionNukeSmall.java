@@ -23,8 +23,9 @@ public final class ExplosionNukeSmall {
         }
 
         if (params.particle != null) {
-            ParticleUtil.spawnNuclearBurstVisual(level, x, y + 0.5D, z, params.particle,
-                    ParticleUtil.TYPE_MUKE.equals(params.particle) && level.random.nextInt(100) == 0, params.miniNuke);
+            // miniNuke selects the damage/radiation backend; HIGH still uses Muke visuals, not Torex.
+            ParticleUtil.spawnMiniNukeVisual(level, x, y + 0.5D, z, params.particle,
+                    ParticleUtil.TYPE_MUKE.equals(params.particle) && level.random.nextInt(100) == 0);
         }
 
         LegacySoundPlayer.playLegacyMukeExplosion(level, x, y, z);
@@ -44,7 +45,7 @@ public final class ExplosionNukeSmall {
         if (params.miniNuke) {
             irradiateMiniNukeFootprint(level, x, y, z, params.radiationLevel);
         } else {
-            NuclearExplosionUtil.spawnNuclearCoreLoaded(level, (int) params.blastRadius, x, y, z);
+            NuclearExplosionUtil.spawnMiniNukeCoreLoaded(level, (int) params.blastRadius, x, y, z);
         }
     }
 

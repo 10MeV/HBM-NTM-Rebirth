@@ -93,10 +93,10 @@ public class DroneWaypointBlock extends Block implements EntityBlock, LegacyLook
         }
         List<Component> lines = new ArrayList<>();
         // DroneWaypoint#printHook always rendered this legacy hard-coded status line.
-        lines.add(Component.literal("Waypoint distance: " + waypoint.height()));
+        lines.add(Component.translatable("text.hbm_ntm_rebirth.54d0f562df10", waypoint.height()));
         BlockPos next = waypoint.nextTarget();
         if (next != null) {
-            lines.add(Component.literal("Next waypoint: " + next.getX() + " / " + next.getY() + " / " + next.getZ()));
+            lines.add(Component.translatable("text.hbm_ntm_rebirth.195924f95e78", next.getX(), next.getY(), next.getZ()));
         }
         return LegacyLookOverlay.forBlockState(viewedState, lines);
     }

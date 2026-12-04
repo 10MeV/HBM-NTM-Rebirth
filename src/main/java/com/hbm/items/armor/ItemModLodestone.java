@@ -28,8 +28,8 @@ public class ItemModLodestone extends ItemArmorMod {
 
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.literal("Attracts nearby items").withStyle(ChatFormatting.DARK_GRAY));
-        tooltip.add(Component.literal("Item attraction range: " + range).withStyle(ChatFormatting.DARK_GRAY));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.4e055ba6983a").withStyle(ChatFormatting.DARK_GRAY));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.9543cc6fcf22", range).withStyle(ChatFormatting.DARK_GRAY));
         tooltip.add(Component.empty());
         super.appendHoverText(stack, level, tooltip, flag);
     }
@@ -38,7 +38,7 @@ public class ItemModLodestone extends ItemArmorMod {
     public void addDesc(List<Component> tooltip, ItemStack stack, ItemStack armor) {
         tooltip.add(Component.literal("  ")
                 .append(stack.getHoverName())
-                .append(Component.literal(" (Magnetic range: " + range + ")"))
+                .append(Component.translatable("text.hbm_ntm_rebirth.9c226112b639", range))
                 .withStyle(ChatFormatting.DARK_GRAY));
     }
 

@@ -79,7 +79,9 @@ public class NuclearWasteItem extends Item {
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
         super.appendHoverText(stack, level, tooltip, flag);
-        tooltip.add(Component.literal(family.variantName(wasteMeta(stack))).withStyle(ChatFormatting.ITALIC));
+        tooltip.add(Component.translatable("display.hbm_ntm_rebirth.waste."
+                + family.variantName(wasteMeta(stack)).toLowerCase(java.util.Locale.ROOT).replace("-", ""))
+                .withStyle(ChatFormatting.ITALIC));
     }
 
     public enum WasteFamily {

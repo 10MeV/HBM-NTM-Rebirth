@@ -210,10 +210,10 @@ public class StirlingBlockEntity extends HbmEnergyBlockEntity implements HbmPers
             int maxHeat = maxHeat();
             lines.add(legacyHeatPercent(heat, maxHeat));
             if (heat > maxHeat) {
-                lines.add(LegacyLookOverlayLines.blinkingWarning("OVERSPEED"));
+                lines.add(LegacyLookOverlayLines.blinkingWarning(net.minecraft.network.chat.Component.translatable("warning.hbm_ntm_rebirth.overspeed").getString()));
             }
             if (!hasCog) {
-                lines.add(LegacyLookOverlayLines.error("Gear missing!"));
+                lines.add(LegacyLookOverlayLines.error(net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.7b1e5e6f7e7a").getString()));
             }
         }
         return LegacyLookOverlay.forBlock(this, lines);

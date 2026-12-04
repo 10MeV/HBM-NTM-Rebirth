@@ -78,56 +78,56 @@ public class CustomNukeScreen extends AbstractContainerScreen<CustomNukeMenu> {
         List<Component> lines = null;
         if (inside(localX, 16)) {
             lines = List.of(
-                    line("Conventional Explosives", stats.tnt(), Math.min(stats.tnt(), CustomNukeExplosion.MAX_TNT), ChatFormatting.YELLOW),
-                    Component.literal("Caps at " + CustomNukeExplosion.MAX_TNT),
-                    Component.literal("N²-like above level 75"),
-                    Component.literal("\"Goes boom\"").withStyle(ChatFormatting.ITALIC));
+                    line(net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.4f1a2ae26786").getString(), stats.tnt(), Math.min(stats.tnt(), CustomNukeExplosion.MAX_TNT), ChatFormatting.YELLOW),
+                    Component.translatable("text.hbm_ntm_rebirth.3888b3a05c14", CustomNukeExplosion.MAX_TNT),
+                    Component.translatable("text.hbm_ntm_rebirth.da9b9b270760"),
+                    Component.translatable("text.hbm_ntm_rebirth.a3fb987745b0").withStyle(ChatFormatting.ITALIC));
         } else if (inside(localX, 34)) {
             lines = List.of(
-                    line("Nuclear", stats.nuke(), stats.adjustedNuke(), ChatFormatting.YELLOW),
-                    Component.literal("Requires TNT level 16"),
-                    Component.literal("Caps at " + CustomNukeExplosion.MAX_NUKE),
-                    Component.literal("Has fallout"),
-                    Component.literal("\"Now I am become death, destroyer of worlds.\"")
+                    line(net.minecraft.network.chat.Component.translatable("item.warhead.desc.nuclear").getString(), stats.nuke(), stats.adjustedNuke(), ChatFormatting.YELLOW),
+                    Component.translatable("text.hbm_ntm_rebirth.89c63d67ccd3"),
+                    Component.translatable("text.hbm_ntm_rebirth.3888b3a05c14", CustomNukeExplosion.MAX_NUKE),
+                    Component.translatable("text.hbm_ntm_rebirth.0f5fda51f250"),
+                    Component.translatable("text.hbm_ntm_rebirth.126090fecaed")
                             .withStyle(ChatFormatting.ITALIC));
         } else if (inside(localX, 52)) {
             lines = List.of(
-                    line("Thermonuclear", stats.hydro(), stats.adjustedHydro(), ChatFormatting.YELLOW),
-                    Component.literal("Requires nuclear level 100"),
-                    Component.literal("Caps at " + CustomNukeExplosion.MAX_HYDRO),
-                    Component.literal("Reduces added fallout by salted stage by 75%"),
-                    Component.literal("\"And for my next trick, I'll make")
+                    line(net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.baaed10d1877").getString(), stats.hydro(), stats.adjustedHydro(), ChatFormatting.YELLOW),
+                    Component.translatable("text.hbm_ntm_rebirth.3550962eafdf"),
+                    Component.translatable("text.hbm_ntm_rebirth.3888b3a05c14", CustomNukeExplosion.MAX_HYDRO),
+                    Component.translatable("text.hbm_ntm_rebirth.5417413fe445"),
+                    Component.translatable("text.hbm_ntm_rebirth.a7a100c45051")
                             .withStyle(ChatFormatting.ITALIC),
-                    Component.literal("the island of Elugelab disappear!\"")
+                    Component.translatable("text.hbm_ntm_rebirth.2c72e53f13ed")
                             .withStyle(ChatFormatting.ITALIC));
         } else if (inside(localX, 70)) {
             lines = List.of(
-                    line("Antimatter", stats.amat(), stats.adjustedAmat(), ChatFormatting.YELLOW),
-                    Component.literal("Requires nuclear level 50"),
-                    Component.literal("Caps at " + CustomNukeExplosion.MAX_AMAT),
-                    Component.literal("\"Antimatter, Balefire, whatever.\"")
+                    line(net.minecraft.network.chat.Component.translatable("hbmfluid.amat").getString(), stats.amat(), stats.adjustedAmat(), ChatFormatting.YELLOW),
+                    Component.translatable("text.hbm_ntm_rebirth.f89be3946168"),
+                    Component.translatable("text.hbm_ntm_rebirth.3888b3a05c14", CustomNukeExplosion.MAX_AMAT),
+                    Component.translatable("text.hbm_ntm_rebirth.ad5d08d536d3")
                             .withStyle(ChatFormatting.ITALIC));
         } else if (inside(localX, 88)) {
             lines = List.of(
-                    line("Salted", stats.dirty(), Math.min(stats.dirty(), 100.0F), ChatFormatting.YELLOW),
-                    Component.literal("Extends fallout of nuclear and"),
-                    Component.literal("thermonuclear stages"),
-                    Component.literal("Caps at 100"),
-                    Component.literal("\"Not to be confused with tablesalt.\"")
+                    line(net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.0c2d6179e1dc").getString(), stats.dirty(), Math.min(stats.dirty(), 100.0F), ChatFormatting.YELLOW),
+                    Component.translatable("text.hbm_ntm_rebirth.4fd8eeebfedd"),
+                    Component.translatable("text.hbm_ntm_rebirth.f7fa02b5f1d5"),
+                    Component.translatable("text.hbm_ntm_rebirth.df3556960939"),
+                    Component.translatable("text.hbm_ntm_rebirth.cb2f0ec9ee07")
                             .withStyle(ChatFormatting.ITALIC));
         } else if (inside(localX, 106)) {
             lines = List.of(
-                    line("Schrabidium", stats.schrab(), stats.adjustedSchrab(), ChatFormatting.YELLOW),
-                    Component.literal("Requires nuclear level 50"),
-                    Component.literal("Caps at " + CustomNukeExplosion.MAX_SCHRAB),
-                    Component.literal("\"For the hundredth time,")
+                    line(net.minecraft.network.chat.Component.translatable("hbmmat.schrabidium").getString(), stats.schrab(), stats.adjustedSchrab(), ChatFormatting.YELLOW),
+                    Component.translatable("text.hbm_ntm_rebirth.f89be3946168"),
+                    Component.translatable("text.hbm_ntm_rebirth.3888b3a05c14", CustomNukeExplosion.MAX_SCHRAB),
+                    Component.translatable("text.hbm_ntm_rebirth.422900013f36")
                             .withStyle(ChatFormatting.ITALIC),
-                    Component.literal("you can't bypass these caps!\"")
+                    Component.translatable("text.hbm_ntm_rebirth.fcbdef498c8a")
                             .withStyle(ChatFormatting.ITALIC));
         } else if (inside(localX, 142)) {
             lines = List.of(
-                    Component.literal("Ice cream (Level unknown)").withStyle(ChatFormatting.YELLOW),
-                    Component.literal("\"Probably not ice cream but the label came off.\"").withStyle(ChatFormatting.ITALIC));
+                    Component.translatable("text.hbm_ntm_rebirth.5cc54de2e0ab").withStyle(ChatFormatting.YELLOW),
+                    Component.translatable("text.hbm_ntm_rebirth.6bcdf7ed907f").withStyle(ChatFormatting.ITALIC));
         }
 
         if (lines != null) {
@@ -140,7 +140,7 @@ public class CustomNukeScreen extends AbstractContainerScreen<CustomNukeMenu> {
     }
 
     private static Component line(String name, float raw, float adjusted, ChatFormatting color) {
-        return Component.literal(name + " (Level " + fmt(raw) + "/" + fmt(adjusted) + ")").withStyle(color);
+        return Component.translatable("text.hbm_ntm_rebirth.f53cf87501f0", (name), fmt(raw), fmt(adjusted)).withStyle(color);
     }
 
     private static String fmt(float value) {

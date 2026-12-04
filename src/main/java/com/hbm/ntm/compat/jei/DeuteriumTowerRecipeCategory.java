@@ -39,8 +39,7 @@ public final class DeuteriumTowerRecipeCategory implements HbmJeiRecipeCategory<
 
     @Override
     public Component getTitle() {
-        return Component.translatableWithFallback("block.hbm_ntm_rebirth.machine_deuterium_extractor",
-                "Deuterium Extractor");
+        return Component.translatable("block.hbm_ntm_rebirth.machine_deuterium_extractor");
     }
 
     @Override

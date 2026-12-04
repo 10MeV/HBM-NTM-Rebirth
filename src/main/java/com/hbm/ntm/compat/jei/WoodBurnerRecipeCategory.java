@@ -35,7 +35,7 @@ public final class WoodBurnerRecipeCategory implements IRecipeCategory<WoodBurne
 
     @Override
     public Component getTitle() {
-        return Component.translatableWithFallback("block.hbm_ntm_rebirth.machine_wood_burner", "Wood Burner");
+        return Component.translatable("block.hbm_ntm_rebirth.machine_wood_burner");
     }
 
     @Override
@@ -75,10 +75,10 @@ public final class WoodBurnerRecipeCategory implements IRecipeCategory<WoodBurne
     public void getTooltip(ITooltipBuilder tooltip, WoodBurnerRecipeRuntime.DisplayRecipe recipe,
             IRecipeSlotsView recipeSlotsView, double mouseX, double mouseY) {
         if (recipe.isSolid()) {
-            tooltip.add(Component.literal("Power: 100 HE/t"));
-            tooltip.add(Component.literal("Burn time: " + recipe.solid().burnTime() + " ticks"));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.1118f19fade6"));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.b6334b1b8560", recipe.solid().burnTime()));
         } else {
-            tooltip.add(Component.literal("Power per bucket: " + recipe.liquid().powerPerBucket() + " HE"));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.46da4d1fbcad", recipe.liquid().powerPerBucket()));
         }
     }
 }

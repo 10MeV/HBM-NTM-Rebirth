@@ -191,7 +191,7 @@ public class DfcEmitterBlockEntity extends HbmEnergyAndFluidBlockEntity
 
     @Override
     public Component getDisplayName() {
-        return Component.translatableWithFallback("container.dfcEmitter", "DFC Emitter");
+        return Component.translatable("container.dfcEmitter");
     }
 
     @Nullable

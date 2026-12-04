@@ -35,9 +35,9 @@ public class SirenScreen extends AbstractContainerScreen<SirenMenu> {
         LegacySirenTrack track = SirenCassetteItem.track(menu.getCassette());
         if (track != LegacySirenTrack.NULL) {
             int color = track.color();
-            graphics.drawString(font, track.title(), 46, 28, color, false);
-            graphics.drawString(font, "Type: " + track.type().name(), 46, 40, color, false);
-            graphics.drawString(font, "Volume: " + track.volume(), 46, 52, color, false);
+            graphics.drawString(font, track.titleComponent(), 46, 28, color, false);
+            graphics.drawString(font,net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.da985348c548", Component.translatable("display.hbm_ntm_rebirth.siren.type." + track.type().name().toLowerCase(java.util.Locale.ROOT))), 46, 40, color, false);
+            graphics.drawString(font,net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.1a5cebe40204", track.volume()), 46, 52, color, false);
         }
     }
 

@@ -140,6 +140,8 @@ public class TrinketBlockEntityRenderer implements BlockEntityRenderer<TrinketBl
         if ("NONE".equals(label)) {
             return;
         }
+        label = net.minecraft.network.chat.Component.translatable(
+                TrinketVariant.displayKey(TrinketVariant.Kind.SNOWGLOBE, variant)).getString();
         Font font = Minecraft.getInstance().font;
         poseStack.pushPose();
         poseStack.translate(4.025D, 0.5D, 0.0D);

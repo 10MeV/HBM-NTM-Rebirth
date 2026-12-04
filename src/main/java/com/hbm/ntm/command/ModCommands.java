@@ -583,101 +583,42 @@ public final class ModCommands {
         WorldSavedDataDiagnostics.LevelStatus status = WorldSavedDataDiagnostics.inspect(level);
         BlockMigrationHelper.MigrationDiagnostics migrations = BlockMigrationHelper.diagnostics();
 
-        source.sendSuccess(() -> Component.literal("World SavedData dimension=" + status.dimension()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.2b8a1a59a644", status.dimension()), false);
         if (status.hasTomImpact()) {
-            source.sendSuccess(() -> Component.literal("impactData present "
-                    + status.tomImpactSummary().detail()), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.c8f1913f5c11", status.tomImpactSummary().detail()), false);
         } else {
-            source.sendSuccess(() -> Component.literal("impactData absent"), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.90764d5c683e"), false);
         }
-        source.sendSuccess(() -> Component.literal(status.hasAnnihilator()
-                ? "annihilator present pools=" + status.annihilatorPools()
-                + " entries=" + status.annihilatorEntries()
-                + " total=" + status.annihilatorTotalAmount()
-                + " keys=" + status.annihilatorSummary().keyKindCounts()
-                + " kindTotals=" + status.annihilatorSummary().keyKindTotals()
-                + " problemPools=" + status.annihilatorSummary().problemPools()
-                + " load={" + status.annihilatorSummary().loadDiagnostics().summary() + "}"
-                : "annihilator absent"), false);
-        source.sendSuccess(() -> Component.literal(status.hasSatellites()
-                ? "satellites present entries=" + status.satelliteCount()
-                + " types=" + status.satelliteSummary().typeCounts()
-                + " frequencies=" + status.satelliteSummary().frequencies()
-                + " legacyEntryDiagnostics=" + status.satelliteSummary().legacyEntryDiagnostics()
-                + " modernEntryDiagnostics=" + status.satelliteSummary().modernEntryDiagnostics()
-                + " problemEntries=" + status.satelliteSummary().problemEntries()
-                + " load={" + status.satelliteSummary().loadDiagnostics().summary() + "}"
-                : "satellites absent"), false);
-        source.sendSuccess(() -> Component.literal(status.hasPollution()
-                ? "hbmpollution present " + status.pollutionSummary().detail()
-                : "hbmpollution absent"), false);
-        source.sendSuccess(() -> Component.literal(status.hasChunkRadiation()
-                ? "hbm_chunk_radiation present " + status.chunkRadiationSummary().detail()
-                : "hbm_chunk_radiation absent"), false);
-        source.sendSuccess(() -> Component.literal(status.hasCraterRadiation()
-                ? "hbm_crater_radiation present " + status.craterRadiationSummary().detail()
-                : "hbm_crater_radiation absent"), false);
-        source.sendSuccess(() -> Component.literal("chunk migrations " + migrations.summary()), false);
+        source.sendSuccess(() -> (status.hasAnnihilator() ? Component.translatable("text.hbm_ntm_rebirth.c6a854d24b8e", status.annihilatorPools(), status.annihilatorEntries(), status.annihilatorTotalAmount(), status.annihilatorSummary().keyKindCounts(), status.annihilatorSummary().keyKindTotals(), status.annihilatorSummary().problemPools(), status.annihilatorSummary().loadDiagnostics().summary()) : Component.translatable("text.hbm_ntm_rebirth.f60f666eb408")), false);
+        source.sendSuccess(() -> (status.hasSatellites() ? Component.translatable("text.hbm_ntm_rebirth.8f39a85eaeeb", status.satelliteCount(), status.satelliteSummary().typeCounts(), status.satelliteSummary().frequencies(), status.satelliteSummary().legacyEntryDiagnostics(), status.satelliteSummary().modernEntryDiagnostics(), status.satelliteSummary().problemEntries(), status.satelliteSummary().loadDiagnostics().summary()) : Component.translatable("text.hbm_ntm_rebirth.bfc462a8c1c6")), false);
+        source.sendSuccess(() -> (status.hasPollution() ? Component.translatable("text.hbm_ntm_rebirth.93e669ae15c4", status.pollutionSummary().detail()) : Component.translatable("text.hbm_ntm_rebirth.1a56cfdcd0a2")), false);
+        source.sendSuccess(() -> (status.hasChunkRadiation() ? Component.translatable("text.hbm_ntm_rebirth.12bb5fa1423e", status.chunkRadiationSummary().detail()) : Component.translatable("text.hbm_ntm_rebirth.13322e3a242e")), false);
+        source.sendSuccess(() -> (status.hasCraterRadiation() ? Component.translatable("text.hbm_ntm_rebirth.64113772e6ca", status.craterRadiationSummary().detail()) : Component.translatable("text.hbm_ntm_rebirth.58c6a2a4f7f7")), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.bc5865517e73", migrations.summary()), false);
         return status.presentDataCount();
     }
 
     private static int worldSavedDataAllStatus(CommandSourceStack source) {
         WorldSavedDataDiagnostics.ServerStatus status = WorldSavedDataDiagnostics.inspect(source.getServer());
-        source.sendSuccess(() -> Component.literal("World SavedData levels=" + status.levels().size()
-                + " levelsWithData=" + status.levelsWithDataCount()
-                + " presentData=" + status.presentDataCount()
-                + " tomClimateDimensions=" + status.tomClimateDimensions()
-                + " annihilatorPools=" + status.totalAnnihilatorPools()
-                + " annihilatorEntries=" + status.totalAnnihilatorEntries()
-                + " annihilatorProblemPools=" + status.totalAnnihilatorProblemPools()
-                + " annihilatorTotal=" + status.totalAnnihilatorAmount()
-                + " satellites=" + status.totalSatelliteCount()
-                + " satelliteProblemEntries=" + status.totalSatelliteProblemEntries()
-                + " pollutionEntries=" + status.totalPollutionEntries()
-                + " pollutionPositive=" + status.totalPositivePollutionEntries()
-                + " pollutionTotal=" + status.totalPollution()
-                + " chunkRadiationEntries=" + status.totalChunkRadiationEntries()
-                + " chunkRadiationTotal=" + status.totalChunkRadiation()
-                + " craterRadiationMarkers=" + status.totalCraterRadiationMarkers()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.e0253f7db53e", status.levels().size(), status.levelsWithDataCount(), status.presentDataCount(), status.tomClimateDimensions(), status.totalAnnihilatorPools(), status.totalAnnihilatorEntries(), status.totalAnnihilatorProblemPools(), status.totalAnnihilatorAmount(), status.totalSatelliteCount(), status.totalSatelliteProblemEntries(), status.totalPollutionEntries(), status.totalPositivePollutionEntries(), status.totalPollution(), status.totalChunkRadiationEntries(), status.totalChunkRadiation(), status.totalCraterRadiationMarkers()), false);
         for (WorldSavedDataDiagnostics.LevelStatus level : status.levels()) {
-            source.sendSuccess(() -> Component.literal(level.summary()
-                    + " tom=" + level.tomImpactSummary().detail()
-                    + " annihilator=" + level.annihilatorSummary().detail()
-                    + " satellites=" + level.satelliteSummary().detail()
-                    + " pollution=" + level.pollutionSummary().detail()
-                    + " chunkRadiation=" + level.chunkRadiationSummary().detail()
-                    + " craterRadiation=" + level.craterRadiationSummary().detail()), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.790282bc66c6", (level.summary()), level.tomImpactSummary().detail(), level.annihilatorSummary().detail(), level.satelliteSummary().detail(), level.pollutionSummary().detail(), level.chunkRadiationSummary().detail(), level.craterRadiationSummary().detail()), false);
         }
         BlockMigrationHelper.MigrationDiagnostics migrations = status.migrations();
-        source.sendSuccess(() -> Component.literal("chunk migrations " + migrations.summary()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.bc5865517e73", migrations.summary()), false);
         return status.presentDataCount();
     }
 
     private static int worldSavedDataHealth(CommandSourceStack source, ServerLevel level) {
         WorldSavedDataDiagnostics.LevelHealthStatus health = WorldSavedDataDiagnostics.health(level);
-        source.sendSuccess(() -> Component.literal("World SavedData health "
-                + health.summary()
-                + " readOnly=true"), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.9b2db0bbd0bc", health.summary()), false);
         health.issues().forEach(issue -> source.sendSuccess(() -> Component.literal(" ! " + issue), false));
         return health.clean() ? 1 : 0;
     }
 
     private static int worldSavedDataHealthAll(CommandSourceStack source) {
         WorldSavedDataDiagnostics.ServerHealthStatus health = WorldSavedDataDiagnostics.health(source.getServer());
-        source.sendSuccess(() -> Component.literal("World SavedData healthAll dimensions=" + health.levels().size()
-                + " cleanDimensions=" + health.cleanDimensions()
-                + " problemDimensions=" + health.problemDimensions()
-                + " totalProblems=" + health.totalProblems()
-                + " totalDetailProblems=" + health.totalDetailProblems()
-                + " problems={impactData=" + health.tomProblems()
-                + ", annihilator=" + health.annihilatorProblems()
-                + ", satellites=" + health.satelliteProblems()
-                + ", hbmpollution=" + health.pollutionProblems()
-                + ", hbm_chunk_radiation=" + health.chunkRadiationProblems()
-                + ", hbm_crater_radiation=" + health.craterRadiationProblems() + "}"
-                + " detailProblems={annihilatorProblemPools=" + health.annihilatorProblemPools()
-                + ", satelliteProblemEntries=" + health.satelliteProblemEntries() + "}"
-                + " readOnly=true"), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.64d6e17a80f9", health.levels().size(), health.cleanDimensions(), health.problemDimensions(), health.totalProblems(), health.totalDetailProblems(), health.tomProblems(), health.annihilatorProblems(), health.satelliteProblems(), health.pollutionProblems(), health.chunkRadiationProblems(), health.craterRadiationProblems(), health.annihilatorProblemPools(), health.satelliteProblemEntries()), false);
         for (WorldSavedDataDiagnostics.LevelHealthStatus level : health.levels()) {
             if (!level.clean()) {
                 source.sendSuccess(() -> Component.literal(" ! " + level.summary()), false);
@@ -693,14 +634,7 @@ public final class ModCommands {
         long present = entries.stream().filter(WorldSavedDataDiagnostics.KnownDataStatus::present).count();
         long primary = entries.stream().filter(entry -> entry.present() && entry.primary()).count();
         long fallback = entries.stream().filter(WorldSavedDataDiagnostics.KnownDataStatus::fallback).count();
-        source.sendSuccess(() -> Component.literal("World SavedData known dimension="
-                + level.dimension().location()
-                + " present=" + present
-                + "/" + entries.size()
-                + " primary=" + primary
-                + " fallback=" + fallback
-                + " absent=" + (entries.size() - present)
-                + " readOnly=true"), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.1d6292728d6f", level.dimension().location(), present, entries.size(), primary, fallback, (entries.size() - present)), false);
         for (WorldSavedDataDiagnostics.KnownDataStatus entry : entries) {
             source.sendSuccess(() -> Component.literal(entry.summary()), false);
         }
@@ -710,14 +644,7 @@ public final class ModCommands {
     private static int worldSavedDataKnownDataAll(CommandSourceStack source) {
         WorldSavedDataDiagnostics.ServerKnownDataStatus status =
                 WorldSavedDataDiagnostics.knownData(source.getServer());
-        source.sendSuccess(() -> Component.literal("World SavedData knownAll dimensions="
-                + status.dimensionCount()
-                + " present=" + status.presentCount()
-                + "/" + status.entries().size()
-                + " primary=" + status.primaryCount()
-                + " fallback=" + status.fallbackCount()
-                + " absent=" + status.absentCount()
-                + " readOnly=true"), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.485dc7ddf7e1", status.dimensionCount(), status.presentCount(), status.entries().size(), status.primaryCount(), status.fallbackCount(), status.absentCount()), false);
         for (WorldSavedDataDiagnostics.KnownDataStatus entry : status.entries()) {
             source.sendSuccess(() -> Component.literal(entry.summary()), false);
         }
@@ -731,11 +658,7 @@ public final class ModCommands {
                 .filter(WorldSavedDataDiagnostics.KnownDataDefinition::hasFallbacks).count();
         long promotionCount = definitions.stream()
                 .filter(WorldSavedDataDiagnostics.KnownDataDefinition::explicitPromotionSupported).count();
-        source.sendSuccess(() -> Component.literal("World SavedData schema knownTypes="
-                + definitions.size()
-                + " fallbackTypes=" + fallbackCount
-                + " explicitPromotionTypes=" + promotionCount
-                + " readOnly=true"), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.183df4236387", definitions.size(), fallbackCount, promotionCount), false);
         for (WorldSavedDataDiagnostics.KnownDataDefinition definition : definitions) {
             source.sendSuccess(() -> Component.literal(definition.summary()), false);
         }
@@ -749,13 +672,7 @@ public final class ModCommands {
         long promoted = entries.stream().filter(WorldSavedDataDiagnostics.SavedDataNormalizationResult::promoted).count();
         long markedDirty = entries.stream()
                 .filter(WorldSavedDataDiagnostics.SavedDataNormalizationResult::markedDirty).count();
-        source.sendSuccess(() -> Component.literal("World SavedData normalize known dimension="
-                + level.dimension().location()
-                + " present=" + present
-                + "/" + entries.size()
-                + " promoted=" + promoted
-                + " markedDirty=" + markedDirty
-                + " writesExistingOnly=true"), markedDirty > 0);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.bb2c42782574", level.dimension().location(), present, entries.size(), promoted, markedDirty), markedDirty > 0);
         for (WorldSavedDataDiagnostics.SavedDataNormalizationResult entry : entries) {
             source.sendSuccess(() -> Component.literal(entry.summary()), entry.markedDirty());
         }
@@ -765,15 +682,7 @@ public final class ModCommands {
     private static int worldSavedDataNormalizeKnownAll(CommandSourceStack source) {
         WorldSavedDataDiagnostics.ServerSavedDataNormalizationResult status =
                 WorldSavedDataDiagnostics.normalizeKnownData(source.getServer());
-        source.sendSuccess(() -> Component.literal("World SavedData normalize knownAll dimensions="
-                + status.dimensionCount()
-                + " present=" + status.presentCount()
-                + "/" + status.entries().size()
-                + " promoted=" + status.promotedCount()
-                + " fallbackFound=" + status.fallbackFoundCount()
-                + " markedDirty=" + status.markedDirtyCount()
-                + " absent=" + status.absentCount()
-                + " writesExistingOnly=true"), status.markedDirtyCount() > 0);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.355bb9bbb521", status.dimensionCount(), status.presentCount(), status.entries().size(), status.promotedCount(), status.fallbackFoundCount(), status.markedDirtyCount(), status.absentCount()), status.markedDirtyCount() > 0);
         for (WorldSavedDataDiagnostics.SavedDataNormalizationResult entry : status.entries()) {
             source.sendSuccess(() -> Component.literal(entry.summary()), entry.markedDirty());
         }
@@ -783,24 +692,14 @@ public final class ModCommands {
     private static int worldSavedDataPromotePollution(CommandSourceStack source, ServerLevel level) {
         WorldSavedDataDiagnostics.SavedDataPromotionResult result =
                 WorldSavedDataDiagnostics.promotePollutionFallback(level);
-        source.sendSuccess(() -> Component.literal("World SavedData promote pollution "
-                + result.summary()
-                + " fallbackName=" + PollutionSavedData.MODERN_COMPAT_DATA_NAME
-                + " writesOnlyWhenFallback=true"), result.promoted());
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.e3f6cab6d2ca", result.summary(), PollutionSavedData.MODERN_COMPAT_DATA_NAME), result.promoted());
         return result.promoted() ? 1 : 0;
     }
 
     private static int worldSavedDataPromotePollutionAll(CommandSourceStack source) {
         WorldSavedDataDiagnostics.ServerSavedDataPromotionResult status =
                 WorldSavedDataDiagnostics.promotePollutionFallback(source.getServer());
-        source.sendSuccess(() -> Component.literal("World SavedData promote pollution all dimensions="
-                + status.levels().size()
-                + " promoted=" + status.promotedCount()
-                + " primary=" + status.primaryCount()
-                + " fallbackFound=" + status.fallbackFoundCount()
-                + " absent=" + status.absentCount()
-                + " fallbackName=" + PollutionSavedData.MODERN_COMPAT_DATA_NAME
-                + " writesOnlyWhenFallback=true"), status.promotedCount() > 0);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.778062b39bbd", status.levels().size(), status.promotedCount(), status.primaryCount(), status.fallbackFoundCount(), status.absentCount(), PollutionSavedData.MODERN_COMPAT_DATA_NAME), status.promotedCount() > 0);
         for (WorldSavedDataDiagnostics.SavedDataPromotionResult result : status.levels()) {
             source.sendSuccess(() -> Component.literal(result.summary()), result.promoted());
         }
@@ -810,21 +709,17 @@ public final class ModCommands {
     private static int worldSavedDataTomSummary(CommandSourceStack source) {
         Optional<TomImpactSavedData> data = TomImpactSavedData.getExisting(source.getLevel());
         if (data.isEmpty()) {
-            source.sendSuccess(() -> Component.literal("impactData absent"), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.90764d5c683e"), false);
             return 0;
         }
         TomImpactSavedData tom = data.get();
-        source.sendSuccess(() -> Component.literal("impactData summary " + tom.snapshot().summary()
-                + " load={" + tom.loadDiagnostics().summary() + "}"
-                + " readOnly=true"), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.38c3dbb02cd9", tom.snapshot().summary(), tom.loadDiagnostics().summary()), false);
         return tom.snapshot().hasClimate() || tom.snapshot().impact() ? 1 : 0;
     }
 
     private static int worldSavedDataTomSummaryAll(CommandSourceStack source) {
         WorldSavedDataDiagnostics.ServerStatus status = WorldSavedDataDiagnostics.inspect(source.getServer());
-        source.sendSuccess(() -> Component.literal("impactData summaryAll dimensions=" + status.levels().size()
-                + " climateDimensions=" + status.tomClimateDimensions()
-                + " readOnly=true"), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.1f6fc30f6b3e", status.levels().size(), status.tomClimateDimensions()), false);
         for (WorldSavedDataDiagnostics.LevelStatus level : status.levels()) {
             if (level.hasTomImpact()) {
                 source.sendSuccess(() -> Component.literal(" - " + level.dimension()
@@ -837,86 +732,58 @@ public final class ModCommands {
     private static int worldSavedDataTomCache(CommandSourceStack source) {
         TomImpactSavedData cached = TomImpactSavedData.getLastCachedOrNull();
         if (cached == null) {
-            source.sendSuccess(() -> Component.literal("impactData lastCached=null readOnly=true"), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.6333cd556285"), false);
             return 0;
         }
-        source.sendSuccess(() -> Component.literal("impactData lastCached "
-                + cached.snapshot().summary()
-                + " load={" + cached.loadDiagnostics().summary() + "}"
-                + " readOnly=true"), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.926499d037cd", cached.snapshot().summary(), cached.loadDiagnostics().summary()), false);
         return 1;
     }
 
     private static int worldSavedDataMigrationStatus(CommandSourceStack source) {
         BlockMigrationHelper.MigrationDiagnostics migrations = BlockMigrationHelper.diagnostics();
-        source.sendSuccess(() -> Component.literal("chunk migrations " + migrations.summary()), false);
-        source.sendSuccess(() -> Component.literal("lastLoad " + migrations.lastLoadResult().summary()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.bc5865517e73", migrations.summary()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.f7516daa6256", migrations.lastLoadResult().summary()), false);
         return (int) Math.min(Integer.MAX_VALUE, migrations.loadedChunks());
     }
 
     private static int worldSavedDataMigrationLast(CommandSourceStack source) {
         BlockMigrationHelper.MigrationResult result = BlockMigrationHelper.diagnostics().lastLoadResult();
-        source.sendSuccess(() -> Component.literal("chunk migration lastLoad " + result.summary()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.c67ce2d8c2a1", result.summary()), false);
         return result.migrated() ? 1 : 0;
     }
 
     private static int worldSavedDataMigrationMarker(CommandSourceStack source, Integer previousBuild) {
         BlockMigrationHelper.MigrationMarker marker = BlockMigrationHelper.inspectMarker(previousBuild);
-        source.sendSuccess(() -> Component.literal("chunk migration marker " + marker.summary()
-                + " readOnly=true"), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.8fb50382de05", marker.summary()), false);
         return marker.needsMigration() ? 1 : 0;
     }
 
     private static int resetWorldSavedDataMigrationDiagnostics(CommandSourceStack source) {
         BlockMigrationHelper.resetDiagnostics();
-        source.sendSuccess(() -> Component.literal("Reset world saveddata chunk migration diagnostics."), true);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.0a56517c7bc0"), true);
         return 1;
     }
 
     private static int worldSavedDataChunkStatus(CommandSourceStack source, ChunkPos pos) {
         WorldUtil.ChunkAccessReport report = WorldUtil.inspectChunk(source.getLevel(), pos);
-        source.sendSuccess(() -> Component.literal("chunk " + report.chunkX() + "," + report.chunkZ()
-                + " loaded=" + report.loaded()
-                + " full=" + report.full()
-                + " failed=" + report.failed()
-                + " detail=" + report.detail()
-                + " noGeneration=true"), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.efe9c8c9d022", report.chunkX(), report.chunkZ(), report.loaded(), report.full(), report.failed(), report.detail()), false);
         return report.available() ? 1 : 0;
     }
 
     private static int worldSavedDataChunkSquareStatus(CommandSourceStack source, int radius) {
         ChunkPos center = new ChunkPos(BlockPos.containing(source.getPosition()));
         WorldUtil.ChunkBatchReport report = WorldUtil.inspectChunksInSquare(source.getLevel(), center, radius);
-        source.sendSuccess(() -> Component.literal("chunk square center=" + center.x + "," + center.z
-                + " radius=" + radius
-                + " requested=" + report.requestedChunks()
-                + " loaded=" + report.loadedChunks()
-                + " full=" + report.fullChunks()
-                + " failed=" + report.failedChunks()
-                + " complete=" + report.complete()
-                + " noGeneration=true"), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.2c58cf816cbe", center.x, center.z, radius, report.requestedChunks(), report.loadedChunks(), report.fullChunks(), report.failedChunks(), report.complete()), false);
         report.chunks().stream()
                 .filter(chunk -> !chunk.available())
                 .limit(8)
-                .forEach(chunk -> source.sendSuccess(() -> Component.literal(" - " + chunk.chunkX() + ","
-                        + chunk.chunkZ()
-                        + " loaded=" + chunk.loaded()
-                        + " full=" + chunk.full()
-                        + " failed=" + chunk.failed()
-                        + " detail=" + chunk.detail()), false));
+                .forEach(chunk -> source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.cc92b272e36c", chunk.chunkX(), chunk.chunkZ(), chunk.loaded(), chunk.full(), chunk.failed(), chunk.detail()), false));
         return report.fullChunks();
     }
 
     private static int worldSavedDataSubChunkStatus(CommandSourceStack source, SubChunkKey key) {
         SubChunkSnapshot.SnapshotStatus status = SubChunkSnapshot.inspect(source.getLevel(), key, false, 4);
-        source.sendSuccess(() -> Component.literal("subchunk " + formatSubChunkKey(key)
-                + " chunkLoaded=" + status.chunk().loaded()
-                + " chunkFull=" + status.chunk().full()
-                + " validSection=" + status.validSection()
-                + " palette=" + status.paletteSize()
-                + " nonAir=" + status.nonAirBlocks()
-                + " detail=" + status.detail()
-                + " noGeneration=true"), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.7501c7341f1b", formatSubChunkKey(key), status.chunk().loaded(), status.chunk().full(), status.validSection(), status.paletteSize(), status.nonAirBlocks(), status.detail()), false);
         for (SubChunkSnapshot.WorldBlockSample sample : status.samples()) {
             source.sendSuccess(() -> Component.literal(" - " + sample.pos().toShortString()
                     + " " + formatBlockState(sample.state())), false);
@@ -932,29 +799,15 @@ public final class ModCommands {
         List<SubChunkKey> scanned = requested > MAX_SUBCHUNK_DIAGNOSTIC_SCAN
                 ? keys.subList(0, MAX_SUBCHUNK_DIAGNOSTIC_SCAN) : keys;
         SubChunkSnapshot.SnapshotBatch report = SubChunkSnapshot.inspectAll(source.getLevel(), scanned, false, 0);
-        source.sendSuccess(() -> Component.literal("subchunk " + label
-                + " requested=" + requested
-                + " scanned=" + report.requestedSubChunks()
-                + " fullChunks=" + report.fullChunks()
-                + " validSections=" + report.validSections()
-                + " nonEmpty=" + report.nonEmptySubChunks()
-                + " nonAir=" + report.nonAirBlocks()
-                + " complete=" + report.complete()
-                + " noGeneration=true"
-                + (requested > scanned.size() ? " truncated=true" : "")), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.9dca519efc0b", label, requested, report.requestedSubChunks(), report.fullChunks(), report.validSections(), report.nonEmptySubChunks(), report.nonAirBlocks(), report.complete(), (requested > scanned.size() ? " truncated=true" : "")), false);
         report.statuses().stream()
                 .filter(SubChunkSnapshot.SnapshotStatus::nonEmpty)
                 .limit(8)
-                .forEach(status -> source.sendSuccess(() -> Component.literal(" - " + formatSubChunkKey(status.key())
-                        + " nonAir=" + status.nonAirBlocks()
-                        + " palette=" + status.paletteSize()), false));
+                .forEach(status -> source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.adbd4ab73596", formatSubChunkKey(status.key()), status.nonAirBlocks(), status.paletteSize()), false));
         report.statuses().stream()
                 .filter(status -> !status.chunk().full() || !status.validSection())
                 .limit(8)
-                .forEach(status -> source.sendSuccess(() -> Component.literal(" ! " + formatSubChunkKey(status.key())
-                        + " chunkFull=" + status.chunk().full()
-                        + " validSection=" + status.validSection()
-                        + " detail=" + status.detail()), false));
+                .forEach(status -> source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.e08c68703a99", formatSubChunkKey(status.key()), status.chunk().full(), status.validSection(), status.detail()), false));
         sendBlockStateCounts(source, "state", report.blockStateCounts(), 8);
         sendBlockCounts(source, "block", report.blockCounts(), 8);
         return report.nonEmptySubChunks();
@@ -971,16 +824,7 @@ public final class ModCommands {
                 ? keys.subList(0, MAX_SUBCHUNK_DIAGNOSTIC_SCAN) : keys;
         SubChunkSnapshot.SnapshotBatch report = SubChunkSnapshot.inspectAll(source.getLevel(), scanned, false, 0);
         int count = report.blockCount(block.get());
-        source.sendSuccess(() -> Component.literal("subchunk " + label
-                + " block=" + blockId
-                + " count=" + count
-                + " requested=" + requested
-                + " scanned=" + report.requestedSubChunks()
-                + " fullChunks=" + report.fullChunks()
-                + " validSections=" + report.validSections()
-                + " nonEmpty=" + report.nonEmptySubChunks()
-                + " noGeneration=true"
-                + (requested > scanned.size() ? " truncated=true" : "")), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.d506a06aa0c0", label, blockId, count, requested, report.requestedSubChunks(), report.fullChunks(), report.validSections(), report.nonEmptySubChunks(), (requested > scanned.size() ? " truncated=true" : "")), false);
         report.statuses().stream()
                 .filter(status -> status.blockCount(block.get()) > 0)
                 .limit(8)
@@ -1062,38 +906,18 @@ public final class ModCommands {
     private static int worldSavedDataAnnihilatorSummary(CommandSourceStack source) {
         Optional<AnnihilatorSavedData> data = AnnihilatorSavedData.getExisting(source.getLevel());
         if (data.isEmpty()) {
-            source.sendSuccess(() -> Component.literal("annihilator absent"), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.f60f666eb408"), false);
             return 0;
         }
         AnnihilatorSavedData annihilator = data.get();
-        source.sendSuccess(() -> Component.literal("annihilator summary pools=" + annihilator.poolCount()
-                + " entries=" + annihilator.poolEntryCount()
-                + " total=" + annihilator.totalAmount()
-                + " keys=" + annihilator.keyKindCounts()
-                + " kindTotals=" + annihilator.keyKindTotals()
-                + " nullPoolMaps=" + annihilator.nullPoolMapCount()
-                + " nullPools=" + annihilator.nullPoolValueCount()
-                + " nullItemMaps=" + annihilator.nullItemMapCount()
-                + " unknownKeys=" + annihilator.unknownKeyEntryCount()
-                + " nullAmounts=" + annihilator.nullAmountEntryCount()
-                + " readOnly=true"), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.9050173f82f8", annihilator.poolCount(), annihilator.poolEntryCount(), annihilator.totalAmount(), annihilator.keyKindCounts(), annihilator.keyKindTotals(), annihilator.nullPoolMapCount(), annihilator.nullPoolValueCount(), annihilator.nullItemMapCount(), annihilator.unknownKeyEntryCount(), annihilator.nullAmountEntryCount()), false);
         sendAnnihilatorPoolSummaries(source, annihilator.topPoolSummariesSnapshot(8));
         return annihilator.poolCount();
     }
 
     private static int worldSavedDataAnnihilatorSummaryAll(CommandSourceStack source) {
         WorldSavedDataDiagnostics.ServerStatus status = WorldSavedDataDiagnostics.inspect(source.getServer());
-        source.sendSuccess(() -> Component.literal("annihilator summaryAll dimensions=" + status.levels().size()
-                + " pools=" + status.totalAnnihilatorPools()
-                + " entries=" + status.totalAnnihilatorEntries()
-                + " problemPools=" + status.totalAnnihilatorProblemPools()
-                + " total=" + status.totalAnnihilatorAmount()
-                + " nullPoolMaps=" + status.totalAnnihilatorNullPoolMaps()
-                + " nullPools=" + status.totalAnnihilatorNullPoolValues()
-                + " nullItemMaps=" + status.totalAnnihilatorNullItemMaps()
-                + " unknownKeys=" + status.totalAnnihilatorUnknownKeyEntries()
-                + " nullAmounts=" + status.totalAnnihilatorNullAmountEntries()
-                + " readOnly=true"), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.b55bf981abda", status.levels().size(), status.totalAnnihilatorPools(), status.totalAnnihilatorEntries(), status.totalAnnihilatorProblemPools(), status.totalAnnihilatorAmount(), status.totalAnnihilatorNullPoolMaps(), status.totalAnnihilatorNullPoolValues(), status.totalAnnihilatorNullItemMaps(), status.totalAnnihilatorUnknownKeyEntries(), status.totalAnnihilatorNullAmountEntries()), false);
         for (WorldSavedDataDiagnostics.LevelStatus level : status.levels()) {
             if (level.hasAnnihilator()) {
                 source.sendSuccess(() -> Component.literal(" - " + level.dimension()
@@ -1106,23 +930,13 @@ public final class ModCommands {
     private static int worldSavedDataAnnihilatorPools(CommandSourceStack source) {
         Optional<AnnihilatorSavedData> data = AnnihilatorSavedData.getExisting(source.getLevel());
         if (data.isEmpty()) {
-            source.sendSuccess(() -> Component.literal("annihilator absent"), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.f60f666eb408"), false);
             return 0;
         }
         AnnihilatorSavedData annihilator = data.get();
-        source.sendSuccess(() -> Component.literal("annihilator pools=" + annihilator.poolCount()
-                + " entries=" + annihilator.poolEntryCount()
-                + " total=" + annihilator.totalAmount()
-                + " nullPoolMaps=" + annihilator.nullPoolMapCount()
-                + " nullItemMaps=" + annihilator.nullItemMapCount()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.7c5f38b0145a", annihilator.poolCount(), annihilator.poolEntryCount(), annihilator.totalAmount(), annihilator.nullPoolMapCount(), annihilator.nullItemMapCount()), false);
         for (String pool : annihilator.poolNamesSnapshot()) {
-            source.sendSuccess(() -> Component.literal(pool
-                    + " entries=" + annihilator.poolEntryCount(pool)
-                    + " total=" + annihilator.totalAmount(pool)
-                    + " keys=" + annihilator.keyKindCounts(pool)
-                    + " kindTotals=" + annihilator.keyKindTotals(pool)
-                    + " unknownKeys=" + annihilator.unknownKeyEntryCount(pool)
-                    + " nullAmounts=" + annihilator.nullAmountEntryCount(pool)), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.9e2fc3962965", (pool), annihilator.poolEntryCount(pool), annihilator.totalAmount(pool), annihilator.keyKindCounts(pool), annihilator.keyKindTotals(pool), annihilator.unknownKeyEntryCount(pool), annihilator.nullAmountEntryCount(pool)), false);
         }
         return annihilator.poolCount();
     }
@@ -1130,24 +944,19 @@ public final class ModCommands {
     private static int worldSavedDataAnnihilatorLoad(CommandSourceStack source) {
         Optional<AnnihilatorSavedData> data = AnnihilatorSavedData.getExisting(source.getLevel());
         if (data.isEmpty()) {
-            source.sendSuccess(() -> Component.literal("annihilator absent"), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.f60f666eb408"), false);
             return 0;
         }
         AnnihilatorSavedData annihilator = data.get();
         AnnihilatorSavedData.LoadDiagnostics diagnostics = annihilator.loadDiagnostics();
         List<AnnihilatorSavedData.PoolLoadDiagnostics> problemPools =
                 annihilator.problemPoolLoadDiagnosticsSnapshot();
-        source.sendSuccess(() -> Component.literal("annihilator load " + diagnostics.summary()
-                + " poolDiagnostics=" + annihilator.poolLoadDiagnosticsSnapshot().size()
-                + " problemPools=" + problemPools.size()
-                + " readOnly=true"), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.d9412aa95f1a", diagnostics.summary(), annihilator.poolLoadDiagnosticsSnapshot().size(), problemPools.size()), false);
         problemPools.stream()
                 .limit(12)
                 .forEach(pool -> source.sendSuccess(() -> Component.literal(" ! " + pool.summary()), false));
         if (problemPools.size() > 12) {
-            source.sendSuccess(() -> Component.literal(" ! additionalProblemPools="
-                    + (problemPools.size() - 12)
-                    + " truncated=true"), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.6151a4f96b29", (problemPools.size() - 12)), false);
         }
         return diagnostics.clean() ? 1 : 0;
     }
@@ -1176,10 +985,7 @@ public final class ModCommands {
             rootProblems += diagnostics.problemCount();
             poolDiagnostics += levelPoolDiagnostics;
             problemPools += levelProblemPools.size();
-            source.sendSuccess(() -> Component.literal(" - " + level.dimension().location()
-                    + " annihilator load " + diagnostics.summary()
-                    + " poolDiagnostics=" + levelPoolDiagnostics
-                    + " problemPools=" + levelProblemPools.size()), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.0b1d22cd00ef", level.dimension().location(), diagnostics.summary(), levelPoolDiagnostics, levelProblemPools.size()), false);
             for (AnnihilatorSavedData.PoolLoadDiagnostics pool : levelProblemPools) {
                 if (shownProblems < maxProblemDetails) {
                     problemDetails.add(" ! " + level.dimension().location() + " " + pool.summary());
@@ -1198,9 +1004,7 @@ public final class ModCommands {
         source.sendSuccess(() -> Component.literal(summary), false);
         problemDetails.forEach(detail -> source.sendSuccess(() -> Component.literal(detail), false));
         if (additionalProblems > 0) {
-            source.sendSuccess(() -> Component.literal(" ! additionalProblemPools="
-                    + additionalProblems
-                    + " truncated=true"), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.6151a4f96b29", additionalProblems), false);
         }
         return rootProblems + problemPools;
     }
@@ -1208,17 +1012,11 @@ public final class ModCommands {
     private static int worldSavedDataAnnihilatorPool(CommandSourceStack source, String pool) {
         Optional<AnnihilatorSavedData> data = AnnihilatorSavedData.getExisting(source.getLevel());
         if (data.isEmpty() || !data.get().hasPool(pool)) {
-            source.sendFailure(Component.literal("No annihilator pool named '" + pool + "'."));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.5f0fdd155f0a", pool));
             return 0;
         }
         AnnihilatorSavedData annihilator = data.get();
-        source.sendSuccess(() -> Component.literal("annihilator pool " + pool
-                + " entries=" + annihilator.poolEntryCount(pool)
-                + " total=" + annihilator.totalAmount(pool)
-                + " keys=" + annihilator.keyKindCounts(pool)
-                + " kindTotals=" + annihilator.keyKindTotals(pool)
-                + " unknownKeys=" + annihilator.unknownKeyEntryCount(pool)
-                + " nullAmounts=" + annihilator.nullAmountEntryCount(pool)), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.dbc42db785ef", pool, annihilator.poolEntryCount(pool), annihilator.totalAmount(pool), annihilator.keyKindCounts(pool), annihilator.keyKindTotals(pool), annihilator.unknownKeyEntryCount(pool), annihilator.nullAmountEntryCount(pool)), false);
         sendAnnihilatorEntries(source, annihilator.topEntriesSnapshot(pool, 12));
         return annihilator.poolEntryCount(pool);
     }
@@ -1226,14 +1024,12 @@ public final class ModCommands {
     private static int worldSavedDataAnnihilatorTop(CommandSourceStack source, String pool, int limit) {
         Optional<AnnihilatorSavedData> data = AnnihilatorSavedData.getExisting(source.getLevel());
         if (data.isEmpty() || !data.get().hasPool(pool)) {
-            source.sendFailure(Component.literal("No annihilator pool named '" + pool + "'."));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.5f0fdd155f0a", pool));
             return 0;
         }
         List<Map.Entry<AnnihilatorSavedData.PoolKey, java.math.BigInteger>> entries =
                 data.get().topEntriesSnapshot(pool, limit);
-        source.sendSuccess(() -> Component.literal("annihilator top pool=" + pool
-                + " limit=" + limit
-                + " shown=" + entries.size()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.9707050c2d5b", pool, limit, entries.size()), false);
         sendAnnihilatorEntries(source, entries);
         return entries.size();
     }
@@ -1242,36 +1038,24 @@ public final class ModCommands {
                                                      int limit) {
         Optional<AnnihilatorSavedData.Kind> kind = AnnihilatorSavedData.Kind.byCommandName(kindName);
         if (kind.isEmpty()) {
-            source.sendFailure(Component.literal("Unknown annihilator key kind: " + kindName));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.72321002955a", kindName));
             return 0;
         }
         Optional<AnnihilatorSavedData> data = AnnihilatorSavedData.getExisting(source.getLevel());
         if (data.isEmpty() || !data.get().hasPool(pool)) {
-            source.sendFailure(Component.literal("No annihilator pool named '" + pool + "'."));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.5f0fdd155f0a", pool));
             return 0;
         }
         List<Map.Entry<AnnihilatorSavedData.PoolKey, java.math.BigInteger>> entries =
                 data.get().entriesByKindSnapshot(pool, kind.get(), limit);
-        source.sendSuccess(() -> Component.literal("annihilator kind pool=" + pool
-                + " kind=" + kind.get().commandName()
-                + " total=" + data.get().keyKindTotals(pool).getOrDefault(kind.get(), java.math.BigInteger.ZERO)
-                + " entries=" + data.get().keyKindCounts(pool).getOrDefault(kind.get(), 0)
-                + " shown=" + entries.size()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.fd339a0d07ec", pool, kind.get().commandName(), data.get().keyKindTotals(pool).getOrDefault(kind.get(), java.math.BigInteger.ZERO), data.get().keyKindCounts(pool).getOrDefault(kind.get(), 0), entries.size()), false);
         sendAnnihilatorEntries(source, entries);
         return entries.size();
     }
 
     private static void sendAnnihilatorPoolSummaries(CommandSourceStack source,
                                                      List<AnnihilatorSavedData.PoolSummary> pools) {
-        pools.forEach(pool -> source.sendSuccess(() -> Component.literal(" - " + pool.name()
-                + " entries=" + pool.entries()
-                + " total=" + pool.totalAmount()
-                + " keys=" + pool.keyKindCounts()
-                + " kindTotals=" + pool.keyKindTotals()
-                + " unknownKeys=" + pool.unknownKeyEntries()
-                + " nullAmounts=" + pool.nullAmountEntries()
-                + " nullPool=" + pool.nullPoolValue()
-                + " nullItems=" + pool.nullItemMap()), false));
+        pools.forEach(pool -> source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.268a77a06b80", pool.name(), pool.entries(), pool.totalAmount(), pool.keyKindCounts(), pool.keyKindTotals(), pool.unknownKeyEntries(), pool.nullAmountEntries(), pool.nullPoolValue(), pool.nullItemMap()), false));
     }
 
     private static void sendAnnihilatorEntries(CommandSourceStack source,
@@ -1315,7 +1099,7 @@ public final class ModCommands {
     private static int worldSavedDataAnnihilatorFluidAmount(CommandSourceStack source, String pool, String fluidName) {
         FluidType type = parseFluid(fluidName);
         if (type == HbmFluids.NONE) {
-            source.sendFailure(Component.literal("Unknown HBM fluid: " + fluidName));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.5ce4da568594", fluidName));
             return 0;
         }
         return worldSavedDataAnnihilatorAmount(source, pool, "fluid:" + type.getName(),
@@ -1331,34 +1115,30 @@ public final class ModCommands {
                                                        java.util.function.Function<AnnihilatorSavedData, java.math.BigInteger> getter) {
         Optional<AnnihilatorSavedData> data = AnnihilatorSavedData.getExisting(source.getLevel());
         if (data.isEmpty() || !data.get().hasPool(pool)) {
-            source.sendFailure(Component.literal("No annihilator pool named '" + pool + "'."));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.5f0fdd155f0a", pool));
             return 0;
         }
         java.math.BigInteger amount = getter.apply(data.get());
-        source.sendSuccess(() -> Component.literal("annihilator pool " + pool + " " + key + "=" + amount), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.0a5639e5fcb3", pool, key, amount), false);
         return amount.signum() > 0 ? 1 : 0;
     }
 
     private static int worldSavedDataSatelliteSummary(CommandSourceStack source) {
         Optional<SatelliteSavedData> data = SatelliteSavedData.getExisting(source.getLevel());
         if (data.isEmpty()) {
-            source.sendSuccess(() -> Component.literal("satellites absent"), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.bfc462a8c1c6"), false);
             return 0;
         }
         SatelliteSavedData satellites = data.get();
         SatelliteSavedData.SatelliteStats stats = satellites.statsSnapshot(16, 8);
-        source.sendSuccess(() -> Component.literal("satellites summary " + stats.summary()
-                + " readOnly=true"), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.dd5dc96d247d", stats.summary()), false);
         sendSatelliteSummaries(source, stats.satellites());
         return stats.entries();
     }
 
     private static int worldSavedDataSatelliteSummaryAll(CommandSourceStack source) {
         WorldSavedDataDiagnostics.ServerStatus status = WorldSavedDataDiagnostics.inspect(source.getServer());
-        source.sendSuccess(() -> Component.literal("satellites summaryAll dimensions=" + status.levels().size()
-                + " entries=" + status.totalSatelliteCount()
-                + " problemEntries=" + status.totalSatelliteProblemEntries()
-                + " readOnly=true"), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.ba2bff268833", status.levels().size(), status.totalSatelliteCount(), status.totalSatelliteProblemEntries()), false);
         for (WorldSavedDataDiagnostics.LevelStatus level : status.levels()) {
             if (level.hasSatellites()) {
                 source.sendSuccess(() -> Component.literal(" - " + level.dimension()
@@ -1371,25 +1151,19 @@ public final class ModCommands {
     private static int worldSavedDataSatelliteLoad(CommandSourceStack source) {
         Optional<SatelliteSavedData> data = SatelliteSavedData.getExisting(source.getLevel());
         if (data.isEmpty()) {
-            source.sendSuccess(() -> Component.literal("satellites absent"), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.bfc462a8c1c6"), false);
             return 0;
         }
         SatelliteSavedData satellites = data.get();
         SatelliteSavedData.LoadDiagnostics diagnostics = satellites.loadDiagnostics();
         List<SatelliteSavedData.EntryLoadDiagnostics> problemEntries =
                 satellites.problemEntryLoadDiagnosticsSnapshot();
-        source.sendSuccess(() -> Component.literal("satellites load " + diagnostics.summary()
-                + " legacyEntryDiagnostics=" + satellites.legacyEntryLoadDiagnosticsSnapshot().size()
-                + " modernEntryDiagnostics=" + satellites.modernEntryLoadDiagnosticsSnapshot().size()
-                + " problemEntries=" + problemEntries.size()
-                + " readOnly=true"), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.25e9afbbd1e7", diagnostics.summary(), satellites.legacyEntryLoadDiagnosticsSnapshot().size(), satellites.modernEntryLoadDiagnosticsSnapshot().size(), problemEntries.size()), false);
         problemEntries.stream()
                 .limit(12)
                 .forEach(entry -> source.sendSuccess(() -> Component.literal(" ! " + entry.summary()), false));
         if (problemEntries.size() > 12) {
-            source.sendSuccess(() -> Component.literal(" ! additionalProblemEntries="
-                    + (problemEntries.size() - 12)
-                    + " truncated=true"), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.9a9ff04245b0", (problemEntries.size() - 12)), false);
         }
         return diagnostics.clean() ? 1 : 0;
     }
@@ -1421,11 +1195,7 @@ public final class ModCommands {
             legacyEntryDiagnostics += levelLegacyEntryDiagnostics;
             modernEntryDiagnostics += levelModernEntryDiagnostics;
             problemEntries += levelProblemEntries.size();
-            source.sendSuccess(() -> Component.literal(" - " + level.dimension().location()
-                    + " satellites load " + diagnostics.summary()
-                    + " legacyEntryDiagnostics=" + levelLegacyEntryDiagnostics
-                    + " modernEntryDiagnostics=" + levelModernEntryDiagnostics
-                    + " problemEntries=" + levelProblemEntries.size()), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.7fcc18c6c516", level.dimension().location(), diagnostics.summary(), levelLegacyEntryDiagnostics, levelModernEntryDiagnostics, levelProblemEntries.size()), false);
             for (SatelliteSavedData.EntryLoadDiagnostics entry : levelProblemEntries) {
                 if (shownProblems < maxProblemDetails) {
                     problemDetails.add(" ! " + level.dimension().location() + " " + entry.summary());
@@ -1445,9 +1215,7 @@ public final class ModCommands {
         source.sendSuccess(() -> Component.literal(summary), false);
         problemDetails.forEach(detail -> source.sendSuccess(() -> Component.literal(detail), false));
         if (additionalProblems > 0) {
-            source.sendSuccess(() -> Component.literal(" ! additionalProblemEntries="
-                    + additionalProblems
-                    + " truncated=true"), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.9a9ff04245b0", additionalProblems), false);
         }
         return rootProblems + problemEntries;
     }
@@ -1457,14 +1225,12 @@ public final class ModCommands {
                 WorldSavedDataHelper.findExistingWithFallback(source.getLevel(), PollutionSavedData.DATA_NAME,
                         PollutionSavedData::load, PollutionSavedData.MODERN_COMPAT_DATA_NAME);
         if (lookup.isEmpty()) {
-            source.sendSuccess(() -> Component.literal("hbmpollution absent"), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.1a56cfdcd0a2"), false);
             return 0;
         }
         WorldSavedDataHelper.ExistingDataLookup<PollutionSavedData> result = lookup.get();
         PollutionSavedData.LoadDiagnostics diagnostics = result.data().loadDiagnostics();
-        source.sendSuccess(() -> Component.literal("hbmpollution load " + result.summary()
-                + " " + diagnostics.summary()
-                + " readOnly=true"), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.e2664c511cb9", result.summary(), diagnostics.summary()), false);
         return diagnostics.clean() ? 1 : 0;
     }
 
@@ -1510,13 +1276,11 @@ public final class ModCommands {
         Optional<RadiationSavedData> data = WorldSavedDataHelper.getExisting(source.getLevel(),
                 RadiationSavedData.DATA_NAME, RadiationSavedData::load);
         if (data.isEmpty()) {
-            source.sendSuccess(() -> Component.literal("hbm_chunk_radiation absent"), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.13322e3a242e"), false);
             return 0;
         }
         RadiationSavedData.LoadDiagnostics diagnostics = data.get().loadDiagnostics();
-        source.sendSuccess(() -> Component.literal("hbm_chunk_radiation load "
-                + diagnostics.summary()
-                + " readOnly=true"), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.97745d536a90", diagnostics.summary()), false);
         return diagnostics.clean() ? 1 : 0;
     }
 
@@ -1552,13 +1316,11 @@ public final class ModCommands {
     private static int worldSavedDataCraterRadiationLoad(CommandSourceStack source) {
         Optional<CraterRadiationData> data = CraterRadiationData.getExisting(source.getLevel());
         if (data.isEmpty()) {
-            source.sendSuccess(() -> Component.literal("hbm_crater_radiation absent"), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.58c6a2a4f7f7"), false);
             return 0;
         }
         CraterRadiationData.LoadDiagnostics diagnostics = data.get().loadDiagnostics();
-        source.sendSuccess(() -> Component.literal("hbm_crater_radiation load "
-                + diagnostics.summary()
-                + " readOnly=true"), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.d8218c23e0bc", diagnostics.summary()), false);
         return diagnostics.clean() ? 1 : 0;
     }
 
@@ -1596,28 +1358,22 @@ public final class ModCommands {
     private static int worldSavedDataSatelliteTypes(CommandSourceStack source) {
         Optional<SatelliteSavedData> data = SatelliteSavedData.getExisting(source.getLevel());
         if (data.isEmpty()) {
-            source.sendSuccess(() -> Component.literal("satellites absent"), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.bfc462a8c1c6"), false);
             return 0;
         }
         SatelliteSavedData satellites = data.get();
-        source.sendSuccess(() -> Component.literal("satellites types=" + satellites.typeCounts()
-                + " cargoTypes=" + satellites.cargoTypeCounts()
-                + " cargoPools=" + satellites.cargoPoolCounts()
-                + " readOnly=true"), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.88d970299575", satellites.typeCounts(), satellites.cargoTypeCounts(), satellites.cargoPoolCounts()), false);
         return satellites.size();
     }
 
     private static int worldSavedDataSatelliteFrequencies(CommandSourceStack source, int limit) {
         Optional<SatelliteSavedData> data = SatelliteSavedData.getExisting(source.getLevel());
         if (data.isEmpty()) {
-            source.sendSuccess(() -> Component.literal("satellites absent"), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.bfc462a8c1c6"), false);
             return 0;
         }
         List<Integer> frequencies = data.get().frequenciesSnapshot(limit);
-        source.sendSuccess(() -> Component.literal("satellites frequencies limit=" + limit
-                + " shown=" + frequencies.size()
-                + " values=" + frequencies
-                + " readOnly=true"), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.abcee3f59484", limit, frequencies.size(), frequencies), false);
         return frequencies.size();
     }
 
@@ -1630,7 +1386,7 @@ public final class ModCommands {
     private static Optional<Item> parseItem(CommandSourceStack source, ResourceLocation id) {
         Item item = ForgeRegistries.ITEMS.getValue(id);
         if (item == null || item == Items.AIR) {
-            source.sendFailure(Component.literal("Unknown item: " + id));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.95f8e305b7f2", id));
             return Optional.empty();
         }
         return Optional.of(item);
@@ -1640,7 +1396,7 @@ public final class ModCommands {
         Block block = ForgeRegistries.BLOCKS.getValue(id);
         ResourceLocation key = block == null ? null : ForgeRegistries.BLOCKS.getKey(block);
         if (block == null || key == null || !key.equals(id)) {
-            source.sendFailure(Component.literal("Unknown block: " + id));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.cf60b6c5c3b1", id));
             return Optional.empty();
         }
         return Optional.of(block);
@@ -1771,59 +1527,56 @@ public final class ModCommands {
         ItemStack stack = player.getMainHandItem();
         LegacySatelliteType type = Satellite.getTypeFromStack(stack).orElse(null);
         if (type == null) {
-            source.sendFailure(Component.literal("Hold a launchable satellite item to orbit it."));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.0ec9bd28b02d"));
             return 0;
         }
         int frequency = ISatelliteChip.getFrequencyFromStack(stack);
         boolean orbited = Satellite.orbit(source.getLevel(), type, frequency,
                 player.getX(), player.getY(), player.getZ());
         if (!orbited) {
-            source.sendFailure(Component.literal("Could not create satellite from held item."));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.06f0ee597d3f"));
             return 0;
         }
         if (!player.isCreative()) {
             stack.shrink(1);
         }
-        source.sendSuccess(() -> Component.literal("Orbited held satellite " + type.legacyName()
-                + " on frequency " + frequency + "."), true);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.7bc5fc2f8a69", type.legacyName(), frequency), true);
         return frequency;
     }
 
     private static int orbitSatellite(CommandSourceStack source, String typeName, int frequency) {
         LegacySatelliteType type = LegacySatelliteType.byName(typeName);
         if (type == null) {
-            source.sendFailure(Component.literal("Unknown satellite type '" + typeName + "'. Valid: "
-                    + String.join(", ", LegacySatelliteType.names())));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.e298603a3f77", typeName, String.join(", ", LegacySatelliteType.names())));
             return 0;
         }
 
         boolean orbited = Satellite.orbit(source.getLevel(), type, frequency,
                 source.getPosition().x(), source.getPosition().y(), source.getPosition().z());
         if (!orbited) {
-            source.sendFailure(Component.literal("Could not create satellite type '" + type.legacyName() + "'."));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.85cbeb8bd423", type.legacyName()));
             return 0;
         }
 
-        source.sendSuccess(() -> Component.literal("Orbited satellite " + type.legacyName()
-                + " on frequency " + frequency + "."), true);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.f04d0e59373d", type.legacyName(), frequency), true);
         return frequency;
     }
 
     private static int descendSatellite(CommandSourceStack source, int frequency) {
         SatelliteSavedData data = SatelliteSavedData.get(source.getLevel());
         if (!data.removeSatellite(frequency)) {
-            source.sendFailure(Component.literal("No satellite is using frequency " + frequency + "."));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.15313d166a31", frequency));
             return 0;
         }
 
-        source.sendSuccess(() -> Component.literal("Descended satellite on frequency " + frequency + "."), true);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.75b3fd2efe22", frequency), true);
         return frequency;
     }
 
     private static int listSatellites(CommandSourceStack source) {
         SatelliteSavedData data = SatelliteSavedData.get(source.getLevel());
         if (data.isEmpty()) {
-            source.sendFailure(Component.literal("No active satellites."));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.d9e3b2e8708c"));
             return 0;
         }
 
@@ -1833,19 +1586,18 @@ public final class ModCommands {
 
     private static int satelliteStats(CommandSourceStack source) {
         SatelliteSavedData data = SatelliteSavedData.get(source.getLevel());
-        source.sendSuccess(() -> Component.literal("Satellite data: " + data.statsSnapshot(16, 8).summary()
-                + " savedData=" + SatelliteSavedData.DATA_NAME), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.34b32fee1292", data.statsSnapshot(16, 8).summary(), SatelliteSavedData.DATA_NAME), false);
         return data.size();
     }
 
     private static int getHeldSatelliteChipFrequency(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         ItemStack stack = source.getPlayerOrException().getMainHandItem();
         if (!(stack.getItem() instanceof ISatelliteChip)) {
-            source.sendFailure(Component.literal("Hold a satellite chip item."));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.9af31b0203ac"));
             return 0;
         }
         int frequency = ISatelliteChip.getFrequencyFromStack(stack);
-        source.sendSuccess(() -> Component.literal("Held satellite frequency: " + frequency), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.5958e12e14ae", frequency), false);
         return frequency;
     }
 
@@ -1853,12 +1605,12 @@ public final class ModCommands {
         ServerPlayer player = source.getPlayerOrException();
         ItemStack stack = player.getMainHandItem();
         if (!(stack.getItem() instanceof ISatelliteChip)) {
-            source.sendFailure(Component.literal("Hold a satellite chip item."));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.9af31b0203ac"));
             return 0;
         }
         ISatelliteChip.setFrequencyOnStack(stack, frequency);
         player.getInventory().setChanged();
-        source.sendSuccess(() -> Component.literal("Set held satellite frequency to " + frequency + "."), true);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.43a122b272b6", frequency), true);
         return frequency;
     }
 
@@ -1877,22 +1629,22 @@ public final class ModCommands {
 
     private static int customizeNi4Ni(CommandSourceStack source, List<String> args) {
         if (!(source.getEntity() instanceof ServerPlayer player)) {
-            source.sendFailure(Component.literal("Customization is only available to players!"));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.31e9f4d82031"));
             return 0;
         }
         ItemStack stack = player.getMainHandItem();
         if (!(stack.getItem() instanceof Ni4NiGunItem)) {
-            source.sendFailure(Component.literal("You have to hold a customizable item to use this command!"));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.5bffede46684"));
             return 0;
         }
         if (args.isEmpty()) {
             Ni4NiGunItem.resetColors(stack);
-            source.sendSuccess(() -> Component.literal("Colors reset!").withStyle(ChatFormatting.GREEN), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.0ef8f3825e06").withStyle(ChatFormatting.GREEN), false);
             return 1;
         }
         if (args.size() != 3) {
             Ni4NiGunItem.resetColors(stack);
-            source.sendFailure(Component.literal("Requires three hexadecimal colors!"));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.3807bc9e30e9"));
             return 0;
         }
         try {
@@ -1900,11 +1652,11 @@ public final class ModCommands {
             int light = Integer.parseInt(args.get(1), 16);
             int grip = Integer.parseInt(args.get(2), 16);
             if (dark < 0 || dark > 0xFFFFFF || light < 0 || light > 0xFFFFFF || grip < 0 || grip > 0xFFFFFF) {
-                source.sendFailure(Component.literal("Colors must range from 0 to FFFFFF!"));
+                source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.af49c1ba80c2"));
                 return 0;
             }
             Ni4NiGunItem.setColors(stack, dark, light, grip);
-            source.sendSuccess(() -> Component.literal("Colors set!").withStyle(ChatFormatting.GREEN), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.7e483b907b57").withStyle(ChatFormatting.GREEN), false);
             return 1;
         } catch (Throwable exception) {
             source.sendFailure(Component.literal(exception.getLocalizedMessage()));
@@ -2757,35 +2509,23 @@ public final class ModCommands {
 
     private static int getMachinePerformanceCounters(CommandSourceStack source) {
         HbmMachinePerformanceCounters.Snapshot snapshot = HbmMachinePerformanceCounters.snapshot();
-        source.sendSuccess(() -> Component.literal("Machine perf: enabled=" + snapshot.enabled()
-                + " loadedTileCache=" + LoadedTileAccessCache.size()), false);
-        source.sendSuccess(() -> Component.literal("Fluid: networkTicks=" + snapshot.fluidNetworkTicks()
-                + " nodeRefreshes=" + snapshot.fluidNodeRefreshes()
-                + " subscriptionRefreshes=" + snapshot.fluidSubscriptionRefreshes()
-                + " portChecks=" + snapshot.fluidPortChecks()
-                + " subscriptions=" + snapshot.fluidPortSubscriptions()
-                + " transfers=" + snapshot.fluidPortTransfers()), false);
-        source.sendSuccess(() -> Component.literal("Energy: portChecks=" + snapshot.energyPortChecks()
-                + " subscriptions=" + snapshot.energyPortSubscriptions()), false);
-        source.sendSuccess(() -> Component.literal("LoadedTileCache: hits=" + snapshot.tileCacheHits()
-                + " misses=" + snapshot.tileCacheMisses()
-                + " invalidations=" + snapshot.tileCacheInvalidations()), false);
-        source.sendSuccess(() -> Component.literal("Sync: networkPackBytes=" + snapshot.networkPackBytes()
-                + " sent=" + snapshot.networkPackSent()
-                + " skipped=" + snapshot.networkPackSkipped()
-                + " blockUpdates=" + snapshot.blockUpdates()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.2b35730d0eee", snapshot.enabled(), LoadedTileAccessCache.size()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.be9383577902", snapshot.fluidNetworkTicks(), snapshot.fluidNodeRefreshes(), snapshot.fluidSubscriptionRefreshes(), snapshot.fluidPortChecks(), snapshot.fluidPortSubscriptions(), snapshot.fluidPortTransfers()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.9c5f6c388498", snapshot.energyPortChecks(), snapshot.energyPortSubscriptions()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.cb241743edf4", snapshot.tileCacheHits(), snapshot.tileCacheMisses(), snapshot.tileCacheInvalidations()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.64ee548d2f05", snapshot.networkPackBytes(), snapshot.networkPackSent(), snapshot.networkPackSkipped(), snapshot.blockUpdates()), false);
         return snapshot.enabled() ? 1 : 0;
     }
 
     private static int setMachinePerformanceCounters(CommandSourceStack source, boolean enabled) {
         HbmMachinePerformanceCounters.setEnabled(enabled);
-        source.sendSuccess(() -> Component.literal("Machine perf counters enabled: " + enabled), true);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.e5e58e36c808", enabled), true);
         return enabled ? 1 : 0;
     }
 
     private static int resetMachinePerformanceCounters(CommandSourceStack source) {
         HbmMachinePerformanceCounters.reset();
-        source.sendSuccess(() -> Component.literal("Machine perf counters reset."), true);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.014dc988cced"), true);
         return 1;
     }
 
@@ -2934,13 +2674,13 @@ public final class ModCommands {
 
     private static int getChunkRadiation(CommandSourceStack source) {
         float amount = ChunkRadiationManager.getRadiation(source.getLevel(), BlockPos.containing(source.getPosition()));
-        source.sendSuccess(() -> Component.literal("Chunk radiation: " + round(amount) + " RAD/s"), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.5385aef1caf2", round(amount)), false);
         return Math.round(amount);
     }
 
     private static int setChunkRadiation(CommandSourceStack source, float amount) {
         ChunkRadiationManager.setRadiation(source.getLevel(), BlockPos.containing(source.getPosition()), amount);
-        source.sendSuccess(() -> Component.literal("Radiation set."), true);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.57231e1e3f08"), true);
         return Math.round(amount);
     }
 
@@ -2948,32 +2688,25 @@ public final class ModCommands {
         BlockPos pos = BlockPos.containing(source.getPosition());
         ChunkRadiationManager.incrementRadiation(source.getLevel(), pos, amount);
         float current = ChunkRadiationManager.getRadiation(source.getLevel(), pos);
-        source.sendSuccess(() -> Component.literal("Chunk radiation: " + round(current) + " RAD/s"), true);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.5385aef1caf2", round(current)), true);
         return Math.round(current);
     }
 
     private static int clearChunkRadiation(CommandSourceStack source) {
         ChunkRadiationManager.clear(source.getLevel());
-        source.sendSuccess(() -> Component.literal("Cleared radiation data!"), true);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.29c104a91d80"), true);
         return 1;
     }
 
     private static int getChunkRadiationStats(CommandSourceStack source) {
         RadiationSavedData.Stats stats = ChunkRadiationManager.getStats(source.getLevel());
-        source.sendSuccess(() -> Component.literal("Chunk radiation stats: entries=" + stats.totalEntries()
-                + " loaded=" + stats.loadedEntries()
-                + " positive=" + stats.positiveEntries()
-                + " loadedPositive=" + stats.loadedPositiveEntries()
-                + " totalRad=" + round(stats.totalRadiation())
-                + " loadedRad=" + round(stats.loadedRadiation())
-                + " maxRad=" + round(stats.maxRadiation())
-                + " loadedMaxRad=" + round(stats.loadedMaxRadiation())), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.60ba42cbd9b3", stats.totalEntries(), stats.loadedEntries(), stats.positiveEntries(), stats.loadedPositiveEntries(), round(stats.totalRadiation()), round(stats.loadedRadiation()), round(stats.maxRadiation()), round(stats.loadedMaxRadiation())), false);
         return stats.totalEntries();
     }
 
     private static int pruneChunkRadiation(CommandSourceStack source) {
         int removed = ChunkRadiationManager.pruneUnloaded(source.getLevel());
-        source.sendSuccess(() -> Component.literal("Pruned " + removed + " unloaded chunk radiation entrie(s)."), true);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.85bd371055e4", removed), true);
         return removed;
     }
 
@@ -2984,14 +2717,14 @@ public final class ModCommands {
 
     private static int getPollution(CommandSourceStack source, BlockPos pos) {
         PollutionSavedData.PollutionSample sample = PollutionManager.getPollutionData(source.getLevel(), pos);
-        source.sendSuccess(() -> pollutionReadout("Pollution at " + pos.toShortString()
-                + " grid " + PollutionGridPos.ofBlock(pos).formatLabel(), sample), false);
+        source.sendSuccess(() -> pollutionReadout(Component.translatable("display.hbm_ntm_rebirth.pollution.at",
+                pos.toShortString(), PollutionGridPos.ofBlock(pos).formatLabel()), sample), false);
         return Math.round(sample.sum());
     }
 
     private static int getPollution(CommandSourceStack source, PollutionGridPos pos) {
         PollutionSavedData.PollutionSample sample = PollutionManager.getPollutionData(source.getLevel(), pos);
-        source.sendSuccess(() -> pollutionReadout("Pollution grid " + pos.formatLabel(), sample), false);
+        source.sendSuccess(() -> pollutionReadout(Component.translatable("display.hbm_ntm_rebirth.pollution.grid", pos.formatLabel()), sample), false);
         return Math.round(sample.sum());
     }
 
@@ -3005,8 +2738,7 @@ public final class ModCommands {
             return 0;
         }
         PollutionManager.setPollution(source.getLevel(), pos, type, amount);
-        source.sendSuccess(() -> Component.literal("Set " + type.id() + " pollution at " + pos.toShortString()
-                + " to " + round(amount) + "."), true);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.efae17cf60e1", type.id(), pos.toShortString(), round(amount)), true);
         return Math.round(amount);
     }
 
@@ -3016,8 +2748,7 @@ public final class ModCommands {
             return 0;
         }
         PollutionManager.setPollution(source.getLevel(), pos, type, amount);
-        source.sendSuccess(() -> Component.literal("Set " + type.id() + " pollution at grid "
-                + pos.formatLabel() + " to " + round(amount) + "."), true);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.3b86f73f0c90", type.id(), pos.formatLabel(), round(amount)), true);
         return Math.round(amount);
     }
 
@@ -3032,8 +2763,7 @@ public final class ModCommands {
         }
         PollutionManager.incrementPollution(source.getLevel(), pos, type, amount);
         float current = PollutionManager.getPollution(source.getLevel(), pos, type);
-        source.sendSuccess(() -> Component.literal(type.id() + " pollution at " + pos.toShortString()
-                + ": " + round(current)), true);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.2d063ceb822d", (type.id()), pos.toShortString(), round(current)), true);
         return Math.round(current);
     }
 
@@ -3044,52 +2774,39 @@ public final class ModCommands {
         }
         PollutionManager.incrementPollution(source.getLevel(), pos, type, amount);
         float current = PollutionManager.getPollution(source.getLevel(), pos, type);
-        source.sendSuccess(() -> Component.literal(type.id() + " pollution at grid "
-                + pos.formatLabel() + ": " + round(current)), true);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.4123c3d03ac5", (type.id()), pos.formatLabel(), round(current)), true);
         return Math.round(current);
     }
 
     private static int clearPollution(CommandSourceStack source) {
         PollutionManager.clear(source.getLevel());
-        source.sendSuccess(() -> Component.literal("Cleared pollution data."), true);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.00029f7be132"), true);
         return 1;
     }
 
     private static int clearPollution(CommandSourceStack source, BlockPos pos) {
         PollutionManager.clearPollutionData(source.getLevel(), pos);
-        source.sendSuccess(() -> Component.literal("Cleared pollution at " + pos.toShortString() + "."), true);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.1569ebeb240d", pos.toShortString()), true);
         return 1;
     }
 
     private static int clearPollution(CommandSourceStack source, PollutionGridPos pos) {
         PollutionManager.clearPollutionData(source.getLevel(), pos);
-        source.sendSuccess(() -> Component.literal("Cleared pollution grid " + pos.formatLabel() + "."), true);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.9c081f109c67", pos.formatLabel()), true);
         return 1;
     }
 
-    private static Component pollutionReadout(String label, PollutionSavedData.PollutionSample sample) {
+    private static Component pollutionReadout(Component label, PollutionSavedData.PollutionSample sample) {
         PollutionSavedData.PollutionSample data = sample == null ? new PollutionSavedData.PollutionSample() : sample;
-        return Component.literal(label + ": " + data.formatValues());
+        return label.copy().append(": " + data.formatValues());
     }
 
     private static int getPollutionStats(CommandSourceStack source) {
         PollutionSavedData.Stats stats = PollutionManager.getStats(source.getLevel());
-        source.sendSuccess(() -> Component.literal("Pollution stats: entries=" + stats.totalEntries()
-                + " loaded=" + stats.loadedEntries()
-                + " positive=" + stats.positiveEntries()
-                + " loadedPositive=" + stats.loadedPositiveEntries()
-                + " stored=" + stats.storedEntries()
-                + " loadedStored=" + stats.loadedStoredEntries()
-                + " total=" + round(stats.totalPollution())
-                + " loadedTotal=" + round(stats.loadedPollution())
-                + " max=" + round(stats.maxPollution())
-                + " loadedMax=" + round(stats.loadedMaxPollution())), false);
-        source.sendSuccess(() -> Component.literal("Totals: " + stats.formatTotals()), false);
-        source.sendSuccess(() -> Component.literal("Loaded totals: " + stats.formatLoadedTotals()), false);
-        source.sendSuccess(() -> Component.literal("Grid bounds: all=" + stats.formatGridBounds()
-                + " loaded=" + stats.formatLoadedGridBounds()
-                + " blocks=" + stats.formatBlockBounds()
-                + " loadedBlocks=" + stats.formatLoadedBlockBounds()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.8184fa6a5a9b", stats.totalEntries(), stats.loadedEntries(), stats.positiveEntries(), stats.loadedPositiveEntries(), stats.storedEntries(), stats.loadedStoredEntries(), round(stats.totalPollution()), round(stats.loadedPollution()), round(stats.maxPollution()), round(stats.loadedMaxPollution())), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.a98b50681d9c", stats.formatTotals()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.736f2112f305", stats.formatLoadedTotals()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.5ad21ad1ff02", stats.formatGridBounds(), stats.formatLoadedGridBounds(), stats.formatBlockBounds(), stats.formatLoadedBlockBounds()), false);
         return stats.totalEntries();
     }
 
@@ -3097,16 +2814,13 @@ public final class ModCommands {
         List<PollutionSavedData.EntrySnapshot> entries = PollutionManager.positivePollutionEntriesSnapshot(
                 source.getLevel(), limit);
         if (entries.isEmpty()) {
-            source.sendSuccess(() -> Component.literal("No positive pollution entries."), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.346ec869258e"), false);
             return 0;
         }
-        source.sendSuccess(() -> Component.literal("Top pollution entries: " + entries.size()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.ed9a4a3d3a9c", entries.size()), false);
         for (PollutionSavedData.EntrySnapshot entry : entries) {
             PollutionType dominant = entry.dominantType();
-            source.sendSuccess(() -> Component.literal(" - grid " + entry.pos().formatLabel()
-                    + " total=" + round(entry.totalPollution())
-                    + " dominant=" + (dominant == null ? "none" : dominant.id())
-                    + " " + entry.formatValues()), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.88b464f7a833", entry.pos().formatLabel(), round(entry.totalPollution()), (dominant == null ? "none" : dominant.id()), entry.formatValues()), false);
         }
         return entries.size();
     }
@@ -3119,16 +2833,13 @@ public final class ModCommands {
         List<PollutionSavedData.EntrySnapshot> entries = PollutionManager.positivePollutionEntriesSnapshot(
                 source.getLevel(), type, limit);
         if (entries.isEmpty()) {
-            source.sendSuccess(() -> Component.literal("No positive " + type.id() + " pollution entries."), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.3671001c0e73", type.id()), false);
             return 0;
         }
-        source.sendSuccess(() -> Component.literal("Top " + type.id() + " pollution entries: " + entries.size()),
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.d9043af1acde", type.id(), entries.size()),
                 false);
         for (PollutionSavedData.EntrySnapshot entry : entries) {
-            source.sendSuccess(() -> Component.literal(" - grid " + entry.pos().formatLabel()
-                    + " " + type.id() + "=" + round(entry.get(type))
-                    + " total=" + round(entry.totalPollution())
-                    + " " + entry.formatValues()), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.b0e5df751468", entry.pos().formatLabel(), type.id(), round(entry.get(type)), round(entry.totalPollution()), entry.formatValues()), false);
         }
         return entries.size();
     }
@@ -3137,39 +2848,26 @@ public final class ModCommands {
         PollutionSavedData.DiffusionPreview preview = PollutionManager.previewDiffusion(source.getLevel());
         PollutionSavedData.Stats before = preview.before();
         PollutionSavedData.Stats after = preview.after();
-        source.sendSuccess(() -> Component.literal("Pollution diffusion preview: entries="
-                + before.totalEntries() + " -> " + after.totalEntries()
-                + " delta=" + preview.entryDelta()
-                + " total=" + round(before.totalPollution()) + " -> " + round(after.totalPollution())
-                + " delta=" + round(preview.totalPollutionDelta())), false);
-        source.sendSuccess(() -> Component.literal("Preview totals: " + after.formatTotals()), false);
-        source.sendSuccess(() -> Component.literal("Preview grid bounds: all=" + after.formatGridBounds()
-                + " loaded=" + after.formatLoadedGridBounds()
-                + " blocks=" + after.formatBlockBounds()
-                + " loadedBlocks=" + after.formatLoadedBlockBounds()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.33e3b9c5a73b", before.totalEntries(), after.totalEntries(), preview.entryDelta(), round(before.totalPollution()), round(after.totalPollution()), round(preview.totalPollutionDelta())), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.b26a56583c63", after.formatTotals()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.798fad4ea50c", after.formatGridBounds(), after.formatLoadedGridBounds(), after.formatBlockBounds(), after.formatLoadedBlockBounds()), false);
 
         List<PollutionSavedData.EntrySnapshot> entries = PollutionManager.positiveDiffusionPreviewEntries(
                 source.getLevel(), limit);
         List<PollutionSavedData.EntryDelta> deltas = PollutionManager.diffusionDeltaEntries(source.getLevel(), limit);
         if (entries.isEmpty()) {
-            source.sendSuccess(() -> Component.literal("Preview has no positive pollution entries."), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.8db747ee5ba2"), false);
         } else {
-            source.sendSuccess(() -> Component.literal("Top preview entries: " + entries.size()), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.8a5259b19816", entries.size()), false);
             for (PollutionSavedData.EntrySnapshot entry : entries) {
                 PollutionType dominant = entry.dominantType();
-                source.sendSuccess(() -> Component.literal(" - grid " + entry.pos().formatLabel()
-                        + " total=" + round(entry.totalPollution())
-                        + " dominant=" + (dominant == null ? "none" : dominant.id())
-                        + " " + entry.formatValues()), false);
+                source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.88b464f7a833", entry.pos().formatLabel(), round(entry.totalPollution()), (dominant == null ? "none" : dominant.id()), entry.formatValues()), false);
             }
         }
         if (!deltas.isEmpty()) {
-            source.sendSuccess(() -> Component.literal("Top preview changes: " + deltas.size()), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.9b7834f1b38f", deltas.size()), false);
             for (PollutionSavedData.EntryDelta delta : deltas) {
-                source.sendSuccess(() -> Component.literal(" - grid " + delta.pos().formatLabel()
-                        + " total=" + round(delta.totalBefore()) + " -> " + round(delta.totalAfter())
-                        + " delta=" + round(delta.totalDelta())
-                        + " valuesDelta=" + delta.formatDeltaValues()), false);
+                source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.c56535a6c8b8", delta.pos().formatLabel(), round(delta.totalBefore()), round(delta.totalAfter()), round(delta.totalDelta()), delta.formatDeltaValues()), false);
             }
         }
         return Math.max(entries.size(), deltas.size());
@@ -3183,39 +2881,26 @@ public final class ModCommands {
         PollutionSavedData.DiffusionPreview preview = PollutionManager.previewDiffusion(source.getLevel());
         PollutionSavedData.Stats before = preview.before();
         PollutionSavedData.Stats after = preview.after();
-        source.sendSuccess(() -> Component.literal("Pollution diffusion preview for " + type.id()
-                + ": entries=" + before.totalEntries() + " -> " + after.totalEntries()
-                + " " + type.id() + "=" + round(before.total(type)) + " -> " + round(after.total(type))
-                + " delta=" + round(after.total(type) - before.total(type))
-                + " loaded=" + round(before.loadedTotal(type)) + " -> " + round(after.loadedTotal(type))), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.987308781388", type.id(), before.totalEntries(), after.totalEntries(), type.id(), round(before.total(type)), round(after.total(type)), round(after.total(type) - before.total(type)), round(before.loadedTotal(type)), round(after.loadedTotal(type))), false);
 
         List<PollutionSavedData.EntrySnapshot> entries = PollutionManager.positiveDiffusionPreviewEntries(
                 source.getLevel(), type, limit);
         List<PollutionSavedData.EntryDelta> deltas = PollutionManager.diffusionDeltaEntries(
                 source.getLevel(), type, limit);
         if (entries.isEmpty()) {
-            source.sendSuccess(() -> Component.literal("Preview has no positive " + type.id()
-                    + " pollution entries."), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.9751ba835ded", type.id()), false);
         } else {
-            source.sendSuccess(() -> Component.literal("Top preview " + type.id() + " entries: " + entries.size()),
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.888c7884ab40", type.id(), entries.size()),
                     false);
             for (PollutionSavedData.EntrySnapshot entry : entries) {
-                source.sendSuccess(() -> Component.literal(" - grid " + entry.pos().formatLabel()
-                        + " " + type.id() + "=" + round(entry.get(type))
-                        + " total=" + round(entry.totalPollution())
-                        + " " + entry.formatValues()), false);
+                source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.b0e5df751468", entry.pos().formatLabel(), type.id(), round(entry.get(type)), round(entry.totalPollution()), entry.formatValues()), false);
             }
         }
         if (!deltas.isEmpty()) {
-            source.sendSuccess(() -> Component.literal("Top preview " + type.id() + " changes: " + deltas.size()),
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.6ece400dbbc7", type.id(), deltas.size()),
                     false);
             for (PollutionSavedData.EntryDelta delta : deltas) {
-                source.sendSuccess(() -> Component.literal(" - grid " + delta.pos().formatLabel()
-                        + " " + type.id() + "=" + round(delta.typeBefore(type))
-                        + " -> " + round(delta.typeAfter(type))
-                        + " delta=" + round(delta.typeDelta(type))
-                        + " totalDelta=" + round(delta.totalDelta())
-                        + " valuesDelta=" + delta.formatDeltaValues()), false);
+                source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.38d79e9fc006", delta.pos().formatLabel(), type.id(), round(delta.typeBefore(type)), round(delta.typeAfter(type)), round(delta.typeDelta(type)), round(delta.totalDelta()), delta.formatDeltaValues()), false);
             }
         }
         return Math.max(entries.size(), deltas.size());
@@ -3223,8 +2908,7 @@ public final class ModCommands {
 
     private static int previewPollutionDiffusionAt(CommandSourceStack source, PollutionGridPos pos) {
         PollutionSavedData.EntryDelta delta = PollutionManager.diffusionDeltaAt(source.getLevel(), pos);
-        source.sendSuccess(() -> Component.literal("Pollution diffusion preview at grid "
-                + delta.pos().formatLabel()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.909303e0b610", delta.pos().formatLabel()), false);
         sendPollutionDiffusionDeltaLine(source, "grid", delta);
         return delta.hasAnyDelta() ? 1 : 0;
     }
@@ -3233,11 +2917,10 @@ public final class ModCommands {
         List<PollutionSavedData.EntryDelta> deltas = PollutionManager.diffusionNeighborDeltas(
                 source.getLevel(), center);
         if (deltas.isEmpty()) {
-            source.sendSuccess(() -> Component.literal("No pollution diffusion neighbor preview data."), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.78c0f5f0c491"), false);
             return 0;
         }
-        source.sendSuccess(() -> Component.literal("Pollution diffusion neighbor preview for "
-                + center.formatLabel()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.bc78ce435c1d", center.formatLabel()), false);
         String[] labels = {"center", "east", "west", "south", "north"};
         for (int i = 0; i < deltas.size(); i++) {
             sendPollutionDiffusionDeltaLine(source, i < labels.length ? labels[i] : "grid", deltas.get(i));
@@ -3251,24 +2934,17 @@ public final class ModCommands {
                 ? PollutionSavedData.EntryDelta.of(new PollutionGridPos(0, 0),
                         new PollutionSavedData.PollutionSample(), new PollutionSavedData.PollutionSample())
                 : delta;
-        source.sendSuccess(() -> Component.literal(" - " + label + " grid " + data.pos().formatLabel()
-                + " loaded=" + PollutionManager.isPollutionGridLoaded(source.getLevel(), data.pos())
-                + " total=" + round(data.totalBefore()) + " -> " + round(data.totalAfter())
-                + " delta=" + round(data.totalDelta())
-                + " before=" + data.before().formatValues()
-                + " after=" + data.after().formatValues()
-                + " valuesDelta=" + data.formatDeltaValues()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.270e64e196cf", label, data.pos().formatLabel(), PollutionManager.isPollutionGridLoaded(source.getLevel(), data.pos()), round(data.totalBefore()), round(data.totalAfter()), round(data.totalDelta()), data.before().formatValues(), data.after().formatValues(), data.formatDeltaValues()), false);
     }
 
     private static int getPollutionGridOf(CommandSourceStack source, BlockPos pos) {
         PollutionGridPos grid = PollutionGridPos.ofBlock(pos);
-        source.sendSuccess(() -> Component.literal("Pollution grid for " + pos.toShortString() + ": "
-                + grid.formatLabel()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.96a5856b9588", pos.toShortString(), grid.formatLabel()), false);
         return 1;
     }
 
     private static int getPollutionNeighbors(CommandSourceStack source, PollutionGridPos center) {
-        source.sendSuccess(() -> Component.literal("Pollution neighbor grid readout for " + center.formatLabel()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.94f6f2e2d14e", center.formatLabel()), false);
         sendPollutionNeighborLine(source, "center", center);
         sendPollutionNeighborLine(source, "east", center.offset(1, 0));
         sendPollutionNeighborLine(source, "west", center.offset(-1, 0));
@@ -3279,23 +2955,19 @@ public final class ModCommands {
 
     private static void sendPollutionNeighborLine(CommandSourceStack source, String label, PollutionGridPos pos) {
         PollutionSavedData.PollutionSample sample = PollutionManager.getPollutionData(source.getLevel(), pos);
-        source.sendSuccess(() -> Component.literal(" - " + label + " grid " + pos.formatLabel()
-                + " loaded=" + PollutionManager.isPollutionGridLoaded(source.getLevel(), pos)
-                + " total=" + round(sample.sum())
-                + " " + sample.formatValues()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.853118be6b0b", label, pos.formatLabel(), PollutionManager.isPollutionGridLoaded(source.getLevel(), pos), round(sample.sum()), sample.formatValues()), false);
     }
 
     private static int prunePollution(CommandSourceStack source) {
         int removed = PollutionManager.pruneUnloaded(source.getLevel());
-        source.sendSuccess(() -> Component.literal("Pruned " + removed + " unloaded pollution entrie(s)."), true);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.c65bb7b890ab", removed), true);
         return removed;
     }
 
     private static PollutionType parsePollutionType(CommandSourceStack source, String typeName) {
         PollutionType type = PollutionType.byName(typeName);
         if (type == null) {
-            source.sendFailure(Component.literal("Unknown pollution type '" + typeName + "'. Valid: "
-                    + String.join(", ", pollutionTypeNames())));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.224154d07660", typeName, String.join(", ", pollutionTypeNames())));
         }
         return type;
     }
@@ -3306,41 +2978,30 @@ public final class ModCommands {
 
     private static int getCraterRadiationStats(CommandSourceStack source) {
         CraterRadiationData.Stats stats = CraterRadiationData.getStats(source.getLevel());
-        source.sendSuccess(() -> Component.literal("Crater radiation markers: entries=" + stats.totalMarkers()
-                + " loaded=" + stats.loadedMarkers()
-                + " outer=" + stats.outerMarkers()
-                + " crater=" + stats.craterMarkers()
-                + " inner=" + stats.innerMarkers()
-                + " loadedOuter=" + stats.loadedOuterMarkers()
-                + " loadedCrater=" + stats.loadedCraterMarkers()
-                + " loadedInner=" + stats.loadedInnerMarkers()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.1ff59f34e83f", stats.totalMarkers(), stats.loadedMarkers(), stats.outerMarkers(), stats.craterMarkers(), stats.innerMarkers(), stats.loadedOuterMarkers(), stats.loadedCraterMarkers(), stats.loadedInnerMarkers()), false);
         return stats.totalMarkers();
     }
 
     private static int resyncCraterBiomes(CommandSourceStack source) {
         CraterRadiationData.ResyncResult result = CraterRadiationData.resyncLoadedBiomes(source.getLevel());
-        source.sendSuccess(() -> Component.literal("Crater biome resync: markers=" + result.totalMarkers()
-                + " loaded=" + result.loadedMarkers()
-                + " changedCells=" + result.changedCells()
-                + " changedChunks=" + result.changedChunks()), true);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.2b9dec55061a", result.totalMarkers(), result.loadedMarkers(), result.changedCells(), result.changedChunks()), true);
         return result.changedCells();
     }
 
     private static int getFalloutTableStatus(CommandSourceStack source) {
         LegacyFalloutConversions.LoadReport report = LegacyFalloutConversions.loadReport();
-        source.sendSuccess(() -> Component.literal("Fallout conversions: " + report.summary()
-                + " config=" + String.valueOf(report.configFile())), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.71a5dd2c3c1a", report.summary(), String.valueOf(report.configFile())), false);
         for (String warning : report.warnings()) {
-            source.sendSuccess(() -> Component.literal("Fallout warning: " + warning), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.8697d7eb9d15", warning), false);
         }
         return report.entryCount();
     }
 
     private static int reloadFalloutTable(CommandSourceStack source) {
         LegacyFalloutConversions.LoadReport report = LegacyFalloutConversions.initialize(FMLPaths.CONFIGDIR.get());
-        source.sendSuccess(() -> Component.literal("Reloaded " + report.summary()), true);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.e16a71502c2f", report.summary()), true);
         for (String warning : report.warnings()) {
-            source.sendFailure(Component.literal("Fallout warning: " + warning));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.8697d7eb9d15", warning));
         }
         return report.entryCount();
     }
@@ -3348,23 +3009,19 @@ public final class ModCommands {
     private static int getHazmatResistanceStatus(CommandSourceStack source) {
         HazmatResistanceConfig.LoadReport report = HazmatResistanceConfig.loadReport();
         HazmatRegistry.RegistrySnapshot snapshot = HazmatRegistry.registrySnapshot();
-        source.sendSuccess(() -> Component.literal("Hazmat resistance: " + report.summary()
-                + " config=" + String.valueOf(report.configFile())), false);
-        source.sendSuccess(() -> Component.literal("Hazmat registry: resistanceEntries=" + snapshot.resistanceEntries()
-                + " protectionEntries=" + snapshot.protectionEntries()
-                + " externalResistanceDefaults=" + snapshot.externalResistanceDefaults()
-                + " externalProtectionDefaults=" + snapshot.externalProtectionDefaults()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.1aa32eaf4f30", report.summary(), String.valueOf(report.configFile())), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.eddf9b4de9b0", snapshot.resistanceEntries(), snapshot.protectionEntries(), snapshot.externalResistanceDefaults(), snapshot.externalProtectionDefaults()), false);
         for (String warning : report.warnings()) {
-            source.sendSuccess(() -> Component.literal("Hazmat warning: " + warning), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.bb8e4f824f29", warning), false);
         }
         return snapshot.resistanceEntries();
     }
 
     private static int reloadHazmatResistanceConfig(CommandSourceStack source) {
         HazmatResistanceConfig.LoadReport report = HazmatResistanceConfig.initialize(FMLPaths.CONFIGDIR.get());
-        source.sendSuccess(() -> Component.literal("Reloaded " + report.summary()), true);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.e16a71502c2f", report.summary()), true);
         for (String warning : report.warnings()) {
-            source.sendFailure(Component.literal("Hazmat warning: " + warning));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.bb8e4f824f29", warning));
         }
         return report.resistanceEntries();
     }
@@ -3372,40 +3029,25 @@ public final class ModCommands {
     private static int getDamageResistanceStatus(CommandSourceStack source) {
         DamageResistanceConfig.LoadReport report = DamageResistanceConfig.loadReport();
         DamageResistanceHandler.RegistrySnapshot snapshot = DamageResistanceHandler.registrySnapshot();
-        source.sendSuccess(() -> Component.literal("Damage resistance: " + report.summary()), false);
-        source.sendSuccess(() -> Component.literal("Damage resistance registry: itemStats=" + snapshot.itemStats()
-                + " armorSets=" + snapshot.setStats()
-                + " entityStats=" + snapshot.entityStats()
-                + " (class=" + snapshot.entityClassStats()
-                + ", simpleName=" + snapshot.entitySimpleNameStats() + ")"), false);
-        source.sendSuccess(() -> Component.literal("Damage resistance config skips: items="
-                + report.skippedItems()
-                + " sets=" + report.skippedSets()
-                + " entities=" + report.skippedEntities()), false);
-        source.sendSuccess(() -> Component.literal("Damage resistance config warnings: "
-                + report.warnings().size()
-                + "/" + report.warningCount()
-                + (report.warningsTruncated() ? " shown" : "")), false);
-        source.sendSuccess(() -> Component.literal("Damage resistance runtime: allowSpecialCancel="
-                + EntityDamageUtil.allowSpecialCancel()
-                + " currentPierceDT=" + round(DamageResistanceHandler.currentPierceDt())
-                + " currentPierceDR=" + round(DamageResistanceHandler.currentPierceDr() * 100.0F) + "%"), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.5ab8721736ed", report.summary()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.1a333caa72ec", snapshot.itemStats(), snapshot.setStats(), snapshot.entityStats(), snapshot.entityClassStats(), snapshot.entitySimpleNameStats()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.b5ee7f2804de", report.skippedItems(), report.skippedSets(), report.skippedEntities()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.8eab699d97f1", report.warnings().size(), report.warningCount(), (report.warningsTruncated() ? " shown" : "")), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.b00f2b99bac7", EntityDamageUtil.allowSpecialCancel(), round(DamageResistanceHandler.currentPierceDt()), round(DamageResistanceHandler.currentPierceDr() * 100.0F)), false);
         for (String warning : report.warnings()) {
-            source.sendSuccess(() -> Component.literal("Damage resistance warning: " + warning), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.82695437c654", warning), false);
         }
         return report.itemStats() + report.setStats() + report.entityStats();
     }
 
     private static int reloadDamageResistanceConfig(CommandSourceStack source) {
         DamageResistanceConfig.LoadReport report = DamageResistanceConfig.initialize(FMLPaths.CONFIGDIR.get());
-        source.sendSuccess(() -> Component.literal("Reloaded " + report.summary()), true);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.e16a71502c2f", report.summary()), true);
         if (report.warningsTruncated()) {
-            source.sendFailure(Component.literal("Damage resistance warnings truncated: showing "
-                    + report.warnings().size()
-                    + " of " + report.warningCount()));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.2cd68ef8c42f", report.warnings().size(), report.warningCount()));
         }
         for (String warning : report.warnings()) {
-            source.sendFailure(Component.literal("Damage resistance warning: " + warning));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.82695437c654", warning));
         }
         return report.itemStats() + report.setStats() + report.entityStats();
     }
@@ -3419,44 +3061,29 @@ public final class ModCommands {
         DamageResistanceTooltipUtil.TooltipAudit tooltipAudit = DamageResistanceTooltipUtil.tooltipAudit();
         if (audit.passed() && applicationAudit.passed() && aliasAudit.passed() && configAudit.passed()
                 && defaultAudit.passed() && tooltipAudit.passed()) {
-            source.sendSuccess(() -> Component.literal("Damage resistance self-test passed: core, application, damage aliases, config parser, legacy defaults, and tooltip fallbacks stable."), false);
-            source.sendSuccess(() -> Component.literal("Damage resistance damage alias audit: legacyTypes="
-                    + aliasAudit.legacyTypes()
-                    + " aliases=" + aliasAudit.aliases()), false);
-            source.sendSuccess(() -> Component.literal("Damage resistance config audit: skipped items="
-                    + configAudit.skippedItems()
-                    + " sets=" + configAudit.skippedSets()
-                    + " entities=" + configAudit.skippedEntities()
-                    + " warningCap=" + configAudit.storedWarnings() + "/" + configAudit.totalWarnings()), false);
-            source.sendSuccess(() -> Component.literal("Damage resistance default audit: items="
-                    + defaultAudit.itemEntries()
-                    + " sets=" + defaultAudit.setEntries()
-                    + " entities=" + defaultAudit.entityEntries()), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.599186cc76bd"), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.73cb373f0d75", aliasAudit.legacyTypes(), aliasAudit.aliases()), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.c0cc0f8e23c5", configAudit.skippedItems(), configAudit.skippedSets(), configAudit.skippedEntities(), configAudit.storedWarnings(), configAudit.totalWarnings()), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.9f599ecf3ff0", defaultAudit.itemEntries(), defaultAudit.setEntries(), defaultAudit.entityEntries()), false);
             return 1;
         }
         if (!audit.passed()) {
-            source.sendFailure(Component.literal("Damage resistance core self-test failed: "
-                    + String.join(", ", audit.problems())));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.37c17a35732b", String.join(", ", audit.problems())));
         }
         if (!applicationAudit.passed()) {
-            source.sendFailure(Component.literal("Damage resistance application self-test failed: "
-                    + String.join(", ", applicationAudit.problems())));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.94bda59cffe4", String.join(", ", applicationAudit.problems())));
         }
         if (!aliasAudit.passed()) {
-            source.sendFailure(Component.literal("Damage resistance damage alias self-test failed: "
-                    + String.join(", ", aliasAudit.problems())));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.0a271fbbe3dc", String.join(", ", aliasAudit.problems())));
         }
         if (!configAudit.passed()) {
-            source.sendFailure(Component.literal("Damage resistance config self-test failed: "
-                    + String.join(", ", configAudit.problems())));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.5ea89f13e925", String.join(", ", configAudit.problems())));
         }
         if (!defaultAudit.passed()) {
-            source.sendFailure(Component.literal("Damage resistance default self-test failed: "
-                    + String.join(", ", defaultAudit.problems())));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.6cf4ee42a61c", String.join(", ", defaultAudit.problems())));
         }
         if (!tooltipAudit.passed()) {
-            source.sendFailure(Component.literal("Damage resistance tooltip self-test failed: "
-                    + String.join(", ", tooltipAudit.problems())));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.6e592f4af6b5", String.join(", ", tooltipAudit.problems())));
         }
         return 0;
     }
@@ -3467,7 +3094,7 @@ public final class ModCommands {
         for (ModDamageSources.LegacyDamageType legacy : ModDamageSources.legacyDamageTypes()) {
             if (!registry.containsKey(legacy.location())) {
                 problems++;
-                source.sendFailure(Component.literal("Missing HBM damage type: " + legacy.location()));
+                source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.7f2dd0feaaa3", legacy.location()));
                 continue;
             }
             DamageType damageType = registry.getHolderOrThrow(legacy.key()).value();
@@ -3482,9 +3109,7 @@ public final class ModCommands {
             problems += checkDamageTypeTag(source, legacy, "creativeAllowed", legacy.creativeAllowed(), damageSource.is(DamageTypeTags.BYPASSES_INVULNERABILITY));
         }
         int totalProblems = problems;
-        source.sendSuccess(() -> Component.literal("HBM damage type audit: entries="
-                + ModDamageSources.legacyDamageTypes().size()
-                + " problems=" + totalProblems), totalProblems > 0);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.b4fd596befca", ModDamageSources.legacyDamageTypes().size(), totalProblems), totalProblems > 0);
         return totalProblems == 0 ? 1 : totalProblems;
     }
 
@@ -3494,9 +3119,7 @@ public final class ModCommands {
         if (expected.equals(actual)) {
             return 0;
         }
-        source.sendFailure(Component.literal("Damage type message_id mismatch: " + legacy.location()
-                + " expected=" + expected + " actual=" + actual
-                + " exactKey=" + DamageResistanceHandler.exactTypeKey(actual)));
+        source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.9b35790d69c1", legacy.location(), expected, actual, DamageResistanceHandler.exactTypeKey(actual)));
         return 1;
     }
 
@@ -3505,9 +3128,7 @@ public final class ModCommands {
         if (expected == actual) {
             return 0;
         }
-        source.sendFailure(Component.literal("Damage type tag mismatch: " + legacy.location()
-                + " " + name + " expected=" + expected + " actual=" + actual
-                + " expectedTags=" + tagLabelSummary(legacy.expectedTagLabels())));
+        source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.c5292af4195f", legacy.location(), name, expected, actual, tagLabelSummary(legacy.expectedTagLabels())));
         return 1;
     }
 
@@ -3517,12 +3138,7 @@ public final class ModCommands {
             boolean present = registry.containsKey(legacy.location());
             String actualMessageId = present ? registry.get(legacy.location()).msgId() : "<missing>";
             List<String> aliases = ModDamageSources.legacyAliases(legacy.key());
-            source.sendSuccess(() -> Component.literal(legacy.location()
-                    + " present=" + present
-                    + " expectedMessageId=" + legacy.expectedMessageId()
-                    + " actualMessageId=" + actualMessageId
-                    + " expectedTags=" + tagLabelSummary(legacy.expectedTagLabels())
-                    + (aliases.isEmpty() ? "" : " aliases=" + String.join(",", aliases))), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.4beeb672b989", (legacy.location()), present, legacy.expectedMessageId(), actualMessageId, tagLabelSummary(legacy.expectedTagLabels()), (aliases.isEmpty() ? "" : " aliases=" + String.join(",", aliases))), false);
         }
         return ModDamageSources.legacyDamageTypes().size();
     }
@@ -3530,7 +3146,7 @@ public final class ModCommands {
     private static int resolveDamageResistanceDamageType(CommandSourceStack source, String damageType) {
         Optional<ResourceKey<DamageType>> resolved = ModDamageSources.legacyKey(damageType);
         if (resolved.isEmpty()) {
-            source.sendFailure(Component.literal("Unknown damage type alias: " + damageType));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.876704417c38", damageType));
             return 0;
         }
 
@@ -3544,13 +3160,7 @@ public final class ModCommands {
                 .map(legacy -> " expectedMessageId=" + legacy.expectedMessageId())
                 .orElse("");
         String actualMessageId = present ? " actualMessageId=" + registry.get(key.location()).msgId() : "";
-        source.sendSuccess(() -> Component.literal("Damage type alias '" + damageType + "' -> "
-                + key.location()
-                + " present=" + present
-                + expectedMessageId
-                + actualMessageId
-                + expectedTags
-                + " aliases=" + String.join(",", ModDamageSources.legacyAliases(key))), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.cf20dae16743", damageType, key.location(), present, expectedMessageId, actualMessageId, expectedTags, String.join(",", ModDamageSources.legacyAliases(key))), false);
         return present ? 1 : 0;
     }
 
@@ -3561,16 +3171,13 @@ public final class ModCommands {
     private static int inspectDamageResistanceArmor(CommandSourceStack source, Collection<ServerPlayer> players) {
         for (ServerPlayer player : players) {
             DamageResistanceHandler.ArmorBreakdown breakdown = DamageResistanceHandler.armorBreakdown(player);
-            source.sendSuccess(() -> Component.literal(player.getGameProfile().getName() + " damage resistance armor:"), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.6d352f48036d", (player.getGameProfile().getName())), false);
             for (DamageResistanceHandler.ArmorSlotBreakdown slot : breakdown.slots()) {
                 String item = slot.stack().isEmpty() ? "empty" : itemId(slot.stack());
-                source.sendSuccess(() -> Component.literal("  " + slot.slot().getName()
-                        + "=" + item
-                        + " itemStats=" + summarizeStats(slot.itemStats())), false);
+                source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.baafe98905ad", slot.slot().getName(), item, summarizeStats(slot.itemStats())), false);
             }
-            source.sendSuccess(() -> Component.literal("  matchedSet=" + summarizeStats(breakdown.setStats())), false);
-            source.sendSuccess(() -> Component.literal("  innate[" + breakdown.innateKey() + "]="
-                    + summarizeStats(breakdown.innateStats())), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.628663e1eae5", summarizeStats(breakdown.setStats())), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.ff086c1e940c", breakdown.innateKey(), summarizeStats(breakdown.innateStats())), false);
         }
         return players.size();
     }
@@ -3579,7 +3186,7 @@ public final class ModCommands {
         ResourceLocation location = parseDamageTypeLocation(damageType);
         ResourceKey<DamageType> key = ResourceKey.create(Registries.DAMAGE_TYPE, location);
         if (!source.getLevel().registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).containsKey(location)) {
-            source.sendFailure(Component.literal("Unknown damage type '" + damageType + "'."));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.a7a9db1f723a", damageType));
             return 0;
         }
 
@@ -3589,19 +3196,12 @@ public final class ModCommands {
         for (ServerPlayer player : players) {
             List<DamageResistanceHandler.ResistanceContribution> contributions =
                     DamageResistanceHandler.resistanceContributions(player, damageSource, 1.0F, 0.0F, 0.0F);
-            source.sendSuccess(() -> Component.literal(player.getGameProfile().getName()
-                    + " damage resistance matches: type=" + location
-                    + " exact=" + DamageResistanceHandler.exactTypeKey(damageSource)
-                    + " category=" + DamageResistanceHandler.typeToCategory(damageSource)), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.500514bc8ab0", (player.getGameProfile().getName()), location, DamageResistanceHandler.exactTypeKey(damageSource), DamageResistanceHandler.typeToCategory(damageSource)), false);
             if (contributions.isEmpty()) {
-                source.sendSuccess(() -> Component.literal("  none"), false);
+                source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.26a9f1af5c29"), false);
             } else {
                 for (DamageResistanceHandler.ResistanceContribution contribution : contributions) {
-                    source.sendSuccess(() -> Component.literal("  " + contribution.source()
-                            + "[" + contribution.id() + "] "
-                            + contribution.matchKind() + ":" + contribution.matchKey()
-                            + " DT=" + round(contribution.threshold())
-                            + " DR=" + round(contribution.resistance() * 100.0F) + "%"), false);
+                    source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.c4f70f3e1277", contribution.source(), contribution.id(), contribution.matchKind(), contribution.matchKey(), round(contribution.threshold()), round(contribution.resistance() * 100.0F)), false);
                 }
             }
         }
@@ -3613,7 +3213,7 @@ public final class ModCommands {
         ResourceLocation location = parseDamageTypeLocation(damageType);
         ResourceKey<DamageType> key = ResourceKey.create(Registries.DAMAGE_TYPE, location);
         if (!source.getLevel().registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).containsKey(location)) {
-            source.sendFailure(Component.literal("Unknown damage type '" + damageType + "'."));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.a7a9db1f723a", damageType));
             return 0;
         }
 
@@ -3622,31 +3222,14 @@ public final class ModCommands {
                 .getHolderOrThrow(key), source.getEntity());
         for (ServerPlayer player : players) {
             DamageResistanceHandler.ResistanceBreakdown breakdown = DamageResistanceHandler.breakdown(player, damageSource, amount, pierceDt, pierceDr);
-            source.sendSuccess(() -> Component.literal(player.getGameProfile().getName()
-                    + " damage resistance probe: type=" + location
-                    + " exact=" + breakdown.exactType()
-                    + " category=" + breakdown.category()
-                    + " absolute=" + breakdown.absolute()
-                    + " amount=" + round(amount)
-                    + " DT=" + round(breakdown.rawDt())
-                    + " DR=" + round(breakdown.rawDr() * 100.0F) + "%"
-                    + " pierceDT=" + round(pierceDt)
-                    + " pierceDR=" + round(pierceDr * 100.0F) + "%"
-                    + " effectiveDT=" + round(breakdown.effectiveDt())
-                    + " effectiveDR=" + round(breakdown.effectiveDr() * 100.0F) + "%"
-                    + " fullyAbsorbed=" + breakdown.fullyAbsorbed(amount)
-                    + " result=" + round(breakdown.finalDamage())), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.a636a9f43bd6", (player.getGameProfile().getName()), location, breakdown.exactType(), breakdown.category(), breakdown.absolute(), round(amount), round(breakdown.rawDt()), round(breakdown.rawDr() * 100.0F), round(pierceDt), round(pierceDr * 100.0F), round(breakdown.effectiveDt()), round(breakdown.effectiveDr() * 100.0F), breakdown.fullyAbsorbed(amount), round(breakdown.finalDamage())), false);
             List<DamageResistanceHandler.ResistanceContribution> contributions =
                     DamageResistanceHandler.resistanceContributions(player, damageSource, amount, pierceDt, pierceDr);
             if (contributions.isEmpty()) {
-                source.sendSuccess(() -> Component.literal("  contributions: none"), false);
+                source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.20e161bddb4a"), false);
             } else {
                 for (DamageResistanceHandler.ResistanceContribution contribution : contributions) {
-                    source.sendSuccess(() -> Component.literal("  " + contribution.source()
-                            + "[" + contribution.id() + "] "
-                            + contribution.matchKind() + ":" + contribution.matchKey()
-                            + " DT=" + round(contribution.threshold())
-                            + " DR=" + round(contribution.resistance() * 100.0F) + "%"), false);
+                    source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.c4f70f3e1277", contribution.source(), contribution.id(), contribution.matchKind(), contribution.matchKey(), round(contribution.threshold()), round(contribution.resistance() * 100.0F)), false);
                 }
             }
         }
@@ -3733,66 +3316,34 @@ public final class ModCommands {
 
     private static int spawnRadiationFog(CommandSourceStack source, BlockPos pos) {
         ChunkRadiationManager.spawnDebugRadiationFog(source.getLevel(), pos);
-        source.sendSuccess(() -> Component.literal("Spawned radiation fog at " + pos.toShortString()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.fbb06a262e4e", pos.toShortString()), false);
         return 1;
     }
 
     private static int getEnergyNodespace(CommandSourceStack source) {
         HbmEnergyNodespace.Diagnostics diagnostics = HbmEnergyNodespace.getDiagnostics(source.getLevel());
-        source.sendSuccess(() -> Component.literal("Energy nodespace: positions=" + diagnostics.nodePositions()
-                + " nodes=" + diagnostics.uniqueNodes()
-                + " networks=" + diagnostics.networks()
-                + " invalidNetworks=" + diagnostics.invalidNetworks()
-                + " linkRefs=" + diagnostics.linkRefs()
-                + " dirtyNodes=" + diagnostics.dirtyNodes()
-                + " expiredNodes=" + diagnostics.expiredNodes()
-                + " orphanNodes=" + diagnostics.orphanNodes()
-                + " providers=" + diagnostics.providerEntries()
-                + " receivers=" + diagnostics.receiverEntries()
-                + " reapTimer=" + diagnostics.reapTimer()
-                + " debugParticles=" + HbmEnergyDebug.isParticleDebugEnabled()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.d997680aaf5d", diagnostics.nodePositions(), diagnostics.uniqueNodes(), diagnostics.networks(), diagnostics.invalidNetworks(), diagnostics.linkRefs(), diagnostics.dirtyNodes(), diagnostics.expiredNodes(), diagnostics.orphanNodes(), diagnostics.providerEntries(), diagnostics.receiverEntries(), diagnostics.reapTimer(), HbmEnergyDebug.isParticleDebugEnabled()), false);
         return diagnostics.uniqueNodes();
     }
 
     private static int rebuildEnergyNodespace(CommandSourceStack source) {
         HbmEnergyNodespace.ForceRebuildResult result = HbmEnergyNodespace.forceRebuild(source.getLevel());
-        source.sendSuccess(() -> Component.literal("Energy nodespace rebuilt: nodes=" + result.nodes()
-                + " oldNetworks=" + result.oldNetworks()
-                + " newNetworks=" + result.newNetworks()
-                + " reapTimer=" + result.reapTimer()), true);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.1cddb2b4562f", result.nodes(), result.oldNetworks(), result.newNetworks(), result.reapTimer()), true);
         return result.newNetworks();
     }
 
     private static int getEnergyNetwork(CommandSourceStack source, BlockPos pos) {
         HbmEnergyNodespace.NetworkDebugSnapshot snapshot = HbmEnergyNodespace.getNetworkDebugSnapshot(source.getLevel(), pos);
         if (!snapshot.nodePresent()) {
-            source.sendFailure(Component.literal("No HBM energy node at " + pos.toShortString()));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.afb9be6b6cf9", pos.toShortString()));
             return 0;
         }
         if (!snapshot.networkPresent() || snapshot.network() == null) {
-            source.sendSuccess(() -> Component.literal("Energy node at " + pos.toShortString()
-                    + ": nodeConnections=" + snapshot.nodeConnections()
-                    + " recentlyChanged=" + snapshot.recentlyChanged()
-                    + " network=none"), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.b76290bb76c3", pos.toShortString(), snapshot.nodeConnections(), snapshot.recentlyChanged()), false);
             return 0;
         }
         var network = snapshot.network();
-        source.sendSuccess(() -> Component.literal("Energy network at " + pos.toShortString()
-                + ": valid=" + network.valid()
-                + " nodeConnections=" + snapshot.nodeConnections()
-                + " recentlyChanged=" + snapshot.recentlyChanged()
-                + " links=" + network.links()
-                + " providers=" + network.providers()
-                + " receivers=" + network.receivers()
-                + " providerPower=" + network.providerPower() + " HE"
-                + " providerRate=" + network.providerRate() + " HE/t"
-                + " receiverDemand=" + network.receiverDemand() + " HE"
-                + " receiverRate=" + network.receiverRate() + " HE/t"
-                + " receiverPriorities=" + network.receiversByPriority()
-                + " timeout=" + network.timeoutMs() + "ms"
-                + " oldestProvider=" + network.oldestProviderAgeMs() + "ms"
-                + " oldestReceiver=" + network.oldestReceiverAgeMs() + "ms"
-                + " lastTransfer=" + network.lastTransfer() + " HE"), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.830d4582a41b", pos.toShortString(), network.valid(), snapshot.nodeConnections(), snapshot.recentlyChanged(), network.links(), network.providers(), network.receivers(), network.providerPower(), network.providerRate(), network.receiverDemand(), network.receiverRate(), network.receiversByPriority(), network.timeoutMs(), network.oldestProviderAgeMs(), network.oldestReceiverAgeMs(), network.lastTransfer()), false);
         return network.links();
     }
 
@@ -3800,48 +3351,18 @@ public final class ModCommands {
         ChunkPos chunkPos = new ChunkPos(pos);
         HbmEnergyNodespace.ChunkDiagnostics diagnostics =
                 HbmEnergyNodespace.getChunkDiagnostics(source.getLevel(), chunkPos);
-        source.sendSuccess(() -> Component.literal("Energy chunk [" + chunkPos.x + ", " + chunkPos.z + "]"
-                + " from=" + pos.toShortString()
-                + ": loaded=" + diagnostics.loaded()
-                + " positions=" + diagnostics.nodePositions()
-                + " nodes=" + diagnostics.uniqueNodes()
-                + " networks=" + diagnostics.networks()
-                + " invalidNetworks=" + diagnostics.invalidNetworks()
-                + " linkRefs=" + diagnostics.linkRefs()
-                + " dirtyNodes=" + diagnostics.dirtyNodes()
-                + " expiredNodes=" + diagnostics.expiredNodes()
-                + " orphanNodes=" + diagnostics.orphanNodes()
-                + " providers=" + diagnostics.providerEntries()
-                + " receivers=" + diagnostics.receiverEntries()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.011e9fb2366a", chunkPos.x, chunkPos.z, pos.toShortString(), diagnostics.loaded(), diagnostics.nodePositions(), diagnostics.uniqueNodes(), diagnostics.networks(), diagnostics.invalidNetworks(), diagnostics.linkRefs(), diagnostics.dirtyNodes(), diagnostics.expiredNodes(), diagnostics.orphanNodes(), diagnostics.providerEntries(), diagnostics.receiverEntries()), false);
         return diagnostics.uniqueNodes();
     }
 
     private static int getEnergyPort(CommandSourceStack source, BlockPos machinePos, BlockPos offset, Direction side) {
         if (side == null) {
-            source.sendFailure(Component.literal("Unknown direction."));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.c7c9829079bc"));
             return 0;
         }
         HbmEnergyUtil.EnergyPort port = new HbmEnergyUtil.EnergyPort(offset, side);
         HbmEnergyUtil.PortSnapshot snapshot = HbmEnergyUtil.inspectPort(source.getLevel(), machinePos, port);
-        source.sendSuccess(() -> Component.literal("Energy port from " + machinePos.toShortString()
-                + " offset=" + offset.toShortString()
-                + " side=" + side.getName()
-                + " conductor=" + snapshot.conductorPos().toShortString()
-                + " conductorSide=" + snapshot.conductorSide().getName()
-                + " connectorPresent=" + snapshot.connectorPresent()
-                + " connectable=" + snapshot.connectable()
-                + " node=" + snapshot.nodePresent()
-                + " network=" + snapshot.networkPresent()
-                + " links=" + snapshot.links()
-                + " providers=" + snapshot.providers()
-                + " receivers=" + snapshot.receivers()
-                + " providerPower=" + snapshot.providerPower() + " HE"
-                + " providerRate=" + snapshot.providerRate() + " HE/t"
-                + " receiverDemand=" + snapshot.receiverDemand() + " HE"
-                + " receiverRate=" + snapshot.receiverRate() + " HE/t"
-                + " oldestProvider=" + snapshot.oldestProviderAgeMs() + "ms"
-                + " oldestReceiver=" + snapshot.oldestReceiverAgeMs() + "ms"
-                + " lastTransfer=" + snapshot.lastTransfer() + " HE"), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.4be00c86e3fc", machinePos.toShortString(), offset.toShortString(), side.getName(), snapshot.conductorPos().toShortString(), snapshot.conductorSide().getName(), snapshot.connectorPresent(), snapshot.connectable(), snapshot.nodePresent(), snapshot.networkPresent(), snapshot.links(), snapshot.providers(), snapshot.receivers(), snapshot.providerPower(), snapshot.providerRate(), snapshot.receiverDemand(), snapshot.receiverRate(), snapshot.oldestProviderAgeMs(), snapshot.oldestReceiverAgeMs(), snapshot.lastTransfer()), false);
         return snapshot.networkPresent() ? snapshot.links() : 0;
     }
 
@@ -3851,18 +3372,10 @@ public final class ModCommands {
         if (blockEntity instanceof HbmEnergyPortInspectable inspectable) {
             snapshot = inspectable.inspectEnergyPorts();
         } else {
-            source.sendFailure(Component.literal("No HBM energy port machine at " + pos.toShortString()));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.9eda73627582", pos.toShortString()));
             return 0;
         }
-        source.sendSuccess(() -> Component.literal("Energy ports at " + pos.toShortString()
-                + ": total=" + snapshot.totalPorts()
-                + " connectable=" + snapshot.connectablePorts()
-                + " networked=" + snapshot.networkedPorts()
-                + " links=" + snapshot.links()
-                + " providers=" + snapshot.providers()
-                + " receivers=" + snapshot.receivers()
-                + " providerPower=" + snapshot.providerPower() + " HE"
-                + " receiverDemand=" + snapshot.receiverDemand() + " HE"), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.085edfdedb47", pos.toShortString(), snapshot.totalPorts(), snapshot.connectablePorts(), snapshot.networkedPorts(), snapshot.links(), snapshot.providers(), snapshot.receivers(), snapshot.providerPower(), snapshot.receiverDemand()), false);
         return snapshot.networkedPorts();
     }
 
@@ -3872,7 +3385,7 @@ public final class ModCommands {
                 && !CompatEnergyControl.hasEnergy(blockEntity)
                 && CompatEnergyControl.getAllTanks(blockEntity) == null
                 && CompatEnergyControl.getHeat(blockEntity) < 0) {
-            source.sendFailure(Component.literal("No HBM EnergyControl info provider at " + pos.toShortString()));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.068d90718e3c", pos.toShortString()));
             return 0;
         }
         CompoundTag data = new CompoundTag();
@@ -3880,10 +3393,7 @@ public final class ModCommands {
         CompatEnergyControl.getExtraData(blockEntity, data);
         List<Object[]> tanks = CompatEnergyControl.getAllTanks(blockEntity);
         int heat = CompatEnergyControl.getHeat(blockEntity);
-        source.sendSuccess(() -> Component.literal("Energy info at " + pos.toShortString()
-                + ": " + formatEnergyControlInfo(data)
-                + " heat=" + heat
-                + " tanks=" + formatEnergyControlTanks(tanks)), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.0806bbea27e8", pos.toShortString(), formatEnergyControlInfo(data), heat, formatEnergyControlTanks(tanks)), false);
         return data.size();
     }
 
@@ -3921,44 +3431,43 @@ public final class ModCommands {
     private static int getRorFunctions(CommandSourceStack source, BlockPos pos) {
         BlockEntity blockEntity = getCoreAwareBlockEntity(source, pos);
         if (!(blockEntity instanceof RORInfo info)) {
-            source.sendFailure(Component.literal("No HBM ROR component at " + pos.toShortString()));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.3851d38d3420", pos.toShortString()));
             return 0;
         }
         String[] functions = info.getFunctionInfo();
-        source.sendSuccess(() -> Component.literal("ROR functions at " + pos.toShortString() + ": " + String.join(", ", functions)), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.2eafa18ddaec", pos.toShortString(), String.join(", ", functions)), false);
         return functions.length;
     }
 
     private static int getRorValue(CommandSourceStack source, BlockPos pos, String name) {
         BlockEntity blockEntity = getCoreAwareBlockEntity(source, pos);
         if (!(blockEntity instanceof RORValueProvider provider)) {
-            source.sendFailure(Component.literal("No HBM ROR value provider at " + pos.toShortString()));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.bf487e5a60b4", pos.toShortString()));
             return 0;
         }
         String valueName = ROR.valueName(name);
         String value = provider.provideRORValue(valueName);
         if (value == null) {
-            source.sendFailure(Component.literal("No ROR value '" + name + "' at " + pos.toShortString()));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.2ad0b7eb93b1", name, pos.toShortString()));
             return 0;
         }
-        source.sendSuccess(() -> Component.literal("ROR value " + valueName + " at " + pos.toShortString() + ": " + value), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.f3d0517bc880", valueName, pos.toShortString(), value), false);
         return 1;
     }
 
     private static int runRorFunction(CommandSourceStack source, BlockPos pos, String command) {
         BlockEntity blockEntity = getCoreAwareBlockEntity(source, pos);
         if (!(blockEntity instanceof RORInteractive interactive)) {
-            source.sendFailure(Component.literal("No HBM ROR interactive component at " + pos.toShortString()));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.4cbdd8d5c721", pos.toShortString()));
             return 0;
         }
         try {
             String name = RORInteractive.getCommand(command);
             String result = ROR.run(interactive, command);
-            source.sendSuccess(() -> Component.literal("ROR function " + name + " at " + pos.toShortString()
-                    + (result == null ? ": ok" : ": " + result)), true);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.0c7ffda55702", name, pos.toShortString(), Component.literal(": ").append(rorFunctionResult(result))), true);
             return 1;
         } catch (RORFunctionException ex) {
-            source.sendFailure(Component.literal(ex.getMessage()));
+            source.sendFailure(Component.translatable(ex.getMessage()));
             return 0;
         }
     }
@@ -4023,69 +3532,63 @@ public final class ModCommands {
 
     private static int broadcastRttySignal(CommandSourceStack source, String channel, String signal) {
         RTTYSystem.broadcast(source.getLevel(), channel, signal);
-        source.sendSuccess(() -> Component.literal("Queued RTTY signal on " + channel
-                + " in " + source.getLevel().dimension().location()
-                + ": " + signal), true);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.041cde362737", channel, source.getLevel().dimension().location(), signal), true);
         return 1;
     }
 
     private static int listenRttySignal(CommandSourceStack source, String channel) {
         RTTYSystem.RTTYChannel rttyChannel = RTTYSystem.listen(source.getLevel(), channel);
         if (rttyChannel == null) {
-            source.sendFailure(Component.literal("No RTTY signal on " + channel
-                    + " in " + source.getLevel().dimension().location()));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.29382cca65a1", channel, source.getLevel().dimension().location()));
             return 0;
         }
-        source.sendSuccess(() -> Component.literal("RTTY signal on " + channel
-                + " in " + source.getLevel().dimension().location()
-                + ": signal=" + rttyChannel.signalString()
-                + " timeStamp=" + rttyChannel.timeStamp()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.d502a07cea42", channel, source.getLevel().dimension().location(), rttyChannel.signalString(), rttyChannel.timeStamp()), false);
         return 1;
     }
 
     private static int readAndBroadcastRorValue(CommandSourceStack source, BlockPos pos, String channel, String name) {
         BlockEntity blockEntity = getCoreAwareBlockEntity(source, pos);
         if (!(blockEntity instanceof RORValueProvider provider)) {
-            source.sendFailure(Component.literal("No HBM ROR value provider at " + pos.toShortString()));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.bf487e5a60b4", pos.toShortString()));
             return 0;
         }
         String valueName = ROR.valueName(name);
         String value = RORRemoteBridge.readValue(provider, valueName);
         if (value == null) {
-            source.sendFailure(Component.literal("No ROR value '" + name + "' at " + pos.toShortString()));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.2ad0b7eb93b1", name, pos.toShortString()));
             return 0;
         }
         RTTYSystem.broadcast(source.getLevel(), channel, value);
-        source.sendSuccess(() -> Component.literal("Queued ROR value " + valueName
-                + " from " + pos.toShortString()
-                + " on RTTY channel " + channel
-                + ": " + value), true);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.7ad8ef276896", valueName, pos.toShortString(), channel, value), true);
         return 1;
     }
 
     private static int runRorCommandFromSignal(CommandSourceStack source, BlockPos pos, String channel) {
         BlockEntity blockEntity = getCoreAwareBlockEntity(source, pos);
         if (!(blockEntity instanceof RORInteractive interactive)) {
-            source.sendFailure(Component.literal("No HBM ROR interactive component at " + pos.toShortString()));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.4cbdd8d5c721", pos.toShortString()));
             return 0;
         }
         RTTYSystem.RTTYChannel rttyChannel = RTTYSystem.listen(source.getLevel(), channel);
         if (rttyChannel == null) {
-            source.sendFailure(Component.literal("No RTTY signal on " + channel));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.3608fca9c5fb", channel));
             return 0;
         }
         String command = rttyChannel.signalString();
         try {
             String result = RORRemoteBridge.runCommand(interactive, command);
-            source.sendSuccess(() -> Component.literal("Ran RTTY command from " + channel
-                    + " on " + pos.toShortString()
-                    + ": " + command
-                    + (result == null ? " -> ok" : " -> " + result)), true);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.e74e32015bc4", channel, pos.toShortString(), command, Component.literal(" -> ").append(rorFunctionResult(result))), true);
             return 1;
         } catch (RORFunctionException ex) {
-            source.sendFailure(Component.literal(ex.getMessage()));
+            source.sendFailure(Component.translatable(ex.getMessage()));
             return 0;
         }
+    }
+
+    private static Component rorFunctionResult(String result) {
+        if (result == null) return Component.translatable("display.hbm_ntm_rebirth.ror.ok");
+        if (result.equals("Invalid number")) return Component.translatable("display.hbm_ntm_rebirth.ror.invalid_number");
+        return Component.literal(result);
     }
 
     private static int inspectRttyTorch(CommandSourceStack source, BlockPos pos) {
@@ -4094,8 +3597,7 @@ public final class ModCommands {
             return 0;
         }
         List<Component> lines = torch.describeRadioConfiguration();
-        source.sendSuccess(() -> Component.literal("RTTY torch at " + pos.toShortString()
-                + " type=" + torch.getType()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.d99abf266f06", pos.toShortString(), torch.getType()), false);
         for (Component line : lines) {
             source.sendSuccess(() -> line, false);
         }
@@ -4120,7 +3622,7 @@ public final class ModCommands {
             return 0;
         }
         if (torch instanceof RadioTorchReaderBlockEntity || torch instanceof RadioTorchCounterBlockEntity) {
-            source.sendFailure(Component.literal("Use reader/counter slot commands for multi-channel RTTY torches"));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.41351cf18eee"));
             return 0;
         }
         CompoundTag tag = new CompoundTag();
@@ -4141,7 +3643,7 @@ public final class ModCommands {
     private static int setRttyTorchCustomMap(CommandSourceStack source, BlockPos pos, boolean customMap) {
         RadioTorchBlockEntity torch = getRttyTorch(source, pos);
         if (!(torch instanceof RadioTorchDeviceBlockEntity)) {
-            source.sendFailure(Component.literal("Custom redstone mapping is only valid on sender/receiver RTTY torches"));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.d70594ed9e75"));
             return 0;
         }
         CompoundTag tag = new CompoundTag();
@@ -4152,7 +3654,7 @@ public final class ModCommands {
     private static int setRttyTorchMapping(CommandSourceStack source, BlockPos pos, int index, String mapped) {
         RadioTorchBlockEntity torch = getRttyTorch(source, pos);
         if (!(torch instanceof RadioTorchDeviceBlockEntity || torch instanceof RadioTorchLogicBlockEntity)) {
-            source.sendFailure(Component.literal("Mapping entries are only valid on sender/receiver/logic RTTY torches"));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.99cbc5c7d1b0"));
             return 0;
         }
         CompoundTag tag = new CompoundTag();
@@ -4164,7 +3666,7 @@ public final class ModCommands {
             String mapped) {
         RadioTorchBlockEntity torch = getRttyTorch(source, pos);
         if (!(torch instanceof RadioTorchLogicBlockEntity)) {
-            source.sendFailure(Component.literal("Logic rules are only valid on RTTY logic receivers"));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.91ea9be1bbd5"));
             return 0;
         }
         CompoundTag tag = new CompoundTag();
@@ -4177,7 +3679,7 @@ public final class ModCommands {
     private static int setRttyTorchDescending(CommandSourceStack source, BlockPos pos, boolean descending) {
         RadioTorchBlockEntity torch = getRttyTorch(source, pos);
         if (!(torch instanceof RadioTorchLogicBlockEntity)) {
-            source.sendFailure(Component.literal("Descending scan order is only valid on RTTY logic receivers"));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.3b180c8873bb"));
             return 0;
         }
         CompoundTag tag = new CompoundTag();
@@ -4189,7 +3691,7 @@ public final class ModCommands {
             String name) {
         RadioTorchBlockEntity torch = getRttyTorch(source, pos);
         if (!(torch instanceof RadioTorchReaderBlockEntity)) {
-            source.sendFailure(Component.literal("Reader slots are only valid on RTTY readers"));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.76fa3f34b3d3"));
             return 0;
         }
         CompoundTag tag = new CompoundTag();
@@ -4202,7 +3704,7 @@ public final class ModCommands {
     private static int setRttyTorchCounterSlot(CommandSourceStack source, BlockPos pos, int slot, String channel) {
         RadioTorchBlockEntity torch = getRttyTorch(source, pos);
         if (!(torch instanceof RadioTorchCounterBlockEntity)) {
-            source.sendFailure(Component.literal("Counter slots are only valid on RTTY counters"));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.50bf6e2c1454"));
             return 0;
         }
         CompoundTag tag = new CompoundTag();
@@ -4251,7 +3753,7 @@ public final class ModCommands {
         if (blockEntity instanceof RadioTorchBlockEntity torch) {
             return torch;
         }
-        source.sendFailure(Component.literal("No RTTY torch block entity at " + pos.toShortString()));
+        source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.12b8f21d83a7", pos.toShortString()));
         return null;
     }
 
@@ -4301,17 +3803,14 @@ public final class ModCommands {
             tag.putString(key, value);
             return tag;
         }
-        source.sendFailure(Component.literal("Unsupported RTTY torch control key '" + key
-                + "' for " + torch.getType()));
+        source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.fe03652b70ce", key, torch.getType()));
         return null;
     }
 
     private static int applyRttyTorchConfiguration(CommandSourceStack source, BlockPos pos, RadioTorchBlockEntity torch,
             CompoundTag tag, String action) {
         boolean changed = torch.applyRadioConfiguration(tag);
-        source.sendSuccess(() -> Component.literal("RTTY torch " + pos.toShortString()
-                + " " + action
-                + (changed ? " applied" : " unchanged")), true);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.f5e1ec81cd95", pos.toShortString(), action, (changed ? " applied" : " unchanged")), true);
         return changed ? 1 : 0;
     }
 
@@ -4334,11 +3833,7 @@ public final class ModCommands {
     private static int mapRttyRedstoneSignal(CommandSourceStack source, int input, boolean custom, String mapped) {
         String[] mapping = singleMappedSignal(input, mapped);
         String signal = RTTYSignalMapper.redstoneToSignal(input, custom, mapping);
-        source.sendSuccess(() -> Component.literal("RTTY map send: input=" + input
-                + " custom=" + custom
-                + " mapped=" + mapped
-                + " signal=" + signal
-                + " willBroadcast=" + !signal.isEmpty()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.74d90da2928a", input, custom, mapped, signal, !signal.isEmpty()), false);
         return signal.isEmpty() ? 0 : 1;
     }
 
@@ -4346,11 +3841,7 @@ public final class ModCommands {
             String mapped) {
         String[] mapping = singleMappedSignal(index, mapped);
         int redstone = RTTYSignalMapper.signalToRedstone(signal, custom, mapping);
-        source.sendSuccess(() -> Component.literal("RTTY map receive: signal=" + signal
-                + " custom=" + custom
-                + " index=" + index
-                + " mapped=" + mapped
-                + " redstone=" + redstone), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.1a9d54da6431", signal, custom, index, mapped, redstone), false);
         return redstone;
     }
 
@@ -4364,12 +3855,7 @@ public final class ModCommands {
         if (decision.shouldBroadcast()) {
             RTTYSystem.broadcast(source.getLevel(), decision.channel(), decision.count());
         }
-        source.sendSuccess(() -> Component.literal("RTTY counter eval: channel=" + channel
-                + " last=" + last
-                + " count=" + count
-                + " polling=" + polling
-                + " changed=" + decision.countChanged()
-                + " queued=" + decision.shouldBroadcast()), true);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.51f9c3ccff05", channel, last, count, polling, decision.countChanged(), decision.shouldBroadcast()), true);
         return decision.shouldBroadcast() ? 1 : 0;
     }
 
@@ -4384,10 +3870,7 @@ public final class ModCommands {
 
     private static int parseRttyLogicSignal(CommandSourceStack source, String signal, int condition, String mapped) {
         boolean result = RTTYLogicEvaluator.parseSignal(signal, mapped, condition);
-        source.sendSuccess(() -> Component.literal("RTTY logic parse: signal=" + signal
-                + " condition=" + condition
-                + " mapped=" + mapped
-                + " result=" + result), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.567975f5213a", signal, condition, mapped, result), false);
         return result ? 1 : 0;
     }
 
@@ -4401,121 +3884,74 @@ public final class ModCommands {
         mapping[index] = mapped;
         conditions[index] = condition;
         int result = RTTYLogicEvaluator.evaluate(signal, mapping, conditions, descending);
-        source.sendSuccess(() -> Component.literal("RTTY logic eval: signal=" + signal
-                + " descending=" + descending
-                + " index=" + index
-                + " condition=" + condition
-                + " mapped=" + mapped
-                + " resultRedstone=" + result), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.6ce62bf3a7d3", signal, descending, index, condition, mapped, result), false);
         return result;
     }
 
     private static int getRttyStats(CommandSourceStack source) {
         RTTYSystem.Diagnostics diagnostics = RTTYSystem.diagnostics(source.getLevel());
         List<String> channels = RTTYSystem.channels(source.getLevel());
-        source.sendSuccess(() -> Component.literal("RTTY system: " + diagnostics.summary()
-                + " channels=" + String.join(", ", channels)), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.85a3f942cef7", diagnostics.summary(), String.join(", ", channels)), false);
         return diagnostics.levelBroadcastChannels();
     }
 
     private static int clearRttySignals(CommandSourceStack source) {
         RTTYSystem.clear(source.getLevel());
-        source.sendSuccess(() -> Component.literal("Cleared RTTY channels for "
-                + source.getLevel().dimension().location()), true);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.4bc3f58c4727", source.getLevel().dimension().location()), true);
         return 1;
     }
 
     private static int getFluidNodespace(CommandSourceStack source) {
         HbmFluidNodespace.Diagnostics diagnostics = HbmFluidNodespace.getDiagnostics(source.getLevel());
-        source.sendSuccess(() -> Component.literal("Fluid nodespace: positions=" + diagnostics.nodePositions()
-                + " nodes=" + diagnostics.uniqueNodes()
-                + " networks=" + diagnostics.networks()
-                + " invalidNetworks=" + diagnostics.invalidNetworks()
-                + " linkRefs=" + diagnostics.linkRefs()
-                + " dirtyNodes=" + diagnostics.dirtyNodes()
-                + " expiredNodes=" + diagnostics.expiredNodes()
-                + " orphanNodes=" + diagnostics.orphanNodes()
-                + " providers=" + diagnostics.providerEntries()
-                + " receivers=" + diagnostics.receiverEntries()
-                + " reapTimer=" + diagnostics.reapTimer()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.620bb1ff5cf3", diagnostics.nodePositions(), diagnostics.uniqueNodes(), diagnostics.networks(), diagnostics.invalidNetworks(), diagnostics.linkRefs(), diagnostics.dirtyNodes(), diagnostics.expiredNodes(), diagnostics.orphanNodes(), diagnostics.providerEntries(), diagnostics.receiverEntries(), diagnostics.reapTimer()), false);
         return diagnostics.uniqueNodes();
     }
 
     private static int rebuildFluidNodespace(CommandSourceStack source) {
         HbmFluidNodespace.ForceRebuildResult result = HbmFluidNodespace.forceRebuild(source.getLevel());
-        source.sendSuccess(() -> Component.literal("Fluid nodespace rebuilt: nodes=" + result.nodes()
-                + " oldNetworks=" + result.oldNetworks()
-                + " newNetworks=" + result.newNetworks()
-                + " reapTimer=" + result.reapTimer()), true);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.cefef19aa6fc", result.nodes(), result.oldNetworks(), result.newNetworks(), result.reapTimer()), true);
         return result.newNetworks();
     }
 
     private static int getFluidNetwork(CommandSourceStack source, BlockPos pos, FluidType type) {
         if (type == HbmFluids.NONE) {
-            source.sendFailure(Component.literal("Unknown or empty HBM fluid type."));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.b1231ab25821"));
             return 0;
         }
         HbmFluidNodespace.NetworkDebugSnapshot snapshot = HbmFluidNodespace.getNetworkDebugSnapshot(source.getLevel(), pos, type);
         if (!snapshot.nodePresent()) {
-            source.sendFailure(Component.literal("No HBM fluid node for ")
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.19cd7b80e8a2")
                     .append(type.getDisplayName())
                     .append(" at " + pos.toShortString()));
             return 0;
         }
         if (!snapshot.networkPresent() || snapshot.network() == null) {
-            source.sendSuccess(() -> Component.literal("Fluid node at " + pos.toShortString()
-                    + " type=" + snapshot.fluid()
-                    + ": nodeConnections=" + snapshot.nodeConnections()
-                    + " recentlyChanged=" + snapshot.recentlyChanged()
-                    + " network=none"), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.71b43dfcb76a", pos.toShortString(), snapshot.fluid(), snapshot.nodeConnections(), snapshot.recentlyChanged()), false);
             return 0;
         }
         var network = snapshot.network();
-        source.sendSuccess(() -> Component.literal("Fluid network at " + pos.toShortString()
-                + " type=" + network.fluid()
-                + ": valid=" + network.valid()
-                + " nodeConnections=" + snapshot.nodeConnections()
-                + " recentlyChanged=" + snapshot.recentlyChanged()
-                + " links=" + network.links()
-                + " providers=" + network.providers()
-                + " receivers=" + network.receivers()
-                + " providerAvailable=" + formatPressureArray(network.providerAvailable()) + " mB"
-                + " providerRate=" + formatPressureArray(network.providerRate()) + " mB/t"
-                + " receiverDemand=" + formatPressureArray(network.receiverDemand()) + " mB"
-                + " receiverRate=" + formatPressureArray(network.receiverRate()) + " mB/t"
-                + " receiverPriorities=" + network.receiversByPriority()
-                + " lastTransfer=" + network.lastTransfer() + " mB"
-                + " lastAttempted=" + formatPressureArray(network.lastAttemptedByPressure()) + " mB"
-                + " lastTransferred=" + formatPressureArray(network.lastTransferredByPressure()) + " mB"
-                + " lastProviderUse=" + formatPressureArray(network.lastProviderUseByPressure()) + " mB"
-                + " lastUnaccounted=" + formatPressureArray(network.lastUnaccountedByPressure()) + " mB"), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.deaf58369daa", pos.toShortString(), network.fluid(), network.valid(), snapshot.nodeConnections(), snapshot.recentlyChanged(), network.links(), network.providers(), network.receivers(), formatPressureArray(network.providerAvailable()), formatPressureArray(network.providerRate()), formatPressureArray(network.receiverDemand()), formatPressureArray(network.receiverRate()), network.receiversByPriority(), network.lastTransfer(), formatPressureArray(network.lastAttemptedByPressure()), formatPressureArray(network.lastTransferredByPressure()), formatPressureArray(network.lastProviderUseByPressure()), formatPressureArray(network.lastUnaccountedByPressure())), false);
         return network.links();
     }
 
     private static int damageFluidNetworkFromOverpressure(CommandSourceStack source, BlockPos pos, FluidType type) {
         if (type == HbmFluids.NONE) {
-            source.sendFailure(Component.literal("Unknown or empty HBM fluid type."));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.b1231ab25821"));
             return 0;
         }
         HbmFluidNodespace.OverpressureDamageResult result =
                 HbmFluidNodespace.damageNetworkFromOverpressure(source.getLevel(), pos, type);
         if (!result.nodePresent()) {
-            source.sendFailure(Component.literal("No HBM fluid node for ")
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.19cd7b80e8a2")
                     .append(type.getDisplayName())
                     .append(" at " + pos.toShortString()));
             return 0;
         }
         if (!result.networkPresent()) {
-            source.sendSuccess(() -> Component.literal("Fluid node at " + pos.toShortString()
-                    + " type=" + result.fluid()
-                    + " has no active network to overpressure."), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.0ac452e3cc25", pos.toShortString(), result.fluid()), false);
             return 0;
         }
-        source.sendSuccess(() -> Component.literal("Fluid overpressure at " + pos.toShortString()
-                + " type=" + result.fluid()
-                + ": pipeNodes=" + result.pipeNodes()
-                + " pipeNodesDamaged=" + result.pipeNodesDamaged()
-                + " receiversDamaged=" + result.receiversDamaged()), true);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.dc90e08fa81a", pos.toShortString(), result.fluid(), result.pipeNodes(), result.pipeNodesDamaged(), result.receiversDamaged()), true);
         return result.pipeNodesDamaged() + result.receiversDamaged();
     }
 
@@ -4523,21 +3959,14 @@ public final class ModCommands {
         HbmFluidNodespace.OverpressureBatchDamageResult result =
                 HbmFluidNodespace.damageAllNetworksFromOverpressure(source.getLevel(), pos);
         if (!result.nodePresent()) {
-            source.sendFailure(Component.literal("No HBM fluid nodes at " + pos.toShortString()));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.95ac5ee2a04e", pos.toShortString()));
             return 0;
         }
         if (!result.networkPresent()) {
-            source.sendSuccess(() -> Component.literal("HBM fluid nodes at " + pos.toShortString()
-                    + " have no active networks to overpressure. fluidNodes=" + result.fluidNodes()), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.e802e64384b7", pos.toShortString(), result.fluidNodes()), false);
             return 0;
         }
-        source.sendSuccess(() -> Component.literal("Fluid overpressure at " + pos.toShortString()
-                + ": fluidNodes=" + result.fluidNodes()
-                + " networks=" + result.networks()
-                + " pipeNodes=" + result.pipeNodes()
-                + " pipeNodesDamaged=" + result.pipeNodesDamaged()
-                + " receivers=" + result.receivers()
-                + " receiversDamaged=" + result.receiversDamaged()), true);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.df2bb49a7992", pos.toShortString(), result.fluidNodes(), result.networks(), result.pipeNodes(), result.pipeNodesDamaged(), result.receivers(), result.receiversDamaged()), true);
         return result.pipeNodesDamaged() + result.receiversDamaged();
     }
 
@@ -4546,13 +3975,13 @@ public final class ModCommands {
         for (var entry : type.getTraitJson().entrySet()) {
             traits.add(entry.getKey(), entry.getValue());
         }
-        source.sendSuccess(() -> Component.literal("Fluid traits for " + type.getName() + ": " + traits), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.ee04f08e58ab", type.getName(), traits), false);
         return traits.size();
     }
 
     private static int getFluidTraitConfigStatus(CommandSourceStack source) {
         HbmFluidTraitConfig.LoadReport report = HbmFluidTraitConfig.loadReport();
-        source.sendSuccess(() -> Component.literal("Fluid trait config: " + report.summary()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.c360bd631bd7", report.summary()), false);
         for (String warning : report.warnings()) {
             source.sendSuccess(() -> Component.literal(" - " + warning), false);
         }
@@ -4561,7 +3990,7 @@ public final class ModCommands {
 
     private static int reloadFluidTraitConfig(CommandSourceStack source) {
         HbmFluidTraitConfig.LoadReport report = HbmFluids.bootstrap(FMLPaths.CONFIGDIR.get());
-        source.sendSuccess(() -> Component.literal("Reloaded " + report.summary()), true);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.e16a71502c2f", report.summary()), true);
         for (String warning : report.warnings()) {
             source.sendSuccess(() -> Component.literal(" - " + warning), false);
         }
@@ -4570,28 +3999,28 @@ public final class ModCommands {
 
     private static int getFluidDefinition(CommandSourceStack source, FluidType type) {
         JsonObject definition = type.toJson();
-        source.sendSuccess(() -> Component.literal("Fluid definition for " + type.getName() + ": " + definition), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.73a1517497e1", type.getName(), definition), false);
         return type.getId();
     }
 
     private static int getFluidTypeConfigStatus(CommandSourceStack source) {
         HbmFluidTypeConfig.LoadReport report = HbmFluidTypeConfig.loadReport();
-        source.sendSuccess(() -> Component.literal("Fluid type config: " + report.summary()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.c67cff3d7bb2", report.summary()), false);
         for (String warning : report.warnings()) {
             source.sendSuccess(() -> Component.literal(" - " + warning), false);
         }
-        source.sendSuccess(() -> Component.literal("Custom HBM fluids currently loaded: " + HbmFluids.customFluids().size()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.bebf5705b3b3", HbmFluids.customFluids().size()), false);
         return report.customFluids();
     }
 
     private static int reloadFluidTypes(CommandSourceStack source) {
         HbmFluidTraitConfig.LoadReport traitReport = HbmFluids.bootstrap(FMLPaths.CONFIGDIR.get());
         HbmFluidTypeConfig.LoadReport typeReport = HbmFluidTypeConfig.loadReport();
-        source.sendSuccess(() -> Component.literal("Reloaded " + typeReport.summary()), true);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.e16a71502c2f", typeReport.summary()), true);
         for (String warning : typeReport.warnings()) {
             source.sendSuccess(() -> Component.literal(" - " + warning), false);
         }
-        source.sendSuccess(() -> Component.literal("Reloaded " + traitReport.summary()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.e16a71502c2f", traitReport.summary()), false);
         for (String warning : traitReport.warnings()) {
             source.sendSuccess(() -> Component.literal(" - " + warning), false);
         }
@@ -4600,7 +4029,7 @@ public final class ModCommands {
 
     private static int getFluidCompatStatus(CommandSourceStack source) {
         HbmCompatFluidRegistry.Diagnostics diagnostics = HbmCompatFluidRegistry.diagnostics();
-        source.sendSuccess(() -> Component.literal("Fluid compat registry: " + diagnostics.summary()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.6b0a3451093b", diagnostics.summary()), false);
         return diagnostics.foreignFluids();
     }
 
@@ -4612,21 +4041,18 @@ public final class ModCommands {
         CompatTurretTargetRegistry.Diagnostics turretDiagnostics = CompatTurretTargetRegistry.diagnostics();
         CompatCustomWarheadRegistry.Diagnostics warheadDiagnostics = CompatCustomWarheadRegistry.diagnostics();
         CompatRecipeRegistry.RecipeFacadeCoverage recipeCoverage = CompatRecipeRegistry.recipeFacadeCoverage();
-        source.sendSuccess(() -> Component.literal("HBM compat integration status:"), false);
-        source.sendSuccess(() -> Component.literal(" - optional mods loaded: "
-                + CompatHandler.optionalCompatSummary()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.9cae5bf381d2"), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.166cb9bc122b", CompatHandler.optionalCompatSummary()), false);
         source.sendSuccess(() -> Component.literal(" - " + recipeDiagnostics.summary()), false);
         source.sendSuccess(() -> Component.literal(" - " + recipeCoverage.summary()), false);
-        source.sendSuccess(() -> Component.literal(" - recipe JSON facades: "
-                + String.join(", ", CompatRecipeRegistry.supportedRecipeFacades())), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.7a6d5fcc433c", String.join(", ", CompatRecipeRegistry.supportedRecipeFacades())), false);
         source.sendSuccess(() -> Component.literal(" - " + fluidDiagnostics.summary()), false);
         source.sendSuccess(() -> Component.literal(" - " + forgeFluidDiagnostics.summary()), false);
         source.sendSuccess(() -> Component.literal(" - " + containerDiagnostics.summary()), false);
         source.sendSuccess(() -> Component.literal(" - " + turretDiagnostics.summary()), false);
         source.sendSuccess(() -> Component.literal(" - " + warheadDiagnostics.summary()), false);
-        source.sendSuccess(() -> Component.literal(" - computer/peripheral integrations: "
-                + CompatHandler.computerIntegrationStatus() + "."), false);
-        source.sendSuccess(() -> Component.literal(" - AE2 integration: deferred optional compatibility slice."), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.3c2e6c9977b7", CompatHandler.computerIntegrationStatus()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.e30b40d88e13"), false);
         return recipeDiagnostics.listeners()
                 + fluidDiagnostics.listeners()
                 + containerDiagnostics.listeners()
@@ -4638,32 +4064,29 @@ public final class ModCommands {
 
     private static int getCompatModsStatus(CommandSourceStack source) {
         List<String> modIds = compatOptionalModIds();
-        source.sendSuccess(() -> Component.literal("HBM optional compat mods:"), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.9bb2992f68e4"), false);
         for (String modId : modIds) {
             source.sendSuccess(() -> Component.literal(" - " + modId + ": " + Compat.isModLoaded(modId)), false);
         }
-        source.sendSuccess(() -> Component.literal("Computer/peripheral integrations: "
-                + CompatHandler.computerIntegrationStatus() + "."), false);
-        source.sendSuccess(() -> Component.literal("AE2 integration: deferred optional compatibility slice."), false);
-        source.sendSuccess(() -> Component.literal("Railcraft/Torcherino legacy hacks: disabled in modern compat."), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.13b8d48bf410", CompatHandler.computerIntegrationStatus()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.fa4af02e5fbf"), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.b69eb6f81d0f"), false);
         return Compat.loadedModIds(modIds).size();
     }
 
     private static int getCompatRecipeStatus(CommandSourceStack source) {
         CompatRecipeRegistry.Diagnostics diagnostics = CompatRecipeRegistry.diagnostics();
         CompatRecipeRegistry.RecipeFacadeCoverage coverage = CompatRecipeRegistry.recipeFacadeCoverage();
-        source.sendSuccess(() -> Component.literal("Compat recipe registry: " + diagnostics.summary()), false);
-        source.sendSuccess(() -> Component.literal("Supported datapack JSON facades: "
-                + String.join(", ", CompatRecipeRegistry.supportedRecipeFacades())), false);
-        source.sendSuccess(() -> Component.literal("Legacy recipe facade coverage: " + coverage.summary()), false);
-        source.sendSuccess(() -> Component.literal("Deferred legacy recipe facades: "
-                + String.join(", ", CompatRecipeRegistry.deferredLegacyRecipeFacades())), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.b976e5dad400", diagnostics.summary()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.b2c87c963b89", String.join(", ", CompatRecipeRegistry.supportedRecipeFacades())), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.eac7dd2edda4", coverage.summary()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.78a54add5a4d", String.join(", ", CompatRecipeRegistry.deferredLegacyRecipeFacades())), false);
         for (CompatRecipeRegistry.RecipeFacadeStatus status : CompatRecipeRegistry.recipeFacadeStatuses()) {
             if (!status.supported()) {
                 source.sendSuccess(() -> Component.literal(" - " + status.summary()), false);
             }
         }
-        source.sendSuccess(() -> Component.literal("Runtime RecipeManager mutation: disabled; use datapack/datagen/reload-stage sinks."), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.7da4f01dd3d7"), false);
         return diagnostics.listeners() + diagnostics.lastEmittedRecipes();
     }
 
@@ -4671,16 +4094,11 @@ public final class ModCommands {
         HbmCompatFluidRegistry.Diagnostics fluidDiagnostics = HbmCompatFluidRegistry.diagnostics();
         HbmFluidForgeMappings.Diagnostics forgeFluidDiagnostics = HbmFluidForgeMappings.diagnostics();
         HbmFluidContainerRegistry.Diagnostics containerDiagnostics = HbmFluidContainerRegistry.diagnostics();
-        source.sendSuccess(() -> Component.literal("Compat fluid registry: " + fluidDiagnostics.summary()), false);
-        source.sendSuccess(() -> Component.literal("Forge fluid mappings: " + forgeFluidDiagnostics.summary()), false);
-        source.sendSuccess(() -> Component.literal("Fluid container registry: " + containerDiagnostics.summary()), false);
-        source.sendSuccess(() -> Component.literal("HBM fluid definitions: total=" + HbmFluids.all().size()
-                + " custom=" + HbmFluids.customFluids().size()
-                + " foreign=" + HbmFluids.foreignFluids().size()
-                + " fixedContainers=" + HbmFluidContainerRegistry.getFixedContainersSnapshot().size()), false);
-        source.sendSuccess(() -> Component.literal("Compat fluid facade: "
-                + CompatFluidRegistry.diagnostics().summary()
-                + "; containers=" + CompatFluidRegistry.containerDiagnostics().summary()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.4b88508c756f", fluidDiagnostics.summary()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.03e070b10d63", forgeFluidDiagnostics.summary()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.5ccea432aef0", containerDiagnostics.summary()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.27d02fc37874", HbmFluids.all().size(), HbmFluids.customFluids().size(), HbmFluids.foreignFluids().size(), HbmFluidContainerRegistry.getFixedContainersSnapshot().size()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.292dbccb7eb5", CompatFluidRegistry.diagnostics().summary(), CompatFluidRegistry.containerDiagnostics().summary()), false);
         return fluidDiagnostics.listeners()
                 + forgeFluidDiagnostics.exportMappings()
                 + forgeFluidDiagnostics.importMappings()
@@ -4690,29 +4108,26 @@ public final class ModCommands {
     private static int getCompatExternalHookStatus(CommandSourceStack source) {
         CompatTurretTargetRegistry.Diagnostics turretDiagnostics = CompatTurretTargetRegistry.diagnostics();
         CompatCustomWarheadRegistry.Diagnostics warheadDiagnostics = CompatCustomWarheadRegistry.diagnostics();
-        source.sendSuccess(() -> Component.literal("Compat external hooks: "
-                + turretDiagnostics.summary()
-                + "; " + warheadDiagnostics.summary()), false);
-        source.sendSuccess(() -> Component.literal("Turret target hooks are registered for future turret consumers; "
-                + "they do not target entities until a migrated turret uses them."), false);
-        source.sendSuccess(() -> Component.literal("Custom warhead hooks are frozen source facades; CUSTOM0..CUSTOM9 remain inert."), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.d1fb52ba9631", turretDiagnostics.summary(), warheadDiagnostics.summary()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.cbd6098be79b"), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.8ffb18b1cfe7"), false);
         return turretDiagnostics.totalRegistrations() + warheadDiagnostics.totalRegistrations();
     }
 
     private static int getCompatSteamLevel(CommandSourceStack source, int level) {
         FluidType type = Compat.intToSteamType(level);
-        source.sendSuccess(() -> Component.literal("Steam compression level " + level + " -> " + type.getName()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.94f43852eed7", level, type.getName()), false);
         return level;
     }
 
     private static int getCompatSteamFluid(CommandSourceStack source, String fluidName) {
         FluidType type = parseFluid(fluidName);
         if (type == HbmFluids.NONE) {
-            source.sendFailure(Component.literal("Unknown HBM fluid: " + fluidName));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.5ce4da568594", fluidName));
             return 0;
         }
         int level = Compat.steamTypeToInt(type);
-        source.sendSuccess(() -> Component.literal("HBM fluid " + type.getName() + " -> steam compression level " + level), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.6d8d4b330ff3", type.getName(), level), false);
         return level;
     }
 
@@ -4723,37 +4138,35 @@ public final class ModCommands {
     private static int getFluidForgeMappingStatus(CommandSourceStack source) {
         HbmFluidForgeAliasConfig.LoadReport report = HbmFluidForgeAliasConfig.loadReport();
         HbmFluidForgeMappings.Diagnostics diagnostics = HbmFluidForgeMappings.diagnostics();
-        source.sendSuccess(() -> Component.literal("Fluid Forge mapping config: " + report.summary()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.9ac713cc24d0", report.summary()), false);
         for (String warning : report.warnings()) {
             source.sendSuccess(() -> Component.literal(" - " + warning), false);
         }
-        source.sendSuccess(() -> Component.literal("Fluid Forge mappings: " + diagnostics.summary()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.153e03facc1a", diagnostics.summary()), false);
         return diagnostics.tagAliases();
     }
 
     private static int resolveForgeFluidMapping(CommandSourceStack source, String forgeFluidName) {
         ResourceLocation id = ResourceLocation.tryParse(forgeFluidName);
         if (id == null) {
-            source.sendFailure(Component.literal("Invalid Forge fluid id: " + forgeFluidName));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.0038586a7c5f", forgeFluidName));
             return 0;
         }
         var forgeFluid = ForgeRegistries.FLUIDS.getValue(id);
         if (forgeFluid == null) {
-            source.sendFailure(Component.literal("Unknown Forge fluid: " + id));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.7017485e9117", id));
             return 0;
         }
         FluidType type = HbmFluidForgeMappings.fromForge(forgeFluid);
-        source.sendSuccess(() -> Component.literal("Forge fluid " + id
-                + " -> HBM " + type.getName()
-                + " exportable=" + HbmFluidForgeMappings.canExport(type)), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.9d05e7067a0a", id, type.getName(), HbmFluidForgeMappings.canExport(type)), false);
         return type == HbmFluids.NONE ? 0 : 1;
     }
 
     private static int getFluidContainerRegistryStatus(CommandSourceStack source) {
         HbmFluidContainerRegistry.Diagnostics diagnostics = HbmFluidContainerRegistry.diagnostics();
         HbmFluidContainerConfig.LoadReport report = HbmFluidContainerConfig.loadReport();
-        source.sendSuccess(() -> Component.literal("Fluid container registry: " + diagnostics.summary()), false);
-        source.sendSuccess(() -> Component.literal("Fluid container config: " + report.summary()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.5ccea432aef0", diagnostics.summary()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.23bc28e97d04", report.summary()), false);
         for (String warning : report.warnings()) {
             source.sendSuccess(() -> Component.literal(" - " + warning), false);
         }
@@ -4764,8 +4177,8 @@ public final class ModCommands {
         HbmFluidContainerRegistry.reloadExternalContainers(FMLPaths.CONFIGDIR.get());
         HbmFluidContainerRegistry.Diagnostics diagnostics = HbmFluidContainerRegistry.diagnostics();
         HbmFluidContainerConfig.LoadReport report = HbmFluidContainerConfig.loadReport();
-        source.sendSuccess(() -> Component.literal("Reloaded fluid containers: " + diagnostics.summary()), true);
-        source.sendSuccess(() -> Component.literal("Fluid container config: " + report.summary()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.51b8a7694715", diagnostics.summary()), true);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.23bc28e97d04", report.summary()), false);
         for (String warning : report.warnings()) {
             source.sendSuccess(() -> Component.literal(" - " + warning), false);
         }
@@ -4790,17 +4203,14 @@ public final class ModCommands {
         }
         int finalConsumableEntries = consumableEntries;
         int finalEmptyReturningEntries = emptyReturningEntries;
-        source.sendSuccess(() -> Component.literal("Fixed fluid container summary: entries=" + fixedEntries.size()
-                + " sources=" + formatContainerSourceCounts(sourceCounts)
-                + " emptyReturning=" + finalEmptyReturningEntries
-                + " consumable=" + finalConsumableEntries), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.8d0470e27dc8", fixedEntries.size(), formatContainerSourceCounts(sourceCounts), finalEmptyReturningEntries, finalConsumableEntries), false);
         for (FluidType type : HbmFluids.niceOrder()) {
             int count = fluidCounts.getOrDefault(type, 0);
             if (count > 0) {
                 source.sendSuccess(() -> Component.literal(" - " + type.getName() + ": " + count), false);
             }
         }
-        source.sendSuccess(() -> Component.literal("Dynamic HBM container kinds are counted by /hbm fluid containers list <fluid>."), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.8a0b3af3305e"), false);
         return fixedEntries.size();
     }
 
@@ -4808,14 +4218,13 @@ public final class ModCommands {
         List<HbmFluidContainerRegistry.ContainerEntry> entries;
         if (type == null) {
             entries = HbmFluidContainerRegistry.getFixedContainersSnapshot();
-            source.sendSuccess(() -> Component.literal("Fixed fluid container entries: " + entries.size()
-                    + " (use /hbm fluid containers list <fluid> to include dynamic HBM container kinds)"), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.8c0ab0d9cead", entries.size()), false);
         } else if (type == HbmFluids.NONE) {
-            source.sendFailure(Component.literal("Unknown or empty HBM fluid type."));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.b1231ab25821"));
             return 0;
         } else {
             entries = HbmFluidContainerRegistry.getContainers(type);
-            source.sendSuccess(() -> Component.literal("Fluid container entries for " + type.getName() + ": " + entries.size()), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.339bdd5fce33", type.getName(), entries.size()), false);
         }
         for (HbmFluidContainerRegistry.ContainerEntry entry : entries) {
             source.sendSuccess(() -> Component.literal(" - " + formatFluidContainerEntry(entry)), false);
@@ -4826,23 +4235,20 @@ public final class ModCommands {
     private static int resolveHeldFluidContainer(CommandSourceStack source) throws CommandSyntaxException {
         ItemStack stack = source.getPlayerOrException().getMainHandItem();
         if (stack.isEmpty()) {
-            source.sendFailure(Component.literal("Hold a fluid container item."));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.d583519b4724"));
             return 0;
         }
         FluidType type = HbmFluidContainerRegistry.getFluidType(stack);
         int content = type == HbmFluids.NONE ? 0 : HbmFluidContainerRegistry.getFluidContent(stack, type);
         ItemStack empty = HbmFluidContainerRegistry.getEmptyContainer(stack);
-        source.sendSuccess(() -> Component.literal("Held fluid container: item=" + itemStackId(stack)
-                + " fluid=" + type.getName()
-                + " content=" + content + " mB"
-                + " empty=" + itemStackId(empty)), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.b163ee313f1b", itemStackId(stack), type.getName(), content, itemStackId(empty)), false);
         if (type != HbmFluids.NONE) {
             HbmFluidContainerRegistry.ContainerEntry entry = HbmFluidContainerRegistry.getFixedContainersSnapshot().stream()
                     .filter(candidate -> candidate.type() == type && candidate.matchesFull(stack))
                     .findFirst()
                     .orElse(null);
             if (entry != null) {
-                source.sendSuccess(() -> Component.literal("Matched fixed entry: " + formatFluidContainerEntry(entry)), false);
+                source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.87869b72ca68", formatFluidContainerEntry(entry)), false);
             }
         }
         int capabilityTanks = describeHeldFluidItemCapability(source, stack);
@@ -4852,12 +4258,11 @@ public final class ModCommands {
     private static int describeHeldFluidItemCapability(CommandSourceStack source, ItemStack stack) {
         IFluidHandlerItem handler = stack.getCapability(ForgeCapabilities.FLUID_HANDLER_ITEM).resolve().orElse(null);
         if (handler == null) {
-            source.sendSuccess(() -> Component.literal("Forge fluid item capability: none"), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.55e03c8308a0"), false);
             return 0;
         }
         int tanks = handler.getTanks();
-        source.sendSuccess(() -> Component.literal("Forge fluid item capability: tanks=" + tanks
-                + " container=" + itemStackId(handler.getContainer())), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.0de34027f3b2", tanks, itemStackId(handler.getContainer())), false);
         for (int i = 0; i < tanks; i++) {
             int tankIndex = i;
             source.sendSuccess(() -> formatForgeTank(tankIndex, handler.getFluidInTank(tankIndex),
@@ -4869,35 +4274,23 @@ public final class ModCommands {
     private static int getFluidPort(CommandSourceStack source, BlockPos machinePos, BlockPos offset, Direction side,
             FluidType type) {
         if (type == HbmFluids.NONE) {
-            source.sendFailure(Component.literal("Unknown or empty HBM fluid type."));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.b1231ab25821"));
             return 0;
         }
         if (side == null) {
-            source.sendFailure(Component.literal("Unknown direction."));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.c7c9829079bc"));
             return 0;
         }
         HbmFluidUtil.FluidPort port = new HbmFluidUtil.FluidPort(offset, side);
         HbmFluidUtil.PortSnapshot snapshot = HbmFluidUtil.inspectPort(source.getLevel(), machinePos, port, type);
-        source.sendSuccess(() -> Component.literal("Fluid port from " + machinePos.toShortString()
-                + " offset=" + offset.toShortString()
-                + " side=" + side.getName()
-                + " connector=" + snapshot.connectorPos().toShortString()
-                + " connectorSide=" + snapshot.connectorSide().getName()
-                + " fluid=" + snapshot.fluid()
-                + " connectorPresent=" + snapshot.connectorPresent()
-                + " connectable=" + snapshot.connectable()
-                + " node=" + snapshot.nodePresent()
-                + " network=" + snapshot.networkPresent()
-                + " links=" + snapshot.links()
-                + " providers=" + snapshot.providers()
-                + " receivers=" + snapshot.receivers()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.a49fef708331", machinePos.toShortString(), offset.toShortString(), side.getName(), snapshot.connectorPos().toShortString(), snapshot.connectorSide().getName(), snapshot.fluid(), snapshot.connectorPresent(), snapshot.connectable(), snapshot.nodePresent(), snapshot.networkPresent(), snapshot.links(), snapshot.providers(), snapshot.receivers()), false);
         return snapshot.networkPresent() ? snapshot.links() : 0;
     }
 
     private static int getFluidInfo(CommandSourceStack source, BlockPos pos) {
         BlockEntity blockEntity = CompatEnergyControl.findTileEntity(source.getLevel(), pos);
         if (blockEntity == null) {
-            source.sendFailure(Component.literal("No block entity at " + pos.toShortString()));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.e627f3b73b9c", pos.toShortString()));
             return 0;
         }
 
@@ -4905,8 +4298,7 @@ public final class ModCommands {
         if (blockEntity instanceof HbmFluidBlockEntity fluidBlockEntity) {
             List<HbmFluidTank> tanks = fluidBlockEntity.getAllTanks();
             hbmTanks = tanks.size();
-            source.sendSuccess(() -> Component.literal("HBM fluid tanks at " + pos.toShortString()
-                    + ": " + tanks.size()), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.9d28b145d62f", pos.toShortString(), tanks.size()), false);
             for (int i = 0; i < tanks.size(); i++) {
                 int tankIndex = i;
                 HbmFluidTank tank = tanks.get(i);
@@ -4918,17 +4310,15 @@ public final class ModCommands {
         FluidHandlerLookup handlerLookup = getFluidHandler(blockEntity);
         if (handlerLookup.handler() == null) {
             if (hbmTanks == 0) {
-                source.sendFailure(Component.literal("No HBM fluid tanks or Forge fluid handler at " + pos.toShortString()));
+                source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.f95c4ec2f609", pos.toShortString()));
                 return 0;
             }
-            source.sendSuccess(() -> Component.literal("Forge fluid capability: none"), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.a472f3be83de"), false);
             return hbmTanks;
         }
 
         IFluidHandler handler = handlerLookup.handler();
-        source.sendSuccess(() -> Component.literal("Forge fluid capability: sample=" + handlerLookup.source()
-                + " sides=" + capabilitySides
-                + " tanks=" + handler.getTanks()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.10f95d496a7b", handlerLookup.source(), capabilitySides, handler.getTanks()), false);
         for (int i = 0; i < handler.getTanks(); i++) {
             int tankIndex = i;
             FluidStack stack = handler.getFluidInTank(i);
@@ -4940,27 +4330,10 @@ public final class ModCommands {
 
     private static int getUninosNodespace(CommandSourceStack source) {
         HbmUninosDiagnostics.Totals totals = HbmUninosDiagnostics.totals(source.getLevel());
-        source.sendSuccess(() -> Component.literal("UNINOS nodespace: positions=" + totals.nodePositions()
-                + " nodes=" + totals.uniqueNodes()
-                + " networks=" + totals.networks()
-                + " invalidNetworks=" + totals.invalidNetworks()
-                + " linkRefs=" + totals.linkRefs()
-                + " dirtyNodes=" + totals.dirtyNodes()
-                + " expiredNodes=" + totals.expiredNodes()
-                + " orphanNodes=" + totals.orphanNodes()
-                + " providers=" + totals.providers()
-                + " receivers=" + totals.receivers()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.a5255ddc41de", totals.nodePositions(), totals.uniqueNodes(), totals.networks(), totals.invalidNetworks(), totals.linkRefs(), totals.dirtyNodes(), totals.expiredNodes(), totals.orphanNodes(), totals.providers(), totals.receivers()), false);
         for (HbmUninosDiagnostics.Entry entry : HbmUninosDiagnostics.collect(source.getLevel())) {
             HbmNodespace.Diagnostics core = entry.core();
-            source.sendSuccess(() -> Component.literal(" - " + entry.name()
-                    + ": positions=" + core.nodePositions()
-                    + " nodes=" + core.uniqueNodes()
-                    + " networks=" + core.networks()
-                    + " links=" + core.linkRefs()
-                    + " dirty=" + core.dirtyNodes()
-                    + " orphan=" + core.orphanNodes()
-                    + " providers=" + entry.providers()
-                    + " receivers=" + entry.receivers()), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.05d677afc8ed", entry.name(), core.nodePositions(), core.uniqueNodes(), core.networks(), core.linkRefs(), core.dirtyNodes(), core.orphanNodes(), entry.providers(), entry.receivers()), false);
         }
         return totals.uniqueNodes();
     }
@@ -4980,51 +4353,37 @@ public final class ModCommands {
         }
         int clearedNodes = nodes;
         int clearedNetworks = networks;
-        source.sendSuccess(() -> Component.literal("UNINOS nodespaces cleared: nodes=" + clearedNodes
-                + " networks=" + clearedNetworks), true);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.6384c47d4b1a", clearedNodes, clearedNetworks), true);
         return clearedNodes;
     }
 
     private static int getPneumaticNetwork(CommandSourceStack source, BlockPos pos) {
         PneumaticNodespace.NetworkDebugSnapshot snapshot = PneumaticNodespace.getNetworkDebugSnapshot(source.getLevel(), pos);
         if (!snapshot.nodePresent()) {
-            source.sendFailure(Component.literal("No HBM pneumatic node at " + pos.toShortString()));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.5553f489e5ff", pos.toShortString()));
             return 0;
         }
         if (!snapshot.networkPresent() || snapshot.network() == null) {
-            source.sendSuccess(() -> Component.literal("Pneumatic node at " + pos.toShortString()
-                    + ": nodeConnections=" + snapshot.nodeConnections()
-                    + " recentlyChanged=" + snapshot.recentlyChanged()
-                    + " network=none"), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.3564c6fca3b5", pos.toShortString(), snapshot.nodeConnections(), snapshot.recentlyChanged()), false);
             return 0;
         }
         var network = snapshot.network();
-        source.sendSuccess(() -> Component.literal("Pneumatic network at " + pos.toShortString()
-                + ": valid=" + network.valid()
-                + " nodeConnections=" + snapshot.nodeConnections()
-                + " recentlyChanged=" + snapshot.recentlyChanged()
-                + " links=" + network.links()
-                + " receivers=" + network.receivers()
-                + " accessors=" + network.accessors()
-                + " storages=" + network.storages()
-                + " timeout=" + network.timeoutMs() + "ms"
-                + " lastTransfer=" + network.lastTransfer() + " items"), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.0340a3b164c0", pos.toShortString(), network.valid(), snapshot.nodeConnections(), snapshot.recentlyChanged(), network.links(), network.receivers(), network.accessors(), network.storages(), network.timeoutMs(), network.lastTransfer()), false);
         return network.links();
     }
 
     private static int setFluidPipeType(CommandSourceStack source, BlockPos pos, FluidType type) {
         if (type == HbmFluids.NONE) {
-            source.sendFailure(Component.literal("Unknown or empty HBM fluid type."));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.b1231ab25821"));
             return 0;
         }
         BlockEntity blockEntity = source.getLevel().getBlockEntity(pos);
         if (!(blockEntity instanceof FluidPipeBlockEntity pipe)) {
-            source.sendFailure(Component.literal("No HBM fluid pipe at " + pos.toShortString()));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.37f1cbde63f1", pos.toShortString()));
             return 0;
         }
         pipe.setFluidType(type);
-        source.sendSuccess(() -> Component.literal("Fluid pipe at " + pos.toShortString()
-                + " set to ").append(type.getDisplayName()), true);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.93852071349a", pos.toShortString()).append(type.getDisplayName()), true);
         return 1;
     }
 
@@ -5036,11 +4395,10 @@ public final class ModCommands {
         }
         FluidPipeAnchorBlockEntity.LinkResult result = FluidPipeAnchorBlockEntity.link(first, second);
         if (result != FluidPipeAnchorBlockEntity.LinkResult.CONNECTED) {
-            source.sendFailure(Component.literal("Fluid pipe anchor link failed: " + fluidAnchorLinkMessage(result)));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.e2da499fc7af", fluidAnchorLinkMessage(result)));
             return 0;
         }
-        source.sendSuccess(() -> Component.literal("Fluid pipe anchors linked: "
-                + firstPos.toShortString() + " <-> " + secondPos.toShortString()), true);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.44791a216608", firstPos.toShortString(), secondPos.toShortString()), true);
         return 1;
     }
 
@@ -5052,12 +4410,10 @@ public final class ModCommands {
         }
         boolean changed = first.unlinkRemote(secondPos) | second.unlinkRemote(firstPos);
         if (!changed) {
-            source.sendFailure(Component.literal("Fluid pipe anchors were not linked: "
-                    + firstPos.toShortString() + " <-> " + secondPos.toShortString()));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.f210a7363ca0", firstPos.toShortString(), secondPos.toShortString()));
             return 0;
         }
-        source.sendSuccess(() -> Component.literal("Fluid pipe anchors unlinked: "
-                + firstPos.toShortString() + " <-> " + secondPos.toShortString()), true);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.5d2afd5507c7", firstPos.toShortString(), secondPos.toShortString()), true);
         return 1;
     }
 
@@ -5069,11 +4425,10 @@ public final class ModCommands {
         int count = anchor.getRemoteConnections().size();
         boolean changed = anchor.clearRemoteConnections();
         if (!changed) {
-            source.sendFailure(Component.literal("Fluid pipe anchor has no remote links at " + pos.toShortString()));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.239c90c09a1c", pos.toShortString()));
             return 0;
         }
-        source.sendSuccess(() -> Component.literal("Cleared " + count + " fluid pipe anchor link(s) at "
-                + pos.toShortString()), true);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.e69d021fd9c7", count, pos.toShortString()), true);
         return count;
     }
 
@@ -5086,43 +4441,33 @@ public final class ModCommands {
                 .map(BlockPos::toShortString)
                 .sorted()
                 .toList();
-        source.sendSuccess(() -> Component.literal("Fluid pipe anchor at " + pos.toShortString()
-                + " type=" + anchor.getFluidType().getName()
-                + " remoteLinks=" + connections.size()
-                + " [" + String.join(", ", connections) + "]"), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.9f99a3002b35", pos.toShortString(), anchor.getFluidType().getName(), connections.size(), String.join(", ", connections)), false);
         return connections.size();
     }
 
     private static FluidPipeAnchorBlockEntity fluidPipeAnchorAt(CommandSourceStack source, BlockPos pos) {
         BlockEntity blockEntity = source.getLevel().getBlockEntity(pos);
         if (!(blockEntity instanceof FluidPipeAnchorBlockEntity anchor)) {
-            source.sendFailure(Component.literal("No HBM fluid pipe anchor at " + pos.toShortString()));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.a4e9ec175a55", pos.toShortString()));
             return null;
         }
         return anchor;
     }
 
-    private static String fluidAnchorLinkMessage(FluidPipeAnchorBlockEntity.LinkResult result) {
-        return switch (result) {
-            case CONNECTED -> "connected";
-            case INCOMPATIBLE -> "anchors are not compatible";
-            case SAME_BLOCK -> "cannot connect an anchor to itself";
-            case TOO_FAR -> "pipe anchor is too far away";
-            case FLUID_MISMATCH -> "pipe anchor fluid types do not match";
-        };
+    private static Component fluidAnchorLinkMessage(FluidPipeAnchorBlockEntity.LinkResult result) {
+        return Component.translatable("display.hbm_ntm_rebirth.fluid_anchor." + result.name().toLowerCase(java.util.Locale.ROOT));
     }
 
     private static int listAssemblyRecipes(CommandSourceStack source) {
         List<String> recipes = GenericMachineRecipeRuntime.recipeNames(source.getLevel(), GenericMachineRecipe.Machine.ASSEMBLY_MACHINE);
-        source.sendSuccess(() -> Component.literal("Assembly recipes (" + recipes.size() + "): " + String.join(", ", recipes)), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.9484fae92387", recipes.size(), String.join(", ", recipes)), false);
         return recipes.size();
     }
 
     private static int auditRecipesByName(CommandSourceStack source, String machineName) {
         GenericMachineRecipe.Machine machine = parseRecipeMachine(machineName);
         if (machine == null) {
-            source.sendFailure(Component.literal("Unknown HBM recipe machine '" + machineName
-                    + "'. Valid: " + String.join(", ", recipeMachineNames())));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.c309715d0788", machineName, String.join(", ", recipeMachineNames())));
             return 0;
         }
         return auditRecipes(source, machine);
@@ -5140,56 +4485,46 @@ public final class ModCommands {
             GenericMachineRecipeRuntime.Audit audit = index.audit();
             int machineProblems = audit.problemCount();
             problems += machineProblems;
-            source.sendSuccess(() -> Component.literal("Recipe audit " + recipeMachineName(machine)
-                    + ": recipes=" + index.recipes().size()
-                    + ", internalNames=" + index.byInternalName().size()
-                    + ", pools=" + index.byPool().size()
-                    + ", problems=" + machineProblems), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.45449ded66b2", recipeMachineName(machine), index.recipes().size(), index.byInternalName().size(), index.byPool().size(), machineProblems), false);
             sendRecipeAuditDetails(source, audit);
         }
         int totalProblems = problems;
         int totalMachines = machines;
-        source.sendSuccess(() -> Component.literal("Recipe audit complete: machines=" + totalMachines
-                + ", problems=" + totalProblems), totalProblems > 0);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.a8859ddc6247", totalMachines, totalProblems), totalProblems > 0);
         return totalProblems == 0 ? 1 : totalProblems;
     }
 
     private static void sendRecipeAuditDetails(CommandSourceStack source, GenericMachineRecipeRuntime.Audit audit) {
         if (!audit.duplicateInternalNames().isEmpty()) {
-            source.sendSuccess(() -> Component.literal(" - duplicate internal names: "
-                    + String.join(", ", audit.duplicateInternalNames().keySet())), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.0c565b2642c8", String.join(", ", audit.duplicateInternalNames().keySet())), false);
         }
         if (!audit.emptyInputs().isEmpty()) {
-            source.sendSuccess(() -> Component.literal(" - empty inputs: " + recipeIds(audit.emptyInputs())), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.06fa053b2b35", recipeIds(audit.emptyInputs())), false);
         }
         if (!audit.emptyOutputs().isEmpty()) {
-            source.sendSuccess(() -> Component.literal(" - empty outputs: " + recipeIds(audit.emptyOutputs())), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.8f1cf4671829", recipeIds(audit.emptyOutputs())), false);
         }
         if (!audit.invalidDurations().isEmpty()) {
-            source.sendSuccess(() -> Component.literal(" - invalid durations: " + recipeIds(audit.invalidDurations())), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.4f9984a9d897", recipeIds(audit.invalidDurations())), false);
         }
         if (!audit.invalidWeightedOutputs().isEmpty()) {
-            source.sendSuccess(() -> Component.literal(" - invalid weighted outputs: "
-                    + recipeIds(audit.invalidWeightedOutputs())), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.d24c419f3af0", recipeIds(audit.invalidWeightedOutputs())), false);
         }
         if (!audit.overLimit().isEmpty()) {
-            source.sendSuccess(() -> Component.literal(" - over machine limits: " + recipeIds(audit.overLimit())), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.63ee40b8267e", recipeIds(audit.overLimit())), false);
         }
         if (!audit.oversizedItemInputs().isEmpty()) {
-            source.sendSuccess(() -> Component.literal(" - oversized item inputs: "
-                    + recipeIds(audit.oversizedItemInputs())), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.648c45ee70e9", recipeIds(audit.oversizedItemInputs())), false);
         }
         if (!audit.unresolvedItemInputs().isEmpty()) {
-            source.sendSuccess(() -> Component.literal(" - unresolved item inputs: "
-                    + unresolvedRecipeInputs(audit.unresolvedItemInputs())), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.080abb87e79b", unresolvedRecipeInputs(audit.unresolvedItemInputs())), false);
         }
     }
 
     private static int listUnresolvedRecipeInputsByName(CommandSourceStack source, String machineName) {
         GenericMachineRecipe.Machine machine = parseRecipeMachine(machineName);
         if (machine == null) {
-            source.sendFailure(Component.literal("Unknown HBM recipe machine '" + machineName
-                    + "'. Valid: " + String.join(", ", recipeMachineNames())));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.c309715d0788", machineName, String.join(", ", recipeMachineNames())));
             return 0;
         }
         return listUnresolvedRecipeInputs(source, machine);
@@ -5208,27 +4543,20 @@ public final class ModCommands {
             int machineEntries = audit.unresolvedItemInputDetails().size();
             groups += machineGroups;
             entries += machineEntries;
-            source.sendSuccess(() -> Component.literal("Recipe unresolved inputs " + recipeMachineName(machine)
-                    + ": groups=" + machineGroups
-                    + ", entries=" + machineEntries
-                    + ", recipes=" + audit.unresolvedItemInputs().size()), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.40c317d43493", recipeMachineName(machine), machineGroups, machineEntries, audit.unresolvedItemInputs().size()), false);
             for (GenericMachineRecipeRuntime.UnresolvedInputGroup group : audit.unresolvedItemInputGroups().values()) {
-                source.sendSuccess(() -> Component.literal(" - " + group.diagnosticName()
-                        + " entries=" + group.entries().size()
-                        + " recipes=" + group.recipeCount()
-                        + " at " + unresolvedInputRefs(group.entries())), false);
+                source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.06f8cd43f17a", group.diagnosticName(), group.entries().size(), group.recipeCount(), unresolvedInputRefs(group.entries())), false);
             }
         }
         int totalGroups = groups;
         int totalEntries = entries;
-        source.sendSuccess(() -> Component.literal("Recipe unresolved input summary: groups=" + totalGroups
-                + ", entries=" + totalEntries), totalEntries > 0);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.8c80b116afbd", totalGroups, totalEntries), totalEntries > 0);
         return totalEntries == 0 ? 1 : totalEntries;
     }
 
     private static int listLegacyMetaMappings(CommandSourceStack source, @Nullable ResourceLocation requestedLegacyId) {
         if (requestedLegacyId != null && LegacyMetaItemMappings.variantCount(requestedLegacyId) == 0) {
-            source.sendFailure(Component.literal("Unknown legacy meta mapping family: " + requestedLegacyId));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.287daa224821", requestedLegacyId));
             return 0;
         }
         int families = 0;
@@ -5240,7 +4568,7 @@ public final class ModCommands {
             families++;
             java.util.Map<Integer, ItemStack> mappedItems = LegacyMetaItemMappings.stacksByMeta(legacyId, 1);
             variants += mappedItems.size();
-            source.sendSuccess(() -> Component.literal("Legacy meta " + legacyId + " variants=" + mappedItems.size()), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.0a1394a519ad", legacyId, mappedItems.size()), false);
             for (java.util.Map.Entry<Integer, ItemStack> entry : mappedItems.entrySet()) {
                 source.sendSuccess(() -> Component.literal(" - " + entry.getKey() + " -> "
                         + HbmRegistryUtil.itemKey(entry.getValue().getItem())), false);
@@ -5248,8 +4576,7 @@ public final class ModCommands {
         }
         int totalFamilies = families;
         int totalVariants = variants;
-        source.sendSuccess(() -> Component.literal("Legacy meta mappings: families=" + totalFamilies
-                + ", variants=" + totalVariants), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.8465355db944", totalFamilies, totalVariants), false);
         return totalVariants;
     }
 
@@ -5261,20 +4588,14 @@ public final class ModCommands {
                         .filter(holder -> holder.value() != Items.AIR)
                         .count())
                 .orElse(0);
-        source.sendSuccess(() -> Component.literal("Legacy ore " + oreName
-                + " -> #" + mapping.tagId()
-                + " kind=" + mapping.kind()
-                + (mapping.matchedRule().isBlank() ? "" : " rule=" + mapping.matchedRule())
-                + (mapping.materialOrPath().isBlank() ? "" : " path=" + mapping.materialOrPath())
-                + " entries=" + tagEntries), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.1cb89e94c5bd", oreName, mapping.tagId(), mapping.kind(), (mapping.matchedRule().isBlank() ? "" : " rule=" + mapping.matchedRule()), (mapping.materialOrPath().isBlank() ? "" : " path=" + mapping.materialOrPath()), tagEntries), false);
         return tagEntries;
     }
 
     private static int listLegacyGenericRecipeHandlers(CommandSourceStack source) {
         List<LegacyGenericRecipeHandlers.Handler> handlers = LegacyGenericRecipeHandlers.all();
         long supported = handlers.stream().filter(LegacyGenericRecipeHandlers.Handler::supported).count();
-        source.sendSuccess(() -> Component.literal("Legacy generic recipe handlers: supported=" + supported
-                + "/" + handlers.size()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.30cfa07aedc6", supported, handlers.size()), false);
         for (LegacyGenericRecipeHandlers.Handler handler : handlers) {
             source.sendSuccess(() -> Component.literal(" - " + handler.commandSummary()), false);
         }
@@ -5284,12 +4605,7 @@ public final class ModCommands {
     private static int listLegacySerializableRecipeHandlers(CommandSourceStack source) {
         List<LegacySerializableRecipeHandlers.Handler> handlers = LegacySerializableRecipeHandlers.all();
         LegacySerializableRecipeHandlers.Coverage coverage = LegacySerializableRecipeHandlers.coverage();
-        source.sendSuccess(() -> Component.literal("Legacy SerializableRecipe handlers: total="
-                + coverage.totalHandlers()
-                + ", genericImporter=" + coverage.genericSupported()
-                + ", specialImporter=" + coverage.specialImporter()
-                + ", modernSerializerOnly=" + coverage.modernSerializerOnly()
-                + ", unsupported=" + coverage.unsupported()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.0c2b6a5d356d", coverage.totalHandlers(), coverage.genericSupported(), coverage.specialImporter(), coverage.modernSerializerOnly(), coverage.unsupported()), false);
         for (LegacySerializableRecipeHandlers.Handler handler : handlers) {
             source.sendSuccess(() -> Component.literal(" - " + handler.commandSummary()), false);
         }
@@ -5300,28 +4616,22 @@ public final class ModCommands {
         Map<String, ResourceLocation> knownTables = HbmItemPoolRegistry.knownTables();
         List<HbmItemPoolRegistry.MissingTable> missing = HbmItemPoolRegistry.missingKnownTables(source.getLevel());
         long available = HbmItemPoolRegistry.availableKnownTableCount(source.getLevel());
-        source.sendSuccess(() -> Component.literal("HBM item pools: known=" + knownTables.size()
-                + ", availableTables=" + available
-                + ", missingTables=" + missing.size()), missing.size() > 0);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.4384afd342c1", knownTables.size(), available, missing.size()), missing.size() > 0);
         return missing.isEmpty() ? 1 : missing.size();
     }
 
     private static int listItemPoolTables(CommandSourceStack source) {
         List<HbmItemPoolRegistry.TableStatus> statuses = HbmItemPoolRegistry.knownTableStatuses(source.getLevel());
         long available = statuses.stream().filter(HbmItemPoolRegistry.TableStatus::available).count();
-        source.sendSuccess(() -> Component.literal("HBM item pool tables: known=" + statuses.size()
-                + ", available=" + available
-                + ", missing=" + (statuses.size() - available)), statuses.size() != available);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.d6c29656c7e4", statuses.size(), available, (statuses.size() - available)), statuses.size() != available);
         int shown = 0;
         for (HbmItemPoolRegistry.TableStatus status : statuses.stream().limit(96).toList()) {
             shown++;
-            source.sendSuccess(() -> Component.literal(" - " + status.legacyPoolId()
-                    + " -> " + status.tableId()
-                    + " available=" + status.available()), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.8cb40a501d73", status.legacyPoolId(), status.tableId(), status.available()), false);
         }
         int remaining = statuses.size() - shown;
         if (remaining > 0) {
-            source.sendSuccess(() -> Component.literal(" - ... " + remaining + " more"), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.4b5bb672a773", remaining), false);
         }
         return (int) available;
     }
@@ -5329,11 +4639,11 @@ public final class ModCommands {
     private static int listMissingItemPoolTables(CommandSourceStack source) {
         List<HbmItemPoolRegistry.MissingTable> missing = HbmItemPoolRegistry.missingKnownTables(source.getLevel());
         if (missing.isEmpty()) {
-            source.sendSuccess(() -> Component.literal("All known HBM item pool loot tables are available."), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.6cdd33549c0b"), false);
             return 1;
         }
 
-        source.sendSuccess(() -> Component.literal("Missing HBM item pool loot tables: " + missing.size()), true);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.8352ba713aeb", missing.size()), true);
         int shown = 0;
         for (HbmItemPoolRegistry.MissingTable table : missing.stream()
                 .sorted((left, right) -> left.legacyPoolId().compareTo(right.legacyPoolId()))
@@ -5345,7 +4655,7 @@ public final class ModCommands {
         }
         int remaining = missing.size() - shown;
         if (remaining > 0) {
-            source.sendSuccess(() -> Component.literal(" - ... " + remaining + " more"), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.4b5bb672a773", remaining), false);
         }
         return missing.size();
     }
@@ -5353,20 +4663,15 @@ public final class ModCommands {
     private static int listLegacyLootNames(CommandSourceStack source) {
         Map<String, String> mapped = HbmLegacyLootUtil.mappedItemPoolLootNames();
         List<String> deferred = HbmLegacyLootUtil.deferredLootNames();
-        source.sendSuccess(() -> Component.literal("HBM legacy loot names: total=" + HbmLegacyLootUtil.LOOT_NAMES.size()
-                + ", itemPoolMapped=" + mapped.size()
-                + ", deferred=" + deferred.size()), !deferred.isEmpty());
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.39f8c51dc5cb", HbmLegacyLootUtil.LOOT_NAMES.size(), mapped.size(), deferred.size()), !deferred.isEmpty());
         for (String lootName : HbmLegacyLootUtil.LOOT_NAMES) {
             Optional<String> poolId = HbmLegacyLootUtil.itemPoolIdForLootName(lootName);
             if (poolId.isPresent()) {
                 ResourceLocation tableId = HbmItemPoolRegistry.lootTableId(poolId.get());
                 boolean available = HbmItemPoolRegistry.hasTable(source.getLevel(), tableId);
-                source.sendSuccess(() -> Component.literal(" - " + lootName
-                        + " -> " + poolId.get()
-                        + " -> " + tableId
-                        + " available=" + available), false);
+                source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.dc2ee9e36e09", lootName, poolId.get(), tableId, available), false);
             } else {
-                source.sendSuccess(() -> Component.literal(" - " + lootName + " deferred"), false);
+                source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.082f7b7b0e30", lootName), false);
             }
         }
         return mapped.size();
@@ -5375,24 +4680,19 @@ public final class ModCommands {
     private static int queryLegacyLootName(CommandSourceStack source, String lootName) {
         Optional<String> poolId = HbmLegacyLootUtil.itemPoolIdForLootName(lootName);
         if (poolId.isEmpty()) {
-            source.sendSuccess(() -> Component.literal("HBM legacy loot name " + lootName
-                    + " is deferred; no safe Item Pool mapping yet."), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.b401945d2ba1", lootName), false);
             return 0;
         }
         ResourceLocation tableId = HbmItemPoolRegistry.lootTableId(poolId.get());
         boolean available = HbmItemPoolRegistry.hasTable(source.getLevel(), tableId);
-        source.sendSuccess(() -> Component.literal("HBM legacy loot name " + lootName
-                + " -> " + poolId.get()
-                + " -> " + tableId
-                + " available=" + available), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.3008c199c521", lootName, poolId.get(), tableId, available), false);
         return available ? 1 : 0;
     }
 
     private static int rollLegacyLootName(CommandSourceStack source, String lootName) {
         Optional<String> poolId = HbmLegacyLootUtil.itemPoolIdForLootName(lootName);
         if (poolId.isEmpty()) {
-            source.sendFailure(Component.literal("HBM legacy loot name " + lootName
-                    + " has no safe Item Pool mapping yet."));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.2d5274564d9b", lootName));
             return 0;
         }
 
@@ -5400,14 +4700,10 @@ public final class ModCommands {
                 source.getLevel(), lootName, source.getPosition(), RandomSource.create());
         List<ItemStack> stacks = placedStacks.stream().map(HbmLegacyLootUtil.PlacedLootStack::stack).toList();
         if (stacks.isEmpty()) {
-            source.sendFailure(Component.literal("HBM legacy loot name " + lootName
-                    + " mapped to " + poolId.get() + " but produced no loot."));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.fb261d81c9f6", lootName, poolId.get()));
             return 0;
         }
-        source.sendSuccess(() -> Component.literal("HBM legacy loot name " + lootName
-                + " mapped to " + poolId.get()
-                + " rolled " + stacks.size() + " stack(s): "
-                + itemStackSummary(stacks)), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.341f16df2bbb", lootName, poolId.get(), stacks.size(), itemStackSummary(stacks)), false);
         return stacks.size();
     }
 
@@ -5415,10 +4711,7 @@ public final class ModCommands {
         ResourceLocation tableId = HbmItemPoolRegistry.lootTableId(legacyPoolId);
         boolean known = HbmItemPoolRegistry.isKnownPoolId(legacyPoolId);
         boolean available = HbmItemPoolRegistry.hasTable(source.getLevel(), tableId);
-        source.sendSuccess(() -> Component.literal("HBM item pool " + legacyPoolId
-                + " -> " + tableId
-                + " known=" + known
-                + " available=" + available), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.5855fcab7d68", legacyPoolId, tableId, known, available), false);
         return available ? 1 : 0;
     }
 
@@ -5427,14 +4720,10 @@ public final class ModCommands {
         HbmItemPoolRegistry.RollResult result = HbmItemPoolRegistry.rollStacks(source.getLevel(), legacyPoolId, origin);
         List<ItemStack> stacks = result.stacks();
         if (stacks.isEmpty()) {
-            source.sendFailure(Component.literal("HBM item pool " + legacyPoolId + " produced no loot."));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.38a533ea9519", legacyPoolId));
             return 0;
         }
-        source.sendSuccess(() -> Component.literal("HBM item pool " + legacyPoolId
-                + " rolled " + stacks.size() + " stack(s)"
-                + " table=" + result.rolledTableId()
-                + (result.usedBackup() ? " fallbackFrom=" + result.requestedTableId() : "")
-                + ": " + itemStackSummary(stacks)), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.fc43082f0217", legacyPoolId, stacks.size(), result.rolledTableId(), (result.usedBackup() ? " fallbackFrom=" + result.requestedTableId() : ""), itemStackSummary(stacks)), false);
         return stacks.size();
     }
 
@@ -5447,13 +4736,7 @@ public final class ModCommands {
         String recipeInfo = recipe == null
                 ? "none"
                 : recipe.getInternalName() + " duration=" + recipe.getDuration() + " power=" + recipe.getPower();
-        source.sendSuccess(() -> Component.literal("Assembly machine at " + pos.toShortString()
-                + ": recipe=" + recipeInfo
-                + " progress=" + Math.round(assembler.getProgress() * 1000.0D) / 10.0D + "%"
-                + " power=" + assembler.getPower() + "/" + assembler.getMaxPower() + " HE"
-                + " canProcess=" + assembler.canProcessSelectedRecipe()
-                + " inputTank=" + formatTank(assembler.getInputTank())
-                + " outputTank=" + formatTank(assembler.getOutputTank())), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.5654adc18791", pos.toShortString(), recipeInfo, Math.round(assembler.getProgress() * 1000.0D) / 10.0D, assembler.getPower(), assembler.getMaxPower(), assembler.canProcessSelectedRecipe(), formatTank(assembler.getInputTank()), formatTank(assembler.getOutputTank())), false);
         return recipe == null ? 0 : 1;
     }
 
@@ -5463,11 +4746,10 @@ public final class ModCommands {
             return 0;
         }
         if (!assembler.selectRecipe(recipeName)) {
-            source.sendFailure(Component.literal("Unknown assembly recipe '" + recipeName + "'."));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.f69fe3f00114", recipeName));
             return 0;
         }
-        source.sendSuccess(() -> Component.literal("Assembly machine at " + pos.toShortString()
-                + " selected recipe " + assembler.getSelectedRecipeName()), true);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.c11eddcd9273", pos.toShortString(), assembler.getSelectedRecipeName()), true);
         return 1;
     }
 
@@ -5477,7 +4759,7 @@ public final class ModCommands {
             return 0;
         }
         assembler.selectRecipe(GenericMachineRecipeRuntime.NULL_RECIPE);
-        source.sendSuccess(() -> Component.literal("Assembly machine at " + pos.toShortString() + " recipe cleared."), true);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.42686517bd9f", pos.toShortString()), true);
         return 1;
     }
 
@@ -5486,7 +4768,7 @@ public final class ModCommands {
         if (blockEntity instanceof AssemblyMachineBlockEntity assembler) {
             return assembler;
         }
-        source.sendFailure(Component.literal("No HBM assembly machine at " + pos.toShortString()));
+        source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.8ff60f6bc9bd", pos.toShortString()));
         return null;
     }
 
@@ -5563,12 +4845,9 @@ public final class ModCommands {
 
     private static Component formatHbmTank(int index, HbmFluidTank tank) {
         FluidType type = tank.getTankType();
-        return Component.literal("  [" + index + "] fluid=")
+        return Component.translatable("text.hbm_ntm_rebirth.43501416e1e4", index)
                 .append(type.getDisplayName())
-                .append(Component.literal(" (" + type.getName() + ") fill="
-                        + tank.getFill() + "/" + tank.getMaxFill() + " mB"
-                        + " pressure=" + tank.getPressure()
-                        + " forge=" + formatForgeMapping(type)));
+                .append(Component.translatable("text.hbm_ntm_rebirth.c641995fbadd", type.getName(), tank.getFill(), tank.getMaxFill(), tank.getPressure(), formatForgeMapping(type)));
     }
 
     private static String formatForgeMapping(FluidType type) {
@@ -5579,10 +4858,10 @@ public final class ModCommands {
     }
 
     private static Component formatForgeTank(int index, FluidStack stack, int capacity) {
-        Component name = stack.isEmpty() ? Component.literal("empty") : stack.getDisplayName();
-        return Component.literal("  [" + index + "] fluid=")
+        Component name = stack.isEmpty() ? Component.translatable("text.hbm_ntm_rebirth.2e1cfa82b035") : stack.getDisplayName();
+        return Component.translatable("text.hbm_ntm_rebirth.43501416e1e4", index)
                 .append(name)
-                .append(Component.literal(" amount=" + stack.getAmount() + "/" + capacity + " mB"));
+                .append(Component.translatable("text.hbm_ntm_rebirth.9833005ccbdf", stack.getAmount(), capacity));
     }
 
     private static FluidHandlerLookup getFluidHandler(BlockEntity blockEntity) {
@@ -5614,18 +4893,18 @@ public final class ModCommands {
 
     private static int toggleEnergyDebugParticles(CommandSourceStack source) {
         boolean enabled = HbmEnergyDebug.toggleParticleDebug();
-        source.sendSuccess(() -> Component.literal("Energy debug particles: " + enabled), true);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.32851716a661", enabled), true);
         return enabled ? 1 : 0;
     }
 
     private static int setEnergyDebugParticles(CommandSourceStack source, boolean enabled) {
         HbmEnergyDebug.setParticleDebugEnabled(enabled);
-        source.sendSuccess(() -> Component.literal("Energy debug particles: " + enabled), true);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.32851716a661", enabled), true);
         return enabled ? 1 : 0;
     }
 
     private static int getPlayerRadiation(CommandSourceStack source, Player player) {
-        source.sendSuccess(() -> Component.literal(player.getGameProfile().getName() + " radiation: " + round(HbmLivingProperties.getRadiation(player)) + " RAD"), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.625d0c05ec0d", (player.getGameProfile().getName()), round(HbmLivingProperties.getRadiation(player))), false);
         return Math.round(HbmLivingProperties.getRadiation(player));
     }
 
@@ -5641,7 +4920,7 @@ public final class ModCommands {
             HbmLivingProperties.setRadiation(player, amount);
         }
         syncPlayers(players);
-        source.sendSuccess(() -> Component.literal("Set radiation for " + players.size() + " player(s)."), true);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.ee3c70fc5d16", players.size()), true);
         return players.size();
     }
 
@@ -5650,12 +4929,12 @@ public final class ModCommands {
             HbmLivingProperties.incrementRadiation(player, amount);
         }
         syncPlayers(players);
-        source.sendSuccess(() -> Component.literal("Updated radiation for " + players.size() + " player(s)."), true);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.a558ae0b3eb0", players.size()), true);
         return players.size();
     }
 
     private static int getPlayerDigamma(CommandSourceStack source, Player player) {
-        source.sendSuccess(() -> Component.literal(player.getGameProfile().getName() + " digamma: " + round(HbmLivingProperties.getDigamma(player))), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.548e18ce4a69", (player.getGameProfile().getName()), round(HbmLivingProperties.getDigamma(player))), false);
         return Math.round(HbmLivingProperties.getDigamma(player));
     }
 
@@ -5671,7 +4950,7 @@ public final class ModCommands {
             HbmLivingProperties.setDigamma(player, amount);
         }
         syncPlayers(players);
-        source.sendSuccess(() -> Component.literal("Set digamma for " + players.size() + " player(s)."), true);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.4340b6dec962", players.size()), true);
         return players.size();
     }
 
@@ -5680,7 +4959,7 @@ public final class ModCommands {
             HbmLivingProperties.incrementDigamma(player, amount);
         }
         syncPlayers(players);
-        source.sendSuccess(() -> Component.literal("Updated digamma for " + players.size() + " player(s)."), true);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.375292426412", players.size()), true);
         return players.size();
     }
 
@@ -5713,7 +4992,7 @@ public final class ModCommands {
             field.set(player, amount);
         }
         syncPlayers(players);
-        source.sendSuccess(() -> Component.literal("Set " + field.id + " for " + players.size() + " player(s)."), true);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.2fc2a4d9e8ee", field.id, players.size()), true);
         return players.size();
     }
 
@@ -5726,27 +5005,22 @@ public final class ModCommands {
             field.set(player, field.get(player) + amount);
         }
         syncPlayers(players);
-        source.sendSuccess(() -> Component.literal("Updated " + field.id + " for " + players.size() + " player(s)."), true);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.3d05ac90b052", field.id, players.size()), true);
         return players.size();
     }
 
     private static int unknownStatusField(CommandSourceStack source, String fieldName) {
-        source.sendFailure(Component.literal("Unknown radiation status '" + fieldName + "'. Valid: " + String.join(", ", StatusField.NAMES)));
+        source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.e19c57dec857", fieldName, String.join(", ", StatusField.NAMES)));
         return 0;
     }
 
     private static int listContamination(CommandSourceStack source, ServerPlayer player) {
         Collection<HbmLivingProperties.ContaminationEffect> effects = HbmLivingProperties.getCont(player);
-        source.sendSuccess(() -> Component.literal(player.getGameProfile().getName() + " contamination entries: " + effects.size()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.ce45cc48042f", (player.getGameProfile().getName()), effects.size()), false);
         int index = 0;
         for (HbmLivingProperties.ContaminationEffect effect : effects) {
             int currentIndex = index++;
-            source.sendSuccess(() -> Component.literal("#" + currentIndex
-                    + " maxRad=" + round(effect.maxRad)
-                    + " maxTime=" + effect.maxTime
-                    + " time=" + effect.time
-                    + " currentRad=" + round(effect.currentRadiation())
-                    + " ignoreArmor=" + effect.ignoreArmor), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.d88baebd0b43", currentIndex, round(effect.maxRad), effect.maxTime, effect.time, round(effect.currentRadiation()), effect.ignoreArmor), false);
         }
         return effects.size();
     }
@@ -5764,7 +5038,7 @@ public final class ModCommands {
             HbmLivingProperties.addCont(player, new HbmLivingProperties.ContaminationEffect(maxRad, maxTime, time, ignoreArmor));
         }
         syncPlayers(players);
-        source.sendSuccess(() -> Component.literal("Added contamination entry for " + players.size() + " player(s)."), true);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.c16bd40c48aa", players.size()), true);
         return players.size();
     }
 
@@ -5777,7 +5051,7 @@ public final class ModCommands {
         }
         syncPlayers(players);
         int removedCount = removed;
-        source.sendSuccess(() -> Component.literal("Removed contamination entry #" + index + " from " + removedCount + " player(s)."), true);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.1ba4687a5495", index, removedCount), true);
         return removed;
     }
 
@@ -5788,7 +5062,7 @@ public final class ModCommands {
         }
         syncPlayers(players);
         int removedCount = removed;
-        source.sendSuccess(() -> Component.literal("Removed " + removedCount + " contamination entrie(s)."), true);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.f9c7daeb4696", removedCount), true);
         return removed;
     }
 
@@ -5796,91 +5070,44 @@ public final class ModCommands {
         List<ModMessages.PacketRegistration> registrations = ModMessages.packetRegistrations();
         long clientbound = registrations.stream().filter(registration -> "S2C".equals(registration.direction())).count();
         long serverbound = registrations.stream().filter(registration -> "C2S".equals(registration.direction())).count();
-        source.sendSuccess(() -> Component.literal("HBM network protocol: "
-                + ModMessages.networkChannelSummary()
-                + " fingerprint=" + ModMessages.protocolManifestFingerprint()
-                + " packets=" + ModMessages.registeredPacketCount()
-                + " s2c=" + clientbound
-                + " c2s=" + serverbound
-                + " legacyRegistered=" + ModMessages.legacyPacketRegistrationCount()
-                + " legacyMapped=" + ModMessages.mappedLegacyPacketCount()
-                + " legacyUnmapped=" + ModMessages.unmappedLegacyPacketRegistrations().size()
-                + " legacyMappings=" + ModMessages.legacyPacketMappingCount()
-                + " blockedUnregisteredSends=" + ModMessages.blockedUnregisteredSendCount()
-                + " blockedWrongDirectionSends=" + ModMessages.blockedWrongDirectionSendCount()
-                + " blockedInvalidTargetSends=" + ModMessages.blockedInvalidTargetSendCount()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.ce0062333986", ModMessages.networkChannelSummary(), ModMessages.protocolManifestFingerprint(), ModMessages.registeredPacketCount(), clientbound, serverbound, ModMessages.legacyPacketRegistrationCount(), ModMessages.mappedLegacyPacketCount(), ModMessages.unmappedLegacyPacketRegistrations().size(), ModMessages.legacyPacketMappingCount(), ModMessages.blockedUnregisteredSendCount(), ModMessages.blockedWrongDirectionSendCount(), ModMessages.blockedInvalidTargetSendCount()), false);
         if (!registrations.isEmpty()) {
             ModMessages.PacketRegistration first = registrations.get(0);
             ModMessages.PacketRegistration last = registrations.get(registrations.size() - 1);
-            source.sendSuccess(() -> Component.literal("Packet id range: #"
-                    + first.id() + " " + first.typeName()
-                    + " -> #" + last.id() + " " + last.typeName()), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.e1adc0c24272", first.id(), first.typeName(), last.id(), last.typeName()), false);
         }
         return registrations.size();
     }
 
     private static int getNetworkProtocolChannel(CommandSourceStack source) {
         ModMessages.NetworkChannelSnapshot snapshot = ModMessages.networkChannelSnapshot();
-        source.sendSuccess(() -> Component.literal("HBM network channel: legacy="
-                + snapshot.legacyChannelName()
-                + " modern=" + snapshot.modernChannelName()
-                + " protocol=" + snapshot.protocolVersion()), false);
-        source.sendSuccess(() -> Component.literal("Modern packet id range: count="
-                + snapshot.registeredPacketCount()
-                + " first=#" + snapshot.firstModernPacketId() + " " + snapshot.firstModernPacketName()
-                + " last=#" + snapshot.lastModernPacketId() + " " + snapshot.lastModernPacketName()
-                + " contiguous=" + snapshot.modernPacketIdsContiguous()), false);
-        source.sendSuccess(() -> Component.literal("Legacy discriminator range: count="
-                + snapshot.legacyPacketRegistrationCount()
-                + " first=#" + snapshot.firstLegacyPacketId() + " " + snapshot.firstLegacyPacketName()
-                + " last=#" + snapshot.lastLegacyPacketId() + " " + snapshot.lastLegacyPacketName()
-                + " contiguous=" + snapshot.legacyPacketIdsContiguous()), false);
-        source.sendSuccess(() -> Component.literal("Channel note: " + snapshot.notes()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.1316acd35cc5", snapshot.legacyChannelName(), snapshot.modernChannelName(), snapshot.protocolVersion()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.381c41e5dba8", snapshot.registeredPacketCount(), snapshot.firstModernPacketId(), snapshot.firstModernPacketName(), snapshot.lastModernPacketId(), snapshot.lastModernPacketName(), snapshot.modernPacketIdsContiguous()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.94f4119c560e", snapshot.legacyPacketRegistrationCount(), snapshot.firstLegacyPacketId(), snapshot.firstLegacyPacketName(), snapshot.lastLegacyPacketId(), snapshot.lastLegacyPacketName(), snapshot.legacyPacketIdsContiguous()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.df65357105a5", snapshot.notes()), false);
         return snapshot.registeredPacketCount();
     }
 
     private static int getNetworkProtocolFingerprint(CommandSourceStack source) {
         ModMessages.ProtocolManifestSnapshot snapshot = ModMessages.protocolManifestSnapshot();
-        source.sendSuccess(() -> Component.literal("HBM network protocol fingerprint: "
-                + snapshot.fingerprint()
-                + " legacyChannel=" + snapshot.legacyChannelName()
-                + " modernChannel=" + snapshot.modernChannelName()
-                + " protocol=" + snapshot.protocolVersion()
-                + " modernPackets=" + snapshot.modernPacketCount()
-                + " legacyPackets=" + snapshot.legacyPacketCount()
-                + " mappingRows=" + snapshot.mappingRowCount()
-                + " auditProblems=" + snapshot.auditProblems()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.ebd84d1a1fe7", snapshot.fingerprint(), snapshot.legacyChannelName(), snapshot.modernChannelName(), snapshot.protocolVersion(), snapshot.modernPacketCount(), snapshot.legacyPacketCount(), snapshot.mappingRowCount(), snapshot.auditProblems()), false);
         source.sendSuccess(() -> Component.literal(snapshot.notes()), false);
         return snapshot.auditProblems() ? 0 : 1;
     }
 
     private static int getNetworkProtocolManifest(CommandSourceStack source) {
         ModMessages.ProtocolManifestSnapshot snapshot = ModMessages.protocolManifestSnapshot();
-        source.sendSuccess(() -> Component.literal("HBM network manifest: fingerprint="
-                + snapshot.fingerprint()
-                + " legacy=" + snapshot.legacyPacketCount()
-                + " modern=" + snapshot.modernPacketCount()
-                + " mappings=" + snapshot.mappingRowCount()
-                + " auditProblems=" + snapshot.auditProblems()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.e7b091eefbc2", snapshot.fingerprint(), snapshot.legacyPacketCount(), snapshot.modernPacketCount(), snapshot.mappingRowCount(), snapshot.auditProblems()), false);
         for (ModMessages.ProtocolManifestRow row : snapshot.rows()) {
-            source.sendSuccess(() -> Component.literal("#" + row.legacyId()
-                    + " " + row.direction()
-                    + " " + row.legacyName()
-                    + " mappings=" + row.mappingCount()
-                    + " -> " + row.modernPackets()
-                    + (row.notes().isBlank() ? "" : " (" + row.notes() + ")")), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.736e9ca5ed1e", row.legacyId(), row.direction(), row.legacyName(), row.mappingCount(), row.modernPackets(), (row.notes().isBlank() ? "" : " (" + row.notes() + ")")), false);
         }
         return snapshot.rows().size();
     }
 
     private static int getNetworkProtocolContract(CommandSourceStack source) {
         ModMessages.ProtocolContractSnapshot snapshot = ModMessages.protocolContractSnapshot();
-        source.sendSuccess(() -> Component.literal("HBM network protocol contract: "
-                + ModMessages.protocolContractSummary()), false);
-        source.sendSuccess(() -> Component.literal("Contract channels: legacy="
-                + snapshot.legacyChannelName()
-                + " modern=" + snapshot.modernChannelName()
-                + " protocol=" + snapshot.protocolVersion()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.ac9f53fe9c11", ModMessages.protocolContractSummary()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.305632c80bf9", snapshot.legacyChannelName(), snapshot.modernChannelName(), snapshot.protocolVersion()), false);
         source.sendSuccess(() -> Component.literal(snapshot.notes()), false);
         for (String problem : snapshot.problems()) {
             source.sendSuccess(() -> Component.literal(" - " + problem), false);
@@ -5890,187 +5117,131 @@ public final class ModCommands {
 
     private static int getNetworkProtocolHandlers(CommandSourceStack source) {
         ModMessages.HandlerRuntimeSnapshot snapshot = ModMessages.handlerRuntimeSnapshot();
-        source.sendSuccess(() -> Component.literal("HBM network handler runtime: "
-                + ModMessages.handlerRuntimeSummary()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.67b2f02539b0", ModMessages.handlerRuntimeSummary()), false);
         if (!snapshot.lastFailure().isBlank()) {
-            source.sendSuccess(() -> Component.literal("Last handler failure: " + snapshot.lastFailure()), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.066f7d7cb1d7", snapshot.lastFailure()), false);
         }
         return snapshot.hasFailures() ? 0 : (int) Math.min(Integer.MAX_VALUE, snapshot.totalDispatches());
     }
 
     private static int getNetworkProtocolCodec(CommandSourceStack source) {
         ModMessages.CodecRuntimeSnapshot snapshot = ModMessages.codecRuntimeSnapshot();
-        source.sendSuccess(() -> Component.literal("HBM network codec runtime: "
-                + ModMessages.codecRuntimeSummary()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.010b39dc4079", ModMessages.codecRuntimeSummary()), false);
         if (!snapshot.lastFailure().isBlank()) {
-            source.sendSuccess(() -> Component.literal("Last codec failure: " + snapshot.lastFailure()), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.cdf39c8d1c31", snapshot.lastFailure()), false);
         }
         if (!snapshot.lastSizeWarning().isBlank()) {
-            source.sendSuccess(() -> Component.literal("Last codec size warning: " + snapshot.lastSizeWarning()), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.1703104b0fcc", snapshot.lastSizeWarning()), false);
         }
         return snapshot.hasWarnings() ? 0 : (int) Math.min(Integer.MAX_VALUE, snapshot.encodes() + snapshot.decodes());
     }
 
     private static int getNetworkProtocolProgress(CommandSourceStack source) {
-        source.sendSuccess(() -> Component.literal("HBM network packet library progress: "
-                + ModMessages.progressSummary()), false);
-        source.sendSuccess(() -> Component.literal("Legacy wrapper: "
-                + ModMessages.legacyWrapperSummary()), false);
-        source.sendSuccess(() -> Component.literal("Send safety: "
-                + ModMessages.sendSafetySummary()), false);
-        source.sendSuccess(() -> Component.literal("Coverage means old PacketDispatcher packets have modern carrier paths; "
-                + "foundation is conservative and excludes unfinished receiver/business logic."), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.29d9ff7609c0", ModMessages.progressSummary()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.1c2b6637cf4d", ModMessages.legacyWrapperSummary()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.ad3673a656bd", ModMessages.sendSafetySummary()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.2fe91d15ef58"), false);
         return ModMessages.libraryFoundationProgressPercent();
     }
 
     private static int getNetworkProtocolDiagnostics(CommandSourceStack source) {
         ModMessages.NetworkRuntimeSnapshot snapshot = ModMessages.networkRuntimeSnapshot();
-        source.sendSuccess(() -> Component.literal("HBM network runtime: "
-                + ModMessages.networkRuntimeSummary()), false);
-        source.sendSuccess(() -> Component.literal("Protocol contract: "
-                + ModMessages.protocolContractSummary()), false);
-        source.sendSuccess(() -> Component.literal("Protocol audit: problems=" + snapshot.auditProblems()
-                + " missingModern=" + snapshot.auditMissingModern()
-                + " unknownLegacy=" + snapshot.auditUnknownLegacy()
-                + " directionMismatch=" + snapshot.auditDirectionMismatch()
-                + " duplicateEntries=" + snapshot.auditDuplicateEntries()
-                + " unmappedLegacy=" + snapshot.unmappedLegacyPacketCount()), false);
-        source.sendSuccess(() -> Component.literal("Send safety: blocked="
-                + snapshot.sendSafety().totalBlockedSends()
-                + " unregistered=" + snapshot.sendSafety().blockedUnregisteredSends()
-                + " wrongDirection=" + snapshot.sendSafety().blockedWrongDirectionSends()
-                + " invalidTarget=" + snapshot.sendSafety().blockedInvalidTargetSends()
-                + (snapshot.sendSafety().lastBlockedSend().isBlank()
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.245b9bff5ace", ModMessages.networkRuntimeSummary()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.86320bc89c6c", ModMessages.protocolContractSummary()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.eae63e52ffe0", snapshot.auditProblems(), snapshot.auditMissingModern(), snapshot.auditUnknownLegacy(), snapshot.auditDirectionMismatch(), snapshot.auditDuplicateEntries(), snapshot.unmappedLegacyPacketCount()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.d3ae322e26b8", snapshot.sendSafety().totalBlockedSends(), snapshot.sendSafety().blockedUnregisteredSends(), snapshot.sendSafety().blockedWrongDirectionSends(), snapshot.sendSafety().blockedInvalidTargetSends(), (snapshot.sendSafety().lastBlockedSend().isBlank()
                         ? ""
                         : " lastBlocked=\"" + snapshot.sendSafety().lastBlockedSend() + "\"")), false);
-        source.sendSuccess(() -> Component.literal("Codec runtime: "
-                + ModMessages.codecRuntimeSummary()), false);
-        source.sendSuccess(() -> Component.literal("Handler runtime: "
-                + ModMessages.handlerRuntimeSummary()), false);
-        source.sendSuccess(() -> Component.literal("Threading runtime: pending=" + snapshot.threaded().pending()
-                + " queued=" + snapshot.threaded().totalQueued()
-                + " prepared=" + snapshot.threaded().totalPrepared()
-                + " preparable=" + snapshot.threaded().preparableMessages()
-                + " plain=" + snapshot.threaded().nonPreparableMessages()
-                + " preparedCopies=" + snapshot.threaded().preparedCopyInstance()
-                + " sent=" + snapshot.threaded().totalSent()
-                + " failed=" + snapshot.threaded().totalFailed()
-                + " discarded=" + snapshot.threaded().totalDiscarded()
-                + " fallback=" + snapshot.threaded().fallbackToMainThread()
-                + " enabled=" + snapshot.threaded().enabled()), false);
-        source.sendSuccess(() -> Component.literal("Legacy facade runtime: flushCalls="
-                + snapshot.legacyFlushCalls()
-                + " waitCalls=" + snapshot.legacyWaitCalls()
-                + " rawBufferBlocked=" + snapshot.rawBufferBlockedSends()
-                + " dimensionIdBlocked=" + snapshot.dimensionIdBlockedSends()
-                + " lastTickTotal=" + snapshot.legacyPacketThreading().lastTickTotal()
-                + " remaining=" + snapshot.legacyPacketThreading().remaining()
-                + " helpers=" + snapshot.totalHelperCount()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.51499689ab14", ModMessages.codecRuntimeSummary()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.d6177829fddb", ModMessages.handlerRuntimeSummary()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.00d0ffbd29a2", snapshot.threaded().pending(), snapshot.threaded().totalQueued(), snapshot.threaded().totalPrepared(), snapshot.threaded().preparableMessages(), snapshot.threaded().nonPreparableMessages(), snapshot.threaded().preparedCopyInstance(), snapshot.threaded().totalSent(), snapshot.threaded().totalFailed(), snapshot.threaded().totalDiscarded(), snapshot.threaded().fallbackToMainThread(), snapshot.threaded().enabled()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.36cad2ec8e27", snapshot.legacyFlushCalls(), snapshot.legacyWaitCalls(), snapshot.rawBufferBlockedSends(), snapshot.dimensionIdBlockedSends(), snapshot.legacyPacketThreading().lastTickTotal(), snapshot.legacyPacketThreading().remaining(), snapshot.totalHelperCount()), false);
         if (!snapshot.lastRawBufferBlockedSend().isBlank()) {
-            source.sendSuccess(() -> Component.literal("Last legacy raw buffer block: "
-                    + snapshot.lastRawBufferBlockedSend()), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.f959791d1455", snapshot.lastRawBufferBlockedSend()), false);
         }
         if (!snapshot.lastDimensionIdBlockedSend().isBlank()) {
-            source.sendSuccess(() -> Component.literal("Last legacy dimension id block: "
-                    + snapshot.lastDimensionIdBlockedSend()), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.55667fec2d5e", snapshot.lastDimensionIdBlockedSend()), false);
         }
         return snapshot.hasRuntimeWarnings() ? 0 : 1;
     }
 
     private static int resetNetworkProtocolRuntime(CommandSourceStack source) {
         ModMessages.resetNetworkRuntimeDiagnostics();
-        source.sendSuccess(() -> Component.literal("Reset HBM network runtime diagnostics: "
-                + ModMessages.networkRuntimeSummary()), true);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.47ede3db51f3", ModMessages.networkRuntimeSummary()), true);
         return 1;
     }
 
     private static int listNetworkProtocolPackets(CommandSourceStack source) {
         List<ModMessages.PacketRegistration> registrations = ModMessages.packetRegistrations();
         if (registrations.isEmpty()) {
-            source.sendSuccess(() -> Component.literal("HBM network protocol has no registered packets yet."), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.a2d20c62e290"), false);
             return 0;
         }
-        source.sendSuccess(() -> Component.literal("HBM network packets:"), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.2e336621922d"), false);
         for (ModMessages.PacketRegistration registration : registrations) {
             long legacyMappings = ModMessages.legacyPacketMappings().stream()
                     .filter(mapping -> registration.typeName().equals(mapping.modernName()))
                     .count();
-            source.sendSuccess(() -> Component.literal("#" + registration.id()
-                    + " " + registration.direction()
-                    + " " + registration.typeName()
-                    + (legacyMappings > 0 ? " legacyMappings=" + legacyMappings : "")), false);
+            source.sendSuccess(() -> Component.translatable("commands.hbm_ntm_rebirth.packet_registration",
+                    registration.id(), registration.direction(), registration.typeName(),
+                    legacyMappings > 0 ? Component.translatable("commands.hbm_ntm_rebirth.legacy_mappings", legacyMappings)
+                            : Component.empty()), false);
         }
         return registrations.size();
     }
 
     private static int auditNetworkProtocol(CommandSourceStack source) {
         ModMessages.ProtocolAudit audit = ModMessages.protocolAudit();
-        source.sendSuccess(() -> Component.literal("HBM network protocol audit: "
-                + ModMessages.protocolAuditSummary()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.b1fa1bb76d93", ModMessages.protocolAuditSummary()), false);
         for (ModMessages.LegacyPacketMapping mapping : audit.mappingsToUnregisteredModernPackets()) {
-            source.sendSuccess(() -> Component.literal("Mapping points to unregistered modern packet: "
-                    + mapping.legacyName() + " -> " + mapping.modernName()), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.fdb2ae2e89e4", mapping.legacyName(), mapping.modernName()), false);
         }
         for (ModMessages.LegacyPacketMapping mapping : audit.mappingsFromUnknownLegacyPackets()) {
-            source.sendSuccess(() -> Component.literal("Mapping references unknown legacy packet: "
-                    + mapping.legacyName() + " -> " + mapping.modernName()), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.325552d50139", mapping.legacyName(), mapping.modernName()), false);
         }
         for (ModMessages.LegacyPacketMapping mapping : audit.mappingsWithDirectionMismatch()) {
-            source.sendSuccess(() -> Component.literal("Mapping direction mismatch: "
-                    + mapping.legacyName() + " -> " + mapping.modernName()
-                    + " mappingDirection=" + mapping.direction()), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.1e065b8e5531", mapping.legacyName(), mapping.modernName(), mapping.direction()), false);
         }
         for (ModMessages.LegacyPacketRegistration registration : audit.unmappedLegacyPackets()) {
-            source.sendSuccess(() -> Component.literal("Unmapped legacy packet: #"
-                    + registration.legacyId() + " " + registration.direction() + " " + registration.legacyName()), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.fe8d4bf17176", registration.legacyId(), registration.direction(), registration.legacyName()), false);
         }
         if (!audit.duplicateLegacyIds().isEmpty()) {
-            source.sendSuccess(() -> Component.literal("Duplicate legacy ids: " + audit.duplicateLegacyIds()), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.125f79b3817f", audit.duplicateLegacyIds()), false);
         }
         if (!audit.duplicateLegacyNames().isEmpty()) {
-            source.sendSuccess(() -> Component.literal("Duplicate legacy names: " + audit.duplicateLegacyNames()), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.4ff520e14e40", audit.duplicateLegacyNames()), false);
         }
         if (!audit.duplicateModernRegistrations().isEmpty()) {
-            source.sendSuccess(() -> Component.literal("Duplicate modern registrations: " + audit.duplicateModernRegistrations()), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.6081e1ea2417", audit.duplicateModernRegistrations()), false);
         }
         return audit.hasProblems() ? 0 : 1;
     }
 
     private static int getNetworkSendSafety(CommandSourceStack source) {
         ModMessages.SendSafetySnapshot snapshot = ModMessages.sendSafetySnapshot();
-        source.sendSuccess(() -> Component.literal("HBM network send safety: registeredTypes="
-                + snapshot.registeredTypes()
-                + " blockedTotal=" + snapshot.totalBlockedSends()
-                + " blockedUnregistered=" + snapshot.blockedUnregisteredSends()
-                + " blockedWrongDirection=" + snapshot.blockedWrongDirectionSends()
-                + " blockedInvalidTarget=" + snapshot.blockedInvalidTargetSends()
-                + (snapshot.lastBlockedSend().isBlank() ? "" : " lastBlocked=\"" + snapshot.lastBlockedSend() + "\"")), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.8c332a17f121", snapshot.registeredTypes(), snapshot.totalBlockedSends(), snapshot.blockedUnregisteredSends(), snapshot.blockedWrongDirectionSends(), snapshot.blockedInvalidTargetSends(), (snapshot.lastBlockedSend().isBlank() ? "" : " lastBlocked=\"" + snapshot.lastBlockedSend() + "\"")), false);
         return (int) Math.min(Integer.MAX_VALUE, snapshot.totalBlockedSends());
     }
 
     private static int resetNetworkSendSafety(CommandSourceStack source) {
         ModMessages.resetSendSafetyCounters();
-        source.sendSuccess(() -> Component.literal("Reset HBM network send safety counters."), true);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.850809ae5183"), true);
         return 1;
     }
 
     private static int getNetworkRawBufferStatus(CommandSourceStack source) {
-        source.sendSuccess(() -> Component.literal("HBM legacy raw buffer network: "
-                + LegacyRawBufferNetwork.summary()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.7a682541740b", LegacyRawBufferNetwork.summary()), false);
         return (int) Math.min(Integer.MAX_VALUE, LegacyRawBufferNetwork.blockedRawBufferSendCount());
     }
 
     private static int getNetworkDimensionIdStatus(CommandSourceStack source) {
-        source.sendSuccess(() -> Component.literal("HBM legacy dimension id network: "
-                + LegacyDimensionIdNetwork.summary()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.53e2079ce6f3", LegacyDimensionIdNetwork.summary()), false);
         return (int) Math.min(Integer.MAX_VALUE, LegacyDimensionIdNetwork.blockedDimensionIdSendCount());
     }
 
     private static int getNetworkTargetPointStatus(CommandSourceStack source) {
-        source.sendSuccess(() -> Component.literal("HBM legacy target point network: "
-                + LegacyTargetPoint.compatibilitySummary()), false);
-        source.sendSuccess(() -> Component.literal("Legacy target point dimension audit: "
-                + LegacyDimensionIdNetwork.summary()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.cb6191a401d8", LegacyTargetPoint.compatibilitySummary()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.4af5a10bff2c", LegacyDimensionIdNetwork.summary()), false);
         return LegacyTargetPoint.modernFactoryCount() + LegacyTargetPoint.legacyFactoryCount();
     }
 
@@ -6078,14 +5249,11 @@ public final class ModCommands {
         Optional<ModMessages.LegacyPacketRegistration> registration = ModMessages.legacyPacketRegistration(legacyName);
         List<ModMessages.LegacyPacketMapping> mappings = ModMessages.legacyPacketMappings(legacyName);
         if (registration.isEmpty()) {
-            source.sendFailure(Component.literal("Unknown legacy packet: " + legacyName));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.2fcb71808fae", legacyName));
             return 0;
         }
         ModMessages.LegacyPacketRegistration legacy = registration.get();
-        source.sendSuccess(() -> Component.literal("Legacy packet #" + legacy.legacyId()
-                + " " + legacy.direction()
-                + " " + legacy.legacyName()
-                + " mappings=" + mappings.size()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.e4a73c21c13c", legacy.legacyId(), legacy.direction(), legacy.legacyName(), mappings.size()), false);
         for (ModMessages.LegacyPacketMapping mapping : mappings) {
             String registered = ModMessages.packetRegistration(mapping.modernName()).isPresent() ? "registered" : "missing";
             source.sendSuccess(() -> Component.literal("-> " + mapping.modernName()
@@ -6099,7 +5267,7 @@ public final class ModCommands {
     private static int queryLegacyNetworkPacketById(CommandSourceStack source, int legacyId) {
         Optional<ModMessages.LegacyPacketRegistration> registration = ModMessages.legacyPacketRegistration(legacyId);
         if (registration.isEmpty()) {
-            source.sendFailure(Component.literal("Unknown legacy packet discriminator: " + legacyId));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.90bd1deb3f85", legacyId));
             return 0;
         }
         return queryLegacyNetworkPacket(source, registration.get().legacyName());
@@ -6109,14 +5277,11 @@ public final class ModCommands {
         Optional<ModMessages.PacketRegistration> registration = ModMessages.packetRegistration(modernName);
         List<ModMessages.LegacyPacketMapping> mappings = ModMessages.modernPacketMappings(modernName);
         if (registration.isEmpty()) {
-            source.sendFailure(Component.literal("Unknown modern packet registration: " + modernName));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.df578da5309f", modernName));
             return 0;
         }
         ModMessages.PacketRegistration modern = registration.get();
-        source.sendSuccess(() -> Component.literal("Modern packet #" + modern.id()
-                + " " + modern.direction()
-                + " " + modern.typeName()
-                + " legacyMappings=" + mappings.size()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.8ee4a21367cb", modern.id(), modern.direction(), modern.typeName(), mappings.size()), false);
         for (ModMessages.LegacyPacketMapping mapping : mappings) {
             source.sendSuccess(() -> Component.literal("<- " + mapping.legacyName()
                     + " " + mapping.direction()
@@ -6128,29 +5293,21 @@ public final class ModCommands {
     private static int queryModernNetworkPacketById(CommandSourceStack source, int id) {
         Optional<ModMessages.PacketRegistration> registration = ModMessages.packetRegistration(id);
         if (registration.isEmpty()) {
-            source.sendFailure(Component.literal("Unknown modern packet id: " + id));
+            source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.83d915711e44", id));
             return 0;
         }
         return queryModernNetworkPacket(source, registration.get().typeName());
     }
 
     private static int getNetworkLegacyWrapper(CommandSourceStack source) {
-        source.sendSuccess(() -> Component.literal("HBM legacy network wrapper: "
-                + ModMessages.legacyWrapperSummary()), false);
-        source.sendSuccess(() -> Component.literal("Legacy flush: "
-                + LegacyNetworkDispatcher.flushCompatibilitySummary()), false);
-        source.sendSuccess(() -> Component.literal("Legacy packet threading: "
-                + LegacyPacketThreading.compatibilitySummary()), false);
-        source.sendSuccess(() -> Component.literal("Legacy raw buffer: "
-                + LegacyRawBufferNetwork.summary()), false);
-        source.sendSuccess(() -> Component.literal("Legacy dimension id: "
-                + LegacyDimensionIdNetwork.summary()), false);
-        source.sendSuccess(() -> Component.literal("Legacy target point: "
-                + LegacyTargetPoint.compatibilitySummary()), false);
-        source.sendSuccess(() -> Component.literal("Send safety: "
-                + ModMessages.sendSafetySummary()), false);
-        source.sendSuccess(() -> Component.literal("Use ModMessages.wrapper() when migrating old PacketDispatcher.wrapper call sites; "
-                + "use LegacyPacketThreading for old PacketThreading call sites."), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.c41422de07fb", ModMessages.legacyWrapperSummary()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.dc16c909ff4a", LegacyNetworkDispatcher.flushCompatibilitySummary()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.c0bb5897c0a5", LegacyPacketThreading.compatibilitySummary()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.014eeeca7487", LegacyRawBufferNetwork.summary()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.85ed248ccce0", LegacyDimensionIdNetwork.summary()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.d5b85b49c990", LegacyTargetPoint.compatibilitySummary()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.ad3673a656bd", ModMessages.sendSafetySummary()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.b4217c45189b"), false);
         return LegacyNetworkDispatcher.directSendHelperCount()
                 + LegacyNetworkDispatcher.threadedSendHelperCount()
                 + LegacyNetworkDispatcher.packetThreadingHelperCount();
@@ -6159,18 +5316,18 @@ public final class ModCommands {
     private static int listLegacyNetworkProtocolPackets(CommandSourceStack source) {
         List<ModMessages.LegacyPacketRegistration> registrations = ModMessages.legacyPacketRegistrations();
         if (registrations.isEmpty()) {
-            source.sendSuccess(() -> Component.literal("HBM legacy protocol has no recorded packets."), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.735215286fee"), false);
             return 0;
         }
-        source.sendSuccess(() -> Component.literal("HBM legacy 1.7.10 packets:"), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.96402c86ea7e"), false);
         for (ModMessages.LegacyPacketRegistration registration : registrations) {
             long mappingCount = ModMessages.legacyPacketMappings().stream()
                     .filter(mapping -> registration.legacyName().equals(mapping.legacyName()))
                     .count();
-            source.sendSuccess(() -> Component.literal("#" + registration.legacyId()
-                    + " " + registration.direction()
-                    + " " + registration.legacyName()
-                    + (mappingCount > 0 ? " mapped=" + mappingCount : " unmapped")), false);
+            source.sendSuccess(() -> Component.translatable("commands.hbm_ntm_rebirth.packet_registration",
+                    registration.legacyId(), registration.direction(), registration.legacyName(),
+                    mappingCount > 0 ? Component.translatable("commands.hbm_ntm_rebirth.mapped", mappingCount)
+                            : Component.translatable("commands.hbm_ntm_rebirth.unmapped")), false);
         }
         return registrations.size();
     }
@@ -6178,14 +5335,10 @@ public final class ModCommands {
     private static int listNetworkProtocolMappings(CommandSourceStack source) {
         List<ModMessages.LegacyPacketMapping> mappings = ModMessages.legacyPacketMappings();
         if (mappings.isEmpty()) {
-            source.sendSuccess(() -> Component.literal("HBM network protocol has no legacy packet mappings."), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.217d5d861c0f"), false);
             return 0;
         }
-        source.sendSuccess(() -> Component.literal("HBM legacy packet mappings: registered="
-                + ModMessages.legacyPacketRegistrationCount()
-                + " mapped=" + ModMessages.mappedLegacyPacketCount()
-                + " unmapped=" + ModMessages.unmappedLegacyPacketRegistrations().size()
-                + " mappingRows=" + mappings.size()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.709aeb1534af", ModMessages.legacyPacketRegistrationCount(), ModMessages.mappedLegacyPacketCount(), ModMessages.unmappedLegacyPacketRegistrations().size(), mappings.size()), false);
         for (ModMessages.LegacyPacketMapping mapping : mappings) {
             source.sendSuccess(() -> Component.literal(mapping.direction()
                     + " " + mapping.legacyName()
@@ -6194,7 +5347,7 @@ public final class ModCommands {
         }
         List<ModMessages.LegacyPacketRegistration> unmapped = ModMessages.unmappedLegacyPacketRegistrations();
         if (!unmapped.isEmpty()) {
-            source.sendSuccess(() -> Component.literal("Unmapped legacy packets:"), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.e043f74c8cb1"), false);
             for (ModMessages.LegacyPacketRegistration registration : unmapped) {
                 source.sendSuccess(() -> Component.literal("#" + registration.legacyId()
                         + " " + registration.direction()
@@ -6206,79 +5359,36 @@ public final class ModCommands {
 
     private static int getPacketThreadingStats(CommandSourceStack source) {
         ThreadedPacketDispatcher.Snapshot snapshot = ThreadedPacketDispatcher.snapshot();
-        source.sendSuccess(() -> Component.literal("Packet deferred dispatch: pending=" + snapshot.pending()
-                + " enabled=" + snapshot.enabled()
-                + " configuredEnabled=" + snapshot.configuredEnabled()
-                + " fallback=" + snapshot.fallbackToMainThread()
-                + " errorBypass=" + snapshot.errorBypass()
-                + " totalQueued=" + snapshot.totalQueued()
-                + " totalPrepared=" + snapshot.totalPrepared()
-                + " preparable=" + snapshot.preparableMessages()
-                + " plain=" + snapshot.nonPreparableMessages()
-                + " preparedSame=" + snapshot.preparedSameInstance()
-                + " preparedCopies=" + snapshot.preparedCopyInstance()
-                + " totalSent=" + snapshot.totalSent()
-                + " totalFailed=" + snapshot.totalFailed()
-                + " totalDiscarded=" + snapshot.totalDiscarded()
-                + " prepareFailed=" + snapshot.totalPrepareFailed()
-                + " manualClears=" + snapshot.manualClears()), false);
-        source.sendSuccess(() -> Component.literal("Packet deferred-dispatch discard reasons: invalidTarget="
-                + snapshot.discardedInvalidTarget()
-                + " invalidMessage=" + snapshot.discardedInvalidMessage()
-                + " prepareNull=" + snapshot.discardedPrepareNull()
-                + " prepareException=" + snapshot.discardedPrepareException()
-                + " queueClear=" + snapshot.discardedQueueClear()
-                + " disableClear=" + snapshot.discardedDisableClear()
-                + " manualClear=" + snapshot.discardedManualClear()
-                + " reasonedTotal=" + snapshot.reasonedDiscardTotal()), false);
-        source.sendSuccess(() -> Component.literal("Last flush: queued=" + snapshot.lastFlushQueued()
-                + " completed=" + snapshot.lastFlushCompleted()
-                + " discarded=" + snapshot.lastFlushDiscarded()
-                + " duration=" + snapshot.lastFlushWaitMillis()
-                + "ms observedDuration=" + snapshot.lastObservedWaitMillis()
-                + "ms clears=" + snapshot.consecutiveClears()), false);
-        source.sendSuccess(() -> Component.literal("Packet worker: disabled (Forge sends stay on server thread)"
-                + " completed=" + snapshot.completedTaskCount()), false);
-        source.sendSuccess(() -> Component.literal("Legacy PacketThreading facade: "
-                + LegacyPacketThreading.compatibilitySummary()), false);
-        source.sendSuccess(() -> Component.literal("Legacy ntmpackets info: "
-                + LegacyPacketThreading.legacyCommandInfoSummary()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.50b1208f1472", snapshot.pending(), snapshot.enabled(), snapshot.configuredEnabled(), snapshot.fallbackToMainThread(), snapshot.errorBypass(), snapshot.totalQueued(), snapshot.totalPrepared(), snapshot.preparableMessages(), snapshot.nonPreparableMessages(), snapshot.preparedSameInstance(), snapshot.preparedCopyInstance(), snapshot.totalSent(), snapshot.totalFailed(), snapshot.totalDiscarded(), snapshot.totalPrepareFailed(), snapshot.manualClears()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.0b992bd394b3", snapshot.discardedInvalidTarget(), snapshot.discardedInvalidMessage(), snapshot.discardedPrepareNull(), snapshot.discardedPrepareException(), snapshot.discardedQueueClear(), snapshot.discardedDisableClear(), snapshot.discardedManualClear(), snapshot.reasonedDiscardTotal()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.67bc4c58db49", snapshot.lastFlushQueued(), snapshot.lastFlushCompleted(), snapshot.lastFlushDiscarded(), snapshot.lastFlushWaitMillis(), snapshot.lastObservedWaitMillis(), snapshot.consecutiveClears()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.00d50a4ea093", snapshot.completedTaskCount()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.c5d83bd2b2b2", LegacyPacketThreading.compatibilitySummary()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.a55dd1704be9", LegacyPacketThreading.legacyCommandInfoSummary()), false);
         sendClientPacketThreadingStats(source);
         if (!snapshot.lastFailureMessage().isBlank()) {
-            source.sendSuccess(() -> Component.literal("Last packet threading issue: " + snapshot.lastFailureMessage()), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.5620a8d9c50d", snapshot.lastFailureMessage()), false);
         }
         return snapshot.pending();
     }
 
     private static void sendClientPacketThreadingStats(CommandSourceStack source) {
         ClientStatValue tileBinaryResync = clientStat("ClientTileBinaryData", "pendingClientResyncRequests");
-        source.sendSuccess(() -> Component.literal("Client resync cooldowns: tile="
-                + TileSyncPacket.pendingClientResyncRequests()
-                + " tileBinary=" + tileBinaryResync.text()
-                + " entity=" + EntitySyncPacket.pendingClientResyncRequests()
-                + " cooldownTicks=" + TileSyncPacket.clientResyncRequestCooldownTicks()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.3bec55c27ba2", TileSyncPacket.pendingClientResyncRequests(), tileBinaryResync.text(), EntitySyncPacket.pendingClientResyncRequests(), TileSyncPacket.clientResyncRequestCooldownTicks()), false);
 
         ClientStatValue tileBinaryTransfers = clientStat("ClientTileBinaryData", "pendingTransfers");
         ClientStatValue tileBinaryChunks = clientStat("ClientTileBinaryData", "pendingChunkCount");
-        source.sendSuccess(() -> Component.literal("Client network caches: tileBinaryTransfers="
-                + tileBinaryTransfers.text()
-                + " tileBinaryChunks=" + tileBinaryChunks.text()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.de58cfc5eaec", tileBinaryTransfers.text(), tileBinaryChunks.text()), false);
 
         ClientStatValue panelTypes = clientStat("ClientPanelData", "panelCount");
         ClientStatValue playerData = clientStat("ClientHbmPlayerProperties", "syncedEntryCount");
         ClientStatValue permaKeys = clientStat("ClientPermaSyncData", "keyCount");
         ClientStatValue radiationEffects = clientStat("ClientHbmLivingProperties", "getContaminationCount");
-        source.sendSuccess(() -> Component.literal("Client sync caches: panelTypes="
-                + panelTypes.text()
-                + " playerData=" + playerData.text()
-                + " permaKeys=" + permaKeys.text()
-                + " radiationEffects=" + radiationEffects.text()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.7c69e12655f3", panelTypes.text(), playerData.text(), permaKeys.text(), radiationEffects.text()), false);
 
         ClientStatValue notices = clientStat("ClientInformMessages", "noticeCount");
         ClientStatValue muzzleFlashes = clientStat("ClientMuzzleFlashEffects", "flashCount");
-        source.sendSuccess(() -> Component.literal("Client transient effects: notices="
-                + notices.text()
-                + " muzzleFlashes=" + muzzleFlashes.text()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.354ceed990ca", notices.text(), muzzleFlashes.text()), false);
     }
 
     private static ClientStatValue clientStat(String simpleClassName, String methodName) {
@@ -6306,70 +5416,49 @@ public final class ModCommands {
 
     private static int getPacketThreadingPrepareStats(CommandSourceStack source) {
         ThreadedPacketDispatcher.Snapshot snapshot = ThreadedPacketDispatcher.snapshot();
-        source.sendSuccess(() -> Component.literal("Packet threading prepare: totalPrepared="
-                + snapshot.totalPrepared()
-                + " prepareFailed=" + snapshot.totalPrepareFailed()
-                + " preparableMessages=" + snapshot.preparableMessages()
-                + " nonPreparableMessages=" + snapshot.nonPreparableMessages()
-                + " sameInstance=" + snapshot.preparedSameInstance()
-                + " copyInstance=" + snapshot.preparedCopyInstance()
-                + " preparedInstanceTotal=" + snapshot.preparedInstanceTotal()), false);
-        source.sendSuccess(() -> Component.literal("Legacy precompile compatibility: "
-                + "HbmPreparablePacket replaces ThreadedPacket/PrecompiledPacket; "
-                + "non-preparable registered S2C messages may still be threaded but are not pre-copied."), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.8b13511e30c9", snapshot.totalPrepared(), snapshot.totalPrepareFailed(), snapshot.preparableMessages(), snapshot.nonPreparableMessages(), snapshot.preparedSameInstance(), snapshot.preparedCopyInstance(), snapshot.preparedInstanceTotal()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.995e125a315c"), false);
         if (!snapshot.lastFailureMessage().isBlank()) {
-            source.sendSuccess(() -> Component.literal("Last packet threading issue: " + snapshot.lastFailureMessage()), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.5620a8d9c50d", snapshot.lastFailureMessage()), false);
         }
         return (int) Math.min(Integer.MAX_VALUE, snapshot.totalPrepared());
     }
 
     private static int getPacketThreadingConfig(CommandSourceStack source) {
         ThreadedPacketDispatcher.Snapshot snapshot = ThreadedPacketDispatcher.snapshot();
-        source.sendSuccess(() -> Component.literal("Packet threading config: prefix="
-                + ThreadedPacketDispatcher.threadPrefix()
-                + " waitTimeoutMs=" + ThreadedPacketDispatcher.waitTimeoutMillis()
-                + " maxPending=" + ThreadedPacketDispatcher.maxPendingOperations()
-                + " fallbackClearThreshold=" + ThreadedPacketDispatcher.fallbackClearThreshold()
-                + " enabled=" + snapshot.enabled()
-                + " configuredEnabled=" + snapshot.configuredEnabled()
-                + " fallback=" + snapshot.fallbackToMainThread()
-                + " errorBypass=" + snapshot.errorBypass()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.7a807736e0d7", ThreadedPacketDispatcher.threadPrefix(), ThreadedPacketDispatcher.waitTimeoutMillis(), ThreadedPacketDispatcher.maxPendingOperations(), ThreadedPacketDispatcher.fallbackClearThreshold(), snapshot.enabled(), snapshot.configuredEnabled(), snapshot.fallbackToMainThread(), snapshot.errorBypass()), false);
         return ThreadedPacketDispatcher.maxPendingOperations();
     }
 
     private static int listPacketThreadingThreads(CommandSourceStack source) {
         List<ThreadedPacketDispatcher.ThreadSnapshot> threads = ThreadedPacketDispatcher.threadSnapshots();
         if (threads.isEmpty()) {
-            source.sendSuccess(() -> Component.literal(
-                    "No HBM packet worker exists; the modern deferred bridge flushes on the server thread."), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.d410c3096550"), false);
             return 0;
         }
-        source.sendSuccess(() -> Component.literal("HBM packet threads:"), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.3340a052efe1"), false);
         for (ThreadedPacketDispatcher.ThreadSnapshot thread : threads) {
             String lockOwner = thread.lockOwner().isBlank() ? "none" : thread.lockOwner();
-            source.sendSuccess(() -> Component.literal(thread.name()
-                    + " id=" + thread.id()
-                    + " state=" + thread.state()
-                    + " lockOwner=" + lockOwner), false);
+            source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.ce8ebc9bce66", (thread.name()), thread.id(), thread.state(), lockOwner), false);
         }
         return threads.size();
     }
 
     private static int togglePacketThreading(CommandSourceStack source) {
         boolean enabled = ThreadedPacketDispatcher.toggleEnabled();
-        source.sendSuccess(() -> Component.literal("Packet deferred dispatch enabled: " + enabled), true);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.a3853dfe2ce2", enabled), true);
         return enabled ? 1 : 0;
     }
 
     private static int setPacketThreading(CommandSourceStack source, boolean enabled) {
         ThreadedPacketDispatcher.setEnabled(enabled);
-        source.sendSuccess(() -> Component.literal("Packet deferred dispatch enabled: " + enabled), true);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.a3853dfe2ce2", enabled), true);
         return enabled ? 1 : 0;
     }
 
     private static int clearPacketThreading(CommandSourceStack source) {
         int discarded = ThreadedPacketDispatcher.clearPending("Manual packet threading queue clear from command.");
-        source.sendSuccess(() -> Component.literal("Cleared packet threading queue: discarded=" + discarded), true);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.15f59491dae0", discarded), true);
         return discarded;
     }
 
@@ -6377,13 +5466,12 @@ public final class ModCommands {
         ThreadedPacketDispatcher.resetState();
         LegacyPacketThreading.resetLegacyCounters();
         LegacyNetworkDispatcher.resetLegacyCounters();
-        source.sendSuccess(() -> Component.literal("Reset packet threading dispatcher state."), true);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.6507c8e9cf32"), true);
         return 1;
     }
 
     private static int rejectLegacyPacketThreadingLock(CommandSourceStack source, String command) {
-        source.sendFailure(Component.literal("Legacy /ntmpackets " + command
-                + " is intentionally unsupported in the modern dispatcher; use clear/reset/toggle instead."));
+        source.sendFailure(Component.translatable("text.hbm_ntm_rebirth.d027d9e3b4a2", command));
         return 0;
     }
 

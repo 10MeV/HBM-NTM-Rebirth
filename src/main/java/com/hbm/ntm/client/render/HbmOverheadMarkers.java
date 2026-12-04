@@ -162,7 +162,8 @@ public final class HbmOverheadMarkers {
             return;
         }
 
-        String label = marker.label == null ? "" : marker.label;
+        String label = marker.label == null ? "" : marker.label.startsWith("text.hbm_ntm_rebirth.")
+                ? net.minecraft.network.chat.Component.translatable(marker.label).getString() : marker.label;
         double lookDelta = Math.abs(look.x - deltaX / distance)
                 + Math.abs(look.y - deltaY / distance)
                 + Math.abs(look.z - deltaZ / distance);

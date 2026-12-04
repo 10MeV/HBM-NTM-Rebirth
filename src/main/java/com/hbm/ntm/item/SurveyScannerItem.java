@@ -45,7 +45,7 @@ public class SurveyScannerItem extends Item {
         ItemStack stack = player.getItemInHand(hand);
         if (!level.isClientSide) {
             if (!scan(level, player)) {
-                send(player, "No survey targets found.", ChatFormatting.GRAY);
+                send(player, Component.translatable("text.hbm_ntm_rebirth.68d7e9aecfc8"), ChatFormatting.GRAY);
             }
         }
         player.swing(hand, true);
@@ -61,7 +61,7 @@ public class SurveyScannerItem extends Item {
         Level level = context.getLevel();
         if (!level.isClientSide) {
             if (!scan(level, player)) {
-                send(player, "No survey targets found.", ChatFormatting.GRAY);
+                send(player, Component.translatable("text.hbm_ntm_rebirth.68d7e9aecfc8"), ChatFormatting.GRAY);
             }
         }
         player.swing(context.getHand(), true);
@@ -114,33 +114,33 @@ public class SurveyScannerItem extends Item {
         }
 
         if (hasOil) {
-            send(player, "Found OIL!", ChatFormatting.BLACK);
+            send(player, Component.translatable("text.hbm_ntm_rebirth.e0933a053f72"), ChatFormatting.BLACK);
             found = true;
         }
         if (hasBedrockOil) {
-            send(player, "Found BEDROCK OIL!", ChatFormatting.BLACK);
+            send(player, Component.translatable("text.hbm_ntm_rebirth.b86f6477a804"), ChatFormatting.BLACK);
             found = true;
         }
         if (hasColtan) {
-            send(player, "Found COLTAN!", ChatFormatting.GOLD);
+            send(player, Component.translatable("text.hbm_ntm_rebirth.d836ef7c055a"), ChatFormatting.GOLD);
             found = true;
         }
         if (hasDepth) {
-            send(player, "Found DEPTH ROCK!", ChatFormatting.GRAY);
+            send(player, Component.translatable("text.hbm_ntm_rebirth.c82cc9e068ce"), ChatFormatting.GRAY);
             found = true;
         }
         if (hasSchist) {
-            send(player, "Found SCHIST!", ChatFormatting.DARK_AQUA);
+            send(player, Component.translatable("text.hbm_ntm_rebirth.e23e8eabcc2b"), ChatFormatting.DARK_AQUA);
             found = true;
         }
         if (hasAussie) {
-            send(player, "Found AUSTRALIUM!", ChatFormatting.YELLOW);
+            send(player, Component.translatable("text.hbm_ntm_rebirth.ba6950356371"), ChatFormatting.YELLOW);
             found = true;
         }
         if (bedrockOre != null) {
             ItemStack resource = bedrockOre.getResource();
             if (!resource.isEmpty()) {
-                send(player, "Found BEDROCK ORE for " + resource.getHoverName().getString() + "!",
+                send(player, Component.translatable("text.hbm_ntm_rebirth.64d6ab6c9d52").append(resource.getHoverName()).append("!"),
                         ChatFormatting.RED);
                 found = true;
             }
@@ -148,8 +148,8 @@ public class SurveyScannerItem extends Item {
         return found;
     }
 
-    private static void send(Player player, String message, ChatFormatting color) {
-        player.sendSystemMessage(Component.literal(message).withStyle(color));
+    private static void send(Player player, Component message, ChatFormatting color) {
+        player.sendSystemMessage(message.copy().withStyle(color));
     }
 
     private static boolean isLegacyBlock(Block block, String legacyName) {

@@ -45,7 +45,7 @@ public final class BlastFurnaceRecipeCategory implements HbmJeiRecipeCategory<Bl
 
     @Override
     public Component getTitle() {
-        return Component.translatableWithFallback("block.hbm_ntm_rebirth.machine_blast_furnace", "Blast Furnace");
+        return Component.translatable("block.hbm_ntm_rebirth.machine_blast_furnace");
     }
 
     @Override

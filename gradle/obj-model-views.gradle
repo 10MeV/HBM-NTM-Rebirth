@@ -1,0 +1,106 @@
+import groovy.json.JsonSlurper
+import groovy.json.JsonOutput
+
+// Both renderer paths retain their original OBJ IDs and exact bytes. Only the
+// stored geometry is shared. Use the production projector for development too.
+def manifestFile = layout.projectDirectory.file('src/main/obj-model-views.json').asFile
+def manifest = new JsonSlurper().parse(manifestFile, 'UTF-8')
+if (manifest.version != 1 || !(manifest.views instanceof List)) {
+    throw new GradleException('Unsupported OBJ model views manifest')
+}
+def root = layout.projectDirectory.dir('src/main/resources').asFile.canonicalFile
+def checkedPath = { String name ->
+    if (!(name ==~ /assets\/[a-z0-9_.-]+\/models\/[a-z0-9_.\/-]+\.obj/)
+            || name.split('/').any { it == '..' || it == '.' || it.isEmpty() }) {
+        throw new GradleException("Invalid OBJ model path: ${name}")
+    }
+    def path = new File(root, name).canonicalFile
+    if (!path.toPath().startsWith(root.toPath())) throw new GradleException('OBJ source escapes resource root')
+    path
+}
+def names = manifest.views.collect { it.resource }.toSet()
+if (names.size() != manifest.views.size() || manifest.views.any { names.contains(it.source) }) {
+    throw new GradleException('Repeated or chained OBJ model view')
+}
+manifest.views.each { checkedPath(it.resource); checkedPath(it.source) }
+
+def output = layout.buildDirectory.dir('generated/obj-model-views')
+def materialize = tasks.register('materializeObjModelViews', JavaExec) {
+    group = 'build'
+    description = 'Verifies and restores exact OBJ views from one canonical geometry.'
+    dependsOn tasks.named('compileJava')
+    classpath = files(tasks.named('compileJava').flatMap { it.destinationDirectory }) + configurations.compileClasspath
+    mainClass = 'com.hbm.ntm.resources.ObjModelViews'
+    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(21) }
+    inputs.file(manifestFile)
+    inputs.files(manifest.views.collect { checkedPath(it.source) }.toSet())
+    inputs.files(providers.provider { names.collect { checkedPath(it) } })
+    outputs.dir(output)
+    args manifestFile.absolutePath, root.absolutePath, output.get().asFile.absolutePath
+    doFirst {
+        names.each { name ->
+            if (checkedPath(name).exists()) throw new GradleException("OBJ view also exists as stored geometry: ${name}")
+        }
+        def destination = output.get().asFile.canonicalFile
+        def buildRoot = layout.buildDirectory.get().asFile.canonicalFile
+        if (destination == buildRoot || !destination.toPath().startsWith(buildRoot.toPath())
+                || !destination.toPath().startsWith(layout.projectDirectory.asFile.canonicalFile.toPath())) {
+            throw new GradleException("Unsafe OBJ view output: ${destination}")
+        }
+        delete(destination)
+    }
+}
+ext.hbmObjModelViewOutput = output
+sourceSets.main.resources.srcDir(materialize)
+
+def runtimeOutput = layout.buildDirectory.dir('generated/release-obj-model-views')
+def runtime = tasks.register('generateRuntimeObjModelViews') {
+    inputs.file(manifestFile)
+    outputs.dir(runtimeOutput)
+    doLast {
+        def target = runtimeOutput.get().file('META-INF/hbm-obj-model-views.json').asFile
+        target.parentFile.mkdirs()
+        target.setText(JsonOutput.toJson(manifest) + '\n', 'UTF-8')
+    }
+}
+tasks.named('jar', Jar).configure {
+    dependsOn materialize
+    exclude { entry -> names.contains(entry.path) }
+    from(runtime)
+}
+
+def verify = tasks.register('verifyReleaseObjModelViews') {
+    group = 'verification'
+    dependsOn 'reobfJar', materialize
+    inputs.file(manifestFile)
+    inputs.file(tasks.named('jar').flatMap { it.archiveFile })
+    doLast {
+        def archive = new java.util.zip.ZipFile(tasks.named('jar').get().archiveFile.get().asFile)
+        try {
+            def entry = archive.getEntry('META-INF/hbm-obj-model-views.json')
+            if (entry == null) throw new GradleException('Release OBJ model views manifest missing')
+            def packed = archive.getInputStream(entry).withCloseable { new JsonSlurper().parse(it, 'UTF-8') }
+            if (packed != manifest) throw new GradleException('Release model views differ from source')
+            def verified = new HashSet<String>()
+            manifest.views.each { view ->
+                if (archive.getEntry(view.resource) != null) throw new GradleException("Duplicated OBJ body: ${view.resource}")
+                if (verified.add(view.source)) {
+                    def canonical = archive.getEntry(view.source)
+                    if (canonical == null) throw new GradleException("Missing canonical OBJ: ${view.source}")
+                    def hash = archive.getInputStream(canonical).withCloseable {
+                        def normalized = new String(it.readAllBytes(), 'UTF-8').replace('\r\n', '\n').getBytes('UTF-8')
+                        java.security.MessageDigest.getInstance('SHA-256').digest(normalized).encodeHex().toString()
+                    }
+                    if (hash != view.source_sha256) throw new GradleException("Changed canonical OBJ: ${view.source}")
+                }
+            }
+            if (archive.getEntry('com/hbm/ntm/resources/ObjModelViews.class') == null) {
+                throw new GradleException('Runtime OBJ model view projector missing')
+            }
+            logger.lifecycle("Verified ${names.size()} byte-identical OBJ views sharing ${verified.size()} canonical models.")
+        } finally { archive.close() }
+    }
+}
+tasks.configureEach { task ->
+    if (task.name == 'publishReleaseJar') task.dependsOn(verify)
+}

@@ -167,25 +167,24 @@ public final class Mk2PileDeviceBlockEntity extends HbmFluidBlockEntity
         }
         return switch (kind()) {
             case LOADER -> loaderLookOverlay();
-            case CONTROL -> LegacyLookOverlay.withTitle(deviceTitle(), List.of(Component.literal("Extraction level: "
-                    + (int) (actuatorLevel * 100.0D) + "%")));
+            case CONTROL -> LegacyLookOverlay.withTitle(deviceTitle(), List.of(Component.translatable("text.hbm_ntm_rebirth.a0b3ecf0b650", (int) (actuatorLevel * 100.0D))));
             case VENT -> null;
         };
     }
 
     private LegacyLookOverlay loaderLookOverlay() {
         List<Component> lines = new ArrayList<>();
-        lines.add(Component.literal("Temp: " + Math.round(getChannelHeat()) + " / 800°C"));
+        lines.add(Component.translatable("text.hbm_ntm_rebirth.c283c6012311", Math.round(getChannelHeat())));
         ItemStack loadingStack = getLoaderStack();
         if (!loadingStack.isEmpty()) {
-            lines.add(Component.literal("Loading: ").append(loadingStack.getHoverName()));
+            lines.add(Component.translatable("text.hbm_ntm_rebirth.b132667b81ea").append(loadingStack.getHoverName()));
         }
         ItemStack channelStack = getChannelStack();
         if (!channelStack.isEmpty()) {
-            lines.add(Component.literal("Last rod: ").append(channelStack.getHoverName()));
+            lines.add(Component.translatable("text.hbm_ntm_rebirth.84ae27f121af").append(channelStack.getHoverName()));
             double depletion = Mk2PileRodItem.depletionPercent(channelStack);
             if (depletion > 0.0D) {
-                lines.add(Component.literal("Depletion: " + Math.round(depletion) + "%"));
+                lines.add(Component.translatable("text.hbm_ntm_rebirth.fb5f7be4bb67", Math.round(depletion)));
             }
         }
         return LegacyLookOverlay.withTitle(deviceTitle(), lines);

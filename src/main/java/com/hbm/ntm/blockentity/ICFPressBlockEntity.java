@@ -144,7 +144,7 @@ public class ICFPressBlockEntity extends HbmFluidNetworkBlockEntity
 
     @Override
     public Component getDisplayName() {
-        return Component.translatableWithFallback("container.machineICFPress", "ICF Fuel Pellet Maker");
+        return Component.translatable("container.machineICFPress");
     }
 
     @Nullable

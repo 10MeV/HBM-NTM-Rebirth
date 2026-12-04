@@ -226,14 +226,14 @@ public class ElectrolyserMenu extends AbstractContainerMenu {
 
     public MutableComponent materialTooltip(int materialId, int amount, boolean showMb) {
         if (materialId < 0 || amount <= 0) {
-            return Component.literal("Empty");
+            return Component.translatable("text.hbm_ntm_rebirth.c6c094bc0054");
         }
         NTMMaterial material = Mats.matById.get(materialId);
         if (material == null) {
-            return Component.literal("Unknown: " + Mats.formatAmount(amount, showMb));
+            return Component.translatable("text.hbm_ntm_rebirth.eed434226bc0", Mats.formatAmountComponent(amount, showMb));
         }
         return Component.translatable(material.getUnlocalizedName())
-                .append(": " + Mats.formatAmount(amount, showMb));
+                .append(": ").append(Mats.formatAmountComponent(amount, showMb));
     }
 
     public HbmFluidGuiHelper.TankData tank(int index) {

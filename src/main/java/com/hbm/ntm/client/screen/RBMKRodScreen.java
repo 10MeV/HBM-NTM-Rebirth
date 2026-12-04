@@ -57,14 +57,14 @@ public class RBMKRodScreen extends AbstractContainerScreen<RBMKRodMenu> {
         if (!menu.getBlockEntity().coldEnoughForAutoloader()
                 && LegacyGuiElements.isMouseOver(mouseX, mouseY, leftPos - 16, topPos + 20, 16, 16)) {
             LegacyGuiElements.renderTextTooltip(graphics, font, mouseX, mouseY,
-                    "Fuel skin temperature has exceeded 1,000C,",
-                    "autoloaders can no longer cycle fuel!");
+                    net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.c4a51f3732a5").getString(),
+                    net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.6ac2633c78e9").getString());
         }
         if (!menu.getBlockEntity().canManualUnloadFuelRod()
                 && LegacyGuiElements.isMouseOver(mouseX, mouseY, leftPos - 16, topPos + 36, 16, 16)) {
             LegacyGuiElements.renderTextTooltip(graphics, font, mouseX, mouseY,
-                    "Fuel skin temperature has exceeded 200C,",
-                    "fuel can no longer be removed by hand!");
+                    net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.9bcb7c3ccf4b").getString(),
+                    net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.5c6394f21931").getString());
         }
         renderTooltip(graphics, mouseX, mouseY);
     }

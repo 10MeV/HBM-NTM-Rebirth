@@ -5,7 +5,6 @@ import com.hbm.ntm.config.HbmClientConfig;
 import com.hbm.ntm.bullet.BulletConfigSyncRegistry;
 import com.hbm.ntm.compat.CompatRecipeRegistry;
 import com.hbm.ntm.damage.DamageResistanceConfig;
-import com.hbm.ntm.datagen.HbmDataGenerators;
 import com.hbm.ntm.entity.logic.ExplosionChunkLoading;
 import com.hbm.ntm.entity.mob.EntityCyberCrab;
 import com.hbm.ntm.entity.mob.EntityCreeperNuclear;
@@ -41,20 +40,6 @@ import com.hbm.ntm.fluid.HbmFluidForgeAliasConfig;
 import com.hbm.ntm.fluid.HbmFluidForgeMappings;
 import com.hbm.ntm.fluid.HbmFluidTypeConfig;
 import com.hbm.ntm.fluid.HbmFluids;
-import com.hbm.ntm.gametest.EnergyMk2GameTests;
-import com.hbm.ntm.gametest.LemegetonGameTests;
-import com.hbm.ntm.gametest.MaterialGameTests;
-import com.hbm.ntm.gametest.ConveyorGameTests;
-import com.hbm.ntm.gametest.DroneLogisticsGameTests;
-import com.hbm.ntm.gametest.AbilityGameTests;
-import com.hbm.ntm.gametest.OilSpotGameTests;
-import com.hbm.ntm.gametest.Mk2PileGameTests;
-import com.hbm.ntm.gametest.LegacySurfacePlantGameTests;
-import com.hbm.ntm.gametest.RuntimeLifecycleGameTests;
-import com.hbm.ntm.gametest.BulletRuntimeGameTests;
-import com.hbm.ntm.gametest.RBMKConsoleGameTests;
-import com.hbm.ntm.gametest.RBMKNeutronGameTests;
-import com.hbm.ntm.gametest.ICFGameTests;
 import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.registry.ModBlocks;
 import com.hbm.ntm.registry.ModCreativeTabs;
@@ -80,9 +65,6 @@ import com.hbm.ntm.recipe.ModRecipes;
 import com.hbm.ntm.recipe.HbmFluidContainerIngredient;
 import com.hbm.ntm.recipe.DroneVariantIngredient;
 import com.mojang.logging.LogUtils;
-import java.util.Arrays;
-import net.minecraft.gametest.framework.GameTest;
-import net.minecraftforge.event.RegisterGameTestsEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.event.entity.EntityAttributeCreationEvent;
 import net.minecraftforge.fml.ModLoadingContext;
@@ -125,8 +107,6 @@ public class HbmNtm {
 
         modBus.addListener(this::commonSetup);
         modBus.addListener(this::registerEntityAttributes);
-        modBus.addListener(HbmDataGenerators::gatherData);
-        modBus.addListener(this::registerGameTests);
 
         ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, HbmCommonConfig.SPEC, "hbm_ntm_rebirth-common.toml");
         ModLoadingContext.get().registerConfig(ModConfig.Type.CLIENT, HbmClientConfig.SPEC, "hbm_ntm_rebirth-client.toml");
@@ -144,77 +124,6 @@ public class HbmNtm {
                 + "client/server runtime. Detected Java " + runtimeVersion + " from " + vendor + " at " + javaHome
                 + ". Change this Minecraft instance's Java executable; a Gradle toolchain cannot replace the JVM "
                 + "already selected by an external launcher.");
-    }
-
-    /**
-     * Registers the ordinary complete suite by default.  The property is set
-     * only by opt-in dedicated GameTest run profiles; it never changes normal
-     * game or default GameTest behaviour.
-     */
-    private void registerGameTests(RegisterGameTestsEvent event) {
-        if (Boolean.getBoolean("hbm_ntm.gametest.bulletOnly")) {
-            BulletRuntimeGameTests.register(event);
-            LOGGER.info("Registered only bullet runtime GameTests for this opt-in verification run.");
-            return;
-        }
-        if (Boolean.getBoolean("hbm_ntm.gametest.rbmkNeutronOnly")) {
-            RBMKNeutronGameTests.register(event);
-            LOGGER.info("Registered only RBMK neutron GameTests for this opt-in verification run.");
-            return;
-        }
-
-        if (Boolean.getBoolean("hbm_ntm.gametest.icfOnly")) {
-            ICFGameTests.register(event);
-            LOGGER.info("Registered only ICF linkage GameTests for this opt-in verification run.");
-            return;
-        }
-
-        if (Boolean.getBoolean("hbm_ntm.gametest.materialOnly")) {
-            MaterialGameTests.register(event);
-            LOGGER.info("Registered only material GameTest batches for this opt-in verification run.");
-            return;
-        }
-
-        if (Boolean.getBoolean("hbm_ntm.gametest.surfacePlantsOnly")) {
-            LegacySurfacePlantGameTests.register(event);
-            LOGGER.info("Registered only legacy surface-plant GameTest batches for this opt-in verification run.");
-            return;
-        }
-
-        if (Boolean.getBoolean("hbm_ntm.gametest.missileOnly")) {
-            Arrays.stream(EnergyMk2GameTests.class.getDeclaredMethods())
-                    .filter(method -> {
-                        GameTest gameTest = method.getAnnotation(GameTest.class);
-                        return gameTest != null && gameTest.batch().startsWith("missile");
-                    })
-                    .forEach(event::register);
-            LOGGER.info("Registered only missile GameTest batches for this opt-in verification run.");
-            return;
-        }
-
-        if (Boolean.getBoolean("hbm_ntm.gametest.oreSlopperOnly")) {
-            Arrays.stream(EnergyMk2GameTests.class.getDeclaredMethods())
-                    .filter(method -> method.getAnnotation(GameTest.class) != null
-                            && method.getName().toLowerCase(java.util.Locale.ROOT).contains("oreslopper"))
-                    .forEach(event::register);
-            LOGGER.info("Registered only Ore Slopper GameTests for this opt-in verification run.");
-            return;
-        }
-
-        EnergyMk2GameTests.register(event);
-        MaterialGameTests.register(event);
-        LemegetonGameTests.register(event);
-        ConveyorGameTests.register(event);
-        DroneLogisticsGameTests.register(event);
-        AbilityGameTests.register(event);
-        OilSpotGameTests.register(event);
-        Mk2PileGameTests.register(event);
-        LegacySurfacePlantGameTests.register(event);
-        RuntimeLifecycleGameTests.register(event);
-        BulletRuntimeGameTests.register(event);
-        RBMKConsoleGameTests.register(event);
-        RBMKNeutronGameTests.register(event);
-        ICFGameTests.register(event);
     }
 
     private void commonSetup(final FMLCommonSetupEvent event) {

@@ -217,19 +217,18 @@ public class TurretMaxwellBlockEntity extends TurretBlockEntityBase implements L
     @Override
     public void provideInfo(UpgradeType type, int level, List<Component> info, boolean extendedInfo) {
         info.add(Component.literal(">>> ")
-                .append(Component.translatableWithFallback("block.hbm_ntm_rebirth.turret_maxwell",
-                        "High-Energy MASER Turret \"Maxwell\""))
+                .append(Component.translatable("block.hbm_ntm_rebirth.turret_maxwell"))
                 .append(" <<<")
                 .withStyle(ChatFormatting.YELLOW));
         switch (type) {
-            case SPEED -> info.add(Component.literal("Damage +0." + (level * 25) + "/t")
+            case SPEED -> info.add(Component.translatable("text.hbm_ntm_rebirth.566229115064", (level * 25))
                     .withStyle(ChatFormatting.GREEN));
             case POWER -> info.add(Component.translatableWithFallback(KEY_CONSUMPTION, "Consumption %s",
                     "-" + (level * 3) + "%").withStyle(ChatFormatting.GREEN));
             case EFFECT -> info.add(Component.translatableWithFallback(KEY_RANGE, "Range %s",
                     "+" + (level * 3) + "m").withStyle(ChatFormatting.GREEN));
-            case AFTERBURN -> info.add(Component.literal("Afterburn +3s").withStyle(ChatFormatting.GREEN));
-            case OVERDRIVE -> info.add(Component.literal("YES")
+            case AFTERBURN -> info.add(Component.translatable("text.hbm_ntm_rebirth.7e6c5f17ea34").withStyle(ChatFormatting.GREEN));
+            case OVERDRIVE -> info.add(Component.translatable("text.hbm_ntm_rebirth.f91711645937")
                     .withStyle(HbmMathUtil.getBlink() ? ChatFormatting.RED : ChatFormatting.DARK_GRAY));
         }
     }

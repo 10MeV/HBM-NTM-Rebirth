@@ -196,7 +196,7 @@ public class ElectricHeaterBlockEntity extends HbmEnergyBlockEntity
 
     @Override
     public List<Component> infoForDisplay(Level level, BlockPos pos) {
-        return List.of(Component.literal("Setting: " + setting));
+        return List.of(Component.translatable("text.hbm_ntm_rebirth.dd9cecaa4303", setting));
     }
 
     @Override

@@ -83,8 +83,7 @@ public final class RBMKFuelDisassemblyRecipeCategory
 
     @Override
     public Component getTitle() {
-        return Component.translatableWithFallback("jei.hbm_ntm_rebirth.rbmk_fuel_disassembly",
-                "RBMK Rod Disassembly");
+        return Component.translatable("jei.hbm_ntm_rebirth.rbmk_fuel_disassembly");
     }
 
     @Override

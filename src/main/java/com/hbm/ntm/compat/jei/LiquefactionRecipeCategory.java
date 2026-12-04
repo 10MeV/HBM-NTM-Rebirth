@@ -37,8 +37,7 @@ public final class LiquefactionRecipeCategory implements HbmJeiRecipeCategory<Li
 
     @Override
     public Component getTitle() {
-        return Component.translatableWithFallback("block.hbm_ntm_rebirth.machine_liquefactor",
-                "Industrial Liquefaction Machine");
+        return Component.translatable("block.hbm_ntm_rebirth.machine_liquefactor");
     }
 
     @Override

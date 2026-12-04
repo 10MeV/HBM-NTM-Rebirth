@@ -86,13 +86,13 @@ public class RemoteFluidMachineBlock extends LegacyVisibleMultiblockMachineBlock
                 if (!level.isClientSide && player instanceof ServerPlayer serverPlayer) {
                     if (machine instanceof FractionTowerBlockEntity fractionTower && !fractionTower.isBottomSegment()) {
                         serverPlayer.displayClientMessage(
-                                Component.literal("You can only change the type in the bottom segment!")
+                                Component.translatable("text.hbm_ntm_rebirth.3af04e7c30eb")
                                         .withStyle(ChatFormatting.RED), false);
                         return InteractionResult.CONSUME;
                     }
                     FluidType type = identifier.getIdentifiedFluid(level, machine.getBlockPos(), held);
                     if (machine.setInputTypeFromIdentifier(type)) {
-                        serverPlayer.displayClientMessage(Component.literal("Changed type to ")
+                        serverPlayer.displayClientMessage(Component.translatable("text.hbm_ntm_rebirth.67a32a7a4d42")
                                 .withStyle(ChatFormatting.YELLOW)
                                 .append(type.getDisplayName())
                                 .append(Component.literal("!").withStyle(ChatFormatting.YELLOW)), true);

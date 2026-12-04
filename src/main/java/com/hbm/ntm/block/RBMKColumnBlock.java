@@ -372,10 +372,9 @@ public class RBMKColumnBlock extends BaseEntityBlock
     }
 
     private static void sendDiagnostics(Player player, CoreColumnLookup core) {
-        player.sendSystemMessage(Component.literal("RBMK COLUMN "
-                + core.pos().getX() + " " + core.pos().getY() + " " + core.pos().getZ())
+        player.sendSystemMessage(Component.translatable("text.hbm_ntm_rebirth.c2d8e5a82828", core.pos().getX(), core.pos().getY(), core.pos().getZ())
                 .withStyle(ChatFormatting.GOLD));
-        player.sendSystemMessage(Component.literal("TYPE: " + core.block().kind().name())
+        player.sendSystemMessage(Component.translatable("text.hbm_ntm_rebirth.c5183147d3ef", core.block().kind().name())
                 .withStyle(ChatFormatting.YELLOW));
         for (RBMKBaseRuntimePlanner.DiagnosticEntry entry :
                 RBMKBaseRuntimePlanner.diagnosticEntries(core.entity().diagnosticData())) {

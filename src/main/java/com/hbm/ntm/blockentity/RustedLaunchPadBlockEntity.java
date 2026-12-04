@@ -217,7 +217,7 @@ public class RustedLaunchPadBlockEntity extends BlockEntity implements MenuProvi
 
     @Override
     public Component getDisplayName() {
-        return Component.translatableWithFallback("container.hbm_ntm_rebirth.launch_pad_rusted", "Old Launch Pad");
+        return Component.translatable("container.hbm_ntm_rebirth.launch_pad_rusted");
     }
 
     @Nullable

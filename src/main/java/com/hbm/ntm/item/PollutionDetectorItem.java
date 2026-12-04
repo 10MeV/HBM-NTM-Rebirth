@@ -33,7 +33,8 @@ public class PollutionDetectorItem extends Item {
 
     private static Component readout(PollutionType type, PollutionSavedData.PollutionSample data) {
         PollutionSavedData.PollutionSample sample = data == null ? new PollutionSavedData.PollutionSample() : data;
-        return Component.literal(type.displayName() + ": " + sample.formatValue(type))
+        return Component.translatable("display.hbm_ntm_rebirth.pollution.type." + type.id())
+                .append(": " + sample.formatValue(type))
                 .withStyle(ChatFormatting.YELLOW);
     }
 }

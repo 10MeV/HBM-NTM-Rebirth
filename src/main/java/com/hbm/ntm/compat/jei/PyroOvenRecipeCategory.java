@@ -38,7 +38,7 @@ public final class PyroOvenRecipeCategory implements HbmJeiRecipeCategory<PyroOv
 
     @Override
     public Component getTitle() {
-        return Component.translatableWithFallback("block.hbm_ntm_rebirth.machine_pyrooven", "Pyrolysis Oven");
+        return Component.translatable("block.hbm_ntm_rebirth.machine_pyrooven");
     }
 
     @Override

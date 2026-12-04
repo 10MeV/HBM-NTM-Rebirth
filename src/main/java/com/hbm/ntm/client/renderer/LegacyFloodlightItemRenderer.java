@@ -60,10 +60,7 @@ public class LegacyFloodlightItemRenderer extends BlockEntityWithoutLevelRendere
 
     private static void applyDisplay(ItemDisplayContext displayContext, PoseStack poseStack) {
         if (displayContext == ItemDisplayContext.GUI) {
-            poseStack.translate(0.5D, 0.625D, 0.0D);
-            LegacyPoseRotations.rotateXDegrees(poseStack, 30.0F);
-            LegacyPoseRotations.rotateYDegrees(poseStack, 225.0F);
-            poseStack.scale(0.0625F, 0.0625F, 0.0625F);
+            LegacyDecoItemRenderer.applyLegacyItemGuiBase(poseStack);
             poseStack.translate(0.0D, -1.5D, 0.0D);
             poseStack.scale(6.5F, 6.5F, 6.5F);
             return;

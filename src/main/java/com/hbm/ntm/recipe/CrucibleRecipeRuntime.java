@@ -194,12 +194,12 @@ public final class CrucibleRecipeRuntime {
         List<Component> lines = new ArrayList<>();
         lines.add(Component.translatableWithFallback(recipe.translationKey(), recipe.fallbackName())
                 .withStyle(ChatFormatting.YELLOW));
-        lines.add(Component.translatableWithFallback("gui.recipe.input", "Input:")
+        lines.add(Component.translatable("gui.recipe.input")
                 .withStyle(ChatFormatting.BOLD));
         for (MaterialStack stack : recipe.input()) {
             lines.add(materialLine(stack));
         }
-        lines.add(Component.translatableWithFallback("gui.recipe.output", "Output:")
+        lines.add(Component.translatable("gui.recipe.output")
                 .withStyle(ChatFormatting.BOLD));
         for (MaterialStack stack : recipe.output()) {
             lines.add(materialLine(stack));
@@ -209,7 +209,7 @@ public final class CrucibleRecipeRuntime {
 
     private static Component materialLine(MaterialStack stack) {
         return Component.translatable(stack.material.getUnlocalizedName())
-                .append(": " + Mats.formatAmount(stack.amount, false));
+                .append(": ").append(Mats.formatAmountComponent(stack.amount, false));
     }
 
     private static boolean materialMatches(MaterialStack stack, String needle) {

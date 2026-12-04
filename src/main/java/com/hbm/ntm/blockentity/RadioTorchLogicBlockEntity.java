@@ -65,17 +65,11 @@ public class RadioTorchLogicBlockEntity extends RadioTorchBlockEntity implements
     @Override
     public List<Component> describeRadioConfiguration() {
         List<Component> lines = new ArrayList<>();
-        lines.add(Component.literal("channel=" + radio.channel()
-                + " polling=" + radio.polling()
-                + " descending=" + radio.descending()
-                + " lastState=" + radio.lastState()
-                + " lastUpdate=" + radio.lastUpdate()));
+        lines.add(Component.translatable("text.hbm_ntm_rebirth.6ddc47d199d4", radio.channel(), radio.polling(), radio.descending(), radio.lastState(), radio.lastUpdate()));
         for (int i = 0; i < 16; i++) {
             String mapped = radio.mapping(i);
             if (!mapped.isEmpty() || radio.condition(i) != 0) {
-                lines.add(Component.literal("rule " + i
-                        + ": c" + i + "=" + radio.condition(i)
-                        + " m" + i + "=" + mapped));
+                lines.add(Component.translatable("text.hbm_ntm_rebirth.4586add8648e", i, i, radio.condition(i), i, mapped));
             }
         }
         return lines;

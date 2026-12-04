@@ -42,15 +42,14 @@ public class FT_Heatable extends HeatableFluidTrait {
     public void addHiddenInfo(List<Component> info) {
         HeatableFluidTrait.HeatingStep first = getFirstStep();
         if (first != null) {
-            info.add(Component.literal("Thermal capacity: " + first.heatRequired() + " TU per "
-                    + first.amountRequired() + "mB").withStyle(ChatFormatting.RED));
+            info.add(Component.translatable("text.hbm_ntm_rebirth.8129e1a099bd", first.heatRequired(), first.amountRequired()).withStyle(ChatFormatting.RED));
         }
         for (HeatingType type : HeatingType.values()) {
             double eff = getEfficiency(type);
             if (eff > 0.0D) {
-                info.add(Component.literal("[" + type.displayName + "] ")
+                info.add(Component.literal("[").append(Component.translatable(type.displayName)).append("] ")
                         .withStyle(ChatFormatting.YELLOW)
-                        .append(Component.literal("Efficiency: " + (int) (eff * 100.0D) + "%")
+                        .append(Component.translatable("text.hbm_ntm_rebirth.12d367a804ab", (int) (eff * 100.0D))
                                 .withStyle(ChatFormatting.AQUA)));
             }
         }
@@ -62,14 +61,14 @@ public class FT_Heatable extends HeatableFluidTrait {
         }
         HeatableFluidTrait.HeatingStep first = getFirstStep();
         if (first != null) {
-            info.add(ChatFormatting.RED + "Thermal capacity: " + first.heatRequired() + " TU per "
+            info.add(ChatFormatting.RED + net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.056f5fea1c7c").getString() + first.heatRequired() + net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.41e1c090363b").getString()
                     + first.amountRequired() + "mB");
         }
         for (HeatingType type : HeatingType.values()) {
             double eff = getEfficiency(type);
             if (eff > 0.0D) {
-                info.add(ChatFormatting.YELLOW + "[" + type.displayName + "] " + ChatFormatting.AQUA
-                        + "Efficiency: " + (int) (eff * 100.0D) + "%");
+                info.add(ChatFormatting.YELLOW + "[" + Component.translatable(type.displayName).getString() + "] " + ChatFormatting.AQUA
+                        + Component.translatable("text.hbm_ntm_rebirth.12d367a804ab", (int) (eff * 100.0D)).getString());
             }
         }
     }
@@ -124,11 +123,11 @@ public class FT_Heatable extends HeatableFluidTrait {
     }
 
     public enum HeatingType {
-        BOILER("Boilable"),
-        HEATEXCHANGER("Heatable"),
-        PWR("PWR Coolant"),
-        ICF("ICF Coolant"),
-        PA("Particle Accelerator Coolant");
+        BOILER("text.hbm_ntm_rebirth.210e8d953550"),
+        HEATEXCHANGER("text.hbm_ntm_rebirth.161a10fae123"),
+        PWR("text.hbm_ntm_rebirth.1b5cb6d499be"),
+        ICF("text.hbm_ntm_rebirth.0786d3e4a491"),
+        PA("text.hbm_ntm_rebirth.3360f495b64d");
 
         public final String displayName;
 

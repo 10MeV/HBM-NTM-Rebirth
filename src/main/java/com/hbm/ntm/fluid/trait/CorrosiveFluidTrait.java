@@ -23,9 +23,9 @@ public class CorrosiveFluidTrait extends FluidTrait {
     @Override
     public void addInfo(List<Component> info) {
         if (isHighlyCorrosive()) {
-            info.add(Component.literal("[Strongly Corrosive]").withStyle(ChatFormatting.GOLD));
+            info.add(Component.translatable("text.hbm_ntm_rebirth.250bc12b1844").withStyle(ChatFormatting.GOLD));
         } else {
-            info.add(Component.literal("[Corrosive]").withStyle(ChatFormatting.YELLOW));
+            info.add(Component.translatable("text.hbm_ntm_rebirth.b52729433c88").withStyle(ChatFormatting.YELLOW));
         }
     }
 

@@ -78,6 +78,6 @@ public class LegacySmallPylonBlock extends HbmLegacyWireNodeBlock {
     public void appendHoverText(ItemStack stack, @Nullable BlockGetter level, List<Component> tooltip,
             TooltipFlag flag) {
         super.appendHoverText(stack, level, tooltip, flag);
-        appendLegacyWireTooltip(tooltip, "Single", 25);
+        appendLegacyWireTooltip(tooltip, "display.hbm_ntm_rebirth.wire.single", 25);
     }
 }

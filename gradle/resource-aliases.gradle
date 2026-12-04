@@ -1,0 +1,192 @@
+import groovy.json.JsonSlurper
+import java.nio.file.Files
+import java.security.MessageDigest
+
+// Development/datagen keeps physical aliases. Production stores one copy and
+// exposes the original IDs through Minecraft's standard built-in resource pack.
+def aliasManifest = layout.projectDirectory.file('src/main/resource-aliases.json').asFile
+def resourceRoot = layout.projectDirectory.dir('src/main/resources').asFile.canonicalFile
+def manifest = new JsonSlurper().parse(aliasManifest, 'UTF-8')
+if (manifest.version != 1 || !(manifest.groups instanceof List)) {
+    throw new GradleException('Unsupported resource-alias manifest')
+}
+
+def checkedResourcePath = { String name ->
+    if (!(name ==~ /assets\/[a-z0-9_.-]+\/[a-z0-9_.\/-]+/) || name.split('/').any { it == '..' || it == '.' }) {
+        throw new GradleException("Invalid resource alias path: ${name}")
+    }
+    def candidate = new File(resourceRoot, name).canonicalFile
+    if (!candidate.toPath().startsWith(resourceRoot.toPath())) {
+        throw new GradleException("Resource alias escapes source root: ${name}")
+    }
+    candidate
+}
+
+def aliases = new LinkedHashMap<String, File>()
+def sources = new LinkedHashMap<File, String>()
+manifest.groups.each { group ->
+    def source = checkedResourcePath(group.source as String)
+    if (!(group.sha256 ==~ /[a-f0-9]{64}/) || !(group.aliases instanceof List) || group.aliases.isEmpty()
+            || sources.put(source, group.sha256 as String) != null) {
+        throw new GradleException("Invalid resource alias group: ${group.source}")
+    }
+    group.aliases.each { alias ->
+        def target = checkedResourcePath(alias as String)
+        if (target == source || aliases.put(alias as String, source) != null) {
+            throw new GradleException("Duplicate resource alias: ${alias}")
+        }
+    }
+}
+if (sources.keySet().any { aliases.containsKey(resourceRoot.toPath().relativize(it.toPath()).toString().replace('\\', '/')) }) {
+    throw new GradleException('Resource aliases must refer directly to a stored source, never another alias')
+}
+
+ext.hbmResourceAliasOutput = layout.buildDirectory.dir('generated/resource-aliases')
+def materializeResourceAliases = tasks.register('materializeResourceAliases') {
+    group = 'build'
+    description = 'Restores byte-identical resource aliases for normal resource processing.'
+    inputs.file(aliasManifest)
+    inputs.files(sources.keySet())
+    // A newly materialized override in src/main/resources must also invalidate
+    // this task, so it cannot silently shadow an alias on incremental builds.
+    inputs.files(providers.provider { aliases.keySet().collect { checkedResourcePath(it) } })
+    outputs.dir(hbmResourceAliasOutput)
+
+    doLast {
+        def bytes = new LinkedHashMap<File, byte[]>()
+        sources.each { source, expectedHash ->
+            def content = Files.readAllBytes(source.toPath())
+            def actualHash = MessageDigest.getInstance('SHA-256').digest(content).encodeHex().toString()
+            if (actualHash != expectedHash) {
+                throw new GradleException("Resource alias source changed: ${source}; update its group hash deliberately")
+            }
+            bytes.put(source, content)
+        }
+        aliases.keySet().each { alias ->
+            if (checkedResourcePath(alias).exists()) {
+                throw new GradleException("Resource alias also exists in src/main/resources: ${alias}")
+            }
+        }
+        def destination = hbmResourceAliasOutput.get().asFile.canonicalFile
+        def buildRoot = layout.buildDirectory.get().asFile.canonicalFile
+        if (destination == buildRoot || !destination.toPath().startsWith(buildRoot.toPath())
+                || !destination.toPath().startsWith(layout.projectDirectory.asFile.canonicalFile.toPath())) {
+            throw new GradleException("Unsafe resource alias output directory: ${destination}")
+        }
+        // This task exclusively owns this verified generated directory.
+        delete(destination)
+        aliases.each { alias, source ->
+            def target = new File(destination, alias).toPath()
+            Files.createDirectories(target.parent)
+            Files.write(target, bytes.get(source))
+        }
+    }
+}
+
+sourceSets.main.resources.srcDir(materializeResourceAliases)
+
+// Metadata must remain with physical resources at the same pack priority:
+// vanilla intentionally does not apply lower-pack metadata to a higher-pack image.
+def runtimeManifest = [version: 1, groups: manifest.groups.collect { group ->
+    [source: group.source, sha256: group.sha256, aliases: group.aliases.findAll { !it.endsWith('.mcmeta') }]
+}.findAll { !it.aliases.isEmpty() }]
+def runtimeAliases = runtimeManifest.groups.collectMany { it.aliases }.toSet()
+def runtimeAliasOutput = layout.buildDirectory.dir('generated/release-resource-aliases')
+def generateRuntimeResourceAliases = tasks.register('generateRuntimeResourceAliases') {
+    inputs.file(aliasManifest)
+    outputs.dir(runtimeAliasOutput)
+    doLast {
+        def target = runtimeAliasOutput.get().file('META-INF/hbm-resource-aliases.json').asFile
+        target.parentFile.mkdirs()
+        target.setText(groovy.json.JsonOutput.toJson(runtimeManifest) + '\n', 'UTF-8')
+    }
+}
+
+def retainedClientAuditClasses = [
+        'com/hbm/ntm/client/audit/ExcavatorRenderAuditEvidence.class',
+        'com/hbm/ntm/client/audit/ExcavatorRenderAuditEvidence$Snapshot.class',
+        'com/hbm/ntm/client/audit/HeatBoilerRenderAuditEvidence.class',
+        'com/hbm/ntm/client/audit/HeatBoilerRenderAuditEvidence$Snapshot.class'
+].toSet()
+
+tasks.named('jar', Jar).configure {
+    // Match exact paths only: distinct models, metadata and recipe IDs remain
+    // separate even when their names happen to resemble another resource.
+    exclude { entry -> runtimeAliases.contains(entry.path) }
+    from(generateRuntimeResourceAliases)
+    // Development subscribers have no production references. Keep their source
+    // and normal runData/GameTest classpaths, but omit them from the shipped jar.
+    exclude 'com/hbm/ntm/development/**', 'com/hbm/ntm/gametest/**', 'com/hbm/ntm/datagen/**'
+    // Renderers retain the two tiny observer APIs. All other audit classes
+    // are opt-in development fixtures, registered by development subscribers.
+    exclude { entry -> entry.path.startsWith('com/hbm/ntm/client/audit/')
+            && !retainedClientAuditClasses.contains(entry.path) }
+}
+
+def verifyReleaseResourceAliases = tasks.register('verifyReleaseResourceAliases') {
+    group = 'verification'
+    description = 'Verifies the canonical bytes and original virtual resource IDs before release publication.'
+    dependsOn 'reobfJar'
+    inputs.file(aliasManifest)
+    inputs.file(tasks.named('jar').flatMap { it.archiveFile })
+    doLast {
+        def archive = new java.util.zip.ZipFile(tasks.named('jar').get().archiveFile.get().asFile)
+        try {
+            def entry = archive.getEntry('META-INF/hbm-resource-aliases.json')
+            if (entry == null) throw new GradleException('Release resource alias manifest is missing')
+            def packed = archive.getInputStream(entry).withCloseable { new JsonSlurper().parse(it, 'UTF-8') }
+            if (packed != runtimeManifest) throw new GradleException('Release resource alias manifest differs from source')
+            manifest.groups.each { group ->
+                def names = [group.source] + group.aliases.findAll { !runtimeAliases.contains(it) }
+                names.each { name ->
+                    def physical = archive.getEntry(name)
+                    if (physical == null) throw new GradleException("Release canonical/metadata resource missing: ${name}")
+                    def hash = archive.getInputStream(physical).withCloseable {
+                        MessageDigest.getInstance('SHA-256').digest(it.readAllBytes()).encodeHex().toString()
+                    }
+                    if (hash != group.sha256) throw new GradleException("Release resource bytes changed: ${name}")
+                }
+            }
+            runtimeAliases.each { name ->
+                if (archive.getEntry(name) != null) throw new GradleException("Release duplicated alias body: ${name}")
+            }
+            def names = archive.entries().collect { it.name }
+            if (names.size() != names.toSet().size()) throw new GradleException('Duplicate ZIP entries in release')
+            if (names.any { it.startsWith('com/hbm/ntm/gametest/') || it.startsWith('com/hbm/ntm/datagen/')
+                    || it.startsWith('com/hbm/ntm/development/') }) {
+                throw new GradleException('Development-only classes leaked into release')
+            }
+            if (names.any { it.startsWith('com/hbm/ntm/client/audit/') && !it.endsWith('/')
+                    && !retainedClientAuditClasses.contains(it) }) {
+                throw new GradleException('Development-only client audit classes leaked into release')
+            }
+            if (!names.containsAll(retainedClientAuditClasses)) {
+                throw new GradleException('Production renderer audit observer APIs are missing')
+            }
+            def publishedAuditTypes = retainedClientAuditClasses.collect { it.substring(0, it.length() - 6) }.toSet()
+            names.findAll { it.endsWith('.class') }.each { className ->
+                def constants = archive.getInputStream(archive.getEntry(className)).withCloseable {
+                    new String(it.readAllBytes(), java.nio.charset.StandardCharsets.ISO_8859_1)
+                }
+                def references = (constants =~ /com\/hbm\/ntm\/client\/audit\/[A-Za-z0-9_$]+/)
+                references.each { referenced ->
+                    if (!publishedAuditTypes.contains(referenced)) {
+                        throw new GradleException("Production class ${className} still links development audit type ${referenced}")
+                    }
+                }
+            }
+            ['ResourceAliasPack', 'ResourceAliasPackEvents'].each { name ->
+                if (archive.getEntry("com/hbm/ntm/resources/${name}.class") == null) {
+                    throw new GradleException("Runtime resource alias class missing: ${name}")
+                }
+            }
+            logger.lifecycle("Verified ${runtimeAliases.size()} virtual resource IDs and retained metadata before release publication.")
+        } finally {
+            archive.close()
+        }
+    }
+}
+
+tasks.configureEach { task ->
+    if (task.name == 'publishReleaseJar') task.dependsOn(verifyReleaseResourceAliases)
+}

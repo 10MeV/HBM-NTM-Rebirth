@@ -49,7 +49,7 @@ public class SatelliteLinkBlock extends LegacyVisibleMultiblockMachineBlock {
         int frequency = ISatelliteChip.getFreqS(player.getItemInHand(hand));
         link.setFrequency(frequency);
         if (player instanceof ServerPlayer serverPlayer) {
-            serverPlayer.sendSystemMessage(Component.literal("Set frequency to " + frequency)
+            serverPlayer.sendSystemMessage(Component.translatable("text.hbm_ntm_rebirth.def0974af938", frequency)
                     .withStyle(ChatFormatting.YELLOW));
         }
         LegacySoundPlayer.playLegacyTechBleep(player, 1.0F, 1.0F);

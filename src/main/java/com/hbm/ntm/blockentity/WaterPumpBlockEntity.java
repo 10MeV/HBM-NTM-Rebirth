@@ -412,10 +412,10 @@ public class WaterPumpBlockEntity extends HbmFluidNetworkBlockEntity
             lines.add(LegacyLookOverlayLines.tank(false, water));
         }
         if (worldPosition.getY() > GROUND_HEIGHT) {
-            lines.add(LegacyLookOverlayLines.blinkingWarning("ALTITUDE"));
+            lines.add(LegacyLookOverlayLines.blinkingWarning(net.minecraft.network.chat.Component.translatable("warning.hbm_ntm_rebirth.altitude").getString()));
         }
         if (!onGround) {
-            lines.add(LegacyLookOverlayLines.blinkingWarning("NO VALID GROUND"));
+            lines.add(LegacyLookOverlayLines.blinkingWarning(net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.a53bdb93743b").getString()));
         }
         return LegacyLookOverlay.forBlock(this, lines);
     }

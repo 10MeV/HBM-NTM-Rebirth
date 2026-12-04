@@ -211,7 +211,7 @@ public class ICFReactorBlockEntity extends HbmFluidNetworkBlockEntity
 
     @Override
     public Component getDisplayName() {
-        return Component.translatableWithFallback("container.machineICF", "ICF Reactor");
+        return Component.translatable("container.machineICF");
     }
 
     @Nullable

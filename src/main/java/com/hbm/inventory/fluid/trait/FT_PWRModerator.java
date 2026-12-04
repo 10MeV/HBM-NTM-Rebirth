@@ -36,20 +36,20 @@ public class FT_PWRModerator extends PwrModeratorFluidTrait {
 
     @Override
     public void addInfo(List<Component> info) {
-        info.add(Component.literal("[PWR Flux Multiplier]").withStyle(ChatFormatting.BLUE));
+        info.add(Component.translatable("text.hbm_ntm_rebirth.2148147de632").withStyle(ChatFormatting.BLUE));
     }
 
     @Override
     public void addHiddenInfo(List<Component> info) {
         int percent = (int) (multiplier * 100.0D - 100.0D);
-        info.add(Component.literal("Core flux " + (percent >= 0 ? "+" : "") + percent + "%")
+        info.add(Component.translatable("text.hbm_ntm_rebirth.150bee9b6cd3", (percent >= 0 ? "+" : ""), percent)
                 .withStyle(ChatFormatting.BLUE));
     }
 
     public void addInfoHidden(List<String> info) {
         if (info != null) {
             int percent = (int) (multiplier * 100.0D - 100.0D);
-            info.add(ChatFormatting.BLUE + "Core flux " + (percent >= 0 ? "+" : "") + percent + "%");
+            info.add(ChatFormatting.BLUE + net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.5fea22d12f55").getString() + (percent >= 0 ? "+" : "") + percent + "%");
         }
     }
 

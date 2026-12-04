@@ -41,8 +41,7 @@ public class HeatableFluidTrait extends FluidTrait {
     public void addHiddenInfo(List<Component> info) {
         HeatingStep first = getFirstStep();
         if (first != null) {
-            info.add(Component.literal("Thermal capacity: " + first.heatRequired() + " TU per "
-                    + first.amountRequired() + "mB").withStyle(ChatFormatting.RED));
+            info.add(Component.translatable("text.hbm_ntm_rebirth.8129e1a099bd", first.heatRequired(), first.amountRequired()).withStyle(ChatFormatting.RED));
         }
         for (HeatingType type : HeatingType.values()) {
             double efficiency = getEfficiency(type);
@@ -76,11 +75,11 @@ public class HeatableFluidTrait extends FluidTrait {
     }
 
     public enum HeatingType {
-        BOILER("Boilable"),
-        HEATEXCHANGER("Heatable"),
-        PWR("PWR Coolant"),
-        ICF("ICF Coolant"),
-        PA("Particle Accelerator Coolant");
+        BOILER("text.hbm_ntm_rebirth.210e8d953550"),
+        HEATEXCHANGER("text.hbm_ntm_rebirth.161a10fae123"),
+        PWR("text.hbm_ntm_rebirth.1b5cb6d499be"),
+        ICF("text.hbm_ntm_rebirth.0786d3e4a491"),
+        PA("text.hbm_ntm_rebirth.3360f495b64d");
 
         private final String displayName;
 

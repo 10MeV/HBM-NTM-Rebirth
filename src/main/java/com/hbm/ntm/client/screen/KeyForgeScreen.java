@@ -41,13 +41,11 @@ public class KeyForgeScreen extends AbstractContainerScreen<KeyForgeMenu> {
         if (LegacyGuiElements.isMouseOver(mouseX, mouseY, leftPos + 12, topPos + 28, 16, 16)) {
             LegacyGuiElements.renderCustomInfoTooltip(graphics, font, mouseX, mouseY,
                     leftPos + 12, topPos + 28, 16, 16, leftPos - 8, topPos + 52,
-                    splitLegacyInfo(Component.translatableWithFallback("desc.gui.keyforge.key",
-                            "The first slot will copy the key/lock's$pin configuration and paste it to the second slot.")));
+                    splitLegacyInfo(Component.translatable("desc.gui.keyforge.key")));
         } else if (LegacyGuiElements.isMouseOver(mouseX, mouseY, leftPos + 12, topPos + 44, 16, 16)) {
             LegacyGuiElements.renderCustomInfoTooltip(graphics, font, mouseX, mouseY,
                     leftPos + 12, topPos + 44, 16, 16, leftPos - 8, topPos + 52,
-                    splitLegacyInfo(Component.translatableWithFallback("desc.gui.keyforge.random",
-                            "The third slot will randomize the$key/lock's pin configuration.")));
+                    splitLegacyInfo(Component.translatable("desc.gui.keyforge.random")));
         }
         renderTooltip(graphics, mouseX, mouseY);
     }

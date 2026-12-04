@@ -44,7 +44,7 @@ public final class CrucibleRecipeCategory implements HbmJeiRecipeCategory<Crucib
 
     @Override
     public Component getTitle() {
-        return Component.literal("Crucible Alloying");
+        return Component.translatable("text.hbm_ntm_rebirth.b2d1ff8c1804");
     }
 
     @Override

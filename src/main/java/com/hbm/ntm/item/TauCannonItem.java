@@ -110,7 +110,8 @@ public class TauCannonItem extends SednaGunItem {
         playLegacyAnimation(stack, CONFIG_INDEX, LEGACY_ANIM_ALT_CYCLE);
         BulletLaunchUtil.LaunchPlan plan = launchPlan(player, config, receiver.projectileOffset(), spread);
         if (plan.valid()) {
-            BulletProjectileEntity bullet = BulletProjectileEntity.fromLaunchPlan(player.level(), plan, player, damage);
+            BulletProjectileEntity bullet = BulletProjectileEntity.fromLaunchPlan(player.level(), plan, player, damage)
+                    .withBeamEmitter(stack.getItem(), CONFIG_INDEX);
             player.level().addFreshEntity(bullet);
         }
         addWearClamped(stack, CONFIG_INDEX, config.wear() * unitsUsed, gun.mode().durability());

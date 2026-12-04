@@ -43,14 +43,14 @@ public final class Mk2PileMemberBlockEntity extends BlockEntity implements Legac
         }
         Mk2PileStructureBlock.Role role = getBlockState().getValue(Mk2PileStructureBlock.ROLE);
         String line = switch (role) {
-            case FUEL_IN -> "Fuel Loading Port";
-            case FUEL_OUT -> "Fuel Ejection Port";
-            case AIR_IN -> "Air Inlet";
-            case AIR_OUT -> "Air Outlet";
-            case CONTROL -> "Control Rod Channel";
+            case FUEL_IN -> "display.hbm_ntm_rebirth.pile.fuel_in";
+            case FUEL_OUT -> "display.hbm_ntm_rebirth.pile.fuel_out";
+            case AIR_IN -> "display.hbm_ntm_rebirth.pile.air_in";
+            case AIR_OUT -> "display.hbm_ntm_rebirth.pile.air_out";
+            case CONTROL -> "display.hbm_ntm_rebirth.pile.control";
             default -> null;
         };
-        return line == null ? null : LegacyLookOverlay.forBlock(this, List.of(Component.literal(line)));
+        return line == null ? null : LegacyLookOverlay.forBlock(this, List.of(Component.translatable(line)));
     }
 
     @Override

@@ -355,7 +355,7 @@ public class FelBlockEntity extends HbmEnergyBlockEntity implements MenuProvider
     public Component getDisplayName() {
         return customName != null && !customName.isBlank()
                 ? Component.literal(customName)
-                : Component.translatableWithFallback("container.machineFEL", "FEL");
+                : Component.translatable("container.machineFEL");
     }
 
     @Nullable

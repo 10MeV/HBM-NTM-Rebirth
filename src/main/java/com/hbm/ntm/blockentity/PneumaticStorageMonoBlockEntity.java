@@ -135,7 +135,7 @@ public class PneumaticStorageMonoBlockEntity extends HbmFluidNetworkBlockEntity 
     @Override public PneumaticNetwork getRelevantNetwork() { return node == null ? null : node.getPneumaticNet(); }
     @Override public boolean hasExpired() { return !isAvailable() || node == null || node.isExpired(); }
 
-    @Override public Component getDisplayName() { return Component.translatableWithFallback("container.pneumoStorageMono", "Pneumatic Storage Mono"); }
+    @Override public Component getDisplayName() { return Component.translatable("container.pneumoStorageMono"); }
     @Nullable @Override public AbstractContainerMenu createMenu(int id, Inventory inventory, Player player) { return new PneumaticStorageMonoMenu(id, inventory, this); }
     @Override public boolean hasPermission(ServerPlayer player) { return HbmGuiControlSecurity.hasLegacyMachineUsePermission(player, this); }
     @Override public void receiveControl(ServerPlayer player, CompoundTag data) {

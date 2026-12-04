@@ -44,9 +44,8 @@ final class LegacyNeiUniversalLayout {
             List<ItemStack> stacks = inputs.get(i);
             if (!stacks.isEmpty()) {
                 int[] pos = coords[i];
-                builder.addInputSlot(pos[0], pos[1])
-                        .setBackground(slotBackground, -1, -1)
-                        .addItemStacks(stacks);
+                JeiFluidSlots.addIconStacks(builder, builder.addInputSlot(pos[0], pos[1])
+                        .setBackground(slotBackground, -1, -1), RecipeIngredientRole.INPUT, stacks);
             }
         }
     }
@@ -58,9 +57,8 @@ final class LegacyNeiUniversalLayout {
             List<ItemStack> stacks = outputs.get(i);
             if (!stacks.isEmpty()) {
                 int[] pos = coords[i];
-                builder.addOutputSlot(pos[0], pos[1])
-                        .setBackground(slotBackground, -1, -1)
-                        .addItemStacks(stacks);
+                JeiFluidSlots.addIconStacks(builder, builder.addOutputSlot(pos[0], pos[1])
+                        .setBackground(slotBackground, -1, -1), RecipeIngredientRole.OUTPUT, stacks);
             }
         }
     }

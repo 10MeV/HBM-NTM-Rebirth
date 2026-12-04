@@ -58,15 +58,13 @@ public class BlastFurnaceScreen extends AbstractContainerScreen<BlastFurnaceMenu
         super.render(graphics, mouseX, mouseY, partialTick);
         if (menu.getCarried().isEmpty() && !menu.getSlot(0).hasItem()
                 && isHovering(80, 81, 16, 16, mouseX, mouseY)) {
-            List<Component> bonuses = BlastFurnaceBlockEntity.burnModule().getHeatDescription().stream()
-                    .map(text -> (Component) Component.literal(text))
-                    .toList();
+            List<Component> bonuses = BlastFurnaceBlockEntity.burnModule().getHeatDescription();
             if (!bonuses.isEmpty()) {
                 graphics.renderComponentTooltip(font, bonuses, mouseX, mouseY);
             }
         } else if (LegacyGuiElements.checkClick(mouseX, mouseY, leftPos, topPos, 79, 62, 18, 18)) {
             graphics.renderTooltip(font, List.of(
-                    Component.literal("Speed: " + menu.getSpeedPercent() + "%").getVisualOrderText()),
+                    Component.translatable("text.hbm_ntm_rebirth.05ad66092a6f", menu.getSpeedPercent()).getVisualOrderText()),
                     mouseX, mouseY);
         } else if (LegacyGuiElements.checkClick(mouseX, mouseY, leftPos, topPos, 25, 71, 18, 18)) {
             LegacyGuiElements.renderFluidTooltip(graphics, font, menu.getAirblastTank(),

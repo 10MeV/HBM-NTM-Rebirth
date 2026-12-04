@@ -32,7 +32,7 @@ public class DroneLogisticsScreen extends AbstractContainerScreen<DroneLogistics
             for (int index = 0; index < 9; index++) if (isHovering(menu.slots.get(index).x, menu.slots.get(index).y, 16, 16, mouseX, mouseY)) {
                 var filter = menu.getBlockEntity().filter(index);
                 if (filter != null) graphics.renderComponentTooltip(font, List.of(
-                        Component.literal("Right click to change").withStyle(ChatFormatting.RED),
+                        Component.translatable("text.hbm_ntm_rebirth.3bee845f04ae").withStyle(ChatFormatting.RED),
                         LegacyPatternMatcher.label(filter.mode()).copy().withStyle(ChatFormatting.YELLOW)), mouseX, mouseY - 30);
                 break;
             }

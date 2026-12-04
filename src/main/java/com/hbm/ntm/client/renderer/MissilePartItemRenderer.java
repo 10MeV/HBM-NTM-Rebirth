@@ -68,7 +68,7 @@ public class MissilePartItemRenderer extends BlockEntityWithoutLevelRenderer {
             }
         }
         if (displayContext == ItemDisplayContext.GUI) {
-            poseStack.scale(-fitScale, -fitScale, -fitScale);
+            LegacyPoseRotations.scaleUniform(poseStack, -fitScale);
         } else {
             poseStack.scale(fitScale, fitScale, fitScale);
         }

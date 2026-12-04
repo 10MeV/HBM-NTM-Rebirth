@@ -54,9 +54,9 @@ public class ElectricFurnaceScreen extends AbstractContainerScreen<ElectricFurna
                     leftPos + 152, topPos + 18, 16, 34, menu.getPower(), menu.getMaxPower());
         } else if (isHovering(115, 19, 8, 8, mouseX, mouseY)) {
             graphics.renderComponentTooltip(font, List.of(
-                    Component.translatableWithFallback("desc.gui.upgrade", "Upgrade"),
-                    Component.translatableWithFallback("desc.gui.upgrade.speed", "Speed"),
-                    Component.translatableWithFallback("desc.gui.upgrade.power", "Power")), mouseX, mouseY);
+                    Component.translatable("desc.gui.upgrade"),
+                    Component.translatable("desc.gui.upgrade.speed"),
+                    Component.translatable("desc.gui.upgrade.power")), mouseX, mouseY);
         }
         renderTooltip(graphics, mouseX, mouseY);
     }

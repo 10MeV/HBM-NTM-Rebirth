@@ -1,6 +1,7 @@
 package com.hbm.ntm.client.particle;
 
 import com.hbm.ntm.client.render.LegacyPoseRotations;
+import com.hbm.ntm.client.obj.LegacyBillboardRenderer;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
@@ -14,6 +15,7 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderStateShard;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.TextureAtlas;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
@@ -68,6 +70,10 @@ public final class HbmDeferredParticleRenderer {
     private static final RenderType PARTICLE_SHEET_ADDITIVE_NO_DEPTH_WRITE = createRenderType(
             "hbm_deferred_particle_sheet_additive_no_depth_write", TextureAtlas.LOCATION_PARTICLES,
             ADDITIVE_TRANSPARENCY, false);
+    // ParticlePlasmaBlast disables fog and lighting in 1.7.10. Fogging its
+    // opaque black texels adds the fog color over the entire rectangular quad.
+    private static final RenderType PARTICLE_SHEET_ADDITIVE_NO_FOG =
+            LegacyBillboardRenderer.additiveNoFogRenderType(TextureAtlas.LOCATION_PARTICLES);
     private static final Map<ResourceLocation, RenderType> TEXTURED_DEPTH_WRITE = new ConcurrentHashMap<>();
     private static final Map<ResourceLocation, RenderType> TEXTURED_NO_DEPTH_WRITE = new ConcurrentHashMap<>();
     private static final Map<ResourceLocation, RenderType> TEXTURED_ADDITIVE_NO_DEPTH_WRITE = new ConcurrentHashMap<>();
@@ -188,6 +194,10 @@ public final class HbmDeferredParticleRenderer {
     public static VertexConsumer particleSheetAdditiveNoDepthWriteConsumer(MultiBufferSource buffer) {
         RenderPassParticleSheetConsumers consumers = RENDER_PASS_PARTICLE_SHEET_CONSUMERS.get();
         return consumers.additiveNoDepthWriteConsumer(buffer);
+    }
+
+    public static VertexConsumer particleSheetAdditiveNoFogConsumer(MultiBufferSource buffer) {
+        return buffer.getBuffer(PARTICLE_SHEET_ADDITIVE_NO_FOG);
     }
 
     public static RenderType texturedAdditiveNoDepthWrite(ResourceLocation texture) {
@@ -385,6 +395,54 @@ public final class HbmDeferredParticleRenderer {
                 red, green, blue, alpha);
     }
 
+    static void emitLocalUnlitBillboardQuad(VertexConsumer consumer, int packedLight, Quaternionf rotation,
+            float x, float y, float z,
+            float x0, float y0, float z0, float u0, float v0,
+            float x1, float y1, float z1, float u1, float v1,
+            float x2, float y2, float z2, float u2, float v2,
+            float x3, float y3, float z3, float u3, float v3,
+            float red, float green, float blue, float alpha) {
+        Vector3f[] corners = TEXTURE_SHEET_CORNERS.get();
+        corners[0].set(x0, y0, z0).rotate(rotation).add(x, y, z);
+        corners[1].set(x1, y1, z1).rotate(rotation).add(x, y, z);
+        corners[2].set(x2, y2, z2).rotate(rotation).add(x, y, z);
+        corners[3].set(x3, y3, z3).rotate(rotation).add(x, y, z);
+        emitUnlitBillboardVertex(consumer, packedLight, corners[0], u0, v0, red, green, blue, alpha);
+        emitUnlitBillboardVertex(consumer, packedLight, corners[1], u1, v1, red, green, blue, alpha);
+        emitUnlitBillboardVertex(consumer, packedLight, corners[2], u2, v2, red, green, blue, alpha);
+        emitUnlitBillboardVertex(consumer, packedLight, corners[3], u3, v3, red, green, blue, alpha);
+    }
+
+    static void emitUnlitParticleSheetQuad(VertexConsumer consumer, int packedLight,
+            double x0, double y0, double z0, float u0, float v0,
+            double x1, double y1, double z1, float u1, float v1,
+            double x2, double y2, double z2, float u2, float v2,
+            double x3, double y3, double z3, float u3, float v3,
+            float red, float green, float blue, float alpha) {
+        emitUnlitBillboardVertex(consumer, packedLight, x0, y0, z0, u0, v0, red, green, blue, alpha);
+        emitUnlitBillboardVertex(consumer, packedLight, x1, y1, z1, u1, v1, red, green, blue, alpha);
+        emitUnlitBillboardVertex(consumer, packedLight, x2, y2, z2, u2, v2, red, green, blue, alpha);
+        emitUnlitBillboardVertex(consumer, packedLight, x3, y3, z3, u3, v3, red, green, blue, alpha);
+    }
+
+    private static void emitUnlitBillboardVertex(VertexConsumer consumer, int packedLight, Vector3f point,
+            float u, float v, float red, float green, float blue, float alpha) {
+        emitUnlitBillboardVertex(consumer, packedLight, point.x(), point.y(), point.z(), u, v, red, green, blue, alpha);
+    }
+
+    private static void emitUnlitBillboardVertex(VertexConsumer consumer, int packedLight, double x, double y, double z,
+            float u, float v, float red, float green, float blue, float alpha) {
+        // The shared no-fog billboard shader uses NEW_ENTITY rather than
+        // PARTICLE. Populate every element even though it is explicitly unlit.
+        consumer.vertex(x, y, z)
+                .color(red, green, blue, alpha)
+                .uv(u, v)
+                .overlayCoords(OverlayTexture.NO_OVERLAY)
+                .uv2(packedLight)
+                .normal(0.0F, 1.0F, 0.0F)
+                .endVertex();
+    }
+
     static Vector3f[] cameraBillboardBasis(Camera camera, float scale) {
         if (scale == 1.0F) {
             RenderPassBillboardBasis renderPassBasis = RENDER_PASS_BILLBOARD_BASIS.get();
@@ -476,6 +534,7 @@ public final class HbmDeferredParticleRenderer {
             RenderPassParticleSheetConsumers consumers) {
         buffer.endBatch(PARTICLE_SHEET_DEPTH_WRITE);
         buffer.endBatch(PARTICLE_SHEET_ADDITIVE_NO_DEPTH_WRITE);
+        buffer.endBatch(PARTICLE_SHEET_ADDITIVE_NO_FOG);
         consumers.endUsedTexturedBatches(buffer);
     }
 

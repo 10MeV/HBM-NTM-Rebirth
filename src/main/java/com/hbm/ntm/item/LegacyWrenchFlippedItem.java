@@ -17,6 +17,6 @@ public final class LegacyWrenchFlippedItem extends HbmAbilitySwordItem {
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
         super.appendHoverText(stack, level, tooltip, flag);
-        tooltip.add(Component.literal("Wrench 2: The Wrenchening"));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.7060a2d496bb"));
     }
 }

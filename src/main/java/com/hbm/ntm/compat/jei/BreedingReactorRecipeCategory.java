@@ -47,8 +47,7 @@ public final class BreedingReactorRecipeCategory
 
     @Override
     public Component getTitle() {
-        return Component.translatableWithFallback("block.hbm_ntm_rebirth.machine_reactor_breeding",
-                "Breeding Reactor");
+        return Component.translatable("block.hbm_ntm_rebirth.machine_reactor_breeding");
     }
 
     @Override

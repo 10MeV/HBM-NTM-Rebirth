@@ -37,8 +37,8 @@ public final class FluidTooltipUtil {
     }
 
     public static MutableComponent efficiency(String label, double efficiency) {
-        return Component.literal("[" + label + "] ").withStyle(ChatFormatting.YELLOW)
-                .append(Component.literal("Efficiency: " + (int) (efficiency * 100.0D) + "%")
+        return Component.literal("[").append(Component.translatable(label)).append("] ").withStyle(ChatFormatting.YELLOW)
+                .append(Component.translatable("text.hbm_ntm_rebirth.12d367a804ab", (int) (efficiency * 100.0D))
                         .withStyle(ChatFormatting.AQUA));
     }
 

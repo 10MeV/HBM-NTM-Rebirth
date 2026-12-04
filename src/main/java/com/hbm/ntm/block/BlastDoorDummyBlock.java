@@ -34,8 +34,14 @@ public class BlastDoorDummyBlock extends BaseEntityBlock implements IBomb {
             return InteractionResult.SUCCESS;
         }
         ItemStack held = player.getItemInHand(hand);
-        if (held.getItem() instanceof PadlockItem || held.is(ModItems.KEY_KIT.get())) {
-            return InteractionResult.PASS;
+        if (resolveCore(level, pos) instanceof BlastDoorBlockEntity door) {
+            if (held.getItem() instanceof PadlockItem) {
+                return door.tryApplyPadlock(player, held) ? InteractionResult.CONSUME : InteractionResult.PASS;
+            }
+            if (held.is(ModItems.KEY_KIT.get())) {
+                return door.lockState().tryCreateCounterfeitKeys(player, hand)
+                        ? InteractionResult.CONSUME : InteractionResult.PASS;
+            }
         }
         if (!player.isShiftKeyDown() && resolveCore(level, pos) instanceof BlastDoorBlockEntity door) {
             door.tryToggle(player);

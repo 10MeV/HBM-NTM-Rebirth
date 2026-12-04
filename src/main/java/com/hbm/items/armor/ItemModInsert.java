@@ -44,18 +44,16 @@ public class ItemModInsert extends ItemArmorMod {
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
         if (damageMod != 1.0F) {
-            tooltip.add(Component.literal(percentLine("damage", damageMod)).withStyle(ChatFormatting.RED));
+            tooltip.add(Component.literal(percentLine(net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.6f5a5c61ccdb").getString(), damageMod)).withStyle(ChatFormatting.RED));
         }
         if (projectileMod != 1.0F) {
-            tooltip.add(Component.literal("-" + Math.round((1.0F - projectileMod) * 100.0F)
-                    + "% projectile damage").withStyle(ChatFormatting.YELLOW));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.8c8e6cb511a9", Math.round((1.0F - projectileMod) * 100.0F)).withStyle(ChatFormatting.YELLOW));
         }
         if (explosionMod != 1.0F) {
-            tooltip.add(Component.literal("-" + Math.round((1.0F - explosionMod) * 100.0F)
-                    + "% explosion damage").withStyle(ChatFormatting.YELLOW));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.931f41567ce3", Math.round((1.0F - explosionMod) * 100.0F)).withStyle(ChatFormatting.YELLOW));
         }
         if (speed != 1.0F) {
-            tooltip.add(Component.literal("-" + Math.round((1.0F - speed) * 100.0F) + "% speed")
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.d38c64422dca", Math.round((1.0F - speed) * 100.0F))
                     .withStyle(ChatFormatting.BLUE));
         }
         if (stack.is(ModItems.INSERT_POLONIUM.get())) {
@@ -72,14 +70,14 @@ public class ItemModInsert extends ItemArmorMod {
         List<String> desc = new ArrayList<>();
         if (damageMod != 1.0F) {
             desc.add((damageMod < 1.0F ? "-" : "+")
-                    + Math.abs(Math.round((1.0F - damageMod) * 100.0F)) + "% dmg");
+                    + Math.abs(Math.round((1.0F - damageMod) * 100.0F)) + net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.2d8f1f89395a").getString());
         }
         if (projectileMod != 1.0F) {
-            desc.add("-" + Math.round((1.0F - projectileMod) * 100.0F) + "% proj");
+            desc.add("-" + Math.round((1.0F - projectileMod) * 100.0F) + net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.e1dcddff56a6").getString());
         }
         if (explosionMod != 1.0F) {
-            desc.add("-" + Math.round((1.0F - explosionMod) * 100.0F) + "% exp");
-            desc.add("-" + Math.round((1.0F - speed) * 100.0F) + "% speed");
+            desc.add("-" + Math.round((1.0F - explosionMod) * 100.0F) + net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.94fb92a3ed79").getString());
+            desc.add("-" + Math.round((1.0F - speed) * 100.0F) + net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.18bfa0eab1b2").getString());
         }
         if (stack.is(ModItems.INSERT_POLONIUM.get())) {
             desc.add("+100 RAD/s");

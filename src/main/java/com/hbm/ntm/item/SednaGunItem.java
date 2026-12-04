@@ -209,7 +209,7 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
     }
 
     private void syncLegacyClientAnimation(ServerPlayer player, ItemStack stack, int slot) {
-        if (this instanceof DrillGunItem || stack.getTag() == null) {
+        if (stack.getTag() == null) {
             return;
         }
         UUID playerId = player.getUUID();
@@ -2900,7 +2900,7 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
         tag.putLong(KEY_ANIM_SEQUENCE + configIndex, tag.getLong(KEY_ANIM_SEQUENCE + configIndex) + 1L);
     }
 
-    private void playLegacyAnimationImmediate(ServerPlayer player, ItemStack stack, int configIndex, int animation) {
+    protected void playLegacyAnimationImmediate(ServerPlayer player, ItemStack stack, int configIndex, int animation) {
         playLegacyAnimation(stack, configIndex, animation);
         ModMessages.sendLegacyItemAnimation(player, animation, 0, configIndex);
         // Keep the tick-level de-duplication snapshot in step with the
@@ -3056,7 +3056,8 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
         if (!plan.valid()) {
             return null;
         }
-        return BulletProjectileEntity.fromLaunchPlan(level, plan, player, overrideDamage);
+        return BulletProjectileEntity.fromLaunchPlan(level, plan, player, overrideDamage)
+                .withBeamEmitter(stack.getItem(), gun.mode().configIndex());
     }
 
     protected BulletLaunchUtil.LaunchPlan launchPlan(Player player, ItemStack stack, BulletConfig config,

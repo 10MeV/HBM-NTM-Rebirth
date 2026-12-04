@@ -37,7 +37,7 @@ public class AmsLensItem extends Item {
         long damage = getLensDamage(stack);
         long remaining = Math.max(0L, maxLensDamage - damage);
         int percent = maxLensDamage <= 0L ? 0 : (int) (remaining * 100L / maxLensDamage);
-        tooltip.add(Component.literal("Durability: " + remaining + "/" + maxLensDamage + " (" + percent + "%)"));
+        tooltip.add(Component.translatable("item.hbm_ntm_rebirth.ams_lens.durability", remaining, maxLensDamage, percent));
     }
 
     @Override

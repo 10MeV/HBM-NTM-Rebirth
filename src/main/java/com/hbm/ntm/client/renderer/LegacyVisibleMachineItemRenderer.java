@@ -161,8 +161,6 @@ public class LegacyVisibleMachineItemRenderer extends BlockEntityWithoutLevelRen
                             "StrikerLeft", "StrikerRight", "PistonLeft", "PistonRight", "SliderJet",
                             "ArmLowerJet", "ArmUpperJet", "Jet", "Plasma"),
                     List.of(), List.of("inventory_translation_y=-1.0")));
-    private static final BaseInventorySpec MISSILE_PAD_INVENTORY_SPEC =
-            baseInventorySpec(scaleBounds(ObjLaunchModels.MISSILE_PAD.boundsAll(), 3.0D));
     private static final DisplaySpec LARGE_LAUNCH_PAD_DISPLAY_SPEC = displaySpec(
             ObjLaunchModels.MISSILE_ERECTOR.boundsOnly("Pad", "Atlas_Pad", "Atlas_Erector", "Atlas_Pivot"),
             0.58F, 0.0F);
@@ -292,7 +290,7 @@ public class LegacyVisibleMachineItemRenderer extends BlockEntityWithoutLevelRen
             if (inventory == null) return;
             poseStack.pushPose();
             if (displayContext == ItemDisplayContext.GUI) {
-                applyLegacyInventoryObjTransform(poseStack, inventory.y(), inventory.scale());
+                com.hbm.ntm.client.obj.LegacyDoorItemModels.applyGuiTransform(id, poseStack);
             } else if (fusionLegacyItemContext(displayContext) != null) {
                 applyFusionLegacyNonGuiTransform(fusionLegacyItemContext(displayContext), poseStack);
             } else {
@@ -404,9 +402,7 @@ public class LegacyVisibleMachineItemRenderer extends BlockEntityWithoutLevelRen
             MultiBufferSource buffer, int packedLight, int packedOverlay) {
         poseStack.pushPose();
         if (displayContext == ItemDisplayContext.GUI) {
-            applyLegacyItemBaseInventoryTransform(poseStack, MISSILE_PAD_INVENTORY_SPEC);
-            poseStack.translate(0.0D, -1.0D, 0.0D);
-            poseStack.scale(3.0F, 3.0F, 3.0F);
+            LaunchFacilityItemLayout.apply(LaunchFacilityItemLayout.Kind.PAD, poseStack);
         } else {
             poseStack.translate(0.5D, 0.5D, 0.5D);
             LegacyPoseRotations.rotateYDegrees(poseStack, 180.0F);
@@ -421,9 +417,7 @@ public class LegacyVisibleMachineItemRenderer extends BlockEntityWithoutLevelRen
             MultiBufferSource buffer, int packedLight, int packedOverlay) {
         poseStack.pushPose();
         if (displayContext == ItemDisplayContext.GUI) {
-            applyLegacyItemBaseInventoryTransform(poseStack, MISSILE_PAD_INVENTORY_SPEC);
-            poseStack.translate(0.0D, -1.0D, 0.0D);
-            poseStack.scale(3.0F, 3.0F, 3.0F);
+            LaunchFacilityItemLayout.apply(LaunchFacilityItemLayout.Kind.PAD, poseStack);
         } else {
             poseStack.translate(0.5D, 0.5D, 0.5D);
             LegacyPoseRotations.rotateYDegrees(poseStack, 180.0F);
@@ -438,9 +432,7 @@ public class LegacyVisibleMachineItemRenderer extends BlockEntityWithoutLevelRen
             MultiBufferSource buffer, int packedLight, int packedOverlay) {
         poseStack.pushPose();
         if (displayContext == ItemDisplayContext.GUI) {
-            applyCenteredLegacyInventoryObjTransform(poseStack, 0.0D, -3.75D, 0.0D, 1.625D);
-            poseStack.scale(0.5F, 0.5F, 0.5F);
-            LegacyPoseRotations.rotateYDegrees(poseStack, 90.0F);
+            LaunchFacilityItemLayout.apply(LaunchFacilityItemLayout.Kind.LARGE_PAD, poseStack);
         } else {
             applyDisplayTransform(displayContext, poseStack, LARGE_LAUNCH_PAD_DISPLAY_SPEC);
             poseStack.scale(0.5F, 0.5F, 0.5F);
@@ -478,10 +470,14 @@ public class LegacyVisibleMachineItemRenderer extends BlockEntityWithoutLevelRen
             ItemDisplayContext displayContext, PoseStack poseStack, MultiBufferSource buffer, int packedLight,
             int packedOverlay) {
         poseStack.pushPose();
-        applyDisplayTransform(displayContext, poseStack,
-                kind == CustomMissileLauncherBlock.Kind.COMPACT_LAUNCHER
-                        ? COMPACT_LAUNCHER_DISPLAY_SPEC
-                        : LAUNCH_TABLE_DISPLAY_SPEC);
+        if (displayContext == ItemDisplayContext.GUI) {
+            LaunchFacilityItemLayout.apply(kind == CustomMissileLauncherBlock.Kind.COMPACT_LAUNCHER
+                    ? LaunchFacilityItemLayout.Kind.COMPACT : LaunchFacilityItemLayout.Kind.TABLE, poseStack);
+        } else {
+            applyDisplayTransform(displayContext, poseStack,
+                    kind == CustomMissileLauncherBlock.Kind.COMPACT_LAUNCHER
+                            ? COMPACT_LAUNCHER_DISPLAY_SPEC : LAUNCH_TABLE_DISPLAY_SPEC);
+        }
         if (kind == CustomMissileLauncherBlock.Kind.COMPACT_LAUNCHER) {
             ObjLaunchModels.COMPACT_LAUNCHER.renderAll(ObjLaunchModels.COMPACT_LAUNCHER_TEXTURE,
                     poseStack, buffer, packedLight, packedOverlay);
@@ -1530,7 +1526,8 @@ public class LegacyVisibleMachineItemRenderer extends BlockEntityWithoutLevelRen
             default -> ObjMachineModels.DFC_INJECTOR;
         };
         pose.pushPose();
-        if (context == ItemDisplayContext.GUI) applyLegacyInventoryObjTransform(pose, -2.5D, 5.0D);
+        // DFC's old pixel offset assumes a different GUI baseline; center it in the modern slot.
+        if (context == ItemDisplayContext.GUI) applyCenteredLegacyInventoryObjTransform(pose, -2.5D, 5.0D);
         else applyLegacyItemBaseNonInventoryTransform(context, pose);
         pose.scale(2, 2, 2);
         LegacyPoseRotations.rotateYDegrees(pose, 90);

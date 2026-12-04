@@ -75,12 +75,12 @@ public class LegacyVolcanoCoreBlock extends BaseEntityBlock {
     public void appendHoverText(ItemStack stack, @Nullable BlockGetter level, List<Component> tooltip, TooltipFlag flag) {
         int mode = legacyVariant(stack);
         if (mode == META_SMOLDERING) {
-            tooltip.add(Component.literal("SHIELD VOLCANO").withStyle(ChatFormatting.GOLD));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.b32af47127fd").withStyle(ChatFormatting.GOLD));
             return;
         }
-        tooltip.add(Component.literal(isGrowing(mode) ? "DOES GROW" : "DOES NOT GROW")
+        tooltip.add((isGrowing(mode) ? Component.translatable("text.hbm_ntm_rebirth.3e7817213fc9") : Component.translatable("text.hbm_ntm_rebirth.574ca3b78ed8"))
                 .withStyle(isGrowing(mode) ? ChatFormatting.RED : ChatFormatting.DARK_GRAY));
-        tooltip.add(Component.literal(isExtinguishing(mode) ? "DOES EXTINGUISH" : "DOES NOT EXTINGUISH")
+        tooltip.add((isExtinguishing(mode) ? Component.translatable("text.hbm_ntm_rebirth.dcdef3931d16") : Component.translatable("text.hbm_ntm_rebirth.70f29ec24d49"))
                 .withStyle(isExtinguishing(mode) ? ChatFormatting.RED : ChatFormatting.DARK_GRAY));
     }
 

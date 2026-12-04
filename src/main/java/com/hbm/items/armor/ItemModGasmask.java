@@ -37,7 +37,7 @@ public class ItemModGasmask extends ItemArmorMod implements IGasMask {
 
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.literal("Gas protection").withStyle(ChatFormatting.GREEN));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.af76f70d66cf").withStyle(ChatFormatting.GREEN));
         tooltip.add(Component.empty());
         super.appendHoverText(stack, level, tooltip, flag);
         ArmorUtil.addGasMaskTooltip(stack, null, tooltip, flag);
@@ -48,7 +48,7 @@ public class ItemModGasmask extends ItemArmorMod implements IGasMask {
     public void addDesc(List<Component> tooltip, ItemStack stack, ItemStack armor) {
         tooltip.add(Component.literal("  ")
                 .append(stack.getHoverName())
-                .append(Component.literal(" (gas protection)"))
+                .append(Component.translatable("text.hbm_ntm_rebirth.10d42580b02d"))
                 .withStyle(ChatFormatting.GREEN));
         ArmorUtil.addGasMaskTooltip(stack, null, tooltip, false);
     }
@@ -111,7 +111,7 @@ public class ItemModGasmask extends ItemArmorMod implements IGasMask {
         if (blacklist.isEmpty()) {
             return;
         }
-        tooltip.add(Component.literal("Will never protect against:").withStyle(ChatFormatting.RED));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.e7d1afc9e699").withStyle(ChatFormatting.RED));
         for (HazardClass hazardClass : blacklist) {
             tooltip.add(Component.literal(" -")
                     .append(Component.translatable(hazardClass.translationKey()))

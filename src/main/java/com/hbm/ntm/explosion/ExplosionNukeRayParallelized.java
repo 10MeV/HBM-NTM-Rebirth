@@ -98,6 +98,7 @@ public class ExplosionNukeRayParallelized extends ExplosionNukeRayBatched {
     private boolean batchedSaveFallback;
     private ExecutorService executor;
     private int workerCount;
+    private int workerThreadLimit;
 
     public ExplosionNukeRayParallelized(Level level, double x, double y, double z, int strength, int speed, int radius) {
         this(level, x, y, z, strength, speed, radius, (chunkX, chunkZ) -> {
@@ -128,6 +129,15 @@ public class ExplosionNukeRayParallelized extends ExplosionNukeRayBatched {
         int chunkCapacity = Math.max(16, (int) cacheKeys.stream().map(SubChunkKey::chunkLong).distinct().count());
         this.destructionMap = new ConcurrentHashMap<>(chunkCapacity);
         this.damageMap = new ConcurrentHashMap<>(chunkCapacity);
+    }
+
+    /** Restricts concurrency for an explicitly small payload without changing its rays or world work. */
+    public ExplosionNukeRayParallelized withWorkerThreadLimit(int limit) {
+        if (workersStarted) {
+            throw new IllegalStateException("MK5 worker limit must be set before tracing starts");
+        }
+        workerThreadLimit = Math.max(0, limit);
+        return this;
     }
 
     @Override
@@ -184,6 +194,9 @@ public class ExplosionNukeRayParallelized extends ExplosionNukeRayBatched {
         int configuredThreads = BombConfig.mk5WorkerThreads();
         int threadLimit = configuredThreads > 0 ? configuredThreads
                 : Math.max(1, Runtime.getRuntime().availableProcessors() - 1);
+        if (workerThreadLimit > 0) {
+            threadLimit = Math.min(threadLimit, workerThreadLimit);
+        }
         workerCount = Math.min((rayCount - 1) / RAY_CLAIM_SIZE + 1, threadLimit);
         int poolId = POOL_SEQUENCE.incrementAndGet();
         AtomicInteger threadSequence = new AtomicInteger();

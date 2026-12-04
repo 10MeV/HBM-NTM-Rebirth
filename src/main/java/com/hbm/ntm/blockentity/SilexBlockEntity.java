@@ -314,7 +314,7 @@ public class SilexBlockEntity extends HbmFluidNetworkBlockEntity
 
     @Override
     public Component getDisplayName() {
-        return Component.translatableWithFallback("container.machineSILEX", "SILEX");
+        return Component.translatable("container.machineSILEX");
     }
 
     @Nullable

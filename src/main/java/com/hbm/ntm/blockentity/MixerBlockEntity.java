@@ -457,7 +457,7 @@ public class MixerBlockEntity extends HbmEnergyAndFluidBlockEntity
 
     @Override
     public Component getDisplayName() {
-        return Component.translatableWithFallback("container.machineMixer", "Industrial Mixer");
+        return Component.translatable("container.machineMixer");
     }
 
     @Nullable

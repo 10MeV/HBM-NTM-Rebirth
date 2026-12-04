@@ -446,7 +446,8 @@
                     },
                     {
                         "type": "single",
-                        "resource": "hbm_ntm_rebirth:models/machines/floodlight"
+                        "resource": "hbm_ntm_rebirth:legacy_atlas/machines/floodlight",
+                        "sprite": "hbm_ntm_rebirth:models/machines/floodlight"
                     },
                     {
                         "type": "single",
@@ -642,35 +643,43 @@
                     },
                     {
                         "type": "single",
-                        "resource": "hbm_ntm_rebirth:models/trinkets/derg"
+                        "resource": "hbm_ntm_rebirth:legacy_atlas/trinkets/derg",
+                        "sprite": "hbm_ntm_rebirth:models/trinkets/derg"
                     },
                     {
                         "type": "single",
-                        "resource": "hbm_ntm_rebirth:models/trinkets/drillgon200"
+                        "resource": "hbm_ntm_rebirth:legacy_atlas/trinkets/drillgon200",
+                        "sprite": "hbm_ntm_rebirth:models/trinkets/drillgon200"
                     },
                     {
                         "type": "single",
-                        "resource": "hbm_ntm_rebirth:models/trinkets/lantern"
+                        "resource": "hbm_ntm_rebirth:legacy_atlas/trinkets/lantern",
+                        "sprite": "hbm_ntm_rebirth:models/trinkets/lantern"
                     },
                     {
                         "type": "single",
-                        "resource": "hbm_ntm_rebirth:models/trinkets/pellet"
+                        "resource": "hbm_ntm_rebirth:legacy_atlas/trinkets/pellet",
+                        "sprite": "hbm_ntm_rebirth:models/trinkets/pellet"
                     },
                     {
                         "type": "single",
-                        "resource": "hbm_ntm_rebirth:models/trinkets/snowglobe"
+                        "resource": "hbm_ntm_rebirth:legacy_atlas/trinkets/snowglobe",
+                        "sprite": "hbm_ntm_rebirth:models/trinkets/snowglobe"
                     },
                     {
                         "type": "single",
-                        "resource": "hbm_ntm_rebirth:models/trinkets/snowglobe_glass"
+                        "resource": "hbm_ntm_rebirth:legacy_atlas/trinkets/snowglobe_glass",
+                        "sprite": "hbm_ntm_rebirth:models/trinkets/snowglobe_glass"
                     },
                     {
                         "type": "single",
-                        "resource": "hbm_ntm_rebirth:models/trinkets/socket"
+                        "resource": "hbm_ntm_rebirth:legacy_atlas/trinkets/socket",
+                        "sprite": "hbm_ntm_rebirth:models/trinkets/socket"
                     },
                     {
                         "type": "single",
-                        "resource": "hbm_ntm_rebirth:models/trinkets/yomi"
+                        "resource": "hbm_ntm_rebirth:legacy_atlas/trinkets/yomi",
+                        "sprite": "hbm_ntm_rebirth:models/trinkets/yomi"
                     },
                     {
                         "type": "single",

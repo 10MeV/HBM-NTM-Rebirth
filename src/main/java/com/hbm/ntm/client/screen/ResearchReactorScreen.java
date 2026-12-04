@@ -75,9 +75,9 @@ public class ResearchReactorScreen extends AbstractContainerScreen<ResearchReact
     protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
         graphics.drawString(font, title, 121 - font.width(title) / 2, 6, 0xE5E5E5, false);
         graphics.drawString(font, playerInventoryTitle, 8, inventoryLabelY, 0x404040, false);
-        graphics.drawString(font, "Flux", 6, 13, 0xE5E5E5, false);
-        graphics.drawString(font, "Heat", 6, 51, 0xE5E5E5, false);
-        graphics.drawString(font, "Control", 6, 89, 0xE5E5E5, false);
+        graphics.drawString(font,net.minecraft.network.chat.Component.translatable("hbmmat.flux"), 6, 13, 0xE5E5E5, false);
+        graphics.drawString(font,net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.ee2556352ebb"), 6, 51, 0xE5E5E5, false);
+        graphics.drawString(font,net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.32d7e8208247"), 6, 89, 0xE5E5E5, false);
     }
 
     @Override
@@ -87,15 +87,15 @@ public class ResearchReactorScreen extends AbstractContainerScreen<ResearchReact
         if (LegacyGuiElements.isMouseOver(mouseX, mouseY, leftPos - 14, topPos + 23, 16, 16)) {
             LegacyGuiElements.renderCustomInfoTooltip(graphics, font, mouseX, mouseY,
                     leftPos - 14, topPos + 23, 16, 16, leftPos - 6, topPos + 39, java.util.List.of(
-                    Component.literal("The reactor has to be submerged"),
-                    Component.literal("in water on its sides to cool."),
-                    Component.literal("The neutron flux is provided to"),
-                    Component.literal("adjacent breeding reactors.")));
+                    Component.translatable("text.hbm_ntm_rebirth.b277232f4db9"),
+                    Component.translatable("text.hbm_ntm_rebirth.4ab7d3f800e4"),
+                    Component.translatable("text.hbm_ntm_rebirth.013eb55a65eb"),
+                    Component.translatable("text.hbm_ntm_rebirth.b4f2d0a2612f")));
         } else if (LegacyGuiElements.isMouseOver(mouseX, mouseY, leftPos - 14, topPos + 61, 16, 16)) {
             LegacyGuiElements.renderCustomInfoTooltip(graphics, font, mouseX, mouseY,
                     leftPos - 14, topPos + 61, 16, 16, leftPos - 6, topPos + 77, java.util.List.of(
-                    Component.literal("This reactor is fueled with plate fuel."),
-                    Component.literal("The reaction needs a neutron source to start.")));
+                    Component.translatable("text.hbm_ntm_rebirth.f81fd7d79622"),
+                    Component.translatable("text.hbm_ntm_rebirth.ef580555158b")));
         }
         renderTooltip(graphics, mouseX, mouseY);
     }

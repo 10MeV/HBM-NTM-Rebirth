@@ -178,14 +178,14 @@ public final class ClientForgeEvents {
 
         Minecraft minecraft = Minecraft.getInstance();
         if (!Screen.hasShiftDown() && !(minecraft.screen instanceof ArmorTableScreen)) {
-            event.getToolTip().add(Component.literal("Hold <")
-                    .append(Component.literal("LSHIFT").withStyle(ChatFormatting.YELLOW, ChatFormatting.ITALIC))
-                    .append(Component.literal("> to display installed armor mods"))
+            event.getToolTip().add(Component.translatable("text.hbm_ntm_rebirth.174fd0e7e3ff")
+                    .append(Component.translatable("key.keyboard.left.shift").withStyle(ChatFormatting.YELLOW, ChatFormatting.ITALIC))
+                    .append(Component.translatable("text.hbm_ntm_rebirth.6cc06ed46e50"))
                     .withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));
             return;
         }
 
-        event.getToolTip().add(Component.literal("Mods:").withStyle(ChatFormatting.YELLOW));
+        event.getToolTip().add(Component.translatable("text.hbm_ntm_rebirth.a3c163b02564").withStyle(ChatFormatting.YELLOW));
         ItemStack[] mods = ArmorModHandler.pryMods(stack);
         for (int i = 0; i < ArmorModHandler.battery; i++) {
             ItemStack mod = mods[i];
@@ -206,7 +206,7 @@ public final class ClientForgeEvents {
         if (tags.isEmpty()) {
             return;
         }
-        event.getToolTip().add(Component.literal("Item Tags:").withStyle(ChatFormatting.BLUE));
+        event.getToolTip().add(Component.translatable("text.hbm_ntm_rebirth.63a5236fb696").withStyle(ChatFormatting.BLUE));
         for (ResourceLocation tag : tags) {
             event.getToolTip().add(Component.literal(" -" + tag).withStyle(ChatFormatting.AQUA));
         }
@@ -223,8 +223,8 @@ public final class ClientForgeEvents {
         if (!tooltip.isEmpty()) {
             tooltip.add(Component.empty());
         }
-        String prefix = entry.multiplier() ? "Adds multiplier " : "Adds ";
-        tooltip.add(Component.literal(prefix + entry.value() + " to the custom nuke stage " + entry.stage())
+        String prefix = entry.multiplier() ? Component.translatable("text.hbm_ntm_rebirth.2ceb6f160e5c").getString() : Component.translatable("text.hbm_ntm_rebirth.06ef9a041ff7").getString();
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.4e08b13d4f26", (prefix + entry.value()), Component.translatable(entry.stage()))
                 .withStyle(ChatFormatting.GOLD));
     }
 
@@ -236,7 +236,7 @@ public final class ClientForgeEvents {
 
         if (!Screen.hasShiftDown()) {
             tooltip.add(Component.translatable("tooltip.hbm_ntm_rebirth.protection.hold_shift",
-                    Component.literal("LSHIFT").withStyle(ChatFormatting.YELLOW, ChatFormatting.ITALIC))
+                    Component.translatable("key.keyboard.left.shift").withStyle(ChatFormatting.YELLOW, ChatFormatting.ITALIC))
                     .withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));
             return;
         }
@@ -433,6 +433,9 @@ public final class ClientForgeEvents {
 
         if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_PARTICLES) {
             LegacyMachineEffectPresenter.captureLateWorldDepth();
+            if (!HbmShaderCompatibilityDetector.isRenderingShadowPass()) {
+                DrillGunHighlightRenderer.renderWorld(event);
+            }
         }
 
         if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_WEATHER) {
@@ -491,10 +494,21 @@ public final class ClientForgeEvents {
     }
 
     @SubscribeEvent
+    public static void onRenderTick(TickEvent.RenderTickEvent event) {
+        if (event.phase == TickEvent.Phase.START) {
+            com.hbm.ntm.client.anim.LegacyHbmAnimations.beginRenderFrame();
+            LegacySednaVisualRecoil.render(Minecraft.getInstance(), event.renderTickTime);
+        } else {
+            com.hbm.ntm.client.anim.LegacyHbmAnimations.endRenderFrame();
+        }
+    }
+
+    @SubscribeEvent
     public static void onClientTick(TickEvent.ClientTickEvent event) {
         // Legacy ModEventHandlerRenderer advances this interpolation on WorldTick START.
         // Keep that phase separate from the other client maintenance work below, which is END-only.
         if (event.phase == TickEvent.Phase.START) {
+            LegacySednaVisualRecoil.beginTick(Minecraft.getInstance());
             LegacySednaAimProgress.tick(Minecraft.getInstance());
             LegacyStingerLockonProgress.tick(Minecraft.getInstance());
             LegacyAshExposureOverlay.tick(Minecraft.getInstance());
@@ -586,7 +600,7 @@ public final class ClientForgeEvents {
     @SubscribeEvent
     public static void onClientDisconnect(ClientPlayerNetworkEvent.LoggingOut event) {
         // A disconnect can happen before the no-level client tick fallback.
-        clearNetworkState();
+        clearNetworkState(true);
         SednaGunItem.clearClientRuntimeState();
     }
 
@@ -814,6 +828,10 @@ public final class ClientForgeEvents {
     }
 
     private static void clearNetworkState() {
+        clearNetworkState(false);
+    }
+
+    private static void clearNetworkState(boolean disconnected) {
         HbmPlayerProperties.clearClientKeyStates();
         HbmPlayerProperties.clearClientRuntime();
         ClientTileBinaryData.clearAll();
@@ -822,10 +840,15 @@ public final class ClientForgeEvents {
         ClientTomImpactData.clearAll();
         ClientHbmPlayerProperties.clearAll();
         ClientHbmLivingProperties.clearAll();
-        ClientPanelData.clearAll();
+        if (disconnected) {
+            ClientPanelData.clearAll();
+        } else {
+            ClientPanelData.clearLevelData();
+        }
         ClientInformMessages.clearAll();
         ClientMuzzleFlashEffects.clearAll();
         ClientSednaGunEffects.clearAll();
+        LegacySednaVisualRecoil.clear();
         SednaGunItem.clearClientRuntimeState();
         HbmRenderEffects.clearAll();
         HbmOverheadMarkers.clearAll();

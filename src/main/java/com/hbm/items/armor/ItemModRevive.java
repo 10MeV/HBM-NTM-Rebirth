@@ -23,14 +23,14 @@ public class ItemModRevive extends ArmorModItems.Revive {
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
         if (stack.is(ModItems.SCRUMPY.get())) {
-            tooltip.add(Component.literal("But how did you survive?").withStyle(ChatFormatting.GOLD));
-            tooltip.add(Component.literal("I was drunk.").withStyle(ChatFormatting.RED));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.2bc854cae655").withStyle(ChatFormatting.GOLD));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.d4d1d1c57e17").withStyle(ChatFormatting.RED));
         }
         if (stack.is(ModItems.WILD_P.get())) {
-            tooltip.add(Component.literal("Explosive ").withStyle(ChatFormatting.DARK_GRAY)
-                    .append(Component.literal("Reactive ").withStyle(ChatFormatting.RED))
-                    .append(Component.literal("Plot ").withStyle(ChatFormatting.DARK_GRAY))
-                    .append(Component.literal("Armor").withStyle(ChatFormatting.RED)));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.2624a4bf1470").withStyle(ChatFormatting.DARK_GRAY)
+                    .append(Component.translatable("text.hbm_ntm_rebirth.bfa28dfd6058").withStyle(ChatFormatting.RED))
+                    .append(Component.translatable("text.hbm_ntm_rebirth.c6af242493d1").withStyle(ChatFormatting.DARK_GRAY))
+                    .append(Component.translatable("text.hbm_ntm_rebirth.a592855d0508").withStyle(ChatFormatting.RED)));
         }
         tooltip.add(Component.empty());
         super.appendHoverText(stack, level, tooltip, flag);

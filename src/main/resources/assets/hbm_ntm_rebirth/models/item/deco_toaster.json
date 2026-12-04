@@ -1,3 +1,17 @@
 {
-  "parent": "hbm_ntm_rebirth:block/deco_toaster_iron"
+  "parent": "hbm_ntm_rebirth:item/deco_toaster_iron",
+  "overrides": [
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:legacy_variant": 1
+      },
+      "model": "hbm_ntm_rebirth:item/deco_toaster_steel"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:legacy_variant": 2
+      },
+      "model": "hbm_ntm_rebirth:item/deco_toaster_wood"
+    }
+  ]
 }

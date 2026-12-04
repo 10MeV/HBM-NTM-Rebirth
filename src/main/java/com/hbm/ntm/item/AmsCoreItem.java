@@ -47,6 +47,6 @@ public class AmsCoreItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.literal("DFC multiplier: " + dfcMultiplier).withStyle(ChatFormatting.GRAY));
+        tooltip.add(Component.translatable("item.hbm_ntm_rebirth.ams_core.multiplier", dfcMultiplier).withStyle(ChatFormatting.GRAY));
     }
 }

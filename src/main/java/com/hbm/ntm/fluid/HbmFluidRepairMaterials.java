@@ -12,7 +12,7 @@ import net.minecraftforge.registries.RegistryObject;
 
 public final class HbmFluidRepairMaterials {
     public static final Component UNRESOLVED_DUCT_TAPE =
-            Component.translatableWithFallback("repair.hbm.unresolved.ducttape", "Duct Tape");
+            Component.translatable("repair.hbm.unresolved.ducttape");
 
     private HbmFluidRepairMaterials() {
     }

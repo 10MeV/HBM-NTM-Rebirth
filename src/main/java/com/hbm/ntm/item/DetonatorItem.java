@@ -81,8 +81,8 @@ public class DetonatorItem extends Item {
         }
 
         BlockPos pos = linkedPosition(stack);
-        Block block = level.getBlockState(pos).getBlock();
-        if (block instanceof RemoteDetonatableBlock detonatable) {
+        RemoteDetonatableBlock detonatable = RemoteDetonatableBlock.find(level, pos);
+        if (detonatable != null) {
             LegacySoundPlayer.playLegacyTechBleep(player, 1.0F, 1.0F);
             if (!level.isClientSide()) {
                 RemoteDetonatableBlock.BombReturnCode code = detonatable.detonateFromRemote(level, pos);

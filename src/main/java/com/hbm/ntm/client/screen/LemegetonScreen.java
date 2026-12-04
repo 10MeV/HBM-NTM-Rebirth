@@ -31,11 +31,11 @@ public class LemegetonScreen extends AbstractContainerScreen<LemegetonMenu> {
     @Override
     protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
         graphics.drawString(font,
-                Component.literal("Material Upgrade Conversion")
+                Component.translatable("container.hbm_ntm_rebirth.lemegeton")
                         .withStyle(style -> style.withFont(Minecraft.ALT_FONT)),
                 28, 6, 0x404040, false);
         graphics.drawString(font,
-                Component.literal("Standard Inventory")
+                Component.translatable("text.hbm_ntm_rebirth.ced91a2c07bd")
                         .withStyle(style -> style.withFont(Minecraft.ALT_FONT)),
                 8, inventoryLabelY, 0x404040, false);
     }

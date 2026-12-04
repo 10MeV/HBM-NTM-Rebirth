@@ -41,16 +41,16 @@ public class GasFlareBlock extends LegacyVisibleMultiblockMachineBlock {
             TooltipFlag flag) {
         super.appendHoverText(stack, level, tooltip, flag);
         // Exact 1.7.10 MachineGasFlare#addInformation literals.
-        tooltip.add(Component.literal("Can burn fluids and vent gasses").withStyle(ChatFormatting.GOLD));
-        tooltip.add(Component.literal("Burns up to ").withStyle(ChatFormatting.GOLD)
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.8e5161ccb135").withStyle(ChatFormatting.GOLD));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.37af1d80d247").withStyle(ChatFormatting.GOLD)
                 .append(Component.literal("10mB/t").withStyle(ChatFormatting.RED)));
-        tooltip.add(Component.literal("Vents up to ").withStyle(ChatFormatting.GOLD)
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.30adfe3ed293").withStyle(ChatFormatting.GOLD)
                 .append(Component.literal("50mB/t").withStyle(ChatFormatting.RED)));
         tooltip.add(Component.empty());
-        tooltip.add(Component.literal("Fuel efficiency:").withStyle(ChatFormatting.YELLOW));
-        tooltip.add(Component.literal("-Flammable Gasses: ").withStyle(ChatFormatting.YELLOW)
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.69527287a824").withStyle(ChatFormatting.YELLOW));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.5336ea67cb2e").withStyle(ChatFormatting.YELLOW)
                 .append(Component.literal("20%").withStyle(ChatFormatting.RED)));
-        tooltip.add(Component.literal("-Flammable Liquids: ").withStyle(ChatFormatting.YELLOW)
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.35a9a10c2359").withStyle(ChatFormatting.YELLOW)
                 .append(Component.literal("10%").withStyle(ChatFormatting.RED)));
     }
 

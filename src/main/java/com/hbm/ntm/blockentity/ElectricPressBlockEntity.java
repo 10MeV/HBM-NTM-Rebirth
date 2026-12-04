@@ -259,7 +259,7 @@ public class ElectricPressBlockEntity extends HbmEnergyBlockEntity
 
     @Override
     public Component getDisplayName() {
-        return Component.translatableWithFallback("container.epress", "Electric Press");
+        return Component.translatable("container.epress");
     }
 
     @Nullable

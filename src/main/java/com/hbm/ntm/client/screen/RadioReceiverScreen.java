@@ -59,9 +59,9 @@ public class RadioReceiverScreen extends AbstractContainerScreen<RadioReceiverMe
         renderBackground(graphics);
         super.render(graphics, mouseX, mouseY, partialTick);
         if (hovering(mouseX, mouseY, 137, 17)) {
-            graphics.renderTooltip(font, Component.literal("Save Settings"), mouseX, mouseY);
+            graphics.renderTooltip(font, Component.translatable("text.hbm_ntm_rebirth.ec92e1dc9bb3"), mouseX, mouseY);
         } else if (hovering(mouseX, mouseY, 173, 17)) {
-            graphics.renderTooltip(font, Component.literal("Toggle"), mouseX, mouseY);
+            graphics.renderTooltip(font, Component.translatable("text.hbm_ntm_rebirth.3d03a1dea561"), mouseX, mouseY);
         }
     }
 

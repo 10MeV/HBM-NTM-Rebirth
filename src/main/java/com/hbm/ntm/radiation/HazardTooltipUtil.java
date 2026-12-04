@@ -68,7 +68,7 @@ public final class HazardTooltipUtil {
         tooltip.add(Component.literal(formatLegacyRadiation(radiation) + "RAD/s")
                 .withStyle(ChatFormatting.YELLOW));
         if (stack.getCount() > 1) {
-            tooltip.add(Component.literal("Stack: " + formatLegacyRadiation(radiation, stack.getCount()) + "RAD/s")
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.0e3569e9997d", formatLegacyRadiation(radiation, stack.getCount()))
                     .withStyle(ChatFormatting.YELLOW));
         }
     }
@@ -81,7 +81,7 @@ public final class HazardTooltipUtil {
         tooltip.add(Component.literal(formatLegacyDigamma(digamma) + "mDRX/s")
                 .withStyle(ChatFormatting.DARK_RED));
         if (stack.getCount() > 1) {
-            tooltip.add(Component.literal("Stack: " + formatLegacyDigamma(digamma * stack.getCount()) + "mDRX/s")
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.f6cb1aa36a93", formatLegacyDigamma(digamma * stack.getCount()))
                     .withStyle(ChatFormatting.DARK_RED));
         }
     }

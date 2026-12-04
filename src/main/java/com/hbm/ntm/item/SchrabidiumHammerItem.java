@@ -32,7 +32,7 @@ public class SchrabidiumHammerItem extends HbmAbilitySwordItem {
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
         super.appendHoverText(stack, level, tooltip, flag);
-        tooltip.add(Component.literal("Even though it says \"+1000000000"));
-        tooltip.add(Component.literal("damage\", it's actually \"onehit anything\""));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.63a13554d7bc"));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.6c2a7b5df930"));
     }
 }

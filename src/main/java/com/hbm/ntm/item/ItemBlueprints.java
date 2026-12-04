@@ -61,9 +61,9 @@ public class ItemBlueprints extends Item {
             return;
         }
         if (pool.startsWith(LegacyBlueprintPools.PREFIX_SECRET)) {
-            tooltip.add(Component.literal("Cannot be copied!").withStyle(ChatFormatting.RED));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.15584d0ecade").withStyle(ChatFormatting.RED));
         } else {
-            tooltip.add(Component.literal("Right-click to copy (requires paper)").withStyle(ChatFormatting.YELLOW));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.2f5330008d29").withStyle(ChatFormatting.YELLOW));
         }
         if (level == null) {
             tooltip.add(Component.literal(pool).withStyle(ChatFormatting.GRAY));

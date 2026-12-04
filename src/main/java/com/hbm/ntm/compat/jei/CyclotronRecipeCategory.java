@@ -46,7 +46,7 @@ public final class CyclotronRecipeCategory
 
     @Override
     public Component getTitle() {
-        return Component.literal("Cyclotron");
+        return Component.translatable("text.hbm_ntm_rebirth.6d5fc3f506c1");
     }
 
     @Override

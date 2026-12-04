@@ -332,7 +332,7 @@ public class OilburnerBlockEntity extends HbmFluidNetworkBlockEntity
 
     @Override
     public Component getDisplayName() {
-        return Component.translatableWithFallback("container.heaterOilburner", "Fluid Burner");
+        return Component.translatable("container.heaterOilburner");
     }
 
     @Nullable

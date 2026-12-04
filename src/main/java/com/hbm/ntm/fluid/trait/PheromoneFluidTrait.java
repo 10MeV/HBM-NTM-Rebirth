@@ -19,9 +19,9 @@ public class PheromoneFluidTrait extends FluidTrait {
     @Override
     public void addInfo(List<Component> info) {
         if (type == 1) {
-            info.add(Component.literal("[Glyphid Pheromones]").withStyle(ChatFormatting.AQUA));
+            info.add(Component.translatable("text.hbm_ntm_rebirth.d8a9c2046c63").withStyle(ChatFormatting.AQUA));
         } else {
-            info.add(Component.literal("[Modified Pheromones]").withStyle(ChatFormatting.BLUE));
+            info.add(Component.translatable("text.hbm_ntm_rebirth.75c8d54351ce").withStyle(ChatFormatting.BLUE));
         }
     }
 

@@ -229,10 +229,10 @@ public class LegacyPatternMatcher {
             return Component.empty();
         }
         return switch (mode) {
-            case MODE_EXACT -> Component.literal("Item and meta match");
-            case MODE_WILDCARD -> Component.literal("Item matches");
-            case MODE_BEDROCK -> Component.literal("Item and bedrock grade match");
-            default -> Component.literal("Ore dict key matches: " + mode);
+            case MODE_EXACT -> Component.translatable("text.hbm_ntm_rebirth.af89ee0e0ac8");
+            case MODE_WILDCARD -> Component.translatable("text.hbm_ntm_rebirth.60a4e6c508da");
+            case MODE_BEDROCK -> Component.translatable("text.hbm_ntm_rebirth.6f151a6d9805");
+            default -> Component.translatable("text.hbm_ntm_rebirth.faf475d685c4", mode);
         };
     }
 

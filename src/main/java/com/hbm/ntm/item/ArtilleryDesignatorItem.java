@@ -73,11 +73,10 @@ public class ArtilleryDesignatorItem extends Item {
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
         CompoundTag tag = stack.getTag();
         if (tag == null) {
-            tooltip.add(Component.literal("No turret linked!").withStyle(ChatFormatting.RED));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.b2d9a6113cba").withStyle(ChatFormatting.RED));
             return;
         }
-        tooltip.add(Component.literal("Linked to " + tag.getInt(TAG_X) + ", " + tag.getInt(TAG_Y)
-                + ", " + tag.getInt(TAG_Z)).withStyle(ChatFormatting.YELLOW));
+        tooltip.add(Component.translatable("tooltip.hbm_ntm_rebirth.detonator.linked", tag.getInt(TAG_X), tag.getInt(TAG_Y), tag.getInt(TAG_Z)).withStyle(ChatFormatting.YELLOW));
     }
 
     private static void playBleep(@Nullable Player player) {

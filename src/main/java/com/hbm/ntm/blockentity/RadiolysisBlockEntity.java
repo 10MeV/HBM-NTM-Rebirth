@@ -170,7 +170,7 @@ public class RadiolysisBlockEntity extends HbmFluidBlockEntity
 
     @Override
     public Component getDisplayName() {
-        return Component.translatableWithFallback("container.radiolysis", "Radiolysis Chamber");
+        return Component.translatable("container.radiolysis");
     }
 
     @Nullable

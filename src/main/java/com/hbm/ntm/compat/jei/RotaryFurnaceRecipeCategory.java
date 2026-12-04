@@ -48,7 +48,7 @@ public final class RotaryFurnaceRecipeCategory implements HbmJeiRecipeCategory<R
 
     @Override
     public Component getTitle() {
-        return Component.translatableWithFallback("block.hbm_ntm_rebirth.machine_rotary_furnace", "Rotary Furnace");
+        return Component.translatable("block.hbm_ntm_rebirth.machine_rotary_furnace");
     }
 
     @Override

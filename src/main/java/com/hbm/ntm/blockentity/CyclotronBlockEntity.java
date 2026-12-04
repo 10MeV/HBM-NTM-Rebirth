@@ -567,7 +567,7 @@ public class CyclotronBlockEntity extends HbmFluidNetworkBlockEntity implements 
 
     @Override
     public Component getDisplayName() {
-        return Component.translatableWithFallback("container.cyclotron", "Cyclotron");
+        return Component.translatable("container.cyclotron");
     }
 
     @Nullable

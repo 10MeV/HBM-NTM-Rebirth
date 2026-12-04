@@ -179,10 +179,8 @@ public class LegacyFileCabinetBlockEntity extends BlockEntity implements MenuPro
             return false;
         }
         if (!cheesable) {
-            player.displayClientMessage(Component.literal(
-                    "This lock is too elaborate for a counterfeit key to be made"), false);
-            player.displayClientMessage(Component.literal(
-                    "Perhaps there is another way around here to unlock it"), false);
+            player.displayClientMessage(Component.translatable("text.hbm_ntm_rebirth.1f6fef97fbd9"), false);
+            player.displayClientMessage(Component.translatable("text.hbm_ntm_rebirth.e546772eba9b"), false);
             return true;
         }
         ItemStack first = new ItemStack(ModItems.KEY_FAKE.get());

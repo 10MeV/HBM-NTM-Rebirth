@@ -682,7 +682,7 @@ public class ArcFurnaceBlockEntity extends HbmEnergyBlockEntity
 
     @Override
     public Component getDisplayName() {
-        return Component.translatableWithFallback("container.machineArcFurnaceLarge", "Electric Arc Furnace");
+        return Component.translatable("container.machineArcFurnaceLarge");
     }
 
     @Nullable

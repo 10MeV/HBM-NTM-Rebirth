@@ -45,7 +45,7 @@ public final class AnvilSmithingRecipeCategory implements HbmJeiRecipeCategory<A
 
     @Override
     public Component getTitle() {
-        return Component.literal("Anvil");
+        return Component.translatable("text.hbm_ntm_rebirth.297fa03ced0b");
     }
 
     @Override
@@ -92,7 +92,7 @@ public final class AnvilSmithingRecipeCategory implements HbmJeiRecipeCategory<A
     public void draw(AnvilSmithingRecipe recipe, IRecipeSlotsView recipeSlotsView,
             net.minecraft.client.gui.GuiGraphics guiGraphics, double mouseX, double mouseY) {
         drawBackground(guiGraphics);
-        guiGraphics.drawString(Minecraft.getInstance().font, "Tier " + recipe.tier(), 52, 52, 0x404040, false);
+        guiGraphics.drawString(Minecraft.getInstance().font,net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.6e8235b8e57e", recipe.tier()), 52, 52, 0x404040, false);
     }
 
     static List<AnvilSmithingRecipe> recipes(RecipeManager recipeManager) {

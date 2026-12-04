@@ -212,6 +212,9 @@ public class TurbofanBlockEntity extends HbmEnergyAndFluidBlockEntity
         float pitch = turbofan.momentum / 200.0F + 0.5F + turbofan.afterburner * 0.16F;
         turbofan.audioLoop = LegacyMachineAudioBridge.updateLoop(turbofan.audioLoop, turbofan,
                 "hbm:block.turbofanOperate", turbofan.momentum > 0, 1.0D, 50.0F, volume, pitch);
+        if (turbofan.wasOn) {
+            turbofan.applyLocalPlayerAirflow(level, pos);
+        }
     }
 
     private boolean burnFuel(Level level, BlockPos pos) {
@@ -248,7 +251,7 @@ public class TurbofanBlockEntity extends HbmEnergyAndFluidBlockEntity
     }
 
     private void runEntityAndParticleEffects(Level level, BlockPos pos) {
-        Direction dir = facing();
+        Direction dir = airflowDirection();
         Direction side = dir.getClockWise();
         if (afterburner > 0) {
             ParticleUtil.spawnTurbofanAfterburnerFlame(level, pos, dir, 0);
@@ -291,11 +294,38 @@ public class TurbofanBlockEntity extends HbmEnergyAndFluidBlockEntity
         }
     }
 
+    private void applyLocalPlayerAirflow(Level level, BlockPos pos) {
+        // TileEntityMachineTurbofan repeats motion only for the local, non-creative
+        // player. This is gameplay and must run even when animation LOD skips spin.
+        Direction dir = airflowDirection();
+        Direction side = dir.getClockWise();
+        for (Player player : level.players()) {
+            if (!player.isLocalPlayer() || player.getAbilities().instabuild) {
+                continue;
+            }
+            AABB bounds = player.getBoundingBox();
+            if (bounds.intersects(horizontalBox(pos, dir, side, -3.5D, -19.5D, 1.5D, 0.0D, 3.0D))) {
+                push(player, dir);
+            }
+            if (bounds.intersects(horizontalBox(pos, dir, side, 3.5D, 8.5D, 1.5D, 0.0D, 3.0D))) {
+                push(player, dir);
+            }
+            if (bounds.intersects(horizontalBox(pos, dir, side, 3.5D, 3.75D, 1.5D, 0.0D, 3.0D))) {
+                player.makeStuckInBlock(Blocks.COBWEB.defaultBlockState(), new Vec3(0.25D, 0.05D, 0.25D));
+            }
+        }
+    }
+
+    private Direction airflowDirection() {
+        // Legacy metadata - 10 is the block facing. The OBJ's intake is on
+        // local +Z, so the TE rotates that facing around UP before all effects.
+        return facing().getClockWise();
+    }
+
     private static void push(Entity entity, Direction dir) {
         Vec3 motion = entity.getDeltaMovement();
         entity.setDeltaMovement(motion.x - dir.getStepX() * 0.2D, motion.y,
                 motion.z - dir.getStepZ() * 0.2D);
-        entity.hurtMarked = true;
     }
 
     private static AABB horizontalBox(BlockPos pos, Direction dir, Direction side, double forwardA, double forwardB,
@@ -501,7 +531,7 @@ public class TurbofanBlockEntity extends HbmEnergyAndFluidBlockEntity
 
     @Override
     public Component getDisplayName() {
-        return Component.translatableWithFallback("container.machineTurbofan", "Turbofan");
+        return Component.translatable("container.machineTurbofan");
     }
 
     @Nullable

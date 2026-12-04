@@ -233,7 +233,7 @@ public class ElectricFurnaceBlockEntity extends HbmEnergyBlockEntity
     public Component getDisplayName() {
         return customName != null && !customName.isBlank()
                 ? Component.literal(customName)
-                : Component.translatableWithFallback("container.electricFurnace", "Electric Furnace");
+                : Component.translatable("container.electricFurnace");
     }
 
     public void setCustomName(String customName) {

@@ -63,13 +63,10 @@ public class RadioTorchReaderBlockEntity extends RadioTorchBlockEntity {
     @Override
     public List<Component> describeRadioConfiguration() {
         List<Component> lines = new ArrayList<>();
-        lines.add(Component.literal("polling=" + radio.polling()));
+        lines.add(Component.translatable("text.hbm_ntm_rebirth.71fa62d29968", radio.polling()));
         for (int i = 0; i < RTTYReaderState.SLOT_COUNT; i++) {
             if (!radio.channel(i).isEmpty() || !radio.name(i).isEmpty() || !radio.previous(i).isEmpty()) {
-                lines.add(Component.literal("slot " + i
-                        + ": c" + i + "=" + radio.channel(i)
-                        + " n" + i + "=" + radio.name(i)
-                        + " prev=" + radio.previous(i)));
+                lines.add(Component.translatable("text.hbm_ntm_rebirth.588095f75cc0", i, i, radio.channel(i), i, radio.name(i), radio.previous(i)));
             }
         }
         return lines;

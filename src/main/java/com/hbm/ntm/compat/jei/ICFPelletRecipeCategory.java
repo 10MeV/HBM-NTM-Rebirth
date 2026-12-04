@@ -38,7 +38,7 @@ public final class ICFPelletRecipeCategory implements IRecipeCategory<ICFPelletR
 
     @Override
     public Component getTitle() {
-        return Component.translatableWithFallback("container.machineICFPress", "ICF Fuel Press");
+        return Component.translatable("container.machineICFPress");
     }
 
     @Override
@@ -60,8 +60,10 @@ public final class ICFPelletRecipeCategory implements IRecipeCategory<ICFPelletR
     public void setRecipe(IRecipeLayoutBuilder builder, ICFPelletRecipeRuntime.DisplayPellet recipe,
             IFocusGroup focuses) {
         builder.addInputSlot(8, 20).setStandardSlotBackground().addItemLike(ModItems.ICF_PELLET_EMPTY.get());
-        builder.addInputSlot(28, 20).addItemStacks(recipe.firstInputs()).setStandardSlotBackground();
-        builder.addInputSlot(48, 20).addItemStacks(recipe.secondInputs()).setStandardSlotBackground();
+        JeiFluidSlots.addIconStacks(builder, builder.addInputSlot(28, 20).setStandardSlotBackground(),
+                RecipeIngredientRole.INPUT, recipe.firstInputs());
+        JeiFluidSlots.addIconStacks(builder, builder.addInputSlot(48, 20).setStandardSlotBackground(),
+                RecipeIngredientRole.INPUT, recipe.secondInputs());
         if (recipe.muon()) {
             builder.addSlot(RecipeIngredientRole.CATALYST, 28, 40)
                     .setStandardSlotBackground().addItemLike(ModItems.PARTICLE_MUON.get());
@@ -80,17 +82,16 @@ public final class ICFPelletRecipeCategory implements IRecipeCategory<ICFPelletR
     @Override
     public void getTooltip(ITooltipBuilder tooltip, ICFPelletRecipeRuntime.DisplayPellet recipe,
             IRecipeSlotsView recipeSlotsView, double mouseX, double mouseY) {
-        tooltip.add(Component.literal("Fuel: ")
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.ef808e0f86dd")
                 .append(Component.translatable(fuelKey(recipe.first())))
                 .append(Component.literal(" / "))
                 .append(Component.translatable(fuelKey(recipe.second()))));
-        tooltip.add(Component.literal("Heat required: " + recipe.fusingDifficulty() + " TU"));
-        tooltip.add(Component.literal("Max depletion: " + recipe.maxDepletion()));
-        tooltip.add(Component.literal(String.format(Locale.US, "Reactivity multiplier: x%.2f",
-                recipe.reactionMultiplier())));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.10ca2dcff680", recipe.fusingDifficulty()));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.8c497dc441bc", recipe.maxDepletion()));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.665226829f01", String.format(Locale.US, "%.2f", recipe.reactionMultiplier())));
         if (recipe.muon()) {
-            tooltip.add(Component.literal("Muon catalyzed"));
-            tooltip.add(Component.literal("1 muon / 16 pellets"));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.93eba690da63"));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.468f904a76cc"));
         }
     }
 

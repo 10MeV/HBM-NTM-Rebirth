@@ -36,7 +36,7 @@ public class TurbofanBlock extends LegacyVisibleMultiblockMachineBlock {
             TooltipFlag flag) {
         super.appendHoverText(stack, level, tooltip, flag);
         // Exact 1.7.10 MachineTurbofan#addInformation contract.
-        tooltip.add(Component.literal("Fuel efficiency:").withStyle(ChatFormatting.YELLOW));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.69527287a824").withStyle(ChatFormatting.YELLOW));
         tooltip.add(Component.literal("-").withStyle(ChatFormatting.YELLOW)
                 .append(Component.translatable("hbmfluid.trait.fuel.aviation").withStyle(ChatFormatting.YELLOW))
                 .append(Component.literal(": ").withStyle(ChatFormatting.YELLOW))

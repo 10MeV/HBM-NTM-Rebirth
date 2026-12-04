@@ -642,7 +642,7 @@ public class LaunchPadBlockEntity extends HbmEnergyAndFluidBlockEntity
 
     @Override
     public Component getDisplayName() {
-        return Component.translatableWithFallback("container.hbm_ntm_rebirth.launch_pad", "Silo Launch Pad");
+        return Component.translatable("container.hbm_ntm_rebirth.launch_pad");
     }
 
     @Nullable

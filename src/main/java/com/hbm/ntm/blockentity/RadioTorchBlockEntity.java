@@ -83,7 +83,7 @@ public abstract class RadioTorchBlockEntity extends BlockEntity
     }
 
     public List<Component> describeRadioConfiguration() {
-        return List.of(Component.literal("No RTTY configuration"));
+        return List.of(Component.translatable("text.hbm_ntm_rebirth.687a671a331d"));
     }
 
     protected boolean finishRadioConfiguration(boolean changed, boolean updateNeighbors) {

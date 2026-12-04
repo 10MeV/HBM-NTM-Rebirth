@@ -38,7 +38,7 @@ public final class CombinationOvenRecipeCategory implements HbmJeiRecipeCategory
 
     @Override
     public Component getTitle() {
-        return Component.translatableWithFallback("block.hbm_ntm_rebirth.furnace_combination", "Combination Oven");
+        return Component.translatable("block.hbm_ntm_rebirth.furnace_combination");
     }
 
     @Override

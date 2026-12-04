@@ -145,11 +145,11 @@ public class MachineBatteryBlock extends HorizontalMachineBlock implements Entit
     public void appendHoverText(ItemStack stack, @Nullable BlockGetter level, List<Component> tooltip,
             TooltipFlag flag) {
         super.appendHoverText(stack, level, tooltip, flag);
-        tooltip.add(Component.literal("Stores up to " + BobMathUtil.getShortNumber(maxPower) + "HE")
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.631e8c3d91af", BobMathUtil.getShortNumber(maxPower))
                 .withStyle(ChatFormatting.GOLD));
-        tooltip.add(Component.literal("Charge speed: " + BobMathUtil.getShortNumber(maxReceive()) + "HE")
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.27285cdcaa88", BobMathUtil.getShortNumber(maxReceive()))
                 .withStyle(ChatFormatting.GOLD));
-        tooltip.add(Component.literal("Discharge speed: " + BobMathUtil.getShortNumber(maxExtract()) + "HE")
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.f5d13e781a69", BobMathUtil.getShortNumber(maxExtract()))
                 .withStyle(ChatFormatting.GOLD));
         CompoundTag tag = stack.getTag();
         if (tag != null && tag.contains(HbmPersistentBlockState.TAG_PERSISTENT, Tag.TAG_COMPOUND)) {

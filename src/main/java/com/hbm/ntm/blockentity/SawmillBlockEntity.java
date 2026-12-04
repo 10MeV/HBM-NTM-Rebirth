@@ -362,10 +362,10 @@ public class SawmillBlockEntity extends BlockEntity
             }
         }
         if (heat > MAX_HEAT) {
-            lines.add(LegacyLookOverlayLines.blinkingWarning("OVERSPEED"));
+            lines.add(LegacyLookOverlayLines.blinkingWarning(net.minecraft.network.chat.Component.translatable("warning.hbm_ntm_rebirth.overspeed").getString()));
         }
         if (!hasBlade) {
-            lines.add(LegacyLookOverlayLines.error("Blade missing!"));
+            lines.add(LegacyLookOverlayLines.error(net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.b045e74a53b4").getString()));
         }
         return LegacyLookOverlay.forBlock(this, lines);
     }

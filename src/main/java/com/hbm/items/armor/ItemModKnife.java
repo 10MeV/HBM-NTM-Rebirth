@@ -32,9 +32,9 @@ public class ItemModKnife extends ItemArmorMod {
 
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.literal("Pain.").withStyle(ChatFormatting.RED));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.398f2ee2fe77").withStyle(ChatFormatting.RED));
         tooltip.add(Component.empty());
-        tooltip.add(Component.literal("Hurts, doesn't it?").withStyle(ChatFormatting.RED));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.7e1bba19657f").withStyle(ChatFormatting.RED));
         tooltip.add(Component.empty());
         super.appendHoverText(stack, level, tooltip, flag);
     }

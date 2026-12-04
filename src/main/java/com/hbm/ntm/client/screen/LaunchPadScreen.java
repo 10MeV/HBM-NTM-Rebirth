@@ -84,12 +84,9 @@ public class LaunchPadScreen extends AbstractContainerScreen<LaunchPadMenu> {
 
     private void drawStateLabel(GuiGraphics graphics) {
         Component text = switch (menu.getState()) {
-            case LaunchPadBlockEntity.STATE_LOADING -> Component.translatableWithFallback(
-                    "gui.hbm_ntm_rebirth.launch_pad.loading", "Loading...");
-            case LaunchPadBlockEntity.STATE_READY -> Component.translatableWithFallback(
-                    "gui.hbm_ntm_rebirth.launch_pad.ready", "Ready");
-            default -> Component.translatableWithFallback(
-                    "gui.hbm_ntm_rebirth.launch_pad.not_ready", "Not ready");
+            case LaunchPadBlockEntity.STATE_LOADING -> Component.translatable("gui.hbm_ntm_rebirth.launch_pad.loading");
+            case LaunchPadBlockEntity.STATE_READY -> Component.translatable("gui.hbm_ntm_rebirth.launch_pad.ready");
+            default -> Component.translatable("gui.hbm_ntm_rebirth.launch_pad.not_ready");
         };
         int color = switch (menu.getState()) {
             case LaunchPadBlockEntity.STATE_LOADING -> 0xFF8000;

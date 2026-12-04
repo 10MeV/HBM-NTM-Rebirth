@@ -54,7 +54,7 @@ public class DrainBlock extends LegacyVisibleMultiblockMachineBlock {
                     && player instanceof ServerPlayer serverPlayer) {
                 FluidType type = identifier.getIdentifiedFluid(level, corePos, held);
                 drain.setTankType(type);
-                serverPlayer.displayClientMessage(Component.literal("Changed type to ")
+                serverPlayer.displayClientMessage(Component.translatable("text.hbm_ntm_rebirth.67a32a7a4d42")
                         .withStyle(ChatFormatting.YELLOW)
                         .append(type.getDisplayName())
                         .append(Component.literal("!").withStyle(ChatFormatting.YELLOW)), true);

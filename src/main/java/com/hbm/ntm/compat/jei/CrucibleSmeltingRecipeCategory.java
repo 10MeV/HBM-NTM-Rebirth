@@ -44,7 +44,7 @@ public final class CrucibleSmeltingRecipeCategory
 
     @Override
     public Component getTitle() {
-        return Component.literal("Crucible Smelting");
+        return Component.translatable("text.hbm_ntm_rebirth.b8c74d2bb6bf");
     }
 
     @Override

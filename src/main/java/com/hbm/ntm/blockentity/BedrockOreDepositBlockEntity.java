@@ -81,9 +81,9 @@ public class BedrockOreDepositBlockEntity extends BlockEntity implements com.hbm
         if (!resource.isEmpty()) {
             lines.add(resource.getHoverName());
         }
-        lines.add(Component.literal("Tier: " + tier));
+        lines.add(Component.translatable("text.hbm_ntm_rebirth.a74972bd2d4d", tier));
         if (requiredFluid != HbmFluids.NONE && requiredFluidAmount > 0) {
-            MutableComponent requirement = Component.literal("Requires: " + requiredFluidAmount + "mB ");
+            MutableComponent requirement = Component.translatable("text.hbm_ntm_rebirth.192b73a38001", requiredFluidAmount);
             requirement.append(requiredFluid.getDisplayName());
             lines.add(requirement);
         }

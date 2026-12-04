@@ -372,7 +372,9 @@ public final class ConveyorGameTests {
         if (checkTick <= 5) {
             checkTick += 400;
         }
-        anchor.tickCount = checkTick - 1;
+        // ServerLevel increments tickCount before dispatching Entity.tick in 1.20.1.
+        // A manual tick() call must supply that already-incremented count.
+        anchor.tickCount = checkTick;
         anchor.tick();
         assertSame(Blocks.AIR, level.getBlockState(pos).getBlock(), "cram check destroys the occupied conveyor");
         assertEquals(0, level.getEntitiesOfClass(MovingItemEntity.class, new AABB(pos).inflate(1.0D)).size(),

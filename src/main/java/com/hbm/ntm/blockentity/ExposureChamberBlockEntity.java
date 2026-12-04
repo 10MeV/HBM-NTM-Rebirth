@@ -381,7 +381,7 @@ public class ExposureChamberBlockEntity extends HbmEnergyBlockEntity implements 
 
     @Override
     public Component getDisplayName() {
-        return Component.translatableWithFallback("container.exposureChamber", "Exposure Chamber");
+        return Component.translatable("container.exposureChamber");
     }
 
     @Nullable

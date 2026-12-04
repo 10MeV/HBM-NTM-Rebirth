@@ -175,7 +175,7 @@ public class AnvilScreen extends AbstractContainerScreen<AnvilMenu> {
 
     private List<InfoLine> recipeInfo(AnvilConstructionRecipe recipe) {
         List<InfoLine> lines = new ArrayList<>();
-        lines.add(new InfoLine(ChatFormatting.YELLOW + "Inputs:", 0xFFFFFF));
+        lines.add(new InfoLine(ChatFormatting.YELLOW + net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.a37d19387acd").getString(), 0xFFFFFF));
         for (HbmIngredient input : recipe.inputs()) {
             ItemStack display = input.displayStacks().stream().findFirst().orElse(ItemStack.EMPTY);
             String name = display.isEmpty() ? input.diagnosticName() : display.getHoverName().getString();
@@ -183,7 +183,7 @@ public class AnvilScreen extends AbstractContainerScreen<AnvilMenu> {
             lines.add(new InfoLine(">" + input.count() + "x " + name, enough ? 0xFFFFFF : 0xFF5555));
         }
         lines.add(new InfoLine("", 0xFFFFFF));
-        lines.add(new InfoLine(ChatFormatting.YELLOW + "Outputs:", 0xFFFFFF));
+        lines.add(new InfoLine(ChatFormatting.YELLOW + net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.a25332d9f867").getString(), 0xFFFFFF));
         for (HbmItemOutput output : recipe.outputs()) {
             output.displayLabels().forEach(label -> lines.add(new InfoLine(">" + label, 0xFFFFFF)));
         }

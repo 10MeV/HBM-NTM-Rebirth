@@ -31,10 +31,10 @@ public class DfcReceiverScreen extends AbstractContainerScreen<DfcReceiverMenu> 
     @Override
     protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
         LegacyGuiElements.drawCenteredLabel(graphics, font, title, imageWidth / 2, 6, imageWidth, 0x404040);
-        graphics.drawString(font, "Input:", 40, 25, 0xFF7F7F, false);
-        graphics.drawString(font, BobMathUtil.getShortNumber(menu.getJoules()) + "Spk", 50, 35, 0xFF7F7F, false);
-        graphics.drawString(font, "Output:", 40, 45, 0xFF7F7F, false);
-        graphics.drawString(font, BobMathUtil.getShortNumber(menu.getOutputPower()) + "HE", 50, 55, 0xFF7F7F, false);
+        graphics.drawString(font, Component.translatable("gui.hbm_ntm_rebirth.dfc.input"), 40, 25, 0xFF7F7F, false);
+        graphics.drawString(font, Component.translatable("gui.hbm_ntm_rebirth.dfc.spark_value", BobMathUtil.getShortNumber(menu.getJoules())), 50, 35, 0xFF7F7F, false);
+        graphics.drawString(font, Component.translatable("gui.hbm_ntm_rebirth.dfc.output"), 40, 45, 0xFF7F7F, false);
+        graphics.drawString(font, Component.translatable("gui.hbm_ntm_rebirth.dfc.energy_value", BobMathUtil.getShortNumber(menu.getOutputPower())), 50, 55, 0xFF7F7F, false);
         graphics.drawString(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, 0x404040, false);
     }
 

@@ -45,7 +45,7 @@ public final class LaserDetonatorItem extends Item implements IHoldableWeapon {
 
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.literal("Aim & click to detonate!"));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.f81f3ccccf22"));
     }
 
     @Override
@@ -57,7 +57,8 @@ public final class LaserDetonatorItem extends Item implements IHoldableWeapon {
             return InteractionResultHolder.sidedSuccess(stack, true);
         }
         BlockPos pos = hit instanceof BlockHitResult blockHit ? blockHit.getBlockPos() : null;
-        if (pos != null && level.getBlockState(pos).getBlock() instanceof RemoteDetonatableBlock detonatable) {
+        RemoteDetonatableBlock detonatable = pos == null ? null : RemoteDetonatableBlock.find(level, pos);
+        if (detonatable != null) {
             RemoteDetonatableBlock.BombReturnCode code = detonatable.detonateFromRemote(level, pos);
             if (HbmCommonConfig.extendedLoggingEnabled()) {
                 HbmNtm.LOGGER.info("[DET] Tried to detonate block at {} / {} / {} by {}.", pos.getX(), pos.getY(),

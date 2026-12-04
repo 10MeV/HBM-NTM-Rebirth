@@ -536,18 +536,18 @@ public class CompressorBlockEntity extends HbmEnergyAndFluidBlockEntity
                 .withStyle(ChatFormatting.YELLOW));
         switch (type) {
             case SPEED -> {
-                info.add(Component.literal("Generic compression: ")
+                info.add(Component.translatable("text.hbm_ntm_rebirth.0bf2b50f50a5")
                         .append(Component.translatableWithFallback(KEY_DELAY, "Delay %s",
                                 "-" + (level == 3 ? 90 : level == 2 ? 80 : level == 1 ? 40 : 0) + "%"))
                         .withStyle(ChatFormatting.GREEN));
-                info.add(Component.literal("Recipe: ")
+                info.add(Component.translatable("text.hbm_ntm_rebirth.99ff690bd9bf")
                         .append(Component.translatableWithFallback(KEY_DELAY, "Delay %s",
                                 "-" + (100 - 100 / (level + 1)) + "%"))
                         .withStyle(ChatFormatting.GREEN));
             }
             case POWER -> info.add(Component.translatableWithFallback(KEY_CONSUMPTION, "Consumption %s",
                     "-" + (100 - 100 / (level + 1)) + "%").withStyle(ChatFormatting.GREEN));
-            case OVERDRIVE -> info.add(Component.literal("YES")
+            case OVERDRIVE -> info.add(Component.translatable("text.hbm_ntm_rebirth.f91711645937")
                     .withStyle(HbmMathUtil.getBlink() ? ChatFormatting.RED : ChatFormatting.DARK_GRAY));
             default -> {
             }

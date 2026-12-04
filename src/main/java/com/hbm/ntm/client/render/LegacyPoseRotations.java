@@ -4,6 +4,14 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.util.Mth;
 
 public final class LegacyPoseRotations {
+    /** Uniform GL_RESCALE_NORMAL scaling, including reflections, without the negative cube-root approximation. */
+    public static void scaleUniform(PoseStack poses, float scale) {
+        poses.last().pose().scale(scale);
+        if (scale < 0.0F) {
+            poses.last().normal().scale(-1.0F);
+        }
+    }
+
     /** Exact inverse-transpose for an X reflection, avoiding PoseStack's negative-volume rescale approximation. */
     public static void mirrorX(PoseStack poses) {
         poses.last().pose().scale(-1.0F, 1.0F, 1.0F);

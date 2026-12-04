@@ -60,15 +60,15 @@ public class FT_Polluting extends PollutingFluidTrait {
             return;
         }
         if (!releaseMap.isEmpty()) {
-            info.add(ChatFormatting.GREEN + "When spilled:");
+            info.add(ChatFormatting.GREEN + net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.d63c79197820").getString());
             for (Map.Entry<PollutionHandler.PollutionType, Float> entry : releaseMap.entrySet()) {
-                info.add(ChatFormatting.GREEN + " - " + entry.getValue() + " " + entry.getKey() + " per mB");
+                info.add(ChatFormatting.GREEN + " - " + entry.getValue() + " " + entry.getKey() + net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.c156176a6e0f").getString());
             }
         }
         if (!burnMap.isEmpty()) {
-            info.add(ChatFormatting.RED + "When burned:");
+            info.add(ChatFormatting.RED + net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.370d09af475a").getString());
             for (Map.Entry<PollutionHandler.PollutionType, Float> entry : burnMap.entrySet()) {
-                info.add(ChatFormatting.RED + " - " + entry.getValue() + " " + entry.getKey() + " per mB");
+                info.add(ChatFormatting.RED + " - " + entry.getValue() + " " + entry.getKey() + net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.c156176a6e0f").getString());
             }
         }
     }

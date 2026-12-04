@@ -53,7 +53,7 @@ public final class AnvilConstructionRecipeCategory implements HbmJeiRecipeCatego
 
     @Override
     public Component getTitle() {
-        return Component.literal("Anvil");
+        return Component.translatable("text.hbm_ntm_rebirth.297fa03ced0b");
     }
 
     @Override

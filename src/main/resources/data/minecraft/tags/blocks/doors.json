@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "hbm_ntm_rebirth:door_metal",
+    "hbm_ntm_rebirth:door_office",
+    "hbm_ntm_rebirth:door_bunker",
+    "hbm_ntm_rebirth:door_red"
+  ]
+}

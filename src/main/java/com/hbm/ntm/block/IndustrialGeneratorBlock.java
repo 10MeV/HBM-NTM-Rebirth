@@ -26,7 +26,7 @@ public class IndustrialGeneratorBlock extends LegacyVisibleMachineBlock implemen
 
     @Override
     public LegacyLookOverlay getLookOverlay(Level level, BlockPos viewedPos, BlockState viewedState) {
-        return LegacyLookOverlay.withTitle(Component.literal("Industrial Generator Memorial"), 0xFF8000, 0x804000,
-                List.of(Component.literal("In memory of all that we have lost")));
+        return LegacyLookOverlay.withTitle(Component.translatable("text.hbm_ntm_rebirth.aa10d5593ef9"), 0xFF8000, 0x804000,
+                List.of(Component.translatable("text.hbm_ntm_rebirth.f75d0177d96b")));
     }
 }

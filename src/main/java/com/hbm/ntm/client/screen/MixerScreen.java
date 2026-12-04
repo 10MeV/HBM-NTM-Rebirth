@@ -66,10 +66,10 @@ public class MixerScreen extends AbstractContainerScreen<MixerMenu> {
                     menu.tankTooltip(2, hasShiftDown()), mouseX, mouseY);
         } else if (isLegacyHovering(152, 55, 8, 8, mouseX, mouseY)) {
             graphics.renderComponentTooltip(font, List.of(
-                    Component.translatableWithFallback("desc.gui.upgrade", "Acceptable Upgrades:"),
-                    Component.translatableWithFallback("desc.gui.upgrade.speed", " * Speed: Stacks to level 3"),
-                    Component.translatableWithFallback("desc.gui.upgrade.power", " * Power-Saving: Stacks to level 3"),
-                    Component.translatableWithFallback("desc.gui.upgrade.overdrive", " * Overdrive: Stacks to level 3")),
+                    Component.translatable("desc.gui.upgrade"),
+                    Component.translatable("desc.gui.upgrade.speed"),
+                    Component.translatable("desc.gui.upgrade.power"),
+                    Component.translatable("desc.gui.upgrade.overdrive")),
                     mouseX, mouseY);
         } else if (hasMultipleRecipes() && isLegacyRecipeButton(mouseX, mouseY)) {
             graphics.renderComponentTooltip(font, recipeTooltip(), mouseX, mouseY);
@@ -109,8 +109,7 @@ public class MixerScreen extends AbstractContainerScreen<MixerMenu> {
         }
         MixerRecipe recipe = recipes.get(Math.floorMod(menu.getRecipeIndex(), recipes.size()));
         List<Component> tooltip = new ArrayList<>();
-        tooltip.add(Component.literal("Current recipe (" + (Math.floorMod(menu.getRecipeIndex(), recipes.size()) + 1)
-                + "/" + recipes.size() + "):").withStyle(ChatFormatting.YELLOW));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.fbac02039e01", (Math.floorMod(menu.getRecipeIndex(), recipes.size()) + 1), recipes.size()).withStyle(ChatFormatting.YELLOW));
         recipe.input1().ifPresent(input -> tooltip.add(Component.literal("-").append(input.type().getDisplayName())));
         recipe.input2().ifPresent(input -> tooltip.add(Component.literal("-").append(input.type().getDisplayName())));
         recipe.solidInput().ifPresent(input -> {
@@ -120,7 +119,7 @@ public class MixerScreen extends AbstractContainerScreen<MixerMenu> {
                         stacks.get((int) (System.currentTimeMillis() / 1000L % stacks.size())).getHoverName()));
             }
         });
-        tooltip.add(Component.literal("Click to change!").withStyle(ChatFormatting.RED));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.9b702575a444").withStyle(ChatFormatting.RED));
         return tooltip;
     }
 }

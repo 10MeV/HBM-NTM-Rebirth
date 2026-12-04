@@ -287,7 +287,7 @@ public class PWRControllerBlockEntity extends HbmFluidNetworkBlockEntity
 
     @Override
     public Component getDisplayName() {
-        return Component.translatableWithFallback("container.pwrController", "PWR Controller");
+        return Component.translatable("container.pwrController");
     }
 
     @Nullable
@@ -858,7 +858,7 @@ public class PWRControllerBlockEntity extends HbmFluidNetworkBlockEntity
                 continue;
             }
             if (parts.size() >= MAX_SIZE) {
-                return AssemblyResult.error("Max size exceeded", pos.immutable());
+                return AssemblyResult.error("text.hbm_ntm_rebirth.77156dc0636b", pos.immutable());
             }
             BlockState state = level.getBlockState(pos);
             if (isValidCasing(state)) {
@@ -881,13 +881,13 @@ public class PWRControllerBlockEntity extends HbmFluidNetworkBlockEntity
                 }
                 continue;
             }
-            return AssemblyResult.error("Non-reactor block", pos.immutable());
+            return AssemblyResult.error("text.hbm_ntm_rebirth.a3f6f91b093f", pos.immutable());
         }
         if (rods.isEmpty()) {
-            return AssemblyResult.error("Fuel rods required", worldPosition);
+            return AssemblyResult.error("text.hbm_ntm_rebirth.93d80d24e2e0", worldPosition);
         }
         if (sources.isEmpty()) {
-            return AssemblyResult.error("Neutron sources required", worldPosition);
+            return AssemblyResult.error("text.hbm_ntm_rebirth.28ae09a8bb39", worldPosition);
         }
         return new AssemblyResult(true, "", parts, rods);
     }

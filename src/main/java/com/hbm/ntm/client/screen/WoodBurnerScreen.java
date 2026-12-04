@@ -72,15 +72,13 @@ public class WoodBurnerScreen extends AbstractContainerScreen<WoodBurnerMenu> {
                 && menu.getSlot(WoodBurnerBlockEntity.SLOT_FUEL).getItem().isEmpty()
                 && LegacyGuiElements.isMouseOverSlot(menu.getSlot(WoodBurnerBlockEntity.SLOT_FUEL),
                         leftPos, topPos, mouseX, mouseY)) {
-            List<Component> bonuses = WoodBurnerRecipeRuntime.burnModule().getDescription().stream()
-                    .map(text -> (Component) Component.literal(text))
-                    .toList();
+            List<Component> bonuses = WoodBurnerRecipeRuntime.burnModule().getDescription();
             if (!bonuses.isEmpty()) {
                 graphics.renderComponentTooltip(font, bonuses, mouseX, mouseY);
             }
         } else if (isLegacyHovering(53, 17, 16, 15, mouseX, mouseY)) {
             graphics.renderTooltip(font, List.of(
-                    Component.literal(menu.isOn() ? "ON" : "OFF")
+                    (menu.isOn() ? Component.translatable("text.hbm_ntm_rebirth.e8a01133b135") : Component.translatable("text.hbm_ntm_rebirth.38cca6bea010"))
                             .withStyle(menu.isOn() ? ChatFormatting.GREEN : ChatFormatting.RED)
                             .getVisualOrderText()), mouseX, mouseY);
         }

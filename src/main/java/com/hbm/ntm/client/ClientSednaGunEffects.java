@@ -379,13 +379,13 @@ public final class ClientSednaGunEffects {
         poseStack.popPose();
     }
 
-    /** Exact ItemRenderLasrifle paired red/orange flash placement. */
+    /** Source paired flashes, centered on the source OBJ bore per the user's muzzle-alignment request. */
     public static void renderLasrifleEffects(SednaGunItem gun, PoseStack poseStack, MultiBufferSource buffer) {
         if (stateOrNull(gun, 0) == null) {
             return;
         }
         poseStack.pushPose();
-        poseStack.translate(0.0D, 1.5D, 12.0D);
+        poseStack.translate(0.0D, 1.375D, 12.0D);
         LegacyPoseRotations.rotateYDegrees(poseStack, 90.0F);
         renderLaserFlash(gun, 0, 150L, 1.5D, 0xFF0000, poseStack, buffer);
         poseStack.translate(0.0D, 0.0D, -0.25D);

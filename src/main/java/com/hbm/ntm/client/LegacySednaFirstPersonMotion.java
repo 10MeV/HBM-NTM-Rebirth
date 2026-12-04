@@ -12,6 +12,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.material.FogType;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
+import org.joml.Vector4f;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * ItemRenderWeaponBase#setupTransformsAndRender on the 1.7.10 renderer owned the
@@ -79,6 +81,30 @@ public final class LegacySednaFirstPersonMotion {
         return fov;
     }
 
+    /** The same source camera root, before the caller's vanilla hand matrix and projection bridge. */
+    public static void applyCameraRoot(Minecraft minecraft, ItemStack stack, PoseStack poseStack, float partialTick) {
+        if (minecraft.player != null && stack.getItem() instanceof SednaGunItem gun) {
+            applyLegacyCameraMotion(minecraft.player, poseStack, partialTick,
+                    turnMagnitude(gun.gunConfig().legacyName(), gun.legacyIsAiming(stack)),
+                    gun.legacyIsAiming(stack) ? 0.1F : 0.5F, 0.75F, MODEL_SCREEN_UNIT);
+        }
+    }
+
+    /**
+     * A muzzle is a point, so a full homogeneous inverse is safe here (unlike the
+     * deferred XYZ-only model emitter). This also cancels world projection bob/hurt
+     * and zoom without changing the world's projection or any resolved hit endpoint.
+     */
+    public static Vec3 modelPointInWorldView(Minecraft minecraft, SednaGunItem gun, Vec3 point,
+            float partialTick, Matrix4fc worldProjection) {
+        float focal = (float) (1.0D / Math.tan(Math.toRadians(modelFov(minecraft, gun, partialTick)) * 0.5D));
+        float aspect = (float) minecraft.getWindow().getWidth() / minecraft.getWindow().getHeight();
+        Vector4f clip = new Vector4f((float) point.x * focal / aspect, (float) point.y * focal,
+                worldProjection.m22() * (float) point.z + worldProjection.m32(), -(float) point.z);
+        new Matrix4f(worldProjection).invert().transform(clip);
+        return new Vec3(clip.x / clip.w, clip.y / clip.w, clip.z / clip.w);
+    }
+
     /**
      * Reproduce the source gun projection's exact screen X/Y without changing the
      * caller-owned deferred batch's global projection or modern depth convention.
@@ -127,6 +153,13 @@ public final class LegacySednaFirstPersonMotion {
             undoVanillaHurtBob(minecraft, player, poseStack, partialTick);
         }
 
+        applyLegacyCameraMotion(player, poseStack, partialTick, turnMagnitude, swayMagnitude, swayPeriod, screenUnit);
+    }
+
+    private static void applyLegacyCameraMotion(LocalPlayer player, PoseStack poseStack, float partialTick,
+            float turnMagnitude, float swayMagnitude, float swayPeriod, float screenUnit) {
+        float armPitch = Mth.lerp(partialTick, player.xBobO, player.xBob);
+        float armYaw = Mth.lerp(partialTick, player.yBobO, player.yBob);
         LegacyPoseRotations.rotateXDegrees(poseStack, (player.getXRot() - armPitch) * 0.1F * turnMagnitude);
         LegacyPoseRotations.rotateYDegrees(poseStack, (player.getYRot() - armYaw) * 0.1F * turnMagnitude);
         LegacyPoseRotations.rotateYDegrees(poseStack, 180.0F);

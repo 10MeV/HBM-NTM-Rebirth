@@ -617,7 +617,7 @@ public class ArcWelderBlockEntity extends BlockEntity implements MenuProvider, H
         if (customName != null && !customName.isBlank()) {
             return Component.literal(customName);
         }
-        return Component.translatableWithFallback("container.machineArcWelder", "Arc Welder");
+        return Component.translatable("container.machineArcWelder");
     }
 
     @Nullable

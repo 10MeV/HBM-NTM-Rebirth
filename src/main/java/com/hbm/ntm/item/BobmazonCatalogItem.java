@@ -29,10 +29,10 @@ import java.util.List;
 public class BobmazonCatalogItem extends Item implements HbmItemActionReceiver {
     private static final String TAG_OFFER = "offer";
     private static final String FAILSAFE_MISMATCH =
-            "[BOBMAZON] There appears to be a mismatch between the offer you have requested and the offers that exist.";
-    private static final String FAILSAFE_ENGAGE = "[BOBMAZON] Engaging fail-safe...";
-    private static final String NOT_ENOUGH_CAPS = "[BOBMAZON] Not enough caps!";
-    private static final String REQUIREMENT_MISSING = "[BOBMAZON] Achievement requirement not met!";
+            "text.hbm_ntm_rebirth.a81f9e0141d4";
+    private static final String FAILSAFE_ENGAGE = "text.hbm_ntm_rebirth.cb914d335e9a";
+    private static final String NOT_ENOUGH_CAPS = "text.hbm_ntm_rebirth.41c3018f12d3";
+    private static final String REQUIREMENT_MISSING = "text.hbm_ntm_rebirth.8c647e896a4f";
 
     public BobmazonCatalogItem(Properties properties) {
         super(properties);
@@ -75,7 +75,7 @@ public class BobmazonCatalogItem extends Item implements HbmItemActionReceiver {
         BobmazonOfferFactory.Offer offer = offers.get(index);
         boolean creative = player.getAbilities().instabuild;
         if (!creative && !offer.requirement().fulfilledBy(player)) {
-            player.sendSystemMessage(Component.literal(REQUIREMENT_MISSING));
+            player.sendSystemMessage(Component.translatable(REQUIREMENT_MISSING));
             return;
         }
 
@@ -84,13 +84,13 @@ public class BobmazonCatalogItem extends Item implements HbmItemActionReceiver {
             player.inventoryMenu.broadcastChanges();
             spawnDelivery(player, offer.stack());
         } else {
-            player.sendSystemMessage(Component.literal(NOT_ENOUGH_CAPS));
+            player.sendSystemMessage(Component.translatable(NOT_ENOUGH_CAPS));
         }
     }
 
     private static void failSafe(ServerPlayer player) {
-        player.sendSystemMessage(Component.literal(FAILSAFE_MISMATCH));
-        player.sendSystemMessage(Component.literal(FAILSAFE_ENGAGE));
+        player.sendSystemMessage(Component.translatable(FAILSAFE_MISMATCH));
+        player.sendSystemMessage(Component.translatable(FAILSAFE_ENGAGE));
         player.hurt(ModDamageSources.source(player.level(), ModDamageSources.NUCLEAR_BLAST), 1_000.0F);
         player.setDeltaMovement(player.getDeltaMovement().x, 2.0D, player.getDeltaMovement().z);
         player.hurtMarked = true;

@@ -41,7 +41,7 @@ public final class WatzFuelRecipeCategory implements HbmJeiRecipeCategory<WatzFu
 
     @Override
     public Component getTitle() {
-        return Component.translatableWithFallback("block.hbm_ntm_rebirth.watz", "Watz Reactor");
+        return Component.translatable("block.hbm_ntm_rebirth.watz");
     }
 
     @Override

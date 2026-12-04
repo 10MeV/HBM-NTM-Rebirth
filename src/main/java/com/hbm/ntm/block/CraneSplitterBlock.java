@@ -152,8 +152,7 @@ public class CraneSplitterBlock extends LegacyXrMultiblockBlock implements Entit
         if (core == null || !(level.getBlockEntity(core.pos()) instanceof CraneSplitterBlockEntity splitter)) {
             return null;
         }
-        return LegacyLookOverlay.forBlockState(core.state(), List.of(Component.literal(
-                "Splitter ratio: " + splitter.getLeftRatio() + ":" + splitter.getRightRatio())));
+        return LegacyLookOverlay.forBlockState(core.state(), List.of(Component.translatable("text.hbm_ntm_rebirth.e21936a4d4ce", splitter.getLeftRatio(), splitter.getRightRatio())));
     }
 
     public static Direction sideOffset(BlockState state) {

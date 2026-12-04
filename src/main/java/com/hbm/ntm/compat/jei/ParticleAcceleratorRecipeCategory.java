@@ -51,7 +51,7 @@ public final class ParticleAcceleratorRecipeCategory implements HbmJeiRecipeCate
 
     @Override
     public Component getTitle() {
-        return Component.translatableWithFallback("block.hbm_ntm_rebirth.pa_detector", "Particle Detector");
+        return Component.translatable("block.hbm_ntm_rebirth.pa_detector");
     }
 
     @Override
@@ -95,8 +95,7 @@ public final class ParticleAcceleratorRecipeCategory implements HbmJeiRecipeCate
     public void draw(ParticleAcceleratorRecipe recipe, IRecipeSlotsView recipeSlotsView,
             net.minecraft.client.gui.GuiGraphics guiGraphics, double mouseX, double mouseY) {
         drawBackground(guiGraphics);
-        guiGraphics.drawString(Minecraft.getInstance().font,
-                "Momentum: " + String.format(Locale.US, "%,d", recipe.momentum()), 8, 52, 0x404040, false);
+        guiGraphics.drawString(Minecraft.getInstance().font,net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.a60be47b3f01", String.format(Locale.US, "%,d", recipe.momentum())), 8, 52, 0x404040, false);
     }
 
     static List<ParticleAcceleratorRecipe> sorted(List<ParticleAcceleratorRecipe> recipes) {

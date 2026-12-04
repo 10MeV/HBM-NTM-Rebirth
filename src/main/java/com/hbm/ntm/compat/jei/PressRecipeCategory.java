@@ -47,7 +47,7 @@ public final class PressRecipeCategory implements HbmJeiRecipeCategory<PressReci
 
     @Override
     public Component getTitle() {
-        return Component.literal("Press");
+        return Component.translatable("text.hbm_ntm_rebirth.9ed1273e9b5a");
     }
 
     @Override

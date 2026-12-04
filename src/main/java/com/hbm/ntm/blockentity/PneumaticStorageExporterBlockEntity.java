@@ -138,7 +138,7 @@ public class PneumaticStorageExporterBlockEntity extends BlockEntity implements 
     public PneumaticStackCache getCache() { return cache; }
     public PneumaticNetwork getPneumaticNet() { return node == null ? null : node.getPneumaticNet(); }
     @Override public boolean canConnectPneumatic(Direction side) { return side != null; }
-    @Override public Component getDisplayName() { return Component.translatableWithFallback("container.pneumoStorageExporter", "PSN Exporter"); }
+    @Override public Component getDisplayName() { return Component.translatable("container.pneumoStorageExporter"); }
     @Nullable @Override public AbstractContainerMenu createMenu(int id, Inventory inventory, Player player) { return new PneumaticStorageExporterMenu(id, inventory, this); }
     public static CompoundTag controlTag(int control) { CompoundTag tag = new CompoundTag(); tag.putInt(TAG_CONTROL, control); return tag; }
     @Override public boolean canReceiveClientControl(ServerPlayer player, CompoundTag tag) {

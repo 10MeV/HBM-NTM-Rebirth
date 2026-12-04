@@ -8,9 +8,9 @@ import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.fml.DistExecutor;
 
 public final class LegacyStandardInfoTooltip {
-    private static final Component STANDARD_INFO_PROMPT = Component.literal("Hold <")
-            .append(Component.literal("LSHIFT").withStyle(ChatFormatting.YELLOW, ChatFormatting.ITALIC))
-            .append(Component.literal("> to display more info"))
+    private static final Component STANDARD_INFO_PROMPT = Component.translatable("text.hbm_ntm_rebirth.174fd0e7e3ff")
+            .append(Component.translatable("key.keyboard.left.shift").withStyle(ChatFormatting.YELLOW, ChatFormatting.ITALIC))
+            .append(Component.translatable("text.hbm_ntm_rebirth.00649126dea6"))
             .withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC);
 
     private LegacyStandardInfoTooltip() {

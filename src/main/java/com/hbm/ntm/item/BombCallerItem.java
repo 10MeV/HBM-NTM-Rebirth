@@ -40,7 +40,7 @@ public class BombCallerItem extends Item {
             BlockPos pos = hit.getBlockPos();
             WorldUtil.loadAndSpawnEntityInWorld(
                     AirstrikeBomberEntity.create(level, pos.getX(), pos.getY(), pos.getZ(), type));
-            player.displayClientMessage(Component.literal("Called in airstrike!"), false);
+            player.displayClientMessage(Component.translatable("text.hbm_ntm_rebirth.0730c3c3acfd"), false);
             LegacySoundPlayer.playLegacyTechBleep(player, 1.0F, 1.0F);
             if (!player.getAbilities().instabuild) {
                 stack.shrink(1);
@@ -51,8 +51,8 @@ public class BombCallerItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.literal("Aim & click to call an airstrike!"));
-        tooltip.add(Component.literal("Type: " + typeName()));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.7223104decb5"));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.da985348c548", typeName()));
     }
 
     @Override
@@ -62,11 +62,11 @@ public class BombCallerItem extends Item {
 
     private String typeName() {
         return switch (type) {
-            case AirstrikeBomberEntity.TYPE_CARPET -> "Carpet bombing";
-            case AirstrikeBomberEntity.TYPE_NAPALM -> "Napalm";
-            case AirstrikeBomberEntity.TYPE_CHLORINE -> "Poison gas";
-            case AirstrikeBomberEntity.TYPE_ORANGE -> "Agent orange";
-            case AirstrikeBomberEntity.TYPE_ATOMIC -> "Atomic bomb";
+            case AirstrikeBomberEntity.TYPE_CARPET -> net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.bae4dfd43e3f").getString();
+            case AirstrikeBomberEntity.TYPE_NAPALM -> net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.70ca827399e7").getString();
+            case AirstrikeBomberEntity.TYPE_CHLORINE -> net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.18d78ed99638").getString();
+            case AirstrikeBomberEntity.TYPE_ORANGE -> net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.419c68e27663").getString();
+            case AirstrikeBomberEntity.TYPE_ATOMIC -> net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.f73638102f88").getString();
             default -> throw new IllegalStateException("Unexpected airstrike type " + type);
         };
     }

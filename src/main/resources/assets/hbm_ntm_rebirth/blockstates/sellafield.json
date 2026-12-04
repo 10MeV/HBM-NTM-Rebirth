@@ -1,10 +1,88 @@
 {
   "variants": {
-    "level=0": { "model": "hbm_ntm_rebirth:block/sellafield" },
-    "level=1": { "model": "hbm_ntm_rebirth:block/sellafield_1" },
-    "level=2": { "model": "hbm_ntm_rebirth:block/sellafield_2" },
-    "level=3": { "model": "hbm_ntm_rebirth:block/sellafield_3" },
-    "level=4": { "model": "hbm_ntm_rebirth:block/sellafield_4" },
-    "level=5": { "model": "hbm_ntm_rebirth:block/sellafield_5" }
+    "level=0": [
+      {
+        "model": "hbm_ntm_rebirth:block/sellafield"
+      },
+      {
+        "model": "hbm_ntm_rebirth:block/sellafield_0_variant_1"
+      },
+      {
+        "model": "hbm_ntm_rebirth:block/sellafield_0_variant_2"
+      },
+      {
+        "model": "hbm_ntm_rebirth:block/sellafield_0_variant_3"
+      }
+    ],
+    "level=1": [
+      {
+        "model": "hbm_ntm_rebirth:block/sellafield_1"
+      },
+      {
+        "model": "hbm_ntm_rebirth:block/sellafield_1_variant_1"
+      },
+      {
+        "model": "hbm_ntm_rebirth:block/sellafield_1_variant_2"
+      },
+      {
+        "model": "hbm_ntm_rebirth:block/sellafield_1_variant_3"
+      }
+    ],
+    "level=2": [
+      {
+        "model": "hbm_ntm_rebirth:block/sellafield_2"
+      },
+      {
+        "model": "hbm_ntm_rebirth:block/sellafield_2_variant_1"
+      },
+      {
+        "model": "hbm_ntm_rebirth:block/sellafield_2_variant_2"
+      },
+      {
+        "model": "hbm_ntm_rebirth:block/sellafield_2_variant_3"
+      }
+    ],
+    "level=3": [
+      {
+        "model": "hbm_ntm_rebirth:block/sellafield_3"
+      },
+      {
+        "model": "hbm_ntm_rebirth:block/sellafield_3_variant_1"
+      },
+      {
+        "model": "hbm_ntm_rebirth:block/sellafield_3_variant_2"
+      },
+      {
+        "model": "hbm_ntm_rebirth:block/sellafield_3_variant_3"
+      }
+    ],
+    "level=4": [
+      {
+        "model": "hbm_ntm_rebirth:block/sellafield_4"
+      },
+      {
+        "model": "hbm_ntm_rebirth:block/sellafield_4_variant_1"
+      },
+      {
+        "model": "hbm_ntm_rebirth:block/sellafield_4_variant_2"
+      },
+      {
+        "model": "hbm_ntm_rebirth:block/sellafield_4_variant_3"
+      }
+    ],
+    "level=5": [
+      {
+        "model": "hbm_ntm_rebirth:block/sellafield_5"
+      },
+      {
+        "model": "hbm_ntm_rebirth:block/sellafield_5_variant_1"
+      },
+      {
+        "model": "hbm_ntm_rebirth:block/sellafield_5_variant_2"
+      },
+      {
+        "model": "hbm_ntm_rebirth:block/sellafield_5_variant_3"
+      }
+    ]
   }
 }

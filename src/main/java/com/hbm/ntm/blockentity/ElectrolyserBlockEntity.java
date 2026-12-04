@@ -786,7 +786,7 @@ public class ElectrolyserBlockEntity extends HbmEnergyAndFluidBlockEntity
 
     @Override
     public Component getDisplayName() {
-        return Component.translatableWithFallback("container.machineElectrolyser", "Electrolysis Machine");
+        return Component.translatable("container.machineElectrolyser");
     }
 
     @Nullable

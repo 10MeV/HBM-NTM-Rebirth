@@ -145,17 +145,17 @@ public class ICFPelletItem extends Item {
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
         double depleted = getMaxDepletion(stack) <= 0L ? 0.0D : getDepletion(stack) * 100.0D / getMaxDepletion(stack);
-        tooltip.add(Component.literal(String.format(Locale.US, "Depletion: %.1f%%", depleted)).withStyle(ChatFormatting.GREEN));
-        tooltip.add(Component.literal("Fuel: ")
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.fb5f7be4bb67", String.format(Locale.US, "%.1f", depleted)).withStyle(ChatFormatting.GREEN));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.ef808e0f86dd")
                 .append(Component.translatable(fuelTranslationKey(type(stack, true))))
                 .append(Component.literal(" / "))
                 .append(Component.translatable(fuelTranslationKey(type(stack, false))))
                 .withStyle(ChatFormatting.YELLOW));
-        tooltip.add(Component.literal("Heat required: " + HbmTextUtil.shortNumber(getFusingDifficulty(stack)) + "TU").withStyle(ChatFormatting.YELLOW));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.ae2c5ae4aee9", HbmTextUtil.shortNumber(getFusingDifficulty(stack))).withStyle(ChatFormatting.YELLOW));
         double multiplier = type(stack, true).reactionMultiplier * type(stack, false).reactionMultiplier;
-        tooltip.add(Component.literal("Reactivity multiplier: x" + ((int) (multiplier * 100.0D)) / 100.0D).withStyle(ChatFormatting.YELLOW));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.665226829f01", ((int) (multiplier * 100.0D)) / 100.0D).withStyle(ChatFormatting.YELLOW));
         if (isMuonCatalyzed(stack)) {
-            tooltip.add(Component.literal("Muon catalyzed!").withStyle(ChatFormatting.DARK_AQUA));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.7d3c8967e616").withStyle(ChatFormatting.DARK_AQUA));
         }
     }
 

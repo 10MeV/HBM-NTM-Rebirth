@@ -200,8 +200,7 @@ public class HbmPoweredAbilityToolItem extends HbmAbilityToolItem implements IBa
 
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.literal("Charge: " + HbmTextUtil.shortNumber(getCharge(stack)) + " / "
-                + HbmTextUtil.shortNumber(getMaxCharge(stack)) + "HE").withStyle(ChatFormatting.YELLOW));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.806c3c8202dc", HbmTextUtil.shortNumber(getCharge(stack)), HbmTextUtil.shortNumber(getMaxCharge(stack))).withStyle(ChatFormatting.YELLOW));
         super.appendHoverText(stack, level, tooltip, flag);
     }
 

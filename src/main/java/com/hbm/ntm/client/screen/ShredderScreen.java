@@ -53,7 +53,7 @@ public class ShredderScreen extends AbstractContainerScreen<ShredderMenu> {
         } else if (menu.bladesBrokenOrMissing()
                 && LegacyGuiElements.isMouseOver(mouseX, mouseY, leftPos - 16, topPos + 36, 16, 16)) {
             LegacyGuiElements.renderTooltip(graphics, font,
-                    List.of(Component.literal("Error: Shredder blades are broken or missing!")),
+                    List.of(Component.translatable("text.hbm_ntm_rebirth.c9e3ca0eac0d")),
                     leftPos - 8, topPos + 52);
         }
         renderTooltip(graphics, mouseX, mouseY);

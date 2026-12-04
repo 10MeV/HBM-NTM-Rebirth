@@ -692,8 +692,8 @@ public class ProcessingMachineBlockEntity extends BlockEntity implements MenuPro
             return Component.literal(customName);
         }
         return kind == Kind.CRYSTALLIZER
-                ? Component.translatableWithFallback("container.crystallizer", "Ore Acidizer")
-                : Component.translatableWithFallback("container.centrifuge", "Centrifuge");
+                ? Component.translatable("container.crystallizer")
+                : Component.translatable("container.centrifuge");
     }
 
     private void loadInventory(CompoundTag tag) {

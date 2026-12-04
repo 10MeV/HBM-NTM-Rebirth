@@ -18,7 +18,7 @@ final class HbmJeiOutputStacks {
     }
 
     static List<ItemStack> of(HbmItemOutput output) {
-        return output.displayOptions().stream().map(option -> {
+        return output.displayOptions().stream().filter(option -> option.chance() > 0.0F).map(option -> {
             ItemStack stack = option.stack().copy();
             if (option.chance() < 1.0F && !stack.isEmpty()) {
                 HbmItemStackUtil.addTooltipToStack(stack, ChatFormatting.RED

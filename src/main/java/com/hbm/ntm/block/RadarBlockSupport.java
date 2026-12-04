@@ -26,7 +26,7 @@ public final class RadarBlockSupport {
         // activation (including sneak-use) and reports the legacy error.
         if (pos.getY() < RadarConfig.radarAltitude()) {
             if (!level.isClientSide && player instanceof ServerPlayer) {
-                player.displayClientMessage(Component.literal("[Radar] Error: Radar altitude not sufficient.")
+                player.displayClientMessage(Component.translatable("text.hbm_ntm_rebirth.153a33636502")
                         .withStyle(ChatFormatting.RED), false);
             }
             return InteractionResult.sidedSuccess(level.isClientSide);

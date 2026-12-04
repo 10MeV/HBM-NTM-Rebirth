@@ -46,8 +46,7 @@ public final class SolderingStationRecipeCategory implements HbmJeiRecipeCategor
 
     @Override
     public Component getTitle() {
-        return Component.translatableWithFallback("block.hbm_ntm_rebirth.machine_soldering_station",
-                "Soldering Station");
+        return Component.translatable("block.hbm_ntm_rebirth.machine_soldering_station");
     }
 
     @Override

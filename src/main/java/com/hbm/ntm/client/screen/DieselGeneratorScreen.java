@@ -61,14 +61,14 @@ public class DieselGeneratorScreen extends AbstractContainerScreen<DieselGenerat
                     leftPos + 141, topPos + 17, 16, 52, menu.getPower(), menu.getMaxPower());
         } else if (isLegacyHovering(-8, 36, 16, 16, mouseX, mouseY)) {
             graphics.renderTooltip(font, split(List.of(
-                    Component.literal("Fuel consumption rate:"),
+                    Component.translatable("text.hbm_ntm_rebirth.1d642c9d090e"),
                     Component.literal("  1 mB/t"),
                     Component.literal("  20 mB/s"),
-                    Component.literal("(Consumption rate is constant)"))), mouseX, mouseY);
+                    Component.translatable("text.hbm_ntm_rebirth.1a3eb0025660"))), mouseX, mouseY);
         } else if (!menu.hasAcceptableFuel() && isLegacyHovering(-8, 68, 16, 16, mouseX, mouseY)) {
             graphics.renderTooltip(font, split(List.of(
-                    Component.literal("Error: The currently set fuel type"),
-                    Component.literal("is not supported by this engine!"))), mouseX, mouseY);
+                    Component.translatable("text.hbm_ntm_rebirth.708c8fedf5d2"),
+                    Component.translatable("text.hbm_ntm_rebirth.8b955a54a990"))), mouseX, mouseY);
         }
         renderTooltip(graphics, mouseX, mouseY);
     }

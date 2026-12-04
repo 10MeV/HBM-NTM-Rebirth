@@ -44,7 +44,7 @@ public class BasicMachineScreen extends AbstractContainerScreen<BasicMachineMenu
         if (isHovering(25, 16, 18, 18, mouseX, mouseY)) {
             graphics.renderTooltip(font, Component.literal(menu.getSpeedPercent() + "%"), mouseX, mouseY);
         } else if (isHovering(25, 34, 18, 18, mouseX, mouseY)) {
-            graphics.renderTooltip(font, Component.literal(menu.getStoredOperations() + " operations left"), mouseX, mouseY);
+            graphics.renderTooltip(font, Component.translatable("text.hbm_ntm_rebirth.d14849f73fc0", (menu.getStoredOperations())), mouseX, mouseY);
         }
         renderTooltip(graphics, mouseX, mouseY);
     }

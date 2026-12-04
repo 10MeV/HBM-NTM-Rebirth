@@ -1330,7 +1330,7 @@ public final class ModBlocks {
     public static final RegistryObject<Block> DOOR_METAL = legacyModDoor("door_metal", 5.0F, 5.0F);
     public static final RegistryObject<Block> DOOR_OFFICE = legacyModDoor("door_office", 10.0F, 10.0F);
     public static final RegistryObject<Block> DOOR_BUNKER = legacyModDoor("door_bunker", 10.0F, 100.0F);
-    // ItemModDoor assigned this item no creative tab and the old source has no recipe.
+    // The user requested every door in the creative inventory; the source has no recipe for this variant.
     public static final RegistryObject<Block> DOOR_RED = legacyModDoor("door_red", 10.0F, 100.0F);
     public static final RegistryObject<Block> VAULT_DOOR = genericDoor("vault_door", 10.0F, 1_000.0F, LegacyDoorRegistry.VAULT_DOOR);
     public static final RegistryObject<Block> BLAST_DOOR = registerBlockWithItem("blast_door",
@@ -1944,6 +1944,7 @@ public final class ModBlocks {
             DOOR_METAL,
             DOOR_OFFICE,
             DOOR_BUNKER,
+            DOOR_RED,
             VAULT_DOOR,
             BLAST_DOOR,
             FIRE_DOOR,
@@ -3023,7 +3024,7 @@ public final class ModBlocks {
                 .strength(hardness, resistance)
                 .sound(SoundType.METAL)
                 .requiresCorrectToolForDrops()
-                .noOcclusion()));
+                .noOcclusion()), block -> new net.minecraft.world.item.DoubleHighBlockItem(block.get(), new Item.Properties()));
     }
 
     private static RegistryObject<Block> radioTorchReceiver(String name) {

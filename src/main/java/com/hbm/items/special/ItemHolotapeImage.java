@@ -52,9 +52,9 @@ public class ItemHolotapeImage extends ItemHoloTape {
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
         super.appendHoverText(stack, level, tooltip, flag);
         EnumHoloImage holo = typeFor(stack);
-        tooltip.add(Component.literal("Band Color: ")
-                .append(Component.literal(holo.colorName).withStyle(holo.colorCode)));
-        tooltip.add(Component.literal("Label: " + holo.name));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.82b857b7c672")
+                .append(Component.translatable(holo.colorName).withStyle(holo.colorCode)));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.7050cc5382f7", holo.name));
     }
 
     public static EnumHoloImage typeFor(ItemStack stack) {
@@ -65,41 +65,41 @@ public class ItemHolotapeImage extends ItemHoloTape {
     }
 
     public enum EnumHoloImage {
-        HOLO_DIGAMMA(ChatFormatting.RED, "Crimson", "D#",
-                "The tape contains a music track that has degraded heavily in quality, making it near-impossible to make out what it once was. There is an image file on it that has also lost its quality, being reduced to a blur of crimson and cream colors. The disk has small shreds of greasy wrapping paper stuck to it."),
-        HOLO_RESTORED(ChatFormatting.RED, "Crimson", "D0",
-                "The tape contains a music track that you do not recognize, consisting of mostly electric guitars with lyrics telling the story of a man being left by someone who is moving to another city. The tape also contains an image file, the crimson and cream colors sharp on an otherwise colorless background. You try to look closer but you can't. It feels as if reality itself is twisted and stretched and snapped back into shape like a rubber band."),
-        HOLO_FE_HALL(ChatFormatting.GREEN, "Lime", "001-HALL",
-                "The tape contains an audio track that is mostly gabled sound and garbage noise. There is an image file on it, depicting a small hall with a fountain in the center, a metal door to the left and an open wooden door to the right, with faint green light coming through the doorway. On the left wall of the room, there is a wooden bench with a skeleton sitting on it."),
-        HOLO_FE_CORRIDOR(ChatFormatting.GREEN, "Lime", "002-CORRIDOR",
-                "The tape contains an audio track that is mostly gabled sound and garbage noise. There is an image file on it, depicting a short hallway with a terminal screen mounted to the right wall, bathing the corridor in a phosphorus-green light. In front of the terminal, an unusually large skeleton is piled up on the floor. On the back of the hallway there's a sturdy metal door standing open."),
-        HOLO_FE_SERVER(ChatFormatting.GREEN, "Lime", "003-SERVER",
-                "The tape contains an audio track that is mostly gabled sound and garbage noise. There is an image file on it, depicting what appears to be a server room with racks covering every wall. In the center, what appears to be some sort of super computer is standing tall, with wires coming out from it, going in every direction. On the right side of the room, a small brass trapdoor stands open where one of the wall racks would be."),
-        HOLO_FEH_DOME(ChatFormatting.RED, "Red", "011-DOME",
-                "The tape contains an audio track that is mostly gabled sound and garbage noise. There is an image file on it, depicting the insides of a large dome-like concrete structure that is mostly empty, save for a few catwalks and a shiny blueish metal capsule suspended in the center. In the background, the faint outline of what appears to be a tank is visible, sporting mechanical legs instead of treads."),
-        HOLO_FEH_BOAT(ChatFormatting.RED, "Red", "012-BOAT",
-                "The tape contains an audio track that is mostly gabled sound and garbage noise. There is an image file on it, depicting the wooden deck of what appears to be an old river boat. There are four rusted railway spikes stuck in the planks in a roughly square shape."),
-        HOLO_FEH_LSC(ChatFormatting.RED, "Red", "013-LAUNCH",
-                "The tape contains an audio track that is mostly gabled sound and garbage noise. There is an image file on it, depicting an array of launch pads surrounded by large metal bulwarks. Two of the launch pads are empty, the remaining rockets seem to be heavily damaged. A tipped-over booster is visible, creating plumes of fog."),
-        HOLO_F3_RC(ChatFormatting.DARK_GREEN, "Green", "021-RIVET",
-                "The tape contains an audio track that is mostly gabled sound and garbage noise. There is an image file on it, depicting an old aircraft carrier that has broken in two. A makeshift bridge held up by the ship's crane connects the tower with a small building on the shore."),
-        HOLO_F3_IV(ChatFormatting.DARK_GREEN, "Green", "022-V87",
-                "The tape contains an audio track that is mostly gabled sound and garbage noise. There is a very grainy image file on it, depicting what appears to be a crater with a small tunnel leading into the ground at the very bottom, closed off with a small wooden door."),
-        HOLO_F3_WM(ChatFormatting.DARK_GREEN, "Green", "023-MONUMENT",
-                "The tape contains an audio track that is mostly gabled sound and garbage noise. There is an image file on it, depicting a large white obelisk that seems half destroyed. At the top there is a radio dish sticking out of the structure."),
-        HOLO_NV_CRATER(ChatFormatting.GOLD, "Brown", "031-MOUNTAIN",
-                "The tape contains an audio track that is mostly gabled sound and garbage noise. There is an image file on it, depicting a large dome in blue light surrounded by many smaller buildings. In the distance, there is a smaller dome with red lights."),
-        HOLO_NV_DIVIDE(ChatFormatting.GOLD, "Brown", "032-ROAD",
-                "The tape contains an audio track that is mostly gabled sound and garbage noise. There is an image file on it, depicting a large chasm with broken highways and destroyed buildings littering the landscape."),
-        HOLO_NV_BM(ChatFormatting.GOLD, "Brown", "033-BROADCAST",
-                "The tape contains an audio track that is mostly gabled sound and garbage noise. There is an image file on it, depicting a satellite broadcasting station on top of a hill. In the distance, there is a very large person walking hand in hand with a robot into the sunset."),
-        HOLO_O_1(ChatFormatting.WHITE, "Chroma", "X00-TRANSCRIPT", "[Transcript redacted]"),
-        HOLO_O_2(ChatFormatting.WHITE, "Chroma", "X01-NEWS",
-                "The tape contains a news article, reporting an unusually pale person throwing flashbangs at people in public. The image at the bottom shows one of the incidents, unsurprisingly the light from one of the flashbangs made it unrecognizable."),
-        HOLO_O_3(ChatFormatting.WHITE, "Chroma", "X02-FICTION",
-                "The tape contains an article from a science fiction magazine, engaging with various reader comments about what to do with a time machine. One of those comments suggests engaging in various unsanitary acts with the future self, being signed off with just the initial '~D'."),
-        HOLO_CHALLENGE(ChatFormatting.GRAY, "None", "-",
-                "An empty holotape. The back has the following message scribbled on it with black marker: \"official challenge - convince me that lyons' brotherhood isn't the best brotherhood of steel chapter and win a custom cape!\" The tape smells like chicken nuggets.");
+        HOLO_DIGAMMA(ChatFormatting.RED, "text.hbm_ntm_rebirth.133f94844291", "D#",
+                "text.hbm_ntm_rebirth.106538f665ef"),
+        HOLO_RESTORED(ChatFormatting.RED, "text.hbm_ntm_rebirth.133f94844291", "D0",
+                "text.hbm_ntm_rebirth.c49bf4ee3ee4"),
+        HOLO_FE_HALL(ChatFormatting.GREEN, "text.hbm_ntm_rebirth.c9665c96a867", "001-HALL",
+                "text.hbm_ntm_rebirth.cd5f54678ee8"),
+        HOLO_FE_CORRIDOR(ChatFormatting.GREEN, "text.hbm_ntm_rebirth.c9665c96a867", "002-CORRIDOR",
+                "text.hbm_ntm_rebirth.89d5f098e5e3"),
+        HOLO_FE_SERVER(ChatFormatting.GREEN, "text.hbm_ntm_rebirth.c9665c96a867", "003-SERVER",
+                "text.hbm_ntm_rebirth.5273d8682449"),
+        HOLO_FEH_DOME(ChatFormatting.RED, "text.hbm_ntm_rebirth.ba19e9c3d5f4", "011-DOME",
+                "text.hbm_ntm_rebirth.e34e262abe9f"),
+        HOLO_FEH_BOAT(ChatFormatting.RED, "text.hbm_ntm_rebirth.ba19e9c3d5f4", "012-BOAT",
+                "text.hbm_ntm_rebirth.fccde5cd95ae"),
+        HOLO_FEH_LSC(ChatFormatting.RED, "text.hbm_ntm_rebirth.ba19e9c3d5f4", "013-LAUNCH",
+                "text.hbm_ntm_rebirth.f7c5f2d016a4"),
+        HOLO_F3_RC(ChatFormatting.DARK_GREEN, "text.hbm_ntm_rebirth.d486dfbd5fb5", "021-RIVET",
+                "text.hbm_ntm_rebirth.8ce964b7ea6a"),
+        HOLO_F3_IV(ChatFormatting.DARK_GREEN, "text.hbm_ntm_rebirth.d486dfbd5fb5", "022-V87",
+                "text.hbm_ntm_rebirth.297f8e065433"),
+        HOLO_F3_WM(ChatFormatting.DARK_GREEN, "text.hbm_ntm_rebirth.d486dfbd5fb5", "023-MONUMENT",
+                "text.hbm_ntm_rebirth.4fbf5e7844b7"),
+        HOLO_NV_CRATER(ChatFormatting.GOLD, "container.hbm_ntm_rebirth.turret_sentry", "031-MOUNTAIN",
+                "text.hbm_ntm_rebirth.777adbda716b"),
+        HOLO_NV_DIVIDE(ChatFormatting.GOLD, "container.hbm_ntm_rebirth.turret_sentry", "032-ROAD",
+                "text.hbm_ntm_rebirth.5d99b7a957ba"),
+        HOLO_NV_BM(ChatFormatting.GOLD, "container.hbm_ntm_rebirth.turret_sentry", "033-BROADCAST",
+                "text.hbm_ntm_rebirth.0e7120510b49"),
+        HOLO_O_1(ChatFormatting.WHITE, "text.hbm_ntm_rebirth.e83fa5da7e2e", "X00-TRANSCRIPT", "text.hbm_ntm_rebirth.7744044abebd"),
+        HOLO_O_2(ChatFormatting.WHITE, "text.hbm_ntm_rebirth.e83fa5da7e2e", "X01-NEWS",
+                "text.hbm_ntm_rebirth.cb7d4c50f48e"),
+        HOLO_O_3(ChatFormatting.WHITE, "text.hbm_ntm_rebirth.e83fa5da7e2e", "X02-FICTION",
+                "text.hbm_ntm_rebirth.d24deb97f2db"),
+        HOLO_CHALLENGE(ChatFormatting.GRAY, "item.missile.part.size.none", "-",
+                "text.hbm_ntm_rebirth.4d70fc896739");
 
         public final String name;
         public final String text;
@@ -114,7 +114,7 @@ public class ItemHolotapeImage extends ItemHoloTape {
         }
 
         public String getText() {
-            return text;
+            return Component.translatable(text).getString();
         }
     }
 }

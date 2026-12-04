@@ -78,9 +78,7 @@ final class HbmItemRecipeTransferHandler<C extends AbstractContainerMenu, R>
         boolean hasItemInput = transferableSlots.stream()
                 .anyMatch(slot -> slot.getRole() == RecipeIngredientRole.INPUT);
         if (!hasItemInput) {
-            return helper.createUserErrorWithTooltip(Component.translatableWithFallback(
-                    "hbm_ntm_rebirth.jei.transfer.no_item_input",
-                    "This recipe has no item input to transfer."));
+            return helper.createUserErrorWithTooltip(Component.translatable("hbm_ntm_rebirth.jei.transfer.no_item_input"));
         }
         return delegate.transferRecipe(container, recipe,
                 helper.createRecipeSlotsView(transferableSlots), player, maxTransfer, doTransfer);

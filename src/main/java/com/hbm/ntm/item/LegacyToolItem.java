@@ -112,11 +112,11 @@ public class LegacyToolItem extends Item {
         if (toolType == Toolable.ToolType.WRENCH) {
             CompoundTag tag = stack.getTag();
             if (hasStoredPipeStart(tag)) {
-                tooltip.add(Component.literal("Pipe start x: " + tag.getInt(TAG_X)).withStyle(ChatFormatting.GRAY));
-                tooltip.add(Component.literal("Pipe start y: " + tag.getInt(TAG_Y)).withStyle(ChatFormatting.GRAY));
-                tooltip.add(Component.literal("Pipe start z: " + tag.getInt(TAG_Z)).withStyle(ChatFormatting.GRAY));
+                tooltip.add(Component.translatable("text.hbm_ntm_rebirth.b16b53252e9d", tag.getInt(TAG_X)).withStyle(ChatFormatting.GRAY));
+                tooltip.add(Component.translatable("text.hbm_ntm_rebirth.b7650f9befd7", tag.getInt(TAG_Y)).withStyle(ChatFormatting.GRAY));
+                tooltip.add(Component.translatable("text.hbm_ntm_rebirth.90e433bcd19f", tag.getInt(TAG_Z)).withStyle(ChatFormatting.GRAY));
             } else {
-                tooltip.add(Component.literal("Right-click anchor to connect").withStyle(ChatFormatting.GRAY));
+                tooltip.add(Component.translatable("text.hbm_ntm_rebirth.aaab9088e8c1").withStyle(ChatFormatting.GRAY));
             }
         }
         super.appendHoverText(stack, level, tooltip, flag);
@@ -153,16 +153,16 @@ public class LegacyToolItem extends Item {
             tag.putInt(TAG_X, target.pos().getX());
             tag.putInt(TAG_Y, target.pos().getY());
             tag.putInt(TAG_Z, target.pos().getZ());
-            player.sendSystemMessage(Component.literal("Pipe start"));
+            player.sendSystemMessage(Component.translatable("text.hbm_ntm_rebirth.19e45ad5f6b2"));
         } else {
             BlockPos startPos = new BlockPos(tag.getInt(TAG_X), tag.getInt(TAG_Y), tag.getInt(TAG_Z));
             PipeAnchorLookup start = resolvePipeAnchor(level, startPos);
             if (start == null) {
-                player.sendSystemMessage(Component.literal("Pipe error"));
+                player.sendSystemMessage(Component.translatable("text.hbm_ntm_rebirth.d249d09a0a34"));
             } else {
                 FluidPipeAnchorBlockEntity.LinkResult result =
                         FluidPipeAnchorBlockEntity.link(start.anchor(), target.anchor());
-                player.sendSystemMessage(Component.literal(messageFor(result)));
+                player.sendSystemMessage(Component.translatable(messageFor(result)));
             }
             clearStoredPipeStart(stack);
         }
@@ -224,11 +224,11 @@ public class LegacyToolItem extends Item {
 
     private static String messageFor(FluidPipeAnchorBlockEntity.LinkResult result) {
         return switch (result) {
-            case CONNECTED -> "Pipe end";
-            case INCOMPATIBLE -> "Pipe error - Pipes are not the same type";
-            case SAME_BLOCK -> "Pipe error - Cannot connect to the same pipe anchor";
-            case TOO_FAR -> "Pipe error - Pipe anchor is too far away";
-            case FLUID_MISMATCH -> "Pipe error - Pipe anchor fluid types do not match";
+            case CONNECTED -> "text.hbm_ntm_rebirth.ac1e9d1dac37";
+            case INCOMPATIBLE -> "text.hbm_ntm_rebirth.122f1f857b54";
+            case SAME_BLOCK -> "text.hbm_ntm_rebirth.b514207d0bdd";
+            case TOO_FAR -> "text.hbm_ntm_rebirth.5267c482b25a";
+            case FLUID_MISMATCH -> "text.hbm_ntm_rebirth.7d2dcfaae916";
         };
     }
 

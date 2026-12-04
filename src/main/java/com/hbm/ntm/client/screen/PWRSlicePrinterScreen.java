@@ -38,7 +38,7 @@ public class PWRSlicePrinterScreen extends Screen {
     private boolean closing;
 
     public PWRSlicePrinterScreen(PWRPrinterSnapshotPacket packet) {
-        super(Component.translatableWithFallback("screen.hbm_ntm_rebirth.pwr_printer", "PWR Slice Printer"));
+        super(Component.translatable("screen.hbm_ntm_rebirth.pwr_printer"));
         this.min = new BlockPos(Math.min(packet.min().getX(), packet.max().getX()),
                 Math.min(packet.min().getY(), packet.max().getY()),
                 Math.min(packet.min().getZ(), packet.max().getZ()));
@@ -68,8 +68,7 @@ public class PWRSlicePrinterScreen extends Screen {
         }
         if (yIndex >= sizeY) {
             if (minecraft != null && minecraft.player != null) {
-                minecraft.player.displayClientMessage(Component.literal("Slices saved to: .minecraft/printer/"
-                        + directoryName), false);
+                minecraft.player.displayClientMessage(Component.translatable("text.hbm_ntm_rebirth.6868fb53a5ef", directoryName), false);
             }
             closing = true;
             onClose();
@@ -147,8 +146,7 @@ public class PWRSlicePrinterScreen extends Screen {
             image.writeToFile(output);
         } catch (IOException exception) {
             if (minecraft.player != null) {
-                minecraft.player.displayClientMessage(Component.literal("Failed to save PWR slice: "
-                        + output.getPath()), false);
+                minecraft.player.displayClientMessage(Component.translatable("text.hbm_ntm_rebirth.636972ba7147", output.getPath()), false);
             }
         }
     }

@@ -41,7 +41,7 @@ public final class ZirnoxFuelRecipeCategory implements HbmJeiRecipeCategory<Zirn
 
     @Override
     public Component getTitle() {
-        return Component.translatableWithFallback("block.hbm_ntm_rebirth.reactor_zirnox", "ZIRNOX Reactor");
+        return Component.translatable("block.hbm_ntm_rebirth.reactor_zirnox");
     }
 
     @Override

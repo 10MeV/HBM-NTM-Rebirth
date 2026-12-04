@@ -121,9 +121,7 @@ public class ToolboxItem extends Item {
         }
 
         if (extraToolboxes > 0) {
-            player.displayClientMessage(Component.literal(extraToolboxes == 1
-                    ? "You can't toolbox a toolbox..."
-                    : "You can't toolbox a toolbox... (x" + extraToolboxes + ")").withStyle(ChatFormatting.RED),
+            player.displayClientMessage((extraToolboxes == 1 ? Component.translatable("text.hbm_ntm_rebirth.4d38626dcc4b") : Component.translatable("text.hbm_ntm_rebirth.d7ffa3f097d7", extraToolboxes)).withStyle(ChatFormatting.RED),
                     false);
         }
 
@@ -189,8 +187,7 @@ public class ToolboxItem extends Item {
             return;
         }
 
-        player.displayClientMessage(Component.literal(
-                "Warning: Container NBT exceeds 6kB, contents will be ejected!")
+        player.displayClientMessage(Component.translatable("text.hbm_ntm_rebirth.92590a99c148")
                 .withStyle(ChatFormatting.RED), false);
         ejectContents(box, player);
         box.setTag(new CompoundTag());

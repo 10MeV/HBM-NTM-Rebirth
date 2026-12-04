@@ -43,9 +43,9 @@ public class BreedingReactorScreen extends AbstractContainerScreen<BreedingReact
         if (LegacyGuiElements.checkClick(mouseX, mouseY, leftPos, topPos, -16, 16, 16, 16)) {
             LegacyGuiElements.renderCustomInfoTooltip(graphics, font, mouseX, mouseY,
                     leftPos - 16, topPos + 16, 16, 16, leftPos - 8, topPos + 32, List.of(
-                    Component.literal("The reactor has to recieve"),
-                    Component.literal("neutron flux from adjacent"),
-                    Component.literal("research reactors to breed.")));
+                    Component.translatable("text.hbm_ntm_rebirth.1a83ad706b62"),
+                    Component.translatable("text.hbm_ntm_rebirth.b0ca13af6bd3"),
+                    Component.translatable("text.hbm_ntm_rebirth.bbaee12891fd")));
         }
         renderTooltip(graphics, mouseX, mouseY);
     }

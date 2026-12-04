@@ -36,12 +36,12 @@ public final class LegacyDoorRenderBounds {
 
     public static AABB worldSweep(String id, Direction facing, BlockPos core) {
         AABB box = localSweep(id);
-        // RenderDoorGeneric's inverse player-facing metadata mapping.
+        // RenderDoorGeneric's metadata direction is the modern FACING direction.
         AABB rotated = switch (facing) {
-            case NORTH -> new AABB(-box.maxZ, box.minY, box.minX, -box.minZ, box.maxY, box.maxX);
-            case EAST -> new AABB(-box.maxX, box.minY, -box.maxZ, -box.minX, box.maxY, -box.minZ);
-            case SOUTH -> new AABB(box.minZ, box.minY, -box.maxX, box.maxZ, box.maxY, -box.minX);
-            case WEST -> box;
+            case NORTH -> new AABB(box.minZ, box.minY, -box.maxX, box.maxZ, box.maxY, -box.minX);
+            case EAST -> box;
+            case SOUTH -> new AABB(-box.maxZ, box.minY, box.minX, -box.minZ, box.maxY, box.maxX);
+            case WEST -> new AABB(-box.maxX, box.minY, -box.maxZ, -box.minX, box.maxY, -box.minZ);
             default -> throw new IllegalArgumentException("Door facing must be horizontal");
         };
         return rotated.move(core.getX() + 0.5D, core.getY(), core.getZ() + 0.5D);

@@ -484,8 +484,8 @@ public class FireboxHeaterBlockEntity extends BlockEntity
     }
 
     public enum Kind {
-        FIREBOX(Component.translatableWithFallback("container.heaterFirebox", "Firebox"), 100, 1.0D, 100_000, 0.0D),
-        OVEN(Component.translatableWithFallback("container.heaterOven", "Heating Oven"), 500, 0.125D, 500_000, 0.5D);
+        FIREBOX(Component.translatable("container.heaterFirebox"), 100, 1.0D, 100_000, 0.0D),
+        OVEN(Component.translatable("container.heaterOven"), 500, 0.125D, 500_000, 0.5D);
 
         private final Component displayName;
         private final int baseHeat;

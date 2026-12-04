@@ -122,15 +122,15 @@ public class RTTYPatternMatcher {
 
     public static String getLabel(String mode) {
         if (MODE_EXACT.equals(mode)) {
-            return "Item and meta match";
+            return net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.af89ee0e0ac8").getString();
         }
         if (MODE_WILDCARD.equals(mode)) {
-            return "Item matches";
+            return net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.60a4e6c508da").getString();
         }
         if (mode == null || mode.isEmpty()) {
-            return "No filter";
+            return net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.0d36872c3da4").getString();
         }
-        return "Item tag matches: " + mode;
+        return net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.e437741edd9c").getString() + mode;
     }
 
     private boolean validIndex(int index) {

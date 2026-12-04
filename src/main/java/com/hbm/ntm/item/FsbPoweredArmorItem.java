@@ -110,8 +110,7 @@ public class FsbPoweredArmorItem extends ArmorFSB implements FsbPoweredArmor {
 
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.literal("Charge: " + HbmTextUtil.shortNumber(getCharge(stack)) + " / "
-                + HbmTextUtil.shortNumber(getMaxCharge(stack))).withStyle(ChatFormatting.YELLOW));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.2bf57fd0878c", HbmTextUtil.shortNumber(getCharge(stack)), HbmTextUtil.shortNumber(getMaxCharge(stack))).withStyle(ChatFormatting.YELLOW));
         super.appendHoverText(stack, level, tooltip, flag);
     }
 }

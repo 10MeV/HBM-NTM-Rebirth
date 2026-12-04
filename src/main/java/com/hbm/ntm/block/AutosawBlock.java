@@ -67,7 +67,7 @@ public class AutosawBlock extends HorizontalMachineBlock implements EntityBlock,
                         player.getItemInHand(hand), autosaw.getTank(), level, pos);
                 if (report.changed() && autosaw.getTank().getTankType() == report.identifier().selectedType()) {
                     autosaw.markFluidSettingsChanged();
-                    player.displayClientMessage(Component.literal("Changed type to ")
+                    player.displayClientMessage(Component.translatable("text.hbm_ntm_rebirth.67a32a7a4d42")
                             .append(report.identifier().selectedType().getDisplayName())
                             .append(Component.literal("!")), false);
                     return InteractionResult.CONSUME;

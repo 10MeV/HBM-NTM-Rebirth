@@ -51,8 +51,8 @@ public class PneumaticStorageClutterScreen extends AbstractContainerScreen<Pneum
         super.render(graphics, mouseX, mouseY, partialTick);
         if (isHovering(174, 36, 20, 8, mouseX, mouseY)) {
             graphics.renderComponentTooltip(font, java.util.List.of(
-                    Component.literal("Compressor: " + menu.getTankData().pressure() + " PU"),
-                    Component.literal("Max range: " + menu.getRangeFromPressure() + "m")), mouseX, mouseY);
+                    Component.translatable("text.hbm_ntm_rebirth.f918aed54e23", menu.getTankData().pressure()),
+                    Component.translatable("text.hbm_ntm_rebirth.d079c7525ac3", menu.getRangeFromPressure())), mouseX, mouseY);
         }
         renderTooltip(graphics, mouseX, mouseY);
     }

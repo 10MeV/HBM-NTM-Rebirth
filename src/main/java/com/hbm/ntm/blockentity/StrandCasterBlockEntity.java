@@ -215,7 +215,7 @@ public class StrandCasterBlockEntity extends HbmFluidBlockEntity
 
     @Override
     public Component getDisplayName() {
-        return Component.translatableWithFallback("container.machineStrandCaster", "Strand Caster");
+        return Component.translatable("container.machineStrandCaster");
     }
 
     @Nullable

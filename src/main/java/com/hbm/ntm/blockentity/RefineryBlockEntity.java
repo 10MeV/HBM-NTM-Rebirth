@@ -420,7 +420,7 @@ public class RefineryBlockEntity extends HbmEnergyAndFluidBlockEntity
     public Component getDisplayName() {
         return customName != null && !customName.isBlank()
                 ? Component.literal(customName)
-                : Component.translatableWithFallback("container.machineRefinery", "Refinery");
+                : Component.translatable("container.machineRefinery");
     }
 
     @Nullable

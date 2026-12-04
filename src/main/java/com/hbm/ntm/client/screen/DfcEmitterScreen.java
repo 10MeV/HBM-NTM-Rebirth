@@ -90,7 +90,7 @@ public class DfcEmitterScreen extends AbstractContainerScreen<DfcEmitterMenu> {
     @Override
     protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
         LegacyGuiElements.drawCenteredLabel(graphics, font, title, imageWidth / 2, 6, imageWidth, 0x404040);
-        graphics.drawString(font, "Output: " + BobMathUtil.getShortNumber(menu.getPrev()) + "Spk", 50, 30, 0xFF7F7F, false);
+        graphics.drawString(font, Component.translatable("gui.hbm_ntm_rebirth.dfc.output_value", BobMathUtil.getShortNumber(menu.getPrev())), 50, 30, 0xFF7F7F, false);
         graphics.drawString(font, playerInventoryTitle, 8, imageHeight - 94, 0x404040, false);
     }
 

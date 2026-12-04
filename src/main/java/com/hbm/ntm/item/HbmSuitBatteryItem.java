@@ -61,8 +61,8 @@ public class HbmSuitBatteryItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.literal("Charges all worn armor pieces by " + HbmTextUtil.shortNumber(charge) + "HE")
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.eebe024815e6", HbmTextUtil.shortNumber(charge))
                 .withStyle(ChatFormatting.YELLOW));
-        tooltip.add(Component.literal("[Requires full electric set to be worn]"));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.a2e78d06a697"));
     }
 }

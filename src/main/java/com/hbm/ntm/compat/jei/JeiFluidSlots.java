@@ -2,28 +2,50 @@ package com.hbm.ntm.compat.jei;
 
 import com.hbm.ntm.fluid.HbmFluidForgeMappings;
 import com.hbm.ntm.fluid.HbmFluidStack;
+import com.hbm.ntm.item.FluidIconItem;
+import java.util.List;
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
-import net.minecraft.world.level.material.Fluid;
+import mezz.jei.api.gui.builder.IRecipeSlotBuilder;
+import mezz.jei.api.recipe.RecipeIngredientRole;
+import mezz.jei.api.forge.ForgeTypes;
+import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.fluids.FluidStack;
 
 final class JeiFluidSlots {
+    static void addIconStack(IRecipeLayoutBuilder builder, IRecipeSlotBuilder slot,
+            RecipeIngredientRole role, ItemStack stack) {
+        addIconStacks(builder, slot, role, List.of(stack));
+    }
+
+    /** Keep source-backed icons, but also index their real Forge fluid for native fluid lookups. */
+    static void addIconStacks(IRecipeLayoutBuilder builder, IRecipeSlotBuilder slot,
+            RecipeIngredientRole role, List<ItemStack> stacks) {
+        slot.addItemStacks(stacks);
+        List<FluidStack> fluids = stacks.stream()
+                .filter(stack -> stack.getItem() instanceof FluidIconItem)
+                .map(stack -> HbmFluidForgeMappings.toForge(FluidIconItem.getFluidType(stack),
+                        Math.max(1, FluidIconItem.getAmount(stack))))
+                .filter(stack -> !stack.isEmpty())
+                .toList();
+        if (!fluids.isEmpty()) {
+            // These are lookup aliases, never additional physical machine inputs.
+            builder.addInvisibleIngredients(role).addIngredients(ForgeTypes.FLUID_STACK, fluids);
+        }
+    }
+
     static void addFluidSlot(IRecipeLayoutBuilder builder, HbmFluidStack hbmStack, boolean input, int x, int y) {
-        FluidStack forgeStack = HbmFluidForgeMappings.toForge(hbmStack.type(), hbmStack.amount());
-        if (forgeStack.isEmpty()) {
+        if (hbmStack.isEmpty()) {
             return;
         }
-        Fluid fluid = forgeStack.getFluid();
+        RecipeIngredientRole role = input ? RecipeIngredientRole.INPUT : RecipeIngredientRole.OUTPUT;
+        IRecipeSlotBuilder slot = builder.addSlot(role, x, y);
         if (input) {
-            builder.addInputSlot(x, y)
-                    .addFluidStack(fluid, forgeStack.getAmount())
-                    .setFluidRenderer(Math.max(1, forgeStack.getAmount()), false, 16, 16)
-                    .setStandardSlotBackground();
+            slot.setStandardSlotBackground();
         } else {
-            builder.addOutputSlot(x, y)
-                    .addFluidStack(fluid, forgeStack.getAmount())
-                    .setFluidRenderer(Math.max(1, forgeStack.getAmount()), false, 16, 16)
-                    .setOutputSlotBackground();
+            slot.setOutputSlotBackground();
         }
+        // Fuel categories must share the same droplet focus as machine recipes.
+        addIconStack(builder, slot, role, LegacyNeiUniversalLayout.fluidIcon(hbmStack));
     }
 
     private JeiFluidSlots() {

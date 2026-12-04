@@ -5,6 +5,11 @@ import com.hbm.ntm.client.render.LegacyPoseRotations;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.phys.AABB;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 /** ItemRenderLibraryDoors geometry/common operations; the shared machine BEWLR supplies ItemRenderBase. */
 public final class LegacyDoorItemModels {
@@ -32,6 +37,17 @@ public final class LegacyDoorItemModels {
     public static void renderCommon(String id, PoseStack pose, MultiBufferSource buffer, int light, int overlay) {
         int skin = LegacyDoorRegistry.find(id).map(def -> (int) (System.currentTimeMillis() / 1000L
                 % Math.max(1, def.skinCount()))).orElse(0);
+        visitCommon(id, skin, pose, (model, texture, poses, parts) -> {
+            if (parts.length == 0) {
+                model.renderAll(texture, poses, buffer, light, overlay, LegacyTexturedRenderMode.CUTOUT_CULL);
+            } else {
+                model.renderOnlyInCallOrder(texture, poses, buffer, light, overlay,
+                        model.prepareRenderOnlyInCallOrder(parts), LegacyTexturedRenderMode.CUTOUT_CULL);
+            }
+        });
+    }
+
+    private static void visitCommon(String id, int skin, PoseStack pose, GeometrySink sink) {
         LegacyWavefrontModel model;
         ResourceLocation texture;
         switch (id) {
@@ -42,7 +58,7 @@ public final class LegacyDoorItemModels {
                     case 5, 6 -> ObjPheoDoorModels.VAULT_DOOR_S_TEXTURE;
                     default -> ObjPheoDoorModels.VAULT_DOOR_3_TEXTURE;
                 };
-                part(ObjPheoDoorModels.VAULT_DOOR, "Door", texture, pose, buffer, light, overlay);
+                sink.submit(ObjPheoDoorModels.VAULT_DOOR, texture, pose, "Door");
                 var label = switch (skin) {
                     case 1 -> ObjPheoDoorModels.LABEL_87_TEXTURE;
                     case 2 -> ObjPheoDoorModels.LABEL_106_TEXTURE;
@@ -52,7 +68,7 @@ public final class LegacyDoorItemModels {
                     case 6 -> ObjPheoDoorModels.LABEL_99_TEXTURE;
                     default -> ObjPheoDoorModels.LABEL_101_TEXTURE;
                 };
-                part(ObjPheoDoorModels.VAULT_DOOR, "Label", label, pose, buffer, light, overlay);
+                sink.submit(ObjPheoDoorModels.VAULT_DOOR, label, pose, "Label");
                 return;
             }
             case "silo_hatch", "silo_hatch_large" -> {
@@ -61,29 +77,27 @@ public final class LegacyDoorItemModels {
                 texture = large ? ObjDoorModels.SILO_HATCH_LARGE_TEXTURE : ObjDoorModels.SILO_HATCH_TEXTURE;
                 if (large) pose.translate(1, 0, 0);
                 LegacyPoseRotations.rotateYDegrees(pose, 90);
-                part(model, "Frame", texture, pose, buffer, light, overlay);
+                sink.submit(model, texture, pose, "Frame");
                 double pivotZ = large ? -2.875 : -1.875;
                 pose.translate(0, .875, pivotZ);
                 LegacyPoseRotations.rotateXDegrees(pose, -120);
                 pose.translate(0, -.875, -pivotZ);
                 pose.translate(0, .25, 0);
-                part(model, "Hatch", texture, pose, buffer, light, overlay);
+                sink.submit(model, texture, pose, "Hatch");
                 return;
             }
             case "blast_door" -> {
-                all(ObjDoorModels.BLAST_DOOR_BASE_LEGACY, ObjDoorModels.BLAST_DOOR_BASE_TEXTURE, pose, buffer, light, overlay);
-                all(ObjDoorModels.BLAST_DOOR_TOOTH_LEGACY, ObjDoorModels.BLAST_DOOR_TOOTH_TEXTURE, pose, buffer, light, overlay);
-                all(ObjDoorModels.BLAST_DOOR_SLIDER_LEGACY, ObjDoorModels.BLAST_DOOR_SLIDER_TEXTURE, pose, buffer, light, overlay);
-                all(ObjDoorModels.BLAST_DOOR_BLOCK_LEGACY, ObjDoorModels.BLAST_DOOR_BLOCK_TEXTURE, pose, buffer, light, overlay);
+                sink.submit(ObjDoorModels.BLAST_DOOR_BASE_LEGACY, ObjDoorModels.BLAST_DOOR_BASE_TEXTURE, pose);
+                sink.submit(ObjDoorModels.BLAST_DOOR_TOOTH_LEGACY, ObjDoorModels.BLAST_DOOR_TOOTH_TEXTURE, pose);
+                sink.submit(ObjDoorModels.BLAST_DOOR_SLIDER_LEGACY, ObjDoorModels.BLAST_DOOR_SLIDER_TEXTURE, pose);
+                sink.submit(ObjDoorModels.BLAST_DOOR_BLOCK_LEGACY, ObjDoorModels.BLAST_DOOR_BLOCK_TEXTURE, pose);
                 return;
             }
             case "cargo_door" -> {
                 pose.scale(.9F, .9F, .9F);
                 pose.translate(0, .3, 0);
-                ObjPheoDoorModels.CARGO_DOOR.renderOnlyInCallOrder(ObjPheoDoorModels.CARGO_DOOR_TEXTURE,
-                        pose, buffer, light, overlay,
-                        ObjPheoDoorModels.CARGO_DOOR.prepareRenderOnlyInCallOrder("Frame", "DoorTop", "DoorBot"),
-                        LegacyTexturedRenderMode.CUTOUT_CULL);
+                sink.submit(ObjPheoDoorModels.CARGO_DOOR, ObjPheoDoorModels.CARGO_DOOR_TEXTURE,
+                        pose, "Frame", "DoorTop", "DoorBot");
                 return;
             }
             case "secure_access_door" -> {
@@ -125,18 +139,63 @@ public final class LegacyDoorItemModels {
             case "sliding_blast_door" -> { model = ObjPheoDoorModels.BLAST_DOOR; texture = ObjPheoDoorModels.BLAST_DOOR_TEXTURE; }
             default -> { return; }
         }
-        all(model, texture, pose, buffer, light, overlay);
+        sink.submit(model, texture, pose);
     }
 
     private static ResourceLocation cycle(int skin, ResourceLocation... textures) { return textures[skin % textures.length]; }
-    private static void all(LegacyWavefrontModel model, ResourceLocation texture, PoseStack pose,
-            MultiBufferSource buffer, int light, int overlay) {
-        model.renderAll(texture, pose, buffer, light, overlay, LegacyTexturedRenderMode.CUTOUT_CULL);
+    private static final Map<String, GuiLayout> GUI_LAYOUTS = new LinkedHashMap<>();
+
+    /** Fits the exact submitted vertices, including the source's open silo inventory pose. */
+    public static void applyGuiTransform(String id, PoseStack poses) {
+        GuiLayout layout = GUI_LAYOUTS.get(id);
+        if (layout == null || !layout.current()) {
+            BoundsSink sink = new BoundsSink();
+            PoseStack projected = new PoseStack();
+            guiOrientation(projected);
+            visitCommon(id, 0, projected, sink);
+            if (sink.bounds == null) throw new IllegalArgumentException("No door item geometry: " + id);
+            layout = new GuiLayout(sink.bounds, List.copyOf(sink.models));
+            GUI_LAYOUTS.put(id, layout);
+        }
+        AABB bounds = layout.bounds();
+        var center = bounds.getCenter();
+        float scale = (float) (0.82D / Math.max(bounds.getXsize(), bounds.getYsize()));
+        poses.translate(0.5D, 0.5D, 0.5D);
+        poses.scale(scale, scale, scale);
+        poses.translate(-center.x, -center.y, -center.z);
+        guiOrientation(poses);
     }
-    private static void part(LegacyWavefrontModel model, String part, ResourceLocation texture, PoseStack pose,
-            MultiBufferSource buffer, int light, int overlay) {
-        model.renderOnlyInCallOrder(texture, pose, buffer, light, overlay, model.prepareRenderOnlyInCallOrder(part),
-                LegacyTexturedRenderMode.CUTOUT_CULL);
+
+    private static void guiOrientation(PoseStack poses) {
+        // GuiGraphics flips Y. In that carrier, ItemRenderBase's RX(-30), RY(45), S(-1)
+        // is RX(30), RY(225); using RY(45) showed the opposite side of every door.
+        LegacyPoseRotations.rotateXDegrees(poses, 30.0F);
+        LegacyPoseRotations.rotateYDegrees(poses, 225.0F);
+    }
+
+    private interface GeometrySink {
+        void submit(LegacyWavefrontModel model, ResourceLocation texture, PoseStack poses, String... parts);
+    }
+
+    private static final class BoundsSink implements GeometrySink {
+        private AABB bounds;
+        private final List<ModelGeneration> models = new ArrayList<>();
+        @Override
+        public void submit(LegacyWavefrontModel model, ResourceLocation texture, PoseStack poses, String... parts) {
+            AABB part = model.boundsOnlyTransformed(poses.last().pose(), parts);
+            bounds = bounds == null ? part : bounds.minmax(part);
+            models.add(new ModelGeneration(model, model.geometryGeneration()));
+        }
+    }
+
+    private record ModelGeneration(LegacyWavefrontModel model, int generation) { }
+    private record GuiLayout(AABB bounds, List<ModelGeneration> models) {
+        boolean current() {
+            for (ModelGeneration entry : models) {
+                if (entry.model().geometryGeneration() != entry.generation()) return false;
+            }
+            return true;
+        }
     }
     public record Inventory(double y, double scale) { }
 }

@@ -82,7 +82,7 @@ public class FusionPlasmaForgeScreen extends AbstractContainerScreen<FusionPlasm
                 LegacyGuiElements.renderRecipeTooltip(graphics, font, recipe.getDisplayLines(), mouseX, mouseY);
             } else {
                 graphics.renderTooltip(font,
-                        Component.translatableWithFallback("gui.recipe.setRecipe", "Select recipe")
+                        Component.translatable("gui.recipe.setRecipe")
                                 .withStyle(ChatFormatting.YELLOW), mouseX, mouseY);
             }
         } else if (isLegacyHovering(80, 18, 16, 52, mouseX, mouseY)) {
@@ -118,7 +118,7 @@ public class FusionPlasmaForgeScreen extends AbstractContainerScreen<FusionPlasm
         GenericMachineRecipe recipe = selectedRecipe();
         Component line;
         if (recipe == null) {
-            line = Component.literal("0TU / 0TU");
+            line = Component.translatable("text.hbm_ntm_rebirth.9dda5ee10c2e");
         } else {
             long ignition = recipe.getExtraData().plasmaForge()
                     .map(GenericMachineRecipeExtraData.PlasmaForge::ignitionTemp).orElse(0L);
@@ -146,7 +146,7 @@ public class FusionPlasmaForgeScreen extends AbstractContainerScreen<FusionPlasm
         }
 
         List<List<LegacyGuiElements.StackTextPart>> lines = new ArrayList<>();
-        lines.add(List.of(LegacyGuiElements.StackTextPart.text("Booster Isotope:")));
+        lines.add(List.of(LegacyGuiElements.StackTextPart.text(net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.66db46f6f8fe").getString())));
         if (boosters.size() < 10) {
             lines.add(stackLine(boosters));
         } else if (boosters.size() < 24) {

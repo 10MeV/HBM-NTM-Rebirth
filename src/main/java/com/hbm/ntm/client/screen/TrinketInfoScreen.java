@@ -51,18 +51,18 @@ public final class TrinketInfoScreen extends Screen {
             nextLine += 20;
         }
         int index = 2;
-        if (index < lines.size() && lines.get(index).getString().equals("Has contributed")) {
+        if (index < lines.size() && lines.get(index).getString().equals(Component.translatable("text.hbm_ntm_rebirth.63f1f3de6d8e").getString())) {
             drawCentered(graphics, lines.get(index++), left, nextLine, TITLE_COLOR);
             nextLine += 10;
             while (index < lines.size()
-                    && !lines.get(index).getString().equals("On the bottom is the following inscription:")) {
+                    && !lines.get(index).getString().equals(net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.32a050bc0fbc").getString())) {
                 drawCentered(graphics, lines.get(index++), left, nextLine, TEXT_COLOR);
                 nextLine += 10;
             }
             nextLine += 10;
         }
         if (index < lines.size()
-                && lines.get(index).getString().equals("On the bottom is the following inscription:")) {
+                && lines.get(index).getString().equals(net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.32a050bc0fbc").getString())) {
             drawCentered(graphics, lines.get(index++), left, nextLine, TITLE_COLOR);
             nextLine += 10;
             while (index < lines.size()) {

@@ -24,12 +24,12 @@ public class CombustibleFluidTrait extends FluidTrait {
 
     @Override
     public void addInfo(List<Component> info) {
-        info.add(Component.literal("[Combustible]").withStyle(ChatFormatting.GOLD));
+        info.add(Component.translatable("text.hbm_ntm_rebirth.b4908992386a").withStyle(ChatFormatting.GOLD));
         if (combustionEnergyPerBucket > 0) {
-            info.add(Component.literal("Provides ").withStyle(ChatFormatting.GOLD)
+            info.add(Component.translatable("text.hbm_ntm_rebirth.c90aede70db6").withStyle(ChatFormatting.GOLD)
                     .append(Component.literal(FluidTooltipUtil.shortNumber(combustionEnergyPerBucket) + "HE ").withStyle(ChatFormatting.RED))
-                    .append(Component.literal("per bucket").withStyle(ChatFormatting.GOLD)));
-            info.add(Component.literal("Fuel grade: ").withStyle(ChatFormatting.GOLD)
+                    .append(Component.translatable("text.hbm_ntm_rebirth.bb124e5867fd").withStyle(ChatFormatting.GOLD)));
+            info.add(Component.translatable("text.hbm_ntm_rebirth.aceeacc7525e").withStyle(ChatFormatting.GOLD)
                     .append(Component.literal(grade.displayName()).withStyle(ChatFormatting.RED)));
         }
     }
@@ -41,11 +41,11 @@ public class CombustibleFluidTrait extends FluidTrait {
     }
 
     public enum FuelGrade {
-        LOW("Low"),
-        MEDIUM("Medium"),
-        HIGH("High"),
-        AERO("Aviation"),
-        GAS("Gaseous");
+        LOW("hbmfluid.trait.fuel.low"),
+        MEDIUM("hbmfluid.trait.fuel.medium"),
+        HIGH("hbmfluid.trait.fuel.high"),
+        AERO("hbmfluid.trait.fuel.aviation"),
+        GAS("hbmfluid.trait.fuel.gaseous");
 
         private final String displayName;
 
@@ -54,7 +54,7 @@ public class CombustibleFluidTrait extends FluidTrait {
         }
 
         public String displayName() {
-            return displayName;
+            return Component.translatable(displayName).getString();
         }
     }
 }

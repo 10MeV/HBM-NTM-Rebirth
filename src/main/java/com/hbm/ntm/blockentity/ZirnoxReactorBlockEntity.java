@@ -272,7 +272,7 @@ public class ZirnoxReactorBlockEntity extends HbmFluidNetworkBlockEntity
 
     @Override
     public Component getDisplayName() {
-        return Component.translatableWithFallback("container.zirnox", "Zirnox Reactor");
+        return Component.translatable("container.zirnox");
     }
 
     @Nullable

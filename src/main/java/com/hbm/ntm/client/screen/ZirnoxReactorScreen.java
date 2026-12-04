@@ -81,42 +81,30 @@ public class ZirnoxReactorScreen extends AbstractContainerScreen<ZirnoxReactorMe
         renderTankTooltip(graphics, mouseX, mouseY, menu.getWaterTank(), 178, 108, 18, 12);
         if (LegacyGuiElements.checkClick(mouseX, mouseY, leftPos, topPos, 160, 33, 18, 17)) {
             LegacyGuiElements.renderTooltip(graphics, font, List.of(
-                    Component.literal("Temperature:"),
+                    Component.translatable("text.hbm_ntm_rebirth.44bd0a9d177a"),
                     Component.literal("   " + menu.getTemperatureDisplay() + "\u00b0C")), mouseX, mouseY);
         } else if (LegacyGuiElements.checkClick(mouseX, mouseY, leftPos, topPos, 178, 33, 18, 17)) {
             LegacyGuiElements.renderTooltip(graphics, font, List.of(
-                    Component.literal("Pressure:"),
-                    Component.literal("   " + menu.getPressureDisplay() + " bar")), mouseX, mouseY);
+                    Component.translatable("text.hbm_ntm_rebirth.606f3b4c4e1d"),
+                    Component.translatable("text.hbm_ntm_rebirth.5cdf11f9af55", menu.getPressureDisplay())), mouseX, mouseY);
         } else if (LegacyGuiElements.isMouseOver(mouseX, mouseY, leftPos - 16, topPos + 36, 16, 16)) {
             LegacyGuiElements.renderCustomInfoTooltip(graphics, font, mouseX, mouseY,
                     leftPos - 16, topPos + 36, 16, 16, leftPos - 8, topPos + 52,
-                    splitLegacyInfo(Component.translatableWithFallback(
-                    "desc.gui.zirnox.coolant",
-                    "\u00a73Coolant\u00a7r$CO2 transfers heat from the core to the water."
-                            + "$This will boil it into super dense steam."
-                            + "$The efficiency of cooling and steam production$is based on pressure.")));
+                    splitLegacyInfo(Component.translatable("desc.gui.zirnox.coolant")));
         } else if (LegacyGuiElements.isMouseOver(mouseX, mouseY, leftPos - 16, topPos + 52, 16, 16)) {
             LegacyGuiElements.renderCustomInfoTooltip(graphics, font, mouseX, mouseY,
                     leftPos - 16, topPos + 52, 16, 16, leftPos - 8, topPos + 68,
-                    splitLegacyInfo(Component.translatableWithFallback(
-                    "desc.gui.zirnox.pressure",
-                    "\u00a76Pressure\u00a7r$Pressure can be reduced by venting CO2."
-                            + "$However, too low a pressure, and cooling$efficiency and steam production will be reduced."
-                            + "$Look out for meltdowns!")));
+                    splitLegacyInfo(Component.translatable("desc.gui.zirnox.pressure")));
         } else if (menu.getWaterTank().fill() <= 0
                 && LegacyGuiElements.isMouseOver(mouseX, mouseY, leftPos - 16, topPos + 68, 16, 16)) {
             LegacyGuiElements.renderCustomInfoTooltip(graphics, font, mouseX, mouseY,
                     leftPos - 16, topPos + 68, 16, 16, leftPos - 8, topPos + 84,
-                    splitLegacyInfo(Component.translatableWithFallback(
-                    "desc.gui.zirnox.warning1",
-                    "\u00a7cError:\u00a7r Water is required for$the reactor to function properly!")));
+                    splitLegacyInfo(Component.translatable("desc.gui.zirnox.warning1")));
         } else if (menu.getCarbonDioxideTank().fill() < 4000
                 && LegacyGuiElements.isMouseOver(mouseX, mouseY, leftPos - 16, topPos + 84, 16, 16)) {
             LegacyGuiElements.renderCustomInfoTooltip(graphics, font, mouseX, mouseY,
                     leftPos - 16, topPos + 84, 16, 16, leftPos - 8, topPos + 100,
-                    splitLegacyInfo(Component.translatableWithFallback(
-                    "desc.gui.zirnox.warning2",
-                    "\u00a7cError:\u00a7r CO2 is required for$the reactor to function properly!")));
+                    splitLegacyInfo(Component.translatable("desc.gui.zirnox.warning2")));
         }
         renderTooltip(graphics, mouseX, mouseY);
     }

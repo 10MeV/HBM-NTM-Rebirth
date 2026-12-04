@@ -37,6 +37,15 @@ public final class LegacyFalloutConversions {
     private static final String CONFIG_FILE = "hbmFallout.json";
     private static final String TEMPLATE_FILE = "_hbmFallout.json";
     private static final double WOOD_EFFECT_RANGE = 65.0D;
+    // 1.20 removed Material. These source-audited tags restore the material
+    // matches for the ores/blocks tab without guessing from map colour or tools.
+    private static final TagKey<Block> ROCK_MATERIAL = falloutMaterial("rock");
+    private static final TagKey<Block> IRON_MATERIAL = falloutMaterial("iron");
+    private static final TagKey<Block> GROUND_MATERIAL = falloutMaterial("ground");
+    private static final TagKey<Block> SAND_MATERIAL = falloutMaterial("sand");
+    private static final TagKey<Block> WOOD_MATERIAL = falloutMaterial("wood");
+    private static final TagKey<Block> LEAVES_MATERIAL = falloutMaterial("leaves");
+    private static final TagKey<Block> PLANTS_MATERIAL = falloutMaterial("plants");
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final List<Entry> DEFAULT_ENTRIES = defaultEntries();
 
@@ -587,6 +596,7 @@ public final class LegacyFalloutConversions {
 
     private static boolean isLegacyLeafOrPlant(Context context) {
         return context.state().is(ModBlocks.WASTE_LEAVES.get())
+                || context.state().is(LEAVES_MATERIAL)
                 || context.state().is(BlockTags.LEAVES)
                 || isLegacyPlantMaterial(context)
                 || isLegacyVineMaterial(context);
@@ -624,7 +634,7 @@ public final class LegacyFalloutConversions {
 
     private static boolean isLegacyPlantMaterial(Context context) {
         BlockState state = context.state();
-        return state.is(Blocks.GRASS)
+        return state.is(PLANTS_MATERIAL) || state.is(Blocks.GRASS)
                 || state.is(Blocks.TALL_GRASS)
                 || state.is(Blocks.FERN)
                 || state.is(Blocks.LARGE_FERN)
@@ -645,7 +655,7 @@ public final class LegacyFalloutConversions {
 
     private static boolean isLegacyWoodenMaterial(Context context) {
         BlockState state = context.state();
-        return state.is(BlockTags.WOODEN_BUTTONS)
+        return state.is(WOOD_MATERIAL) || state.is(BlockTags.WOODEN_BUTTONS)
                 || state.is(BlockTags.WOODEN_DOORS)
                 || state.is(BlockTags.WOODEN_FENCES)
                 || state.is(BlockTags.WOODEN_PRESSURE_PLATES)
@@ -658,7 +668,7 @@ public final class LegacyFalloutConversions {
 
     private static boolean isLegacyGroundMaterial(Context context) {
         BlockState state = context.state();
-        return state.is(Blocks.DIRT)
+        return state.is(GROUND_MATERIAL) || state.is(Blocks.DIRT)
                 || state.is(Blocks.COARSE_DIRT)
                 || state.is(Blocks.PODZOL)
                 || state.is(Blocks.ROOTED_DIRT)
@@ -671,7 +681,12 @@ public final class LegacyFalloutConversions {
 
     private static boolean isLegacyRockMaterial(Context context) {
         BlockState state = context.state();
-        return state.is(ModBlocks.SELLAFIELD_SLAKED.get())
+        return state.is(ROCK_MATERIAL)
+                || state.is(Blocks.IRON_ORE) || state.is(Blocks.GOLD_ORE)
+                || state.is(Blocks.REDSTONE_ORE) || state.is(Blocks.LAPIS_ORE)
+                || state.is(Blocks.EMERALD_ORE) || state.is(Blocks.NETHER_QUARTZ_ORE)
+                || state.is(Blocks.LAPIS_BLOCK)
+                || state.is(ModBlocks.SELLAFIELD_SLAKED.get())
                 || state.is(ModBlocks.SELLAFIELD_BEDROCK.get())
                 || state.is(Blocks.STONE)
                 || state.is(Blocks.DEEPSLATE)
@@ -683,19 +698,23 @@ public final class LegacyFalloutConversions {
 
     private static boolean isLegacySandMaterial(Context context) {
         BlockState state = context.state();
-        return state.is(Blocks.SAND) || state.is(Blocks.RED_SAND) || state.is(Blocks.GRAVEL);
+        return state.is(SAND_MATERIAL) || state.is(Blocks.SAND) || state.is(Blocks.RED_SAND) || state.is(Blocks.GRAVEL);
     }
 
     private static boolean isLegacyIronMaterial(Context context) {
         BlockState state = context.state();
-        return state.is(Blocks.IRON_BLOCK)
+        return state.is(IRON_MATERIAL) || state.is(Blocks.IRON_BLOCK)
+                || state.is(Blocks.GOLD_BLOCK) || state.is(Blocks.DIAMOND_BLOCK)
+                || state.is(Blocks.EMERALD_BLOCK)
                 || state.is(Blocks.IRON_BARS)
                 || state.is(Blocks.IRON_DOOR)
                 || state.is(Blocks.IRON_TRAPDOOR)
-                || state.is(Blocks.CHAIN)
-                || state.is(Blocks.ANVIL)
-                || state.is(Blocks.CHIPPED_ANVIL)
-                || state.is(Blocks.DAMAGED_ANVIL);
+                || state.is(Blocks.CHAIN);
+    }
+
+    private static TagKey<Block> falloutMaterial(String material) {
+        return TagKey.create(Registries.BLOCK,
+                new ResourceLocation("hbm_ntm_rebirth", "fallout_material/" + material));
     }
 
     private static boolean blocksLegacyReplacement(Context context, BlockState replacement) {

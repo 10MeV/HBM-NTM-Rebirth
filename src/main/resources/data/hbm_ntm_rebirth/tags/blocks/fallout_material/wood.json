@@ -1,0 +1,11 @@
+{
+  "replace": false,
+  "values": [
+    "hbm_ntm_rebirth:frozen_log",
+    "hbm_ntm_rebirth:frozen_planks",
+    "hbm_ntm_rebirth:waste_log",
+    "hbm_ntm_rebirth:waste_planks",
+    "hbm_ntm_rebirth:wood_barrier",
+    "hbm_ntm_rebirth:wood_structure"
+  ]
+}

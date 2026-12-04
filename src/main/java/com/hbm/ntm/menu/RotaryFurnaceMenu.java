@@ -35,7 +35,6 @@ public class RotaryFurnaceMenu extends AbstractContainerMenu {
     private int outputAmount;
     private int outputColor;
     private int outputMaterialId = -1;
-    private String outputMaterialName = "";
     private boolean progressing;
     private boolean venting;
 
@@ -84,11 +83,16 @@ public class RotaryFurnaceMenu extends AbstractContainerMenu {
         return outputColor;
     }
 
-    public String getOutputText(boolean showMb) {
-        if (outputAmount <= 0 || outputMaterialId < 0 || outputMaterialName.isEmpty()) {
-            return "Empty";
+    public net.minecraft.network.chat.MutableComponent getOutputText(boolean showMb) {
+        if (outputAmount <= 0 || outputMaterialId < 0) {
+            return Component.translatable("text.hbm_ntm_rebirth.c6c094bc0054");
         }
-        return outputMaterialName + ": " + Mats.formatAmount(outputAmount, showMb);
+        var material = Mats.matById.get(outputMaterialId);
+        if (material == null) {
+            return Component.translatable("text.hbm_ntm_rebirth.eed434226bc0", Mats.formatAmountComponent(outputAmount, showMb));
+        }
+        return Component.translatable(material.getUnlocalizedName()).append(": ")
+                .append(Mats.formatAmountComponent(outputAmount, showMb));
     }
 
     public boolean isProgressing() {
@@ -164,7 +168,6 @@ public class RotaryFurnaceMenu extends AbstractContainerMenu {
         inputTank = HbmFluidGuiHelper.watchTank(this::addDataSlot, blockEntity.getInputTank());
         steamTank = HbmFluidGuiHelper.watchTank(this::addDataSlot, blockEntity.getSteamTank());
         spentSteamTank = HbmFluidGuiHelper.watchTank(this::addDataSlot, blockEntity.getSpentSteamTank());
-        outputMaterialName = blockEntity.getOutputMaterialName();
     }
 
     private static RotaryFurnaceBlockEntity getBlockEntity(Inventory inventory, BlockPos pos) {

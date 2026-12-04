@@ -493,7 +493,7 @@ public class CombustionEngineBlockEntity extends HbmEnergyAndFluidBlockEntity
 
     @Override
     public Component getDisplayName() {
-        return Component.translatableWithFallback("container.combustionEngine", "Industrial Combustion Engine");
+        return Component.translatable("container.combustionEngine");
     }
 
     @Nullable

@@ -49,7 +49,7 @@ public class HephaestusBlock extends LegacyVisibleMultiblockMachineBlock {
             }
             if (report.changed()) {
                 hephaestus.onIdentifierFluidChanged();
-                player.displayClientMessage(Component.literal("Changed type to ")
+                player.displayClientMessage(Component.translatable("text.hbm_ntm_rebirth.67a32a7a4d42")
                         .withStyle(ChatFormatting.YELLOW)
                         .append(report.identifier().selectedType().getDisplayName())
                         .append(Component.literal("!").withStyle(ChatFormatting.YELLOW)), false);

@@ -73,13 +73,11 @@ public class GasCentScreen extends AbstractContainerScreen<GasCentMenu> {
         } else if (isLegacyHovering(-12, 16, 16, 16, mouseX, mouseY)) {
             LegacyGuiElements.renderCustomInfoTooltip(graphics, font, mouseX, mouseY,
                     leftPos - 12, topPos + 16, 16, 16, leftPos - 8, topPos + 32,
-                    splitLegacyInfo(Component.translatableWithFallback("desc.gui.gasCent.enrichment",
-                            "Enrichment$Uranium enrichment requires cascades.$Two-centrifuge cascades will give$uranium fuel, four-centrifuge cascades$will give total separation.")));
+                    splitLegacyInfo(Component.translatable("desc.gui.gasCent.enrichment")));
         } else if (isLegacyHovering(-12, 32, 16, 16, mouseX, mouseY)) {
             LegacyGuiElements.renderCustomInfoTooltip(graphics, font, mouseX, mouseY,
                     leftPos - 12, topPos + 32, 16, 16, leftPos - 8, topPos + 48,
-                    splitLegacyInfo(Component.translatableWithFallback("desc.gui.gasCent.output",
-                            "Fluid Transfer$Fluid can be transferred to another centrifuge$via the output port for further processing.")));
+                    splitLegacyInfo(Component.translatable("desc.gui.gasCent.output")));
         }
         renderTooltip(graphics, mouseX, mouseY);
     }

@@ -38,8 +38,7 @@ public final class ExposureChamberRecipeCategory implements HbmJeiRecipeCategory
 
     @Override
     public Component getTitle() {
-        return Component.translatableWithFallback("block.hbm_ntm_rebirth.machine_exposure_chamber",
-                "Exposure Chamber");
+        return Component.translatable("block.hbm_ntm_rebirth.machine_exposure_chamber");
     }
 
     @Override
@@ -65,23 +64,23 @@ public final class ExposureChamberRecipeCategory implements HbmJeiRecipeCategory
     @Override
     public void setRecipe(IRecipeLayoutBuilder builder, ExposureChamberRecipe recipe, IFocusGroup focuses) {
         LegacyNeiUniversalLayout.addInputSlots(builder, slotBackground, List.of(
-                withCount(recipe.ingredient().displayStacks(), 8),
+                batch(recipe.ingredient().displayStacks()),
                 recipe.particle().displayStacks()));
-        LegacyNeiUniversalLayout.addOutputSlots(builder, slotBackground, List.of(List.of(withCount(recipe.output(), 8))));
+        LegacyNeiUniversalLayout.addOutputSlots(builder, slotBackground, List.of(List.of(batch(recipe.output()))));
         LegacyNeiUniversalLayout.addMachineCatalyst(builder, machineBackground, catalyst);
     }
 
-    private static List<ItemStack> withCount(List<ItemStack> stacks, int count) {
+    private static List<ItemStack> batch(List<ItemStack> stacks) {
         List<ItemStack> copies = new ArrayList<>(stacks.size());
         for (ItemStack stack : stacks) {
-            copies.add(withCount(stack, count));
+            copies.add(batch(stack));
         }
         return copies;
     }
 
-    private static ItemStack withCount(ItemStack stack, int count) {
+    private static ItemStack batch(ItemStack stack) {
         ItemStack copy = stack.copy();
-        copy.setCount(count);
+        copy.setCount(stack.getCount() * com.hbm.ntm.blockentity.ExposureChamberBlockEntity.MAX_PARTICLES);
         return copy;
     }
 }

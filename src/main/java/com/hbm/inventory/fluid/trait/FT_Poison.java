@@ -43,12 +43,12 @@ public class FT_Poison extends PoisonFluidTrait {
 
     @Override
     public void addHiddenInfo(List<Component> info) {
-        info.add(Component.literal("[Toxic Fumes]").withStyle(ChatFormatting.GREEN));
+        info.add(Component.translatable("text.hbm_ntm_rebirth.7841e19f132d").withStyle(ChatFormatting.GREEN));
     }
 
     public void addInfoHidden(List<String> info) {
         if (info != null) {
-            info.add(ChatFormatting.GREEN + "[Toxic Fumes]");
+            info.add(ChatFormatting.GREEN + net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.7841e19f132d").getString());
         }
     }
 

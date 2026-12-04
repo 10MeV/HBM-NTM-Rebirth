@@ -57,7 +57,7 @@ public final class GasCentRecipeCategory implements HbmJeiRecipeCategory<GasCent
 
     @Override
     public Component getTitle() {
-        return Component.literal("Gas Centrifuge");
+        return Component.translatable("text.hbm_ntm_rebirth.cfd7751422e3");
     }
 
     @Override
@@ -82,8 +82,8 @@ public final class GasCentRecipeCategory implements HbmJeiRecipeCategory<GasCent
 
     @Override
     public void setRecipe(IRecipeLayoutBuilder builder, GasCentJeiRecipe recipe, IFocusGroup focuses) {
-        builder.addInputSlot(47, 24)
-                .addItemStack(LegacyNeiUniversalLayout.fluidIcon(recipe.inputFluid()));
+        JeiFluidSlots.addIconStack(builder, builder.addInputSlot(47, 24),
+                mezz.jei.api.recipe.RecipeIngredientRole.INPUT, LegacyNeiUniversalLayout.fluidIcon(recipe.inputFluid()));
         builder.addInputSlot(3, 42)
                 .addItemStacks(HbmLegacyBatteryMaps.legacyMachineRecipeBatteryDisplayStacks());
         List<ItemStack> outputs = outputsWithNothing(recipe.outputs());

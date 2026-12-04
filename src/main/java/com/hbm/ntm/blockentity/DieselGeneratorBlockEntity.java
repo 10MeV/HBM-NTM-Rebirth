@@ -368,7 +368,7 @@ public class DieselGeneratorBlockEntity extends HbmEnergyAndFluidBlockEntity
 
     @Override
     public Component getDisplayName() {
-        return Component.translatableWithFallback("container.machineDiesel", "Diesel Generator");
+        return Component.translatable("container.machineDiesel");
     }
 
     @Nullable

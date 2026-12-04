@@ -86,20 +86,15 @@ public class PWRScreen extends AbstractContainerScreen<PWRMenu> {
         renderBackground(graphics);
         super.render(graphics, mouseX, mouseY, partialTick);
         if (isHovering(115, 31, 18, 18, mouseX, mouseY)) {
-            LegacyGuiElements.renderTooltip(graphics, font, List.of(Component.literal(
-                    "Core: " + String.format(Locale.US, "%,d", menu.getCoreHeat()) + " / "
-                            + String.format(Locale.US, "%,d", menu.getCoreHeatCapacity()) + " TU")), mouseX, mouseY);
+            LegacyGuiElements.renderTooltip(graphics, font, List.of(Component.translatable("text.hbm_ntm_rebirth.ff4e5be4dea6", String.format(Locale.US, "%,d", menu.getCoreHeat()), String.format(Locale.US, "%,d", menu.getCoreHeatCapacity()))), mouseX, mouseY);
         } else if (isHovering(151, 31, 18, 18, mouseX, mouseY)) {
-            LegacyGuiElements.renderTooltip(graphics, font, List.of(Component.literal(
-                    "Hull: " + String.format(Locale.US, "%,d", menu.getHullHeat()) + " / "
-                            + String.format(Locale.US, "%,d", PWRControllerHeat.HULL_CAPACITY) + " TU")),
+            LegacyGuiElements.renderTooltip(graphics, font, List.of(Component.translatable("text.hbm_ntm_rebirth.65471353f489", String.format(Locale.US, "%,d", menu.getHullHeat()), String.format(Locale.US, "%,d", PWRControllerHeat.HULL_CAPACITY))),
                     mouseX, mouseY);
         } else if (isHovering(52, 31, 36, 18, mouseX, mouseY)) {
             LegacyGuiElements.renderTooltip(graphics, font,
                     List.of(Component.literal(menu.getDepletionPercent() + "%")), mouseX, mouseY);
         } else if (isHovering(52, 53, 54, 4, mouseX, mouseY)) {
-            LegacyGuiElements.renderTooltip(graphics, font, List.of(Component.literal(
-                    "Control rod level: " + (100.0D - Math.round(menu.getRodLevelExact() * 100.0D) / 100.0D) + "%")),
+            LegacyGuiElements.renderTooltip(graphics, font, List.of(Component.translatable("text.hbm_ntm_rebirth.caf1e77c80c1", (100.0D - Math.round(menu.getRodLevelExact() * 100.0D) / 100.0D))),
                     mouseX, mouseY);
         } else if (isHovering(88, 4, 18, 18, mouseX, mouseY)
                 && menu.getTypeLoaded() >= 0 && menu.getAmountLoaded() > 0) {

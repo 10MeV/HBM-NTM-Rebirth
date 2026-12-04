@@ -410,7 +410,7 @@ public class RotaryFurnaceBlockEntity extends HbmFluidBlockEntity
 
     @Override
     public Component getDisplayName() {
-        return Component.translatableWithFallback("container.machineRotaryFurnace", "Rotary Furnace");
+        return Component.translatable("container.machineRotaryFurnace");
     }
 
     @Nullable

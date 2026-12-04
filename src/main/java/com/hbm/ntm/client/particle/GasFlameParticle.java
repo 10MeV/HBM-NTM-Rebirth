@@ -28,17 +28,26 @@ public class GasFlameParticle extends TextureSheetParticle implements HbmDeferre
 
     public GasFlameParticle(ClientLevel level, double x, double y, double z, double xSpeed, double ySpeed, double zSpeed,
             SpriteSet sprites, float scale) {
-        super(level, x, y, z, xSpeed, ySpeed * 1.5D, zSpeed);
+        // EntitySmokeFX seeded a small random velocity, then ADDED the supplied
+        // motion. Passing it to Particle's constructor normalizes the jet down
+        // to vanilla random-particle speed instead of preserving its thrust.
+        super(level, x, y, z, 0.0D, 0.0D, 0.0D);
+        this.xd = this.xd * (double) 0.1F + xSpeed;
+        this.yd = this.yd * (double) 0.1F + ySpeed * 1.5D;
+        this.zd = this.zd * (double) 0.1F + zSpeed;
         this.sprites = sprites;
         this.colorMod = 0.8F + random.nextFloat() * 0.2F;
-        this.baseScale = scale;
-        this.quadSize = scale;
+        // Smoke caches its randomized scale before ParticleGasFlame overrides
+        // particleScale. Vanilla's modern quadSize already includes the old 0.1.
+        this.baseScale = this.quadSize * 0.75F * scale;
+        this.quadSize = this.baseScale;
         this.lifetime = 30 + random.nextInt(13);
         this.hasPhysics = false;
-        this.friction = 1.0F;
+        this.friction = 0.96F;
+        this.gravity = -0.1F;
+        this.speedUpWhenYMotionIsBlocked = true;
         updateColor();
-        this.setSpriteFromAge(sprites);
-        this.cacheSpriteUv();
+        this.updateSprite();
     }
 
     public static SpriteSet sharedSprites() {
@@ -61,9 +70,14 @@ public class GasFlameParticle extends TextureSheetParticle implements HbmDeferre
             this.yd += 0.005D;
             this.zd *= 0.75D;
             updateColor();
-            this.setSpriteFromAge(sprites);
-            this.cacheSpriteUv();
+            this.updateSprite();
         }
+    }
+
+    private void updateSprite() {
+        // EntitySmokeFX: texture index 7 - age * 8 / lifetime.
+        this.setSprite(this.sprites.get(Math.min(this.age * 8 / this.lifetime, 7), 7));
+        this.cacheSpriteUv();
     }
 
     private void updateColor() {

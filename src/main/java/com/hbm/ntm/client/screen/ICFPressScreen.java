@@ -47,8 +47,8 @@ public class ICFPressScreen extends AbstractContainerScreen<ICFPressMenu> {
         super.render(graphics, mouseX, mouseY, partialTick);
         renderTankTooltip(graphics, mouseX, mouseY, menu.getDeuteriumTank(), 44, 18, 16, 52);
         renderTankTooltip(graphics, mouseX, mouseY, menu.getTritiumTank(), 152, 18, 16, 52);
-        renderEmptySlotHint(graphics, mouseX, mouseY, 4, "Item input: Top/Bottom");
-        renderEmptySlotHint(graphics, mouseX, mouseY, 5, "Item input: Sides");
+        renderEmptySlotHint(graphics, mouseX, mouseY, 4, net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.1ea16e398058").getString());
+        renderEmptySlotHint(graphics, mouseX, mouseY, 5, net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.a284e13f86c3").getString());
         renderTooltip(graphics, mouseX, mouseY);
     }
 

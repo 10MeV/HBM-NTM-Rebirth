@@ -82,15 +82,12 @@ public class RotaryFurnaceScreen extends AbstractContainerScreen<RotaryFurnaceMe
                     menu.getSpentSteamTankTooltip(hasShiftDown()), mouseX, mouseY);
         } else if (menu.getSlot(4).getItem().isEmpty()
                 && LegacyGuiElements.isMouseOverSlot(menu.getSlot(4), leftPos, topPos, mouseX, mouseY)) {
-            List<Component> bonuses = RotaryFurnaceBlockEntity.burnModule().getDescription().stream()
-                    .map(Component::literal)
-                    .map(Component.class::cast)
-                    .toList();
+            List<Component> bonuses = RotaryFurnaceBlockEntity.burnModule().getDescription();
             if (!bonuses.isEmpty()) {
                 graphics.renderComponentTooltip(font, bonuses, mouseX, mouseY);
             }
         } else if (isLegacyHovering(98, 18, 16, 52, mouseX, mouseY)) {
-            Component output = Component.literal(menu.getOutputText(hasShiftDown()))
+            Component output = menu.getOutputText(hasShiftDown())
                     .withStyle(menu.getOutputAmount() > 0 ? ChatFormatting.YELLOW : ChatFormatting.RED);
             graphics.renderTooltip(font, output, mouseX, mouseY);
         }

@@ -92,15 +92,14 @@ public final class HbmMachineRecipeCategory implements HbmJeiRecipeCategory<Gene
     @Override
     public Component getTitle() {
         return switch (machine) {
-            case ASSEMBLY_MACHINE -> Component.translatableWithFallback("block.hbm_ntm_rebirth.machine_assembly_machine", "Assembly Machine");
-            case CHEMICAL_PLANT -> Component.translatableWithFallback("block.hbm_ntm_rebirth.machine_chemical_plant", "Chemical Plant");
-            case PUREX -> Component.translatableWithFallback("block.hbm_ntm_rebirth.machine_purex", "PUREX");
-            case PRECASS -> Component.translatableWithFallback("block.hbm_ntm_rebirth.machine_precass", "Precision Assembly Machine");
-            case ARC_WELDER -> Component.translatableWithFallback("block.hbm_ntm_rebirth.machine_arc_welder", "Arc Welder");
-            case ARC_FURNACE -> Component.translatableWithFallback("block.hbm_ntm_rebirth.machine_arc_furnace", "Electric Arc Furnace");
-            case FUSION_REACTOR -> Component.translatableWithFallback("container.fusionTorus", "Fusion Reactor Vessel");
-            case PLASMA_FORGE -> Component.translatableWithFallback("container.machinePlasmaForge", "Plasma Forge");
-            default -> Component.literal(machine.name());
+            case ASSEMBLY_MACHINE -> Component.translatable("block.hbm_ntm_rebirth.machine_assembly_machine");
+            case CHEMICAL_PLANT -> Component.translatable("block.hbm_ntm_rebirth.machine_chemical_plant");
+            case PUREX -> Component.translatable("block.hbm_ntm_rebirth.machine_purex");
+            case PRECASS -> Component.translatable("block.hbm_ntm_rebirth.machine_precass");
+            case ARC_WELDER -> Component.translatable("block.hbm_ntm_rebirth.machine_arc_welder");
+            case ARC_FURNACE -> Component.translatable("block.hbm_ntm_rebirth.machine_arc_furnace");
+            case FUSION_REACTOR -> Component.translatable("container.fusionTorus");
+            case PLASMA_FORGE -> Component.translatable("container.machinePlasmaForge");
         };
     }
 
@@ -201,9 +200,8 @@ public final class HbmMachineRecipeCategory implements HbmJeiRecipeCategory<Gene
             List<ItemStack> stacks = inputs.get(i);
             if (!stacks.isEmpty()) {
                 int[] pos = coords[i];
-                builder.addInputSlot(pos[0] + xOffset, pos[1])
-                        .setBackground(slotBackground, -1, -1)
-                        .addItemStacks(stacks);
+                JeiFluidSlots.addIconStacks(builder, builder.addInputSlot(pos[0] + xOffset, pos[1])
+                        .setBackground(slotBackground, -1, -1), RecipeIngredientRole.INPUT, stacks);
             }
         }
     }
@@ -214,9 +212,8 @@ public final class HbmMachineRecipeCategory implements HbmJeiRecipeCategory<Gene
             List<ItemStack> stacks = outputs.get(i);
             if (!stacks.isEmpty()) {
                 int[] pos = coords[i];
-                builder.addOutputSlot(pos[0] + xOffset, pos[1])
-                        .setBackground(slotBackground, -1, -1)
-                        .addItemStacks(stacks);
+                JeiFluidSlots.addIconStacks(builder, builder.addOutputSlot(pos[0] + xOffset, pos[1])
+                        .setBackground(slotBackground, -1, -1), RecipeIngredientRole.OUTPUT, stacks);
             }
         }
     }

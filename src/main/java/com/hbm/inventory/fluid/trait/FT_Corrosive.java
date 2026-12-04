@@ -41,7 +41,7 @@ public class FT_Corrosive extends CorrosiveFluidTrait {
 
     @Override
     public void addInfo(List<Component> info) {
-        info.add(Component.literal(isHighlyCorrosive() ? "[Strongly Corrosive]" : "[Corrosive]")
+        info.add((isHighlyCorrosive() ? Component.translatable("text.hbm_ntm_rebirth.250bc12b1844") : Component.translatable("text.hbm_ntm_rebirth.b52729433c88"))
                 .withStyle(isHighlyCorrosive() ? ChatFormatting.GOLD : ChatFormatting.YELLOW));
     }
 

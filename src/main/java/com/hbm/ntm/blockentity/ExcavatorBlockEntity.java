@@ -916,7 +916,7 @@ public class ExcavatorBlockEntity extends HbmEnergyAndFluidBlockEntity
     public Component getDisplayName() {
         return customName != null && !customName.isBlank()
                 ? Component.literal(customName)
-                : Component.translatableWithFallback("container.machineExcavator", "Large Mining Drill");
+                : Component.translatable("container.machineExcavator");
     }
 
     @Nullable

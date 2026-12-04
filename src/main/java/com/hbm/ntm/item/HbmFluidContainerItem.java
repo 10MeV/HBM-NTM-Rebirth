@@ -207,7 +207,7 @@ public class HbmFluidContainerItem extends Item implements IFillableItem, HbmFor
         int pressure = getPressure(stack);
         if (pressure > 0) {
             tooltip.add(Component.literal(pressure + " PU").withStyle(ChatFormatting.RED));
-            tooltip.add(Component.literal("Pressurized, use compressor!").withStyle(ChatFormatting.DARK_RED));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.3b494883ba78").withStyle(ChatFormatting.DARK_RED));
         }
         type.appendInfo(tooltip, HbmFluidGuiHelper.showHiddenFluidInfo());
     }
@@ -257,24 +257,11 @@ public class HbmFluidContainerItem extends Item implements IFillableItem, HbmFor
         if (type == HbmFluids.NONE) {
             return super.getName(stack);
         }
-        return Component.literal(pretty(kind.name()) + " ").append(type.getDisplayName());
-    }
-
-    private static String pretty(String raw) {
-        StringBuilder builder = new StringBuilder();
-        for (String part : raw.toLowerCase().split("_")) {
-            if (part.isEmpty()) {
-                continue;
-            }
-            if (!builder.isEmpty()) {
-                builder.append(' ');
-            }
-            builder.append(Character.toUpperCase(part.charAt(0)));
-            if (part.length() > 1) {
-                builder.append(part.substring(1));
-            }
-        }
-        return builder.toString();
+        String key = "item.hbm_ntm_rebirth." + kind.getFullLegacyName();
+        return switch (kind) {
+            case FLUID_TANK, LEAD_FLUID_TANK, FLUID_BARREL, FLUID_PACK -> Component.translatable(key, type.getDisplayName());
+            default -> Component.translatable(key).append(" ").append(type.getDisplayName());
+        };
     }
 
     private FluidType tooltipFluidType(ItemStack stack) {

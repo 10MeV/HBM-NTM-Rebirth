@@ -39,7 +39,7 @@ public final class BoilerRecipeCategory implements HbmJeiRecipeCategory<BoilerRe
 
     @Override
     public Component getTitle() {
-        return Component.translatableWithFallback("block.hbm_ntm_rebirth.machine_boiler", "Boiler");
+        return Component.translatable("block.hbm_ntm_rebirth.machine_boiler");
     }
 
     @Override

@@ -23,6 +23,9 @@ public class HbmBlockTagsProvider extends BlockTagsProvider {
 
     @Override
     protected void addTags(HolderLookup.Provider provider) {
+        tag(BlockTags.DOORS).add(ModBlocks.DOOR_METAL.get(), ModBlocks.DOOR_OFFICE.get(),
+                ModBlocks.DOOR_BUNKER.get(), ModBlocks.DOOR_RED.get());
+        tag(BlockTags.TRAPDOORS).add(ModBlocks.TRAPDOOR_STEEL.get());
         ModBlocks.LEGACY_STAIRS.forEach(block -> tag(BlockTags.MINEABLE_WITH_PICKAXE).add(block.get()));
         ModBlocks.LEGACY_SLAB_BLOCKS.forEach(block -> tag(BlockTags.MINEABLE_WITH_PICKAXE).add(block.get()));
         ModBlocks.MACHINE_TAB_BLOCKS.forEach(block -> tag(BlockTags.MINEABLE_WITH_PICKAXE).add(block.get()));

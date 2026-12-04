@@ -46,7 +46,7 @@ public class LegacyCustomKitItem extends Item {
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
         ItemStack[] contents = HbmItemStackUtil.readStacksFromNBT(stack);
         if (contents.length == 0) return;
-        tooltip.add(Component.literal("Contains:"));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.2c485d4de8e2"));
         for (ItemStack content : contents) {
             if (!content.isEmpty()) {
                 tooltip.add(Component.literal("-").append(content.getHoverName())

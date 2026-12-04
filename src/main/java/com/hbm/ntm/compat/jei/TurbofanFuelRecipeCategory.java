@@ -33,7 +33,7 @@ public final class TurbofanFuelRecipeCategory
 
     @Override
     public Component getTitle() {
-        return Component.translatableWithFallback("block.hbm_ntm_rebirth.machine_turbofan", "Turbofan");
+        return Component.translatable("block.hbm_ntm_rebirth.machine_turbofan");
     }
 
     @Override
@@ -60,9 +60,9 @@ public final class TurbofanFuelRecipeCategory
     @Override
     public void getTooltip(ITooltipBuilder tooltip, TurbofanRecipeRuntime.DisplayRecipe recipe,
             IRecipeSlotsView recipeSlotsView, double mouseX, double mouseY) {
-        tooltip.add(Component.literal("Fuel grade: Aviation"));
-        tooltip.add(Component.literal("Power: " + recipe.powerPerMb() + " HE/mB"));
-        tooltip.add(Component.literal("Base use: 1 mB/t"));
-        tooltip.add(Component.literal("Afterburner increases use and output"));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.cb53d3592394"));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.10b04603d7ca", recipe.powerPerMb()));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.20870c54c1ac"));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.d37854d25191"));
     }
 }

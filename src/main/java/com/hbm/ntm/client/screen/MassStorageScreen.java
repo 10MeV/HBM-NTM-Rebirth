@@ -58,11 +58,11 @@ public class MassStorageScreen extends AbstractContainerScreen<MassStorageMenu> 
                     Component.literal(percent)), mouseX, mouseY);
         }
         if (LegacyGuiElements.isMouseOver(mouseX, mouseY, leftPos + 62, topPos + 72, 14, 14)) {
-            graphics.renderComponentTooltip(font, List.of(Component.literal("Click: Provide one"),
-                    Component.literal("Shift-click: Provide stack")), mouseX, mouseY);
+            graphics.renderComponentTooltip(font, List.of(Component.translatable("text.hbm_ntm_rebirth.1bbd8c268ac4"),
+                    Component.translatable("text.hbm_ntm_rebirth.c9a30a6cab2e")), mouseX, mouseY);
         }
         if (LegacyGuiElements.isMouseOver(mouseX, mouseY, leftPos + 80, topPos + 72, 14, 14)) {
-            graphics.renderComponentTooltip(font, List.of(Component.literal("Toggle output")), mouseX, mouseY);
+            graphics.renderComponentTooltip(font, List.of(Component.translatable("text.hbm_ntm_rebirth.3a72fa6cd250")), mouseX, mouseY);
         }
     }
 

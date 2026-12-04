@@ -372,7 +372,7 @@ public class AnnihilatorBlockEntity extends HbmFluidNetworkBlockEntity
 
     @Override
     public Component getDisplayName() {
-        return Component.translatableWithFallback("container.annihilator", "Annihilator");
+        return Component.translatable("container.annihilator");
     }
 
     @Nullable

@@ -31,10 +31,10 @@ public class ItemModHealth extends ItemArmorMod {
 
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.literal("+" + formattedHealth() + " health").withStyle(blink()));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.da3c3bf6abc2", formattedHealth()).withStyle(blink()));
         tooltip.add(Component.empty());
         if (stack.is(ModItems.BLACK_DIAMOND.get())) {
-            tooltip.add(Component.literal("Nostalgia").withStyle(ChatFormatting.DARK_GRAY));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.ad35efae4cd0").withStyle(ChatFormatting.DARK_GRAY));
             tooltip.add(Component.empty());
         }
         super.appendHoverText(stack, level, tooltip, flag);
@@ -44,7 +44,7 @@ public class ItemModHealth extends ItemArmorMod {
     public void addDesc(List<Component> tooltip, ItemStack stack, ItemStack armor) {
         tooltip.add(Component.literal("  ")
                 .append(stack.getHoverName())
-                .append(Component.literal(" (+" + formattedHealth() + " health)"))
+                .append(Component.translatable("text.hbm_ntm_rebirth.1a5dc7b08b8b", formattedHealth()))
                 .withStyle(blink()));
     }
 

@@ -31,7 +31,7 @@ public class ManualDesignatorScreen extends Screen {
             new DesignatorButton(79, 62, 7, 1, 0, 10, ""),
             new DesignatorButton(106, 62, 8, 1, 0, 50, ""),
             new DesignatorButton(133, 62, 9, 1, 0, 100, ""),
-            new DesignatorButton(133, 44, 10, 2, 0, 0, "Set coord to current X position..."),
+            new DesignatorButton(133, 44, 10, 2, 0, 0, net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.aba86c56da02").getString()),
             new DesignatorButton(25, 98, 0, 0, 1, 1, ""),
             new DesignatorButton(52, 98, 1, 0, 1, 5, ""),
             new DesignatorButton(79, 98, 2, 0, 1, 10, ""),
@@ -42,7 +42,7 @@ public class ManualDesignatorScreen extends Screen {
             new DesignatorButton(79, 134, 7, 1, 1, 10, ""),
             new DesignatorButton(106, 134, 8, 1, 1, 50, ""),
             new DesignatorButton(133, 134, 9, 1, 1, 100, ""),
-            new DesignatorButton(133, 116, 10, 2, 1, 0, "Set coord to current Z position...")
+            new DesignatorButton(133, 116, 10, 2, 1, 0, net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.a3b0127c44ea").getString())
     );
 
     private final InteractionHand hand;

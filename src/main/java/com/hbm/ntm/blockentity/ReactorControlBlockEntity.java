@@ -374,7 +374,7 @@ public class ReactorControlBlockEntity extends BlockEntity
 
     @Override
     public Component getDisplayName() {
-        return Component.translatableWithFallback("container.reactorControl", "Reactor Remote Control Block");
+        return Component.translatable("container.reactorControl");
     }
 
     @Nullable

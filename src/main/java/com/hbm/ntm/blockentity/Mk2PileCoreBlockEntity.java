@@ -172,8 +172,7 @@ public final class Mk2PileCoreBlockEntity extends BlockEntity implements LegacyL
         if (!worldPosition.equals(viewedPos)) {
             return null;
         }
-        return LegacyLookOverlay.forBlock(this, List.of(Component.literal("Max Temp: "
-                + Math.round(highestHeat) + " / 800°C")));
+        return LegacyLookOverlay.forBlock(this, List.of(Component.translatable("text.hbm_ntm_rebirth.74f8fb4ecce9", Math.round(highestHeat))));
     }
 
     public int fillVentilation(BlockPos entry, int amount) {

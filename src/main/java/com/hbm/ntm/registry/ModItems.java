@@ -2597,7 +2597,7 @@ public final class ModItems {
     public static final RegistryObject<Item> KEY = registerLegacy("key",
             () -> new KeyPinItem(new Item.Properties().stacksTo(1), true));
     public static final RegistryObject<Item> KEY_KIT = registerLegacy("key_kit",
-            () -> new LegacyLoreItem(new Item.Properties().stacksTo(1)));
+            () -> new com.hbm.ntm.item.CounterfeitKeyKitItem(new Item.Properties().stacksTo(1)));
     public static final RegistryObject<Item> KEY_FAKE = registerLegacy("key_fake",
             () -> new KeyPinItem(new Item.Properties().stacksTo(1), false));
     public static final RegistryObject<Item> PIN = registerLegacy("pin",
@@ -2776,31 +2776,31 @@ public final class ModItems {
      */
     public static List<ItemStack> legacyMissileCreativePresets() {
         return List.of(
-                namedCustomMissile("Lil Bub", ChatFormatting.DARK_PURPLE,
+                namedCustomMissile("text.hbm_ntm_rebirth.66848903a737", ChatFormatting.DARK_PURPLE,
                         "mp_c_3", "mp_warhead_10_he", "mp_fuselage_10_kerosene",
                         "mp_stability_10_flat", "mp_thruster_10_kerosene"),
-                namedCustomMissile("Long Boy", ChatFormatting.DARK_PURPLE,
+                namedCustomMissile("text.hbm_ntm_rebirth.e861540288b9", ChatFormatting.DARK_PURPLE,
                         "mp_c_3", "mp_warhead_10_incendiary", "mp_fuselage_10_long_solid",
                         "mp_stability_10_space", "mp_thruster_10_solid"),
-                namedCustomMissile("Uncle Kim", ChatFormatting.DARK_PURPLE,
+                namedCustomMissile("text.hbm_ntm_rebirth.137fa792cadc", ChatFormatting.DARK_PURPLE,
                         "mp_c_3", "mp_warhead_10_nuclear", "mp_fuselage_10_15_kerosene",
                         "mp_stability_15_flat", "mp_thruster_15_kerosene"),
-                namedCustomMissile("Trotty's Toy Rocket", ChatFormatting.GREEN,
+                namedCustomMissile("text.hbm_ntm_rebirth.8bf530f4a9b6", ChatFormatting.GREEN,
                         "mp_c_3", "mp_warhead_10_nuclear_large", "mp_fuselage_10_15_balefire",
                         "mp_stability_15_flat", "mp_thruster_15_balefire_large"),
-                namedCustomMissile("Stealthy Shark", ChatFormatting.DARK_PURPLE,
+                namedCustomMissile("text.hbm_ntm_rebirth.4eb3cd420002", ChatFormatting.DARK_PURPLE,
                         "mp_c_3", "mp_warhead_15_nuclear_shark", "mp_fuselage_15_kerosene_camo",
                         "mp_stability_15_thin", "mp_thruster_15_kerosene_triple"),
-                namedCustomMissile("Polite Lad", ChatFormatting.DARK_PURPLE,
+                namedCustomMissile("text.hbm_ntm_rebirth.e3d41a703c21", ChatFormatting.DARK_PURPLE,
                         "mp_c_3", "mp_warhead_15_he", "mp_fuselage_15_kerosene_polite",
                         "mp_stability_15_thin", "mp_thruster_15_kerosene_dual"),
-                namedCustomMissile("NERV's Leftover Missile", ChatFormatting.DARK_PURPLE,
+                namedCustomMissile("text.hbm_ntm_rebirth.e98098f7341a", ChatFormatting.DARK_PURPLE,
                         "mp_c_3", "mp_warhead_15_n2", "mp_fuselage_15_solid_desh",
                         "mp_stability_15_thin", "mp_thruster_15_solid_hexdecuple"),
-                namedCustomMissile("Auntie Blackjack", ChatFormatting.RED,
+                namedCustomMissile("text.hbm_ntm_rebirth.6967b1387e1f", ChatFormatting.RED,
                         "mp_c_5", "mp_warhead_15_boxcar", "mp_fuselage_15_kerosene_blackjack",
                         "mp_stability_15_thin", "mp_thruster_15_kerosene"),
-                namedCustomMissile("Hightower Missile", ChatFormatting.GREEN,
+                namedCustomMissile("text.hbm_ntm_rebirth.9858ae6c8a27", ChatFormatting.GREEN,
                         "mp_c_4", "mp_warhead_15_balefire", "mp_fuselage_15_20_kerosene_magnusson",
                         null, "mp_thruster_20_kerosene"));
     }
@@ -4957,7 +4957,7 @@ public final class ModItems {
                 new ItemStack(requireRegisteredLegacyItem(fuselage).get()),
                 stability == null ? null : new ItemStack(requireRegisteredLegacyItem(stability).get()),
                 new ItemStack(requireRegisteredLegacyItem(thruster).get()));
-        missile.setHoverName(Component.literal(name).withStyle(nameColor));
+        missile.setHoverName(Component.translatable(name).withStyle(nameColor));
         return missile;
     }
 
@@ -5350,91 +5350,91 @@ public final class ModItems {
     }
 
     private static List<FsbArmorItem.FullSetEffect> t51Effects() {
-        return List.of(FsbArmorItem.effect(MobEffects.DAMAGE_BOOST, 20, 0, "Strength I"));
+        return List.of(FsbArmorItem.effect(MobEffects.DAMAGE_BOOST, 20, 0, "text.hbm_ntm_rebirth.beff0049144c"));
     }
 
     private static List<FsbArmorItem.FullSetEffect> steamsuitEffects() {
-        return List.of(FsbArmorItem.effect(MobEffects.DIG_SPEED, 20, 4, "Haste V"));
+        return List.of(FsbArmorItem.effect(MobEffects.DIG_SPEED, 20, 4, "text.hbm_ntm_rebirth.e47b23e1e231"));
     }
 
     private static List<FsbArmorItem.FullSetEffect> dieselEffects() {
         return List.of(
-                FsbArmorItem.effect(MobEffects.MOVEMENT_SPEED, 20, 2, "Speed III"),
-                FsbArmorItem.effect(MobEffects.JUMP, 20, 2, "Jump Boost III"));
+                FsbArmorItem.effect(MobEffects.MOVEMENT_SPEED, 20, 2, "text.hbm_ntm_rebirth.6b5c9062dc69"),
+                FsbArmorItem.effect(MobEffects.JUMP, 20, 2, "text.hbm_ntm_rebirth.07f3ae0a2e43"));
     }
 
     private static List<FsbArmorItem.FullSetEffect> schrabidiumEffects() {
         return List.of(
-                FsbArmorItem.effect(MobEffects.DIG_SPEED, 20, 2, "Haste III"),
-                FsbArmorItem.effect(MobEffects.DAMAGE_BOOST, 20, 2, "Strength III"),
-                FsbArmorItem.effect(MobEffects.JUMP, 20, 1, "Jump Boost II"),
-                FsbArmorItem.effect(MobEffects.MOVEMENT_SPEED, 20, 2, "Speed III"));
+                FsbArmorItem.effect(MobEffects.DIG_SPEED, 20, 2, "text.hbm_ntm_rebirth.6e79c2bc23a1"),
+                FsbArmorItem.effect(MobEffects.DAMAGE_BOOST, 20, 2, "text.hbm_ntm_rebirth.a2c3e42797c4"),
+                FsbArmorItem.effect(MobEffects.JUMP, 20, 1, "text.hbm_ntm_rebirth.350ff9ce2204"),
+                FsbArmorItem.effect(MobEffects.MOVEMENT_SPEED, 20, 2, "text.hbm_ntm_rebirth.6b5c9062dc69"));
     }
 
     private static List<FsbArmorItem.FullSetEffect> cmbEffects() {
         return List.of(
-                FsbArmorItem.effect(MobEffects.MOVEMENT_SPEED, 20, 2, "Speed III"),
-                FsbArmorItem.effect(MobEffects.DIG_SPEED, 20, 2, "Haste III"),
-                FsbArmorItem.effect(MobEffects.DAMAGE_BOOST, 20, 4, "Strength V"));
+                FsbArmorItem.effect(MobEffects.MOVEMENT_SPEED, 20, 2, "text.hbm_ntm_rebirth.6b5c9062dc69"),
+                FsbArmorItem.effect(MobEffects.DIG_SPEED, 20, 2, "text.hbm_ntm_rebirth.6e79c2bc23a1"),
+                FsbArmorItem.effect(MobEffects.DAMAGE_BOOST, 20, 4, "text.hbm_ntm_rebirth.9cb1d58ec069"));
     }
 
     private static List<FsbArmorItem.FullSetEffect> paaEffects() {
-        return List.of(FsbArmorItem.effect(MobEffects.DIG_SPEED, 20, 0, "Haste I"));
+        return List.of(FsbArmorItem.effect(MobEffects.DIG_SPEED, 20, 0, "text.hbm_ntm_rebirth.23e4cb3da632"));
     }
 
     private static List<FsbArmorItem.FullSetEffect> bismuthEffects() {
         return List.of(
-                FsbArmorItem.effect(MobEffects.JUMP, 20, 6, "Jump Boost VII"),
-                FsbArmorItem.effect(MobEffects.MOVEMENT_SPEED, 20, 6, "Speed VII"),
-                FsbArmorItem.effect(MobEffects.REGENERATION, 20, 1, "Regeneration II"),
-                FsbArmorItem.effect(MobEffects.NIGHT_VISION, 15 * 20, 0, "Night Vision"));
+                FsbArmorItem.effect(MobEffects.JUMP, 20, 6, "text.hbm_ntm_rebirth.03c2069cd496"),
+                FsbArmorItem.effect(MobEffects.MOVEMENT_SPEED, 20, 6, "text.hbm_ntm_rebirth.359478ba2754"),
+                FsbArmorItem.effect(MobEffects.REGENERATION, 20, 1, "text.hbm_ntm_rebirth.2d27a5cf9b05"),
+                FsbArmorItem.effect(MobEffects.NIGHT_VISION, 15 * 20, 0, "text.hbm_ntm_rebirth.4cbe4ae9154d"));
     }
 
     private static List<FsbArmorItem.FullSetEffect> ajrEffects() {
         return List.of(
-                FsbArmorItem.effect(MobEffects.JUMP, 20, 0, "Jump Boost I"),
-                FsbArmorItem.effect(MobEffects.DAMAGE_BOOST, 20, 0, "Strength I"));
+                FsbArmorItem.effect(MobEffects.JUMP, 20, 0, "text.hbm_ntm_rebirth.0c433d015482"),
+                FsbArmorItem.effect(MobEffects.DAMAGE_BOOST, 20, 0, "text.hbm_ntm_rebirth.beff0049144c"));
     }
 
     private static List<FsbArmorItem.FullSetEffect> rpaEffects() {
-        return List.of(FsbArmorItem.effect(MobEffects.DAMAGE_BOOST, 20, 3, "Strength IV"));
+        return List.of(FsbArmorItem.effect(MobEffects.DAMAGE_BOOST, 20, 3, "text.hbm_ntm_rebirth.bef1acc0c038"));
     }
 
     private static List<FsbArmorItem.FullSetEffect> bjEffects() {
         return List.of(
-                FsbArmorItem.effect(MobEffects.MOVEMENT_SPEED, 20, 1, "Speed II"),
-                FsbArmorItem.effect(MobEffects.JUMP, 20, 0, "Jump Boost I"),
+                FsbArmorItem.effect(MobEffects.MOVEMENT_SPEED, 20, 1, "text.hbm_ntm_rebirth.225311ccf37d"),
+                FsbArmorItem.effect(MobEffects.JUMP, 20, 0, "text.hbm_ntm_rebirth.0c433d015482"),
                 FsbArmorItem.effect(MobEffects.SATURATION, 20, 0, "Saturation I"),
                 FsbArmorItem.effect(ModEffects.RADX::get, 20, 0, "Rad-X I"));
     }
 
     private static List<FsbArmorItem.FullSetEffect> envEffects() {
         return List.of(
-                FsbArmorItem.effect(MobEffects.MOVEMENT_SPEED, 20, 1, "Speed II"),
-                FsbArmorItem.effect(MobEffects.JUMP, 20, 0, "Jump Boost I"));
+                FsbArmorItem.effect(MobEffects.MOVEMENT_SPEED, 20, 1, "text.hbm_ntm_rebirth.225311ccf37d"),
+                FsbArmorItem.effect(MobEffects.JUMP, 20, 0, "text.hbm_ntm_rebirth.0c433d015482"));
     }
 
     private static List<FsbArmorItem.FullSetEffect> fauEffects() {
-        return List.of(FsbArmorItem.effect(MobEffects.JUMP, 20, 1, "Jump Boost II"));
+        return List.of(FsbArmorItem.effect(MobEffects.JUMP, 20, 1, "text.hbm_ntm_rebirth.350ff9ce2204"));
     }
 
     private static List<FsbArmorItem.FullSetEffect> dnsEffects() {
         return List.of(
-                FsbArmorItem.effect(MobEffects.DAMAGE_BOOST, 20, 9, "Strength X"),
-                FsbArmorItem.effect(MobEffects.DIG_SPEED, 20, 7, "Haste VIII"),
-                FsbArmorItem.effect(MobEffects.JUMP, 20, 2, "Jump Boost III"));
+                FsbArmorItem.effect(MobEffects.DAMAGE_BOOST, 20, 9, "text.hbm_ntm_rebirth.35f8413bef27"),
+                FsbArmorItem.effect(MobEffects.DIG_SPEED, 20, 7, "text.hbm_ntm_rebirth.fe5ecbbba645"),
+                FsbArmorItem.effect(MobEffects.JUMP, 20, 2, "text.hbm_ntm_rebirth.07f3ae0a2e43"));
     }
 
     private static List<FsbArmorItem.FullSetEffect> taurunEffects() {
-        return List.of(FsbArmorItem.effect(MobEffects.DAMAGE_BOOST, 20, 0, "Strength I"));
+        return List.of(FsbArmorItem.effect(MobEffects.DAMAGE_BOOST, 20, 0, "text.hbm_ntm_rebirth.beff0049144c"));
     }
 
     private static List<FsbArmorItem.FullSetEffect> trenchmasterEffects() {
         return List.of(
-                FsbArmorItem.effect(MobEffects.DAMAGE_BOOST, 20, 2, "Strength III"),
-                FsbArmorItem.effect(MobEffects.DIG_SPEED, 20, 1, "Haste II"),
-                FsbArmorItem.effect(MobEffects.JUMP, 20, 1, "Jump Boost II"),
-                FsbArmorItem.effect(MobEffects.MOVEMENT_SPEED, 20, 0, "Speed I"));
+                FsbArmorItem.effect(MobEffects.DAMAGE_BOOST, 20, 2, "text.hbm_ntm_rebirth.a2c3e42797c4"),
+                FsbArmorItem.effect(MobEffects.DIG_SPEED, 20, 1, "text.hbm_ntm_rebirth.fdc20f4ecff7"),
+                FsbArmorItem.effect(MobEffects.JUMP, 20, 1, "text.hbm_ntm_rebirth.350ff9ce2204"),
+                FsbArmorItem.effect(MobEffects.MOVEMENT_SPEED, 20, 0, "text.hbm_ntm_rebirth.0df532522a41"));
     }
 
     private static FsbArmorItem.FullSetTraits hardLandingTraits() {

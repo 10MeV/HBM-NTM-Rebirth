@@ -919,21 +919,22 @@ public final class HbmPlayerProperties {
 
     private static void setBackpackEnabledWithNotice(ServerPlayer player, boolean enabled) {
         setBackpackEnabled(player, enabled);
-        ModMessages.informPlayer(player, toggleMessage("Jetpack", enabled), NOTICE_ID_JETPACK, NOTICE_MILLIS);
+        ModMessages.informPlayer(player, toggleMessage("gui.hbm_ntm_rebirth.jetpack", enabled), NOTICE_ID_JETPACK, NOTICE_MILLIS);
     }
 
     private static void setMagnetEnabledWithNotice(ServerPlayer player, boolean enabled) {
         setMagnetEnabled(player, enabled);
-        ModMessages.informPlayer(player, toggleMessage("Magnet", enabled), NOTICE_ID_MAGNET, NOTICE_MILLIS);
+        ModMessages.informPlayer(player, toggleMessage("gui.hbm_ntm_rebirth.magnet", enabled), NOTICE_ID_MAGNET, NOTICE_MILLIS);
     }
 
     private static void setHudEnabledWithNotice(ServerPlayer player, boolean enabled) {
         setHudEnabled(player, enabled);
-        ModMessages.informPlayer(player, toggleMessage("HUD", enabled), NOTICE_ID_HUD, NOTICE_MILLIS);
+        ModMessages.informPlayer(player, toggleMessage("gui.hbm_ntm_rebirth.hud", enabled), NOTICE_ID_HUD, NOTICE_MILLIS);
     }
 
     private static Component toggleMessage(String label, boolean enabled) {
-        return Component.literal(label + (enabled ? " ON" : " OFF"))
+        return Component.translatable(enabled ? "gui.hbm_ntm_rebirth.toggle_on" : "gui.hbm_ntm_rebirth.toggle_off",
+                Component.translatable(label))
                 .withStyle(enabled ? ChatFormatting.GREEN : ChatFormatting.RED);
     }
 

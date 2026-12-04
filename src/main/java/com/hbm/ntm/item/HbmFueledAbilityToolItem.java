@@ -188,7 +188,7 @@ public class HbmFueledAbilityToolItem extends HbmAbilityToolItem implements IFil
 
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.literal("Fuel: " + getFill(stack) + "/" + maxFuel + "mB").withStyle(ChatFormatting.GOLD));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.e2d2bbe904d5", getFill(stack), maxFuel).withStyle(ChatFormatting.GOLD));
         for (FluidType fuel : acceptedFuels) {
             tooltip.add(Component.literal("- ").withStyle(ChatFormatting.YELLOW)
                     .append(fuel.getDisplayName().copy().withStyle(ChatFormatting.YELLOW)));

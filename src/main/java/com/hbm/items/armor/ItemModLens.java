@@ -35,16 +35,16 @@ public class ItemModLens extends ItemArmorMod implements ISatChip {
     private static final int SCANNER_RANGE_CHUNKS = 3;
     private static final int SCANNER_MAX_HITS = 100;
     private static final List<ScannerTarget> SCANNER_TARGETS = List.of(
-            ScannerTarget.legacy("ore_alexandrite", 1, "Alexandrite", 0x00ffff),
-            ScannerTarget.legacy("ore_oil", 300, "Oil", 0xa0a0a0),
-            ScannerTarget.legacy("ore_bedrock_oil", 300, "Bedrock Oil", 0xa0a0a0),
-            ScannerTarget.legacy("ore_coltan", 5, "Coltan", 0xa0a000),
-            ScannerTarget.legacy("stone_gneiss", 5000, "Schist", 0x8080ff),
-            ScannerTarget.legacy("ore_australium", 1000, "Australium", 0xffff00),
-            ScannerTarget.vanilla(Blocks.END_PORTAL_FRAME, 1, "End Portal", 0x40b080),
-            ScannerTarget.legacy("volcano_core", 1, "Volcano Core", 0xff4000),
-            ScannerTarget.legacy("bobblehead", 1, "A Treasure!", 0xff0000),
-            ScannerTarget.legacy("ore_bedrock", 1, "Bedrock Ore", 0xff0000)
+            ScannerTarget.legacy("ore_alexandrite", 1, "item.hbm_ntm_rebirth.gem_alexandrite", 0x00ffff),
+            ScannerTarget.legacy("ore_oil", 300, "text.hbm_ntm_rebirth.2378bdd2cf4f", 0xa0a0a0),
+            ScannerTarget.legacy("ore_bedrock_oil", 300, "text.hbm_ntm_rebirth.54b92329c14b", 0xa0a0a0),
+            ScannerTarget.legacy("ore_coltan", 5, "hbmmat.coltan", 0xa0a000),
+            ScannerTarget.legacy("stone_gneiss", 5000, "text.hbm_ntm_rebirth.25e5de74652e", 0x8080ff),
+            ScannerTarget.legacy("ore_australium", 1000, "text.hbm_ntm_rebirth.6b4897987f22", 0xffff00),
+            ScannerTarget.vanilla(Blocks.END_PORTAL_FRAME, 1, "text.hbm_ntm_rebirth.0fda1699f6cb", 0x40b080),
+            ScannerTarget.legacy("volcano_core", 1, "block.hbm_ntm_rebirth.volcano_core", 0xff4000),
+            ScannerTarget.legacy("bobblehead", 1, "text.hbm_ntm_rebirth.b5edeedde05d", 0xff0000),
+            ScannerTarget.legacy("ore_bedrock", 1, "item.hbm_ntm_rebirth.bedrock_ore", 0xff0000)
     );
 
     public ItemModLens() {
@@ -57,7 +57,7 @@ public class ItemModLens extends ItemArmorMod implements ISatChip {
 
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.literal("Satellite Frequency: " + getFreq(stack)).withStyle(ChatFormatting.AQUA));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.d6f09a9a6ac3", getFreq(stack)).withStyle(ChatFormatting.AQUA));
         tooltip.add(Component.empty());
         super.appendHoverText(stack, level, tooltip, flag);
     }
@@ -66,7 +66,7 @@ public class ItemModLens extends ItemArmorMod implements ISatChip {
     public void addDesc(List<Component> tooltip, ItemStack stack, ItemStack armor) {
         tooltip.add(Component.literal("  ")
                 .append(stack.getHoverName())
-                .append(Component.literal(" (Freq: " + getFreq(stack) + ")"))
+                .append(Component.translatable("text.hbm_ntm_rebirth.84c841a472a3", getFreq(stack)))
                 .withStyle(ChatFormatting.AQUA));
     }
 

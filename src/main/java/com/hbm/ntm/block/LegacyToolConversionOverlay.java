@@ -21,7 +21,7 @@ final class LegacyToolConversionOverlay {
             return null;
         }
         List<Component> lines = new ArrayList<>();
-        lines.add(Component.literal("Requires:").withStyle(ChatFormatting.GOLD));
+        lines.add(Component.translatable("text.hbm_ntm_rebirth.33d638b90b19").withStyle(ChatFormatting.GOLD));
         lines.add(Component.literal("- ").withStyle(ChatFormatting.BLUE)
                 .append(displayTool(player, requiredTool).getHoverName().copy().withStyle(ChatFormatting.BLUE)));
         for (ItemCost cost : costs) {

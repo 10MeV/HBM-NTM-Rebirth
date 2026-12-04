@@ -87,7 +87,7 @@ public final class ArmorModItems {
 
         @Override
         public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-            tooltip.add(Component.literal("+" + radiationResistance + " rad-resistance").withStyle(ChatFormatting.YELLOW));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.ece40299577a", radiationResistance).withStyle(ChatFormatting.YELLOW));
             tooltip.add(Component.empty());
             super.appendHoverText(stack, level, tooltip, flag);
         }
@@ -96,7 +96,7 @@ public final class ArmorModItems {
         public void appendInstalledArmorModTooltip(ItemStack mod, ItemStack armor, List<Component> tooltip,
                                                    TooltipFlag flag) {
             tooltip.add(installedLine(mod, ChatFormatting.YELLOW,
-                    " (+" + radiationResistance + " radiation resistance)"));
+                    " (+" + radiationResistance + net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.264890157a87").getString()));
         }
     }
 
@@ -107,7 +107,7 @@ public final class ArmorModItems {
 
         @Override
         public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-            tooltip.add(Component.literal("+0.5 knockback resistance").withStyle(ChatFormatting.WHITE));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.069ea82a60ca").withStyle(ChatFormatting.WHITE));
             tooltip.add(Component.empty());
             super.appendHoverText(stack, level, tooltip, flag);
         }
@@ -115,7 +115,7 @@ public final class ArmorModItems {
         @Override
         public void appendInstalledArmorModTooltip(ItemStack mod, ItemStack armor, List<Component> tooltip,
                                                    TooltipFlag flag) {
-            tooltip.add(installedLine(mod, ChatFormatting.WHITE, " (+0.5 knockback resistence)"));
+            tooltip.add(installedLine(mod, ChatFormatting.WHITE, net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.0de446ae04dc").getString()));
         }
 
         @Override
@@ -138,7 +138,7 @@ public final class ArmorModItems {
 
         @Override
         public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-            tooltip.add(Component.literal("Makes dropped armor indestructible").withStyle(ChatFormatting.DARK_PURPLE));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.db867f42daf5").withStyle(ChatFormatting.DARK_PURPLE));
             tooltip.add(Component.empty());
             super.appendHoverText(stack, level, tooltip, flag);
         }
@@ -146,7 +146,7 @@ public final class ArmorModItems {
         @Override
         public void appendInstalledArmorModTooltip(ItemStack mod, ItemStack armor, List<Component> tooltip,
                                                    TooltipFlag flag) {
-            tooltip.add(installedLine(mod, ChatFormatting.DARK_PURPLE, " (Item indestructible)"));
+            tooltip.add(installedLine(mod, ChatFormatting.DARK_PURPLE, net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.eb32020e5f01").getString()));
         }
     }
 
@@ -162,11 +162,11 @@ public final class ArmorModItems {
 
         @Override
         public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-            tooltip.add(Component.literal("+" + Math.round(health * 10.0F) * 0.1F + " health")
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.da3c3bf6abc2", Math.round(health * 10.0F) * 0.1F)
                     .withStyle(ChatFormatting.RED));
             tooltip.add(Component.empty());
             if (nostalgia) {
-                tooltip.add(Component.literal("Nostalgia").withStyle(ChatFormatting.DARK_GRAY));
+                tooltip.add(Component.translatable("text.hbm_ntm_rebirth.ad35efae4cd0").withStyle(ChatFormatting.DARK_GRAY));
                 tooltip.add(Component.empty());
             }
             super.appendHoverText(stack, level, tooltip, flag);
@@ -176,7 +176,7 @@ public final class ArmorModItems {
         public void appendInstalledArmorModTooltip(ItemStack mod, ItemStack armor, List<Component> tooltip,
                                                    TooltipFlag flag) {
             tooltip.add(installedLine(mod, blink(ChatFormatting.RED, ChatFormatting.LIGHT_PURPLE),
-                    " (+" + Math.round(health * 10.0F) * 0.1F + " health)"));
+                    " (+" + Math.round(health * 10.0F) * 0.1F + net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.94164980205d").getString()));
         }
 
         @Override
@@ -203,14 +203,14 @@ public final class ArmorModItems {
         @Override
         public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
             if (desh) {
-                tooltip.add(Component.literal("Chestplate: Haste III / Damage +150%")
+                tooltip.add(Component.translatable("text.hbm_ntm_rebirth.c0d2b0784584")
                         .withStyle(ChatFormatting.DARK_PURPLE));
-                tooltip.add(Component.literal("Leggings: Speed +50% / Jump III")
+                tooltip.add(Component.translatable("text.hbm_ntm_rebirth.e833bc520397")
                         .withStyle(ChatFormatting.DARK_PURPLE));
             } else {
-                tooltip.add(Component.literal("Chestplate: Haste I / Damage +50%")
+                tooltip.add(Component.translatable("text.hbm_ntm_rebirth.8f5afd77968a")
                         .withStyle(ChatFormatting.DARK_PURPLE));
-                tooltip.add(Component.literal("Leggings: Speed +25% / Jump II")
+                tooltip.add(Component.translatable("text.hbm_ntm_rebirth.399d2dc2ffa0")
                         .withStyle(ChatFormatting.DARK_PURPLE));
             }
             tooltip.add(Component.empty());
@@ -225,10 +225,10 @@ public final class ArmorModItems {
             }
             if (armorItem.getType() == ArmorItem.Type.CHESTPLATE) {
                 tooltip.add(installedLine(mod, ChatFormatting.DARK_PURPLE,
-                        desh ? " (Haste III / Damage +150%)" : " (Haste I / Damage +50%)"));
+                        desh ? net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.bc153f386921").getString() : net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.62778bdeb7e6").getString()));
             } else if (armorItem.getType() == ArmorItem.Type.LEGGINGS) {
                 tooltip.add(installedLine(mod, ChatFormatting.DARK_PURPLE,
-                        desh ? " (Speed +50% / Jump III)" : " (Speed +25% / Jump II)"));
+                        desh ? net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.70f2525353c1").getString() : net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.8b1ea6dfd25f").getString()));
             }
         }
 
@@ -274,7 +274,7 @@ public final class ArmorModItems {
 
         @Override
         public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-            tooltip.add(Component.literal("Highly reduces damage taken by armor, +2 HP")
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.a7f73df97d78")
                     .withStyle(ChatFormatting.BLUE));
             tooltip.add(Component.empty());
             super.appendHoverText(stack, level, tooltip, flag);
@@ -284,7 +284,7 @@ public final class ArmorModItems {
         public void appendInstalledArmorModTooltip(ItemStack mod, ItemStack armor, List<Component> tooltip,
                                                    TooltipFlag flag) {
             tooltip.add(installedLine(mod, blink(ChatFormatting.BLUE, ChatFormatting.YELLOW),
-                    " (-80% armor wear / +2 HP)"));
+                    net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.c0eeba5435c8").getString()));
         }
 
         @Override
@@ -328,7 +328,7 @@ public final class ArmorModItems {
 
         @Override
         public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-            tooltip.add(Component.literal("Grants horizontal dashes").withStyle(ChatFormatting.WHITE));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.db315b79f037").withStyle(ChatFormatting.WHITE));
             tooltip.add(Component.empty());
             super.appendHoverText(stack, level, tooltip, flag);
         }
@@ -336,7 +336,7 @@ public final class ArmorModItems {
         @Override
         public void appendInstalledArmorModTooltip(ItemStack mod, ItemStack armor, List<Component> tooltip,
                                                    TooltipFlag flag) {
-            tooltip.add(installedLine(mod, ChatFormatting.RED, " (Dashes)"));
+            tooltip.add(installedLine(mod, ChatFormatting.RED, net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.4259fa1f72ac").getString()));
         }
 
         @Override
@@ -376,7 +376,7 @@ public final class ArmorModItems {
             tooltip.add(fuelType.getDisplayName().copy()
                     .append(": " + getFuel(stack) + "mB / " + maxFuel + "mB")
                     .withStyle(ChatFormatting.LIGHT_PURPLE));
-            tooltip.add(Component.literal("Can be worn on its own!").withStyle(ChatFormatting.GOLD));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.8c4dde49f137").withStyle(ChatFormatting.GOLD));
             tooltip.add(Component.empty());
             super.appendHoverText(stack, level, tooltip, flag);
         }
@@ -625,14 +625,14 @@ public final class ArmorModItems {
         }
 
         public enum Type {
-            REGULAR(Component.literal("Regular jetpack for simple upwards momentum.")),
-            HOVER(Component.literal("Regular jetpack that will automatically hover mid-air."),
-                    Component.literal("Sneaking will stop hover mode."),
-                    Component.literal("Hover mode will consume less fuel and increase air-mobility.")),
-            VECTORED(Component.literal("High-mobility jetpack."),
-                    Component.literal("Higher fuel consumption.")),
-            BOOST(Component.literal("High-powered vectorized jetpack."),
-                    Component.literal("Highly increased fuel consumption."));
+            REGULAR(Component.translatable("text.hbm_ntm_rebirth.61b1cc1f0866")),
+            HOVER(Component.translatable("text.hbm_ntm_rebirth.b94fa180529d"),
+                    Component.translatable("text.hbm_ntm_rebirth.5f8777ea28d4"),
+                    Component.translatable("text.hbm_ntm_rebirth.facf9a2141b4")),
+            VECTORED(Component.translatable("text.hbm_ntm_rebirth.7510c51fb820"),
+                    Component.translatable("text.hbm_ntm_rebirth.4762f324166d")),
+            BOOST(Component.translatable("text.hbm_ntm_rebirth.e607c9ff77fb"),
+                    Component.translatable("text.hbm_ntm_rebirth.86a9d85b57bd"));
 
             private final List<Component> descriptions;
 
@@ -660,7 +660,7 @@ public final class ArmorModItems {
 
         @Override
         public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-            tooltip.add(Component.literal("Can be worn on its own!").withStyle(ChatFormatting.GOLD));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.8c4dde49f137").withStyle(ChatFormatting.GOLD));
             tooltip.add(Component.empty());
             super.appendHoverText(stack, level, tooltip, flag);
         }
@@ -792,7 +792,7 @@ public final class ArmorModItems {
 
         @Override
         public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-            tooltip.add(Component.literal("+" + Math.round(shield * 10.0F) * 0.1F + " shield")
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.879b277537be", Math.round(shield * 10.0F) * 0.1F)
                     .withStyle(ChatFormatting.GOLD));
             tooltip.add(Component.empty());
             super.appendHoverText(stack, level, tooltip, flag);
@@ -802,7 +802,7 @@ public final class ArmorModItems {
         public void appendInstalledArmorModTooltip(ItemStack mod, ItemStack armor, List<Component> tooltip,
                                                    TooltipFlag flag) {
             tooltip.add(installedLine(mod, blink(ChatFormatting.YELLOW, ChatFormatting.GOLD),
-                    " (+" + Math.round(shield * 10.0F) * 0.1F + " health)"));
+                    " (+" + Math.round(shield * 10.0F) * 0.1F + net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.94164980205d").getString()));
         }
     }
 
@@ -818,10 +818,10 @@ public final class ArmorModItems {
 
         @Override
         public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-            tooltip.add(Component.literal("-" + Math.round((1.0F - damageMod) * 100.0F) + "% fall damage")
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.d2f5f9f68f03", Math.round((1.0F - damageMod) * 100.0F))
                     .withStyle(ChatFormatting.RED));
             if (staticCharge) {
-                tooltip.add(Component.literal("Passively charges electric armor when walking")
+                tooltip.add(Component.translatable("text.hbm_ntm_rebirth.c5cec0cef430")
                         .withStyle(ChatFormatting.DARK_PURPLE));
             }
             tooltip.add(Component.empty());
@@ -833,7 +833,7 @@ public final class ArmorModItems {
                                                    TooltipFlag flag) {
             tooltip.add(installedLine(mod, ChatFormatting.DARK_PURPLE,
                     " (-" + Math.round((1.0F - damageMod) * 100.0F)
-                            + (staticCharge ? "% fall dmg / passive charge)" : "% fall dmg)")));
+                            + (staticCharge ? net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.bd4a81d10399").getString() : net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.7acc3b17f167").getString())));
         }
 
         @Override
@@ -873,7 +873,7 @@ public final class ArmorModItems {
 
         @Override
         public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-            tooltip.add(Component.literal("5% chance to nullify damage").withStyle(ChatFormatting.BLUE));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.61ccc19f8fca").withStyle(ChatFormatting.BLUE));
             tooltip.add(Component.empty());
             super.appendHoverText(stack, level, tooltip, flag);
         }
@@ -881,7 +881,7 @@ public final class ArmorModItems {
         @Override
         public void appendInstalledArmorModTooltip(ItemStack mod, ItemStack armor, List<Component> tooltip,
                                                    TooltipFlag flag) {
-            tooltip.add(installedLine(mod, ChatFormatting.BLUE, " (5% chance to nullify damage)"));
+            tooltip.add(installedLine(mod, ChatFormatting.BLUE, net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.a11da616719f").getString()));
         }
 
         @Override
@@ -899,7 +899,7 @@ public final class ArmorModItems {
 
         @Override
         public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-            tooltip.add(Component.literal("3% chance for full heal when damaged").withStyle(ChatFormatting.RED));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.6175002190a0").withStyle(ChatFormatting.RED));
             tooltip.add(Component.empty());
             super.appendHoverText(stack, level, tooltip, flag);
         }
@@ -907,7 +907,7 @@ public final class ArmorModItems {
         @Override
         public void appendInstalledArmorModTooltip(ItemStack mod, ItemStack armor, List<Component> tooltip,
                                                    TooltipFlag flag) {
-            tooltip.add(installedLine(mod, ChatFormatting.RED, " (3% chance for full heal)"));
+            tooltip.add(installedLine(mod, ChatFormatting.RED, net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.60c2934f5394").getString()));
         }
 
         @Override
@@ -927,7 +927,7 @@ public final class ArmorModItems {
 
         @Override
         public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-            tooltip.add(Component.literal("Cures poison and gives strength").withStyle(ChatFormatting.GREEN));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.8504eacc8641").withStyle(ChatFormatting.GREEN));
             tooltip.add(Component.empty());
             super.appendHoverText(stack, level, tooltip, flag);
         }
@@ -935,7 +935,7 @@ public final class ArmorModItems {
         @Override
         public void appendInstalledArmorModTooltip(ItemStack mod, ItemStack armor, List<Component> tooltip,
                                                    TooltipFlag flag) {
-            tooltip.add(installedLine(mod, ChatFormatting.BLUE, " (replaces poison with strength)"));
+            tooltip.add(installedLine(mod, ChatFormatting.BLUE, net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.13794227e1c5").getString()));
         }
 
         @Override
@@ -954,7 +954,7 @@ public final class ArmorModItems {
 
         @Override
         public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-            tooltip.add(Component.literal("Taking damage removes 10 RAD").withStyle(ChatFormatting.DARK_GRAY));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.3b9b3b850596").withStyle(ChatFormatting.DARK_GRAY));
             tooltip.add(Component.empty());
             super.appendHoverText(stack, level, tooltip, flag);
         }
@@ -962,7 +962,7 @@ public final class ArmorModItems {
         @Override
         public void appendInstalledArmorModTooltip(ItemStack mod, ItemStack armor, List<Component> tooltip,
                                                    TooltipFlag flag) {
-            tooltip.add(installedLine(mod, ChatFormatting.DARK_GRAY, " (-10 RAD when hit)"));
+            tooltip.add(installedLine(mod, ChatFormatting.DARK_GRAY, net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.cdfc5daa2400").getString()));
         }
 
         @Override
@@ -978,7 +978,7 @@ public final class ArmorModItems {
 
         @Override
         public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-            tooltip.add(Component.literal("5% chance to apply resistance when hit, wither immunity")
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.942feb963c55")
                     .withStyle(ChatFormatting.LIGHT_PURPLE));
             tooltip.add(Component.empty());
             super.appendHoverText(stack, level, tooltip, flag);
@@ -988,7 +988,7 @@ public final class ArmorModItems {
         public void appendInstalledArmorModTooltip(ItemStack mod, ItemStack armor, List<Component> tooltip,
                                                    TooltipFlag flag) {
             tooltip.add(installedLine(mod, ChatFormatting.LIGHT_PURPLE,
-                    " (5% for resistance, wither immunity)"));
+                    net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.5e8da3bdc98a").getString()));
         }
 
         @Override
@@ -1017,8 +1017,8 @@ public final class ArmorModItems {
 
         @Override
         public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-            tooltip.add(Component.literal("Attracts nearby items").withStyle(ChatFormatting.DARK_GRAY));
-            tooltip.add(Component.literal("Item attraction range: " + range).withStyle(ChatFormatting.DARK_GRAY));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.4e055ba6983a").withStyle(ChatFormatting.DARK_GRAY));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.9543cc6fcf22", range).withStyle(ChatFormatting.DARK_GRAY));
             tooltip.add(Component.empty());
             super.appendHoverText(stack, level, tooltip, flag);
         }
@@ -1026,7 +1026,7 @@ public final class ArmorModItems {
         @Override
         public void appendInstalledArmorModTooltip(ItemStack mod, ItemStack armor, List<Component> tooltip,
                                                    TooltipFlag flag) {
-            tooltip.add(installedLine(mod, ChatFormatting.DARK_GRAY, " (Magnetic range: " + range + ")"));
+            tooltip.add(installedLine(mod, ChatFormatting.DARK_GRAY, net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.cbb67a2bdb4a").getString() + range + ")"));
         }
 
         @Override
@@ -1058,7 +1058,7 @@ public final class ArmorModItems {
 
         @Override
         public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-            tooltip.add(Component.literal("Inflicts poison on the attacker")
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.4c7806da4bbe")
                     .withStyle(wither ? ChatFormatting.GREEN : ChatFormatting.LIGHT_PURPLE));
             tooltip.add(Component.empty());
             super.appendHoverText(stack, level, tooltip, flag);
@@ -1070,7 +1070,7 @@ public final class ArmorModItems {
             tooltip.add(installedLine(mod,
                     wither ? blink(ChatFormatting.GREEN, ChatFormatting.YELLOW)
                             : blink(ChatFormatting.BLUE, ChatFormatting.LIGHT_PURPLE),
-                    " (Poisons attackers)"));
+                    net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.acd91007b463").getString()));
         }
 
         @Override
@@ -1090,7 +1090,7 @@ public final class ArmorModItems {
 
         @Override
         public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-            tooltip.add(Component.literal("Removes bad potion effects").withStyle(ChatFormatting.WHITE));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.8719122bfe5f").withStyle(ChatFormatting.WHITE));
             tooltip.add(Component.empty());
             super.appendHoverText(stack, level, tooltip, flag);
         }
@@ -1098,7 +1098,7 @@ public final class ArmorModItems {
         @Override
         public void appendInstalledArmorModTooltip(ItemStack mod, ItemStack armor, List<Component> tooltip,
                                                    TooltipFlag flag) {
-            tooltip.add(installedLine(mod, ChatFormatting.WHITE, " (Removes bad potion effects)"));
+            tooltip.add(installedLine(mod, ChatFormatting.WHITE, net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.8e688d3a2bc1").getString()));
         }
 
         @Override
@@ -1132,8 +1132,8 @@ public final class ArmorModItems {
 
         @Override
         public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-            tooltip.add(Component.literal("10% chance to nullify damage").withStyle(ChatFormatting.LIGHT_PURPLE));
-            tooltip.add(Component.literal("Flowers!").withStyle(ChatFormatting.LIGHT_PURPLE));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.31099de0c1da").withStyle(ChatFormatting.LIGHT_PURPLE));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.1b62313f2402").withStyle(ChatFormatting.LIGHT_PURPLE));
             tooltip.add(Component.empty());
             super.appendHoverText(stack, level, tooltip, flag);
         }
@@ -1141,7 +1141,7 @@ public final class ArmorModItems {
         @Override
         public void appendInstalledArmorModTooltip(ItemStack mod, ItemStack armor, List<Component> tooltip,
                                                    TooltipFlag flag) {
-            tooltip.add(installedLine(mod, ChatFormatting.LIGHT_PURPLE, " (10% chance to nullify damage)"));
+            tooltip.add(installedLine(mod, ChatFormatting.LIGHT_PURPLE, net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.781bf12138b5").getString()));
         }
 
         @Override
@@ -1165,7 +1165,7 @@ public final class ArmorModItems {
 
         @Override
         public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-            tooltip.add(Component.literal("Imported from Japsterdam.").withStyle(ChatFormatting.BLUE));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.ea5e70f588f4").withStyle(ChatFormatting.BLUE));
             tooltip.add(Component.empty());
             super.appendHoverText(stack, level, tooltip, flag);
         }
@@ -1198,9 +1198,9 @@ public final class ArmorModItems {
 
         @Override
         public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-            tooltip.add(Component.literal("Pain.").withStyle(ChatFormatting.RED));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.398f2ee2fe77").withStyle(ChatFormatting.RED));
             tooltip.add(Component.empty());
-            tooltip.add(Component.literal("Hurts, doesn't it?").withStyle(ChatFormatting.RED));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.7e1bba19657f").withStyle(ChatFormatting.RED));
             tooltip.add(Component.empty());
             super.appendHoverText(stack, level, tooltip, flag);
         }
@@ -1262,7 +1262,7 @@ public final class ArmorModItems {
 
         @Override
         public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-            tooltip.add(Component.literal("Defuses nearby creepers").withStyle(ChatFormatting.YELLOW));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.fd2b8f4a6f91").withStyle(ChatFormatting.YELLOW));
             tooltip.add(Component.empty());
             super.appendHoverText(stack, level, tooltip, flag);
         }
@@ -1270,7 +1270,7 @@ public final class ArmorModItems {
         @Override
         public void appendInstalledArmorModTooltip(ItemStack mod, ItemStack armor, List<Component> tooltip,
                                                    TooltipFlag flag) {
-            tooltip.add(installedLine(mod, ChatFormatting.YELLOW, " (Defuses creepers)"));
+            tooltip.add(installedLine(mod, ChatFormatting.YELLOW, net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.b96c5fe32c2b").getString()));
         }
 
         @Override
@@ -1351,16 +1351,16 @@ public final class ArmorModItems {
         private static final int SCANNER_RANGE_CHUNKS = 3;
         private static final int SCANNER_MAX_HITS = 100;
         private static final List<ScannerTarget> SCANNER_TARGETS = List.of(
-                ScannerTarget.legacy("ore_alexandrite", 1, "Alexandrite", 0x00ffff),
-                ScannerTarget.legacy("ore_oil", 300, "Oil", 0xa0a0a0),
-                ScannerTarget.legacy("ore_bedrock_oil", 300, "Bedrock Oil", 0xa0a0a0),
-                ScannerTarget.legacy("ore_coltan", 5, "Coltan", 0xa0a000),
-                ScannerTarget.legacy("stone_gneiss", 5000, "Schist", 0x8080ff),
-                ScannerTarget.legacy("ore_australium", 1000, "Australium", 0xffff00),
-                ScannerTarget.vanilla(Blocks.END_PORTAL_FRAME, 1, "End Portal", 0x40b080),
-                ScannerTarget.legacy("volcano_core", 1, "Volcano Core", 0xff4000),
-                ScannerTarget.legacy("bobblehead", 1, "A Treasure!", 0xff0000),
-                ScannerTarget.legacy("ore_bedrock", 1, "Bedrock Ore", 0xff0000)
+                ScannerTarget.legacy("ore_alexandrite", 1, "item.hbm_ntm_rebirth.gem_alexandrite", 0x00ffff),
+                ScannerTarget.legacy("ore_oil", 300, "text.hbm_ntm_rebirth.2378bdd2cf4f", 0xa0a0a0),
+                ScannerTarget.legacy("ore_bedrock_oil", 300, "text.hbm_ntm_rebirth.54b92329c14b", 0xa0a0a0),
+                ScannerTarget.legacy("ore_coltan", 5, "hbmmat.coltan", 0xa0a000),
+                ScannerTarget.legacy("stone_gneiss", 5000, "text.hbm_ntm_rebirth.25e5de74652e", 0x8080ff),
+                ScannerTarget.legacy("ore_australium", 1000, "text.hbm_ntm_rebirth.6b4897987f22", 0xffff00),
+                ScannerTarget.vanilla(Blocks.END_PORTAL_FRAME, 1, "text.hbm_ntm_rebirth.0fda1699f6cb", 0x40b080),
+                ScannerTarget.legacy("volcano_core", 1, "block.hbm_ntm_rebirth.volcano_core", 0xff4000),
+                ScannerTarget.legacy("bobblehead", 1, "text.hbm_ntm_rebirth.b5edeedde05d", 0xff0000),
+                ScannerTarget.legacy("ore_bedrock", 1, "item.hbm_ntm_rebirth.bedrock_ore", 0xff0000)
         );
 
         public NeutrinoLens(Item.Properties properties) {
@@ -1379,7 +1379,7 @@ public final class ArmorModItems {
         @Override
         public void appendInstalledArmorModTooltip(ItemStack mod, ItemStack armor, List<Component> tooltip,
                                                    TooltipFlag flag) {
-            tooltip.add(installedLine(mod, ChatFormatting.AQUA, " (Freq: " + getFrequency(mod) + ")"));
+            tooltip.add(installedLine(mod, ChatFormatting.AQUA, net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.37f1e2673139").getString() + getFrequency(mod) + ")"));
         }
 
         @Override
@@ -1479,7 +1479,7 @@ public final class ArmorModItems {
 
         @Override
         public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-            tooltip.add(Component.literal("Grants you night vision (requires full electric set)")
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.e390e3d85e17")
                     .withStyle(ChatFormatting.AQUA));
             tooltip.add(Component.empty());
             super.appendHoverText(stack, level, tooltip, flag);
@@ -1488,7 +1488,7 @@ public final class ArmorModItems {
         @Override
         public void appendInstalledArmorModTooltip(ItemStack mod, ItemStack armor, List<Component> tooltip,
                                                    TooltipFlag flag) {
-            tooltip.add(installedLine(mod, ChatFormatting.YELLOW, " (Grants night vision)"));
+            tooltip.add(installedLine(mod, ChatFormatting.YELLOW, net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.00ebcaa732f8").getString()));
         }
 
         @Override
@@ -1519,7 +1519,7 @@ public final class ArmorModItems {
 
         @Override
         public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-            tooltip.add(Component.literal("Zaps nearby entities (requires full electric set)")
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.f2867096a386")
                     .withStyle(ChatFormatting.YELLOW));
             tooltip.add(Component.empty());
             super.appendHoverText(stack, level, tooltip, flag);
@@ -1528,7 +1528,7 @@ public final class ArmorModItems {
         @Override
         public void appendInstalledArmorModTooltip(ItemStack mod, ItemStack armor, List<Component> tooltip,
                                                    TooltipFlag flag) {
-            tooltip.add(noIndentInstalledLine(mod, ChatFormatting.YELLOW, " (zaps nearby entities)"));
+            tooltip.add(noIndentInstalledLine(mod, ChatFormatting.YELLOW, net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.e8b12bef0283").getString()));
         }
 
         @Override
@@ -1578,8 +1578,8 @@ public final class ArmorModItems {
 
         @Override
         public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-            tooltip.add(Component.literal("\"I've had worse\"").withStyle(ChatFormatting.ITALIC));
-            tooltip.add(Component.literal("Punches fire 12 gauge shells").withStyle(ChatFormatting.YELLOW));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.dd90113e630a").withStyle(ChatFormatting.ITALIC));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.e50144721576").withStyle(ChatFormatting.YELLOW));
             tooltip.add(Component.empty());
             super.appendHoverText(stack, level, tooltip, flag);
         }
@@ -1587,7 +1587,7 @@ public final class ArmorModItems {
         @Override
         public void appendInstalledArmorModTooltip(ItemStack mod, ItemStack armor, List<Component> tooltip,
                                                    TooltipFlag flag) {
-            tooltip.add(installedLine(mod, ChatFormatting.YELLOW, " (Shotgun punches)"));
+            tooltip.add(installedLine(mod, ChatFormatting.YELLOW, net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.da52d4890b6b").getString()));
         }
     }
 
@@ -1602,11 +1602,11 @@ public final class ArmorModItems {
         @Override
         public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
             if (queenOfSpades) {
-                tooltip.add(Component.literal("Power!").withStyle(ChatFormatting.RED));
-                tooltip.add(Component.literal("33% chance to tank damage with no cap").withStyle(ChatFormatting.RED));
+                tooltip.add(Component.translatable("text.hbm_ntm_rebirth.2fda886feb40").withStyle(ChatFormatting.RED));
+                tooltip.add(Component.translatable("text.hbm_ntm_rebirth.44bbc9c6a176").withStyle(ChatFormatting.RED));
             } else {
-                tooltip.add(Component.literal("Top of the line!").withStyle(ChatFormatting.RED));
-                tooltip.add(Component.literal("Guns now have a 33% chance to not consume ammo.")
+                tooltip.add(Component.translatable("text.hbm_ntm_rebirth.72728266aa0d").withStyle(ChatFormatting.RED));
+                tooltip.add(Component.translatable("text.hbm_ntm_rebirth.b54b5b0580fc")
                         .withStyle(ChatFormatting.RED));
             }
             tooltip.add(Component.empty());
@@ -1646,9 +1646,8 @@ public final class ArmorModItems {
 
         @Override
         public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-            tooltip.add(Component.literal("You feel blessed.").withStyle(ChatFormatting.AQUA));
-            tooltip.add(Component.literal(negateBroadcastDamage ? "Negates broadcaster damage"
-                    : "Halves broadcaster damage").withStyle(ChatFormatting.AQUA));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.ff151c8342c6").withStyle(ChatFormatting.AQUA));
+            tooltip.add((negateBroadcastDamage ? Component.translatable("text.hbm_ntm_rebirth.62503e3a3247") : Component.translatable("text.hbm_ntm_rebirth.f0f1cbf1cbf2")).withStyle(ChatFormatting.AQUA));
             tooltip.add(Component.empty());
             super.appendHoverText(stack, level, tooltip, flag);
         }
@@ -1677,8 +1676,8 @@ public final class ArmorModItems {
 
         @Override
         public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-            tooltip.add(Component.literal("Beeps near hazardous gasses").withStyle(ChatFormatting.YELLOW));
-            tooltip.add(Component.literal("Works in the inventory or when applied to armor").withStyle(ChatFormatting.YELLOW));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.212e66ef9f2c").withStyle(ChatFormatting.YELLOW));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.e4bf8dc967e7").withStyle(ChatFormatting.YELLOW));
             tooltip.add(Component.empty());
             super.appendHoverText(stack, level, tooltip, flag);
         }
@@ -1686,7 +1685,7 @@ public final class ArmorModItems {
         @Override
         public void appendInstalledArmorModTooltip(ItemStack mod, ItemStack armor, List<Component> tooltip,
                                                    TooltipFlag flag) {
-            tooltip.add(installedLine(mod, ChatFormatting.YELLOW, " (Detects gasses)"));
+            tooltip.add(installedLine(mod, ChatFormatting.YELLOW, net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.60efedd7e6cb").getString()));
         }
 
         @Override
@@ -1761,7 +1760,7 @@ public final class ArmorModItems {
 
         @Override
         public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-            tooltip.add(Component.literal("Power armor capacity x" + multiplier).withStyle(ChatFormatting.YELLOW));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.34cd405fee83", multiplier).withStyle(ChatFormatting.YELLOW));
             tooltip.add(Component.empty());
             super.appendHoverText(stack, level, tooltip, flag);
         }
@@ -1775,7 +1774,7 @@ public final class ArmorModItems {
 
         @Override
         public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-            tooltip.add(Component.literal((stack.getMaxDamage() - stack.getDamageValue()) + " revives left")
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.8f347fbfd040", ((stack.getMaxDamage() - stack.getDamageValue())))
                     .withStyle(ChatFormatting.GOLD));
             tooltip.add(Component.empty());
             super.appendHoverText(stack, level, tooltip, flag);
@@ -1785,7 +1784,7 @@ public final class ArmorModItems {
         public void appendInstalledArmorModTooltip(ItemStack mod, ItemStack armor, List<Component> tooltip,
                                                    TooltipFlag flag) {
             tooltip.add(installedLine(mod, ChatFormatting.GOLD,
-                    " (" + (mod.getMaxDamage() - mod.getDamageValue()) + " revives left)"));
+                    " (" + (mod.getMaxDamage() - mod.getDamageValue()) + net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.c61b3d134a97").getString()));
         }
 
         public void handleDeath(LivingDeathEvent event, ItemStack armor, ItemStack mod) {
@@ -1813,11 +1812,11 @@ public final class ArmorModItems {
 
         @Override
         public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-            tooltip.add(Component.literal("You will speak when I ask you to.").withStyle(ChatFormatting.RED));
-            tooltip.add(Component.literal("You will eat when I tell you to.").withStyle(ChatFormatting.RED));
-            tooltip.add(Component.literal("You will die when I allow you to.")
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.b2755775e194").withStyle(ChatFormatting.RED));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.203640aa432a").withStyle(ChatFormatting.RED));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.8405ff041207")
                     .withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
-            tooltip.add(Component.literal("∞ revives left").withStyle(ChatFormatting.GOLD));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.bcaccac91704").withStyle(ChatFormatting.GOLD));
             tooltip.add(Component.empty());
             super.appendHoverText(stack, level, tooltip, flag);
         }
@@ -1825,7 +1824,7 @@ public final class ArmorModItems {
         @Override
         public void appendInstalledArmorModTooltip(ItemStack mod, ItemStack armor, List<Component> tooltip,
                                                    TooltipFlag flag) {
-            tooltip.add(installedLine(mod, ChatFormatting.GOLD, " (∞ revives left)"));
+            tooltip.add(installedLine(mod, ChatFormatting.GOLD, net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.624bdaf4e372").getString()));
         }
 
         public void handleDeath(LivingDeathEvent event, ItemStack armor, ItemStack mod) {
@@ -1869,16 +1868,16 @@ public final class ArmorModItems {
         @Override
         public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
             if (damageMod != 1.0F) {
-                tooltip.add(Component.literal(percentLine("damage", damageMod)).withStyle(ChatFormatting.RED));
+                tooltip.add(Component.literal(percentLine(net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.6f5a5c61ccdb").getString(), damageMod)).withStyle(ChatFormatting.RED));
             }
             if (projectileMod != 1.0F) {
-                tooltip.add(Component.literal(percentLine("projectile damage", projectileMod)).withStyle(ChatFormatting.YELLOW));
+                tooltip.add(Component.literal(percentLine(net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.0d614978529b").getString(), projectileMod)).withStyle(ChatFormatting.YELLOW));
             }
             if (explosionMod != 1.0F) {
-                tooltip.add(Component.literal(percentLine("explosion damage", explosionMod)).withStyle(ChatFormatting.YELLOW));
+                tooltip.add(Component.literal(percentLine(net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.d7f1ff8a42cc").getString(), explosionMod)).withStyle(ChatFormatting.YELLOW));
             }
             if (speed != 1.0F) {
-                tooltip.add(Component.literal(percentLine("speed", speed)).withStyle(ChatFormatting.BLUE));
+                tooltip.add(Component.literal(percentLine(net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.bbccb9c002d5").getString(), speed)).withStyle(ChatFormatting.BLUE));
             }
             if (polonium) {
                 tooltip.add(Component.literal("+100 RAD/s").withStyle(ChatFormatting.DARK_RED));
@@ -1894,14 +1893,14 @@ public final class ArmorModItems {
             List<String> desc = new ArrayList<>();
             if (damageMod != 1.0F) {
                 desc.add((damageMod < 1.0F ? "-" : "+")
-                        + Math.abs(Math.round((1.0F - damageMod) * 100.0F)) + "% dmg");
+                        + Math.abs(Math.round((1.0F - damageMod) * 100.0F)) + net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.2d8f1f89395a").getString());
             }
             if (projectileMod != 1.0F) {
-                desc.add("-" + Math.round((1.0F - projectileMod) * 100.0F) + "% proj");
+                desc.add("-" + Math.round((1.0F - projectileMod) * 100.0F) + net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.e1dcddff56a6").getString());
             }
             if (explosionMod != 1.0F) {
-                desc.add("-" + Math.round((1.0F - explosionMod) * 100.0F) + "% exp");
-                desc.add("-" + Math.round((1.0F - speed) * 100.0F) + "% speed");
+                desc.add("-" + Math.round((1.0F - explosionMod) * 100.0F) + net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.94fb92a3ed79").getString());
+                desc.add("-" + Math.round((1.0F - speed) * 100.0F) + net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.18bfa0eab1b2").getString());
             }
             if (polonium) {
                 desc.add("+100 RAD/s");

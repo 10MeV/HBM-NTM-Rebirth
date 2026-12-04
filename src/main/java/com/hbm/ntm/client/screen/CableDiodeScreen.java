@@ -45,10 +45,10 @@ public class CableDiodeScreen extends AbstractContainerScreen<CableDiodeMenu> {
 
     @Override
     protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
-        graphics.drawString(font, "Throughput:", width / 2 - 150 - leftPos, 80 - topPos, 0xA0A0A0, false);
-        graphics.drawString(font, "(max. 10,000,000,000 HE)", width / 2 - 150 - leftPos, 90 - topPos,
+        graphics.drawString(font,net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.0d5a4f022084"), width / 2 - 150 - leftPos, 80 - topPos, 0xA0A0A0, false);
+        graphics.drawString(font,net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.001841e00cb3"), width / 2 - 150 - leftPos, 90 - topPos,
                 0xA0A0A0, false);
-        graphics.drawString(font, "Priority:", width / 2 + 20 - leftPos, 80 - topPos, 0xA0A0A0, false);
+        graphics.drawString(font,net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.34574af1e694"), width / 2 + 20 - leftPos, 80 - topPos, 0xA0A0A0, false);
     }
 
     @Override
@@ -88,6 +88,6 @@ public class CableDiodeScreen extends AbstractContainerScreen<CableDiodeMenu> {
     private Component priorityLabel() {
         HbmEnergyReceiver.ConnectionPriority[] values = HbmEnergyReceiver.ConnectionPriority.values();
         int safeOrdinal = priorityOrdinal >= 0 && priorityOrdinal < values.length ? priorityOrdinal : 0;
-        return Component.literal(values[safeOrdinal].name());
+        return Component.translatable("display.hbm_ntm_rebirth.priority." + values[safeOrdinal].name().toLowerCase(java.util.Locale.ROOT));
     }
 }

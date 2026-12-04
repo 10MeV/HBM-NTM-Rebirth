@@ -77,7 +77,7 @@ public abstract class ItemCoordinateBase extends Item {
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
         BlockPos pos = getPosition(stack);
         if (pos == null) {
-            tooltip.add(Component.literal("No position set!").withStyle(ChatFormatting.RED));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.36635ec54332").withStyle(ChatFormatting.RED));
             return;
         }
         tooltip.add(Component.literal("X: " + pos.getX()));

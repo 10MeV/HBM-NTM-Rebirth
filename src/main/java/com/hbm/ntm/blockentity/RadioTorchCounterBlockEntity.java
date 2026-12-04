@@ -194,14 +194,10 @@ public class RadioTorchCounterBlockEntity extends RadioTorchBlockEntity implemen
     @Override
     public List<Component> describeRadioConfiguration() {
         List<Component> lines = new ArrayList<>();
-        lines.add(Component.literal("polling=" + radio.polling()));
+        lines.add(Component.translatable("text.hbm_ntm_rebirth.71fa62d29968", radio.polling()));
         for (int i = 0; i < RTTYCounterState.SLOT_COUNT; i++) {
             if (!radio.channel(i).isEmpty() || radio.lastCount(i) != 0) {
-                lines.add(Component.literal("slot " + i
-                        + ": c" + i + "=" + radio.channel(i)
-                        + " last=" + radio.lastCount(i)
-                        + " filter=" + filterItems.getStackInSlot(i).getHoverName().getString()
-                        + " mode=" + matcher.label(i)));
+                lines.add(Component.translatable("text.hbm_ntm_rebirth.bf773d8a26b4", i, i, radio.channel(i), radio.lastCount(i), filterItems.getStackInSlot(i).getHoverName().getString(), matcher.label(i)));
             }
         }
         return lines;

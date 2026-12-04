@@ -27,13 +27,13 @@ public class ItemModCard extends ItemArmorMod {
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
         if (stack.is(ModItems.CARD_AOS.get())) {
-            tooltip.add(Component.literal("Top of the line!").withStyle(ChatFormatting.RED));
-            tooltip.add(Component.literal("Guns now have a 33% chance to not consume ammo.")
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.72728266aa0d").withStyle(ChatFormatting.RED));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.b54b5b0580fc")
                     .withStyle(ChatFormatting.RED));
         }
         if (stack.is(ModItems.CARD_QOS.get())) {
-            tooltip.add(Component.literal("Power!").withStyle(ChatFormatting.RED));
-            tooltip.add(Component.literal("Adds a 33% chance to tank damage with no cap.")
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.2fda886feb40").withStyle(ChatFormatting.RED));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.e9c4270e17f6")
                     .withStyle(ChatFormatting.RED));
         }
         tooltip.add(Component.empty());

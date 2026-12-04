@@ -102,8 +102,7 @@ public class CraneLogisticsScreen extends AbstractContainerScreen<CraneLogistics
         CraneLogisticsBlockEntity.Kind kind = menu.kind();
         if (kind == CraneLogisticsBlockEntity.Kind.EXTRACTOR
                 && isHovering(187, 34, 18, 18, mouseX, mouseY)) {
-            graphics.renderComponentTooltip(font, List.of(Component.literal(
-                    "Only take maximum possible: " + (menu.getBlockEntity().isMaxEject() ? "ON" : "OFF"))),
+            graphics.renderComponentTooltip(font, List.of(Component.translatable("text.hbm_ntm_rebirth.a1855c155bc5", (menu.getBlockEntity().isMaxEject() ? net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.e8a01133b135").getString() : net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.38cca6bea010").getString()))),
                     mouseX, mouseY);
         } else if (kind == CraneLogisticsBlockEntity.Kind.ROUTER) {
             renderRouterTooltips(graphics, mouseX, mouseY);
@@ -150,7 +149,7 @@ public class CraneLogisticsScreen extends AbstractContainerScreen<CraneLogistics
             Slot slot = menu.slots.get(slotIndex);
             if (slot.hasItem() && isHovering(slot.x, slot.y, 16, 16, mouseX, mouseY)) {
                 graphics.renderComponentTooltip(font, List.of(
-                        Component.literal("Right click to change").withStyle(ChatFormatting.RED),
+                        Component.translatable("text.hbm_ntm_rebirth.3bee845f04ae").withStyle(ChatFormatting.RED),
                         menu.getPatternModeLabel(slotIndex)), mouseX, mouseY - 30);
                 return true;
             }
@@ -163,13 +162,13 @@ public class CraneLogisticsScreen extends AbstractContainerScreen<CraneLogistics
                 if (isHovering(7 + group * 222, 16 + row * 26, 18, 18, mouseX, mouseY)) {
                     int mode = menu.getBlockEntity().getRouterMode(group * 3 + row);
                     graphics.renderComponentTooltip(font, switch (mode) {
-                        case 1 -> List.of(Component.literal("WHITELIST"),
-                                Component.literal("Route if filter matches"));
-                        case 2 -> List.of(Component.literal("BLACKLIST"),
-                                Component.literal("Route if filter doesn't match"));
-                        case 3 -> List.of(Component.literal("WILDCARD"),
-                                Component.literal("Route if no other route is valid"));
-                        default -> List.of(Component.literal("OFF"));
+                        case 1 -> List.of(Component.translatable("text.hbm_ntm_rebirth.bdfbcb48462b"),
+                                Component.translatable("text.hbm_ntm_rebirth.066cc67fdc8f"));
+                        case 2 -> List.of(Component.translatable("text.hbm_ntm_rebirth.b1c2e2787de2"),
+                                Component.translatable("text.hbm_ntm_rebirth.68166905e248"));
+                        case 3 -> List.of(Component.translatable("text.hbm_ntm_rebirth.758cf14e3158"),
+                                Component.translatable("text.hbm_ntm_rebirth.2ce3749cf2b4"));
+                        default -> List.of(Component.translatable("text.hbm_ntm_rebirth.38cca6bea010"));
                     }, mouseX, mouseY);
                 }
             }

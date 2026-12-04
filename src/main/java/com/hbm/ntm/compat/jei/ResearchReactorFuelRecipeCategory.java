@@ -36,8 +36,7 @@ public final class ResearchReactorFuelRecipeCategory
 
     @Override
     public Component getTitle() {
-        return Component.translatableWithFallback("block.hbm_ntm_rebirth.reactor_research",
-                "Research Reactor");
+        return Component.translatable("block.hbm_ntm_rebirth.reactor_research");
     }
 
     @Override
@@ -75,8 +74,8 @@ public final class ResearchReactorFuelRecipeCategory
     @Override
     public void getTooltip(ITooltipBuilder tooltip, ResearchReactorFuelRuntime.DisplayFuel recipe,
             IRecipeSlotsView recipeSlotsView, double mouseX, double mouseY) {
-        tooltip.add(Component.literal("Lifetime: " + recipe.spec().lifetime() + " flux"));
-        tooltip.add(Component.literal("Reactivity: " + recipe.spec().reactivity()));
-        tooltip.add(Component.literal("Function: " + recipe.spec().function().name().toLowerCase()));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.c5da0fa237c4", recipe.spec().lifetime()));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.974f36982234", recipe.spec().reactivity()));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.7e1aac0c0bf5", recipe.spec().function().name().toLowerCase()));
     }
 }

@@ -2,7 +2,7 @@ package com.hbm.ntm.api.entity;
 
 public record LegacyMissileRadarProfile(String radarName, int blipLevel, boolean visible, boolean redstoneEligible) {
     public static final LegacyMissileRadarProfile UNKNOWN =
-            new LegacyMissileRadarProfile("Unknown", RadarDetectable.SPECIAL, true, true);
+            new LegacyMissileRadarProfile("radar.target.unknown", RadarDetectable.SPECIAL, true, true);
     public static final LegacyMissileRadarProfile TIER0 =
             new LegacyMissileRadarProfile(RadarDetectable.TARGET_TIER0, RadarDetectable.TIER0, true, true);
     public static final LegacyMissileRadarProfile TIER1 =

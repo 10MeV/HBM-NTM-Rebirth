@@ -141,7 +141,7 @@ public class StorageDrumBlockEntity extends HbmFluidNetworkBlockEntity
 
     @Override
     public Component getDisplayName() {
-        return Component.translatableWithFallback("container.storageDrum", "Nuclear Waste Disposal Drum");
+        return Component.translatable("container.storageDrum");
     }
 
     @Nullable

@@ -37,9 +37,9 @@ public class WasteDrumScreen extends AbstractContainerScreen<WasteDrumMenu> {
         super.render(graphics, mouseX, mouseY, partialTick);
         LegacyGuiElements.renderCustomInfoTextStat(graphics, font, mouseX, mouseY,
                 leftPos - 16, topPos + 36, 16, 16, leftPos - 8, topPos + 52,
-                "The drum will cool down hot nuclear",
-                "waste when submerged in water. More",
-                "water speeds up the process.");
+                net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.126f0a9cd9e6").getString(),
+                net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.b38595fed2ee").getString(),
+                net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.ed9c48d2abae").getString());
         renderTooltip(graphics, mouseX, mouseY);
     }
 }

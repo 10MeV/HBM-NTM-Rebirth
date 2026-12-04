@@ -71,10 +71,10 @@ public class StrandCasterMenu extends AbstractContainerMenu {
     public Component getMoltenText(boolean showMb) {
         NTMMaterial material = moltenMaterialId < 0 ? null : Mats.matById.get(moltenMaterialId);
         if (moltenAmount <= 0 || material == null) {
-            return Component.literal("Empty").withStyle(net.minecraft.ChatFormatting.RED);
+            return Component.translatable("text.hbm_ntm_rebirth.c6c094bc0054").withStyle(net.minecraft.ChatFormatting.RED);
         }
         return Component.translatable(material.getUnlocalizedName())
-                .append(": " + Mats.formatAmount(moltenAmount, showMb))
+                .append(": ").append(Mats.formatAmountComponent(moltenAmount, showMb))
                 .withStyle(net.minecraft.ChatFormatting.YELLOW);
     }
 

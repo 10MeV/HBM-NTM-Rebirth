@@ -1,0 +1,49 @@
+{
+  "loader": "hbm_ntm_rebirth:legacy_lit_obj",
+  "shade_quads": false,
+  "emissive_ambient": false,
+  "legacy_normal_mode": "face",
+  "model": "hbm_ntm_rebirth:models/blocks/toaster.obj",
+  "flip_v": true,
+  "automatic_culling": false,
+  "render_type": "hbm_ntm_rebirth:legacy_lit_cutout",
+  "textures": {
+    "particle": "hbm_ntm_rebirth:block/toaster_steel",
+    "default": "hbm_ntm_rebirth:block/toaster_steel",
+    "texture0": "hbm_ntm_rebirth:block/toaster_steel"
+  },
+  "mtl_override": "hbm_ntm_rebirth:models/hbm_default.mtl",
+  "legacy_default_material": "default",
+  "transform": {
+    "translation": [
+      0.5,
+      0.25,
+      0.5
+    ],
+    "rotation": [
+      0,
+      -90,
+      0
+    ],
+    "origin": "corner"
+  },
+  "display": {
+    "gui": {
+      "rotation": [
+        30,
+        45,
+        0
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.625,
+        0.625,
+        0.625
+      ]
+    }
+  }
+}

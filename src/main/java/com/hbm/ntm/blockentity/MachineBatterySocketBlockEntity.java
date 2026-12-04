@@ -795,8 +795,9 @@ public class MachineBatterySocketBlockEntity extends HbmEnergyNetworkBlockEntity
         private boolean canExtractBattery(ItemStack stack) {
             // TileEntityBatterySocket#canExtractItem compared the sole slot index
             // against mode_input/mode_output. With slot 0, its actual legacy
-            // contract permits extraction only for a full battery in input mode.
-            return getCurrentMode() == MODE_INPUT && HbmBatteryTransfer.isFullBattery(stack);
+            // contract permits a full battery regardless of the selected mode;
+            // it never consults getRelevantMode and slot 0 cannot equal mode_output.
+            return HbmBatteryTransfer.isFullBattery(stack);
         }
 
         @Override

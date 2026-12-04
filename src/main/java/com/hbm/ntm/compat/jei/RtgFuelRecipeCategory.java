@@ -39,7 +39,7 @@ public final class RtgFuelRecipeCategory implements HbmJeiRecipeCategory<RtgBloc
 
     @Override
     public Component getTitle() {
-        return Component.literal("RTG");
+        return Component.translatable("text.hbm_ntm_rebirth.4637d91bf01e");
     }
 
     @Override

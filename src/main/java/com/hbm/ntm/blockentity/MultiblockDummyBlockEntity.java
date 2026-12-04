@@ -6,6 +6,7 @@ import com.hbm.ntm.api.redstoneoverradio.RORValueProvider;
 import com.hbm.ntm.api.tile.HeatSource;
 import com.hbm.ntm.block.HbmEnergyNodeBlock;
 import com.hbm.ntm.block.HbmFluidNodeBlock;
+import com.hbm.ntm.block.RBMKColumnBlock;
 import com.hbm.ntm.util.HbmRegistryUtil;
 
 import com.hbm.ntm.energy.HbmEnergyConnector;
@@ -74,6 +75,7 @@ public class MultiblockDummyBlockEntity extends BlockEntity implements HbmEnergy
     private boolean dropCoreOnRemoval;
     private BlockPos renderBoundsPosition;
     private AABB cachedRenderBounds;
+    private boolean hadStaticColumnModel;
     /**
      * Capability consumers cache the optional returned by this dummy position.
      * Do not expose a core/delegate-owned optional directly: its lifecycle is
@@ -183,6 +185,9 @@ public class MultiblockDummyBlockEntity extends BlockEntity implements HbmEnergy
     }
 
     public void setLegacyExtra(boolean legacyExtra) {
+        if (this.legacyExtra == legacyExtra) {
+            return;
+        }
         this.legacyExtra = legacyExtra;
         setChanged();
         if (level != null) {
@@ -673,6 +678,12 @@ public class MultiblockDummyBlockEntity extends BlockEntity implements HbmEnergy
 
     private void refreshStaticColumnModel() {
         if (level != null && level.isClientSide) {
+            // Only RBMK dummies carry baked geometry. Ordinary machine proxy NBT cannot change an empty model.
+            // Unknown/unloaded ownership retains the original refresh, including removal of an earlier column.
+            boolean staticColumnModel = corePos == null || !HbmRegistryUtil.hasChunkAt(level, corePos)
+                    || level.getBlockState(corePos).getBlock() instanceof RBMKColumnBlock;
+            if (!staticColumnModel && !hadStaticColumnModel) return;
+            hadStaticColumnModel = staticColumnModel;
             requestModelDataUpdate();
             BlockState state = getBlockState();
             level.sendBlockUpdated(worldPosition, state, state, Block.UPDATE_CLIENTS);

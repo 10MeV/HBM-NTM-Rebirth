@@ -26,6 +26,7 @@ public class TurbineGasScreen extends AbstractContainerScreen<TurbineGasMenu> {
     private int startupNumber;
     private int startupDigit;
     private int startupExponent;
+    private int previousState;
 
     public TurbineGasScreen(TurbineGasMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
@@ -41,6 +42,12 @@ public class TurbineGasScreen extends AbstractContainerScreen<TurbineGasMenu> {
     protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
         graphics.blit(TEXTURE, leftPos, topPos, 0, 0, imageWidth, imageHeight);
         localSlider = draggingSlider ? localSlider : menu.getSliderPos();
+        if (menu.getState() == -1 && previousState != -1) {
+            startupNumber = 0;
+            startupDigit = 0;
+            startupExponent = 0;
+        }
+        previousState = menu.getState();
 
         graphics.blit(TEXTURE, leftPos + 74, topPos + 86, 194, menu.isAutoMode() ? 11 : 24, 29, 13);
         switch (menu.getState()) {
@@ -99,8 +106,7 @@ public class TurbineGasScreen extends AbstractContainerScreen<TurbineGasMenu> {
         } else if (isLegacyHovering(36, 36, 16, 66, mouseX, mouseY)) {
             renderSliderTooltip(graphics, mouseX, mouseY);
         } else if (isLegacyHovering(133, 23, 8, 72, mouseX, mouseY)) {
-            graphics.renderTooltip(font, List.of(Component.literal("Temperature: "
-                    + Math.max(20, menu.getTemperature()) + "\u00B0C").getVisualOrderText()), mouseX, mouseY);
+            graphics.renderTooltip(font, List.of(Component.translatable("text.hbm_ntm_rebirth.6564f2fb55fb", Math.max(20, menu.getTemperature())).getVisualOrderText()), mouseX, mouseY);
         } else if (isLegacyHovering(8, 16, 16, 48, mouseX, mouseY)) {
             LegacyGuiElements.renderFluidTooltip(graphics, font, menu.getFuelTank(),
                     menu.getFuelTooltip(hasShiftDown()), mouseX, mouseY);
@@ -116,11 +122,7 @@ public class TurbineGasScreen extends AbstractContainerScreen<TurbineGasMenu> {
         } else if (isLegacyHovering(-16, 34, 16, 16, mouseX, mouseY)) {
             LegacyGuiElements.renderCustomInfoTooltip(graphics, font, mouseX, mouseY,
                     leftPos - 16, topPos + 34, 16, 16, leftPos - 8, topPos + 60,
-                    splitLegacyInfo(Component.translatableWithFallback("desc.gui.turbinegas.automode",
-                            "Automatic turbine throttling mode$By clicking the \"AUTO\" button, the turbine$"
-                                    + "will automatically adjust the throttle position$"
-                                    + "based on the power required from the network$"
-                                    + "and the fuel level in the internal tank")));
+                    splitLegacyInfo(Component.translatable("desc.gui.turbinegas.automode")));
         } else if (isLegacyHovering(-16, 50, 16, 16, mouseX, mouseY)) {
             LegacyGuiElements.renderCustomInfoTooltip(graphics, font, mouseX, mouseY,
                     leftPos - 16, topPos + 50, 16, 16, leftPos - 8, topPos + 60, fuelInfo());
@@ -128,8 +130,7 @@ public class TurbineGasScreen extends AbstractContainerScreen<TurbineGasMenu> {
                 && isLegacyHovering(-16, 66, 16, 16, mouseX, mouseY)) {
             LegacyGuiElements.renderCustomInfoTooltip(graphics, font, mouseX, mouseY,
                     leftPos - 16, topPos + 66, 16, 16, leftPos - 8, topPos + 60,
-                    splitLegacyInfo(Component.translatableWithFallback("desc.gui.turbinegas.warning",
-                            "Fuel or lubricant level low!")));
+                    splitLegacyInfo(Component.translatable("desc.gui.turbinegas.warning")));
         }
         renderTooltip(graphics, mouseX, mouseY);
     }
@@ -198,11 +199,10 @@ public class TurbineGasScreen extends AbstractContainerScreen<TurbineGasMenu> {
 
     private void renderSliderTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
         if (menu.getState() == 1) {
-            graphics.renderTooltip(font, split(List.of(Component.literal(
-                    "Fuel consumption: " + menu.fuelConsumptionPerSecond() + " mb/s"))),
+            graphics.renderTooltip(font, split(List.of(Component.translatable("text.hbm_ntm_rebirth.3c1ad7017f65", menu.fuelConsumptionPerSecond()))),
                     mouseX, mouseY);
         } else {
-            graphics.renderTooltip(font, split(List.of(Component.literal("Generator offline"))), mouseX, mouseY);
+            graphics.renderTooltip(font, split(List.of(Component.translatable("text.hbm_ntm_rebirth.832b6acac465"))), mouseX, mouseY);
         }
     }
 
@@ -295,7 +295,7 @@ public class TurbineGasScreen extends AbstractContainerScreen<TurbineGasMenu> {
 
     private static List<Component> fuelInfo() {
         List<Component> fuels = new ArrayList<>(splitLegacyInfo(
-                Component.translatableWithFallback("desc.gui.turbinegas.fuels", "Accepted fuels:")));
+                Component.translatable("desc.gui.turbinegas.fuels")));
         for (FluidType type : HbmFluids.niceOrder()) {
             if (TurbineGasBlockEntity.isGasFuel(type)) {
                 fuels.add(Component.literal("  ").append(type.getDisplayName()));

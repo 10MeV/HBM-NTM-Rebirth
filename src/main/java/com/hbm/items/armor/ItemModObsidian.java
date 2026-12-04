@@ -21,7 +21,7 @@ public class ItemModObsidian extends ItemArmorMod {
 
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.literal("Makes dropped armor indestructible").withStyle(ChatFormatting.DARK_PURPLE));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.db867f42daf5").withStyle(ChatFormatting.DARK_PURPLE));
         tooltip.add(Component.empty());
         super.appendHoverText(stack, level, tooltip, flag);
     }
@@ -30,7 +30,7 @@ public class ItemModObsidian extends ItemArmorMod {
     public void addDesc(List<Component> tooltip, ItemStack stack, ItemStack armor) {
         tooltip.add(Component.literal("  ")
                 .append(stack.getHoverName())
-                .append(Component.literal(" (Item indestructible)"))
+                .append(Component.translatable("text.hbm_ntm_rebirth.eb32020e5f01"))
                 .withStyle(ChatFormatting.DARK_PURPLE));
     }
 }

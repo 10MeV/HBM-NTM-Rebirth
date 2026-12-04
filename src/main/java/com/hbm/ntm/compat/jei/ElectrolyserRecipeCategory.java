@@ -51,7 +51,7 @@ public final class ElectrolyserRecipeCategory implements HbmJeiRecipeCategory<El
 
     @Override
     public Component getTitle() {
-        return Component.translatableWithFallback("block.hbm_ntm_rebirth.machine_electrolyser", "Electrolyser");
+        return Component.translatable("block.hbm_ntm_rebirth.machine_electrolyser");
     }
 
     @Override

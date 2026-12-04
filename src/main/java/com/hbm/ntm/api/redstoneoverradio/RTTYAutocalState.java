@@ -97,11 +97,11 @@ public class RTTYAutocalState {
         for (int i = 0; i < context.clockSpeed() && emergencyBrake > 0; i++) {
             emergencyBrake--;
             if (context.current() == script.length) {
-                stop("Program has terminated");
+                stop("text.hbm_ntm_rebirth.e9aca7bb3bfc");
                 break;
             }
             if (context.current() < 0 || context.current() >= script.length) {
-                stop("Program index is out of bounds");
+                stop("text.hbm_ntm_rebirth.9f1a87916f74");
                 break;
             }
             try {
@@ -117,27 +117,27 @@ public class RTTYAutocalState {
                     break;
                 }
                 if (result == RTTYScriptParser.StatementReturn.SHUTDOWN) {
-                    stop("Program requested shutdown");
+                    stop("text.hbm_ntm_rebirth.2b22800402e3");
                 }
                 if (!ignoreError) {
                     if (result == RTTYScriptParser.StatementReturn.UNRECOGNIZED_COMMAND) {
-                        stop("Unrecognized command");
+                        stop("text.hbm_ntm_rebirth.fdc3f7e73aa5");
                     }
                     if (result == RTTYScriptParser.StatementReturn.PARAMETER_ERROR) {
-                        stop("Parameter error");
+                        stop("text.hbm_ntm_rebirth.a888fd600c3b");
                     }
                     if (result == RTTYScriptParser.StatementReturn.UNDEFINED) {
-                        stop("Undefined behavior");
+                        stop("text.hbm_ntm_rebirth.43230f237f97");
                     }
                     if (result == RTTYScriptParser.StatementReturn.STACK_EXCEEDED) {
-                        stop("Stack exceeded capacity");
+                        stop("text.hbm_ntm_rebirth.4b3f49c0b335");
                     }
                 }
                 if (result == RTTYScriptParser.StatementReturn.SKIP) {
                     i--;
                 }
             } catch (Exception ex) {
-                stop("Evaluation unsuccessful");
+                stop("text.hbm_ntm_rebirth.575860d7ac5e");
             }
         }
     }
@@ -159,7 +159,7 @@ public class RTTYAutocalState {
         boolean changed = false;
         if (data.contains("on")) {
             if (on) {
-                stop("User requested shutdown");
+                stop("text.hbm_ntm_rebirth.06d82f7dc0b8");
             } else {
                 on = true;
             }
@@ -188,7 +188,7 @@ public class RTTYAutocalState {
             parser.generateJumpPoints(context, script[i], i);
         }
         if (on) {
-            stop("Script has changed");
+            stop("text.hbm_ntm_rebirth.269fed780b19");
         }
     }
 

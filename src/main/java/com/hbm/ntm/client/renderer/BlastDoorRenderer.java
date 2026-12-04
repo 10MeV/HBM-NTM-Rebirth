@@ -23,7 +23,7 @@ public class BlastDoorRenderer implements BlockEntityRenderer<BlastDoorBlockEnti
 
     @Override
     public boolean shouldRenderOffScreen(BlastDoorBlockEntity door) {
-        return false;
+        return true;
     }
 
     @Override

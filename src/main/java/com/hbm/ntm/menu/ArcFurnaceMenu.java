@@ -149,14 +149,14 @@ public class ArcFurnaceMenu extends AbstractContainerMenu {
 
     public MutableComponent liquidTooltip(boolean showMb) {
         if (liquidMaterialId < 0 || liquidAmount <= 0) {
-            return Component.literal("Empty");
+            return Component.translatable("text.hbm_ntm_rebirth.c6c094bc0054");
         }
         NTMMaterial material = Mats.matById.get(liquidMaterialId);
         if (material == null) {
-            return Component.literal("Unknown: " + Mats.formatAmount(liquidAmount, showMb));
+            return Component.translatable("text.hbm_ntm_rebirth.eed434226bc0", Mats.formatAmountComponent(liquidAmount, showMb));
         }
         return Component.translatable(material.getUnlocalizedName())
-                .append(": " + Mats.formatAmount(liquidAmount, showMb));
+                .append(": ").append(Mats.formatAmountComponent(liquidAmount, showMb));
     }
 
     @Override

@@ -36,7 +36,7 @@ public class LegacyPancakeItem extends Item {
         }
 
         if (!level.isClientSide) {
-            player.displayClientMessage(Component.literal("Your teeth are too soft to eat this.")
+            player.displayClientMessage(Component.translatable("text.hbm_ntm_rebirth.054a7b7276c4")
                     .withStyle(ChatFormatting.YELLOW), false);
         }
         return InteractionResultHolder.fail(stack);
@@ -53,10 +53,10 @@ public class LegacyPancakeItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.literal("Can be eaten to recharge lunar cybernetic armor"));
-        tooltip.add(Component.literal("Not for people with weak molars"));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.b4de9a4db005"));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.40dee27a324a"));
         tooltip.add(Component.empty());
-        tooltip.add(Component.literal("Half burnt and smells horrible"));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.33e4087e5e36"));
     }
 
     private static boolean canEatPancake(Player player) {

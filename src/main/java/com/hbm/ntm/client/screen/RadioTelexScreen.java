@@ -237,25 +237,25 @@ public class RadioTelexScreen extends AbstractContainerScreen<RadioTelexMenu> {
 
     private void renderTelexTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
         if (hovering(mouseX, mouseY, 7, 85)) {
-            tooltip(graphics, mouseX, mouseY, ChatFormatting.GOLD + "BELL", "Plays a bell when this character is received");
+            tooltip(graphics, mouseX, mouseY, ChatFormatting.GOLD + net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.90c80fb50515").getString(), net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.eb92295b0c3c").getString());
         } else if (hovering(mouseX, mouseY, 27, 85)) {
-            tooltip(graphics, mouseX, mouseY, ChatFormatting.GOLD + "PRINT", "Forces recipient to print message after transmission ends");
+            tooltip(graphics, mouseX, mouseY, ChatFormatting.GOLD + net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.9ac60029d6f8").getString(), net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.61f0c21d813f").getString());
         } else if (hovering(mouseX, mouseY, 47, 85)) {
-            tooltip(graphics, mouseX, mouseY, ChatFormatting.GOLD + "CLEAR SCREEN", "Wipes message buffer when this character is received");
+            tooltip(graphics, mouseX, mouseY, ChatFormatting.GOLD + net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.eba84c407b36").getString(), net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.f5114f9ce286").getString());
         } else if (hovering(mouseX, mouseY, 67, 85)) {
-            tooltip(graphics, mouseX, mouseY, ChatFormatting.GOLD + "FORMAT", "Inserts format character for message formatting");
+            tooltip(graphics, mouseX, mouseY, ChatFormatting.GOLD + net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.795349a1babd").getString(), net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.a5f5ff724eb1").getString());
         } else if (hovering(mouseX, mouseY, 87, 85)) {
-            tooltip(graphics, mouseX, mouseY, ChatFormatting.GOLD + "PAUSE", "Pauses message transmission for one second");
+            tooltip(graphics, mouseX, mouseY, ChatFormatting.GOLD + net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.ca6456daeccf").getString(), net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.38784b1997c5").getString());
         } else if (hovering(mouseX, mouseY, 127, 105) || hovering(mouseX, mouseY, 127, 219)) {
-            tooltip(graphics, mouseX, mouseY, ChatFormatting.GREEN + "SAVE ID");
+            tooltip(graphics, mouseX, mouseY, ChatFormatting.GREEN + net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.9c84e81a5c61").getString());
         } else if (hovering(mouseX, mouseY, 147, 105)) {
-            tooltip(graphics, mouseX, mouseY, ChatFormatting.YELLOW + "SEND MESSAGE");
+            tooltip(graphics, mouseX, mouseY, ChatFormatting.YELLOW + net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.d039edf7bb7d").getString());
         } else if (hovering(mouseX, mouseY, 167, 105)) {
-            tooltip(graphics, mouseX, mouseY, ChatFormatting.RED + "DELETE MESSAGE BUFFER");
+            tooltip(graphics, mouseX, mouseY, ChatFormatting.RED + net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.3c44fbdd2e1f").getString());
         } else if (hovering(mouseX, mouseY, 147, 219)) {
-            tooltip(graphics, mouseX, mouseY, ChatFormatting.AQUA + "PRINT MESSAGE");
+            tooltip(graphics, mouseX, mouseY, ChatFormatting.AQUA + net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.030fe4ddf8a8").getString());
         } else if (hovering(mouseX, mouseY, 167, 219)) {
-            tooltip(graphics, mouseX, mouseY, ChatFormatting.RED + "CLEAR SCREEN");
+            tooltip(graphics, mouseX, mouseY, ChatFormatting.RED + net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.eba84c407b36").getString());
         }
     }
 

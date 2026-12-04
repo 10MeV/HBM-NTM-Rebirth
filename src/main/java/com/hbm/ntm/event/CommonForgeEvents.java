@@ -1030,8 +1030,7 @@ public final class CommonForgeEvents {
         if (!HbmCommonConfig.motdEnabled()) {
             return;
         }
-        player.sendSystemMessage(Component.literal("Loaded world with " + modDisplayName() + " "
-                + modVersion() + " for Minecraft " + SharedConstants.getCurrentVersion().getName() + "!"));
+        player.sendSystemMessage(Component.translatable("text.hbm_ntm_rebirth.deb6965391cc", modDisplayName(), modVersion(), SharedConstants.getCurrentVersion().getName()));
     }
 
     private static String modDisplayName() {

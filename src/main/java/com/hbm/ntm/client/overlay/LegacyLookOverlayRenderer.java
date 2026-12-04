@@ -80,7 +80,7 @@ public final class LegacyLookOverlayRenderer {
         lines.add(Component.literal(String.valueOf(ForgeRegistries.BLOCKS.getKey(state.getBlock()))));
         state.getValues().forEach((property, value) ->
                 lines.add(Component.literal(property.getName() + ": " + value)));
-        return LegacyLookOverlay.withTitle(Component.literal("DEBUG"), 0xFFFF00, 0x404000, lines);
+        return LegacyLookOverlay.withTitle(Component.translatable("text.hbm_ntm_rebirth.0ffd43f5886b"), 0xFFFF00, 0x404000, lines);
     }
 
     private static LegacyLookOverlay resolveHeldItemOverlay(Minecraft minecraft, BlockHitResult hit) {

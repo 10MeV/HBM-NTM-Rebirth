@@ -76,9 +76,9 @@ public class RTTYPagerItem extends Item implements HbmItemControlReceiver {
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
         String channelName = getChannel(stack);
         if (channelName.isEmpty()) {
-            tooltip.add(Component.literal("No channel set!").withStyle(ChatFormatting.RED));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.91950f48afe9").withStyle(ChatFormatting.RED));
         } else {
-            tooltip.add(Component.literal("Channel: " + channelName).withStyle(ChatFormatting.YELLOW));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.974d29e2899a", channelName).withStyle(ChatFormatting.YELLOW));
         }
     }
 

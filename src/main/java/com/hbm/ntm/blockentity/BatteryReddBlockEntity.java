@@ -420,7 +420,7 @@ public class BatteryReddBlockEntity extends HbmEnergyNetworkBlockEntity
 
     @Override
     public Component getDisplayName() {
-        return Component.translatableWithFallback("container.batteryREDD", "FEnSU");
+        return Component.translatable("container.batteryREDD");
     }
 
     @Nullable

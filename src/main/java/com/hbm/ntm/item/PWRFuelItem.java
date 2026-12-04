@@ -25,11 +25,11 @@ public class PWRFuelItem extends Item {
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
         super.appendHoverText(stack, level, tooltip, flag);
-        tooltip.add(Component.literal("Heat per flux: ").withStyle(ChatFormatting.GOLD)
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.12e981b56d55").withStyle(ChatFormatting.GOLD)
                 .append(Component.literal(type.heatEmission() + " TU").withStyle(ChatFormatting.RESET)));
-        tooltip.add(Component.literal("Reaction function: ").withStyle(ChatFormatting.GOLD)
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.e012eb756622").withStyle(ChatFormatting.GOLD)
                 .append(Component.literal(type.curve().fuelLabel()).withStyle(ChatFormatting.RESET)));
-        tooltip.add(Component.literal("Fuel type: ").withStyle(ChatFormatting.GOLD)
-                .append(Component.literal(type.curve().dangerLabel()).withStyle(type.curve().dangerStyle())));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.df44a722f5e6").withStyle(ChatFormatting.GOLD)
+                .append(com.hbm.ntm.neutron.RBMKTooltipText.displayValue(type.curve().dangerLabel()).withStyle(type.curve().dangerStyle())));
     }
 }

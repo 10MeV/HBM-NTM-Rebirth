@@ -202,14 +202,13 @@ public class TeleporterBlockEntity extends HbmEnergyBlockEntity implements Legac
     public LegacyLookOverlay getLookOverlay(Level level, BlockPos viewedPos) {
         if (!hasTarget()) {
             return LegacyLookOverlay.forBlock(this, List.of(
-                    Component.literal("No destination set!").withStyle(ChatFormatting.RED)));
+                    Component.translatable("text.hbm_ntm_rebirth.e8da6886ace2").withStyle(ChatFormatting.RED)));
         }
         ChatFormatting powerColor = energy.getPower() >= CONSUMPTION ? ChatFormatting.GREEN : ChatFormatting.RED;
         return LegacyLookOverlay.forBlock(this, List.of(
                 Component.literal(NUMBER_FORMAT.format(energy.getPower()) + " / "
                         + NUMBER_FORMAT.format(MAX_POWER)).withStyle(powerColor),
-                Component.literal("Destination: " + targetX + " / " + targetY + " / " + targetZ
-                        + " (D: " + targetDim + ")")));
+                Component.translatable("text.hbm_ntm_rebirth.4fa4a3cd3403", targetX, targetY, targetZ, targetDim)));
     }
 
     @Override

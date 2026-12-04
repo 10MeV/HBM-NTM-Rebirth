@@ -72,7 +72,7 @@ public class WatzReactorScreen extends AbstractContainerScreen<WatzReactorMenu> 
                 String.format(Locale.US, "%,d", menu.getHeat()) + " TU");
         LegacyGuiElements.renderCustomInfoTextStat(graphics, font, mouseX, mouseY,
                 leftPos + 143, topPos + 71, 16, 16, mouseX, mouseY,
-                menu.isLocked() ? "Unlock pellet IO configuration" : "Lock pellet IO configuration");
+                menu.isLocked() ? net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.7df4363feab8").getString() : net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.44879a6371d0").getString());
         renderTankTooltip(graphics, mouseX, mouseY, menu.getCoolantTank(), 142, 23, 6, 45);
         renderTankTooltip(graphics, mouseX, mouseY, menu.getHotCoolantTank(), 148, 23, 6, 45);
         renderTankTooltip(graphics, mouseX, mouseY, menu.getMudTank(), 154, 23, 6, 45);

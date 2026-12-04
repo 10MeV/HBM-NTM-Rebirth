@@ -64,9 +64,9 @@ public class DroneItem extends Item {
             String text = Component.translatable(key).getString();
             if (!text.equals(key)) for (String line : text.split("\\$")) tooltip.add(Component.literal(line).withStyle(ChatFormatting.YELLOW));
         } else {
-            tooltip.add(Component.literal("Hold <")
-                    .append(Component.literal("LSHIFT").withStyle(ChatFormatting.YELLOW, ChatFormatting.ITALIC))
-                    .append(Component.literal("> to display more info"))
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.174fd0e7e3ff")
+                    .append(Component.translatable("key.keyboard.left.shift").withStyle(ChatFormatting.YELLOW, ChatFormatting.ITALIC))
+                    .append(Component.translatable("text.hbm_ntm_rebirth.00649126dea6"))
                     .withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));
         }
     }

@@ -43,7 +43,7 @@ public class FT_VentRadiation extends VentRadiationFluidTrait {
 
     @Override
     public void addInfo(List<Component> info) {
-        info.add(Component.literal("[Radioactive]").withStyle(ChatFormatting.YELLOW));
+        info.add(Component.translatable("text.hbm_ntm_rebirth.547c15ae0226").withStyle(ChatFormatting.YELLOW));
     }
 
     public void onFluidRelease(Level level, int x, int y, int z, com.hbm.inventory.fluid.tank.FluidTank tank,

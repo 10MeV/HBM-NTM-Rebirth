@@ -37,7 +37,7 @@ public class FunnelScreen extends AbstractContainerScreen<FunnelMenu> {
         renderBackground(graphics);
         super.render(graphics, mouseX, mouseY, partialTick);
         if (LegacyGuiElements.isMouseOver(mouseX, mouseY, leftPos + 159, topPos + 73, 10, 10)) {
-            graphics.renderTooltip(font, Component.literal("Mode: " + menu.getModeLabel()), mouseX, mouseY);
+            graphics.renderTooltip(font, Component.translatable("text.hbm_ntm_rebirth.b09963bbd9e6", menu.getModeLabel()), mouseX, mouseY);
         }
         renderTooltip(graphics, mouseX, mouseY);
     }

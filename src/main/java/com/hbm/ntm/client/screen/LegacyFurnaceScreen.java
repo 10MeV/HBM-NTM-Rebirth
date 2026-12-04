@@ -108,8 +108,7 @@ public class LegacyFurnaceScreen extends AbstractContainerScreen<LegacyFurnaceMe
                     || menu.getSlot(slot).hasItem()) {
                 continue;
             }
-            List<Component> description = menu.getBlockEntity().getBurnTimeDescription().stream()
-                    .map(text -> (Component) Component.literal(text)).toList();
+            List<Component> description = menu.getBlockEntity().getBurnTimeDescription();
             if (!description.isEmpty()) {
                 graphics.renderComponentTooltip(font, description, mouseX, mouseY);
             }
@@ -126,8 +125,7 @@ public class LegacyFurnaceScreen extends AbstractContainerScreen<LegacyFurnaceMe
                 return;
             }
             if (isLegacyHovering(53, 26 + 18 * lane, 70, 7, mouseX, mouseY)) {
-                graphics.renderComponentTooltip(font, List.of(Component.literal("Bonus: " + menu.getSteelBonus(lane)
-                        + "%")), mouseX, mouseY);
+                graphics.renderComponentTooltip(font, List.of(Component.translatable("text.hbm_ntm_rebirth.0255ada74c11", menu.getSteelBonus(lane))), mouseX, mouseY);
                 return;
             }
         }

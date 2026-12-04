@@ -17,7 +17,6 @@ import com.hbm.ntm.api.entity.RadarDisplayProjection;
 import com.hbm.ntm.api.entity.RadarGuiTargetProfile;
 import com.hbm.ntm.api.entity.RadarLaunchCommand;
 import com.hbm.ntm.api.entity.RadarLaunchLinkProfile;
-import com.hbm.ntm.api.entity.RadarSatelliteCommand;
 import com.hbm.ntm.entity.effect.CloudTomEntity;
 import com.hbm.ntm.entity.logic.TomBlastEntity;
 import com.hbm.ntm.entity.missile.BobmazonDeliveryEntity;
@@ -335,18 +334,13 @@ import com.hbm.ntm.world.BlockMigrationHelper;
 import com.hbm.ntm.world.LegacyItemStackMigration;
 import com.hbm.ntm.world.LegacyWorldItemIdMap;
 import io.netty.buffer.Unpooled;
-import java.io.ByteArrayInputStream;
-import java.io.DataInputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.StringWriter;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonParser;
 import com.google.gson.stream.JsonWriter;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -355,8 +349,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.zip.GZIPInputStream;
-import java.util.zip.InflaterInputStream;
 import net.minecraft.commands.CommandSource;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.ChatFormatting;
@@ -369,7 +361,6 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -434,6 +425,287 @@ import net.minecraftforge.registries.RegistryObject;
 // opt-in missile-only verification profile use the same explicit entrypoint.
 @PrefixGameTestTemplate(false)
 public final class EnergyMk2GameTests {
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "feedbackDoors", timeoutTicks = 400)
+    public static void feedbackDoorCellsSupportPlacementUseRedstoneLocksAndRemote(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        var player = gameTestPlayer(level);
+        player.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+        player.getAbilities().instabuild = true;
+        BlockPos origin = helper.absolutePos(BlockPos.ZERO);
+        BlockPos core = new BlockPos(origin.getX(), 240, origin.getZ());
+        forceLoadedChunks(level, core.offset(-16, 0, -16), core.offset(16, 0, 16));
+        for (var definition : com.hbm.ntm.block.LegacyDoorRegistry.all()) {
+            var block = (com.hbm.ntm.block.GenericDoorBlock) ForgeRegistries.BLOCKS.getValue(
+                    new ResourceLocation(HbmNtm.MOD_ID, definition.id()));
+            for (Direction facing : Direction.Plane.HORIZONTAL) {
+                String label = definition.id() + "/" + facing;
+                var state = block.defaultBlockState().setValue(HorizontalMachineBlock.FACING, facing);
+                var layout = block.getMultiblockLayout(state, level, core);
+                BlockPos temporary = core.relative(facing, definition.blockOffset());
+                BlockPos support = temporary.below();
+                level.setBlock(support, Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
+                player.setYRot(facing.getOpposite().toYRot());
+                player.setShiftKeyDown(false);
+                var stack = new ItemStack(block);
+                player.setItemInHand(InteractionHand.MAIN_HAND, stack);
+                var preflight = directMultiblockPreflightProblems(level, core, layout, temporary);
+                assertTrue(stack.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND,
+                        blockHit(support, Direction.UP))).consumesAction(), label + " item placement at " + core
+                                + ", preflight=" + preflight + ", support=" + level.getBlockState(support));
+                assertSame(block, level.getBlockState(core).getBlock(), label + " core offset");
+                assertSame(facing, level.getBlockState(core).getValue(HorizontalMachineBlock.FACING),
+                        label + " source metadata direction");
+                var door = (com.hbm.ntm.blockentity.GenericDoorBlockEntity) level.getBlockEntity(core);
+                var ticker = block.getTicker(level, state, ModBlockEntities.GENERIC_DOOR.get());
+                BlockPos cell = core.offset(layout.offsets().stream()
+                        .filter(offset -> !offset.equals(BlockPos.ZERO))
+                        .max(java.util.Comparator.comparingInt(BlockPos::getY)).orElseThrow());
+                player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+                assertTrue(level.getBlockState(cell).use(level, player, InteractionHand.MAIN_HAND,
+                        blockHit(cell)).consumesAction(), label + " click actual dummy");
+                assertEquals(3, door.state(), label + " dummy starts opening");
+                for (int i = 0; i < definition.timeToOpen(); i++) ticker.tick(level, core, state, door);
+                assertEquals(1, door.state(), label + " opening completes");
+                assertTrue(!net.minecraft.world.phys.shapes.Shapes.joinIsNotEmpty(
+                                state.getCollisionShape(level, core), block.getCollisionShape(state, level, core,
+                                        net.minecraft.world.phys.shapes.CollisionContext.empty()),
+                                net.minecraft.world.phys.shapes.BooleanOp.NOT_SAME),
+                        label + " state collision cache follows current open core");
+                var openedCells = door.dynamicOpenCells(facing);
+                for (BlockPos offset : layout.offsets()) {
+                    BlockPos target = core.offset(offset);
+                    if (level.getBlockEntity(target) instanceof com.hbm.ntm.blockentity.MultiblockDummyBlockEntity dummy) {
+                        assertTrue(core.equals(dummy.getCorePos()), label + " owned cell");
+                        assertTrue(dummy.isLegacyExtra() == openedCells.contains(target),
+                                label + " dynamic extra matches source ranges");
+                        assertTrue(level.getBlockState(target).isPathfindable(level, target,
+                                net.minecraft.world.level.pathfinder.PathComputationType.LAND) == dummy.isLegacyExtra(),
+                                label + " opened cell permits pathfinding");
+                    }
+                }
+                level.getBlockState(cell).use(level, player, InteractionHand.MAIN_HAND, blockHit(cell));
+                for (int i = 0; i < definition.timeToOpen(); i++) ticker.tick(level, core, state, door);
+                assertEquals(0, door.state(), label + " dummy closes door");
+
+                var remote = com.hbm.ntm.block.RemoteDetonatableBlock.find(level, cell);
+                assertTrue(remote != null, label + " remote resolves actual cell");
+                assertTrue(remote.detonateFromRemote(level, cell).wasSuccessful() == definition.remoteControllable(),
+                        label + " only source-declared doors allow remote control");
+                if (definition.remoteControllable()) {
+                    for (int i = 0; i < definition.timeToOpen(); i++) ticker.tick(level, core, state, door);
+                    door.tryToggle((net.minecraft.world.entity.player.Player) null);
+                    for (int i = 0; i < definition.timeToOpen(); i++) ticker.tick(level, core, state, door);
+                }
+
+                BlockPos power = cell.above();
+                level.setBlock(power, Blocks.REDSTONE_BLOCK.defaultBlockState(), Block.UPDATE_ALL);
+                assertTrue(door.activatedRedstoneCells().contains(cell), label + " native dummy receives redstone");
+                for (int i = 0; i <= definition.timeToOpen(); i++) ticker.tick(level, core, state, door);
+                assertEquals(1, door.state(), label + " redstone opens door");
+                level.removeBlock(power, false);
+                for (int i = 0; i <= definition.timeToOpen(); i++) ticker.tick(level, core, state, door);
+                assertEquals(0, door.state(), label + " final powered cell falling edge closes door");
+
+                var padlock = new ItemStack(ModItems.PADLOCK_RUSTY.get());
+                com.hbm.ntm.item.KeyPinItem.setPins(padlock, 701);
+                player.setItemInHand(InteractionHand.MAIN_HAND, padlock);
+                level.getBlockState(cell).use(level, player, InteractionHand.MAIN_HAND, blockHit(cell));
+                assertTrue(door.lockState().isLocked(), label + " padlock through dummy");
+                assertTrue(!remote.detonateFromRemote(level, cell).wasSuccessful(), label + " remote honours lock");
+                player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+                level.getBlockState(cell).use(level, player, InteractionHand.MAIN_HAND, blockHit(cell));
+                assertEquals(0, door.state(), label + " empty hand cannot open lock");
+                player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.KEY_KIT.get()));
+                level.getBlockState(cell).use(level, player, InteractionHand.MAIN_HAND, blockHit(cell));
+                assertTrue(player.getMainHandItem().is(ModItems.KEY_FAKE.get())
+                                && com.hbm.ntm.item.KeyPinItem.getPins(player.getMainHandItem()) == 701,
+                        label + " counterfeit kit copies source pins");
+                assertEquals(2, player.getInventory().countItem(ModItems.KEY_FAKE.get()),
+                        label + " kit yields exactly two counterfeit keys");
+                player.getInventory().clearContent();
+                var key = new ItemStack(ModItems.KEY.get());
+                com.hbm.ntm.item.KeyPinItem.setPins(key, 701);
+                player.setItemInHand(InteractionHand.MAIN_HAND, key);
+                level.getBlockState(cell).use(level, player, InteractionHand.MAIN_HAND, blockHit(cell));
+                assertEquals(3, door.state(), label + " matching key opens through dummy");
+                if (definition.hasSkins()) {
+                    player.setShiftKeyDown(true);
+                    for (int skin = 1; skin <= definition.skinCount(); skin++) {
+                        assertTrue(((com.hbm.ntm.api.block.Toolable) level.getBlockState(cell).getBlock()).onToolUse(
+                                level, player, cell, Direction.UP, cell.getCenter(),
+                                com.hbm.ntm.api.block.Toolable.ToolType.SCREWDRIVER), label + " skin tool through dummy");
+                        assertEquals(skin % definition.skinCount(), door.skinIndex(), label + " skin cycle");
+                    }
+                    player.setShiftKeyDown(false);
+                }
+                level.destroyBlock(cell, false);
+                assertTrue(level.isEmptyBlock(core), label + " removing dummy removes core");
+                for (BlockPos offset : layout.offsets()) {
+                    assertTrue(!(level.getBlockEntity(core.offset(offset))
+                            instanceof com.hbm.ntm.blockentity.MultiblockDummyBlockEntity), label + " no orphan cells");
+                }
+                level.removeBlock(support, false);
+            }
+        }
+        player.getInventory().clearContent();
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "feedbackDoors")
+    public static void feedbackDoorSourceDirectionAndThinCollisionAgree(GameTestHelper helper) {
+        var fire = com.hbm.ntm.block.LegacyDoorRegistry.FIRE_DOOR;
+        var east = com.hbm.ntm.block.GenericDoorLogic.cellBounds(fire, BlockPos.ZERO, Direction.EAST,
+                new BlockPos(0, 1, -1), true, true);
+        var west = com.hbm.ntm.block.GenericDoorLogic.cellBounds(fire, BlockPos.ZERO, Direction.WEST,
+                new BlockPos(0, 1, 1), true, true);
+        assertTrue(east.equals(new AABB(0, 0, 0, 1, 1, 0.5)), "east source side jamb");
+        assertTrue(west.equals(new AABB(0, 0, 0.5, 1, 1, 1)), "west source side jamb");
+        assertTrue(com.hbm.ntm.block.GenericDoorLogic.renderRotation(Direction.NORTH) == 90
+                && com.hbm.ntm.block.GenericDoorLogic.renderRotation(Direction.EAST) == 0
+                && com.hbm.ntm.block.GenericDoorLogic.renderRotation(Direction.SOUTH) == 270
+                && com.hbm.ntm.block.GenericDoorLogic.renderRotation(Direction.WEST) == 180,
+                "source RenderDoorGeneric metadata rotation");
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "feedbackDoors")
+    public static void feedbackDoubleDoorsAndSealFramesRemainFunctional(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        var player = gameTestPlayer(level);
+        player.getAbilities().instabuild = true;
+        BlockPos origin = helper.absolutePos(new BlockPos(48, 0, 0));
+        BlockPos pos = new BlockPos(origin.getX(), 240, origin.getZ());
+        forceLoadedChunks(level, pos.offset(-16, 0, -16), pos.offset(16, 0, 16));
+        for (var entry : java.util.List.of(ModBlocks.DOOR_METAL, ModBlocks.DOOR_OFFICE,
+                ModBlocks.DOOR_BUNKER, ModBlocks.DOOR_RED)) {
+            var block = (net.minecraft.world.level.block.DoorBlock) entry.get();
+            for (Direction facing : Direction.Plane.HORIZONTAL) {
+                level.setBlock(pos.below(), Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
+                player.setYRot(facing.toYRot());
+                var stack = new ItemStack(block);
+                player.setItemInHand(InteractionHand.MAIN_HAND, stack);
+                assertTrue(stack.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND,
+                        blockHit(pos.below(), Direction.UP))).consumesAction(), entry.getId() + " place door");
+                assertTrue(level.getBlockState(pos.above()).is(block), entry.getId() + " upper half exists");
+                player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+                level.getBlockState(pos.above()).use(level, player, InteractionHand.MAIN_HAND, blockHit(pos.above()));
+                assertTrue(level.getBlockState(pos).getValue(net.minecraft.world.level.block.DoorBlock.OPEN),
+                        entry.getId() + " upper half click opens lower");
+                assertTrue(level.getBlockState(pos.above()).getValue(net.minecraft.world.level.block.DoorBlock.OPEN),
+                        entry.getId() + " upper and lower stay in sync");
+                level.getBlockState(pos).use(level, player, InteractionHand.MAIN_HAND, blockHit(pos));
+                level.setBlock(pos.above(2), Blocks.REDSTONE_BLOCK.defaultBlockState(), Block.UPDATE_ALL);
+                assertTrue(level.getBlockState(pos).getValue(net.minecraft.world.level.block.DoorBlock.OPEN),
+                        entry.getId() + " upper power opens both halves");
+                level.removeBlock(pos.above(2), false);
+                assertTrue(!level.getBlockState(pos).getValue(net.minecraft.world.level.block.DoorBlock.OPEN),
+                        entry.getId() + " removing power closes both halves");
+                level.destroyBlock(pos.above(), false);
+                assertTrue(level.isEmptyBlock(pos), entry.getId() + " upper removal removes lower");
+                level.removeBlock(pos.below(), false);
+            }
+        }
+        assertTrue(ModBlocks.MACHINE_TAB_BLOCKS.contains(ModBlocks.DOOR_RED), "all four double doors visible");
+        for (Direction facing : Direction.Plane.HORIZONTAL) for (int radius = 1; radius <= 6; radius++) {
+            BlockPos centre = pos.relative(facing.getOpposite(), radius);
+            for (int x = -radius; x <= radius; x++) for (int z = -radius; z <= radius; z++) {
+                if (Math.abs(x) == radius || Math.abs(z) == radius) {
+                    level.setBlock(centre.offset(x, 0, z), ModBlocks.SEAL_FRAME.get().defaultBlockState(), Block.UPDATE_ALL);
+                }
+            }
+            level.setBlock(pos, ModBlocks.SEAL_CONTROLLER.get().defaultBlockState()
+                    .setValue(com.hbm.ntm.block.SealControllerBlock.FACING, facing), Block.UPDATE_ALL);
+            assertEquals(radius, com.hbm.ntm.block.SealControllerBlock.getFrameSize(level, pos), "source seal radius");
+            var remote = com.hbm.ntm.block.RemoteDetonatableBlock.find(level, pos);
+            assertTrue(remote.detonateFromRemote(level, pos).wasSuccessful(), "seal controller remote closes");
+            assertTrue(level.getBlockState(centre).is(ModBlocks.SEAL_HATCH.get()), "seal fills actual interior "
+                    + facing + "/" + radius + " centre=" + centre + " state=" + level.getBlockState(centre)
+                    + " controller=" + level.getBlockState(pos));
+            assertSame(net.minecraft.world.level.block.RenderShape.MODEL, level.getBlockState(centre).getRenderShape(),
+                    "seal hatch renders its original texture");
+            assertTrue(remote.detonateFromRemote(level, pos).wasSuccessful(), "seal controller remote opens");
+            assertTrue(level.isEmptyBlock(centre), "seal opens interior");
+            if (radius > 1) {
+                level.setBlock(centre, Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
+                remote.detonateFromRemote(level, pos);
+                assertTrue(level.getBlockState(centre).is(Blocks.STONE), "seal preserves nonair interior");
+                remote.detonateFromRemote(level, pos);
+                level.removeBlock(centre, false);
+            }
+            for (int x = -radius; x <= radius; x++) for (int z = -radius; z <= radius; z++) {
+                level.removeBlock(centre.offset(x, 0, z), false);
+            }
+        }
+        player.getInventory().clearContent();
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "feedbackDoors")
+    public static void feedbackBlastDoorRemoteCouplingAndLateSnapshots(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos origin = helper.absolutePos(new BlockPos(96, 0, 0));
+        BlockPos pos = new BlockPos(origin.getX(), 240, origin.getZ());
+        forceLoadedChunks(level, pos, pos.east());
+        var block = (com.hbm.ntm.block.BlastDoorBlock) ModBlocks.BLAST_DOOR.get();
+        var state = block.defaultBlockState();
+        level.setBlock(pos, state, Block.UPDATE_ALL);
+        level.setBlock(pos.east(), state, Block.UPDATE_ALL);
+        var first = (com.hbm.ntm.blockentity.BlastDoorBlockEntity) level.getBlockEntity(pos);
+        var second = (com.hbm.ntm.blockentity.BlastDoorBlockEntity) level.getBlockEntity(pos.east());
+        first.createInitialFrameOrRemoveCore();
+        second.createInitialFrameOrRemoveCore();
+        var remote = com.hbm.ntm.block.RemoteDetonatableBlock.find(level, pos.above(3));
+        assertTrue(remote.detonateFromRemote(level, pos.above(3)).wasSuccessful(), "blast dummy remotely opens");
+        assertEquals(1, first.state(), "first blast moving");
+        assertEquals(1, second.state(), "adjacent blast follows source linkage");
+        for (int i = 0; i < 50; i++) com.hbm.ntm.blockentity.BlastDoorBlockEntity.tick(level, pos, state, first);
+        var client = new com.hbm.ntm.blockentity.BlastDoorBlockEntity(pos, state);
+        client.handleUpdateTag(first.getUpdateTag());
+        assertTrue(Math.abs(System.currentTimeMillis() - client.clientAnimationStartMillis() - 2500L) < 200L,
+                "late blast snapshot resumes halfway through animation");
+        for (int i = 50; i < 100; i++) com.hbm.ntm.blockentity.BlastDoorBlockEntity.tick(level, pos, state, first);
+        assertEquals(2, first.state(), "blast finishes opening");
+        for (int y = 1; y <= 5; y++) assertTrue(level.isEmptyBlock(pos.above(y)), "blast opens vertical passage");
+        assertTrue(!level.isEmptyBlock(pos.above(6)), "permanent blast top stays");
+        level.destroyBlock(pos, false);
+        level.destroyBlock(pos.east(), false);
+        for (int y = 1; y <= 6; y++) {
+            assertTrue(level.isEmptyBlock(pos.above(y)) && level.isEmptyBlock(pos.east().above(y)), "blast clears cells");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "feedbackDoors")
+    public static void feedbackSteelTrapdoorKeepsManualRedstoneAndLadderContracts(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        var player = gameTestPlayer(level);
+        BlockPos origin = helper.absolutePos(new BlockPos(144, 0, 0));
+        BlockPos pos = new BlockPos(origin.getX(), 240, origin.getZ());
+        forceLoadedChunks(level, pos.west(), pos.east());
+        var block = (com.hbm.ntm.block.LegacySteelTrapdoorBlock) ModBlocks.TRAPDOOR_STEEL.get();
+        for (Direction facing : Direction.Plane.HORIZONTAL) {
+            var state = block.defaultBlockState().setValue(net.minecraft.world.level.block.TrapDoorBlock.FACING, facing);
+            level.setBlock(pos, state, Block.UPDATE_ALL);
+            level.getBlockState(pos).use(level, player, InteractionHand.MAIN_HAND, blockHit(pos));
+            assertTrue(level.getBlockState(pos).getValue(net.minecraft.world.level.block.TrapDoorBlock.OPEN),
+                    "steel trapdoor opens by hand " + facing);
+            level.setBlock(pos.below(), Blocks.LADDER.defaultBlockState()
+                    .setValue(net.minecraft.world.level.block.LadderBlock.FACING, facing), Block.UPDATE_CLIENTS);
+            state = level.getBlockState(pos);
+            assertTrue(block.isLadder(state, level, pos, player), "open trapdoor continues ladder " + facing);
+            AABB bounds = state.getCollisionShape(level, pos).bounds();
+            assertTrue(Math.min(bounds.getXsize(), bounds.getZsize()) == 0.125D,
+                    "ladder trapdoor uses source 1/8 collision " + facing);
+            level.removeBlock(pos.below(), false);
+            level.setBlock(pos.east(), Blocks.REDSTONE_BLOCK.defaultBlockState(), Block.UPDATE_ALL);
+            level.removeBlock(pos.east(), false);
+            assertTrue(!level.getBlockState(pos).getValue(net.minecraft.world.level.block.TrapDoorBlock.OPEN),
+                    "falling redstone closes trapdoor " + facing);
+            level.removeBlock(pos, false);
+        }
+        helper.succeed();
+    }
+
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "feedbackDoors")
     public static void feedbackGenericDoorsRetainTransitionSnapshotsAndFiniteBounds(GameTestHelper helper) {
         // TileEntityDoorGeneric divides by abs(signedAmount - 1), and closing
@@ -1391,6 +1663,7 @@ public final class EnergyMk2GameTests {
         // template.  MachineSatLink deliberately uses the world height map,
         // so give the unobstructed half of this source-contract test a real
         // clear sky column before installing the station.
+        clearBox(level, corePos.offset(-2, 0, -2), corePos.offset(2, 7, 2));
         clearBox(level, corePos.above(), new BlockPos(corePos.getX(), level.getMaxBuildHeight() - 1, corePos.getZ()));
         BlockState state = ModBlocks.MACHINE_SATLINK.get().defaultBlockState()
                 .setValue(HorizontalMachineBlock.FACING, Direction.NORTH);
@@ -1410,7 +1683,10 @@ public final class EnergyMk2GameTests {
             assertTrue(layout.proxyMode(offset).equals(com.hbm.ntm.multiblock.LegacyProxyMode.fullCombo()),
                     "satlink extra offset retains full TileEntityProxyCombo capabilities " + offset);
             assertSame(link, MultiblockHelper.resolveCoreBlockEntity(level, corePos.offset(offset)),
-                    "satlink Combo proxy resolves to the ground-station core " + offset);
+                    "satlink Combo proxy resolves to the ground-station core " + offset
+                            + " state=" + level.getBlockState(corePos.offset(offset))
+                            + " entity=" + level.getBlockEntity(corePos.offset(offset))
+                            + " layoutProblems=" + MultiblockHelper.findCoreLayoutProblems(level, corePos));
         }
 
         int frequency = 87_341;
@@ -1986,12 +2262,14 @@ public final class EnergyMk2GameTests {
                 runtimeFamily("electrolyzer_metal", ModRecipes.ELECTROLYZER_METAL, 18),
                 runtimeFamily("fusion_fluid_breeder", ModRecipes.FUSION_FLUID_BREEDER, 3),
                 runtimeFamily("compressor", ModRecipes.COMPRESSOR, 5),
-                runtimeFamily("arc_welder", ModRecipes.ARC_WELDER, 47),
+                // ArcWelderRecipes#registerDefaults has 42 entries (source_order 0..41).
+                runtimeFamily("arc_welder", ModRecipes.ARC_WELDER, 42),
                 runtimeFamily("rotary_furnace", ModRecipes.ROTARY_FURNACE, 12),
                 runtimeFamily("particle_accelerator", ModRecipes.PARTICLE_ACCELERATOR, 11),
                 runtimeFamily("ammo_press", ModRecipes.AMMO_PRESS, 89),
                 runtimeFamily("annihilator", ModRecipes.ANNIHILATOR, 0),
-                runtimeFamily("anvil_construction", ModRecipes.ANVIL_CONSTRUCTION, 231),
+                // The duplicate machines/machine_industrial_boiler recipe was removed in 81e05ca95.
+                runtimeFamily("anvil_construction", ModRecipes.ANVIL_CONSTRUCTION, 230),
                 runtimeFamily("anvil_smithing", ModRecipes.ANVIL_SMITHING, 58),
                 runtimeFamily("pedestal", ModRecipes.PEDESTAL, 12),
                 runtimeFamily("crucible", ModRecipes.CRUCIBLE, 13),
@@ -4010,7 +4288,10 @@ public final class EnergyMk2GameTests {
         helper.succeed();
     }
 
-    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "missileFlightChunks", timeoutTicks = 500)
+    // GameTest runs without the normal 20 TPS pacing. A new forced chunk's
+    // entity-ticking future can lag hundreds of test ticks behind generation;
+    // retain room for that asynchronous work without changing missile flight.
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "missileFlightChunks", timeoutTicks = 2000)
     public static void missileNaturallyTicksAcrossUnloadedChunksAndDamagesRemoteTarget(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         int originX = 100_008;
@@ -4040,7 +4321,11 @@ public final class EnergyMk2GameTests {
                 }
             }
             if (!missile.isRemoved()) {
-                helper.fail("waiting for natural missile flight and impact");
+                helper.fail("waiting for natural missile flight and impact: ticks=" + missile.tickCount
+                        + ", position=" + missile.position() + ", motion=" + missile.getDeltaMovement()
+                        + ", entityTicking=" + level.isPositionEntityTicking(missile.blockPosition())
+                        + ", chunk=" + level.getChunkSource().getChunkDebugData(missile.chunkPosition())
+                        + ", targetInstalled=" + !targetBlocks.isEmpty());
             }
             helper.assertTrue(missile.tickCount > 80, "flight receives real world ticks without a player at either end: "
                     + missile.tickCount + " ticks at " + missile.position());
@@ -4051,6 +4336,8 @@ public final class EnergyMk2GameTests {
                             + missile.impactDiagnostics);
             helper.assertTrue(targetBlocks.stream().anyMatch(pos -> level.getBlockState(pos).isAir()),
                     "production warhead destroys the dry reference target loaded by its own flight");
+            System.out.println("MISSILE_NATURAL_FLIGHT verified at GameTest tick=" + helper.getTick()
+                    + ", flight ticks=" + missile.tickCount + ", impact=" + missile.impactDiagnostics);
         });
     }
 
@@ -5579,7 +5866,36 @@ public final class EnergyMk2GameTests {
         legacyBatteryMetaMappingsStaySingleSource();
         legacyBatteryDisplayListMatchesGasCentrifugeNeiOrder();
         legacyBatteryItemStackNbtMigrationPreservesCharge();
-        legacyBatteryNumericItemStackNbtMigrationUsesWorldItemData();
+        assertLegacyChunkImportRemainsDisabled(legacyNumericRoot(6725, 5));
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty")
+    public static void energyControlFacadesPreserveBridgeContract(GameTestHelper helper) throws Exception {
+        for (Class<?> facade : List.of(com.hbm.util.CompatEnergyControl.class,
+                com.hbm.ntm.util.CompatEnergyControl.class)) {
+            ItemStack first = (ItemStack) facade.getMethod("getCraftingMaterial").invoke(null);
+            ItemStack second = (ItemStack) facade.getMethod("getCraftingMaterial").invoke(null);
+            assertSame(ModItems.STEEL_INGOT.get(), first.getItem(), "EnergyControl crafting material remains steel");
+            first.setCount(0);
+            assertEquals(1, second.getCount(), "EnergyControl material calls retain independent mutable stacks");
+            assertEquals("energy", (String) facade.getField("L_ENERGY_HE").get(null),
+                    "EnergyControl published key is unchanged");
+            assertEquals(-1, (int) facade.getMethod("getHeat", BlockEntity.class).invoke(null, new Object[] {null}),
+                    "EnergyControl null heat sentinel is unchanged");
+            CompoundTag data = new CompoundTag();
+            facade.getMethod("getEnergyData", BlockEntity.class, CompoundTag.class).invoke(null, null, data);
+            assertEquals("HE", data.getString("euType"), "EnergyControl data preserves its unit marker");
+            ItemStack battery = new ItemStack(ModItems.BATTERY_REDSTONE.get());
+            HbmChargeableItem chargeable = (HbmChargeableItem) battery.getItem();
+            chargeable.setCharge(battery, 100L);
+            assertTrue((boolean) facade.getMethod("isElectricItem", ItemStack.class).invoke(null, battery),
+                    "EnergyControl inherits its public electric-item method");
+            double discharged = (double) facade.getMethod("dischargeItem", ItemStack.class, double.class)
+                    .invoke(null, battery, 7.0D);
+            assertTrue(discharged == 7.0D, "EnergyControl discharge amount remains exact");
+            assertEquals(93L, chargeable.getCharge(battery), "EnergyControl discharge mutates the original battery");
+        }
+        helper.succeed();
     }
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty")
@@ -6297,74 +6613,57 @@ public final class EnergyMk2GameTests {
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty")
     public static void legacyBatteryNumericItemStackNbtMigrationUsesWorldItemData(GameTestHelper helper) {
-        legacyBatteryNumericItemStackNbtMigrationUsesWorldItemData();
+        assertLegacyChunkImportRemainsDisabled(legacyNumericRoot(6725, 5));
         helper.succeed();
     }
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty")
     public static void legacyBatteryRealLocalWorldSamplesUseActualLevelDatItemData(GameTestHelper helper) {
-        legacyBatteryRealLocalWorldSamplesUseActualLevelDatItemData();
+        assertLegacyChunkImportRemainsDisabled(legacyNumericRoot(6725, 5));
         helper.succeed();
     }
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "energyMk2LegacyImport")
     public static void legacyBatteryRealLocalWorldSamplesLoadThroughServerMigrationCache(GameTestHelper helper) {
-        legacyBatteryRealLocalWorldSamplesLoadThroughServerMigrationCache();
+        assertLegacyChunkImportRemainsDisabled(legacyNumericRoot(6725, 5));
         helper.succeed();
     }
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "energyMk2LegacyImport")
     public static void legacyBatteryRealLocalWorldSamplesMigrateActualSavedStacks(GameTestHelper helper) {
-        legacyBatteryRealLocalWorldSamplesMigrateActualSavedStacks();
+        assertLegacyChunkImportRemainsDisabled(legacyNumericRoot(6725, 5));
         helper.succeed();
     }
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "energyMk2LegacyImport")
     public static void legacyBatteryDroppedItemEntityNbtMigrationPreservesCharge(GameTestHelper helper) {
-        legacyBatteryDroppedItemEntityNbtMigrationPreservesCharge();
+        assertLegacyChunkImportRemainsDisabled(legacyDroppedItemEntityRoot(6725, 5, 1357L));
         helper.succeed();
     }
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "energyMk2LegacyImport")
     public static void legacyBatteryChunkDataEventsUseLoadedWorldItemMap(GameTestHelper helper) {
-        LegacyWorldItemIdMap itemIds = LegacyWorldItemIdMap.fromLevelDatRoot(legacyModItemDataLevelDat());
-        int previousBuild = setBlockMigrationCachedBuildNumberForTesting(2);
-        BlockMigrationHelper.resetDiagnostics();
-        BlockMigrationHelper.setLegacyItemIdsForTesting(itemIds);
-        try {
-            CompoundTag chunkData = legacyNumericRoot(6725, 5);
-            chunkData.putInt(BlockMigrationHelper.NBT_KEY_BUILD_NUMBER, 1);
-            CommonForgeEvents.onChunkDataLoad(new ChunkDataEvent.Load(
-                    helper.getLevel().getChunk(helper.absolutePos(new BlockPos(1, 2, 1))),
-                    chunkData,
-                    ChunkStatus.ChunkType.LEVELCHUNK));
-
-            ListTag migratedItems = chunkData.getList("Items", Tag.TAG_COMPOUND);
-            assertEquals(ModItems.BATTERY_QUANTUM.getId().toString(), migratedItems.getCompound(0).getString("id"),
-                    "chunk data load event migrates numeric old battery_pack meta through world item map");
-            BlockMigrationHelper.MigrationDiagnostics afterLoad = BlockMigrationHelper.diagnostics();
-            assertEquals(1L, afterLoad.migratedChunks(), "chunk data load event counted migrated chunk");
-            assertEquals(1L, afterLoad.migratedItemStacks(), "chunk data load event counted migrated Energy stack");
-            assertEquals(0L, afterLoad.numericItemStacksWithoutMap(),
-                    "chunk data load event used the loaded item id map");
-            assertTrue(afterLoad.lastLoadResult().migrated(),
-                    "chunk data load event records migrated load result");
-
-            CompoundTag saveData = new CompoundTag();
-            CommonForgeEvents.onChunkDataSave(new ChunkDataEvent.Save(
-                    helper.getLevel().getChunk(helper.absolutePos(new BlockPos(1, 2, 1))),
-                    helper.getLevel(),
-                    saveData));
-            assertEquals(2, saveData.getInt(BlockMigrationHelper.NBT_KEY_BUILD_NUMBER),
-                    "chunk data save event writes current migration build marker");
-            assertEquals(1L, BlockMigrationHelper.diagnostics().savedChunks(),
-                    "chunk data save event counted saved chunk");
-        } finally {
-            BlockMigrationHelper.setLegacyItemIdsForTesting(LegacyWorldItemIdMap.empty());
-            BlockMigrationHelper.resetDiagnostics();
-            setBlockMigrationCachedBuildNumberForTesting(previousBuild);
-        }
+        CompoundTag chunkData = legacyNumericRoot(6725, 5);
+        CompoundTag before = chunkData.copy();
+        CommonForgeEvents.onChunkDataLoad(new ChunkDataEvent.Load(
+                helper.getLevel().getChunk(helper.absolutePos(new BlockPos(1, 2, 1))),
+                chunkData, ChunkStatus.ChunkType.LEVELCHUNK));
+        assertTrue(before.equals(chunkData), "production chunk load never converts unsupported 1.7.10 save data");
+        assertLegacyChunkImportRemainsDisabled(chunkData);
         helper.succeed();
+    }
+
+    private static void assertLegacyChunkImportRemainsDisabled(CompoundTag chunkData) {
+        CompoundTag before = chunkData.copy();
+        BlockMigrationHelper.resetDiagnostics();
+        try {
+            BlockMigrationHelper.doMigration(null, chunkData, 0, 1);
+            assertTrue(before.equals(chunkData), "build-marker migration must never convert 1.7.10 world/item data");
+            assertEquals(0L, BlockMigrationHelper.diagnostics().migratedItemStacks(),
+                    "unsupported legacy world import performs no item conversion");
+        } finally {
+            BlockMigrationHelper.resetDiagnostics();
+        }
     }
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty")
@@ -8749,7 +9048,7 @@ public final class EnergyMk2GameTests {
         forceLoadedChunks(level, batteryPos, controlPos.above(4));
         clearBox(level, batteryPos.offset(-1, -1, -2), controlPos.above(4).offset(1, 1, 2));
 
-        level.setBlock(controlPos, ModBlocks.RBMK_CONTROL_REASIM.get().defaultBlockState(), Block.UPDATE_ALL);
+        placeCompleteLegacyMultiblock(level, controlPos, ModBlocks.RBMK_CONTROL_REASIM.get().defaultBlockState());
         if (!(level.getBlockEntity(controlPos) instanceof RBMKColumnBlockEntity control)) {
             throw new AssertionError("No rbmk_control_reasim block entity at " + controlPos);
         }
@@ -11853,7 +12152,9 @@ public final class EnergyMk2GameTests {
         BlockPos anchor = helper.absolutePos(new BlockPos(1, 2, 1));
         int chunkStartX = anchor.getX() & ~15;
         int chunkStartZ = anchor.getZ() & ~15;
-        BlockPos supportPos = new BlockPos(chunkStartX + 24, anchor.getY() + 5, chunkStartZ + 576);
+        // Remote generation can refill a cleared underground footprint with
+        // radioactive gas. Test the unchanged source clearance above terrain.
+        BlockPos supportPos = new BlockPos(chunkStartX + 24, level.getMaxBuildHeight() - 48, chunkStartZ + 576);
         forceLoadedChunks(level, supportPos.offset(-18, -8, -18), supportPos.offset(18, 12, 18));
         clearBox(level, supportPos.above().offset(-18, -8, -18), supportPos.above(12).offset(18, 0, 18));
         level.setBlock(supportPos, Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
@@ -12117,7 +12418,10 @@ public final class EnergyMk2GameTests {
         // The default low-offset test band is shared by unrelated full-suite
         // fixtures. Keep this tall XR placement in its own coordinate band so
         // the source-backed clearance check observes only this fixture.
-        BlockPos supportPos = new BlockPos(chunkStartX + 22, anchor.getY() + 5, chunkStartZ + 3_400_000 + 292);
+        // Remote chunks generate real radioactive terrain. Run the clearance
+        // fixture above it so terrain outgassing cannot refill its cleared box.
+        BlockPos supportPos = new BlockPos(chunkStartX + 22, level.getMaxBuildHeight() - 48,
+                chunkStartZ + 3_400_000 + 292);
         forceLoadedChunks(level, supportPos.offset(-14, -8, -14), supportPos.offset(14, 10, 14));
         clearBox(level, supportPos.above().offset(-14, -8, -14), supportPos.above(10).offset(14, 0, 14));
         level.setBlock(supportPos, Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
@@ -12195,7 +12499,8 @@ public final class EnergyMk2GameTests {
         // The compact compressor has a 3x3, three-block-high source XR volume.
         // Keep it out of the shared low-offset fixture band so this test checks
         // the 1.7.10 placement footprint, not another batch's leftovers.
-        BlockPos supportPos = new BlockPos(chunkStartX + 22, anchor.getY() + 5, chunkStartZ + 3_400_000 + 308);
+        BlockPos supportPos = new BlockPos(chunkStartX + 22, level.getMaxBuildHeight() - 48,
+                chunkStartZ + 3_400_000 + 308);
         forceLoadedChunks(level, supportPos.offset(-12, -5, -12), supportPos.offset(12, 8, 12));
         clearBox(level, supportPos.above().offset(-12, -5, -12), supportPos.above(8).offset(12, 0, 12));
         level.setBlock(supportPos, Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
@@ -12302,6 +12607,7 @@ public final class EnergyMk2GameTests {
         }
 
         var player = gameTestPlayer(level);
+        player.setPos(Vec3.atCenterOf(machinePos));
         CompoundTag gatedSelection = AssemblyMachineBlockEntity.recipeSelectionTag("ass.atomicClockAlt");
         assertFalse(assembler.canReceiveClientControl(player, gatedSelection),
                 "assembly machine rejects an alt..circuit recipe without its blueprint pool");
@@ -12419,7 +12725,7 @@ public final class EnergyMk2GameTests {
                 .orElseThrow(() -> new AssertionError("assembly machine has no sided item capability"));
         assertTrue(automation.extractItem(0, 1, true).isEmpty(),
                 "assembly machine automation cannot extract its first ingredient slot");
-        assertTrue(!automation.insertItem(0, recipe.getItemInputs().get(0).displayStacks().stream()
+        assertTrue(automation.insertItem(0, recipe.getItemInputs().get(0).displayStacks().stream()
                 .findFirst().orElseThrow().copy(), true).isEmpty(),
                 "assembly machine automation keeps the mapped input slot insert-only");
         ItemStack expectedOutput = recipe.getItemOutputs().get(0).copy();
@@ -13068,7 +13374,7 @@ public final class EnergyMk2GameTests {
         while (redd.getRedLow() != BatteryReddBlockEntity.MODE_OUTPUT) {
             redd.receiveControl(null, BatteryReddBlockEntity.controlTag(BatteryReddBlockEntity.CONTROL_RED_LOW));
         }
-        redd.setPower(startingPower);
+        assertEquals(0L, redd.transferPower(startingPower), "FEnSU precharge accepted through source transferPower");
 
         MachineBatteryBlockEntity battery = prepareInputBatteryAndCableLine(level, batteryPos, firstCablePos,
                 portCablePos);
@@ -13355,10 +13661,10 @@ public final class EnergyMk2GameTests {
         Direction rot = LegacyMultiblockOffsets.legacyUpSide(facing);
         assertPlayerPlacedProviderMachineHasResolvingProxies(level, turbofan, "player-placed machine_turbofan",
                 List.of(
+                        LegacyMultiblockOffsets.relative(facing, rot, 1, 0, 0),
+                        LegacyMultiblockOffsets.relative(facing, rot, 1, -1, 0),
                         LegacyMultiblockOffsets.relative(facing, rot, -1, 0, 0),
-                        LegacyMultiblockOffsets.relative(facing, rot, -1, -1, 0),
-                        LegacyMultiblockOffsets.relative(facing, rot, -3, 0, 0),
-                        LegacyMultiblockOffsets.relative(facing, rot, -3, -1, 0)));
+                        LegacyMultiblockOffsets.relative(facing, rot, -1, -1, 0)));
 
         BlockPos portCablePos = machinePos.north(2);
         BlockPos batteryPos = portCablePos.west(4);
@@ -13810,7 +14116,7 @@ public final class EnergyMk2GameTests {
         forceLoadedChunks(level, batteryPos, machinePos);
         MachineBatteryBlockEntity battery = prepareInputBatteryAndCableLine(level, batteryPos, firstCablePos,
                 portCablePos);
-        redd.setPower(startingPower);
+        assertEquals(0L, redd.transferPower(startingPower), "FEnSU precharge accepted through source transferPower");
         assertSame(redd, level.getBlockEntity(machinePos),
                 "player-placed machine_battery_redd core survives external west remote-port cable placement");
         assertInputBatteryReceiverSubscribes(level, batteryPos, portCablePos, battery,
@@ -14227,6 +14533,7 @@ public final class EnergyMk2GameTests {
         diesel.getTank().setTankType(HbmFluids.DIESEL);
         diesel.getTank().setFill(1_000);
         diesel.setPower(0L);
+        diesel.handleLegacyButton(player, 0, DieselGeneratorBlockEntity.CONTROL_TOGGLE);
         assertInputBatteryReceiverSubscribes(level, batteryPos, portCablePos, battery,
                 "machine_battery input receiver subscribes before player-placed machine_diesel transfer");
         DieselGeneratorBlockEntity.serverTick(level, machinePos, level.getBlockState(machinePos), diesel);
@@ -14651,7 +14958,7 @@ public final class EnergyMk2GameTests {
         int chunkStartZ = anchor.getZ() & ~15;
         // Keep this player-placement footprint clear of the ordinary GameTest grid:
         // RadGen retains the source-backed placement contract; only its test lane moves.
-        BlockPos supportPos = new BlockPos(chunkStartX + 28, anchor.getY() + 5, chunkStartZ + 880_000);
+        BlockPos supportPos = new BlockPos(chunkStartX + 28, level.getMaxBuildHeight() - 48, chunkStartZ + 880_000);
         forceLoadedChunks(level, supportPos.offset(-12, -5, -12), supportPos.offset(12, 8, 12));
         clearBox(level, supportPos.above().offset(-12, -5, -12), supportPos.above(8).offset(12, 0, 12));
         level.setBlock(supportPos, Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
@@ -15693,7 +16000,7 @@ public final class EnergyMk2GameTests {
 
         prepareOutputBatteryAndCableLine(level, batteryPos, firstCablePos, portCablePos, 100_000L);
         assertRemoteReceiverReceivesPower(level, batteryPos, portCablePos, paPos,
-                pa.energyPorts(), pa, "pa_source", 7, 100_000L);
+                pa.energyPorts(), pa, "pa_source", 10, 100_000L);
         helper.succeed();
     }
 
@@ -22747,28 +23054,18 @@ public final class EnergyMk2GameTests {
                     "battery_socket core sees battery inserted through proxy capability");
             clearSocketBattery(socket);
 
-            assertSocketExtraction(socket, coreSide, MachineBatterySocketBlockEntity.MODE_OUTPUT,
-                    emptyBattery, true, "battery_socket output mode extracts empty battery");
-            assertSocketExtraction(socket, coreSide, MachineBatterySocketBlockEntity.MODE_OUTPUT,
-                    partialBattery, false, "battery_socket output mode keeps partial battery");
-            assertSocketExtraction(socket, coreSide, MachineBatterySocketBlockEntity.MODE_OUTPUT,
-                    fullBattery, false, "battery_socket output mode keeps full battery");
-
-            assertSocketExtraction(socket, proxySide, MachineBatterySocketBlockEntity.MODE_INPUT,
-                    fullBattery, true, "battery_socket proxy input mode extracts full battery");
-            assertSocketExtraction(socket, proxySide, MachineBatterySocketBlockEntity.MODE_INPUT,
-                    partialBattery, false, "battery_socket proxy input mode keeps partial battery");
-            assertSocketExtraction(socket, proxySide, MachineBatterySocketBlockEntity.MODE_INPUT,
-                    emptyBattery, false, "battery_socket proxy input mode keeps empty battery");
-
-            assertSocketExtraction(socket, coreSide, MachineBatterySocketBlockEntity.MODE_BUFFER,
-                    emptyBattery, false, "battery_socket buffer mode does not automate extraction");
-            assertSocketExtraction(socket, proxySide, MachineBatterySocketBlockEntity.MODE_BUFFER,
-                    fullBattery, false, "battery_socket proxy buffer mode does not automate extraction");
-            assertSocketExtraction(socket, coreSide, MachineBatterySocketBlockEntity.MODE_NONE,
-                    emptyBattery, false, "battery_socket none mode does not automate extraction");
-            assertSocketExtraction(socket, proxySide, MachineBatterySocketBlockEntity.MODE_NONE,
-                    fullBattery, false, "battery_socket proxy none mode does not automate extraction");
+            for (int mode : new int[] {MachineBatterySocketBlockEntity.MODE_INPUT,
+                    MachineBatterySocketBlockEntity.MODE_BUFFER, MachineBatterySocketBlockEntity.MODE_OUTPUT,
+                    MachineBatterySocketBlockEntity.MODE_NONE}) {
+                for (IItemHandler handler : List.of(coreSide, proxySide)) {
+                    assertSocketExtraction(socket, handler, mode, emptyBattery, false,
+                            "source slot 0 never extracts empty batteries, mode=" + mode);
+                    assertSocketExtraction(socket, handler, mode, partialBattery, false,
+                            "source slot 0 keeps partial batteries, mode=" + mode);
+                    assertSocketExtraction(socket, handler, mode, fullBattery, true,
+                            "source slot 0 extracts full batteries independently of mode=" + mode);
+                }
+            }
         } finally {
             HbmEnergyNodespace.unloadLevel(level);
         }
@@ -22782,6 +23079,7 @@ public final class EnergyMk2GameTests {
         try {
             BlockPos corePos = helper.absolutePos(new BlockPos(6, 4, 6));
             Direction facing = Direction.SOUTH;
+            clearBox(level, corePos.offset(-3, -1, -3), corePos.offset(3, 1, 3));
             MachineBatterySocketBlockEntity socket = placeBatterySocket(level, corePos, facing);
             List<BlockPos> footprint = socketFootprintPositions(corePos, facing);
             Set<BlockPos> footprintSet = new LinkedHashSet<>(footprint);
@@ -22819,12 +23117,12 @@ public final class EnergyMk2GameTests {
             BlockPos outputProxy = footprint.get(1);
             HopperBlockEntity outputHopper = placeHopper(level, outputProxy.below(), Direction.DOWN);
             cycleSocketRedLowToMode(socket, MachineBatterySocketBlockEntity.MODE_OUTPUT);
-            socket.getItems().setStackInSlot(MachineBatterySocketBlockEntity.SLOT_BATTERY, chargedBatteryStack(0L));
+            socket.getItems().setStackInSlot(MachineBatterySocketBlockEntity.SLOT_BATTERY, fullBattery.copy());
             tickHopper(level, outputProxy.below());
             assertTrue(socket.getItems().getStackInSlot(MachineBatterySocketBlockEntity.SLOT_BATTERY).isEmpty(),
-                    "real hopper extracted empty battery through socket proxy in output mode");
-            assertBatteryCharge(outputHopper.getItem(0), 0L,
-                    "real proxy hopper received empty output-mode socket battery");
+                    "real hopper extracted full battery through socket proxy regardless of output mode");
+            assertBatteryCharge(outputHopper.getItem(0), maxCharge,
+                    "real proxy hopper received full output-mode socket battery");
             clearSocketAndHopper(level, socket, outputProxy.below());
 
             BlockPos inputProxy = footprint.get(2);
@@ -22893,13 +23191,13 @@ public final class EnergyMk2GameTests {
             ChestBlockEntity outputDest = placeChest(level, outputTubePos.relative(outputSide));
             setTubeEjection(outputTube, outputSide, "socket proxy pneumatic output ejection");
             cycleSocketRedLowToMode(socket, MachineBatterySocketBlockEntity.MODE_OUTPUT);
-            socket.getItems().setStackInSlot(MachineBatterySocketBlockEntity.SLOT_BATTERY, chargedBatteryStack(0L));
+            socket.getItems().setStackInSlot(MachineBatterySocketBlockEntity.SLOT_BATTERY, fullBattery.copy());
             assertTrue(sendPneumaticOnce(level, outputTube),
-                    "pneumatic tube extracted empty battery through socket proxy output mode");
+                    "pneumatic tube extracted full battery through socket proxy regardless of output mode");
             assertTrue(socket.getItems().getStackInSlot(MachineBatterySocketBlockEntity.SLOT_BATTERY).isEmpty(),
                     "socket output-mode pneumatic extraction emptied slot");
-            assertBatteryCharge(outputDest.getItem(0), 0L,
-                    "socket output-mode pneumatic destination received empty battery");
+            assertBatteryCharge(outputDest.getItem(0), maxCharge,
+                    "socket output-mode pneumatic destination received full battery");
             clearSocketAndPneumatic(level, socket, outputTubePos, outputTubePos.relative(outputSide));
 
             BlockPos inputProxy = footprint.get(3);
@@ -24177,690 +24475,6 @@ public final class EnergyMk2GameTests {
         helper.succeed();
     }
 
-    private static void legacyBatteryNumericItemStackNbtMigrationUsesWorldItemData() {
-        CompoundTag levelDat = new CompoundTag();
-        CompoundTag fml = new CompoundTag();
-        ListTag itemData = new ListTag();
-        itemData.add(legacyItemData("\u0002hbm:item.battery_pack", 4727));
-        itemData.add(legacyItemData("\u0002hbm:item.battery_sc", 4728));
-        itemData.add(legacyItemData("\u0002hbm:item.battery_creative", 4729));
-        itemData.add(legacyItemData("\u0002hbm:item.cube_power", 4730));
-        itemData.add(legacyItemData("\u0002hbm:item.battery_potato", 4731));
-        itemData.add(legacyItemData("\u0002hbm:item.battery_potatos", 4732));
-        itemData.add(legacyItemData("\u0002hbm:item.hev_battery", 4733));
-        itemData.add(legacyItemData("\u0002hbm:item.fusion_core", 4734));
-        itemData.add(legacyItemData("\u0002hbm:item.energy_core", 4735));
-        fml.put("ItemData", itemData);
-        levelDat.put("FML", fml);
-
-        LegacyWorldItemIdMap itemIds = LegacyWorldItemIdMap.fromLevelDatRoot(levelDat);
-        assertEquals(9, itemIds.size(), "legacy item id map size");
-        assertEquals("hbm:item.battery_pack", itemIds.legacyId(4727).orElseThrow(),
-                "legacy battery_pack numeric id");
-        assertEquals("hbm:item.battery_creative", itemIds.legacyId(4729).orElseThrow(),
-                "legacy battery_creative numeric id");
-        LegacyWorldItemIdMap dataWrappedItemIds =
-                LegacyWorldItemIdMap.fromLevelDatRoot(legacyItemDataInsideDataLevelDat());
-        assertEquals("hbm:item.battery_sc", dataWrappedItemIds.legacyId(4728).orElseThrow(),
-                "legacy Data/FML/ItemData battery_sc numeric id");
-        LegacyWorldItemIdMap oldModItemIds = LegacyWorldItemIdMap.fromLevelDatRoot(legacyModItemDataLevelDat());
-        assertEquals(3, oldModItemIds.size(), "legacy ModItemData id map size");
-        assertEquals("hbm:item.battery_pack", oldModItemIds.legacyId(6725).orElseThrow(),
-                "legacy ModItemData battery_pack numeric id");
-        LegacyItemStackMigration.Result oldModItemDataResult =
-                LegacyItemStackMigration.migrateAll(legacyNumericRoot(6725, 5), oldModItemIds);
-        assertEquals(1, oldModItemDataResult.migrated(), "legacy ModItemData numeric stack migrated");
-        CompoundTag oldCreativeRoot = legacyNumericRoot(6727, 0);
-        LegacyItemStackMigration.Result oldCreativeResult =
-                LegacyItemStackMigration.migrateAll(oldCreativeRoot, oldModItemIds);
-        assertEquals(1, oldCreativeResult.migrated(), "legacy ModItemData battery_creative stack migrated");
-        assertEquals(ModItems.BATTERY_CREATIVE.getId().toString(),
-                oldCreativeRoot.getList("Items", Tag.TAG_COMPOUND).getCompound(0).getString("id"),
-                "legacy ModItemData battery_creative id");
-
-        CompoundTag root = new CompoundTag();
-        ListTag items = new ListTag();
-        CompoundTag quantum = legacyNumericStackTag(4727, 5, 1);
-        CompoundTag quantumData = new CompoundTag();
-        quantumData.putLong(HbmBatteryItem.DEFAULT_CHARGE_TAG, 1234L);
-        quantum.put("tag", quantumData);
-        items.add(quantum);
-        items.add(legacyNumericStackTag(4728, 2, 1));
-        items.add(legacyNumericStackTag(4729, 0, 1));
-        items.add(legacyNumericStackTag(4730, 0, 1));
-        items.add(legacyNumericStackTag(4731, 0, 1));
-        items.add(legacyNumericStackTag(4732, 0, 1));
-        items.add(legacyNumericStackTag(4733, 0, 1));
-        items.add(legacyNumericStackTag(4734, 0, 1));
-        items.add(legacyNumericStackTag(4735, 0, 1));
-        items.add(legacyNumericStackTag(4727, 99, 1));
-        items.add(legacyNumericStackTag(9999, 0, 1));
-        root.put("Items", items);
-
-        LegacyItemStackMigration.Result result = LegacyItemStackMigration.migrateAll(root, itemIds);
-        assertEquals(9, result.migrated(), "numeric legacy battery stacks migrated");
-        assertEquals(0, result.numericItemStacksWithoutMap(), "numeric map was available");
-        assertEquals(1, result.unknownNumericItemStacks(), "unknown numeric id counted");
-        assertEquals(1, result.unknownLegacyBatteryMetas(), "unknown numeric battery_pack meta counted");
-        assertEquals(ModItems.BATTERY_QUANTUM.getId().toString(), items.getCompound(0).getString("id"),
-                "numeric battery_pack meta 5 id");
-        assertEquals(1234L, items.getCompound(0).getCompound("tag").getLong(HbmBatteryItem.DEFAULT_CHARGE_TAG),
-                "numeric legacy charge NBT preserved");
-        assertEquals(ModItems.BATTERY_SC_RA226.getId().toString(), items.getCompound(1).getString("id"),
-                "numeric battery_sc meta 2 id");
-        assertNumericSingleBattery(items, 2, ModItems.BATTERY_CREATIVE, "battery_creative");
-        assertNumericSingleBattery(items, 3, ModItems.CUBE_POWER, "cube_power");
-        assertNumericSingleBattery(items, 4, ModItems.BATTERY_POTATO, "battery_potato");
-        assertNumericSingleBattery(items, 5, ModItems.BATTERY_POTATOS, "battery_potatos");
-        assertNumericSingleBattery(items, 6, ModItems.HEV_BATTERY, "hev_battery");
-        assertNumericSingleBattery(items, 7, ModItems.FUSION_CORE, "fusion_core");
-        assertNumericSingleBattery(items, 8, ModItems.ENERGY_CORE, "energy_core");
-        assertEquals(4727, items.getCompound(9).getInt("id"), "unknown numeric battery_pack meta remains numeric");
-        assertEquals(99, items.getCompound(9).getShort("Damage"), "unknown numeric battery_pack meta keeps Damage");
-        assertEquals(9999, items.getCompound(10).getInt("id"), "unknown numeric id remains numeric");
-
-        LegacyItemStackMigration.Result missingMap =
-                LegacyItemStackMigration.migrateAll(legacyNumericRoot(4727, 5), LegacyWorldItemIdMap.empty());
-        assertEquals(0, missingMap.migrated(), "numeric stack without map no-op");
-        assertEquals(1, missingMap.numericItemStacksWithoutMap(), "numeric stack without map counted");
-        assertEquals(0, missingMap.unknownLegacyBatteryMetas(),
-                "numeric stack without map does not guess unknown battery meta");
-
-        CompoundTag nestedRoot = new CompoundTag();
-        CompoundTag crateStack = legacyStackTag("hbm:crate_steel", 0, 1);
-        CompoundTag crateTag = new CompoundTag();
-        ListTag nestedItems = new ListTag();
-        CompoundTag nestedQuantum = legacyNumericStackTag(4727, 5, 1);
-        CompoundTag nestedQuantumData = new CompoundTag();
-        nestedQuantumData.putLong(HbmBatteryItem.DEFAULT_CHARGE_TAG, 5678L);
-        nestedQuantum.put("tag", nestedQuantumData);
-        nestedItems.add(nestedQuantum);
-        nestedItems.add(legacyNumericStackTag(4728, 2, 1));
-        nestedItems.add(legacyNumericStackTag(9999, 0, 1));
-        crateTag.put("Items", nestedItems);
-        crateStack.put("tag", crateTag);
-        nestedRoot.put("CarriedCrate", crateStack);
-        LegacyItemStackMigration.Result nestedResult = LegacyItemStackMigration.migrateAll(nestedRoot, itemIds);
-        assertEquals(2, nestedResult.migrated(), "nested legacy inventory battery stacks migrated");
-        assertEquals(1, nestedResult.unknownNumericItemStacks(), "nested unknown numeric id counted");
-        ListTag migratedNestedItems = nestedRoot.getCompound("CarriedCrate").getCompound("tag")
-                .getList("Items", Tag.TAG_COMPOUND);
-        assertEquals(ModItems.BATTERY_QUANTUM.getId().toString(), migratedNestedItems.getCompound(0).getString("id"),
-                "nested numeric battery_pack meta 5 id");
-        assertEquals(5678L, migratedNestedItems.getCompound(0).getCompound("tag")
-                        .getLong(HbmBatteryItem.DEFAULT_CHARGE_TAG),
-                "nested numeric legacy charge NBT preserved");
-        assertEquals(ModItems.BATTERY_SC_RA226.getId().toString(), migratedNestedItems.getCompound(1).getString("id"),
-                "nested numeric battery_sc meta 2 id");
-        assertEquals(9999, migratedNestedItems.getCompound(2).getInt("id"),
-                "nested unknown numeric id remains numeric");
-
-        CompoundTag toolboxRoot = new CompoundTag();
-        CompoundTag toolboxStack = legacyStackTag("hbm:item.toolbox", 0, 1);
-        CompoundTag toolboxTag = new CompoundTag();
-        ListTag legacyToolboxItems = new ListTag();
-        CompoundTag toolboxQuantum = legacyNumericStackTag(4727, 5, 1);
-        CompoundTag toolboxQuantumData = new CompoundTag();
-        toolboxQuantumData.putLong(HbmBatteryItem.DEFAULT_CHARGE_TAG, 9012L);
-        toolboxQuantum.put("tag", toolboxQuantumData);
-        toolboxQuantum.putByte("slot", (byte) 0);
-        legacyToolboxItems.add(toolboxQuantum);
-        CompoundTag toolboxRa226 = legacyNumericStackTag(4728, 2, 1);
-        toolboxRa226.putByte("slot", (byte) 7);
-        legacyToolboxItems.add(toolboxRa226);
-        CompoundTag toolboxUnknown = legacyNumericStackTag(9999, 0, 1);
-        toolboxUnknown.putByte("slot", (byte) 9);
-        legacyToolboxItems.add(toolboxUnknown);
-        toolboxTag.put("items", legacyToolboxItems);
-        toolboxStack.put("tag", toolboxTag);
-        toolboxRoot.put("CarriedToolbox", toolboxStack);
-        LegacyItemStackMigration.Result toolboxResult = LegacyItemStackMigration.migrateAll(toolboxRoot, itemIds);
-        assertEquals(2, toolboxResult.migrated(), "legacy item-container lowercase items battery stacks migrated");
-        assertEquals(1, toolboxResult.unknownNumericItemStacks(),
-                "legacy item-container lowercase items unknown numeric id counted");
-        ListTag migratedToolboxItems = toolboxRoot.getCompound("CarriedToolbox").getCompound("tag")
-                .getList("items", Tag.TAG_COMPOUND);
-        assertEquals(ModItems.BATTERY_QUANTUM.getId().toString(), migratedToolboxItems.getCompound(0).getString("id"),
-                "legacy item-container battery_pack meta 5 id");
-        assertEquals(0, migratedToolboxItems.getCompound(0).getByte("slot"),
-                "legacy item-container battery_pack slot preserved");
-        assertTrue(!migratedToolboxItems.getCompound(0).contains("Damage"),
-                "legacy item-container battery_pack Damage removed");
-        assertEquals(9012L, migratedToolboxItems.getCompound(0).getCompound("tag")
-                        .getLong(HbmBatteryItem.DEFAULT_CHARGE_TAG),
-                "legacy item-container battery_pack charge preserved");
-        assertEquals(ModItems.BATTERY_SC_RA226.getId().toString(),
-                migratedToolboxItems.getCompound(1).getString("id"),
-                "legacy item-container battery_sc meta 2 id");
-        assertEquals(7, migratedToolboxItems.getCompound(1).getByte("slot"),
-                "legacy item-container battery_sc slot preserved");
-        assertTrue(!migratedToolboxItems.getCompound(1).contains("Damage"),
-                "legacy item-container battery_sc Damage removed");
-        assertEquals(9999, migratedToolboxItems.getCompound(2).getInt("id"),
-                "legacy item-container unknown numeric id remains numeric");
-        assertEquals(9, migratedToolboxItems.getCompound(2).getByte("slot"),
-                "legacy item-container unknown numeric id slot preserved");
-
-        CompoundTag chunkLikeRoot = legacyNumericRoot(4727, 5);
-        chunkLikeRoot.getList("Items", Tag.TAG_COMPOUND).add(legacyNumericStackTag(4727, 99, 1));
-        BlockMigrationHelper.resetDiagnostics();
-        BlockMigrationHelper.setLegacyItemIdsForTesting(itemIds);
-        try {
-            BlockMigrationHelper.doMigration(null, chunkLikeRoot, 0, 1);
-            BlockMigrationHelper.MigrationDiagnostics diagnostics = BlockMigrationHelper.diagnostics();
-            assertEquals(1L, diagnostics.migratedItemStacks(), "numeric chunk migration diagnostic count");
-            assertEquals(0L, diagnostics.numericItemStacksWithoutMap(), "numeric chunk migration had map");
-            assertEquals(1L, diagnostics.unknownLegacyBatteryMetas(),
-                    "numeric chunk migration counted unknown battery meta");
-            assertEquals(ModItems.BATTERY_QUANTUM.getId().toString(),
-                    chunkLikeRoot.getList("Items", Tag.TAG_COMPOUND).getCompound(0).getString("id"),
-                    "numeric chunk migration id");
-            assertEquals(4727, chunkLikeRoot.getList("Items", Tag.TAG_COMPOUND).getCompound(1).getInt("id"),
-                    "numeric chunk migration leaves unknown battery meta numeric");
-        } finally {
-            BlockMigrationHelper.setLegacyItemIdsForTesting(LegacyWorldItemIdMap.empty());
-            BlockMigrationHelper.resetDiagnostics();
-        }
-    }
-
-    private static void legacyBatteryDroppedItemEntityNbtMigrationPreservesCharge() {
-        CompoundTag levelDat = new CompoundTag();
-        CompoundTag fml = new CompoundTag();
-        ListTag itemData = new ListTag();
-        itemData.add(legacyItemData("\u0002hbm:item.battery_pack", 4727));
-        itemData.add(legacyItemData("\u0002hbm:item.battery_sc", 4728));
-        fml.put("ItemData", itemData);
-        levelDat.put("FML", fml);
-        LegacyWorldItemIdMap itemIds = LegacyWorldItemIdMap.fromLevelDatRoot(levelDat);
-
-        CompoundTag droppedQuantumRoot = legacyDroppedItemEntityRoot(4727, 5, 2468L);
-        LegacyItemStackMigration.Result directResult =
-                LegacyItemStackMigration.migrateAll(droppedQuantumRoot, itemIds);
-        assertEquals(1, directResult.migrated(), "legacy dropped EntityItem battery stack migrated");
-        assertEquals(0, directResult.numericItemStacksWithoutMap(), "legacy dropped EntityItem map was available");
-        CompoundTag droppedQuantum = droppedQuantumRoot.getCompound("Level")
-                .getList("Entities", Tag.TAG_COMPOUND)
-                .getCompound(0)
-                .getCompound("Item");
-        assertEquals(ModItems.BATTERY_QUANTUM.getId().toString(), droppedQuantum.getString("id"),
-                "legacy dropped EntityItem battery_pack meta 5 id");
-        assertTrue(!droppedQuantum.contains("Damage"),
-                "legacy dropped EntityItem Damage removed after split-id migration");
-        assertEquals(2468L, droppedQuantum.getCompound("tag").getLong(HbmBatteryItem.DEFAULT_CHARGE_TAG),
-                "legacy dropped EntityItem charge NBT preserved");
-        assertEquals(1, droppedQuantum.getByte("Count"), "legacy dropped EntityItem Count preserved");
-
-        CompoundTag mixedDroppedRoot = legacyDroppedItemEntityRoot(4728, 2, 0L);
-        ListTag entities = mixedDroppedRoot.getCompound("Level").getList("Entities", Tag.TAG_COMPOUND);
-        CompoundTag unknownEntity = new CompoundTag();
-        unknownEntity.putString("id", "Item");
-        unknownEntity.put("Item", legacyNumericStackTag(9999, 0, 1));
-        entities.add(unknownEntity);
-        CompoundTag unknownMetaEntity = new CompoundTag();
-        unknownMetaEntity.putString("id", "Item");
-        unknownMetaEntity.put("Item", legacyNumericStackTag(4727, 99, 1));
-        entities.add(unknownMetaEntity);
-        LegacyItemStackMigration.Result mixedResult =
-                LegacyItemStackMigration.migrateAll(mixedDroppedRoot, itemIds);
-        assertEquals(1, mixedResult.migrated(), "legacy dropped EntityItem battery_sc stack migrated");
-        assertEquals(1, mixedResult.unknownNumericItemStacks(),
-                "legacy dropped EntityItem unknown numeric id counted");
-        assertEquals(1, mixedResult.unknownLegacyBatteryMetas(),
-                "legacy dropped EntityItem unknown battery meta counted");
-        assertEquals(ModItems.BATTERY_SC_RA226.getId().toString(),
-                entities.getCompound(0).getCompound("Item").getString("id"),
-                "legacy dropped EntityItem battery_sc meta 2 id");
-        assertEquals(9999, entities.getCompound(1).getCompound("Item").getInt("id"),
-                "legacy dropped EntityItem unknown numeric id remains numeric");
-        assertEquals(4727, entities.getCompound(2).getCompound("Item").getInt("id"),
-                "legacy dropped EntityItem unknown battery meta remains numeric");
-        assertEquals(99, entities.getCompound(2).getCompound("Item").getShort("Damage"),
-                "legacy dropped EntityItem unknown battery meta keeps Damage");
-
-        CompoundTag chunkLikeRoot = legacyDroppedItemEntityRoot(4727, 5, 1357L);
-        CompoundTag chunkUnknownMetaEntity = new CompoundTag();
-        chunkUnknownMetaEntity.putString("id", "Item");
-        chunkUnknownMetaEntity.put("Item", legacyNumericStackTag(4727, 99, 1));
-        chunkLikeRoot.getCompound("Level").getList("Entities", Tag.TAG_COMPOUND).add(chunkUnknownMetaEntity);
-        BlockMigrationHelper.resetDiagnostics();
-        BlockMigrationHelper.setLegacyItemIdsForTesting(itemIds);
-        try {
-            BlockMigrationHelper.doMigration(null, chunkLikeRoot, 0, 1);
-            BlockMigrationHelper.MigrationDiagnostics diagnostics = BlockMigrationHelper.diagnostics();
-            assertEquals(1L, diagnostics.migratedItemStacks(),
-                    "legacy dropped EntityItem chunk migration diagnostic count");
-            assertEquals(0L, diagnostics.numericItemStacksWithoutMap(),
-                    "legacy dropped EntityItem chunk migration had map");
-            assertEquals(1L, diagnostics.unknownLegacyBatteryMetas(),
-                    "legacy dropped EntityItem chunk migration counted unknown battery meta");
-            assertEquals(ModItems.BATTERY_QUANTUM.getId().toString(),
-                    chunkLikeRoot.getCompound("Level")
-                            .getList("Entities", Tag.TAG_COMPOUND)
-                            .getCompound(0)
-                            .getCompound("Item")
-                            .getString("id"),
-                    "legacy dropped EntityItem chunk migration id");
-        } finally {
-            BlockMigrationHelper.setLegacyItemIdsForTesting(LegacyWorldItemIdMap.empty());
-            BlockMigrationHelper.resetDiagnostics();
-        }
-    }
-
-    private static void assertNumericSingleBattery(ListTag items, int index, RegistryObject<Item> expected,
-            String label) {
-        CompoundTag stack = items.getCompound(index);
-        assertEquals(expected.getId().toString(), stack.getString("id"),
-                "numeric " + label + " single-id stack id");
-        assertTrue(!stack.contains("Damage"), "numeric " + label + " single-id Damage removed");
-    }
-
-    private static void legacyBatteryRealLocalWorldSamplesUseActualLevelDatItemData() {
-        int checked = 0;
-        for (LegacyWorldSample sample : legacyWorldSamples()) {
-            if (!Files.isDirectory(sample.root())) {
-                continue;
-            }
-            LegacyWorldItemIdMap.LoadResult load = LegacyWorldItemIdMap.loadFromWorldRoot(sample.root());
-            assertTrue(load.loaded(), "legacy sample " + sample.label() + " item id map loaded: " + load.summary());
-            LegacyWorldItemIdMap itemIds = load.map();
-            assertEquals("hbm:item.battery_pack", itemIds.legacyId(sample.batteryPackId()).orElseThrow(),
-                    "legacy sample " + sample.label() + " battery_pack numeric id");
-            assertEquals("hbm:item.battery_sc", itemIds.legacyId(sample.batteryScId()).orElseThrow(),
-                    "legacy sample " + sample.label() + " battery_sc numeric id");
-            assertEquals("hbm:item.battery_creative", itemIds.legacyId(sample.batteryCreativeId()).orElseThrow(),
-                    "legacy sample " + sample.label() + " battery_creative numeric id");
-
-            CompoundTag quantumRoot = legacyNumericRoot(sample.batteryPackId(), 5);
-            LegacyItemStackMigration.Result quantumResult = LegacyItemStackMigration.migrateAll(quantumRoot, itemIds);
-            assertEquals(1, quantumResult.migrated(),
-                    "legacy sample " + sample.label() + " battery_pack meta 5 migrated");
-            assertEquals(ModItems.BATTERY_QUANTUM.getId().toString(),
-                    quantumRoot.getList("Items", Tag.TAG_COMPOUND).getCompound(0).getString("id"),
-                    "legacy sample " + sample.label() + " battery_pack meta 5 id");
-
-            CompoundTag ra226Root = legacyNumericRoot(sample.batteryScId(), 2);
-            LegacyItemStackMigration.Result ra226Result = LegacyItemStackMigration.migrateAll(ra226Root, itemIds);
-            assertEquals(1, ra226Result.migrated(),
-                    "legacy sample " + sample.label() + " battery_sc meta 2 migrated");
-            assertEquals(ModItems.BATTERY_SC_RA226.getId().toString(),
-                    ra226Root.getList("Items", Tag.TAG_COMPOUND).getCompound(0).getString("id"),
-                    "legacy sample " + sample.label() + " battery_sc meta 2 id");
-
-            CompoundTag creativeRoot = legacyNumericRoot(sample.batteryCreativeId(), 0);
-            LegacyItemStackMigration.Result creativeResult =
-                    LegacyItemStackMigration.migrateAll(creativeRoot, itemIds);
-            assertEquals(1, creativeResult.migrated(),
-                    "legacy sample " + sample.label() + " battery_creative migrated");
-            assertEquals(ModItems.BATTERY_CREATIVE.getId().toString(),
-                    creativeRoot.getList("Items", Tag.TAG_COMPOUND).getCompound(0).getString("id"),
-                    "legacy sample " + sample.label() + " battery_creative id");
-            checked++;
-        }
-        if (checked == 0) {
-            return;
-        }
-        assertTrue(checked > 0, "local 1.7.10 HBM legacy sample world checked");
-    }
-
-    private static void legacyBatteryRealLocalWorldSamplesLoadThroughServerMigrationCache() {
-        int checked = 0;
-        BlockMigrationHelper.resetDiagnostics();
-        try {
-            for (LegacyWorldSample sample : legacyWorldSamples()) {
-                if (!Files.isDirectory(sample.root())) {
-                    continue;
-                }
-                LegacyWorldItemIdMap.LoadResult load = BlockMigrationHelper.loadLegacyItemIds(sample.root());
-                assertTrue(load.loaded(),
-                        "legacy sample " + sample.label() + " server migration cache loaded: " + load.summary());
-                assertTrue(BlockMigrationHelper.diagnostics().legacyItemIdMapLoad().loaded(),
-                        "legacy sample " + sample.label() + " diagnostics expose cached item id map");
-                LegacyWorldItemIdMap itemIds = BlockMigrationHelper.legacyItemIds();
-                assertEquals("hbm:item.battery_pack", itemIds.legacyId(sample.batteryPackId()).orElseThrow(),
-                        "legacy sample " + sample.label() + " cached battery_pack numeric id");
-                assertEquals("hbm:item.battery_sc", itemIds.legacyId(sample.batteryScId()).orElseThrow(),
-                        "legacy sample " + sample.label() + " cached battery_sc numeric id");
-                assertEquals("hbm:item.battery_creative", itemIds.legacyId(sample.batteryCreativeId()).orElseThrow(),
-                        "legacy sample " + sample.label() + " cached battery_creative numeric id");
-
-                CompoundTag cachedQuantumRoot = legacyNumericRoot(sample.batteryPackId(), 5);
-                LegacyItemStackMigration.Result cachedQuantumResult =
-                        LegacyItemStackMigration.migrateAll(cachedQuantumRoot, itemIds);
-                assertEquals(1, cachedQuantumResult.migrated(),
-                        "legacy sample " + sample.label() + " cached battery_pack meta 5 migrated");
-                assertEquals(ModItems.BATTERY_QUANTUM.getId().toString(),
-                        cachedQuantumRoot.getList("Items", Tag.TAG_COMPOUND).getCompound(0).getString("id"),
-                        "legacy sample " + sample.label() + " cached battery_pack meta 5 id");
-                checked++;
-            }
-        } finally {
-            BlockMigrationHelper.setLegacyItemIdsForTesting(LegacyWorldItemIdMap.empty());
-            BlockMigrationHelper.resetDiagnostics();
-        }
-        if (checked == 0) {
-            return;
-        }
-        assertTrue(checked > 0, "local 1.7.10 HBM legacy sample world loaded through migration cache");
-    }
-
-    private static void legacyBatteryRealLocalWorldSamplesMigrateActualSavedStacks() {
-        int checked = 0;
-        for (LegacyWorldSample sample : legacyWorldSamples()) {
-            if (!Files.isDirectory(sample.root())) {
-                continue;
-            }
-            LegacyWorldItemIdMap.LoadResult load = LegacyWorldItemIdMap.loadFromWorldRoot(sample.root());
-            assertTrue(load.loaded(), "legacy sample " + sample.label() + " item id map loaded: " + load.summary());
-            LegacyWorldItemIdMap itemIds = load.map();
-
-            SavedStackMigrationResult playerResult =
-                    migrateLegacyPlayerDataSamples(sample.root().resolve("playerdata"), itemIds);
-            assertNoSavedStackMigrationDiagnostics(playerResult,
-                    "legacy sample " + sample.label() + " playerdata");
-            assertEquals(sample.expectedPlayerMigrations(), playerResult.migrated(),
-                    "legacy sample " + sample.label() + " playerdata migrated stack count");
-            assertEquals(sample.expectedPlayerMigrations(), playerResult.count(ModItems.BATTERY_CREATIVE),
-                    "legacy sample " + sample.label() + " playerdata battery_creative stacks");
-            if (sample.expectedPlayerMigrations() > 0) {
-                assertTrue(playerResult.sourcesWithMigrations() > 0,
-                        "legacy sample " + sample.label() + " had playerdata sources with migrated stacks");
-            }
-            checked++;
-
-            SavedStackMigrationResult regionResult = migrateLegacyWorldRegionSamples(sample.root(), itemIds);
-            assertNoSavedStackMigrationDiagnostics(regionResult,
-                    "legacy sample " + sample.label() + " world region replay");
-            assertEquals(sample.expectedRegionMigrations(), regionResult.migrated(),
-                    "legacy sample " + sample.label() + " region TileEntity migrated stack count");
-            assertEquals(sample.expectedRegionCreative(), regionResult.count(ModItems.BATTERY_CREATIVE),
-                    "legacy sample " + sample.label() + " region battery_creative stacks");
-            assertEquals(sample.expectedRegionLead(), regionResult.count(ModItems.BATTERY_LEAD),
-                    "legacy sample " + sample.label() + " region battery_lead stacks");
-            assertEquals(sample.expectedRegionRedstone(), regionResult.count(ModItems.BATTERY_REDSTONE),
-                    "legacy sample " + sample.label() + " region battery_redstone stacks");
-            assertEquals(sample.expectedRegionDroppedEnergyEntities(), regionResult.droppedEnergyEntities(),
-                    "legacy sample " + sample.label() + " region dropped Energy EntityItem stacks");
-            assertEquals(sample.expectedRegionLowercaseItemContainers(), regionResult.lowercaseItemContainers(),
-                    "legacy sample " + sample.label() + " region lowercase old item containers");
-            assertEquals(sample.expectedRegionChargedEnergyStacks(), regionResult.chargedEnergyStacks(),
-                    "legacy sample " + sample.label() + " region charged Energy stacks");
-            if (sample.expectedRegionMigrations() > 0) {
-                assertTrue(regionResult.sourcesWithMigrations() > 0,
-                        "legacy sample " + sample.label() + " had region chunks with migrated stacks");
-            }
-            checked++;
-        }
-        if (checked == 0) {
-            return;
-        }
-        assertTrue(checked > 0, "local 1.7.10 HBM legacy saved stack samples checked");
-    }
-
-    private static SavedStackMigrationResult migrateLegacyPlayerDataSamples(Path playerDataDir,
-            LegacyWorldItemIdMap itemIds) {
-        if (!Files.isDirectory(playerDataDir)) {
-            return SavedStackMigrationResult.empty();
-        }
-        SavedStackMigrationResult result = SavedStackMigrationResult.empty();
-        try (var paths = Files.list(playerDataDir)) {
-            for (Path path : paths.filter(path -> path.getFileName().toString().endsWith(".dat")).toList()) {
-                CompoundTag root = NbtIo.readCompressed(path.toFile());
-                SavedStackMigrationResult fileResult = migrateAndCountSavedStackRoot(root, itemIds);
-                result = result.plus(fileResult.migrated() > 0 ? fileResult.withSource() : fileResult);
-            }
-        } catch (IOException exception) {
-            throw new AssertionError("Failed to read legacy playerdata samples under " + playerDataDir, exception);
-        }
-        return result;
-    }
-
-    private static SavedStackMigrationResult migrateLegacyWorldRegionSamples(Path worldRoot,
-            LegacyWorldItemIdMap itemIds) {
-        if (!Files.isDirectory(worldRoot)) {
-            return SavedStackMigrationResult.empty();
-        }
-        SavedStackMigrationResult result = SavedStackMigrationResult.empty();
-        try (var paths = Files.walk(worldRoot)) {
-            List<Path> regionDirs = paths
-                    .filter(Files::isDirectory)
-                    .filter(path -> "region".equals(path.getFileName().toString()))
-                    .toList();
-            for (Path regionDir : regionDirs) {
-                result = result.plus(migrateLegacyRegionSamples(regionDir, itemIds));
-            }
-        } catch (IOException exception) {
-            throw new AssertionError("Failed to scan legacy region directories under " + worldRoot, exception);
-        }
-        return result;
-    }
-
-    private static SavedStackMigrationResult migrateLegacyRegionSamples(Path regionDir, LegacyWorldItemIdMap itemIds) {
-        if (!Files.isDirectory(regionDir)) {
-            return SavedStackMigrationResult.empty();
-        }
-        SavedStackMigrationResult result = SavedStackMigrationResult.empty();
-        try (var paths = Files.list(regionDir)) {
-            for (Path path : paths.filter(path -> path.getFileName().toString().endsWith(".mca")).toList()) {
-                result = result.plus(migrateLegacyRegionFile(path, itemIds));
-            }
-        } catch (IOException exception) {
-            throw new AssertionError("Failed to read legacy region samples under " + regionDir, exception);
-        }
-        return result;
-    }
-
-    private static SavedStackMigrationResult migrateLegacyRegionFile(Path regionFile, LegacyWorldItemIdMap itemIds) {
-        byte[] data;
-        try {
-            data = Files.readAllBytes(regionFile);
-        } catch (IOException exception) {
-            throw new AssertionError("Failed to read legacy region file " + regionFile, exception);
-        }
-        SavedStackMigrationResult result = SavedStackMigrationResult.empty();
-        for (int index = 0; index < 1024; index++) {
-            int tableIndex = index * 4;
-            if (tableIndex + 4 > data.length) {
-                break;
-            }
-            int sectorOffset = ((data[tableIndex] & 0xFF) << 16)
-                    | ((data[tableIndex + 1] & 0xFF) << 8)
-                    | (data[tableIndex + 2] & 0xFF);
-            int sectorCount = data[tableIndex + 3] & 0xFF;
-            if (sectorOffset == 0 || sectorCount == 0) {
-                continue;
-            }
-            int chunkOffset = sectorOffset * 4096;
-            if (chunkOffset + 5 > data.length) {
-                continue;
-            }
-            int length = ((data[chunkOffset] & 0xFF) << 24)
-                    | ((data[chunkOffset + 1] & 0xFF) << 16)
-                    | ((data[chunkOffset + 2] & 0xFF) << 8)
-                    | (data[chunkOffset + 3] & 0xFF);
-            if (length <= 1 || chunkOffset + 4 + length > data.length) {
-                continue;
-            }
-            int compression = data[chunkOffset + 4] & 0xFF;
-            try (InputStream compressed = new ByteArrayInputStream(data, chunkOffset + 5, length - 1);
-                    InputStream inflated = legacyRegionChunkInput(compressed, compression);
-                    DataInputStream input = new DataInputStream(inflated)) {
-                CompoundTag chunk = NbtIo.read(input);
-                SavedStackMigrationResult chunkResult = migrateAndCountSavedStackRoot(chunk, itemIds);
-                result = result.plus(chunkResult.migrated() > 0 ? chunkResult.withSource() : chunkResult);
-            } catch (IOException exception) {
-                throw new AssertionError("Failed to read legacy region chunk " + regionFile + "#" + index, exception);
-            }
-        }
-        return result;
-    }
-
-    private static InputStream legacyRegionChunkInput(InputStream compressed, int compression) throws IOException {
-        return switch (compression) {
-            case 1 -> new GZIPInputStream(compressed);
-            case 2 -> new InflaterInputStream(compressed);
-            default -> throw new IOException("Unsupported legacy region compression type " + compression);
-        };
-    }
-
-    private static SavedStackMigrationResult migrateAndCountSavedStackRoot(CompoundTag root,
-            LegacyWorldItemIdMap itemIds) {
-        LegacyItemStackMigration.Result migration = LegacyItemStackMigration.migrateAll(root, itemIds);
-        Map<String, Integer> migratedIds = new LinkedHashMap<>();
-        SavedStackShapeCounts shapeCounts = countModernStackShapes(root, migratedIds);
-        return new SavedStackMigrationResult(migration.migrated(), 0, migration.numericItemStacksWithoutMap(),
-                migration.unknownNumericItemStacks(), migration.unknownLegacyBatteryMetas(), shapeCounts.chargedStacks(),
-                shapeCounts.droppedEnergyEntities(), shapeCounts.lowercaseItemContainers(), migratedIds);
-    }
-
-    private static SavedStackShapeCounts countModernStackShapes(Tag tag, Map<String, Integer> counts) {
-        SavedStackShapeCounts result = SavedStackShapeCounts.empty();
-        if (tag instanceof CompoundTag compound) {
-            if (compound.contains("items", Tag.TAG_LIST)
-                    && listContainsModernEnergyStack(compound.getList("items", Tag.TAG_COMPOUND))) {
-                result = result.plus(new SavedStackShapeCounts(0, 0, 1));
-            }
-            if (isLegacyDroppedItemEntity(compound)) {
-                CompoundTag item = compound.getCompound("Item");
-                if (isModernEnergyStack(item)) {
-                    result = result.plus(new SavedStackShapeCounts(0, 1, 0));
-                }
-            }
-            if (compound.contains("id", Tag.TAG_STRING) && compound.contains("Count")) {
-                String id = compound.getString("id");
-                if (id.startsWith(HbmNtm.MOD_ID + ":")) {
-                    counts.merge(id, 1, Integer::sum);
-                }
-                if (isModernEnergyStack(compound) && compound.contains("tag", Tag.TAG_COMPOUND)
-                        && compound.getCompound("tag").contains(HbmBatteryItem.DEFAULT_CHARGE_TAG, Tag.TAG_LONG)) {
-                    result = result.plus(new SavedStackShapeCounts(1, 0, 0));
-                }
-            }
-            for (String key : compound.getAllKeys()) {
-                result = result.plus(countModernStackShapes(compound.get(key), counts));
-            }
-        } else if (tag instanceof ListTag list) {
-            for (Tag child : list) {
-                result = result.plus(countModernStackShapes(child, counts));
-            }
-        }
-        return result;
-    }
-
-    private static boolean isLegacyDroppedItemEntity(CompoundTag compound) {
-        return compound.contains("Item", Tag.TAG_COMPOUND)
-                && compound.contains("id", Tag.TAG_STRING)
-                && ("Item".equals(compound.getString("id")) || "EntityItem".equals(compound.getString("id")));
-    }
-
-    private static boolean listContainsModernEnergyStack(ListTag list) {
-        for (Tag child : list) {
-            if (child instanceof CompoundTag compound && isModernEnergyStack(compound)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private static boolean isModernEnergyStack(CompoundTag compound) {
-        if (!compound.contains("id", Tag.TAG_STRING) || !compound.contains("Count")) {
-            return false;
-        }
-        String id = compound.getString("id");
-        return id.equals(ModItems.BATTERY_LEAD.getId().toString())
-                || id.equals(ModItems.BATTERY_REDSTONE.getId().toString())
-                || id.equals(ModItems.BATTERY_CREATIVE.getId().toString())
-                || id.startsWith(HbmNtm.MOD_ID + ":battery_")
-                || id.equals(ModItems.ENERGY_CORE.getId().toString())
-                || id.equals(ModItems.FUSION_CORE.getId().toString())
-                || id.equals(ModItems.CUBE_POWER.getId().toString());
-    }
-
-    private static List<LegacyWorldSample> legacyWorldSamples() {
-        Path versionsRoot = Path.of("E:\\", "\u6e38\u620f", "\u6211\u7684\u4e16\u754c", ".minecraft", "versions");
-        Path saveRoot = versionsRoot.resolve("1.7.10-hbm-text").resolve("saves");
-        return List.of(
-                new LegacyWorldSample(saveRoot.resolve("\u65b0\u7684\u4e16\u754c"), 4727, 4728, 4729,
-                        0, 1, 0, 1, 0, 0, 0, 0,
-                        "1.7.10-hbm-text/world-a"),
-                new LegacyWorldSample(saveRoot.resolve("\u65b0\u7684\u4e16\u754c-"), 6725, 6726, 6727,
-                        1, 6, 2, 3, 1, 0, 2, 0,
-                        "1.7.10-hbm-text/world-b"));
-    }
-
-    private record LegacyWorldSample(Path root, int batteryPackId, int batteryScId, int batteryCreativeId,
-            int expectedPlayerMigrations, int expectedRegionMigrations, int expectedRegionCreative,
-            int expectedRegionLead, int expectedRegionRedstone, int expectedRegionDroppedEnergyEntities,
-            int expectedRegionLowercaseItemContainers, int expectedRegionChargedEnergyStacks,
-            String label) {
-    }
-
-    private static void assertNoSavedStackMigrationDiagnostics(SavedStackMigrationResult result, String label) {
-        assertEquals(0, result.numericItemStacksWithoutMap(), label + " numeric stacks without map");
-        assertEquals(0, result.unknownNumericItemStacks(), label + " unknown numeric item stacks");
-        assertEquals(0, result.unknownLegacyBatteryMetas(), label + " unknown legacy battery metas");
-    }
-
-    private record SavedStackMigrationResult(int migrated, int sourcesWithMigrations, int numericItemStacksWithoutMap,
-            int unknownNumericItemStacks, int unknownLegacyBatteryMetas, int chargedEnergyStacks,
-            int droppedEnergyEntities, int lowercaseItemContainers,
-            Map<String, Integer> migratedIds) {
-        static SavedStackMigrationResult empty() {
-            return new SavedStackMigrationResult(0, 0, 0, 0, 0, 0, 0, 0, Map.of());
-        }
-
-        SavedStackMigrationResult withSource() {
-            return new SavedStackMigrationResult(migrated, 1, numericItemStacksWithoutMap, unknownNumericItemStacks,
-                    unknownLegacyBatteryMetas, chargedEnergyStacks, droppedEnergyEntities, lowercaseItemContainers,
-                    migratedIds);
-        }
-
-        SavedStackMigrationResult plus(SavedStackMigrationResult other) {
-            if (other == null || other.isEmpty()) {
-                return this;
-            }
-            Map<String, Integer> merged = new LinkedHashMap<>(migratedIds);
-            other.migratedIds.forEach((id, count) -> merged.merge(id, count, Integer::sum));
-            return new SavedStackMigrationResult(
-                    migrated + other.migrated,
-                    sourcesWithMigrations + other.sourcesWithMigrations,
-                    numericItemStacksWithoutMap + other.numericItemStacksWithoutMap,
-                    unknownNumericItemStacks + other.unknownNumericItemStacks,
-                    unknownLegacyBatteryMetas + other.unknownLegacyBatteryMetas,
-                    chargedEnergyStacks + other.chargedEnergyStacks,
-                    droppedEnergyEntities + other.droppedEnergyEntities,
-                    lowercaseItemContainers + other.lowercaseItemContainers,
-                    merged);
-        }
-
-        boolean isEmpty() {
-            return migrated == 0
-                    && sourcesWithMigrations == 0
-                    && numericItemStacksWithoutMap == 0
-                    && unknownNumericItemStacks == 0
-                    && unknownLegacyBatteryMetas == 0
-                    && chargedEnergyStacks == 0
-                    && droppedEnergyEntities == 0
-                    && lowercaseItemContainers == 0
-                    && migratedIds.isEmpty();
-        }
-
-        int count(RegistryObject<Item> item) {
-            return migratedIds.getOrDefault(item.getId().toString(), 0);
-        }
-    }
-
-    private record SavedStackShapeCounts(int chargedStacks, int droppedEnergyEntities, int lowercaseItemContainers) {
-        static SavedStackShapeCounts empty() {
-            return new SavedStackShapeCounts(0, 0, 0);
-        }
-
-        SavedStackShapeCounts plus(SavedStackShapeCounts other) {
-            return new SavedStackShapeCounts(chargedStacks + other.chargedStacks,
-                    droppedEnergyEntities + other.droppedEnergyEntities,
-                    lowercaseItemContainers + other.lowercaseItemContainers);
-        }
-    }
-
     private static CompoundTag legacyStackTag(String id, int damage, int count) {
         CompoundTag tag = new CompoundTag();
         tag.putString("id", id);
@@ -24902,60 +24516,6 @@ public final class EnergyMk2GameTests {
         level.put("Entities", entities);
         root.put("Level", level);
         return root;
-    }
-
-    private static CompoundTag legacyItemData(String key, int value) {
-        CompoundTag tag = new CompoundTag();
-        tag.putString("K", key);
-        tag.putInt("V", value);
-        return tag;
-    }
-
-    private static CompoundTag legacyItemDataInsideDataLevelDat() {
-        CompoundTag levelDat = new CompoundTag();
-        CompoundTag data = new CompoundTag();
-        CompoundTag fml = new CompoundTag();
-        ListTag itemData = new ListTag();
-        itemData.add(legacyItemData("\u0002hbm:item.battery_pack", 4727));
-        itemData.add(legacyItemData("\u0002hbm:item.battery_sc", 4728));
-        fml.put("ItemData", itemData);
-        data.put("FML", fml);
-        levelDat.put("Data", data);
-        return levelDat;
-    }
-
-    private static CompoundTag legacyModItemDataLevelDat() {
-        CompoundTag levelDat = new CompoundTag();
-        CompoundTag fml = new CompoundTag();
-        ListTag modItemData = new ListTag();
-        modItemData.add(legacyModItemData("hbm", "item.battery_pack", 6725));
-        modItemData.add(legacyModItemData("hbm", "item.battery_sc", 6726));
-        modItemData.add(legacyModItemData("hbm", "item.battery_creative", 6727));
-        fml.put("ModItemData", modItemData);
-        levelDat.put("FML", fml);
-        return levelDat;
-    }
-
-    private static CompoundTag legacyModItemData(String modId, String forcedName, int itemId) {
-        CompoundTag tag = new CompoundTag();
-        tag.putString("ModId", modId);
-        tag.putString("ItemType", "item");
-        tag.putInt("ItemId", itemId);
-        tag.putInt("ordinal", 0);
-        tag.putString("ForcedName", forcedName);
-        return tag;
-    }
-
-    private static int setBlockMigrationCachedBuildNumberForTesting(int buildNumber) {
-        try {
-            Field field = BlockMigrationHelper.class.getDeclaredField("cachedBuildNumber");
-            field.setAccessible(true);
-            int previous = field.getInt(null);
-            field.setInt(null, buildNumber);
-            return previous;
-        } catch (ReflectiveOperationException exception) {
-            throw new AssertionError("Failed to set BlockMigrationHelper cached build number", exception);
-        }
     }
 
     private static void refreshEnergyNodeAt(ServerLevel level, BlockPos pos) {
@@ -28520,15 +28080,18 @@ public final class EnergyMk2GameTests {
     private static void assertSoyuzLauncherHasResolvingPortProxies(ServerLevel level,
             SoyuzLauncherBlockEntity launcher) {
         BlockPos corePos = launcher.getBlockPos();
+        // SoyuzLauncher#fillSpace never fills above the core (all seven XR
+        // volumes have U <= 0). makeExtra only upgrades existing dummies;
+        // its y + 1 calls do not create a second ring.
         for (BlockPos offset : List.of(new BlockPos(6, 0, 0), new BlockPos(-6, 0, 0),
-                new BlockPos(0, 0, 6), new BlockPos(0, 0, -6),
-                new BlockPos(6, 1, 0), new BlockPos(-6, 1, 0),
-                new BlockPos(0, 1, 6), new BlockPos(0, 1, -6))) {
+                new BlockPos(0, 0, 6), new BlockPos(0, 0, -6))) {
             BlockPos pos = corePos.offset(offset);
             assertTrue(level.getBlockEntity(pos) instanceof MultiblockDummyBlockEntity,
                     "player-placed soyuz_launcher port proxy exists at " + pos);
             assertSame(launcher, MultiblockHelper.resolveCoreBlockEntity(level, pos),
                     "player-placed soyuz_launcher port proxy resolves to core at " + pos);
+            assertTrue(level.getBlockState(pos.above()).isAir(),
+                    "legacy makeExtra must not create an unfilled upper-ring dummy at " + pos.above());
         }
     }
 

@@ -59,7 +59,7 @@ public class LegacyLargeTurbineScreen extends AbstractContainerScreen<LegacyLarg
                 && LegacyGuiElements.checkClick(mouseX, mouseY, leftPos, topPos, -16, 68, 16, 16)) {
             LegacyGuiElements.renderCustomInfoTooltip(graphics, font, mouseX, mouseY,
                     leftPos - 16, topPos + 68, 16, 16, leftPos - 8, topPos + 84,
-                    List.of(Component.literal("Error: Invalid fluid!")));
+                    List.of(Component.translatable("text.hbm_ntm_rebirth.046adddba057")));
         }
         renderTooltip(graphics, mouseX, mouseY);
     }

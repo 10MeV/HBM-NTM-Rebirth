@@ -36,10 +36,12 @@ public final class DecoCrtItemRenderer extends BlockEntityWithoutLevelRenderer {
 
     private static void applyDisplay(ItemDisplayContext context, PoseStack poseStack) {
         if (context == ItemDisplayContext.GUI) {
-            poseStack.translate(0.5D, 0.625D, 0.0D);
-            LegacyPoseRotations.rotateXDegrees(poseStack, 30.0F);
-            LegacyPoseRotations.rotateYDegrees(poseStack, 45.0F);
-            poseStack.scale(1.45F, 1.45F, 1.45F);
+            LegacyDecoItemRenderer.applyLegacyBlockGuiBase(poseStack);
+            poseStack.translate(0.0D, -0.5D, 0.0D);
+            LegacyPoseRotations.rotateYDegrees(poseStack, -90.0F);
+            // The reused world renderer adds T(.5,0,.5)*Ry(90).
+            LegacyPoseRotations.rotateYDegrees(poseStack, -90.0F);
+            poseStack.translate(-0.5D, 0.0D, -0.5D);
             return;
         }
         poseStack.translate(0.5D, 0.25D, 0.5D);

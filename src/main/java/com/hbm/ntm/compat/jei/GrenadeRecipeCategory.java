@@ -41,7 +41,7 @@ public final class GrenadeRecipeCategory implements HbmJeiRecipeCategory<Grenade
 
     @Override
     public Component getTitle() {
-        return Component.literal("Grenade Crafting");
+        return Component.translatable("text.hbm_ntm_rebirth.83a858dfd765");
     }
 
     @Override

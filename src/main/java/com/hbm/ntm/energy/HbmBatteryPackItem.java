@@ -73,12 +73,11 @@ public class HbmBatteryPackItem extends HbmBatteryItem {
         long dischargeRate = getDischargeRate(stack);
         double percent = maxCharge <= 0L ? 0.0D : charge * 1000L / maxCharge / 10.0D;
 
-        tooltip.add(Component.literal("Energy stored: " + shortNumber(charge) + "/" + shortNumber(maxCharge)
-                + "HE (" + percent + "%)").withStyle(ChatFormatting.GREEN));
-        tooltip.add(Component.literal("Charge rate: " + shortNumber(chargeRate) + "HE/t").withStyle(ChatFormatting.YELLOW));
-        tooltip.add(Component.literal("Discharge rate: " + shortNumber(dischargeRate) + "HE/t").withStyle(ChatFormatting.YELLOW));
-        tooltip.add(Component.literal("Time for full charge: " + minutes(maxCharge, chargeRate) + "min").withStyle(ChatFormatting.GOLD));
-        tooltip.add(Component.literal("Charge lasts for: " + minutes(maxCharge, dischargeRate) + "min").withStyle(ChatFormatting.GOLD));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.9df72567ad5a", shortNumber(charge), shortNumber(maxCharge), percent).withStyle(ChatFormatting.GREEN));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.69f9fdffa561", shortNumber(chargeRate)).withStyle(ChatFormatting.YELLOW));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.fc2049a01383", shortNumber(dischargeRate)).withStyle(ChatFormatting.YELLOW));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.2ef3213dac5b", minutes(maxCharge, chargeRate)).withStyle(ChatFormatting.GOLD));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.8f76b97cead1", minutes(maxCharge, dischargeRate)).withStyle(ChatFormatting.GOLD));
     }
 
     private static double minutes(long maxCharge, long rate) {

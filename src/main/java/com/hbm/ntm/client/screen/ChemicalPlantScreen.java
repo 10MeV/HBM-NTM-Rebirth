@@ -107,7 +107,7 @@ public class ChemicalPlantScreen extends AbstractContainerScreen<ChemicalPlantMe
     private List<Component> recipeTooltip() {
         GenericMachineRecipe recipe = menu.getBlockEntity().getSelectedRecipeDefinition();
         if (recipe == null) {
-            return List.of(Component.translatableWithFallback("gui.recipe.setRecipe", "Set recipe")
+            return List.of(Component.translatable("gui.recipe.setRecipe")
                     .withStyle(ChatFormatting.YELLOW));
         }
         return recipe.getDisplayLines(hasShiftDown());

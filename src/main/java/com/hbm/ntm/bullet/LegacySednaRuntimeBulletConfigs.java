@@ -314,7 +314,7 @@ public final class LegacySednaRuntimeBulletConfigs {
                 .appearance(style(config), trail(config), plink(config), "")
                 .renderRotations(config.renderRotations())
                 .spentCasingName(config.spentCasingName())
-                .casingItem(config.casingItemName(), config.casingItemStackSize(), config.casingItemAmount())
+                .casingItem(runtimeCasingItemName(config.casingItemName()), config.casingItemStackSize(), config.casingItemAmount())
                 .damageType(damageType(config.damageClass()))
                 .damageFlags(damageProjectile(config.damageClass()), damageFire(config.damageClass()),
                         damageExplosion(config.damageClass()), damageBypass(config.damageClass())),
@@ -322,6 +322,22 @@ public final class LegacySednaRuntimeBulletConfigs {
                 config.projectilesMin(), config.projectilesMax()).build();
         BY_NAME.put(built.legacyName(), built);
         return built;
+    }
+
+    private static String runtimeCasingItemName(String legacyName) {
+        // BulletConfig.setCasing(EnumCasingType, amount) resolved metadata on
+        // ModItems.casing. The modern registry splits those seven variants;
+        // other setCasing(ItemStack, amount) values are already real item IDs.
+        return switch (legacyName) {
+            case "SMALL" -> "casing_small";
+            case "LARGE" -> "casing_large";
+            case "SMALL_STEEL" -> "casing_small_steel";
+            case "LARGE_STEEL" -> "casing_large_steel";
+            case "SHOTSHELL" -> "casing_shotshell";
+            case "BUCKSHOT" -> "casing_buckshot";
+            case "BUCKSHOT_ADVANCED" -> "casing_buckshot_advanced";
+            default -> legacyName;
+        };
     }
 
     private static boolean usesRuntimeRicochet(SednaBulletConfig config) {

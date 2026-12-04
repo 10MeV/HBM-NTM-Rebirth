@@ -703,7 +703,7 @@ public class MiningLaserBlockEntity extends HbmEnergyAndFluidBlockEntity
     public Component getDisplayName() {
         return customName != null && !customName.isBlank()
                 ? Component.literal(customName)
-                : Component.translatableWithFallback("container.miningLaser", "Mining Laser");
+                : Component.translatable("container.miningLaser");
     }
 
     @Nullable

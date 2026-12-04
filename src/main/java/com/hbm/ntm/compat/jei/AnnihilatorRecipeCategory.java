@@ -60,7 +60,7 @@ public final class AnnihilatorRecipeCategory implements HbmJeiRecipeCategory<Ann
 
     @Override
     public Component getTitle() {
-        return Component.literal("Annihilator");
+        return Component.translatable("text.hbm_ntm_rebirth.671272a880a3");
     }
 
     @Override

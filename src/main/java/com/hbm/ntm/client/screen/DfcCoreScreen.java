@@ -50,9 +50,9 @@ public class DfcCoreScreen extends AbstractContainerScreen<DfcCoreMenu> {
             LegacyGuiElements.renderFluidTooltip(graphics, font, menu.getFuel2(),
                     menu.getFuel2().tooltip(HbmFluidGuiHelper.showHiddenFluidInfo()), mouseX, mouseY);
         } else if (isHovering(8, 17, 16, 52, mouseX, mouseY)) {
-            LegacyGuiElements.renderTooltip(graphics, font, List.of(Component.literal("Restriction Field: " + menu.getField() + "%")), mouseX, mouseY);
+            LegacyGuiElements.renderTooltip(graphics, font, List.of(Component.translatable("gui.hbm_ntm_rebirth.dfc.restriction_field", menu.getField())), mouseX, mouseY);
         } else if (isHovering(152, 17, 16, 52, mouseX, mouseY)) {
-            LegacyGuiElements.renderTooltip(graphics, font, List.of(Component.literal("Heat Saturation: " + menu.getHeat() + "%")), mouseX, mouseY);
+            LegacyGuiElements.renderTooltip(graphics, font, List.of(Component.translatable("gui.hbm_ntm_rebirth.dfc.heat_saturation", menu.getHeat())), mouseX, mouseY);
         }
         renderTooltip(graphics, mouseX, mouseY);
     }

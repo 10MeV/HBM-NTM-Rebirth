@@ -310,9 +310,15 @@ public class BulletProjectileRenderer extends EntityRenderer<BulletProjectileEnt
         }
         net.minecraft.world.phys.Vec3 muzzle = entity.beamVisualOrigin(partialTick);
         if (muzzle != null && length > 0.0D) {
-            double shiftX = muzzle.x - Mth.lerp((double) partialTick, entity.xOld, entity.getX());
-            double shiftY = muzzle.y - Mth.lerp((double) partialTick, entity.yOld, entity.getY());
-            double shiftZ = muzzle.z - Mth.lerp((double) partialTick, entity.zOld, entity.getZ());
+            net.minecraft.world.phys.Vec3 modelOffset =
+                    entity.beamEmitterItem() == null ? null
+                            : SednaGunItemRenderer.firstPersonBeamMuzzleOffset(entity, partialTick, poseStack);
+            double shiftX = modelOffset != null ? modelOffset.x
+                    : muzzle.x - Mth.lerp((double) partialTick, entity.xOld, entity.getX());
+            double shiftY = modelOffset != null ? modelOffset.y
+                    : muzzle.y - Mth.lerp((double) partialTick, entity.yOld, entity.getY());
+            double shiftZ = modelOffset != null ? modelOffset.z
+                    : muzzle.z - Mth.lerp((double) partialTick, entity.zOld, entity.getZ());
             poseStack.translate(shiftX, shiftY, shiftZ);
             // Preserve the already resolved world-space endpoint while the muzzle moves.
             deltaX -= shiftX;

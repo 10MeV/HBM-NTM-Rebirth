@@ -433,7 +433,7 @@ public class RadGenBlockEntity extends BlockEntity
 
     @Override
     public Component getDisplayName() {
-        return Component.translatableWithFallback("container.radGen", "Radiation-Powered Engine");
+        return Component.translatable("container.radGen");
     }
 
     @Nullable

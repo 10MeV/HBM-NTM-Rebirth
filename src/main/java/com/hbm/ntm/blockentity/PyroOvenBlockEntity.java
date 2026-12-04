@@ -432,7 +432,7 @@ public class PyroOvenBlockEntity extends HbmEnergyAndFluidBlockEntity
         if (customName != null && !customName.isBlank()) {
             return Component.literal(customName);
         }
-        return Component.translatableWithFallback("container.machinePyroOven", "Pyrolysis Oven");
+        return Component.translatable("container.machinePyroOven");
     }
 
     @Nullable

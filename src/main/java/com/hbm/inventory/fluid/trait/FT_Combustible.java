@@ -52,13 +52,13 @@ public class FT_Combustible extends CombustibleFluidTrait {
 
     @Override
     public void addInfo(List<Component> info) {
-        info.add(Component.literal("[Combustible]").withStyle(ChatFormatting.GOLD));
+        info.add(Component.translatable("text.hbm_ntm_rebirth.b4908992386a").withStyle(ChatFormatting.GOLD));
         if (combustionEnergy > 0) {
-            info.add(Component.literal("Provides ").withStyle(ChatFormatting.GOLD)
+            info.add(Component.translatable("text.hbm_ntm_rebirth.c90aede70db6").withStyle(ChatFormatting.GOLD)
                     .append(Component.literal(FluidTooltipUtil.shortNumber(combustionEnergy) + "HE ")
                             .withStyle(ChatFormatting.RED))
-                    .append(Component.literal("per bucket").withStyle(ChatFormatting.GOLD)));
-            info.add(Component.literal("Fuel grade: ").withStyle(ChatFormatting.GOLD)
+                    .append(Component.translatable("text.hbm_ntm_rebirth.bb124e5867fd").withStyle(ChatFormatting.GOLD)));
+            info.add(Component.translatable("text.hbm_ntm_rebirth.aceeacc7525e").withStyle(ChatFormatting.GOLD)
                     .append(Component.literal(fuelGrade.getGrade()).withStyle(ChatFormatting.RED)));
         }
     }
@@ -87,11 +87,11 @@ public class FT_Combustible extends CombustibleFluidTrait {
     }
 
     public enum FuelGrade {
-        LOW("Low"),
-        MEDIUM("Medium"),
-        HIGH("High"),
-        AERO("Aviation"),
-        GAS("Gaseous");
+        LOW("hbmfluid.trait.fuel.low"),
+        MEDIUM("hbmfluid.trait.fuel.medium"),
+        HIGH("hbmfluid.trait.fuel.high"),
+        AERO("hbmfluid.trait.fuel.aviation"),
+        GAS("hbmfluid.trait.fuel.gaseous");
 
         private final String grade;
 
@@ -100,7 +100,7 @@ public class FT_Combustible extends CombustibleFluidTrait {
         }
 
         public String getGrade() {
-            return grade;
+            return Component.translatable(grade).getString();
         }
 
         private CombustibleFluidTrait.FuelGrade modern() {

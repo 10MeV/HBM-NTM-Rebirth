@@ -65,12 +65,12 @@ public class SolderingStationScreen extends AbstractContainerScreen<SolderingSta
                     menu.tankTooltip(hasShiftDown()), mouseX, mouseY);
         } else if (LegacyGuiElements.checkClick(mouseX, mouseY, leftPos, topPos, 5, 66, 10, 10)) {
             graphics.renderComponentTooltip(font, List.of(
-                    Component.literal("Recipe Collision Prevention: ")
-                            .append(Component.literal(menu.isCollisionPrevention() ? "ON" : "OFF")
+                    Component.translatable("text.hbm_ntm_rebirth.0e01e99d2345")
+                            .append((menu.isCollisionPrevention() ? Component.translatable("text.hbm_ntm_rebirth.e8a01133b135") : Component.translatable("text.hbm_ntm_rebirth.38cca6bea010"))
                                     .withStyle(menu.isCollisionPrevention()
                                             ? ChatFormatting.GREEN : ChatFormatting.RED)),
-                    Component.literal("Prevents no-fluid recipes from being processed"),
-                    Component.literal("when fluid is present.")), mouseX, mouseY);
+                    Component.translatable("text.hbm_ntm_rebirth.6f5e333c6ccd"),
+                    Component.translatable("text.hbm_ntm_rebirth.8ef2b20baf34")), mouseX, mouseY);
         } else {
             LegacyGuiElements.renderCustomInfoTooltip(graphics, font, mouseX, mouseY,
                     leftPos + 78, topPos + 67, 8, 8, leftPos + 78, topPos + 67,

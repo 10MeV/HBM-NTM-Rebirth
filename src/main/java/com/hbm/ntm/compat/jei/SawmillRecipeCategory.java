@@ -49,7 +49,7 @@ public final class SawmillRecipeCategory implements HbmJeiRecipeCategory<Sawmill
 
     @Override
     public Component getTitle() {
-        return Component.translatableWithFallback("block.hbm_ntm_rebirth.machine_sawmill", "Sawmill");
+        return Component.translatable("block.hbm_ntm_rebirth.machine_sawmill");
     }
 
     @Override

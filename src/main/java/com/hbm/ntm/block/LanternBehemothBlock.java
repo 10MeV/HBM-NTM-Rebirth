@@ -91,7 +91,7 @@ public class LanternBehemothBlock extends LegacyLanternBlock implements Toolable
         ItemStack plate = new ItemStack(ModItems.legacyItem("plate_steel").get());
         ItemStack circuit = new ItemStack(ModItems.legacyItem("circuit_basic").get());
         return LegacyLookOverlay.forBlockState(viewedState, List.of(
-                Component.literal("Repair with:").withStyle(ChatFormatting.GOLD),
+                Component.translatable("text.hbm_ntm_rebirth.6d04b0a53b84").withStyle(ChatFormatting.GOLD),
                 Component.literal("- ").append(plate.getHoverName()).append(" x2"),
                 Component.literal("- ").append(circuit.getHoverName()).append(" x1")));
     }

@@ -14,6 +14,16 @@ import org.jetbrains.annotations.Nullable;
  * Marker for blocks that own dummy blocks placed by {@link MultiblockHelper}.
  */
 public interface MultiblockCoreBlock {
+    /** Opt-in native-cell neighbour behaviour, as on a legacy BlockDummyable subclass. */
+    default void onMultiblockDummyNeighborChanged(BlockState state, Level level, BlockPos corePos,
+            BlockPos dummyPos, net.minecraft.world.level.block.Block changedBlock, BlockPos fromPos, boolean moving) {
+    }
+
+    default boolean isMultiblockDummyPathfindable(BlockState state, BlockGetter level, BlockPos corePos,
+            BlockPos dummyPos, net.minecraft.world.level.pathfinder.PathComputationType type) {
+        return false;
+    }
+
     @Nullable
     default LegacyMultiblockLayout getMultiblockLayout(BlockState state, BlockGetter level, BlockPos corePos) {
         return null;

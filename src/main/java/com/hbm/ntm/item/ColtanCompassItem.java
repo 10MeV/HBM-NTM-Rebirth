@@ -27,10 +27,10 @@ public class ColtanCompassItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.literal("Points towards the coltan deposit.").withStyle(ChatFormatting.GRAY));
-        tooltip.add(Component.literal("The deposit is a large area where coltan ore spawns like standard ore,")
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.f1ba02ef6c09").withStyle(ChatFormatting.GRAY));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.3c0ad265b43a")
                 .withStyle(ChatFormatting.GRAY));
-        tooltip.add(Component.literal("it's not one large blob of ore on that exact location.")
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.b5b04220b132")
                 .withStyle(ChatFormatting.GRAY));
     }
 
@@ -47,8 +47,7 @@ public class ColtanCompassItem extends Item {
         if (!level.isClientSide) {
             BlockPos target = writeTarget(stack, level);
             int distance = (int) Math.sqrt(player.distanceToSqr(target.getX(), player.getY(), target.getZ()));
-            player.sendSystemMessage(Component.literal("Coltan deposit: X " + target.getX()
-                    + ", Z " + target.getZ() + " (" + distance + "m)").withStyle(ChatFormatting.GOLD));
+            player.sendSystemMessage(Component.translatable("text.hbm_ntm_rebirth.7e2f619f08e1", target.getX(), target.getZ(), distance).withStyle(ChatFormatting.GOLD));
         }
         player.swing(hand, true);
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);

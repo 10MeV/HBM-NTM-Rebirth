@@ -105,7 +105,7 @@ public class RefuelerBlock extends HorizontalDirectionalBlock implements EntityB
         if (level.getBlockEntity(pos) instanceof RefuelerBlockEntity refueler) {
             FluidType type = identifier.getIdentifiedFluid(level, pos, held);
             if (refueler.setTankType(type)) {
-                player.displayClientMessage(Component.literal("Changed type to ")
+                player.displayClientMessage(Component.translatable("text.hbm_ntm_rebirth.67a32a7a4d42")
                         .withStyle(ChatFormatting.YELLOW)
                         .append(type.getDisplayName())
                         .append(Component.literal("!")), false);

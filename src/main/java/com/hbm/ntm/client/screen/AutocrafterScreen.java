@@ -53,7 +53,7 @@ public class AutocrafterScreen extends AbstractContainerScreen<AutocrafterMenu> 
                 Slot screenSlot = menu.slots.get(slot);
                 if (screenSlot.hasItem() && isHovering(screenSlot.x, screenSlot.y, 16, 16, mouseX, mouseY)) {
                     LegacyGuiElements.renderTooltip(graphics, font,
-                            List.of(Component.literal("Right click to change").withStyle(ChatFormatting.RED),
+                            List.of(Component.translatable("text.hbm_ntm_rebirth.3bee845f04ae").withStyle(ChatFormatting.RED),
                                     menu.getModeLabel(slot)),
                             mouseX, mouseY - 30);
                     renderTooltip(graphics, mouseX, mouseY);
@@ -63,7 +63,7 @@ public class AutocrafterScreen extends AbstractContainerScreen<AutocrafterMenu> 
             Slot preview = menu.slots.get(AutocrafterBlockEntity.SLOT_TEMPLATE_OUTPUT);
             if (menu.hasPreviewRecipe() && isHovering(preview.x, preview.y, 16, 16, mouseX, mouseY)) {
                 LegacyGuiElements.renderTooltip(graphics, font,
-                        List.of(Component.literal("Right click to change").withStyle(ChatFormatting.RED),
+                        List.of(Component.translatable("text.hbm_ntm_rebirth.3bee845f04ae").withStyle(ChatFormatting.RED),
                                 menu.getRecipeLabel()),
                         mouseX, mouseY - 30);
             }

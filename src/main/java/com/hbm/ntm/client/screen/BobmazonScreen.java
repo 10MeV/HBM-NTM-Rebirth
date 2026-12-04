@@ -127,10 +127,10 @@ public class BobmazonScreen extends Screen {
                     ButtonType.OFFER, index, null));
         }
         if (currentPage != 0) {
-            buttons.add(new FolderButton(leftPos + 7, topPos + 107, ButtonType.PREVIOUS, -1, "Previous"));
+            buttons.add(new FolderButton(leftPos + 7, topPos + 107, ButtonType.PREVIOUS, -1, net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.a57b08a480b8").getString()));
         }
         if (currentPage != getPageCount()) {
-            buttons.add(new FolderButton(leftPos + 176, topPos + 107, ButtonType.NEXT, -1, "Next"));
+            buttons.add(new FolderButton(leftPos + 176, topPos + 107, ButtonType.NEXT, -1, net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.1ff57a29d7c9").getString()));
         }
     }
 
@@ -157,7 +157,8 @@ public class BobmazonScreen extends Screen {
                 (x + 20) * 2, (y - 12) * 2, 4210752, false);
         graphics.pose().popPose();
 
-        String price = offer.cost() + " Cap" + (offer.cost() == 1 ? "" : "s");
+        Component price = Component.translatable(offer.cost() == 1
+                ? "display.hbm_ntm_rebirth.bobmazon.cap" : "display.hbm_ntm_rebirth.bobmazon.caps", offer.cost());
         graphics.drawString(font, price, x + 62, y - 3, 4210752, false);
 
         graphics.pose().pushPose();
@@ -165,7 +166,9 @@ public class BobmazonScreen extends Screen {
         if (!offer.author().isEmpty()) {
             graphics.drawString(font, "- " + offer.author(), (x + 20) * 2, (y + 18) * 2, 0x222222, false);
         }
-        graphics.drawString(font, offer.comment(), (x + 20) * 2, (y + 8) * 2, 0x222222, false);
+        Component comment = "No Ratings".equals(offer.comment())
+                ? Component.translatable("display.hbm_ntm_rebirth.bobmazon.no_ratings") : Component.literal(offer.comment());
+        graphics.drawString(font, comment, (x + 20) * 2, (y + 8) * 2, 0x222222, false);
         graphics.pose().popPose();
 
         graphics.renderItem(offer.requirement().displayStack(), x + 1, y + 1);

@@ -674,11 +674,36 @@ public class HbmItemModelProvider extends ItemModelProvider {
     }
 
     private static boolean hasManualItemModel(String path) {
+        String relative = "assets/" + HbmNtm.MOD_ID + "/models/item/" + path + ".json";
         return Files.isRegularFile(projectRoot()
                 .resolve("src/main/resources/assets")
                 .resolve(HbmNtm.MOD_ID)
                 .resolve("models/item")
-                .resolve(path + ".json"));
+                .resolve(path + ".json")) || ManualResourceAliases.PATHS.contains(relative);
+    }
+
+    /** Source aliases are still manual models, even when only their canonical file is stored. */
+    private static final class ManualResourceAliases {
+        private static final java.util.Set<String> PATHS = load();
+
+        private static java.util.Set<String> load() {
+            Path manifest = projectRoot().resolve("src/main/resource-aliases.json");
+            if (!Files.isRegularFile(manifest)) {
+                return java.util.Set.of();
+            }
+            try {
+                var root = com.google.gson.JsonParser.parseString(Files.readString(manifest)).getAsJsonObject();
+                java.util.Set<String> paths = new java.util.HashSet<>();
+                for (var group : root.getAsJsonArray("groups")) {
+                    for (var alias : group.getAsJsonObject().getAsJsonArray("aliases")) {
+                        paths.add(alias.getAsString());
+                    }
+                }
+                return java.util.Set.copyOf(paths);
+            } catch (java.io.IOException exception) {
+                throw new IllegalStateException("Cannot read manual resource aliases: " + manifest, exception);
+            }
+        }
     }
 
     private static Path projectRoot() {

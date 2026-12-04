@@ -77,7 +77,7 @@ public class CombustionEngineScreen extends AbstractContainerScreen<CombustionEn
                     Component.literal(menu.getLastPowerProduced() + " HE/t"),
                     Component.literal((menu.getLastPowerProduced() * 20L) + " HE/s"))), mouseX, mouseY);
         } else if (isLegacyHovering(79, 13, 35, 15, mouseX, mouseY)) {
-            graphics.renderTooltip(font, split(List.of(Component.literal("Ignition"))), mouseX, mouseY);
+            graphics.renderTooltip(font, split(List.of(Component.translatable("text.hbm_ntm_rebirth.ae1c32802c31"))), mouseX, mouseY);
         }
         renderTooltip(graphics, mouseX, mouseY);
     }

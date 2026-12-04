@@ -65,7 +65,9 @@ public class BlastDoorBlock extends BaseEntityBlock implements IBomb {
                     && door.tryApplyPadlock(player, held) ? InteractionResult.CONSUME : InteractionResult.PASS;
         }
         if (held.is(ModItems.KEY_KIT.get())) {
-            return InteractionResult.PASS;
+            return level.getBlockEntity(pos) instanceof BlastDoorBlockEntity door
+                    && door.lockState().tryCreateCounterfeitKeys(player, hand)
+                    ? InteractionResult.CONSUME : InteractionResult.PASS;
         }
         if (!player.isShiftKeyDown() && level.getBlockEntity(pos) instanceof BlastDoorBlockEntity door) {
             door.tryToggle(player);

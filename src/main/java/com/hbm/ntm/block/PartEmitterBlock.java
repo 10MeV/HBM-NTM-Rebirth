@@ -43,7 +43,7 @@ public class PartEmitterBlock extends BaseEntityBlock implements Toolable {
     public void appendHoverText(ItemStack stack, @Nullable BlockGetter level, List<Component> tooltip,
             TooltipFlag flag) {
         // PartEmitter#addInformation; the old block did not provide a look-overlay hook.
-        tooltip.add(Component.literal("Use hand drill to cycle special effects").withStyle(ChatFormatting.GOLD));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.96c61feffec6").withStyle(ChatFormatting.GOLD));
     }
 
     @Nullable

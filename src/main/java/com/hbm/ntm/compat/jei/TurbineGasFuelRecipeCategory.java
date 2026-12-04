@@ -34,7 +34,7 @@ public final class TurbineGasFuelRecipeCategory
 
     @Override
     public Component getTitle() {
-        return Component.translatableWithFallback("block.hbm_ntm_rebirth.machine_turbinegas", "Gas Turbine");
+        return Component.translatable("block.hbm_ntm_rebirth.machine_turbinegas");
     }
 
     @Override
@@ -61,10 +61,10 @@ public final class TurbineGasFuelRecipeCategory
     @Override
     public void getTooltip(ITooltipBuilder tooltip, TurbineGasRecipeRuntime.DisplayRecipe recipe,
             IRecipeSlotsView recipeSlotsView, double mouseX, double mouseY) {
-        tooltip.add(Component.literal("Fuel grade: Gaseous"));
-        tooltip.add(Component.literal("Power: " + recipe.powerPerMb() + " HE/mB"));
-        tooltip.add(Component.literal("Max use: " + format(recipe.maxConsumptionMbPerTick()) + " mB/t"));
-        tooltip.add(Component.literal("Max burn temp: " + recipe.maxBurnTemperature() + " C"));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.c3ce4d49acae"));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.10b04603d7ca", recipe.powerPerMb()));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.64c5759b11ef", format(recipe.maxConsumptionMbPerTick())));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.71a9656d0d84", recipe.maxBurnTemperature()));
     }
 
     private static String format(double value) {

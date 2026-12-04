@@ -61,7 +61,7 @@ public class FT_Toxin extends ToxinFluidTrait {
 
     @Override
     public void addHiddenInfo(List<Component> info) {
-        info.add(Component.literal("[Toxin]").withStyle(ChatFormatting.LIGHT_PURPLE));
+        info.add(Component.translatable("text.hbm_ntm_rebirth.0d7391ce32c6").withStyle(ChatFormatting.LIGHT_PURPLE));
         for (ToxinEntry entry : entries) {
             entry.addInfo(info);
         }
@@ -71,7 +71,7 @@ public class FT_Toxin extends ToxinFluidTrait {
         if (info == null) {
             return;
         }
-        info.add(ChatFormatting.LIGHT_PURPLE + "[Toxin]");
+        info.add(ChatFormatting.LIGHT_PURPLE + net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.0d7391ce32c6").getString());
         List<Component> entryInfo = new ArrayList<>();
         for (ToxinEntry entry : entries) {
             entry.addInfo(entryInfo);
@@ -256,7 +256,7 @@ public class FT_Toxin extends ToxinFluidTrait {
             float dps = delay <= 0 ? amount * 20.0F : amount * 20.0F / delay;
             info.add(Component.literal("- ").withStyle(ChatFormatting.YELLOW)
                     .append(protectionLabel())
-                    .append(Component.literal(": " + String.format(Locale.US, "%,.1f", dps) + " DPS")
+                    .append(Component.translatable("text.hbm_ntm_rebirth.e85c95d38d05", String.format(Locale.US, "%,.1f", dps))
                             .withStyle(ChatFormatting.YELLOW)));
         }
     }

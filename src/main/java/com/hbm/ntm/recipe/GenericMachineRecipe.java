@@ -207,23 +207,23 @@ public class GenericMachineRecipe implements Recipe<Container> {
         List<Component> lines = new ArrayList<>();
         lines.add(getDisplayName().copy().withStyle(ChatFormatting.YELLOW));
         if (showInternalName) {
-            lines.add(Component.literal("Internal: " + getInternalName()).withStyle(ChatFormatting.DARK_GRAY));
+            lines.add(Component.translatable("text.hbm_ntm_rebirth.3deb516dbddd", getInternalName()).withStyle(ChatFormatting.DARK_GRAY));
         }
         if (autoSwitchGroup != null) {
             addAutoSwitchLines(lines);
         }
         if (duration > 0) {
-            lines.add(Component.translatableWithFallback("gui.recipe.duration", "Duration")
+            lines.add(Component.translatable("gui.recipe.duration")
                     .append(Component.literal(": " + secondsLabel(duration))).withStyle(ChatFormatting.RED));
         }
         if (power > 0) {
-            lines.add(Component.translatableWithFallback("gui.recipe.consumption", "Consumption")
+            lines.add(Component.translatable("gui.recipe.consumption")
                     .append(Component.literal(": " + BobMathUtil.getShortNumber(power) + "HE/t"))
                     .withStyle(ChatFormatting.RED));
         }
         addExtraDisplayLines(lines);
 
-        lines.add(Component.translatableWithFallback("gui.recipe.input", "Input")
+        lines.add(Component.translatable("gui.recipe.input")
                 .append(Component.literal(":")).withStyle(ChatFormatting.BOLD));
         for (HbmIngredient input : itemInputs) {
             lines.add(Component.literal("  ").append(inputDisplayName(input)).withStyle(ChatFormatting.GRAY));
@@ -232,7 +232,7 @@ public class GenericMachineRecipe implements Recipe<Container> {
             lines.add(Component.literal("  ").append(fluidDisplayName(fluid)).withStyle(ChatFormatting.BLUE));
         }
 
-        lines.add(Component.translatableWithFallback("gui.recipe.output", "Output")
+        lines.add(Component.translatable("gui.recipe.output")
                 .append(Component.literal(":")).withStyle(ChatFormatting.BOLD));
         for (HbmItemOutput output : itemOutputs) {
             for (String label : output.displayLabels()) {
@@ -261,26 +261,25 @@ public class GenericMachineRecipe implements Recipe<Container> {
 
     private void addExtraDisplayLines(List<Component> lines) {
         extraData.plasmaForge().ifPresent(plasma -> lines.add(
-                Component.translatableWithFallback("gui.recipe.plasmaIn", "Plasma input")
+                Component.translatable("gui.recipe.plasmaIn")
                         .append(Component.literal(": " + BobMathUtil.getShortNumber(plasma.ignitionTemp()) + "TU/t"))
                         .withStyle(ChatFormatting.LIGHT_PURPLE)));
         extraData.fusion().ifPresent(fusion -> {
-            lines.add(Component.translatableWithFallback("gui.recipe.fusionIn", "Fusion input")
-                    .append(Component.literal(": " + BobMathUtil.getShortNumber(fusion.ignitionTemp()) + "KyU/t"))
+            lines.add(Component.translatable("gui.recipe.fusionIn")
+                    .append(Component.translatable("text.hbm_ntm_rebirth.3d84694c84ac", BobMathUtil.getShortNumber(fusion.ignitionTemp())))
                     .withStyle(ChatFormatting.LIGHT_PURPLE));
-            lines.add(Component.translatableWithFallback("gui.recipe.fusionOut", "Fusion output")
+            lines.add(Component.translatable("gui.recipe.fusionOut")
                     .append(Component.literal(": " + BobMathUtil.getShortNumber(fusion.outputTemp()) + "TU/t"))
                     .withStyle(ChatFormatting.LIGHT_PURPLE));
-            lines.add(Component.translatableWithFallback("gui.recipe.fusionFlux", "Fusion flux")
-                    .append(Component.literal(": " + (int) (fusion.outputFlux() * 10.0D) / 10.0D + " flux/t"))
+            lines.add(Component.translatable("gui.recipe.fusionFlux")
+                    .append(Component.translatable("text.hbm_ntm_rebirth.06ddfa415eb3", (int) (fusion.outputFlux() * 10.0D) / 10.0D))
                     .withStyle(ChatFormatting.LIGHT_PURPLE));
         });
     }
 
     private void addAutoSwitchLines(List<Component> lines) {
         Component groupName = Component.translatable(autoSwitchGroup);
-        String text = Component.translatableWithFallback("autoswitch",
-                        "Part of auto switch group \"%s\"$Recipe changes based on first ingredient", groupName)
+        String text = Component.translatable("autoswitch", groupName)
                 .getString();
         for (String line : text.split("\\$")) {
             lines.add(Component.literal(line).withStyle(ChatFormatting.GOLD));
@@ -478,8 +477,8 @@ public class GenericMachineRecipe implements Recipe<Container> {
         if (fluid.pressure() != 0) {
             base = base.copy()
                     .append(Component.literal(" "))
-                    .append(Component.translatableWithFallback("gui.recipe.atPressure", "at pressure"))
-                    .append(Component.literal(" " + fluid.pressure() + " PU").withStyle(ChatFormatting.RED));
+                    .append(Component.translatable("gui.recipe.atPressure"))
+                    .append(Component.translatable("text.hbm_ntm_rebirth.5651a88735e0", fluid.pressure()).withStyle(ChatFormatting.RED));
         }
         return base;
     }

@@ -160,10 +160,8 @@ public class StorageCrateBlockEntity extends BlockEntity
             return false;
         }
         if (!cheesable) {
-            player.displayClientMessage(Component.literal(
-                    "This lock is too elaborate for a counterfeit key to be made"), false);
-            player.displayClientMessage(Component.literal(
-                    "Perhaps there is another way around here to unlock it"), false);
+            player.displayClientMessage(Component.translatable("text.hbm_ntm_rebirth.1f6fef97fbd9"), false);
+            player.displayClientMessage(Component.translatable("text.hbm_ntm_rebirth.e546772eba9b"), false);
             return true;
         }
         ItemStack first = new ItemStack(ModItems.KEY_FAKE.get());
@@ -621,15 +619,15 @@ public class StorageCrateBlockEntity extends BlockEntity
         }
         if (tag.getBoolean(LEGACY_SPIDERS_TAG)) {
             if (tag.contains(LEGACY_LOCK_TAG)) {
-                tooltip.add(Component.literal("This container is locked.")
+                tooltip.add(Component.translatable("text.hbm_ntm_rebirth.f097d9d75763")
                         .withStyle(net.minecraft.ChatFormatting.RED));
             }
-            tooltip.add(Component.literal("Skittering emanates from within...")
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.2eaed469bf03")
                     .withStyle(net.minecraft.ChatFormatting.GRAY, net.minecraft.ChatFormatting.ITALIC));
             return;
         }
         if (tag.contains(LEGACY_LOCK_TAG)) {
-            tooltip.add(Component.literal("This container is locked.")
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.f097d9d75763")
                     .withStyle(net.minecraft.ChatFormatting.RED));
             boolean heavy = false;
             for (int i = 0; i < LEGACY_MAX_TOOLTIP_SCAN; i++) {
@@ -639,7 +637,7 @@ public class StorageCrateBlockEntity extends BlockEntity
                     break;
                 }
             }
-            tooltip.add(Component.literal(heavy ? "It feels heavy..." : "It feels empty...")
+            tooltip.add((heavy ? Component.translatable("text.hbm_ntm_rebirth.fd607384f4ce") : Component.translatable("text.hbm_ntm_rebirth.4fd45945e65e"))
                     .withStyle(net.minecraft.ChatFormatting.YELLOW));
             return;
         }
@@ -663,11 +661,11 @@ public class StorageCrateBlockEntity extends BlockEntity
             }
         }
         if (!contents.isEmpty()) {
-            tooltip.add(Component.literal("Contains:").withStyle(net.minecraft.ChatFormatting.AQUA));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.2c485d4de8e2").withStyle(net.minecraft.ChatFormatting.AQUA));
             tooltip.addAll(contents);
             int hidden = amount - contents.size();
             if (hidden > 0) {
-                tooltip.add(Component.literal("...and " + hidden + " more.").withStyle(net.minecraft.ChatFormatting.AQUA));
+                tooltip.add(Component.translatable("text.hbm_ntm_rebirth.711a64e719c5", hidden).withStyle(net.minecraft.ChatFormatting.AQUA));
             }
         }
     }

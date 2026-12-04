@@ -30,9 +30,9 @@ public class LegacyTemFlakesItem extends Item {
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
         switch (legacyDamage(stack)) {
-            case 1 -> tooltip.add(Component.literal("Heals 2HP food of tem"));
-            case 2 -> tooltip.add(Component.literal("Heals food of tem (expensiv)"));
-            default -> tooltip.add(Component.literal("Heals 2HP DISCOUNT FOOD OF TEM!!!"));
+            case 1 -> tooltip.add(Component.translatable("text.hbm_ntm_rebirth.8329e8bdfa25"));
+            case 2 -> tooltip.add(Component.translatable("text.hbm_ntm_rebirth.b900f0759616"));
+            default -> tooltip.add(Component.translatable("text.hbm_ntm_rebirth.574768d570b0"));
         }
     }
 

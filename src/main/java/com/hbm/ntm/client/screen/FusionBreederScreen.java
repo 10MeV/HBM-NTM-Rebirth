@@ -53,13 +53,10 @@ public class FusionBreederScreen extends AbstractContainerScreen<FusionBreederMe
         if (LegacyGuiElements.checkClick(mouseX, mouseY, leftPos, topPos, 79, 23, 18, 18)) {
             LegacyGuiElements.renderTooltip(graphics, font, List.of(Component.literal("-> ")
                     .withStyle(ChatFormatting.GREEN)
-                    .append(Component.literal((int) Math.ceil(menu.getNeutronEnergy()) + " flux/t")
+                    .append(Component.translatable("text.hbm_ntm_rebirth.060badc0c9b0", ((int) Math.ceil(menu.getNeutronEnergy())))
                             .withStyle(ChatFormatting.RESET))), mouseX, mouseY);
         } else if (LegacyGuiElements.checkClick(mouseX, mouseY, leftPos, topPos, 67, 46, 42, 14)) {
-            LegacyGuiElements.renderTooltip(graphics, font, List.of(Component.literal(
-                    BobMathUtil.format((int) Math.ceil(menu.getProgress())) + " / "
-                            + BobMathUtil.format((int) Math.ceil(FusionBreederBlockEntity.CAPACITY))
-                            + " flux")), mouseX, mouseY);
+            LegacyGuiElements.renderTooltip(graphics, font, List.of(Component.translatable("text.hbm_ntm_rebirth.9f5fd8acf5e2", (BobMathUtil.format((int) Math.ceil(menu.getProgress()))), BobMathUtil.format((int) Math.ceil(FusionBreederBlockEntity.CAPACITY)))), mouseX, mouseY);
         }
         renderTooltip(graphics, mouseX, mouseY);
     }

@@ -92,30 +92,30 @@ public class RBMKControlAutoScreen extends AbstractContainerScreen<RBMKControlAu
 
     private void renderLegacyTooltips(GuiGraphics graphics, int mouseX, int mouseY) {
         String function = switch (Mth.clamp(menu.getFunction(), 0, 2)) {
-            case 1 -> "Function: Quadratic";
-            case 2 -> "Function: Inverse Quadratic";
-            default -> "Function: Linear";
+            case 1 -> net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.9713b9652105").getString();
+            case 2 -> net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.df6d3471411b").getString();
+            default -> net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.63f4fd67bdda").getString();
         };
         LegacyGuiElements.renderInfoTextTooltip(graphics, font, mouseX, mouseY,
                 leftPos + 58, topPos + 26, 28, 19, function);
         LegacyGuiElements.renderInfoTextTooltip(graphics, font, mouseX, mouseY,
-                leftPos + 61, topPos + 48, 22, 10, "Select linear interpolation");
+                leftPos + 61, topPos + 48, 22, 10, net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.513ec7459283").getString());
         LegacyGuiElements.renderInfoTextTooltip(graphics, font, mouseX, mouseY,
-                leftPos + 61, topPos + 59, 22, 10, "Select quadratic interpolation");
+                leftPos + 61, topPos + 59, 22, 10, net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.a89f79b1235a").getString());
         LegacyGuiElements.renderInfoTextTooltip(graphics, font, mouseX, mouseY,
-                leftPos + 61, topPos + 70, 22, 10, "Select inverse quadratic interpolation");
+                leftPos + 61, topPos + 70, 22, 10, net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.446d589fff08").getString());
         LegacyGuiElements.renderInfoTextTooltip(graphics, font, mouseX, mouseY,
-                leftPos + 28, topPos + 26, 30, 10, "Level at max heat",
-                "Should be smaller than level at min heat");
+                leftPos + 28, topPos + 26, 30, 10, net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.f6d591b0f8c5").getString(),
+                net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.65c395844149").getString());
         LegacyGuiElements.renderInfoTextTooltip(graphics, font, mouseX, mouseY,
-                leftPos + 28, topPos + 37, 30, 10, "Level at min heat",
-                "Should be larger than level at max heat");
+                leftPos + 28, topPos + 37, 30, 10, net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.0429383363be").getString(),
+                net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.6f8cc4101198").getString());
         LegacyGuiElements.renderInfoTextTooltip(graphics, font, mouseX, mouseY,
-                leftPos + 28, topPos + 48, 30, 10, "Max heat", "Must be larger than min heat");
+                leftPos + 28, topPos + 48, 30, 10, net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.01b583c66bd9").getString(), net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.a7fd23d3509a").getString());
         LegacyGuiElements.renderInfoTextTooltip(graphics, font, mouseX, mouseY,
-                leftPos + 28, topPos + 59, 30, 10, "Min heat", "Must be smaller than max heat");
+                leftPos + 28, topPos + 59, 30, 10, net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.9889a5d272fc").getString(), net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.4a3d85142b99").getString());
         LegacyGuiElements.renderInfoTextTooltip(graphics, font, mouseX, mouseY,
-                leftPos + 28, topPos + 70, 30, 10, "Save parameters");
+                leftPos + 28, topPos + 70, 30, 10, net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.4c61eb3b06e7").getString());
     }
 
     private void saveFields() {

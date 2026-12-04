@@ -52,8 +52,8 @@ public class FelScreen extends AbstractContainerScreen<FelMenu> {
         if (menu.isOn()) {
             boolean missingCrystal = LaserWavelength.byOrdinal(menu.getModeOrdinal()) == LaserWavelength.NULL;
             Component state = missingCrystal
-                    ? Component.literal("ERR.").withStyle(ChatFormatting.RED)
-                    : Component.literal("LIVE").withStyle(ChatFormatting.GREEN);
+                    ? Component.translatable("text.hbm_ntm_rebirth.ef76878beab3").withStyle(ChatFormatting.RED)
+                    : Component.translatable("text.hbm_ntm_rebirth.35e0d0360a0a").withStyle(ChatFormatting.GREEN);
             int stateOffset = missingCrystal ? 55 : 54;
             graphics.drawString(font, state, stateOffset + imageWidth / 2 - font.width(title) / 2,
                     9, 0xFFFFFF, false);

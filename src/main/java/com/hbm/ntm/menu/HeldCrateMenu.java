@@ -173,8 +173,7 @@ public class HeldCrateMenu extends AbstractContainerMenu {
                 return;
             }
             if (exceedsLegacyItemNbtLimit(tag)) {
-                player.displayClientMessage(net.minecraft.network.chat.Component.literal(
-                        "Warning: Container NBT exceeds 6kB, contents will be ejected!")
+                player.displayClientMessage(net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.92590a99c148")
                         .withStyle(net.minecraft.ChatFormatting.RED), false);
                 ejectContents(player);
                 crateStack.setTag(null);

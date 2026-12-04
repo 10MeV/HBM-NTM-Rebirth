@@ -130,7 +130,7 @@ public class DeuteriumExtractorBlockEntity extends HbmEnergyAndFluidBlockEntity
     public LegacyLookOverlay getLookOverlay(Level level, BlockPos viewedPos) {
         ChatFormatting powerColor = getPower() < POWER_PER_OPERATION ? ChatFormatting.RED : ChatFormatting.GREEN;
         return LegacyLookOverlay.forBlock(this, List.of(
-                Component.literal("Power: " + LegacyLookOverlayLines.shortNumber(getPower()) + "HE")
+                Component.translatable("text.hbm_ntm_rebirth.4396d120b474", LegacyLookOverlayLines.shortNumber(getPower()))
                         .withStyle(powerColor),
                 LegacyLookOverlayLines.compactTank(true, waterTank),
                 LegacyLookOverlayLines.compactTank(false, heavyWaterTank)));

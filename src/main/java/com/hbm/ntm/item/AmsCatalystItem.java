@@ -50,7 +50,7 @@ public class AmsCatalystItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.literal("Adds spice to the core."));
-        tooltip.add(Component.literal("Look at all those colors!"));
+        tooltip.add(Component.translatable("item.hbm_ntm_rebirth.ams_catalyst.spice"));
+        tooltip.add(Component.translatable("item.hbm_ntm_rebirth.ams_catalyst.colors"));
     }
 }

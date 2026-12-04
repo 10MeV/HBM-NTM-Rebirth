@@ -509,8 +509,7 @@ public class SoyuzLauncherBlockEntity extends HbmEnergyAndFluidBlockEntity
         if (hasCustomName()) {
             return Component.literal(customName);
         }
-        return Component.translatableWithFallback("container.soyuzLauncher",
-                "Soyuz Launch Platform");
+        return Component.translatable("container.soyuzLauncher");
     }
 
     @Nullable

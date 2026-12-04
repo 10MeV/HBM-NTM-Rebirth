@@ -346,7 +346,7 @@ public class ArtilleryRocketEntity extends LegacyThrowableEntity implements Rada
 
     @Override
     public String getRadarName() {
-        return "Artillery Rocket";
+        return "radar.target.artillery_rocket";
     }
 
     @Override

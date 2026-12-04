@@ -20,56 +20,56 @@ public final class SimpleFluidTraits {
     public static class Gaseous extends FluidTrait {
         @Override
         public void addHiddenInfo(List<Component> info) {
-            info.add(Component.literal("[Gaseous]").withStyle(ChatFormatting.BLUE));
+            info.add(Component.translatable("text.hbm_ntm_rebirth.0135854cd4f5").withStyle(ChatFormatting.BLUE));
         }
     }
 
     public static class GaseousAtRoomTemperature extends FluidTrait {
         @Override
         public void addHiddenInfo(List<Component> info) {
-            info.add(Component.literal("[Gaseous at Room Temperature]").withStyle(ChatFormatting.BLUE));
+            info.add(Component.translatable("text.hbm_ntm_rebirth.3a9e3b4aeeca").withStyle(ChatFormatting.BLUE));
         }
     }
 
     public static class Liquid extends FluidTrait {
         @Override
         public void addHiddenInfo(List<Component> info) {
-            info.add(Component.literal("[Liquid]").withStyle(ChatFormatting.BLUE));
+            info.add(Component.translatable("text.hbm_ntm_rebirth.46b18cd497dd").withStyle(ChatFormatting.BLUE));
         }
     }
 
     public static class Viscous extends FluidTrait {
         @Override
         public void addHiddenInfo(List<Component> info) {
-            info.add(Component.literal("[Viscous]").withStyle(ChatFormatting.BLUE));
+            info.add(Component.translatable("text.hbm_ntm_rebirth.9d0d6a227637").withStyle(ChatFormatting.BLUE));
         }
     }
 
     public static class Plasma extends FluidTrait {
         @Override
         public void addHiddenInfo(List<Component> info) {
-            info.add(Component.literal("[Plasma]").withStyle(ChatFormatting.LIGHT_PURPLE));
+            info.add(Component.translatable("text.hbm_ntm_rebirth.99d24e01bfa0").withStyle(ChatFormatting.LIGHT_PURPLE));
         }
     }
 
     public static class Antimatter extends FluidTrait {
         @Override
         public void addInfo(List<Component> info) {
-            info.add(Component.literal("[Antimatter]").withStyle(ChatFormatting.DARK_RED));
+            info.add(Component.translatable("text.hbm_ntm_rebirth.cf95edb7d2f2").withStyle(ChatFormatting.DARK_RED));
         }
     }
 
     public static class LeadContainer extends FluidTrait {
         @Override
         public void addInfo(List<Component> info) {
-            info.add(Component.literal("[Requires hazardous material tank to hold]").withStyle(ChatFormatting.DARK_RED));
+            info.add(Component.translatable("text.hbm_ntm_rebirth.b65919fddf34").withStyle(ChatFormatting.DARK_RED));
         }
     }
 
     public static class Delicious extends FluidTrait {
         @Override
         public void addHiddenInfo(List<Component> info) {
-            info.add(Component.literal("[Delicious]").withStyle(ChatFormatting.DARK_GREEN));
+            info.add(Component.translatable("text.hbm_ntm_rebirth.b7d353488d90").withStyle(ChatFormatting.DARK_GREEN));
         }
     }
 
@@ -82,7 +82,7 @@ public final class SimpleFluidTraits {
     public static class Unsiphonable extends FluidTrait {
         @Override
         public void addHiddenInfo(List<Component> info) {
-            info.add(Component.literal("[Ignored by siphon]").withStyle(ChatFormatting.BLUE));
+            info.add(Component.translatable("text.hbm_ntm_rebirth.f9ce2e781035").withStyle(ChatFormatting.BLUE));
         }
     }
 

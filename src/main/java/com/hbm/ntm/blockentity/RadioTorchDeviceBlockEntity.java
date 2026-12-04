@@ -48,11 +48,7 @@ public abstract class RadioTorchDeviceBlockEntity extends RadioTorchBlockEntity 
     @Override
     public List<Component> describeRadioConfiguration() {
         List<Component> lines = new ArrayList<>();
-        lines.add(Component.literal("channel=" + radio.channel()
-                + " polling=" + radio.polling()
-                + " customMap=" + radio.customMap()
-                + " lastState=" + radio.lastState()
-                + " lastUpdate=" + radio.lastUpdate()));
+        lines.add(Component.translatable("text.hbm_ntm_rebirth.80f6bb75c811", radio.channel(), radio.polling(), radio.customMap(), radio.lastState(), radio.lastUpdate()));
         for (int i = 0; i < 16; i++) {
             String mapped = radio.mapping(i);
             if (!mapped.isEmpty()) {

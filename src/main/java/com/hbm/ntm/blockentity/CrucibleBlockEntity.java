@@ -223,7 +223,7 @@ public class CrucibleBlockEntity extends BlockEntity
     public Component getDisplayName() {
         return customName != null && !customName.isBlank()
                 ? Component.literal(customName)
-                : Component.translatableWithFallback("container.machineCrucible", "Crucible");
+                : Component.translatable("container.machineCrucible");
     }
 
     @Nullable
@@ -674,13 +674,13 @@ public class CrucibleBlockEntity extends BlockEntity
 
     private static List<Component> materialTooltip(List<MaterialStack> stacks, boolean showMb) {
         if (stacks.isEmpty()) {
-            return List.of(Component.literal("Empty"));
+            return List.of(Component.translatable("text.hbm_ntm_rebirth.c6c094bc0054"));
         }
         List<Component> lines = new ArrayList<>();
         for (MaterialStack stack : stacks) {
             if (stack != null && !stack.isEmpty()) {
                 lines.add(Component.translatable(stack.material.getUnlocalizedName())
-                        .append(": " + Mats.formatAmount(stack.amount, showMb)));
+                        .append(": ").append(Mats.formatAmountComponent(stack.amount, showMb)));
             }
         }
         return lines;

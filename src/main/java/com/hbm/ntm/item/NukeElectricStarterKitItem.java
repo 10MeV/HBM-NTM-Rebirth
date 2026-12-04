@@ -41,7 +41,7 @@ public class NukeElectricStarterKitItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.literal("Please empty inventory before opening!").withStyle(ChatFormatting.YELLOW));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.6cdc7ad026e8").withStyle(ChatFormatting.YELLOW));
     }
 
     private static void giveContents(Player player) {

@@ -260,7 +260,7 @@ public class BreedingReactorBlockEntity extends BlockEntity implements MenuProvi
 
     @Override
     public Component getDisplayName() {
-        return Component.translatableWithFallback("container.reactorBreeding", "Breeding Reactor");
+        return Component.translatable("container.reactorBreeding");
     }
 
     @Nullable

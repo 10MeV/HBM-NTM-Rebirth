@@ -38,7 +38,7 @@ public final class FusionFluidBreederRecipeCategory implements HbmJeiRecipeCateg
 
     @Override
     public Component getTitle() {
-        return Component.translatableWithFallback("container.fusionBreeder", "Fusion Reactor Breeder");
+        return Component.translatable("container.fusionBreeder");
     }
 
     @Override

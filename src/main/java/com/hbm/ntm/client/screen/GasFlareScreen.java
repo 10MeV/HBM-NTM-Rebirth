@@ -58,12 +58,12 @@ public class GasFlareScreen extends AbstractContainerScreen<GasFlareMenu> {
         super.render(graphics, mouseX, mouseY, partialTick);
         if (isLegacyHovering(79, 16, 35, 10, mouseX, mouseY)) {
             graphics.renderTooltip(font, split(List.of(
-                    Component.literal("Valve"),
-                    Component.literal(menu.isOn() ? "Open" : "Closed"))), mouseX, mouseY);
+                    Component.translatable("text.hbm_ntm_rebirth.094db509c61f"),
+                    (menu.isOn() ? Component.translatable("text.hbm_ntm_rebirth.ed077f3d8125") : Component.translatable("text.hbm_ntm_rebirth.c21ead0614e7")))), mouseX, mouseY);
         } else if (isLegacyHovering(79, 50, 35, 14, mouseX, mouseY)) {
             graphics.renderTooltip(font, split(List.of(
-                    Component.literal("Ignition"),
-                    Component.literal(menu.doesBurn() ? "Burn" : "Vent"))), mouseX, mouseY);
+                    Component.translatable("text.hbm_ntm_rebirth.ae1c32802c31"),
+                    (menu.doesBurn() ? Component.translatable("text.hbm_ntm_rebirth.926c5b431404") : Component.translatable("text.hbm_ntm_rebirth.dfc0c15480ad")))), mouseX, mouseY);
         } else if (isLegacyHovering(35, 17, 16, 52, mouseX, mouseY)) {
             LegacyGuiElements.renderFluidTooltip(graphics, font, menu.getTankData(),
                     menu.getTankTooltip(hasShiftDown()), mouseX, mouseY);

@@ -66,10 +66,10 @@ public class CyclotronScreen extends AbstractContainerScreen<CyclotronMenu> {
                     menu.getAmatTank().tooltip(hasShiftDown()), mouseX, mouseY);
         } else if (isLegacyHovering(49, 85, 8, 8, mouseX, mouseY)) {
             graphics.renderComponentTooltip(font, List.of(
-                    Component.translatableWithFallback("desc.gui.upgrade", "Upgrades"),
-                    Component.translatableWithFallback("desc.gui.upgrade.speed", "Speed"),
-                    Component.translatableWithFallback("desc.gui.upgrade.effectiveness", "Effectiveness"),
-                    Component.translatableWithFallback("desc.gui.upgrade.power", "Power-Saving")),
+                    Component.translatable("desc.gui.upgrade"),
+                    Component.translatable("desc.gui.upgrade.speed"),
+                    Component.translatable("desc.gui.upgrade.effectiveness"),
+                    Component.translatable("desc.gui.upgrade.power")),
                     mouseX, mouseY);
         }
         renderTooltip(graphics, mouseX, mouseY);

@@ -113,7 +113,7 @@ public class RtgBlockEntity extends HbmEnergyBlockEntity implements MenuProvider
     public Component getDisplayName() {
         return customName != null && !customName.isBlank()
                 ? Component.literal(customName)
-                : Component.translatableWithFallback("container.rtg", "RT Generator");
+                : Component.translatable("container.rtg");
     }
 
     @Nullable

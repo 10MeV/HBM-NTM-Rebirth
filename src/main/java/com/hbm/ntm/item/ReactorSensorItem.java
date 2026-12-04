@@ -46,7 +46,7 @@ public class ReactorSensorItem extends Item {
                     .withStyle(ChatFormatting.DARK_AQUA)
                     .append(stack.getHoverName().copy().withStyle(ChatFormatting.DARK_AQUA))
                     .append(Component.literal("] ").withStyle(ChatFormatting.DARK_AQUA))
-                    .append(Component.literal("Position set!").withStyle(ChatFormatting.GREEN)), false);
+                    .append(Component.translatable("text.hbm_ntm_rebirth.500edeba93a8").withStyle(ChatFormatting.GREEN)), false);
         }
         if (player != null) {
             LegacySoundPlayer.playLegacyTechBoop(player, 1.0F, 1.0F);
@@ -59,7 +59,7 @@ public class ReactorSensorItem extends Item {
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
         CompoundTag tag = stack.getTag();
         if (tag == null) {
-            tooltip.add(Component.literal("No reactor selected!"));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.472a3032d45d"));
             return;
         }
         tooltip.add(Component.literal("x: " + tag.getInt(TAG_X)));

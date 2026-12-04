@@ -154,7 +154,7 @@ public class FusionKlystronBlockEntity extends HbmEnergyAndFluidBlockEntity
 
     @Override
     public Component getDisplayName() {
-        return Component.translatableWithFallback("container.fusionKlystron", "Klystron");
+        return Component.translatable("container.fusionKlystron");
     }
 
     @Nullable

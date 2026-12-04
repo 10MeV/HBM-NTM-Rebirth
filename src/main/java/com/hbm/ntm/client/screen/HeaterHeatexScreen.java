@@ -81,9 +81,9 @@ public class HeaterHeatexScreen extends AbstractContainerScreen<HeaterHeatexMenu
             LegacyGuiElements.renderFluidTooltip(graphics, font, menu.getOutputTankData(),
                     menu.getOutputTankTooltip(hasShiftDown()), mouseX, mouseY);
         } else if (LegacyGuiElements.checkClick(mouseX, mouseY, leftPos, topPos, 70, 26, 36, 18)) {
-            graphics.renderComponentTooltip(font, List.of(Component.literal("Amount per cycle")), mouseX, mouseY);
+            graphics.renderComponentTooltip(font, List.of(Component.translatable("text.hbm_ntm_rebirth.15d2d8d2308e")), mouseX, mouseY);
         } else if (LegacyGuiElements.checkClick(mouseX, mouseY, leftPos, topPos, 70, 44, 36, 18)) {
-            graphics.renderComponentTooltip(font, List.of(Component.literal("Cycle tick delay")), mouseX, mouseY);
+            graphics.renderComponentTooltip(font, List.of(Component.translatable("text.hbm_ntm_rebirth.e916c5e06950")), mouseX, mouseY);
         }
         renderTooltip(graphics, mouseX, mouseY);
     }

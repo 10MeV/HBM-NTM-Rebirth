@@ -25,7 +25,7 @@ public class ToxinFluidTrait extends FluidTrait {
 
     @Override
     public void addHiddenInfo(List<Component> info) {
-        info.add(Component.literal("[Toxin]").withStyle(ChatFormatting.LIGHT_PURPLE));
+        info.add(Component.translatable("text.hbm_ntm_rebirth.0d7391ce32c6").withStyle(ChatFormatting.LIGHT_PURPLE));
         for (ToxinEntry entry : entries) {
             entry.addInfo(info);
         }
@@ -79,10 +79,10 @@ public class ToxinFluidTrait extends FluidTrait {
         }
 
         protected Component protectionLabel() {
-            Component label = hazardClass == null ? Component.literal("Unprotected")
+            Component label = hazardClass == null ? Component.translatable("text.hbm_ntm_rebirth.11f20f0f1ff0")
                     : Component.translatableWithFallback(hazardClass.translationKey(), prettyHazardName(hazardClass));
             if (fullBodyProtection) {
-                return label.copy().append(Component.literal(" (requires hazmat suit)").withStyle(ChatFormatting.RED));
+                return label.copy().append(Component.translatable("text.hbm_ntm_rebirth.287bf20252e6").withStyle(ChatFormatting.RED));
             }
             return label;
         }
@@ -119,7 +119,7 @@ public class ToxinFluidTrait extends FluidTrait {
             float dps = delayTicks <= 0 ? amount * 20.0F : amount * 20.0F / delayTicks;
             info.add(Component.literal("- ").withStyle(ChatFormatting.YELLOW)
                     .append(protectionLabel())
-                    .append(Component.literal(": " + String.format(Locale.US, "%,.1f", dps) + " DPS")
+                    .append(Component.translatable("text.hbm_ntm_rebirth.e85c95d38d05", String.format(Locale.US, "%,.1f", dps))
                             .withStyle(ChatFormatting.YELLOW)));
         }
     }

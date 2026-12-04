@@ -72,11 +72,11 @@ public class Ni4NiGunItem extends SednaGunItem {
 
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.literal("Now, don't get the wrong idea.").withStyle(ChatFormatting.GRAY));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.a099e22bbc65").withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.literal("I ").withStyle(ChatFormatting.GRAY)
-                .append(Component.literal("fucking hate ").withStyle(ChatFormatting.RED))
-                .append(Component.literal("this game.").withStyle(ChatFormatting.GRAY)));
-        tooltip.add(Component.literal("I didn't do this for you, I did it for sea.").withStyle(ChatFormatting.GRAY));
+                .append(Component.translatable("text.hbm_ntm_rebirth.2c31fed56baa").withStyle(ChatFormatting.RED))
+                .append(Component.translatable("text.hbm_ntm_rebirth.72e2e845abe1").withStyle(ChatFormatting.GRAY)));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.13828d8ffdd1").withStyle(ChatFormatting.GRAY));
         super.appendHoverText(stack, level, tooltip, flag);
     }
 

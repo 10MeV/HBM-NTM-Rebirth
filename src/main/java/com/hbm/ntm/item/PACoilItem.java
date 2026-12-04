@@ -25,15 +25,15 @@ public class PACoilItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.literal("Quadrupole operational range: ").withStyle(ChatFormatting.BLUE)
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.762c833da8b3").withStyle(ChatFormatting.BLUE)
                 .append(Component.literal(formatRange(type.quadMin(), type.quadMax())).withStyle(ChatFormatting.RESET)));
-        tooltip.add(Component.literal("Dipole operational range: ").withStyle(ChatFormatting.BLUE)
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.d901fe9a6948").withStyle(ChatFormatting.BLUE)
                 .append(Component.literal(formatRange(type.diMin(), type.diMax())).withStyle(ChatFormatting.RESET)));
-        tooltip.add(Component.literal("Dipole minimum side length: ").withStyle(ChatFormatting.BLUE)
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.5bb294ca7e74").withStyle(ChatFormatting.BLUE)
                 .append(Component.literal(Integer.toString(type.diDistMin())).withStyle(ChatFormatting.RESET)));
-        tooltip.add(Component.literal("Minimums not met result in a power draw penalty!").withStyle(ChatFormatting.RED));
-        tooltip.add(Component.literal("Maximums exceeded result in the particle crashing!").withStyle(ChatFormatting.RED));
-        tooltip.add(Component.literal("Particles will crash in dipoles if both penalties take effect!").withStyle(ChatFormatting.RED));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.8f4557838352").withStyle(ChatFormatting.RED));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.b1ad762dcc4d").withStyle(ChatFormatting.RED));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.d2f04cadea57").withStyle(ChatFormatting.RED));
     }
 
     private static String formatRange(int min, int max) {

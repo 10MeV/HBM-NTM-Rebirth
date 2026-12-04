@@ -404,7 +404,7 @@ public class HeaterHeatexBlockEntity extends HbmFluidNetworkBlockEntity
 
     @Override
     public Component getDisplayName() {
-        return Component.translatableWithFallback("container.heaterHeatex", "Heat Exchanging Heater");
+        return Component.translatable("container.heaterHeatex");
     }
 
     @Nullable

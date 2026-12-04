@@ -398,7 +398,7 @@ public class LegacyFurnaceBlockEntity extends BlockEntity implements MenuProvide
         return wasOn;
     }
 
-    public List<String> getBurnTimeDescription() {
+    public List<Component> getBurnTimeDescription() {
         return burnModule.getTimeDescription();
     }
 
@@ -554,8 +554,8 @@ public class LegacyFurnaceBlockEntity extends BlockEntity implements MenuProvide
     @Override
     public Component getDisplayName() {
         return kind == Kind.STEEL
-                ? Component.translatableWithFallback("container.furnaceSteel", "Steel Furnace")
-                : Component.translatableWithFallback("container.furnaceIron", "Iron Furnace");
+                ? Component.translatable("container.furnaceSteel")
+                : Component.translatable("container.furnaceIron");
     }
 
     @Nullable

@@ -107,7 +107,7 @@ public class WasteDrumBlockEntity extends BlockEntity implements MenuProvider {
         if (customName != null && !customName.isEmpty()) {
             return Component.literal(customName);
         }
-        return Component.translatableWithFallback("container.wasteDrum", "Spent Fuel Pool Drum");
+        return Component.translatable("container.wasteDrum");
     }
 
     @Nullable

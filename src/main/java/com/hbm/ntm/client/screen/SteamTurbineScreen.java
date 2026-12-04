@@ -57,7 +57,7 @@ public class SteamTurbineScreen extends AbstractContainerScreen<SteamTurbineMenu
                     leftPos + 123, topPos + 35, 7, 34, menu.getPower(), menu.getMaxPower());
         } else if (menu.getOutputTank().type() == HbmFluids.NONE
                 && isHovering(-16, 68, 16, 16, mouseX, mouseY)) {
-            graphics.renderTooltip(font, split(List.of(Component.literal("Error: Invalid fluid!"))),
+            graphics.renderTooltip(font, split(List.of(Component.translatable("text.hbm_ntm_rebirth.046adddba057"))),
                     mouseX, mouseY);
         }
         renderTooltip(graphics, mouseX, mouseY);

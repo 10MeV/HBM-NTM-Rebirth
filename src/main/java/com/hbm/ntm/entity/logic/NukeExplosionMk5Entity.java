@@ -36,6 +36,7 @@ public class NukeExplosionMk5Entity extends ExplosionChunkLoadingEntity {
     private boolean initialized;
     private boolean expiredFromSave;
     private ExplosionNukeRayBatched explosion;
+    private boolean miniNukeScheduling;
 
     public NukeExplosionMk5Entity(EntityType<? extends NukeExplosionMk5Entity> type, Level level) {
         super(type, level);
@@ -75,6 +76,11 @@ public class NukeExplosionMk5Entity extends ExplosionChunkLoadingEntity {
 
     public static NukeExplosionMk5Entity statFacNoRad(Level level, int radius, double x, double y, double z) {
         return createNoFallout(level, radius, x, y, z);
+    }
+
+    public NukeExplosionMk5Entity withMiniNukeScheduling() {
+        this.miniNukeScheduling = true;
+        return this;
     }
 
     @Override
@@ -204,6 +210,7 @@ public class NukeExplosionMk5Entity extends ExplosionChunkLoadingEntity {
         fallout = !tag.contains("fallout") || tag.getBoolean("fallout");
         falloutAdd = tag.getInt("falloutAdd");
         initialized = tag.getBoolean("initialized");
+        miniNukeScheduling = tag.getBoolean("miniNukeScheduling");
         readChunkLoader(tag);
         expiredFromSave = shouldExpireFromSave(tag);
         if (initialized && !expiredFromSave && strength > 0) {
@@ -221,6 +228,9 @@ public class NukeExplosionMk5Entity extends ExplosionChunkLoadingEntity {
         tag.putBoolean("fallout", fallout);
         tag.putInt("falloutAdd", falloutAdd);
         tag.putBoolean("initialized", initialized || explosion != null);
+        if (miniNukeScheduling) {
+            tag.putBoolean("miniNukeScheduling", true);
+        }
         saveChunkLoader(tag);
         if (explosion != null) {
             explosion.saveToNbt(tag, "expl_");
@@ -228,7 +238,11 @@ public class NukeExplosionMk5Entity extends ExplosionChunkLoadingEntity {
     }
 
     private ExplosionNukeRayBatched createExplosionWorker() {
-        return createExplosionWorker(level(), getX(), getY(), getZ(), strength, speed, length, this::loadChunk);
+        ExplosionNukeRayBatched worker = createExplosionWorker(level(), getX(), getY(), getZ(), strength, speed, length, this::loadChunk);
+        if (miniNukeScheduling && worker instanceof ExplosionNukeRayParallelized parallel) {
+            parallel.withWorkerThreadLimit(8);
+        }
+        return worker;
     }
 
     private static ExplosionNukeRayBatched createExplosionWorker(Level level, double x, double y, double z, int strength,

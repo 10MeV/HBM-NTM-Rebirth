@@ -99,7 +99,7 @@ public class SilexScreen extends AbstractContainerScreen<SilexMenu> {
                     tooltip, mouseX, mouseY);
         } else if (LegacyGuiElements.checkClick(mouseX, mouseY, leftPos, topPos, 10, 92, 10, 10)) {
             graphics.renderComponentTooltip(font,
-                    List.of(Component.translatableWithFallback("gui.hbm_ntm_rebirth.silex.void", "Void contents")),
+                    List.of(Component.translatable("gui.hbm_ntm_rebirth.silex.void")),
                     mouseX, mouseY);
         }
         renderTooltip(graphics, mouseX, mouseY);

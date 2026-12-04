@@ -185,7 +185,7 @@ public class PneumaticStorageAccessScreen extends AbstractContainerScreen<Pneuma
             long amount = slot.getItem().getTag().getLong(PneumaticStorageAccessMenu.CACHE_AMOUNT_TAG);
             int stacks = slot.getItem().getTag().getInt(PneumaticStorageAccessMenu.CACHE_STACKS_TAG);
             graphics.renderComponentTooltip(font, List.of(slot.getItem().getHoverName(), Component.literal("x" + amount),
-                    Component.literal("in " + stacks + " stacks")), mouseX, mouseY);
+                    Component.translatable("text.hbm_ntm_rebirth.1acfc75a0acc", stacks)), mouseX, mouseY);
             return true;
         }
         return false;
@@ -193,12 +193,12 @@ public class PneumaticStorageAccessScreen extends AbstractContainerScreen<Pneuma
 
     private void renderControlTooltips(GuiGraphics graphics, int mouseX, int mouseY) {
         String tooltip = null;
-        if (legacyHover(mouseX, mouseY, 7, 7, 18, 18)) tooltip = "Sorting: " + ChatFormatting.YELLOW + "Amount";
-        else if (legacyHover(mouseX, mouseY, 7, 25, 18, 18)) tooltip = "Sorting: " + ChatFormatting.YELLOW + "Item ID";
-        else if (legacyHover(mouseX, mouseY, 7, 43, 18, 18)) tooltip = "Sorting: " + ChatFormatting.YELLOW + "Name";
-        else if (legacyHover(mouseX, mouseY, 7, 61, 18, 18)) tooltip = "Sorting: " + ChatFormatting.YELLOW + "Internal Name";
-        else if (legacyHover(mouseX, mouseY, 7, 79, 18, 18)) tooltip = "Focus search by default: " + (startFocused ? ChatFormatting.GREEN + "ON" : ChatFormatting.RED + "OFF");
-        else if (legacyHover(mouseX, mouseY, 7, 97, 18, 18)) tooltip = "Include tooltips in search: " + (detailedSearch ? ChatFormatting.GREEN + "ON" : ChatFormatting.RED + "OFF");
+        if (legacyHover(mouseX, mouseY, 7, 7, 18, 18)) tooltip = net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.de445e5c9256").getString() + ChatFormatting.YELLOW + net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.49e96d7cdf58").getString();
+        else if (legacyHover(mouseX, mouseY, 7, 25, 18, 18)) tooltip = net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.de445e5c9256").getString() + ChatFormatting.YELLOW + net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.2e5ffe2ca685").getString();
+        else if (legacyHover(mouseX, mouseY, 7, 43, 18, 18)) tooltip = net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.de445e5c9256").getString() + ChatFormatting.YELLOW + net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.dcd1d5223f73").getString();
+        else if (legacyHover(mouseX, mouseY, 7, 61, 18, 18)) tooltip = net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.de445e5c9256").getString() + ChatFormatting.YELLOW + net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.3c5278755dce").getString();
+        else if (legacyHover(mouseX, mouseY, 7, 79, 18, 18)) tooltip = net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.7a7a31ad51f5").getString() + (startFocused ? ChatFormatting.GREEN + net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.e8a01133b135").getString() : ChatFormatting.RED + net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.38cca6bea010").getString());
+        else if (legacyHover(mouseX, mouseY, 7, 97, 18, 18)) tooltip = net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.3f296c15c38e").getString() + (detailedSearch ? ChatFormatting.GREEN + net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.e8a01133b135").getString() : ChatFormatting.RED + net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.38cca6bea010").getString());
         if (tooltip != null) graphics.renderTooltip(font, Component.literal(tooltip), mouseX, mouseY);
     }
 

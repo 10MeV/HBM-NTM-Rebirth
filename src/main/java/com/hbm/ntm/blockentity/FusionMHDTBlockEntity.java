@@ -133,10 +133,10 @@ public class FusionMHDTBlockEntity extends HbmEnergyAndFluidBlockEntity
         lines.add(LegacyLookOverlayLines.compactTank(false, hotTank));
         if (displayedPlasmaEnergy() > 0L && !hasPlasma) {
             int color = System.currentTimeMillis() % 1000L < 500L ? 0xFF8000 : 0xFFFF00;
-            lines.add(Component.literal("! LOW POWER !").withStyle(style -> style.withColor(color)));
+            lines.add(Component.translatable("text.hbm_ntm_rebirth.2a7cdcefa2a0").withStyle(style -> style.withColor(color)));
         }
         if (!cool) {
-            lines.add(LegacyLookOverlayLines.blinkingWarning("INSUFFICIENT COOLING"));
+            lines.add(LegacyLookOverlayLines.blinkingWarning(net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.d59d0256b769").getString()));
         }
         return LegacyLookOverlay.forBlock(this, lines);
     }

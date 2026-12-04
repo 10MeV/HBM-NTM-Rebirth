@@ -49,7 +49,7 @@ public class CoolableFluidTrait extends FluidTrait {
 
     @Override
     public void addHiddenInfo(List<Component> info) {
-        info.add(Component.literal("Thermal capacity: " + heatEnergy + " TU per " + amountRequired + "mB")
+        info.add(Component.translatable("text.hbm_ntm_rebirth.8129e1a099bd", heatEnergy, amountRequired)
                 .withStyle(ChatFormatting.RED));
         for (CoolingType type : CoolingType.values()) {
             double efficiency = getEfficiency(type);
@@ -74,8 +74,8 @@ public class CoolableFluidTrait extends FluidTrait {
     }
 
     public enum CoolingType {
-        TURBINE("Turbine Steam"),
-        HEATEXCHANGER("Coolable");
+        TURBINE("text.hbm_ntm_rebirth.a567d5a4f236"),
+        HEATEXCHANGER("text.hbm_ntm_rebirth.5d7fb76db7f2");
 
         private final String displayName;
 

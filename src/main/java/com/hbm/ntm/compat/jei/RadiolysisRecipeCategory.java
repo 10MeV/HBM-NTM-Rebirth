@@ -47,7 +47,7 @@ public final class RadiolysisRecipeCategory implements HbmJeiRecipeCategory<Radi
 
     @Override
     public Component getTitle() {
-        return Component.literal("Radiolysis");
+        return Component.translatable("text.hbm_ntm_rebirth.0ad4fa029035");
     }
 
     @Override
@@ -73,12 +73,12 @@ public final class RadiolysisRecipeCategory implements HbmJeiRecipeCategory<Radi
     @Override
     public void setRecipe(IRecipeLayoutBuilder builder, RadiolysisRecipes.DisplayRecipe recipe,
             IFocusGroup focuses) {
-        builder.addInputSlot(34, 25)
-                .addItemStack(fluidIconOrNothing(recipe.input()));
-        builder.addOutputSlot(118, 16)
-                .addItemStack(fluidIconOrNothing(recipe.left()));
-        builder.addOutputSlot(118, 34)
-                .addItemStack(fluidIconOrNothing(recipe.right()));
+        JeiFluidSlots.addIconStack(builder, builder.addInputSlot(34, 25),
+                mezz.jei.api.recipe.RecipeIngredientRole.INPUT, fluidIconOrNothing(recipe.input()));
+        JeiFluidSlots.addIconStack(builder, builder.addOutputSlot(118, 16),
+                mezz.jei.api.recipe.RecipeIngredientRole.OUTPUT, fluidIconOrNothing(recipe.left()));
+        JeiFluidSlots.addIconStack(builder, builder.addOutputSlot(118, 34),
+                mezz.jei.api.recipe.RecipeIngredientRole.OUTPUT, fluidIconOrNothing(recipe.right()));
     }
 
     @Override

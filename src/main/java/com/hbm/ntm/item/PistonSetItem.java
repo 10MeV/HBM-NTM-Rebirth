@@ -24,9 +24,9 @@ public class PistonSetItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.literal("Fuel efficiency:").withStyle(ChatFormatting.YELLOW));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.69527287a824").withStyle(ChatFormatting.YELLOW));
         for (FuelGrade grade : FuelGrade.values()) {
-            tooltip.add(Component.literal("-" + grade.label() + ": ").withStyle(ChatFormatting.YELLOW)
+            tooltip.add(Component.literal("-").append(grade.labelComponent()).append(": ").withStyle(ChatFormatting.YELLOW)
                     .append(Component.literal((int) (type.efficiency(grade) * 100.0D) + "%")
                             .withStyle(ChatFormatting.RED)));
         }
@@ -64,6 +64,14 @@ public class PistonSetItem extends Item {
 
         public String label() {
             return label;
+        }
+
+        public Component labelComponent() {
+            return Component.translatable("hbmfluid.trait.fuel." + switch (this) {
+                case AERO -> "aviation";
+                case GAS -> "gaseous";
+                default -> name().toLowerCase(java.util.Locale.ROOT);
+            });
         }
     }
 }

@@ -363,12 +363,20 @@ public class BlastDoorBlockEntity extends BlockEntity implements HbmClientTileEv
     }
 
     private void applyRuntimeSnapshot(CompoundTag tag) {
+        int previousState = state;
+        boolean previousOpening = opening;
         opening = tag.getBoolean("isOpening");
         state = clampState(tag.getInt("state"));
         sysTime = tag.getLong("sysTime");
         timer = Math.max(0, Math.min(TRANSITION_TICKS, tag.getInt("timer")));
         redstoned = tag.getBoolean("redstoned");
-        if (state == STATE_MOVING && clientAnimationStartMillis == 0L) clientAnimationStartMillis = System.currentTimeMillis();
+        if (state == STATE_MOVING) {
+            if (previousState != STATE_MOVING || previousOpening != opening || clientAnimationStartMillis == 0L) {
+                clientAnimationStartMillis = System.currentTimeMillis() - timer * 50L;
+            }
+        } else {
+            clientAnimationStartMillis = 0L;
+        }
     }
 
     @Override

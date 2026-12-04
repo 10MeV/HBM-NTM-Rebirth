@@ -24,7 +24,7 @@ public class LegacySteelTrapdoorBlock extends TrapDoorBlock {
     private static final VoxelShape EAST_LADDER_SHAPE = box(0.0D, 0.0D, 0.0D, 2.0D, 16.0D, 16.0D);
 
     public LegacySteelTrapdoorBlock(BlockBehaviour.Properties properties) {
-        super(properties, BlockSetType.IRON);
+        super(properties.dynamicShape(), BlockSetType.IRON);
     }
 
     @Override
@@ -32,9 +32,23 @@ public class LegacySteelTrapdoorBlock extends TrapDoorBlock {
             BlockHitResult hit) {
         if (!level.isClientSide) {
             level.setBlock(pos, state.cycle(OPEN), 2);
-            level.levelEvent(player, 1003, pos, 0);
+            // Legacy event 1003 was the wooden door toggle. Modern 1003 launches an ender eye.
+            playSound(null, level, pos, !state.getValue(OPEN));
+            if (state.getValue(WATERLOGGED)) {
+                level.scheduleTick(pos, net.minecraft.world.level.material.Fluids.WATER,
+                        net.minecraft.world.level.material.Fluids.WATER.getTickDelay(level));
+            }
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
+    }
+
+    @Override
+    protected void playSound(Player player, Level level, BlockPos pos, boolean open) {
+        level.playSound(player, pos, open ? net.minecraft.sounds.SoundEvents.WOODEN_DOOR_OPEN
+                        : net.minecraft.sounds.SoundEvents.WOODEN_DOOR_CLOSE,
+                net.minecraft.sounds.SoundSource.BLOCKS, 1.0F, level.random.nextFloat() * 0.1F + 0.9F);
+        level.gameEvent(player, open ? net.minecraft.world.level.gameevent.GameEvent.BLOCK_OPEN
+                : net.minecraft.world.level.gameevent.GameEvent.BLOCK_CLOSE, pos);
     }
 
     @Override

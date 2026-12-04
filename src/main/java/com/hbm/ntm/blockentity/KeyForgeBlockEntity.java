@@ -84,7 +84,7 @@ public class KeyForgeBlockEntity extends BlockEntity implements MenuProvider {
 
     @Override
     public Component getDisplayName() {
-        return Component.translatableWithFallback("container.keyForge", "Locksmith Table");
+        return Component.translatable("container.keyForge");
     }
 
     @Nullable

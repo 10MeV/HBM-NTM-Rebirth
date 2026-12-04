@@ -86,7 +86,7 @@ public class HeatBoilerBlock extends LegacyVisibleMultiblockMachineBlock {
         FluidType type = identifier.getIdentifiedFluid(level, boiler.getBlockPos(), held);
         if (isBoilerHeatable(type)) {
             boiler.setFeedTankType(type);
-            player.displayClientMessage(Component.literal("Changed type to ")
+            player.displayClientMessage(Component.translatable("text.hbm_ntm_rebirth.67a32a7a4d42")
                     .withStyle(ChatFormatting.YELLOW)
                     .append(type.getDisplayName())
                     .append(Component.literal("!")), false);

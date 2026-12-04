@@ -117,7 +117,7 @@ public class CrucibleScreen extends AbstractContainerScreen<CrucibleMenu> {
     private List<Component> recipeTooltip() {
         CrucibleRecipeRuntime.Recipe recipe = menu.getSelectedRecipe();
         if (recipe == null) {
-            return List.of(Component.translatableWithFallback("gui.recipe.setRecipe", "Set recipe")
+            return List.of(Component.translatable("gui.recipe.setRecipe")
                     .withStyle(ChatFormatting.YELLOW));
         }
         return new ArrayList<>(CrucibleRecipeRuntime.displayLines(recipe));

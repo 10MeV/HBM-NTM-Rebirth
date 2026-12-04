@@ -11,6 +11,23 @@ import java.util.List;
  * Shared plans from the old RenderDecoItem TESR item renderer.
  */
 public final class LegacyDecoItemRenderer {
+    /** ItemRenderBase's pixel-space inventory prefix, after the modern BEWLR caller. */
+    public static void applyLegacyItemGuiBase(com.mojang.blaze3d.vertex.PoseStack pose) {
+        // GuiGraphics: T(x+8,y+8)*S(16,-16,16); ItemRenderer: T(-.5,-.5,-.5).
+        // Old: T(x+8,y+10)*Rx(-30)*Ry(45)*S(-1,-1,-1).
+        pose.translate(0.5D, 0.375D, 0.5D);
+        com.hbm.ntm.client.render.LegacyPoseRotations.rotateXDegrees(pose, 30.0F);
+        com.hbm.ntm.client.render.LegacyPoseRotations.rotateYDegrees(pose, 225.0F);
+        pose.scale(0.0625F, 0.0625F, 0.0625F);
+    }
+
+    /** RenderItem's 10-pixel block prefix, before the individual ISBRH inventory body. */
+    public static void applyLegacyBlockGuiBase(com.mojang.blaze3d.vertex.PoseStack pose) {
+        pose.translate(0.5D, 0.5D, 0.5D);
+        com.hbm.ntm.client.render.LegacyPoseRotations.rotateXDegrees(pose, 30.0F);
+        com.hbm.ntm.client.render.LegacyPoseRotations.rotateYDegrees(pose, 45.0F);
+        pose.scale(0.625F, 0.625F, 0.625F);
+    }
     /** RenderDecoItem inherits RenderItem's renderInFrame size and orientation. */
     public static void renderFramedItem(net.minecraft.world.item.ItemStack stack,
             net.minecraft.world.level.Level level, com.mojang.blaze3d.vertex.PoseStack pose,

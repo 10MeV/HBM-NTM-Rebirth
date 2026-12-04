@@ -53,8 +53,7 @@ public class RtgScreen extends AbstractContainerScreen<RtgMenu> {
                     leftPos + 146, topPos + 9, 16, 51, menu.getPower(), menu.getMaxPower());
         } else if (LegacyGuiElements.checkClick(mouseX, mouseY, leftPos, topPos, 124, 9, 16, 51)) {
             LegacyGuiElements.renderTooltip(graphics, font, List.of(
-                    Component.translatableWithFallback("desc.gui.rtg.heat",
-                            "\u00a7eCurrent heat level: %s", menu.getHeat())), mouseX, mouseY);
+                    Component.translatable("desc.gui.rtg.heat", menu.getHeat())), mouseX, mouseY);
         } else if (LegacyGuiElements.isMouseOver(mouseX, mouseY, leftPos - 12, topPos + 25, 16, 16)) {
             LegacyGuiElements.renderCustomInfoTooltip(graphics, font, mouseX, mouseY,
                     leftPos - 12, topPos + 25, 16, 16, leftPos - 8, topPos + 52,

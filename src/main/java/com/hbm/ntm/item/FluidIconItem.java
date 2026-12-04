@@ -104,7 +104,7 @@ public class FluidIconItem extends Item {
         int pressure = getPressure(stack);
         if (pressure > 0) {
             tooltip.add(Component.literal(pressure + "PU").withStyle(ChatFormatting.RED));
-            tooltip.add(Component.literal("Pressurized, use compressor!").withStyle(ChatFormatting.DARK_RED));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.3b494883ba78").withStyle(ChatFormatting.DARK_RED));
         }
         FluidType type = getFluidType(stack);
         if (type != HbmFluids.NONE) {

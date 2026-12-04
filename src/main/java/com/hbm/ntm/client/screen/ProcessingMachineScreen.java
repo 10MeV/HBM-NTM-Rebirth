@@ -91,10 +91,10 @@ public class ProcessingMachineScreen extends AbstractContainerScreen<ProcessingM
                         menu.getTankTooltip(hasShiftDown()), mouseX, mouseY);
             } else if (isLegacyHovering(117, 22, 8, 8, mouseX, mouseY)) {
                 LegacyGuiElements.renderTooltip(graphics, font, List.of(
-                        Component.translatableWithFallback("desc.gui.upgrade", "Acceptable Upgrades:"),
-                        Component.translatableWithFallback("desc.gui.upgrade.speed", "Speed"),
-                        Component.translatableWithFallback("desc.gui.upgrade.effectiveness", "Effectiveness"),
-                        Component.translatableWithFallback("desc.gui.upgrade.overdrive", "Overdrive")),
+                        Component.translatable("desc.gui.upgrade"),
+                        Component.translatable("desc.gui.upgrade.speed"),
+                        Component.translatable("desc.gui.upgrade.effectiveness"),
+                        Component.translatable("desc.gui.upgrade.overdrive")),
                         leftPos + 200, topPos + 45);
             }
         } else if (isLegacyHovering(8, 18, 16, 37, mouseX, mouseY)) {
@@ -102,10 +102,10 @@ public class ProcessingMachineScreen extends AbstractContainerScreen<ProcessingM
                     leftPos + 8, topPos + 18, 16, 37, menu.getPower(), menu.getMaxPower());
         } else if (isLegacyHovering(160, 16, 8, 8, mouseX, mouseY)) {
             LegacyGuiElements.renderTooltip(graphics, font, List.of(
-                    Component.translatableWithFallback("desc.gui.upgrade", "Acceptable Upgrades:"),
-                    Component.translatableWithFallback("desc.gui.upgrade.speed", "Speed"),
-                    Component.translatableWithFallback("desc.gui.upgrade.power", "Power"),
-                    Component.translatableWithFallback("desc.gui.upgrade.overdrive", "Overdrive")),
+                    Component.translatable("desc.gui.upgrade"),
+                    Component.translatable("desc.gui.upgrade.speed"),
+                    Component.translatable("desc.gui.upgrade.power"),
+                    Component.translatable("desc.gui.upgrade.overdrive")),
                     mouseX, mouseY);
         }
         renderTooltip(graphics, mouseX, mouseY);

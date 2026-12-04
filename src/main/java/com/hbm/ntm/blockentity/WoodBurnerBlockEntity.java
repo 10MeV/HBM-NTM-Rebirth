@@ -406,7 +406,7 @@ public class WoodBurnerBlockEntity extends HbmEnergyAndFluidBlockEntity
 
     @Override
     public Component getDisplayName() {
-        return Component.translatableWithFallback("container.machineWoodBurner", "Wood Burner");
+        return Component.translatable("container.machineWoodBurner");
     }
 
     @Nullable

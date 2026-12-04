@@ -138,7 +138,7 @@ public class RBMKPanelScreen extends AbstractContainerScreen<RBMKPanelMenu> {
         graphics.pose().pushPose();
         graphics.pose().scale(0.5F, 0.5F, 1.0F);
         for (RBMKPanelScreenPlanner.HelpLine line : plan.helpLines()) {
-            graphics.drawString(font, line.text(), line.x(), line.y(), 0xFFFFFF, false);
+            graphics.drawString(font, com.hbm.ntm.neutron.RBMKTerminalText.help(line.text()), line.x(), line.y(), 0xFFFFFF, false);
         }
         graphics.pose().popPose();
     }

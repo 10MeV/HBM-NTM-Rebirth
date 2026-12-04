@@ -299,7 +299,7 @@ public class DfcCoreBlockEntity extends HbmFluidNetworkBlockEntity implements Me
 
     @Override
     public Component getDisplayName() {
-        return Component.translatableWithFallback("container.dfcCore", "DFC Core");
+        return Component.translatable("container.dfcCore");
     }
 
     @Nullable

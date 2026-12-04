@@ -1,20 +1,29 @@
 package com.hbm.ntm.compat.jei;
 
 import com.hbm.ntm.HbmNtm;
+import com.hbm.ntm.client.ClientPanelData;
+import com.hbm.ntm.client.ClientPanelDataListener;
+import com.hbm.ntm.itempool.HbmItemPoolDisplaySync;
 import com.hbm.ntm.block.ParticleAcceleratorBlock;
 import com.hbm.ntm.config.HbmClientConfig;
 import com.hbm.ntm.config.RtgConfig;
 import com.hbm.ntm.energy.HbmBatteryItem;
 import com.hbm.ntm.fluid.HbmFluidCompressorRecipes;
+import com.hbm.ntm.fluid.HbmFluids;
 import com.hbm.ntm.item.ConveyorWandItem;
+import com.hbm.ntm.item.CrashedBombBlockItem;
 import com.hbm.ntm.item.DepletedFuelItem;
 import com.hbm.ntm.item.DroneItem;
+import com.hbm.ntm.item.FoundryMoldItem;
+import com.hbm.ntm.item.FoundryScrapsItem;
+import com.hbm.ntm.item.BedrockOreFragmentItem;
 import com.hbm.ntm.item.FluidIdentifierItem;
 import com.hbm.ntm.item.FluidDuctVariantBlockItem;
 import com.hbm.ntm.item.FluidIconItem;
 import com.hbm.ntm.item.FluidPipeBlockItem;
 import com.hbm.ntm.item.HbmFluidContainerItem;
 import com.hbm.ntm.item.ICFPelletItem;
+import com.hbm.ntm.item.ItemBlueprints;
 import com.hbm.ntm.item.LegacyStateBlockItem;
 import com.hbm.ntm.item.LegacyStateMultiblockBlockItem;
 import com.hbm.ntm.item.LegacyTemFlakesItem;
@@ -23,6 +32,7 @@ import com.hbm.ntm.item.Mk2PileDeviceBlockItem;
 import com.hbm.ntm.item.NuclearWasteItem;
 import com.hbm.ntm.item.RBMKFuelRodItem;
 import com.hbm.ntm.item.RBMKPelletItem;
+import com.hbm.ntm.item.SirenCassetteItem;
 import com.hbm.ntm.item.TrinketBlockItem;
 import com.hbm.ntm.item.UniversalGrenadeItem;
 import com.hbm.ntm.recipe.AmmoPressRecipe;
@@ -108,6 +118,7 @@ import com.hbm.ntm.menu.WoodBurnerMenu;
 import com.hbm.ntm.menu.ZirnoxReactorMenu;
 import com.hbm.ntm.satellite.ISatelliteChip;
 import com.hbm.ntm.satellite.SatelliteChipItem;
+import com.hbm.ntm.satellite.SatelliteItem;
 import com.hbm.ntm.satellite.SoyuzRocketItem;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
@@ -119,6 +130,7 @@ import mezz.jei.api.recipe.RecipeType;
 import mezz.jei.api.registration.IRecipeCatalystRegistration;
 import mezz.jei.api.registration.IRecipeCategoryRegistration;
 import mezz.jei.api.registration.IGuiHandlerRegistration;
+import mezz.jei.api.registration.IExtraIngredientRegistration;
 import mezz.jei.api.registration.IRecipeRegistration;
 import mezz.jei.api.registration.IRecipeTransferRegistration;
 import mezz.jei.api.registration.ISubtypeRegistration;
@@ -285,6 +297,24 @@ public final class HbmJeiPlugin implements IModPlugin {
     public static final RecipeType<GrenadeRecipeCategory.DisplayRecipe> GRENADE =
             RecipeType.create(HbmNtm.MOD_ID, "ntm_grenade",
                     GrenadeRecipeCategory.DisplayRecipe.class);
+    public static final RecipeType<SatelliteCargoRecipeCategory.DisplayRecipe> SATELLITE_CARGO =
+            RecipeType.create(HbmNtm.MOD_ID, "ntm_satellite", SatelliteCargoRecipeCategory.DisplayRecipe.class);
+    private IJeiRuntime runtime;
+    private List<SatelliteCargoRecipeCategory.DisplayRecipe> satelliteRecipes = List.of();
+    private CompoundTag satelliteSnapshot = new CompoundTag();
+    private final ClientPanelDataListener satelliteListener = (panel, legacyType, data) -> {
+        if (HbmItemPoolDisplaySync.PANEL.equals(panel) && runtime != null && !satelliteSnapshot.equals(data)) {
+            runtime.getRecipeManager().hideRecipes(SATELLITE_CARGO, satelliteRecipes);
+            satelliteSnapshot = data.copy();
+            satelliteRecipes = SatelliteCargoRecipeCategory.recipes(data);
+            runtime.getRecipeManager().addRecipes(SATELLITE_CARGO, satelliteRecipes);
+            HbmNtm.LOGGER.info("JEI refreshed {} server satellite cargo recipes.", satelliteRecipes.size());
+        }
+    };
+
+    public HbmJeiPlugin() {
+        ClientPanelData.retainAcrossLevels(HbmItemPoolDisplaySync.PANEL);
+    }
     @Override
     public ResourceLocation getPluginUid() {
         return new ResourceLocation(HbmNtm.MOD_ID, "jei_plugin");
@@ -302,13 +332,35 @@ public final class HbmJeiPlugin implements IModPlugin {
     }
 
     @Override
+    public void registerExtraIngredients(IExtraIngredientRegistration registration) {
+        // Legacy NEI enumerated ItemFluidIcon#getSubItems even though the item
+        // had no creative tab. JEI needs that catalogue registered explicitly.
+        registration.addExtraItemStacks(HbmFluids.niceOrder().stream()
+                .filter(fluid -> fluid != HbmFluids.NONE)
+                .map(fluid -> FluidIconItem.make(fluid, 0))
+                .toList());
+    }
+
+    @Override
     public void onRuntimeAvailable(IJeiRuntime jeiRuntime) {
+        runtime = jeiRuntime;
+        ClientPanelData.addConnectionListener(satelliteListener);
+        ClientPanelData.get(HbmItemPoolDisplaySync.PANEL).ifPresent(panel ->
+                satelliteListener.onClientPanelData(HbmItemPoolDisplaySync.PANEL, 0, panel.data()));
         List<ItemStack> hidden = LegacyJeiVisibility.hiddenRuntimeItems(
                 jeiRuntime.getIngredientManager().getAllItemStacks());
         if (!hidden.isEmpty()) {
             jeiRuntime.getIngredientManager().removeIngredientsAtRuntime(VanillaTypes.ITEM_STACK, hidden);
             HbmNtm.LOGGER.info("JEI hid {} legacy-internal item stacks.", hidden.size());
         }
+    }
+
+    @Override
+    public void onRuntimeUnavailable() {
+        ClientPanelData.removeConnectionListener(satelliteListener);
+        runtime = null;
+        satelliteRecipes = List.of();
+        satelliteSnapshot = new CompoundTag();
     }
 
     @Override
@@ -337,28 +389,28 @@ public final class HbmJeiPlugin implements IModPlugin {
                         ModBlocks.FUSION_BREEDER.get(), guiHelper),
                 new PressRecipeCategory(PRESS, ModBlocks.MACHINE_PRESS.get(), guiHelper),
                 new HbmOilRecipeCategory(REFINERY,
-                        Component.literal("Refinery"),
+                        Component.translatable("text.hbm_ntm_rebirth.b4debaf8a83c"),
                         ModBlocks.MACHINE_REFINERY.get(), guiHelper, false),
                 new HbmOilRecipeCategory(CATALYTIC_CRACKER,
-                        Component.literal("Cracking"),
+                        Component.translatable("text.hbm_ntm_rebirth.26cd8a19b9bb"),
                         ModBlocks.MACHINE_CATALYTIC_CRACKER.get(), guiHelper),
                 new HbmOilRecipeCategory(CATALYTIC_REFORMER,
-                        Component.literal("Reforming"),
+                        Component.translatable("text.hbm_ntm_rebirth.0c2308d9bedb"),
                         ModBlocks.MACHINE_CATALYTIC_REFORMER.get(), guiHelper),
                 new HbmOilRecipeCategory(VACUUM_DISTILL,
-                        Component.literal("Vacuum Refinery"),
+                        Component.translatable("text.hbm_ntm_rebirth.4fc3f19ba375"),
                         ModBlocks.MACHINE_VACUUM_DISTILL.get(), guiHelper),
                 new HbmOilRecipeCategory(FRACTION_TOWER,
-                        Component.translatableWithFallback("block.hbm_ntm_rebirth.machine_fraction_tower", "Fractioning Tower"),
+                        Component.translatable("block.hbm_ntm_rebirth.machine_fraction_tower"),
                         ModBlocks.MACHINE_FRACTION_TOWER.get(), guiHelper),
                 new HbmOilRecipeCategory(HYDROTREATER,
-                        Component.literal("Hydrotreating"),
+                        Component.translatable("text.hbm_ntm_rebirth.00748fce8bb7"),
                         ModBlocks.MACHINE_HYDROTREATER.get(), guiHelper),
                 new HbmOilRecipeCategory(COKER,
-                        Component.translatableWithFallback("block.hbm_ntm_rebirth.machine_coker", "Coker"),
+                        Component.translatable("block.hbm_ntm_rebirth.machine_coker"),
                         ModBlocks.MACHINE_COKER.get(), guiHelper),
                 new HbmOilRecipeCategory(SOLIDIFIER,
-                        Component.translatableWithFallback("block.hbm_ntm_rebirth.machine_solidifier", "Solidifier"),
+                        Component.translatable("block.hbm_ntm_rebirth.machine_solidifier"),
                         ModBlocks.MACHINE_SOLIDIFIER.get(), guiHelper),
                 new LiquefactionRecipeCategory(LIQUEFACTION, ModBlocks.MACHINE_LIQUEFACTOR.get(), guiHelper),
                 new CompressorRecipeCategory(COMPRESSOR, ModBlocks.MACHINE_COMPRESSOR.get(), guiHelper),
@@ -422,6 +474,7 @@ public final class HbmJeiPlugin implements IModPlugin {
                         ModItems.FLUID_BARREL_EMPTY.get(), guiHelper),
                 new ToolingRecipeCategory(TOOLING, ModItems.BOLTGUN.get(), guiHelper),
                 new ConstructionRecipeCategory(CONSTRUCTION, ModItems.BOLTGUN.get(), guiHelper),
+                new SatelliteCargoRecipeCategory(SATELLITE_CARGO, guiHelper),
                 new GrenadeRecipeCategory(GRENADE,
                         net.minecraft.world.level.block.Blocks.CRAFTING_TABLE, guiHelper));
         if (RtgConfig.doRtgsDecay()) {
@@ -433,6 +486,10 @@ public final class HbmJeiPlugin implements IModPlugin {
     @Override
     public void registerRecipes(IRecipeRegistration registration) {
         RecipeManager recipeManager = Minecraft.getInstance().level.getRecipeManager();
+        satelliteSnapshot = ClientPanelData.get(HbmItemPoolDisplaySync.PANEL)
+                .map(ClientPanelData.PanelData::data).orElseGet(CompoundTag::new).copy();
+        satelliteRecipes = SatelliteCargoRecipeCategory.recipes(satelliteSnapshot);
+        registration.addRecipes(SATELLITE_CARGO, satelliteRecipes);
         registration.addRecipes(ASSEMBLY_MACHINE, sorted(recipeManager.getAllRecipesFor(ModRecipes.ASSEMBLY_MACHINE.type().get())));
         registration.addRecipes(CHEMICAL_PLANT, sorted(recipeManager.getAllRecipesFor(ModRecipes.CHEMICAL_PLANT.type().get())));
         registration.addRecipes(PUREX, sorted(recipeManager.getAllRecipesFor(ModRecipes.PUREX.type().get())));
@@ -508,12 +565,20 @@ public final class HbmJeiPlugin implements IModPlugin {
         registration.addRecipes(BOILER, BoilerRecipeRuntime.displayRecipes());
         registration.addRecipes(OUTGASSER,
                 sortedOutgasser(recipeManager.getAllRecipesFor(ModRecipes.OUTGASSER.type().get())));
-        registration.addRecipes(RBMK_FUEL_DISASSEMBLY, RBMKFuelDisassemblyRecipeCategory.recipes());
+        registration.addRecipes(RBMK_FUEL_DISASSEMBLY,
+                hasLoadedSerializer(recipeManager, ModRecipes.RBMK_FUEL_DISASSEMBLY.get())
+                        ? RBMKFuelDisassemblyRecipeCategory.recipes() : List.of());
         registration.addRecipes(RBMK_WASTE_DECAY, RBMKWasteDecayRecipeCategory.recipes());
         registration.addRecipes(FLUID_CONTAINERS, FluidContainerRecipeCategory.recipes());
         registration.addRecipes(TOOLING, ToolingRecipeCategory.recipes());
         registration.addRecipes(CONSTRUCTION, ConstructionRecipeCategory.recipes());
-        registration.addRecipes(GRENADE, GrenadeRecipeCategory.recipes());
+        registration.addRecipes(GRENADE, hasLoadedSerializer(recipeManager, ModRecipes.GRENADE_CRAFTING.get())
+                ? GrenadeRecipeCategory.recipes() : List.of());
+    }
+
+    private static boolean hasLoadedSerializer(RecipeManager recipes,
+            net.minecraft.world.item.crafting.RecipeSerializer<?> serializer) {
+        return recipes.getRecipes().stream().anyMatch(recipe -> recipe.getSerializer() == serializer);
     }
 
     @Override
@@ -555,9 +620,11 @@ public final class HbmJeiPlugin implements IModPlugin {
         HbmItemRecipeTransferHandler.register(registration, AmmoPressMenu.class, AMMO_PRESS,
                 slots(0, 8), 10, 36);
         HbmItemRecipeTransferHandler.register(registration, ProcessingMachineMenu.class, CENTRIFUGE,
-                new int[] {0}, 8, 36);
+                new int[] {0}, 8, 36,
+                menu -> menu.getBlockEntity().kind() == com.hbm.ntm.blockentity.ProcessingMachineBlockEntity.Kind.CENTRIFUGE);
         HbmItemRecipeTransferHandler.register(registration, ProcessingMachineMenu.class, CRYSTALLIZER,
-                new int[] {0}, 8, 36);
+                new int[] {0}, 8, 36,
+                menu -> menu.getBlockEntity().kind() == com.hbm.ntm.blockentity.ProcessingMachineBlockEntity.Kind.CRYSTALLIZER);
         HbmItemRecipeTransferHandler.register(registration, CyclotronMenu.class, CYCLOTRON,
                 new int[] {0, 3}, 12, 36);
         HbmItemRecipeTransferHandler.register(registration, ExposureChamberMenu.class, EXPOSURE_CHAMBER,
@@ -729,6 +796,7 @@ public final class HbmJeiPlugin implements IModPlugin {
         registration.addRecipeCatalyst(new ItemStack(net.minecraft.world.level.block.Blocks.CRAFTING_TABLE),
                 RBMK_FUEL_DISASSEMBLY);
         registration.addRecipeCatalyst(new ItemStack(ModBlocks.MACHINE_STORAGE_DRUM.get()), RBMK_WASTE_DECAY);
+        registration.addRecipeCatalyst(new ItemStack(ModBlocks.SAT_DOCK.get()), SATELLITE_CARGO);
         registration.addRecipeCatalyst(new ItemStack(ModItems.FLUID_BARREL_EMPTY.get()), FLUID_CONTAINERS);
         registration.addRecipeCatalyst(new ItemStack(ModItems.FLUID_TANK_EMPTY.get()), FLUID_CONTAINERS);
         registration.addRecipeCatalyst(new ItemStack(ModItems.FLUID_TANK_LEAD_EMPTY.get()), FLUID_CONTAINERS);
@@ -849,19 +917,36 @@ public final class HbmJeiPlugin implements IModPlugin {
             return;
         }
         if (item instanceof FluidIconItem) {
-            registration.registerSubtypeInterpreter(item, (stack, context) -> fluidIconSubtype(stack));
+            registration.registerSubtypeInterpreter(item, HbmJeiPlugin::fluidIconSubtype);
+        } else if (item instanceof FoundryScrapsItem) {
+            registration.registerSubtypeInterpreter(item, HbmJeiPlugin::foundryScrapsSubtype);
+        } else if (item instanceof FoundryMoldItem) {
+            registration.registerSubtypeInterpreter(item, (stack, context) -> "mold=" + FoundryMoldItem.getMold(stack).id());
+        } else if (item instanceof BedrockOreFragmentItem) {
+            registration.registerSubtypeInterpreter(item, (stack, context) -> {
+                var material = BedrockOreFragmentItem.getMaterial(stack);
+                return material == null ? "type=" + BedrockOreFragmentItem.getType(stack).suffix()
+                        : "material=" + material.id;
+            });
+        } else if (item instanceof ItemBlueprints) {
+            registration.registerSubtypeInterpreter(item, (stack, context) -> "pool=" + ItemBlueprints.grabPool(stack));
+        } else if (item instanceof SirenCassetteItem) {
+            registration.registerSubtypeInterpreter(item, (stack, context) -> "track=" + SirenCassetteItem.track(stack).id());
+        } else if (item instanceof CrashedBombBlockItem) {
+            registration.registerSubtypeInterpreter(item, (stack, context) -> "variant=" + CrashedBombBlockItem.getType(stack).name());
         } else if (item instanceof UniversalGrenadeItem) {
             registration.registerSubtypeInterpreter(item, (stack, context) -> UniversalGrenadeItem.subtype(stack));
         } else if (item instanceof HbmFluidContainerItem container) {
             registration.registerSubtypeInterpreter(item, (stack, context) -> fluidContainerSubtype(container, stack));
         } else if (item instanceof HbmBatteryItem battery) {
-            registration.registerSubtypeInterpreter(item, (stack, context) -> batterySubtype(battery, stack));
+            registration.registerSubtypeInterpreter(item, (stack, context) -> context == UidContext.Recipe
+                    ? IIngredientSubtypeInterpreter.NONE : batterySubtype(battery, stack));
         } else if (item instanceof DepletedFuelItem) {
             registration.registerSubtypeInterpreter(item, (stack, context) -> "damage=" + stack.getDamageValue());
         } else if (item instanceof NuclearWasteItem) {
             registration.registerSubtypeInterpreter(item, (stack, context) -> "damage=" + stack.getDamageValue());
         } else if (item instanceof RBMKFuelRodItem rod) {
-            registration.registerSubtypeInterpreter(item, (stack, context) -> rbmkFuelRodSubtype(rod, stack));
+            registration.registerSubtypeInterpreter(item, (stack, context) -> rbmkFuelRodSubtype(rod, stack, context));
         } else if (item instanceof RBMKPelletItem) {
             registration.registerSubtypeInterpreter(item, (stack, context) -> "damage=" + stack.getDamageValue());
         } else if (item instanceof ICFPelletItem) {
@@ -889,10 +974,14 @@ public final class HbmJeiPlugin implements IModPlugin {
         } else if (item instanceof MarshmallowItem) {
             registration.registerSubtypeInterpreter(item, (stack, context) -> "roasted="
                     + MarshmallowItem.isRoasted(stack));
+        } else if (item instanceof SatelliteItem) {
+            registration.registerSubtypeInterpreter(item, (stack, context) -> "variant="
+                    + SatelliteItem.variantOf(stack).name()
+                    + (context == UidContext.Ingredient ? ";freq=" + ISatelliteChip.getFreqS(stack) : ""));
         } else if (item instanceof SatelliteChipItem chip) {
-            registration.registerSubtypeInterpreter(item, (stack, context) -> satelliteChipSubtype(chip, stack));
+            registration.registerSubtypeInterpreter(item, (stack, context) -> satelliteChipSubtype(chip, stack, context));
         } else if (item instanceof ISatelliteChip chip) {
-            registration.registerSubtypeInterpreter(item, (stack, context) -> satelliteChipSubtype(chip, stack));
+            registration.registerSubtypeInterpreter(item, (stack, context) -> satelliteChipSubtype(chip, stack, context));
         } else if (item instanceof SoyuzRocketItem) {
             registration.registerSubtypeInterpreter(item, (stack, context) -> "skin=" + SoyuzRocketItem.getSkin(stack));
         } else if (item instanceof ConveyorWandItem) {
@@ -912,19 +1001,34 @@ public final class HbmJeiPlugin implements IModPlugin {
                 + ";pressure=" + item.getPressure(stack);
     }
 
-    private static String fluidIconSubtype(ItemStack stack) {
-        return "fluid=" + FluidIconItem.getFluidType(stack).getName()
-                + ";amount=" + FluidIconItem.getAmount(stack)
-                + ";pressure=" + FluidIconItem.getPressure(stack)
-                + ";damage=" + stack.getDamageValue();
+    private static String fluidIconSubtype(ItemStack stack, UidContext context) {
+        // NEIGenericRecipeHandler matched item + metadata (fluid ID) only.
+        // Both quantity and pressure are display data, including in the
+        // ingredient list: every recipe droplet must resolve to its catalogue
+        // entry so JEI can search, bookmark and focus the same fluid everywhere.
+        return "fluid=" + FluidIconItem.getFluidType(stack).getName();
     }
 
     private static String batterySubtype(HbmBatteryItem item, ItemStack stack) {
         return "charge=" + item.getCharge(stack) + ";max=" + item.getMaxCharge(stack);
     }
 
-    private static String rbmkFuelRodSubtype(RBMKFuelRodItem item, ItemStack stack) {
+    private static String foundryScrapsSubtype(ItemStack stack, UidContext context) {
+        var material = FoundryScrapsItem.getMaterial(stack);
+        if (material == null) {
+            return IIngredientSubtypeInterpreter.NONE;
+        }
+        String identity = "material=" + material.material.id;
+        return context == UidContext.Recipe ? identity : identity + ";amount=" + material.amount
+                + ";liquid=" + stack.getOrCreateTag().getBoolean("liquid");
+    }
+
+    private static String rbmkFuelRodSubtype(RBMKFuelRodItem item, ItemStack stack, UidContext context) {
         com.hbm.ntm.neutron.RBMKFuelRodState state = item.getState(stack);
+        if (context == UidContext.Recipe) {
+            var plan = com.hbm.ntm.neutron.RBMKFuelRodRegistry.planDisassembly(item.getLegacyRodId(), state);
+            return plan.accepted() ? "pellet=" + plan.pelletMeta() : "disassembly=" + plan.failure();
+        }
         return "yield=" + Math.round(state.remainingYield())
                 + ";xenon=" + Math.round(state.xenon())
                 + ";core=" + Math.round(state.coreHeat())
@@ -935,7 +1039,7 @@ public final class HbmJeiPlugin implements IModPlugin {
         return "first=" + ICFPelletItem.type(stack, true).name()
                 + ";second=" + ICFPelletItem.type(stack, false).name()
                 + ";muon=" + ICFPelletItem.isMuonCatalyzed(stack)
-                + ";depletion=" + ICFPelletItem.getDepletion(stack);
+                + (context == UidContext.Ingredient ? ";depletion=" + ICFPelletItem.getDepletion(stack) : "");
     }
 
     private static String conveyorWandSubtype(ItemStack stack, UidContext context) {
@@ -948,10 +1052,10 @@ public final class HbmJeiPlugin implements IModPlugin {
         return "type=" + DroneItem.typeOf(stack).serializedName();
     }
 
-    private static String satelliteChipSubtype(ISatelliteChip chip, ItemStack stack) {
+    private static String satelliteChipSubtype(ISatelliteChip chip, ItemStack stack, UidContext context) {
         String type = chip instanceof SatelliteChipItem satelliteChip && satelliteChip.satelliteType() != null
                 ? satelliteChip.satelliteType().legacyName()
                 : "none";
-        return "type=" + type + ";freq=" + chip.getFrequency(stack);
+        return "type=" + type + (context == UidContext.Ingredient ? ";freq=" + chip.getFrequency(stack) : "");
     }
 }

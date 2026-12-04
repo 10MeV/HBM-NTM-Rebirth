@@ -82,29 +82,29 @@ public abstract class CustomMissileLauncherScreen<T extends CustomMissileLaunche
             LegacyGuiElements.renderFluidTooltip(graphics, font, menu.getOxidizerTankData(),
                     menu.getOxidizerTankTooltip(hasShiftDown()), mouseX, mouseY);
         } else if (isHovering(152, 36, 16, 52, mouseX, mouseY)) {
-            graphics.renderTooltip(font, Component.literal("Solid Fuel: " + menu.getSolidFuel() + "l"),
+            graphics.renderTooltip(font, Component.translatable("text.hbm_ntm_rebirth.85539b282ac9", menu.getSolidFuel()),
                     mouseX, mouseY);
         } else if (isHovering(134, 113, 34, 6, mouseX, mouseY)) {
             LegacyGuiElements.renderElectricityTooltip(graphics, font, mouseX, mouseY,
                     leftPos + 134, topPos + 113, 34, 6, menu.getPower(), menu.getMaxPower());
         } else if (hasPadSizeButtons && isHovering(7, 98, 18, 18, mouseX, mouseY)) {
-            graphics.renderTooltip(font, Component.literal("Size 10 & 10/15"), mouseX, mouseY);
+            graphics.renderTooltip(font, Component.translatable("text.hbm_ntm_rebirth.d959425312de"), mouseX, mouseY);
         } else if (hasPadSizeButtons && isHovering(25, 98, 18, 18, mouseX, mouseY)) {
-            graphics.renderTooltip(font, Component.literal("Size 15 & 15/20"), mouseX, mouseY);
+            graphics.renderTooltip(font, Component.translatable("text.hbm_ntm_rebirth.eee1951e4348"), mouseX, mouseY);
         } else if (hasPadSizeButtons && isHovering(43, 98, 18, 18, mouseX, mouseY)) {
-            graphics.renderTooltip(font, Component.literal("Size 20"), mouseX, mouseY);
+            graphics.renderTooltip(font, Component.translatable("text.hbm_ntm_rebirth.62899325bf45"), mouseX, mouseY);
         } else if (isHovering(-16, 36, 16, 16, mouseX, mouseY)) {
             String[] lines = hasPadSizeButtons
-                    ? new String[] { "Accepts custom missiles", "of all sizes, as long as the",
-                            "correct size setting is selected." }
-                    : new String[] { "Only accepts custom missiles", "of size 10 and 10/15." };
+                    ? new String[] { net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.6a097c963e6e").getString(), net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.26166200a6ea").getString(),
+                            net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.0856507dcf97").getString() }
+                    : new String[] { net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.61bb78b371e3").getString(), net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.31b07781e5b7").getString() };
             LegacyGuiElements.renderCustomInfoTooltip(graphics, font, mouseX, mouseY,
                     leftPos - 16, topPos + 36, 16, 16, leftPos - 8, topPos + 52,
                     java.util.Arrays.stream(lines).<Component>map(Component::literal).toList());
         } else if (isHovering(-16, 52, 16, 16, mouseX, mouseY)) {
             LegacyGuiElements.renderCustomInfoTooltip(graphics, font, mouseX, mouseY,
                     leftPos - 16, topPos + 52, 16, 16, leftPos - 8, topPos + 52,
-                    java.util.List.of(Component.literal("Detonator can only trigger center block.")));
+                    java.util.List.of(Component.translatable("text.hbm_ntm_rebirth.ca0fbefe072a")));
         }
         renderTooltip(graphics, mouseX, mouseY);
     }

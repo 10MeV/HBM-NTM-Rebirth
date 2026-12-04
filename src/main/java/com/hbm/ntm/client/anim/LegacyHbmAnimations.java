@@ -9,6 +9,16 @@ public final class LegacyHbmAnimations {
     public static final int HOTBAR_SLOTS = 9;
     public static final int PARALLEL_RAILS = 8;
     public static final Animation[][] HOTBAR = new Animation[HOTBAR_SLOTS][PARALLEL_RAILS];
+    private static long renderFrameMillis = -1L;
+
+    /** World muzzle evaluation and the later visible hand consume the same animation instant. */
+    public static void beginRenderFrame() {
+        renderFrameMillis = System.currentTimeMillis();
+    }
+
+    public static void endRenderFrame() {
+        renderFrameMillis = -1L;
+    }
 
     public static void tick() {
         long now = System.currentTimeMillis();
@@ -99,7 +109,8 @@ public final class LegacyHbmAnimations {
             return LegacyBusAnimationTransforms.identity();
         }
 
-        int millis = (int) (System.currentTimeMillis() - animation.startMillis());
+        long now = renderFrameMillis >= 0L ? renderFrameMillis : System.currentTimeMillis();
+        int millis = (int) (now - animation.startMillis());
         return sequence.getTransformation(millis);
     }
 

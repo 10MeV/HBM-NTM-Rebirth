@@ -83,9 +83,9 @@ public final class ItemProcessingRecipeCategory implements HbmJeiRecipeCategory<
     @Override
     public Component getTitle() {
         return switch (machine) {
-            case SHREDDER -> Component.literal("Shredder");
-            case CENTRIFUGE -> Component.literal("Centrifuge");
-            case CRYSTALLIZER -> Component.literal("Acidizer");
+            case SHREDDER -> Component.translatable("text.hbm_ntm_rebirth.c22a85628465");
+            case CENTRIFUGE -> Component.translatable("text.hbm_ntm_rebirth.15a70140d7d4");
+            case CRYSTALLIZER -> Component.translatable("text.hbm_ntm_rebirth.55ff81cfa698");
         };
     }
 
@@ -145,9 +145,8 @@ public final class ItemProcessingRecipeCategory implements HbmJeiRecipeCategory<
             int[] pos = inputCoords[i];
             List<ItemStack> stacks = inputs.get(i);
             if (!stacks.isEmpty()) {
-                builder.addInputSlot(pos[0], pos[1])
-                        .setBackground(slotBackground, -1, -1)
-                        .addItemStacks(stacks);
+                JeiFluidSlots.addIconStacks(builder, builder.addInputSlot(pos[0], pos[1])
+                        .setBackground(slotBackground, -1, -1), RecipeIngredientRole.INPUT, stacks);
             }
         }
 
@@ -187,8 +186,7 @@ public final class ItemProcessingRecipeCategory implements HbmJeiRecipeCategory<
             shredderProgress.draw(guiGraphics, 80, 23);
         } else if (machine == ItemProcessingRecipe.Machine.CRYSTALLIZER && recipe.productivity() > 0.0F) {
             int effectiveness = Math.min((int) (recipe.productivity() * 100), 99);
-            guiGraphics.drawString(Minecraft.getInstance().font,
-                    "Effectiveness: +" + effectiveness + "% per level", 8, 52, 0x404040, false);
+            guiGraphics.drawString(Minecraft.getInstance().font,net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.ee1ee95945a1", effectiveness), 8, 52, 0x404040, false);
         }
     }
 

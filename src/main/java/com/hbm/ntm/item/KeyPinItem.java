@@ -27,13 +27,13 @@ public class KeyPinItem extends Item {
         super.appendHoverText(stack, level, tooltip, flag);
         int pins = getPins(stack);
         if (pins != 0) {
-            tooltip.add(Component.literal("Pin configuration: " + pins));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.38554bb0b78a", pins));
         } else {
-            tooltip.add(Component.literal("Pins not set!"));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.555a0644057b"));
         }
         if (!transferable) {
             tooltip.add(Component.empty());
-            tooltip.add(Component.literal("Pins can neither be changed, nor copied."));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.293a96b000ed"));
         }
     }
 

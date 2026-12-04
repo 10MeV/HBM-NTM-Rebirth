@@ -53,15 +53,16 @@ public class SirenCassetteItem extends Item {
         if (track == LegacySirenTrack.NULL) {
             return super.getName(stack);
         }
-        return Component.translatable(getDescriptionId(stack)).append(" - ").append(track.title());
+        return Component.translatable(getDescriptionId(stack)).append(" - ").append(track.titleComponent());
     }
 
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
         LegacySirenTrack track = track(stack);
-        tooltip.add(Component.literal("Siren sound cassette:").withStyle(ChatFormatting.GRAY));
-        tooltip.add(Component.literal("   Name: " + track.title()).withStyle(ChatFormatting.GRAY));
-        tooltip.add(Component.literal("   Type: " + track.type().name()).withStyle(ChatFormatting.GRAY));
-        tooltip.add(Component.literal("   Volume: " + track.volume()).withStyle(ChatFormatting.GRAY));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.eca8dc8a1998").withStyle(ChatFormatting.GRAY));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.411e09162325", track.titleComponent()).withStyle(ChatFormatting.GRAY));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.3a88251de9a3", Component.translatable("display.hbm_ntm_rebirth.siren.type."
+                + track.type().name().toLowerCase(java.util.Locale.ROOT))).withStyle(ChatFormatting.GRAY));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.c7f3db7aea0c", track.volume()).withStyle(ChatFormatting.GRAY));
     }
 }

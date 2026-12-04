@@ -38,7 +38,7 @@ public final class MixerRecipeCategory implements HbmJeiRecipeCategory<MixerReci
 
     @Override
     public Component getTitle() {
-        return Component.translatableWithFallback("block.hbm_ntm_rebirth.machine_mixer", "Industrial Mixer");
+        return Component.translatable("block.hbm_ntm_rebirth.machine_mixer");
     }
 
     @Override

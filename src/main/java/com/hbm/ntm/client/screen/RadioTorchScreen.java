@@ -395,38 +395,37 @@ public class RadioTorchScreen extends AbstractContainerScreen<RadioTorchMenu> {
         Component line = null;
         if (torch instanceof RadioTorchDeviceBlockEntity) {
             if (hovering(137, 17, 18, 18, mouseX, mouseY)) {
-                line = Component.literal(customMap ? "Custom Mapping" : "Redstone Passthrough");
+                line = (customMap ? Component.translatable("text.hbm_ntm_rebirth.a48e426ea310") : Component.translatable("text.hbm_ntm_rebirth.fa020ea30e6e"));
             } else if (hovering(173, 17, 18, 18, mouseX, mouseY)) {
-                line = Component.literal(polling ? "Polling" : "State Change");
+                line = (polling ? Component.translatable("text.hbm_ntm_rebirth.78736a93beda") : Component.translatable("text.hbm_ntm_rebirth.36d137fbf90e"));
             } else if (hovering(209, 17, 18, 18, mouseX, mouseY)) {
-                line = Component.literal("Save Settings");
+                line = Component.translatable("text.hbm_ntm_rebirth.ec92e1dc9bb3");
             }
         } else if (torch instanceof RadioTorchLogicBlockEntity) {
             if (hovering(137, 17, 18, 18, mouseX, mouseY)) {
-                line = Component.literal(descending ? "Descending Order" : "Ascending Order");
+                line = (descending ? Component.translatable("text.hbm_ntm_rebirth.f56f860171ae") : Component.translatable("text.hbm_ntm_rebirth.fa5a12e1c71f"));
             } else if (hovering(173, 17, 18, 18, mouseX, mouseY)) {
-                line = Component.literal(polling ? "Polling" : "State Change");
+                line = (polling ? Component.translatable("text.hbm_ntm_rebirth.78736a93beda") : Component.translatable("text.hbm_ntm_rebirth.36d137fbf90e"));
             } else if (hovering(209, 17, 18, 18, mouseX, mouseY)) {
-                line = Component.literal("Save Settings");
+                line = Component.translatable("text.hbm_ntm_rebirth.ec92e1dc9bb3");
             } else {
                 int condition = conditionAt(mouseX, mouseY);
                 if (condition >= 0) {
-                    line = Component.translatableWithFallback("desc.gui.rttyLogic.cond" + conditions[condition],
-                            conditionDescription(conditions[condition]));
+                    line = Component.translatable("desc.gui.rttyLogic.cond" + conditions[condition]);
                 }
             }
         } else if (torch instanceof RadioTorchReaderBlockEntity
                 || torch instanceof RadioTorchControllerBlockEntity) {
             if (hovering(173, 17, 18, 18, mouseX, mouseY)) {
-                line = Component.literal(polling ? "Polling" : "State Change");
+                line = (polling ? Component.translatable("text.hbm_ntm_rebirth.78736a93beda") : Component.translatable("text.hbm_ntm_rebirth.36d137fbf90e"));
             } else if (hovering(209, 17, 18, 18, mouseX, mouseY)) {
-                line = Component.literal("Save Settings");
+                line = Component.translatable("text.hbm_ntm_rebirth.ec92e1dc9bb3");
             }
         } else if (torch instanceof RadioTorchCounterBlockEntity) {
             if (hovering(193, 8, 18, 18, mouseX, mouseY)) {
-                line = Component.literal(polling ? "Polling" : "State Change");
+                line = (polling ? Component.translatable("text.hbm_ntm_rebirth.78736a93beda") : Component.translatable("text.hbm_ntm_rebirth.36d137fbf90e"));
             } else if (hovering(193, 30, 18, 18, mouseX, mouseY)) {
-                line = Component.literal("Save Settings");
+                line = Component.translatable("text.hbm_ntm_rebirth.ec92e1dc9bb3");
             }
         }
         if (line != null) {
@@ -451,16 +450,16 @@ public class RadioTorchScreen extends AbstractContainerScreen<RadioTorchMenu> {
 
     private static String conditionDescription(int condition) {
         return switch (condition) {
-            case 0 -> "Signal §6LESS THAN§r Constant";
-            case 1 -> "Signal §6LESS THAN OR EQUAL TO§r Constant";
-            case 2 -> "Signal §6GREATER THAN OR EQUAL TO§r Constant";
-            case 3 -> "Signal §6GREATER THAN§r Constant";
-            case 4 -> "Signal §6EQUAL TO§r Constant";
-            case 5 -> "Signal §6NOT EQUAL TO§r Constant";
-            case 6 -> "Signal §6MATCHES§r String";
-            case 7 -> "Signal §6DOES NOT MATCH§r String";
-            case 8 -> "Signal §6CONTAINS§r String";
-            default -> "Signal §6DOES NOT CONTAIN§r String";
+            case 0 -> net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.b07fdd5249e7").getString();
+            case 1 -> net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.4a3445ecf856").getString();
+            case 2 -> net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.e0b4273c73ec").getString();
+            case 3 -> net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.27ce8cce3949").getString();
+            case 4 -> net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.74935fb580a5").getString();
+            case 5 -> net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.c1ea7b959a8d").getString();
+            case 6 -> net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.721049e8625b").getString();
+            case 7 -> net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.ea490569d338").getString();
+            case 8 -> net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.08048ade52c7").getString();
+            default -> net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.1ad4e3717254").getString();
         };
     }
 
@@ -475,7 +474,7 @@ public class RadioTorchScreen extends AbstractContainerScreen<RadioTorchMenu> {
             return;
         }
         graphics.renderComponentTooltip(font, List.of(
-                Component.literal("Right click to change"),
+                Component.translatable("text.hbm_ntm_rebirth.3bee845f04ae"),
                 Component.literal(counter.filterModeLabel(menuSlot))), mouseX, mouseY);
     }
 
@@ -501,10 +500,10 @@ public class RadioTorchScreen extends AbstractContainerScreen<RadioTorchMenu> {
         BlockEntity attached = MultiblockHelper.resolveOperationalCoreBlockEntity(minecraft.level, attachedPos);
         List<Component> lines = new ArrayList<>();
         if (readerGlyph && attached instanceof RORValueProvider provider) {
-            lines.add(Component.literal("Readable values:"));
+            lines.add(Component.translatable("text.hbm_ntm_rebirth.b2fe4db6e218"));
             appendRorInfo(lines, provider, RORInfo.PREFIX_VALUE, ChatFormatting.LIGHT_PURPLE);
         } else if (controllerGlyph && attached instanceof RORInfo info) {
-            lines.add(Component.literal("Usable functions:"));
+            lines.add(Component.translatable("text.hbm_ntm_rebirth.11e2b57fff63"));
             appendRorInfo(lines, info, RORInfo.PREFIX_FUNCTION, ChatFormatting.AQUA);
         }
         if (!lines.isEmpty()) {

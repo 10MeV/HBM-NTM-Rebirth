@@ -561,7 +561,7 @@ public class AssemblyMachineBlockEntity extends BlockEntity implements MenuProvi
 
     @Override
     public Component getDisplayName() {
-        return Component.translatableWithFallback("container.machineAssemblyMachine", "Assembly Machine");
+        return Component.translatable("container.machineAssemblyMachine");
     }
 
     @Override

@@ -23,7 +23,14 @@ public final class DecoComputerItemRenderer extends BlockEntityWithoutLevelRende
         poseStack.popPose();
     }
     private static void applyDisplay(ItemDisplayContext context, PoseStack poseStack) {
-        if (context == ItemDisplayContext.GUI) { poseStack.translate(0.5D, 0.55D, 0.0D); LegacyPoseRotations.rotateXDegrees(poseStack, 30.0F); LegacyPoseRotations.rotateYDegrees(poseStack, 45.0F); poseStack.scale(1.3F, 1.3F, 1.3F); return; }
+        if (context == ItemDisplayContext.GUI) {
+            LegacyDecoItemRenderer.applyLegacyBlockGuiBase(poseStack);
+            poseStack.translate(0.0D, 0.1D, 0.0D);
+            poseStack.scale(1.2F, 1.2F, 1.2F);
+            // RenderBlockDecoModel inventory uses raw geometry; undo the world root.
+            poseStack.translate(-0.5D, -0.5D, -0.5D);
+            return;
+        }
         poseStack.translate(0.5D, 0.25D, 0.5D); poseStack.scale(0.55F, 0.55F, 0.55F);
         if (context != ItemDisplayContext.THIRD_PERSON_LEFT_HAND && context != ItemDisplayContext.THIRD_PERSON_RIGHT_HAND) LegacyPoseRotations.rotateYDegrees(poseStack, 180.0F);
     }

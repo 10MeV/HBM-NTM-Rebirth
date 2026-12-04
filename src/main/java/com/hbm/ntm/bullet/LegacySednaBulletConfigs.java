@@ -703,7 +703,8 @@ public final class LegacySednaBulletConfigs {
                 .renderRotations(false)
                 .penetration(penetrates)
                 .beamRenderer(BR_LASER_PURPLE)
-                .behavior(SednaBehaviorTag.STANDARD_BEAM_HIT)
+                .behavior(damageClass == DamageClass.FIRE
+                        ? SednaBehaviorTag.INFRARED_BEAM_HIT : SednaBehaviorTag.STANDARD_BEAM_HIT)
                 .build();
     }
 

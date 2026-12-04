@@ -217,7 +217,7 @@ public class BrickFurnaceBlockEntity extends BlockEntity implements MenuProvider
 
     @Override
     public Component getDisplayName() {
-        return Component.translatableWithFallback("container.furnaceBrick", "Brick Furnace");
+        return Component.translatable("container.furnaceBrick");
     }
 
     @Nullable

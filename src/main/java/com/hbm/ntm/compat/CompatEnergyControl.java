@@ -16,7 +16,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
-public final class CompatEnergyControl {
+public abstract class CompatEnergyControl {
     public static final String KEY_EUTYPE = "euType";
 
     public static final String L_ENERGY_HE = "energy";
@@ -147,6 +147,10 @@ public final class CompatEnergyControl {
     public static final String S_CHUNKRAD = "chunkRad";
     public static final String B_ACTIVE = "active";
 
+    public static ItemStack getCraftingMaterial() {
+        return new ItemStack(com.hbm.ntm.registry.ModItems.STEEL_INGOT.get());
+    }
+
     public static boolean isElectricItem(ItemStack stack) {
         return !stack.isEmpty() && stack.getItem() instanceof HbmChargeableItem;
     }
@@ -259,11 +263,15 @@ public final class CompatEnergyControl {
         return CompatExternal.getOperationalCoreFromPos(level, pos);
     }
 
+    public static BlockEntity findTileEntity(Level level, int x, int y, int z) {
+        return findTileEntity(level, new BlockPos(x, y, z));
+    }
+
     public static ResourceLocation getFluidTexture(String name) {
         FluidType type = HbmFluidJsonUtil.readFluidReference(name);
         return type == null || type == HbmFluids.NONE ? null : type.getTexture();
     }
 
-    private CompatEnergyControl() {
+    protected CompatEnergyControl() {
     }
 }

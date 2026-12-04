@@ -68,7 +68,7 @@ public class ThresherBlock extends HorizontalMachineBlock implements EntityBlock
                         player.getItemInHand(hand), thresher.getTank(), level, pos);
                 if (report.changed() && thresher.getTank().getTankType() == report.identifier().selectedType()) {
                     thresher.markFluidSettingsChanged();
-                    player.displayClientMessage(Component.literal("Changed type to ")
+                    player.displayClientMessage(Component.translatable("text.hbm_ntm_rebirth.67a32a7a4d42")
                             .append(report.identifier().selectedType().getDisplayName())
                             .append(Component.literal("!")), false);
                     return InteractionResult.CONSUME;

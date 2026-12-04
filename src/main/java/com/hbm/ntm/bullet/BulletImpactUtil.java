@@ -600,7 +600,7 @@ public final class BulletImpactUtil {
             return false;
         }
         BlockState hitState = level.getBlockState(hitBlock);
-        Direction flammableSide = legacyFlamer ? hitSide.getOpposite() : hitSide;
+        Direction flammableSide = hitSide.getOpposite();
         if (!hitState.isFlammable(level, hitBlock, flammableSide)) {
             return false;
         }
@@ -608,14 +608,17 @@ public final class BulletImpactUtil {
         if (!level.getBlockState(firePos).isAir()) {
             return false;
         }
+        if (config.hasBehavior(BulletBehaviorTag.INFRARED_BEAM_HIT)) {
+            // XFactoryEnergy.LAMBDA_IR_HIT returns after this attempt, irrespective
+            // of setBlock's result. It uses ordinary fire without an extra sound.
+            level.setBlock(firePos, Blocks.FIRE.defaultBlockState(), 3);
+            return true;
+        }
         BlockState fireState = BaseFireBlock.getState(level, firePos);
         if (!fireState.canSurvive(level, firePos)) {
             return false;
         }
         boolean placed = level.setBlock(firePos, fireState, 3);
-        if (placed && !legacyFlamer) {
-            LegacySoundPlayer.playLegacyFlamethrowerIgnite(level, firePos, 0.75F, 0.9F, 0.2F);
-        }
         return placed;
     }
 
@@ -966,7 +969,7 @@ public final class BulletImpactUtil {
         boolean balefire = config.hasBehavior(BulletBehaviorTag.MINI_NUKE_BALEFIRE);
         boolean tiny = config.hasBehavior(BulletBehaviorTag.MINI_NUKE_TINYTOT);
         if (high) {
-            NuclearExplosionUtil.spawnNuclearCore(level, 35, position.x, position.y, position.z);
+            NuclearExplosionUtil.spawnMiniNukeCore(level, 35, position.x, position.y, position.z);
         } else {
             explodeMiniNukeVnt(level, position, demo ? 15.0F : tiny || hive ? 5.0F : 10.0F,
                     hive ? 1.0D : 2.0D, damage, demo || balefire, hive || balefire);
@@ -981,9 +984,8 @@ public final class BulletImpactUtil {
             data.putString("type", tiny ? ParticleUtil.TYPE_TINY_TOT : ParticleUtil.TYPE_MUKE);
             data.putBoolean("balefire", balefire || LegacyPolaroidVariant.isActive(LegacyPolaroidVariant.P11)
                     || level.random.nextInt(100) == 0);
-            if (!high) {
-                data.putBoolean("continuousShockwave", true);
-            }
+            // HIGH changes the damage backend, but still renders the same mini-nuke Muke effect.
+            data.putBoolean("continuousShockwave", true);
             ParticleUtil.spawnAux(level, position.x, position.y + 0.5D, position.z,
                     position.x, position.y, position.z, data, 250.0D);
         }

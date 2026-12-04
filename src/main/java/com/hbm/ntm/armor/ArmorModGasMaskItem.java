@@ -44,7 +44,7 @@ public class ArmorModGasMaskItem extends ArmorModItem implements IGasMask {
                                                TooltipFlag flag) {
         tooltip.add(Component.literal("  ")
                 .append(mod.getHoverName())
-                .append(Component.literal(" (gas protection)"))
+                .append(Component.translatable("text.hbm_ntm_rebirth.10d42580b02d"))
                 .withStyle(ChatFormatting.GREEN));
         ArmorUtil.addGasMaskTooltip(mod, null, tooltip, flag);
     }

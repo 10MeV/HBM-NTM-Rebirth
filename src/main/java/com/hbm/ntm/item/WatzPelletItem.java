@@ -38,28 +38,27 @@ public class WatzPelletItem extends Item {
         if (depleted) {
             return;
         }
-        tooltip.add(Component.literal("Depletion: "
-                + String.format(Locale.US, "%.1f", depletionFraction(stack) * 100.0D) + "%")
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.fb5f7be4bb67", String.format(Locale.US, "%.1f", depletionFraction(stack) * 100.0D))
                 .withStyle(ChatFormatting.GREEN));
         if (type.passive() > 0.0D) {
-            tooltip.add(legacyValueLine("Base fission rate: ", Double.toString(type.passive())));
-            tooltip.add(Component.literal("Self-igniting!").withStyle(ChatFormatting.RED));
+            tooltip.add(legacyValueLine("text.hbm_ntm_rebirth.6285a98024b5", Double.toString(type.passive())));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.943f87560d81").withStyle(ChatFormatting.RED));
         }
         if (type.heatEmission() > 0.0D) {
-            tooltip.add(legacyValueLine("Heat per flux: ", type.heatEmission() + " TU"));
+            tooltip.add(legacyValueLine("text.hbm_ntm_rebirth.12e981b56d55", type.heatEmission() + " TU"));
         }
         if (type.burnFunc() != null) {
-            tooltip.add(legacyValueLine("Reaction function: ", type.burnFunc().fuelLabel()));
+            tooltip.add(legacyValueLine("text.hbm_ntm_rebirth.e012eb756622", type.burnFunc().fuelLabel()));
             tooltip.add(Component.empty()
-                    .append(Component.literal("Fuel type: ").withStyle(ChatFormatting.GOLD))
-                    .append(Component.literal(type.burnFunc().dangerLabel())
+                    .append(Component.translatable("text.hbm_ntm_rebirth.df44a722f5e6").withStyle(ChatFormatting.GOLD))
+                    .append(com.hbm.ntm.neutron.RBMKTooltipText.displayValue(type.burnFunc().dangerLabel())
                             .withStyle(type.burnFunc().dangerous() ? ChatFormatting.RED : ChatFormatting.YELLOW)));
         }
         if (type.heatDiv() != null) {
-            tooltip.add(legacyValueLine("Thermal multiplier: ", type.heatDiv().fuelLabel() + " TU\u207b\u00b9"));
+            tooltip.add(legacyValueLine("text.hbm_ntm_rebirth.0ccec1a0625d", type.heatDiv().fuelLabel() + " TU\u207b\u00b9"));
         }
         if (type.absorbFunc() != null) {
-            tooltip.add(legacyValueLine("Flux capture: ", type.absorbFunc().fuelLabel()));
+            tooltip.add(legacyValueLine("text.hbm_ntm_rebirth.253653c2c703", type.absorbFunc().fuelLabel()));
         }
     }
 
@@ -130,7 +129,7 @@ public class WatzPelletItem extends Item {
 
     private static Component legacyValueLine(String label, String value) {
         return Component.empty()
-                .append(Component.literal(label).withStyle(ChatFormatting.GOLD))
+                .append(Component.translatable(label).withStyle(ChatFormatting.GOLD))
                 .append(Component.literal(value).withStyle(ChatFormatting.WHITE));
     }
 }

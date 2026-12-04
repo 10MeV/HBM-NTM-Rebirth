@@ -73,10 +73,10 @@ public abstract class HbmLegacyWireNodeBlock extends BaseEntityBlock {
     }
 
     public static void appendLegacyWireTooltip(List<Component> tooltip, String connectionType, int rangeMeters) {
-        tooltip.add(Component.literal("Connection Type: ")
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.86c370f6f9a7")
                 .withStyle(ChatFormatting.GOLD)
-                .append(Component.literal(connectionType).withStyle(ChatFormatting.YELLOW)));
-        tooltip.add(Component.literal("Connection Range: ")
+                .append(Component.translatable(connectionType).withStyle(ChatFormatting.YELLOW)));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.27d223ccda42")
                 .withStyle(ChatFormatting.GOLD)
                 .append(Component.literal(rangeMeters + "m").withStyle(ChatFormatting.YELLOW)));
     }

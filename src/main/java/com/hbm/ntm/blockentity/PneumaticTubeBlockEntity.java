@@ -468,7 +468,7 @@ public class PneumaticTubeBlockEntity extends HbmFluidNetworkBlockEntity impleme
 
     @Override
     public Component getDisplayName() {
-        return Component.translatableWithFallback("container.pneumoTube", "Pneumatic Tube");
+        return Component.translatable("container.pneumoTube");
     }
 
     @Nullable

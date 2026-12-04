@@ -11,6 +11,9 @@ import com.hbm.ntm.client.anim.LegacyBusAnimationTransforms;
 import com.hbm.ntm.client.anim.LegacyHbmAnimations;
 import com.hbm.ntm.client.ClientSednaGunEffects;
 import com.hbm.ntm.client.LegacySednaAimProgress;
+import com.hbm.ntm.client.LegacySednaFirstPersonMotion;
+import com.hbm.ntm.client.render.shader.HbmShaderCompatibilityDetector;
+import com.hbm.ntm.entity.projectile.BulletProjectileEntity;
 import com.hbm.ntm.client.obj.ObjTrinketModels;
 import com.hbm.ntm.client.obj.ObjEffectModels;
 import com.hbm.ntm.client.obj.LegacyWavefrontModel;
@@ -22,6 +25,9 @@ import com.hbm.ntm.item.Ni4NiGunItem;
 import com.hbm.ntm.item.SednaGunItem;
 import com.hbm.ntm.util.RayTraceUtil;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.systems.RenderSystem;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
 import com.hbm.ntm.client.render.LegacyPoseRotations;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -89,12 +95,12 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
     private static final ResourceLocation G3_ATTACHMENTS_TEXTURE = new ResourceLocation(HbmNtm.MOD_ID,
             "textures/models/weapons/g3_attachments.png");
     private static final char[] FOLLY_BOOT_LETTERS = "VStarOS".toCharArray();
-    private static final String FOLLY_TTY_POST = ChatFormatting.GREEN + "POST successful - Code 0";
-    private static final String FOLLY_TTY_RAM_INSTALLED = ChatFormatting.GREEN + "8,388,608 bytes of RAM installed";
-    private static final String FOLLY_TTY_RAM_AVAILABLE = ChatFormatting.GREEN + "5,187,427 bytes available";
-    private static final String FOLLY_TTY_SPLINES = ChatFormatting.GREEN + "Reticulating splines...";
-    private static final String FOLLY_TTY_NO_KEYBOARD = ChatFormatting.GREEN + "No keyboard found!";
-    private static final String FOLLY_TTY_BOOTING = ChatFormatting.GREEN + "Booting from /dev/sda1...";
+    private static final String FOLLY_TTY_POST = "text.hbm_ntm_rebirth.7ba18ba9f27e";
+    private static final String FOLLY_TTY_RAM_INSTALLED = "text.hbm_ntm_rebirth.97f17dd64b6f";
+    private static final String FOLLY_TTY_RAM_AVAILABLE = "text.hbm_ntm_rebirth.fa157783111f";
+    private static final String FOLLY_TTY_SPLINES = "text.hbm_ntm_rebirth.4d005bf21991";
+    private static final String FOLLY_TTY_NO_KEYBOARD = "text.hbm_ntm_rebirth.6f2871e78629";
+    private static final String FOLLY_TTY_BOOTING = "text.hbm_ntm_rebirth.f086dc650836";
     private static final ResourceLocation G3_GREEN_TEXTURE = new ResourceLocation(HbmNtm.MOD_ID,
             "textures/models/weapons/g3_polymer_green.png");
     private static final ResourceLocation G3_BLACK_TEXTURE = new ResourceLocation(HbmNtm.MOD_ID,
@@ -338,6 +344,97 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
 
     private SednaGunItemRenderer(BlockEntityRenderDispatcher dispatcher, EntityModelSet modelSet) {
         super(dispatcher, modelSet);
+    }
+
+    /** Current-frame model muzzle expressed in the world entity renderer's local coordinates. */
+    @javax.annotation.Nullable
+    public static Vec3 firstPersonBeamMuzzleOffset(BulletProjectileEntity beam, float partialTick,
+            PoseStack entityPose) {
+        Minecraft minecraft = Minecraft.getInstance();
+        Player player = minecraft.player;
+        if (player == null || beam.getOwner() != player || minecraft.getCameraEntity() != player
+                || !minecraft.options.getCameraType().isFirstPerson() || minecraft.options.hideGui
+                || HbmShaderCompatibilityDetector.isRenderingShadowPass()) {
+            return null;
+        }
+        ItemStack stack = player.getMainHandItem();
+        if (!(stack.getItem() instanceof SednaGunItem gun) || stack.getItem() != beam.beamEmitterItem()
+                || hidesFirstPersonAtFullAim(stack)) {
+            return null;
+        }
+        PoseStack modelPose = new PoseStack();
+        LegacySednaFirstPersonMotion.applyCameraRoot(minecraft, stack, modelPose, partialTick);
+        ItemDisplayContext hand = player.getMainArm() == net.minecraft.world.entity.HumanoidArm.LEFT
+                ? ItemDisplayContext.FIRST_PERSON_LEFT_HAND : ItemDisplayContext.FIRST_PERSON_RIGHT_HAND;
+        Vec3 point = firstPersonModelMuzzle(stack, hand, modelPose, beam.beamEmitterConfigIndex());
+        if (point == null) return null;
+        Vec3 viewPoint = LegacySednaFirstPersonMotion.modelPointInWorldView(minecraft, gun,
+                point, partialTick, RenderSystem.getProjectionMatrix());
+        Vector3f local = new Matrix4f(entityPose.last().pose()).invert().transformPosition(
+                (float) viewPoint.x, (float) viewPoint.y, (float) viewPoint.z, new Vector3f());
+        return local.isFinite() ? new Vec3(local.x, local.y, local.z) : null;
+    }
+
+    @javax.annotation.Nullable
+    private static Vec3 firstPersonModelMuzzle(ItemStack stack, ItemDisplayContext hand,
+            PoseStack modelPose, int index) {
+        RenderSpec spec = SPECS.get(currentLegacyName(stack));
+        if (spec == null) return null;
+        Vec3 anchor = switch (spec.specialRender()) {
+            case LASER_PISTOL -> new Vec3(0.0D, 2.0D, 4.5875D);
+            case LASRIFLE -> new Vec3(0.0D, 1.375D, 12.0D);
+            case MINIGUN -> "gun_minigun_lacunae".equals(currentLegacyName(stack))
+                    ? new Vec3(0.0D, 0.0D, 12.0D) : null;
+            // Source Extension is an axial ring ending at z=8, centered on x=y=0.
+            case TESLA_CANNON -> new Vec3(0.0D, 0.0D, 8.0D);
+            case NI4NI -> new Vec3(0.0D, 0.75D, 3.9375D);
+            case TAU -> new Vec3(0.0D, 0.0D, 5.611448D);
+            case SHREDDER -> new Vec3(0.0D, 1.0D, 7.5D);
+            case ABERRATOR, EOTT -> new Vec3(0.0D, 2.0D, 4.0D);
+            case FOLLY -> new Vec3(0.0D, 1.0D, 8.0D);
+            default -> null;
+        };
+        if (anchor == null) return null;
+        applyDisplay(stack, hand, modelPose, null, spec);
+        switch (spec.specialRender()) {
+            case LASER_PISTOL -> {
+                if (legacyBusActive()) applyLaserPistolBodyAnimation(modelPose);
+            }
+            case LASRIFLE -> {
+                if (legacyBusActive()) applyLasrifleBodyAnimation(modelPose);
+            }
+            case MINIGUN -> applyMinigunBodyAnimation(modelPose);
+            case TESLA_CANNON -> applyTeslaFirstPersonBodyAnimation(stack, modelPose);
+            case NI4NI -> applyNi4NiBodyAnimation(modelPose);
+            case TAU -> applyTauBodyAnimation(modelPose, LegacyHbmAnimations.getRelevantTransformation("RECOIL")[2]);
+            case SHREDDER -> applyShredderBodyAnimation(modelPose,
+                    LegacyHbmAnimations.getRelevantTransformation("EQUIP"),
+                    LegacyHbmAnimations.getRelevantTransformation("LIFT"),
+                    LegacyHbmAnimations.getRelevantTransformation("RECOIL"));
+            case ABERRATOR, EOTT -> {
+                int side = 1;
+                if (spec.specialRender() == SpecialRender.EOTT) {
+                    if (index < 0 || index > 1) return null;
+                    side = index == 0 ? -1 : 1;
+                    applyLegacyAkimboFirstPersonPose(spec, side, modelPose);
+                }
+                applyAberratorBodyAnimation(modelPose, side,
+                        LegacyHbmAnimations.getRelevantTransformation("EQUIP", index),
+                        LegacyHbmAnimations.getRelevantTransformation("RISE", index),
+                        LegacyHbmAnimations.getRelevantTransformation("RECOIL", index),
+                        LegacyHbmAnimations.getRelevantTransformation("ROLL", index));
+            }
+            case FOLLY -> {
+                applyFollyBodyAnimation(modelPose, LegacyHbmAnimations.getRelevantTransformation("EQUIP"),
+                        LegacyHbmAnimations.getRelevantTransformation("LOAD"));
+                double[] recoil = LegacyHbmAnimations.getRelevantTransformation("RECOIL");
+                modelPose.translate(recoil[0], recoil[1], recoil[2]);
+            }
+            default -> { }
+        }
+        Vector3f point = modelPose.last().pose().transformPosition(
+                (float) anchor.x, (float) anchor.y, (float) anchor.z, new Vector3f());
+        return new Vec3(point.x, point.y, point.z);
     }
 
     @Override
@@ -739,9 +836,9 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
                         90.0F, 0.0F, 1.0F, poseStack, buffer);
             }
             case "gun_lasrifle" -> {
-                renderRemoteLaserFlash(shotMillis, 150L, 1.5D, 0xFF0000, 0.0D, 1.5D, 12.0D, 90.0F, 0.0F, 1.0F,
+                renderRemoteLaserFlash(shotMillis, 150L, 1.5D, 0xFF0000, 0.0D, 1.375D, 12.0D, 90.0F, 0.0F, 1.0F,
                         poseStack, buffer);
-                renderRemoteLaserFlash(shotMillis, 150L, 0.75D, 0xFF8000, 0.0D, 1.5D, 11.75D, 90.0F, 0.0F, 1.0F,
+                renderRemoteLaserFlash(shotMillis, 150L, 0.75D, 0xFF8000, 0.0D, 1.375D, 11.75D, 90.0F, 0.0F, 1.0F,
                         poseStack, buffer);
             }
             case "gun_minigun" -> renderRemoteMuzzleFlash(shotMillis, 50L, 7.55D, 0.0D, 0.5D, 12.25D, 90.0F,
@@ -1173,6 +1270,15 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
         return null;
     }
 
+    private static void applyFollyBodyAnimation(PoseStack poseStack, double[] equip, double[] load) {
+        poseStack.translate(0.0D, 1.0D, -4.0D);
+        LegacyPoseRotations.rotateXDegrees(poseStack, -((float) equip[0]));
+        poseStack.translate(0.0D, -1.0D, 4.0D);
+        poseStack.translate(0.0D, -2.0D, -2.0D);
+        LegacyPoseRotations.rotateXDegrees(poseStack, (float) load[0]);
+        poseStack.translate(0.0D, 2.0D, 2.0D);
+    }
+
     private static void renderFolly(ItemStack stack, ItemDisplayContext displayContext, LegacyWavefrontModel model,
             RenderSpec spec, PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay) {
         if (!displayContext.firstPerson()) {
@@ -1186,12 +1292,7 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
         double[] shell = LegacyHbmAnimations.getRelevantTransformation("SHELL");
         double[] screw = LegacyHbmAnimations.getRelevantTransformation("SCREW");
         double[] breech = LegacyHbmAnimations.getRelevantTransformation("BREECH");
-        poseStack.translate(0.0D, 1.0D, -4.0D);
-        LegacyPoseRotations.rotateXDegrees(poseStack, -((float) equip[0]));
-        poseStack.translate(0.0D, -1.0D, 4.0D);
-        poseStack.translate(0.0D, -2.0D, -2.0D);
-        LegacyPoseRotations.rotateXDegrees(poseStack, (float) load[0]);
-        poseStack.translate(0.0D, 2.0D, 2.0D);
+        applyFollyBodyAnimation(poseStack, equip, load);
         ObjWeaponModels.renderPart(model, "Cannon", spec.textureLocation(), poseStack, buffer, packedLight,
                 packedOverlay);
         poseStack.pushPose();
@@ -1241,7 +1342,7 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
         int color = follyTextColor(player);
 
         if (elapsed > 5000L && loadX == 0.0D) {
-            String msg = primaryMagazineAmount(stack) > 0 ? "+" : "No ammo";
+            String msg = primaryMagazineAmount(stack) > 0 ? "+" : net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.4015e56e8e2c").getString();
             poseStack.pushPose();
             float crosshairSize = 0.01F;
             poseStack.translate((font.width(msg) / 2) * crosshairSize + 2.0F,
@@ -1342,13 +1443,15 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
 
     private static void renderFollyTtyLine(Font font, String line, int color, PoseStack poseStack,
             MultiBufferSource buffer) {
-        renderLegacyModelText(font, line, color, poseStack, buffer);
+        String text = line.startsWith("text.hbm_ntm_rebirth.")
+                ? ChatFormatting.GREEN + net.minecraft.network.chat.Component.translatable(line).getString() : line;
+        renderLegacyModelText(font, text, color, poseStack, buffer);
         poseStack.translate(0.0D, font.lineHeight + 2.0D, 0.0D);
     }
 
     private static String follyTargetLine(Player player) {
         HitResult hit = RayTraceUtil.getMouseOver(player, 250.0D);
-        String target = ChatFormatting.GREEN + "Target: ";
+        String target = ChatFormatting.GREEN + net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.30eaddeafeae").getString();
         if (hit.getType() == HitResult.Type.BLOCK && hit instanceof BlockHitResult blockHit) {
             BlockPos pos = blockHit.getBlockPos();
             return target + pos.getX() + "/" + pos.getY() + "/" + pos.getZ();
@@ -1642,6 +1745,16 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
         poseStack.popPose();
     }
 
+    private static void applyShredderBodyAnimation(PoseStack poseStack, double[] equip, double[] lift, double[] recoil) {
+        poseStack.translate(0.0D, -2.0D, -6.0D);
+        LegacyPoseRotations.rotateXDegrees(poseStack, (float) equip[0]);
+        poseStack.translate(0.0D, 2.0D, 6.0D);
+        poseStack.translate(0.0D, 0.0D, -4.0D);
+        LegacyPoseRotations.rotateXDegrees(poseStack, (float) lift[0]);
+        poseStack.translate(0.0D, 0.0D, 4.0D);
+        poseStack.translate(0.0D, 0.0D, recoil[2]);
+    }
+
     private static void renderShredder(ItemStack stack, ItemDisplayContext displayContext, LegacyWavefrontModel model, RenderSpec spec,
             PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay) {
         if (!displayContext.firstPerson()) {
@@ -1656,13 +1769,7 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
         double[] speen = LegacyHbmAnimations.getRelevantTransformation("SPEEN");
         double[] cycle = LegacyHbmAnimations.getRelevantTransformation("CYCLE");
 
-        poseStack.translate(0.0D, -2.0D, -6.0D);
-        LegacyPoseRotations.rotateXDegrees(poseStack, (float) equip[0]);
-        poseStack.translate(0.0D, 2.0D, 6.0D);
-        poseStack.translate(0.0D, 0.0D, -4.0D);
-        LegacyPoseRotations.rotateXDegrees(poseStack, (float) lift[0]);
-        poseStack.translate(0.0D, 0.0D, 4.0D);
-        poseStack.translate(0.0D, 0.0D, recoil[2]);
+        applyShredderBodyAnimation(poseStack, equip, lift, recoil);
         renderShredderAimLabel(poseStack, buffer);
         ObjWeaponModels.renderPart(model, "Gun", spec.textureLocation(), poseStack, buffer, packedLight, packedOverlay);
 
@@ -1698,6 +1805,17 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
         poseStack.popPose();
     }
 
+    private static void applyTauBodyAnimation(PoseStack poseStack, double recoil) {
+        poseStack.translate(0.0D, -1.0D, -4.0D);
+        LegacyPoseRotations.rotateXDegrees(poseStack,
+                (float) LegacyHbmAnimations.getRelevantTransformation("EQUIP")[0]);
+        poseStack.translate(0.0D, 1.0D, 4.0D);
+        poseStack.translate(0.0D, 0.0D, recoil);
+        poseStack.translate(0.0D, 0.0D, -2.0D);
+        LegacyPoseRotations.rotateXDegrees(poseStack, (float) (recoil * 5.0D));
+        poseStack.translate(0.0D, 0.0D, 2.0D);
+    }
+
     private static void renderTau(ItemStack stack, ItemDisplayContext displayContext, LegacyWavefrontModel model,
             RenderSpec spec, PoseStack poseStack,
             MultiBufferSource buffer, int packedLight, int packedOverlay) {
@@ -1708,14 +1826,7 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
         double recoil = LegacyHbmAnimations.getRelevantTransformation("RECOIL")[2];
         poseStack.pushPose();
         if (displayContext.firstPerson()) {
-            poseStack.translate(0.0D, -1.0D, -4.0D);
-            LegacyPoseRotations.rotateXDegrees(poseStack,
-                    (float) LegacyHbmAnimations.getRelevantTransformation("EQUIP")[0]);
-            poseStack.translate(0.0D, 1.0D, 4.0D);
-            poseStack.translate(0.0D, 0.0D, recoil);
-            poseStack.translate(0.0D, 0.0D, -2.0D);
-            LegacyPoseRotations.rotateXDegrees(poseStack, (float) (recoil * 5.0D));
-            poseStack.translate(0.0D, 0.0D, 2.0D);
+            applyTauBodyAnimation(poseStack, recoil);
         }
         ObjWeaponModels.renderPart(model, "Body", spec.textureLocation(), poseStack, buffer, packedLight,
                 packedOverlay);
@@ -1972,6 +2083,15 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
     }
 
     /** Exact ItemRenderMinigun first-person body and barrel hierarchy for the two single-gun variants. */
+    private static void applyMinigunBodyAnimation(PoseStack poseStack) {
+        double[] equip = LegacyHbmAnimations.getRelevantTransformation("EQUIP");
+        double[] recoil = LegacyHbmAnimations.getRelevantTransformation("RECOIL");
+        poseStack.translate(0.0D, 3.0D, -6.0D);
+        LegacyPoseRotations.rotateXDegrees(poseStack, (float) equip[0]);
+        poseStack.translate(0.0D, -3.0D, 6.0D);
+        poseStack.translate(0.0D, 0.0D, recoil[2]);
+    }
+
     private static void renderMinigun(ItemStack stack, ItemDisplayContext displayContext, LegacyWavefrontModel model, RenderSpec spec,
             PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay) {
         if (!displayContext.firstPerson()) {
@@ -1983,13 +2103,8 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
                     packedOverlay);
             return;
         }
-        double[] equip = LegacyHbmAnimations.getRelevantTransformation("EQUIP");
-        double[] recoil = LegacyHbmAnimations.getRelevantTransformation("RECOIL");
+        applyMinigunBodyAnimation(poseStack);
         double[] rotate = LegacyHbmAnimations.getRelevantTransformation("ROTATE");
-        poseStack.translate(0.0D, 3.0D, -6.0D);
-        LegacyPoseRotations.rotateXDegrees(poseStack, (float) equip[0]);
-        poseStack.translate(0.0D, -3.0D, 6.0D);
-        poseStack.translate(0.0D, 0.0D, recoil[2]);
         ObjWeaponModels.renderPart(model, "Gun", spec.textureLocation(), poseStack, buffer, packedLight,
                 packedOverlay);
         ObjWeaponModels.renderPart(model, "Grip", spec.textureLocation(), poseStack, buffer, packedLight,
@@ -3011,26 +3126,30 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
         poseStack.popPose();
     }
 
+    private static void applyLaserPistolBodyAnimation(PoseStack poseStack) {
+        double[] equip = LegacyHbmAnimations.getRelevantTransformation("EQUIP");
+        double[] recoil = LegacyHbmAnimations.getRelevantTransformation("RECOIL");
+        double[] lift = LegacyHbmAnimations.getRelevantTransformation("LIFT");
+        double[] jolt = LegacyHbmAnimations.getRelevantTransformation("JOLT");
+        double[] swirl = LegacyHbmAnimations.getRelevantTransformation("SWIRL");
+        poseStack.translate(0.0D, -1.0D, -6.0D);
+        LegacyPoseRotations.rotateXDegrees(poseStack, (float) equip[0]);
+        poseStack.translate(0.0D, 1.0D, 6.0D);
+        poseStack.translate(0.0D, 2.0D, -2.0D);
+        LegacyPoseRotations.rotateXDegrees(poseStack, (float) lift[0]);
+        poseStack.translate(0.0D, -2.0D, 2.0D);
+        poseStack.translate(0.0D, -1.0D, -1.0D);
+        LegacyPoseRotations.rotateXDegrees(poseStack, (float) swirl[0]);
+        poseStack.translate(0.0D, 1.0D, 1.0D);
+        poseStack.translate(0.0D, 0.0D, recoil[2]);
+        poseStack.translate(jolt[0], jolt[1], jolt[2]);
+    }
+
     private static void renderLaserPistol(ItemStack stack, ItemDisplayContext displayContext, LegacyWavefrontModel model,
             RenderSpec spec, PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay) {
         poseStack.pushPose();
         if (displayContext.firstPerson() && legacyBusActive()) {
-            double[] equip = LegacyHbmAnimations.getRelevantTransformation("EQUIP");
-            double[] recoil = LegacyHbmAnimations.getRelevantTransformation("RECOIL");
-            double[] lift = LegacyHbmAnimations.getRelevantTransformation("LIFT");
-            double[] jolt = LegacyHbmAnimations.getRelevantTransformation("JOLT");
-            double[] swirl = LegacyHbmAnimations.getRelevantTransformation("SWIRL");
-            poseStack.translate(0.0D, -1.0D, -6.0D);
-            LegacyPoseRotations.rotateXDegrees(poseStack, (float) equip[0]);
-            poseStack.translate(0.0D, 1.0D, 6.0D);
-            poseStack.translate(0.0D, 2.0D, -2.0D);
-            LegacyPoseRotations.rotateXDegrees(poseStack, (float) lift[0]);
-            poseStack.translate(0.0D, -2.0D, 2.0D);
-            poseStack.translate(0.0D, -1.0D, -1.0D);
-            LegacyPoseRotations.rotateXDegrees(poseStack, (float) swirl[0]);
-            poseStack.translate(0.0D, 1.0D, 1.0D);
-            poseStack.translate(0.0D, 0.0D, recoil[2]);
-            poseStack.translate(jolt[0], jolt[1], jolt[2]);
+            applyLaserPistolBodyAnimation(poseStack);
         }
         ObjWeaponModels.renderPart(model, "Gun", spec.textureLocation(), poseStack, buffer, packedLight,
                 packedOverlay);
@@ -3159,7 +3278,7 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
     }
 
     private static void renderStingerNotAccurateText(PoseStack poseStack, MultiBufferSource buffer) {
-        String text = "Not accurate";
+        String text = net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.d3a8359c26ef").getString();
         Font font = Minecraft.getInstance().font;
         float scale = 0.04F;
         poseStack.pushPose();
@@ -3301,6 +3420,15 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
         poseStack.popPose();
     }
 
+    private static void applyLasrifleBodyAnimation(PoseStack poseStack) {
+        double[] equip = LegacyHbmAnimations.getRelevantTransformation("EQUIP");
+        double[] recoil = LegacyHbmAnimations.getRelevantTransformation("RECOIL");
+        poseStack.translate(0.0D, -1.0D, -6.0D);
+        LegacyPoseRotations.rotateXDegrees(poseStack, (float) equip[0]);
+        poseStack.translate(0.0D, 1.0D, 6.0D);
+        poseStack.translate(0.0D, 0.0D, recoil[2]);
+    }
+
     private static void renderLasrifle(ItemStack stack, ItemDisplayContext displayContext, LegacyWavefrontModel model, RenderSpec spec,
             PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay) {
         boolean shotgun = SednaWeaponModEvaluator.hasUpgrade(stack, 0, SednaWeaponModEvaluator.ID_LAS_SHOTGUN);
@@ -3309,12 +3437,7 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
 
         poseStack.pushPose();
         if (displayContext.firstPerson() && legacyBusActive()) {
-            double[] equip = LegacyHbmAnimations.getRelevantTransformation("EQUIP");
-            double[] recoil = LegacyHbmAnimations.getRelevantTransformation("RECOIL");
-            poseStack.translate(0.0D, -1.0D, -6.0D);
-            LegacyPoseRotations.rotateXDegrees(poseStack, (float) equip[0]);
-            poseStack.translate(0.0D, 1.0D, 6.0D);
-            poseStack.translate(0.0D, 0.0D, recoil[2]);
+            applyLasrifleBodyAnimation(poseStack);
         }
         ObjWeaponModels.renderPart(model, "Gun", spec.textureLocation(), poseStack, buffer, packedLight,
                 packedOverlay);
@@ -3384,6 +3507,20 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
     }
 
     /** Exact ItemRenderAberrator/ItemRenderEOTT first-person hierarchy; side is 1 for the single gun. */
+    private static void applyAberratorBodyAnimation(PoseStack poseStack, int side, double[] equip, double[] rise, double[] recoil, double[] roll) {
+        poseStack.translate(0.0D, rise[1], 0.0D);
+        poseStack.translate(0.0D, 1.0D, -2.25D);
+        LegacyPoseRotations.rotateXDegrees(poseStack, (float) equip[0]);
+        poseStack.translate(0.0D, -1.0D, 2.25D);
+        poseStack.translate(0.0D, -1.0D, -4.0D);
+        LegacyPoseRotations.rotateXDegrees(poseStack, (float) recoil[0]);
+        poseStack.translate(0.0D, 1.0D, 4.0D);
+        poseStack.translate(0.0D, 1.0D, 0.0D);
+        LegacyPoseRotations.rotateZDegrees(poseStack, (float) (roll[2] * side));
+        poseStack.translate(0.0D, -1.0D, 0.0D);
+
+    }
+
     private static void renderAberratorFirstPersonParts(ItemStack stack, LegacyWavefrontModel model, RenderSpec spec, int side,
             int animationIndex, PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay) {
         double[] equip = LegacyHbmAnimations.getRelevantTransformation("EQUIP", animationIndex);
@@ -3397,17 +3534,7 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
         double[] magRoll = LegacyHbmAnimations.getRelevantTransformation("MAGROLL", animationIndex);
         double[] sight = LegacyHbmAnimations.getRelevantTransformation("SIGHT", animationIndex);
 
-        poseStack.translate(0.0D, rise[1], 0.0D);
-        poseStack.translate(0.0D, 1.0D, -2.25D);
-        LegacyPoseRotations.rotateXDegrees(poseStack, (float) equip[0]);
-        poseStack.translate(0.0D, -1.0D, 2.25D);
-        poseStack.translate(0.0D, -1.0D, -4.0D);
-        LegacyPoseRotations.rotateXDegrees(poseStack, (float) recoil[0]);
-        poseStack.translate(0.0D, 1.0D, 4.0D);
-        poseStack.translate(0.0D, 1.0D, 0.0D);
-        LegacyPoseRotations.rotateZDegrees(poseStack, (float) (roll[2] * side));
-        poseStack.translate(0.0D, -1.0D, 0.0D);
-
+        applyAberratorBodyAnimation(poseStack, side, equip, rise, recoil, roll);
         ObjWeaponModels.renderPart(model, "Gun", spec.textureLocation(), poseStack, buffer, packedLight, packedOverlay);
         poseStack.pushPose();
         poseStack.translate(0.0D, 2.4375D, -1.9375D);
@@ -4010,6 +4137,18 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
         poseStack.popPose();
     }
 
+    private static void applyNi4NiBodyAnimation(PoseStack poseStack) {
+        double equip = LegacyHbmAnimations.getRelevantTransformation("EQUIP")[0];
+        poseStack.translate(0.0D, 0.0D, -2.25D);
+        LegacyPoseRotations.rotateXDegrees(poseStack, (float) equip);
+        poseStack.translate(0.0D, 0.0D, 2.25D);
+
+        poseStack.translate(0.0D, -1.0D, -6.0D);
+        LegacyPoseRotations.rotateXDegrees(poseStack,
+                (float) LegacyHbmAnimations.getRelevantTransformation("RECOIL")[0]);
+        poseStack.translate(0.0D, 1.0D, 6.0D);
+    }
+
     private static void renderNi4Ni(ItemStack stack, ItemDisplayContext displayContext, LegacyWavefrontModel model,
             RenderSpec spec, PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay) {
         ResourceLocation texture = Ni4NiGunItem.getColors(stack) == null ? spec.textureLocation()
@@ -4034,15 +4173,7 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
 
         poseStack.pushPose();
         if (displayContext.firstPerson()) {
-            double equip = LegacyHbmAnimations.getRelevantTransformation("EQUIP")[0];
-            poseStack.translate(0.0D, 0.0D, -2.25D);
-            LegacyPoseRotations.rotateXDegrees(poseStack, (float) equip);
-            poseStack.translate(0.0D, 0.0D, 2.25D);
-
-            poseStack.translate(0.0D, -1.0D, -6.0D);
-            LegacyPoseRotations.rotateXDegrees(poseStack,
-                    (float) LegacyHbmAnimations.getRelevantTransformation("RECOIL")[0]);
-            poseStack.translate(0.0D, 1.0D, 6.0D);
+            applyNi4NiBodyAnimation(poseStack);
         }
 
         renderTintedPart(model, "FrameDark", texture, poseStack, buffer, packedLight, packedOverlay, dark);

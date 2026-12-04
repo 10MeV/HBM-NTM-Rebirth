@@ -1,6 +1,7 @@
 package com.hbm.ntm.block;
 
 import com.hbm.ntm.api.block.Toolable;
+import com.hbm.ntm.api.block.IBomb;
 import com.hbm.ntm.api.multiblock.LegacyMultiblock;
 import com.hbm.ntm.blockentity.GenericDoorBlockEntity;
 import com.hbm.ntm.blockentity.MultiblockDummyBlockEntity;
@@ -44,12 +45,12 @@ import org.jetbrains.annotations.Nullable;
  */
 @SuppressWarnings("deprecation")
 public class GenericDoorBlock extends LegacyXrMultiblockBlock implements EntityBlock, Toolable,
-        LegacyMultiblockPlaceable, LegacyMultiblock, MultiblockCoreBlock {
+        LegacyMultiblockPlaceable, LegacyMultiblock, MultiblockCoreBlock, IBomb {
     private final LegacyDoorDefinition definition;
     private final java.util.Map<Direction, AABB> renderBounds = new java.util.concurrent.ConcurrentHashMap<>();
 
     public GenericDoorBlock(Properties properties, LegacyDoorDefinition definition) {
-        super(properties.noOcclusion());
+        super(properties.noOcclusion().dynamicShape());
         this.definition = definition;
     }
 
@@ -97,8 +98,10 @@ public class GenericDoorBlock extends LegacyXrMultiblockBlock implements EntityB
             BlockEntityType<T> type) {
         return type == ModBlockEntities.GENERIC_DOOR.get() ? (tickLevel, tickPos, tickState, entity) -> {
             GenericDoorBlockEntity door = (GenericDoorBlockEntity) entity;
-            GenericDoorBlockEntity.serverTick(tickLevel, tickPos, tickState, door);
-            if (!tickLevel.isClientSide) {
+            if (tickLevel.isClientSide) {
+                GenericDoorBlockEntity.clientTick(tickLevel, tickPos, tickState, door);
+            } else {
+                GenericDoorBlockEntity.serverTick(tickLevel, tickPos, tickState, door);
                 reconcileDynamicDummies(tickLevel, tickPos, tickState, door);
             }
         } : null;
@@ -114,14 +117,28 @@ public class GenericDoorBlock extends LegacyXrMultiblockBlock implements EntityB
         if (level.isClientSide) {
             return InteractionResult.SUCCESS;
         }
-        if (!(level.getBlockEntity(pos) instanceof GenericDoorBlockEntity door)) {
+        if (!(resolveCoreBlockEntity(level, pos) instanceof GenericDoorBlockEntity door)) {
             return InteractionResult.PASS;
         }
         ItemStack held = player.getItemInHand(hand);
+        if (held.is(com.hbm.ntm.registry.ModItems.KEY_KIT.get())) {
+            return door.lockState().tryCreateCounterfeitKeys(player, hand)
+                    ? InteractionResult.CONSUME : InteractionResult.PASS;
+        }
         if (held.getItem() instanceof PadlockItem) {
             return door.tryApplyPadlock(player, held) ? InteractionResult.CONSUME : InteractionResult.PASS;
         }
         return door.tryToggle(player) ? InteractionResult.CONSUME : InteractionResult.PASS;
+    }
+
+    @Override
+    public BombReturnCode explode(Level level, BlockPos pos) {
+        if (level == null || level.isClientSide
+                || !(resolveCoreBlockEntity(level, pos) instanceof GenericDoorBlockEntity door)
+                || !door.definition().remoteControllable()) {
+            return BombReturnCode.ERROR_INCOMPATIBLE;
+        }
+        return door.tryToggle((Player) null) ? BombReturnCode.TRIGGERED : BombReturnCode.ERROR_INCOMPATIBLE;
     }
 
     @Override
@@ -143,9 +160,17 @@ public class GenericDoorBlock extends LegacyXrMultiblockBlock implements EntityB
     public void neighborChanged(BlockState state, Level level, BlockPos pos, Block changedBlock, BlockPos fromPos,
             boolean moving) {
         if (!level.isClientSide && level.getBlockEntity(pos) instanceof GenericDoorBlockEntity door) {
-            door.updateRedstonePower(level, fromPos);
+            door.updateRedstonePower(level, pos);
         }
         super.neighborChanged(state, level, pos, changedBlock, fromPos, moving);
+    }
+
+    @Override
+    public void onMultiblockDummyNeighborChanged(BlockState state, Level level, BlockPos corePos,
+            BlockPos dummyPos, Block changedBlock, BlockPos fromPos, boolean moving) {
+        if (!level.isClientSide && level.getBlockEntity(corePos) instanceof GenericDoorBlockEntity door) {
+            door.updateRedstonePower(level, dummyPos);
+        }
     }
 
     @Override
@@ -183,7 +208,14 @@ public class GenericDoorBlock extends LegacyXrMultiblockBlock implements EntityB
     @Override
     public boolean isPathfindable(BlockState state, BlockGetter level, BlockPos pos,
             net.minecraft.world.level.pathfinder.PathComputationType type) {
+        // The old core is never an extra metadata cell.
         return false;
+    }
+
+    @Override
+    public boolean isMultiblockDummyPathfindable(BlockState state, BlockGetter level, BlockPos corePos,
+            BlockPos dummyPos, net.minecraft.world.level.pathfinder.PathComputationType type) {
+        return isExtra(level, dummyPos);
     }
 
     @Override
@@ -212,7 +244,8 @@ public class GenericDoorBlock extends LegacyXrMultiblockBlock implements EntityB
             GenericDoorBlockEntity door) {
         Direction facing = state.getValue(FACING);
         var active = door.dynamicOpenCells(facing);
-        LegacyMultiblockLayout layout = ((GenericDoorBlock) state.getBlock()).getLayout(state);
+        LegacyMultiblockLayout layout = ((GenericDoorBlock) state.getBlock())
+                .getMultiblockLayout(state, level, corePos);
         for (BlockPos offset : layout.offsets()) {
             if (offset.equals(BlockPos.ZERO)) {
                 continue;

@@ -1064,7 +1064,7 @@ public class RBMKColumnBlockEntity extends HbmFluidNetworkBlockEntity
                     .append(Component.literal(": " + entry.legacyValue())));
         }
         return LegacyLookOverlay.withTitle(
-                Component.literal("Dump of Ordered Data Diagnostic (DODD)"),
+                Component.translatable("text.hbm_ntm_rebirth.c661c8ac4e6d"),
                 0x00FF00,
                 0x006000,
                 lines);
@@ -1831,13 +1831,13 @@ public class RBMKColumnBlockEntity extends HbmFluidNetworkBlockEntity
         }
         if (kind().automatic()) {
             return List.of(
-                    Component.literal("Level lower: " + levelLower),
-                    Component.literal("Level upper: " + levelUpper),
-                    Component.literal("Heat lower: " + heatLower),
-                    Component.literal("Heat upper: " + heatUpper),
-                    Component.literal("Function: " + function.name()));
+                    Component.translatable("text.hbm_ntm_rebirth.a64d554191a9", levelLower),
+                    Component.translatable("text.hbm_ntm_rebirth.fa6a848aa227", levelUpper),
+                    Component.translatable("text.hbm_ntm_rebirth.cc41bf22a665", heatLower),
+                    Component.translatable("text.hbm_ntm_rebirth.26ad1bf4cfeb", heatUpper),
+                    Component.translatable("text.hbm_ntm_rebirth.7e1aac0c0bf5", function.name()));
         }
-        return List.of(Component.literal("Color: " + (color == null ? "none" : color.name())));
+        return List.of(Component.translatable("text.hbm_ntm_rebirth.79df64d90409", (color == null ? "none" : color.name())));
     }
 
     private static RBMKControlRodPlanner.RBMKColor safeControlColor(int index) {

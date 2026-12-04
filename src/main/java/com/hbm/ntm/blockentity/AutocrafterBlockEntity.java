@@ -245,7 +245,7 @@ public class AutocrafterBlockEntity extends HbmEnergyBlockEntity
         if (customName != null && !customName.isBlank()) {
             return Component.literal(customName);
         }
-        return Component.translatableWithFallback("container.autocrafter", "Automatic Crafting Table");
+        return Component.translatable("container.autocrafter");
     }
 
     @Nullable

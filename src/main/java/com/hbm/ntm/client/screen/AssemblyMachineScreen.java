@@ -95,7 +95,7 @@ public class AssemblyMachineScreen extends AbstractContainerScreen<AssemblyMachi
     private List<Component> recipeTooltip() {
         GenericMachineRecipe recipe = menu.getBlockEntity().getSelectedRecipeDefinition();
         if (recipe == null) {
-            return List.of(Component.translatableWithFallback("gui.recipe.setRecipe", "Set recipe")
+            return List.of(Component.translatable("gui.recipe.setRecipe")
                     .withStyle(ChatFormatting.YELLOW));
         }
         return recipe.getDisplayLines();

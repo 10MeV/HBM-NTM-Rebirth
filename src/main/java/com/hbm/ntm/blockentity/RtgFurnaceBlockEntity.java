@@ -142,7 +142,7 @@ public class RtgFurnaceBlockEntity extends BlockEntity implements MenuProvider {
     public Component getDisplayName() {
         return customName != null && !customName.isBlank()
                 ? Component.literal(customName)
-                : Component.translatableWithFallback("container.rtgFurnace", "RTG Furnace");
+                : Component.translatable("container.rtgFurnace");
     }
 
     @Nullable

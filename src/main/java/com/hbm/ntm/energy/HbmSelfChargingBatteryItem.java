@@ -65,7 +65,7 @@ public class HbmSelfChargingBatteryItem extends HbmBatteryItem {
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
         long power = getMaxCharge(stack);
         if (power > 0L) {
-            tooltip.add(Component.literal("Discharge rate: " + shortNumber(power) + "HE/t").withStyle(ChatFormatting.YELLOW));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.fc2049a01383", shortNumber(power)).withStyle(ChatFormatting.YELLOW));
         }
     }
 

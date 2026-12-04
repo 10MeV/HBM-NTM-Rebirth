@@ -44,7 +44,7 @@ public class MissileStarterKitItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.literal("Please empty inventory before opening!"));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.6cdc7ad026e8"));
     }
 
     private static void giveContents(Player player) {

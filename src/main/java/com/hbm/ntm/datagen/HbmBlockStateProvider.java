@@ -308,7 +308,7 @@ public class HbmBlockStateProvider extends BlockStateProvider {
                 "machine_transformer_iron",
                 "machine_transformer_iron");
         simpleCubeWithItem(ModBlocks.SEAL_FRAME, "seal_frame");
-        simpleCubeWithItem(ModBlocks.SEAL_CONTROLLER, "seal_controller");
+        sealControllerWithItem();
         simpleCubeWithItem(ModBlocks.VAULT_DOOR, "vault_door");
         simpleCubeWithItem(ModBlocks.BLAST_DOOR, "blast_door");
         simpleCubeWithItem(ModBlocks.FIRE_DOOR, "fire_door");
@@ -323,6 +323,7 @@ public class HbmBlockStateProvider extends BlockStateProvider {
         simpleCubeWithItem(ModBlocks.SLIDING_SEAL_DOOR, "sliding_seal_door");
         simpleCubeWithItem(ModBlocks.SILO_HATCH, "silo_hatch");
         simpleCubeWithItem(ModBlocks.SILO_HATCH_LARGE, "silo_hatch_large");
+        simpleCubeWithItem(ModBlocks.CARGO_DOOR, "cargo_door");
         sidedCubeWithItem(ModBlocks.MACHINE_CONTROLLER,
                 "machine_controller_top",
                 "machine_controller_top",
@@ -333,7 +334,7 @@ public class HbmBlockStateProvider extends BlockStateProvider {
         satDockWithItemRenderer();
         satelliteLinkWithItemRenderer();
         soyuzCapsuleWithItem();
-        soyuzLauncherWithItemRenderer();
+        soyuzLauncherWithItemIcon();
         simpleCubeWithItem(ModBlocks.STRUCT_LAUNCHER, "struct_launcher");
         simpleCubeWithItem(ModBlocks.STRUCT_SCAFFOLD, "struct_scaffold");
         simpleCubeWithItem(ModBlocks.STRUCT_LAUNCHER_CORE, "struct_launcher_core");
@@ -902,13 +903,18 @@ public class HbmBlockStateProvider extends BlockStateProvider {
     private void existingModelWithItem(RegistryObject<Block> block, String modelName) {
         ModelFile model = new ModelFile.UncheckedModelFile(new ResourceLocation(HbmNtm.MOD_ID, "block/" + modelName));
         horizontalBlock(block.get(), model);
-        simpleBlockItem(block.get(), model);
+        if (block != ModBlocks.POLE_SATELLITE_RECEIVER) {
+            simpleBlockItem(block.get(), model);
+        }
     }
 
     private void existingModelWithItemNoRotation(RegistryObject<Block> block, String modelName) {
         ModelFile model = new ModelFile.UncheckedModelFile(new ResourceLocation(HbmNtm.MOD_ID, "block/" + modelName));
         simpleBlock(block.get(), model);
-        simpleBlockItem(block.get(), model);
+        // RenderAntennaTop has an item-only scale; keep its authored item model.
+        if (block != ModBlocks.POLE_TOP) {
+            simpleBlockItem(block.get(), model);
+        }
     }
 
     private void existingModelWithCustomItemNoRotation(RegistryObject<Block> block, String modelName) {
@@ -1557,14 +1563,16 @@ public class HbmBlockStateProvider extends BlockStateProvider {
         customBlockItem(ModBlocks.MACHINE_ARC_FURNACE);
     }
 
-    private void soyuzLauncherWithItemRenderer() {
+    private void soyuzLauncherWithItemIcon() {
         ModelFile model = new ModelFile.UncheckedModelFile(modLoc("block/soyuz_launcher"));
         getVariantBuilder(ModBlocks.SOYUZ_LAUNCHER.get())
                 .forAllStates(state -> ConfiguredModel.builder()
                         .modelFile(model)
                         .rotationY(eastZeroRotation(state.getValue(HorizontalMachineBlock.FACING)))
                         .build());
-        customBlockItem(ModBlocks.SOYUZ_LAUNCHER);
+        // The legacy launcher item uses its 16x16 block icon, independently of the world OBJ structure.
+        itemModels().withExistingParent("soyuz_launcher", new ResourceLocation("minecraft", "item/generated"))
+                .texture("layer0", modLoc("block/soyuz_launcher"));
     }
 
     private void satDockWithItemRenderer() {
@@ -1916,26 +1924,17 @@ public class HbmBlockStateProvider extends BlockStateProvider {
         ModelFile model = new ModelFile.UncheckedModelFile(modLoc("block/steel_scaffold"));
         getVariantBuilder(ModBlocks.STEEL_SCAFFOLD.get())
                 .forAllStates(state -> scaffoldModel(state.getValue(SteelScaffoldBlock.AXIS), model));
-        simpleBlockItem(ModBlocks.STEEL_SCAFFOLD.get(), model);
+        // The published item model supplies the legacy inventory display transform.
     }
 
     private void barbedWireWithItem(RegistryObject<Block> block, String modelName, String textureName) {
-        ModelFile model = models().getBuilder(modelName)
-                .customLoader(net.minecraftforge.client.model.generators.loaders.ObjModelBuilder::begin)
-                .modelLocation(new ResourceLocation(HbmNtm.MOD_ID, "models/blocks/barbed_wire.obj"))
-                .flipV(true)
-                .automaticCulling(false)
-                .end()
-                .renderType("minecraft:cutout")
-                .texture("particle", new ResourceLocation(HbmNtm.MOD_ID, "block/" + textureName))
-                .texture("default", new ResourceLocation(HbmNtm.MOD_ID, "block/" + textureName))
-                .texture("texture0", new ResourceLocation(HbmNtm.MOD_ID, "block/" + textureName));
+        // Authored geometry includes the source's external icon binding and world root.
+        ModelFile model = new ModelFile.UncheckedModelFile(modLoc("block/" + modelName));
         getVariantBuilder(block.get())
                 .forAllStates(state -> ConfiguredModel.builder()
                         .modelFile(model)
                         .rotationY(rotationY(state.getValue(LegacyBarbedWireBlock.FACING)))
                         .build());
-        simpleBlockItem(block.get(), model);
     }
 
     private void pistonInserterWithItemRenderer() {
@@ -1947,18 +1946,8 @@ public class HbmBlockStateProvider extends BlockStateProvider {
     }
 
     private void spikesWithItem() {
-        ModelFile model = models().getBuilder("spikes")
-                .customLoader(net.minecraftforge.client.model.generators.loaders.ObjModelBuilder::begin)
-                .modelLocation(new ResourceLocation(HbmNtm.MOD_ID, "models/blocks/spikes.obj"))
-                .flipV(true)
-                .automaticCulling(false)
-                .end()
-                .renderType("minecraft:cutout")
-                .texture("particle", new ResourceLocation(HbmNtm.MOD_ID, "block/spikes"))
-                .texture("default", new ResourceLocation(HbmNtm.MOD_ID, "block/spikes"))
-                .texture("texture0", new ResourceLocation(HbmNtm.MOD_ID, "block/spikes"));
+        ModelFile model = new ModelFile.UncheckedModelFile(modLoc("block/spikes"));
         simpleBlock(ModBlocks.SPIKES.get(), model);
-        simpleBlockItem(ModBlocks.SPIKES.get(), model);
     }
 
     private void steelGrateWithItem(RegistryObject<Block> block, String modelName) {
@@ -1976,24 +1965,18 @@ public class HbmBlockStateProvider extends BlockStateProvider {
                 .forAllStates(state -> ConfiguredModel.builder()
                         .modelFile(model)
                         .build());
-        simpleBlockItem(block.get(), model);
+        // Preserve the authored inventory matrix independently of the world model.
     }
 
     private void pribrisDebrisAllStatesWithItem(RegistryObject<Block> block, String textureName) {
         ModelFile model = pribrisDebrisModel(block.getId().getPath(), textureName);
         simpleBlock(block.get(), model);
-        simpleBlockItem(block.get(), model);
+        // Preserve the authored inventory matrix independently of the world model.
     }
 
     private ModelFile pribrisDebrisModel(String blockName, String textureName) {
-        ResourceLocation texture = new ResourceLocation(HbmNtm.MOD_ID, "block/" + textureName);
-        return models().getBuilder(blockName)
-                .customLoader(net.minecraftforge.client.model.generators.loaders.ObjModelBuilder::begin)
-                .modelLocation(new ResourceLocation(HbmNtm.MOD_ID, "models/block/rbmk/debris.obj"))
-                .flipV(true)
-                .end()
-                .texture("particle", texture)
-                .texture("default", texture);
+        // Preserve the published world anchor, lighting mode and inventory transform.
+        return new ModelFile.UncheckedModelFile(modLoc("block/" + blockName));
     }
 
     private ConfiguredModel[] scaffoldModel(Direction.Axis axis, ModelFile model) {
@@ -2015,11 +1998,31 @@ public class HbmBlockStateProvider extends BlockStateProvider {
         simpleBlockItem(block.get(), model);
     }
 
+    private void sealControllerWithItem() {
+        ModelFile model = new ModelFile.UncheckedModelFile(modLoc("block/seal_controller"));
+        getVariantBuilder(ModBlocks.SEAL_CONTROLLER.get()).forAllStates(state -> ConfiguredModel.builder()
+                .modelFile(model).rotationY((int) (state.getValue(
+                        com.hbm.ntm.block.SealControllerBlock.FACING).toYRot() + 180) % 360).build());
+        simpleBlockItem(ModBlocks.SEAL_CONTROLLER.get(), model);
+    }
+
     private void simpleCubeWithItem(RegistryObject<Block> block, String textureName) {
         String blockName = block.getId().getPath();
         ModelFile model = models().cubeAll(blockName, new ResourceLocation(HbmNtm.MOD_ID, "block/" + textureName));
         simpleBlock(block.get(), model);
-        simpleBlockItem(block.get(), model);
+        if (block.get() instanceof com.hbm.ntm.block.GenericDoorBlock door) {
+            if (door.definition().id().equals("transition_seal")) {
+                itemModels().getBuilder(blockName).parent(new ModelFile.UncheckedModelFile(
+                        new ResourceLocation("minecraft", "item/generated")))
+                        .texture("layer0", modLoc("block/legacy_blocks/transition_seal"));
+            } else {
+                customBlockItem(block);
+            }
+        } else if (block.get() instanceof com.hbm.ntm.block.BlastDoorBlock) {
+            customBlockItem(block);
+        } else {
+            simpleBlockItem(block.get(), model);
+        }
     }
 
     private void trinititeOreWithItem(RegistryObject<Block> block) {
@@ -3260,20 +3263,24 @@ public class HbmBlockStateProvider extends BlockStateProvider {
     }
 
     private void sellafieldWithItem() {
-        getVariantBuilder(ModBlocks.SELLAFIELD.get())
-                .partialState().with(LegacySellafieldBlock.LEVEL, 0).modelForState()
-                .modelFile(models().cubeAll("sellafield", new ResourceLocation(HbmNtm.MOD_ID, "block/sellafield_0"))).addModel()
-                .partialState().with(LegacySellafieldBlock.LEVEL, 1).modelForState()
-                .modelFile(models().cubeAll("sellafield_1", new ResourceLocation(HbmNtm.MOD_ID, "block/sellafield_1"))).addModel()
-                .partialState().with(LegacySellafieldBlock.LEVEL, 2).modelForState()
-                .modelFile(models().cubeAll("sellafield_2", new ResourceLocation(HbmNtm.MOD_ID, "block/sellafield_2"))).addModel()
-                .partialState().with(LegacySellafieldBlock.LEVEL, 3).modelForState()
-                .modelFile(models().cubeAll("sellafield_3", new ResourceLocation(HbmNtm.MOD_ID, "block/sellafield_3"))).addModel()
-                .partialState().with(LegacySellafieldBlock.LEVEL, 4).modelForState()
-                .modelFile(models().cubeAll("sellafield_4", new ResourceLocation(HbmNtm.MOD_ID, "block/sellafield_4"))).addModel()
-                .partialState().with(LegacySellafieldBlock.LEVEL, 5).modelForState()
-                .modelFile(models().cubeAll("sellafield_5", new ResourceLocation(HbmNtm.MOD_ID, "block/sellafield_5"))).addModel();
-        simpleBlockItem(ModBlocks.SELLAFIELD.get(), models().getExistingFile(new ResourceLocation(HbmNtm.MOD_ID, "block/sellafield")));
+        for (int level = 0; level < 6; level++) {
+            ModelFile[] variants = new ModelFile[4];
+            for (int variant = 0; variant < variants.length; variant++) {
+                String name = variant == 0 ? (level == 0 ? "sellafield" : "sellafield_" + level)
+                        : "sellafield_" + level + "_variant_" + variant;
+                variants[variant] = models().cubeAll(name,
+                        modLoc("block/sellafield_active_" + level + "_" + variant));
+            }
+            getVariantBuilder(ModBlocks.SELLAFIELD.get()).partialState()
+                    .with(LegacySellafieldBlock.LEVEL, level).setModels(configuredModels(variants));
+        }
+        var item = itemModels().getBuilder("sellafield").parent(
+                new ModelFile.UncheckedModelFile(modLoc("block/sellafield")));
+        for (int level = 1; level < 6; level++) {
+            ModelFile variant = itemModels().getBuilder("sellafield_level_" + level).parent(
+                    new ModelFile.UncheckedModelFile(modLoc("block/sellafield_" + level)));
+            item.override().predicate(modLoc("legacy_variant"), level).model(variant).end();
+        }
     }
 
     private void sellafieldSlakedWithItem(RegistryObject<Block> block, String modelName) {
@@ -3348,13 +3355,14 @@ public class HbmBlockStateProvider extends BlockStateProvider {
         for (int i = 0; i < result.length; i++) {
             String suffix = i == 0 ? "" : "_" + i;
             result[i] = models().withExistingParent(name + suffix, new ResourceLocation("block/block"))
+                    .renderType("minecraft:cutout_mipped")
                     .texture("particle", new ResourceLocation(HbmNtm.MOD_ID, "block/sellafield_slaked" + suffix))
                     .texture("base", new ResourceLocation(HbmNtm.MOD_ID, "block/sellafield_slaked" + suffix))
                     .texture("overlay", new ResourceLocation(HbmNtm.MOD_ID, "block/ore_overlay_" + kind.overlayTexture()))
                     .element()
                         .from(0.0F, 0.0F, 0.0F)
                         .to(16.0F, 16.0F, 16.0F)
-                        .allFaces((direction, face) -> face.texture("#base").tintindex(0))
+                        .allFaces((direction, face) -> face.texture("#base").cullface(direction).tintindex(0))
                         .end()
                     .element()
                         .from(0.0F, 0.0F, 0.0F)

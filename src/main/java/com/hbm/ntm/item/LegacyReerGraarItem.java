@@ -17,7 +17,7 @@ public final class LegacyReerGraarItem extends HbmAbilitySwordItem {
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
         super.appendHoverText(stack, level, tooltip, flag);
-        tooltip.add(Component.literal("Call now!"));
-        tooltip.add(Component.literal("555-10-3728-ZX7-INFINITE"));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.da0e6d169ebd"));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.65bd4bd718d8"));
     }
 }

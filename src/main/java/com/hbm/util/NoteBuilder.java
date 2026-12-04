@@ -12,10 +12,7 @@ public class NoteBuilder {
     }
 
     public NoteBuilder add(Instrument instrument, Note note, Octave octave) {
-        if (!beat.isEmpty()) {
-            beat.append('-');
-        }
-        beat.append(instrument.ordinal()).append(':').append(note.ordinal()).append(':').append(octave.ordinal());
+        com.hbm.ntm.util.LegacyNoteCodec.append(beat, instrument, note, octave);
         return this;
     }
 
@@ -25,23 +22,12 @@ public class NoteBuilder {
 
     @SuppressWarnings({"unchecked", "rawtypes"})
     public static Tuple.Triplet<Instrument, Note, Octave>[] translate(String beat) {
-        if (beat == null || beat.isEmpty()) {
-            return new Tuple.Triplet[0];
-        }
-        String[] hits = beat.split("-");
-        Tuple.Triplet<Instrument, Note, Octave>[] notes = new Tuple.Triplet[hits.length];
-        try {
-            for (int i = 0; i < hits.length; i++) {
-                String[] components = hits[i].split(":");
-                Instrument instrument = Instrument.values()[Integer.parseInt(components[0])];
-                Note note = Note.values()[Integer.parseInt(components[1])];
-                Octave octave = Octave.values()[Integer.parseInt(components[2])];
-                notes[i] = new Tuple.Triplet(instrument, note, octave);
-            }
-            return notes;
-        } catch (Exception ignored) {
-            return new Tuple.Triplet[0];
-        }
+        return com.hbm.ntm.util.LegacyNoteCodec.translate(beat, Tuple.Triplet[]::new, components -> {
+            Instrument instrument = Instrument.values()[Integer.parseInt(components[0])];
+            Note note = Note.values()[Integer.parseInt(components[1])];
+            Octave octave = Octave.values()[Integer.parseInt(components[2])];
+            return new Tuple.Triplet(instrument, note, octave);
+        });
     }
 
     public enum Instrument {

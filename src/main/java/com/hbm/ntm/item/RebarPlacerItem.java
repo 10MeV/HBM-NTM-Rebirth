@@ -85,7 +85,7 @@ public class RebarPlacerItem extends Item {
         ensureDefaultConcrete(stack);
         ItemStack concreteStack = concretePattern(stack);
         if (!isValidConcrete(concreteStack)) {
-            sendStatus(player, "No valid concrete type set!", ChatFormatting.RED);
+            sendStatus(player, "text.hbm_ntm_rebirth.55f756ab574f", ChatFormatting.RED);
             return InteractionResult.SUCCESS;
         }
 
@@ -98,7 +98,7 @@ public class RebarPlacerItem extends Item {
 
         int rebarLeft = countRebar(player.getInventory());
         if (rebarLeft <= 0) {
-            sendStatus(player, "Out of rebar!", ChatFormatting.RED);
+            sendStatus(player, "text.hbm_ntm_rebirth.9c51ed96d839", ChatFormatting.RED);
             tag.remove(TAG_POS);
             return InteractionResult.SUCCESS;
         }
@@ -255,6 +255,6 @@ public class RebarPlacerItem extends Item {
                 .withStyle(ChatFormatting.DARK_AQUA)
                 .append(Component.translatable(getDescriptionId()).withStyle(ChatFormatting.DARK_AQUA))
                 .append(Component.literal("] ").withStyle(ChatFormatting.DARK_AQUA))
-                .append(Component.literal(message).withStyle(color)), false);
+                .append(Component.translatable(message).withStyle(color)), false);
     }
 }

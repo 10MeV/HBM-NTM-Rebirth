@@ -104,3 +104,15 @@ Anyone distributing a compiled Rebirth JAR must also make the complete correspon
 This summary is not a substitute for the license texts. See [`NOTICE.md`](NOTICE.md) and [`third_party_licenses/`](third_party_licenses/README.md) before redistributing source, assets, or binaries.
 
 Minecraft, Forge, and any third-party dependencies or tools retain their own licenses and are not relicensed by this project.
+# 同字节资源维护
+
+相同资源的源码副本由 `src/main/resource-aliases.json` 记录。标准 Gradle 构建会自动还原全部原路径与字节，
+开发客户端和发布 jar 的资源路径保持一致。不要只复制 `src/main/resources` 作为完整资源包；使用
+`processResources` 的输出。数据生成也会把别名资源视为已经存在的手写资源。
+
+- 校验来源与别名：`python tools/resource_aliases.py verify`
+- 校验处理后的全部资源：`python tools/resource_aliases.py verify --output build/resources/main`
+- 将某别名恢复为独立可编辑文件：`python tools/resource_aliases.py detach assets/<namespace>/<path>`
+- 有意修改共享来源时，核对全部别名的影响后同步 manifest 的 SHA-256；若只修改一个资源，先 detach。
+- 资源生成工具若重新写出别名，执行 `python tools/resource_aliases.py deduplicate` 后再构建；若内容有意不同，
+  先 detach，不能静默覆盖。构建对来源哈希变化、别名冲突和链式别名会明确报错。

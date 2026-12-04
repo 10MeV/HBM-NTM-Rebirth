@@ -89,7 +89,16 @@ final class LegacyJeiVisibility {
         // shared across categories, independently of the optional secret gate.
         if (recipe.getItemInputs().stream().anyMatch(input -> input.displayStacks().stream()
                         .noneMatch(HbmJeiOutputStacks::isRealOutput))
-                || recipe.getItemOutputEntries().stream().anyMatch(output -> HbmJeiOutputStacks.of(output).isEmpty())) {
+                || recipe.getItemOutputEntries().stream().anyMatch(output -> {
+                    boolean possible = false;
+                    for (var option : output.displayOptions()) {
+                        if (option.chance() > 0.0F) {
+                            possible = true;
+                            break;
+                        }
+                    }
+                    return possible && HbmJeiOutputStacks.of(output).isEmpty();
+                })) {
             return false;
         }
         if (!HbmClientConfig.hideSecretJeiRecipes()) {

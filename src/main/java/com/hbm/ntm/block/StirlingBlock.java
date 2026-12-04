@@ -128,7 +128,7 @@ public class StirlingBlock extends LegacyVisibleMultiblockMachineBlock {
         CompoundTag tag = stack.getTag();
         if (tag != null && tag.contains(HbmPersistentBlockState.TAG_PERSISTENT, Tag.TAG_COMPOUND)
                 && tag.getCompound(HbmPersistentBlockState.TAG_PERSISTENT).getBoolean("missingCog")) {
-            tooltip.add(Component.literal("Gear missing!").withStyle(ChatFormatting.RED));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.7b1e5e6f7e7a").withStyle(ChatFormatting.RED));
         }
     }
 

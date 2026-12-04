@@ -56,7 +56,7 @@ public class ICFReactorScreen extends AbstractContainerScreen<ICFReactorMenu> {
                 && !renderTankTooltip(graphics, mouseX, mouseY, menu.getHotCoolantTank(), 188, 18, 16, 70)
                 && !renderTankTooltip(graphics, mouseX, mouseY, menu.getStellarFluxTank(), 224, 18, 16, 70)) {
             if (LegacyGuiElements.checkClick(mouseX, mouseY, leftPos, topPos, 8, 18, 16, 70)) {
-                String laser = menu.getMaxLaser() <= 0L ? "OFFLINE"
+                String laser = menu.getMaxLaser() <= 0L ? net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.5c3ce8d496e2").getString()
                         : shortNumber(menu.getLaser()) + "TU/t - "
                                 + (menu.getLaser() * 1000L / menu.getMaxLaser()) / 10.0D + "%";
                 graphics.renderComponentTooltip(font, List.of(Component.literal(laser)), mouseX, mouseY);

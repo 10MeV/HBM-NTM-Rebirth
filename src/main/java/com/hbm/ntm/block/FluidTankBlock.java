@@ -95,7 +95,7 @@ public class FluidTankBlock extends LegacyVisibleMultiblockMachineBlock implemen
                 // in the normal chat log even when the type was unchanged.
                 tank.setIdentifiedType(identifier.selectedType());
                 tank.setChanged();
-                serverPlayer.displayClientMessage(Component.literal("Changed type to ")
+                serverPlayer.displayClientMessage(Component.translatable("text.hbm_ntm_rebirth.67a32a7a4d42")
                         .withStyle(ChatFormatting.YELLOW)
                         .append(identifier.selectedType().getDisplayName())
                         .append(Component.literal("!").withStyle(ChatFormatting.YELLOW)), false);

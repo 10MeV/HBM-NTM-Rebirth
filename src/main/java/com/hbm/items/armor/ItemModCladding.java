@@ -24,7 +24,7 @@ public class ItemModCladding extends ItemArmorMod {
 
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.literal("+" + rad + " rad-resistance").withStyle(ChatFormatting.YELLOW));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.ece40299577a", rad).withStyle(ChatFormatting.YELLOW));
         tooltip.add(Component.empty());
         super.appendHoverText(stack, level, tooltip, flag);
     }
@@ -33,7 +33,7 @@ public class ItemModCladding extends ItemArmorMod {
     public void addDesc(List<Component> tooltip, ItemStack stack, ItemStack armor) {
         tooltip.add(Component.literal("  ")
                 .append(stack.getHoverName())
-                .append(Component.literal(" (+" + rad + " radiation resistance)"))
+                .append(Component.translatable("text.hbm_ntm_rebirth.bce445cabd4c", rad))
                 .withStyle(ChatFormatting.YELLOW));
     }
 }

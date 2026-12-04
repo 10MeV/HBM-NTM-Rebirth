@@ -48,7 +48,7 @@ public class PWRPrinterItem extends Item {
         }
         Snapshot snapshot = collectSnapshot(level, clicked, controller);
         if (snapshot == null) {
-            player.displayClientMessage(Component.literal("PWR structure is too large to print safely"), true);
+            player.displayClientMessage(Component.translatable("text.hbm_ntm_rebirth.defdcf1cab90"), true);
             return InteractionResult.CONSUME;
         }
         ModMessages.sendToPlayer(new PWRPrinterSnapshotPacket(snapshot.min(), snapshot.max(),
@@ -58,7 +58,7 @@ public class PWRPrinterItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.literal("Use on a constructed PWR controller to generate construction diagrams"));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.4eb9b875df99"));
     }
 
     @Nullable

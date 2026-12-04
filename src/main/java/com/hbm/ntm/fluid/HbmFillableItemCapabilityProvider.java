@@ -12,11 +12,16 @@ import net.minecraftforge.fluids.capability.IFluidHandler;
 import net.minecraftforge.fluids.capability.IFluidHandlerItem;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import java.util.function.ToIntFunction;
 
 public class HbmFillableItemCapabilityProvider implements ICapabilityProvider {
     private final LazyOptional<IFluidHandlerItem> fluidHandler;
 
     public HbmFillableItemCapabilityProvider(ItemStack stack, IFillableItem item, int capacity) {
+        this(stack, item, ignored -> capacity);
+    }
+
+    public HbmFillableItemCapabilityProvider(ItemStack stack, IFillableItem item, ToIntFunction<ItemStack> capacity) {
         this.fluidHandler = LazyOptional.of(() -> new Handler(stack, item, capacity));
     }
 
@@ -30,13 +35,13 @@ public class HbmFillableItemCapabilityProvider implements ICapabilityProvider {
 
     private static final class Handler implements IFluidHandlerItem {
         private final IFillableItem item;
-        private final int capacity;
+        private final ToIntFunction<ItemStack> capacity;
         private ItemStack container;
 
-        private Handler(ItemStack container, IFillableItem item, int capacity) {
+        private Handler(ItemStack container, IFillableItem item, ToIntFunction<ItemStack> capacity) {
             this.container = container;
             this.item = item;
-            this.capacity = Math.max(0, capacity);
+            this.capacity = capacity;
         }
 
         @Override
@@ -63,7 +68,7 @@ public class HbmFillableItemCapabilityProvider implements ICapabilityProvider {
 
         @Override
         public int getTankCapacity(int tank) {
-            return tank == 0 ? capacity : 0;
+            return tank == 0 ? Math.max(0, capacity.applyAsInt(container)) : 0;
         }
 
         @Override

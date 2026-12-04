@@ -45,7 +45,7 @@ public final class OutgasserRecipeCategory implements HbmJeiRecipeCategory<Outga
 
     @Override
     public Component getTitle() {
-        return Component.translatableWithFallback("block.hbm_ntm_rebirth.rbmk_outgasser", "RBMK Irradiation Channel");
+        return Component.translatable("block.hbm_ntm_rebirth.rbmk_outgasser");
     }
 
     @Override

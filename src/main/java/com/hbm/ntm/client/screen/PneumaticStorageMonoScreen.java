@@ -44,7 +44,7 @@ public class PneumaticStorageMonoScreen extends AbstractContainerScreen<Pneumati
     @Override public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         renderBackground(graphics); super.render(graphics, mouseX, mouseY, partialTick);
         if (isHovering(174, 36, 20, 8, mouseX, mouseY)) graphics.renderComponentTooltip(font, List.of(
-                Component.literal("Compressor: " + menu.getTankData().pressure() + " PU"), Component.literal("Max range: " + menu.getRangeFromPressure() + "m")), mouseX, mouseY);
+                Component.translatable("text.hbm_ntm_rebirth.f918aed54e23", menu.getTankData().pressure()), Component.translatable("text.hbm_ntm_rebirth.d079c7525ac3", menu.getRangeFromPressure())), mouseX, mouseY);
         renderTooltip(graphics, mouseX, mouseY);
     }
     @Override public boolean mouseClicked(double mouseX, double mouseY, int button) {

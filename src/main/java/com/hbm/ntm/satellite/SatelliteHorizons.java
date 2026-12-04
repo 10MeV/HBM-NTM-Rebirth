@@ -67,7 +67,7 @@ public final class SatelliteHorizons extends Satellite {
             AchievementHandler.award(worldPlayer, AchievementHandler.HORIZONS_END);
         }
         level.getServer().getPlayerList().broadcastSystemMessage(
-                Component.literal("Horizons has been activated.").withStyle(ChatFormatting.RED), false);
+                Component.translatable("text.hbm_ntm_rebirth.fd46d514f5a0").withStyle(ChatFormatting.RED), false);
         return true;
     }
 }

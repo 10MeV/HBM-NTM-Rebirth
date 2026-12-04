@@ -72,7 +72,9 @@ void shockwave(vec3 normal, vec3 viewDir, vec3 viewPos, float sphereRadius)
     }
 
     float pulse = 0.85 + 0.15 * sin(time * 28.0);
-    float effectiveIntensity = intensity * vertexAlpha * vertexAlpha;
+    // Small Muke waves use a single fade. Legacy nuclear mode retains its
+    // original uniform/vertex attenuation and therefore its existing appearance.
+    float effectiveIntensity = useType == 4 ? intensity : intensity * vertexAlpha * vertexAlpha;
     float maxDistortion = 0.13 * effectiveIntensity * pulse;
     float strength = distortionBand * maxDistortion;
 
@@ -90,6 +92,12 @@ void shockwave(vec3 normal, vec3 viewDir, vec3 viewPos, float sphereRadius)
     color = mix(passthrough, color + rimColor, clamp(effectiveIntensity, 0.0, 1.0));
 
     float alpha = max(distortionBand * 0.18, visibleBand * 0.10) * clamp(effectiveIntensity, 0.0, 1.0);
+    if (useType == 4)
+    {
+        // Fade the completed refracted image once, instead of fading its UV
+        // offset, color mix and output opacity independently.
+        alpha *= vertexAlpha;
+    }
     if (alpha <= 0.003)
     {
         discard;
@@ -276,7 +284,7 @@ void main()
     {
         glassBall(normal, viewDir, vPos);
     }
-    else if (useType == 1)
+    else if (useType == 1 || useType == 4)
     {
         shockwave(normal, viewDir, vPos, sphereRadius);
     }

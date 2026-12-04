@@ -276,7 +276,7 @@ public class FusionTorusBlockEntity extends HbmEnergyAndFluidBlockEntity
 
     @Override
     public Component getDisplayName() {
-        return Component.translatableWithFallback("container.fusionTorus", "Fusion Reactor Vessel");
+        return Component.translatable("container.fusionTorus");
     }
 
     @Nullable

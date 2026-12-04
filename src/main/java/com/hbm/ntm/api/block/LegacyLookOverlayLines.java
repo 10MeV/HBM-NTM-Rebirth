@@ -50,7 +50,7 @@ public final class LegacyLookOverlayLines {
     }
 
     public static Component powerPort(boolean input) {
-        return arrow(input).append(Component.literal("Power").withStyle(ChatFormatting.RESET));
+        return arrow(input).append(Component.translatable("text.hbm_ntm_rebirth.848e96567d6b").withStyle(ChatFormatting.RESET));
     }
 
     public static Component itemPort(boolean input, String name) {
@@ -84,53 +84,52 @@ public final class LegacyLookOverlayLines {
     }
 
     public static Component maxRate(long amount, String unit) {
-        return Component.literal("Max.: " + shortNumber(amount) + unit);
+        return Component.translatable("text.hbm_ntm_rebirth.dc6f277b5a23", shortNumber(amount), unit);
     }
 
     public static Component counter(long amount) {
-        return Component.literal("Counter: " + amount);
+        return Component.translatable("text.hbm_ntm_rebirth.4a2bc2b7deb8", amount);
     }
 
     public static Component pumpLine(HbmFluidTank tank, long bufferSize) {
         return arrow(true)
                 .append(tank.getTankType().getDisplayName().copy().withStyle(ChatFormatting.RESET))
-                .append(Component.literal(" (" + tank.getPressure() + " PU): "
-                        + NUMBER_FORMAT.format(bufferSize) + "mB/t").withStyle(ChatFormatting.RESET))
+                .append(Component.translatable("text.hbm_ntm_rebirth.2aa5606fdda3", tank.getPressure(), NUMBER_FORMAT.format(bufferSize)).withStyle(ChatFormatting.RESET))
                 .append(Component.literal(" ->").withStyle(ChatFormatting.RED));
     }
 
     public static Component priority(Enum<?> priority) {
         String name = priority == null ? "NORMAL" : priority.name();
-        return Component.literal("Priority: ").append(Component.literal(name).withStyle(ChatFormatting.YELLOW));
+        return Component.translatable("text.hbm_ntm_rebirth.c96b13e151f5").append(Component.literal(name).withStyle(ChatFormatting.YELLOW));
     }
 
     public static Component plainPriority(Enum<?> priority) {
         String name = priority == null ? "NORMAL" : priority.name();
-        return Component.literal("Priority: " + name);
+        return Component.translatable("text.hbm_ntm_rebirth.aa6954a676ce", name);
     }
 
     public static Component freq(String channel) {
-        return Component.literal("Freq: " + safe(channel)).withStyle(ChatFormatting.AQUA);
+        return Component.translatable("text.hbm_ntm_rebirth.29b0734be0ca", safe(channel)).withStyle(ChatFormatting.AQUA);
     }
 
     public static Component freq(int index, String channel) {
-        return Component.literal("Freq " + index + ": " + safe(channel)).withStyle(ChatFormatting.AQUA);
+        return Component.translatable("text.hbm_ntm_rebirth.527e5d1394df", index, safe(channel)).withStyle(ChatFormatting.AQUA);
     }
 
     public static Component signal(boolean state) {
-        return Component.literal("Signal: " + state).withStyle(ChatFormatting.RED);
+        return Component.translatable("text.hbm_ntm_rebirth.4d4374c11fc7", state).withStyle(ChatFormatting.RED);
     }
 
     public static Component signal(int state) {
-        return Component.literal("Signal: " + state).withStyle(ChatFormatting.RED);
+        return Component.translatable("text.hbm_ntm_rebirth.4d4374c11fc7", state).withStyle(ChatFormatting.RED);
     }
 
     public static Component signal(int index, int state) {
-        return Component.literal("Signal " + index + ": " + state).withStyle(ChatFormatting.RED);
+        return Component.translatable("text.hbm_ntm_rebirth.a95dd145077d", index, state).withStyle(ChatFormatting.RED);
     }
 
     public static Component buffered(long amount) {
-        return Component.literal(NUMBER_FORMAT.format(amount) + "mB buffered");
+        return Component.translatable("text.hbm_ntm_rebirth.a0f61565a374", (NUMBER_FORMAT.format(amount)));
     }
 
     public static Component itemStack(boolean input, ItemStack stack) {
@@ -142,7 +141,7 @@ public final class LegacyLookOverlayLines {
     }
 
     public static Component repairHeader() {
-        return Component.literal("Repair with:").withStyle(ChatFormatting.GOLD);
+        return Component.translatable("text.hbm_ntm_rebirth.6d04b0a53b84").withStyle(ChatFormatting.GOLD);
     }
 
     public static Component repairMaterial(ItemStack stack) {
@@ -154,7 +153,7 @@ public final class LegacyLookOverlayLines {
 
     public static Component repairMaterial(HbmRepairMaterial material) {
         if (material == null) {
-            return Component.literal("- ERROR").withStyle(ChatFormatting.RED);
+            return Component.translatable("text.hbm_ntm_rebirth.24576808266b").withStyle(ChatFormatting.RED);
         }
         List<ItemStack> stacks = material.displayStacks();
         if (!stacks.isEmpty()) {
@@ -220,7 +219,7 @@ public final class LegacyLookOverlayLines {
 
     public static Component recipeField(int index) {
         return Component.literal("-> ").withStyle(ChatFormatting.YELLOW)
-                .append(Component.literal("Recipe field [" + index + "]").withStyle(ChatFormatting.RESET));
+                .append(Component.translatable("text.hbm_ntm_rebirth.63c60c82b4fb", index).withStyle(ChatFormatting.RESET));
     }
 
     public static Component heatTu(long heat) {

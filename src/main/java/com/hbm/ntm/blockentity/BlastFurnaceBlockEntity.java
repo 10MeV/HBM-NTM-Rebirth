@@ -259,7 +259,7 @@ public class BlastFurnaceBlockEntity extends HbmFluidBlockEntity
     public Component getDisplayName() {
         return customName != null && !customName.isBlank()
                 ? Component.literal(customName)
-                : Component.translatableWithFallback("container.blastFurnace", "Blast Furnace");
+                : Component.translatable("container.blastFurnace");
     }
 
     @Nullable

@@ -502,7 +502,7 @@ public class ResearchReactorBlockEntity extends BlockEntity
 
     @Override
     public Component getDisplayName() {
-        return Component.translatableWithFallback("container.reactorResearch", "Research Reactor");
+        return Component.translatable("container.reactorResearch");
     }
 
     @Nullable

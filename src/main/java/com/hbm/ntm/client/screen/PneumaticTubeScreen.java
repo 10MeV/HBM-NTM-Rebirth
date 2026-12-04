@@ -101,32 +101,32 @@ public class PneumaticTubeScreen extends AbstractContainerScreen<PneumaticTubeMe
             }
             if (isHovering(7, 52, 18, 18, mouseX, mouseY)) {
                 Component redstone = Component.empty()
-                        .append(Component.literal(menu.isRedstoneEnabled() ? "ON " : "OFF ")
+                        .append((menu.isRedstoneEnabled() ? Component.translatable("text.hbm_ntm_rebirth.c992b05f91d6") : Component.translatable("text.hbm_ntm_rebirth.67fa851d4f72"))
                                 .withStyle(menu.isRedstoneEnabled() ? ChatFormatting.GREEN : ChatFormatting.RED))
-                        .append(Component.literal("with Redstone"));
+                        .append(Component.translatable("text.hbm_ntm_rebirth.ffb48a744dd3"));
                 graphics.renderComponentTooltip(font, List.of(redstone), mouseX, mouseY);
                 return;
             }
             if (isHovering(6, 36, 20, 8, mouseX, mouseY)) {
                 graphics.renderComponentTooltip(font, List.of(
-                        Component.literal("Compressor: " + menu.getTankData().pressure() + " PU"),
-                        Component.literal("Max range: " + menu.getRangeFromPressure() + "m")), mouseX, mouseY);
+                        Component.translatable("text.hbm_ntm_rebirth.f918aed54e23", menu.getTankData().pressure()),
+                        Component.translatable("text.hbm_ntm_rebirth.d079c7525ac3", menu.getRangeFromPressure())), mouseX, mouseY);
                 return;
             }
             if (isHovering(151, 16, 18, 18, mouseX, mouseY)) {
                 graphics.renderComponentTooltip(font, List.of(
-                        Component.literal("Receiver order:").withStyle(ChatFormatting.YELLOW),
-                        Component.literal(menu.getReceiveOrder() == 0 ? "Round robin" : "Random")),
+                        Component.translatable("text.hbm_ntm_rebirth.6f96ed21f8d7").withStyle(ChatFormatting.YELLOW),
+                        (menu.getReceiveOrder() == 0 ? Component.translatable("text.hbm_ntm_rebirth.8ad7364fcbf4") : Component.translatable("text.hbm_ntm_rebirth.67bc484430fe"))),
                         mouseX, mouseY);
                 return;
             }
             if (isHovering(151, 52, 18, 18, mouseX, mouseY)) {
                 graphics.renderComponentTooltip(font, List.of(
-                        Component.literal("Provider slot order:").withStyle(ChatFormatting.YELLOW),
-                        Component.literal(switch (menu.getSendOrder()) {
-                            case 1 -> "Last to first";
-                            case 2 -> "Random";
-                            default -> "First to last";
+                        Component.translatable("text.hbm_ntm_rebirth.4c9202491f9b").withStyle(ChatFormatting.YELLOW),
+                        (switch (menu.getSendOrder()) {
+                            case 1 -> Component.translatable("text.hbm_ntm_rebirth.36b75da88203");
+                            case 2 -> Component.translatable("text.hbm_ntm_rebirth.67bc484430fe");
+                            default -> Component.translatable("text.hbm_ntm_rebirth.abe4e6173da0");
                         })), mouseX, mouseY);
                 return;
             }
@@ -138,7 +138,7 @@ public class PneumaticTubeScreen extends AbstractContainerScreen<PneumaticTubeMe
                     Component mode = menu.getModeLabel(slotIndex);
                     if (!mode.getString().isEmpty()) {
                         graphics.renderComponentTooltip(font,
-                                List.of(Component.literal("Right click to change").withStyle(ChatFormatting.RED), mode),
+                                List.of(Component.translatable("text.hbm_ntm_rebirth.3bee845f04ae").withStyle(ChatFormatting.RED), mode),
                                 mouseX, mouseY);
                     }
                     return;

@@ -487,7 +487,7 @@ public class SolderingStationBlockEntity extends HbmEnergyAndFluidBlockEntity
 
     @Override
     public Component getDisplayName() {
-        return Component.translatableWithFallback("container.machineSolderingStation", "Soldering Station");
+        return Component.translatable("container.machineSolderingStation");
     }
 
     @Nullable

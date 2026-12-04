@@ -92,7 +92,7 @@ public class FusionKlystronScreen extends AbstractContainerScreen<FusionKlystron
         graphics.drawString(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, 0x404040, false);
         String result = "= " + shortNumber(menu.getOutputTarget()) + "KyU";
         if (menu.getOutputTarget() == FusionKlystronBlockEntity.MAX_OUTPUT) {
-            result += " (max)";
+            result += net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.4a23ad81a52d").getString();
         }
         graphics.drawString(font, result, 183 - font.width(result), 40, 0x00FF00, false);
     }

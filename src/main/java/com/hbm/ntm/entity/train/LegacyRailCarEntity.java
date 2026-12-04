@@ -139,8 +139,7 @@ public abstract class LegacyRailCarEntity extends Entity {
             dissolveLogicalTrain();
             neighbor.dissolveLogicalTrain();
             player.swing(InteractionHand.MAIN_HAND, true);
-            player.sendSystemMessage(Component.literal("Coupled " + hashCode() + " (" + own + ") to "
-                    + neighbor.hashCode() + " (" + other + ")"));
+            player.sendSystemMessage(Component.translatable("text.hbm_ntm_rebirth.c4f2ddffeb95", hashCode(), own, neighbor.hashCode(), other));
             return true;
         }
         return false;

@@ -125,7 +125,7 @@ public class DfcInjectorBlockEntity extends HbmFluidNetworkBlockEntity
 
     @Override
     public Component getDisplayName() {
-        return Component.translatableWithFallback("container.dfcInjector", "DFC Injector");
+        return Component.translatable("container.dfcInjector");
     }
 
     @Nullable

@@ -1,0 +1,15 @@
+{
+  "replace": false,
+  "values": [
+    "hbm_ntm_rebirth:burning_earth",
+    "hbm_ntm_rebirth:dirt_dead",
+    "hbm_ntm_rebirth:dirt_oily",
+    "hbm_ntm_rebirth:frozen_dirt",
+    "hbm_ntm_rebirth:frozen_grass",
+    "hbm_ntm_rebirth:impact_dirt",
+    "hbm_ntm_rebirth:oil_spill",
+    "hbm_ntm_rebirth:sandbags",
+    "hbm_ntm_rebirth:waste_earth",
+    "hbm_ntm_rebirth:waste_mycelium"
+  ]
+}

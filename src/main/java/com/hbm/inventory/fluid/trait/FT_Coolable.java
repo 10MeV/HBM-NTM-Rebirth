@@ -82,14 +82,14 @@ public class FT_Coolable extends CoolableFluidTrait {
 
     @Override
     public void addHiddenInfo(List<Component> info) {
-        info.add(Component.literal("Thermal capacity: " + heatEnergy + " TU per " + amountReq + "mB")
+        info.add(Component.translatable("text.hbm_ntm_rebirth.8129e1a099bd", heatEnergy, amountReq)
                 .withStyle(ChatFormatting.RED));
         for (CoolingType type : CoolingType.values()) {
             double eff = getEfficiency(type);
             if (eff > 0.0D) {
-                info.add(Component.literal("[" + type.displayName + "] ")
+                info.add(Component.literal("[").append(Component.translatable(type.displayName)).append("] ")
                         .withStyle(ChatFormatting.YELLOW)
-                        .append(Component.literal("Efficiency: " + (int) (eff * 100.0D) + "%")
+                        .append(Component.translatable("text.hbm_ntm_rebirth.12d367a804ab", (int) (eff * 100.0D))
                                 .withStyle(ChatFormatting.AQUA)));
             }
         }
@@ -99,12 +99,12 @@ public class FT_Coolable extends CoolableFluidTrait {
         if (info == null) {
             return;
         }
-        info.add(ChatFormatting.RED + "Thermal capacity: " + heatEnergy + " TU per " + amountReq + "mB");
+        info.add(ChatFormatting.RED + net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.056f5fea1c7c").getString() + heatEnergy + net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.41e1c090363b").getString() + amountReq + "mB");
         for (CoolingType type : CoolingType.values()) {
             double eff = getEfficiency(type);
             if (eff > 0.0D) {
-                info.add(ChatFormatting.YELLOW + "[" + type.displayName + "] " + ChatFormatting.AQUA
-                        + "Efficiency: " + (int) (eff * 100.0D) + "%");
+                info.add(ChatFormatting.YELLOW + "[" + Component.translatable(type.displayName).getString() + "] " + ChatFormatting.AQUA
+                        + Component.translatable("text.hbm_ntm_rebirth.12d367a804ab", (int) (eff * 100.0D)).getString());
             }
         }
     }
@@ -163,8 +163,8 @@ public class FT_Coolable extends CoolableFluidTrait {
     }
 
     public enum CoolingType {
-        TURBINE("Turbine Steam"),
-        HEATEXCHANGER("Coolable");
+        TURBINE("text.hbm_ntm_rebirth.a567d5a4f236"),
+        HEATEXCHANGER("text.hbm_ntm_rebirth.5d7fb76db7f2");
 
         public final String displayName;
 

@@ -32,6 +32,10 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.AbstractSkeleton;
+import net.minecraft.world.entity.monster.AbstractIllager;
+import net.minecraft.world.entity.monster.Ravager;
+import net.minecraft.world.entity.monster.ZombieVillager;
+import net.minecraft.world.entity.npc.AbstractVillager;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -1270,6 +1274,11 @@ public final class HbmParticleEffects {
         if (!(entity instanceof LivingEntity living)) {
             return;
         }
+        // Raid beasts are not villager-shaped humanoids. Never attach the
+        // skeleton/vanish path just because an entity participates in raids.
+        if (living instanceof Ravager || living.getType() == EntityType.RAVAGER) {
+            return;
+        }
         ClientForgeEvents.vanishEntity(entity.getId());
         boolean gib = data.getBoolean("gib");
         boolean skeletonEntity = living instanceof AbstractSkeleton;
@@ -1360,8 +1369,10 @@ public final class HbmParticleEffects {
         double x = entity.getX();
         double y = entity.getY();
         double z = entity.getZ();
+        boolean villagerHead = entity instanceof ZombieVillager || entity.getType() == EntityType.ZOMBIE_VILLAGER;
         spawnSkeletonBone(level, random, gib, skeletonEntity, force, brightness,
-                SkeletonParticle.BoneType.SKULL, -entity.yHeadRot, entity.getXRot(), x, y + 1.75D, z);
+                villagerHead ? SkeletonParticle.BoneType.SKULL_VILLAGER : SkeletonParticle.BoneType.SKULL,
+                -entity.yHeadRot, entity.getXRot(), x, y + (villagerHead ? 1.6875D : 1.75D), z);
         spawnSkeletonBone(level, random, gib, skeletonEntity, force, brightness,
                 SkeletonParticle.BoneType.TORSO, -bodyYaw, 0.0F, x, y + 1.125D, z);
         spawnSkeletonBone(level, random, gib, skeletonEntity, force, brightness,
@@ -1418,7 +1429,7 @@ public final class HbmParticleEffects {
 
     private static boolean usesZombieSkeleton(LivingEntity entity) {
         EntityType<?> type = entity.getType();
-        return type == EntityType.ZOMBIE || type == EntityType.HUSK || type == EntityType.DROWNED
+        return entity instanceof ZombieVillager || type == EntityType.ZOMBIE || type == EntityType.HUSK || type == EntityType.DROWNED
                 || type == EntityType.ZOMBIE_VILLAGER || type == EntityType.ZOMBIFIED_PIGLIN
                 || type == EntityType.SKELETON || type == EntityType.STRAY || type == EntityType.WITHER_SKELETON
                 || entity.getClass() == EntityUndeadSoldier.class;
@@ -1426,7 +1437,8 @@ public final class HbmParticleEffects {
 
     private static boolean usesVillagerSkeleton(LivingEntity entity) {
         EntityType<?> type = entity.getType();
-        return type == EntityType.VILLAGER || type == EntityType.WANDERING_TRADER || type == EntityType.WITCH
+        return entity instanceof AbstractVillager || entity instanceof AbstractIllager
+                || type == EntityType.VILLAGER || type == EntityType.WANDERING_TRADER || type == EntityType.WITCH
                 || type == EntityType.VINDICATOR || type == EntityType.PILLAGER
                 || type == EntityType.EVOKER || type == EntityType.ILLUSIONER;
     }

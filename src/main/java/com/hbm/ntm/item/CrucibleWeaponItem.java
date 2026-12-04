@@ -100,7 +100,7 @@ public final class CrucibleWeaponItem extends HbmAbilitySwordItem implements Hbm
     public boolean hurtEnemy(ItemStack stack, LivingEntity victim, LivingEntity attacker) {
         if (!canOperate(stack)) {
             if (!attacker.level().isClientSide && attacker instanceof net.minecraft.world.entity.player.Player player) {
-                player.displayClientMessage(Component.literal("Not enough energy.").withStyle(ChatFormatting.RED), true);
+                player.displayClientMessage(Component.translatable("text.hbm_ntm_rebirth.5046ba779e71").withStyle(ChatFormatting.RED), true);
             }
             return false;
         }

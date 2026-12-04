@@ -136,8 +136,21 @@ public final class GenericDoorLogic {
     /** Exact inverse-side local coordinate transform used by the old AABB lookup. */
     private static BlockPos localCellCoordinates(Direction facing, BlockPos delta) {
         return switch (facing) {
-            case NORTH, WEST -> new BlockPos(delta.getZ(), delta.getY(), -delta.getX());
-            case SOUTH, EAST -> new BlockPos(-delta.getZ(), delta.getY(), delta.getX());
+            case NORTH -> new BlockPos(delta.getZ(), delta.getY(), -delta.getX());
+            case SOUTH -> new BlockPos(-delta.getZ(), delta.getY(), delta.getX());
+            case EAST -> new BlockPos(-delta.getX(), delta.getY(), -delta.getZ());
+            case WEST -> delta;
+            default -> throw new IllegalArgumentException("generic doors require a horizontal facing");
+        };
+    }
+
+    /** Both modern FACING and old metadata point opposite the placing player. */
+    public static float renderRotation(Direction facing) {
+        return switch (facing) {
+            case NORTH -> 90.0F;
+            case EAST -> 0.0F;
+            case SOUTH -> 270.0F;
+            case WEST -> 180.0F;
             default -> throw new IllegalArgumentException("generic doors require a horizontal facing");
         };
     }

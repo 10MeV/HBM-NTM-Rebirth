@@ -372,7 +372,7 @@ public class ArtilleryShellEntity extends LegacyThrowableEntity implements Radar
 
     @Override
     public String getRadarName() {
-        return "Artillery Shell";
+        return "radar.target.artillery";
     }
 
     @Override

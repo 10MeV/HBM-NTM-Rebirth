@@ -146,9 +146,9 @@ public class HbmBatteryItem extends Item implements IBatteryItem {
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
         long charge = stack.hasTag() ? getCharge(stack) : getMaxCharge(stack);
-        tooltip.add(Component.literal("Energy stored: " + shortNumber(charge) + "/" + shortNumber(getMaxCharge(stack)) + "HE"));
-        tooltip.add(Component.literal("Charge rate: " + shortNumber(getChargeRate(stack)) + "HE/t"));
-        tooltip.add(Component.literal("Discharge rate: " + shortNumber(getDischargeRate(stack)) + "HE/t"));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.f210e6103691", shortNumber(charge), shortNumber(getMaxCharge(stack))));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.69f9fdffa561", shortNumber(getChargeRate(stack))));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.fc2049a01383", shortNumber(getDischargeRate(stack))));
     }
 
     protected long clampCharge(ItemStack stack, long charge) {

@@ -100,6 +100,6 @@ public abstract class LegacyPylonBlock extends LegacyXrMultiblockBlock implement
     }
 
     protected static void appendLegacyGoldTooltip(List<Component> tooltip, String text) {
-        tooltip.add(Component.literal(text).withStyle(ChatFormatting.GOLD));
+        tooltip.add(Component.translatable(text).withStyle(ChatFormatting.GOLD));
     }
 }

@@ -152,8 +152,8 @@ public final class HbmOilRecipeCategory implements HbmJeiRecipeCategory<HbmOilRe
         if (!recipe.fluidInputs().isEmpty()) {
             HbmFluidStack input = recipe.fluidInputs().get(0);
             if (!input.isEmpty()) {
-                builder.addInputSlot(48, 24)
-                        .addItemStack(LegacyNeiUniversalLayout.fluidIcon(input));
+                JeiFluidSlots.addIconStack(builder, builder.addInputSlot(48, 24),
+                        mezz.jei.api.recipe.RecipeIngredientRole.INPUT, LegacyNeiUniversalLayout.fluidIcon(input));
             }
         }
 
@@ -168,8 +168,8 @@ public final class HbmOilRecipeCategory implements HbmJeiRecipeCategory<HbmOilRe
             HbmFluidStack fluid = recipe.fluidOutputs().get(i);
             if (!fluid.isEmpty()) {
                 int[] pos = fluidOutputCoords[i];
-                builder.addOutputSlot(pos[0], pos[1])
-                        .addItemStack(LegacyNeiUniversalLayout.fluidIcon(fluid));
+                JeiFluidSlots.addIconStack(builder, builder.addOutputSlot(pos[0], pos[1]),
+                        mezz.jei.api.recipe.RecipeIngredientRole.OUTPUT, LegacyNeiUniversalLayout.fluidIcon(fluid));
             }
         }
 

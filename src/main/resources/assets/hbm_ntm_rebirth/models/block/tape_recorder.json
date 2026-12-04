@@ -11,5 +11,14 @@
     "particle": "hbm_ntm_rebirth:block/legacy_blocks/deco_tape_recorder",
     "default": "hbm_ntm_rebirth:block/legacy_blocks/deco_tape_recorder",
     "texture0": "hbm_ntm_rebirth:block/legacy_blocks/deco_tape_recorder"
+  },
+  "mtl_override": "hbm_ntm_rebirth:models/hbm_default.mtl",
+  "legacy_default_material": "default",
+  "transform": {
+    "translation": [
+      0.5,
+      0,
+      0.5
+    ]
   }
 }

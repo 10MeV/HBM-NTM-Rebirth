@@ -252,7 +252,13 @@ public final class BulletRuntimeGameTests {
     public static void allGunLaunchOriginsFollowMainArmAndSourceAxes(GameTestHelper helper) throws Exception {
         var player = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(helper.getLevel());
         var parts = gunMethod("partsForReceiver");
-        var launch = gunMethod("launchPlan");
+        // Reflection declaration order is unspecified; select the stack-based
+        // overload rather than the equally named config/offset overload.
+        var launch = java.util.Arrays.stream(com.hbm.ntm.item.SednaGunItem.class.getDeclaredMethods())
+                .filter(method -> method.getName().equals("launchPlan") && method.getParameterCount() == 4
+                        && method.getParameterTypes()[1] == net.minecraft.world.item.ItemStack.class)
+                .findFirst().orElseThrow();
+        launch.setAccessible(true);
         var previousArm = player.getMainArm();
         int guns = 0;
         int cases = 0;
@@ -1306,7 +1312,7 @@ public final class BulletRuntimeGameTests {
                 shooter.setLeftHanded(left);
                 for (float yaw : new float[] {0, 90, -135}) for (float pitch : new float[] {-35, 0, 30}) {
                     shooter.setYRot(yaw); shooter.setXRot(pitch);
-                    Vec3 firstMotion = null;
+                    Vec3 firstOrigin = null;
                     for (int side : new int[] {-1, 1}) {
                         target.setPos(shooter.position().add(side * 15, 2, -side * 15));
                         var tag = stack.getOrCreateTag();
@@ -1323,10 +1329,12 @@ public final class BulletRuntimeGameTests {
                         if (bullet.getDeltaMovement().normalize().dot(direction) < .98) {
                             throw new AssertionError("NPC shot deviated from its held yaw/pitch toward the target");
                         }
-                        if (firstMotion != null && !firstMotion.equals(bullet.getDeltaMovement())) {
-                            throw new AssertionError("Moving target changed a seeded NPC shot without changing held pose");
+                        // Source MK4 constructors own fresh projectile RNGs: shooter
+                        // seeding does not make two shots' spread identical.
+                        if (firstOrigin != null && !firstOrigin.equals(bullet.position())) {
+                            throw new AssertionError("Moving target changed the held-pose muzzle origin");
                         }
-                        firstMotion = bullet.getDeltaMovement();
+                        firstOrigin = bullet.position();
                         spawned.forEach(net.minecraft.world.entity.Entity::discard);
                     }
                 }
@@ -1463,7 +1471,12 @@ public final class BulletRuntimeGameTests {
             for (int mode : new int[] {0, 1}) {
                 tag.putInt("magcount0", 1);
                 gunMethod("setGunMode").invoke(gun, stack, 0, mode);
-                gunMethod("finishNpcCooldown").invoke(gun, shooter, target, stack, parts, true);
+                tag.putBoolean("mouse1_0", true);
+                gunMethod("setGunState").invoke(gun, stack, 0,
+                        com.hbm.ntm.bullet.SednaGunConfig.GunState.COOLDOWN);
+                gunMethod("setTimer").invoke(gun, stack, 0, 0);
+                // Exercise the real caller that owns the source mode gate.
+                gun.tickNpcGunRuntime(shooter, target, stack);
                 var spawned = newProjectiles(helper, before);
                 if (spawned.size() != (mode == 0 ? 1 : 0) || tag.getInt("magcount0") != mode) {
                     throw new AssertionError("NPC held auto fire must respect source mode=0 gate");

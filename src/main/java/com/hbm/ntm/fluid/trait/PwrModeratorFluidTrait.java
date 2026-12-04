@@ -18,13 +18,13 @@ public class PwrModeratorFluidTrait extends FluidTrait {
 
     @Override
     public void addInfo(List<Component> info) {
-        info.add(Component.literal("[PWR Flux Multiplier]").withStyle(ChatFormatting.BLUE));
+        info.add(Component.translatable("text.hbm_ntm_rebirth.2148147de632").withStyle(ChatFormatting.BLUE));
     }
 
     @Override
     public void addHiddenInfo(List<Component> info) {
         int percent = (int) (multiplier * 100.0D - 100.0D);
-        info.add(Component.literal("Core flux " + (percent >= 0 ? "+" : "") + percent + "%")
+        info.add(Component.translatable("text.hbm_ntm_rebirth.150bee9b6cd3", (percent >= 0 ? "+" : ""), percent)
                 .withStyle(ChatFormatting.BLUE));
     }
 

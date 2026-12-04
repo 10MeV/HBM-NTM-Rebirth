@@ -147,7 +147,7 @@ public class ConveyorWandItem extends Item implements LegacyLookOverlayItemProvi
         if (!(state.getBlock() instanceof ConveyorBlock)) {
             return null;
         }
-        return LegacyLookOverlay.forBlockState(state, List.of(Component.literal("Break whole conveyor line")));
+        return LegacyLookOverlay.forBlockState(state, List.of(Component.translatable("text.hbm_ntm_rebirth.4d8973d4bd80")));
     }
 
     private InteractionResult placeSingle(UseOnContext context, ItemStack stack, Player player, BlockPos clickedPos, Direction side) {

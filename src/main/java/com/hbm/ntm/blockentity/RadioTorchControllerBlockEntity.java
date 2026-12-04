@@ -66,9 +66,7 @@ public class RadioTorchControllerBlockEntity extends RadioTorchBlockEntity {
 
     @Override
     public List<Component> describeRadioConfiguration() {
-        return List.of(Component.literal("channel=" + radio.channel()
-                + " polling=" + radio.polling()
-                + " previous=" + radio.previous()));
+        return List.of(Component.translatable("text.hbm_ntm_rebirth.308560260886", radio.channel(), radio.polling(), radio.previous()));
     }
 
     @Override

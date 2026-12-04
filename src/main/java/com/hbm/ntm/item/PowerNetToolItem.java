@@ -48,7 +48,7 @@ public class PowerNetToolItem extends Item {
         HbmEnergyNodespace.NetworkDebugSnapshot snapshot = HbmEnergyNodespace.getNetworkDebugSnapshot(level, pos);
         if (powerNet == null || !snapshot.networkPresent() || snapshot.network() == null) {
             if (player != null) {
-                player.sendSystemMessage(Component.literal("Error: No network found!").withStyle(ChatFormatting.RED));
+                player.sendSystemMessage(Component.translatable("text.hbm_ntm_rebirth.aa6169db65f1").withStyle(ChatFormatting.RED));
             }
             return InteractionResult.SUCCESS;
         }
@@ -56,11 +56,11 @@ public class PowerNetToolItem extends Item {
         String id = Integer.toHexString(System.identityHashCode(powerNet));
         HbmPowerNet.DebugSnapshot debug = snapshot.network();
         if (player != null) {
-            player.sendSystemMessage(Component.literal("Start of diagnostic for network " + id).withStyle(ChatFormatting.GOLD));
-            player.sendSystemMessage(Component.literal("Links: " + debug.links()).withStyle(ChatFormatting.YELLOW));
-            player.sendSystemMessage(Component.literal("Providers: " + debug.providers()).withStyle(ChatFormatting.YELLOW));
-            player.sendSystemMessage(Component.literal("Receivers: " + debug.receivers()).withStyle(ChatFormatting.YELLOW));
-            player.sendSystemMessage(Component.literal("End of diagnostic for network " + id).withStyle(ChatFormatting.GOLD));
+            player.sendSystemMessage(Component.translatable("text.hbm_ntm_rebirth.246d4c8950d9", id).withStyle(ChatFormatting.GOLD));
+            player.sendSystemMessage(Component.translatable("text.hbm_ntm_rebirth.035ae493b20a", debug.links()).withStyle(ChatFormatting.YELLOW));
+            player.sendSystemMessage(Component.translatable("text.hbm_ntm_rebirth.59a892316cf2", debug.providers()).withStyle(ChatFormatting.YELLOW));
+            player.sendSystemMessage(Component.translatable("text.hbm_ntm_rebirth.6b487e34ea5a", debug.receivers()).withStyle(ChatFormatting.YELLOW));
+            player.sendSystemMessage(Component.translatable("text.hbm_ntm_rebirth.e44353f76399", id).withStyle(ChatFormatting.GOLD));
         }
 
         if (level instanceof ServerLevel serverLevel) {
@@ -95,12 +95,12 @@ public class PowerNetToolItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.literal("Right-click cable to analyze the power net.").withStyle(ChatFormatting.RED));
-        tooltip.add(Component.literal("Links (cables, poles, etc.) are YELLOW").withStyle(ChatFormatting.RED));
-        tooltip.add(Component.literal("Subscribers (any receiver) are BLUE").withStyle(ChatFormatting.RED));
-        tooltip.add(Component.literal("Links with mismatching network info (BUGGED!) are RED").withStyle(ChatFormatting.RED));
-        tooltip.add(Component.literal("Displays stats such as link and subscriber count").withStyle(ChatFormatting.RED));
-        tooltip.add(Component.literal("Proxies are connection points for multiblock links (e.g. 4 for substations)").withStyle(ChatFormatting.RED));
-        tooltip.add(Component.literal("Particles only spawn in a " + RADIUS + " block radius!").withStyle(ChatFormatting.RED));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.f6f5e85c6bad").withStyle(ChatFormatting.RED));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.c8d3c4821368").withStyle(ChatFormatting.RED));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.6fb8f7e1c6b9").withStyle(ChatFormatting.RED));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.7e7c0a5b8b70").withStyle(ChatFormatting.RED));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.5cd14d770d2d").withStyle(ChatFormatting.RED));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.0b2d72d77fd2").withStyle(ChatFormatting.RED));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.0ba9f61568d3", RADIUS).withStyle(ChatFormatting.RED));
     }
 }

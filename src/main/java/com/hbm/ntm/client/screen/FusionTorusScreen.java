@@ -111,19 +111,19 @@ public class FusionTorusScreen extends AbstractContainerScreen<FusionTorusMenu> 
                         mouseX, mouseY);
             } else {
                 graphics.renderTooltip(font,
-                        Component.translatableWithFallback("gui.recipe.setRecipe", "Select recipe")
+                        Component.translatable("gui.recipe.setRecipe")
                                 .withStyle(ChatFormatting.YELLOW), mouseX, mouseY);
             }
         } else if (LegacyGuiElements.checkClick(mouseX, mouseY, leftPos, topPos, 43, 115, 18, 18)) {
             Component line = recipe == null
-                    ? Component.literal("0KyU / 0KyU")
+                    ? Component.translatable("text.hbm_ntm_rebirth.624e4d35e372")
                     : Component.literal("-> ").withStyle(ChatFormatting.GREEN)
                             .append(Component.literal(shortNumber(menu.getKlystronEnergy()) + "KyU / "
                                     + shortNumber(stats.ignitionTemp()) + "KyU").withStyle(ChatFormatting.RESET));
             LegacyGuiElements.renderTooltip(graphics, font, List.of(line), mouseX, mouseY);
         } else if (LegacyGuiElements.checkClick(mouseX, mouseY, leftPos, topPos, 79, 115, 18, 18)) {
             Component line = recipe == null
-                    ? Component.literal("0TU / 0TU")
+                    ? Component.translatable("text.hbm_ntm_rebirth.9dda5ee10c2e")
                     : Component.literal("<- ").withStyle(ChatFormatting.RED)
                             .append(Component.literal(shortNumber(menu.getPlasmaEnergy()) + "TU / "
                                     + shortNumber(stats.outputTemp()) + "TU").withStyle(ChatFormatting.RESET));

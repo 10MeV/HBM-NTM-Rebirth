@@ -529,7 +529,7 @@ public class OreSlopperBlockEntity extends HbmEnergyAndFluidBlockEntity
     public Component getDisplayName() {
         return customName != null && !customName.isBlank()
                 ? Component.literal(customName)
-                : Component.translatableWithFallback("container.machineOreSlopper", "Bedrock Ore Processor");
+                : Component.translatable("container.machineOreSlopper");
     }
 
     @Nullable

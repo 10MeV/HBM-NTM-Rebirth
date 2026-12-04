@@ -11,5 +11,7 @@
     "particle": "hbm_ntm_rebirth:block/deco_satellite_receiver",
     "default": "hbm_ntm_rebirth:block/deco_satellite_receiver",
     "texture0": "hbm_ntm_rebirth:block/deco_satellite_receiver"
-  }
+  },
+  "mtl_override": "hbm_ntm_rebirth:models/hbm_default.mtl",
+  "legacy_default_material": "default"
 }

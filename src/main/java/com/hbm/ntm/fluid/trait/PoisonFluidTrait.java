@@ -24,7 +24,7 @@ public class PoisonFluidTrait extends FluidTrait {
 
     @Override
     public void addHiddenInfo(List<Component> info) {
-        info.add(Component.literal("[Toxic Fumes]").withStyle(ChatFormatting.GREEN));
+        info.add(Component.translatable("text.hbm_ntm_rebirth.7841e19f132d").withStyle(ChatFormatting.GREEN));
     }
 
     @Override

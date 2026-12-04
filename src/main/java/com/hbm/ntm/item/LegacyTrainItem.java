@@ -88,22 +88,22 @@ public final class LegacyTrainItem extends Item {
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
         TrainType type = getType(stack);
-        if (type.engine != null) tooltip.add(line("Engine", type.engine));
-        tooltip.add(line("Gauge", type.gauge == HbmRail.TrackGauge.STANDARD ? "Standard Gauge" : "Narrow Gauge"));
-        if (type.maxSpeed != null) tooltip.add(line("Max Speed", type.maxSpeed));
-        if (type.acceleration != null) tooltip.add(line("Acceleration", type.acceleration));
-        if (type.engineBrake != null) tooltip.add(line("Engine Brake Threshold", type.engineBrake));
-        if (type.parkingBrake != null) tooltip.add(line("Parking Brake", type.parkingBrake));
+        if (type.engine != null) tooltip.add(line("text.hbm_ntm_rebirth.8e75ebbdb215", type.engine));
+        tooltip.add(line("text.hbm_ntm_rebirth.f6d8f4c86ceb", type.gauge == HbmRail.TrackGauge.STANDARD ? "text.hbm_ntm_rebirth.bca04e64827c" : "text.hbm_ntm_rebirth.754c4146a02b"));
+        if (type.maxSpeed != null) tooltip.add(line("text.hbm_ntm_rebirth.460f4c80020d", type.maxSpeed));
+        if (type.acceleration != null) tooltip.add(line("text.hbm_ntm_rebirth.91663a8e5fa0", type.acceleration));
+        if (type.engineBrake != null) tooltip.add(line("text.hbm_ntm_rebirth.1372fabd9d84", type.engineBrake));
+        if (type.parkingBrake != null) tooltip.add(line("text.hbm_ntm_rebirth.8c0b21334a14", type.parkingBrake));
     }
 
     private static Component line(String key, String value) {
-        return Component.literal(key + ": ").withStyle(ChatFormatting.GREEN)
-                .append(Component.literal(value).withStyle(ChatFormatting.RESET));
+        return Component.translatable(key).append(": ").withStyle(ChatFormatting.GREEN)
+                .append(Component.translatable(value).withStyle(ChatFormatting.RESET));
     }
 
     public enum TrainType {
-        CARGO_TRAM(CargoTramEntity::new, "Electric", HbmRail.TrackGauge.STANDARD, "10m/s", "0.2m/s²", "<1m/s", "Yes"),
-        CARGO_TRAM_TRAILER(CargoTramTrailerEntity::new, null, HbmRail.TrackGauge.STANDARD, "Yes", null, null, "No");
+        CARGO_TRAM(CargoTramEntity::new, "text.hbm_ntm_rebirth.a76dab2d1c01", HbmRail.TrackGauge.STANDARD, "10m/s", "0.2m/s²", "<1m/s", "text.hbm_ntm_rebirth.85a39ab345d6"),
+        CARGO_TRAM_TRAILER(CargoTramTrailerEntity::new, null, HbmRail.TrackGauge.STANDARD, "text.hbm_ntm_rebirth.85a39ab345d6", null, null, "text.hbm_ntm_rebirth.1ea442a134b2");
 
         private final Function<Level, LegacyRailCarEntity> factory;
         private final String engine;

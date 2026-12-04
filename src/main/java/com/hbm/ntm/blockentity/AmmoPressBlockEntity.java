@@ -363,7 +363,7 @@ public class AmmoPressBlockEntity extends BlockEntity implements MenuProvider, H
 
     @Override
     public Component getDisplayName() {
-        return Component.translatableWithFallback("container.machineAmmoPress", "Ammo Press");
+        return Component.translatable("container.machineAmmoPress");
     }
 
     @Nullable

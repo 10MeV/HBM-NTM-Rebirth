@@ -6,6 +6,7 @@ import com.hbm.ntm.bullet.SednaWeaponModEvaluator;
 import com.hbm.ntm.config.HbmClientConfig;
 import com.hbm.ntm.item.SednaGunItem;
 import net.minecraft.client.Minecraft;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 
@@ -20,9 +21,17 @@ public final class LegacySednaVisualRecoil {
     private static float recoilRebound = DEFAULT_REBOUND;
     private static float offsetVertical;
     private static float offsetHorizontal;
+    private static float previousOffsetVertical;
+    private static float previousOffsetHorizontal;
+    private static float appliedOffsetVertical;
+    private static float appliedOffsetHorizontal;
+    private static Player recoilPlayer;
 
     /** Exact CYCLE-only receiver callback from HbmAnimationPacket.handleSedna. */
     public static void onCycle(SednaGunItem gun, int receiverIndex, int itemIndex) {
+        if (!preparePlayer(Minecraft.getInstance())) {
+            return;
+        }
         SednaGunConfig.GunModeConfig mode = mode(gun, itemIndex);
         if (mode == null) {
             return;
@@ -48,25 +57,63 @@ public final class LegacySednaVisualRecoil {
         }
     }
 
-    /** Exact END tick recurrence from legacy ModEventHandlerClient. */
+    /** Complete the prior interval before player simulation/rotation packets. */
+    public static void beginTick(Minecraft minecraft) {
+        if (preparePlayer(minecraft) && !minecraft.isPaused()) {
+            applyOffset(recoilPlayer, offsetVertical, offsetHorizontal);
+        }
+    }
+
+    /** Keep the source END tick recurrence; presentation interpolates its endpoints. */
     public static void tick(Minecraft minecraft) {
-        Player player = minecraft.player;
-        if (!HbmClientConfig.visualRecoil() || player == null) {
-            clear();
+        if (!preparePlayer(minecraft) || minecraft.isPaused()) {
             return;
         }
+        previousOffsetVertical = offsetVertical;
+        previousOffsetHorizontal = offsetHorizontal;
         offsetVertical += recoilVertical;
         offsetHorizontal += recoilHorizontal;
-        player.setXRot(player.getXRot() - recoilVertical);
-        player.setYRot(player.getYRot() - recoilHorizontal);
         recoilVertical *= recoilDecay;
         recoilHorizontal *= recoilDecay;
         float verticalRebound = offsetVertical * recoilRebound;
         float horizontalRebound = offsetHorizontal * recoilRebound;
         offsetVertical -= verticalRebound;
         offsetHorizontal -= horizontalRebound;
-        player.setXRot(player.getXRot() + verticalRebound);
-        player.setYRot(player.getYRot() + horizontalRebound);
+    }
+
+    /** LocalPlayer's camera reads current angles directly, without vanilla tick interpolation. */
+    public static void render(Minecraft minecraft, float partialTick) {
+        if (!preparePlayer(minecraft) || minecraft.isPaused()) {
+            return;
+        }
+        float partial = Mth.clamp(partialTick, 0.0F, 1.0F);
+        applyOffset(recoilPlayer,
+                Mth.lerp(partial, previousOffsetVertical, offsetVertical),
+                Mth.lerp(partial, previousOffsetHorizontal, offsetHorizontal));
+    }
+
+    private static void applyOffset(Player player, float vertical, float horizontal) {
+        float deltaVertical = appliedOffsetVertical - vertical;
+        float deltaHorizontal = appliedOffsetHorizontal - horizontal;
+        player.setXRot(player.getXRot() + deltaVertical);
+        player.setYRot(player.getYRot() + deltaHorizontal);
+        // Match mouse turn's treatment of old angles, including mounted yaw.
+        player.xRotO += deltaVertical;
+        player.yRotO += deltaHorizontal;
+        appliedOffsetVertical = vertical;
+        appliedOffsetHorizontal = horizontal;
+    }
+
+    private static boolean preparePlayer(Minecraft minecraft) {
+        if (!HbmClientConfig.visualRecoil() || minecraft.player == null) {
+            clear();
+            return false;
+        }
+        if (recoilPlayer != minecraft.player) {
+            clear();
+            recoilPlayer = minecraft.player;
+        }
+        return true;
     }
 
     private static SednaGunConfig.GunModeConfig mode(SednaGunItem gun, int itemIndex) {
@@ -83,11 +130,18 @@ public final class LegacySednaVisualRecoil {
         recoilRebound = DEFAULT_REBOUND;
     }
 
-    private static void clear() {
+    public static void clear() {
         recoilVertical = 0.0F;
         recoilHorizontal = 0.0F;
         offsetVertical = 0.0F;
         offsetHorizontal = 0.0F;
+        previousOffsetVertical = 0.0F;
+        previousOffsetHorizontal = 0.0F;
+        appliedOffsetVertical = 0.0F;
+        appliedOffsetHorizontal = 0.0F;
+        recoilDecay = DEFAULT_DECAY;
+        recoilRebound = DEFAULT_REBOUND;
+        recoilPlayer = null;
     }
 
     private record RecoilSpec(float verticalBase, float verticalGaussian, float horizontalBase,

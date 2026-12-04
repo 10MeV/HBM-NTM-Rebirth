@@ -342,7 +342,7 @@ public final class LegacyGuiElements {
         }
 
         List<Component> lines = new ArrayList<>();
-        lines.add(Component.translatableWithFallback("upgrade.gui.title", "Acceptable Upgrades:"));
+        lines.add(Component.translatable("upgrade.gui.title"));
         for (UpgradeType type : UPGRADE_INFO_ORDER) {
             Integer maxLevel = validUpgrades.get(type);
             if (maxLevel != null && provider.canProvideInfo(type, 0, false)) {
@@ -804,33 +804,20 @@ public final class LegacyGuiElements {
 
     private static Component upgradeInfoLine(UpgradeType type, int maxLevel) {
         return switch (type) {
-            case SPEED -> Component.translatableWithFallback("upgrade.gui.speed",
-                    " * Speed: Stacks to level %s", maxLevel);
-            case EFFECT -> Component.translatableWithFallback("upgrade.gui.effectiveness",
-                    " * Effectiveness: Stacks to level %s", maxLevel);
-            case POWER -> Component.translatableWithFallback("upgrade.gui.power",
-                    " * Power-Saving: Stacks to level %s", maxLevel);
-            case AFTERBURN -> Component.translatableWithFallback("upgrade.gui.afterburner",
-                    " * Afterburner: Stacks to level %s", maxLevel);
-            case OVERDRIVE -> Component.translatableWithFallback("upgrade.gui.overdrive",
-                    " * Overdrive: Stacks to level %s", maxLevel);
-            case FORTUNE -> Component.translatableWithFallback("upgrade.gui.fortune",
-                    " * Fortune: Stacks to level %s", maxLevel);
-            case SMELTER -> Component.translatableWithFallback("upgrade.gui.smelter",
-                    " * Smelter");
-            case NULLIFIER -> Component.translatableWithFallback("upgrade.gui.nullifier",
-                    " * Scrap Destroyer");
-            case SHREDDER -> Component.translatableWithFallback("upgrade.gui.shredder",
-                    " * Shredder");
-            case CENTRIFUGE -> Component.translatableWithFallback("upgrade.gui.centrifuge",
-                    " * Centrifuge");
-            case CRYSTALLIZER -> Component.translatableWithFallback("upgrade.gui.crystallizer",
-                    " * Crystallizer");
+            case SPEED -> Component.translatable("upgrade.gui.speed", maxLevel);
+            case EFFECT -> Component.translatable("upgrade.gui.effectiveness", maxLevel);
+            case POWER -> Component.translatable("upgrade.gui.power", maxLevel);
+            case AFTERBURN -> Component.translatable("upgrade.gui.afterburner", maxLevel);
+            case OVERDRIVE -> Component.translatable("upgrade.gui.overdrive", maxLevel);
+            case FORTUNE -> Component.translatable("upgrade.gui.fortune", maxLevel);
+            case SMELTER -> Component.translatable("upgrade.gui.smelter");
+            case NULLIFIER -> Component.translatable("upgrade.gui.nullifier");
+            case SHREDDER -> Component.translatable("upgrade.gui.shredder");
+            case CENTRIFUGE -> Component.translatable("upgrade.gui.centrifuge");
+            case CRYSTALLIZER -> Component.translatable("upgrade.gui.crystallizer");
             case GAS_CENTRIFUGE -> Component.translatable("item.hbm_ntm_rebirth.upgrade_gc_speed");
-            case STACK -> Component.translatableWithFallback("upgrade.gui.stack",
-                    " * Stack Ejection: Stacks to level %s", maxLevel);
-            case EJECTOR -> Component.translatableWithFallback("upgrade.gui.ejector",
-                    " * Ejection Speed: Stacks to level %s", maxLevel);
+            case STACK -> Component.translatable("upgrade.gui.stack", maxLevel);
+            case EJECTOR -> Component.translatable("upgrade.gui.ejector", maxLevel);
         };
     }
 

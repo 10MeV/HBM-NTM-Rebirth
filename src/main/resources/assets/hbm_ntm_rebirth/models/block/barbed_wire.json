@@ -11,5 +11,14 @@
     "default": "hbm_ntm_rebirth:block/barbed_wire_model",
     "particle": "hbm_ntm_rebirth:block/barbed_wire_model",
     "texture0": "hbm_ntm_rebirth:block/barbed_wire_model"
+  },
+  "mtl_override": "hbm_ntm_rebirth:models/hbm_default.mtl",
+  "legacy_default_material": "default",
+  "transform": {
+    "translation": [
+      0.5,
+      0,
+      0.5
+    ]
   }
 }

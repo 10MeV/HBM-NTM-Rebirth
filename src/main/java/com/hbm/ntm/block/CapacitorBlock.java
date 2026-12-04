@@ -154,12 +154,11 @@ public class CapacitorBlock extends DirectionalBlock implements EntityBlock, Leg
         // MachineCapacitor's second ITooltipProvider overload exposes the
         // Shift-gated Input/Output description in addition to persistent power.
         LegacyStandardInfoTooltip.append(tooltip, "capacitor");
-        tooltip.add(Component.literal("Stores up to " + BobMathUtil.getShortNumber(maxPower) + "HE")
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.631e8c3d91af", BobMathUtil.getShortNumber(maxPower))
                 .withStyle(ChatFormatting.GOLD));
-        tooltip.add(Component.literal("Charge speed: " + BobMathUtil.getShortNumber(legacyTooltipChargeSpeed()) + "HE")
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.27285cdcaa88", BobMathUtil.getShortNumber(legacyTooltipChargeSpeed()))
                 .withStyle(ChatFormatting.GOLD));
-        tooltip.add(Component.literal("Discharge speed: "
-                + BobMathUtil.getShortNumber(legacyTooltipDischargeSpeed()) + "HE").withStyle(ChatFormatting.GOLD));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.f5d13e781a69", BobMathUtil.getShortNumber(legacyTooltipDischargeSpeed())).withStyle(ChatFormatting.GOLD));
         CompoundTag tag = stack.getTag();
         if (tag != null && tag.contains(HbmPersistentBlockState.TAG_PERSISTENT, Tag.TAG_COMPOUND)) {
             CompoundTag persistent = tag.getCompound(HbmPersistentBlockState.TAG_PERSISTENT);

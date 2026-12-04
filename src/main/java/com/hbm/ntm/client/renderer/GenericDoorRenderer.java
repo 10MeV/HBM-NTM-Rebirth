@@ -7,8 +7,6 @@ import com.hbm.ntm.client.obj.LegacyWavefrontModel;
 import com.hbm.ntm.client.obj.ObjDoorModels;
 import com.hbm.ntm.client.obj.ObjPheoDoorModels;
 import com.hbm.ntm.client.render.LegacyPoseRotations;
-import com.hbm.ntm.client.sound.LegacyMachineAudio;
-import com.hbm.ntm.registry.ModSounds;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
@@ -17,8 +15,6 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.world.phys.Vec3;
 
-import java.util.Map;
-import java.util.WeakHashMap;
 
 /**
  * Client transcription of 1.7.10 {@code RenderDoorGeneric} and its
@@ -27,8 +23,6 @@ import java.util.WeakHashMap;
  * positions from the synchronised state/openTicks/skin snapshot.
  */
 public final class GenericDoorRenderer implements BlockEntityRenderer<GenericDoorBlockEntity> {
-    private static final double AUDIO_DISTANCE = 160.0D;
-    private final Map<GenericDoorBlockEntity, AudioState> audio = new WeakHashMap<>();
 
     public GenericDoorRenderer(BlockEntityRendererProvider.Context context) {
     }
@@ -58,7 +52,6 @@ public final class GenericDoorRenderer implements BlockEntityRenderer<GenericDoo
         }
         String id = door.definition().id();
         if (!hasLegacyAssets(id)) return;
-        updateAudio(door, id);
         int light = LegacyRenderLighting.resolveMultiblockLight(door, packedLight);
         double ticks = interpolatedTicks(door, partialTick);
         double progress = clamp(ticks / door.definition().timeToOpen(), 0.0D, 1.0D);
@@ -113,18 +106,11 @@ public final class GenericDoorRenderer implements BlockEntityRenderer<GenericDoo
         };
     }
 
-    /* RenderDoorGeneric receives the legacy player-facing metadata.  The modern FACING value is
-       the opposite placement direction, hence this exact four-way inverse mapping. */
+    /* FACING already carries the old BlockDummyable metadata direction. */
     private static float legacyRotation(BlockState state) {
         Direction facing = state.hasProperty(GenericDoorBlock.FACING)
                 ? state.getValue(GenericDoorBlock.FACING) : Direction.NORTH;
-        return switch (facing) {
-            case NORTH -> 270.0F;
-            case EAST -> 180.0F;
-            case SOUTH -> 90.0F;
-            case WEST -> 0.0F;
-            default -> 0.0F;
-        };
+        return com.hbm.ntm.block.GenericDoorLogic.renderRotation(facing);
     }
 
     private static double interpolatedTicks(GenericDoorBlockEntity door, float partialTick) {
@@ -424,108 +410,6 @@ public final class GenericDoorRenderer implements BlockEntityRenderer<GenericDoo
         model.renderPartClipped(part, texture, stack, buffer, light, overlay, LegacyTexturedRenderMode.CUTOUT_NO_CULL, planes);
     }
 
-    private void updateAudio(GenericDoorBlockEntity door, String id) {
-        AudioState state = audio.computeIfAbsent(door, ignored -> new AudioState());
-        byte current = door.state();
-        boolean sameTransition = state.lastState == current
-                && (current == GenericDoorBlockEntity.STATE_OPENING || current == GenericDoorBlockEntity.STATE_CLOSING);
-        if (state.lastState != current) {
-            if (state.lastState == GenericDoorBlockEntity.STATE_OPENING && current == GenericDoorBlockEntity.STATE_OPEN) {
-                playEnd(door, id, true);
-            } else if (state.lastState == GenericDoorBlockEntity.STATE_CLOSING && current == GenericDoorBlockEntity.STATE_CLOSED) {
-                playEnd(door, id, false);
-            } else if (current == GenericDoorBlockEntity.STATE_OPENING) {
-                playStart(door, id, true);
-            } else if (current == GenericDoorBlockEntity.STATE_CLOSING) {
-                playStart(door, id, false);
-            }
-            state.lastState = current;
-        }
-        if ("vault_door".equals(id) && sameTransition) {
-            playVaultMilestones(door, state.lastOpenTicks, door.openTicks());
-        }
-        state.lastOpenTicks = door.openTicks();
-        boolean transitioning = current == GenericDoorBlockEntity.STATE_OPENING
-                || current == GenericDoorBlockEntity.STATE_CLOSING;
-        ResourceLocation primary = transitioning ? loopSound(id, current == GenericDoorBlockEntity.STATE_OPENING) : null;
-        // TileEntityDoorGeneric owns two independent AudioWrappers.  Fire uses
-        // alarm6 as its second loop; the old sliding-blast declaration also
-        // deliberately supplied the same movement loop twice, so preserve
-        // that source behaviour instead of collapsing it into one instance.
-        ResourceLocation secondary = transitioning ? switch (id) {
-            case "fire_door" -> ModSounds.DOOR_ALARM6.get().getLocation();
-            case "sliding_blast_door" -> ModSounds.DOOR_SLIDING_DOOR_OPENING.get().getLocation();
-            default -> null;
-        } : null;
-        state.primary = LegacyMachineAudio.updateLoop(state.primary, door, primary, transitioning,
-                AUDIO_DISTANCE, 10.0F, volume(id), 1.0F);
-        state.secondary = LegacyMachineAudio.updateLoop(state.secondary, door, secondary, transitioning,
-                AUDIO_DISTANCE, 10.0F, volume(id), 1.0F);
-    }
-
-    private static ResourceLocation loopSound(String id, boolean opening) {
-        return switch (id) {
-            case "fire_door", "qe_containment" -> ModSounds.DOOR_WGH_START.get().getLocation();
-            case "sliding_blast_door" -> ModSounds.DOOR_SLIDING_DOOR_OPENING.get().getLocation();
-            case "secure_access_door", "round_airlock_door", "large_vehicle_door", "cargo_door" -> ModSounds.DOOR_GARAGE_MOVE.get().getLocation();
-            case "qe_sliding_door" -> ModSounds.DOOR_QE_SLIDING_OPENING.get().getLocation();
-            case "water_door", "silo_hatch", "silo_hatch_large" -> ModSounds.DOOR_WGH_BIG_START.get().getLocation();
-            default -> null;
-        };
-    }
-
-    private static void playStart(GenericDoorBlockEntity door, String id, boolean opening) {
-        if (opening && "transition_seal".equals(id)) {
-            play(door, ModSounds.DOOR_TRANSITION_SEAL_OPEN.get().getLocation(), 6.0F);
-        } else if (opening && "sliding_seal_door".equals(id)) {
-            play(door, ModSounds.DOOR_SLIDING_SEAL_OPEN.get().getLocation(), 2.0F);
-        } else if (opening && "water_door".equals(id)) {
-            play(door, ModSounds.DOOR_LEVER.get().getLocation(), 2.0F);
-        }
-    }
-
-    private static void playEnd(GenericDoorBlockEntity door, String id, boolean opening) {
-        ResourceLocation sound = switch (id) {
-            case "fire_door", "qe_containment" -> ModSounds.DOOR_WGH_STOP.get().getLocation();
-            case "sliding_blast_door" -> opening ? ModSounds.DOOR_SLIDING_DOOR_OPENED.get().getLocation()
-                    : ModSounds.DOOR_SLIDING_DOOR_SHUT.get().getLocation();
-            case "sliding_seal_door" -> ModSounds.DOOR_SLIDING_SEAL_STOP.get().getLocation();
-            case "secure_access_door", "round_airlock_door", "large_vehicle_door", "cargo_door" -> ModSounds.DOOR_GARAGE_STOP.get().getLocation();
-            case "qe_sliding_door" -> opening ? ModSounds.DOOR_QE_SLIDING_OPENED.get().getLocation()
-                    : ModSounds.DOOR_QE_SLIDING_SHUT.get().getLocation();
-            case "water_door" -> ModSounds.DOOR_LEVER.get().getLocation();
-            case "silo_hatch", "silo_hatch_large" -> ModSounds.DOOR_WGH_BIG_STOP.get().getLocation();
-            default -> null;
-        };
-        play(door, sound, volume(id));
-    }
-
-    private static void play(GenericDoorBlockEntity door, ResourceLocation sound, float volume) {
-        LegacyMachineAudio.playLocal(door, sound, volume, 1.0F, AUDIO_DISTANCE);
-    }
-
-    /** Exact {@code DoorDecl.VAULT_DOOR#onDoorUpdate} milestone sounds. */
-    private static void playVaultMilestones(GenericDoorBlockEntity door, int previousTicks, int currentTicks) {
-        if (door.state() == GenericDoorBlockEntity.STATE_OPENING && previousTicks <= 0 && currentTicks > 0) {
-            play(door, ModSounds.BLOCK_VAULT_SCRAPE_NEW.get().getLocation(), 1.0F);
-        }
-        if (door.state() == GenericDoorBlockEntity.STATE_CLOSING && previousTicks > 30 && currentTicks <= 30) {
-            play(door, ModSounds.BLOCK_VAULT_SCRAPE_NEW.get().getLocation(), 1.0F);
-        }
-        for (int tick = 45; tick <= 115; tick += 10) {
-            boolean crossed = door.state() == GenericDoorBlockEntity.STATE_OPENING
-                    ? previousTicks < tick && currentTicks >= tick
-                    : previousTicks > tick && currentTicks <= tick;
-            if (crossed) {
-                play(door, ModSounds.BLOCK_VAULT_THUD_NEW.get().getLocation(), 1.0F);
-            }
-        }
-    }
-
-    private static float volume(String id) {
-        return "vault_door".equals(id) ? 1.0F : 2.0F;
-    }
-
     private static double smoothstep(double value) {
         double t = clamp(value, 0.0D, 1.0D);
         return t * t * (3.0D - 2.0D * t);
@@ -542,10 +426,4 @@ public final class GenericDoorRenderer implements BlockEntityRenderer<GenericDoo
         return Math.max(min, Math.min(max, value));
     }
 
-    private static final class AudioState {
-        private byte lastState = GenericDoorBlockEntity.STATE_CLOSED;
-        private int lastOpenTicks;
-        private Object primary;
-        private Object secondary;
-    }
 }

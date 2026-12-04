@@ -80,6 +80,13 @@ public class DummyBlock extends Block implements EntityBlock, DummyPart, IConvey
             boolean movedByPiston) {
         super.neighborChanged(state, level, pos, block, fromPos, movedByPiston);
         validateCoreLink(level, pos, state);
+        if (!level.isClientSide) {
+            MultiblockHelper.CoreLookup core = operationalCore(level, pos);
+            if (core != null && core.state().getBlock() instanceof MultiblockCoreBlock coreBlock) {
+                coreBlock.onMultiblockDummyNeighborChanged(core.state(), level, core.pos(), pos, block, fromPos,
+                        movedByPiston);
+            }
+        }
     }
 
     @Override
@@ -345,7 +352,9 @@ public class DummyBlock extends Block implements EntityBlock, DummyPart, IConvey
 
     @Override
     public boolean isPathfindable(BlockState state, BlockGetter level, BlockPos pos, PathComputationType type) {
-        return false;
+        MultiblockHelper.CoreLookup core = operationalCore(level, pos);
+        return core != null && core.state().getBlock() instanceof MultiblockCoreBlock coreBlock
+                && coreBlock.isMultiblockDummyPathfindable(core.state(), level, core.pos(), pos, type);
     }
 
     @Override

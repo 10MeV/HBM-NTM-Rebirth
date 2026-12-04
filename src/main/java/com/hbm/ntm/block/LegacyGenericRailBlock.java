@@ -59,11 +59,11 @@ public final class LegacyGenericRailBlock extends RailBlock {
             TooltipFlag flag) {
         float speed = maxSpeed / LEGACY_BASE_SPEED;
         if (speed != 1.0F) {
-            tooltip.add(Component.literal("Speed: " + (int) (speed * 100.0F) + "%")
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.05ad66092a6f", (int) (speed * 100.0F))
                     .withStyle(speed > 1.0F ? ChatFormatting.BLUE : ChatFormatting.RED));
         }
         if (showsTurnWarning) {
-            tooltip.add(Component.literal("Cannot be used for turns!").withStyle(ChatFormatting.RED));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.63703d6e9f67").withStyle(ChatFormatting.RED));
         }
     }
 }

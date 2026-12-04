@@ -122,25 +122,25 @@ public final class TrinketVariant {
         int safeVariant = clamp(kind, variant);
         List<Component> lines = new ArrayList<>();
         if (kind == Kind.BOBBLEHEAD) {
-            lines.add(Component.literal("Nuclear Tech Commemorative Bobblehead"));
+            lines.add(Component.translatable("text.hbm_ntm_rebirth.dfbb7c2bfa1d"));
             lines.add(Component.literal(bobbleTitle(safeVariant)));
             String contribution = bobbleContribution(safeVariant);
             if (contribution != null) {
-                lines.add(Component.literal("Has contributed"));
+                lines.add(Component.translatable("text.hbm_ntm_rebirth.63f1f3de6d8e"));
                 addSplit(lines, contribution);
             }
             String inscription = bobbleInscription(safeVariant);
             if (inscription != null) {
-                lines.add(Component.literal("On the bottom is the following inscription:"));
+                lines.add(Component.translatable("text.hbm_ntm_rebirth.32a050bc0fbc"));
                 addSplit(lines, inscription);
             }
             return lines;
         }
-        lines.add(Component.literal("Nuclear Tech Commemorative Snowglobe"));
-        lines.add(Component.literal(snowglobeLabel(safeVariant)));
+        lines.add(Component.translatable("text.hbm_ntm_rebirth.fefd82189084"));
+        lines.add(Component.translatable(displayKey(Kind.SNOWGLOBE, safeVariant)));
         String inscription = snowglobeInscription(safeVariant);
         if (inscription != null) {
-            lines.add(Component.literal("On the bottom is the following inscription:"));
+            lines.add(Component.translatable("text.hbm_ntm_rebirth.32a050bc0fbc"));
             addSplit(lines, inscription);
         }
         return lines;
@@ -209,60 +209,60 @@ public final class TrinketVariant {
 
     private static String bobbleContribution(int variant) {
         return switch (name(Kind.BOBBLEHEAD, variant)) {
-            case "BOB" -> "Hbm's Nuclear Tech Mod";
-            case "FRIZZLE" -> "Weapon models";
-            case "PU238" -> "Improved Tom impact mechanics";
-            case "VT" -> "Balefire warhead model and general texturework";
-            case "DOC" -> "Russian localization, lunar miner";
-            case "BLUEHAT" -> "Textures";
-            case "PHEO" -> "Deuterium machines, tantalium textures, Reliant Rocket";
-            case "ADAM29" -> "Ethanol, liquid petroleum gas";
-            case "VAER" -> "ZIRNOX";
-            case "NOS" -> "SSG and Vortex models";
-            case "DRILLGON" -> "1.12 Port";
-            case "CIRNO" -> "the only multi layered skin i had";
-            case "MICROWAVE" -> "OC Compatibility and massive RBMK/packet optimizations";
-            case "PEEP" -> "Coilgun, Leadburster and Congo Lake models, BDCL QC";
-            case "MELLOW" -> "NBT Structures, industrial lighting, animation tools";
+            case "BOB" -> net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.05d700074e4e").getString();
+            case "FRIZZLE" -> net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.cbbc7c7e9ecd").getString();
+            case "PU238" -> net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.0a1d25b24ee5").getString();
+            case "VT" -> net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.130b752ef8aa").getString();
+            case "DOC" -> net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.81d2fbdef99e").getString();
+            case "BLUEHAT" -> net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.b5779457b399").getString();
+            case "PHEO" -> net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.97138761e776").getString();
+            case "ADAM29" -> net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.81b0603ad62f").getString();
+            case "VAER" -> net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.48e84e5dd0d3").getString();
+            case "NOS" -> net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.6fd56013bacf").getString();
+            case "DRILLGON" -> net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.08b446bc8d09").getString();
+            case "CIRNO" -> net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.5e7b0d62f950").getString();
+            case "MICROWAVE" -> net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.9dc7b106e74d").getString();
+            case "PEEP" -> net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.f572c1f35570").getString();
+            case "MELLOW" -> net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.ec97a8161bd4").getString();
             default -> null;
         };
     }
 
     private static String bobbleInscription(int variant) {
         return switch (name(Kind.BOBBLEHEAD, variant)) {
-            case "STRENGTH" -> "It's essential to give your arguments impact.";
-            case "PERCEPTION" -> "Only through observation will you perceive weakness.";
-            case "ENDURANCE" -> "Always be ready to take one for the team.";
-            case "CHARISMA" -> "Nothing says pizzaz like a winning smile.";
-            case "INTELLIGENCE" -> "It takes the smartest individuals to realize$there's always more to learn.";
-            case "AGILITY" -> "Never be afraid to dodge the sensitive issues.";
-            case "LUCK" -> "There's only one way to give 110%.";
-            case "BOB" -> "I know where you live, " + System.getProperty("user.name");
-            case "FRIZZLE" -> "BLOOD IS FUEL";
-            case "VT" -> "You cannot unfuck a horse.";
-            case "DOC" -> "Perhaps the moon rocks were too expensive";
-            case "BLUEHAT" -> "payday 2's deagle freeaim champ of the year 2022";
-            case "PHEO" -> "RUN TO THE BEDROOM, ON THE SUITCASE ON THE LEFT,$YOU'LL FIND MY FAVORITE AXE";
-            case "ADAM29" -> "You know, nukes are really quite beatiful.$It's like watching a star be born for a split second.";
-            case "UFFR" -> "fried shrimp";
-            case "VAER" -> "taken de family out to the weekend cigarette festival";
-            case "NOS" -> "Take a picture, I'ma pose, paparazzi$I've been drinking, moving like a zombie";
-            case "CIRNO" -> "No brain. Head empty.";
-            case "MICROWAVE" -> "they call me the food heater$john optimization";
-            case "PEEP" -> "Fluffy ears can't hide in ash, nor snow.";
-            case "MELLOW" -> "Make something cool now, ask for permission later.";
-            case "ABEL" -> "NANTO SUBARASHII";
+            case "STRENGTH" -> net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.7d66643006ff").getString();
+            case "PERCEPTION" -> net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.e2d2a90fe08e").getString();
+            case "ENDURANCE" -> net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.803919daa775").getString();
+            case "CHARISMA" -> net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.e5080618e71d").getString();
+            case "INTELLIGENCE" -> net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.e72088d29f17").getString();
+            case "AGILITY" -> net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.65466529afc2").getString();
+            case "LUCK" -> net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.7d6f44ae23bb").getString();
+            case "BOB" -> net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.f52506571604").getString() + System.getProperty("user.name");
+            case "FRIZZLE" -> net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.9e3f1fe56cb2").getString();
+            case "VT" -> net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.2378d4c50a69").getString();
+            case "DOC" -> net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.9baa59600381").getString();
+            case "BLUEHAT" -> net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.f6f4bd7c4dce").getString();
+            case "PHEO" -> net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.199c29923b39").getString();
+            case "ADAM29" -> net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.ab9833dff65e").getString();
+            case "UFFR" -> net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.2044a66152e9").getString();
+            case "VAER" -> net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.3861094a8288").getString();
+            case "NOS" -> net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.85cf755a92a0").getString();
+            case "CIRNO" -> net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.55ec3ee6641a").getString();
+            case "MICROWAVE" -> net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.6cb2444e188c").getString();
+            case "PEEP" -> net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.31987950fb8c").getString();
+            case "MELLOW" -> net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.597c715e896d").getString();
+            case "ABEL" -> net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.dea0ef787214").getString();
             default -> null;
         };
     }
 
     private static String snowglobeInscription(int variant) {
         return switch (name(Kind.SNOWGLOBE, variant)) {
-            case "RIVETCITY" -> "Welcome to Rivet City. Please wait while the bridge extends.";
-            case "TENPENNYTOWER" -> "Tenpenny Tower is the brainchild of Allistair Tenpenny, a British refugee who came to the Capital Wasteland seeking his fortune.";
-            case "LUCKY38" -> "My guess? Leads to a big cashout at some casino - and if the \"38\" on it is any indication... well... Lucky 38 it is.";
-            case "SIERRAMADRE" -> "It's the moment you've been waiting for, the reason we're all here - the Gala Event, the Grand Opening of the Sierra Madre Casino.";
-            case "PRYDWEN" -> "People of the Commonwealth. Do not interfere. Our intentions are peaceful. We are the Brotherhood of Steel.";
+            case "RIVETCITY" -> net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.b1312eacb1d7").getString();
+            case "TENPENNYTOWER" -> net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.62478acfeef7").getString();
+            case "LUCKY38" -> net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.e6640736486f").getString();
+            case "SIERRAMADRE" -> net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.6628e03de029").getString();
+            case "PRYDWEN" -> net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.fe67929984c1").getString();
             default -> null;
         };
     }

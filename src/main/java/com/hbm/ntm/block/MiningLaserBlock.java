@@ -57,8 +57,8 @@ public class MiningLaserBlock extends LegacyVisibleMultiblockMachineBlock {
         super.appendHoverText(stack, level, tooltip, flag);
         // MachineMiningLaser#addInformation: this is the complete legacy
         // ITooltipProvider contract; the block itself has no look overlay.
-        tooltip.add(Component.literal("3x3x3 Multiblock"));
-        tooltip.add(Component.literal("Only placeable on a ceiling."));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.2beb39c60de0"));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.7dc0ce6da6ee"));
     }
 
     @Nullable

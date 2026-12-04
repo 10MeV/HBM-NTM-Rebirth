@@ -58,6 +58,21 @@ public final class LegacyMachineUpgradeManager {
                 centrifuge, crystallizer);
     }
 
+    /** Source-backed assembly/chemical factory factors; operation order preserves floating-point results. */
+    public static GenericMachineRecipeRuntime.ProcessingFactors factoryProcessingFactors(Levels levels) {
+        double speed = 1.0D;
+        double pow = 1.0D;
+        int speedLevel = Math.min(levels.getLevel(UpgradeType.SPEED), 3);
+        int powerLevel = Math.min(levels.getLevel(UpgradeType.POWER), 3);
+        int overdriveLevel = Math.min(levels.getLevel(UpgradeType.OVERDRIVE), 3);
+        speed += speedLevel / 3.0D;
+        speed += overdriveLevel;
+        pow -= powerLevel * 0.25D;
+        pow += speedLevel;
+        pow += overdriveLevel * 10.0D / 3.0D;
+        return new GenericMachineRecipeRuntime.ProcessingFactors(speed * 2.0D, pow * 2.0D);
+    }
+
     private static int cappedLevel(int current, int add, int maxLevel) {
         return Math.min(current + add, maxLevel);
     }

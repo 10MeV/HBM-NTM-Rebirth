@@ -314,7 +314,7 @@ public class SolidifierBlockEntity extends HbmEnergyAndFluidBlockEntity
         if (customName != null && !customName.isBlank()) {
             return Component.literal(customName);
         }
-        return Component.translatableWithFallback("container.machineSolidifier", "Solidifier");
+        return Component.translatable("container.machineSolidifier");
     }
 
     @Nullable

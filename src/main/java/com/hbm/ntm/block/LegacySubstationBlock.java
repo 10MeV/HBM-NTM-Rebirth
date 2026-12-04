@@ -108,7 +108,7 @@ public class LegacySubstationBlock extends LegacyXrMultiblockBlock implements En
     public void appendHoverText(ItemStack stack, @Nullable BlockGetter level, List<Component> tooltip,
             TooltipFlag flag) {
         super.appendHoverText(stack, level, tooltip, flag);
-        HbmLegacyWireNodeBlock.appendLegacyWireTooltip(tooltip, "Quadruple", 20);
+        HbmLegacyWireNodeBlock.appendLegacyWireTooltip(tooltip, "display.hbm_ntm_rebirth.wire.quadruple", 20);
     }
 
     private static List<BlockPos> substationExtraOffsets(Direction facing) {

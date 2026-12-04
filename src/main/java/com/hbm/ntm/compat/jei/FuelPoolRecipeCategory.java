@@ -40,7 +40,7 @@ public final class FuelPoolRecipeCategory implements HbmJeiRecipeCategory<FuelPo
 
     @Override
     public Component getTitle() {
-        return Component.translatableWithFallback("container.wasteDrum", "Spent Fuel Pool Drum");
+        return Component.translatable("container.wasteDrum");
     }
 
     @Override

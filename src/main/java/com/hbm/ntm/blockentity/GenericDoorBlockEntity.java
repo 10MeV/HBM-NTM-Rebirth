@@ -62,6 +62,7 @@ public class GenericDoorBlockEntity extends BlockEntity {
     private int redstonePower;
     private boolean shouldUseBoundingBox;
     private byte skinIndex;
+    private final com.hbm.ntm.sound.GenericDoorAudio audio = new com.hbm.ntm.sound.GenericDoorAudio();
 
     /**
      * Constructor injection keeps every carrier tied to its real type and declaration.
@@ -74,6 +75,10 @@ public class GenericDoorBlockEntity extends BlockEntity {
 
     public LegacyDoorDefinition definition() {
         return definition;
+    }
+
+    public static void clientTick(Level level, BlockPos pos, BlockState state, GenericDoorBlockEntity door) {
+        door.audio.tick(door);
     }
 
     @Override
@@ -247,6 +252,17 @@ public class GenericDoorBlockEntity extends BlockEntity {
     public static void serverTick(Level level, BlockPos pos, BlockState blockState, GenericDoorBlockEntity door) {
         if (level.isClientSide) {
             return;
+        }
+        // DoorDecl.VAULT_DOOR#onDoorUpdate runs on the server before openTicks advances.
+        if (door.definition.id().equals("vault_door")
+                && (door.state == STATE_OPENING || door.state == STATE_CLOSING)) {
+            if (door.state == STATE_OPENING && door.openTicks == 0
+                    || door.state == STATE_CLOSING && door.openTicks == 30) {
+                LegacySoundPlayer.playSoundEffect(level, pos, "hbm:block.vaultScrapeNew", 1.0F, 1.0F);
+            }
+            if (door.openTicks >= 45 && door.openTicks <= 115 && (door.openTicks - 45) % 10 == 0) {
+                LegacySoundPlayer.playSoundEffect(level, pos, "hbm:block.vaultThudNew", 1.0F, 1.0F);
+            }
         }
         boolean changed = false;
         if (door.state == STATE_OPENING) {

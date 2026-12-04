@@ -69,7 +69,7 @@ public class OreDensityScannerItem extends Item {
 
     private static Component boreRequirementMessage(double density) {
         int tier = tier(density);
-        MutableComponent message = Component.literal("Tier " + tier).withStyle(ChatFormatting.YELLOW);
+        MutableComponent message = Component.translatable("text.hbm_ntm_rebirth.6e8235b8e57e", tier).withStyle(ChatFormatting.YELLOW);
         FluidRequirement fluid = fluidRequirement(density);
         if (fluid != null) {
             message.append(Component.literal(" - " + fluid.amount() + "mB "))

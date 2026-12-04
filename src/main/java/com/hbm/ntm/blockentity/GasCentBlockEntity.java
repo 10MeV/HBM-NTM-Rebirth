@@ -505,7 +505,7 @@ public class GasCentBlockEntity extends HbmEnergyAndFluidBlockEntity
     public Component getDisplayName() {
         return customName != null && !customName.isBlank()
                 ? Component.literal(customName)
-                : Component.translatableWithFallback("container.gasCentrifuge", "Gas Centrifuge");
+                : Component.translatable("container.gasCentrifuge");
     }
 
     @Nullable
@@ -687,7 +687,7 @@ public class GasCentBlockEntity extends HbmEnergyAndFluidBlockEntity
         }
 
         public String displayName() {
-            return Component.translatableWithFallback(translationKey(), legacyName).getString();
+            return Component.translatable(translationKey()).getString();
         }
 
         public List<ItemStack> createOutputs() {

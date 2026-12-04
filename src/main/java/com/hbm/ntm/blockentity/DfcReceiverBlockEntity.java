@@ -98,7 +98,7 @@ public class DfcReceiverBlockEntity extends HbmEnergyAndFluidBlockEntity
 
     @Override
     public Component getDisplayName() {
-        return Component.translatableWithFallback("container.dfcReceiver", "DFC Receiver");
+        return Component.translatable("container.dfcReceiver");
     }
 
     @Nullable

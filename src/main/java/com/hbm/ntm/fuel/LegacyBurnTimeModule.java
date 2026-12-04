@@ -5,6 +5,7 @@ import com.hbm.ntm.util.HbmItemStackUtil;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeType;
@@ -67,36 +68,36 @@ public final class LegacyBurnTimeModule {
         return FuelAsh.MISC;
     }
 
-    public List<String> getTimeDescription() {
-        List<String> list = new ArrayList<>();
-        list.add(ChatFormatting.GOLD + "Burn time bonuses:");
-        addDescription(list, "Logs", modTime[MOD_LOG]);
-        addDescription(list, "Wood", modTime[MOD_WOOD]);
-        addDescription(list, "Coal", modTime[MOD_COAL]);
-        addDescription(list, "Lignite", modTime[MOD_LIGNITE]);
-        addDescription(list, "Coke", modTime[MOD_COKE]);
-        addDescription(list, "Solid Fuel", modTime[MOD_SOLID]);
-        addDescription(list, "Rocket Fuel", modTime[MOD_ROCKET]);
-        addDescription(list, "Balefire", modTime[MOD_BALEFIRE]);
+    public List<Component> getTimeDescription() {
+        List<Component> list = new ArrayList<>();
+        list.add(Component.translatable("display.hbm_ntm_rebirth.burn.time").withStyle(ChatFormatting.GOLD));
+        addDescription(list, "display.hbm_ntm_rebirth.burn.logs", modTime[MOD_LOG]);
+        addDescription(list, "display.hbm_ntm_rebirth.burn.wood", modTime[MOD_WOOD]);
+        addDescription(list, "display.hbm_ntm_rebirth.burn.coal", modTime[MOD_COAL]);
+        addDescription(list, "display.hbm_ntm_rebirth.burn.lignite", modTime[MOD_LIGNITE]);
+        addDescription(list, "display.hbm_ntm_rebirth.burn.coke", modTime[MOD_COKE]);
+        addDescription(list, "display.hbm_ntm_rebirth.burn.solid", modTime[MOD_SOLID]);
+        addDescription(list, "display.hbm_ntm_rebirth.burn.rocket", modTime[MOD_ROCKET]);
+        addDescription(list, "display.hbm_ntm_rebirth.burn.balefire", modTime[MOD_BALEFIRE]);
         return list.size() == 1 ? List.of() : List.copyOf(list);
     }
 
-    public List<String> getHeatDescription() {
-        List<String> list = new ArrayList<>();
-        list.add(ChatFormatting.RED + "Burn heat bonuses:");
-        addDescription(list, "Logs", modHeat[MOD_LOG]);
-        addDescription(list, "Wood", modHeat[MOD_WOOD]);
-        addDescription(list, "Coal", modHeat[MOD_COAL]);
-        addDescription(list, "Lignite", modHeat[MOD_LIGNITE]);
-        addDescription(list, "Coke", modHeat[MOD_COKE]);
-        addDescription(list, "Solid Fuel", modHeat[MOD_SOLID]);
-        addDescription(list, "Rocket Fuel", modHeat[MOD_ROCKET]);
-        addDescription(list, "Balefire", modHeat[MOD_BALEFIRE]);
+    public List<Component> getHeatDescription() {
+        List<Component> list = new ArrayList<>();
+        list.add(Component.translatable("display.hbm_ntm_rebirth.burn.heat").withStyle(ChatFormatting.RED));
+        addDescription(list, "display.hbm_ntm_rebirth.burn.logs", modHeat[MOD_LOG]);
+        addDescription(list, "display.hbm_ntm_rebirth.burn.wood", modHeat[MOD_WOOD]);
+        addDescription(list, "display.hbm_ntm_rebirth.burn.coal", modHeat[MOD_COAL]);
+        addDescription(list, "display.hbm_ntm_rebirth.burn.lignite", modHeat[MOD_LIGNITE]);
+        addDescription(list, "display.hbm_ntm_rebirth.burn.coke", modHeat[MOD_COKE]);
+        addDescription(list, "display.hbm_ntm_rebirth.burn.solid", modHeat[MOD_SOLID]);
+        addDescription(list, "display.hbm_ntm_rebirth.burn.rocket", modHeat[MOD_ROCKET]);
+        addDescription(list, "display.hbm_ntm_rebirth.burn.balefire", modHeat[MOD_BALEFIRE]);
         return list.size() == 1 ? List.of() : List.copyOf(list);
     }
 
-    public List<String> getDescription() {
-        List<String> list = new ArrayList<>();
+    public List<Component> getDescription() {
+        List<Component> list = new ArrayList<>();
         list.addAll(getTimeDescription());
         list.addAll(getHeatDescription());
         return List.copyOf(list);
@@ -220,9 +221,10 @@ public final class LegacyBurnTimeModule {
         return def;
     }
 
-    private static void addDescription(List<String> list, String name, double mod) {
+    private static void addDescription(List<Component> list, String name, double mod) {
         if (mod != 1.0D) {
-            list.add(ChatFormatting.YELLOW + "- " + name + ": " + getPercent(mod));
+            list.add(Component.literal("- ").append(Component.translatable(name)).append(": ")
+                    .append(Component.literal(getPercent(mod))).withStyle(ChatFormatting.YELLOW));
         }
     }
 

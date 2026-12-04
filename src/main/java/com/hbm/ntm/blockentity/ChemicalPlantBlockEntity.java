@@ -563,7 +563,7 @@ public class ChemicalPlantBlockEntity extends BlockEntity implements MenuProvide
     public Component getDisplayName() {
         return customName != null && !customName.isBlank()
                 ? Component.literal(customName)
-                : Component.translatableWithFallback("container.machineChemicalPlant", "Chemical Plant");
+                : Component.translatable("container.machineChemicalPlant");
     }
 
     @Override

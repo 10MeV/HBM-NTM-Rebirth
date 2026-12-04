@@ -40,7 +40,7 @@ public final class CompressorRecipeCategory implements HbmJeiRecipeCategory<HbmF
 
     @Override
     public Component getTitle() {
-        return Component.translatableWithFallback("block.hbm_ntm_rebirth.machine_compressor", "Compressor");
+        return Component.translatable("block.hbm_ntm_rebirth.machine_compressor");
     }
 
     @Override

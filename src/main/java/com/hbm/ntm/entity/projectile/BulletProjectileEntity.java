@@ -106,6 +106,8 @@ public class BulletProjectileEntity extends Entity implements RadarDetectable, I
     private boolean beamInitialized;
     private Vec3 beamMovement;
     @Nullable private Vec3 beamMuzzleOffset;
+    @Nullable private net.minecraft.world.item.Item beamEmitterItem;
+    private int beamEmitterConfigIndex;
     @Nullable private net.minecraft.util.RandomSource launchRandom;
     public float overrideDamage;
 
@@ -142,6 +144,23 @@ public class BulletProjectileEntity extends Entity implements RadarDetectable, I
     @Nullable
     public Vec3 beamMovement() {
         return beamMovement;
+    }
+
+    @Nullable
+    public net.minecraft.world.item.Item beamEmitterItem() {
+        return beamEmitterItem;
+    }
+
+    public int beamEmitterConfigIndex() {
+        return beamEmitterConfigIndex;
+    }
+
+    public BulletProjectileEntity withBeamEmitter(net.minecraft.world.item.Item item, int configIndex) {
+        if (beamMuzzleOffset != null) {
+            beamEmitterItem = item;
+            beamEmitterConfigIndex = configIndex;
+        }
+        return this;
     }
 
     /** User-requested visual binding; the server's original hitscan stays fixed. */
@@ -522,7 +541,7 @@ public class BulletProjectileEntity extends Entity implements RadarDetectable, I
 
     @Override
     public String getRadarName() {
-        return "Artillery Shell";
+        return "radar.target.artillery";
     }
 
     @Override
@@ -812,6 +831,8 @@ public class BulletProjectileEntity extends Entity implements RadarDetectable, I
                 buffer.writeDouble(beamMuzzleOffset.x);
                 buffer.writeDouble(beamMuzzleOffset.y);
                 buffer.writeDouble(beamMuzzleOffset.z);
+                buffer.writeVarInt(beamEmitterItem == null ? 0 : net.minecraft.world.item.Item.getId(beamEmitterItem));
+                buffer.writeVarInt(beamEmitterConfigIndex);
             }
         }
     }
@@ -819,6 +840,8 @@ public class BulletProjectileEntity extends Entity implements RadarDetectable, I
     @Override
     public void readSpawnData(FriendlyByteBuf buffer) {
         beamMuzzleOffset = null;
+        beamEmitterItem = null;
+        beamEmitterConfigIndex = 0;
         if (buffer.readBoolean()) {
             setBeamLength(buffer.readDouble());
             setYRot(buffer.readFloat());
@@ -828,6 +851,9 @@ public class BulletProjectileEntity extends Entity implements RadarDetectable, I
             beamMovement = new Vec3(buffer.readDouble(), buffer.readDouble(), buffer.readDouble());
             if (buffer.readBoolean()) {
                 beamMuzzleOffset = new Vec3(buffer.readDouble(), buffer.readDouble(), buffer.readDouble());
+                int emitterId = buffer.readVarInt();
+                if (emitterId != 0) beamEmitterItem = net.minecraft.world.item.Item.byId(emitterId);
+                beamEmitterConfigIndex = buffer.readVarInt();
             }
             noCulling = true;
         }

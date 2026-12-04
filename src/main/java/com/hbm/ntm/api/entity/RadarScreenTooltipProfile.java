@@ -44,7 +44,7 @@ public final class RadarScreenTooltipProfile {
         return List.of(
                 name,
                 Component.literal(pos.getX() + " / " + pos.getZ()),
-                Component.literal("Alt.: " + pos.getY()));
+                Component.translatable("text.hbm_ntm_rebirth.9a915b8fa891", pos.getY()));
     }
 
     public static List<Component> target(int x, int z) {

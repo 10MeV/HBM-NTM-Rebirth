@@ -170,7 +170,7 @@ public class FsbArmorItem extends ArmorItem implements ArmorDashProvider {
         if (!fullSetEffects.isEmpty() || dashCount > 0 || !traitLines.isEmpty()) {
             tooltip.add(Component.translatable("armor.fullSetBonus").withStyle(ChatFormatting.GOLD));
             for (FullSetEffect effect : fullSetEffects) {
-                tooltip.add(Component.literal("  " + effect.tooltip()).withStyle(ChatFormatting.AQUA));
+                tooltip.add(Component.literal("  ").append(Component.translatable(effect.tooltip())).withStyle(ChatFormatting.AQUA));
             }
             if (dashCount > 0) {
                 tooltip.add(Component.literal("  ")
@@ -304,7 +304,7 @@ public class FsbArmorItem extends ArmorItem implements ArmorDashProvider {
         public FullSetEffect {
             duration = Math.max(1, duration);
             amplifier = Math.max(0, amplifier);
-            tooltip = tooltip == null || tooltip.isBlank() ? "Effect" : tooltip;
+            tooltip = tooltip == null || tooltip.isBlank() ? "text.hbm_ntm_rebirth.2252d5cf9376" : tooltip;
         }
 
         MobEffectInstance create() {

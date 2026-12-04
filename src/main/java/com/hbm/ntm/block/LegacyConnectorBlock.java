@@ -130,7 +130,7 @@ public class LegacyConnectorBlock extends HbmLegacyWireNodeBlock {
     public void appendHoverText(ItemStack stack, @Nullable BlockGetter level, List<Component> tooltip,
             TooltipFlag flag) {
         super.appendHoverText(stack, level, tooltip, flag);
-        appendLegacyWireTooltip(tooltip, "Single", kind == Kind.SUPER ? 100 : 10);
+        appendLegacyWireTooltip(tooltip, "display.hbm_ntm_rebirth.wire.single", kind == Kind.SUPER ? 100 : 10);
     }
 
     public static VoxelShape shapeForFacing(Direction facing, Kind kind) {

@@ -7,25 +7,25 @@ import com.hbm.ntm.bullet.SednaMagazineConfig;
 import com.hbm.ntm.bullet.SednaReceiverConfig;
 import com.hbm.ntm.bullet.SednaWeaponModEvaluator;
 import com.hbm.ntm.damage.EntityDamageUtil;
-import com.hbm.ntm.network.HbmLegacyItemAnimationReceiver;
-import com.hbm.ntm.network.ModMessages;
 import com.hbm.ntm.energy.HbmBatteryItemCapabilityProvider;
 import com.hbm.ntm.energy.IBatteryItem;
 import com.hbm.ntm.fluid.FluidType;
 import com.hbm.ntm.fluid.HbmFillableItemCapabilityProvider;
 import com.hbm.ntm.fluid.HbmFluids;
-import com.hbm.ntm.player.HbmPlayerProperties;
 import com.hbm.ntm.util.RayTraceUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.protocol.game.ClientboundLevelEventPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
@@ -38,7 +38,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.Optional;
 
-public class DrillGunItem extends SednaGunItem implements IFillableItem, IBatteryItem, HbmLegacyItemAnimationReceiver {
+public class DrillGunItem extends SednaGunItem implements IFillableItem, IBatteryItem {
     private static final int LIQUID_CONSUMPTION = 10;
     private static final int TRANSFER_SPEED = 50;
     private static final double REACH = 5.0D;
@@ -64,16 +64,11 @@ public class DrillGunItem extends SednaGunItem implements IFillableItem, IBatter
     }
 
     @Override
-    public void handleLegacyItemAnimation(ItemStack stack, int selectedSlot, short animationType, int receiverIndex,
-            int itemIndex) {
-        DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
-                () -> () -> com.hbm.ntm.client.DrillGunItemClient.handleAnimation(
-                        stack, selectedSlot, animationType, receiverIndex, itemIndex));
-    }
-
-    @Override
     public @Nullable ICapabilityProvider initCapabilities(ItemStack stack, @Nullable CompoundTag nbt) {
-        ICapabilityProvider fluid = new HbmFillableItemCapabilityProvider(stack, this, effectiveEngineMagazine(stack).capacity());
+        ICapabilityProvider fluid = new HbmFillableItemCapabilityProvider(stack, this, current -> {
+            SednaMagazineConfig engine = effectiveEngineMagazine(current);
+            return engine.kind() == SednaMagazineConfig.Kind.LIQUID_ENGINE ? engine.capacity() : 0;
+        });
         ICapabilityProvider energy = new HbmBatteryItemCapabilityProvider(stack, this);
         return new CombinedCapabilityProvider(fluid, energy);
     }
@@ -224,10 +219,9 @@ public class DrillGunItem extends SednaGunItem implements IFillableItem, IBatter
     }
 
     private void fireDrillOperation(ServerLevel serverLevel, ServerPlayer serverPlayer, ItemStack stack, GunParts gun) {
-        playLegacyAnimation(stack, gun.mode().configIndex(), LEGACY_ANIM_CYCLE);
-        ModMessages.sendLegacyItemAnimation(serverPlayer, LEGACY_ANIM_CYCLE, 0, gun.mode().configIndex());
+        playLegacyAnimationImmediate(serverPlayer, stack, gun.mode().configIndex(), LEGACY_ANIM_CYCLE);
         SednaWeaponModEvaluator.DrillStats stats = drillStats(stack);
-        HitResult hit = RayTraceUtil.getMouseOver(serverPlayer, stats.reach());
+        HitResult hit = RayTraceUtil.getMouseOverLegacy(serverPlayer, stats.reach());
         if (hit instanceof EntityHitResult entityHit) {
             damageEntity(serverLevel, serverPlayer, entityHit.getEntity(), gun.receiver(), stats);
         } else if (hit instanceof BlockHitResult blockHit && hit.getType() == HitResult.Type.BLOCK) {
@@ -249,7 +243,7 @@ public class DrillGunItem extends SednaGunItem implements IFillableItem, IBatter
             return;
         }
         EntityDamageUtil.attackEntityFromNt(target, level.damageSources().playerAttack(player),
-                receiver.baseDamage(), true, true, 0.1D, stats.dtNegation(), stats.piercing());
+                receiver.baseDamage(), true, true, 0.1F, stats.dtNegation(), stats.piercing());
     }
 
     private void breakDrillArea(ServerLevel level, ServerPlayer player, ItemStack stack, BlockPos origin,
@@ -265,8 +259,8 @@ public class DrillGunItem extends SednaGunItem implements IFillableItem, IBatter
                         continue;
                     }
                     if (!breakExtraBlock(level, player, pos) && !didPlink) {
-                        HbmPlayerProperties.plink(player, SoundEvents.ITEM_BREAK, 0.5F,
-                                0.8F + player.getRandom().nextFloat() * 0.6F);
+                        level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.ITEM_BREAK,
+                                SoundSource.PLAYERS, 0.5F, 0.8F + level.random.nextFloat() * 0.6F);
                         didPlink = true;
                     }
                 }
@@ -284,6 +278,9 @@ public class DrillGunItem extends SednaGunItem implements IFillableItem, IBatter
             return false;
         }
         player.gameMode.destroyBlock(pos);
+        if (level.getBlockState(pos).isAir()) {
+            player.connection.send(new ClientboundLevelEventPacket(2001, pos, Block.getId(state), false));
+        }
         return true;
     }
 

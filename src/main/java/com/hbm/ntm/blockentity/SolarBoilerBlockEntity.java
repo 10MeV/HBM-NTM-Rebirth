@@ -135,7 +135,7 @@ public class SolarBoilerBlockEntity extends HbmFluidNetworkBlockEntity
         lines.add(LegacyLookOverlayLines.compactTank(true, waterTank));
         lines.add(LegacyLookOverlayLines.compactTank(false, steamTank));
         if (display < 1) {
-            lines.add(Component.literal("Too cold!")
+            lines.add(Component.translatable("text.hbm_ntm_rebirth.bf050678df51")
                     .withStyle(HbmMathUtil.getBlink() ? ChatFormatting.RED : ChatFormatting.YELLOW));
         }
         return LegacyLookOverlay.forBlock(this, lines);

@@ -306,7 +306,7 @@ public class FusionPlasmaForgeBlockEntity extends HbmEnergyAndFluidBlockEntity
 
     @Override
     public Component getDisplayName() {
-        return Component.translatableWithFallback("container.machinePlasmaForge", "Plasma Forge");
+        return Component.translatable("container.machinePlasmaForge");
     }
 
     @Nullable

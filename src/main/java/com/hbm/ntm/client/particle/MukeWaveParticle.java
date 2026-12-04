@@ -21,6 +21,7 @@ public class MukeWaveParticle extends TextureSheetParticle implements HbmDeferre
     private final SpriteSet sprites;
     private final float waveScale;
     private final boolean continuousExpansion;
+    private final float fadeStartTick;
     private float cachedU0;
     private float cachedU1;
     private float cachedV0;
@@ -32,11 +33,17 @@ public class MukeWaveParticle extends TextureSheetParticle implements HbmDeferre
 
     private MukeWaveParticle(ClientLevel level, double x, double y, double z, float waveScale, int lifetime,
             SpriteSet sprites, boolean continuousExpansion) {
+        this(level, x, y, z, waveScale, lifetime, sprites, continuousExpansion, 0.0F);
+    }
+
+    private MukeWaveParticle(ClientLevel level, double x, double y, double z, float waveScale, int lifetime,
+            SpriteSet sprites, boolean continuousExpansion, float fadeStartTick) {
         super(level, x, y, z);
         this.sprites = sprites;
         this.waveScale = waveScale;
         this.continuousExpansion = continuousExpansion;
         this.lifetime = Math.max(1, lifetime);
+        this.fadeStartTick = Mth.clamp(fadeStartTick, 0.0F, this.lifetime - 1.0F);
         this.hasPhysics = false;
         this.alpha = 1.0F;
         this.setSpriteFromAge(sprites);
@@ -49,7 +56,8 @@ public class MukeWaveParticle extends TextureSheetParticle implements HbmDeferre
 
     public static MukeWaveParticle createSmallNuke(ClientLevel level, double x, double y, double z,
             float waveScale, int lifetime) {
-        return sharedSprites == null ? null : new MukeWaveParticle(level, x, y, z, waveScale, lifetime, sharedSprites, true);
+        return sharedSprites == null ? null : new MukeWaveParticle(level, x, y, z, waveScale, lifetime, sharedSprites,
+                true, Math.max(1, lifetime) * 0.6F);
     }
 
     public static MukeWaveParticle createConventional(ClientLevel level, double x, double y, double z,
@@ -84,12 +92,24 @@ public class MukeWaveParticle extends TextureSheetParticle implements HbmDeferre
         if (alpha <= 0.0F) {
             return;
         }
-        VertexConsumer consumer = HbmDeferredParticleRenderer.particleSheetAdditiveNoDepthWriteConsumer(buffer);
+        boolean unlitWave = this.continuousExpansion;
+        VertexConsumer consumer = unlitWave
+                ? HbmDeferredParticleRenderer.particleSheetAdditiveNoFogConsumer(buffer)
+                : HbmDeferredParticleRenderer.particleSheetAdditiveNoDepthWriteConsumer(buffer);
         float scale = waveRadius(progressAge);
         var cameraPos = camera.getPosition();
         double x = Mth.lerp(partialTick, this.xo, this.x) - cameraPos.x();
         double y = Mth.lerp(partialTick, this.yo, this.y) - cameraPos.y() - 0.25D;
         double z = Mth.lerp(partialTick, this.zo, this.z) - cameraPos.z();
+        if (unlitWave) {
+            HbmDeferredParticleRenderer.emitUnlitParticleSheetQuad(consumer, LightTexture.FULL_BRIGHT,
+                    x - scale, y, z - scale, this.cachedU1, this.cachedV1,
+                    x - scale, y, z + scale, this.cachedU1, this.cachedV0,
+                    x + scale, y, z + scale, this.cachedU0, this.cachedV0,
+                    x + scale, y, z - scale, this.cachedU0, this.cachedV1,
+                    1.0F, 1.0F, 1.0F, alpha);
+            return;
+        }
         HbmDeferredParticleRenderer.emitParticleSheetQuad(consumer, LightTexture.FULL_BRIGHT,
                 x - scale, y, z - scale, this.cachedU1, this.cachedV1,
                 x - scale, y, z + scale, this.cachedU1, this.cachedV0,
@@ -109,6 +129,12 @@ public class MukeWaveParticle extends TextureSheetParticle implements HbmDeferre
 
     private float waveAlpha(float progressAge) {
         if (this.continuousExpansion) {
+            if (this.fadeStartTick > 0.0F) {
+                float fadeProgress = Mth.clamp((progressAge - this.fadeStartTick)
+                        / Math.max(1.0F, this.lifetime - this.fadeStartTick), 0.0F, 1.0F);
+                float remaining = 1.0F - fadeProgress;
+                return remaining * remaining * remaining;
+            }
             float remaining = 1.0F - Mth.clamp(progressAge / this.lifetime, 0.0F, 1.0F);
             return remaining * remaining * remaining;
         }
@@ -125,6 +151,12 @@ public class MukeWaveParticle extends TextureSheetParticle implements HbmDeferre
     @Override
     public ParticleRenderType getRenderType() {
         return HbmDeferredParticleRenderer.DEFERRED_RENDER_TYPE;
+    }
+
+    @Override
+    public boolean shouldCull() {
+        // Both mini and conventional rings grow beyond the tiny spawn bounds.
+        return !this.continuousExpansion && super.shouldCull();
     }
 
     public static class Provider implements ParticleProvider<SimpleParticleType> {

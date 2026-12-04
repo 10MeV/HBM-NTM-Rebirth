@@ -43,7 +43,7 @@ public final class RBMKWasteDecayRecipeCategory implements HbmJeiRecipeCategory<
 
     @Override
     public Component getTitle() {
-        return Component.literal("Nuclear Waste Decay");
+        return Component.translatable("text.hbm_ntm_rebirth.cb6213006f73");
     }
 
     @Override

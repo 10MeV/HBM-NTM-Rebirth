@@ -52,9 +52,9 @@ public class FunnelMenu extends AbstractContainerMenu {
 
     public String getModeLabel() {
         return switch (mode) {
-            case FunnelBlockEntity.MODE_3X3 -> "3x3 only";
-            case FunnelBlockEntity.MODE_2X2 -> "2x2 only";
-            default -> "3x3 then 2x2";
+            case FunnelBlockEntity.MODE_3X3 -> net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.e0cddca6632a").getString();
+            case FunnelBlockEntity.MODE_2X2 -> net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.e7d97a7f1a5e").getString();
+            default -> net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.949fc47cb152").getString();
         };
     }
 

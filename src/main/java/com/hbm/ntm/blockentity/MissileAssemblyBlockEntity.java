@@ -6,6 +6,7 @@ import com.hbm.ntm.item.missile.MissilePartItem;
 import com.hbm.ntm.menu.MissileAssemblyMenu;
 import com.hbm.ntm.network.HbmClientMissileMultipartReceiver;
 import com.hbm.ntm.network.HbmLegacyButtonReceiver;
+import com.hbm.ntm.network.HbmRecipientSnapshotState;
 import com.hbm.ntm.network.HbmTileSyncable;
 import com.hbm.ntm.network.MissileMultipartSnapshot;
 import com.hbm.ntm.network.ModMessages;
@@ -58,6 +59,8 @@ public class MissileAssemblyBlockEntity extends BlockEntity implements MenuProvi
     public static final int SLOT_COUNT = 6;
 
     private MissileMultipartSnapshot clientMultipart = MissileMultipartSnapshot.EMPTY;
+    private final HbmRecipientSnapshotState<ServerPlayer, MissileMultipartSnapshot> multipartSync =
+            new HbmRecipientSnapshotState<>();
     private String customName;
 
     private final ItemStackHandler items = new ItemStackHandler(SLOT_COUNT) {
@@ -95,9 +98,38 @@ public class MissileAssemblyBlockEntity extends BlockEntity implements MenuProvi
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, MissileAssemblyBlockEntity assembly) {
         if (!level.isClientSide && level instanceof ServerLevel serverLevel) {
-            ModMessages.sendToAllAround(ModMessages.missileMultipartPacket(pos, assembly.multipartSnapshot()),
-                    serverLevel, pos.getX(), pos.getY(), pos.getZ(), MULTIPART_SYNC_RANGE);
+            assembly.syncMultipart(serverLevel);
         }
+    }
+
+    private void syncMultipart(ServerLevel serverLevel) {
+        multipartSync.retainRecipients(player -> !player.hasDisconnected() && !player.isRemoved()
+                && isMultipartRecipient(serverLevel, player));
+        MissileMultipartSnapshot snapshot = multipartSnapshot();
+        for (ServerPlayer player : serverLevel.getServer().getPlayerList().getPlayers()) {
+            if (isMultipartRecipient(serverLevel, player)) {
+                multipartSync.sendIfChanged(player, snapshot,
+                        value -> ModMessages.sendToPlayer(ModMessages.missileMultipartPacket(worldPosition, value), player));
+            }
+        }
+    }
+
+    private boolean isMultipartRecipient(ServerLevel serverLevel, ServerPlayer player) {
+        // Match PlayerList.broadcast/PacketDistributor.NEAR exactly: integer
+        // block origin, same dimension, and a strict radius comparison.
+        return player.level() == serverLevel && player.distanceToSqr(
+                worldPosition.getX(), worldPosition.getY(), worldPosition.getZ())
+                < MULTIPART_SYNC_RANGE * MULTIPART_SYNC_RANGE;
+    }
+
+    public void forgetMultipartRecipient(ServerPlayer player) {
+        multipartSync.forget(player);
+    }
+
+    @Override
+    public void setRemoved() {
+        multipartSync.clear();
+        super.setRemoved();
     }
 
     public ItemStackHandler getItems() {
@@ -320,6 +352,7 @@ public class MissileAssemblyBlockEntity extends BlockEntity implements MenuProvi
     @Override
     public void load(CompoundTag tag) {
         super.load(tag);
+        multipartSync.clear();
         HbmInventoryMenuHelper.loadLegacyOrForgeItemsCompound(tag, "items", items);
         if (tag.contains(TAG_INVENTORY)) {
             HbmInventoryMenuHelper.loadLegacyOrForgeItemsCompound(tag, TAG_INVENTORY, items);
@@ -398,9 +431,7 @@ public class MissileAssemblyBlockEntity extends BlockEntity implements MenuProvi
             BlockState state = getBlockState();
             currentLevel.sendBlockUpdated(worldPosition, state, state, Block.UPDATE_CLIENTS);
             if (currentLevel instanceof ServerLevel serverLevel) {
-                ModMessages.sendToAllAround(ModMessages.missileMultipartPacket(worldPosition, multipartSnapshot()),
-                        serverLevel, worldPosition.getX(), worldPosition.getY(), worldPosition.getZ(),
-                        MULTIPART_SYNC_RANGE);
+                syncMultipart(serverLevel);
             }
         }
     }

@@ -24,16 +24,16 @@ public class DrillbitItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.literal("Speed: " + (int) (type.speed() * 100.0D) + "%").withStyle(ChatFormatting.YELLOW));
-        tooltip.add(Component.literal("Tier: " + type.tier()).withStyle(ChatFormatting.YELLOW));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.05ad66092a6f", (int) (type.speed() * 100.0D)).withStyle(ChatFormatting.YELLOW));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.a74972bd2d4d", type.tier()).withStyle(ChatFormatting.YELLOW));
         if (type.fortune() > 0) {
-            tooltip.add(Component.literal("Fortune " + type.fortune()).withStyle(ChatFormatting.LIGHT_PURPLE));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.59dad9900957", type.fortune()).withStyle(ChatFormatting.LIGHT_PURPLE));
         }
         if (type.vein()) {
-            tooltip.add(Component.literal("Vein miner").withStyle(ChatFormatting.GREEN));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.4ad18f64bc6e").withStyle(ChatFormatting.GREEN));
         }
         if (type.silk()) {
-            tooltip.add(Component.literal("Silk touch").withStyle(ChatFormatting.GREEN));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.74e8ed596ee4").withStyle(ChatFormatting.GREEN));
         }
     }
 

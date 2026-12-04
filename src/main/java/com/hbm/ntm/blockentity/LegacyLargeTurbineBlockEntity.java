@@ -253,7 +253,7 @@ public class LegacyLargeTurbineBlockEntity extends LegacySteamTurbineBlockEntity
 
     @Override
     public Component getDisplayName() {
-        return Component.translatableWithFallback("container.machineLargeTurbine", "Industrial Steam Turbine");
+        return Component.translatable("container.machineLargeTurbine");
     }
 
     @Nullable

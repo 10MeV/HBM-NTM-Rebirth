@@ -34,14 +34,14 @@ public class DroneLinkerItem extends Item {
             // existing NBT enters the second-click state and reads missing coordinates as 0.
             if (tag == null) {
                 tag = stack.getOrCreateTag(); tag.putInt(X, current.getX()); tag.putInt(Y, current.getY()); tag.putInt(Z, current.getZ());
-                player.sendSystemMessage(message("Set initial position!", ChatFormatting.AQUA));
+                player.sendSystemMessage(message("text.hbm_ntm_rebirth.b01669366d50", ChatFormatting.AQUA));
             } else {
                 BlockPos previous = new BlockPos(tag.getInt(X), tag.getInt(Y), tag.getInt(Z));
                 if (level.getBlockEntity(previous) instanceof DroneLinkable source) {
                     source.setNextDroneTarget(target.dronePoint());
-                    player.sendSystemMessage(message("Link set!", ChatFormatting.AQUA));
+                    player.sendSystemMessage(message("text.hbm_ntm_rebirth.71558ec87300", ChatFormatting.AQUA));
                 } else {
-                    player.sendSystemMessage(message("Previous link lost!", ChatFormatting.RED));
+                    player.sendSystemMessage(message("text.hbm_ntm_rebirth.b73845c968a7", ChatFormatting.RED));
                 }
                 tag.putInt(X, current.getX()); tag.putInt(Y, current.getY()); tag.putInt(Z, current.getZ());
             }
@@ -53,7 +53,7 @@ public class DroneLinkerItem extends Item {
         ItemStack stack = player.getItemInHand(hand);
         if (!level.isClientSide && stack.hasTag()) {
             stack.setTag(null);
-            player.sendSystemMessage(message("Position cleared!", ChatFormatting.GREEN));
+            player.sendSystemMessage(message("text.hbm_ntm_rebirth.eaf096dc73c1", ChatFormatting.GREEN));
         }
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
     }
@@ -65,8 +65,7 @@ public class DroneLinkerItem extends Item {
             return;
         }
         CompoundTag tag = stack.getTag();
-        ClientInformMessages.show(Component.literal("Prev pos: " + tag.getInt(X) + " / " + tag.getInt(Y) + " / "
-                        + tag.getInt(Z)),
+        ClientInformMessages.show(Component.translatable("text.hbm_ntm_rebirth.dbf7390d0564", tag.getInt(X), tag.getInt(Y), tag.getInt(Z)),
                 DRONE_NOTICE_ID, DRONE_NOTICE_MILLIS);
     }
 
@@ -74,6 +73,6 @@ public class DroneLinkerItem extends Item {
         return Component.literal("[").withStyle(ChatFormatting.DARK_AQUA)
                 .append(Component.translatable(getDescriptionId()).withStyle(ChatFormatting.DARK_AQUA))
                 .append(Component.literal("] ").withStyle(ChatFormatting.DARK_AQUA))
-                .append(Component.literal(text).withStyle(color));
+                .append(Component.translatable(text).withStyle(color));
     }
 }

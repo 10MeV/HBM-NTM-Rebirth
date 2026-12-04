@@ -57,7 +57,7 @@ public class PneumaticStorageAccessBlockEntity extends BlockEntity implements Me
 
     @Override
     public Component getDisplayName() {
-        return Component.translatableWithFallback("container.pneumoStorageAccess", "Pneumatic Storage Access");
+        return Component.translatable("container.pneumoStorageAccess");
     }
 
     @Nullable

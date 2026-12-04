@@ -78,7 +78,7 @@ public final class DroppedDetonatorItem extends Item {
         LegacySoundPlayer.playLegacyTechBoop(player, 2.0F, 1.0F);
         if (context.getLevel().isClientSide()) {
             // ItemDrop#onItemUse emitted this unprefixed literal on the old client only.
-            player.displayClientMessage(Component.literal("Position set!"), false);
+            player.displayClientMessage(Component.translatable("text.hbm_ntm_rebirth.500edeba93a8"), false);
         }
         return InteractionResult.sidedSuccess(context.getLevel().isClientSide());
     }
@@ -86,17 +86,16 @@ public final class DroppedDetonatorItem extends Item {
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
         if (type == Type.DEADMAN_DETONATOR) {
-            tooltip.add(Component.literal("Shift right-click to set position,"));
-            tooltip.add(Component.literal("drop to detonate!"));
+            tooltip.add(Component.translatable("tooltip.hbm_ntm_rebirth.detonator.set"));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.613fe537562b"));
             CompoundTag tag = stack.getTag();
             if (tag == null) {
-                tooltip.add(Component.literal("No position set!"));
+                tooltip.add(Component.translatable("text.hbm_ntm_rebirth.36635ec54332"));
             } else {
-                tooltip.add(Component.literal("Set pos to " + tag.getInt("x") + ", " + tag.getInt("y") + ", "
-                        + tag.getInt("z")));
+                tooltip.add(Component.translatable("text.hbm_ntm_rebirth.75a97e17e7f8", tag.getInt("x"), tag.getInt("y"), tag.getInt("z")));
             }
         } else {
-            tooltip.add(Component.literal("Explodes when dropped!"));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.3dd352497961"));
         }
         tooltip.add(Component.translatable("item.hbm_ntm_rebirth.trait.drop").withStyle(ChatFormatting.RED));
     }
@@ -135,7 +134,8 @@ public final class DroppedDetonatorItem extends Item {
 
     private static void detonateLinkedTarget(ServerLevel level, CompoundTag tag, @Nullable Player player) {
         BlockPos target = new BlockPos(tag.getInt("x"), tag.getInt("y"), tag.getInt("z"));
-        if (!(level.getBlockState(target).getBlock() instanceof RemoteDetonatableBlock detonatable)) {
+        RemoteDetonatableBlock detonatable = RemoteDetonatableBlock.find(level, target);
+        if (detonatable == null) {
             return;
         }
 

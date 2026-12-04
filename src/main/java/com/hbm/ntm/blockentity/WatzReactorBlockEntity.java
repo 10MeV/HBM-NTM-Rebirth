@@ -239,7 +239,7 @@ public class WatzReactorBlockEntity extends HbmFluidNetworkBlockEntity
 
     @Override
     public Component getDisplayName() {
-        return Component.translatableWithFallback("container.watz", "Watz Power Plant");
+        return Component.translatable("container.watz");
     }
 
     @Nullable

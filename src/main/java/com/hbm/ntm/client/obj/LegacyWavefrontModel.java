@@ -99,6 +99,8 @@ import java.util.concurrent.atomic.AtomicLong;
  */
 public final class LegacyWavefrontModel {
     private static final Set<LegacyWavefrontModel> ALL_MODELS = Collections.newSetFromMap(new WeakHashMap<>());
+    // Only the finite reload snapshot is retained. Late renderer/item instances reuse its immutable CPU geometry.
+    private static volatile Map<ResourceLocation, PreparedModel> reloadModels = Map.of();
     private static final int SELECTION_CACHE_LIMIT = 256;
     private static final String NO_FALLBACK_DETAIL = "none";
     private static final int MAX_FALLBACK_DETAIL_LENGTH = 240;
@@ -222,7 +224,7 @@ public final class LegacyWavefrontModel {
 
     public synchronized LegacyWavefrontModel asVBO() {
         this.vboRequested = true;
-        if (loaded && !failed) {
+        if (loaded && !failed && allPreparedBatch == null) {
             prepareStaticGeometry();
         }
         if (vboView == null) {
@@ -1395,26 +1397,45 @@ public final class LegacyWavefrontModel {
 
     /** CPU-only preparation. Never touches a live model or the render backend. */
     public static PreparedReload prepareReload(ResourceManager resourceManager) {
+        return prepareReload(resourceManager, List.of());
+    }
+
+    /** Includes registered machines whose world/item renderer has not been used yet. */
+    public static PreparedReload prepareReload(ResourceManager resourceManager,
+            Iterable<ResourceLocation> additionalModels) {
         List<LegacyWavefrontModel> models;
         synchronized (ALL_MODELS) {
             models = new ArrayList<>(ALL_MODELS);
         }
-        Map<LegacyWavefrontModel, PreparedModel> prepared = new java.util.IdentityHashMap<>();
-        for (LegacyWavefrontModel model : models) {
-            try (InputStream stream = resourceManager.open(model.modelLocation)) {
+        Set<ResourceLocation> locations = new LinkedHashSet<>();
+        for (ResourceLocation location : additionalModels) locations.add(location);
+        for (LegacyWavefrontModel model : models) locations.add(model.modelLocation);
+        Map<ResourceLocation, PreparedModel> prepared = new LinkedHashMap<>();
+        for (ResourceLocation location : locations) {
+            try (InputStream stream = resourceManager.open(location)) {
                 List<Group> groups = parseGroups(stream);
-                PreparedBatch batch = null;
-                if (model.vboRequested) {
-                    for (Group group : groups) group.ensurePrepared();
-                    batch = PreparedBatch.from(groups, model.stableBatchKey("ALL", List.of(), groups));
-                    CACHE_METRICS.recordAllPreparedBatchBuild();
-                }
-                prepared.put(model, new PreparedModel(groups, batch, null));
+                // Prepare every shared group before publication; no lazy writes into shared geometry on workers.
+                for (Group group : groups) group.ensurePrepared();
+                PreparedBatch batch = PreparedBatch.from(groups, stableBatchKey(location, "ALL", List.of(), groups));
+                CACHE_METRICS.recordAllPreparedBatchBuild();
+                prepared.put(location, new PreparedModel(List.copyOf(groups), batch, null));
             } catch (IOException | RuntimeException exception) {
-                prepared.put(model, new PreparedModel(List.of(), null, exception));
+                prepared.put(location, new PreparedModel(List.of(), null, exception));
             }
         }
-        return new PreparedReload(prepared);
+        return new PreparedReload(Map.copyOf(prepared));
+    }
+
+    static Set<ResourceLocation> registeredTextures() {
+        Set<ResourceLocation> textures = new LinkedHashSet<>();
+        synchronized (ALL_MODELS) {
+            for (LegacyWavefrontModel model : ALL_MODELS) textures.add(model.textureLocation);
+        }
+        return textures;
+    }
+
+    private static PreparedModel preparedModel(ResourceLocation location) {
+        return reloadModels.get(location);
     }
 
     /** Render-thread commit: invalidate GPU/selection handles, then publish the prepared CPU data. */
@@ -1426,12 +1447,13 @@ public final class LegacyWavefrontModel {
             TRANSIENT_QUAD_CACHE.clear();
         }
         RENDER_BACKEND.clear(RenderBackendClearReason.RESOURCE_RELOAD);
+        reloadModels = prepared.models;
         List<LegacyWavefrontModel> models;
         synchronized (ALL_MODELS) {
             models = new ArrayList<>(ALL_MODELS);
         }
         for (LegacyWavefrontModel model : models) {
-            PreparedModel data = prepared.models.get(model);
+            PreparedModel data = prepared.models.get(model.modelLocation);
             if (data == null) {
                 // A renderer registered after the prepare snapshot still loads before reload completes.
                 model.reload(resourceManager);
@@ -1442,9 +1464,9 @@ public final class LegacyWavefrontModel {
     }
 
     public static final class PreparedReload {
-        private final Map<LegacyWavefrontModel, PreparedModel> models;
+        private final Map<ResourceLocation, PreparedModel> models;
 
-        private PreparedReload(Map<LegacyWavefrontModel, PreparedModel> models) {
+        private PreparedReload(Map<ResourceLocation, PreparedModel> models) {
             this.models = models;
         }
     }
@@ -2509,6 +2531,11 @@ public final class LegacyWavefrontModel {
         if (loaded || failed) {
             return;
         }
+        PreparedModel prepared = preparedModel(modelLocation);
+        if (prepared != null) {
+            installPrepared(prepared);
+            return;
+        }
         loadFrom(Minecraft.getInstance().getResourceManager());
     }
 
@@ -3104,6 +3131,11 @@ public final class LegacyWavefrontModel {
     }
 
     private String stableBatchKey(String mode, List<String> requestedNames, List<Group> groups) {
+        return stableBatchKey(modelLocation, mode, requestedNames, groups);
+    }
+
+    private static String stableBatchKey(ResourceLocation modelLocation, String mode,
+            List<String> requestedNames, List<Group> groups) {
         StringBuilder builder = new StringBuilder(modelLocation.toString())
                 .append('|')
                 .append(mode)

@@ -340,6 +340,6 @@ public class TurretScreen extends AbstractContainerScreen<TurretMenu> {
         } else {
             name = menu.getArtilleryMode() == TurretHimarsBlockEntity.MODE_MANUAL ? "manual_rocket" : "artillery_rocket";
         }
-        return Component.translatableWithFallback("turret.arty." + name, "Mode: " + name);
+        return Component.translatable("turret.arty." + name);
     }
 }

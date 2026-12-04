@@ -53,15 +53,15 @@ public class LegacyWiringItem extends Item {
             tag.putInt(TAG_X, target.pos().getX());
             tag.putInt(TAG_Y, target.pos().getY());
             tag.putInt(TAG_Z, target.pos().getZ());
-            player.sendSystemMessage(Component.literal("Wire start"));
+            player.sendSystemMessage(Component.translatable("text.hbm_ntm_rebirth.8579628bb3df"));
         } else {
             BlockPos startPos = new BlockPos(tag.getInt(TAG_X), tag.getInt(TAG_Y), tag.getInt(TAG_Z));
             WireNodeLookup start = resolveWireNode(level, startPos);
             if (start == null) {
-                player.sendSystemMessage(Component.literal("Wire error"));
+                player.sendSystemMessage(Component.translatable("text.hbm_ntm_rebirth.a5b0d5913951"));
             } else {
                 HbmLegacyPowerNodeShapes.WireConnectionResult result = start.node().connectWireTo(target.node());
-                player.sendSystemMessage(Component.literal(messageFor(result)));
+                player.sendSystemMessage(Component.translatable(messageFor(result)));
             }
             clearStoredPos(stack);
         }
@@ -74,11 +74,11 @@ public class LegacyWiringItem extends Item {
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
         CompoundTag tag = stack.getTag();
         if (hasStoredPos(tag)) {
-            tooltip.add(Component.literal("Wire start x: " + tag.getInt(TAG_X)).withStyle(ChatFormatting.GRAY));
-            tooltip.add(Component.literal("Wire start y: " + tag.getInt(TAG_Y)).withStyle(ChatFormatting.GRAY));
-            tooltip.add(Component.literal("Wire start z: " + tag.getInt(TAG_Z)).withStyle(ChatFormatting.GRAY));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.a9b7e997cb58", tag.getInt(TAG_X)).withStyle(ChatFormatting.GRAY));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.c96099a6b140", tag.getInt(TAG_Y)).withStyle(ChatFormatting.GRAY));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.6d39b4fbd08e", tag.getInt(TAG_Z)).withStyle(ChatFormatting.GRAY));
         } else {
-            tooltip.add(Component.literal("Right-click poles to connect").withStyle(ChatFormatting.GRAY));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.0b0fe8cd6320").withStyle(ChatFormatting.GRAY));
         }
     }
 
@@ -131,10 +131,10 @@ public class LegacyWiringItem extends Item {
 
     private static String messageFor(HbmLegacyPowerNodeShapes.WireConnectionResult result) {
         return switch (result) {
-            case OK -> "Wire end";
-            case TYPE_MISMATCH -> "Wire error - Pylons are not the same type";
-            case SAME_NODE -> "Wire error - Cannot connect to the same pylon";
-            case TOO_FAR -> "Wire error - Pylon is too far away";
+            case OK -> "text.hbm_ntm_rebirth.387b8ea43212";
+            case TYPE_MISMATCH -> "text.hbm_ntm_rebirth.3b9153364119";
+            case SAME_NODE -> "text.hbm_ntm_rebirth.8ad07f70bff1";
+            case TOO_FAR -> "text.hbm_ntm_rebirth.2ea4945d30af";
         };
     }
 

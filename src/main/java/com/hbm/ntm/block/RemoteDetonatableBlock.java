@@ -6,6 +6,22 @@ import net.minecraft.world.level.Level;
 public interface RemoteDetonatableBlock {
     BombReturnCode detonateFromRemote(Level level, BlockPos pos);
 
+    /** The old detonators accepted IBomb, including a door's clicked dummy cell. */
+    static RemoteDetonatableBlock find(Level level, BlockPos pos) {
+        var block = level.getBlockState(pos).getBlock();
+        if (block instanceof RemoteDetonatableBlock remote) {
+            return remote;
+        }
+        if (block instanceof com.hbm.ntm.api.block.Bomb bomb) {
+            return (world, target) -> BombReturnCode.valueOf(bomb.explode(world, target).name());
+        }
+        var core = com.hbm.ntm.multiblock.MultiblockHelper.findCore(level, pos);
+        if (core != null && core.state().getBlock() instanceof GenericDoorBlock door) {
+            return (world, target) -> BombReturnCode.valueOf(door.explode(world, target).name());
+        }
+        return null;
+    }
+
     enum BombReturnCode {
         UNDEFINED(false, ""),
         DETONATED(true, "bomb.detonated"),

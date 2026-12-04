@@ -39,7 +39,7 @@ public class DieselGeneratorBlock extends LegacyVisibleMachineBlock {
             TooltipFlag flag) {
         super.appendHoverText(stack, level, tooltip, flag);
         // 1.7.10 MachineDiesel#addInformation: list only configured grades.
-        tooltip.add(Component.literal("Fuel efficiency:").withStyle(ChatFormatting.YELLOW));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.69527287a824").withStyle(ChatFormatting.YELLOW));
         for (CombustibleFluidTrait.FuelGrade grade : CombustibleFluidTrait.FuelGrade.values()) {
             double efficiency = DieselGeneratorBlockEntity.getFuelEfficiency(grade);
             if (efficiency <= 0.0D) {

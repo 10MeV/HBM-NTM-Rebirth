@@ -168,9 +168,7 @@ public class LegacyTntBaseBlock extends Block implements ChainExplodable, Toolab
             BlockState state = level.getBlockState(pos);
             boolean enabled = !state.getValue(IGNITE_ON_BREAK);
             level.setBlock(pos, state.setValue(IGNITE_ON_BREAK, enabled), 3);
-            player.displayClientMessage(Component.literal(enabled
-                    ? "[ Ignite On Break: Enabled ]"
-                    : "[ Ignite On Break: Disabled ]").withStyle(enabled ? ChatFormatting.RED : ChatFormatting.GOLD), false);
+            player.displayClientMessage((enabled ? Component.translatable("text.hbm_ntm_rebirth.b14d80a98a6f") : Component.translatable("text.hbm_ntm_rebirth.6d5aef6959bc")).withStyle(enabled ? ChatFormatting.RED : ChatFormatting.GOLD), false);
         }
         return true;
     }

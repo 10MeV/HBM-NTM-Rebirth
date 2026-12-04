@@ -129,7 +129,7 @@ public class FusionBreederBlockEntity extends HbmFluidNetworkBlockEntity
 
     @Override
     public Component getDisplayName() {
-        return Component.translatableWithFallback("container.fusionBreeder", "Fusion Reactor Breeder");
+        return Component.translatable("container.fusionBreeder");
     }
 
     @Nullable

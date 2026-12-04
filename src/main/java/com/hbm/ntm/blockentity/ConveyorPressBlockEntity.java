@@ -202,9 +202,9 @@ public class ConveyorPressBlockEntity extends HbmEnergyBlockEntity implements Le
         return LegacyLookOverlay.forBlock(this, List.of(
                 Component.literal(LegacyLookOverlayLines.shortNumber(getPower()) + "HE / "
                         + LegacyLookOverlayLines.shortNumber(getMaxPower()) + "HE"),
-                Component.literal("Installed stamp: ")
+                Component.translatable("text.hbm_ntm_rebirth.d090181babc0")
                         .append(stamp.isEmpty()
-                                ? Component.literal("NONE").withStyle(net.minecraft.ChatFormatting.RED)
+                                ? Component.translatable("text.hbm_ntm_rebirth.c627c09c14e5").withStyle(net.minecraft.ChatFormatting.RED)
                                 : stamp.getHoverName())));
     }
 

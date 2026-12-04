@@ -249,7 +249,7 @@ public class RTTYTelexState {
                 .filter(line -> line != null && !line.isEmpty())
                 .toArray(String[]::new);
         ItemStack stack = HbmItemStackUtil.addTooltipToStack(new ItemStack(Items.PAPER), lines);
-        stack.setHoverName(net.minecraft.network.chat.Component.literal("Message"));
+        stack.setHoverName(net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.2f77668a9dfb"));
         HbmItemStackUtil.dropStack(level, pos.getX() + 0.5D, pos.getY() + 1.0D, pos.getZ() + 0.5D, stack);
     }
 

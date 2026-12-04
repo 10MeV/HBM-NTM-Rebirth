@@ -57,9 +57,9 @@ public class LegacyMemeSpoonItem extends HbmAbilitySwordItem {
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
         super.appendHoverText(stack, level, tooltip, flag);
-        tooltip.add(Component.literal("Level 10 Shovel").withStyle(ChatFormatting.DARK_GRAY));
-        tooltip.add(Component.literal("Deals crits while the wielder is rocket jumping").withStyle(ChatFormatting.AQUA));
-        tooltip.add(Component.literal("20% slower firing speed").withStyle(ChatFormatting.RED));
-        tooltip.add(Component.literal("No random critical hits").withStyle(ChatFormatting.RED));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.66a36d7da7a4").withStyle(ChatFormatting.DARK_GRAY));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.dbbdc1a0e231").withStyle(ChatFormatting.AQUA));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.d0f5a3cf58b1").withStyle(ChatFormatting.RED));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.9b45981990d5").withStyle(ChatFormatting.RED));
     }
 }

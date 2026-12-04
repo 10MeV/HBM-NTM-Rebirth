@@ -132,7 +132,7 @@ public class ParticleAcceleratorScreen extends AbstractContainerScreen<ParticleA
         } else if (menu.getVariant() == ParticleAcceleratorBlock.Variant.SOURCE
                 && LegacyGuiElements.checkClick(mouseX, mouseY, leftPos, topPos, 105, 28, 10, 10)) {
             graphics.renderComponentTooltip(font,
-                    List.of(Component.literal("Cancel operation").withStyle(ChatFormatting.RED)), mouseX, mouseY);
+                    List.of(Component.translatable("text.hbm_ntm_rebirth.b64a0d4fb79a").withStyle(ChatFormatting.RED)), mouseX, mouseY);
         } else if (menu.getVariant() == ParticleAcceleratorBlock.Variant.DIPOLE) {
             renderDipoleTooltip(graphics, mouseX, mouseY);
         }
@@ -282,9 +282,9 @@ public class ParticleAcceleratorScreen extends AbstractContainerScreen<ParticleA
 
     private void dipoleTooltip(GuiGraphics graphics, int mouseX, int mouseY, int dir) {
         graphics.renderComponentTooltip(font, List.of(
-                Component.literal("Player orientation").withStyle(ChatFormatting.BLUE),
-                Component.literal("Output orientation:").withStyle(ChatFormatting.RED),
-                Component.literal(PADipoleBlockEntity.ditToDirection(dir).name())), mouseX, mouseY);
+                Component.translatable("text.hbm_ntm_rebirth.7375e0b79098").withStyle(ChatFormatting.BLUE),
+                Component.translatable("text.hbm_ntm_rebirth.dd2a9ab8e45d").withStyle(ChatFormatting.RED),
+                Component.translatable("display.hbm_ntm_rebirth.direction." + PADipoleBlockEntity.ditToDirection(dir).getName())), mouseX, mouseY);
     }
 
     private boolean dipoleButton(double mouseX, double mouseY, int y, String key) {
@@ -329,7 +329,7 @@ public class ParticleAcceleratorScreen extends AbstractContainerScreen<ParticleA
     private List<Component> sourceStateTooltip(PASourceBlockEntity.PAState state) {
         List<Component> lines = new ArrayList<>();
         Component momentum = Component.empty()
-                .append(Component.literal("Last momentum: ").withStyle(ChatFormatting.BLUE))
+                .append(Component.translatable("text.hbm_ntm_rebirth.2c34dc8ca28d").withStyle(ChatFormatting.BLUE))
                 .append(Component.literal(String.format(Locale.US, "%,d", menu.getLastSpeed())));
         lines.add(momentum);
         String description = Component.translatable("pa." + state.key() + ".desc").getString();
@@ -356,7 +356,7 @@ public class ParticleAcceleratorScreen extends AbstractContainerScreen<ParticleA
             case RFC -> RFC;
             case QUADRUPOLE -> QUADRUPOLE;
             case DIPOLE -> DIPOLE;
-            case BEAMLINE -> throw new IllegalStateException("Beamline has no GUI");
+            case BEAMLINE -> throw new IllegalStateException(net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.b325ef919241").getString());
         };
     }
 

@@ -57,6 +57,11 @@ public class RadioAutocalScreen extends AbstractContainerScreen<RadioAutocalMenu
             if (line == null || line.isEmpty()) {
                 continue;
             }
+            if (line.startsWith("text.hbm_ntm_rebirth.")) {
+                line = Component.translatable(line).getString();
+            } else if (line.startsWith("Buffer: ")) {
+                line = Component.translatable("gui.hbm_ntm_rebirth.autocal.buffer", line.substring(8)).getString();
+            }
             graphics.drawString(font, line, 7, 73 + i * 10, 0x00FF00, false);
         }
     }
@@ -118,25 +123,25 @@ public class RadioAutocalScreen extends AbstractContainerScreen<RadioAutocalMenu
 
     private void renderButtonTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
         if (hovering(8, 36, mouseX, mouseY)) {
-            graphics.renderTooltip(font, Component.literal("ON/OFF").withStyle(ChatFormatting.RED), mouseX, mouseY);
+            graphics.renderTooltip(font, Component.translatable("text.hbm_ntm_rebirth.f008965a8ca9").withStyle(ChatFormatting.RED), mouseX, mouseY);
         } else if (hovering(28, 36, mouseX, mouseY)) {
             graphics.renderComponentTooltip(font, List.of(
-                    Component.literal("Ignore Errors").withStyle(ChatFormatting.RED),
-                    Component.literal("Skips instructions that error,"),
-                    Component.literal("leaving the computer turned on."),
-                    Component.literal("May cause unintended behavior"),
-                    Component.literal("and inconsistencies.")), mouseX, mouseY);
+                    Component.translatable("text.hbm_ntm_rebirth.97904f3ba9ea").withStyle(ChatFormatting.RED),
+                    Component.translatable("text.hbm_ntm_rebirth.392cb5a93437"),
+                    Component.translatable("text.hbm_ntm_rebirth.f58481e04ad7"),
+                    Component.translatable("text.hbm_ntm_rebirth.d62351d26f21"),
+                    Component.translatable("text.hbm_ntm_rebirth.03ae1175065f")), mouseX, mouseY);
         } else if (hovering(48, 36, mouseX, mouseY)) {
             graphics.renderComponentTooltip(font, List.of(
-                    Component.literal("Automatic Reboot").withStyle(ChatFormatting.RED),
-                    Component.literal("Restarts the computer automatically when"),
-                    Component.literal("the program stops due to an error"),
-                    Component.literal("or after finishing.")), mouseX, mouseY);
+                    Component.translatable("text.hbm_ntm_rebirth.5c85c23aa024").withStyle(ChatFormatting.RED),
+                    Component.translatable("text.hbm_ntm_rebirth.b8033e3e3b8f"),
+                    Component.translatable("text.hbm_ntm_rebirth.bfceb0c52ef4"),
+                    Component.translatable("text.hbm_ntm_rebirth.e51b3c8eec2b")), mouseX, mouseY);
         } else if (hovering(84, 36, mouseX, mouseY)) {
-            graphics.renderTooltip(font, Component.literal("Upload Program").withStyle(ChatFormatting.BLUE),
+            graphics.renderTooltip(font, Component.translatable("text.hbm_ntm_rebirth.e692dc017fb5").withStyle(ChatFormatting.BLUE),
                     mouseX, mouseY);
         } else if (hovering(124, 36, mouseX, mouseY)) {
-            graphics.renderTooltip(font, Component.literal("Download Program").withStyle(ChatFormatting.BLUE),
+            graphics.renderTooltip(font, Component.translatable("text.hbm_ntm_rebirth.409ec5ed112e").withStyle(ChatFormatting.BLUE),
                     mouseX, mouseY);
         }
     }

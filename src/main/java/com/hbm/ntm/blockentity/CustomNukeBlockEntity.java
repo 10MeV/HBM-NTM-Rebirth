@@ -378,13 +378,13 @@ public class CustomNukeBlockEntity extends BlockEntity implements MenuProvider {
     }
 
     private enum BombType {
-        TNT("TNT"),
-        NUKE("Nuclear"),
-        HYDRO("Hydrogen"),
-        AMAT("Antimatter"),
-        DIRTY("Salted"),
-        SCHRAB("Schrabidium"),
-        EUPH("Anti Mass");
+        TNT("display.hbm_ntm_rebirth.nuke.tnt"),
+        NUKE("display.hbm_ntm_rebirth.nuke.nuke"),
+        HYDRO("display.hbm_ntm_rebirth.nuke.hydro"),
+        AMAT("display.hbm_ntm_rebirth.nuke.amat"),
+        DIRTY("display.hbm_ntm_rebirth.nuke.dirty"),
+        SCHRAB("display.hbm_ntm_rebirth.nuke.schrab"),
+        EUPH("display.hbm_ntm_rebirth.nuke.euph");
 
         private final String displayName;
 

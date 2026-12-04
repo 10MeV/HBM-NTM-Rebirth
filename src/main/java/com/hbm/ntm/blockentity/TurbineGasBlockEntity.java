@@ -4,6 +4,7 @@ import com.hbm.ntm.api.block.LegacyLookOverlay;
 import com.hbm.ntm.api.block.LegacyLookOverlayPorts;
 import com.hbm.ntm.api.fluid.IFluidIdentifierItem;
 import com.hbm.ntm.api.redstoneoverradio.RORInteractive;
+import com.hbm.ntm.api.redstoneoverradio.RORValueProvider;
 import com.hbm.ntm.block.HorizontalMachineBlock;
 import com.hbm.ntm.compat.CompatEnergyControl;
 import com.hbm.ntm.energy.HbmEnergySideMode;
@@ -60,7 +61,7 @@ import org.jetbrains.annotations.Nullable;
 
 public class TurbineGasBlockEntity extends HbmEnergyAndFluidBlockEntity
         implements MenuProvider, HbmStandardFluidTransceiver, HbmLegacyButtonReceiver, HbmFluidCopiable,
-        RORInteractive {
+        RORInteractive, RORValueProvider {
     public static final int SLOT_BATTERY = 0;
     public static final int SLOT_IDENTIFIER = 1;
     public static final int SLOT_COUNT = 2;
@@ -75,6 +76,8 @@ public class TurbineGasBlockEntity extends HbmEnergyAndFluidBlockEntity
     private static final int STEAM_CAPACITY = 160_000;
     private static final int RPM_IDLE = 10;
     private static final int TEMP_IDLE = 300;
+    private static final int STARTUP_TICKS = 580;
+    private static final int SHUTDOWN_TICKS = 225;
     private static final Map<FluidType, Double> FUEL_MAX_CONSUMPTION = Map.of(
             HbmFluids.GAS, 50.0D,
             HbmFluids.SYNGAS, 10.0D,
@@ -178,16 +181,11 @@ public class TurbineGasBlockEntity extends HbmEnergyAndFluidBlockEntity
             turbine.tickAutoSlider();
         }
 
+        turbine.stopIfNotReady();
         switch (turbine.state) {
             case 0 -> turbine.shutdown(level, pos);
-            case -1 -> {
-                turbine.stopIfNotReady();
-                turbine.startup(level, pos);
-            }
-            case 1 -> {
-                turbine.stopIfNotReady();
-                turbine.runOnline(level, pos);
-            }
+            case -1 -> turbine.startup(level, pos);
+            case 1 -> turbine.runOnline(level, pos);
             default -> {
             }
         }
@@ -255,9 +253,34 @@ public class TurbineGasBlockEntity extends HbmEnergyAndFluidBlockEntity
     }
 
     private void stopIfNotReady() {
-        if (fuelTank.getFill() == 0 || lubricantTank.getFill() == 0 || !hasAcceptableFuel()) {
-            state = 0;
+        if (state != 0 && !isReady()) {
+            beginShutdown();
         }
+    }
+
+    private boolean isReady() {
+        return fuelTank.getFill() > 0 && lubricantTank.getFill() > 0 && hasAcceptableFuel();
+    }
+
+    private boolean canStart() {
+        return state == 0 && counter == 0 && rpm == 0 && isReady();
+    }
+
+    private void requestState(boolean start) {
+        if (start && canStart()) {
+            counter = 0;
+            state = -1;
+        } else if (!start && state == 1) {
+            beginShutdown();
+        }
+    }
+
+    private void beginShutdown() {
+        state = 0;
+        counter = SHUTDOWN_TICKS;
+        autoMode = false;
+        instantPowerOutput = 0;
+        waterToBoil = 0.0D;
     }
 
     private void startup(Level level, BlockPos pos) {
@@ -275,8 +298,8 @@ public class TurbineGasBlockEntity extends HbmEnergyAndFluidBlockEntity
             LegacySoundPlayer.playSoundEffect(level, pos.above(2), "hbm:block.turbinegasStartup",
                     SoundSource.BLOCKS, 1.0F, 1.0F);
         }
-        if (counter == 580) {
-            counter = 225;
+        if (counter >= STARTUP_TICKS) {
+            counter = SHUTDOWN_TICKS;
             state = 1;
         }
     }
@@ -288,21 +311,18 @@ public class TurbineGasBlockEntity extends HbmEnergyAndFluidBlockEntity
             sliderPos--;
         }
 
-        if (rpm <= 10 && counter > 0) {
-            if (counter == 225) {
+        if (rpm <= RPM_IDLE && counter > 0) {
+            if (counter == SHUTDOWN_TICKS) {
                 LegacySoundPlayer.playSoundEffect(level, pos.above(2), "hbm:block.turbinegasShutdown",
                         SoundSource.BLOCKS, 1.0F, 1.0F);
                 rpmLast = rpm;
                 tempLast = temp;
             }
             counter--;
-            rpm = rpmLast * counter / 225;
-            temp = tempLast * counter / 225;
-        } else if (rpm > 11) {
-            counter = 42069;
-            rpm--;
-        } else if (rpm == 11) {
-            counter = 225;
+            rpm = rpmLast * counter / SHUTDOWN_TICKS;
+            temp = tempLast * counter / SHUTDOWN_TICKS;
+        } else if (rpm > RPM_IDLE) {
+            counter = SHUTDOWN_TICKS;
             rpm--;
         }
     }
@@ -344,17 +364,13 @@ public class TurbineGasBlockEntity extends HbmEnergyAndFluidBlockEntity
         if (level.getGameTime() % 10L == 0L) {
             lubricantTank.drain(1, false);
         }
-        if (fuelTank.getFill() <= 0 || lubricantTank.getFill() <= 0) {
-            state = 0;
-        }
-
         long energyPerMb = 0L;
         CombustibleFluidTrait combustible = fuelTank.getTankType().getTrait(CombustibleFluidTrait.class);
         if (combustible != null) {
             energyPerMb = combustible.getCombustionEnergyPerBucket() / 1_000L;
         }
 
-        int rpmEffective = rpm - RPM_IDLE;
+        int rpmEffective = Math.max(0, rpm - RPM_IDLE);
         double targetOutput = maxConsumption * energyPerMb * rpmEffective / 90.0D;
         if (instantPowerOutput < targetOutput) {
             instantPowerOutput += level.random.nextDouble() * 0.005D * maxConsumption * energyPerMb;
@@ -369,11 +385,12 @@ public class TurbineGasBlockEntity extends HbmEnergyAndFluidBlockEntity
         }
         energy.setPower(energy.getPower() + instantPowerOutput);
 
-        waterToBoil = maxConsumption * energyPerMb * (temp - TEMP_IDLE) / 220_000.0D;
+        waterToBoil = maxConsumption * energyPerMb * Math.max(0, temp - TEMP_IDLE) / 220_000.0D;
         int heatCycles = (int) Math.floor(waterToBoil);
         int cycles = Math.min(heatCycles, Math.min(waterTank.getFill(), steamTank.getSpace() / 10));
         waterTank.drain(cycles, false);
         steamTank.setFill(steamTank.getFill() + cycles * 10);
+        stopIfNotReady();
     }
 
     private static int getFluidBurnTemp(FluidType type) {
@@ -646,7 +663,7 @@ public class TurbineGasBlockEntity extends HbmEnergyAndFluidBlockEntity
 
     @Override
     public Component getDisplayName() {
-        return Component.translatableWithFallback("container.turbinegas", "Gas Turbine");
+        return Component.translatable("container.turbinegas");
     }
 
     @Nullable
@@ -661,7 +678,7 @@ public class TurbineGasBlockEntity extends HbmEnergyAndFluidBlockEntity
             return false;
         }
         return switch (id) {
-            case CONTROL_STATE -> value == -1 || value == 0;
+            case CONTROL_STATE -> value == -1 && canStart() || value == 0 && state == 1;
             case CONTROL_AUTO -> state == 1 && (value == 0 || value == 1);
             case CONTROL_SLIDER -> state == 1 && value >= 0 && value <= 60;
             default -> false;
@@ -672,10 +689,8 @@ public class TurbineGasBlockEntity extends HbmEnergyAndFluidBlockEntity
     public void handleLegacyButton(ServerPlayer player, int value, int id) {
         switch (id) {
             case CONTROL_STATE -> {
-                if (value == -1 && state == 0) {
-                    state = -1;
-                } else if (value == 0 && state == 1) {
-                    state = 0;
+                if (value == -1 || value == 0) {
+                    requestState(value == -1);
                 }
             }
             case CONTROL_AUTO -> autoMode = value != 0;
@@ -718,37 +733,43 @@ public class TurbineGasBlockEntity extends HbmEnergyAndFluidBlockEntity
                 PREFIX_VALUE + "turbinespeed",
                 PREFIX_VALUE + "output",
                 PREFIX_VALUE + "state",
-                PREFIX_VALUE + "autoMode",
+                PREFIX_VALUE + "automode",
                 PREFIX_VALUE + "temp",
                 PREFIX_VALUE + "power",
                 PREFIX_VALUE + "fuel",
                 PREFIX_VALUE + "lubricant",
                 PREFIX_VALUE + "water",
                 PREFIX_VALUE + "steam",
-                PREFIX_FUNCTION + "setAuto" + NAME_SEPARATOR + "auto",
-                PREFIX_FUNCTION + "setThrottle" + NAME_SEPARATOR + "percent",
-                PREFIX_FUNCTION + "setState" + NAME_SEPARATOR + "state"
+                PREFIX_FUNCTION + "setauto" + NAME_SEPARATOR + "auto",
+                PREFIX_FUNCTION + "setthrottle" + NAME_SEPARATOR + "percent",
+                PREFIX_FUNCTION + "setstate" + NAME_SEPARATOR + "state"
         };
     }
 
     @Override
     public String runRORFunction(String name, String[] params) {
-        if ((PREFIX_FUNCTION + "setAuto").equals(name) && params.length > 0) {
-            autoMode = parseLooseInt(params[0]) == 1;
+        if (params.length == 0) {
+            return null;
+        }
+        int value;
+        try {
+            value = Integer.parseInt(params[0]);
+        } catch (NumberFormatException ignored) {
+            return null;
+        }
+        if ((PREFIX_FUNCTION + "setauto").equalsIgnoreCase(name)) {
+            autoMode = value == 1;
             setChanged();
             return null;
         }
-        if ((PREFIX_FUNCTION + "setThrottle").equals(name) && params.length > 0) {
-            sliderPos = Mth.clamp(parseLooseInt(params[0]), 0, 100) * 60 / 100;
+        if ((PREFIX_FUNCTION + "setthrottle").equalsIgnoreCase(name)) {
+            sliderPos = Mth.clamp(value, 0, 100) * 60 / 100;
             setChanged();
             return null;
         }
-        if ((PREFIX_FUNCTION + "setState").equals(name) && params.length > 0) {
-            int newState = parseLooseInt(params[0]);
-            if (newState == 1 && state == 0) {
-                state = -1;
-            } else if (newState == 0 && state == 1) {
-                state = 0;
+        if ((PREFIX_FUNCTION + "setstate").equalsIgnoreCase(name)) {
+            if (value == 0 || value == 1) {
+                requestState(value == 1);
             }
             setChanged();
             return null;
@@ -756,12 +777,13 @@ public class TurbineGasBlockEntity extends HbmEnergyAndFluidBlockEntity
         return null;
     }
 
+    @Override
     public String provideRORValue(String name) {
         if ((PREFIX_VALUE + "turbinepercent").equals(name)) return "" + (int) (sliderPos * 100.0D / 60.0D);
         if ((PREFIX_VALUE + "turbinespeed").equals(name)) return "" + rpm;
         if ((PREFIX_VALUE + "output").equals(name)) return "" + (instantPowerOutput * 20);
         if ((PREFIX_VALUE + "state").equals(name)) return "" + state;
-        if ((PREFIX_VALUE + "autoMode").equals(name)) return "" + (autoMode ? 1 : 0);
+        if ((PREFIX_VALUE + "automode").equalsIgnoreCase(name)) return "" + (autoMode ? 1 : 0);
         if ((PREFIX_VALUE + "temp").equals(name)) return "" + temp;
         if ((PREFIX_VALUE + "power").equals(name)) return "" + energy.getPower();
         if ((PREFIX_VALUE + "fuel").equals(name)) return "" + fuelTank.getFill();
@@ -769,14 +791,6 @@ public class TurbineGasBlockEntity extends HbmEnergyAndFluidBlockEntity
         if ((PREFIX_VALUE + "water").equals(name)) return "" + waterTank.getFill();
         if ((PREFIX_VALUE + "steam").equals(name)) return "" + steamTank.getFill();
         return null;
-    }
-
-    private static int parseLooseInt(String value) {
-        try {
-            return Integer.parseInt(value);
-        } catch (NumberFormatException ignored) {
-            return 0;
-        }
     }
 
     @Override
@@ -795,13 +809,13 @@ public class TurbineGasBlockEntity extends HbmEnergyAndFluidBlockEntity
             tag.putInt("temperature", temp);
             tag.putInt("slidPos", sliderPos);
             tag.putInt("instPwr", instantPowerOutput);
-            tag.putInt("counter", 225);
+            tag.putInt("counter", SHUTDOWN_TICKS);
         } else {
             tag.putInt("state", 0);
             tag.putInt("rpm", 0);
             tag.putInt("temperature", 20);
             tag.putInt("slidPos", 0);
-            tag.putInt("instpwr", 0);
+            tag.putInt("instPwr", 0);
             tag.putInt("counter", 0);
         }
         tag.putDouble("fuelToConsume", fuelToConsume);
@@ -820,11 +834,22 @@ public class TurbineGasBlockEntity extends HbmEnergyAndFluidBlockEntity
             energy.setPower(tag.getLong("power"));
         }
         state = tag.getInt("state");
-        rpm = tag.getInt("rpm");
-        temp = tag.contains("temperature") ? tag.getInt("temperature") : 20;
-        sliderPos = tag.getInt("slidPos");
-        instantPowerOutput = tag.contains("instPwr") ? tag.getInt("instPwr") : tag.getInt("instpwr");
-        counter = tag.getInt("counter");
+        rpm = Mth.clamp(tag.getInt("rpm"), 0, 100);
+        temp = tag.contains("temperature") ? Mth.clamp(tag.getInt("temperature"), 0, 800) : 20;
+        sliderPos = Mth.clamp(tag.getInt("slidPos"), 0, 60);
+        throttle = sliderPos * 100 / 60;
+        instantPowerOutput = Math.max(0, tag.contains("instPwr") ? tag.getInt("instPwr") : tag.getInt("instpwr"));
+        // Only an online turbine survives a reload, as in the legacy save contract.
+        counter = state == 1 ? SHUTDOWN_TICKS : 0;
+        if (state != 1) {
+            state = 0;
+            rpm = 0;
+            temp = 20;
+            sliderPos = 0;
+            throttle = 0;
+            autoMode = false;
+            instantPowerOutput = 0;
+        }
         fuelToConsume = tag.getDouble("fuelToConsume");
         powerBeforeNet = Math.min(energy.getPower(), MAX_POWER);
         normalizeTankTypes();
@@ -886,6 +911,7 @@ public class TurbineGasBlockEntity extends HbmEnergyAndFluidBlockEntity
         sliderPos = tag.getInt("slidPos");
         if (state != 1) {
             counter = tag.getInt("counter");
+            instantPowerOutput = 0;
         } else {
             instantPowerOutput = tag.getInt("instPwr");
         }
@@ -932,6 +958,7 @@ public class TurbineGasBlockEntity extends HbmEnergyAndFluidBlockEntity
         sliderPos = data.readInt();
         if (state != 1) {
             counter = data.readInt();
+            instantPowerOutput = 0;
         } else {
             instantPowerOutput = data.readInt();
         }

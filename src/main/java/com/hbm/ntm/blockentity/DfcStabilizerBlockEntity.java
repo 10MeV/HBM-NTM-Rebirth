@@ -122,7 +122,7 @@ public class DfcStabilizerBlockEntity extends HbmEnergyBlockEntity
 
     @Override
     public Component getDisplayName() {
-        return Component.translatableWithFallback("container.dfcStabilizer", "DFC Stabilizer");
+        return Component.translatable("container.dfcStabilizer");
     }
 
     @Nullable

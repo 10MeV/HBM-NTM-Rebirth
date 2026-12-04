@@ -73,7 +73,7 @@ public class ChungusBlock extends LegacyVisibleMultiblockMachineBlock implements
                 chungus.onLeverPull();
             } else {
                 player.displayClientMessage(
-                        Component.literal("Cannot change compressor setting while operational!")
+                        Component.translatable("text.hbm_ntm_rebirth.dd140e59c107")
                                 .withStyle(ChatFormatting.RED),
                         false);
             }

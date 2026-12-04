@@ -76,7 +76,7 @@ public class SoyuzCapsuleBlockEntity extends BlockEntity implements MenuProvider
         if (hasCustomName()) {
             return Component.literal(customName);
         }
-        return Component.translatableWithFallback("container.soyuzCapsule", "Cargo Landing Capsule");
+        return Component.translatable("container.soyuzCapsule");
     }
 
     @Nullable

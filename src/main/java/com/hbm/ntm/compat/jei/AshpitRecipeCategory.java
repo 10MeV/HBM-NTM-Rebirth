@@ -37,7 +37,7 @@ public final class AshpitRecipeCategory implements HbmJeiRecipeCategory<AshpitJe
 
     @Override
     public Component getTitle() {
-        return Component.translatableWithFallback("block.hbm_ntm_rebirth.machine_ashpit", "Ashpit");
+        return Component.translatable("block.hbm_ntm_rebirth.machine_ashpit");
     }
 
     @Override

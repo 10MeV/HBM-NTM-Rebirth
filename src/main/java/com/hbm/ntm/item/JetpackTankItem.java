@@ -63,6 +63,6 @@ public class JetpackTankItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.literal("Fills worn jetpack with up to 1000mB of kerosene").withStyle(ChatFormatting.GRAY));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.a83fad0b6439").withStyle(ChatFormatting.GRAY));
     }
 }

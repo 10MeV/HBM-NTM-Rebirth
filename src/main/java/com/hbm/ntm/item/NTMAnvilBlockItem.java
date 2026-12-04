@@ -28,7 +28,7 @@ public final class NTMAnvilBlockItem extends BlockItem {
 
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.literal("Tier " + anvil.tier() + " Anvil").withStyle(ChatFormatting.GOLD));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.9512ec1ee468", anvil.tier()).withStyle(ChatFormatting.GOLD));
     }
 
     @Override

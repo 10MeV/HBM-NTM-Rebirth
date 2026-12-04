@@ -49,7 +49,7 @@ public final class CrucibleCastingRecipeCategory
 
     @Override
     public Component getTitle() {
-        return Component.literal("Crucible Casting");
+        return Component.translatable("text.hbm_ntm_rebirth.a2d0f90357e9");
     }
 
     @Override

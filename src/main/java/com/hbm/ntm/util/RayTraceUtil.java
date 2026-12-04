@@ -187,6 +187,53 @@ public final class RayTraceUtil {
     private record LegacyCellTrace(BlockHitResult hit, boolean isUncollidable) {
     }
 
+    /** Exact EntityDamageUtil#getMouseOver selection for the powered drill.
+     * The source chooses an entity within reach independently of the block hit.
+     */
+    public static HitResult getMouseOverLegacy(Player player, double reach) {
+        BlockHitResult blockHit = rayTraceLegacyLastUncollidable(player, reach, 1.0F);
+        Vec3 start = player.getEyePosition();
+        Vec3 look = player.getViewVector(1.0F);
+        Vec3 end = start.add(look.scale(reach));
+        double closest = reach;
+        Entity closestEntity = null;
+        Vec3 closestHit = null;
+        for (Entity entity : player.level().getEntities(player,
+                player.getBoundingBox().expandTowards(look.scale(reach)).inflate(1.0D))) {
+            if (!entity.isPickable() || !entity.isAlive()) {
+                continue;
+            }
+            AABB bounds = entity.getBoundingBox().inflate(entity.getPickRadius());
+            Vec3 hit = clipLegacyEntityBounds(bounds, start, end);
+            // AxisAlignedBB#isVecInside is strict on all six faces.
+            if (start.x > bounds.minX && start.x < bounds.maxX
+                    && start.y > bounds.minY && start.y < bounds.maxY
+                    && start.z > bounds.minZ && start.z < bounds.maxZ) {
+                if (closest >= 0.0D) {
+                    closestEntity = entity;
+                    closestHit = hit == null ? start : hit;
+                    closest = 0.0D;
+                }
+            } else if (hit != null) {
+                double distance = legacyEntityHitDistance(start.distanceToSqr(hit));
+                if (distance < closest || closest == 0.0D) {
+                    if (entity == player.getVehicle() && !entity.canRiderInteract()) {
+                        if (closest == 0.0D) {
+                            closestEntity = entity;
+                            closestHit = hit;
+                        }
+                    } else {
+                        closestEntity = entity;
+                        closestHit = hit;
+                        closest = distance;
+                    }
+                }
+            }
+        }
+        return closestEntity != null && closest < reach
+                ? new EntityHitResult(closestEntity, closestHit) : blockHit;
+    }
+
     public static HitResult getMouseOver(Player player, double reach) {
         return getMouseOver(player, reach, 0.0D, 1.0F);
     }

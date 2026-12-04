@@ -66,14 +66,11 @@ public class RadiolysisScreen extends AbstractContainerScreen<RadiolysisMenu> {
         } else if (LegacyGuiElements.isMouseOver(mouseX, mouseY, leftPos - 16, topPos + 16, 16, 16)) {
             LegacyGuiElements.renderCustomInfoTooltip(graphics, font, mouseX, mouseY,
                     leftPos - 16, topPos + 16, 16, 16, leftPos - 8, topPos + 32,
-                    splitLegacyInfo(Component.translatableWithFallback("desc.gui.radiolysis.desc",
-                            "\u00a79Description\u00a7r$This RTG is more efficient then others, and$"
-                                    + "comes equipped with a radiolysis chamber for$cracking and sterilization.")));
+                    splitLegacyInfo(Component.translatable("desc.gui.radiolysis.desc")));
         } else if (LegacyGuiElements.isMouseOver(mouseX, mouseY, leftPos - 16, topPos + 34, 16, 16)) {
             LegacyGuiElements.renderCustomInfoTooltip(graphics, font, mouseX, mouseY,
                     leftPos - 16, topPos + 34, 16, 16, leftPos - 8, topPos + 50,
-                    Component.translatableWithFallback("desc.gui.rtg.heat",
-                            "\u00a7eCurrent heat level: %s", menu.getHeat()));
+                    Component.translatable("desc.gui.rtg.heat", menu.getHeat()));
         } else if (LegacyGuiElements.isMouseOver(mouseX, mouseY, leftPos - 16, topPos + 52, 16, 16)) {
             LegacyGuiElements.renderCustomInfoTooltip(graphics, font, mouseX, mouseY,
                     leftPos - 16, topPos + 52, 16, 16, leftPos - 8, topPos + 68,

@@ -44,7 +44,7 @@ public final class SilexRecipeCategory implements HbmJeiRecipeCategory<SilexReci
 
     @Override
     public Component getTitle() {
-        return Component.literal("SILEX");
+        return Component.translatable("text.hbm_ntm_rebirth.3f6c0c980500");
     }
 
     @Override
@@ -72,8 +72,8 @@ public final class SilexRecipeCategory implements HbmJeiRecipeCategory<SilexReci
             IFocusGroup focuses) {
         List<ItemStack> inputs = inputStacks(recipe);
         if (!inputs.isEmpty()) {
-            builder.addInputSlot(12, 24)
-                    .addItemStacks(inputs);
+            JeiFluidSlots.addIconStacks(builder, builder.addInputSlot(12, 24),
+                    mezz.jei.api.recipe.RecipeIngredientRole.INPUT, inputs);
         }
 
         int index = 0;
@@ -115,7 +115,7 @@ public final class SilexRecipeCategory implements HbmJeiRecipeCategory<SilexReci
 
     private static Component wavelengthLine(LaserWavelength wavelength) {
         if (wavelength == LaserWavelength.NULL) {
-            return Component.literal("N/A");
+            return Component.translatable("general.na");
         }
         return Component.translatable(wavelength.displayNameKey()).withStyle(wavelength.textColor());
     }

@@ -4,11 +4,13 @@ Requires Pillow. Reads only source palettes and existing shared texture models;
 explicit legacy texture overrides are preserved. Run from the clean port root.
 """
 import argparse
+import io
 import json
 import re
 from pathlib import Path
 
 from PIL import Image
+from resource_aliases import ResourceSources
 
 
 def main():
@@ -16,6 +18,7 @@ def main():
     parser.add_argument("--legacy-root", type=Path, required=True)
     args = parser.parse_args()
     legacy = args.legacy_root
+    resources = ResourceSources()
     modern_mats = Path("src/main/java/com/hbm/inventory/material/Mats.java").read_text(encoding="utf-8")
     legacy_mats = (legacy / "src/main/java/com/hbm/inventory/material/Mats.java").read_text(encoding="utf-8")
     palettes = {}
@@ -39,8 +42,8 @@ def main():
     output = root / "textures/item/autogen"
     output.mkdir(parents=True, exist_ok=True)
     count = 0
-    for model in sorted((root / "models/item").glob("*.json")):
-        data = json.loads(model.read_text(encoding="utf-8-sig"))
+    for model in resources.paths("assets/hbm_ntm_rebirth/models/item", "*.json"):
+        data = json.loads(resources.read_bytes(model).decode("utf-8-sig"))
         layer = data.get("textures", {}).get("layer0", "")
         texture = layer.removeprefix("hbm_ntm_rebirth:item/")
         if texture.startswith("autogen/"):
@@ -53,10 +56,10 @@ def main():
         if material is None:
             raise ValueError(f"No source material for shared texture model: {model}")
         light, dark, molten = aliases[material]
-        remap(legacy, texture, output / f"{model.stem}.png", light, dark, molten)
+        remap(legacy, texture, output / f"{model.stem}.png", light, dark, molten, resources)
         sources[model.stem] = texture
         data["textures"]["layer0"] = f"hbm_ntm_rebirth:item/autogen/{model.stem}"
-        model.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        resources.write_text(model, json.dumps(data, ensure_ascii=False, indent=2) + "\n")
         count += 1
     Path(__file__).with_name("legacy-autogen-texture-sources.json").write_text(json.dumps(sources, sort_keys=True, indent=2) + "\n", encoding="utf-8")
     # NBT-backed ItemAutogen families need the same source remap, not a flat tint.
@@ -67,20 +70,20 @@ def main():
             continue
         expression = match[2].replace("_VS", "0").replace("_AS", "30").replace("_ES", "20000")
         material_id = sum(int(part.strip().replace("_", "")) for part in expression.split("+"))
-        remap(legacy, "scraps", output / f"scraps_{material_id}.png", *palettes[match[1]])
+        remap(legacy, "scraps", output / f"scraps_{material_id}.png", *palettes[match[1]], resources)
         records.append(material_id)
     scraps = root / "models/item/scraps.json"
-    data = json.loads(scraps.read_text(encoding="utf-8-sig"))
+    data = json.loads(resources.read_bytes(scraps).decode("utf-8-sig"))
     old_overrides = [entry for entry in data.get("overrides", [])
                      if "hbm_ntm_rebirth:material" not in entry["predicate"]]
     data["overrides"] = []
     for material_id in sorted(records):
         name = f"autogen/scraps_{material_id}"
-        write_model(root, name, name)
+        write_model(root, name, name, resources)
         data["overrides"].append({"predicate": {"hbm_ntm_rebirth:material": material_id + 1},
                                   "model": "hbm_ntm_rebirth:item/" + name})
     data["overrides"].extend(old_overrides)
-    scraps.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    resources.write_text(scraps, json.dumps(data, indent=2) + "\n")
     fragment_index = 1
     for line in modern_mats.splitlines():
         match = re.search(r"NTMMaterial\s+(MAT_\w+)\s*=\s*make\w*\(([^,]+),", line)
@@ -92,20 +95,20 @@ def main():
             texture = "bedrock_ore_fragment_bismuth"
         else:
             texture = f"autogen/fragment_{material_id}"
-            remap(legacy, "bedrock_ore_fragment", output / f"fragment_{material_id}.png", *palettes[match[1]])
-        write_model(root, f"bedrock_ore_fragment_variant_{fragment_index}", texture)
+            remap(legacy, "bedrock_ore_fragment", output / f"fragment_{material_id}.png", *palettes[match[1]], resources)
+        write_model(root, f"bedrock_ore_fragment_variant_{fragment_index}", texture, resources)
         fragment_index += 1
     print(f"Materialized {count} split items, {len(records)} solid scraps and {fragment_index - 1} fragments")
 
 
-def write_model(root, name, texture):
+def write_model(root, name, texture, resources):
     path = root / f"models/item/{name}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps({"parent": "minecraft:item/generated", "textures": {
-        "layer0": "hbm_ntm_rebirth:item/" + texture}}, indent=2) + "\n", encoding="utf-8")
+    resources.write_text(path, json.dumps({"parent": "minecraft:item/generated", "textures": {
+        "layer0": "hbm_ntm_rebirth:item/" + texture}}, indent=2) + "\n")
 
 
-def remap(legacy, texture, output, light, dark, molten):
+def remap(legacy, texture, output, light, dark, molten, resources):
     image = Image.open(legacy / f"src/main/resources/assets/hbm/textures/items/{texture}.png").convert("RGBA")
     pixels = []
     for r, g, b, a in image.getdata():
@@ -118,7 +121,9 @@ def remap(legacy, texture, output, light, dark, molten):
                    for shift, value in zip((16, 8, 0), (r, g, b))]
         pixels.append((*rgb, a))
     image.putdata(pixels)
-    image.save(output)
+    encoded = io.BytesIO()
+    image.save(encoded, format="PNG")
+    resources.write_bytes(output, encoded.getvalue())
 
 
 sources = {}

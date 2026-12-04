@@ -16,7 +16,6 @@ import com.hbm.ntm.fluid.FluidType;
 import com.hbm.ntm.fluid.ForgeFluidHandlerAdapter;
 import com.hbm.ntm.fluid.ForgeRecipeFluidHandlerAdapter;
 import com.hbm.ntm.fluid.HbmFluidPortSubscriptionTracker;
-import com.hbm.ntm.fluid.HbmFluidStack;
 import com.hbm.ntm.fluid.HbmFluidTank;
 import com.hbm.ntm.fluid.HbmFluidUtil.FluidPort;
 import com.hbm.ntm.fluid.HbmFluids;
@@ -40,6 +39,9 @@ import com.hbm.ntm.recipe.LegacyMachineUpgradeManager;
 import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.sound.LegacyMachineAudioBridge;
 import com.hbm.ntm.util.HbmInventoryMenuHelper;
+import com.hbm.ntm.util.MappedExternalItemHandler;
+import com.hbm.ntm.util.MachineCapabilityDelegate;
+import com.hbm.ntm.fluid.NotifyingFluidTankView;
 import com.hbm.ntm.util.BufferUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -106,7 +108,9 @@ public class AssemblyFactoryBlockEntity extends BlockEntity implements MenuProvi
     public static final int MODULE_STRIDE = 14;
     public static final int MODULE_BASE = 4;
 
-    private final HbmStandardFluidTransceiver coolingFluidNetwork = new CoolingFluidNetwork();
+    private final HbmStandardFluidTransceiver coolingFluidNetwork = new NotifyingFluidTankView(
+            () -> this.coolingAllTankList, () -> this.coolingReceivingTankList,
+            () -> this.coolingSendingTankList, this::onFluidContentsChanged);
     private final HbmFluidPortSubscriptionTracker recipeFluidPortSubscriptions = new HbmFluidPortSubscriptionTracker();
     private final HbmFluidPortSubscriptionTracker coolingFluidPortSubscriptions = new HbmFluidPortSubscriptionTracker();
     private final LegacyMachineUpgradeManager.SlotCache upgradeSlotCache =
@@ -165,11 +169,11 @@ public class AssemblyFactoryBlockEntity extends BlockEntity implements MenuProvi
     /** Full inventory capability for menu/internal callers (side == null only). */
     private final LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(() -> items);
     /** Legacy ISidedInventory input/output mapping for external automation. */
-    private final LazyOptional<IItemHandler> externalItemHandler = LazyOptional.of(() -> new MappedItemHandler(allExternalSlots()));
+    private final LazyOptional<IItemHandler> externalItemHandler = LazyOptional.of(() -> new MappedExternalItemHandler(items, allExternalSlots(), this::canExtractExternalSlot));
     private final LazyOptional<IEnergyStorage> energyHandler = LazyOptional.of(() -> new ForgeEnergyAdapter(energy, true, false));
     private final LazyOptional<IFluidHandler> fluidHandler;
-    private final CapabilityDelegate coolingDelegate;
-    private final CapabilityDelegate[] moduleDelegates = new CapabilityDelegate[MODULES];
+    private final MachineCapabilityDelegate coolingDelegate;
+    private final MachineCapabilityDelegate[] moduleDelegates = new MachineCapabilityDelegate[MODULES];
     private final double[] progress = new double[MODULES];
     private final String[] selectedRecipes = new String[] {
             GenericMachineRecipeRuntime.NULL_RECIPE,
@@ -209,10 +213,10 @@ public class AssemblyFactoryBlockEntity extends BlockEntity implements MenuProvi
         IFluidHandler recipeFluidHandler = ForgeRecipeFluidHandlerAdapter.create(receivingTankList, sendingTankList, 0,
                 this::onFluidContentsChanged);
         fluidHandler = LazyOptional.of(() -> recipeFluidHandler);
-        coolingDelegate = new CapabilityDelegate(null, new ForgeFluidHandlerAdapter(coolingReceivingTankList, coolingSendingTankList, 0,
+        coolingDelegate = new MachineCapabilityDelegate(energyHandler, null, new ForgeFluidHandlerAdapter(coolingReceivingTankList, coolingSendingTankList, 0,
                 true, true, this::onFluidContentsChanged));
         for (int i = 0; i < MODULES; i++) {
-            moduleDelegates[i] = new CapabilityDelegate(new MappedItemHandler(moduleExternalSlots(i)),
+            moduleDelegates[i] = new MachineCapabilityDelegate(energyHandler, new MappedExternalItemHandler(items, moduleExternalSlots(i), this::canExtractExternalSlot),
                     recipeFluidHandler);
         }
     }
@@ -588,7 +592,7 @@ public class AssemblyFactoryBlockEntity extends BlockEntity implements MenuProvi
 
     @Override
     public Component getDisplayName() {
-        return Component.translatableWithFallback("container.machineAssemblyFactory", "Assembly Factory");
+        return Component.translatable("container.machineAssemblyFactory");
     }
 
     @Override
@@ -667,7 +671,7 @@ public class AssemblyFactoryBlockEntity extends BlockEntity implements MenuProvi
         energyHandler.invalidate();
         fluidHandler.invalidate();
         coolingDelegate.invalidate();
-        for (CapabilityDelegate delegate : moduleDelegates) {
+        for (MachineCapabilityDelegate delegate : moduleDelegates) {
             delegate.invalidate();
         }
     }
@@ -716,17 +720,7 @@ public class AssemblyFactoryBlockEntity extends BlockEntity implements MenuProvi
         }
         LegacyMachineUpgradeManager.Levels levels =
                 upgradeSlotCache.get(items, SLOT_UPGRADE_START, SLOT_UPGRADE_END, VALID_UPGRADES);
-        double speed = 1.0D;
-        double pow = 1.0D;
-        int speedLevel = Math.min(levels.getLevel(UpgradeType.SPEED), 3);
-        int powerLevel = Math.min(levels.getLevel(UpgradeType.POWER), 3);
-        int overdriveLevel = Math.min(levels.getLevel(UpgradeType.OVERDRIVE), 3);
-        speed += speedLevel / 3.0D;
-        speed += overdriveLevel;
-        pow -= powerLevel * 0.25D;
-        pow += speedLevel;
-        pow += overdriveLevel * 10.0D / 3.0D;
-        cachedUpgradeFactors = new ProcessingFactors(speed * 2.0D, pow * 2.0D);
+        cachedUpgradeFactors = LegacyMachineUpgradeManager.factoryProcessingFactors(levels);
         return cachedUpgradeFactors;
     }
 
@@ -925,122 +919,6 @@ public class AssemblyFactoryBlockEntity extends BlockEntity implements MenuProvi
             if (processing) return true;
         }
         return false;
-    }
-
-    private class MappedItemHandler implements IItemHandler {
-        private final int[] slots;
-
-        private MappedItemHandler(int[] slots) {
-            this.slots = slots;
-        }
-
-        @Override
-        public int getSlots() {
-            return slots.length;
-        }
-
-        @Override
-        public @NotNull ItemStack getStackInSlot(int slot) {
-            int mapped = map(slot);
-            return mapped < 0 ? ItemStack.EMPTY : items.getStackInSlot(mapped);
-        }
-
-        @Override
-        public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
-            int mapped = map(slot);
-            return mapped < 0 ? stack : items.insertItem(mapped, stack, simulate);
-        }
-
-        @Override
-        public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
-            int mapped = map(slot);
-            return mapped < 0 || !canExtractExternalSlot(mapped) ? ItemStack.EMPTY : items.extractItem(mapped, amount, simulate);
-        }
-
-        @Override
-        public int getSlotLimit(int slot) {
-            int mapped = map(slot);
-            return mapped < 0 ? 0 : items.getSlotLimit(mapped);
-        }
-
-        @Override
-        public boolean isItemValid(int slot, @NotNull ItemStack stack) {
-            int mapped = map(slot);
-            return mapped >= 0 && items.isItemValid(mapped, stack);
-        }
-
-        private int map(int slot) {
-            return slot >= 0 && slot < slots.length ? slots[slot] : -1;
-        }
-    }
-
-    private class CoolingFluidNetwork implements HbmStandardFluidTransceiver {
-        @Override
-        public List<HbmFluidTank> getAllTanks() {
-            return coolingAllTankList;
-        }
-
-        @Override
-        public List<HbmFluidTank> getReceivingTanks() {
-            return coolingReceivingTankList;
-        }
-
-        @Override
-        public List<HbmFluidTank> getSendingTanks() {
-            return coolingSendingTankList;
-        }
-
-        @Override
-        public long transferFluid(FluidType type, int pressure, long amount) {
-            long leftover = HbmStandardFluidTransceiver.super.transferFluid(type, pressure, amount);
-            if (leftover != amount) {
-                onFluidContentsChanged();
-            }
-            return leftover;
-        }
-
-        @Override
-        public void useUpFluid(FluidType type, int pressure, long amount) {
-            HbmStandardFluidTransceiver.super.useUpFluid(type, pressure, amount);
-            if (amount > 0L) {
-                onFluidContentsChanged();
-            }
-        }
-    }
-
-    private class CapabilityDelegate implements ICapabilityProvider {
-        @Nullable
-        private final IItemHandler itemHandler;
-        private final IFluidHandler fluidHandler;
-
-        private CapabilityDelegate(@Nullable IItemHandler itemHandler, IFluidHandler fluidHandler) {
-            this.itemHandler = itemHandler;
-            this.fluidHandler = fluidHandler;
-            this.itemCapability = itemHandler == null ? LazyOptional.empty() : LazyOptional.of(() -> itemHandler);
-            this.fluidCapability = LazyOptional.of(() -> fluidHandler);
-        }
-
-        private final LazyOptional<IItemHandler> itemCapability;
-        private final LazyOptional<IFluidHandler> fluidCapability;
-
-        private void invalidate() {
-            itemCapability.invalidate();
-            fluidCapability.invalidate();
-        }
-
-        @Override
-        public @NotNull <T> LazyOptional<T> getCapability(@NotNull Capability<T> capability, @Nullable Direction side) {
-            if (capability == ForgeCapabilities.ITEM_HANDLER && itemHandler != null) {
-                return itemCapability.cast();
-            }
-            if (capability == ForgeCapabilities.ENERGY) {
-                return energyHandler.cast();
-            }
-            if (capability == ForgeCapabilities.FLUID_HANDLER) {
-                return fluidCapability.cast();
-            }
-            return LazyOptional.empty();
-        }
     }
 
     public static final class TragicYuri {

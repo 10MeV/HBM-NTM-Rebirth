@@ -36,22 +36,22 @@ public class PollutingFluidTrait extends FluidTrait {
 
     @Override
     public void addInfo(List<Component> info) {
-        info.add(Component.literal("[Polluting]").withStyle(ChatFormatting.GOLD));
+        info.add(Component.translatable("text.hbm_ntm_rebirth.9c5e8ca27560").withStyle(ChatFormatting.GOLD));
     }
 
     @Override
     public void addHiddenInfo(List<Component> info) {
         if (!releasePollution.isEmpty()) {
-            info.add(Component.literal("When spilled:").withStyle(ChatFormatting.GREEN));
+            info.add(Component.translatable("text.hbm_ntm_rebirth.d63c79197820").withStyle(ChatFormatting.GREEN));
             for (Entry<PollutionKind, Float> entry : releasePollution.entrySet()) {
-                info.add(Component.literal(" - " + entry.getValue() + " " + entry.getKey().legacyName() + " per mB")
+                info.add(Component.translatable("text.hbm_ntm_rebirth.b6f5c1188550", entry.getValue(), entry.getKey().legacyName())
                         .withStyle(ChatFormatting.GREEN));
             }
         }
         if (!burnPollution.isEmpty()) {
-            info.add(Component.literal("When burned:").withStyle(ChatFormatting.RED));
+            info.add(Component.translatable("text.hbm_ntm_rebirth.370d09af475a").withStyle(ChatFormatting.RED));
             for (Entry<PollutionKind, Float> entry : burnPollution.entrySet()) {
-                info.add(Component.literal(" - " + entry.getValue() + " " + entry.getKey().legacyName() + " per mB")
+                info.add(Component.translatable("text.hbm_ntm_rebirth.b6f5c1188550", entry.getValue(), entry.getKey().legacyName())
                         .withStyle(ChatFormatting.RED));
             }
         }

@@ -34,9 +34,9 @@ public final class MultiDetonatorItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.literal("Shift right-click block to add position,"));
-        tooltip.add(Component.literal("right-click to detonate!"));
-        tooltip.add(Component.literal("Shift right-click in the air to clear positions."));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.8c5e73799094"));
+        tooltip.add(Component.translatable("tooltip.hbm_ntm_rebirth.detonator.trigger"));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.c06fe071cfc6"));
         int[][] locations = locations(stack);
         if (locations == null) {
             tooltip.add(Component.translatable("tooltip.hbm_ntm_rebirth.detonator.no_position").withStyle(ChatFormatting.RED));
@@ -58,7 +58,7 @@ public final class MultiDetonatorItem extends Item {
         addLocation(context.getItemInHand(), pos);
         LegacySoundPlayer.playLegacyTechBoop(player, 2.0F, 1.0F);
         if (!context.getLevel().isClientSide()) {
-            player.displayClientMessage(prefixed(Component.literal("Position added!").withStyle(ChatFormatting.GREEN)), false);
+            player.displayClientMessage(prefixed(Component.translatable("text.hbm_ntm_rebirth.35ea5b040c58").withStyle(ChatFormatting.GREEN)), false);
         }
         return InteractionResult.sidedSuccess(context.getLevel().isClientSide());
     }
@@ -81,7 +81,7 @@ public final class MultiDetonatorItem extends Item {
             tag.putIntArray(Z_VALUES, new int[0]);
             LegacySoundPlayer.playLegacyTechBoop(player, 2.0F, 1.0F);
             if (!level.isClientSide()) {
-                player.displayClientMessage(prefixed(Component.literal("Locations cleared!").withStyle(ChatFormatting.RED)), false);
+                player.displayClientMessage(prefixed(Component.translatable("text.hbm_ntm_rebirth.db2ec457c0d2").withStyle(ChatFormatting.RED)), false);
             }
             return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
         }
@@ -90,7 +90,8 @@ public final class MultiDetonatorItem extends Item {
         if (!level.isClientSide()) {
             for (int i = 0; i < locations[0].length; i++) {
                 BlockPos pos = new BlockPos(locations[0][i], locations[1][i], locations[2][i]);
-                if (level.getBlockState(pos).getBlock() instanceof RemoteDetonatableBlock detonatable) {
+                RemoteDetonatableBlock detonatable = RemoteDetonatableBlock.find(level, pos);
+                if (detonatable != null) {
                     if (detonatable.detonateFromRemote(level, pos).wasSuccessful()) {
                         successes++;
                     }
@@ -100,7 +101,7 @@ public final class MultiDetonatorItem extends Item {
                     }
                 }
             }
-            player.displayClientMessage(prefixed(Component.literal("Triggered " + successes + "/" + locations[0].length + "!")
+            player.displayClientMessage(prefixed(Component.translatable("text.hbm_ntm_rebirth.873ac2faa663", successes, locations[0].length)
                     .withStyle(ChatFormatting.YELLOW)), false);
         }
         LegacySoundPlayer.playLegacyTechBleep(player, 1.0F, 1.0F);

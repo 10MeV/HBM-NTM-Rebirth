@@ -16,7 +16,7 @@ public final class FluidTraitSimple {
         }
 
         public void addInfoHidden(List<String> info) {
-            info.add(ChatFormatting.BLUE + "[Gaseous]");
+            info.add(ChatFormatting.BLUE + net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.0135854cd4f5").getString());
         }
     }
 
@@ -27,7 +27,7 @@ public final class FluidTraitSimple {
         }
 
         public void addInfoHidden(List<String> info) {
-            info.add(ChatFormatting.BLUE + "[Gaseous at Room Temperature]");
+            info.add(ChatFormatting.BLUE + net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.3a9e3b4aeeca").getString());
         }
     }
 
@@ -38,7 +38,7 @@ public final class FluidTraitSimple {
         }
 
         public void addInfoHidden(List<String> info) {
-            info.add(ChatFormatting.BLUE + "[Liquid]");
+            info.add(ChatFormatting.BLUE + net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.46b18cd497dd").getString());
         }
     }
 
@@ -49,7 +49,7 @@ public final class FluidTraitSimple {
         }
 
         public void addInfoHidden(List<String> info) {
-            info.add(ChatFormatting.BLUE + "[Viscous]");
+            info.add(ChatFormatting.BLUE + net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.9d0d6a227637").getString());
         }
     }
 
@@ -60,7 +60,7 @@ public final class FluidTraitSimple {
         }
 
         public void addInfoHidden(List<String> info) {
-            info.add(ChatFormatting.LIGHT_PURPLE + "[Plasma]");
+            info.add(ChatFormatting.LIGHT_PURPLE + net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.99d24e01bfa0").getString());
         }
     }
 
@@ -85,7 +85,7 @@ public final class FluidTraitSimple {
         }
 
         public void addInfoHidden(List<String> info) {
-            info.add(ChatFormatting.DARK_GREEN + "[Delicious]");
+            info.add(ChatFormatting.DARK_GREEN + net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.b7d353488d90").getString());
         }
     }
 
@@ -96,7 +96,7 @@ public final class FluidTraitSimple {
         }
 
         public void addInfoHidden(List<String> info) {
-            info.add(ChatFormatting.BLUE + "[Ignored by siphon]");
+            info.add(ChatFormatting.BLUE + net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.f9ce2e781035").getString());
         }
     }
 

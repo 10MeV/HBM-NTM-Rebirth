@@ -130,12 +130,12 @@ public class ICFControllerBlock extends HorizontalMachineBlock implements Entity
             return AssemblyResult.success(parts, ports, cells, emitters, capacitors, turbochargers);
         }
         if (visited.size() >= MAX_SIZE) {
-            return AssemblyResult.error(pos, "Max size exceeded");
+            return AssemblyResult.error(pos, "text.hbm_ntm_rebirth.77156dc0636b");
         }
         BlockState state = level.getBlockState(pos);
         ICFPart part = ICFPart.fromBlock(state.getBlock());
         if (part == null) {
-            return AssemblyResult.error(pos, "Non-laser block");
+            return AssemblyResult.error(pos, "text.hbm_ntm_rebirth.f0f8679dada3");
         }
         visited.add(pos);
         parts.put(pos.immutable(), new PartState(part, state));

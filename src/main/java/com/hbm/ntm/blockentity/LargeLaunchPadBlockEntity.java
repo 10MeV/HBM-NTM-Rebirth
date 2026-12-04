@@ -338,8 +338,7 @@ public class LargeLaunchPadBlockEntity extends LaunchPadBlockEntity {
 
     @Override
     public net.minecraft.network.chat.Component getDisplayName() {
-        return net.minecraft.network.chat.Component.translatableWithFallback(
-                "container.hbm_ntm_rebirth.launch_pad_large", "Launch Pad");
+        return net.minecraft.network.chat.Component.translatable("container.hbm_ntm_rebirth.launch_pad_large");
     }
 
     @Override

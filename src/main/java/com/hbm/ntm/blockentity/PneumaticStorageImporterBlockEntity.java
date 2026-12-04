@@ -90,7 +90,7 @@ public class PneumaticStorageImporterBlockEntity extends BlockEntity implements 
     public PneumaticNetwork getPneumaticNet() { return node == null ? null : node.getPneumaticNet(); }
 
     @Override public boolean canConnectPneumatic(Direction side) { return side != null; }
-    @Override public Component getDisplayName() { return Component.translatableWithFallback("container.pneumoStorageImporter", "PSN Importer"); }
+    @Override public Component getDisplayName() { return Component.translatable("container.pneumoStorageImporter"); }
     @Nullable @Override public AbstractContainerMenu createMenu(int id, Inventory inventory, Player player) {
         return new PneumaticStorageImporterMenu(id, inventory, this);
     }

@@ -193,7 +193,7 @@ public class CombinationOvenBlockEntity extends HbmFluidBlockEntity
 
     @Override
     public Component getDisplayName() {
-        return Component.translatableWithFallback("container.furnaceCombination", "Combination Oven");
+        return Component.translatable("container.furnaceCombination");
     }
 
     @Nullable

@@ -3,9 +3,11 @@ package com.hbm.ntm.client.render;
 import com.hbm.ntm.client.obj.LegacyLineRenderer;
 import com.hbm.ntm.client.obj.LegacyTexturedRenderMode;
 import com.hbm.ntm.item.DrillGunItem;
+import com.hbm.ntm.util.RayTraceUtil;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -15,6 +17,7 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 import net.minecraftforge.client.event.RenderHighlightEvent;
+import net.minecraftforge.client.event.RenderLevelStageEvent;
 
 /**
  * Source-backed replacement for the 1.7.10 drill selection overlay.  The old handler cancelled the vanilla
@@ -42,21 +45,36 @@ public final class DrillGunHighlightRenderer {
             return false;
         }
 
-        HitResult target = player.pick(drill.highlightReach(stack), event.getPartialTick(), false);
-        if (target instanceof BlockHitResult blockHit) {
-            draw(event, blockHit.getBlockPos(), player.isShiftKeyDown() ? 0 : drill.highlightArea(stack));
-        }
         event.setCanceled(true);
         return true;
     }
 
-    private static void draw(RenderHighlightEvent.Block event, BlockPos origin, int area) {
+    /** The vanilla highlight event is absent when the target exceeds the normal player reach. */
+    public static void renderWorld(RenderLevelStageEvent event) {
+        Minecraft minecraft = Minecraft.getInstance();
+        Player player = minecraft.player;
+        if (player == null || minecraft.options.hideGui || minecraft.getCameraEntity() != player) {
+            return;
+        }
+        ItemStack stack = player.getMainHandItem();
+        if (!(stack.getItem() instanceof DrillGunItem drill)) {
+            return;
+        }
+        HitResult target = RayTraceUtil.getMouseOverLegacy(player, drill.highlightReach(stack));
+        if (target.getType() == HitResult.Type.BLOCK && target instanceof BlockHitResult blockHit) {
+            MultiBufferSource.BufferSource buffer = minecraft.renderBuffers().bufferSource();
+            draw(event, buffer, blockHit.getBlockPos(), player.isShiftKeyDown() ? 0 : drill.highlightArea(stack));
+            buffer.endBatch(LegacyLineRenderer.type(LINE_WIDTH, LegacyTexturedRenderMode.CUTOUT_NO_CULL, ALPHA));
+        }
+    }
+
+    private static void draw(RenderLevelStageEvent event, MultiBufferSource buffer, BlockPos origin, int area) {
         Vec3 cameraPos = event.getCamera().getPosition();
         double offsetX = origin.getX() - cameraPos.x;
         double offsetY = origin.getY() - cameraPos.y;
         double offsetZ = origin.getZ() - cameraPos.z;
 
-        VertexConsumer consumer = LegacyLineRenderer.consumer(event.getMultiBufferSource(), LINE_WIDTH,
+        VertexConsumer consumer = LegacyLineRenderer.consumer(buffer, LINE_WIDTH,
                 LegacyTexturedRenderMode.CUTOUT_NO_CULL, ALPHA);
         PoseStack.Pose pose = event.getPoseStack().last();
         if (area <= 0) {

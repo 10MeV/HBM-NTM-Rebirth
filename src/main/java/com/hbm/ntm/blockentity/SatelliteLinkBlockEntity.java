@@ -151,8 +151,8 @@ public class SatelliteLinkBlockEntity extends BlockEntity
     @Override
     public LegacyLookOverlay getLookOverlay(Level level, BlockPos viewedPos) {
         return LegacyLookOverlay.forBlock(this, List.of(
-                net.minecraft.network.chat.Component.literal("Freq: " + frequency),
-                net.minecraft.network.chat.Component.literal("Connected: " + (connected ? "Yes" : "No"))
+                net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.29b0734be0ca", frequency),
+                net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.ebd94880d397", (connected ? "Yes" : "No"))
                         .withStyle(connected ? ChatFormatting.GREEN : ChatFormatting.RED)));
     }
 

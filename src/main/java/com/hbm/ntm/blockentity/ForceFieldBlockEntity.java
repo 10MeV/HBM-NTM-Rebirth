@@ -334,7 +334,7 @@ public class ForceFieldBlockEntity extends HbmEnergyBlockEntity
     public Component getDisplayName() {
         return customName != null && !customName.isBlank()
                 ? Component.literal(customName)
-                : Component.translatableWithFallback("container.forceField", "Forcefield Emitter");
+                : Component.translatable("container.forceField");
     }
 
     @Nullable

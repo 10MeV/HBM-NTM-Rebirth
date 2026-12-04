@@ -1,10 +1,39 @@
 {
-  "parent": "hbm_ntm_rebirth:block/spotlight_halogen",
+  "loader": "hbm_ntm_rebirth:legacy_lit_obj",
+  "shade_quads": false,
+  "emissive_ambient": false,
+  "legacy_normal_mode": "face",
+  "model": "hbm_ntm_rebirth:models/lights/flood_lamp.obj",
+  "mtl_override": "hbm_ntm_rebirth:models/lights/flood_lamp_inventory.mtl",
+  "flip_v": true,
+  "automatic_culling": false,
+  "render_type": "hbm_ntm_rebirth:legacy_lit_cutout",
+  "textures": {
+    "default": "hbm_ntm_rebirth:block/flood_lamp",
+    "particle": "hbm_ntm_rebirth:block/flood_lamp"
+  },
+  "visibility": {
+    "FloodLamp": true
+  },
+  "transform": {
+    "translation": [
+      0.5,
+      0.5,
+      0.5
+    ],
+    "rotation": [
+      0,
+      -90,
+      0
+    ],
+    "scale": 1.5,
+    "origin": "corner"
+  },
   "display": {
     "gui": {
       "rotation": [
         30,
-        225,
+        45,
         0
       ],
       "translation": [
@@ -13,9 +42,9 @@
         0
       ],
       "scale": [
-        0.9,
-        0.9,
-        0.9
+        0.625,
+        0.625,
+        0.625
       ]
     },
     "firstperson_righthand": {
@@ -86,5 +115,6 @@
         0.5
       ]
     }
-  }
+  },
+  "legacy_default_material": "default"
 }

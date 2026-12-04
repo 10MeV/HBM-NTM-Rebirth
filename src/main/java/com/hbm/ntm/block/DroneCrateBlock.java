@@ -70,8 +70,7 @@ public class DroneCrateBlock extends Block implements EntityBlock, LegacyLookOve
             return null;
         }
         BlockPos next = crate.nextTarget();
-        return LegacyLookOverlay.forBlockState(viewedState, List.of(Component.literal(
-                "Next waypoint: " + next.getX() + " / " + next.getY() + " / " + next.getZ())));
+        return LegacyLookOverlay.forBlockState(viewedState, List.of(Component.translatable("text.hbm_ntm_rebirth.195924f95e78", next.getX(), next.getY(), next.getZ())));
     }
 
     @Override public void appendHoverText(net.minecraft.world.item.ItemStack stack,

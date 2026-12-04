@@ -80,16 +80,7 @@ public class ItemRBMKPellet extends RBMKPelletItem {
     }
 
     private static MutableComponent component(RBMKItemPlanner.TooltipLine line) {
-        if (!line.literal().isEmpty()) {
-            return Component.literal(line.literal());
-        }
-        if (!line.argumentTranslationKey().isEmpty()) {
-            return Component.translatable(line.translationKey(), Component.translatable(line.argumentTranslationKey()));
-        }
-        if (!line.argument().isEmpty()) {
-            return Component.translatable(line.translationKey(), line.argument());
-        }
-        return Component.translatable(line.translationKey());
+        return com.hbm.ntm.neutron.RBMKTooltipText.component(line);
     }
 
     private static MutableComponent applyStyle(MutableComponent component, RBMKItemPlanner.TooltipStyle style) {

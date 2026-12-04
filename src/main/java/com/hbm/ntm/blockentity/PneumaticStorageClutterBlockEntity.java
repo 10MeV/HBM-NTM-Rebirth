@@ -269,7 +269,7 @@ public class PneumaticStorageClutterBlockEntity extends HbmFluidNetworkBlockEnti
     public Component getDisplayName() {
         return customName != null && !customName.isBlank()
                 ? Component.literal(customName)
-                : Component.translatableWithFallback("container.pneumoStorageClutter", "Pneumatic Storage Clutter");
+                : Component.translatable("container.pneumoStorageClutter");
     }
 
     @Nullable

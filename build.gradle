@@ -69,6 +69,9 @@ tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
 }
 
+apply from: 'gradle/resource-aliases.gradle'
+apply from: 'gradle/obj-model-views.gradle'
+
 minecraft {
     mappings channel: mapping_channel, version: mapping_version
     accessTransformer = file('src/main/resources/META-INF/accesstransformer.cfg')
@@ -183,6 +186,9 @@ minecraft {
             // opt-in switch limited to the dedicated GameTest run so the
             // missile regression suite can be executed without unrelated
             // batches aborting the server before it reaches those tests.
+            if (project.hasProperty('gameTestNames')) {
+                property 'hbm_ntm.gametest.names', project.property('gameTestNames').toString()
+            }
             if (project.hasProperty('missileGameTestOnly')) {
                 property 'hbm_ntm.gametest.missileOnly', 'true'
             }
@@ -198,12 +204,17 @@ minecraft {
             if (project.hasProperty('bulletGameTestOnly')) {
                 property 'hbm_ntm.gametest.bulletOnly', 'true'
             }
+            if (project.hasProperty('turbofanGameTestOnly')) {
+                property 'hbm_ntm.gametest.turbofanOnly', 'true'
+            }
         }
 
         data {
             workingDirectory project.file('run-data')
             def hbmDataGenScope = project.hasProperty('hbmDataGenServerOnly') ? '--server' : '--all'
-            args '--mod', mod_id, hbmDataGenScope, '--output', file('src/generated/resources/'), '--existing', file('src/main/resources/')
+            args '--mod', mod_id, hbmDataGenScope, '--output', file('src/generated/resources/'),
+                    '--existing', file('src/main/resources/'), '--existing', hbmResourceAliasOutput.get().asFile,
+                    '--existing', hbmObjModelViewOutput.get().asFile
         }
     }
 }

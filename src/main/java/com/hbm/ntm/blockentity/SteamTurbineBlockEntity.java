@@ -298,7 +298,7 @@ public class SteamTurbineBlockEntity extends HbmEnergyAndFluidBlockEntity
 
     @Override
     public Component getDisplayName() {
-        return Component.translatableWithFallback("container.machineTurbine", "Steam Turbine");
+        return Component.translatable("container.machineTurbine");
     }
 
     @Nullable

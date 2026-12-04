@@ -469,8 +469,13 @@ public class Mats {
     }
 
     public static String formatAmount(int amount, boolean showInMb) {
+        return formatAmountComponent(amount, showInMb).getString();
+    }
+
+    /** Keep material units translatable until the client renders the amount. */
+    public static net.minecraft.network.chat.MutableComponent formatAmountComponent(int amount, boolean showInMb) {
         if (showInMb) {
-            return amount * 2 + "mB";
+            return net.minecraft.network.chat.Component.literal(amount * 2 + "mB");
         }
         int blocks = amount / BLOCK.q(1);
         amount -= blocks * BLOCK.q(1);
@@ -478,20 +483,23 @@ public class Mats {
         amount -= ingots * INGOT.q(1);
         int nuggets = amount / NUGGET.q(1);
         amount -= nuggets * NUGGET.q(1);
-        StringBuilder format = new StringBuilder();
+        var format = net.minecraft.network.chat.Component.empty();
         if (blocks > 0) {
-            format.append(blocks).append(" Blocks ");
+            format.append(net.minecraft.network.chat.Component.translatable(blocks == 1 ? "matshape.block" : "matshape.blocks", blocks));
         }
         if (ingots > 0) {
-            format.append(ingots).append(" Ingots ");
+            if (!format.getSiblings().isEmpty()) format.append(" ");
+            format.append(net.minecraft.network.chat.Component.translatable(ingots == 1 ? "matshape.ingot" : "matshape.ingots", ingots));
         }
         if (nuggets > 0) {
-            format.append(nuggets).append(" Nuggets ");
+            if (!format.getSiblings().isEmpty()) format.append(" ");
+            format.append(net.minecraft.network.chat.Component.translatable(nuggets == 1 ? "matshape.nugget" : "matshape.nuggets", nuggets));
         }
-        if (amount > 0 || format.length() == 0) {
-            format.append(amount).append(" Quanta");
+        if (amount > 0 || format.getSiblings().isEmpty()) {
+            if (!format.getSiblings().isEmpty()) format.append(" ");
+            format.append(net.minecraft.network.chat.Component.translatable(amount == 1 ? "matshape.quantum" : "matshape.quanta", amount));
         }
-        return format.toString().trim();
+        return format;
     }
 
     public static class MaterialStack {

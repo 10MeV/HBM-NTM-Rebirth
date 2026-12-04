@@ -56,10 +56,9 @@ public class RadGenScreen extends AbstractContainerScreen<RadGenMenu> {
             int lane = (mouseY - topPos - 19) / 5;
             if (lane >= 0 && lane < 12 && menu.hasLaneProgress(lane)) {
                 graphics.renderTooltip(font, List.of(
-                        Component.literal("Slot " + (lane + 1) + ":").getVisualOrderText(),
-                        Component.literal(menu.getProduction(lane) + "HE/t for").getVisualOrderText(),
-                        Component.literal(menu.getRemainingTicks(lane) + " ticks ("
-                                + menu.getRemainingPercent(lane) + "%)").getVisualOrderText()), mouseX, mouseY);
+                        Component.translatable("text.hbm_ntm_rebirth.cd5419a876a7", (lane + 1)).getVisualOrderText(),
+                        Component.translatable("text.hbm_ntm_rebirth.7b9c905f2399", (menu.getProduction(lane))).getVisualOrderText(),
+                        Component.translatable("text.hbm_ntm_rebirth.e02a6f4f73a8", (menu.getRemainingTicks(lane)), menu.getRemainingPercent(lane)).getVisualOrderText()), mouseX, mouseY);
             }
         }
         renderTooltip(graphics, mouseX, mouseY);

@@ -113,7 +113,7 @@ public class FluidPumpBlock extends BaseEntityBlock implements EntityBlock {
             FluidType type = identifierReport.selectedType();
             pump.setIdentifiedType(type);
             if (player instanceof ServerPlayer serverPlayer) {
-                serverPlayer.displayClientMessage(Component.literal("Changed type to ")
+                serverPlayer.displayClientMessage(Component.translatable("text.hbm_ntm_rebirth.67a32a7a4d42")
                         .withStyle(ChatFormatting.YELLOW)
                         .append(type.getDisplayName())
                         .append(Component.literal("!").withStyle(ChatFormatting.YELLOW)), false);

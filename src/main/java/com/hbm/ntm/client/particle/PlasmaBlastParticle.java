@@ -86,7 +86,7 @@ public class PlasmaBlastParticle extends TextureSheetParticle implements HbmDefe
         if (alpha <= 0.0F) {
             return;
         }
-        VertexConsumer consumer = HbmDeferredParticleRenderer.particleSheetAdditiveNoDepthWriteConsumer(buffer);
+        VertexConsumer consumer = HbmDeferredParticleRenderer.particleSheetAdditiveNoFogConsumer(buffer);
         float scale = waveRadius(renderAge);
         Vec3 cameraPos = camera.getPosition();
         float x = (float) (Mth.lerp(partialTick, this.xo, this.x) - cameraPos.x());
@@ -95,7 +95,7 @@ public class PlasmaBlastParticle extends TextureSheetParticle implements HbmDefe
         Quaternionf rotation = HbmDeferredParticleRenderer.scratchRotation()
                 .rotateY(this.yaw * Mth.DEG_TO_RAD)
                 .rotateX(this.pitch * Mth.DEG_TO_RAD);
-        HbmDeferredParticleRenderer.emitLocalParticleSheetQuad(consumer, LightTexture.FULL_BRIGHT, rotation, x, y, z,
+        HbmDeferredParticleRenderer.emitLocalUnlitBillboardQuad(consumer, LightTexture.FULL_BRIGHT, rotation, x, y, z,
                 -scale, 0.0F, -scale, this.cachedU1, this.cachedV1,
                 -scale, 0.0F, scale, this.cachedU1, this.cachedV0,
                 scale, 0.0F, scale, this.cachedU0, this.cachedV0,

@@ -38,7 +38,17 @@ public class LegacyLanternItemRenderer extends BlockEntityWithoutLevelRenderer {
         }
 
         poseStack.pushPose();
-        applyDisplay(displayContext, poseStack);
+        if (displayContext == ItemDisplayContext.GUI && blockItem.getBlock() instanceof LanternBehemothBlock) {
+            // This shared renderer also serves a machine-tab block outside this repair.
+            // Preserve its existing preview while restoring the ordinary blocks-tab lantern.
+            poseStack.translate(0.5D, 0.5D, 0.5D);
+            LegacyPoseRotations.rotateXDegrees(poseStack, 30.0F);
+            LegacyPoseRotations.rotateYDegrees(poseStack, 45.0F);
+            poseStack.scale(-0.19F, 0.19F, -0.19F);
+            poseStack.translate(0.0D, -2.625D, 0.0D);
+        } else {
+            applyDisplay(displayContext, poseStack);
+        }
         MODEL.renderOnlyInCallOrder(blockItem.getBlock() instanceof LanternBehemothBlock
                         ? ObjTrinketModels.LANTERN_RUSTY_TEXTURE : ObjTrinketModels.LANTERN_TEXTURE, poseStack, buffer,
                 packedLight, packedOverlay, LANTERN);
@@ -52,11 +62,9 @@ public class LegacyLanternItemRenderer extends BlockEntityWithoutLevelRenderer {
 
     private static void applyDisplay(ItemDisplayContext displayContext, PoseStack poseStack) {
         if (displayContext == ItemDisplayContext.GUI) {
-            poseStack.translate(0.5D, 0.5D, 0.5D);
-            LegacyPoseRotations.rotateXDegrees(poseStack, 30.0F);
-            LegacyPoseRotations.rotateYDegrees(poseStack, 45.0F);
-            poseStack.scale(-0.19F, 0.19F, -0.19F);
-            poseStack.translate(0.0D, -2.625D, 0.0D);
+            LegacyDecoItemRenderer.applyLegacyItemGuiBase(poseStack);
+            poseStack.translate(0.0D, -5.0D, 0.0D);
+            poseStack.scale(2.75F, 2.75F, 2.75F);
             return;
         }
 

@@ -183,7 +183,7 @@ public class ShredderBlockEntity extends HbmEnergyBlockEntity
         if (customName != null && !customName.isBlank()) {
             return Component.literal(customName);
         }
-        return Component.translatableWithFallback("container.machineShredder", "Shredder");
+        return Component.translatable("container.machineShredder");
     }
 
     @Nullable

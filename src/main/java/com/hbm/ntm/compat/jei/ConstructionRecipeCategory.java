@@ -52,7 +52,7 @@ public final class ConstructionRecipeCategory
 
     @Override
     public Component getTitle() {
-        return Component.literal("Construction");
+        return Component.translatable("text.hbm_ntm_rebirth.9dc7e90e56b2");
     }
 
     @Override
@@ -112,6 +112,18 @@ public final class ConstructionRecipeCategory
                 new ItemStack(ModBlocks.LAUNCH_TABLE.get()),
                 new ItemStack(ModBlocks.STRUCT_LAUNCHER_CORE_LARGE.get()),
                 2));
+
+        recipes.add(new DisplayRecipe(
+                List.of(
+                        stack(ModBlocks.STRUCT_LAUNCHER.get(), 30),
+                        labeledStack(ModBlocks.STRUCT_LAUNCHER.get(), 384),
+                        stack(ModBlocks.STRUCT_SCAFFOLD.get(), 63),
+                        labeledStack(ModBlocks.STRUCT_SCAFFOLD.get(), 384),
+                        stack(ModBlocks.CONCRETE_SMOOTH.get(), 38),
+                        labeledStack(ModBlocks.CONCRETE_SMOOTH.get(), 320)),
+                new ItemStack(ModBlocks.SOYUZ_LAUNCHER.get()),
+                new ItemStack(ModBlocks.STRUCT_SOYUZ_CORE.get()),
+                3));
 
         recipes.add(new DisplayRecipe(
                 List.of(

@@ -70,46 +70,45 @@ public class TrinketItemRenderer extends BlockEntityWithoutLevelRenderer {
     }
 
     private static void applyGuiDisplay(TrinketVariant.Kind kind, int variant, PoseStack poseStack) {
-        poseStack.translate(0.5D, 0.5D, 0.5D);
-        LegacyPoseRotations.rotateXDegrees(poseStack, 30.0F);
-        LegacyPoseRotations.rotateYDegrees(poseStack, 45.0F);
-        poseStack.scale(-1.0F, 1.0F, -1.0F);
-
+        LegacyDecoItemRenderer.applyLegacyItemGuiBase(poseStack);
         switch (kind) {
             case BOBBLEHEAD -> {
-                poseStack.scale(1.25F, 1.25F, 1.25F);
-                poseStack.translate(-0.02675D, -0.36313D, 0.0D);
+                // ItemRenderLibrary: T(-3.5Y), S(10), common S(.5).
+                // renderTrinket shares the world's S(.25), so undo only that scale.
+                poseStack.translate(0.0D, -3.5D, 0.0D);
+                poseStack.scale(10.0F, 10.0F, 10.0F);
+                poseStack.scale(2.0F, 2.0F, 2.0F);
             }
             case SNOWGLOBE -> {
-                poseStack.scale(1.35F, 1.35F, 1.35F);
-                poseStack.translate(0.0D, -0.15625D, 0.0D);
+                poseStack.translate(0.0D, -2.0D, 0.0D);
+                poseStack.scale(6.0F, 6.0F, 6.0F);
+                poseStack.translate(0.0D, 0.25D, 0.0D);
+                poseStack.scale(3.0F, 3.0F, 3.0F);
             }
             case PLUSHIE -> applyPlushieGuiDisplay(variant, poseStack);
         }
     }
 
     private static void applyPlushieGuiDisplay(int variant, PoseStack poseStack) {
+        poseStack.translate(0.0D, -6.0D, 0.0D);
+        poseStack.scale(6.0F, 6.0F, 6.0F);
+        poseStack.translate(0.0D, 0.25D, 0.0D);
         String suffix = TrinketVariant.modelSuffix(TrinketVariant.Kind.PLUSHIE, variant);
         switch (suffix) {
             case "yomi" -> {
-                poseStack.scale(0.95F, 0.95F, 0.95F);
-                poseStack.translate(-0.07825D, -0.45313D, 0.0D);
+                poseStack.scale(1.25F, 1.25F, 1.25F);
+                poseStack.scale(2.0F, 2.0F, 2.0F); // cancel the world-only .5
             }
             case "numbernine" -> {
-                poseStack.scale(0.65F, 0.65F, 0.65F);
-                poseStack.translate(-0.11719D, -0.67969D, 0.0D);
+                poseStack.translate(0.0D, 0.25D, 0.25D);
+                poseStack.scale(1.25F, 1.25F, 1.25F);
+                poseStack.scale(4.0F / 3.0F, 4.0F / 3.0F, 4.0F / 3.0F); // world-only .75
             }
             case "hundun" -> {
-                poseStack.scale(0.22F, 0.22F, 0.22F);
-                poseStack.translate(0.84375D, -0.92969D, -1.08398D);
+                poseStack.translate(0.5D, 0.5D, 0.0D);
+                poseStack.scale(1.25F, 1.25F, 1.25F);
             }
-            case "derg" -> {
-                poseStack.scale(0.68F, 0.68F, 0.68F);
-                poseStack.translate(0.00195D, -0.64453D, 0.0D);
-            }
-            default -> {
-                poseStack.scale(0.75F, 0.75F, 0.75F);
-            }
+            case "derg" -> poseStack.scale(1.5F, 1.5F, 1.5F);
         }
     }
 }

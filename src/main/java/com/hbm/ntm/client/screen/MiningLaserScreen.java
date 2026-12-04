@@ -61,16 +61,16 @@ public class MiningLaserScreen extends AbstractContainerScreen<MiningLaserMenu> 
         } else if (isLegacyHovering(87, 31, 8, 8, mouseX, mouseY)) {
             LegacyGuiElements.renderCustomInfoTooltip(graphics, font, mouseX, mouseY,
                     leftPos + 87, topPos + 31, 8, 8, leftPos + 141, topPos + 55, List.of(
-                    Component.literal("Acceptable upgrades:"),
-                    Component.literal(" -Speed (stacks to level 12)"),
-                    Component.literal(" -Effectiveness (stacks to level 12)"),
-                    Component.literal(" -Overdrive (stacks to level 3)"),
-                    Component.literal(" -Fortune (stacks to level 3)"),
-                    Component.literal(" -Smelter (exclusive)"),
-                    Component.literal(" -Shredder (exclusive)"),
-                    Component.literal(" -Centrifuge (exclusive)"),
-                    Component.literal(" -Crystallizer (exclusive)"),
-                    Component.literal(" -Nullifier")));
+                    Component.translatable("text.hbm_ntm_rebirth.a73ed5dde47c"),
+                    Component.translatable("text.hbm_ntm_rebirth.4b2da36c351f"),
+                    Component.translatable("text.hbm_ntm_rebirth.45fff7ba03d0"),
+                    Component.translatable("text.hbm_ntm_rebirth.8a5e3b5a1fe1"),
+                    Component.translatable("text.hbm_ntm_rebirth.e6b2bebc68dc"),
+                    Component.translatable("text.hbm_ntm_rebirth.146b8a162beb"),
+                    Component.translatable("text.hbm_ntm_rebirth.95723b7e8906"),
+                    Component.translatable("text.hbm_ntm_rebirth.19ceffb548f2"),
+                    Component.translatable("text.hbm_ntm_rebirth.634266397508"),
+                    Component.translatable("text.hbm_ntm_rebirth.0319561d1301")));
         }
         renderTooltip(graphics, mouseX, mouseY);
     }

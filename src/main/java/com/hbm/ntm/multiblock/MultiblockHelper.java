@@ -454,6 +454,9 @@ public final class MultiblockHelper {
         if (level.isClientSide || !(level.getBlockEntity(pos) instanceof MultiblockDummyBlockEntity dummy)) {
             return false;
         }
+        if (dummy.isLegacyExtra() && dummy.getProxyMode().equals(proxyMode)) {
+            return true;
+        }
         dummy.setLegacyExtra(true);
         dummy.setProxyMode(proxyMode);
         return true;

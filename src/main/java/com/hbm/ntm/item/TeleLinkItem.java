@@ -44,13 +44,13 @@ public class TeleLinkItem extends Item {
             CompoundTag tag = stack.getTag();
             if (tag == null) {
                 LegacySoundPlayer.playLegacyTechBoop(player, 1.0F, 1.0F);
-                player.displayClientMessage(Component.literal("[TeleLink] No destination set!")
+                player.displayClientMessage(Component.translatable("text.hbm_ntm_rebirth.ba523c1075c3")
                         .withStyle(ChatFormatting.RED), false);
                 return InteractionResult.FAIL;
             }
             teleporter.setTarget(tag.getInt(TAG_X), tag.getInt(TAG_Y), tag.getInt(TAG_Z), tag.getInt(TAG_DIM));
             LegacySoundPlayer.playLegacyTechBleep(player, 1.0F, 1.0F);
-            player.displayClientMessage(Component.literal("[TeleLink] Teleporters destination has been set!")
+            player.displayClientMessage(Component.translatable("text.hbm_ntm_rebirth.540cec2b1fbd")
                     .withStyle(ChatFormatting.AQUA), false);
             if (player instanceof ServerPlayer serverPlayer) {
                 serverPlayer.swing(context.getHand(), true);
@@ -64,8 +64,7 @@ public class TeleLinkItem extends Item {
         tag.putInt(TAG_Z, pos.getZ());
         tag.putInt(TAG_DIM, TeleporterBlockEntity.legacyDimensionId(level));
         LegacySoundPlayer.playLegacyTechBleep(player, 1.0F, 1.0F);
-        player.displayClientMessage(Component.literal("[TeleLink] Set teleporter exit to "
-                + pos.getX() + ", " + pos.getY() + ", " + pos.getZ() + ".")
+        player.displayClientMessage(Component.translatable("text.hbm_ntm_rebirth.ebc468aeb43f", pos.getX(), pos.getY(), pos.getZ())
                 .withStyle(ChatFormatting.AQUA), false);
         if (player instanceof ServerPlayer serverPlayer) {
             serverPlayer.swing(context.getHand(), true);
@@ -77,7 +76,7 @@ public class TeleLinkItem extends Item {
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
         CompoundTag tag = stack.getTag();
         if (tag == null) {
-            tooltip.add(Component.literal("Select exit location first!").withStyle(ChatFormatting.RED));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.8929c5ae5b18").withStyle(ChatFormatting.RED));
             return;
         }
         tooltip.add(Component.literal("X: " + tag.getInt(TAG_X)));

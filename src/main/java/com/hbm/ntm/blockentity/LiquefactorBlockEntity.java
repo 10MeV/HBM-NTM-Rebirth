@@ -355,7 +355,7 @@ public class LiquefactorBlockEntity extends HbmEnergyAndFluidBlockEntity impleme
         if (customName != null && !customName.isBlank()) {
             return Component.literal(customName);
         }
-        return Component.translatableWithFallback("container.machineLiquefactor", "Liquefactor");
+        return Component.translatable("container.machineLiquefactor");
     }
 
     @Nullable

@@ -56,14 +56,14 @@ public class CommandRadiation {
 
     private static int clear(CommandSourceStack source) {
         ChunkRadiationManager.proxy.clearSystem(source.getLevel());
-        source.sendSuccess(() -> Component.literal("Cleared radiation data!"), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.29c104a91d80"), false);
         return 1;
     }
 
     private static int set(CommandSourceStack source, float amount) {
         BlockPos pos = BlockPos.containing(source.getPosition());
         ChunkRadiationManager.proxy.setRadiation(source.getLevel(), pos.getX(), pos.getY(), pos.getZ(), amount);
-        source.sendSuccess(() -> Component.literal("Radiation set."), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.57231e1e3f08"), false);
         return 1;
     }
 

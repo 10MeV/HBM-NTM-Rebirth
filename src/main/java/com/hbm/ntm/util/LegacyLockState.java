@@ -134,6 +134,26 @@ public final class LegacyLockState {
         return tryPick(player, held, random, hooks);
     }
 
+    /** ItemCounterfeitKeys: replace the kit with one key and insert/drop its identical twin. */
+    public boolean tryCreateCounterfeitKeys(Player player, net.minecraft.world.InteractionHand hand) {
+        if (!locked || player == null) return false;
+        if (!cheesable) {
+            player.displayClientMessage(net.minecraft.network.chat.Component.translatable(
+                    "text.hbm_ntm_rebirth.1f6fef97fbd9"), false);
+            player.displayClientMessage(net.minecraft.network.chat.Component.translatable(
+                    "text.hbm_ntm_rebirth.e546772eba9b"), false);
+            return true;
+        }
+        ItemStack key = new ItemStack(ModItems.KEY_FAKE.get());
+        KeyPinItem.setPins(key, pins);
+        player.setItemInHand(hand, key);
+        ItemStack twin = key.copy();
+        if (!player.getInventory().add(twin)) player.drop(twin, false);
+        player.inventoryMenu.broadcastChanges();
+        player.swing(hand, true);
+        return true;
+    }
+
     public void save(CompoundTag tag) {
         tag.putInt(TAG_PINS, pins);
         tag.putBoolean(TAG_CHEESABLE, cheesable);

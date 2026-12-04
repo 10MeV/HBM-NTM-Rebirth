@@ -129,7 +129,7 @@ public class AssemblyFactoryScreen extends AbstractContainerScreen<AssemblyFacto
     private List<Component> recipeTooltip(int module) {
         GenericMachineRecipe recipe = menu.getBlockEntity().getSelectedRecipeDefinition(module);
         if (recipe == null) {
-            return List.of(Component.translatableWithFallback("gui.recipe.setRecipe", "Set recipe")
+            return List.of(Component.translatable("gui.recipe.setRecipe")
                     .withStyle(ChatFormatting.YELLOW));
         }
         return recipe.getDisplayLines();

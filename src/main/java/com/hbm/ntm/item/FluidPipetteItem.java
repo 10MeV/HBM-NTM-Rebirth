@@ -156,9 +156,8 @@ public class FluidPipetteItem extends Item implements IFillableItem {
         } else {
             tooltip.add(Component.translatable("desc.item.pipette.noCorrosive").withStyle(ChatFormatting.YELLOW));
         }
-        tooltip.add(Component.literal("Fluid: ").append(getType(stack).getDisplayName()));
-        tooltip.add(Component.literal("Amount: " + getFill(stack) + "/" + getCapacity(stack) + "mB ("
-                + getMaxFill() + "mB)"));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.5e3a55d6c1c4").append(getType(stack).getDisplayName()));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.76db685af7e3", getFill(stack), getCapacity(stack), getMaxFill()));
     }
 
     private FluidType getType(ItemStack stack) {

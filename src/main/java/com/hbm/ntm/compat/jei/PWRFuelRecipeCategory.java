@@ -40,7 +40,7 @@ public final class PWRFuelRecipeCategory implements HbmJeiRecipeCategory<PWRFuel
 
     @Override
     public Component getTitle() {
-        return Component.translatableWithFallback("block.hbm_ntm_rebirth.pwr_controller", "PWR Controller");
+        return Component.translatable("block.hbm_ntm_rebirth.pwr_controller");
     }
 
     @Override

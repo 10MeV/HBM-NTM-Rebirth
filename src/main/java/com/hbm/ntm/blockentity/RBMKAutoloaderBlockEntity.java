@@ -183,7 +183,7 @@ public class RBMKAutoloaderBlockEntity extends BlockEntity implements MenuProvid
 
     @Override
     public List<Component> infoForDisplay(Level level, BlockPos pos) {
-        return List.of(Component.literal("Cycle: " + cycle));
+        return List.of(Component.translatable("text.hbm_ntm_rebirth.03186eecad4d", cycle));
     }
 
     public List<ItemStack> removeItemsForDrop() {

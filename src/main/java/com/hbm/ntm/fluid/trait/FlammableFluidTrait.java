@@ -18,11 +18,11 @@ public class FlammableFluidTrait extends FluidTrait {
 
     @Override
     public void addInfo(List<Component> info) {
-        info.add(Component.literal("[Flammable]").withStyle(ChatFormatting.YELLOW));
+        info.add(Component.translatable("text.hbm_ntm_rebirth.5ac87dac5576").withStyle(ChatFormatting.YELLOW));
         if (heatEnergyPerBucket > 0) {
-            info.add(Component.literal("Provides ").withStyle(ChatFormatting.YELLOW)
+            info.add(Component.translatable("text.hbm_ntm_rebirth.c90aede70db6").withStyle(ChatFormatting.YELLOW)
                     .append(Component.literal(FluidTooltipUtil.shortNumber(heatEnergyPerBucket) + "TU ").withStyle(ChatFormatting.RED))
-                    .append(Component.literal("per bucket").withStyle(ChatFormatting.YELLOW)));
+                    .append(Component.translatable("text.hbm_ntm_rebirth.bb124e5867fd").withStyle(ChatFormatting.YELLOW)));
         }
     }
 
