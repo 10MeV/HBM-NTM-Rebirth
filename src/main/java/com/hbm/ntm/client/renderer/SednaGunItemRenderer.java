@@ -352,21 +352,49 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
             PoseStack entityPose) {
         Minecraft minecraft = Minecraft.getInstance();
         Player player = minecraft.player;
-        if (player == null || beam.getOwner() != player || minecraft.getCameraEntity() != player
+        if (player == null || beam.getOwner() != player) return null;
+        ItemStack stack = player.getMainHandItem();
+        if (stack.getItem() != beam.beamEmitterItem()) return null;
+        return firstPersonItemMuzzleOffset(player, stack, false, beam.beamEmitterConfigIndex(), partialTick, entityPose);
+    }
+
+    @javax.annotation.Nullable
+    public static Vec3 firstPersonChargeHookMuzzleOffset(BulletProjectileEntity hook, float partialTick,
+            PoseStack entityPose) {
+        Minecraft minecraft = Minecraft.getInstance();
+        Player player = minecraft.player;
+        if (player == null || hook.getOwner() != player) return null;
+        ItemStack stack = player.getMainHandItem();
+        boolean offhand = false;
+        if (!(stack.getItem() instanceof com.hbm.ntm.item.ChargeThrowerItem)
+                || com.hbm.ntm.item.ChargeThrowerItem.getLastHook(stack) != hook.getId()) {
+            stack = player.getOffhandItem();
+            offhand = true;
+            if (!(stack.getItem() instanceof com.hbm.ntm.item.ChargeThrowerItem)
+                    || com.hbm.ntm.item.ChargeThrowerItem.getLastHook(stack) != hook.getId()) return null;
+        }
+        return firstPersonItemMuzzleOffset(player, stack, offhand, 0, partialTick, entityPose);
+    }
+
+    @javax.annotation.Nullable
+    private static Vec3 firstPersonItemMuzzleOffset(Player player, ItemStack stack, boolean offhand, int index,
+            float partialTick, PoseStack entityPose) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.getCameraEntity() != player
                 || !minecraft.options.getCameraType().isFirstPerson() || minecraft.options.hideGui
                 || HbmShaderCompatibilityDetector.isRenderingShadowPass()) {
             return null;
         }
-        ItemStack stack = player.getMainHandItem();
-        if (!(stack.getItem() instanceof SednaGunItem gun) || stack.getItem() != beam.beamEmitterItem()
+        if (!(stack.getItem() instanceof SednaGunItem gun)
                 || hidesFirstPersonAtFullAim(stack)) {
             return null;
         }
         PoseStack modelPose = new PoseStack();
         LegacySednaFirstPersonMotion.applyCameraRoot(minecraft, stack, modelPose, partialTick);
-        ItemDisplayContext hand = player.getMainArm() == net.minecraft.world.entity.HumanoidArm.LEFT
+        boolean left = (player.getMainArm() == net.minecraft.world.entity.HumanoidArm.LEFT) != offhand;
+        ItemDisplayContext hand = left
                 ? ItemDisplayContext.FIRST_PERSON_LEFT_HAND : ItemDisplayContext.FIRST_PERSON_RIGHT_HAND;
-        Vec3 point = firstPersonModelMuzzle(stack, hand, modelPose, beam.beamEmitterConfigIndex());
+        Vec3 point = firstPersonModelMuzzle(stack, hand, modelPose, index);
         if (point == null) return null;
         Vec3 viewPoint = LegacySednaFirstPersonMotion.modelPointInWorldView(minecraft, gun,
                 point, partialTick, RenderSystem.getProjectionMatrix());
@@ -392,6 +420,7 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
             case SHREDDER -> new Vec3(0.0D, 1.0D, 7.5D);
             case ABERRATOR, EOTT -> new Vec3(0.0D, 2.0D, 4.0D);
             case FOLLY -> new Vec3(0.0D, 1.0D, 8.0D);
+            case CHARGE_THROWER -> new Vec3(0.0D, 0.0D, 5.75D);
             default -> null;
         };
         if (anchor == null) return null;
@@ -430,6 +459,7 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
                 double[] recoil = LegacyHbmAnimations.getRelevantTransformation("RECOIL");
                 modelPose.translate(recoil[0], recoil[1], recoil[2]);
             }
+            case CHARGE_THROWER -> applyChargeThrowerBodyPose(stack, hand, modelPose);
             default -> { }
         }
         Vector3f point = modelPose.last().pose().transformPosition(
@@ -3670,31 +3700,7 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
         boolean scoped = hasUpgrade(stack, SednaWeaponModEvaluator.ID_SCOPE);
         boolean usingScope = displayContext.firstPerson() && scoped && LegacySednaAimProgress.settledFullyAimed();
         poseStack.pushPose();
-        if (usingScope) {
-            // The display setup already applied the ordinary 0.5 model scale.
-            poseStack.scale(7.0F, 7.0F, 7.0F);
-            poseStack.translate(-0.5D, -1.5D, -4.0D);
-        }
-        if (animated) {
-            double[] equip = LegacyHbmAnimations.getRelevantTransformation("EQUIP");
-            double[] recoil = LegacyHbmAnimations.getRelevantTransformation("RECOIL");
-            double[] raise = LegacyHbmAnimations.getRelevantTransformation("RAISE");
-            double[] turn = LegacyHbmAnimations.getRelevantTransformation("TURN");
-            double[] roll = LegacyHbmAnimations.getRelevantTransformation("ROLL");
-            poseStack.translate(0.0D, 0.0D, -7.0D);
-            LegacyPoseRotations.rotateXDegrees(poseStack, (float) -equip[0]);
-            poseStack.translate(0.0D, 0.0D, 7.0D);
-            poseStack.translate(0.0D, -7.0D, 4.0D);
-            LegacyPoseRotations.rotateXDegrees(poseStack, (float) raise[0]);
-            poseStack.translate(0.0D, 7.0D, -4.0D);
-            poseStack.translate(recoil[0], recoil[1], recoil[2]);
-            poseStack.translate(0.0D, 0.0D, -2.0D);
-            LegacyPoseRotations.rotateYDegrees(poseStack, (float) turn[1]);
-            poseStack.translate(0.0D, 0.0D, 2.0D);
-            poseStack.translate(0.0D, -1.0D, 0.0D);
-            LegacyPoseRotations.rotateZDegrees(poseStack, (float) roll[2]);
-            poseStack.translate(0.0D, 1.0D, 0.0D);
-        }
+        applyChargeThrowerBodyPose(stack, displayContext, poseStack);
         ObjWeaponModels.renderPart(model, "Gun", spec.textureLocation(), poseStack, buffer, packedLight,
                 packedOverlay);
         if (scoped && !usingScope) {
@@ -3727,6 +3733,38 @@ public class SednaGunItemRenderer extends BlockEntityWithoutLevelRenderer {
             poseStack.popPose();
         }
         poseStack.popPose();
+    }
+
+    private static void applyChargeThrowerBodyPose(ItemStack stack, ItemDisplayContext displayContext,
+            PoseStack poseStack) {
+        boolean animated = displayContext.firstPerson() && legacyBusActive();
+        boolean usingScope = displayContext.firstPerson() && hasUpgrade(stack, SednaWeaponModEvaluator.ID_SCOPE)
+                && LegacySednaAimProgress.settledFullyAimed();
+        if (usingScope) {
+            // The display setup already applied the ordinary 0.5 model scale.
+            poseStack.scale(7.0F, 7.0F, 7.0F);
+            poseStack.translate(-0.5D, -1.5D, -4.0D);
+        }
+        if (animated) {
+            double[] equip = LegacyHbmAnimations.getRelevantTransformation("EQUIP");
+            double[] recoil = LegacyHbmAnimations.getRelevantTransformation("RECOIL");
+            double[] raise = LegacyHbmAnimations.getRelevantTransformation("RAISE");
+            double[] turn = LegacyHbmAnimations.getRelevantTransformation("TURN");
+            double[] roll = LegacyHbmAnimations.getRelevantTransformation("ROLL");
+            poseStack.translate(0.0D, 0.0D, -7.0D);
+            LegacyPoseRotations.rotateXDegrees(poseStack, (float) -equip[0]);
+            poseStack.translate(0.0D, 0.0D, 7.0D);
+            poseStack.translate(0.0D, -7.0D, 4.0D);
+            LegacyPoseRotations.rotateXDegrees(poseStack, (float) raise[0]);
+            poseStack.translate(0.0D, 7.0D, -4.0D);
+            poseStack.translate(recoil[0], recoil[1], recoil[2]);
+            poseStack.translate(0.0D, 0.0D, -2.0D);
+            LegacyPoseRotations.rotateYDegrees(poseStack, (float) turn[1]);
+            poseStack.translate(0.0D, 0.0D, 2.0D);
+            poseStack.translate(0.0D, -1.0D, 0.0D);
+            LegacyPoseRotations.rotateZDegrees(poseStack, (float) roll[2]);
+            poseStack.translate(0.0D, 1.0D, 0.0D);
+        }
     }
 
     private static boolean chargeThrowerReloading() {

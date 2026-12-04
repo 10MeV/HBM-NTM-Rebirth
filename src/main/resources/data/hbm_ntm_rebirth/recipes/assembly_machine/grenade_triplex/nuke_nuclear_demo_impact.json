@@ -1,0 +1,41 @@
+{
+  "type": "hbm_ntm_rebirth:assembly_machine",
+  "duration": 100,
+  "power": 100,
+  "internal_name": "ass.grenade_triplex_nuke_nuclear_demo_impact",
+  "input_items": [
+    {
+      "count": 1,
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:grenade_shell_nuke"
+      }
+    },
+    {
+      "count": 4,
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:grenade_filling_nuclear_demo"
+      }
+    },
+    {
+      "count": 1,
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:grenade_fuze_impact"
+      }
+    },
+    {
+      "count": 1,
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:grenade_extra_triplex"
+      }
+    }
+  ],
+  "input_fluids": [],
+  "output_items": [
+    {
+      "item": "hbm_ntm_rebirth:grenade_universal",
+      "nbt": "{shell:3,filling:11,fuze:3,extra:3}"
+    }
+  ],
+  "output_fluids": [],
+  "pools": []
+}

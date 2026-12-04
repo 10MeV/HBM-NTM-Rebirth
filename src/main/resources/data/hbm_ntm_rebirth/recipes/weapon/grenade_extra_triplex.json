@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "F": {
+      "item": "hbm_ntm_rebirth:safety_fuse"
+    },
+    "C": {
+      "item": "hbm_ntm_rebirth:circuit_chip"
+    },
+    "T": {
+      "item": "hbm_ntm_rebirth:ducttape"
+    }
+  },
+  "pattern": [
+    "FFF",
+    " C ",
+    " T "
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:grenade_extra_triplex"
+  },
+  "show_notification": true
+}

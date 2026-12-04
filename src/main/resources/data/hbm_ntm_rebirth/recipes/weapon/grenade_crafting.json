@@ -1,4 +1,5 @@
 {
   "type": "hbm_ntm_rebirth:grenade_crafting",
-  "category": "equipment"
+  "category": "equipment",
+  "excluded_extras": ["triplex"]
 }

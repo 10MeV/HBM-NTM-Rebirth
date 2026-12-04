@@ -35,6 +35,7 @@ import com.hbm.ntm.item.RBMKPelletItem;
 import com.hbm.ntm.item.SirenCassetteItem;
 import com.hbm.ntm.item.TrinketBlockItem;
 import com.hbm.ntm.item.UniversalGrenadeItem;
+import com.hbm.ntm.recipe.GrenadeCraftingRecipe;
 import com.hbm.ntm.recipe.AmmoPressRecipe;
 import com.hbm.ntm.recipe.AnvilConstructionRecipe;
 import com.hbm.ntm.recipe.AnvilSmithingRecipe;
@@ -572,8 +573,10 @@ public final class HbmJeiPlugin implements IModPlugin {
         registration.addRecipes(FLUID_CONTAINERS, FluidContainerRecipeCategory.recipes());
         registration.addRecipes(TOOLING, ToolingRecipeCategory.recipes());
         registration.addRecipes(CONSTRUCTION, ConstructionRecipeCategory.recipes());
-        registration.addRecipes(GRENADE, hasLoadedSerializer(recipeManager, ModRecipes.GRENADE_CRAFTING.get())
-                ? GrenadeRecipeCategory.recipes() : List.of());
+        registration.addRecipes(GRENADE, GrenadeRecipeCategory.recipes(recipeManager.getRecipes().stream()
+                .filter(GrenadeCraftingRecipe.class::isInstance)
+                .map(GrenadeCraftingRecipe.class::cast)
+                .toList()));
     }
 
     private static boolean hasLoadedSerializer(RecipeManager recipes,

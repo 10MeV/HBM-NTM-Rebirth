@@ -6,6 +6,7 @@ import com.hbm.ntm.item.UniversalGrenadeItem.Filling;
 import com.hbm.ntm.item.UniversalGrenadeItem.Fuze;
 import com.hbm.ntm.item.UniversalGrenadeItem.Shell;
 import com.hbm.ntm.registry.ModItems;
+import com.hbm.ntm.recipe.GrenadeCraftingRecipe;
 import java.util.ArrayList;
 import java.util.List;
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
@@ -71,7 +72,10 @@ public final class GrenadeRecipeCategory implements HbmJeiRecipeCategory<Grenade
         LegacyNeiUniversalLayout.addMachineCatalyst(builder, machineBackground, recipe.catalyst());
     }
 
-    static List<DisplayRecipe> recipes() {
+    static List<DisplayRecipe> recipes(List<GrenadeCraftingRecipe> craftingRecipes) {
+        if (craftingRecipes.isEmpty()) {
+            return List.of();
+        }
         List<DisplayRecipe> recipes = new ArrayList<>();
         int sourceOrder = 0;
         for (Shell shell : Shell.values()) {
@@ -82,6 +86,9 @@ public final class GrenadeRecipeCategory implements HbmJeiRecipeCategory<Grenade
                 for (Fuze fuze : Fuze.values()) {
                     recipes.add(display(shell, filling, fuze, null, sourceOrder++));
                     for (Extra extra : Extra.values()) {
+                        if (craftingRecipes.stream().noneMatch(recipe -> recipe.allowsExtra(extra))) {
+                            continue;
+                        }
                         recipes.add(display(shell, filling, fuze, extra, sourceOrder++));
                     }
                 }

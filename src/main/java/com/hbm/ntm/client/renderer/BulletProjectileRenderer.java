@@ -678,12 +678,25 @@ public class BulletProjectileRenderer extends EntityRenderer<BulletProjectileEnt
         double yawRadians = -yaw * Mth.DEG_TO_RAD;
         double cosYaw = Math.cos(yawRadians);
         double sinYaw = Math.sin(yawRadians);
-        double sideOffset = player.getMainArm() == net.minecraft.world.entity.HumanoidArm.LEFT ? -0.125D : 0.125D;
+        boolean offhand = !isThisChargeHookStack(player.getMainHandItem(), entity);
+        boolean leftHand = (player.getMainArm() == net.minecraft.world.entity.HumanoidArm.LEFT) != offhand;
+        double sideOffset = leftHand ? -0.125D : 0.125D;
         double offsetX = sideOffset * cosYaw + pitchRotatedZ * sinYaw;
         double offsetZ = pitchRotatedZ * cosYaw - sideOffset * sinYaw;
         double deltaX = playerX - offsetX - bulletX;
         double deltaY = playerY + player.getEyeHeight() - offsetY - bulletY;
         double deltaZ = playerZ - offsetZ - bulletZ;
+        // The legacy eye-relative estimate cannot follow the actual hand
+        // model's separate projection, aiming or body animation. Reuse the
+        // same-frame muzzle conversion used by laser beams, keeping the hook
+        // itself (the origin of this entity render) fixed.
+        net.minecraft.world.phys.Vec3 modelMuzzle =
+                SednaGunItemRenderer.firstPersonChargeHookMuzzleOffset(entity, partialTick, poseStack);
+        if (modelMuzzle != null) {
+            deltaX = modelMuzzle.x;
+            deltaY = modelMuzzle.y;
+            deltaZ = modelMuzzle.z;
+        }
         double length = Math.sqrt(deltaX * deltaX + deltaY * deltaY + deltaZ * deltaZ);
         if (length <= 1.0E-7D) {
             return;

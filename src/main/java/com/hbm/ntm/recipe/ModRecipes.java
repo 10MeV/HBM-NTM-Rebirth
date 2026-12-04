@@ -25,9 +25,7 @@ public final class ModRecipes {
                     () -> new net.minecraft.world.item.crafting.SimpleCraftingRecipeSerializer<>(
                             RBMKFuelDisassemblyRecipe::new));
     public static final RegistryObject<RecipeSerializer<GrenadeCraftingRecipe>> GRENADE_CRAFTING =
-            SERIALIZERS.register("grenade_crafting",
-                    () -> new net.minecraft.world.item.crafting.SimpleCraftingRecipeSerializer<>(
-                            GrenadeCraftingRecipe::new));
+            SERIALIZERS.register("grenade_crafting", GrenadeCraftingRecipe.Serializer::new);
     public static final RegistryObject<RecipeSerializer<CargoShellCraftingRecipe>> CARGO_SHELL_CRAFTING =
             SERIALIZERS.register("cargo_shell_crafting",
                     () -> new net.minecraft.world.item.crafting.SimpleCraftingRecipeSerializer<>(

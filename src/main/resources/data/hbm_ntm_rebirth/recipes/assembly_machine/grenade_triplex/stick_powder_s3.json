@@ -1,0 +1,41 @@
+{
+  "type": "hbm_ntm_rebirth:assembly_machine",
+  "duration": 100,
+  "power": 100,
+  "internal_name": "ass.grenade_triplex_stick_powder_s3",
+  "input_items": [
+    {
+      "count": 1,
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:grenade_shell_stick"
+      }
+    },
+    {
+      "count": 4,
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:grenade_filling_powder"
+      }
+    },
+    {
+      "count": 1,
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:grenade_fuze_s3"
+      }
+    },
+    {
+      "count": 1,
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:grenade_extra_triplex"
+      }
+    }
+  ],
+  "input_fluids": [],
+  "output_items": [
+    {
+      "item": "hbm_ntm_rebirth:grenade_universal",
+      "nbt": "{shell:1,filling:0,fuze:0,extra:3}"
+    }
+  ],
+  "output_fluids": [],
+  "pools": []
+}

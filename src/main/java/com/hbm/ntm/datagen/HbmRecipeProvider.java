@@ -28,6 +28,7 @@ import com.hbm.ntm.item.ItemPressStamp;
 import com.hbm.ntm.item.LegacyTemFlakesItem;
 import com.hbm.ntm.item.MarshmallowItem;
 import com.hbm.ntm.item.PlasticScrapItem;
+import com.hbm.ntm.item.UniversalGrenadeItem;
 import com.hbm.ntm.satellite.SatelliteItem;
 import com.hbm.ntm.recipe.HbmItemOutput;
 import com.hbm.ntm.recipe.HbmIngredient;
@@ -17253,6 +17254,9 @@ public final class HbmRecipeProvider extends RecipeProvider {
         JsonObject grenadeCrafting = new JsonObject();
         grenadeCrafting.addProperty("type", id("grenade_crafting").toString());
         grenadeCrafting.addProperty("category", "equipment");
+        JsonArray excludedGrenadeExtras = new JsonArray();
+        excludedGrenadeExtras.add("triplex");
+        grenadeCrafting.add("excluded_extras", excludedGrenadeExtras);
         consumer.accept(finishedCompatRecipe(id("weapon/grenade_crafting"), grenadeCrafting));
 
         ShapedRecipeBuilder.shaped(RecipeCategory.COMBAT, item("grenade_filling_powder"), 4)
@@ -17402,6 +17406,19 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .unlockedBy("has_steel_bolt", has(forgeTag("bolts/steel")))
                 .save(consumer, id("weapon/grenade_extra_frag_sleeve"));
 
+        // User-requested modern acquisition path; legacy has no Triplex-extra recipe.
+        ShapedRecipeBuilder.shaped(RecipeCategory.COMBAT, item("grenade_extra_triplex"))
+                .pattern("FFF")
+                .pattern(" C ")
+                .pattern(" T ")
+                .define('F', item("safety_fuse"))
+                .define('C', item("circuit_chip"))
+                .define('T', item("ducttape"))
+                .unlockedBy("has_safety_fuse", has(item("safety_fuse")))
+                .save(consumer, id("weapon/grenade_extra_triplex"));
+
+        triplexGrenadeRecipes(consumer);
+
         GenericMachineRecipeBuilder.assembly("ass.nitra", 200, 500)
                 .inputItem(item("nitra"), 1)
                 .outputOneOf(
@@ -17419,6 +17436,26 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .customLocalization()
                 .sourceOrder(332)
                 .save(consumer, id("assembly_machine/nitra"));
+    }
+
+    private static void triplexGrenadeRecipes(Consumer<FinishedRecipe> consumer) {
+        for (UniversalGrenadeItem.Shell shell : UniversalGrenadeItem.Shell.values()) {
+            for (UniversalGrenadeItem.Filling filling : UniversalGrenadeItem.Filling.values()) {
+                if (!filling.compatible(shell)) {
+                    continue;
+                }
+                for (UniversalGrenadeItem.Fuze fuze : UniversalGrenadeItem.Fuze.values()) {
+                    String variant = shell.suffix() + "_" + filling.suffix() + "_" + fuze.suffix();
+                    GenericMachineRecipeBuilder.assembly("ass.grenade_triplex_" + variant, 100, 100)
+                            .inputItem(item(shell.itemId()), 1)
+                            .inputItem(item(filling.itemId()), 4)
+                            .inputItem(item(fuze.itemId()), 1)
+                            .inputItem(item("grenade_extra_triplex"), 1)
+                            .outputItem(UniversalGrenadeItem.make(shell, filling, fuze, UniversalGrenadeItem.Extra.TRIPLEX))
+                            .save(consumer, id("assembly_machine/grenade_triplex/" + variant));
+                }
+            }
+        }
     }
 
     private static void legacyBombPartRecipes(Consumer<FinishedRecipe> consumer) {
