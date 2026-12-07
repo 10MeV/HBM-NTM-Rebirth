@@ -335,7 +335,7 @@ public final class LegacyUntexturedQuadRenderer {
     public static RenderType type(LegacyTexturedRenderMode renderMode, int alpha, VertexFormat.Mode drawMode) {
         boolean triangles = drawMode == VertexFormat.Mode.TRIANGLES;
         return switch (renderMode.withAlpha(alpha)) {
-            case ADDITIVE_DEPTH_WRITE -> triangles ? LEGACY_ADDITIVE_DEPTH_WRITE_NO_CULL_TRIANGLES : LEGACY_ADDITIVE_DEPTH_WRITE_NO_CULL;
+            case ADDITIVE_DEPTH_WRITE, LIGHTMAP_ONLY_ADDITIVE_DEPTH_WRITE -> triangles ? LEGACY_ADDITIVE_DEPTH_WRITE_NO_CULL_TRIANGLES : LEGACY_ADDITIVE_DEPTH_WRITE_NO_CULL;
             case ADDITIVE_CULL_NO_DEPTH_WRITE -> triangles ? LEGACY_ADDITIVE_CULL_TRIANGLES : LEGACY_ADDITIVE_CULL;
             case ADDITIVE_REVERSED_CULL_NO_DEPTH_WRITE -> triangles
                     ? LEGACY_ADDITIVE_REVERSED_CULL_TRIANGLES : LEGACY_ADDITIVE_REVERSED_CULL;
@@ -345,7 +345,7 @@ public final class LegacyUntexturedQuadRenderer {
             case TRANSLUCENT_REVERSED_CULL_DEPTH_WRITE -> triangles
                     ? LEGACY_TRANSLUCENT_DEPTH_WRITE_REVERSED_CULL_TRIANGLES
                     : LEGACY_TRANSLUCENT_DEPTH_WRITE_REVERSED_CULL;
-            case TRANSLUCENT, TRANSLUCENT_NO_DEPTH_WRITE -> triangles ? LEGACY_TRANSLUCENT_NO_CULL_TRIANGLES : LEGACY_TRANSLUCENT_NO_CULL;
+            case TRANSLUCENT, TRANSLUCENT_NO_DEPTH_WRITE, LIGHTMAP_ONLY_TRANSLUCENT_NO_DEPTH_WRITE -> triangles ? LEGACY_TRANSLUCENT_NO_CULL_TRIANGLES : LEGACY_TRANSLUCENT_NO_CULL;
             case CUTOUT_CULL, RAW_LIGHTMAP_CUTOUT_CULL ->
                     triangles ? LEGACY_SOLID_CULL_TRIANGLES : LEGACY_SOLID_CULL;
             case CUTOUT_REVERSED_CULL, RAW_LIGHTMAP_CUTOUT_REVERSED_CULL ->
@@ -569,6 +569,35 @@ public final class LegacyUntexturedQuadRenderer {
     }
 
     /** Untextured, without directional lighting, retaining the old caller's lightmap coordinates. */
+    public static RenderType lightmappedNoCullType() {
+        return LEGACY_LIGHTMAPPED_NO_CULL;
+    }
+
+    @FunctionalInterface
+    public interface GradientQuadSink {
+        void add(double x0, double y0, double z0, int color0, int alpha0,
+                double x1, double y1, double z1, int color1, int alpha1,
+                double x2, double y2, double z2, int color2, int alpha2,
+                double x3, double y3, double z3, int color3, int alpha3);
+    }
+
+    /** LegoClient.renderBulletStandard: four smooth sides and two opaque end caps, in source order. */
+    public static void taperedPrism(GradientQuadSink quads, double length, double front, double back,
+            int dark, int light) {
+        quads.add(length, back, -back, dark, 255, length, back, back, dark, 255,
+                0, front, front, light, 255, 0, front, -front, light, 255);
+        quads.add(length, -back, -back, dark, 255, length, -back, back, dark, 255,
+                0, -front, front, light, 255, 0, -front, -front, light, 255);
+        quads.add(length, -back, back, dark, 255, length, back, back, dark, 255,
+                0, front, front, light, 255, 0, -front, front, light, 255);
+        quads.add(length, -back, -back, dark, 255, length, back, -back, dark, 255,
+                0, front, -front, light, 255, 0, -front, -front, light, 255);
+        quads.add(length, back, back, dark, 255, length, back, -back, dark, 255,
+                length, -back, -back, dark, 255, length, -back, back, dark, 255);
+        quads.add(0, front, front, light, 255, 0, front, -front, light, 255,
+                0, -front, -front, light, 255, 0, -front, front, light, 255);
+    }
+
     public static DirectQuadBatch lightmappedQuadBatch(PoseStack poseStack, MultiBufferSource buffer,
             int packedLight) {
         return new DirectQuadBatch(poseStack, buffer, packedLight, LEGACY_LIGHTMAPPED_NO_CULL);

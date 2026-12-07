@@ -47,7 +47,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 public class WoodBurnerBlockEntity extends HbmEnergyAndFluidBlockEntity
-        implements MenuProvider, HbmStandardFluidReceiver, HbmLegacyButtonReceiver, HbmFluidCopiable {
+        implements com.hbm.ntm.energy.HbmEnergyProvider, MenuProvider, HbmStandardFluidReceiver, HbmLegacyButtonReceiver, HbmFluidCopiable {
     public static final int SLOT_FUEL = 0;
     public static final int SLOT_ASH = 1;
     public static final int SLOT_IDENTIFIER = 2;
@@ -64,9 +64,6 @@ public class WoodBurnerBlockEntity extends HbmEnergyAndFluidBlockEntity
     private static final String TAG_MAX_BURN_TIME = "maxBurnTime";
     private static final String TAG_IS_ON = "isOn";
     private static final String TAG_LIQUID_BURN = "liquidBurn";
-    private static final String TAG_ASH_WOOD = "ashLevelWood";
-    private static final String TAG_ASH_COAL = "ashLevelCoal";
-    private static final String TAG_ASH_MISC = "ashLevelMisc";
     private static final String TAG_POWER_GEN = "powerGen";
     private static final int TANK_CAPACITY = 16_000;
     private static final int ASH_THRESHOLD = 2_000;
@@ -256,7 +253,10 @@ public class WoodBurnerBlockEntity extends HbmEnergyAndFluidBlockEntity
             items.setStackInSlot(SLOT_ASH, output);
             return true;
         }
-        if (ItemStack.isSameItemSameTags(existing, output) && existing.getCount() < existing.getMaxStackSize()) {
+        // Source ash stacks compare item and metadata, retaining the existing
+        // stack's ordinary NBT when incremented.
+        if (com.hbm.ntm.util.LegacyPatternMatcher.matchesLegacyExact(existing, output)
+                && existing.getCount() < existing.getMaxStackSize()) {
             existing.grow(1);
             items.setStackInSlot(SLOT_ASH, existing);
             return true;
@@ -359,7 +359,7 @@ public class WoodBurnerBlockEntity extends HbmEnergyAndFluidBlockEntity
 
     @Override
     protected HbmEnergySideMode getEnergySideMode(@Nullable Direction side) {
-        return HbmEnergySideMode.OUTPUT;
+        return side == null || side == facing().getOpposite() ? HbmEnergySideMode.OUTPUT : HbmEnergySideMode.NONE;
     }
 
     @Override
@@ -382,7 +382,12 @@ public class WoodBurnerBlockEntity extends HbmEnergyAndFluidBlockEntity
 
     @Override
     protected HbmFluidSideMode getFluidSideMode(@Nullable Direction side) {
-        return HbmFluidSideMode.INPUT;
+        return side == null || side == facing().getOpposite() ? HbmFluidSideMode.INPUT : HbmFluidSideMode.NONE;
+    }
+
+    @Override
+    public boolean canConnectFluid(FluidType type, Direction side) {
+        return super.canConnectFluid(type, side) && side == facing().getOpposite();
     }
 
     @Override
@@ -443,10 +448,6 @@ public class WoodBurnerBlockEntity extends HbmEnergyAndFluidBlockEntity
         tag.putInt(TAG_MAX_BURN_TIME, maxBurnTime);
         tag.putBoolean(TAG_IS_ON, on);
         tag.putBoolean(TAG_LIQUID_BURN, liquidBurn);
-        tag.putInt(TAG_ASH_WOOD, ashLevelWood);
-        tag.putInt(TAG_ASH_COAL, ashLevelCoal);
-        tag.putInt(TAG_ASH_MISC, ashLevelMisc);
-        tag.putInt(TAG_POWER_GEN, powerGen);
         tank.writeToNbt(tag, "t");
     }
 
@@ -461,10 +462,11 @@ public class WoodBurnerBlockEntity extends HbmEnergyAndFluidBlockEntity
         maxBurnTime = tag.getInt(TAG_MAX_BURN_TIME);
         on = tag.getBoolean(TAG_IS_ON);
         liquidBurn = tag.getBoolean(TAG_LIQUID_BURN);
-        ashLevelWood = tag.getInt(TAG_ASH_WOOD);
-        ashLevelCoal = tag.getInt(TAG_ASH_COAL);
-        ashLevelMisc = tag.getInt(TAG_ASH_MISC);
-        powerGen = tag.getInt(TAG_POWER_GEN);
+        // Legacy ash remainders are session state; only Ashpit persists counters.
+        ashLevelWood = 0;
+        ashLevelCoal = 0;
+        ashLevelMisc = 0;
+        powerGen = 0;
         if (tag.contains("t_type") || tag.contains("t")) {
             tank.readFromNbt(tag, "t");
         }
@@ -501,12 +503,12 @@ public class WoodBurnerBlockEntity extends HbmEnergyAndFluidBlockEntity
 
         @Override
         public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
-            return slot == 0 ? items.insertItem(SLOT_FUEL, stack, simulate) : stack;
+            return isLoaded() && slot == 0 ? items.insertItem(SLOT_FUEL, stack, simulate) : stack;
         }
 
         @Override
         public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
-            return slot == 1 ? items.extractItem(SLOT_ASH, amount, simulate) : ItemStack.EMPTY;
+            return isLoaded() && slot == 1 ? items.extractItem(SLOT_ASH, amount, simulate) : ItemStack.EMPTY;
         }
 
         @Override
@@ -520,7 +522,7 @@ public class WoodBurnerBlockEntity extends HbmEnergyAndFluidBlockEntity
 
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
-            return slot == 0 && items.isItemValid(SLOT_FUEL, stack);
+            return isLoaded() && slot == 0 && items.isItemValid(SLOT_FUEL, stack);
         }
     }
 

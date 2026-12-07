@@ -1,0 +1,20 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:brewing_stand",
+    "minecraft:cauldron",
+    "minecraft:command_block",
+    "minecraft:diamond_block",
+    "minecraft:emerald_block",
+    "minecraft:gold_block",
+    "minecraft:heavy_weighted_pressure_plate",
+    "minecraft:hopper",
+    "minecraft:iron_bars",
+    "minecraft:iron_block",
+    "minecraft:iron_door",
+    "minecraft:lapis_block",
+    "minecraft:light_weighted_pressure_plate",
+    "minecraft:redstone_block",
+    "minecraft:water_cauldron"
+  ]
+}

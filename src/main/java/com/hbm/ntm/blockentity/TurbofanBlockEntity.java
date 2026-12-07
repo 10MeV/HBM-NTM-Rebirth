@@ -61,7 +61,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 public class TurbofanBlockEntity extends HbmEnergyAndFluidBlockEntity
-        implements MenuProvider, HbmStandardFluidTransceiver, HbmFluidCopiable {
+        implements com.hbm.ntm.energy.HbmEnergyProvider, MenuProvider, HbmStandardFluidTransceiver, HbmFluidCopiable {
     public static final int SLOT_FLUID_INPUT = 0;
     public static final int SLOT_FLUID_OUTPUT = 1;
     public static final int SLOT_AFTERBURN = 2;
@@ -78,7 +78,19 @@ public class TurbofanBlockEntity extends HbmEnergyAndFluidBlockEntity
 
     private final HbmFluidTank fuelTank;
     private final HbmFluidTank bloodTank;
-    private final MachinePollutionBuffers pollution = new MachinePollutionBuffers(150);
+    private final MachinePollutionBuffers pollution = new MachinePollutionBuffers(this, 150);
+
+    @Override
+    public void setRemoved() {
+        pollution.detachFromNetworks();
+        super.setRemoved();
+    }
+
+    @Override
+    public void onChunkUnloaded() {
+        pollution.detachFromNetworks();
+        super.onChunkUnloaded();
+    }
     private final ItemStackHandler items = new ItemStackHandler(SLOT_COUNT) {
         @Override
         protected void onContentsChanged(int slot) {
@@ -256,13 +268,6 @@ public class TurbofanBlockEntity extends HbmEnergyAndFluidBlockEntity
         if (afterburner > 0) {
             ParticleUtil.spawnTurbofanAfterburnerFlame(level, pos, dir, 0);
             ParticleUtil.spawnTurbofanAfterburnerFlame(level, pos, dir, 1);
-            if (afterburner > 90 && level.random.nextInt(30) == 0) {
-                LegacySoundPlayer.playSoundEffect(level, pos, "hbm:block.damage", SoundSource.BLOCKS, 3.0F,
-                        0.95F + level.random.nextFloat() * 0.2F);
-            }
-            if (afterburner > 90) {
-                ParticleUtil.spawnTurbofanDamageGasFlame(level, pos, dir);
-            }
         }
 
         AABB exhaust = horizontalBox(pos, dir, side, -3.5D, -19.5D, 1.5D, 0.0D, 3.0D);
@@ -472,6 +477,16 @@ public class TurbofanBlockEntity extends HbmEnergyAndFluidBlockEntity
     @Override
     public List<HbmFluidTank> getSendingTanks() {
         return List.of(bloodTank);
+    }
+
+    @Override
+    protected List<HbmFluidTank> getInputTanks(@Nullable Direction side) {
+        return getReceivingTanks();
+    }
+
+    @Override
+    protected List<HbmFluidTank> getOutputTanks(@Nullable Direction side) {
+        return getSendingTanks();
     }
 
     @Override

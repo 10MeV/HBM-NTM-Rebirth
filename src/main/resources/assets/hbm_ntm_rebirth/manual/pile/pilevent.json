@@ -1,0 +1,23 @@
+{
+  "name": "Chicago Pile Vent",
+  "icon": [
+    "hbm:tile.pile_device",
+    1,
+    1
+  ],
+  "trigger": [
+    [
+      "hbm:tile.pile_device",
+      1,
+      1
+    ]
+  ],
+  "title": {
+    "en_us": "Chicago Pile Vent",
+    "zh_cn": "芝加哥反应堆通风口"
+  },
+  "content": {
+    "en_us": "The vent is needed to insert compressed air at 1 PU into the [[Chicago Pile's|Chicago Pile]] ventilation channels. Due to the pressure requirement, each Pile therefore needs at least one [[compressor|Compressor]]. Hot air will harmlessly exit the Pile at the output side of the ventilation channel.<br><br>The vent's cooling effect only applies to fuel channels that touch the ventilation channel, or rather, fuel channels exactly one block above and below that ventilation channel. Without sufficient cooling, the channel will surpass 800°C, causing the highly-flammable graphite bricks to ignite, forcefully disassembling the Pile.<br><br>See also:<br>* [[Chicago Pile Fuel Loader]]<br>* [[Chicago Pile Control Rod]]",
+    "zh_cn": "通风口用于将 1 PU 压缩空气送入[[芝加哥反应堆|Chicago Pile]]的通风通道。因此，每座反应堆至少需要一台[[压缩机|Compressor]]。热空气从通风通道出口排出，不会造成伤害。<br><br>冷却效果只作用于紧邻通风通道的燃料通道，也就是恰好位于其上方和下方一格的燃料通道。冷却不足时，通道温度会超过 800°C，引燃易燃的石墨砖，导致反应堆被强制拆解。<br><br>另见：<br>* [[芝加哥反应堆燃料导入器|Chicago Pile Fuel Loader]]<br>* [[芝加哥反应堆控制棒|Chicago Pile Control Rod]]"
+  }
+}

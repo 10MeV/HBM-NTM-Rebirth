@@ -1,0 +1,21 @@
+{
+  "name": "RBMK Autoloader",
+  "icon": [
+    "hbm:tile.rbmk_autoloader",
+    1,
+    0
+  ],
+  "trigger": [
+    [
+      "hbm:tile.rbmk_autoloader"
+    ]
+  ],
+  "title": {
+    "en_us": "RBMK Autoloader",
+    "zh_cn": "RBMK燃料自动装填机"
+  },
+  "content": {
+    "en_us": "The autoloader is an advanced component of an [[RBMK]] that can be placed on top of [[fuel channels|RBMK Fuel Channel]]. The autoloader has two inventory grids, one for fresh fuel, and one for spent fuel, as well as a selector for the fuel enrichment percentage (i.e. 100% - depletion percentage) which can be changed in 5% increments. If the [[fuel rod's|RBMK Fuel Rod]] enrichment of the connected fuel channel is lower than the configured percentage, the autoloader will drop down, remove the spent fuel and insert a new fuel rod. The autoloader can be automated using hoppers or conveyors, the item access ports are on the very top.",
+    "zh_cn": "燃料自动装填机是 [[RBMK]] 的高级部件，可放在[[燃料棒通道|RBMK Fuel Channel]]顶部。它有两组物品栏，分别存放新燃料和乏燃料，并有燃料富集度选择器（即 100% 减去消耗百分比），每次可调节 5%。当相连通道内[[燃料棒|RBMK Fuel Rod]]的富集度低于设定值时，装填机会下降，取出乏燃料并装入新燃料棒。可通过漏斗或传送带自动供料，物品接口位于最顶部。"
+  }
+}

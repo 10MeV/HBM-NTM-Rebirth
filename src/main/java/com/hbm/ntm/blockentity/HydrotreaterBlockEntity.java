@@ -29,7 +29,8 @@ import net.minecraftforge.items.ItemStackHandler;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-public class HydrotreaterBlockEntity extends LegacyRemoteFluidMachineBlockEntity {
+public class HydrotreaterBlockEntity extends LegacyRemoteFluidMachineBlockEntity
+        implements com.hbm.ntm.energy.HbmEnergyReceiver {
     public static final int SLOT_BATTERY = 0;
     public static final int SLOT_INPUT_CONTAINER = 1;
     public static final int SLOT_INPUT_CONTAINER_OUTPUT = 2;

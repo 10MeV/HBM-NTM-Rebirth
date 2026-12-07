@@ -106,14 +106,12 @@ public class FoundryTankBlock extends Block implements EntityBlock, ICrucibleAcc
     public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player,
             InteractionHand hand, BlockHitResult hit) {
         if (!(level.getBlockEntity(pos) instanceof FoundryTankBlockEntity tank)
-                || !(player.getItemInHand(hand).getItem() instanceof ShovelItem)) {
+                || !player.getItemInHand(hand).canPerformAction(net.minecraftforge.common.ToolActions.SHOVEL_DIG)) {
             return InteractionResult.PASS;
         }
         if (!level.isClientSide) {
-            ItemStack scrap = tank.drainAsScrap();
-            if (!scrap.isEmpty() && !player.addItem(scrap.copy())) {
-                player.drop(scrap.copy(), false);
-            }
+            com.hbm.ntm.util.HbmItemStackUtil.giveOrDropAll(player, tank.drainScrapDrops(), level,
+                    pos.getX() + 0.5D, pos.getY() + 1.0D, pos.getZ() + 0.5D);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
@@ -164,10 +162,8 @@ public class FoundryTankBlock extends Block implements EntityBlock, ICrucibleAcc
     public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
         if (!state.is(newState.getBlock()) && !level.isClientSide
                 && level.getBlockEntity(pos) instanceof FoundryTankBlockEntity tank) {
-            ItemStack scrap = tank.drainAsScrap();
-            if (!scrap.isEmpty()) {
-                Block.popResource(level, pos, scrap);
-            }
+            tank.drainScrapDrops().forEach(stack -> com.hbm.ntm.util.HbmItemStackUtil.dropStack(level,
+                    pos.getX() + 0.5D, pos.getY() + 1.0D, pos.getZ() + 0.5D, stack));
         }
         super.onRemove(state, level, pos, newState, movedByPiston);
     }

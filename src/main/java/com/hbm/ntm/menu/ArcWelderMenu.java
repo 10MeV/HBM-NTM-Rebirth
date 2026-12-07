@@ -49,12 +49,12 @@ public class ArcWelderMenu extends AbstractContainerMenu implements LegacyUpgrad
         super(ModMenuTypes.ARC_WELDER.get(), containerId);
         this.blockEntity = blockEntity;
 
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(), ArcWelderBlockEntity.SLOT_INPUT_0, 17, 36));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(), ArcWelderBlockEntity.SLOT_INPUT_1, 35, 36));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(), ArcWelderBlockEntity.SLOT_INPUT_2, 53, 36));
-        addSlot(HbmInventoryMenuHelper.outputSlot(blockEntity.getItems(), ArcWelderBlockEntity.SLOT_OUTPUT, 107, 36));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(), ArcWelderBlockEntity.SLOT_BATTERY, 152, 72));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(),
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), ArcWelderBlockEntity.SLOT_INPUT_0, 17, 36));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), ArcWelderBlockEntity.SLOT_INPUT_1, 35, 36));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), ArcWelderBlockEntity.SLOT_INPUT_2, 53, 36));
+        addSlot(HbmInventoryMenuHelper.craftingOutputSlot(playerInventory.player, blockEntity.getItems(), ArcWelderBlockEntity.SLOT_OUTPUT, 107, 36));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), ArcWelderBlockEntity.SLOT_BATTERY, 152, 72));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(),
                 ArcWelderBlockEntity.SLOT_FLUID_IDENTIFIER, 17, 63));
         addSlot(HbmInventoryMenuHelper.upgradeSlot(blockEntity.getItems(), ArcWelderBlockEntity.SLOT_UPGRADE_0, 89, 63));
         addSlot(HbmInventoryMenuHelper.upgradeSlot(blockEntity.getItems(), ArcWelderBlockEntity.SLOT_UPGRADE_1, 107, 63));

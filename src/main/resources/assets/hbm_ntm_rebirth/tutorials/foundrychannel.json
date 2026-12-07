@@ -1,0 +1,6140 @@
+{
+  "title": "cannery.foundryChannel",
+  "icon": {
+    "id": "hbm:foundry_channel",
+    "count": 1,
+    "meta": 0
+  },
+  "world": [
+    5,
+    4,
+    4
+  ],
+  "scenes": [
+    [
+      {
+        "kind": "zoom",
+        "args": [
+          3.0,
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          4,
+          0,
+          0,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          4,
+          0,
+          1,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          4,
+          0,
+          2,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          4,
+          0,
+          3,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          3,
+          0,
+          0,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          3,
+          0,
+          1,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          3,
+          0,
+          2,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          3,
+          0,
+          3,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          2,
+          0,
+          0,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          2,
+          0,
+          1,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          2,
+          0,
+          2,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          2,
+          0,
+          3,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          1,
+          0,
+          0,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          1,
+          0,
+          1,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          1,
+          0,
+          2,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          1,
+          0,
+          3,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          0,
+          0,
+          0,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          0,
+          0,
+          1,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          0,
+          0,
+          2,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          0,
+          0,
+          3,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          5
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          1,
+          1,
+          2,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          2,
+          1,
+          2,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          3,
+          1,
+          2,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          3,
+          1,
+          3,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          3,
+          1,
+          1,
+          {
+            "kind": "basin",
+            "type": null,
+            "meta": 0,
+            "amount": 0,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 12
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "create",
+        "args": [
+          1,
+          {
+            "renderer": "foundry",
+            "data": {
+              "x": 3,
+              "y": 1,
+              "z": 1
+            }
+          }
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          3,
+          1,
+          1,
+          "hbm:foundry_basin",
+          0
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          1,
+          1,
+          {
+            "kind": "mold",
+            "type": null,
+            "meta": 0,
+            "amount": 0,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "create",
+        "args": [
+          2,
+          {
+            "renderer": "foundry",
+            "data": {
+              "x": 2,
+              "y": 1,
+              "z": 1
+            }
+          }
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          2,
+          1,
+          1,
+          "hbm:foundry_mold",
+          0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          5
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          3,
+          2,
+          3,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          1,
+          2,
+          2,
+          {
+            "kind": "mold",
+            "type": null,
+            "meta": 0,
+            "amount": 0,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "create",
+        "args": [
+          3,
+          {
+            "renderer": "foundry",
+            "data": {
+              "x": 1,
+              "y": 2,
+              "z": 2
+            }
+          }
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          1,
+          2,
+          2,
+          "hbm:foundry_mold",
+          0
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          2,
+          2,
+          {
+            "kind": "channel",
+            "type": null,
+            "meta": 0,
+            "amount": 0,
+            "closed": false,
+            "slots": [
+              null,
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          2,
+          2,
+          2,
+          "hbm:foundry_channel",
+          0
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          3,
+          2,
+          2,
+          {
+            "kind": "channel",
+            "type": null,
+            "meta": 0,
+            "amount": 0,
+            "closed": false,
+            "slots": [
+              null,
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          3,
+          2,
+          2,
+          "hbm:foundry_channel",
+          0
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          2,
+          1,
+          {
+            "kind": "outlet",
+            "type": null,
+            "meta": 0,
+            "amount": 0,
+            "closed": false,
+            "slots": [
+              null,
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          2,
+          2,
+          1,
+          "hbm:foundry_outlet",
+          2
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          3,
+          2,
+          1,
+          {
+            "kind": "outlet",
+            "type": null,
+            "meta": 0,
+            "amount": 0,
+            "closed": false,
+            "slots": [
+              null,
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          3,
+          2,
+          1,
+          "hbm:foundry_outlet",
+          2
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          5
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          3,
+          3,
+          3,
+          {
+            "kind": "tank",
+            "type": "gold",
+            "meta": 0,
+            "amount": 648,
+            "closed": false,
+            "slots": [
+              null,
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          3,
+          3,
+          3,
+          "hbm:foundry_tank",
+          0
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          3,
+          3,
+          2,
+          {
+            "kind": "outlet",
+            "type": null,
+            "meta": 0,
+            "amount": 0,
+            "closed": false,
+            "slots": [
+              null,
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          3,
+          3,
+          2,
+          "hbm:foundry_outlet",
+          2
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          10
+        ]
+      },
+      {
+        "kind": "create",
+        "args": [
+          0,
+          {
+            "renderer": "panel",
+            "x": 0,
+            "y": -25,
+            "lines": [
+              [
+                {
+                  "translate": "cannery.foundryChannel.0"
+                }
+              ]
+            ],
+            "wrap": 200,
+            "orientation": "LEFT",
+            "colors": [
+              -144760,
+              -2786225,
+              -5553629,
+              -15065310
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          60
+        ]
+      },
+      {
+        "kind": "remove",
+        "args": [
+          0
+        ]
+      },
+      {
+        "kind": "create",
+        "args": [
+          0,
+          {
+            "renderer": "panel",
+            "x": -5,
+            "y": -40,
+            "lines": [
+              [
+                {
+                  "translate": "cannery.foundryChannel.1"
+                }
+              ]
+            ],
+            "wrap": 200,
+            "orientation": "TOP",
+            "colors": [
+              -144760,
+              -2786225,
+              -5553629,
+              -15065310
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          60
+        ]
+      },
+      {
+        "kind": "remove",
+        "args": [
+          0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          10
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          3,
+          2,
+          2,
+          {
+            "kind": "channel",
+            "type": "gold",
+            "meta": 0,
+            "amount": 72,
+            "closed": false,
+            "slots": [
+              null,
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          10
+        ]
+      },
+      {
+        "kind": "create",
+        "args": [
+          0,
+          {
+            "renderer": "panel",
+            "x": 0,
+            "y": -25,
+            "lines": [
+              [
+                {
+                  "translate": "cannery.foundryChannel.2"
+                }
+              ]
+            ],
+            "wrap": 200,
+            "orientation": "LEFT",
+            "colors": [
+              -144760,
+              -2786225,
+              -5553629,
+              -15065310
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          60
+        ]
+      },
+      {
+        "kind": "remove",
+        "args": [
+          0
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          3,
+          1,
+          1,
+          {
+            "kind": "basin",
+            "type": "gold",
+            "meta": 0,
+            "amount": 0,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 12
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          3,
+          1,
+          1,
+          {
+            "kind": "basin",
+            "type": "gold",
+            "meta": 0,
+            "amount": 10,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 12
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          3,
+          1,
+          1,
+          {
+            "kind": "basin",
+            "type": "gold",
+            "meta": 0,
+            "amount": 21,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 12
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          3,
+          1,
+          1,
+          {
+            "kind": "basin",
+            "type": "gold",
+            "meta": 0,
+            "amount": 32,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 12
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          3,
+          1,
+          1,
+          {
+            "kind": "basin",
+            "type": "gold",
+            "meta": 0,
+            "amount": 43,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 12
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          3,
+          1,
+          1,
+          {
+            "kind": "basin",
+            "type": "gold",
+            "meta": 0,
+            "amount": 54,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 12
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          3,
+          1,
+          1,
+          {
+            "kind": "basin",
+            "type": "gold",
+            "meta": 0,
+            "amount": 64,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 12
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          3,
+          1,
+          1,
+          {
+            "kind": "basin",
+            "type": "gold",
+            "meta": 0,
+            "amount": 75,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 12
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          3,
+          1,
+          1,
+          {
+            "kind": "basin",
+            "type": "gold",
+            "meta": 0,
+            "amount": 86,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 12
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          3,
+          1,
+          1,
+          {
+            "kind": "basin",
+            "type": "gold",
+            "meta": 0,
+            "amount": 97,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 12
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          3,
+          1,
+          1,
+          {
+            "kind": "basin",
+            "type": "gold",
+            "meta": 0,
+            "amount": 108,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 12
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          3,
+          1,
+          1,
+          {
+            "kind": "basin",
+            "type": "gold",
+            "meta": 0,
+            "amount": 118,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 12
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          3,
+          1,
+          1,
+          {
+            "kind": "basin",
+            "type": "gold",
+            "meta": 0,
+            "amount": 129,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 12
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          3,
+          1,
+          1,
+          {
+            "kind": "basin",
+            "type": "gold",
+            "meta": 0,
+            "amount": 140,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 12
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          3,
+          1,
+          1,
+          {
+            "kind": "basin",
+            "type": "gold",
+            "meta": 0,
+            "amount": 151,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 12
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          3,
+          1,
+          1,
+          {
+            "kind": "basin",
+            "type": "gold",
+            "meta": 0,
+            "amount": 162,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 12
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          3,
+          1,
+          1,
+          {
+            "kind": "basin",
+            "type": "gold",
+            "meta": 0,
+            "amount": 172,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 12
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          3,
+          1,
+          1,
+          {
+            "kind": "basin",
+            "type": "gold",
+            "meta": 0,
+            "amount": 183,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 12
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          3,
+          1,
+          1,
+          {
+            "kind": "basin",
+            "type": "gold",
+            "meta": 0,
+            "amount": 194,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 12
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          3,
+          1,
+          1,
+          {
+            "kind": "basin",
+            "type": "gold",
+            "meta": 0,
+            "amount": 205,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 12
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          3,
+          1,
+          1,
+          {
+            "kind": "basin",
+            "type": "gold",
+            "meta": 0,
+            "amount": 216,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 12
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          3,
+          1,
+          1,
+          {
+            "kind": "basin",
+            "type": "gold",
+            "meta": 0,
+            "amount": 226,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 12
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          3,
+          1,
+          1,
+          {
+            "kind": "basin",
+            "type": "gold",
+            "meta": 0,
+            "amount": 237,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 12
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          3,
+          1,
+          1,
+          {
+            "kind": "basin",
+            "type": "gold",
+            "meta": 0,
+            "amount": 248,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 12
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          3,
+          1,
+          1,
+          {
+            "kind": "basin",
+            "type": "gold",
+            "meta": 0,
+            "amount": 259,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 12
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          3,
+          1,
+          1,
+          {
+            "kind": "basin",
+            "type": "gold",
+            "meta": 0,
+            "amount": 270,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 12
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          3,
+          1,
+          1,
+          {
+            "kind": "basin",
+            "type": "gold",
+            "meta": 0,
+            "amount": 280,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 12
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          3,
+          1,
+          1,
+          {
+            "kind": "basin",
+            "type": "gold",
+            "meta": 0,
+            "amount": 291,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 12
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          3,
+          1,
+          1,
+          {
+            "kind": "basin",
+            "type": "gold",
+            "meta": 0,
+            "amount": 302,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 12
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          3,
+          1,
+          1,
+          {
+            "kind": "basin",
+            "type": "gold",
+            "meta": 0,
+            "amount": 313,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 12
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          3,
+          1,
+          1,
+          {
+            "kind": "basin",
+            "type": "gold",
+            "meta": 0,
+            "amount": 324,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 12
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          3,
+          1,
+          1,
+          {
+            "kind": "basin",
+            "type": "gold",
+            "meta": 0,
+            "amount": 334,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 12
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          3,
+          1,
+          1,
+          {
+            "kind": "basin",
+            "type": "gold",
+            "meta": 0,
+            "amount": 345,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 12
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          3,
+          1,
+          1,
+          {
+            "kind": "basin",
+            "type": "gold",
+            "meta": 0,
+            "amount": 356,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 12
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          3,
+          1,
+          1,
+          {
+            "kind": "basin",
+            "type": "gold",
+            "meta": 0,
+            "amount": 367,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 12
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          3,
+          1,
+          1,
+          {
+            "kind": "basin",
+            "type": "gold",
+            "meta": 0,
+            "amount": 378,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 12
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          3,
+          1,
+          1,
+          {
+            "kind": "basin",
+            "type": "gold",
+            "meta": 0,
+            "amount": 388,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 12
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          3,
+          1,
+          1,
+          {
+            "kind": "basin",
+            "type": "gold",
+            "meta": 0,
+            "amount": 399,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 12
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          3,
+          1,
+          1,
+          {
+            "kind": "basin",
+            "type": "gold",
+            "meta": 0,
+            "amount": 410,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 12
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          3,
+          1,
+          1,
+          {
+            "kind": "basin",
+            "type": "gold",
+            "meta": 0,
+            "amount": 421,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 12
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          3,
+          1,
+          1,
+          {
+            "kind": "basin",
+            "type": "gold",
+            "meta": 0,
+            "amount": 432,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 12
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          3,
+          1,
+          1,
+          {
+            "kind": "basin",
+            "type": "gold",
+            "meta": 0,
+            "amount": 442,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 12
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          3,
+          1,
+          1,
+          {
+            "kind": "basin",
+            "type": "gold",
+            "meta": 0,
+            "amount": 453,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 12
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          3,
+          1,
+          1,
+          {
+            "kind": "basin",
+            "type": "gold",
+            "meta": 0,
+            "amount": 464,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 12
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          3,
+          1,
+          1,
+          {
+            "kind": "basin",
+            "type": "gold",
+            "meta": 0,
+            "amount": 475,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 12
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          3,
+          1,
+          1,
+          {
+            "kind": "basin",
+            "type": "gold",
+            "meta": 0,
+            "amount": 486,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 12
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          3,
+          1,
+          1,
+          {
+            "kind": "basin",
+            "type": "gold",
+            "meta": 0,
+            "amount": 496,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 12
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          3,
+          1,
+          1,
+          {
+            "kind": "basin",
+            "type": "gold",
+            "meta": 0,
+            "amount": 507,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 12
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          3,
+          1,
+          1,
+          {
+            "kind": "basin",
+            "type": "gold",
+            "meta": 0,
+            "amount": 518,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 12
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          3,
+          1,
+          1,
+          {
+            "kind": "basin",
+            "type": "gold",
+            "meta": 0,
+            "amount": 529,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 12
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          3,
+          1,
+          1,
+          {
+            "kind": "basin",
+            "type": "gold",
+            "meta": 0,
+            "amount": 540,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 12
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          3,
+          1,
+          1,
+          {
+            "kind": "basin",
+            "type": "gold",
+            "meta": 0,
+            "amount": 550,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 12
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          3,
+          1,
+          1,
+          {
+            "kind": "basin",
+            "type": "gold",
+            "meta": 0,
+            "amount": 561,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 12
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          3,
+          1,
+          1,
+          {
+            "kind": "basin",
+            "type": "gold",
+            "meta": 0,
+            "amount": 572,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 12
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          3,
+          1,
+          1,
+          {
+            "kind": "basin",
+            "type": "gold",
+            "meta": 0,
+            "amount": 583,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 12
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          3,
+          1,
+          1,
+          {
+            "kind": "basin",
+            "type": "gold",
+            "meta": 0,
+            "amount": 594,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 12
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          3,
+          1,
+          1,
+          {
+            "kind": "basin",
+            "type": "gold",
+            "meta": 0,
+            "amount": 604,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 12
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          3,
+          1,
+          1,
+          {
+            "kind": "basin",
+            "type": "gold",
+            "meta": 0,
+            "amount": 615,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 12
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          3,
+          1,
+          1,
+          {
+            "kind": "basin",
+            "type": "gold",
+            "meta": 0,
+            "amount": 626,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 12
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          3,
+          1,
+          1,
+          {
+            "kind": "basin",
+            "type": "gold",
+            "meta": 0,
+            "amount": 637,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 12
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      }
+    ],
+    [
+      {
+        "kind": "wait",
+        "args": [
+          10
+        ]
+      },
+      {
+        "kind": "create",
+        "args": [
+          0,
+          {
+            "renderer": "panel",
+            "x": 0,
+            "y": -25,
+            "lines": [
+              [
+                {
+                  "translate": "cannery.foundryChannel.3"
+                }
+              ]
+            ],
+            "wrap": 200,
+            "orientation": "LEFT",
+            "colors": [
+              -144760,
+              -2786225,
+              -5553629,
+              -15065310
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          60
+        ]
+      },
+      {
+        "kind": "remove",
+        "args": [
+          0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          10
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          2,
+          2,
+          {
+            "kind": "channel",
+            "type": "gold",
+            "meta": 0,
+            "amount": 72,
+            "closed": false,
+            "slots": [
+              null,
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          10
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          1,
+          1,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 0,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          1,
+          2,
+          2,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 0,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          1,
+          1,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 1,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          1,
+          2,
+          2,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 1,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          1,
+          1,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 2,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          1,
+          2,
+          2,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 2,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          1,
+          1,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 3,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          1,
+          2,
+          2,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 3,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          1,
+          1,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 4,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          1,
+          2,
+          2,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 4,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          1,
+          1,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 6,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          1,
+          2,
+          2,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 6,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          1,
+          1,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 7,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          1,
+          2,
+          2,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 7,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          1,
+          1,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 8,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          1,
+          2,
+          2,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 8,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          1,
+          1,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 9,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          1,
+          2,
+          2,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 9,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          1,
+          1,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 10,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          1,
+          2,
+          2,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 10,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          1,
+          1,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 12,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          1,
+          2,
+          2,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 12,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          1,
+          1,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 13,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          1,
+          2,
+          2,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 13,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          1,
+          1,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 14,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          1,
+          2,
+          2,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 14,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          1,
+          1,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 15,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          1,
+          2,
+          2,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 15,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          1,
+          1,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 16,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          1,
+          2,
+          2,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 16,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          1,
+          1,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 18,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          1,
+          2,
+          2,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 18,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          1,
+          1,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 19,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          1,
+          2,
+          2,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 19,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          1,
+          1,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 20,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          1,
+          2,
+          2,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 20,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          1,
+          1,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 21,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          1,
+          2,
+          2,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 21,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          1,
+          1,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 22,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          1,
+          2,
+          2,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 22,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          1,
+          1,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 24,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          1,
+          2,
+          2,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 24,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          1,
+          1,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 25,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          1,
+          2,
+          2,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 25,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          1,
+          1,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 26,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          1,
+          2,
+          2,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 26,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          1,
+          1,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 27,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          1,
+          2,
+          2,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 27,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          1,
+          1,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 28,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          1,
+          2,
+          2,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 28,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          1,
+          1,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 30,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          1,
+          2,
+          2,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 30,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          1,
+          1,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 31,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          1,
+          2,
+          2,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 31,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          1,
+          1,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 32,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          1,
+          2,
+          2,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 32,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          1,
+          1,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 33,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          1,
+          2,
+          2,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 33,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          1,
+          1,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 34,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          1,
+          2,
+          2,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 34,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          1,
+          1,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 36,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          1,
+          2,
+          2,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 36,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          1,
+          1,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 37,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          1,
+          2,
+          2,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 37,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          1,
+          1,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 38,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          1,
+          2,
+          2,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 38,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          1,
+          1,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 39,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          1,
+          2,
+          2,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 39,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          1,
+          1,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 40,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          1,
+          2,
+          2,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 40,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          1,
+          1,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 42,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          1,
+          2,
+          2,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 42,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          1,
+          1,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 43,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          1,
+          2,
+          2,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 43,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          1,
+          1,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 44,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          1,
+          2,
+          2,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 44,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          1,
+          1,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 45,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          1,
+          2,
+          2,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 45,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          1,
+          1,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 46,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          1,
+          2,
+          2,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 46,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          1,
+          1,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 48,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          1,
+          2,
+          2,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 48,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          1,
+          1,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 49,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          1,
+          2,
+          2,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 49,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          1,
+          1,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 50,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          1,
+          2,
+          2,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 50,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          1,
+          1,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 51,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          1,
+          2,
+          2,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 51,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          1,
+          1,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 52,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          1,
+          2,
+          2,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 52,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          1,
+          1,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 54,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          1,
+          2,
+          2,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 54,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          1,
+          1,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 55,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          1,
+          2,
+          2,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 55,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          1,
+          1,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 56,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          1,
+          2,
+          2,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 56,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          1,
+          1,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 57,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          1,
+          2,
+          2,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 57,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          1,
+          1,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 58,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          1,
+          2,
+          2,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 58,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          1,
+          1,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 60,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          1,
+          2,
+          2,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 60,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          1,
+          1,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 61,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          1,
+          2,
+          2,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 61,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          1,
+          1,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 62,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          1,
+          2,
+          2,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 62,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          1,
+          1,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 63,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          1,
+          2,
+          2,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 63,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          1,
+          1,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 64,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          1,
+          2,
+          2,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 64,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          1,
+          1,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 66,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          1,
+          2,
+          2,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 66,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          1,
+          1,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 67,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          1,
+          2,
+          2,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 67,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          1,
+          1,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 68,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          1,
+          2,
+          2,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 68,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          1,
+          1,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 69,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          1,
+          2,
+          2,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 69,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          1,
+          1,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 70,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          1,
+          2,
+          2,
+          {
+            "kind": "mold",
+            "type": "gold",
+            "meta": 0,
+            "amount": 70,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 0,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          2
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          3,
+          3,
+          3,
+          {
+            "kind": "tank",
+            "type": null,
+            "meta": 0,
+            "amount": 0,
+            "closed": false,
+            "slots": [
+              null,
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          20
+        ]
+      },
+      {
+        "kind": "create",
+        "args": [
+          0,
+          {
+            "renderer": "panel",
+            "x": 0,
+            "y": -25,
+            "lines": [
+              [
+                {
+                  "translate": "cannery.foundryChannel.4"
+                }
+              ]
+            ],
+            "wrap": 200,
+            "orientation": "LEFT",
+            "colors": [
+              -144760,
+              -2786225,
+              -5553629,
+              -15065310
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          40
+        ]
+      },
+      {
+        "kind": "remove",
+        "args": [
+          0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          10
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          2,
+          2,
+          {
+            "kind": "channel",
+            "type": null,
+            "meta": 0,
+            "amount": 0,
+            "closed": false,
+            "slots": [
+              null,
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          3,
+          2,
+          2,
+          {
+            "kind": "channel",
+            "type": null,
+            "meta": 0,
+            "amount": 0,
+            "closed": false,
+            "slots": [
+              null,
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "create",
+        "args": [
+          0,
+          {
+            "renderer": "panel",
+            "x": 0,
+            "y": -25,
+            "lines": [
+              [
+                {
+                  "id": "minecraft:iron_shovel",
+                  "count": 1,
+                  "meta": 0
+                },
+                " -\u003e ",
+                {
+                  "id": "hbm:scraps",
+                  "count": 1,
+                  "meta": 0,
+                  "material": {
+                    "type": "gold",
+                    "amount": 1
+                  }
+                }
+              ]
+            ],
+            "wrap": 200,
+            "orientation": "LEFT",
+            "colors": [
+              -144760,
+              -2786225,
+              -5553629,
+              -15065310
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          40
+        ]
+      },
+      {
+        "kind": "remove",
+        "args": [
+          0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          60
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          1,
+          1,
+          {
+            "kind": "mold",
+            "type": null,
+            "meta": 0,
+            "amount": 0,
+            "closed": false,
+            "slots": [
+              null,
+              {
+                "id": "minecraft:gold_ingot",
+                "count": 1,
+                "meta": 0
+              }
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          1,
+          2,
+          2,
+          {
+            "kind": "mold",
+            "type": null,
+            "meta": 0,
+            "amount": 0,
+            "closed": false,
+            "slots": [
+              null,
+              {
+                "id": "minecraft:gold_ingot",
+                "count": 1,
+                "meta": 0
+              }
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          3,
+          1,
+          1,
+          {
+            "kind": "basin",
+            "type": null,
+            "meta": 0,
+            "amount": 0,
+            "closed": false,
+            "slots": [
+              null,
+              {
+                "id": "minecraft:gold_block",
+                "count": 1,
+                "meta": 0
+              }
+            ],
+            "recipe": []
+          }
+        ]
+      }
+    ]
+  ],
+  "triggers": [
+    {
+      "id": "hbm:foundry_channel",
+      "count": 1,
+      "meta": 0
+    }
+  ],
+  "see_also": [
+    "cannery.crucible"
+  ]
+}

@@ -116,8 +116,23 @@ public class CustomNukeMenu extends AbstractContainerMenu {
 
     @Override
     public ItemStack quickMoveStack(Player player, int index) {
-        return HbmInventoryMenuHelper.moveMachineStack(slots, this::moveItemStackTo, index, playerInventoryStart,
-                playerInventoryStart, hotbarEnd, 0, playerInventoryStart);
+        if (index < 0 || index >= slots.size()) {
+            return ItemStack.EMPTY;
+        }
+        Slot slot = slots.get(index);
+        if (!slot.hasItem()) {
+            return ItemStack.EMPTY;
+        }
+        ItemStack stack = slot.getItem();
+        ItemStack original = stack.copy();
+        // ContainerNukeCustom traverses both destination ranges in reverse.
+        int start = index < playerInventoryStart ? playerInventoryStart : 0;
+        int end = index < playerInventoryStart ? hotbarEnd : playerInventoryStart;
+        if (!HbmInventoryMenuHelper.legacyMergeItemStack(slots, stack, start, end, true)) {
+            return ItemStack.EMPTY;
+        }
+        HbmInventoryMenuHelper.finishQuickMove(slot, stack);
+        return original;
     }
 
     private void addPlayerInventory(Inventory inventory) {

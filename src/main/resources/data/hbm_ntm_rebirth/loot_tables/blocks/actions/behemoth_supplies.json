@@ -1,0 +1,33 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:kit_custom",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{color1:16777215,color2:32768}"
+            },
+            {
+              "function": "minecraft:set_name",
+              "name": { "text": "Supplies", "color": "reset" }
+            },
+            {
+              "function": "hbm_ntm_rebirth:set_legacy_contents",
+              "entries": [
+                {
+                  "type": "minecraft:loot_table",
+                  "name": "hbm_ntm_rebirth:blocks/actions/behemoth_supplies_contents"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

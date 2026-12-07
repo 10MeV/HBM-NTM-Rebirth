@@ -99,14 +99,13 @@ public class SolarMirrorBlockEntity extends BlockEntity implements HbmTileSyncab
         tag.putInt("targetX", target.getX());
         tag.putInt("targetY", target.getY());
         tag.putInt("targetZ", target.getZ());
-        tag.putBoolean("isOn", on);
     }
 
     @Override
     public void load(CompoundTag tag) {
         super.load(tag);
         target = new BlockPos(tag.getInt("targetX"), tag.getInt("targetY"), tag.getInt("targetZ"));
-        on = tag.getBoolean("isOn");
+        on = false;
     }
 
     @Override
@@ -119,12 +118,13 @@ public class SolarMirrorBlockEntity extends BlockEntity implements HbmTileSyncab
         tag.putInt("targetX", target.getX());
         tag.putInt("targetY", target.getY());
         tag.putInt("targetZ", target.getZ());
+        tag.putBoolean("isOn", on);
         return tag;
     }
 
     public void handleClientSyncTag(CompoundTag tag) {
         target = new BlockPos(tag.getInt("targetX"), tag.getInt("targetY"), tag.getInt("targetZ"));
-        on = false;
+        on = tag.getBoolean("isOn");
     }
 
     @Override

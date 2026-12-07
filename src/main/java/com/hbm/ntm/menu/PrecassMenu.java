@@ -55,7 +55,7 @@ public class PrecassMenu extends AbstractContainerMenu {
         for (int row = 0; row < 3; row++) {
             for (int column = 0; column < 3; column++) {
                 int slot = 13 + column + row * 3;
-                addSlot(HbmInventoryMenuHelper.outputSlot(blockEntity.getItems(), slot,
+                addSlot(HbmInventoryMenuHelper.craftingOutputSlot(playerInventory.player, blockEntity.getItems(), slot,
                         80 + column * 18, 27 + row * 18));
             }
         }
@@ -116,6 +116,8 @@ public class PrecassMenu extends AbstractContainerMenu {
         ItemStack stack = slot.getItem();
         ItemStack original = stack.copy();
         if (index < MACHINE_SLOT_COUNT) {
+            // Legacy Container checks every machine stack before merge, even if full.
+            com.hbm.ntm.util.AchievementHandler.fire(player, original);
             if (!moveItemStackTo(stack, PLAYER_INVENTORY_START, HOTBAR_END, true)) {
                 return ItemStack.EMPTY;
             }
@@ -123,6 +125,9 @@ public class PrecassMenu extends AbstractContainerMenu {
             return ItemStack.EMPTY;
         }
         HbmInventoryMenuHelper.finishQuickMove(slot, stack);
+        // Source onPickupFromSlot, without a counted onSlotChange/onQuickCraft.
+        // Preserve the item's identity when modern EMPTY replaces legacy count0.
+        slot.onTake(player, stack.isEmpty() ? original : stack);
         return original;
     }
 

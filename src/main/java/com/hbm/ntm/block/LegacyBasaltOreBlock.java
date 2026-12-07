@@ -30,7 +30,9 @@ public class LegacyBasaltOreBlock extends Block {
     @Override
     @SuppressWarnings("deprecation")
     public ItemStack getCloneItemStack(BlockGetter level, BlockPos pos, BlockState state) {
-        return asItem().getDefaultInstance();
+        return asItem() instanceof com.hbm.ntm.item.LegacyStateBlockItem item
+                ? com.hbm.ntm.item.LegacyStateBlockItem.createStack(item, state.getValue(VARIANT))
+                : super.getCloneItemStack(level, pos, state);
     }
 
     @Override

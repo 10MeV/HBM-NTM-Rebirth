@@ -79,11 +79,11 @@ public final class HbmCalculator {
     private static boolean isNumberStart(char[] tokens, int index) {
         char token = tokens[index];
         return Character.isDigit(token) || token == '.'
-                || (token == '-' && (index == 0 || "+-*/^(".contains(String.valueOf(tokens[index - 1]))));
+                || (token == '-' && (index == 0 || "+-*/%^(".contains(String.valueOf(tokens[index - 1]))));
     }
 
     private static boolean isOperator(char token) {
-        return token == '+' || token == '-' || token == '*' || token == '/' || token == '^';
+        return token == '+' || token == '-' || token == '*' || token == '/' || token == '%' || token == '^';
     }
 
     private static double evaluateOperator(char operator, double x, double y) {
@@ -92,6 +92,7 @@ public final class HbmCalculator {
             case '-' -> y - x;
             case '*' -> y * x;
             case '/' -> y / x;
+            case '%' -> y % x;
             case '^' -> Math.pow(y, x);
             default -> 0.0D;
         };
@@ -122,7 +123,7 @@ public final class HbmCalculator {
         char firstChar = first.charAt(0);
         char secondChar = second.charAt(0);
         return secondChar != '(' && secondChar != ')'
-                && ((firstChar != '*' && firstChar != '/' && firstChar != '^')
+                && ((firstChar != '*' && firstChar != '/' && firstChar != '%' && firstChar != '^')
                 || (secondChar != '+' && secondChar != '-'));
     }
 

@@ -27,7 +27,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 
 public class DeuteriumExtractorBlockEntity extends HbmEnergyAndFluidBlockEntity
-        implements HbmStandardFluidTransceiver {
+        implements com.hbm.ntm.energy.HbmEnergyReceiver, HbmStandardFluidTransceiver {
     private static final long MAX_POWER = 10_000L;
     private static final long POWER_PER_OPERATION = MAX_POWER / 20L;
     private static final int WATER_CAPACITY = 1_000;

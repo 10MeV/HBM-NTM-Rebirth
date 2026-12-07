@@ -20,7 +20,6 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
@@ -38,8 +37,6 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
-import net.minecraft.world.level.storage.loot.LootParams;
-import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.AABB;
@@ -119,15 +116,6 @@ public class RefineryBlock extends LegacyVisibleMultiblockMachineBlock implement
                 RefineryBlockEntity.clientTick(tickLevel, tickPos, tickState, (RefineryBlockEntity) blockEntity)
                 : (tickLevel, tickPos, tickState, blockEntity) ->
                 RefineryBlockEntity.serverTick(tickLevel, tickPos, tickState, (RefineryBlockEntity) blockEntity);
-    }
-
-    @Override
-    public List<ItemStack> getDrops(BlockState state, LootParams.Builder builder) {
-        if (builder.getLevel() instanceof ServerLevel
-                && builder.getOptionalParameter(LootContextParams.BLOCK_ENTITY) instanceof RefineryBlockEntity refinery) {
-            return List.of(refinery.createPersistentBlockDrop(asItem()));
-        }
-        return super.getDrops(state, builder);
     }
 
     @Override

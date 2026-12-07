@@ -106,7 +106,7 @@ public class RubberBoatEntity extends Entity {
             if (creative || getDamageTaken() > 40.0F) {
                 ejectPassengers();
                 if (!creative) {
-                    dropBoat();
+                    dropBoat(source);
                 }
                 discard();
             }
@@ -457,7 +457,15 @@ public class RubberBoatEntity extends Entity {
     }
 
     public void dropBoat() {
-        spawnAtLocation(new ItemStack(ModItems.BOAT_RUBBER.get()), 0.0F);
+        dropBoat(damageSources().generic());
+    }
+
+    private void dropBoat(DamageSource source) {
+        if (level() instanceof net.minecraft.server.level.ServerLevel level)
+            com.hbm.ntm.itempool.HbmItemPoolRegistry.rollEntityActionTable(level,
+                    new net.minecraft.resources.ResourceLocation(com.hbm.ntm.HbmNtm.MOD_ID,
+                            "entities/actions/rubber_boat_return"), this, source)
+                    .forEach(this::spawnAtLocation);
     }
 
     public void setDamageTaken(float amount) {

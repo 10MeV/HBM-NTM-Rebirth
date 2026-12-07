@@ -20,9 +20,22 @@ public class DemonCoreItem extends Item {
     @Override
     public boolean onEntityItemUpdate(ItemStack stack, ItemEntity entity) {
         if (!entity.level().isClientSide && entity.onGround()) {
-            entity.setItem(new ItemStack(ModItems.DEMON_CORE_CLOSED.get()));
-            HbmItemStackUtil.dropStack(entity.level(), entity.getX(), entity.getY(), entity.getZ(),
-                    new ItemStack(ModItems.SCREWDRIVER.get()));
+            var level = (net.minecraft.server.level.ServerLevel) entity.level();
+            var source = level.damageSources().generic();
+            var replacement = com.hbm.ntm.itempool.HbmItemPoolRegistry.rollEntityActionTable(level,
+                    new net.minecraft.resources.ResourceLocation(com.hbm.ntm.HbmNtm.MOD_ID,
+                            "entities/actions/demon_core_close"), entity, source);
+            if (replacement.isEmpty()) {
+                entity.discard();
+            } else {
+                entity.setItem(replacement.get(0));
+                replacement.stream().skip(1).forEach(stackOut -> HbmItemStackUtil.dropStack(level,
+                        entity.getX(), entity.getY(), entity.getZ(), stackOut));
+            }
+            com.hbm.ntm.itempool.HbmItemPoolRegistry.rollEntityActionTable(level,
+                    new net.minecraft.resources.ResourceLocation(com.hbm.ntm.HbmNtm.MOD_ID,
+                            "entities/actions/demon_core_tool"), entity, source).forEach(stackOut ->
+                    HbmItemStackUtil.dropStack(level, entity.getX(), entity.getY(), entity.getZ(), stackOut));
             return true;
         }
         return false;

@@ -5,10 +5,15 @@ import com.hbm.ntm.api.block.LegacyLookOverlayLines;
 import com.hbm.ntm.api.redstoneoverradio.RORDispatcher;
 import com.hbm.ntm.api.redstoneoverradio.RORValueProvider;
 import com.hbm.ntm.energy.HbmEnergyUtil.EnergyPort;
+import com.hbm.ntm.energy.HbmEnergySideMode;
+import com.hbm.ntm.energy.HbmGeneratedEnergyStorage;
 import com.hbm.ntm.fluid.FluidType;
 import com.hbm.ntm.fluid.HbmFluidUtil.FluidPort;
 import com.hbm.ntm.fluid.HbmFluids;
 import com.hbm.ntm.fluid.LegacyFluidTankPacket;
+import com.hbm.ntm.fluid.HbmTurbineConversion.TurbineResult;
+import com.hbm.ntm.fluid.trait.CoolableFluidTrait;
+import com.hbm.ntm.fluid.trait.CoolableFluidTrait.CoolingType;
 import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.sound.LegacyMachineAudioBridge;
 import java.util.List;
@@ -25,7 +30,6 @@ public class ChungusBlockEntity extends LegacySteamTurbineBlockEntity implements
     private static final int TANK_CAPACITY = 1_000_000_000;
     private static final double EFFICIENCY = 0.85D;
     private static final double CONSUMPTION_PERCENT = 1.0D;
-    private static final long MAX_TRANSIENT_POWER = Long.MAX_VALUE;
     private static final int TURN_TIMER_ACTIVE = 25;
     private static final String TAG_TURN_TIMER = "turnTimer";
     private int turnTimer;
@@ -37,7 +41,7 @@ public class ChungusBlockEntity extends LegacySteamTurbineBlockEntity implements
     private final RORDispatcher ror;
 
     public ChungusBlockEntity(BlockPos pos, BlockState state) {
-        super(ModBlockEntities.CHUNGUS.get(), pos, state, MAX_TRANSIENT_POWER, TANK_CAPACITY, TANK_CAPACITY);
+        super(ModBlockEntities.CHUNGUS.get(), pos, state, new HbmGeneratedEnergyStorage(), TANK_CAPACITY, TANK_CAPACITY);
         this.audioDesync = (Math.floorMod(pos.asLong(), 1000L) / 1000.0F) * 0.05F;
         this.ror = RORDispatcher.builder()
                 .value("output", () -> Long.toString(getLastPowerProduced()))
@@ -87,6 +91,24 @@ public class ChungusBlockEntity extends LegacySteamTurbineBlockEntity implements
     }
 
     @Override
+    protected TurbineResult runConversion() {
+        TurbineResult result = super.runConversion();
+        if (!result.converted()) return result;
+        CoolableFluidTrait trait = result.inputType().getTrait(CoolableFluidTrait.class);
+        int operations = result.inputUsed() / trait.getAmountRequired();
+        // TurbineBase multiplies two ints before applying the double efficiency.
+        // Keep its signed transient budget, including a full high-grade tank's overflow.
+        long power = (long) (operations * trait.getHeatEnergy()
+                * (trait.getEfficiency(CoolingType.TURBINE) * getEfficiency()));
+        return new TurbineResult(result.inputType(), result.outputType(), result.inputUsed(), result.outputProduced(), power);
+    }
+
+    @Override
+    protected void applyGeneratedPower(long power) {
+        energy.setPower(power);
+    }
+
+    @Override
     protected void afterTurbineTick() {
         turnTimer--;
         if (isOperational()) {
@@ -97,8 +119,17 @@ public class ChungusBlockEntity extends LegacySteamTurbineBlockEntity implements
     @Override
     protected void normalizeConfigState() {
         normalizeTankCapacity(TANK_CAPACITY, TANK_CAPACITY);
-        energy.setMaxPower(MAX_TRANSIENT_POWER);
-        energy.setTransferRates(0L, MAX_TRANSIENT_POWER);
+    }
+
+    @Override
+    public boolean canConnectEnergy(Direction side) {
+        // This is the untyped HE overload; the typed fluid overload stays six-sided.
+        return side != null && side.getAxis().isHorizontal();
+    }
+
+    @Override
+    protected HbmEnergySideMode getEnergySideMode(Direction side) {
+        return side == null || side.getAxis().isHorizontal() ? HbmEnergySideMode.OUTPUT : HbmEnergySideMode.NONE;
     }
 
     public void onLeverPull() {
@@ -213,9 +244,6 @@ public class ChungusBlockEntity extends LegacySteamTurbineBlockEntity implements
     protected void saveAdditional(CompoundTag tag) {
         super.saveAdditional(tag);
         tag.putInt(TAG_TURN_TIMER, turnTimer);
-        tag.putFloat("rotor", rotor);
-        tag.putFloat("lastRotor", lastRotor);
-        tag.putFloat("fanAcceleration", fanAcceleration);
         inputTank.writeToNbt(tag, "water");
         outputTank.writeToNbt(tag, "steam");
         tag.putLong("power", energy.getPower());
@@ -234,9 +262,9 @@ public class ChungusBlockEntity extends LegacySteamTurbineBlockEntity implements
             energy.setPower(tag.getLong("power"));
         }
         turnTimer = tag.getInt(TAG_TURN_TIMER);
-        rotor = tag.getFloat("rotor");
-        lastRotor = tag.getFloat("lastRotor");
-        fanAcceleration = Math.max(0.0F, tag.getFloat("fanAcceleration"));
+        rotor = 0.0F;
+        lastRotor = 0.0F;
+        fanAcceleration = 0.0F;
         normalizeConfigState();
     }
 

@@ -30,7 +30,7 @@ import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
 
-public class TeleporterBlockEntity extends HbmEnergyBlockEntity implements LegacyLookOverlayProvider {
+public class TeleporterBlockEntity extends HbmEnergyBlockEntity implements com.hbm.ntm.energy.HbmEnergyReceiver, LegacyLookOverlayProvider {
     public static final long MAX_POWER = 1_500_000L;
     public static final long CONSUMPTION = 1_000_000L;
 

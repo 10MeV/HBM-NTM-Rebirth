@@ -127,9 +127,9 @@ public class AutocrafterMenu extends AbstractContainerMenu {
                 116, 40));
         HbmInventoryMenuHelper.addSlots(this::addSlot, items, AutocrafterBlockEntity.SLOT_INPUT_START,
                 44, 86, 3, 3);
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(items, AutocrafterBlockEntity.SLOT_OUTPUT,
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(items, AutocrafterBlockEntity.SLOT_OUTPUT,
                 116, 104));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(items, AutocrafterBlockEntity.SLOT_BATTERY,
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(items, AutocrafterBlockEntity.SLOT_BATTERY,
                 17, 99));
         HbmInventoryMenuHelper.addPlayerInventoryAndHotbar(this::addSlot, playerInventory, 8, 158, 216);
     }

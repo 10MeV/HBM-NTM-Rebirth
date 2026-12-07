@@ -25,11 +25,16 @@ import org.jetbrains.annotations.Nullable;
 
 @SuppressWarnings("deprecation")
 public class CrateBlock extends Block implements EntityBlock {
+    public static final net.minecraft.world.level.block.state.properties.DirectionProperty FACING =
+            net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING;
     private final StorageCrateBlockEntity.Kind kind;
 
     public CrateBlock(Properties properties, StorageCrateBlockEntity.Kind kind) {
         super(properties);
         this.kind = kind;
+        if (defaultBlockState().hasProperty(FACING)) {
+            registerDefaultState(defaultBlockState().setValue(FACING, net.minecraft.core.Direction.NORTH));
+        }
     }
 
     public StorageCrateBlockEntity.Kind kind() {
@@ -39,13 +44,13 @@ public class CrateBlock extends Block implements EntityBlock {
     @Nullable
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
-        return defaultBlockState();
+        return withPlacementDirection(defaultBlockState(), context.getHorizontalDirection().getOpposite());
     }
 
     @Nullable
     @Override
     public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
-        return new StorageCrateBlockEntity(pos, state);
+        return StorageCrateBlockEntity.create(pos, state);
     }
 
     @Nullable
@@ -86,6 +91,9 @@ public class CrateBlock extends Block implements EntityBlock {
     public void setPlacedBy(Level level, BlockPos pos, BlockState state,
             @Nullable net.minecraft.world.entity.LivingEntity placer, ItemStack stack) {
         super.setPlacedBy(level, pos, state, placer, stack);
+        if (placer != null && kind != StorageCrateBlockEntity.Kind.SAFE) {
+            level.setBlock(pos, withPlacementDirection(state, placer.getDirection().getOpposite()), Block.UPDATE_CLIENTS);
+        }
         if (!level.isClientSide && level.getBlockEntity(pos) instanceof StorageCrateBlockEntity crate) {
             crate.loadFromPlacedStack(stack);
         }
@@ -98,15 +106,18 @@ public class CrateBlock extends Block implements EntityBlock {
                 if (player.getAbilities().instabuild) {
                     crate.clearItems();
                 } else {
-                    ItemStack drop = crate.createDroppedStack();
+                    var drops = com.hbm.ntm.itempool.HbmItemPoolRegistry.rollRemovalTable(
+                            (net.minecraft.server.level.ServerLevel) level, pos, state, player);
                     crate.clearItems();
-                    Block.popResource(level, pos, drop);
+                    drops.forEach(drop -> Block.popResource(level, pos, drop));
                 }
             } else {
                 if (!player.getAbilities().instabuild) {
                     // Vanilla loot is disabled below, so this is the legacy empty
                     // block drop. onRemove subsequently ejects the unlocked slots.
-                    Block.popResource(level, pos, new ItemStack(this));
+                    com.hbm.ntm.itempool.HbmItemPoolRegistry.rollRemovalTable(
+                            (net.minecraft.server.level.ServerLevel) level, pos, state, player)
+                            .forEach(drop -> Block.popResource(level, pos, drop));
                 }
                 if (crate.isLocked()) {
                     // BlockStorageCrate#removedByPlayer suppresses its breakBlock
@@ -148,4 +159,12 @@ public class CrateBlock extends Block implements EntityBlock {
         return java.util.List.of();
     }
 
+    @Override
+    protected void createBlockStateDefinition(net.minecraft.world.level.block.state.StateDefinition.Builder<Block, BlockState> builder) {
+        builder.add(FACING);
+    }
+
+    protected BlockState withPlacementDirection(BlockState state, net.minecraft.core.Direction facing) {
+        return state.setValue(FACING, facing);
+    }
 }

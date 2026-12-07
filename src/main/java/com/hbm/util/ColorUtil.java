@@ -1,15 +1,12 @@
 package com.hbm.util;
 
-import java.util.HashMap;
 import net.minecraft.world.item.ItemStack;
 
 /**
  * Legacy 1.7.10 package bridge for color helpers.
  */
 @Deprecated(forRemoval = false)
-public final class ColorUtil {
-    public static final HashMap<String, Integer> nameToColor = new HashMap<>(com.hbm.ntm.util.ColorUtil.nameToColor);
-
+public final class ColorUtil extends com.hbm.ntm.util.ColorUtil {
     private ColorUtil() {
     }
 

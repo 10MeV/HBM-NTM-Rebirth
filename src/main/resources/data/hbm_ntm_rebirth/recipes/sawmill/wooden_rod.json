@@ -1,0 +1,15 @@
+{
+  "type": "hbm_ntm_rebirth:sawmill",
+  "input": {
+    "ingredient": {
+      "tag": "forge:rods/wooden"
+    },
+    "count": 1
+  },
+  "source_order": 0,
+  "byproduct_table": "hbm_ntm_rebirth:blocks/actions/sawmill_byproduct",
+  "output": {
+    "item": "hbm_ntm_rebirth:powder_sawdust",
+    "count": 1
+  }
+}

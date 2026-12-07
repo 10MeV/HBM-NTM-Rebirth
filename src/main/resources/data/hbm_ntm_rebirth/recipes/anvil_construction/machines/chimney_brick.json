@@ -1,0 +1,11 @@
+{
+  "type": "hbm_ntm_rebirth:anvil_construction",
+  "inputs": [
+    { "ingredient": { "tag": "forge:plates/steel" }, "count": 4, "legacy_ore": "plateSteel" },
+    { "ingredient": { "item": "minecraft:bricks" }, "count": 16 },
+    { "ingredient": { "item": "hbm_ntm_rebirth:steel_grate" }, "count": 2 }
+  ],
+  "output": { "item": "hbm_ntm_rebirth:chimney_brick" },
+  "tier_lower": 2,
+  "overlay": "construction"
+}

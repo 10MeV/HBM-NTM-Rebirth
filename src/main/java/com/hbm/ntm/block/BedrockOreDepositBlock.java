@@ -1,16 +1,13 @@
 package com.hbm.ntm.block;
 
 import com.hbm.ntm.blockentity.BedrockOreDepositBlockEntity;
-import java.util.List;
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.loot.LootParams;
 import org.jetbrains.annotations.Nullable;
 
 @SuppressWarnings("deprecation")
@@ -26,8 +23,15 @@ public class BedrockOreDepositBlock extends Block implements EntityBlock {
     }
 
     @Override
-    public List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
-        return List.of();
+    public net.minecraft.world.InteractionResult use(BlockState state, Level level, BlockPos pos,
+            net.minecraft.world.entity.player.Player player, net.minecraft.world.InteractionHand hand,
+            net.minecraft.world.phys.BlockHitResult hit) {
+        net.minecraft.world.item.ItemStack held = player.getItemInHand(hand);
+        if (held.isEmpty() || !player.getAbilities().instabuild) return net.minecraft.world.InteractionResult.PASS;
+        if (!level.isClientSide && level.getBlockEntity(pos) instanceof BedrockOreDepositBlockEntity deposit) {
+            deposit.configureCreative(held, level.random);
+        }
+        return net.minecraft.world.InteractionResult.sidedSuccess(level.isClientSide);
     }
 
     @Override

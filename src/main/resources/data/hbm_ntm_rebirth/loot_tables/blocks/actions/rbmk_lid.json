@@ -1,0 +1,35 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "hbm_ntm_rebirth:context_state",
+          "state": "rbmk_lid_standard"
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:rbmk_lid"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "hbm_ntm_rebirth:context_state",
+          "state": "rbmk_lid_glass"
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:rbmk_lid_glass"
+        }
+      ]
+    }
+  ]
+}

@@ -138,40 +138,38 @@ public class ChemicalFactoryMenu extends AbstractContainerMenu {
         ItemStack stack = slot.getItem();
         ItemStack original = stack.copy();
         if (index < MACHINE_SLOT_COUNT) {
-            if (!moveItemStackTo(stack, PLAYER_INVENTORY_START, HOTBAR_END, true)) {
+            // Legacy Container checks every machine stack before merge, even if full.
+            com.hbm.ntm.util.AchievementHandler.fire(player, original);
+            if (!HbmInventoryMenuHelper.legacyMergeItemStack(slots, stack, PLAYER_INVENTORY_START, HOTBAR_END, true)) {
                 return ItemStack.EMPTY;
             }
         } else if (!movePlayerStackToMachine(stack)) {
             return ItemStack.EMPTY;
         }
         HbmInventoryMenuHelper.finishQuickMove(slot, stack);
-        if (index < MACHINE_SLOT_COUNT) {
-            com.hbm.ntm.util.AchievementHandler.fire(player, original);
-        }
+        // Source onPickupFromSlot, without a counted onSlotChange/onQuickCraft.
+        // Preserve the item's identity when modern EMPTY replaces legacy count0.
+        slot.onTake(player, stack.isEmpty() ? original : stack);
         return original;
     }
 
     private boolean movePlayerStackToMachine(ItemStack stack) {
         if (HbmInventoryMenuHelper.isLegacyBatteryItem(stack)) {
-            return HbmInventoryMenuHelper.moveStackToAnyRange(slots, stack,
-                    ChemicalFactoryBlockEntity.SLOT_BATTERY, ChemicalFactoryBlockEntity.SLOT_BATTERY + 1);
+            return HbmInventoryMenuHelper.legacyMergeItemStack(slots, stack, 0, 1, false);
         }
         if (stack.getItem() instanceof ItemBlueprints) {
-            return HbmInventoryMenuHelper.moveStackToAnyRange(slots, stack,
-                    ChemicalFactoryBlockEntity.blueprintSlot(0), ChemicalFactoryBlockEntity.blueprintSlot(0) + 1,
-                    ChemicalFactoryBlockEntity.blueprintSlot(1), ChemicalFactoryBlockEntity.blueprintSlot(1) + 1,
-                    ChemicalFactoryBlockEntity.blueprintSlot(2), ChemicalFactoryBlockEntity.blueprintSlot(2) + 1,
-                    ChemicalFactoryBlockEntity.blueprintSlot(3), ChemicalFactoryBlockEntity.blueprintSlot(3) + 1);
+            // The repeated legacy else-if branches are unreachable: Shift only targets module 0.
+            return HbmInventoryMenuHelper.legacyMergeItemStack(slots, stack, 4, 5, false);
         }
         if (stack.getItem() instanceof ItemMachineUpgrade) {
-            return HbmInventoryMenuHelper.moveStackToAnyRange(slots, stack,
-                    ChemicalFactoryBlockEntity.SLOT_UPGRADE_START, ChemicalFactoryBlockEntity.SLOT_UPGRADE_END + 1);
+            return HbmInventoryMenuHelper.legacyMergeItemStack(slots, stack, 1, 4, false);
         }
-        return HbmInventoryMenuHelper.moveStackToAnyRange(slots, stack,
-                ChemicalFactoryBlockEntity.inputStart(0), ChemicalFactoryBlockEntity.inputEnd(0) + 1,
-                ChemicalFactoryBlockEntity.inputStart(1), ChemicalFactoryBlockEntity.inputEnd(1) + 1,
-                ChemicalFactoryBlockEntity.inputStart(2), ChemicalFactoryBlockEntity.inputEnd(2) + 1,
-                ChemicalFactoryBlockEntity.inputStart(3), ChemicalFactoryBlockEntity.inputEnd(3) + 1);
+        int[] ranges = new int[] {5, 8, 12, 15, 19, 22, 26, 29};
+        for (int i = 0; i < ranges.length; i += 2) {
+            // These branches used InventoryUtil's permission-aware merge, with short-circuit &&.
+            if (com.hbm.ntm.util.HbmInventoryUtil.mergeItemStack(slots, stack, ranges[i], ranges[i + 1], false)) return true;
+        }
+        return false;
     }
 
     private void addDataSlots() {

@@ -16,6 +16,7 @@ import com.hbm.ntm.fluid.HbmFluidUtil.FluidPort;
 import com.hbm.ntm.fluid.HbmFluids;
 import com.hbm.ntm.fluid.HbmStandardFluidTransceiver;
 import com.hbm.ntm.fluid.LegacyFluidTankPacket;
+import com.hbm.ntm.item.ItemMachineUpgrade;
 import com.hbm.ntm.item.ItemMachineUpgrade.UpgradeType;
 import com.hbm.ntm.menu.CompressorMenu;
 import com.hbm.ntm.multiblock.LegacyMultiblockOffsets;
@@ -57,7 +58,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 public class CompressorBlockEntity extends HbmEnergyAndFluidBlockEntity
-        implements MenuProvider, HbmStandardFluidTransceiver, HbmLegacyButtonReceiver, LegacyUpgradeInfoProvider {
+        implements com.hbm.ntm.energy.HbmEnergyReceiver, MenuProvider, HbmStandardFluidTransceiver, HbmLegacyButtonReceiver, LegacyUpgradeInfoProvider {
     public static final int SLOT_IDENTIFIER = 0;
     public static final int SLOT_BATTERY = 1;
     public static final int SLOT_UPGRADE_SPEED = 2;
@@ -97,6 +98,9 @@ public class CompressorBlockEntity extends HbmEnergyAndFluidBlockEntity
 
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
+            if (slot == SLOT_UPGRADE_SPEED || slot == SLOT_UPGRADE_POWER) {
+                return stack.getItem() instanceof ItemMachineUpgrade;
+            }
             return slot >= 0 && slot < ITEM_COUNT;
         }
 

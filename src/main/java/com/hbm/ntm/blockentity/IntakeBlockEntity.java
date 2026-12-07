@@ -28,7 +28,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 
-public class IntakeBlockEntity extends HbmEnergyAndFluidBlockEntity implements HbmStandardFluidSender {
+public class IntakeBlockEntity extends HbmEnergyAndFluidBlockEntity implements com.hbm.ntm.energy.HbmEnergyReceiver, HbmStandardFluidSender {
     private static final long MAX_POWER = 2_000L;
     private static final long POWER_PER_TICK = MAX_POWER / 20L;
     private static final int AIR_CAPACITY = 1_000;
@@ -193,6 +193,11 @@ public class IntakeBlockEntity extends HbmEnergyAndFluidBlockEntity implements H
     }
 
     @Override
+    public boolean canConnectFluid(FluidType type, Direction side) {
+        return super.canConnectFluid(type, side) && type == HbmFluids.AIR && side.getAxis().isHorizontal();
+    }
+
+    @Override
     protected HbmEnergySideMode getEnergySideMode(@Nullable Direction side) {
         return side == null || side.getAxis().isHorizontal() ? HbmEnergySideMode.INPUT : HbmEnergySideMode.NONE;
     }
@@ -202,8 +207,6 @@ public class IntakeBlockEntity extends HbmEnergyAndFluidBlockEntity implements H
         super.saveAdditional(tag);
         tag.putLong("power", getPower());
         compressedAir.writeToNbt(tag, "compair");
-        tag.putFloat("fan", fan);
-        tag.putFloat("prevFan", previousFan);
     }
 
     @Override
@@ -216,8 +219,8 @@ public class IntakeBlockEntity extends HbmEnergyAndFluidBlockEntity implements H
             compressedAir.readFromNbt(tag, "compair");
         }
         compressedAir.setTankType(HbmFluids.AIR);
-        fan = tag.getFloat("fan");
-        previousFan = tag.getFloat("prevFan");
+        fan = 0.0F;
+        previousFan = 0.0F;
     }
 
     @Override

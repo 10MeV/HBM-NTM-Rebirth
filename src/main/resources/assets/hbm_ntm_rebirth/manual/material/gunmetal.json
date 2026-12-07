@@ -1,0 +1,24 @@
+{
+  "name": "Gunmetal",
+  "icon": [
+    "hbm:item.ingot_gunmetal",
+    1,
+    0
+  ],
+  "trigger": [
+    [
+      "hbm:item.ingot_gunmetal"
+    ],
+    [
+      "hbm:item.plate_gunmetal"
+    ]
+  ],
+  "title": {
+    "en_us": "Gunmetal",
+    "zh_cn": "炮铜"
+  },
+  "content": {
+    "en_us": "Alloy of [[aluminium|Aluminium]] and [[copper|Copper]]. Can be made in an anvil, or more efficiently in a [[rotary furnace|Rotary Furnace]]. Used mainly for weapon parts, as well as casings for most ammunition.",
+    "zh_cn": "[[铝|Aluminium]]和[[铜|Copper]]的合金。可在砧中制作，也可在[[回转炉|Rotary Furnace]]中更高效地制作。主要用于制作武器部件，也用于制作大部分弹壳。"
+  }
+}

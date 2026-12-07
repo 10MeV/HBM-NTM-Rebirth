@@ -24,6 +24,13 @@ public class LegacySellafieldBlock extends Block {
     }
 
     @Override
+    public net.minecraft.world.item.ItemStack getCloneItemStack(net.minecraft.world.level.BlockGetter level, BlockPos pos, BlockState state) {
+        return asItem() instanceof com.hbm.ntm.item.LegacyStateBlockItem item
+                ? com.hbm.ntm.item.LegacyStateBlockItem.createStack(item, state.getValue(LEVEL))
+                : super.getCloneItemStack(level, pos, state);
+    }
+
+    @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         builder.add(LEVEL);
     }

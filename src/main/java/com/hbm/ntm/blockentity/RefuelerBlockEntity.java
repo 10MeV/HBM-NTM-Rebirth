@@ -136,11 +136,11 @@ public class RefuelerBlockEntity extends HbmFluidNetworkBlockEntity implements H
     private boolean fillNearbyPlayers(Level level, BlockPos pos) {
         boolean filled = false;
         for (Player player : level.getEntitiesOfClass(Player.class, fillBox(pos))) {
-            filled |= fillStack(player.getItemBySlot(EquipmentSlot.HEAD));
-            filled |= fillStack(player.getItemBySlot(EquipmentSlot.CHEST));
-            filled |= fillStack(player.getItemBySlot(EquipmentSlot.LEGS));
-            filled |= fillStack(player.getItemBySlot(EquipmentSlot.FEET));
             filled |= fillStack(player.getMainHandItem());
+            filled |= fillStack(player.getItemBySlot(EquipmentSlot.FEET));
+            filled |= fillStack(player.getItemBySlot(EquipmentSlot.LEGS));
+            filled |= fillStack(player.getItemBySlot(EquipmentSlot.CHEST));
+            filled |= fillStack(player.getItemBySlot(EquipmentSlot.HEAD));
         }
         if (filled) {
             onFluidContentsChanged();
@@ -153,7 +153,10 @@ public class RefuelerBlockEntity extends HbmFluidNetworkBlockEntity implements H
             return false;
         }
         boolean moved = fillDirectHbmItem(stack);
-        return moved || HbmFluidItemTransfer.fillArmorModsFromTankDirect(stack, tank, tank.getFill(), false) > 0;
+        // TileEntityRefueler attempts installed modules after directly filling
+        // the armor itself, even when that first transfer succeeded.
+        boolean modulesMoved = HbmFluidItemTransfer.fillArmorModsFromTankDirect(stack, tank, tank.getFill(), false) > 0;
+        return moved || modulesMoved;
     }
 
     private boolean fillDirectHbmItem(ItemStack stack) {
@@ -232,10 +235,6 @@ public class RefuelerBlockEntity extends HbmFluidNetworkBlockEntity implements H
     protected void saveAdditional(CompoundTag tag) {
         super.saveAdditional(tag);
         tank.writeToNbt(tag, TAG_TANK);
-        tag.putBoolean(TAG_OPERATING, isOperating);
-        tag.putInt(TAG_OPERATING_TIME, operatingTime);
-        tag.putDouble(TAG_FILL_LEVEL, fillLevel);
-        tag.putDouble(TAG_PREV_FILL_LEVEL, prevFillLevel);
     }
 
     @Override
@@ -244,10 +243,10 @@ public class RefuelerBlockEntity extends HbmFluidNetworkBlockEntity implements H
         if (hasTankTag(tag, TAG_TANK)) {
             tank.readFromNbt(tag, TAG_TANK);
         }
-        isOperating = tag.getBoolean(TAG_OPERATING);
-        operatingTime = tag.getInt(TAG_OPERATING_TIME);
-        fillLevel = tag.getDouble(TAG_FILL_LEVEL);
-        prevFillLevel = tag.getDouble(TAG_PREV_FILL_LEVEL);
+        isOperating = false;
+        operatingTime = 0;
+        fillLevel = 0.0D;
+        prevFillLevel = 0.0D;
         invalidateFluidHandlers();
     }
 

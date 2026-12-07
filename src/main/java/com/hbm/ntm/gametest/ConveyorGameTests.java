@@ -162,6 +162,17 @@ public final class ConveyorGameTests {
         matcher.setMode(6, LegacyPatternMatcher.MODE_EXACT);
         assertTrue(!matcher.isValidForFilter(lightBedrock, 6, heavyBedrock),
                 "bedrock exact mode preserves the full old metadata value, including ore type");
+        matcher.initPatternSmart(new ItemStack(Items.IRON_INGOT), 0);
+        assertEquals("forge:ingots/iron", matcher.getMode(0), "smart ingot defaults to source material tag, never all ingots");
+        assertTrue(!matcher.isValidForFilter(new ItemStack(Items.IRON_INGOT), 0, new ItemStack(Items.GOLD_INGOT)),
+                "smart iron template rejects gold despite shared ingots parent tag");
+        matcher.initPatternSmart(new ItemStack(Items.IRON_BLOCK), 1);
+        assertEquals("forge:storage_blocks/iron", matcher.getMode(1), "smart block prefix reuses legacy block-to-storage_blocks mapping");
+        assertTrue(!matcher.isValidForFilter(new ItemStack(Items.IRON_BLOCK), 1, new ItemStack(Items.GOLD_BLOCK)),
+                "smart block material remains distinct");
+        matcher.setMode(0, "forge:ingots");
+        assertTrue(matcher.isValidForFilter(new ItemStack(Items.IRON_INGOT), 0, new ItemStack(Items.GOLD_INGOT)),
+                "explicit parent tag mode remains a deliberate selectable filter");
         helper.succeed();
     }
 
@@ -297,6 +308,53 @@ public final class ConveyorGameTests {
         assertSame(Items.GOLD_INGOT, crane.getItems().getStackInSlot(0).getItem(),
                 "crane inserter receives the moving item stack");
         assertEquals(3, crane.getItems().getStackInSlot(0).getCount(), "crane inserter preserves item count");
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "conveyorLibrary")
+    public static void movingItemPartialPickupPreservesRemainder(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        var player = FakePlayerFactory.get(level, new com.mojang.authlib.GameProfile(
+                java.util.UUID.randomUUID(), "ConveyorPickup"));
+        var inventory = player.getInventory();
+        boolean instabuild = player.getAbilities().instabuild;
+        MovingItemEntity moving = new MovingItemEntity(level, new ItemStack(Items.GOLD_INGOT, 64));
+        MovingItemEntity creative = new MovingItemEntity(level, new ItemStack(Items.GOLD_INGOT, 64));
+        try {
+            player.getAbilities().instabuild = false;
+            inventory.clearContent();
+            for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+                inventory.setItem(slot, new ItemStack(Items.COBBLESTONE, 64));
+            }
+            inventory.setItem(0, new ItemStack(Items.GOLD_INGOT, 63));
+            moving.interact(player, InteractionHand.MAIN_HAND);
+            assertEquals(64, inventory.getItem(0).getCount(), "partial pickup inserts the one available item");
+            assertEquals(63, moving.getItemStack().getCount(), "partial pickup keeps only its actual remainder");
+            assertTrue(!moving.isRemoved(), "partial pickup retains the moving entity");
+            assertEquals(127, inventory.countItem(Items.GOLD_INGOT) + moving.getItemStack().getCount(),
+                    "partial pickup preserves the original total");
+
+            moving.interact(player, InteractionHand.MAIN_HAND);
+            assertEquals(64, inventory.countItem(Items.GOLD_INGOT), "full inventory repeated pickup inserts nothing");
+            assertEquals(63, moving.getItemStack().getCount(), "full inventory keeps the same remainder");
+            inventory.setItem(1, ItemStack.EMPTY);
+            moving.interact(player, InteractionHand.MAIN_HAND);
+            assertTrue(moving.isRemoved(), "complete pickup removes the moving entity");
+            assertEquals(127, inventory.countItem(Items.GOLD_INGOT), "complete pickup preserves the full total");
+
+            for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+                inventory.setItem(slot, new ItemStack(Items.COBBLESTONE, 64));
+            }
+            player.getAbilities().instabuild = true;
+            creative.interact(player, InteractionHand.MAIN_HAND);
+            assertTrue(creative.isRemoved(), "creative pickup keeps native full-inventory consumption");
+            assertEquals(0, inventory.countItem(Items.GOLD_INGOT), "creative native handling does not insert items");
+        } finally {
+            moving.discard();
+            creative.discard();
+            inventory.clearContent();
+            player.getAbilities().instabuild = instabuild;
+        }
         helper.succeed();
     }
 

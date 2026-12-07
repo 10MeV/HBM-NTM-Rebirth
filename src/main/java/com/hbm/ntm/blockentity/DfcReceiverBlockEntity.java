@@ -3,7 +3,7 @@ package com.hbm.ntm.blockentity;
 import com.hbm.ntm.api.block.Laserable;
 import com.hbm.ntm.block.DfcMachineBlock;
 import com.hbm.ntm.energy.HbmEnergySideMode;
-import com.hbm.ntm.energy.HbmEnergyStorage;
+import com.hbm.ntm.energy.HbmGeneratedEnergyStorage;
 import com.hbm.ntm.energy.HbmEnergyUtil;
 import com.hbm.ntm.fluid.FluidType;
 import com.hbm.ntm.fluid.HbmFluidSideMode;
@@ -31,7 +31,7 @@ import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
 
 public class DfcReceiverBlockEntity extends HbmEnergyAndFluidBlockEntity
-        implements MenuProvider, HbmStandardFluidReceiver, Laserable {
+        implements com.hbm.ntm.energy.HbmEnergyProvider, MenuProvider, HbmStandardFluidReceiver, Laserable {
     public static final int CRYOGEL_CAPACITY = 64_000;
     private static final List<FluidPort> FLUID_PORTS = HbmFluidPortLayouts.allAdjacent();
 
@@ -43,7 +43,7 @@ public class DfcReceiverBlockEntity extends HbmEnergyAndFluidBlockEntity
     }
 
     private DfcReceiverBlockEntity(BlockPos pos, BlockState state, HbmFluidTank cryogel) {
-        super(ModBlockEntities.DFC_RECEIVER.get(), pos, state, new HbmEnergyStorage(0L, 0L, Long.MAX_VALUE),
+        super(ModBlockEntities.DFC_RECEIVER.get(), pos, state, new HbmGeneratedEnergyStorage(),
                 List.of(cryogel));
         this.cryogel = cryogel;
     }
@@ -55,8 +55,6 @@ public class DfcReceiverBlockEntity extends HbmEnergyAndFluidBlockEntity
 
     private void tickServer(Level level, BlockPos pos, BlockState state) {
         long output = joules * 5000L;
-        energy.setMaxPower(Math.max(0L, output));
-        energy.setTransferRates(0L, Math.max(0L, output));
         energy.setPower(output);
         HbmEnergyUtil.tryProvideToAllNeighbors(level, pos, energy);
         pushForgeEnergyToPorts(output);

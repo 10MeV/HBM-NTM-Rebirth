@@ -1,0 +1,55 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:alternatives",
+          "children": [
+            {
+              "type": "minecraft:item",
+              "name": "hbm_ntm_rebirth:nugget_mercury",
+              "conditions": [
+                {
+                  "condition": "hbm_ntm_rebirth:block_tag",
+                  "tag": "forge:ores/redstone"
+                }
+              ],
+              "functions": [
+                {
+                  "function": "hbm_ntm_rebirth:set_unbounded_count",
+                  "count": {
+                    "type": "minecraft:uniform",
+                    "min": 4,
+                    "max": 8
+                  }
+                }
+              ]
+            },
+            {
+              "type": "minecraft:item",
+              "name": "hbm_ntm_rebirth:nugget_mercury",
+              "conditions": [
+                {
+                  "condition": "hbm_ntm_rebirth:block_tag",
+                  "tag": "forge:storage_blocks/redstone"
+                }
+              ],
+              "functions": [
+                {
+                  "function": "hbm_ntm_rebirth:set_unbounded_count",
+                  "count": {
+                    "type": "minecraft:uniform",
+                    "min": 8,
+                    "max": 14
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

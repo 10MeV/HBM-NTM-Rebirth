@@ -28,6 +28,13 @@ public class RedCableBoxBlock extends HbmEnergyNodeBlock {
         registerDefaultState(defaultBlockState().setValue(SIZE, 0));
     }
 
+    @Override
+    public net.minecraft.world.item.ItemStack getCloneItemStack(BlockGetter level, BlockPos pos, BlockState state) {
+        return asItem() instanceof com.hbm.ntm.item.LegacyStateBlockItem item
+                ? com.hbm.ntm.item.LegacyStateBlockItem.createStack(item, state.getValue(SIZE))
+                : super.getCloneItemStack(level, pos, state);
+    }
+
     @Nullable
     @Override
     public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {

@@ -12,8 +12,11 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 
 public class SpotlightBeamBlock extends LegacyBeamBaseBlock {
+    public static final net.minecraft.world.level.block.state.properties.IntegerProperty COLOR =
+            net.minecraft.world.level.block.state.properties.IntegerProperty.create("color", 0, 2);
     public SpotlightBeamBlock(BlockBehaviour.Properties properties) {
         super(properties);
+        registerDefaultState(defaultBlockState().setValue(COLOR, 0));
     }
 
     @Override
@@ -35,7 +38,7 @@ public class SpotlightBeamBlock extends LegacyBeamBaseBlock {
         }
         if (level.getBlockEntity(pos) instanceof SpotlightBeamBlockEntity beam) {
             for (Direction direction : beam.directions()) {
-                LegacySpotlightBlock.backPropagate(level, pos, direction);
+                LegacySpotlightBlock.backPropagate(level, pos, direction, state.getValue(COLOR));
             }
         }
     }
@@ -44,5 +47,10 @@ public class SpotlightBeamBlock extends LegacyBeamBaseBlock {
     @Override
     public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
         return new SpotlightBeamBlockEntity(pos, state);
+    }
+
+    @Override
+    protected void createBlockStateDefinition(net.minecraft.world.level.block.state.StateDefinition.Builder<Block, BlockState> builder) {
+        builder.add(COLOR);
     }
 }

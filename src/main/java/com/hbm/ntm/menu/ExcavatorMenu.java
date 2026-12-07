@@ -41,10 +41,10 @@ public class ExcavatorMenu extends AbstractContainerMenu {
         this.blockEntity = blockEntity;
         ItemStackHandler items = blockEntity.getItems();
 
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(items, ExcavatorBlockEntity.SLOT_BATTERY, 220, 72));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(items, ExcavatorBlockEntity.SLOT_FLUID_ID, 202, 72));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(items, ExcavatorBlockEntity.SLOT_BATTERY, 220, 72));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(items, ExcavatorBlockEntity.SLOT_FLUID_ID, 202, 72));
         for (int slot = ExcavatorBlockEntity.SLOT_UPGRADE_START; slot <= ExcavatorBlockEntity.SLOT_UPGRADE_END; slot++) {
-            addSlot(HbmInventoryMenuHelper.legacyMachineSlot(items, slot, 136 + (slot - ExcavatorBlockEntity.SLOT_UPGRADE_START) * 18, 75));
+            addSlot(HbmInventoryMenuHelper.plainMachineSlot(items, slot, 136 + (slot - ExcavatorBlockEntity.SLOT_UPGRADE_START) * 18, 75));
         }
         addSlot(HbmInventoryMenuHelper.legacyMachineSlot(items, ExcavatorBlockEntity.SLOT_DRILLBIT, 172, 75));
         HbmInventoryMenuHelper.addTakeOnlySlots(this::addSlot, items, ExcavatorBlockEntity.SLOT_OUTPUT_START,

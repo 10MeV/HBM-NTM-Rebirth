@@ -6,6 +6,9 @@ import net.minecraft.advancements.critereon.MinMaxBounds;
 import com.hbm.ntm.block.ConcreteColoredBlock;
 import com.hbm.ntm.block.ConcreteColoredExtBlock;
 import com.hbm.ntm.block.DecoToasterBlock;
+import com.hbm.ntm.block.SteelScaffoldBlock;
+import com.hbm.ntm.block.WatzEndBlock;
+import com.hbm.ntm.block.LegacySellafieldBlock;
 import com.hbm.ntm.block.DecoCrtBlock;
 import com.hbm.ntm.block.FluidDuctBoxBlock;
 import com.hbm.ntm.block.FluidPipeBlock;
@@ -64,10 +67,10 @@ public class HbmBlockLootProvider extends BlockLootSubProvider {
     protected void generate() {
         ModBlocks.LEGACY_STAIRS.forEach(block -> dropSelf(block.get()));
         add(ModBlocks.LIGHTSTONE.get(), legacyStateVariantDrop(ModBlocks.LIGHTSTONE.get(), LegacyLightstoneBlock.VARIANT, 5));
-        add(ModBlocks.CONCRETE_SLAB.get(), legacyStateVariantDrop(ModBlocks.CONCRETE_SLAB.get(), LegacyMultiSlabBlock.VARIANT, 6));
-        add(ModBlocks.CONCRETE_BRICK_SLAB.get(), legacyStateVariantDrop(ModBlocks.CONCRETE_BRICK_SLAB.get(), LegacyMultiSlabBlock.VARIANT, 5));
-        add(ModBlocks.BRICK_SLAB.get(), legacyStateVariantDrop(ModBlocks.BRICK_SLAB.get(), LegacyMultiSlabBlock.VARIANT, 7));
-        add(ModBlocks.STONES_SLAB.get(), legacyStateVariantDrop(ModBlocks.STONES_SLAB.get(), LegacyMultiSlabBlock.VARIANT, 2));
+        add(ModBlocks.CONCRETE_SLAB.get(), legacySingleSlabDrop(ModBlocks.CONCRETE_SLAB.get(), 6));
+        add(ModBlocks.CONCRETE_BRICK_SLAB.get(), legacySingleSlabDrop(ModBlocks.CONCRETE_BRICK_SLAB.get(), 5));
+        add(ModBlocks.BRICK_SLAB.get(), legacySingleSlabDrop(ModBlocks.BRICK_SLAB.get(), 7));
+        add(ModBlocks.STONES_SLAB.get(), legacySingleSlabDrop(ModBlocks.STONES_SLAB.get(), 2));
         add(ModBlocks.CONCRETE_DOUBLE_SLAB.get(), legacyDoubleSlabDrop(ModBlocks.CONCRETE_DOUBLE_SLAB.get(), ModBlocks.CONCRETE_SLAB.get(), 6));
         add(ModBlocks.CONCRETE_BRICK_DOUBLE_SLAB.get(), legacyDoubleSlabDrop(ModBlocks.CONCRETE_BRICK_DOUBLE_SLAB.get(), ModBlocks.CONCRETE_BRICK_SLAB.get(), 5));
         add(ModBlocks.BRICK_DOUBLE_SLAB.get(), legacyDoubleSlabDrop(ModBlocks.BRICK_DOUBLE_SLAB.get(), ModBlocks.BRICK_SLAB.get(), 7));
@@ -98,6 +101,7 @@ public class HbmBlockLootProvider extends BlockLootSubProvider {
                         && block != ModBlocks.FLUID_DUCT_BOX
                         && block != ModBlocks.FLUID_DUCT_EXHAUST)
                 .filter(block -> block != ModBlocks.WATZ)
+                .filter(block -> block != ModBlocks.WATZ_END)
                 .forEach(block -> dropSelf(block.get()));
         ModBlocks.TURRET_TAB_BLOCKS.stream()
                 .filter(block -> block != ModBlocks.TURRET_HOWARD_DAMAGED
@@ -161,6 +165,10 @@ public class HbmBlockLootProvider extends BlockLootSubProvider {
                 legacyStateVariantDrop(ModBlocks.RAD_ABSORBER.get(), LegacyRadAbsorberBlock.TIER, 4));
         add(ModBlocks.DECO_TOASTER.get(),
                 legacyStateVariantDrop(ModBlocks.DECO_TOASTER.get(), DecoToasterBlock.VARIANT, 3));
+        add(ModBlocks.STEEL_SCAFFOLD.get(),
+                legacyStateVariantDrop(ModBlocks.STEEL_SCAFFOLD.get(), SteelScaffoldBlock.VARIANT, 4));
+        add(ModBlocks.WATZ_END.get(), legacyStateVariantDrop(ModBlocks.WATZ_END.get(), WatzEndBlock.RIVETED));
+        add(ModBlocks.SELLAFIELD.get(), legacyStateVariantDrop(ModBlocks.SELLAFIELD.get(), LegacySellafieldBlock.LEVEL, 6));
         add(ModBlocks.DECO_CRT.get(),
                 legacyStateVariantDrop(ModBlocks.DECO_CRT.get(), DecoCrtBlock.VARIANT, 4));
         dropSelf(ModBlocks.DECO_COMPUTER.get());
@@ -180,7 +188,6 @@ public class HbmBlockLootProvider extends BlockLootSubProvider {
         addNoDrop(ModBlocks.BARREL_ANTIMATTER.get());
         dropSelf(ModBlocks.FIELD_DISTURBER.get());
         dropSelf(ModBlocks.CAPACITOR_BUS.get());
-        addNoDrop(ModBlocks.MACHINE_RTG_FURNACE.get());
         dropSelf(ModBlocks.MACHINE_BATTERY.get());
         dropSelf(ModBlocks.MACHINE_BATTERY_POTATO.get());
         dropSelf(ModBlocks.MACHINE_DINEUTRONIUM_BATTERY.get());
@@ -260,6 +267,8 @@ public class HbmBlockLootProvider extends BlockLootSubProvider {
                 .filter(block -> !"concrete_colored".equals(block.getId().getPath()))
                 .filter(block -> block != ModBlocks.BLOCK_COKE)
                 .filter(block -> block != ModBlocks.WOOD_STRUCTURE)
+                .filter(block -> block != ModBlocks.STEEL_SCAFFOLD)
+                .filter(block -> block != ModBlocks.SELLAFIELD)
                 .forEach(block -> dropSelf(block.get()));
         add(ModBlocks.BLOCK_COKE.get(),
                 legacyStateVariantDrop(ModBlocks.BLOCK_COKE.get(), LegacyCokeBlock.VARIANT, 3));
@@ -341,6 +350,10 @@ public class HbmBlockLootProvider extends BlockLootSubProvider {
         addNoDrop(ModBlocks.GEYSIR_NETHER.get());
         addNoDrop(ModBlocks.TOXIC_BLOCK.get());
         addNoDrop(ModBlocks.DUMMY_BLOCK.get());
+        for (String name : java.util.List.of("dummy_plate_compact_launcher", "dummy_port_compact_launcher",
+                "dummy_plate_launch_table", "dummy_port_launch_table", "dummy_plate_cargo")) {
+            addNoDrop(ModBlocks.legacyBlock(name).get());
+        }
         addNoDrop(ModBlocks.ICF_BLOCK.get());
         addNoDrop(ModBlocks.PWR_BLOCK.get());
         add(ModBlocks.ZIRNOX_DESTROYED.get(), zirnoxDestroyedDrop());
@@ -426,14 +439,21 @@ public class HbmBlockLootProvider extends BlockLootSubProvider {
         addLegacyFortuneOreDrop("cluster_depth_iron", "crystal_iron", 1.0F, 1.0F);
         addLegacyFortuneOreDrop("cluster_depth_titanium", "crystal_titanium", 1.0F, 1.0F);
         addLegacyFortuneOreDrop("cluster_depth_tungsten", "crystal_tungsten", 1.0F, 1.0F);
-        add(ModBlocks.STALACTITE_SULFUR.get(), block -> createSilkTouchDispatchTable(block,
-                LootItem.lootTableItem(ModItems.legacyItem("sulfur").get())));
-        add(ModBlocks.STALAGMITE_SULFUR.get(), block -> createSilkTouchDispatchTable(block,
-                LootItem.lootTableItem(ModItems.legacyItem("sulfur").get())));
-        add(ModBlocks.STALACTITE_ASBESTOS.get(), block -> createSilkTouchDispatchTable(block,
-                LootItem.lootTableItem(ModItems.legacyItem("powder_asbestos").get())));
-        add(ModBlocks.STALAGMITE_ASBESTOS.get(), block -> createSilkTouchDispatchTable(block,
-                LootItem.lootTableItem(ModItems.legacyItem("powder_asbestos").get())));
+        for (String family : java.util.List.of("stalactite", "stalagmite")) {
+            for (String variant : java.util.List.of("sulfur", "asbestos", "ice", "snow", "glyphid1", "glyphid2", "glyphid3")) {
+                Block block = ModBlocks.legacyBlock(family + "_" + variant).get();
+                Item material = switch (variant) {
+                    case "sulfur" -> ModItems.legacyItem("sulfur").get();
+                    case "asbestos" -> ModItems.legacyItem("powder_asbestos").get();
+                    case "ice" -> ModItems.legacyItem("powder_ice").get();
+                    case "snow" -> Items.SNOWBALL;
+                    default -> null;
+                };
+                if (material == null) addNoDrop(block);
+                else add(block, LootTable.lootTable().withPool(LootPool.lootPool().setRolls(ConstantValue.exactly(1))
+                        .when(ExplosionCondition.survivesExplosion()).add(LootItem.lootTableItem(material))));
+            }
+        }
         addLegacyNetherFireOreDrop();
         addLegacyNoSilkFortuneDrop("ore_oil", "oil_tar_crude");
         addLegacyNoFortuneOreDrop("block_meteor_cobble", "fragment_meteorite");
@@ -452,8 +472,24 @@ public class HbmBlockLootProvider extends BlockLootSubProvider {
         dropSelf(ModBlocks.ORE_METEOR_ALUMINIUM.get());
         dropSelf(ModBlocks.ORE_METEOR_RAREEARTH.get());
         dropSelf(ModBlocks.ORE_METEOR_COBALT.get());
+        addNoDrop(ModBlocks.ORE_BEDROCK.get());
         addNoDrop(ModBlocks.ORE_BEDROCK_COLTAN.get());
         addNoDrop(ModBlocks.ORE_BEDROCK_OIL.get());
+        // BlockPorous inherits cobble from BlockStone, but its silk override gives vanilla stone.
+        add(ModBlocks.legacyBlock("stone_porous").get(), LootTable.lootTable()
+                .withPool(LootPool.lootPool().setRolls(ConstantValue.exactly(1))
+                        .add(AlternativesEntry.alternatives(
+                                LootItem.lootTableItem(net.minecraft.world.level.block.Blocks.STONE).when(HAS_SILK_TOUCH),
+                                LootItem.lootTableItem(net.minecraft.world.level.block.Blocks.COBBLESTONE)))
+                        .when(ExplosionCondition.survivesExplosion())));
+        // Internal active-state blocks are not always listed in the creative machine tab.
+        // Preserve their already published rules instead of inventing a self drop.
+        for (Block block : getKnownBlocks()) {
+            if (!map.containsKey(block.getLootTable())) {
+                addPublishedLoot(block);
+                com.hbm.ntm.HbmNtm.LOGGER.info("Datagen retained published loot for {}", block.getLootTable());
+            }
+        }
     }
 
     private void addLegacySingleOreDrop(String blockName, String itemName) {
@@ -596,8 +632,7 @@ public class HbmBlockLootProvider extends BlockLootSubProvider {
                 .withPool(LootPool.lootPool()
                         .setRolls(ConstantValue.exactly(1.0F))
                         .add(LootItem.lootTableItem(flower))
-                        .when(ExplosionCondition.survivesExplosion())
-                        .when(upperHalf));
+                        .when(ExplosionCondition.survivesExplosion()));
         if (mature) {
             table.withPool(LootPool.lootPool()
                     .setRolls(ConstantValue.exactly(1.0F))
@@ -633,6 +668,20 @@ public class HbmBlockLootProvider extends BlockLootSubProvider {
         return legacyStateVariantDrop(block, property, variantValues);
     }
 
+    private LootTable.Builder legacyStateVariantDrop(Block block,
+            net.minecraft.world.level.block.state.properties.BooleanProperty property) {
+        LootTable.Builder table = LootTable.lootTable();
+        for (int variant = 0; variant < 2; variant++) {
+            CompoundTag tag = new CompoundTag(); tag.putInt(LegacyStateBlockItem.TAG_VARIANT, variant);
+            table.withPool(LootPool.lootPool().setRolls(ConstantValue.exactly(1.0F))
+                    .add(LootItem.lootTableItem(block).apply(SetNbtFunction.setTag(tag)))
+                    .when(ExplosionCondition.survivesExplosion())
+                    .when(LootItemBlockStatePropertyCondition.hasBlockStateProperties(block)
+                            .setProperties(StatePropertiesPredicate.Builder.properties().hasProperty(property, variant == 1))));
+        }
+        return table;
+    }
+
     private LootTable.Builder legacyStateVariantDrop(Block block, IntegerProperty property, int... variantValues) {
         LootTable.Builder table = LootTable.lootTable();
         for (int variant : variantValues) {
@@ -645,6 +694,29 @@ public class HbmBlockLootProvider extends BlockLootSubProvider {
                     .when(LootItemBlockStatePropertyCondition.hasBlockStateProperties(block)
                             .setProperties(StatePropertiesPredicate.Builder.properties()
                                     .hasProperty(property, variant))));
+        }
+        return table;
+    }
+
+    private LootTable.Builder legacySingleSlabDrop(Block slab, int variants) {
+        LootTable.Builder table = LootTable.lootTable();
+        for (int variant = 0; variant < variants; variant++) {
+            CompoundTag tag = new CompoundTag();
+            tag.putInt(LegacyStateBlockItem.TAG_VARIANT, variant);
+            table.withPool(LootPool.lootPool()
+                    .setRolls(ConstantValue.exactly(1.0F))
+                    .add(LootItem.lootTableItem(slab)
+                            .apply(SetNbtFunction.setTag(tag))
+                            // Modern natural stacking keeps the single ID, unlike the legacy double ID.
+                            .apply(SetItemCountFunction.setCount(ConstantValue.exactly(2.0F))
+                                    .when(LootItemBlockStatePropertyCondition.hasBlockStateProperties(slab)
+                                            .setProperties(StatePropertiesPredicate.Builder.properties()
+                                                    .hasProperty(net.minecraft.world.level.block.SlabBlock.TYPE,
+                                                            net.minecraft.world.level.block.state.properties.SlabType.DOUBLE)))))
+                    .when(ExplosionCondition.survivesExplosion())
+                    .when(LootItemBlockStatePropertyCondition.hasBlockStateProperties(slab)
+                            .setProperties(StatePropertiesPredicate.Builder.properties()
+                                    .hasProperty(LegacyMultiSlabBlock.VARIANT, variant))));
         }
         return table;
     }
@@ -722,15 +794,66 @@ public class HbmBlockLootProvider extends BlockLootSubProvider {
     @Override
     protected void add(Block block, LootTable.Builder builder) {
         if (!block.getLootTable().equals(BuiltInLootTables.EMPTY)) {
+            if (usesReviewedLootTable(block)) {
+                // Reviewed JSON contains the full source-backed conditional/persistent contract.
+                // Keep it authoritative during datagen, just like hand-written client models.
+                addPublishedLoot(block);
+                return;
+            }
             super.add(block, builder);
         }
+    }
+
+    private void addPublishedLoot(Block block) {
+        String resource = "/data/" + block.getLootTable().getNamespace() + "/loot_tables/"
+                + block.getLootTable().getPath() + ".json";
+        try (var stream = HbmBlockLootProvider.class.getResourceAsStream(resource)) {
+            if (stream == null) throw new IllegalStateException("Missing reviewed loot table " + resource);
+            var json = com.google.gson.JsonParser.parseReader(
+                    new java.io.InputStreamReader(stream, java.nio.charset.StandardCharsets.UTF_8));
+            // Forge's pool deserializer requires its thread-local table context.
+            // custom=true suppresses gameplay load events during data generation.
+            var table = net.minecraftforge.common.ForgeHooks.loadLootTable(
+                    net.minecraft.world.level.storage.loot.Deserializers.createLootTableSerializer().create(),
+                    block.getLootTable(), json, true);
+            super.add(block, new LootTable.Builder() {
+                @Override public LootTable build() { return table; }
+            });
+        } catch (java.io.IOException exception) {
+            throw new IllegalStateException("Cannot read reviewed loot table " + resource, exception);
+        }
+    }
+
+    private boolean usesReviewedLootTable(Block block) {
+        return block instanceof com.hbm.ntm.block.BatteryReddBlock
+                || block instanceof com.hbm.ntm.block.CapacitorBlock
+                || block instanceof com.hbm.ntm.block.FensuBlock
+                || block instanceof com.hbm.ntm.block.MachineBatteryBlock
+                || block instanceof com.hbm.ntm.block.FluidTankBlock
+                || block instanceof com.hbm.ntm.block.FluidBarrelBlock barrel && barrel.variant() != com.hbm.ntm.block.FluidBarrelBlock.Variant.CORRODED
+                || block instanceof com.hbm.ntm.block.OilDrillBlock
+                || block instanceof com.hbm.ntm.block.RefineryBlock
+                || block instanceof com.hbm.ntm.block.SawmillBlock
+                || block instanceof com.hbm.ntm.block.StirlingBlock
+                || block instanceof com.hbm.ntm.block.MeteoriteTreasureBlock
+                || block instanceof com.hbm.ntm.block.OldBoilerBlock
+                || block instanceof com.hbm.ntm.block.HeatBoilerBlock
+                || block instanceof com.hbm.ntm.block.CargoElevatorBlock
+                || block instanceof FluidPipeBlock || block instanceof FluidDuctBoxBlock
+                || block instanceof LegacyFileCabinetBlock
+                || block instanceof com.hbm.ntm.block.CrateBlock
+                || block instanceof com.hbm.ntm.block.MassStorageBlock
+                || block instanceof com.hbm.ntm.block.PneumaticStorageMonoBlock
+                || block instanceof com.hbm.ntm.block.PneumaticStorageClutterBlock
+                || block instanceof com.hbm.ntm.block.VendingMachineBlock
+                || block instanceof com.hbm.ntm.block.SupplyCrateBlock
+                || block instanceof com.hbm.ntm.block.FoundrySlagBlock;
     }
 
     @Override
     protected Iterable<Block> getKnownBlocks() {
         return ModBlocks.BLOCKS.getEntries().stream()
                 .map(RegistryObject::get)
-                .filter(block -> block != ModBlocks.ORE_BEDROCK.get())
                 .filter(block -> !block.getLootTable().equals(BuiltInLootTables.EMPTY))::iterator;
     }
 }

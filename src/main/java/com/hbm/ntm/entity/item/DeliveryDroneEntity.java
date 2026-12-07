@@ -51,15 +51,15 @@ public class DeliveryDroneEntity extends DroneBaseEntity {
         // removed entity is fully pruned from the level.
         if (isRemoved()) return false;
         if (!level().isClientSide && source.getEntity() instanceof Player) {
-            dropCargo();
-            spawnAtLocation(DroneItem.withType(new ItemStack(ModItems.DRONE.get()), chunkLoading
-                    ? express() ? DroneItem.DroneType.PATROL_EXPRESS_CHUNKLOADING : DroneItem.DroneType.PATROL_CHUNKLOADING
-                    : express() ? DroneItem.DroneType.PATROL_EXPRESS : DroneItem.DroneType.PATROL));
             discard();
+            dropCargo();
+            com.hbm.ntm.itempool.HbmItemPoolRegistry.rollEntityActionTable((net.minecraft.server.level.ServerLevel) level(),
+                    new net.minecraft.resources.ResourceLocation(HbmNtm.MOD_ID, "entities/actions/delivery_drone_return"),
+                    this, source).forEach(stack -> spawnAtLocation(stack, 1.0F));
         }
         return false;
     }
-    private void dropCargo() { for (ItemStack stack : items) if (!stack.isEmpty()) spawnAtLocation(stack.copy()); }
+    private void dropCargo() { for (ItemStack stack : items) if (!stack.isEmpty()) spawnAtLocation(stack.copy(), 1.0F); }
     @Override protected void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag); ContainerHelper.saveAllItems(tag, items); tag.put("fluid", fluid.writeToNBT(new CompoundTag()));
         tag.putBoolean("load", express()); tag.putBoolean("chunkLoading", chunkLoading);

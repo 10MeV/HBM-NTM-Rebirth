@@ -56,12 +56,8 @@ public class ReactorControlBlockEntity extends BlockEntity
 
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
-            return slot == 0;
-        }
-
-        @Override
-        public int getSlotLimit(int slot) {
-            return 1;
+            // TileEntityMachineBase keeps automation closed; the GUI uses an ordinary Slot.
+            return false;
         }
 
         @Override
@@ -86,6 +82,9 @@ public class ReactorControlBlockEntity extends BlockEntity
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, ReactorControlBlockEntity control) {
+        if (level.isClientSide) {
+            return;
+        }
         control.linked = control.establishLink();
         if (control.linked) {
             double lowerBound = Math.min(control.heatLower, control.heatUpper);
@@ -110,9 +109,6 @@ public class ReactorControlBlockEntity extends BlockEntity
     private boolean establishLink() {
         ResearchReactorBlockEntity reactor = linkedReactor();
         if (reactor == null) {
-            flux = 0;
-            reactorLevel = 0.0D;
-            heat = 0;
             return false;
         }
         flux = reactor.getTotalFlux();
@@ -256,9 +252,6 @@ public class ReactorControlBlockEntity extends BlockEntity
         tag.putDouble(TAG_HEAT_LOWER, heatLower);
         tag.putDouble(TAG_HEAT_UPPER, heatUpper);
         tag.putInt(TAG_FUNCTION, function.ordinal());
-        tag.putInt("flux", flux);
-        tag.putDouble("level", reactorLevel);
-        tag.putInt("heat", heat);
     }
 
     @Override
@@ -273,9 +266,10 @@ public class ReactorControlBlockEntity extends BlockEntity
         heatUpper = tag.getDouble(TAG_HEAT_UPPER);
         int ordinal = Mth.clamp(tag.getInt(TAG_FUNCTION), 0, RodFunction.values().length - 1);
         function = RodFunction.values()[ordinal];
-        flux = tag.getInt("flux");
-        reactorLevel = tag.getDouble("level");
-        heat = tag.getInt("heat");
+        // The source saves settings and inventory; the sampled reactor state is runtime-only.
+        flux = 0;
+        reactorLevel = 0.0D;
+        heat = 0;
     }
 
     @Override

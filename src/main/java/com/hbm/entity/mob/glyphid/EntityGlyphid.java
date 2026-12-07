@@ -14,7 +14,6 @@ import com.hbm.ntm.explosion.vnt.standard.BlockProcessorStandard;
 import com.hbm.ntm.radiation.ModDamageSources;
 import com.hbm.ntm.registry.ModBlocks;
 import com.hbm.ntm.registry.ModEntityTypes;
-import com.hbm.ntm.registry.ModItems;
 import com.hbm.ntm.sound.LegacySoundPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -45,8 +44,6 @@ import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.ai.targeting.TargetingConditions;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
@@ -59,7 +56,6 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.registries.RegistryObject;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -615,15 +611,7 @@ public class EntityGlyphid extends Monster implements IResistanceProvider {
 
     @Override
     protected void dropCustomDeathLoot(DamageSource source, int looting, boolean recentlyHit) {
-        super.dropCustomDeathLoot(source, looting, recentlyHit);
-        if (random.nextInt(2) != 0) {
-            return;
-        }
-        RegistryObject<Item> item = isOnFire() ? ModItems.GLYPHID_MEAT_GRILLED : ModItems.GLYPHID_MEAT;
-        int count = ((int) getScale() * 2) + looting;
-        if (count > 0) {
-            spawnAtLocation(new ItemStack(item.get(), count));
-        }
+        // Declared in this EntityType's datapack table; do not add inherited vanilla drops.
     }
 
     @Override

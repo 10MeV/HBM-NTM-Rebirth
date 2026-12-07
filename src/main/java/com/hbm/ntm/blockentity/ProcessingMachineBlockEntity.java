@@ -31,6 +31,7 @@ import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.registry.ModBlocks;
 import com.hbm.ntm.sound.LegacyMachineAudioBridge;
 import com.hbm.ntm.util.HbmInventoryMenuHelper;
+import com.hbm.ntm.util.LegacyPatternMatcher;
 import com.hbm.ntm.util.LegacyUpgradeSlotSound;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -120,7 +121,9 @@ public class ProcessingMachineBlockEntity extends BlockEntity implements MenuPro
                     default -> false;
                 };
                 case CRYSTALLIZER -> switch (slot) {
-                    case 0 -> true;
+                    case 0 -> level != null && ItemProcessingRecipeRuntime.find(level,
+                            ItemProcessingRecipe.Machine.CRYSTALLIZER, stack,
+                            crystallizerTank.getTankType()) != null;
                     case 1 -> HbmInventoryMenuHelper.isLegacyBatteryItem(stack);
                     case 3, 4, 7 -> true;
                     case 5, 6 -> stack.getItem() instanceof ItemMachineUpgrade;
@@ -144,7 +147,7 @@ public class ProcessingMachineBlockEntity extends BlockEntity implements MenuPro
             LazyOptional.of(() -> new ForgeEnergyAdapter(energy, true, false));
     private final LazyOptional<IFluidHandler> fluidHandler = LazyOptional.of(() ->
             ForgeRecipeFluidHandlerAdapter.create(List.of(crystallizerTank), List.of(), 0,
-                    this::onFluidContentsChanged));
+                    this::onFluidContentsChanged, this::isLoaded));
     private final HbmFluidPortSubscriptionTracker fluidPortSubscriptions = new HbmFluidPortSubscriptionTracker();
 
     private int progress;
@@ -166,6 +169,7 @@ public class ProcessingMachineBlockEntity extends BlockEntity implements MenuPro
     public ProcessingMachineBlockEntity(BlockPos pos, BlockState state, Kind kind) {
         super(ModBlockEntities.PROCESSING_MACHINE.get(), pos, state);
         this.kind = kind;
+        energy.setLoadedCheck(this::isLoaded);
         int maxPower = maxPowerForKind();
         energy.setMaxPower(maxPower);
         energy.setTransferRates(maxPower, 0L);
@@ -211,14 +215,14 @@ public class ProcessingMachineBlockEntity extends BlockEntity implements MenuPro
             machine.fluidPortSubscriptions.refreshReceiver(level, pos, machine.crystallizerFluidPorts(),
                     List.of(machine.crystallizerTank), machine);
         }
-        if (machine.kind == Kind.CENTRIFUGE || level.getGameTime() % 20L == 0L) {
-            if (machine.kind == Kind.CRYSTALLIZER) {
-                HbmEnergyUtil.subscribeReceiverToPorts(level, pos, machine.crystallizerEnergyPorts(), machine);
-            } else {
-                // TileEntityMachineCentrifuge#updateEntity retries all six
-                // adjacent Energy Mk2 receiver subscriptions every tick.
-                HbmEnergyUtil.subscribeReceiverToAllNeighborNetworks(level, pos, machine);
-            }
+        if (machine.kind == Kind.CRYSTALLIZER) {
+            // TileEntityMachineCrystallizer#updateConnections retries both
+            // networks every tick, including conductors placed after the machine.
+            HbmEnergyUtil.subscribeReceiverToPorts(level, pos, machine.crystallizerEnergyPorts(), machine);
+        } else {
+            // TileEntityMachineCentrifuge#updateEntity retries all six
+            // adjacent Energy Mk2 receiver subscriptions every tick.
+            HbmEnergyUtil.subscribeReceiverToAllNeighborNetworks(level, pos, machine);
         }
 
         boolean changed = machine.kind == Kind.CENTRIFUGE
@@ -236,7 +240,7 @@ public class ProcessingMachineBlockEntity extends BlockEntity implements MenuPro
         if (changed) {
             machine.setChanged();
         }
-        machine.networkPackNT(25);
+        machine.networkPackNT(machine.kind == Kind.CENTRIFUGE ? 50 : 25);
         if (changed) {
             level.sendBlockUpdated(pos, state, state, Block.UPDATE_CLIENTS);
         }
@@ -454,7 +458,7 @@ public class ProcessingMachineBlockEntity extends BlockEntity implements MenuPro
                 continue;
             }
             ItemStack existing = items.getStackInSlot(firstSlot + i);
-            if (!existing.isEmpty() && !ItemStack.isSameItemSameTags(existing, output)) {
+            if (!existing.isEmpty() && !LegacyPatternMatcher.matchesLegacyExact(existing, output)) {
                 return false;
             }
             if (!existing.isEmpty() && existing.getCount() + output.getCount() > existing.getMaxStackSize()) {
@@ -474,7 +478,7 @@ public class ProcessingMachineBlockEntity extends BlockEntity implements MenuPro
             ItemStack existing = items.getStackInSlot(slot);
             if (existing.isEmpty()) {
                 items.setStackInSlot(slot, output.copy());
-            } else if (ItemStack.isSameItemSameTags(existing, output)) {
+            } else if (LegacyPatternMatcher.matchesLegacyExact(existing, output)) {
                 existing.grow(output.getCount());
                 items.setStackInSlot(slot, existing);
             }
@@ -552,11 +556,7 @@ public class ProcessingMachineBlockEntity extends BlockEntity implements MenuPro
         }
         tag.put(TAG_ENERGY, energy.serializeNBT());
         tag.putLong(TAG_LEGACY_POWER, energy.getPower());
-        tag.putInt(TAG_PROGRESS, progress);
-        tag.putInt(TAG_DURATION, duration);
-        tag.putLong("consumption", consumption);
-        tag.putBoolean(TAG_IS_ON, isOn);
-        tag.putFloat(TAG_ANGLE, angle);
+        if (kind == Kind.CENTRIFUGE) tag.putShort(TAG_PROGRESS, (short) progress);
         crystallizerTank.writeToNbt(tag, TAG_TANK);
     }
 
@@ -571,12 +571,12 @@ public class ProcessingMachineBlockEntity extends BlockEntity implements MenuPro
         } else if (tag.contains(TAG_LEGACY_POWER)) {
             energy.setPower(tag.getLong(TAG_LEGACY_POWER));
         }
-        progress = tag.getInt(TAG_PROGRESS);
-        duration = Math.max(1, tag.getInt(TAG_DURATION));
-        consumption = tag.contains("consumption") ? tag.getLong("consumption") : consumption;
-        isOn = tag.getBoolean(TAG_IS_ON);
-        angle = tag.getFloat(TAG_ANGLE);
-        prevAngle = angle;
+        progress = kind == Kind.CENTRIFUGE ? tag.getShort(TAG_PROGRESS) : 0;
+        duration = kind == Kind.CENTRIFUGE ? CENTRIFUGE_PROCESS_TIME : 600;
+        consumption = kind == Kind.CENTRIFUGE ? CENTRIFUGE_BASE_CONSUMPTION : CRYSTALLIZER_DEMAND;
+        isOn = false;
+        angle = 0.0F;
+        prevAngle = 0.0F;
         if (tag.contains(TAG_TANK)) {
             crystallizerTank.readFromNbt(tag, TAG_TANK);
         }
@@ -820,7 +820,7 @@ public class ProcessingMachineBlockEntity extends BlockEntity implements MenuPro
         @Override
         public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
             int mapped = mapExternalSlot(slot);
-            if (mapped != 0) {
+            if (!isLoaded() || mapped != 0) {
                 return stack;
             }
             return items.insertItem(mapped, stack, simulate);
@@ -830,7 +830,7 @@ public class ProcessingMachineBlockEntity extends BlockEntity implements MenuPro
         public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
             int mapped = mapExternalSlot(slot);
             boolean canExtract = kind == Kind.CENTRIFUGE ? mapped >= 2 && mapped <= 5 : mapped == 2;
-            return canExtract ? items.extractItem(mapped, amount, simulate) : ItemStack.EMPTY;
+            return isLoaded() && canExtract ? items.extractItem(mapped, amount, simulate) : ItemStack.EMPTY;
         }
 
         @Override
@@ -842,7 +842,7 @@ public class ProcessingMachineBlockEntity extends BlockEntity implements MenuPro
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
             int mapped = mapExternalSlot(slot);
-            return mapped == 0 && items.isItemValid(mapped, stack);
+            return isLoaded() && mapped == 0 && items.isItemValid(mapped, stack);
         }
 
         private int mapExternalSlot(int slot) {

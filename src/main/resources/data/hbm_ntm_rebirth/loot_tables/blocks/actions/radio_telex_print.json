@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:chest",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:paper",
+          "functions": [
+            {
+              "function": "hbm_ntm_rebirth:copy_printed_text"
+            },
+            {
+              "function": "minecraft:set_name",
+              "name": {
+                "translate": "text.hbm_ntm_rebirth.2f77668a9dfb"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

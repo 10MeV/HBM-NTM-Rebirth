@@ -37,6 +37,7 @@ public class EntityGlyphidNuclear extends EntityGlyphid {
     @Override protected boolean isArmorBroken(float a){ return random.nextInt(100)<=Math.min(Math.pow(a*.12,2),100); }
     @Override public boolean doesInfectedSpawnMaggots(){ return false; }
     @Override public boolean isNuclearGlyphid(){ return true; }
+    @Override protected ResourceLocation getDefaultLootTable() { return net.minecraft.world.level.storage.loot.BuiltInLootTables.EMPTY; }
     @Override protected void dropCustomDeathLoot(DamageSource source, int looting, boolean recentlyHit) {
         // Do not inherit ordinary Glyphid meat drops: Nuclear Glyphid has no drops.
     }

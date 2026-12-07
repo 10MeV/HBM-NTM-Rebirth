@@ -35,7 +35,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 public class DfcStabilizerBlockEntity extends HbmEnergyBlockEntity
-        implements MenuProvider, HbmLegacyButtonReceiver {
+        implements com.hbm.ntm.energy.HbmEnergyReceiver, MenuProvider, HbmLegacyButtonReceiver, com.hbm.ntm.api.redstoneoverradio.RORInteractive,
+        com.hbm.ntm.api.redstoneoverradio.RORValueProvider {
     public static final int SLOT_LENS = 0;
     public static final int SLOT_COUNT = 1;
     public static final long MAX_POWER = 2_500_000_000L;
@@ -112,6 +113,31 @@ public class DfcStabilizerBlockEntity extends HbmEnergyBlockEntity
             watts = Mth.clamp(value, 1, 100);
             setChanged();
         }
+    }
+
+    @Override
+    public String[] getFunctionInfo() {
+        return new String[] { "VAL:durability", "VAL:durabilitypercent", "FUN:setpower!percent" };
+    }
+
+    @Override
+    public String provideRORValue(String name) {
+        ItemStack lens = items.getStackInSlot(SLOT_LENS);
+        long remaining = lens.getItem() instanceof AmsLensItem item
+                ? item.maxLensDamage() - AmsLensItem.getLensDamage(lens) : 0L;
+        if ("VAL:durability".equals(name)) return Long.toString(remaining);
+        if ("VAL:durabilitypercent".equals(name)) return lens.getItem() instanceof AmsLensItem item
+                ? Long.toString(remaining * 100L / item.maxLensDamage()) : "0";
+        return null;
+    }
+
+    @Override
+    public String runRORFunction(String name, String[] params) {
+        if ("FUN:setpower".equals(name) && params.length > 0) {
+            watts = com.hbm.ntm.api.redstoneoverradio.RORInteractive.parseInt(params[0], 0, 100);
+            setChanged();
+        }
+        return null;
     }
 
     public ItemStackHandler getItems() { return items; }

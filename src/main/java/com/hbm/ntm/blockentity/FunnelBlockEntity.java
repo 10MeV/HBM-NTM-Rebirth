@@ -5,7 +5,7 @@ import com.hbm.ntm.network.HbmLegacyButtonReceiver;
 import com.hbm.ntm.network.HbmTileSyncable;
 import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.util.HbmInventoryMenuHelper;
-import com.hbm.ntm.util.HbmInventoryUtil;
+import com.hbm.ntm.util.LegacyPatternMatcher;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -102,20 +102,26 @@ public class FunnelBlockEntity extends BlockEntity implements MenuProvider, HbmL
         if (input.isEmpty()) {
             return false;
         }
-        if ((mode == MODE_ALL || mode == MODE_3X3) && input.getCount() >= 9 && tryCraft(slot, 3, 9)) {
-            return true;
+        int count = 9;
+        ItemStack output = (mode == MODE_ALL || mode == MODE_3X3) && input.getCount() >= count
+                ? craftCompression(input, 3) : ItemStack.EMPTY;
+        // The source chooses the recipe before testing its output space. A blocked
+        // nine-item result must not consume four inputs for an alternative recipe.
+        if (output.isEmpty()) {
+            count = 4;
+            output = (mode == MODE_ALL || mode == MODE_2X2) && input.getCount() >= count
+                    ? craftCompression(input, 2) : ItemStack.EMPTY;
         }
-        return (mode == MODE_ALL || mode == MODE_2X2) && input.getCount() >= 4 && tryCraft(slot, 2, 4);
-    }
-
-    private boolean tryCraft(int slot, int size, int count) {
-        ItemStack input = items.getStackInSlot(slot);
-        ItemStack output = craftCompression(input, size);
         int outputSlot = slot + 9;
         if (output.isEmpty() || !canMergeIntoSlot(outputSlot, output)) {
             return false;
         }
-        HbmInventoryUtil.tryAddItemToHandlerUnchecked(items, outputSlot, outputSlot, output);
+        ItemStack existing = items.getStackInSlot(outputSlot);
+        ItemStack merged = existing.isEmpty() ? output.copy() : existing.copy();
+        if (!existing.isEmpty()) {
+            merged.grow(output.getCount());
+        }
+        items.setStackInSlot(outputSlot, merged);
         items.extractItem(slot, count, false);
         return true;
     }
@@ -133,8 +139,8 @@ public class FunnelBlockEntity extends BlockEntity implements MenuProvider, HbmL
     private boolean canMergeIntoSlot(int slot, ItemStack stack) {
         ItemStack existing = items.getStackInSlot(slot);
         return existing.isEmpty()
-                || (ItemStack.isSameItemSameTags(existing, stack)
-                && existing.getCount() + stack.getCount() <= existing.getMaxStackSize());
+                || (LegacyPatternMatcher.matchesLegacyExact(existing, stack)
+                && existing.getCount() + stack.getCount() <= stack.getMaxStackSize());
     }
 
     private ItemStack craftCompression(ItemStack input, int size) {
@@ -307,7 +313,7 @@ public class FunnelBlockEntity extends BlockEntity implements MenuProvider, HbmL
         @Override
         public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
             int mapped = mapSlot(slot);
-            return mapped >= SLOT_INPUT_START && mapped <= SLOT_INPUT_END
+            return !isRemoved() && mapped >= SLOT_INPUT_START && mapped <= SLOT_INPUT_END
                     ? items.insertItem(mapped, stack, simulate)
                     : stack;
         }
@@ -315,7 +321,7 @@ public class FunnelBlockEntity extends BlockEntity implements MenuProvider, HbmL
         @Override
         public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
             int mapped = mapSlot(slot);
-            if (mapped < 0) {
+            if (isRemoved() || mapped < 0) {
                 return ItemStack.EMPTY;
             }
             if (side == Direction.DOWN && mapped >= SLOT_OUTPUT_START) {
@@ -338,7 +344,7 @@ public class FunnelBlockEntity extends BlockEntity implements MenuProvider, HbmL
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
             int mapped = mapSlot(slot);
-            return mapped >= SLOT_INPUT_START && mapped <= SLOT_INPUT_END && items.isItemValid(mapped, stack);
+            return !isRemoved() && mapped >= SLOT_INPUT_START && mapped <= SLOT_INPUT_END && items.isItemValid(mapped, stack);
         }
 
         private int mapSlot(int slot) {

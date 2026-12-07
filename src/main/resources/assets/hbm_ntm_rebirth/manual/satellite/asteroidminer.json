@@ -1,0 +1,23 @@
+{
+  "name": "Asteroid Mining Ship",
+  "icon": [
+    "hbm:item.satellite",
+    1,
+    3
+  ],
+  "trigger": [
+    [
+      "hbm:item.satellite",
+      1,
+      3
+    ]
+  ],
+  "title": {
+    "en_us": "Asteroid Mining Ship",
+    "zh_cn": "小行星采矿飞船"
+  },
+  "content": {
+    "en_us": "The asteroid mining ship will, if connected to a satellite ID chip which is inserted into a cargo landing pad, land in regular intervals to deliver items mined in space. Do note that one mining ship can only supply a single cargo landing pad. Also keep the landing pad free of obstructions, as the drop ship may explode when impacting other blocks.<br><br>See also:<br>* [[Satellite]]<br>* [[Satellite Ground Station]]",
+    "zh_cn": "将小行星采矿飞船的卫星 ID 芯片插入货运着陆平台后，飞船会定期降落，运送在太空中开采的物品。请注意，每艘采矿飞船只能服务一个货运着陆平台。平台周围也应保持畅通，因为运输飞船撞上其他方块时可能爆炸。<br><br>另见：<br>* [[卫星|Satellite]]<br>* [[卫星地面站|Satellite Ground Station]]"
+  }
+}

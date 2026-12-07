@@ -1,8 +1,6 @@
 package com.hbm.ntm.compat.jei;
 
-import com.hbm.ntm.registry.ModItems;
 import com.hbm.ntm.util.HbmItemStackUtil;
-import java.util.Arrays;
 import java.util.List;
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
 import mezz.jei.api.gui.drawable.IDrawable;
@@ -10,22 +8,12 @@ import mezz.jei.api.gui.drawable.IDrawableStatic;
 import mezz.jei.api.helpers.IGuiHelper;
 import mezz.jei.api.recipe.IFocusGroup;
 import mezz.jei.api.recipe.RecipeType;
-import mezz.jei.api.recipe.category.IRecipeCategory;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.tags.ItemTags;
-import net.minecraft.tags.TagKey;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
-import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.level.ItemLike;
 
 public final class SawmillRecipeCategory implements HbmJeiRecipeCategory<SawmillJeiRecipe> {
-    private static final TagKey<Item> WOODEN_RODS =
-            ItemTags.create(new ResourceLocation("forge", "rods/wooden"));
-
     private final RecipeType<SawmillJeiRecipe> type;
     private final IDrawable icon;
     private final IDrawableStatic background;
@@ -80,33 +68,38 @@ public final class SawmillRecipeCategory implements HbmJeiRecipeCategory<Sawmill
     }
 
     private static List<List<ItemStack>> outputs(SawmillJeiRecipe recipe) {
-        if (recipe.bonusOutput() != null && !recipe.bonusOutput().isEmpty()) {
-            return List.of(List.of(recipe.output()), List.of(recipe.bonusOutput()));
+        if (!recipe.bonusOutputs().isEmpty()) {
+            return List.of(List.of(recipe.output()), recipe.bonusOutputs());
         }
         return List.of(List.of(recipe.output()));
     }
 
-    static List<SawmillJeiRecipe> recipes() {
-        return List.of(
-                new SawmillJeiRecipe(tagStacks(ItemTags.LOGS), new ItemStack(Items.OAK_PLANKS, 6),
-                        bonusSawdust("50%"), "50%"),
-                new SawmillJeiRecipe(tagStacks(ItemTags.PLANKS), new ItemStack(Items.STICK, 6),
-                        bonusSawdust("10%"), "10%"),
-                new SawmillJeiRecipe(tagStacks(WOODEN_RODS), new ItemStack(ModItems.POWDER_SAWDUST.get()),
-                        null, null),
-                new SawmillJeiRecipe(tagStacks(ItemTags.SAPLINGS), new ItemStack(Items.STICK),
-                        bonusSawdust("10%"), "10%"));
-    }
-
-    private static List<ItemStack> tagStacks(TagKey<Item> tag) {
-        return com.hbm.ntm.util.HbmRegistryUtil.itemTagStacks(tag).stream()
-                .map(ItemStack::copy)
-                .filter(stack -> !stack.isEmpty())
-                .toList();
-    }
-
-    private static ItemStack bonusSawdust(String chance) {
-        return HbmItemStackUtil.addTooltipToStack(new ItemStack(ModItems.POWDER_SAWDUST.get()),
-                ChatFormatting.RED + chance);
+    static List<SawmillJeiRecipe> recipes(net.minecraft.nbt.CompoundTag snapshot) {
+        var rows = snapshot.getList("recipes", net.minecraft.nbt.Tag.TAG_COMPOUND);
+        var result = new java.util.ArrayList<SawmillJeiRecipe>();
+        for (int i = 0; i < rows.size(); i++) {
+            var row = rows.getCompound(i);
+            var input = ItemStack.of(row.getCompound("input"));
+            var output = ItemStack.of(row.getCompound("output"));
+            if (input.isEmpty() || output.isEmpty()) continue;
+            var bonuses = new java.util.ArrayList<ItemStack>();
+            var entries = row.getList("bonuses", net.minecraft.nbt.Tag.TAG_COMPOUND);
+            for (int j = 0; j < entries.size(); j++) {
+                var entry = entries.getCompound(j); var bonus = ItemStack.of(entry.getCompound("stack"));
+                bonus.setCount(entry.getInt("max")); if (bonus.isEmpty()) continue;
+                String chance = new java.math.BigDecimal(Float.toString((float) entry.getDouble("chance")))
+                        .multiply(java.math.BigDecimal.valueOf(100)).stripTrailingZeros().toPlainString() + "%";
+                var originalDisplay = bonus.getTagElement("display");
+                var preservedDisplay = originalDisplay == null ? new net.minecraft.nbt.CompoundTag() : originalDisplay.copy();
+                if (entry.getInt("min") == entry.getInt("max")) HbmItemStackUtil.addTooltipToStack(bonus, ChatFormatting.RED + chance);
+                else HbmItemStackUtil.addTooltipToStack(bonus, ChatFormatting.RED + chance,
+                        entry.getInt("min") + "-" + entry.getInt("max"));
+                preservedDisplay.merge(bonus.getOrCreateTagElement("display"));
+                bonus.getOrCreateTag().put("display", preservedDisplay);
+                bonuses.add(bonus);
+            }
+            result.add(new SawmillJeiRecipe(List.of(input), output, bonuses));
+        }
+        return List.copyOf(result);
     }
 }

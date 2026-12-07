@@ -157,7 +157,7 @@ public class AssemblyMachineBlockEntity extends BlockEntity implements MenuProvi
     private final LazyOptional<IEnergyStorage> energyHandler = LazyOptional.of(() -> new ForgeEnergyAdapter(energy, true, false));
     private final LazyOptional<IFluidHandler> fluidHandler = LazyOptional.of(() ->
             ForgeRecipeFluidHandlerAdapter.create(inputTankList, outputTankList, 0,
-                    this::onFluidContentsChanged));
+                    this::onFluidContentsChanged, this::isLoaded));
     private final AssemblerArm[] arms = new AssemblerArm[] { new AssemblerArm(1L), new AssemblerArm(2L) };
 
     private boolean didProcess;
@@ -180,6 +180,7 @@ public class AssemblyMachineBlockEntity extends BlockEntity implements MenuProvi
 
     public AssemblyMachineBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.ASSEMBLY_MACHINE.get(), pos, state);
+        energy.setLoadedCheck(this::isLoaded);
     }
 
     @Override
@@ -429,6 +430,12 @@ public class AssemblyMachineBlockEntity extends BlockEntity implements MenuProvi
         super.load(tag);
         readLegacyLoadedTileNbt(tag);
         HbmInventoryMenuHelper.loadLegacyOrForgeItemsCompound(tag, TAG_INVENTORY, items);
+        // Legacy dynamic capacity retains stored power before restoring the energy buffer.
+        long savedPower = tag.contains(TAG_ENERGY)
+                ? tag.getCompound(TAG_ENERGY).getLong(HbmEnergyStorage.DEFAULT_POWER_TAG)
+                : tag.getLong(TAG_LEGACY_POWER);
+        energy.setMaxPower(Math.max(DEFAULT_MAX_POWER,
+                Math.max(tag.getLong(TAG_LEGACY_MAX_POWER), savedPower)));
         if (tag.contains(TAG_ENERGY)) {
             energy.deserializeNBT(tag.getCompound(TAG_ENERGY));
         } else if (tag.contains(TAG_LEGACY_POWER)) {
@@ -491,8 +498,10 @@ public class AssemblyMachineBlockEntity extends BlockEntity implements MenuProvi
         readLegacyLoadedTileBinary(data);
         LegacyFluidTankPacket.read(data, inputTank);
         LegacyFluidTankPacket.read(data, outputTank);
-        energy.setPower(data.readLong());
-        energy.setMaxPower(Math.max(DEFAULT_MAX_POWER, data.readLong()));
+        long syncedPower = data.readLong();
+        long syncedMaxPower = data.readLong();
+        energy.setMaxPower(Math.max(DEFAULT_MAX_POWER, Math.max(syncedMaxPower, syncedPower)));
+        energy.setPower(syncedPower);
         didProcess = data.readBoolean();
         progress = data.readDouble();
         rorRestrictedMode = data.readBoolean();
@@ -504,6 +513,7 @@ public class AssemblyMachineBlockEntity extends BlockEntity implements MenuProvi
         // excludes inventory and other persistence-only data from client state.
         writeLegacyLoadedTileClientTag(tag);
         tag.put(TAG_ENERGY, energy.serializeNBT());
+        tag.putLong(TAG_LEGACY_MAX_POWER, energy.getMaxPower());
         inputTank.writeToNbt(tag, TAG_INPUT_TANK);
         outputTank.writeToNbt(tag, TAG_OUTPUT_TANK);
         tag.putBoolean(TAG_DID_PROCESS, didProcess);
@@ -515,6 +525,9 @@ public class AssemblyMachineBlockEntity extends BlockEntity implements MenuProvi
     private void readClientSyncFields(CompoundTag tag) {
         readLegacyLoadedTileClientTag(tag);
         if (tag.contains(TAG_ENERGY, Tag.TAG_COMPOUND)) {
+            long syncedPower = tag.getCompound(TAG_ENERGY).getLong(HbmEnergyStorage.DEFAULT_POWER_TAG);
+            energy.setMaxPower(Math.max(DEFAULT_MAX_POWER,
+                    Math.max(tag.getLong(TAG_LEGACY_MAX_POWER), syncedPower)));
             energy.deserializeNBT(tag.getCompound(TAG_ENERGY));
         }
         if (tag.contains(TAG_INPUT_TANK)) {
@@ -808,13 +821,13 @@ public class AssemblyMachineBlockEntity extends BlockEntity implements MenuProvi
         @Override
         public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
             int mapped = mapExternalSlot(slot);
-            return mapped < 0 ? stack : items.insertItem(mapped, stack, simulate);
+            return mapped < 0 || !isLoaded() ? stack : items.insertItem(mapped, stack, simulate);
         }
 
         @Override
         public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
             int mapped = mapExternalSlot(slot);
-            if (mapped < 0 || !canExtractExternalSlot(mapped)) {
+            if (!isLoaded() || mapped < 0 || !canExtractExternalSlot(mapped)) {
                 return ItemStack.EMPTY;
             }
             return items.extractItem(mapped, amount, simulate);
@@ -829,7 +842,7 @@ public class AssemblyMachineBlockEntity extends BlockEntity implements MenuProvi
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
             int mapped = mapExternalSlot(slot);
-            return mapped >= 0 && items.isItemValid(mapped, stack);
+            return isLoaded() && mapped >= 0 && items.isItemValid(mapped, stack);
         }
 
         private int mapExternalSlot(int slot) {

@@ -186,6 +186,11 @@ public final class WorldUtil {
     }
 
     public static int legacyGetHeightValue(Level level, int x, int z) {
+        return legacyGetHeightValue((net.minecraft.world.level.LevelReader) level, x, z);
+    }
+
+    /** The same opacity-height contract for generation regions and live levels. */
+    public static int legacyGetHeightValue(net.minecraft.world.level.LevelReader level, int x, int z) {
         Objects.requireNonNull(level, "level");
         if (x < -LEGACY_WORLD_XZ_LIMIT || z < -LEGACY_WORLD_XZ_LIMIT
                 || x >= LEGACY_WORLD_XZ_LIMIT || z >= LEGACY_WORLD_XZ_LIMIT) {
@@ -195,18 +200,33 @@ public final class WorldUtil {
         // world provider before consulting its height map.  Do not turn an
         // unloaded-chunk observation into the unrelated legacy value zero:
         // callers such as OilSpot must still scan the actual coordinate.
-        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos(x, topBlockY(level), z);
-        for (int y = topBlockY(level); y >= bottomBlockY(level); y--) {
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos(x, level.getMaxBuildHeight() - 1, z);
+        for (int y = level.getMaxBuildHeight() - 1; y >= level.getMinBuildHeight(); y--) {
             cursor.setY(y);
             if (legacyHeightMapBlocksLight(level, cursor, level.getBlockState(cursor))) {
                 return y + 1;
             }
         }
-        return bottomBlockY(level);
+        return level.getMinBuildHeight();
     }
 
     public static boolean legacyHeightMapBlocksLight(Level level, BlockPos pos, BlockState state) {
+        return legacyHeightMapBlocksLight((net.minecraft.world.level.BlockGetter) level, pos, state);
+    }
+
+    public static boolean legacyHeightMapBlocksLight(net.minecraft.world.level.BlockGetter level, BlockPos pos,
+            BlockState state) {
         return state.getLightBlock(level, pos) != 0;
+    }
+
+    /** MapGenBubble/MapGenBedrockOil scan opaque cubes, unlike World#getHeightValue. */
+    public static int legacyGetOpaqueSurfaceHeight(net.minecraft.world.level.LevelReader level, int x, int z) {
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos(x, level.getMaxBuildHeight() - 1, z);
+        for (int y = level.getMaxBuildHeight() - 1; y >= level.getMinBuildHeight(); y--) {
+            cursor.setY(y);
+            if (level.getBlockState(cursor).isSolidRender(level, cursor)) return y + 1;
+        }
+        return level.getMinBuildHeight();
     }
 
     public static int legacyGetTopSolidOrLiquidBlock(Level level, int x, int z) {
@@ -220,7 +240,9 @@ public final class WorldUtil {
                 return y + 1;
             }
         }
-        return -1;
+        // Legacy -1 meant no surface below a world whose minimum Y was zero.
+        // Keep the sentinel outside the dimension so a real surface at Y=-1 remains addressable.
+        return bottomBlockY(level) - 1;
     }
 
     public static boolean legacyTopSolidOrLiquidBlocksMovement(Level level, BlockPos pos, BlockState state) {

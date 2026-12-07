@@ -2,6 +2,7 @@ package com.hbm.ntm.worldgen;
 
 import com.hbm.ntm.config.WorldgenConfig;
 import com.hbm.ntm.registry.ModBlocks;
+import com.hbm.ntm.world.WorldUtil;
 import com.mojang.serialization.Codec;
 import java.util.ArrayList;
 import java.util.List;
@@ -10,7 +11,6 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.feature.Feature;
 import net.minecraft.world.level.levelgen.feature.FeaturePlaceContext;
 import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConfiguration;
@@ -41,7 +41,7 @@ public final class GroundMeteoriteFeature extends Feature<NoneFeatureConfigurati
         BlockPos chunkOrigin = context.origin();
         int x = chunkOrigin.getX() + random.nextInt(16) + 8;
         int z = chunkOrigin.getZ() + random.nextInt(16) + 8;
-        int y = level.getHeight(Heightmap.Types.WORLD_SURFACE_WG, x, z) - random.nextInt(10);
+        int y = WorldUtil.legacyGetHeightValue(level, x, z) - random.nextInt(10);
         BlockPos support = new BlockPos(x, y - 2, z);
 
         // Legacy: !b.isAir && !b.getMaterial().isLiquid() && y > 1. The lower build limit replaces 0.

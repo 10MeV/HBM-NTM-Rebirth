@@ -11,6 +11,20 @@
             {
               "function": "minecraft:set_nbt",
               "tag": "{hbmLegacyVariant:0}"
+            },
+            {
+              "function": "minecraft:set_count",
+              "count": 2.0,
+              "add": false,
+              "conditions": [
+                {
+                  "condition": "minecraft:block_state_property",
+                  "block": "hbm_ntm_rebirth:stones_slab",
+                  "properties": {
+                    "type": "double"
+                  }
+                }
+              ]
             }
           ]
         }
@@ -38,6 +52,20 @@
             {
               "function": "minecraft:set_nbt",
               "tag": "{hbmLegacyVariant:1}"
+            },
+            {
+              "function": "minecraft:set_count",
+              "count": 2.0,
+              "add": false,
+              "conditions": [
+                {
+                  "condition": "minecraft:block_state_property",
+                  "block": "hbm_ntm_rebirth:stones_slab",
+                  "properties": {
+                    "type": "double"
+                  }
+                }
+              ]
             }
           ]
         }

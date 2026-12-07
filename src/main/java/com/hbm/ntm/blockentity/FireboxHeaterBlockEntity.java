@@ -63,7 +63,7 @@ public class FireboxHeaterBlockEntity extends BlockEntity
             .setBalefireHeatMod(15.0D);
 
     private final HbmLegacyLoadedTileState legacyLoadedTile = new HbmLegacyLoadedTileState();
-    private final MachinePollutionBuffers pollution = new MachinePollutionBuffers(50);
+    private final MachinePollutionBuffers pollution = new MachinePollutionBuffers(this, 50);
     private final ItemStackHandler items = new ItemStackHandler(SLOT_COUNT) {
         @Override
         protected void onContentsChanged(int slot) {
@@ -95,6 +95,18 @@ public class FireboxHeaterBlockEntity extends BlockEntity
 
     public FireboxHeaterBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.FIREBOX_HEATER.get(), pos, state);
+    }
+
+    @Override
+    public void setRemoved() {
+        pollution.detachFromNetworks();
+        super.setRemoved();
+    }
+
+    @Override
+    public void onChunkUnloaded() {
+        pollution.detachFromNetworks();
+        super.onChunkUnloaded();
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, FireboxHeaterBlockEntity firebox) {
@@ -384,7 +396,7 @@ public class FireboxHeaterBlockEntity extends BlockEntity
 
         @Override
         public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
-            return validSlot(slot) ? items.insertItem(slot, stack, simulate) : stack;
+            return isLoaded() && validSlot(slot) ? items.insertItem(slot, stack, simulate) : stack;
         }
 
         @Override
@@ -400,7 +412,7 @@ public class FireboxHeaterBlockEntity extends BlockEntity
 
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
-            return validSlot(slot) && items.isItemValid(slot, stack);
+            return isLoaded() && validSlot(slot) && items.isItemValid(slot, stack);
         }
 
         private static boolean validSlot(int slot) {

@@ -42,7 +42,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 public class ForceFieldBlockEntity extends HbmEnergyBlockEntity
-        implements MenuProvider, HbmLegacyButtonReceiver {
+        implements com.hbm.ntm.energy.HbmEnergyReceiver, MenuProvider, HbmLegacyButtonReceiver {
     public static final int SLOT_BATTERY = 0;
     public static final int SLOT_RADIUS = 1;
     public static final int SLOT_HEALTH = 2;
@@ -464,7 +464,7 @@ public class ForceFieldBlockEntity extends HbmEnergyBlockEntity
         }
     }
 
-    private static final class AccessibleItemHandler implements IItemHandler {
+    private final class AccessibleItemHandler implements IItemHandler {
         private final IItemHandlerModifiable items;
 
         private AccessibleItemHandler(IItemHandlerModifiable items) {
@@ -483,7 +483,7 @@ public class ForceFieldBlockEntity extends HbmEnergyBlockEntity
 
         @Override
         public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
-            return slot == 0 && HbmInventoryMenuHelper.isLegacyBatteryItem(stack)
+            return isLoaded() && slot == 0 && HbmInventoryMenuHelper.isLegacyBatteryItem(stack)
                     ? items.insertItem(SLOT_BATTERY, stack, simulate)
                     : stack;
         }
@@ -500,7 +500,7 @@ public class ForceFieldBlockEntity extends HbmEnergyBlockEntity
 
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
-            return slot == 0 && HbmInventoryMenuHelper.isLegacyBatteryItem(stack);
+            return isLoaded() && slot == 0 && HbmInventoryMenuHelper.isLegacyBatteryItem(stack);
         }
     }
 }

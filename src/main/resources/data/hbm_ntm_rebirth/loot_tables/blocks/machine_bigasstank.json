@@ -1,4 +1,19 @@
 {
   "type": "minecraft:block",
-  "pools": []
-}
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:machine_bigasstank",
+          "functions": [
+            {
+              "function": "hbm_ntm_rebirth:copy_persistent_block"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

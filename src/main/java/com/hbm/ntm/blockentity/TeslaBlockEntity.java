@@ -37,14 +37,13 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
-public class TeslaBlockEntity extends HbmEnergyBlockEntity implements HbmLegacyLoadedTile {
+public class TeslaBlockEntity extends HbmEnergyBlockEntity implements com.hbm.ntm.energy.HbmEnergyReceiver, HbmLegacyLoadedTile {
     public static final long MAX_POWER = 100_000L;
     public static final long CONSUMPTION = 5_000L;
     public static final int RANGE = 10;
     public static final double OFFSET = 1.75D;
     private static final double BEAM_RENDER_PADDING = 1.0D;
 
-    private static final String TAG_LEGACY_POWER = "power";
     private static final String TAG_TARGETS = "Targets";
     private static final String TAG_X = "X";
     private static final String TAG_Y = "Y";
@@ -215,15 +214,15 @@ public class TeslaBlockEntity extends HbmEnergyBlockEntity implements HbmLegacyL
     @Override
     protected void saveAdditional(CompoundTag tag) {
         super.saveAdditional(tag);
-        tag.putLong(TAG_LEGACY_POWER, energy.getPower());
+        // TileEntityTesla has no power NBT override: its charge is session state.
+        tag.remove("Energy");
     }
 
     @Override
     public void load(CompoundTag tag) {
         super.load(tag);
-        if (tag.contains(TAG_LEGACY_POWER)) {
-            energy.setPower(tag.getLong(TAG_LEGACY_POWER));
-        }
+        energy.setPower(0L);
+        targets.clear();
     }
 
     @Override
@@ -242,6 +241,11 @@ public class TeslaBlockEntity extends HbmEnergyBlockEntity implements HbmLegacyL
     @Override
     public CompoundTag getUpdateTag() {
         return getClientSyncTag();
+    }
+
+    @Override
+    public void handleUpdateTag(CompoundTag tag) {
+        handleClientSyncTag(tag);
     }
 
     @Override
@@ -309,18 +313,15 @@ public class TeslaBlockEntity extends HbmEnergyBlockEntity implements HbmLegacyL
     @SuppressWarnings("unchecked")
     @Nullable
     private static EntityDataAccessor<Boolean> findCreeperPoweredAccessor() {
-        for (String name : List.of("DATA_IS_POWERED", "f_32274_")) {
-            try {
-                Field field = Creeper.class.getDeclaredField(name);
-                field.setAccessible(true);
-                Object value = field.get(null);
-                if (value instanceof EntityDataAccessor<?> accessor) {
-                    return (EntityDataAccessor<Boolean>) accessor;
-                }
-            } catch (IllegalAccessException | NoSuchFieldException ignored) {
-            }
+        try {
+            // Resolve the mapped field in both the development and production
+            // namespace, as the existing armor defuser does for this same flag.
+            Field field = net.minecraftforge.fml.util.ObfuscationReflectionHelper.findField(
+                    Creeper.class, "f_32274_");
+            return (EntityDataAccessor<Boolean>) field.get(null);
+        } catch (IllegalAccessException ignored) {
+            return null;
         }
-        return null;
     }
 
     public record TeslaTarget(double x, double y, double z) {

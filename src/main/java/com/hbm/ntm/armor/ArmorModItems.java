@@ -673,6 +673,15 @@ public final class ArmorModItems {
         }
 
         @Override
+        public void onClientArmorModTick(LivingEntity entity, ItemStack armor, ItemStack mod) {
+            // JetpackBase.modUpdate also dispatched WingsMurk.onArmorTick on the client.
+            // Direct chest wear and installation in armor need the same local movement.
+            if (entity instanceof Player player) {
+                tickWings(player);
+            }
+        }
+
+        @Override
         public boolean canEquip(ItemStack stack, EquipmentSlot armorType, Entity entity) {
             return armorType == EquipmentSlot.CHEST;
         }
@@ -1114,18 +1123,6 @@ public final class ArmorModItems {
     }
 
     public static class Ink extends ArmorModItem {
-        private static final Item[] RED_FLOWERS = new Item[] {
-                Items.POPPY,
-                Items.BLUE_ORCHID,
-                Items.ALLIUM,
-                Items.AZURE_BLUET,
-                Items.RED_TULIP,
-                Items.ORANGE_TULIP,
-                Items.WHITE_TULIP,
-                Items.PINK_TULIP,
-                Items.OXEYE_DAISY
-        };
-
         public Ink(Item.Properties properties) {
             super(properties, ArmorModHandler.ArmorModSlot.EXTRA, true, true, true, true);
         }
@@ -1151,10 +1148,12 @@ public final class ArmorModItems {
                 return;
             }
             event.setAmount(0.0F);
-            if (entity.getRandom().nextInt(10) == 0) {
-                entity.spawnAtLocation(new ItemStack(Items.DANDELION), 1.0F);
+            if (entity.level() instanceof ServerLevel level) {
+                com.hbm.ntm.itempool.HbmItemPoolRegistry.rollEntityActionTable(level,
+                        new net.minecraft.resources.ResourceLocation(com.hbm.ntm.HbmNtm.MOD_ID,
+                                "entities/actions/armor_ink"), entity, event.getSource())
+                        .forEach(stack -> entity.spawnAtLocation(stack, 1.0F));
             }
-            entity.spawnAtLocation(new ItemStack(RED_FLOWERS[entity.getRandom().nextInt(RED_FLOWERS.length)]), 1.0F);
         }
     }
 
@@ -1255,6 +1254,15 @@ public final class ArmorModItems {
         private static final String DEFUSED_TAG = "hfr_defused";
         @Nullable
         private static final Field GOAL_SELECTOR_FIELD = findGoalSelectorField();
+        private static final net.minecraft.network.syncher.EntityDataAccessor<Boolean> POWERED = poweredAccessor();
+
+        @SuppressWarnings("unchecked")
+        private static net.minecraft.network.syncher.EntityDataAccessor<Boolean> poweredAccessor() {
+            try {
+                return (net.minecraft.network.syncher.EntityDataAccessor<Boolean>)
+                        net.minecraftforge.fml.util.ObfuscationReflectionHelper.findField(Creeper.class, "f_32274_").get(null);
+            } catch (IllegalAccessException exception) { throw new ExceptionInInitializerError(exception); }
+        }
 
         public Defuser(Item.Properties properties) {
             super(properties, ArmorModHandler.ArmorModSlot.EXTRA, true, true, true, true);
@@ -1286,6 +1294,8 @@ public final class ArmorModItems {
 
         public static boolean defuse(Creeper creeper, LivingEntity entity, boolean dropItem) {
             creeper.setSwellDir(-1);
+            // ItemModDefuser cleared datawatcher 18 before looking for the swell task.
+            creeper.getEntityData().set(POWERED, false);
             if (creeper.level().isClientSide) {
                 return false;
             }
@@ -1303,17 +1313,15 @@ public final class ArmorModItems {
                 return false;
             }
 
-            for (Goal goal : swellGoals) {
-                selector.removeGoal(goal);
-            }
+            selector.removeGoal(swellGoals.get(0));
 
             if (dropItem) {
                 LegacySoundPlayer.playLegacyPinBreak(creeper);
-                RegistryObject<Item> fuse = ModItems.legacyItem("safety_fuse");
-                if (fuse != null) {
-                    creeper.spawnAtLocation(new ItemStack(fuse.get()), 0.0F);
-                }
-                creeper.hurt(creeper.damageSources().mobAttack(entity), 1.0F);
+                var source = entity == null ? creeper.damageSources().magic() : creeper.damageSources().mobAttack(entity);
+                com.hbm.ntm.itempool.HbmItemPoolRegistry.rollEntityActionTable((ServerLevel) creeper.level(),
+                        new net.minecraft.resources.ResourceLocation(com.hbm.ntm.HbmNtm.MOD_ID,
+                                "entities/actions/armor_defuse"), creeper, source).forEach(creeper::spawnAtLocation);
+                creeper.hurt(source, 1.0F);
                 creeper.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 0, 200));
             }
             creeper.getPersistentData().putBoolean(DEFUSED_TAG, true);
@@ -1835,7 +1843,8 @@ public final class ArmorModItems {
             int count = mod.getOrCreateTag().getInt(REVIVE_COUNT_TAG) + 1;
             mod.getOrCreateTag().putInt(REVIVE_COUNT_TAG, count);
             ArmorModHandler.applyMod(armor, mod);
-            revive(entity);
+            // Unlike ItemModRevive, the legacy shackles branch granted no resistance.
+            entity.setHealth(entity.getMaxHealth());
             HbmLivingProperties.incrementRadiation(entity, count * count);
             event.setCanceled(true);
         }
@@ -1930,7 +1939,7 @@ public final class ArmorModItems {
 
             if (!event.getEntity().level().isClientSide && explosiveReactiveArmor) {
                 LivingEntity entity = event.getEntity();
-                entity.level().explode(event.getSource().getEntity(), entity.getX(),
+                entity.level().explode(entity, entity.getX(),
                         entity.getY() + entity.getBbHeight() * 0.5D, entity.getZ(),
                         0.05F, false, Level.ExplosionInteraction.NONE);
             }

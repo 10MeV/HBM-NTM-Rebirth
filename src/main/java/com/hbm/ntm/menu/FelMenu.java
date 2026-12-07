@@ -35,8 +35,8 @@ public class FelMenu extends AbstractContainerMenu {
     public FelMenu(int containerId, Inventory inventory, FelBlockEntity blockEntity) {
         super(ModMenuTypes.FEL.get(), containerId);
         this.blockEntity = blockEntity;
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(), FelBlockEntity.SLOT_BATTERY, 182, 144));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(), FelBlockEntity.SLOT_CRYSTAL, 141, 23));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), FelBlockEntity.SLOT_BATTERY, 182, 144));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), FelBlockEntity.SLOT_CRYSTAL, 141, 23));
         HbmInventoryMenuHelper.addPlayerInventoryAndHotbar(this::addSlot, inventory, 8, 83, 141);
         HbmMenuDataSlots.addLong(this::addDataSlot, blockEntity::getPower, () -> power, value -> power = value);
         HbmMenuDataSlots.addLong(this::addDataSlot, blockEntity::getMaxPower, () -> maxPower, value -> maxPower = value);

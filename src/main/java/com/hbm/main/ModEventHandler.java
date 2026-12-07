@@ -53,6 +53,16 @@ public class ModEventHandler {
     }
 
     @SubscribeEvent
+    public void decorateMob(MobSpawnEvent.PositionCheck event) {
+        com.hbm.ntm.pollution.PollutionManager.decorateMobOnSpawn(event.getEntity(), event.getSpawnType());
+    }
+
+    @SubscribeEvent
+    public void decorateMob(MobSpawnEvent.AllowDespawn event) {
+        CommonForgeEvents.onMobAllowDespawn(event);
+    }
+
+    @SubscribeEvent
     public void addAITasks(EntityJoinLevelEvent event) {
         CommonForgeEvents.onEntityJoinLevel(event);
     }

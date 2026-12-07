@@ -79,9 +79,7 @@ public final class LegacyJavaRecipeCoverageProvider implements DataProvider {
             "plsm.dfcreceiver",
             "plsm.dfcinjector",
             "plsm.dfcstabilizer");
-    private static final Map<String, String> RUNTIME_PAUSED_RECIPE_BLOCKERS = Map.of(
-            "plsm.gerald",
-            "satellite/UFO special-obtainment and high-tier chain are deferred by the current migration boundary");
+    private static final Map<String, String> RUNTIME_PAUSED_RECIPE_BLOCKERS = Map.of();
     private static final Map<Integer, String> ANNIHILATOR_528_EXCLUSIONS = Map.ofEntries(
             Map.entry(0, "GeneralConfig.enable528 steel blueprint milestone is excluded by the configuration modernization rule"),
             Map.entry(1, "GeneralConfig.enable528 silicon-chip blueprint milestone is excluded by the configuration modernization rule"),

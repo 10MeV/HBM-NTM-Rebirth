@@ -40,12 +40,12 @@ public class CyclotronMenu extends AbstractContainerMenu {
         super(ModMenuTypes.CYCLOTRON.get(), containerId);
         this.blockEntity = blockEntity;
 
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(), 0, 11, 18));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(), 1, 11, 36));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(), 2, 11, 54));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(), 3, 101, 18));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(), 4, 101, 36));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(), 5, 101, 54));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), 0, 11, 18));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), 1, 11, 36));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), 2, 11, 54));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), 3, 101, 18));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), 4, 101, 36));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), 5, 101, 54));
         addSlot(HbmInventoryMenuHelper.craftingOutputSlot(inventory.player, blockEntity.getItems(), 6, 131, 18));
         addSlot(HbmInventoryMenuHelper.craftingOutputSlot(inventory.player, blockEntity.getItems(), 7, 131, 36));
         addSlot(HbmInventoryMenuHelper.craftingOutputSlot(inventory.player, blockEntity.getItems(), 8, 131, 54));

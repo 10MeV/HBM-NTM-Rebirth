@@ -1,0 +1,23 @@
+{
+  "name": "Orbital Precision Laser",
+  "icon": [
+    "hbm:item.satellite",
+    1,
+    5
+  ],
+  "trigger": [
+    [
+      "hbm:item.satellite",
+      1,
+      5
+    ]
+  ],
+  "title": {
+    "en_us": "Orbital Precision Laser",
+    "zh_cn": "轨道精确激光炮"
+  },
+  "content": {
+    "en_us": "The orbital precision laser is a low-power weapon that harvests sunlight to charge up a small laser beam. The beam only takes five seconds to charge up, and deals marginally more block damage than TNT. The direct hit damage for struck entities is however much higher. When combined with the targeting data of a [[radar satellite|Radar Satellite]], it can potentially also shoot down missiles.<br><br>* '§efire§r' will fire the laser at the current target position, assuming the laser has finished charging. If the satellite has been supplied with entity target data, it will use the position of that entitiy instead, assuming it its within 1,000 blocks of the target position. After one shot, the entity targeting data is used up and the satellite's target position will be used again.<br>* '§ecanfire§r' will write either 'TRUE' or 'FALSE' to RX depending on whether the cooldown has elapsed and the laser is ready to fire.<br>* '§esetentitytarget §eid§r' supplies an entity ID for precise targeting, which is used up after one shot. The ID can be obtained from a radar satellite.<br><br>See also:<br>* [[Satellite]]<br>* [[Satellite Ground Station]]",
+    "zh_cn": "轨道精确激光炮是一种低功率武器，利用阳光为小型激光束充能。激光只需五秒即可充好，对方块的破坏力略高于 TNT，但对直接命中的实体伤害要大得多。结合[[雷达探测卫星|Radar Satellite]]提供的目标数据，还可用于拦截导弹。<br><br>* “§efire§r”在充能完成后，向当前目标位置开火。如果已提供实体目标数据，并且该实体位于目标位置周围 1,000 格内，就会改为攻击该实体。开火一次后，实体目标数据被消耗，之后恢复使用卫星的目标位置。<br>* “§ecanfire§r”根据冷却是否结束、激光炮能否开火，将 TRUE 或 FALSE 写入 RX。<br>* “§esetentitytarget §eid§r”提供用于精确锁定的实体 ID，一次射击后失效。该 ID 可由雷达探测卫星获取。<br><br>另见：<br>* [[卫星|Satellite]]<br>* [[卫星地面站|Satellite Ground Station]]"
+  }
+}

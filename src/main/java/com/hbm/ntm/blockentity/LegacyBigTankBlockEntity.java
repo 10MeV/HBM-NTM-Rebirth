@@ -26,7 +26,7 @@ public abstract class LegacyBigTankBlockEntity extends FluidTankBlockEntity {
         int fill = getTank().getFill();
         level.destroyBlock(worldPosition, false);
         level.explode(null, worldPosition.getX() + 0.5D, worldPosition.getY() + 0.5D,
-                worldPosition.getZ() + 0.5D, 10.0F, Level.ExplosionInteraction.BLOCK);
+                worldPosition.getZ() + 0.5D, 10.0F, true, Level.ExplosionInteraction.BLOCK);
         getTank().setFill(0);
         return fill > 0;
     }
@@ -39,6 +39,11 @@ public abstract class LegacyBigTankBlockEntity extends FluidTankBlockEntity {
     @Override
     protected int legacyNetworkPackRange() {
         return 50;
+    }
+
+    @Override
+    protected boolean usesBarrelIoOrder() {
+        return true;
     }
 
     @Override
@@ -105,7 +110,7 @@ public abstract class LegacyBigTankBlockEntity extends FluidTankBlockEntity {
 
     @Override
     public boolean canConnectFluid(FluidType type, Direction side) {
-        return !isExploded() && side != null && type != null && type == getTank().getTankType();
+        return type == getTank().getTankType();
     }
 
     @Override

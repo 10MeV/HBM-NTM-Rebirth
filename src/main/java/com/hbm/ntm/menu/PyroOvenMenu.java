@@ -39,12 +39,12 @@ public class PyroOvenMenu extends AbstractContainerMenu {
     public PyroOvenMenu(int containerId, Inventory playerInventory, PyroOvenBlockEntity blockEntity) {
         super(ModMenuTypes.PYRO_OVEN.get(), containerId);
         this.blockEntity = blockEntity;
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(), PyroOvenBlockEntity.SLOT_BATTERY, 152, 72));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(), PyroOvenBlockEntity.SLOT_INPUT, 35, 45));
-        addSlot(HbmInventoryMenuHelper.outputSlot(blockEntity.getItems(), PyroOvenBlockEntity.SLOT_OUTPUT, 89, 45));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(), PyroOvenBlockEntity.SLOT_IDENTIFIER, 8, 72));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(), PyroOvenBlockEntity.SLOT_UPGRADE_1, 71, 72));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(), PyroOvenBlockEntity.SLOT_UPGRADE_2, 89, 72));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), PyroOvenBlockEntity.SLOT_BATTERY, 152, 72));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), PyroOvenBlockEntity.SLOT_INPUT, 35, 45));
+        addSlot(HbmInventoryMenuHelper.craftingOutputSlot(playerInventory.player, blockEntity.getItems(), PyroOvenBlockEntity.SLOT_OUTPUT, 89, 45));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), PyroOvenBlockEntity.SLOT_IDENTIFIER, 8, 72));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), PyroOvenBlockEntity.SLOT_UPGRADE_1, 71, 72));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), PyroOvenBlockEntity.SLOT_UPGRADE_2, 89, 72));
         HbmInventoryMenuHelper.addPlayerInventoryAndHotbar(this::addSlot, playerInventory, 8, 122, 180);
         addDataSlots();
     }

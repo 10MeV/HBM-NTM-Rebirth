@@ -14,7 +14,7 @@ import com.hbm.ntm.recipe.PressRecipe;
 import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.sound.LegacySoundPlayer;
 import com.hbm.ntm.util.HbmInventoryMenuHelper;
-import com.hbm.ntm.util.HbmInventoryUtil;
+import com.hbm.ntm.util.LegacyPatternMatcher;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -44,7 +44,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 public class ElectricPressBlockEntity extends HbmEnergyBlockEntity
-        implements MenuProvider, LegacyUpgradeInfoProvider {
+        implements com.hbm.ntm.energy.HbmEnergyReceiver, MenuProvider, LegacyUpgradeInfoProvider {
     private static final String TAG_ITEMS = "Items";
     private static final String TAG_PRESS = "press";
     private static final String TAG_POWER = "power";
@@ -81,9 +81,7 @@ public class ElectricPressBlockEntity extends HbmEnergyBlockEntity
             return switch (slot) {
                 case SLOT_BATTERY -> HbmInventoryMenuHelper.isLegacyBatteryItem(stack);
                 case SLOT_STAMP -> stack.getItem() instanceof ItemPressStamp;
-                case SLOT_INPUT -> !(stack.getItem() instanceof ItemPressStamp)
-                        && !(stack.getItem() instanceof ItemMachineUpgrade)
-                        && !HbmInventoryMenuHelper.isLegacyBatteryItem(stack);
+                case SLOT_INPUT -> !(stack.getItem() instanceof ItemPressStamp);
                 case SLOT_UPGRADE -> stack.getItem() instanceof ItemMachineUpgrade upgrade
                         && upgrade.getUpgradeType() == UpgradeType.SPEED;
                 default -> false;
@@ -394,7 +392,9 @@ public class ElectricPressBlockEntity extends HbmEnergyBlockEntity
 
     private boolean canFitOutput(PressRecipe recipe) {
         ItemStack result = recipe.getResultItem(level.registryAccess());
-        return HbmInventoryUtil.doesHandlerHaveSpaceUnchecked(items, SLOT_OUTPUT, SLOT_OUTPUT, result);
+        ItemStack existing = items.getStackInSlot(SLOT_OUTPUT);
+        return existing.isEmpty() || (LegacyPatternMatcher.matchesLegacyExact(existing, result)
+                && existing.getCount() + result.getCount() <= existing.getMaxStackSize());
     }
 
     private LegacyMachineUpgradeManager.Levels upgradeLevels() {
@@ -403,7 +403,13 @@ public class ElectricPressBlockEntity extends HbmEnergyBlockEntity
 
     private void finishPressRecipe(PressRecipe recipe) {
         ItemStack result = recipe.getResultItem(level.registryAccess());
-        HbmInventoryUtil.tryAddItemToHandlerUnchecked(items, SLOT_OUTPUT, SLOT_OUTPUT, result);
+        ItemStack existing = items.getStackInSlot(SLOT_OUTPUT);
+        if (existing.isEmpty()) {
+            items.setStackInSlot(SLOT_OUTPUT, result.copy());
+        } else {
+            existing.grow(result.getCount());
+            items.setStackInSlot(SLOT_OUTPUT, existing);
+        }
         LegacySoundPlayer.playLegacyPressOperate(level, worldPosition, 1.5F, 1.0F);
 
         items.extractItem(SLOT_INPUT, 1, false);
@@ -431,7 +437,7 @@ public class ElectricPressBlockEntity extends HbmEnergyBlockEntity
 
         @Override
         public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
-            if (!valid(slot) || slots[slot] == SLOT_OUTPUT) {
+            if (isRemoved() || !valid(slot) || slots[slot] == SLOT_OUTPUT) {
                 return stack;
             }
             return items.insertItem(slots[slot], stack, simulate);
@@ -439,7 +445,7 @@ public class ElectricPressBlockEntity extends HbmEnergyBlockEntity
 
         @Override
         public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
-            return valid(slot) && slots[slot] == SLOT_OUTPUT
+            return !isRemoved() && valid(slot) && slots[slot] == SLOT_OUTPUT
                     ? items.extractItem(slots[slot], amount, simulate)
                     : ItemStack.EMPTY;
         }
@@ -451,7 +457,7 @@ public class ElectricPressBlockEntity extends HbmEnergyBlockEntity
 
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
-            return valid(slot) && slots[slot] != SLOT_OUTPUT && items.isItemValid(slots[slot], stack);
+            return !isRemoved() && valid(slot) && slots[slot] != SLOT_OUTPUT && items.isItemValid(slots[slot], stack);
         }
 
         private boolean valid(int slot) {

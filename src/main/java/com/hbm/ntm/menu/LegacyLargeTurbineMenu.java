@@ -104,16 +104,19 @@ public class LegacyLargeTurbineMenu extends AbstractContainerMenu {
         if (index < 0 || index >= slots.size() || !slots.get(index).hasItem()) {
             return ItemStack.EMPTY;
         }
-        return HbmInventoryMenuHelper.moveMachineStack(slots, this::moveItemStackTo, index,
-                MACHINE_SLOT_COUNT, PLAYER_INVENTORY_START, PLAYER_SLOT_END,
-                LegacyLargeTurbineBlockEntity.SLOT_BATTERY,
-                LegacyLargeTurbineBlockEntity.SLOT_BATTERY + 1,
-                LegacyLargeTurbineBlockEntity.SLOT_INPUT_CONTAINER,
-                LegacyLargeTurbineBlockEntity.SLOT_INPUT_CONTAINER + 1,
-                LegacyLargeTurbineBlockEntity.SLOT_OUTPUT_CONTAINER,
-                LegacyLargeTurbineBlockEntity.SLOT_OUTPUT_CONTAINER + 1,
-                LegacyLargeTurbineBlockEntity.SLOT_IDENTIFIER,
-                LegacyLargeTurbineBlockEntity.SLOT_IDENTIFIER + 1);
+        var slot = slots.get(index);
+        ItemStack stack = slot.getItem();
+        ItemStack original = stack.copy();
+        // Preserve the source's first successful fallback, even a partial merge.
+        for (int target : new int[] {LegacyLargeTurbineBlockEntity.SLOT_BATTERY,
+                LegacyLargeTurbineBlockEntity.SLOT_INPUT_CONTAINER, LegacyLargeTurbineBlockEntity.SLOT_OUTPUT_CONTAINER,
+                LegacyLargeTurbineBlockEntity.SLOT_IDENTIFIER}) {
+            if (HbmInventoryMenuHelper.legacyMergeItemStack(slots, stack, target, target + 1, false)) {
+                HbmInventoryMenuHelper.finishQuickMove(slot, stack);
+                return original;
+            }
+        }
+        return ItemStack.EMPTY;
     }
 
     private void addDataSlots() {

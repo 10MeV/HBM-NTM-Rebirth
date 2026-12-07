@@ -3,10 +3,16 @@
   "pools": [
     {
       "rolls": 1,
-      "entries": [{ "type": "minecraft:item", "name": "hbm_ntm_rebirth:plant_flower_weed" }],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:plant_flower_weed"
+        }
+      ],
       "conditions": [
-        { "condition": "minecraft:survives_explosion" },
-        { "condition": "minecraft:block_state_property", "block": "hbm_ntm_rebirth:plant_tall_weed", "properties": { "half": "upper" } }
+        {
+          "condition": "minecraft:survives_explosion"
+        }
       ]
     }
   ]

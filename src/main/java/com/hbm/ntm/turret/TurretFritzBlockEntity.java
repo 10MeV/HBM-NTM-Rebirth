@@ -33,7 +33,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 public class TurretFritzBlockEntity extends TurretBlockEntityBase
-        implements HbmStandardFluidReceiver, HbmFluidCopiable {
+        implements HbmStandardFluidReceiver, HbmFluidCopiable, com.hbm.ntm.fluid.HbmFluidConnector {
     private static final String TAG_TANK = "diesel";
     private static final int TANK_CAPACITY = 16_000;
     private static final int FLUID_PER_SHOT = 2;
@@ -42,7 +42,12 @@ public class TurretFritzBlockEntity extends TurretBlockEntityBase
 
     private final HbmFluidTank tank = new HbmFluidTank(HbmFluids.DIESEL, TANK_CAPACITY);
     private final LazyOptional<IFluidHandler> fluidHandler =
-            LazyOptional.of(() -> new ForgeFluidHandlerAdapter(List.of(tank), 0, true, false, this::onFluidContentsChanged));
+            LazyOptional.of(() -> new ForgeFluidHandlerAdapter(List.of(tank), 0, true, false, this::onFluidContentsChanged) {
+                @Override
+                protected boolean canFillNow() {
+                    return super.canFillNow() && isEnergyLoaded();
+                }
+            });
 
     public TurretFritzBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.TURRET_FRITZ.get(), pos, state, 10_000L);
@@ -124,8 +129,8 @@ public class TurretFritzBlockEntity extends TurretBlockEntityBase
     }
 
     @Override
-    public long getReceiverSpeed(FluidType type, int pressure) {
-        return tank.getSpace();
+    public boolean canConnectFluid(FluidType type, Direction side) {
+        return type != null && type != HbmFluids.NONE && side != null && side.getAxis().isHorizontal();
     }
 
     @Override

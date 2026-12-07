@@ -2,18 +2,18 @@
   "type": "minecraft:block",
   "pools": [
     {
-      "rolls": 1.0,
+      "rolls": 1,
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "hbm_ntm_rebirth:machine_battery_redd"
-        }
-      ],
-      "conditions": [
-        {
-          "condition": "minecraft:survives_explosion"
+          "name": "hbm_ntm_rebirth:machine_battery_redd",
+          "functions": [
+            {
+              "function": "hbm_ntm_rebirth:copy_persistent_block"
+            }
+          ]
         }
       ]
     }
   ]
-}
+}

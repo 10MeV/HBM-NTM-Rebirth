@@ -60,11 +60,11 @@ public class GasCentMenu extends AbstractContainerMenu {
                         column + row * 2, 71 + column * 18, 53 + row * 18));
             }
         }
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(), GasCentBlockEntity.SLOT_BATTERY,
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), GasCentBlockEntity.SLOT_BATTERY,
                 182, 71));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(), GasCentBlockEntity.SLOT_IDENTIFIER,
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), GasCentBlockEntity.SLOT_IDENTIFIER,
                 91, 15));
-        addSlot(HbmInventoryMenuHelper.upgradeSlot(blockEntity.getItems(), GasCentBlockEntity.SLOT_UPGRADE,
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), GasCentBlockEntity.SLOT_UPGRADE,
                 69, 15));
         HbmInventoryMenuHelper.addPlayerInventoryAndHotbar(this::addSlot, inventory, 8, 122, 180);
     }

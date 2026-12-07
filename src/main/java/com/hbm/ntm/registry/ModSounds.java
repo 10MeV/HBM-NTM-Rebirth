@@ -29,6 +29,7 @@ public final class ModSounds {
     public static final RegistryObject<SoundEvent> BLOCK_CENTRIFUGE_OPERATE = register("block.centrifuge_operate");
     public static final RegistryObject<SoundEvent> BLOCK_TURBOFAN_OPERATE = register("block.turbofan_operate");
     public static final RegistryObject<SoundEvent> BLOCK_DAMAGE = register("block.damage");
+    public static final RegistryObject<SoundEvent> BLOCK_FLESH = register("block.flesh");
     public static final RegistryObject<SoundEvent> BLOCK_HEPHAESTUS_RUNNING = register("block.hephaestus_running");
     public static final RegistryObject<SoundEvent> BLOCK_STEAM_ENGINE_OPERATE = register("block.steam_engine_operate");
     public static final RegistryObject<SoundEvent> BLOCK_REACTOR_LOOP = register("block.reactor_loop");
@@ -147,6 +148,8 @@ public final class ModSounds {
     public static final RegistryObject<SoundEvent> ENTITY_CYBERCRAB = register("entity.cybercrab");
     public static final RegistryObject<SoundEvent> ENTITY_DUCC = register("entity.ducc");
     public static final RegistryObject<SoundEvent> ENTITY_SLICER = register("entity.slicer");
+    // Shared electric blast used by Tau; does not register UFO/boss gameplay.
+    public static final RegistryObject<SoundEvent> ENTITY_UFO_BLAST = register("entity.ufo_blast");
     public static final RegistryObject<SoundEvent> ENTITY_CHOPPER_FLYING_LOOP = register("entity.chopper_flying_loop");
     public static final RegistryObject<SoundEvent> ENTITY_CHOPPER_CRASHING_LOOP = register("entity.chopper_crashing_loop");
     public static final RegistryObject<SoundEvent> ENTITY_CHOPPER_MINE_LOOP = register("entity.chopper_mine_loop");

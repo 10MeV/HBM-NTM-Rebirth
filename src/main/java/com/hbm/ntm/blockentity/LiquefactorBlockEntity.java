@@ -51,7 +51,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 
-public class LiquefactorBlockEntity extends HbmEnergyAndFluidBlockEntity implements MenuProvider, HbmStandardFluidSender {
+public class LiquefactorBlockEntity extends HbmEnergyAndFluidBlockEntity implements com.hbm.ntm.energy.HbmEnergyReceiver, MenuProvider, HbmStandardFluidSender {
     private static final String TAG_INVENTORY = HbmInventoryMenuHelper.LEGACY_ITEMS_TAG;
     private static final String TAG_MODERN_INVENTORY = "Inventory";
     private static final String TAG_CUSTOM_NAME = "name";
@@ -307,6 +307,8 @@ public class LiquefactorBlockEntity extends HbmEnergyAndFluidBlockEntity impleme
     @Override
     protected void saveAdditional(CompoundTag tag) {
         super.saveAdditional(tag);
+        // TileEntityMachineLiquefactor saves inventory/name/tank, not its runtime charge.
+        tag.remove("Energy");
         HbmInventoryMenuHelper.saveLegacyItemsToTag(tag, items);
         if (customName != null && !customName.isBlank()) {
             tag.putString(TAG_CUSTOM_NAME, customName);
@@ -320,7 +322,10 @@ public class LiquefactorBlockEntity extends HbmEnergyAndFluidBlockEntity impleme
         loadInventory(tag);
         upgradeSlotCache.invalidate();
         customName = tag.contains(TAG_CUSTOM_NAME, Tag.TAG_STRING) ? tag.getString(TAG_CUSTOM_NAME) : null;
-        readRuntimeSyncTag(tag);
+        energy.setPower(0L);
+        progress = 0;
+        usage = USAGE_BASE;
+        processTime = PROCESS_TIME_BASE;
         if (hasTankTag(tag, TAG_LEGACY_TANK)) {
             tank.readFromNbt(tag, TAG_LEGACY_TANK);
         }
@@ -479,7 +484,7 @@ public class LiquefactorBlockEntity extends HbmEnergyAndFluidBlockEntity impleme
 
         @Override
         public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
-            if (slot != 0 || stack.isEmpty() || !owner.isValidAutomatedInput(stack)) {
+            if (!owner.isLoaded() || slot != 0 || stack.isEmpty() || !owner.isValidAutomatedInput(stack)) {
                 return stack;
             }
             return items.insertItem(SLOT_INPUT, stack, simulate);
@@ -497,7 +502,7 @@ public class LiquefactorBlockEntity extends HbmEnergyAndFluidBlockEntity impleme
 
         @Override
         public boolean isItemValid(int slot, ItemStack stack) {
-            return slot == 0 && owner.isValidAutomatedInput(stack);
+            return owner.isLoaded() && slot == 0 && owner.isValidAutomatedInput(stack);
         }
     }
 

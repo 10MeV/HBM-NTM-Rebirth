@@ -153,13 +153,15 @@ public class LandmineBlock extends BaseEntityBlock implements IBomb, Toolable {
             return false;
         }
         if (!level.isClientSide()) {
+            var server = (net.minecraft.server.level.ServerLevel) level;
+            var drops = com.hbm.ntm.itempool.HbmItemPoolRegistry.rollDefuseTable(server, pos, level.getBlockState(pos), player);
             safeRemoval = true;
             try {
                 level.removeBlock(pos, false);
             } finally {
                 safeRemoval = false;
             }
-            popResource(level, pos, new ItemStack(this));
+            com.hbm.ntm.util.HbmBlockDropDelivery.dismantled(server, pos, drops);
         }
         return true;
     }

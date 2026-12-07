@@ -226,7 +226,6 @@ import com.hbm.ntm.blockentity.RedCablePaintableBlockEntity;
 import com.hbm.ntm.blockentity.RefineryBlockEntity;
 import com.hbm.ntm.blockentity.RotaryFurnaceBlockEntity;
 import com.hbm.ntm.blockentity.RtgBlockEntity;
-import com.hbm.ntm.blockentity.RtgFurnaceBlockEntity;
 import com.hbm.ntm.blockentity.RustedLaunchPadBlockEntity;
 import com.hbm.ntm.blockentity.SawmillBlockEntity;
 import com.hbm.ntm.blockentity.SealHatchBlockEntity;
@@ -648,7 +647,7 @@ public final class ModBlockEntities {
 
     public static final RegistryObject<BlockEntityType<StorageCrateBlockEntity>> STORAGE_CRATE =
             BLOCK_ENTITIES.register("storage_crate", () ->
-                    BlockEntityType.Builder.of(StorageCrateBlockEntity::new,
+                    BlockEntityType.Builder.of(StorageCrateBlockEntity::create,
                             ModBlocks.CRATE_IRON.get(),
                             ModBlocks.CRATE_STEEL.get(),
                             ModBlocks.CRATE_DESH.get(),
@@ -847,7 +846,10 @@ public final class ModBlockEntities {
 
     public static final RegistryObject<BlockEntityType<MultiblockDummyBlockEntity>> MULTIBLOCK_DUMMY =
             BLOCK_ENTITIES.register("multiblock_dummy", () ->
-                    BlockEntityType.Builder.of(MultiblockDummyBlockEntity::new, ModBlocks.DUMMY_BLOCK.get()).build(null));
+                    BlockEntityType.Builder.of(MultiblockDummyBlockEntity::new, ModBlocks.DUMMY_BLOCK.get(),
+                            ModBlocks.DUMMY_PLATE_COMPACT_LAUNCHER.get(), ModBlocks.DUMMY_PORT_COMPACT_LAUNCHER.get(),
+                            ModBlocks.DUMMY_PLATE_LAUNCH_TABLE.get(), ModBlocks.DUMMY_PORT_LAUNCH_TABLE.get(),
+                            ModBlocks.DUMMY_PLATE_CARGO.get()).build(null));
 
     public static final RegistryObject<BlockEntityType<CraneSplitterBlockEntity>> CRANE_SPLITTER =
             BLOCK_ENTITIES.register("crane_splitter", () ->
@@ -1333,11 +1335,6 @@ public final class ModBlockEntities {
                     BlockEntityType.Builder.of(BrickFurnaceBlockEntity::new,
                             ModBlocks.MACHINE_FURNACE_BRICK.get()).build(null));
 
-    public static final RegistryObject<BlockEntityType<RtgFurnaceBlockEntity>> RTG_FURNACE =
-            BLOCK_ENTITIES.register("rtg_furnace", () ->
-                    BlockEntityType.Builder.of(RtgFurnaceBlockEntity::new,
-                            ModBlocks.MACHINE_RTG_FURNACE.get()).build(null));
-
     public static final RegistryObject<BlockEntityType<LegacyFurnaceBlockEntity>> LEGACY_FURNACE =
             BLOCK_ENTITIES.register("legacy_furnace", () ->
                     BlockEntityType.Builder.of(LegacyFurnaceBlockEntity::new,
@@ -1607,7 +1604,7 @@ public final class ModBlockEntities {
     public static final RegistryObject<BlockEntityType<LegacyLightBlockEntity>> LEGACY_LIGHT =
             BLOCK_ENTITIES.register("legacy_light", () ->
                     BlockEntityType.Builder.of(
-                            LegacyLightBlockEntity::new,
+                            LegacyLightBlockEntity::create,
                             ModBlocks.legacyBlock("spotlight_incandescent").get(),
                             ModBlocks.legacyBlock("spotlight_incandescent_off").get(),
                             ModBlocks.legacyBlock("spotlight_fluoro").get(),

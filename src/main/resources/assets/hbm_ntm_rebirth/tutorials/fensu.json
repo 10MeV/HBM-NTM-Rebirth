@@ -1,0 +1,936 @@
+{
+  "title": "cannery.fensu",
+  "icon": {
+    "id": "hbm:machine_fensu",
+    "count": 1,
+    "meta": 0
+  },
+  "world": [
+    11,
+    5,
+    5
+  ],
+  "scenes": [
+    [
+      {
+        "kind": "zoom",
+        "args": [
+          1.5,
+          0
+        ]
+      },
+      {
+        "kind": "offset",
+        "args": [
+          -2.0,
+          0.0,
+          0.0,
+          0
+        ]
+      },
+      {
+        "kind": "create",
+        "args": [
+          0,
+          {
+            "renderer": "fensu",
+            "data": {
+              "x": 7.0,
+              "y": 1.0,
+              "z": 2.0,
+              "rotation": 4,
+              "speed": 10.0
+            }
+          }
+        ]
+      },
+      {
+        "kind": "create",
+        "args": [
+          1,
+          {
+            "renderer": "panel",
+            "x": 0,
+            "y": -50,
+            "lines": [
+              [
+                {
+                  "translate": "cannery.fensu.0"
+                }
+              ]
+            ],
+            "wrap": 200,
+            "orientation": "BOTTOM",
+            "colors": [
+              -144760,
+              -2786225,
+              -5553629,
+              -15065310
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          80
+        ]
+      },
+      {
+        "kind": "remove",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          10
+        ]
+      },
+      {
+        "kind": "rotate",
+        "args": [
+          45.0,
+          90.0,
+          20
+        ]
+      },
+      {
+        "kind": "create",
+        "args": [
+          1,
+          {
+            "renderer": "panel",
+            "x": 0,
+            "y": 20,
+            "lines": [
+              [
+                {
+                  "translate": "cannery.fensu.1"
+                }
+              ]
+            ],
+            "wrap": 200,
+            "orientation": "TOP",
+            "colors": [
+              -144760,
+              -2786225,
+              -5553629,
+              -15065310
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          60
+        ]
+      },
+      {
+        "kind": "remove",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "create",
+        "args": [
+          1,
+          {
+            "renderer": "panel",
+            "x": 0,
+            "y": 20,
+            "lines": [
+              [
+                {
+                  "translate": "cannery.fensu.2"
+                }
+              ]
+            ],
+            "wrap": 200,
+            "orientation": "TOP",
+            "colors": [
+              -144760,
+              -2786225,
+              -5553629,
+              -15065310
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          60
+        ]
+      },
+      {
+        "kind": "remove",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          7,
+          0,
+          2,
+          "hbm:red_wire_coated",
+          0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          10
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          6,
+          0,
+          2,
+          "minecraft:lever",
+          2
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          10
+        ]
+      },
+      {
+        "kind": "rotate",
+        "args": [
+          0.0,
+          -60.0,
+          20
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          10
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          6,
+          0,
+          2,
+          "minecraft:lever",
+          10
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          20
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          6,
+          0,
+          2,
+          "minecraft:lever",
+          2
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          20
+        ]
+      },
+      {
+        "kind": "rotate",
+        "args": [
+          -45.0,
+          -30.0,
+          20
+        ]
+      },
+      {
+        "kind": "offset",
+        "args": [
+          2.0,
+          0.0,
+          0.0,
+          10
+        ]
+      }
+    ],
+    [
+      {
+        "kind": "block",
+        "args": [
+          10,
+          0,
+          0,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          10,
+          0,
+          1,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          10,
+          0,
+          2,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          10,
+          0,
+          3,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          10,
+          0,
+          4,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          2
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          9,
+          0,
+          0,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          9,
+          0,
+          1,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          9,
+          0,
+          2,
+          "hbm:red_wire_coated",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          9,
+          0,
+          3,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          9,
+          0,
+          4,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          2
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          8,
+          0,
+          0,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          8,
+          0,
+          1,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          8,
+          0,
+          2,
+          "hbm:red_wire_coated",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          8,
+          0,
+          3,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          8,
+          0,
+          4,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          2
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          7,
+          0,
+          0,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          7,
+          0,
+          1,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          7,
+          0,
+          2,
+          "hbm:red_wire_coated",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          7,
+          0,
+          3,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          7,
+          0,
+          4,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          2
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          6,
+          0,
+          0,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          6,
+          0,
+          1,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          6,
+          0,
+          2,
+          "hbm:red_wire_coated",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          6,
+          0,
+          3,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          6,
+          0,
+          4,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          2
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          5,
+          0,
+          0,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          5,
+          0,
+          1,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          5,
+          0,
+          2,
+          "hbm:red_wire_coated",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          5,
+          0,
+          3,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          5,
+          0,
+          4,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          2
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          4,
+          0,
+          0,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          4,
+          0,
+          1,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          4,
+          0,
+          2,
+          "hbm:red_wire_coated",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          4,
+          0,
+          3,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          4,
+          0,
+          4,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          2
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          3,
+          0,
+          0,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          3,
+          0,
+          1,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          3,
+          0,
+          2,
+          "hbm:red_wire_coated",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          3,
+          0,
+          3,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          3,
+          0,
+          4,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          2
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          2,
+          0,
+          0,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          2,
+          0,
+          1,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          2,
+          0,
+          2,
+          "hbm:red_wire_coated",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          2,
+          0,
+          3,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          2,
+          0,
+          4,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          2
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          1,
+          0,
+          0,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          1,
+          0,
+          1,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          1,
+          0,
+          2,
+          "hbm:red_wire_coated",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          1,
+          0,
+          3,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          1,
+          0,
+          4,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          2
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          0,
+          0,
+          0,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          0,
+          0,
+          1,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          0,
+          0,
+          2,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          0,
+          0,
+          3,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          0,
+          0,
+          4,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          2
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          18
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          1,
+          1,
+          2,
+          "hbm:machine_detector",
+          0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          10
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          1,
+          1,
+          2,
+          "hbm:machine_detector",
+          1
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          60
+        ]
+      }
+    ]
+  ],
+  "triggers": [
+    {
+      "id": "hbm:machine_fensu",
+      "count": 1,
+      "meta": 0
+    }
+  ],
+  "see_also": []
+}

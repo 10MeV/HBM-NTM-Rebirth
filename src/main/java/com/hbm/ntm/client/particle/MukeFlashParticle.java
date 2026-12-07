@@ -38,12 +38,18 @@ public class MukeFlashParticle extends Particle implements HbmDeferredParticleRe
     }
 
     private final boolean balefire;
+    private final boolean smallNuke;
 
     public MukeFlashParticle(ClientLevel level, double x, double y, double z, boolean balefire) {
+        this(level, x, y, z, balefire, false);
+    }
+
+    public MukeFlashParticle(ClientLevel level, double x, double y, double z, boolean balefire, boolean smallNuke) {
         super(level, x, y, z);
         this.lifetime = 20;
         this.hasPhysics = false;
         this.balefire = balefire;
+        this.smallNuke = smallNuke;
     }
 
     @Override
@@ -125,8 +131,9 @@ public class MukeFlashParticle extends Particle implements HbmDeferredParticleRe
         float upX = upUnit.x() * scale;
         float upY = upUnit.y() * scale;
         float upZ = upUnit.z() * scale;
-        VertexConsumer flareConsumer =
-                HbmDeferredParticleRenderer.texturedAdditiveNoDepthWriteConsumer(TEXTURE, buffer);
+        VertexConsumer flareConsumer = this.smallNuke
+                ? HbmDeferredParticleRenderer.texturedAdditiveNoFogConsumer(TEXTURE, buffer)
+                : HbmDeferredParticleRenderer.texturedAdditiveNoDepthWriteConsumer(TEXTURE, buffer);
         int packedAlpha = (int) (alpha * 255.0F);
 
         for (int i = 0; i < FLARE_COUNT; i++) {
@@ -134,12 +141,22 @@ public class MukeFlashParticle extends Particle implements HbmDeferredParticleRe
             float py = (float) y + FLARE_OFFSET_Y[i];
             float pz = (float) z + FLARE_OFFSET_Z[i];
 
-            HbmDeferredParticleRenderer.emitTexturedAdditiveNoDepthWriteQuad(flareConsumer, LightTexture.FULL_BRIGHT,
+            if (this.smallNuke) {
+                HbmDeferredParticleRenderer.emitUnlitParticleSheetQuad(flareConsumer, LightTexture.FULL_BRIGHT,
+                        px - rightX - upX, py - rightY - upY, pz - rightZ - upZ, 1.0F, 1.0F,
+                        px - rightX + upX, py - rightY + upY, pz - rightZ + upZ, 1.0F, 0.0F,
+                        px + rightX + upX, py + rightY + upY, pz + rightZ + upZ, 0.0F, 0.0F,
+                        px + rightX - upX, py + rightY - upY, pz + rightZ - upZ, 0.0F, 1.0F,
+                        1.0F, 229.0F / 255.0F, 191.0F / 255.0F, packedAlpha / 255.0F);
+            } else {
+                // Keep unmarked legacy Muke consumers outside the small-nuke repair.
+                HbmDeferredParticleRenderer.emitTexturedAdditiveNoDepthWriteQuad(flareConsumer, LightTexture.FULL_BRIGHT,
                     px - rightX - upX, py - rightY - upY, pz - rightZ - upZ, 1.0F, 1.0F,
                     px - rightX + upX, py - rightY + upY, pz - rightZ + upZ, 1.0F, 0.0F,
                     px + rightX + upX, py + rightY + upY, pz + rightZ + upZ, 0.0F, 0.0F,
                     px + rightX - upX, py + rightY - upY, pz + rightZ - upZ, 0.0F, 1.0F,
                     0xFFE5BF, packedAlpha);
+            }
         }
     }
 

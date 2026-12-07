@@ -6,7 +6,7 @@ import com.hbm.ntm.block.HorizontalMachineBlock;
 import com.hbm.ntm.config.HbmCommonConfig;
 import com.hbm.ntm.compat.CompatEnergyControl;
 import com.hbm.ntm.energy.HbmEnergySideMode;
-import com.hbm.ntm.energy.HbmEnergyStorage;
+import com.hbm.ntm.energy.HbmGeneratedEnergyStorage;
 import com.hbm.ntm.energy.HbmEnergyUtil.EnergyPort;
 import com.hbm.ntm.fluid.FluidType;
 import com.hbm.ntm.fluid.HbmFluidSideMode;
@@ -37,7 +37,7 @@ import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
 
 public class FusionMHDTBlockEntity extends HbmEnergyAndFluidBlockEntity
-        implements HbmStandardFluidTransceiver, FusionPowerReceiver, LegacyLookOverlayProvider {
+        implements com.hbm.ntm.energy.HbmEnergyProvider, HbmStandardFluidTransceiver, FusionPowerReceiver, LegacyLookOverlayProvider {
     public static final int TANK_CAPACITY = 4_000;
     public static final int COOLANT_USE = 50;
     public static final long MINIMUM_PLASMA = 5_000_000L;
@@ -62,7 +62,7 @@ public class FusionMHDTBlockEntity extends HbmEnergyAndFluidBlockEntity
 
     private FusionMHDTBlockEntity(BlockPos pos, BlockState state, HbmFluidTank coldTank, HbmFluidTank hotTank) {
         super(ModBlockEntities.FUSION_MHDT.get(), pos, state,
-                new LegacyGeneratedEnergyStorage(),
+                new HbmGeneratedEnergyStorage(),
                 List.of(coldTank, hotTank));
         this.coldTank = coldTank;
         this.hotTank = hotTank;
@@ -167,6 +167,16 @@ public class FusionMHDTBlockEntity extends HbmEnergyAndFluidBlockEntity
     }
 
     @Override
+    protected List<HbmFluidTank> getInputTanks(@Nullable Direction side) {
+        return getReceivingTanks();
+    }
+
+    @Override
+    protected List<HbmFluidTank> getOutputTanks(@Nullable Direction side) {
+        return getSendingTanks();
+    }
+
+    @Override
     public boolean supportsFluidSettingsCopy() {
         return false;
     }
@@ -256,7 +266,6 @@ public class FusionMHDTBlockEntity extends HbmEnergyAndFluidBlockEntity
     public void load(CompoundTag tag) {
         super.load(tag);
         setPower(0L);
-        syncEnergyCapacityToCurrentPower();
         if (hasTankTag(tag, "t0")) {
             coldTank.readFromNbt(tag, "t0");
         }
@@ -333,11 +342,8 @@ public class FusionMHDTBlockEntity extends HbmEnergyAndFluidBlockEntity
             setGeneratedPower(displayedPower());
             coldTank.setFill(coldTank.getFill() - COOLANT_USE);
             hotTank.setFill(hotTank.getFill() + COOLANT_USE);
-        } else {
-            syncEnergyCapacityToCurrentPower();
         }
         tryProvideEnergyToPorts();
-        syncEnergyCapacityToCurrentPower();
         if (coldTank.getTankType() != HbmFluids.NONE) {
             refreshTrackedReceiverFluidPorts(coldTank, this);
         }
@@ -352,15 +358,7 @@ public class FusionMHDTBlockEntity extends HbmEnergyAndFluidBlockEntity
     }
 
     private void setGeneratedPower(long power) {
-        energy.setMaxPower(power);
-        energy.setTransferRates(0L, power);
         energy.setPower(power);
-    }
-
-    private void syncEnergyCapacityToCurrentPower() {
-        long currentPower = energy.getPower();
-        energy.setMaxPower(currentPower);
-        energy.setTransferRates(0L, currentPower);
     }
 
     private boolean isCool() {
@@ -403,70 +401,6 @@ public class FusionMHDTBlockEntity extends HbmEnergyAndFluidBlockEntity
 
     private static boolean hasTankTag(CompoundTag tag, String key) {
         return tag.contains(key) || tag.contains(key + "_type") || tag.contains(key + "_type_id");
-    }
-
-    private static final class LegacyGeneratedEnergyStorage extends HbmEnergyStorage {
-        private long power;
-        private long maxPower;
-        private long maxExtract;
-
-        private LegacyGeneratedEnergyStorage() {
-            super(0L, 0L, 0L);
-        }
-
-        @Override
-        public long getPower() {
-            return power;
-        }
-
-        @Override
-        public void setPower(long power) {
-            this.power = power;
-        }
-
-        @Override
-        public long getMaxPower() {
-            return maxPower;
-        }
-
-        @Override
-        public void setMaxPower(long maxPower) {
-            this.maxPower = maxPower;
-        }
-
-        @Override
-        public void setTransferRates(long maxReceive, long maxExtract) {
-            this.maxExtract = maxExtract;
-        }
-
-        @Override
-        public long getProviderSpeed() {
-            return maxExtract;
-        }
-
-        @Override
-        public long usePower(long power) {
-            if (power <= 0L || this.power <= 0L) {
-                return 0L;
-            }
-            long used = Math.min(power, this.power);
-            if (used > 0L) {
-                this.power -= used;
-            }
-            return used;
-        }
-
-        @Override
-        public CompoundTag serializeNBT() {
-            CompoundTag tag = new CompoundTag();
-            tag.putLong(DEFAULT_POWER_TAG, power);
-            return tag;
-        }
-
-        @Override
-        public void deserializeNBT(CompoundTag tag) {
-            power = tag.getLong(DEFAULT_POWER_TAG);
-        }
     }
 
     private static void writeTank(FriendlyByteBuf data, HbmFluidTank tank) {

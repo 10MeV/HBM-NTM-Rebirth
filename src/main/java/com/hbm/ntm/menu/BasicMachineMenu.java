@@ -32,16 +32,16 @@ public class BasicMachineMenu extends AbstractContainerMenu {
         super(ModMenuTypes.BASIC_MACHINE.get(), containerId);
         this.blockEntity = blockEntity;
 
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(), BasicMachineBlockEntity.SLOT_FUEL, 26, 53));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(), BasicMachineBlockEntity.SLOT_STAMP, 80, 17));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(), BasicMachineBlockEntity.SLOT_INPUT, 80, 53));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), BasicMachineBlockEntity.SLOT_FUEL, 26, 53));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), BasicMachineBlockEntity.SLOT_STAMP, 80, 17));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), BasicMachineBlockEntity.SLOT_INPUT, 80, 53));
         // The legacy burner press is one of the achievement-producing machines.  Its
         // output cannot rely on Forge's crafting-grid event, so retain the player-aware
         // output slot used by the other production machines.
         addSlot(HbmInventoryMenuHelper.craftingOutputSlot(playerInventory.player, blockEntity.getItems(),
                 BasicMachineBlockEntity.SLOT_OUTPUT, 140, 35));
         for (int column = 0; column < 9; column++) {
-            addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(),
+            addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(),
                     BasicMachineBlockEntity.SLOT_STORAGE_START + column, 8 + column * 18, 84));
         }
         addPlayerInventory(playerInventory);
@@ -81,22 +81,22 @@ public class BasicMachineMenu extends AbstractContainerMenu {
             ItemStack stack = slot.getItem();
             result = stack.copy();
             if (index < PLAYER_INVENTORY_START) {
-                if (!moveItemStackTo(stack, PLAYER_INVENTORY_START, HOTBAR_END, true)) {
+                if (!HbmInventoryMenuHelper.legacyMergeItemStack(slots, stack, PLAYER_INVENTORY_START, HOTBAR_END, true)) {
                     return ItemStack.EMPTY;
                 }
             } else if (ForgeHooks.getBurnTime(stack, RecipeType.SMELTING) > 0) {
-                if (!HbmInventoryMenuHelper.moveStackToAnyRange(slots, stack,
+                if (!mergeFirstLegacyRange(stack,
                         BasicMachineBlockEntity.SLOT_FUEL, BasicMachineBlockEntity.SLOT_FUEL + 1,
                         BasicMachineBlockEntity.SLOT_STORAGE_START, BasicMachineBlockEntity.SLOT_STORAGE_END)) {
                     return ItemStack.EMPTY;
                 }
             } else if (stack.getItem() instanceof ItemPressStamp) {
-                if (!HbmInventoryMenuHelper.moveStackToAnyRange(slots, stack,
+                if (!mergeFirstLegacyRange(stack,
                         BasicMachineBlockEntity.SLOT_STAMP, BasicMachineBlockEntity.SLOT_STAMP + 1,
                         BasicMachineBlockEntity.SLOT_STORAGE_START, BasicMachineBlockEntity.SLOT_STORAGE_END)) {
                     return ItemStack.EMPTY;
                 }
-            } else if (!HbmInventoryMenuHelper.moveStackToAnyRange(slots, stack,
+            } else if (!mergeFirstLegacyRange(stack,
                     BasicMachineBlockEntity.SLOT_INPUT, BasicMachineBlockEntity.SLOT_INPUT + 1,
                     BasicMachineBlockEntity.SLOT_STORAGE_START, BasicMachineBlockEntity.SLOT_STORAGE_END)) {
                 return ItemStack.EMPTY;
@@ -108,6 +108,13 @@ public class BasicMachineMenu extends AbstractContainerMenu {
             }
         }
         return result;
+    }
+
+    private boolean mergeFirstLegacyRange(ItemStack stack, int... ranges) {
+        for (int i = 0; i < ranges.length; i += 2) {
+            if (HbmInventoryMenuHelper.legacyMergeItemStack(slots, stack, ranges[i], ranges[i + 1], false)) return true;
+        }
+        return false;
     }
 
     private void addPlayerInventory(Inventory inventory) {

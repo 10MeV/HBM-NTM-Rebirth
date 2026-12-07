@@ -182,7 +182,7 @@ public class FoundryRenderer<T extends BlockEntity> implements BlockEntityRender
         String kind = state.is(ModBlocks.FOUNDRY_SLAGTAP.get()) ? "slagtap" : "outlet";
         LegacyIsbrhBlockPlans.FoundryOutletRenderPlan plan = LegacyIsbrhBlockPlans.foundryOutletWorldPlan(
                 legacyOutletMetadata(facing), outlet.getFilter() != null, outlet.isClosed(), 0xFFFFFF, false);
-        renderOutletFaces(plan.faces(), plan.colorPlan(), textureSet(kind), poseStack, buffer, packedLight,
+        renderOutletFaces(withBounds(plan.faces(), plan.coreBounds()), plan.colorPlan(), textureSet(kind), poseStack, buffer, packedLight,
                 packedOverlay, LegacyMachineRenderShapes.renderChunkBakedStaticsInBer());
     }
 
@@ -253,17 +253,20 @@ public class FoundryRenderer<T extends BlockEntity> implements BlockEntityRender
     private static void renderFlatItem(ItemStack stack, double height, PoseStack poseStack, MultiBufferSource buffer,
             int packedLight, BlockEntity blockEntity) {
         var itemRenderer = Minecraft.getInstance().getItemRenderer();
-        var model = itemRenderer.getModel(stack, blockEntity.getLevel(), null, 0);
+        var model = itemRenderer.getModel(stack, blockEntity == null ? null : blockEntity.getLevel(), null, 0);
         if (!model.isGui3d() && !model.isCustomRenderer()) {
             TextureAtlasSprite icon = model.getParticleIcon(ModelData.EMPTY);
-            LegacyMachineEffectPresenter.enqueueAtlasSpriteQuadGroup(PresentStage.AFTER_BLOCK_ENTITIES, poseStack,
-                    buffer, LegacyTexturedRenderMode.CUTOUT_NO_CULL,
+            java.util.function.Consumer<LegacyTexturedQuadRenderer.SpritePixelQuadSink> draw =
                     quads -> LegacyTexturedQuadRenderer.spritePixelQuadDirect(icon, quads, packedLight,
                             OverlayTexture.NO_OVERLAY, 0, 1, 0,
                             .125, height, .125, 0, 0,
                             .125, height, .875, 0, 16,
                             .875, height, .875, 16, 16,
-                            .875, height, .125, 16, 0, 0xFFFFFF, 255));
+                            .875, height, .125, 16, 0, 0xFFFFFF, 255);
+            if (blockEntity == null) draw.accept(LegacyTexturedQuadRenderer.spritePixelQuadSink(poseStack, buffer,
+                    LegacyTexturedRenderMode.CUTOUT_NO_CULL));
+            else LegacyMachineEffectPresenter.enqueueAtlasSpriteQuadGroup(PresentStage.AFTER_BLOCK_ENTITIES,
+                    poseStack, buffer, LegacyTexturedRenderMode.CUTOUT_NO_CULL, draw);
             return;
         }
         poseStack.pushPose();
@@ -274,8 +277,70 @@ public class FoundryRenderer<T extends BlockEntity> implements BlockEntityRender
         poseStack.scale(0.75F, -0.75F, 0.0001F);
         Minecraft.getInstance().getItemRenderer().renderStatic(stack, ItemDisplayContext.GUI,
                 packedLight, OverlayTexture.NO_OVERLAY, poseStack, buffer,
-                blockEntity.getLevel(), 0);
+                blockEntity == null ? null : blockEntity.getLevel(), 0);
         poseStack.popPose();
+    }
+
+    /** Source WIAJ draws the same foundry plans against a display snapshot, without a live Level. */
+    public static void renderPreviewShell(String kind, BlockState state, int amount, int color,
+            boolean closed, PoseStack pose, MultiBufferSource buffer) {
+        int light = LightTexture.FULL_BRIGHT, overlay = OverlayTexture.NO_OVERLAY;
+        if (kind.equals("channel")) {
+            var plan = LegacyIsbrhBlockPlans.foundryChannelWorldPlan(0xFFFFFF, false,
+                    state.getValue(com.hbm.ntm.block.FoundryChannelBlock.EAST),
+                    state.getValue(com.hbm.ntm.block.FoundryChannelBlock.WEST),
+                    state.getValue(com.hbm.ntm.block.FoundryChannelBlock.SOUTH),
+                    state.getValue(com.hbm.ntm.block.FoundryChannelBlock.NORTH), amount,
+                    com.hbm.inventory.material.MaterialShapes.INGOT.q(2), color);
+            renderFaces(plan.shellFaces(), plan.colorPlan(), CHANNEL_TEXTURES, pose, buffer, light, overlay);
+            renderFluidSurfaces(plan.fluidSurfaces(), CHANNEL_TEXTURES, pose, buffer, light, overlay);
+        } else if (kind.equals("tank")) {
+            var plan = LegacyIsbrhBlockPlans.foundryTankWorldPlan(0xFFFFFF, false,
+                    state.getValue(com.hbm.ntm.block.FoundryTankBlock.EAST),
+                    state.getValue(com.hbm.ntm.block.FoundryTankBlock.WEST),
+                    state.getValue(com.hbm.ntm.block.FoundryTankBlock.SOUTH),
+                    state.getValue(com.hbm.ntm.block.FoundryTankBlock.NORTH),
+                    state.getValue(com.hbm.ntm.block.FoundryTankBlock.UP),
+                    state.getValue(com.hbm.ntm.block.FoundryTankBlock.DOWN),
+                    state.getValue(com.hbm.ntm.block.FoundryTankBlock.OUTLET_EAST),
+                    state.getValue(com.hbm.ntm.block.FoundryTankBlock.OUTLET_WEST),
+                    state.getValue(com.hbm.ntm.block.FoundryTankBlock.OUTLET_SOUTH),
+                    state.getValue(com.hbm.ntm.block.FoundryTankBlock.OUTLET_NORTH), amount,
+                    com.hbm.inventory.material.MaterialShapes.BLOCK.q(4), color);
+            renderFaces(plan.shellFaces(), plan.colorPlan(), TANK_TEXTURES, pose, buffer, light, overlay);
+            renderFluidSurfaces(plan.fluidSurfaces(), TANK_TEXTURES, pose, buffer, light, overlay);
+        } else if (kind.equals("outlet")) {
+            var plan = LegacyIsbrhBlockPlans.foundryOutletWorldPlan(legacyOutletMetadata(state.getValue(FoundryOutletBlock.FACING)),
+                    false, closed, 0xFFFFFF, false);
+            renderOutletFaces(withBounds(plan.faces(), plan.coreBounds()), plan.colorPlan(), OUTLET_TEXTURES, pose, buffer, light, overlay, true);
+        } else {
+            var plan = kind.equals("mold") ? LegacyIsbrhBlockPlans.foundryMoldWorldPlan(0xFFFFFF, false)
+                    : LegacyIsbrhBlockPlans.foundryBasinWorldPlan(0xFFFFFF, false);
+            renderFaces(withBounds(plan.faces(), castingBounds(kind)), plan.colorPlan(), textureSet(kind), pose, buffer, light, overlay);
+        }
+    }
+
+    public static void renderPreviewCasting(String kind, ItemStack mold, ItemStack output, int amount, int color,
+            PoseStack pose, MultiBufferSource buffer) {
+        if (!mold.isEmpty()) renderFlatItem(mold, .13, pose, buffer, LightTexture.FULL_BRIGHT, null);
+        if (!output.isEmpty()) {
+            double height = kind.equals("mold") ? .25 : .875;
+            if (output.getItem() instanceof BlockItem item) renderCastBlock(item, height, pose, buffer, LightTexture.FULL_BRIGHT);
+            else renderFlatItem(output, height, pose, buffer, LightTexture.FULL_BRIGHT, null);
+        }
+        var installed = com.hbm.ntm.item.FoundryMoldItem.getMold(mold);
+        if (installed == null || amount <= 0) return;
+        double y = .125 + (kind.equals("mold") ? .25 : .75) * amount / installed.cost();
+        previewSurface(pose, buffer, y, color, 255, LegacyTexturedRenderMode.LIGHTMAP_ONLY_CUTOUT_NO_CULL);
+        previewSurface(pose, buffer, y, 0xFFFFFF, 77, LegacyTexturedRenderMode.LIGHTMAP_ONLY_ADDITIVE_NO_DEPTH_WRITE);
+    }
+
+    private static void previewSurface(PoseStack pose, MultiBufferSource buffer, double y, int color, int alpha,
+            LegacyTexturedRenderMode mode) {
+        LegacyTexturedQuadRenderer.spritePixelQuadDirect(LegacyTexturedQuadRenderer.blockSprite(LAVA), pose, buffer,
+                LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, mode, 0, 1, 0,
+                .125, y, .125, 2, 14, .125, y, .875, 14, 14,
+                .875, y, .875, 14, 2, .875, y, .125, 2, 2, color, alpha);
     }
 
     public static void renderStaticShell(String kind, BlockState state, boolean inventory, PoseStack poseStack,
@@ -306,7 +371,9 @@ public class FoundryRenderer<T extends BlockEntity> implements BlockEntityRender
             faces = plan.shellFaces();
             colors = plan.colorPlan();
         } else if (kind.equals("outlet") || kind.equals("slagtap")) {
-            var plan = LegacyIsbrhBlockPlans.foundryOutletInventoryPlan();
+            var plan = inventory ? LegacyIsbrhBlockPlans.foundryOutletInventoryPlan()
+                    : LegacyIsbrhBlockPlans.foundryOutletWorldPlan(legacyOutletMetadata(state.getValue(FoundryOutletBlock.FACING)),
+                            false, false, 0xFFFFFF, false);
             faces = withBounds(plan.faces(), plan.coreBounds());
             colors = plan.colorPlan();
         } else {
@@ -342,7 +409,7 @@ public class FoundryRenderer<T extends BlockEntity> implements BlockEntityRender
             LegacyIsbrhBlockPlans.FoundryColorPlan colors, TextureSet textures, PoseStack poseStack,
             MultiBufferSource buffer, int packedLight, int packedOverlay) {
         LegacyTexturedQuadRenderer.SpriteQuadBatch batch = LegacyTexturedQuadRenderer.spriteQuadBatch(poseStack,
-                buffer, LegacyTexturedRenderMode.CUTOUT_NO_CULL, 255);
+                buffer, shellRenderMode(), 255);
         for (LegacyIsbrhBlockPlans.FoundryFaceDrawPlan face : faces) {
             int light = face.fullBright() ? LightTexture.FULL_BRIGHT : packedLight;
             if (buffer instanceof com.hbm.ntm.client.model.LegacyStaticQuadCollector collector) {
@@ -357,7 +424,7 @@ public class FoundryRenderer<T extends BlockEntity> implements BlockEntityRender
             LegacyIsbrhBlockPlans.FoundryColorPlan colors, TextureSet textures, PoseStack poseStack,
             MultiBufferSource buffer, int packedLight, int packedOverlay, boolean renderCore) {
         LegacyTexturedQuadRenderer.SpriteQuadBatch batch = LegacyTexturedQuadRenderer.spriteQuadBatch(poseStack,
-                buffer, LegacyTexturedRenderMode.CUTOUT_NO_CULL, 255);
+                buffer, shellRenderMode(), 255);
         for (LegacyIsbrhBlockPlans.FoundryFaceDrawPlan face : faces) {
             if (!renderCore && !isOutletDynamicFace(face)) {
                 continue;
@@ -373,6 +440,12 @@ public class FoundryRenderer<T extends BlockEntity> implements BlockEntityRender
 
     private static boolean isOutletDynamicFace(LegacyIsbrhBlockPlans.FoundryFaceDrawPlan face) {
         return "iconFilter".equals(face.iconRole()) || "iconLock".equals(face.iconRole());
+    }
+
+    private static LegacyTexturedRenderMode shellRenderMode() {
+        // Source ISBRH shell faces already contain their directional shade colors.
+        return com.hbm.ntm.client.render.LegacyModelViewRenderContext.hasGuiProjection()
+                ? LegacyTexturedRenderMode.LIGHTMAP_ONLY_CUTOUT_NO_CULL : LegacyTexturedRenderMode.CUTOUT_NO_CULL;
     }
 
     private static void renderFluidSurfaces(Iterable<LegacyIsbrhBlockPlans.FoundryFluidSurfacePlan> surfaces,
@@ -455,12 +528,7 @@ public class FoundryRenderer<T extends BlockEntity> implements BlockEntityRender
     }
 
     private static int legacyOutletMetadata(Direction direction) {
-        return switch (direction) {
-            case EAST -> 4;
-            case WEST -> 5;
-            case SOUTH -> 2;
-            default -> 3;
-        };
+        return direction.get3DDataValue();
     }
 
     private static boolean hasCastingBerVisuals(FoundryCastingBlockEntity casting) {

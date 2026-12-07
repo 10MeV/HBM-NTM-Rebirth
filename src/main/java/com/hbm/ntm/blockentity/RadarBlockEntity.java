@@ -62,7 +62,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class RadarBlockEntity extends HbmEnergyBlockEntity
-        implements MenuProvider, RadarRedstoneSource, RadarScanProvider {
+        implements com.hbm.ntm.energy.HbmEnergyReceiver, MenuProvider, RadarRedstoneSource, RadarScanProvider {
     public static final long MAX_POWER = RadarConfig.POWER_CAP_DEFAULT;
     public static final long CONSUMPTION = RadarConfig.CONSUMPTION_DEFAULT;
     public static final int SLOT_COUNT = RadarInventoryProfile.SLOT_COUNT;
@@ -199,6 +199,9 @@ public class RadarBlockEntity extends HbmEnergyBlockEntity
     }
 
     private void updateSonarPing(ServerLevel serverLevel) {
+        if (isMuffled()) {
+            return;
+        }
         RadarHostTickProfile.SonarPing ping = RadarHostTickProfile.sonarPing(pingTimer, energy.getPower());
         pingTimer = ping.timer();
         if (ping.playSound()) {

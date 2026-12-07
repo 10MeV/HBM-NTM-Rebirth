@@ -7,8 +7,10 @@ import com.hbm.ntm.registry.ModBlockEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
+import java.util.List;
 
 public class TurretSentryDamagedBlockEntity extends DamagedTurretBlockEntityBase {
     private static final String TAG_RETRACTING_LEFT = "RetractingLeft";
@@ -24,6 +26,12 @@ public class TurretSentryDamagedBlockEntity extends DamagedTurretBlockEntityBase
 
     public TurretSentryDamagedBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.TURRET_SENTRY_DAMAGED.get(), pos, state);
+    }
+
+    @Override
+    public List<ItemStack> getDrops() {
+        // Its source BlockContainer removes the tile without dropping the inventory.
+        return List.of();
     }
 
     @Override

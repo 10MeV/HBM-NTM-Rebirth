@@ -48,6 +48,15 @@ public class CustomMissileLauncherBlock extends LegacyXrMultiblockBlock implemen
     }
 
     @Override
+    protected BlockState getLegacyDummyState(BlockState coreState, BlockPos offset) {
+        boolean plate = isLegacyPlateDummy(coreState, offset);
+        return (kind == Kind.LAUNCH_TABLE
+                ? (plate ? com.hbm.ntm.registry.ModBlocks.DUMMY_PLATE_LAUNCH_TABLE : com.hbm.ntm.registry.ModBlocks.DUMMY_PORT_LAUNCH_TABLE)
+                : (plate ? com.hbm.ntm.registry.ModBlocks.DUMMY_PLATE_COMPACT_LAUNCHER : com.hbm.ntm.registry.ModBlocks.DUMMY_PORT_COMPACT_LAUNCHER))
+                .get().defaultBlockState();
+    }
+
+    @Override
     protected int[] getLegacyXrDimensions() {
         return kind == Kind.LAUNCH_TABLE ? TABLE_DIMENSIONS : COMPACT_DIMENSIONS;
     }

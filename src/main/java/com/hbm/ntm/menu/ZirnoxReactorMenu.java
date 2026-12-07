@@ -140,8 +140,8 @@ public class ZirnoxReactorMenu extends AbstractContainerMenu {
                 return ItemStack.EMPTY;
             }
         } else if (ZirnoxFuelRuntime.isRod(stack)) {
-            if (!HbmInventoryMenuHelper.moveStackToAnyRange(slots, stack, 0,
-                    ZirnoxReactorBlockEntity.ROD_SLOT_COUNT)) {
+            if (!HbmInventoryMenuHelper.legacyMergeItemStack(slots, stack, 0,
+                    ZirnoxReactorBlockEntity.ROD_SLOT_COUNT, true)) {
                 return ItemStack.EMPTY;
             }
         } else if (HbmFluidItemTransfer.getItemFluid(stack).type() == HbmFluids.CARBONDIOXIDE) {

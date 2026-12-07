@@ -37,8 +37,11 @@ public final class HbmOptimizedRenderShaders {
     private static ShaderInstance legacyStandardItemLitSolidShader;
     private static ShaderInstance legacyTexturedAdditiveShader;
     private static ShaderInstance legacyUnlitAdditiveShader;
+    private static ShaderInstance legacyUnlitTranslucentShader;
+    private static ShaderInstance legacyUnlitAdditiveSmoothShader;
     private static ShaderInstance legacyBillboardAlphaShader;
     private static ShaderInstance legacyBillboardAdditiveShader;
+    private static ShaderInstance legacyParticleAdditiveShader;
     private static ShaderInstance legacyLightmapOnlyCutoutShader;
     private static ShaderInstance legacyUntexturedAdditiveShader;
     private static ShaderInstance legacyUntexturedLightmappedAlphaShader;
@@ -54,8 +57,11 @@ public final class HbmOptimizedRenderShaders {
         legacyStandardItemLitSolidShader = null;
         legacyTexturedAdditiveShader = null;
         legacyUnlitAdditiveShader = null;
+        legacyUnlitTranslucentShader = null;
+        legacyUnlitAdditiveSmoothShader = null;
         legacyBillboardAlphaShader = null;
         legacyBillboardAdditiveShader = null;
+        legacyParticleAdditiveShader = null;
         legacyLightmapOnlyCutoutShader = null;
         legacyUntexturedAdditiveShader = null;
         legacyUntexturedLightmappedAlphaShader = null;
@@ -88,10 +94,20 @@ public final class HbmOptimizedRenderShaders {
         event.registerShader(new AdditiveShader(event.getResourceProvider(),
                 new ResourceLocation(HbmNtm.MOD_ID, "legacy_unlit_additive"), DefaultVertexFormat.NEW_ENTITY),
                 shader -> legacyUnlitAdditiveShader = shader);
+        event.registerShader(new LegacyTranslucentShader(event.getResourceProvider()),
+                shader -> legacyUnlitTranslucentShader = shader);
+        event.registerShader(new AdditiveShader(event.getResourceProvider(),
+                new ResourceLocation(HbmNtm.MOD_ID, "legacy_unlit_additive_smooth"), DefaultVertexFormat.NEW_ENTITY),
+                shader -> legacyUnlitAdditiveSmoothShader = shader);
         event.registerShader(new BillboardShader(event.getResourceProvider(), false),
                 shader -> legacyBillboardAlphaShader = shader);
         event.registerShader(new BillboardShader(event.getResourceProvider(), true),
                 shader -> legacyBillboardAdditiveShader = shader);
+        // Preserve vanilla particle fog/lighting for consumers that need them,
+        // while owning additive blend state after ShaderInstance.apply().
+        event.registerShader(new AdditiveShader(event.getResourceProvider(),
+                new ResourceLocation(HbmNtm.MOD_ID, "legacy_particle_additive"), DefaultVertexFormat.PARTICLE),
+                shader -> legacyParticleAdditiveShader = shader);
         // The vanilla text shader binds UV2 at attribute 3 (text format),
         // whereas NEW_ENTITY's lightmap is attribute 4, after its overlay.
         event.registerShader(new ShaderInstance(event.getResourceProvider(),
@@ -141,12 +157,24 @@ public final class HbmOptimizedRenderShaders {
         return legacyUnlitAdditiveShader;
     }
 
+    public static ShaderInstance legacyUnlitTranslucentShader() {
+        return legacyUnlitTranslucentShader;
+    }
+
+    public static ShaderInstance legacyUnlitAdditiveSmoothShader() {
+        return legacyUnlitAdditiveSmoothShader;
+    }
+
     public static ShaderInstance legacyBillboardAlphaShader() {
         return legacyBillboardAlphaShader;
     }
 
     public static ShaderInstance legacyBillboardAdditiveShader() {
         return legacyBillboardAdditiveShader;
+    }
+
+    public static ShaderInstance legacyParticleAdditiveShader() {
+        return legacyParticleAdditiveShader;
     }
 
     public static ShaderInstance legacyLightmapOnlyCutoutShader() {
@@ -176,6 +204,32 @@ public final class HbmOptimizedRenderShaders {
      * otherwise changes that cache across vanilla's later framebuffer passes.
      * Enforce the source blend after apply and restore the normal state on clear.
      */
+    private static final class LegacyTranslucentShader extends ShaderInstance {
+        private LegacyTranslucentShader(ResourceProvider resources) throws IOException {
+            super(resources, new ResourceLocation(HbmNtm.MOD_ID, "legacy_unlit_translucent"),
+                    DefaultVertexFormat.NEW_ENTITY);
+        }
+
+        @Override
+        public void apply() {
+            super.apply();
+            RenderSystem.enableBlend();
+            RenderSystem.blendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA,
+                    GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,
+                    GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ZERO);
+        }
+
+        @Override
+        public void clear() {
+            try {
+                super.clear();
+            } finally {
+                RenderSystem.disableBlend();
+                RenderSystem.defaultBlendFunc();
+            }
+        }
+    }
+
     private static final class AdditiveShader extends ShaderInstance {
         private AdditiveShader(ResourceProvider resources, ResourceLocation location, VertexFormat format)
                 throws IOException {

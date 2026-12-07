@@ -13,7 +13,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -32,9 +31,6 @@ import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
-import net.minecraft.world.level.storage.loot.LootParams;
-import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
-
 @SuppressWarnings("deprecation")
 public class CapacitorBlock extends DirectionalBlock implements EntityBlock, LegacyLookOverlayBlockProvider {
     private final long maxPower;
@@ -98,15 +94,6 @@ public class CapacitorBlock extends DirectionalBlock implements EntityBlock, Leg
                         CapacitorBlockEntity.serverTick(tickLevel, tickPos, tickState,
                                 (CapacitorBlockEntity) blockEntity)
                 : null;
-    }
-
-    @Override
-    public List<ItemStack> getDrops(BlockState state, LootParams.Builder builder) {
-        if (builder.getLevel() instanceof ServerLevel
-                && builder.getOptionalParameter(LootContextParams.BLOCK_ENTITY) instanceof CapacitorBlockEntity capacitor) {
-            return List.of(capacitor.createPersistentBlockDrop(asItem()));
-        }
-        return super.getDrops(state, builder);
     }
 
     @Override

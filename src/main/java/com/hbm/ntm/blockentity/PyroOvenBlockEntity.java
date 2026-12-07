@@ -60,7 +60,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 public class PyroOvenBlockEntity extends HbmEnergyAndFluidBlockEntity
-        implements MenuProvider, HbmStandardFluidTransceiver {
+        implements com.hbm.ntm.energy.HbmEnergyReceiver, MenuProvider, HbmStandardFluidTransceiver {
     public static final int SLOT_BATTERY = 0;
     public static final int SLOT_INPUT = 1;
     public static final int SLOT_OUTPUT = 2;
@@ -133,7 +133,7 @@ public class PyroOvenBlockEntity extends HbmEnergyAndFluidBlockEntity
     private String customName;
 
     public PyroOvenBlockEntity(BlockPos pos, BlockState state) {
-        this(pos, state, new HbmEnergyStorage(MAX_POWER, MAX_POWER, 0L),
+        this(pos, state, new LegacyPyroEnergyStorage(),
                 new HbmFluidTank(HbmFluids.NONE, TANK_CAPACITY),
                 new HbmFluidTank(HbmFluids.NONE, TANK_CAPACITY),
                 new HbmFluidTank(HbmFluids.SMOKE, SMOKE_CAPACITY));
@@ -333,13 +333,7 @@ public class PyroOvenBlockEntity extends HbmEnergyAndFluidBlockEntity
         outputTank.writeToNbt(tag, "t1");
         smokeTank.writeToNbt(tag, TAG_SMOKE);
         smokeTank.writeToNbt(tag, TAG_LEGACY_SMOKE);
-        tag.putInt("usage", usage);
-        tag.putInt("speedLevel", speedLevel);
-        tag.putInt("powerLevel", powerLevel);
-        tag.putInt("overdriveLevel", overdriveLevel);
-        if (lastRecipeId != null) {
-            tag.putString("lastRecipe", lastRecipeId.toString());
-        }
+
     }
 
     @Override
@@ -363,11 +357,11 @@ public class PyroOvenBlockEntity extends HbmEnergyAndFluidBlockEntity
         } else if (tag.contains(TAG_LEGACY_SMOKE)) {
             smokeTank.readFromNbt(tag, TAG_LEGACY_SMOKE);
         }
-        usage = tag.contains("usage") ? tag.getInt("usage") : BASE_CONSUMPTION;
-        speedLevel = tag.getInt("speedLevel");
-        powerLevel = tag.getInt("powerLevel");
-        overdriveLevel = tag.getInt("overdriveLevel");
-        lastRecipeId = tag.contains("lastRecipe") ? ResourceLocation.tryParse(tag.getString("lastRecipe")) : null;
+        usage = BASE_CONSUMPTION;
+        speedLevel = 0;
+        powerLevel = 0;
+        overdriveLevel = 0;
+        lastRecipeId = null;
     }
 
     @Override
@@ -609,7 +603,8 @@ public class PyroOvenBlockEntity extends HbmEnergyAndFluidBlockEntity
     }
 
     private boolean canProcess(@Nullable PyroOvenRecipe recipe) {
-        if (recipe == null || energy.getPower() < usage) {
+        // The legacy eligibility check excludes overdrive; the work debit includes it.
+        if (recipe == null || energy.getPower() < getConsumption(speedLevel, powerLevel)) {
             return false;
         }
         if (recipe.inputFluid().isPresent()) {
@@ -676,14 +671,39 @@ public class PyroOvenBlockEntity extends HbmEnergyAndFluidBlockEntity
     }
 
     private boolean canFitOutputs(List<ItemStack> outputs) {
-        return HbmInventoryUtil.doesHandlerHaveSpaceUnchecked(items, SLOT_OUTPUT, SLOT_OUTPUT, outputs);
+        return HbmInventoryUtil.canFitLegacyOutput(items, SLOT_OUTPUT, outputs);
     }
 
     private void addOutput(ItemStack stack) {
         if (stack.isEmpty()) {
             return;
         }
-        HbmInventoryUtil.tryAddItemToHandlerUnchecked(items, SLOT_OUTPUT, SLOT_OUTPUT, stack);
+        HbmInventoryUtil.addLegacyOutput(items, SLOT_OUTPUT, stack);
+    }
+
+    private static final class LegacyPyroEnergyStorage extends HbmEnergyStorage {
+        private long rawPower;
+
+        private LegacyPyroEnergyStorage() {
+            super(MAX_POWER, MAX_POWER, 0L);
+        }
+
+        @Override
+        public long getPower() {
+            return rawPower;
+        }
+
+        @Override
+        public void setPower(long power) {
+            rawPower = power;
+        }
+
+        @Override
+        public CompoundTag serializeNBT() {
+            CompoundTag tag = new CompoundTag();
+            tag.putLong(DEFAULT_POWER_TAG, rawPower);
+            return tag;
+        }
     }
 
     private static List<FluidPort> fluidPorts(BlockState state) {
@@ -727,7 +747,7 @@ public class PyroOvenBlockEntity extends HbmEnergyAndFluidBlockEntity
         ParticleUtil.spawnPyroOvenOperatingClouds(level, pos, dir, rot);
     }
 
-    private static final class PyroOvenExternalItemHandler implements IItemHandler {
+    private final class PyroOvenExternalItemHandler implements IItemHandler {
         private final IItemHandlerModifiable items;
 
         private PyroOvenExternalItemHandler(IItemHandlerModifiable items) {
@@ -748,7 +768,7 @@ public class PyroOvenBlockEntity extends HbmEnergyAndFluidBlockEntity
 
         @Override
         public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
-            if (slot != 0 || stack.isEmpty() || !items.isItemValid(SLOT_INPUT, stack)) {
+            if (!isLoaded() || slot != 0 || stack.isEmpty() || !items.isItemValid(SLOT_INPUT, stack)) {
                 return stack;
             }
             return items.insertItem(SLOT_INPUT, stack, simulate);
@@ -756,7 +776,7 @@ public class PyroOvenBlockEntity extends HbmEnergyAndFluidBlockEntity
 
         @Override
         public ItemStack extractItem(int slot, int amount, boolean simulate) {
-            if (slot != 1 || amount <= 0) {
+            if (!isLoaded() || slot != 1 || amount <= 0) {
                 return ItemStack.EMPTY;
             }
             return items.extractItem(SLOT_OUTPUT, amount, simulate);
@@ -771,7 +791,7 @@ public class PyroOvenBlockEntity extends HbmEnergyAndFluidBlockEntity
 
         @Override
         public boolean isItemValid(int slot, ItemStack stack) {
-            return slot == 0 && items.isItemValid(SLOT_INPUT, stack);
+            return isLoaded() && slot == 0 && items.isItemValid(SLOT_INPUT, stack);
         }
     }
 }

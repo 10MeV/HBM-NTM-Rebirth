@@ -1,0 +1,35 @@
+{
+  "type": "minecraft:command",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:gun_uzi",
+          "weight": 10
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:gun_maresleg",
+          "weight": 8
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:gun_henry",
+          "weight": 12
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:gun_heavy_revolver",
+          "weight": 4
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:gun_flaregun",
+          "weight": 2
+        }
+      ]
+    }
+  ]
+}

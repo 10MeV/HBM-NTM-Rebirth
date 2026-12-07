@@ -350,7 +350,7 @@ public class CokerBlockEntity extends LegacyRemoteFluidMachineBlockEntity {
         if (items == null) {
             return false;
         }
-        return HbmInventoryUtil.doesHandlerHaveSpaceUnchecked(items, SLOT_OUTPUT, SLOT_OUTPUT, stack);
+        return HbmInventoryUtil.canFitLegacyOutput(items, SLOT_OUTPUT, List.of(stack));
     }
 
     private void addOutput(ItemStack stack) {
@@ -358,10 +358,10 @@ public class CokerBlockEntity extends LegacyRemoteFluidMachineBlockEntity {
         if (items == null || stack.isEmpty()) {
             return;
         }
-        HbmInventoryUtil.tryAddItemToHandlerUnchecked(items, SLOT_OUTPUT, SLOT_OUTPUT, stack);
+        HbmInventoryUtil.addLegacyOutput(items, SLOT_OUTPUT, stack);
     }
 
-    private static final class CokerExternalItemHandler implements IItemHandler {
+    private final class CokerExternalItemHandler implements IItemHandler {
         private final IItemHandlerModifiable items;
 
         private CokerExternalItemHandler(IItemHandlerModifiable items) {
@@ -385,7 +385,7 @@ public class CokerBlockEntity extends LegacyRemoteFluidMachineBlockEntity {
 
         @Override
         public ItemStack extractItem(int slot, int amount, boolean simulate) {
-            if (slot != 0 || amount <= 0) {
+            if (!isLoaded() || slot != 0 || amount <= 0) {
                 return ItemStack.EMPTY;
             }
             ItemStack existing = items.getStackInSlot(SLOT_OUTPUT);

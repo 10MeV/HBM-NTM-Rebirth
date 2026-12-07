@@ -180,25 +180,6 @@ public final class ParticleUtil {
                 150.0D);
     }
 
-    public static void spawnTurbofanDamageGasFlame(Level level, BlockPos pos, Direction exhaustDirection) {
-        if (level == null || pos == null) {
-            return;
-        }
-        Direction dir = horizontalOrNorth(exhaustDirection);
-        Direction rot = dir.getClockWise();
-        spawnGasFlame(level,
-                pos.getX() + 0.5D + dir.getStepX() * (level.random.nextDouble() * 4.0D - 2.0D)
-                        + rot.getStepX() * (level.random.nextDouble() * 2.0D - 1.0D),
-                pos.getY() + 1.0D + level.random.nextDouble() * 2.0D,
-                pos.getZ() + 0.5D - dir.getStepZ() * (level.random.nextDouble() * 4.0D - 2.0D)
-                        + rot.getStepZ() * (level.random.nextDouble() * 2.0D - 1.0D),
-                0.0D,
-                0.1D * level.random.nextDouble(),
-                0.0D,
-                4.0F,
-                150.0D);
-    }
-
     private static void spawnGasFlame(Level level, double x, double y, double z, double motionX, double motionY, double motionZ,
             float scale, double range) {
         CompoundTag data = new CompoundTag();
@@ -422,10 +403,13 @@ public final class ParticleUtil {
         if (position == null) {
             return;
         }
-        Direction dir = horizontalOrNorth(direction);
+        Direction dir = direction == null ? Direction.NORTH : direction;
+        float pitch = dir == Direction.NORTH || dir == Direction.WEST ? 90.0F
+                : dir == Direction.SOUTH || dir == Direction.EAST ? -90.0F : 0.0F;
+        float yaw = dir.getAxis() == Direction.Axis.X ? 90.0F : 0.0F;
         spawnMovingPlasmaBlast(level, position.x, position.y, position.z,
                 legacyColorComponent(color, 16), legacyColorComponent(color, 8), legacyColorComponent(color, 0),
-                legacyPlasmaPitch(dir), legacyPlasmaYaw(dir), girth * 5.0F);
+                pitch, yaw, girth * 5.0F, 100.0D);
     }
 
     public static void spawnArtilleryClusterSplitPlasmaBlast(Level level, Vec3 position) {

@@ -35,7 +35,7 @@ import net.minecraftforge.fml.DistExecutor;
 public class TrinketBlock extends BaseEntityBlock {
     private static final VoxelShape BOBBLEHEAD_SHAPE = box(5.5D, 0.0D, 5.5D, 10.5D, 10.0D, 10.5D);
     private static final VoxelShape SNOWGLOBE_SHAPE = box(4.0D, 0.0D, 4.0D, 12.0D, 5.0D, 12.0D);
-    private static final VoxelShape PLUSHIE_SHAPE = box(3.0D, 0.0D, 3.0D, 13.0D, 12.0D, 13.0D);
+    private static final VoxelShape PLUSHIE_SHAPE = Shapes.block();
 
     private final TrinketVariant.Kind kind;
     private final VoxelShape shape;
@@ -104,7 +104,13 @@ public class TrinketBlock extends BaseEntityBlock {
     @Override
     public void playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
         if (!level.isClientSide && !player.isCreative() && level.getBlockEntity(pos) instanceof TrinketBlockEntity blockEntity) {
-            popResource(level, pos, TrinketBlockItem.createStack(asItem(), blockEntity.variant()));
+            for (ItemStack drop : com.hbm.ntm.itempool.HbmItemPoolRegistry.rollBlockActionTable(
+                    (ServerLevel) level, new net.minecraft.resources.ResourceLocation(com.hbm.ntm.HbmNtm.MOD_ID,
+                            "blocks/actions/" + kind.name().toLowerCase(java.util.Locale.ROOT) + "_harvest"), pos, state, player)) {
+                var entity = new net.minecraft.world.entity.item.ItemEntity(level, pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D, drop);
+                entity.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+                level.addFreshEntity(entity);
+            }
         }
         super.playerWillDestroy(level, pos, state, player);
     }

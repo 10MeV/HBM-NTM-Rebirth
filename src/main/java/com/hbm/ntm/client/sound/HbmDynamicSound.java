@@ -65,6 +65,24 @@ public class HbmDynamicSound extends AbstractSoundInstance implements TickableSo
         Minecraft.getInstance().getSoundManager().play(this);
     }
 
+    HbmDynamicSound copyForReplay() {
+        HbmDynamicSound replay = new HbmDynamicSound(location, source);
+        replay.maxVolume = maxVolume;
+        replay.range = range;
+        replay.keepAlive = keepAlive;
+        replay.timeSinceKeepAlive = timeSinceKeepAlive;
+        replay.shouldExpire = shouldExpire;
+        replay.parentEntity = parentEntity;
+        replay.volume = volume;
+        replay.pitch = pitch;
+        replay.setPosition(x, y, z);
+        replay.looping = looping;
+        replay.attenuation = attenuation;
+        replay.delay = delay;
+        replay.relative = relative;
+        return replay;
+    }
+
     public void requestStop() {
         this.stopped = true;
         Minecraft.getInstance().getSoundManager().stop(this);
@@ -86,6 +104,15 @@ public class HbmDynamicSound extends AbstractSoundInstance implements TickableSo
 
     public float getMaxVolume() {
         return maxVolume;
+    }
+
+    // Legacy wrapper getters expose instance values, before resource-pack multipliers.
+    public float getCurrentVolume() {
+        return volume;
+    }
+
+    public float getCurrentPitch() {
+        return pitch;
     }
 
     public void setRange(float range) {

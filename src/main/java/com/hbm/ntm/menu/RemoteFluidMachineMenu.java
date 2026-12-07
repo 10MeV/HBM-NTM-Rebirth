@@ -147,10 +147,18 @@ public class RemoteFluidMachineMenu extends AbstractContainerMenu {
         ItemStack stack = slot.getItem();
         ItemStack result = stack.copy();
         boolean moved;
-        if (index < machineSlotCount) {
-            moved = moveItemStackTo(stack, playerInventoryStart, playerSlotEnd, true);
+        int legacyPlayerStart = profile == LegacyGuiProfile.VACUUM_DISTILL ? 11 : playerInventoryStart;
+        if (index < legacyPlayerStart) {
+            moved = HbmInventoryMenuHelper.legacyMergeItemStack(slots, stack, legacyPlayerStart, playerSlotEnd, true);
         } else {
-            moved = HbmInventoryMenuHelper.moveStackToAnyRange(slots, stack, insertionRanges(stack));
+            moved = false;
+            int[] ranges = insertionRanges(stack);
+            for (int range = 0; range < ranges.length; range += 2) {
+                if (HbmInventoryMenuHelper.legacyMergeItemStack(slots, stack, ranges[range], ranges[range + 1], false)) {
+                    moved = true;
+                    break;
+                }
+            }
         }
         if (!moved) {
             return ItemStack.EMPTY;
@@ -187,51 +195,51 @@ public class RemoteFluidMachineMenu extends AbstractContainerMenu {
     }
 
     private void addCokerSlots(ItemStackHandler items, Player player) {
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(items, CokerBlockEntity.SLOT_IDENTIFIER, 35, 72));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(items, CokerBlockEntity.SLOT_IDENTIFIER, 35, 72));
         addSlot(HbmInventoryMenuHelper.craftingOutputSlot(player, items, CokerBlockEntity.SLOT_OUTPUT, 97, 27));
     }
 
     private void addHydrotreaterSlots(ItemStackHandler items) {
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(items, HydrotreaterBlockEntity.SLOT_BATTERY, 17, 90));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(items, HydrotreaterBlockEntity.SLOT_INPUT_CONTAINER, 35, 90));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(items, HydrotreaterBlockEntity.SLOT_BATTERY, 17, 90));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(items, HydrotreaterBlockEntity.SLOT_INPUT_CONTAINER, 35, 90));
         addSlot(HbmInventoryMenuHelper.outputSlot(items, HydrotreaterBlockEntity.SLOT_INPUT_CONTAINER_OUTPUT, 35, 108));
         addSlot(HbmInventoryMenuHelper.deprecatedSlot(items, HydrotreaterBlockEntity.SLOT_HYDROGEN_INPUT, 53, 90));
         addSlot(HbmInventoryMenuHelper.deprecatedSlot(items, HydrotreaterBlockEntity.SLOT_HYDROGEN_OUTPUT, 53, 108));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(items, HydrotreaterBlockEntity.SLOT_OUTPUT_LEFT_CONTAINER, 125, 90));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(items, HydrotreaterBlockEntity.SLOT_OUTPUT_LEFT_CONTAINER, 125, 90));
         addSlot(HbmInventoryMenuHelper.outputSlot(items, HydrotreaterBlockEntity.SLOT_OUTPUT_LEFT_CONTAINER_OUTPUT, 125, 108));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(items, HydrotreaterBlockEntity.SLOT_OUTPUT_RIGHT_CONTAINER, 143, 90));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(items, HydrotreaterBlockEntity.SLOT_OUTPUT_RIGHT_CONTAINER, 143, 90));
         addSlot(HbmInventoryMenuHelper.outputSlot(items, HydrotreaterBlockEntity.SLOT_OUTPUT_RIGHT_CONTAINER_OUTPUT, 143, 108));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(items, HydrotreaterBlockEntity.SLOT_IDENTIFIER, 17, 108));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(items, HydrotreaterBlockEntity.SLOT_CATALYST, 89, 36));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(items, HydrotreaterBlockEntity.SLOT_IDENTIFIER, 17, 108));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(items, HydrotreaterBlockEntity.SLOT_CATALYST, 89, 36));
     }
 
     private void addCatalyticReformerSlots(ItemStackHandler items) {
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(items, CatalyticReformerBlockEntity.SLOT_BATTERY, 17, 90));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(items, CatalyticReformerBlockEntity.SLOT_INPUT_CONTAINER, 35, 90));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(items, CatalyticReformerBlockEntity.SLOT_BATTERY, 17, 90));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(items, CatalyticReformerBlockEntity.SLOT_INPUT_CONTAINER, 35, 90));
         addSlot(HbmInventoryMenuHelper.outputSlot(items, CatalyticReformerBlockEntity.SLOT_INPUT_CONTAINER_OUTPUT, 35, 108));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(items, CatalyticReformerBlockEntity.SLOT_OUTPUT_1_CONTAINER, 107, 90));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(items, CatalyticReformerBlockEntity.SLOT_OUTPUT_1_CONTAINER, 107, 90));
         addSlot(HbmInventoryMenuHelper.outputSlot(items, CatalyticReformerBlockEntity.SLOT_OUTPUT_1_CONTAINER_OUTPUT, 107, 108));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(items, CatalyticReformerBlockEntity.SLOT_OUTPUT_2_CONTAINER, 125, 90));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(items, CatalyticReformerBlockEntity.SLOT_OUTPUT_2_CONTAINER, 125, 90));
         addSlot(HbmInventoryMenuHelper.outputSlot(items, CatalyticReformerBlockEntity.SLOT_OUTPUT_2_CONTAINER_OUTPUT, 125, 108));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(items, CatalyticReformerBlockEntity.SLOT_OUTPUT_3_CONTAINER, 143, 90));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(items, CatalyticReformerBlockEntity.SLOT_OUTPUT_3_CONTAINER, 143, 90));
         addSlot(HbmInventoryMenuHelper.outputSlot(items, CatalyticReformerBlockEntity.SLOT_OUTPUT_3_CONTAINER_OUTPUT, 143, 108));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(items, CatalyticReformerBlockEntity.SLOT_IDENTIFIER, 17, 108));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(items, CatalyticReformerBlockEntity.SLOT_CATALYST, 71, 36));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(items, CatalyticReformerBlockEntity.SLOT_IDENTIFIER, 17, 108));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(items, CatalyticReformerBlockEntity.SLOT_CATALYST, 71, 36));
     }
 
     private void addVacuumDistillSlots(ItemStackHandler items) {
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(items, VacuumDistillBlockEntity.SLOT_BATTERY, 26, 90));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(items, VacuumDistillBlockEntity.SLOT_BATTERY, 26, 90));
         addSlot(HbmInventoryMenuHelper.deprecatedSlot(items, VacuumDistillBlockEntity.SLOT_INPUT_CONTAINER, 44, 90));
         addSlot(HbmInventoryMenuHelper.deprecatedSlot(items, VacuumDistillBlockEntity.SLOT_INPUT_CONTAINER_OUTPUT, 44, 108));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(items, VacuumDistillBlockEntity.SLOT_OUTPUT_HEAVY_CONTAINER, 80, 90));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(items, VacuumDistillBlockEntity.SLOT_OUTPUT_HEAVY_CONTAINER, 80, 90));
         addSlot(HbmInventoryMenuHelper.outputSlot(items, VacuumDistillBlockEntity.SLOT_OUTPUT_HEAVY_CONTAINER_OUTPUT, 80, 108));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(items, VacuumDistillBlockEntity.SLOT_OUTPUT_REFORMATE_CONTAINER, 98, 90));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(items, VacuumDistillBlockEntity.SLOT_OUTPUT_REFORMATE_CONTAINER, 98, 90));
         addSlot(HbmInventoryMenuHelper.outputSlot(items, VacuumDistillBlockEntity.SLOT_OUTPUT_REFORMATE_CONTAINER_OUTPUT, 98, 108));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(items, VacuumDistillBlockEntity.SLOT_OUTPUT_LIGHT_CONTAINER, 116, 90));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(items, VacuumDistillBlockEntity.SLOT_OUTPUT_LIGHT_CONTAINER, 116, 90));
         addSlot(HbmInventoryMenuHelper.outputSlot(items, VacuumDistillBlockEntity.SLOT_OUTPUT_LIGHT_CONTAINER_OUTPUT, 116, 108));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(items, VacuumDistillBlockEntity.SLOT_OUTPUT_GAS_CONTAINER, 134, 90));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(items, VacuumDistillBlockEntity.SLOT_OUTPUT_GAS_CONTAINER, 134, 90));
         addSlot(HbmInventoryMenuHelper.outputSlot(items, VacuumDistillBlockEntity.SLOT_OUTPUT_GAS_CONTAINER_OUTPUT, 134, 108));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(items, VacuumDistillBlockEntity.SLOT_IDENTIFIER, 26, 108));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(items, VacuumDistillBlockEntity.SLOT_IDENTIFIER, 26, 108));
     }
 
     private int[] insertionRanges(ItemStack stack) {
@@ -247,10 +255,9 @@ public class RemoteFluidMachineMenu extends AbstractContainerMenu {
     }
 
     private int[] vacuumDistillInsertionRanges(ItemStack stack) {
-        if (HbmInventoryMenuHelper.isLegacyBatteryItem(stack)) {
-            return new int[] { VacuumDistillBlockEntity.SLOT_BATTERY, VacuumDistillBlockEntity.SLOT_BATTERY + 1 };
-        }
         return new int[] {
+                VacuumDistillBlockEntity.SLOT_BATTERY, VacuumDistillBlockEntity.SLOT_BATTERY + 1,
+                VacuumDistillBlockEntity.SLOT_INPUT_CONTAINER, VacuumDistillBlockEntity.SLOT_INPUT_CONTAINER + 1,
                 VacuumDistillBlockEntity.SLOT_OUTPUT_HEAVY_CONTAINER, VacuumDistillBlockEntity.SLOT_OUTPUT_HEAVY_CONTAINER + 1,
                 VacuumDistillBlockEntity.SLOT_OUTPUT_REFORMATE_CONTAINER, VacuumDistillBlockEntity.SLOT_OUTPUT_REFORMATE_CONTAINER + 1,
                 VacuumDistillBlockEntity.SLOT_OUTPUT_LIGHT_CONTAINER, VacuumDistillBlockEntity.SLOT_OUTPUT_LIGHT_CONTAINER + 1,

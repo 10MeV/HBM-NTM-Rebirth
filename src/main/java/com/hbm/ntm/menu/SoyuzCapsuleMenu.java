@@ -28,8 +28,9 @@ public class SoyuzCapsuleMenu extends AbstractContainerMenu {
         super(ModMenuTypes.SOYUZ_CAPSULE.get(), containerId);
         this.blockEntity = blockEntity;
 
-        HbmInventoryMenuHelper.addSlots(this::addSlot, blockEntity.getItems(), 0, 62, 18, 3, 6);
-        addSlot(HbmInventoryMenuHelper.validatedSlot(blockEntity.getItems(), SoyuzCapsuleBlockEntity.SLOT_ROCKET, 17, 36));
+        HbmInventoryMenuHelper.addSlotGrid(this::addSlot, blockEntity.getItems(), 0, 62, 18, 3, 6, 18,
+                HbmInventoryMenuHelper::plainMachineSlot);
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), SoyuzCapsuleBlockEntity.SLOT_ROCKET, 17, 36));
         HbmInventoryMenuHelper.addPlayerInventoryAndHotbar(this::addSlot, playerInventory, 8, 104, 162);
     }
 
@@ -60,9 +61,8 @@ public class SoyuzCapsuleMenu extends AbstractContainerMenu {
                 return ItemStack.EMPTY;
             }
         } else if (!HbmInventoryMenuHelper.legacyMergeItemStack(slots, stack, 0, MACHINE_SLOT_COUNT, false)) {
-            // ContainerSoyuzCapsule permits an existing recovered stack to
-            // merge before its all-slot insertion predicate rejects empty
-            // slots. Keep the source's literal [0,19) destination range.
+            // ContainerSoyuzCapsule uses ordinary Slot instances throughout
+            // its literal [0,19) destination range, including empty slots.
             return ItemStack.EMPTY;
         }
 

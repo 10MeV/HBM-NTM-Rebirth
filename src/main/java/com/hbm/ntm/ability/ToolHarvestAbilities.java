@@ -7,14 +7,13 @@ import com.hbm.ntm.fluid.HbmFluids;
 import com.hbm.ntm.item.LegacyStateBlockItem;
 import com.hbm.ntm.recipe.ItemProcessingRecipe;
 import com.hbm.ntm.recipe.ItemProcessingRecipeRuntime;
-import com.hbm.ntm.registry.ModItems;
+import com.hbm.ntm.HbmNtm;
+import com.hbm.ntm.itempool.HbmItemPoolRegistry;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.BooleanSupplier;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.tags.TagKey;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeType;
@@ -23,10 +22,13 @@ import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
+import net.minecraft.world.phys.Vec3;
 
 public final class ToolHarvestAbilities {
-    private static final TagKey<Block> REDSTONE_ORES = TagKey.create(Registries.BLOCK, new ResourceLocation("forge", "ores/redstone"));
-    private static final TagKey<Block> REDSTONE_BLOCKS = TagKey.create(Registries.BLOCK, new ResourceLocation("forge", "storage_blocks/redstone"));
+    private static final ResourceLocation MERCURY_LOOT = new ResourceLocation(HbmNtm.MOD_ID, "blocks/actions/ability_mercury");
 
     public static final IToolHarvestAbility NONE = new BaseHarvestAbility("", 0);
     public static final IToolHarvestAbility SILK = new SilkTouchAbility();
@@ -167,20 +169,21 @@ public final class ToolHarvestAbilities {
 
         @Override
         public void onHarvestBlock(int level, ToolHarvestContext context) {
-            int mercury = 0;
-            if (context.state().is(REDSTONE_ORES)) {
-                mercury = context.player().getRandom().nextInt(5) + 4;
-            } else if (context.state().is(REDSTONE_BLOCKS)) {
-                mercury = context.player().getRandom().nextInt(7) + 8;
-            }
-
-            if (mercury <= 0) {
+            if (!(context.level() instanceof ServerLevel serverLevel)) {
                 context.harvestBlock(false);
                 return;
             }
-
-            context.harvestBlock(true);
-            context.drop(new ItemStack(ModItems.MERCURY_DROP.get(), mercury));
+            LootParams params = new LootParams.Builder(serverLevel)
+                    .withParameter(LootContextParams.ORIGIN, Vec3.atCenterOf(context.pos()))
+                    .withParameter(LootContextParams.BLOCK_STATE, context.state())
+                    .withParameter(LootContextParams.TOOL, context.toolStack())
+                    .withOptionalParameter(LootContextParams.THIS_ENTITY, context.player())
+                    .withOptionalParameter(LootContextParams.BLOCK_ENTITY, context.blockEntity())
+                    .create(LootContextParamSets.BLOCK);
+            List<ItemStack> outputs = HbmItemPoolRegistry.rollTable(serverLevel, MERCURY_LOOT, params,
+                    context.player().getRandom());
+            context.harvestBlock(!outputs.isEmpty());
+            outputs.forEach(context::drop);
         }
     }
 

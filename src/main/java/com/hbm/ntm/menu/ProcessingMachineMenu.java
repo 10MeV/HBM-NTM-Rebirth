@@ -51,8 +51,8 @@ public class ProcessingMachineMenu extends AbstractContainerMenu {
     }
 
     private void addCentrifugeSlots(Inventory playerInventory) {
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(), 0, 44, 57));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(), 1, 8, 57));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), 0, 44, 57));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), 1, 8, 57));
         addSlot(HbmInventoryMenuHelper.craftingOutputSlot(playerInventory.player, blockEntity.getItems(), 2, 70, 57));
         addSlot(HbmInventoryMenuHelper.craftingOutputSlot(playerInventory.player, blockEntity.getItems(), 3, 90, 57));
         addSlot(HbmInventoryMenuHelper.craftingOutputSlot(playerInventory.player, blockEntity.getItems(), 4, 110, 57));
@@ -63,14 +63,14 @@ public class ProcessingMachineMenu extends AbstractContainerMenu {
     }
 
     private void addCrystallizerSlots(Inventory playerInventory) {
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(), 0, 62, 45));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(), 1, 152, 72));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), 0, 62, 45));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), 1, 152, 72));
         addSlot(HbmInventoryMenuHelper.craftingOutputSlot(playerInventory.player, blockEntity.getItems(), 2, 113, 45));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(), 3, 17, 18));
-        addSlot(HbmInventoryMenuHelper.outputSlot(blockEntity.getItems(), 4, 17, 54));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), 3, 17, 18));
+        addSlot(HbmInventoryMenuHelper.craftingOutputSlot(playerInventory.player, blockEntity.getItems(), 4, 17, 54));
         addSlot(HbmInventoryMenuHelper.upgradeSlot(blockEntity.getItems(), 5, 80, 18));
         addSlot(HbmInventoryMenuHelper.upgradeSlot(blockEntity.getItems(), 6, 98, 18));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(), 7, 35, 72));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), 7, 35, 72));
         HbmInventoryMenuHelper.addPlayerInventoryAndHotbar(this::addSlot, playerInventory, 8, 122, 180);
     }
 
@@ -130,45 +130,39 @@ public class ProcessingMachineMenu extends AbstractContainerMenu {
         }
         ItemStack stack = slot.getItem();
         ItemStack original = stack.copy();
+        if (blockEntity.kind() == ProcessingMachineBlockEntity.Kind.CRYSTALLIZER) {
+            // ContainerCrystallizer checks even player inputs and failed merges.
+            com.hbm.ntm.util.AchievementHandler.fire(player, original);
+        }
         if (index < MACHINE_SLOT_COUNT) {
-            if (!moveItemStackTo(stack, PLAYER_INVENTORY_START, HOTBAR_END, true)) {
+            if (!HbmInventoryMenuHelper.legacyMergeItemStack(slots, stack, PLAYER_INVENTORY_START, HOTBAR_END, true)) {
                 return ItemStack.EMPTY;
+            }
+            if (blockEntity.kind() == ProcessingMachineBlockEntity.Kind.CENTRIFUGE) {
+                // ContainerCentrifuge calls onSlotChange, but never onPickupFromSlot.
+                slot.onQuickCraft(stack, original);
             }
         } else if (!movePlayerStackToMachine(stack)) {
             return ItemStack.EMPTY;
         }
         HbmInventoryMenuHelper.finishQuickMove(slot, stack);
-        if (index < MACHINE_SLOT_COUNT && isAchievementOutput(index)) {
-            com.hbm.ntm.util.AchievementHandler.fire(player, original);
-        }
         return original;
-    }
-
-    private boolean isAchievementOutput(int index) {
-        return blockEntity.kind() == ProcessingMachineBlockEntity.Kind.CENTRIFUGE
-                ? index >= 2 && index <= 5
-                : index == 2;
     }
 
     private boolean movePlayerStackToMachine(ItemStack stack) {
         if (HbmInventoryMenuHelper.isLegacyBatteryItem(stack)) {
-            return HbmInventoryMenuHelper.moveStackToAnyRange(slots, stack, 1, 2);
+            return HbmInventoryMenuHelper.legacyMergeItemStack(slots, stack, 1, 2, false);
         }
         if (stack.getItem() instanceof ItemMachineUpgrade) {
             return blockEntity.kind() == ProcessingMachineBlockEntity.Kind.CENTRIFUGE
-                    ? HbmInventoryMenuHelper.moveStackToAnyRange(slots, stack, 6, 8)
-                    : HbmInventoryMenuHelper.moveStackToAnyRange(slots, stack, 5, 7);
+                    ? HbmInventoryMenuHelper.legacyMergeItemStack(slots, stack, 6, 8, false)
+                    : HbmInventoryMenuHelper.legacyMergeItemStack(slots, stack, 5, 7, false);
         }
         if (blockEntity.kind() == ProcessingMachineBlockEntity.Kind.CRYSTALLIZER
                 && stack.getItem() instanceof IFluidIdentifierItem) {
-            return HbmInventoryMenuHelper.moveStackToAnyRange(slots, stack, 7, 8);
+            return HbmInventoryMenuHelper.legacyMergeItemStack(slots, stack, 7, 8, false);
         }
-        if (blockEntity.kind() == ProcessingMachineBlockEntity.Kind.CRYSTALLIZER) {
-            if (HbmInventoryMenuHelper.moveStackToAnyRange(slots, stack, 3, 4)) {
-                return true;
-            }
-        }
-        return HbmInventoryMenuHelper.moveStackToAnyRange(slots, stack, 0, 1);
+        return HbmInventoryMenuHelper.legacyMergeItemStack(slots, stack, 0, 1, false);
     }
 
     private void addDataSlots() {

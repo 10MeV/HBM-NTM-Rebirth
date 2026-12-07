@@ -1,0 +1,21 @@
+{
+  "name": "Redstone-over-Radio Lever",
+  "icon": [
+    "hbm:tile.rbmk_lever",
+    1,
+    0
+  ],
+  "trigger": [
+    [
+      "hbm:tile.rbmk_lever"
+    ]
+  ],
+  "title": {
+    "en_us": "Redstone-over-Radio Lever",
+    "zh_cn": "无线红石信号拉杆"
+  },
+  "content": {
+    "en_us": "Interactive [[redstone over radio|Redstone over Radio]] transmitting device, needs to be configured with a scredriver first. Up to two large breaker switches can be enabled using the red buttons, each button can transmit one value over its own RoR channel. Levers behave similar to keypad buttons, except that they can transmit different values depending on whether they have been turned on or off. With polling enabled, the switch will continuously send the signal corresponding to whichevever state it is in, except when the lever is currently being flipped. State change causes it to only send a single pulse after it has been flipped.<br><br>See also:<br>[[Redstone-over-Radio Keypad]]<br>[[Redstone-over-Radio Gauge]]<br>[[Redstone-over-Radio Indicator Lights]]<br>[[Redstone-over-Radio Numeric Display]]<br>[[Redstone-over-Radio Graph]]",
+    "zh_cn": "可交互的[[无线红石|Redstone over Radio]]发送设备，使用前需用螺丝刀配置。可用红色按钮启用最多两个大型断路开关，每个开关可通过独立的 RoR 频道发送一个值。拉杆与按钮面板类似，但可以根据开启或关闭状态发送不同的值。启用轮询后，开关会持续发送当前状态对应的信号，只有正在翻转时暂时停止。状态变化模式则只在翻转完成后发送一次脉冲。<br><br>另见：<br>[[无线红石信号按钮面板|Redstone-over-Radio Keypad]]<br>[[无线红石信号流量控制器面板|Redstone-over-Radio Gauge]]<br>[[无线红石信号指示灯|Redstone-over-Radio Indicator Lights]]<br>[[无线红石信号数字显示器|Redstone-over-Radio Numeric Display]]<br>[[无线红石信号图表面板|Redstone-over-Radio Graph]]"
+  }
+}

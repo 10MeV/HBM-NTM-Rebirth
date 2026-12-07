@@ -29,7 +29,14 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** Saved geometric contract of one source-built 1.7.10 MK2 Pile cube. */
-public final class Mk2PileCoreBlockEntity extends BlockEntity implements LegacyLookOverlayProvider {
+public final class Mk2PileCoreBlockEntity extends BlockEntity implements LegacyLookOverlayProvider,
+        com.hbm.ntm.network.HbmLegacyLoadedTile {
+    private final com.hbm.ntm.network.HbmLegacyLoadedTileState legacyLoadedTile =
+            new com.hbm.ntm.network.HbmLegacyLoadedTileState();
+
+    @Override
+    public com.hbm.ntm.network.HbmLegacyLoadedTileState getLegacyLoadedTileState() { return legacyLoadedTile; }
+
     private int height;
     private int width;
     private int depth;
@@ -73,8 +80,7 @@ public final class Mk2PileCoreBlockEntity extends BlockEntity implements LegacyL
         core.highestHeat = core.fuelChannels.stream().mapToDouble(channel -> channel.heat).max().orElse(0.0D);
         if (core.handleMeltdown()) return;
         core.setChanged();
-        // TileEntityPileCore networkPackNT(25) sends highestHeat to nearby clients every server tick.
-        level.sendBlockUpdated(pos, state, state, Block.UPDATE_CLIENTS);
+        core.networkPackNT(25);
     }
 
     /** Source: TileEntityPileCore#handleMeltdown (strictly greater than 800). */
@@ -144,6 +150,14 @@ public final class Mk2PileCoreBlockEntity extends BlockEntity implements LegacyL
     }
 
     /** Device-facing equivalent of the old getFuelChannel(x,y,z). */
+    public int deviceChannelIndex(BlockPos entry, com.hbm.ntm.block.Mk2PileDeviceBlock.Kind kind) {
+        List<Channel> channels = switch (kind) {
+            case LOADER -> fuelChannels; case VENT -> ventilationChannels; case CONTROL -> controlChannels;
+        };
+        for (int i = 0; i < channels.size(); i++) if (channels.get(i).entry.equals(entry)) return i;
+        return -1;
+    }
+
     public boolean loadFuelRod(BlockPos entry, ItemStack stack) {
         Channel channel = findChannel(fuelChannels, entry);
         if (channel == null || stack.isEmpty() || !(stack.getItem() instanceof Mk2PileRodItem)) return false;
@@ -262,9 +276,11 @@ public final class Mk2PileCoreBlockEntity extends BlockEntity implements LegacyL
     }
 
     private int segmentIndex(Channel channel) {
-        Direction side = facing.getCounterClockWise();
-        return Math.abs((channel.entry.getX() - worldPosition.getX()) * side.getStepX()
-                + (channel.entry.getZ() - worldPosition.getZ()) * side.getStepZ()) + left;
+        // Legacy vertical control direction has zero X/Z offsets and belongs to the core slice.
+        if (channel.direction.getAxis().isVertical()) return left;
+        Direction side = channel.direction.getClockWise();
+        return (channel.entry.getX() - worldPosition.getX()) * side.getStepX()
+                + (channel.entry.getZ() - worldPosition.getZ()) * side.getStepZ() + left;
     }
 
     private void handleVentilation() {
@@ -283,6 +299,8 @@ public final class Mk2PileCoreBlockEntity extends BlockEntity implements LegacyL
             return;
         }
         restoring = true;
+        // Member replacement suppresses recursive core invalidation; release each rod first.
+        for (Channel channel : fuelChannels) channel.ejectAll();
         Direction leftDirection = facing.getCounterClockWise();
         try {
             int down = height - up - 1;
@@ -314,6 +332,7 @@ public final class Mk2PileCoreBlockEntity extends BlockEntity implements LegacyL
     @Override
     protected void saveAdditional(CompoundTag tag) {
         super.saveAdditional(tag);
+        writeLegacyLoadedTileNbt(tag);
         tag.putInt("height", height);
         tag.putInt("width", width);
         tag.putInt("depth", depth);
@@ -328,6 +347,7 @@ public final class Mk2PileCoreBlockEntity extends BlockEntity implements LegacyL
     @Override
     public void load(CompoundTag tag) {
         super.load(tag);
+        readLegacyLoadedTileNbt(tag);
         height = tag.getInt("height");
         width = tag.getInt("width");
         depth = tag.getInt("depth");
@@ -347,16 +367,45 @@ public final class Mk2PileCoreBlockEntity extends BlockEntity implements LegacyL
     }
 
     @Override
-    public CompoundTag getUpdateTag() {
-        CompoundTag tag = super.getUpdateTag();
+    public CompoundTag getClientSyncTag() {
+        CompoundTag tag = legacyLoadedTileClientTag();
         tag.putDouble("highestHeat", highestHeat);
         return tag;
     }
 
     @Override
-    public void handleUpdateTag(CompoundTag tag) {
-        super.handleUpdateTag(tag);
+    public void handleClientSyncTag(CompoundTag tag) {
+        readLegacyLoadedTileClientTag(tag);
         highestHeat = tag.getDouble("highestHeat");
+    }
+
+    @Override
+    public void serializeLegacyBufPacket(net.minecraft.network.FriendlyByteBuf data) {
+        writeLegacyLoadedTileBinary(data);
+        data.writeDouble(highestHeat);
+    }
+
+    @Override
+    public void deserializeLegacyBufPacket(net.minecraft.network.FriendlyByteBuf data) {
+        readLegacyLoadedTileBinary(data);
+        highestHeat = data.readDouble();
+    }
+
+    @Override
+    public CompoundTag getUpdateTag() { return getClientSyncTag(); }
+
+    @Override
+    public void handleUpdateTag(CompoundTag tag) { handleClientSyncTag(tag); }
+
+    @Override
+    public net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket getUpdatePacket() {
+        return net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket.create(this);
+    }
+
+    @Override
+    public void onDataPacket(net.minecraft.network.Connection connection,
+            net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket packet) {
+        handleClientSyncTag(packet.getTag());
     }
 
     private static ListTag writeChannels(List<Channel> channels) {

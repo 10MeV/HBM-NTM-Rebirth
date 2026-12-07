@@ -1,4 +1,19 @@
 {
   "type": "minecraft:block",
-  "random_sequence": "hbm_ntm_rebirth:blocks/crate_supply"
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:crate_supply",
+          "functions": [
+            {
+              "function": "hbm_ntm_rebirth:copy_container_item"
+            }
+          ]
+        }
+      ]
+    }
+  ]
 }

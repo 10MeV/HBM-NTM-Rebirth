@@ -1,0 +1,23 @@
+{
+  "name": "Chicago Pile Fuel Loader",
+  "icon": [
+    "hbm:tile.pile_device",
+    1,
+    0
+  ],
+  "trigger": [
+    [
+      "hbm:tile.pile_device",
+      1,
+      0
+    ]
+  ],
+  "title": {
+    "en_us": "Chicago Pile Fuel Loader",
+    "zh_cn": "芝加哥反应堆燃料导入器"
+  },
+  "content": {
+    "en_us": "The fuel loader is required to load [[Chicago Pile]] fuel rods into the Pile's fuel channels. Right-clicking with a fuel rod will insert that rod into the loader, and right-clicking again will load it into the Pile manually. Fuel can also be supplied using hoppers or conveyors, and the loading action can be triggered by supplying a redstone signal to the loader's back side (where the light grey circle is).<br><br>Additionally, the loader can relay information about the connected channel to the [[RoR reader|Redstone-over-Radio Reader]], like the type (metadata) and depletion of the backmost loaded fuel rod or the channel's current temperature.<br><br>See also:<br>* [[Chicago Pile Vent]]<br>* [[Chicago Pile Control Rod]]",
+    "zh_cn": "燃料导入器用于将[[芝加哥反应堆|Chicago Pile]]燃料棒装入燃料通道。手持燃料棒右键会先将其放入导入器，再次右键即可手动推入反应堆。也可通过漏斗或传送带供给燃料，并向导入器背面带浅灰色圆圈的位置施加红石信号以触发装填。<br><br>导入器还能向[[无线红石读取器|Redstone-over-Radio Reader]]提供相连通道的信息，例如最后装入的燃料棒类型（元数据）、消耗程度和通道当前温度。<br><br>另见：<br>* [[芝加哥反应堆通风口|Chicago Pile Vent]]<br>* [[芝加哥反应堆控制棒|Chicago Pile Control Rod]]"
+  }
+}

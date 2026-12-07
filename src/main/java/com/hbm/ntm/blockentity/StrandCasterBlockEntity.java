@@ -20,6 +20,7 @@ import com.hbm.ntm.menu.StrandCasterMenu;
 import com.hbm.ntm.multiblock.LegacyProxyDelegateProvider;
 import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.util.HbmInventoryMenuHelper;
+import com.hbm.ntm.util.LegacyPatternMatcher;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
@@ -281,11 +282,6 @@ public class StrandCasterBlockEntity extends HbmFluidBlockEntity
     }
 
     @Override
-    public long getProviderSpeed(FluidType type, int pressure) {
-        return Math.max(1L, steamTank.getFill());
-    }
-
-    @Override
     public boolean canAcceptPartialPour(Level level, BlockPos pos, Vec3 hit, Direction side, MaterialStack stack) {
         if (side != Direction.UP || stack == null || stack.material == null) {
             return false;
@@ -474,7 +470,7 @@ public class StrandCasterBlockEntity extends HbmFluidBlockEntity
             ItemStack current = items.getStackInSlot(slot);
             if (current.isEmpty()) {
                 freeSlots += stackLimit;
-            } else if (ItemStack.isSameItemSameTags(current, output)) {
+            } else if (LegacyPatternMatcher.matchesLegacyExact(current, output)) {
                 freeSlots += stackLimit - current.getCount();
             }
         }
@@ -500,14 +496,16 @@ public class StrandCasterBlockEntity extends HbmFluidBlockEntity
         for (int slot = SLOT_OUTPUT_START; slot <= SLOT_OUTPUT_END && remaining > 0; slot++) {
             ItemStack current = items.getStackInSlot(slot);
             if (current.isEmpty()) {
-                current = output.copy();
-                current.setCount(0);
-                items.setStackInSlot(slot, current);
-            }
-            if (ItemStack.isSameItemSameTags(current, output)) {
+                // Legacy count-zero stacks retained item identity. Modern empty
+                // stacks do not, so publish the first positive deposit directly.
+                int moved = Math.min(remaining, maxStackSize);
+                items.setStackInSlot(slot, output.copyWithCount(moved));
+                remaining -= moved;
+            } else if (LegacyPatternMatcher.matchesLegacyExact(current, output)) {
                 int moved = Math.min(remaining, maxStackSize - current.getCount());
                 current.grow(moved);
                 remaining -= moved;
+                items.setStackInSlot(slot, current);
             }
         }
         waterTank.setFill(waterTank.getFill() - getWaterRequired() * count);
@@ -580,7 +578,7 @@ public class StrandCasterBlockEntity extends HbmFluidBlockEntity
         }
     }
 
-    private static final class ExternalItemHandler implements IItemHandler {
+    private final class ExternalItemHandler implements IItemHandler {
         private final IItemHandlerModifiable items;
 
         private ExternalItemHandler(IItemHandlerModifiable items) {
@@ -606,7 +604,7 @@ public class StrandCasterBlockEntity extends HbmFluidBlockEntity
 
         @Override
         public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
-            return slot >= 0 && slot < getSlots()
+            return isLoaded() && slot >= 0 && slot < getSlots()
                     ? items.extractItem(SLOT_OUTPUT_START + slot, amount, simulate)
                     : ItemStack.EMPTY;
         }

@@ -28,7 +28,7 @@ public class MassStorageMenu extends AbstractContainerMenu {
     public MassStorageMenu(int containerId, Inventory playerInventory, MassStorageBlockEntity blockEntity) {
         super(ModMenuTypes.MASS_STORAGE.get(), containerId);
         this.blockEntity = blockEntity;
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.items(), MassStorageBlockEntity.SLOT_INPUT, 61, 17));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.items(), MassStorageBlockEntity.SLOT_INPUT, 61, 17));
         addSlot(HbmInventoryMenuHelper.patternSlot(blockEntity.items(), MassStorageBlockEntity.SLOT_FILTER, 61, 53));
         addSlot(HbmInventoryMenuHelper.takeOnlySlot(blockEntity.items(), MassStorageBlockEntity.SLOT_OUTPUT, 61, 89));
         HbmInventoryMenuHelper.addPlayerInventoryAndHotbar(this::addSlot, playerInventory, 8, 139, 197);
@@ -91,7 +91,7 @@ public class MassStorageMenu extends AbstractContainerMenu {
 
     @Override
     public void clicked(int slotId, int button, ClickType clickType, Player player) {
-        if (slotId == MassStorageBlockEntity.SLOT_FILTER && clickType == ClickType.PICKUP) {
+        if (slotId == MassStorageBlockEntity.SLOT_FILTER) {
             blockEntity.setFilter(getCarried());
             broadcastChanges();
             return;

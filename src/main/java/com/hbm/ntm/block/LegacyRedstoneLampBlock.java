@@ -48,6 +48,11 @@ public final class LegacyRedstoneLampBlock extends Block {
         this.offBlockName = offBlockName;
     }
 
+    /** TritiumLamp implemented ISpotlight in 1.7.10; ReinforcedLamp did not. */
+    public boolean hasSpotlightBeam() {
+        return kind.hasBeam();
+    }
+
     @Override
     public void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean moving) {
         super.onPlace(state, level, pos, oldState, moving);
@@ -96,7 +101,7 @@ public final class LegacyRedstoneLampBlock extends Block {
         }
         if (on && kind.hasBeam()) {
             for (net.minecraft.core.Direction direction : net.minecraft.core.Direction.values()) {
-                LegacySpotlightBlock.propagateBeam(level, pos, direction, 8);
+                LegacySpotlightBlock.propagateBeam(level, pos, direction, 8, kind == Kind.TRITIUM_GREEN ? 1 : 2);
             }
         }
     }

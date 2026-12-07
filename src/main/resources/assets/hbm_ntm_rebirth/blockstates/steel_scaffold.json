@@ -1,14 +1,76 @@
 {
   "variants": {
-    "axis=x": {
-      "model": "hbm_ntm_rebirth:block/steel_scaffold"
+    "axis=x,crosswise=false,variant=0": {
+      "model": "hbm_ntm_rebirth:block/steel_scaffold_steel_2"
     },
-    "axis=y": {
-      "model": "hbm_ntm_rebirth:block/steel_scaffold_horizontal"
+    "axis=x,crosswise=false,variant=1": {
+      "model": "hbm_ntm_rebirth:block/steel_scaffold_red_2"
     },
-    "axis=z": {
-      "model": "hbm_ntm_rebirth:block/steel_scaffold",
-      "y": 90
+    "axis=x,crosswise=false,variant=2": {
+      "model": "hbm_ntm_rebirth:block/steel_scaffold_white_2"
+    },
+    "axis=x,crosswise=false,variant=3": {
+      "model": "hbm_ntm_rebirth:block/steel_scaffold_yellow_2"
+    },
+    "axis=x,crosswise=true,variant=0": {
+      "model": "hbm_ntm_rebirth:block/steel_scaffold_steel_2"
+    },
+    "axis=x,crosswise=true,variant=1": {
+      "model": "hbm_ntm_rebirth:block/steel_scaffold_red_2"
+    },
+    "axis=x,crosswise=true,variant=2": {
+      "model": "hbm_ntm_rebirth:block/steel_scaffold_white_2"
+    },
+    "axis=x,crosswise=true,variant=3": {
+      "model": "hbm_ntm_rebirth:block/steel_scaffold_yellow_2"
+    },
+    "axis=y,crosswise=false,variant=0": {
+      "model": "hbm_ntm_rebirth:block/steel_scaffold_steel_3"
+    },
+    "axis=y,crosswise=false,variant=1": {
+      "model": "hbm_ntm_rebirth:block/steel_scaffold_red_3"
+    },
+    "axis=y,crosswise=false,variant=2": {
+      "model": "hbm_ntm_rebirth:block/steel_scaffold_white_3"
+    },
+    "axis=y,crosswise=false,variant=3": {
+      "model": "hbm_ntm_rebirth:block/steel_scaffold_yellow_3"
+    },
+    "axis=y,crosswise=true,variant=0": {
+      "model": "hbm_ntm_rebirth:block/steel_scaffold_steel_1"
+    },
+    "axis=y,crosswise=true,variant=1": {
+      "model": "hbm_ntm_rebirth:block/steel_scaffold_red_1"
+    },
+    "axis=y,crosswise=true,variant=2": {
+      "model": "hbm_ntm_rebirth:block/steel_scaffold_white_1"
+    },
+    "axis=y,crosswise=true,variant=3": {
+      "model": "hbm_ntm_rebirth:block/steel_scaffold_yellow_1"
+    },
+    "axis=z,crosswise=false,variant=0": {
+      "model": "hbm_ntm_rebirth:block/steel_scaffold_steel_0"
+    },
+    "axis=z,crosswise=false,variant=1": {
+      "model": "hbm_ntm_rebirth:block/steel_scaffold_red_0"
+    },
+    "axis=z,crosswise=false,variant=2": {
+      "model": "hbm_ntm_rebirth:block/steel_scaffold_white_0"
+    },
+    "axis=z,crosswise=false,variant=3": {
+      "model": "hbm_ntm_rebirth:block/steel_scaffold_yellow_0"
+    },
+    "axis=z,crosswise=true,variant=0": {
+      "model": "hbm_ntm_rebirth:block/steel_scaffold_steel_0"
+    },
+    "axis=z,crosswise=true,variant=1": {
+      "model": "hbm_ntm_rebirth:block/steel_scaffold_red_0"
+    },
+    "axis=z,crosswise=true,variant=2": {
+      "model": "hbm_ntm_rebirth:block/steel_scaffold_white_0"
+    },
+    "axis=z,crosswise=true,variant=3": {
+      "model": "hbm_ntm_rebirth:block/steel_scaffold_yellow_0"
     }
   }
 }

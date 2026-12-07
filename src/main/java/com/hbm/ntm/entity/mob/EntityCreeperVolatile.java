@@ -8,21 +8,15 @@ import com.hbm.ntm.explosion.vnt.standard.EntityProcessorStandard;
 import com.hbm.ntm.explosion.vnt.standard.ExplosionEffectStandard;
 import com.hbm.ntm.explosion.vnt.standard.PlayerProcessorStandard;
 import com.hbm.ntm.registry.ModBlocks;
-import com.hbm.ntm.registry.ModItems;
-import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.monster.Creeper;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
-import net.minecraftforge.registries.RegistryObject;
-
 /** Exact 1.7.10 EntityCreeperVolatile behavior. */
-public class EntityCreeperVolatile extends Creeper {
+public class EntityCreeperVolatile extends LegacyCreeperMob {
     public EntityCreeperVolatile(EntityType<? extends EntityCreeperVolatile> type, Level level) {
         super(type, level);
     }
@@ -55,16 +49,4 @@ public class EntityCreeperVolatile extends Creeper {
                 .explode();
     }
 
-    @Override
-    protected void dropCustomDeathLoot(DamageSource source, int looting, boolean recentlyHit) {
-        dropLegacyItem("sulfur", 2 + random.nextInt(3));
-        dropLegacyItem("stick_tnt", 1 + random.nextInt(2));
-    }
-
-    private void dropLegacyItem(String name, int count) {
-        RegistryObject<Item> item = ModItems.legacyItem(name);
-        if (item != null) {
-            spawnAtLocation(new ItemStack(item.get(), count));
-        }
-    }
 }

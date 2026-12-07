@@ -6,7 +6,7 @@ import com.hbm.ntm.menu.BrickFurnaceMenu;
 import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.registry.ModItems;
 import com.hbm.ntm.util.HbmInventoryMenuHelper;
-import com.hbm.ntm.util.HbmInventoryUtil;
+import com.hbm.ntm.util.LegacyPatternMatcher;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -53,7 +53,7 @@ public class BrickFurnaceBlockEntity extends BlockEntity implements MenuProvider
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
             return switch (slot) {
-                case 0 -> smeltingResult(stack).isPresent();
+                case 0 -> true;
                 case 1 -> burnModule.getBurnTime(stack) > 0;
                 default -> false;
             };
@@ -73,15 +73,20 @@ public class BrickFurnaceBlockEntity extends BlockEntity implements MenuProvider
     private int ashLevelWood;
     private int ashLevelCoal;
     private int ashLevelMisc;
+    @Nullable
+    private String customName;
 
     public BrickFurnaceBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.BRICK_FURNACE.get(), pos, state);
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, BrickFurnaceBlockEntity furnace) {
+        boolean wasBurning = furnace.burnTime > 0;
         boolean changed = furnace.tick(level);
         boolean lit = furnace.burnTime > 0;
-        if (state.hasProperty(BrickFurnaceBlock.LIT) && state.getValue(BrickFurnaceBlock.LIT) != lit) {
+        // TileEntityFurnaceBrick only switched IDs when fuel burning actually changed.
+        // A source-configured ON block with no fuel is deliberately not auto-corrected.
+        if (state.hasProperty(BrickFurnaceBlock.LIT) && wasBurning != lit) {
             level.setBlock(pos, state.setValue(BrickFurnaceBlock.LIT, lit), Block.UPDATE_CLIENTS);
             changed = true;
         }
@@ -135,13 +140,13 @@ public class BrickFurnaceBlockEntity extends BlockEntity implements MenuProvider
             case COAL -> ashLevelCoal += amount;
             case MISC -> ashLevelMisc += amount;
         }
-        while (ashLevelWood >= ASH_THRESHOLD && insertAsh("powder_ash_wood")) {
+        if (ashLevelWood >= ASH_THRESHOLD && insertAsh("powder_ash_wood")) {
             ashLevelWood -= ASH_THRESHOLD;
         }
-        while (ashLevelCoal >= ASH_THRESHOLD && insertAsh("powder_ash_coal")) {
+        if (ashLevelCoal >= ASH_THRESHOLD && insertAsh("powder_ash_coal")) {
             ashLevelCoal -= ASH_THRESHOLD;
         }
-        while (ashLevelMisc >= ASH_THRESHOLD && insertAsh("powder_ash_misc")) {
+        if (ashLevelMisc >= ASH_THRESHOLD && insertAsh("powder_ash_misc")) {
             ashLevelMisc -= ASH_THRESHOLD;
         }
     }
@@ -152,18 +157,40 @@ public class BrickFurnaceBlockEntity extends BlockEntity implements MenuProvider
             return false;
         }
         ItemStack output = new ItemStack(item.get());
-        return HbmInventoryUtil.tryAddItemToHandlerUnchecked(items, 3, 3, output).isEmpty();
+        ItemStack existing = items.getStackInSlot(3);
+        if (existing.isEmpty()) {
+            items.setStackInSlot(3, output);
+        } else {
+            if (!LegacyPatternMatcher.matchesLegacyExact(existing, output)
+                    || existing.getCount() >= existing.getMaxStackSize()) {
+                return false;
+            }
+            existing.grow(1);
+            items.setStackInSlot(3, existing);
+        }
+        return true;
     }
 
     private boolean canSmelt() {
         return smeltingResult(items.getStackInSlot(0))
-                .filter(result -> HbmInventoryUtil.doesHandlerHaveSpaceUnchecked(items, 2, 2, result))
+                .filter(result -> {
+                    ItemStack output = items.getStackInSlot(2);
+                    return output.isEmpty() || LegacyPatternMatcher.matchesLegacyExact(output, result)
+                            && output.getCount() + result.getCount()
+                            <= Math.min(items.getSlotLimit(2), output.getMaxStackSize());
+                })
                 .isPresent();
     }
 
     private void smelt() {
         smeltingResult(items.getStackInSlot(0)).ifPresent(result -> {
-            HbmInventoryUtil.tryAddItemToHandlerUnchecked(items, 2, 2, result);
+            ItemStack output = items.getStackInSlot(2);
+            if (output.isEmpty()) {
+                items.setStackInSlot(2, result.copy());
+            } else {
+                output.grow(result.getCount());
+                items.setStackInSlot(2, output);
+            }
             items.extractItem(0, 1, false);
         });
     }
@@ -217,7 +244,12 @@ public class BrickFurnaceBlockEntity extends BlockEntity implements MenuProvider
 
     @Override
     public Component getDisplayName() {
-        return Component.translatable("container.furnaceBrick");
+        return HbmInventoryMenuHelper.legacyMachineTitle(customName, "container.furnaceBrick");
+    }
+
+    public void setCustomName(@Nullable String name) {
+        customName = name;
+        setChanged();
     }
 
     @Nullable
@@ -233,9 +265,7 @@ public class BrickFurnaceBlockEntity extends BlockEntity implements MenuProvider
         tag.putInt("burnTime", burnTime);
         tag.putInt("maxBurn", maxBurnTime);
         tag.putInt("progress", progress);
-        tag.putInt("ashWood", ashLevelWood);
-        tag.putInt("ashCoal", ashLevelCoal);
-        tag.putInt("ashMisc", ashLevelMisc);
+        HbmInventoryMenuHelper.saveLegacyMachineName(tag, customName);
     }
 
     @Override
@@ -245,9 +275,11 @@ public class BrickFurnaceBlockEntity extends BlockEntity implements MenuProvider
         burnTime = tag.getInt("burnTime");
         maxBurnTime = tag.getInt("maxBurn");
         progress = tag.getInt("progress");
-        ashLevelWood = tag.getInt("ashWood");
-        ashLevelCoal = tag.getInt("ashCoal");
-        ashLevelMisc = tag.getInt("ashMisc");
+        customName = HbmInventoryMenuHelper.loadLegacyMachineName(tag);
+        // TileEntityFurnaceBrick saves fuel/progress and inventory, not ash remainders.
+        ashLevelWood = 0;
+        ashLevelCoal = 0;
+        ashLevelMisc = 0;
     }
 
     @Override
@@ -293,12 +325,14 @@ public class BrickFurnaceBlockEntity extends BlockEntity implements MenuProvider
 
         @Override
         public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
+            if (isRemoved()) return stack;
             int target = targetSlot(slot);
             return target == 0 || target == 1 ? items.insertItem(target, stack, simulate) : stack;
         }
 
         @Override
         public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
+            if (isRemoved()) return ItemStack.EMPTY;
             int target = targetSlot(slot);
             return target >= 2 ? items.extractItem(target, amount, simulate) : ItemStack.EMPTY;
         }
@@ -312,7 +346,7 @@ public class BrickFurnaceBlockEntity extends BlockEntity implements MenuProvider
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
             int target = targetSlot(slot);
-            return target >= 0 && (target == 0 || target == 1) && items.isItemValid(target, stack);
+            return !isRemoved() && target >= 0 && (target == 0 || target == 1) && items.isItemValid(target, stack);
         }
 
         private int targetSlot(int visibleSlot) {

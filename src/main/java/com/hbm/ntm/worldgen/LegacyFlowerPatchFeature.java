@@ -1,6 +1,7 @@
 package com.hbm.ntm.worldgen;
 
 import com.hbm.ntm.registry.ModBlocks;
+import com.hbm.ntm.world.saveddata.TomImpactSavedData;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
@@ -8,7 +9,6 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.feature.Feature;
 import net.minecraft.world.level.levelgen.feature.FeaturePlaceContext;
 import net.minecraft.world.level.levelgen.feature.configurations.FeatureConfiguration;
@@ -27,6 +27,9 @@ public final class LegacyFlowerPatchFeature extends Feature<LegacyFlowerPatchFea
 
     @Override
     public boolean place(FeaturePlaceContext<Configuration> context) {
+        if (TomImpactSavedData.impactForGeneration(context.level().getLevel())) {
+            return false;
+        }
         RandomSource random = context.random();
         if (random.nextInt(context.config().chance()) != 0) {
             return false;
@@ -36,7 +39,7 @@ public final class LegacyFlowerPatchFeature extends Feature<LegacyFlowerPatchFea
         BlockPos origin = context.origin();
         int sourceX = origin.getX() + random.nextInt(16) + 8;
         int sourceZ = origin.getZ() + random.nextInt(16) + 8;
-        int sourceY = level.getHeight(Heightmap.Types.WORLD_SURFACE_WG, sourceX, sourceZ);
+        int sourceY = com.hbm.ntm.world.WorldUtil.legacyGetHeightValue(level, sourceX, sourceZ);
         BlockState flower = flowerState(context.config().flower());
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         boolean placedAny = false;

@@ -1,0 +1,21 @@
+{
+  "name": "Bismuth Bronze",
+  "icon": [
+    "hbm:item.ingot_bismuth_bronze",
+    1,
+    0
+  ],
+  "trigger": [
+    [
+      "hbm:item.ingot_bismuth_bronze"
+    ]
+  ],
+  "title": {
+    "en_us": "Bismuth Bronze",
+    "zh_cn": "铋青铜"
+  },
+  "content": {
+    "en_us": "Derivative of [[bismuth|Bismuth]] made in the [[crucible|Crucible]], therefore available only after building an [[RBMK]].<br><br>Fully interchangeable with [[arsenic bronze|Arsenic Bronze]].",
+    "zh_cn": "使用[[铋|Bismuth]]在[[坩埚|Crucible]]中制作的衍生物，只能在建造[[RBMK]]之后获得。<br><br>和[[砷青铜|Arsenic Bronze]]完全通用。"
+  }
+}

@@ -119,6 +119,17 @@ public class ParticleAcceleratorBlock extends LegacyXrMultiblockBlock implements
     }
 
     @Override
+    protected void onCoreRemoved(Level level, BlockPos pos, BlockState state) {
+        // BlockDummyable#breakBlock spills every stored inventory slot, including
+        // GUI-only battery/coil slots. Beamline has no stored inventory.
+        if (level.getBlockEntity(pos) instanceof PABlockEntity pa) {
+            for (ItemStack stack : com.hbm.ntm.util.HbmInventoryMenuHelper.clearToDrops(pa.getItems())) {
+                Block.popResource(level, pos, stack);
+            }
+        }
+    }
+
+    @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         super.createBlockStateDefinition(builder);
         builder.add(WINDOW);

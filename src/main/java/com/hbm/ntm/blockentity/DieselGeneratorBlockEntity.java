@@ -53,7 +53,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 public class DieselGeneratorBlockEntity extends HbmEnergyAndFluidBlockEntity
-        implements HbmStandardFluidReceiver, HbmFluidCopiable, HbmLegacyButtonReceiver, MenuProvider {
+        implements com.hbm.ntm.energy.HbmEnergyProvider, HbmStandardFluidReceiver, HbmFluidCopiable, HbmLegacyButtonReceiver, MenuProvider {
     public static final int SLOT_FLUID_INPUT = 0;
     public static final int SLOT_FLUID_OUTPUT = 1;
     public static final int SLOT_BATTERY = 2;
@@ -80,7 +80,19 @@ public class DieselGeneratorBlockEntity extends HbmEnergyAndFluidBlockEntity
     }
 
     private final HbmFluidTank tank;
-    private final MachinePollutionBuffers pollution = new MachinePollutionBuffers(100);
+    private final MachinePollutionBuffers pollution = new MachinePollutionBuffers(this, 100);
+
+    @Override
+    public void setRemoved() {
+        pollution.detachFromNetworks();
+        super.setRemoved();
+    }
+
+    @Override
+    public void onChunkUnloaded() {
+        pollution.detachFromNetworks();
+        super.onChunkUnloaded();
+    }
     private final ItemStackHandler items = new ItemStackHandler(SLOT_COUNT) {
         @Override
         protected void onContentsChanged(int slot) {
@@ -113,7 +125,7 @@ public class DieselGeneratorBlockEntity extends HbmEnergyAndFluidBlockEntity
     private final LazyOptional<IItemHandler> topItemHandler =
             LazyOptional.of(() -> new AccessibleItemHandler(items, new int[] {SLOT_FLUID_INPUT}, true));
     private final LazyOptional<IItemHandler> bottomItemHandler =
-            LazyOptional.of(() -> new AccessibleItemHandler(items, new int[] {SLOT_FLUID_OUTPUT, SLOT_BATTERY}, false));
+            LazyOptional.of(() -> new AccessibleItemHandler(items, new int[] {SLOT_FLUID_OUTPUT, SLOT_BATTERY}, true));
     private final LazyOptional<IItemHandler> sideItemHandler =
             LazyOptional.of(() -> new AccessibleItemHandler(items, new int[] {SLOT_BATTERY}, true));
 
@@ -158,6 +170,7 @@ public class DieselGeneratorBlockEntity extends HbmEnergyAndFluidBlockEntity
         }
 
         diesel.powerCap = diesel.tank.getTankType() == HbmFluids.NITAN ? MAX_POWER * 10L : MAX_POWER;
+        diesel.energy.setMaxPower(diesel.powerCap);
         if (diesel.energy.getPower() > diesel.powerCap) {
             diesel.energy.setPower(diesel.powerCap);
         }
@@ -391,8 +404,10 @@ public class DieselGeneratorBlockEntity extends HbmEnergyAndFluidBlockEntity
     @Override
     public void deserializeLegacyBufPacket(FriendlyByteBuf data) {
         readLegacyLoadedTileBinary(data);
-        energy.setPower(data.readInt());
+        int incomingPower = data.readInt();
         powerCap = data.readInt();
+        energy.setMaxPower(powerCap);
+        energy.setPower(incomingPower);
         on = data.readBoolean();
         wasOn = data.readBoolean();
         LegacyFluidTankPacket.read(data, tank);
@@ -412,6 +427,8 @@ public class DieselGeneratorBlockEntity extends HbmEnergyAndFluidBlockEntity
 
     @Override
     public void load(CompoundTag tag) {
+        powerCap = tag.contains("powerCap") ? tag.getLong("powerCap") : MAX_POWER;
+        energy.setMaxPower(powerCap);
         super.load(tag);
         if (tag.contains(TAG_LEGACY_ITEMS, Tag.TAG_LIST) || tag.contains("Items", Tag.TAG_LIST)) {
             HbmInventoryMenuHelper.loadLegacyOrForgeItems(tag, items);
@@ -421,7 +438,6 @@ public class DieselGeneratorBlockEntity extends HbmEnergyAndFluidBlockEntity
         if (tag.contains("powerTime")) {
             energy.setPower(tag.getLong("powerTime"));
         }
-        powerCap = tag.contains("powerCap") ? tag.getLong("powerCap") : MAX_POWER;
         on = tag.getBoolean("isOn");
         tank.readFromNbt(tag, "fuel");
         pollution.readLegacyNbt(tag);
@@ -445,6 +461,10 @@ public class DieselGeneratorBlockEntity extends HbmEnergyAndFluidBlockEntity
 
     @Override
     public void handleClientSyncTag(CompoundTag tag) {
+        if (tag.contains("powerCap")) {
+            powerCap = Math.max(0L, tag.getLong("powerCap"));
+            energy.setMaxPower(powerCap);
+        }
         super.handleClientSyncTag(tag);
         readRuntimeSync(tag);
     }
@@ -514,7 +534,7 @@ public class DieselGeneratorBlockEntity extends HbmEnergyAndFluidBlockEntity
         }
     }
 
-    private static final class AccessibleItemHandler implements IItemHandler {
+    private final class AccessibleItemHandler implements IItemHandler {
         private final ItemStackHandler items;
         private final int[] slots;
         private final boolean allowInsert;
@@ -537,11 +557,12 @@ public class DieselGeneratorBlockEntity extends HbmEnergyAndFluidBlockEntity
 
         @Override
         public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
-            return allowInsert ? items.insertItem(slots[slot], stack, simulate) : stack;
+            return isLoaded() && allowInsert ? items.insertItem(slots[slot], stack, simulate) : stack;
         }
 
         @Override
         public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
+            if (!isLoaded()) return ItemStack.EMPTY;
             int itemSlot = slots[slot];
             ItemStack stack = items.getStackInSlot(itemSlot);
             return canExtractFromLegacySide(itemSlot, stack) ? items.extractItem(itemSlot, amount, simulate) : ItemStack.EMPTY;
@@ -554,7 +575,7 @@ public class DieselGeneratorBlockEntity extends HbmEnergyAndFluidBlockEntity
 
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
-            return allowInsert && items.isItemValid(slots[slot], stack);
+            return isLoaded() && allowInsert && items.isItemValid(slots[slot], stack);
         }
 
         private static boolean canExtractFromLegacySide(int slot, ItemStack stack) {

@@ -77,7 +77,7 @@ public class ResearchReactorBlockEntity extends BlockEntity
 
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
-            return slot >= 0 && slot < SLOT_COUNT && ResearchReactorFuelRuntime.isFuel(stack);
+            return slot == 0 && ResearchReactorFuelRuntime.isFuel(stack);
         }
 
         @Override
@@ -182,7 +182,7 @@ public class ResearchReactorBlockEntity extends BlockEntity
         int oldHeat = heat;
         water = getWaterContacts();
         if (water > 0) {
-            heat -= (int) (heat * 0.07F * water / 12.0F);
+            heat -= heat * 0.07F * water / 12.0F;
         } else {
             heat -= 1;
         }
@@ -199,7 +199,7 @@ public class ResearchReactorBlockEntity extends BlockEntity
         clearWaterContacts(level);
         level.setBlock(worldPosition, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
         level.explode(null, worldPosition.getX(), worldPosition.getY(), worldPosition.getZ(),
-                18.0F, true, Level.ExplosionInteraction.BLOCK);
+                18.0F, false, Level.ExplosionInteraction.BLOCK);
         level.setBlock(worldPosition, ModBlocks.legacyBlock("deco_steel").get().defaultBlockState(), Block.UPDATE_ALL);
         level.setBlock(worldPosition.above(), ModBlocks.CORIUM_BLOCK.get().defaultBlockState(), Block.UPDATE_ALL);
         level.setBlock(worldPosition.above(2), ModBlocks.legacyBlock("deco_steel").get().defaultBlockState(),
@@ -382,8 +382,6 @@ public class ResearchReactorBlockEntity extends BlockEntity
         tag.putInt(TAG_WATER, water);
         tag.putDouble(TAG_LEVEL, rodLevel);
         tag.putDouble(TAG_TARGET_LEVEL, targetLevel);
-        tag.putIntArray(TAG_SLOT_FLUX, slotFlux);
-        tag.putInt(TAG_TOTAL_FLUX, totalFlux);
     }
 
     @Override
@@ -396,9 +394,7 @@ public class ResearchReactorBlockEntity extends BlockEntity
         rodLevel = tag.getDouble(TAG_LEVEL);
         targetLevel = tag.getDouble(TAG_TARGET_LEVEL);
         Arrays.fill(slotFlux, 0);
-        int[] savedFlux = tag.getIntArray(TAG_SLOT_FLUX);
-        System.arraycopy(savedFlux, 0, slotFlux, 0, Math.min(savedFlux.length, slotFlux.length));
-        totalFlux = tag.getInt(TAG_TOTAL_FLUX);
+        totalFlux = 0;
     }
 
     @Override
@@ -538,7 +534,7 @@ public class ResearchReactorBlockEntity extends BlockEntity
 
         @Override
         public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
-            return slot == 0 && ResearchReactorFuelRuntime.isFuel(stack)
+            return isItemValid(slot, stack)
                     ? items.insertItem(slot, stack, simulate)
                     : stack;
         }
@@ -546,7 +542,7 @@ public class ResearchReactorBlockEntity extends BlockEntity
         @Override
         public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
             ItemStack stack = getStackInSlot(slot);
-            return stack.isEmpty() || !ResearchReactorFuelRuntime.isWaste(stack)
+            return isRemoved() || stack.isEmpty() || !ResearchReactorFuelRuntime.isSourceExtractableWaste(stack)
                     ? ItemStack.EMPTY
                     : items.extractItem(slot, amount, simulate);
         }
@@ -558,7 +554,7 @@ public class ResearchReactorBlockEntity extends BlockEntity
 
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
-            return slot == 0 && ResearchReactorFuelRuntime.isFuel(stack);
+            return !isRemoved() && slot == 0 && ResearchReactorFuelRuntime.isFuel(stack);
         }
     }
 }

@@ -133,7 +133,7 @@ public class FluidCounterValveBlockEntity extends FluidValveBlockEntity
                     resetCounter();
                     return null;
                 })
-                .function("setState", this::runRorSetState, "state")
+                .function("setstate", this::runRorSetState, "state")
                 .build();
     }
 

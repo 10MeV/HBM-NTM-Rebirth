@@ -118,7 +118,8 @@ public class HbmBlockStateProvider extends BlockStateProvider {
         legacyMachineStaticWithCustomItem(ModBlocks.ZIRNOX_DESTROYED, "reactors/zirnox_destroyed",
                 facing -> inverseLegacyYaw(solidifierRotation(facing)));
         legacyMachineStaticWithCustomItem(ModBlocks.MACHINE_MICROWAVE, "machine_microwave",
-                facing -> inverseLegacyYaw(cargoElevatorRotation(facing)));
+                // JSON yaw is the inverse of RenderMicrowave's N0/E270/S180/W90.
+                HbmBlockStateProvider::cargoElevatorRotation);
         legacyMachineStaticWithCustomItem(ModBlocks.MACHINE_AUTOSAW, "machine_autosaw",
                 facing -> inverseLegacyYaw(noRotation(facing)));
         getVariantBuilder(ModBlocks.MACHINE_THRESHER.get()).forAllStates(state ->
@@ -262,8 +263,9 @@ public class HbmBlockStateProvider extends BlockStateProvider {
         legacyCapacitorWithItem(ModBlocks.CAPACITOR_NIOBIUM, "capacitor_niobium_block", "niobium");
         legacyCapacitorWithItem(ModBlocks.CAPACITOR_TANTALIUM, "capacitor_tantalium_block", "tantalium");
         legacyCapacitorWithItem(ModBlocks.CAPACITOR_SCHRABIDATE, "capacitor_schrabidate_block", "schrabidate");
-        legacyMachineStaticWithCustomItem(ModBlocks.MACHINE_FENSU, "machine_fensu",
+        legacyMachineStatic(ModBlocks.MACHINE_FENSU, "machine_fensu",
                 facing -> inverseLegacyYaw(solidifierRotation(facing)));
+        generatedBlockItem(ModBlocks.MACHINE_FENSU, "block/machine_fensu");
         legacyMachineStaticWithCustomItem(ModBlocks.MACHINE_BATTERY_REDD, "machine_battery_redd",
                 facing -> inverseLegacyYaw(bat9000Rotation(facing)));
         batterySocketWithItemRenderer();
@@ -629,6 +631,10 @@ public class HbmBlockStateProvider extends BlockStateProvider {
         simpleCubeWithItem(ModBlocks.METEOR_BRICK_MOSSY, "meteor_brick_mossy");
         simpleCubeWithItem(ModBlocks.METEOR_BRICK_CRACKED, "meteor_brick_cracked");
         meteorPillarWithItem(ModBlocks.METEOR_PILLAR, "meteor_pillar", "meteor_pillar_top");
+        for (String name : java.util.List.of("block_schrabidium_cluster", "block_euphemium_cluster",
+                "block_insulator", "block_fiberglass", "block_tritium", "concrete_pillar")) {
+            meteorPillarWithItem(requireLegacyBlock(name), name + "_side", name + "_top");
+        }
         meteorPillarWithItem(ModBlocks.METEOR_BATTERY, "meteor_spawner_side", "meteor_power");
         simpleCubeWithItem(ModBlocks.ORE_METEOR_IRON, "ore_meteor_iron");
         simpleCubeWithItem(ModBlocks.ORE_METEOR_COPPER, "ore_meteor_copper");
@@ -637,6 +643,12 @@ public class HbmBlockStateProvider extends BlockStateProvider {
         simpleCubeWithItem(ModBlocks.ORE_METEOR_COBALT, "ore_meteor_cobalt");
         radAbsorberWithItem();
         simpleCubeWithItem(ModBlocks.DUMMY_BLOCK, "block_steel");
+        for (String name : java.util.List.of("dummy_plate_compact_launcher", "dummy_port_compact_launcher",
+                "dummy_plate_launch_table", "dummy_port_launch_table", "dummy_plate_cargo")) {
+            var block = ModBlocks.legacyBlock(name).get();
+            simpleBlock(block, models().withExistingParent(name, modLoc("block/empty")).texture("particle", modLoc("block/block_steel")));
+            itemModels().withExistingParent(name, modLoc("block/" + name));
+        }
         steelScaffoldWithItem();
         getVariantBuilder(ModBlocks.STEEL_POLES.get()).forAllStates(state -> {
             // DecoSteelPoles yaw metadata + RenderTapeBlock's -90 degree offset.
@@ -687,6 +699,11 @@ public class HbmBlockStateProvider extends BlockStateProvider {
         crossWithItem(ModBlocks.STALACTITE_ASBESTOS, "stalactite.asbestos");
         crossWithItem(ModBlocks.STALAGMITE_SULFUR, "stalagmite.sulfur");
         crossWithItem(ModBlocks.STALAGMITE_ASBESTOS, "stalagmite.asbestos");
+        for (String family : java.util.List.of("stalactite", "stalagmite")) {
+            for (String variant : java.util.List.of("ice", "snow", "glyphid1", "glyphid2", "glyphid3")) {
+                crossWithItem(ModBlocks.legacyBlock(family + "_" + variant), family + "." + variant);
+            }
+        }
         pribrisDebrisWithItem(ModBlocks.PRIBRIS, "rbmk/rbmk_debris");
         pribrisDebrisWithItem(ModBlocks.PRIBRIS_BURNING, "rbmk/rbmk_debris_burning");
         pribrisDebrisAllStatesWithItem(ModBlocks.PRIBRIS_RADIATING, "rbmk/rbmk_debris_radiating");
@@ -931,13 +948,18 @@ public class HbmBlockStateProvider extends BlockStateProvider {
 
     private void legacyMachineStaticWithCustomItem(RegistryObject<Block> block, String modelName,
             java.util.function.ToIntFunction<Direction> rotation) {
+        legacyMachineStatic(block, modelName, rotation);
+        customBlockItem(block);
+    }
+
+    private void legacyMachineStatic(RegistryObject<Block> block, String modelName,
+            java.util.function.ToIntFunction<Direction> rotation) {
         ModelFile model = new ModelFile.UncheckedModelFile(new ResourceLocation(HbmNtm.MOD_ID, "block/" + modelName));
         getVariantBuilder(block.get())
                 .forAllStates(state -> ConfiguredModel.builder()
                         .modelFile(model)
                         .rotationY(rotation.applyAsInt(state.getValue(HorizontalMachineBlock.FACING)))
                         .build());
-        customBlockItem(block);
     }
 
     private void bigAssTankWithItemRenderer() {
@@ -1765,7 +1787,9 @@ public class HbmBlockStateProvider extends BlockStateProvider {
                 .forAllStates(state -> ConfiguredModel.builder()
                         .modelFile(state.getValue(WatzEndBlock.RIVETED) ? riveted : normal)
                         .build());
-        simpleBlockItem(ModBlocks.WATZ_END.get(), normal);
+        itemModels().withExistingParent("watz_end", modLoc("block/watz_end"))
+                .override().predicate(modLoc("legacy_variant"), 1)
+                .model(riveted).end();
     }
 
     private void rbmkOwnLidColumnWithItem(RegistryObject<Block> block, String textureBase) {
@@ -1921,9 +1945,11 @@ public class HbmBlockStateProvider extends BlockStateProvider {
     }
 
     private void steelScaffoldWithItem() {
-        ModelFile model = new ModelFile.UncheckedModelFile(modLoc("block/steel_scaffold"));
+        String[] colors = {"steel", "red", "white", "yellow"};
         getVariantBuilder(ModBlocks.STEEL_SCAFFOLD.get())
-                .forAllStates(state -> scaffoldModel(state.getValue(SteelScaffoldBlock.AXIS), model));
+                .forAllStates(state -> ConfiguredModel.builder().modelFile(new ModelFile.UncheckedModelFile(
+                        modLoc("block/steel_scaffold_" + colors[state.getValue(SteelScaffoldBlock.VARIANT)]
+                                + "_" + SteelScaffoldBlock.orientationGroup(state)))).build());
         // The published item model supplies the legacy inventory display transform.
     }
 
@@ -1977,18 +2003,6 @@ public class HbmBlockStateProvider extends BlockStateProvider {
     private ModelFile pribrisDebrisModel(String blockName, String textureName) {
         // Preserve the published world anchor, lighting mode and inventory transform.
         return new ModelFile.UncheckedModelFile(modLoc("block/" + blockName));
-    }
-
-    private ConfiguredModel[] scaffoldModel(Direction.Axis axis, ModelFile model) {
-        ConfiguredModel.Builder<?> builder = ConfiguredModel.builder().modelFile(model);
-        switch (axis) {
-            case Y -> builder.modelFile(new ModelFile.UncheckedModelFile(
-                    modLoc("block/steel_scaffold_horizontal")));
-            case Z -> builder.rotationY(90);
-            case X -> {
-            }
-        }
-        return builder.build();
     }
 
     private void cubeWithItem(RegistryObject<Block> block, String textureName) {
@@ -2290,7 +2304,7 @@ public class HbmBlockStateProvider extends BlockStateProvider {
         simpleBlock(block.get(), model);
     }
 
-    private void crossWithItem(RegistryObject<Block> block, String textureName) {
+    private void crossWithItem(RegistryObject<? extends Block> block, String textureName) {
         String blockName = block.getId().getPath();
         ModelFile model = models().cross(blockName, new ResourceLocation(HbmNtm.MOD_ID, "block/" + textureName))
                 .renderType("minecraft:cutout");
@@ -2346,7 +2360,13 @@ public class HbmBlockStateProvider extends BlockStateProvider {
     private void ntmFlowersWithItem() {
         for (LegacyNtmFlowerBlock.Kind kind : LegacyNtmFlowerBlock.Kind.values()) {
             RegistryObject<Block> block = ModBlocks.PLANT_FLOWER_BLOCKS.get(kind.legacyMeta());
-            crossWithItem(block, kind.textureName());
+            String parent = kind == LegacyNtmFlowerBlock.Kind.WEED || kind == LegacyNtmFlowerBlock.Kind.TOBACCO
+                    ? "minecraft:block/tinted_cross" : "minecraft:block/cross";
+            ModelFile model = models().withExistingParent(block.getId().getPath(), parent)
+                    .texture("cross", modLoc("block/" + kind.textureName())).renderType("minecraft:cutout");
+            simpleBlock(block.get(), model);
+            itemModels().getBuilder(block.getId().getPath()).parent(new ModelFile.UncheckedModelFile("minecraft:item/generated"))
+                    .texture("layer0", modLoc("block/" + kind.textureName()));
         }
     }
 
@@ -2475,10 +2495,12 @@ public class HbmBlockStateProvider extends BlockStateProvider {
     }
 
     private void leavesLayerWithItem() {
-        ModelFile model = models().withExistingParent("leaves_layer", new ResourceLocation("block/carpet"))
-                .texture("wool", new ResourceLocation(HbmNtm.MOD_ID, "block/waste_leaves"));
-        simpleBlock(ModBlocks.LEAVES_LAYER.get(), model);
-        simpleBlockItem(ModBlocks.LEAVES_LAYER.get(), model);
+        for (int layers = 1; layers <= 8; layers++) {
+            ModelFile model = new ModelFile.UncheckedModelFile(modLoc("block/leaves_layer" + (layers == 1 ? "" : "_" + layers)));
+            getVariantBuilder(ModBlocks.LEAVES_LAYER.get()).partialState()
+                    .with(com.hbm.ntm.block.LegacyLayeringBlock.LAYERS, layers).modelForState().modelFile(model).addModel();
+        }
+        simpleBlockItem(ModBlocks.LEAVES_LAYER.get(), new ModelFile.UncheckedModelFile(modLoc("block/leaves_layer")));
     }
 
     private void sidedCubeWithItem(
@@ -2738,9 +2760,13 @@ public class HbmBlockStateProvider extends BlockStateProvider {
         for (LegacyTallPlantBlock.Kind kind : LegacyTallPlantBlock.Kind.values()) {
             RegistryObject<Block> block = ModBlocks.PLANT_TALL_BLOCKS.get(kind.legacyMeta());
             String name = block.getId().getPath();
-            ModelFile lower = models().cross(name + "_lower", modLoc("block/" + kind.textureName() + ".lower"))
+            String parent = kind == LegacyTallPlantBlock.Kind.WEED
+                    ? "minecraft:block/tinted_cross" : "minecraft:block/cross";
+            ModelFile lower = models().withExistingParent(name + "_lower", parent)
+                    .texture("cross", modLoc("block/" + kind.textureName() + ".lower"))
                     .renderType("minecraft:cutout");
-            ModelFile upper = models().cross(name + "_upper", modLoc("block/" + kind.textureName() + ".upper"))
+            ModelFile upper = models().withExistingParent(name + "_upper", parent)
+                    .texture("cross", modLoc("block/" + kind.textureName() + ".upper"))
                     .renderType("minecraft:cutout");
             getVariantBuilder(block.get())
                     .partialState().with(LegacyTallPlantBlock.HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.LOWER)
@@ -3259,7 +3285,12 @@ public class HbmBlockStateProvider extends BlockStateProvider {
                 .modelFile(models().cubeAll("rad_absorber_green", new ResourceLocation(HbmNtm.MOD_ID, "block/absorber_green"))).addModel()
                 .partialState().with(LegacyRadAbsorberBlock.TIER, 3).modelForState()
                 .modelFile(models().cubeAll("rad_absorber_pink", new ResourceLocation(HbmNtm.MOD_ID, "block/absorber_pink"))).addModel();
-        simpleBlockItem(ModBlocks.RAD_ABSORBER.get(), models().getExistingFile(new ResourceLocation(HbmNtm.MOD_ID, "block/rad_absorber")));
+        var item = itemModels().withExistingParent("rad_absorber", modLoc("block/rad_absorber"));
+        String[] models = {"rad_absorber", "rad_absorber_red", "rad_absorber_green", "rad_absorber_pink"};
+        for (int variant = 1; variant < models.length; variant++) {
+            item.override().predicate(modLoc("legacy_variant"), variant)
+                    .model(new ModelFile.UncheckedModelFile(modLoc("block/" + models[variant]))).end();
+        }
     }
 
     private void sellafieldWithItem() {
@@ -3293,7 +3324,7 @@ public class HbmBlockStateProvider extends BlockStateProvider {
         simpleBlockItem(block.get(), models[0]);
     }
 
-    private void meteorPillarWithItem(RegistryObject<Block> block, String sideTexture, String topTexture) {
+    private void meteorPillarWithItem(RegistryObject<? extends Block> block, String sideTexture, String topTexture) {
         ResourceLocation side = new ResourceLocation(HbmNtm.MOD_ID, "block/" + sideTexture);
         ResourceLocation top = new ResourceLocation(HbmNtm.MOD_ID, "block/" + topTexture);
         axisBlock((net.minecraft.world.level.block.RotatedPillarBlock) block.get(), side, top);

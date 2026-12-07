@@ -1,0 +1,55 @@
+{
+  "type": "minecraft:entity",
+  "pools": [
+    {
+      "rolls": {
+        "type": "minecraft:uniform",
+        "min": 0,
+        "max": 2
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:coil_copper"
+        }
+      ]
+    },
+    {
+      "rolls": {
+        "type": "minecraft:uniform",
+        "min": 0,
+        "max": {
+          "type": "hbm_ntm_rebirth:context_value",
+          "field": "looting"
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:coil_copper"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:coil_magnetized_tungsten"
+        }
+      ],
+      "conditions": [
+        {
+          "condition": "hbm_ntm_rebirth:context_state",
+          "state": "recently_hit"
+        },
+        {
+          "condition": "hbm_ntm_rebirth:context_state",
+          "state": "random_int_below_looting",
+          "bound": 200,
+          "threshold": 5
+        }
+      ]
+    }
+  ]
+}

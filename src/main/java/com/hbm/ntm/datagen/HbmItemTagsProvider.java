@@ -1,5 +1,7 @@
 package com.hbm.ntm.datagen;
 
+import java.util.List;
+
 import com.hbm.ntm.HbmNtm;
 import com.hbm.ntm.fluid.HbmFluidContainerRegistry;
 import com.hbm.ntm.recipe.LegacyOreDictionaryMappings;
@@ -374,7 +376,7 @@ public class HbmItemTagsProvider extends ItemTagsProvider {
         addLegacyMaterialAliases("ingot", "ingots", "ingot_arsenic_bronze", "ArsenicBronze");
         addLegacyMaterialAliases("ingot", "ingots", "ingot_bscco", "BSCCO");
         addLegacyMaterialAliases("ingot", "ingots", "ingot_lead", "Lead");
-        addLegacyMaterialAliases("ingot", "ingots", "ingot_bismuth", "Bismuth");
+        addLegacyMaterialAliases("ingot", "ingots", "ingot_bismuth", "Bismuth", "AnyBismoid");
         addLegacyMaterialAliases("ingot", "ingots", "ingot_arsenic", "Arsenic", "AnyBismoid");
         addLegacyMaterialAliases("ingot", "ingots", "ingot_calcium", "Calcium");
         addLegacyMaterialAliases("ingot", "ingots", "ingot_cadmium", "Cadmium");
@@ -671,6 +673,7 @@ public class HbmItemTagsProvider extends ItemTagsProvider {
         addLegacyMaterialAliases("wireDense", "dense_wires", "wire_dense_schrabidate", "Schrabidate");
         addLegacyMaterialAliases("wireDense", "dense_wires", "wire_dense_tungsten", "Tungsten");
         addLegacyMaterialAliases("wireDense", "dense_wires", "wire_dense_dineutronium", "Dineutronium");
+        addLegacyMaterialAliases("plate", "plates", "plate_dineutronium", "Dineutronium");
         addLegacyMaterialAliases("wireDense", "dense_wires", "wire_dense_magnetized_tungsten", "MagnetizedTungsten");
         addLegacyMaterialAliases("wireDense", "dense_wires", "wire_dense_starmetal", "Starmetal", "Star");
         addLegacyMaterialAliases("ntmpipe", "pipes", "pipes_steel", "Steel");
@@ -791,8 +794,14 @@ public class HbmItemTagsProvider extends ItemTagsProvider {
         tag(forgeItemTag("storage_blocks/schrabidium")).add(ModBlocks.legacyBlock("block_schrabidium").get().asItem());
         tag(forgeItemTag("storage_blocks/schrabidate")).add(ModBlocks.legacyBlock("block_schrabidate").get().asItem());
         tag(forgeItemTag("storage_blocks/schraranium")).add(ModBlocks.legacyBlock("block_schraranium").get().asItem());
-        addLegacyForgeTag("any/concrete", net.minecraft.world.item.Items.COBBLESTONE);
-        tag(forgeItemTag("any/concrete")).add(ModBlocks.legacyBlock("concrete_smooth").get().asItem());
+        // OreDictManager.ANY_CONCRETE: five base concretes plus all metadata
+        // of the two colored families. Cobblestone was never a member.
+        for (String blockName : List.of("concrete", "concrete_smooth", "concrete_asbestos", "ducrete",
+                "ducrete_smooth", "concrete_colored", "concrete_colored_ext")) {
+            Item concrete = ModBlocks.legacyBlock(blockName).get().asItem();
+            addLegacyForgeTag("any/concrete", concrete);
+            addLegacyForgeTag("storage_blocks/any_concrete", concrete);
+        }
     }
 
     private void addLegacyMaterialAliases(String legacyPrefix, String aggregatePath, String itemName, String... legacyMaterials) {

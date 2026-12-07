@@ -80,6 +80,7 @@ public class RustedLaunchPadBlockEntity extends BlockEntity implements MenuProvi
     private final LazyOptional<IItemHandler> itemHandler =
             LazyOptional.of(() -> new RustedLaunchPadExternalItemHandler(items));
 
+    private String customName;
     private boolean missileLoaded;
     private boolean redstonePowered;
     private boolean prevRedstonePowered;
@@ -190,6 +191,11 @@ public class RustedLaunchPadBlockEntity extends BlockEntity implements MenuProvi
         return null;
     }
 
+    public void setCustomName(String name) {
+        customName = name;
+        setChanged();
+    }
+
     public ItemStackHandler getItems() {
         return items;
     }
@@ -217,7 +223,8 @@ public class RustedLaunchPadBlockEntity extends BlockEntity implements MenuProvi
 
     @Override
     public Component getDisplayName() {
-        return Component.translatable("container.hbm_ntm_rebirth.launch_pad_rusted");
+        return customName != null && !customName.isEmpty() ? Component.literal(customName)
+                : Component.translatable("container.hbm_ntm_rebirth.launch_pad_rusted");
     }
 
     @Nullable
@@ -246,6 +253,7 @@ public class RustedLaunchPadBlockEntity extends BlockEntity implements MenuProvi
     protected void saveAdditional(CompoundTag tag) {
         super.saveAdditional(tag);
         HbmInventoryMenuHelper.saveLegacyItemsToTag(tag, items);
+        if (customName != null) tag.putString("name", customName);
         tag.putBoolean(TAG_MISSILE_LOADED, missileLoaded);
         tag.putBoolean(TAG_REDSTONE, redstonePowered);
         tag.putBoolean(TAG_PREV_REDSTONE, prevRedstonePowered);
@@ -255,6 +263,7 @@ public class RustedLaunchPadBlockEntity extends BlockEntity implements MenuProvi
     public void load(CompoundTag tag) {
         super.load(tag);
         HbmInventoryMenuHelper.loadLegacyOrForgeItems(tag, items);
+        customName = tag.getString("name");
         missileLoaded = tag.getBoolean(TAG_MISSILE_LOADED);
         redstonePowered = tag.getBoolean(TAG_REDSTONE);
         prevRedstonePowered = tag.getBoolean(TAG_PREV_REDSTONE);

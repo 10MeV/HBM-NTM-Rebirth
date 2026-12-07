@@ -1,0 +1,27 @@
+{
+  "name": "Polonium-210",
+  "icon": [
+    "hbm:item.billet_polonium",
+    1,
+    0
+  ],
+  "trigger": [
+    [
+      "hbm:item.ingot_polonium"
+    ],
+    [
+      "hbm:item.billet_polonium"
+    ],
+    [
+      "hbm:item.nugget_polonium"
+    ]
+  ],
+  "title": {
+    "en_us": "Polonium-210",
+    "zh_cn": "钋-210"
+  },
+  "content": {
+    "en_us": "Radioisotope derived from reprocessing [[radium-226|Radium-226]] neutron sources. Usable for [[RTGs|RTG]], or with [[beryllium|Beryllium]] in Po210Be neutron sources for [[RBMKs|RBMK]].<br><br>Highly radioactive, very hot.",
+    "zh_cn": "再处理[[镭-226|Radium-226]]中子源时得到的放射性同位素。可用于[[RTG]]，也可与[[铍|Beryllium]]混合为钋-210-铍中子源，用于[[RBMK]]。<br><br>放射性强，高温。"
+  }
+}

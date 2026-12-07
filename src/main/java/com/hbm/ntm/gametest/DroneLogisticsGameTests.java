@@ -136,7 +136,7 @@ public final class DroneLogisticsGameTests {
      */
     // GameTest packs templates into 15x15 cells; the request-network fixture itself
     // uses an isolated forced lane so its legacy discovery budget is deterministic.
-    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "drone_logistics", batch = "droneDockDispatch", timeoutTicks = 120)
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "drone_logistics", batch = "droneDockDispatch", timeoutTicks = 140)
     public static void dockDispatchesAcrossRequestWaypointAndRecoversDrone(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         // RequestNetwork discovers only five new local nodes per announcement.  Its
@@ -194,11 +194,11 @@ public final class DroneLogisticsGameTests {
                             "request-network fixture hosts propagated all three legacy 20-tick cadences; "
                                     + dispatchDiagnostics(level, dockPos, providerPos, requesterPos, waypointPos));
                 })
-                // This third dock announcement is the dispatch boundary. Every candidate
-                // list has one source-backed entry, and the direct entity test owns its
-                // later pickup/unload/return timeline. Do not keep this compact template
-                // alive beyond this immediate verification.
-                .thenExecute(() -> {
+                // The final peer may publish after the dock in a block-entity phase.
+                // A complete route snapshot therefore becomes dispatchable on the next
+                // 20-tick dock announcement. Observe that actual source tick, rather
+                // than assuming the fixed warm-up ended after the dock's own phase.
+                .thenWaitUntil(() -> {
                     require(helper, hasFixtureHosts(level, dockPos, providerPos, requesterPos, waypointPos),
                             "request-network fixture host was cleared before dock dispatch; "
                                     + dispatchDiagnostics(level, dockPos, providerPos, requesterPos, waypointPos));

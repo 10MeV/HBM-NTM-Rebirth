@@ -122,7 +122,6 @@ import com.hbm.ntm.menu.RemoteFluidMachineMenu;
 import com.hbm.ntm.menu.RefineryMenu;
 import com.hbm.ntm.menu.RotaryFurnaceMenu;
 import com.hbm.ntm.menu.RtgMenu;
-import com.hbm.ntm.menu.RtgFurnaceMenu;
 import com.hbm.ntm.menu.RustedLaunchPadMenu;
 import com.hbm.ntm.menu.SatelliteDockMenu;
 import com.hbm.ntm.menu.SatelliteLinkerMenu;
@@ -250,8 +249,6 @@ public final class ModMenuTypes {
     public static final RegistryObject<MenuType<BrickFurnaceMenu>> BRICK_FURNACE =
             MENUS.register("brick_furnace", () -> IForgeMenuType.create(BrickFurnaceMenu::new));
 
-    public static final RegistryObject<MenuType<RtgFurnaceMenu>> RTG_FURNACE =
-            MENUS.register("rtg_furnace", () -> IForgeMenuType.create(RtgFurnaceMenu::new));
 
     public static final RegistryObject<MenuType<LegacyFurnaceMenu>> LEGACY_FURNACE =
             MENUS.register("legacy_furnace", () -> IForgeMenuType.create(LegacyFurnaceMenu::new));

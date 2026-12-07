@@ -38,13 +38,13 @@ public class OilDrillMenu extends AbstractContainerMenu {
         super(ModMenuTypes.OIL_DRILL.get(), containerId);
         this.blockEntity = blockEntity;
         ItemStackHandler items = blockEntity.getItems();
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(items, OilDrillBlockEntity.SLOT_BATTERY, 8, 58));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(items, OilDrillBlockEntity.SLOT_OIL_CONTAINER, 94, 22));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(items, OilDrillBlockEntity.SLOT_BATTERY, 8, 58));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(items, OilDrillBlockEntity.SLOT_OIL_CONTAINER, 94, 22));
         addSlot(HbmInventoryMenuHelper.outputSlot(items, OilDrillBlockEntity.SLOT_OIL_CONTAINER_OUTPUT, 94, 58));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(items, OilDrillBlockEntity.SLOT_GAS_CONTAINER, 130, 22));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(items, OilDrillBlockEntity.SLOT_GAS_CONTAINER, 130, 22));
         addSlot(HbmInventoryMenuHelper.outputSlot(items, OilDrillBlockEntity.SLOT_GAS_CONTAINER_OUTPUT, 130, 58));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(items, OilDrillBlockEntity.SLOT_UPGRADE_START, 156, 36));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(items, OilDrillBlockEntity.SLOT_UPGRADE_END, 156, 54));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(items, OilDrillBlockEntity.SLOT_UPGRADE_START, 156, 36));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(items, OilDrillBlockEntity.SLOT_UPGRADE_END, 156, 54));
         HbmInventoryMenuHelper.addPlayerInventoryAndHotbar(this::addSlot, playerInventory, 12, 108, 166);
         addDataSlots();
     }

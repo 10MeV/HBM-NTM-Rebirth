@@ -63,7 +63,6 @@ public class PneumaticTubeBlockEntity extends HbmFluidNetworkBlockEntity impleme
     private static final String TAG_SEND_ORDER = "sendOrder";
     private static final String TAG_RECEIVE_ORDER = "receiveOrder";
     private static final String TAG_SEND_COUNTER = "sendCounter";
-    private static final String TAG_SOUND_DELAY = "soundDelay";
 
     private final LegacyPatternMatcher pattern = new LegacyPatternMatcher(FILTER_SLOTS);
     private final ItemStackHandler filter = new ItemStackHandler(FILTER_SLOTS) {
@@ -424,7 +423,6 @@ public class PneumaticTubeBlockEntity extends HbmFluidNetworkBlockEntity impleme
         tag.putByte(TAG_SEND_ORDER, sendOrder);
         tag.putByte(TAG_RECEIVE_ORDER, receiveOrder);
         tag.putInt(TAG_SEND_COUNTER, sendCounter);
-        tag.putInt(TAG_SOUND_DELAY, soundDelay);
         HbmItemStackUtil.saveSlottedItemsToTag(tag, TAG_FILTER, TAG_FILTER_SLOT, filter);
         pattern.writeToNbt(tag);
     }
@@ -441,7 +439,7 @@ public class PneumaticTubeBlockEntity extends HbmFluidNetworkBlockEntity impleme
         sendOrder = tag.getByte(TAG_SEND_ORDER);
         receiveOrder = tag.getByte(TAG_RECEIVE_ORDER);
         sendCounter = tag.getInt(TAG_SEND_COUNTER);
-        soundDelay = tag.getInt(TAG_SOUND_DELAY);
+        soundDelay = 0;
         HbmItemStackUtil.loadSlottedItems(tag, TAG_FILTER, TAG_FILTER_SLOT, filter);
         pattern.readFromNbt(tag);
         refreshTubeModelData();

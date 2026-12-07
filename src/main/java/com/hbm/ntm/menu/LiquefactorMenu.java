@@ -39,8 +39,8 @@ public class LiquefactorMenu extends AbstractContainerMenu {
         super(ModMenuTypes.LIQUEFACTOR.get(), containerId);
         this.blockEntity = blockEntity;
 
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(), LiquefactorBlockEntity.SLOT_INPUT, 35, 54));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(), LiquefactorBlockEntity.SLOT_BATTERY, 134, 72));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), LiquefactorBlockEntity.SLOT_INPUT, 35, 54));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), LiquefactorBlockEntity.SLOT_BATTERY, 134, 72));
         addSlot(HbmInventoryMenuHelper.upgradeSlot(blockEntity.getItems(), LiquefactorBlockEntity.SLOT_UPGRADE_SPEED, 98, 36));
         addSlot(HbmInventoryMenuHelper.upgradeSlot(blockEntity.getItems(), LiquefactorBlockEntity.SLOT_UPGRADE_POWER, 98, 54));
         addPlayerInventory(playerInventory);

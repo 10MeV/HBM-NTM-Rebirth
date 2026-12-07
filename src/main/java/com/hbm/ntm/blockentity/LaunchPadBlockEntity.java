@@ -58,7 +58,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 public class LaunchPadBlockEntity extends HbmEnergyAndFluidBlockEntity
-        implements MenuProvider, HbmStandardFluidReceiver, RadarCommandReceiver {
+        implements com.hbm.ntm.energy.HbmEnergyReceiver, MenuProvider, HbmStandardFluidReceiver, RadarCommandReceiver {
     public static final int SLOT_MISSILE = 0;
     public static final int SLOT_DESIGNATOR = 1;
     public static final int SLOT_BATTERY = 2;
@@ -82,6 +82,8 @@ public class LaunchPadBlockEntity extends HbmEnergyAndFluidBlockEntity
     private static final String TAG_PREV_REDSTONE = "prevRedstonePower";
     private static final String TAG_DELAY = "delay";
     private static final String TAG_RENDER_MISSILE = "renderMissile";
+
+    private String customName;
 
     private final ItemStackHandler items = new ItemStackHandler(SLOT_COUNT) {
         @Override
@@ -171,10 +173,6 @@ public class LaunchPadBlockEntity extends HbmEnergyAndFluidBlockEntity
         int oldDelay = delay;
         boolean oldRedstone = redstonePowered;
 
-        processFluidItemLoadTransfers(items, SLOT_FUEL_INPUT, SLOT_FUEL_OUTPUT, 2, fuelTank(), oxidizerTank());
-        HbmEnergyUtil.chargeStorageFromItem(items.getStackInSlot(SLOT_BATTERY), energy, energy.getReceiverSpeed());
-        updateFuelTankTypes();
-
         if (usesReloadDelay()) {
             if (delay > 0) {
                 delay--;
@@ -186,12 +184,6 @@ public class LaunchPadBlockEntity extends HbmEnergyAndFluidBlockEntity
             }
         }
 
-        redstonePowered = isLaunchPadPowered(level, pos, blockState);
-        if (redstonePowered && !prevRedstonePowered) {
-            launchFromDesignator();
-        }
-        prevRedstonePowered = redstonePowered;
-
         if (!hasFuel() || !isMissileValid() || !canInstantiateMissile()) {
             state = STATE_MISSING;
         } else if (!isReadyForLaunch()) {
@@ -199,6 +191,18 @@ public class LaunchPadBlockEntity extends HbmEnergyAndFluidBlockEntity
         } else {
             state = STATE_READY;
         }
+
+        // The source subclass updates delay/readiness before its base checks
+        // the redstone edge. Battery and container loading happen afterwards.
+        redstonePowered = isLaunchPadPowered(level, pos, blockState);
+        if (redstonePowered && !prevRedstonePowered) {
+            launchFromDesignator();
+        }
+        prevRedstonePowered = redstonePowered;
+
+        HbmEnergyUtil.chargeStorageFromItem(items.getStackInSlot(SLOT_BATTERY), energy, energy.getReceiverSpeed());
+        processFluidItemLoadTransfers(items, SLOT_FUEL_INPUT, SLOT_FUEL_OUTPUT, 2, fuelTank(), oxidizerTank());
+        updateFuelTankTypes();
 
         return oldPower != energy.getPower()
                 || oldFuel != fuelTank().getFill()
@@ -506,6 +510,16 @@ public class LaunchPadBlockEntity extends HbmEnergyAndFluidBlockEntity
         return null;
     }
 
+    public void setCustomName(String name) {
+        customName = name;
+        setChanged();
+    }
+
+    protected net.minecraft.network.chat.Component namedDisplayName(net.minecraft.network.chat.Component fallback) {
+        return customName != null && !customName.isEmpty()
+                ? net.minecraft.network.chat.Component.literal(customName) : fallback;
+    }
+
     public ItemStackHandler getItems() {
         return items;
     }
@@ -554,12 +568,9 @@ public class LaunchPadBlockEntity extends HbmEnergyAndFluidBlockEntity
 
     @Override
     protected HbmFluidSideMode getFluidSideMode(@Nullable Direction side) {
-        // TileEntityLaunchPadBase#canConnect rejects the vertical faces.  A
-        // null side is the modern internal/network query, not a physical
-        // ForgeDirection.UNKNOWN face, and must remain usable for remote-port
-        // subscription bookkeeping.
-        return side == Direction.UP || side == Direction.DOWN
-                ? HbmFluidSideMode.NONE : HbmFluidSideMode.INPUT;
+        // TileEntityLaunchPadBase restricts only HE to horizontal faces.
+        // Its inherited IFluidConnectorMK2 contract allows all six fluid faces.
+        return HbmFluidSideMode.INPUT;
     }
 
     @Override
@@ -626,9 +637,7 @@ public class LaunchPadBlockEntity extends HbmEnergyAndFluidBlockEntity
 
     @Override
     public boolean canConnectFluid(FluidType type, Direction side) {
-        return side != Direction.UP && side != Direction.DOWN
-                && type != null && type != HbmFluids.NONE
-                && (type == fuelTank().getTankType() || type == oxidizerTank().getTankType());
+        return side != null && type != null && type != HbmFluids.NONE;
     }
 
     @Override
@@ -642,7 +651,7 @@ public class LaunchPadBlockEntity extends HbmEnergyAndFluidBlockEntity
 
     @Override
     public Component getDisplayName() {
-        return Component.translatable("container.hbm_ntm_rebirth.launch_pad");
+        return namedDisplayName(Component.translatable("container.hbm_ntm_rebirth.launch_pad"));
     }
 
     @Nullable
@@ -655,6 +664,7 @@ public class LaunchPadBlockEntity extends HbmEnergyAndFluidBlockEntity
     protected void saveAdditional(CompoundTag tag) {
         super.saveAdditional(tag);
         HbmInventoryMenuHelper.saveLegacyItemsToTag(tag, items);
+        if (customName != null) tag.putString("name", customName);
         fuelTank().writeToNbt(tag, "t0");
         oxidizerTank().writeToNbt(tag, "t1");
         tag.putLong(TAG_POWER, energy.getPower());
@@ -670,6 +680,7 @@ public class LaunchPadBlockEntity extends HbmEnergyAndFluidBlockEntity
     public void load(CompoundTag tag) {
         super.load(tag);
         HbmInventoryMenuHelper.loadLegacyOrForgeItems(tag, items);
+        customName = tag.getString("name");
         fuelTank().readFromNbt(tag, "t0");
         oxidizerTank().readFromNbt(tag, "t1");
         if (tag.contains(TAG_POWER)) {
@@ -835,7 +846,7 @@ public class LaunchPadBlockEntity extends HbmEnergyAndFluidBlockEntity
 
         @Override
         public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
-            return slot == 0 ? items.insertItem(SLOT_MISSILE, stack, simulate) : stack;
+            return isLoaded() && slot == 0 ? items.insertItem(SLOT_MISSILE, stack, simulate) : stack;
         }
 
         @Override
@@ -850,7 +861,7 @@ public class LaunchPadBlockEntity extends HbmEnergyAndFluidBlockEntity
 
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
-            return slot == 0 && items.isItemValid(SLOT_MISSILE, stack);
+            return isLoaded() && slot == 0 && items.isItemValid(SLOT_MISSILE, stack);
         }
     }
 }

@@ -1,6 +1,5 @@
 package com.hbm.ntm.blockentity;
 
-import com.hbm.config.VersatileConfig;
 import com.hbm.hazard.HazardRegistry;
 import com.hbm.hazard.HazardSystem;
 import com.hbm.ntm.fluid.FluidReleaseType;
@@ -16,7 +15,6 @@ import com.hbm.ntm.radiation.HazardType;
 import com.hbm.ntm.radiation.RadiationUtil;
 import com.hbm.ntm.radiation.RadiationUtil.ContaminationType;
 import com.hbm.ntm.registry.ModBlockEntities;
-import com.hbm.ntm.registry.ModItems;
 import com.hbm.ntm.util.HbmBlockStateUtil;
 import com.hbm.ntm.util.HbmInventoryMenuHelper;
 import java.util.List;
@@ -31,7 +29,6 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -43,7 +40,6 @@ import net.minecraftforge.common.util.LazyOptional;
 import net.minecraftforge.items.IItemHandler;
 import net.minecraftforge.items.ItemStackHandler;
 import net.minecraftforge.registries.ForgeRegistries;
-import net.minecraftforge.registries.RegistryObject;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -195,7 +191,6 @@ public class StorageDrumBlockEntity extends HbmFluidNetworkBlockEntity
     protected void saveAdditional(CompoundTag tag) {
         super.saveAdditional(tag);
         HbmInventoryMenuHelper.saveLegacyItemsCompoundToTag(tag, "items", items);
-        tag.putInt("age", age);
         liquidTank.writeToNbt(tag, "liquid");
         gasTank.writeToNbt(tag, "gas");
     }
@@ -204,7 +199,7 @@ public class StorageDrumBlockEntity extends HbmFluidNetworkBlockEntity
     public void load(CompoundTag tag) {
         super.load(tag);
         HbmInventoryMenuHelper.loadLegacyOrForgeItemsCompound(tag, "items", items);
-        age = tag.getInt("age");
+        age = 0;
         if (tag.contains("liquid")) {
             liquidTank.readFromNbt(tag, "liquid");
         }
@@ -282,37 +277,26 @@ public class StorageDrumBlockEntity extends HbmFluidNetworkBlockEntity
         int longMeta = rectify(meta, LONG_LIQUID.length);
         int shortMeta = rectify(meta, SHORT_DECAY_META_COUNT);
 
-        if (matches(id, "nuclear_waste_long") && roll(level, VersatileConfig.getLongDecayChance())) {
-            return new DecayResult(itemStack("nuclear_waste_long_depleted", meta), LONG_LIQUID[longMeta], LONG_GAS[longMeta]);
-        }
-        if (matches(id, "nuclear_waste_long_tiny") && roll(level, VersatileConfig.getLongDecayChance() / 10)) {
-            return new DecayResult(itemStack("nuclear_waste_long_depleted_tiny", meta), LONG_LIQUID[longMeta] / 10, LONG_GAS[longMeta] / 10);
-        }
-        if (matches(id, "nuclear_waste_short") && roll(level, VersatileConfig.getShortDecayChance())) {
-            return new DecayResult(itemStack("nuclear_waste_short_depleted", meta), SHORT_LIQUID[shortMeta], SHORT_GAS[shortMeta]);
-        }
-        if (matches(id, "nuclear_waste_short_tiny") && roll(level, VersatileConfig.getShortDecayChance() / 10)) {
-            return new DecayResult(itemStack("nuclear_waste_short_depleted_tiny", meta), SHORT_LIQUID[shortMeta] / 10, SHORT_GAS[shortMeta] / 10);
-        }
-        if (matches(id, "ingot_au198") && roll(level, VersatileConfig.getShortDecayChance() / 20)) {
-            return new DecayResult(itemStack("ingot_mercury", meta), 0, 0);
-        }
-        if (matches(id, "nugget_au198") && roll(level, VersatileConfig.getShortDecayChance() / 100)) {
-            return new DecayResult(itemStack("nugget_mercury", meta), 0, 0);
-        }
-        if (matches(id, "ingot_pb209") && roll(level, VersatileConfig.getShortDecayChance() / 10)) {
-            return new DecayResult(itemStack("ingot_bismuth", meta), 0, 0);
-        }
-        if (matches(id, "nugget_pb209") && roll(level, VersatileConfig.getShortDecayChance() / 50)) {
-            return new DecayResult(itemStack("nugget_bismuth", meta), 0, 0);
-        }
-        if (matches(id, "powder_sr90") && roll(level, VersatileConfig.getShortDecayChance() / 10)) {
-            return new DecayResult(itemStack("powder_zirconium", meta), 0, 0);
-        }
-        if (matches(id, "nugget_sr90") && roll(level, VersatileConfig.getShortDecayChance() / 50)) {
-            return new DecayResult(itemStack("nugget_zirconium", meta), 0, 0);
-        }
-        return null;
+        if (!(level instanceof net.minecraft.server.level.ServerLevel server)) return null;
+        var params = new net.minecraft.world.level.storage.loot.LootParams.Builder(server)
+                .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.ORIGIN,
+                        net.minecraft.world.phys.Vec3.atCenterOf(worldPosition))
+                .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.BLOCK_STATE, getBlockState())
+                .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.BLOCK_ENTITY, this)
+                .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.TOOL, stack.copy())
+                .create(net.minecraft.world.level.storage.loot.parameters.LootContextParamSets.BLOCK);
+        var outputs = com.hbm.ntm.itempool.HbmItemPoolRegistry.rollTable(server,
+                new ResourceLocation(com.hbm.ntm.HbmNtm.MOD_ID, "blocks/actions/storage_drum_decay"), params, level.random);
+        // This endpoint replaces one occupied inventory slot. A multi-stack result cannot be silently discarded.
+        if (outputs.size() != 1 || outputs.get(0).isEmpty()) return null;
+        int liquid = 0;
+        int gas = 0;
+        if (matches(id, "nuclear_waste_long")) { liquid = LONG_LIQUID[longMeta]; gas = LONG_GAS[longMeta]; }
+        if (matches(id, "nuclear_waste_long_tiny")) { liquid = LONG_LIQUID[longMeta] / 10; gas = LONG_GAS[longMeta] / 10; }
+        // Preserve the source's use of the five-class long-waste rectifier even for short waste.
+        if (matches(id, "nuclear_waste_short")) { liquid = SHORT_LIQUID[shortMeta]; gas = SHORT_GAS[shortMeta]; }
+        if (matches(id, "nuclear_waste_short_tiny")) { liquid = SHORT_LIQUID[shortMeta] / 10; gas = SHORT_GAS[shortMeta] / 10; }
+        return new DecayResult(outputs.get(0), liquid, gas);
     }
 
     private void radiate(Level level, float radiation) {
@@ -356,10 +340,6 @@ public class StorageDrumBlockEntity extends HbmFluidNetworkBlockEntity
         }
     }
 
-    private static boolean roll(Level level, int chance) {
-        return chance > 0 && level.random.nextInt(chance) == 0;
-    }
-
     private static int rectify(int meta, int length) {
         return length <= 0 ? 0 : Math.abs(meta) % length;
     }
@@ -391,18 +371,6 @@ public class StorageDrumBlockEntity extends HbmFluidNetworkBlockEntity
         return id == null ? "" : id.getPath();
     }
 
-    private static ItemStack itemStack(String id, int damageValue) {
-        RegistryObject<Item> item = ModItems.legacyItem(id);
-        if (item == null) {
-            return ItemStack.EMPTY;
-        }
-        ItemStack stack = new ItemStack(item.get());
-        if (damageValue > 0) {
-            stack.setDamageValue(damageValue);
-        }
-        return stack;
-    }
-
     private record DecayResult(ItemStack stack, int liquid, int gas) {
     }
 
@@ -410,12 +378,12 @@ public class StorageDrumBlockEntity extends HbmFluidNetworkBlockEntity
         @Override public int getSlots() { return SLOT_COUNT; }
         @Override public @NotNull ItemStack getStackInSlot(int slot) { return items.getStackInSlot(slot); }
         @Override public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
-            return items.insertItem(slot, stack, simulate);
+            return isLoaded() ? items.insertItem(slot, stack, simulate) : stack;
         }
         @Override public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
-            return canExtract(items.getStackInSlot(slot)) ? items.extractItem(slot, amount, simulate) : ItemStack.EMPTY;
+            return isLoaded() && canExtract(items.getStackInSlot(slot)) ? items.extractItem(slot, amount, simulate) : ItemStack.EMPTY;
         }
         @Override public int getSlotLimit(int slot) { return items.getSlotLimit(slot); }
-        @Override public boolean isItemValid(int slot, @NotNull ItemStack stack) { return items.isItemValid(slot, stack); }
+        @Override public boolean isItemValid(int slot, @NotNull ItemStack stack) { return isLoaded() && items.isItemValid(slot, stack); }
     }
 }

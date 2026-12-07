@@ -9,8 +9,6 @@ import com.hbm.ntm.pollution.PollutionSavedData.PollutionGridPos;
 import com.hbm.ntm.pollution.PollutionSavedData.PollutionSample;
 import com.hbm.ntm.radiation.ArmorUtil;
 import com.hbm.ntm.registry.ModEffects;
-import com.hbm.ntm.registry.ModItems;
-import com.hbm.ntm.util.HbmMobEquipmentUtil;
 import com.hbm.ntm.world.WorldUtil;
 import com.hbm.ntm.world.saveddata.WorldSavedDataHelper;
 import net.minecraft.SharedConstants;
@@ -23,6 +21,7 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.Enemy;
@@ -45,9 +44,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
-import net.minecraft.util.RandomSource;
-import net.minecraftforge.registries.RegistryObject;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
 import org.jetbrains.annotations.Nullable;
@@ -66,43 +62,10 @@ public final class PollutionManager {
     private static int diffusionTimer;
     private static final Map<ResourceKey<Level>, BlockPos> RAMPANT_TARGETS = new HashMap<>();
     private static final Set<ResourceKey<Level>> LEGACY_ROOT_CHECKED = new HashSet<>();
-    private static final List<WeightedGear> SOOT_COMMON_HEAD = List.of(
-            gear(null, 8000), gear(ModItems.GAS_MASK_M65, 16), gear(ModItems.GAS_MASK_OLDE, 12),
-            gear(ModItems.MASK_OF_INFAMY, 8), gear(ModItems.GAS_MASK_MONO, 8), gear(ModItems.ROBES_HELMET, 32),
-            gear(ModItems.NO9, 16), gear(ModItems.COBALT_HELMET, 2), gear(ModItems.legacyItem("rag_piss"), 1),
-            gear(ModItems.HAT, 1), gear(ModItems.ALLOY_HELMET, 2), gear(ModItems.TITANIUM_HELMET, 4),
-            gear(ModItems.STEEL_HELMET, 8));
-    private static final List<WeightedGear> SOOT_RANGED_HEAD = List.of(
-            gear(null, 8000), gear(ModItems.GAS_MASK_M65, 16), gear(ModItems.GAS_MASK_OLDE, 12),
-            gear(ModItems.MASK_OF_INFAMY, 8), gear(ModItems.GAS_MASK_MONO, 8), gear(ModItems.ROBES_HELMET, 32),
-            gear(ModItems.NO9, 16), gear(ModItems.legacyItem("rag_piss"), 1), gear(ModItems.GOGGLES, 1),
-            gear(ModItems.ALLOY_HELMET, 2), gear(ModItems.TITANIUM_HELMET, 4), gear(ModItems.STEEL_HELMET, 8));
-    private static final List<WeightedGear> SOOT_COMMON_CHEST = List.of(
-            gear(null, 7000), gear(ModItems.STARMETAL_PLATE, 1), gear(ModItems.COBALT_PLATE, 2),
-            gear(ModItems.ROBES_PLATE, 32), gear(ModItems.JACKET, 32), gear(ModItems.JACKET2, 32),
-            gear(ModItems.ALLOY_PLATE, 2), gear(ModItems.STEEL_CHESTPLATE, 2));
-    private static final List<WeightedGear> SOOT_RANGED_CHEST = List.of(
-            gear(null, 7000), gear(ModItems.STARMETAL_PLATE, 1), gear(ModItems.COBALT_PLATE, 2),
-            gear(ModItems.ALLOY_PLATE, 2), gear(ModItems.STEEL_CHESTPLATE, 8), gear(ModItems.TITANIUM_CHESTPLATE, 4));
-    private static final List<WeightedGear> SOOT_COMMON_LEGS = List.of(
-            gear(null, 7000), gear(ModItems.ZIRCONIUM_LEGS, 1), gear(ModItems.COBALT_LEGS, 2),
-            gear(ModItems.STEEL_LEGS, 16), gear(ModItems.TITANIUM_LEGS, 8), gear(ModItems.ROBES_LEGS, 32),
-            gear(ModItems.ALLOY_LEGS, 2));
-    private static final List<WeightedGear> SOOT_COMMON_FEET = List.of(
-            gear(null, 7000), gear(ModItems.ROBES_BOOTS, 32), gear(ModItems.STEEL_BOOTS, 16),
-            gear(ModItems.COBALT_BOOTS, 2), gear(ModItems.ALLOY_BOOTS, 2));
-    // One legacy melee item has no current runtime registry owner; its
-    // original weights remain empty rather than being reassigned to substitutes.
-    private static final List<WeightedGear> SOOT_COMMON_MAINHAND = List.of(
-            gear(null, 10000), gear(ModItems.PIPE_LEAD, 30), gear(ModItems.CROWBAR, 25),
-            gear(ModItems.GEIGER_COUNTER, 20), gear(null, 16), gear(ModItems.STEEL_PICKAXE, 12),
-            gear(ModItems.STOPSIGN, 10), gear(ModItems.SOPSIGN, 8), gear(ModItems.CHERNOBYLSIGN, 6), gear(ModItems.STEEL_SWORD, 15),
-            gear(ModItems.TITANIUM_SWORD, 8), gear(ModItems.LEAD_GAVEL, 4), gear(null, 2),
-            gear(ModItems.WRENCH, 20));
-    private static final List<WeightedGear> SOOT_RANGED_FEET = List.of(
-            gear(null, 10000), gear(ModItems.ROBES_BOOTS, 32), gear(ModItems.STEEL_BOOTS, 16),
-            gear(ModItems.COBALT_BOOTS, 2), gear(ModItems.ALLOY_BOOTS, 2), gear(ModItems.TITANIUM_BOOTS, 6));
-
+    // ModEventHandler's long-lived rand is separate from world.rand.
+    private static final net.minecraft.util.RandomSource EQUIPMENT_RANDOM = net.minecraft.util.RandomSource.create();
+    private static final net.minecraft.resources.ResourceLocation WEAPON_CANDIDATE =
+            new net.minecraft.resources.ResourceLocation(com.hbm.ntm.HbmNtm.MOD_ID, "pollution_weapon_candidate");
     public static void incrementPollution(Level level, BlockPos pos, PollutionType type, float amount) {
         if (pos == null) {
             return;
@@ -540,10 +503,8 @@ public final class PollutionManager {
     }
 
     public static void tick(Iterable<ServerLevel> levels) {
-        if (!isEnabled()) {
-            return;
-        }
-
+        // Legacy updateSystem continues processing stored pollution while the
+        // config disables new reads/writes. Do not freeze old contamination.
         diffusionTimer++;
         boolean updateDiffusion = diffusionTimer >= DIFFUSION_INTERVAL_TICKS;
         if (updateDiffusion) {
@@ -561,6 +522,20 @@ public final class PollutionManager {
         }
     }
 
+    /** Old Forge emitted the two spawn callbacks in natural spawning, not every modern initialization. */
+    public static void decorateMobOnSpawn(Mob mob, MobSpawnType spawnType) {
+        if (spawnType == MobSpawnType.NATURAL) {
+            decorateMob(mob);
+        }
+    }
+
+    /** Preserve the old EntityLiving idle gate; modern AllowDespawn fires every check. */
+    public static void decorateMobOnDespawnCheck(Mob mob) {
+        if ((mob.getNoActionTime() & 0x1F) == 0x1F) {
+            decorateMob(mob);
+        }
+    }
+
     public static void decorateMob(Mob mob) {
         if (mob.level().isClientSide) {
             return;
@@ -574,38 +549,37 @@ public final class PollutionManager {
         }
 
         float soot = getPollution(mob.level(), mob.blockPosition(), PollutionType.SOOT);
-        boolean fullHazmatZombie = RadiationConfig.mobGearEnabled()
-                && mob instanceof Zombie zombie
-                && !zombie.isBaby()
-                && soot > 2.0F
-                && mob.getRandom().nextFloat() < 0.005F;
-        if (fullHazmatZombie) {
-            Zombie zombie = (Zombie) mob;
-            HbmMobEquipmentUtil.equipFullSet(zombie,
-                    ModItems.HAZMAT_HELMET.get(),
-                    ModItems.HAZMAT_PLATE.get(),
-                    ModItems.HAZMAT_LEGS.get(),
-                    ModItems.HAZMAT_BOOTS.get());
-        }
-        if (RadiationConfig.mobGearEnabled() && !fullHazmatZombie) {
+        if (RadiationConfig.mobGearEnabled() && !mob.isBaby()) {
+            boolean fullHazmatZombie = false;
             if (mob instanceof Zombie) {
-                equipSootArmor(mob, SOOT_COMMON_HEAD, SOOT_COMMON_CHEST, SOOT_COMMON_LEGS, SOOT_COMMON_FEET);
-                equipWeightedGear(mob, net.minecraft.world.entity.EquipmentSlot.MAINHAND, SOOT_COMMON_MAINHAND);
-            } else if (mob instanceof AbstractSkeleton) {
-                equipSootArmor(mob, SOOT_RANGED_HEAD, SOOT_RANGED_CHEST, SOOT_COMMON_LEGS, SOOT_RANGED_FEET);
+                List<ItemStack> suit = rollEquipment(mob, "full_hazmat", mob.level().random, List.of());
+                fullHazmatZombie = !suit.isEmpty();
+                for (ItemStack stack : suit) {
+                    mob.setItemSlot(Mob.getEquipmentSlotForItem(stack), stack);
+                }
             }
-        }
-        if (RadiationConfig.mobGearEnabled() && mob instanceof AbstractSkeleton skeleton && !skeleton.isBaby()) {
-            ItemStack gun = selectSootSkeletonGun(soot, skeleton.getRandom());
-            if (!gun.isEmpty()) {
-                skeleton.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, gun);
-                SednaGunMobAttackGoal.ensureAttached(skeleton);
+            if (!fullHazmatZombie) {
+                if (mob instanceof Zombie) {
+                    equipFromTable(mob, net.minecraft.world.entity.EquipmentSlot.MAINHAND, "common_mainhand");
+                    equipSootArmor(mob, "common_head", "common_chest", "common_feet");
+                } else if (mob instanceof AbstractSkeleton skeleton) {
+                    boolean weapons = RadiationConfig.mobWeaponsEnabled();
+                    List<ItemStack> candidate = weapons
+                            ? rollEquipment(mob, "gun_candidate", mob.level().random, List.of()) : List.of();
+                    // Candidate selection precedes every independent slot draw, even if the
+                    // source empty/mainhand pool subsequently leaves the original bow intact.
+                    List<ItemStack> selected = rollEquipment(mob, "skeleton_gun", EQUIPMENT_RANDOM, candidate);
+                    if (weapons && equipStacks(mob, net.minecraft.world.entity.EquipmentSlot.MAINHAND, selected)) {
+                        SednaGunMobAttackGoal.ensureAttached(skeleton);
+                    }
+                    equipSootArmor(mob, "ranged_head", "ranged_chest", "ranged_feet");
+                }
             }
         }
         // ModEventHandler's zombie/skeleton gear branch is independent from
         // POL_00_enablePollution.  With pollution disabled the legacy reader
         // returns zero, so it only suppresses the separate soot-buff branch.
-        if (!isEnabled() || soot <= RadiationConfig.pollutionBuffMobThreshold()) {
+        if (!isEnabled() || !(soot > RadiationConfig.pollutionBuffMobThreshold())) {
             return;
         }
         if (mob.getAttribute(Attributes.MAX_HEALTH) != null
@@ -621,111 +595,42 @@ public final class PollutionManager {
         mob.heal(mob.getMaxHealth());
     }
 
-    private static ItemStack selectSootSkeletonGun(float soot, RandomSource random) {
-        if (!RadiationConfig.mobWeaponsEnabled()) {
-            return ItemStack.EMPTY;
-        }
-        float adjustedSoot = soot - RadiationConfig.mobWeaponSootReduction();
-        if (random.nextDouble() > Math.log(adjustedSoot) * 0.25D) {
-            return ItemStack.EMPTY;
-        }
-        List<WeightedGun> pool;
-        if (adjustedSoot < 0.3F) {
-            pool = List.of(new WeightedGun(ModItems.GUN_PEPPERBOX, 5), WeightedGun.EMPTY.withWeight(20));
-        } else if (adjustedSoot > 0.3F && adjustedSoot < 1.0F) {
-            pool = List.of(
-                    new WeightedGun(ModItems.GUN_LIGHT_REVOLVER, 16),
-                    new WeightedGun(ModItems.GUN_GREASEGUN, 8),
-                    new WeightedGun(ModItems.GUN_MARESLEG, 2));
-        } else if (adjustedSoot < 3.0F) {
-            pool = List.of(
-                    new WeightedGun(ModItems.GUN_LIGHT_REVOLVER, 6),
-                    new WeightedGun(ModItems.GUN_GREASEGUN, 8),
-                    new WeightedGun(ModItems.GUN_MARESLEG, 4),
-                    new WeightedGun(ModItems.GUN_HENRY, 6));
-        } else if (adjustedSoot < 5.0F) {
-            pool = List.of(
-                    new WeightedGun(ModItems.GUN_UZI, 10),
-                    new WeightedGun(ModItems.GUN_MARESLEG, 8),
-                    new WeightedGun(ModItems.GUN_HENRY, 12),
-                    new WeightedGun(ModItems.GUN_HEAVY_REVOLVER, 4),
-                    new WeightedGun(ModItems.GUN_FLAREGUN, 2));
-        } else {
-            pool = List.of(
-                    new WeightedGun(ModItems.GUN_AM180, 6),
-                    new WeightedGun(ModItems.GUN_UZI, 10),
-                    new WeightedGun(ModItems.GUN_SPAS12, 8),
-                    new WeightedGun(ModItems.GUN_HENRY_LINCOLN, 2),
-                    new WeightedGun(ModItems.GUN_HEAVY_REVOLVER, 12),
-                    new WeightedGun(ModItems.GUN_FLAREGUN, 4),
-                    new WeightedGun(ModItems.GUN_FLAMER, 2));
-        }
-        int totalWeight = pool.stream().mapToInt(WeightedGun::weight).sum();
-        if (totalWeight <= 0) {
-            return ItemStack.EMPTY;
-        }
-        int roll = random.nextInt(totalWeight);
-        for (WeightedGun entry : pool) {
-            roll -= entry.weight();
-            if (roll < 0) {
-                return entry.item() == null ? ItemStack.EMPTY : new ItemStack(entry.item().get());
+    private static List<ItemStack> rollEquipment(Mob mob, String name) {
+        return rollEquipment(mob, name, EQUIPMENT_RANDOM, List.of());
+    }
+
+    private static List<ItemStack> rollEquipment(Mob mob, String name, net.minecraft.util.RandomSource random,
+            List<ItemStack> candidate) {
+        if (!(mob.level() instanceof ServerLevel level)) return List.of();
+        var params = new net.minecraft.world.level.storage.loot.LootParams.Builder(level)
+                .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.ORIGIN, mob.position())
+                .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.THIS_ENTITY, mob)
+                .withDynamicDrop(WEAPON_CANDIDATE, consumer -> candidate.forEach(stack -> consumer.accept(stack.copy())))
+                .create(net.minecraft.world.level.storage.loot.parameters.LootContextParamSets.COMMAND);
+        return com.hbm.ntm.itempool.HbmItemPoolRegistry.rollTable(level,
+                new net.minecraft.resources.ResourceLocation(com.hbm.ntm.HbmNtm.MOD_ID,
+                        "pollution/equipment/" + name), params, random);
+    }
+
+    private static void equipSootArmor(Mob mob, String head, String chest, String feet) {
+        equipFromTable(mob, net.minecraft.world.entity.EquipmentSlot.FEET, feet);
+        equipFromTable(mob, net.minecraft.world.entity.EquipmentSlot.LEGS, "common_legs");
+        equipFromTable(mob, net.minecraft.world.entity.EquipmentSlot.CHEST, chest);
+        equipFromTable(mob, net.minecraft.world.entity.EquipmentSlot.HEAD, head);
+    }
+
+    private static boolean equipFromTable(Mob mob, net.minecraft.world.entity.EquipmentSlot slot, String table) {
+        return equipStacks(mob, slot, rollEquipment(mob, table));
+    }
+
+    private static boolean equipStacks(Mob mob, net.minecraft.world.entity.EquipmentSlot slot, List<ItemStack> stacks) {
+        for (ItemStack stack : stacks) {
+            if (!stack.isEmpty()) {
+                mob.setItemSlot(slot, stack);
+                return true;
             }
         }
-        return ItemStack.EMPTY;
-    }
-
-    private static void equipSootArmor(Mob mob, List<WeightedGear> head, List<WeightedGear> chest,
-            List<WeightedGear> legs, List<WeightedGear> feet) {
-        equipWeightedGear(mob, net.minecraft.world.entity.EquipmentSlot.HEAD, head);
-        equipWeightedGear(mob, net.minecraft.world.entity.EquipmentSlot.CHEST, chest);
-        equipWeightedGear(mob, net.minecraft.world.entity.EquipmentSlot.LEGS, legs);
-        equipWeightedGear(mob, net.minecraft.world.entity.EquipmentSlot.FEET, feet);
-    }
-
-    private static void equipWeightedGear(Mob mob, net.minecraft.world.entity.EquipmentSlot slot,
-            List<WeightedGear> pool) {
-        ItemStack choice = selectWeightedGear(pool, mob.getRandom());
-        if (!choice.isEmpty()) {
-            installLegacyMobMaskFilter(choice);
-            mob.setItemSlot(slot, choice);
-        }
-    }
-
-    private static void installLegacyMobMaskFilter(ItemStack stack) {
-        if (stack.is(ModItems.GAS_MASK_M65.get()) || stack.is(ModItems.GAS_MASK_OLDE.get())
-                || stack.is(ModItems.GAS_MASK_MONO.get())) {
-            ArmorUtil.installGasMaskFilter(stack, new ItemStack(ModItems.GAS_MASK_FILTER.get()));
-        }
-    }
-
-    private static ItemStack selectWeightedGear(List<WeightedGear> pool, RandomSource random) {
-        int totalWeight = pool.stream().mapToInt(WeightedGear::weight).sum();
-        if (totalWeight <= 0) {
-            return ItemStack.EMPTY;
-        }
-        int roll = random.nextInt(totalWeight);
-        for (WeightedGear entry : pool) {
-            roll -= entry.weight();
-            if (roll < 0) {
-                return entry.item() == null ? ItemStack.EMPTY : new ItemStack(entry.item().get());
-            }
-        }
-        return ItemStack.EMPTY;
-    }
-
-    private static WeightedGear gear(RegistryObject<Item> item, int weight) {
-        return new WeightedGear(item, weight);
-    }
-
-    private record WeightedGear(RegistryObject<Item> item, int weight) {
-    }
-
-    private record WeightedGun(RegistryObject<Item> item, int weight) {
-        private static final WeightedGun EMPTY = new WeightedGun(null, 0);
-
-        private WeightedGun withWeight(int weight) {
-            return new WeightedGun(item, weight);
-        }
+        return false;
     }
 
     public static boolean applyLeadFromBlockBreak(Player player, Level level, BlockPos pos) {
@@ -777,8 +682,8 @@ public final class PollutionManager {
                 && serverLevel.dimension().equals(Level.OVERWORLD)
                 && RadiationConfig.rampantNaturalScoutSpawnEnabled()
                 && serverLevel.canSeeSky(pos)
-                && getPollution(serverLevel, pos, PollutionType.SOOT) >= RadiationConfig.rampantScoutSpawnThreshold()
-                && serverLevel.random.nextInt(RadiationConfig.rampantScoutSpawnChance()) == 0;
+                && serverLevel.random.nextInt(RadiationConfig.rampantScoutSpawnChance()) == 0
+                && getPollution(serverLevel, pos, PollutionType.SOOT) >= RadiationConfig.rampantScoutSpawnThreshold();
     }
 
     public static boolean trySpawnRampantScout(ServerLevel level, BlockPos pos) {
@@ -816,7 +721,7 @@ public final class PollutionManager {
             return;
         }
         float poison = sample.get(PollutionType.POISON);
-        if (poison <= 10.0F) {
+        if (!(poison > 10.0F)) {
             return;
         }
         if (poison < 25.0F) {
@@ -883,7 +788,9 @@ public final class PollutionManager {
                 }
 
                 int y = WorldUtil.legacyGetHeightValue(level, x, z) - level.random.nextInt(3) + 1;
-                y = Math.max(level.getMinBuildHeight(), Math.min(y, level.getMaxBuildHeight() - 1));
+                if (level.isOutsideBuildHeight(y)) {
+                    continue;
+                }
                 BlockPos blockPos = new BlockPos(x, y, z);
                 BlockState state = level.getBlockState(blockPos);
                 if (state.is(Blocks.GRASS_BLOCK) || isPlainDirt(state)) {
@@ -900,13 +807,20 @@ public final class PollutionManager {
     }
 
     private static boolean isLegacyLeafOrPlant(BlockState state) {
-        return state.is(BlockTags.LEAVES)
+        // Beams are tagged as leaves for tree growth, but their legacy material
+        // was air. Waste leaves have the actual leaf class without that tag.
+        return state.getBlock() instanceof net.minecraft.world.level.block.LeavesBlock
+                || (state.is(BlockTags.LEAVES)
+                    && !(state.getBlock() instanceof com.hbm.ntm.block.LegacyBeamBaseBlock))
+                || state.getBlock() instanceof com.hbm.ntm.block.LegacyLeavesLayerBlock
                 || isLegacyPlantMaterial(state);
     }
 
     private static boolean isLegacyPlantMaterial(BlockState state) {
         // 1.7.10's Material.plants covers every BlockBush subclass plus reeds.
-        return state.getBlock() instanceof BushBlock || state.is(Blocks.SUGAR_CANE);
+        return state.getBlock() instanceof BushBlock || state.is(Blocks.SUGAR_CANE)
+                || state.getBlock() instanceof com.hbm.ntm.block.LegacyReedsBlock
+                || state.getBlock() instanceof com.hbm.ntm.block.LegacyHugeMushBlock;
     }
 
     private static boolean isPollutionGridLoaded(ServerLevel level, PollutionGridPos pos) {

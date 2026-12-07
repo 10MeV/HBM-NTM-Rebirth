@@ -62,6 +62,18 @@ import java.util.List;
 public class RBMKColumnBlock extends BaseEntityBlock
         implements Toolable, MultiblockCoreBlock, LegacyMultiblockPlaceable, LegacyLookOverlayBlockProvider {
     public static final EnumProperty<LidType> LID = EnumProperty.create("lid", LidType.class);
+    private static final ThreadLocal<Boolean> LID_DROPS_SUPPRESSED = new ThreadLocal<>();
+
+    /** Legacy TileEntityRBMKBase suppressed intact lids throughout the entire meltdown sequence. */
+    public static void withoutLidDrops(Runnable action) {
+        Boolean previous = LID_DROPS_SUPPRESSED.get();
+        LID_DROPS_SUPPRESSED.set(true);
+        try { action.run(); }
+        finally {
+            if (previous == null) LID_DROPS_SUPPRESSED.remove();
+            else LID_DROPS_SUPPRESSED.set(previous);
+        }
+    }
 
     private final Kind kind;
     // Layouts contain immutable relative offsets; world validity is still checked on every use.
@@ -362,11 +374,10 @@ public class RBMKColumnBlock extends BaseEntityBlock
             return false;
         }
         if (!level.isClientSide) {
-            LidType lid = state.getValue(LID);
+            var drops = lidDrops((net.minecraft.server.level.ServerLevel) level, corePos, state, player);
             setLid(level, corePos, state, LidType.NONE);
-            ItemStack drop = new ItemStack(lid == LidType.GLASS ? ModItems.RBMK_LID_GLASS.get() : ModItems.RBMK_LID.get());
             BlockPos dropPos = RBMKStructureDimensions.columnTop(corePos);
-            HbmItemStackUtil.dropStack(level, dropPos, drop);
+            HbmItemStackUtil.dropStacks(level, dropPos, drops);
         }
         return true;
     }
@@ -437,6 +448,10 @@ public class RBMKColumnBlock extends BaseEntityBlock
             boolean melted = level.getBlockEntity(pos) instanceof RBMKColumnBlockEntity column
                     && column.triggerLegacyBreakMeltdown();
             if (!melted) {
+                if (!Boolean.TRUE.equals(LID_DROPS_SUPPRESSED.get())) {
+                    HbmItemStackUtil.dropStacks(level, RBMKStructureDimensions.columnTop(pos),
+                            lidDrops((net.minecraft.server.level.ServerLevel) level, pos, state, null));
+                }
                 MultiblockHelper.removeLayout(level, pos, layoutForCurrentHeight(state));
             }
         }
@@ -575,11 +590,6 @@ public class RBMKColumnBlock extends BaseEntityBlock
 
     private static void dropCoreContents(Level level, BlockPos pos, BlockState state, RBMKColumnBlock column,
             RBMKColumnBlockEntity blockEntity) {
-        if (state.getValue(LID).hasLid()) {
-            LidType lid = state.getValue(LID);
-            popResource(level, RBMKStructureDimensions.columnTop(pos),
-                    new ItemStack(lid == LidType.GLASS ? ModItems.RBMK_LID_GLASS.get() : ModItems.RBMK_LID.get()));
-        }
         if (column.kind().rod()) {
             ItemStack rod = blockEntity.removeFuelRodForDrop();
             if (!rod.isEmpty()) {
@@ -611,6 +621,13 @@ public class RBMKColumnBlock extends BaseEntityBlock
 
     private record CoreColumnLookup(BlockPos pos, BlockState state, RBMKColumnBlock block,
                                     RBMKColumnBlockEntity entity) {
+    }
+
+    private static List<ItemStack> lidDrops(net.minecraft.server.level.ServerLevel level, BlockPos pos,
+            BlockState state, @Nullable net.minecraft.world.entity.Entity actor) {
+        return com.hbm.ntm.itempool.HbmItemPoolRegistry.rollBlockActionTable(level,
+                new net.minecraft.resources.ResourceLocation(com.hbm.ntm.HbmNtm.MOD_ID, "blocks/actions/rbmk_lid"),
+                pos, state, actor);
     }
 
     @Nullable

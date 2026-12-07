@@ -1,0 +1,73 @@
+{
+  "type": "minecraft:command",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:alternatives",
+          "children": [
+            {
+              "type": "minecraft:loot_table",
+              "name": "hbm_ntm_rebirth:pollution/equipment/guns_0",
+              "conditions": [
+                {
+                  "condition": "hbm_ntm_rebirth:pollution_range",
+                  "pollution": "soot",
+                  "weapon_soot_reduction": true,
+                  "max": 0.3,
+                  "max_exclusive": true
+                }
+              ]
+            },
+            {
+              "type": "minecraft:loot_table",
+              "name": "hbm_ntm_rebirth:pollution/equipment/guns_1",
+              "conditions": [
+                {
+                  "condition": "hbm_ntm_rebirth:pollution_range",
+                  "pollution": "soot",
+                  "weapon_soot_reduction": true,
+                  "min": 0.3,
+                  "min_exclusive": true,
+                  "max": 1,
+                  "max_exclusive": true
+                }
+              ]
+            },
+            {
+              "type": "minecraft:loot_table",
+              "name": "hbm_ntm_rebirth:pollution/equipment/guns_2",
+              "conditions": [
+                {
+                  "condition": "hbm_ntm_rebirth:pollution_range",
+                  "pollution": "soot",
+                  "weapon_soot_reduction": true,
+                  "max": 3,
+                  "max_exclusive": true
+                }
+              ]
+            },
+            {
+              "type": "minecraft:loot_table",
+              "name": "hbm_ntm_rebirth:pollution/equipment/guns_3",
+              "conditions": [
+                {
+                  "condition": "hbm_ntm_rebirth:pollution_range",
+                  "pollution": "soot",
+                  "weapon_soot_reduction": true,
+                  "max": 5,
+                  "max_exclusive": true
+                }
+              ]
+            },
+            {
+              "type": "minecraft:loot_table",
+              "name": "hbm_ntm_rebirth:pollution/equipment/guns_4"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

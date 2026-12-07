@@ -1,0 +1,295 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "minecraft:match_tool",
+          "predicate": {
+            "items": [
+              "hbm_ntm_rebirth:nuclear_waste_long"
+            ]
+          }
+        },
+        {
+          "condition": "hbm_ntm_rebirth:configured_random_int_zero",
+          "config": "waste_long",
+          "divisor": 1
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:nuclear_waste_long_depleted",
+          "functions": [
+            {
+              "function": "hbm_ntm_rebirth:copy_tool_metadata"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "minecraft:match_tool",
+          "predicate": {
+            "items": [
+              "hbm_ntm_rebirth:nuclear_waste_long_tiny"
+            ]
+          }
+        },
+        {
+          "condition": "hbm_ntm_rebirth:configured_random_int_zero",
+          "config": "waste_long",
+          "divisor": 10
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:nuclear_waste_long_depleted_tiny",
+          "functions": [
+            {
+              "function": "hbm_ntm_rebirth:copy_tool_metadata"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "minecraft:match_tool",
+          "predicate": {
+            "items": [
+              "hbm_ntm_rebirth:nuclear_waste_short"
+            ]
+          }
+        },
+        {
+          "condition": "hbm_ntm_rebirth:configured_random_int_zero",
+          "config": "waste_short",
+          "divisor": 1
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:nuclear_waste_short_depleted",
+          "functions": [
+            {
+              "function": "hbm_ntm_rebirth:copy_tool_metadata"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "minecraft:match_tool",
+          "predicate": {
+            "items": [
+              "hbm_ntm_rebirth:nuclear_waste_short_tiny"
+            ]
+          }
+        },
+        {
+          "condition": "hbm_ntm_rebirth:configured_random_int_zero",
+          "config": "waste_short",
+          "divisor": 10
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:nuclear_waste_short_depleted_tiny",
+          "functions": [
+            {
+              "function": "hbm_ntm_rebirth:copy_tool_metadata"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "minecraft:match_tool",
+          "predicate": {
+            "items": [
+              "hbm_ntm_rebirth:ingot_au198"
+            ]
+          }
+        },
+        {
+          "condition": "hbm_ntm_rebirth:configured_random_int_zero",
+          "config": "waste_short",
+          "divisor": 20
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:ingot_mercury",
+          "functions": [
+            {
+              "function": "hbm_ntm_rebirth:copy_tool_metadata"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "minecraft:match_tool",
+          "predicate": {
+            "items": [
+              "hbm_ntm_rebirth:nugget_au198"
+            ]
+          }
+        },
+        {
+          "condition": "hbm_ntm_rebirth:configured_random_int_zero",
+          "config": "waste_short",
+          "divisor": 100
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:nugget_mercury",
+          "functions": [
+            {
+              "function": "hbm_ntm_rebirth:copy_tool_metadata"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "minecraft:match_tool",
+          "predicate": {
+            "items": [
+              "hbm_ntm_rebirth:ingot_pb209"
+            ]
+          }
+        },
+        {
+          "condition": "hbm_ntm_rebirth:configured_random_int_zero",
+          "config": "waste_short",
+          "divisor": 10
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:ingot_bismuth",
+          "functions": [
+            {
+              "function": "hbm_ntm_rebirth:copy_tool_metadata"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "minecraft:match_tool",
+          "predicate": {
+            "items": [
+              "hbm_ntm_rebirth:nugget_pb209"
+            ]
+          }
+        },
+        {
+          "condition": "hbm_ntm_rebirth:configured_random_int_zero",
+          "config": "waste_short",
+          "divisor": 50
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:nugget_bismuth",
+          "functions": [
+            {
+              "function": "hbm_ntm_rebirth:copy_tool_metadata"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "minecraft:match_tool",
+          "predicate": {
+            "items": [
+              "hbm_ntm_rebirth:powder_sr90"
+            ]
+          }
+        },
+        {
+          "condition": "hbm_ntm_rebirth:configured_random_int_zero",
+          "config": "waste_short",
+          "divisor": 10
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:powder_zirconium",
+          "functions": [
+            {
+              "function": "hbm_ntm_rebirth:copy_tool_metadata"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "minecraft:match_tool",
+          "predicate": {
+            "items": [
+              "hbm_ntm_rebirth:nugget_sr90"
+            ]
+          }
+        },
+        {
+          "condition": "hbm_ntm_rebirth:configured_random_int_zero",
+          "config": "waste_short",
+          "divisor": 50
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:nugget_zirconium",
+          "functions": [
+            {
+              "function": "hbm_ntm_rebirth:copy_tool_metadata"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

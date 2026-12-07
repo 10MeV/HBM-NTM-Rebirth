@@ -104,14 +104,12 @@ public class FoundryChannelBlock extends Block implements EntityBlock, ICrucible
             return InteractionResult.PASS;
         }
         ItemStack held = player.getItemInHand(hand);
-        if (!(held.getItem() instanceof ShovelItem)) {
+        if (!held.canPerformAction(net.minecraftforge.common.ToolActions.SHOVEL_DIG)) {
             return InteractionResult.PASS;
         }
         if (!level.isClientSide) {
-            ItemStack scrap = channel.drainAsScrap();
-            if (!scrap.isEmpty() && !player.addItem(scrap.copy())) {
-                player.drop(scrap.copy(), false);
-            }
+            com.hbm.ntm.util.HbmItemStackUtil.giveOrDropAll(player, channel.drainScrapDrops(), level,
+                    pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
@@ -168,10 +166,8 @@ public class FoundryChannelBlock extends Block implements EntityBlock, ICrucible
     public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
         if (!state.is(newState.getBlock()) && !level.isClientSide
                 && level.getBlockEntity(pos) instanceof FoundryChannelBlockEntity channel) {
-            ItemStack scrap = channel.drainAsScrap();
-            if (!scrap.isEmpty()) {
-                Block.popResource(level, pos, scrap);
-            }
+            channel.drainScrapDrops().forEach(stack -> com.hbm.ntm.util.HbmItemStackUtil.dropStack(level,
+                    pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D, stack));
         }
         super.onRemove(state, level, pos, newState, movedByPiston);
     }

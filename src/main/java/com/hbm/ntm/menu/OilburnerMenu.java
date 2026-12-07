@@ -38,11 +38,11 @@ public class OilburnerMenu extends AbstractContainerMenu {
     public OilburnerMenu(int containerId, Inventory playerInventory, OilburnerBlockEntity blockEntity) {
         super(ModMenuTypes.OILBURNER.get(), containerId);
         this.blockEntity = blockEntity;
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(),
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(),
                 OilburnerBlockEntity.SLOT_FLUID_INPUT, 26, 17));
         addSlot(HbmInventoryMenuHelper.outputSlot(blockEntity.getItems(),
                 OilburnerBlockEntity.SLOT_FLUID_OUTPUT, 26, 53));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(),
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(),
                 OilburnerBlockEntity.SLOT_IDENTIFIER, 44, 71));
         HbmInventoryMenuHelper.addPlayerInventoryAndHotbar(this::addSlot, playerInventory, 8, 121, 179);
         addDataSlots();

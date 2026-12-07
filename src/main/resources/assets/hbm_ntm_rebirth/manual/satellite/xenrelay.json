@@ -1,0 +1,23 @@
+{
+  "name": "Xenium Resonator Satellite",
+  "icon": [
+    "hbm:item.satellite",
+    1,
+    7
+  ],
+  "trigger": [
+    [
+      "hbm:item.satellite",
+      1,
+      7
+    ]
+  ],
+  "title": {
+    "en_us": "Xenium Resonator Satellite",
+    "zh_cn": "X晶体共振卫星"
+  },
+  "content": {
+    "en_us": "The xenium resonator allows teleportation within the same dimension. It can be controlled either with a satellite designator or the satellite laser designator. When using the satellite designator, the Y value can be omitted, which will default it to surface level.<br><br>See also:<br>* [[Satellite]]<br>* [[Satellite Ground Station]]",
+    "zh_cn": "X晶体共振卫星允许在同一维度内传送，可通过卫星指示器或卫星激光指示器控制。使用卫星指示器时，可以省略 Y 坐标，此时默认使用地表高度。<br><br>另见：<br>* [[卫星|Satellite]]<br>* [[卫星地面站|Satellite Ground Station]]"
+  }
+}

@@ -1,0 +1,523 @@
+{
+  "type": "minecraft:entity",
+  "pools": [
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "hbm_ntm_rebirth:context_state",
+          "state": "max_health_above",
+          "expected": false,
+          "threshold": 20
+        },
+        {
+          "condition": "hbm_ntm_rebirth:context_state",
+          "state": "random_int_zero",
+          "expected": true,
+          "bound": 1000
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:bobblehead",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{Variant:1}"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:bobblehead",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{Variant:2}"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:bobblehead",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{Variant:3}"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:bobblehead",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{Variant:4}"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:bobblehead",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{Variant:5}"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:bobblehead",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{Variant:6}"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:bobblehead",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{Variant:7}"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:bobblehead",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{Variant:8}"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:bobblehead",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{Variant:9}"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:bobblehead",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{Variant:10}"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:bobblehead",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{Variant:11}"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:bobblehead",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{Variant:12}"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:bobblehead",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{Variant:13}"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:bobblehead",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{Variant:14}"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:bobblehead",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{Variant:15}"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:bobblehead",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{Variant:16}"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:bobblehead",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{Variant:17}"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:bobblehead",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{Variant:18}"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:bobblehead",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{Variant:19}"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:bobblehead",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{Variant:20}"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:bobblehead",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{Variant:21}"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:bobblehead",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{Variant:22}"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:bobblehead",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{Variant:23}"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:bobblehead",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{Variant:24}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "hbm_ntm_rebirth:context_state",
+          "state": "max_health_above",
+          "expected": true,
+          "threshold": 20
+        },
+        {
+          "condition": "hbm_ntm_rebirth:context_state",
+          "state": "random_int_zero",
+          "expected": true,
+          "bound": 750
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:bobblehead",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{Variant:1}"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:bobblehead",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{Variant:2}"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:bobblehead",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{Variant:3}"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:bobblehead",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{Variant:4}"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:bobblehead",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{Variant:5}"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:bobblehead",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{Variant:6}"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:bobblehead",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{Variant:7}"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:bobblehead",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{Variant:8}"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:bobblehead",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{Variant:9}"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:bobblehead",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{Variant:10}"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:bobblehead",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{Variant:11}"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:bobblehead",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{Variant:12}"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:bobblehead",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{Variant:13}"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:bobblehead",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{Variant:14}"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:bobblehead",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{Variant:15}"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:bobblehead",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{Variant:16}"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:bobblehead",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{Variant:17}"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:bobblehead",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{Variant:18}"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:bobblehead",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{Variant:19}"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:bobblehead",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{Variant:20}"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:bobblehead",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{Variant:21}"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:bobblehead",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{Variant:22}"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:bobblehead",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{Variant:23}"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:bobblehead",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{Variant:24}"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

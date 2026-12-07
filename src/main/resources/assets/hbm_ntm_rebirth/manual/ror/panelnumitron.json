@@ -1,0 +1,21 @@
+{
+  "name": "Redstone-over-Radio Numeric Display",
+  "icon": [
+    "hbm:tile.rbmk_numitron",
+    1,
+    0
+  ],
+  "trigger": [
+    [
+      "hbm:tile.rbmk_numitron"
+    ]
+  ],
+  "title": {
+    "en_us": "Redstone-over-Radio Numeric Display",
+    "zh_cn": "无线红石信号数字显示器"
+  },
+  "content": {
+    "en_us": "Aesthetic [[redstone over radio|Redstone over Radio]] receiving device, needs to be configured with a scredriver first. Can represent numeric RoR values using a seven segment number display. Up to two displays can be enabled using the red buttons, each display can receive one value over its own RoR channel. Large values displayed will be shortened, using SI suffixes. Also useful for displaying item counts provided by an [[RoR item counter|Redstone-over-Radio Item Counter]].<br><br>See also:<br>[[Redstone-over-Radio Keypad]]<br>[[Redstone-over-Radio Gauge]]<br>[[Redstone-over-Radio Indicator Lights]]<br>[[Redstone-over-Radio Graph]]<br>[[Redstone-over-Radio Lever]]",
+    "zh_cn": "用于显示的[[无线红石|Redstone over Radio]]接收设备，使用前需用螺丝刀配置。它用七段数码管表示 RoR 数值。可用红色按钮启用最多两个显示器，每个显示器通过独立的 RoR 频道接收一个值。较大的数值会使用国际单位制词头缩写显示。它也适合显示[[无线红石物品计数器|Redstone-over-Radio Item Counter]]提供的物品数量。<br><br>另见：<br>[[无线红石信号按钮面板|Redstone-over-Radio Keypad]]<br>[[无线红石信号流量控制器面板|Redstone-over-Radio Gauge]]<br>[[无线红石信号指示灯|Redstone-over-Radio Indicator Lights]]<br>[[无线红石信号图表面板|Redstone-over-Radio Graph]]<br>[[无线红石信号拉杆|Redstone-over-Radio Lever]]"
+  }
+}

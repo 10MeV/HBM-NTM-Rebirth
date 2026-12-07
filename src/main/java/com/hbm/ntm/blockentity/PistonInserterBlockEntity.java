@@ -53,7 +53,7 @@ public class PistonInserterBlockEntity extends BlockEntity {
 
         @Override
         public @NotNull ItemStack insertItem(int slotIndex, @NotNull ItemStack stack, boolean simulate) {
-            if (slotIndex != 0 || stack.isEmpty() || !slot.isEmpty()) {
+            if (isRemoved() || slotIndex != 0 || stack.isEmpty() || !slot.isEmpty()) {
                 return stack;
             }
             ItemStack remainder = stack.copy();
@@ -67,7 +67,7 @@ public class PistonInserterBlockEntity extends BlockEntity {
 
         @Override
         public @NotNull ItemStack extractItem(int slotIndex, int amount, boolean simulate) {
-            if (slotIndex != 0 || amount <= 0 || slot.isEmpty()) {
+            if (isRemoved() || slotIndex != 0 || amount <= 0 || slot.isEmpty()) {
                 return ItemStack.EMPTY;
             }
             ItemStack extracted = slot.copyWithCount(1);
@@ -85,7 +85,7 @@ public class PistonInserterBlockEntity extends BlockEntity {
 
         @Override
         public boolean isItemValid(int slotIndex, @NotNull ItemStack stack) {
-            return slotIndex == 0;
+            return !isRemoved() && slotIndex == 0;
         }
     });
 

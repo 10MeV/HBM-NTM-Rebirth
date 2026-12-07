@@ -33,11 +33,11 @@ public class ForceFieldMenu extends AbstractContainerMenu {
     public ForceFieldMenu(int containerId, Inventory playerInventory, ForceFieldBlockEntity blockEntity) {
         super(ModMenuTypes.FORCE_FIELD.get(), containerId);
         this.blockEntity = blockEntity;
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(), ForceFieldBlockEntity.SLOT_BATTERY,
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), ForceFieldBlockEntity.SLOT_BATTERY,
                 26, 53));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(), ForceFieldBlockEntity.SLOT_RADIUS,
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), ForceFieldBlockEntity.SLOT_RADIUS,
                 89, 35));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(), ForceFieldBlockEntity.SLOT_HEALTH,
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), ForceFieldBlockEntity.SLOT_HEALTH,
                 107, 35));
         HbmInventoryMenuHelper.addPlayerInventoryAndHotbar(this::addSlot, playerInventory, 8, 84, 142);
         addDataSlots();

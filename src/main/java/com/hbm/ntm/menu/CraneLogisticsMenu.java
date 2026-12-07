@@ -2,6 +2,8 @@ package com.hbm.ntm.menu;
 
 import com.hbm.ntm.blockentity.CraneLogisticsBlockEntity;
 import com.hbm.ntm.registry.ModMenuTypes;
+import com.hbm.ntm.item.ItemMachineUpgrade;
+import com.hbm.ntm.item.ItemMachineUpgrade.UpgradeType;
 import com.hbm.ntm.util.HbmInventoryMenuHelper;
 import com.hbm.ntm.util.HbmMenuDataSlots;
 import com.hbm.ntm.util.LegacyPatternMatcher;
@@ -122,6 +124,10 @@ public class CraneLogisticsMenu extends AbstractContainerMenu {
 
     @Override
     public ItemStack quickMoveStack(Player player, int index) {
+        if (kind() == CraneLogisticsBlockEntity.Kind.ROUTER
+                || (index >= firstPatternSlot && index < firstPatternSlot + patternSlotCount)) {
+            return ItemStack.EMPTY;
+        }
         if (index < 0 || index >= slots.size()) {
             return ItemStack.EMPTY;
         }
@@ -133,13 +139,20 @@ public class CraneLogisticsMenu extends AbstractContainerMenu {
         ItemStack stack = slot.getItem();
         ItemStack result = stack.copy();
         if (index < firstPlayerSlot) {
-            if (!moveItemStackTo(stack, firstPlayerSlot, slots.size(), true)) {
+            if (!HbmInventoryMenuHelper.legacyMergeItemStack(slots, stack, firstPlayerSlot, slots.size(), true)) {
                 return ItemStack.EMPTY;
             }
         } else if (!moveIntoMachine(stack)) {
             return ItemStack.EMPTY;
         }
         HbmInventoryMenuHelper.finishQuickMove(slot, stack);
+        // These legacy containers return null from their player branch even after a transfer.
+        // EMPTY also stops vanilla QUICK_MOVE from scheduling another transfer of the remainder.
+        if (index >= firstPlayerSlot && (kind() == CraneLogisticsBlockEntity.Kind.EXTRACTOR
+                || kind() == CraneLogisticsBlockEntity.Kind.GRABBER
+                || kind() == CraneLogisticsBlockEntity.Kind.BOXER)) {
+            return ItemStack.EMPTY;
+        }
         return result;
     }
 
@@ -163,18 +176,39 @@ public class CraneLogisticsMenu extends AbstractContainerMenu {
     private boolean moveIntoMachine(ItemStack stack) {
         CraneLogisticsBlockEntity.Kind kind = blockEntity.kind();
         return switch (kind) {
-            case EXTRACTOR -> HbmInventoryMenuHelper.moveStackToAnyRange(slots, stack, 18, 20, 9, 18);
-            case GRABBER -> HbmInventoryMenuHelper.moveStackToAnyRange(slots, stack, 9, 11);
+            case EXTRACTOR -> isUpgrade(stack, UpgradeType.STACK) ? mergeInto(stack, 18, 19)
+                    : isUpgrade(stack, UpgradeType.EJECTOR) ? mergeInto(stack, 19, 20)
+                    : mergeInto(stack, 9, 20);
+            case GRABBER -> isUpgrade(stack, UpgradeType.STACK) ? mergeInto(stack, 9, 10)
+                    : isUpgrade(stack, UpgradeType.EJECTOR) && mergeInto(stack, 10, 11);
             case ROUTER -> false;
-            default -> moveItemStackTo(stack, 0, machineSlots, false);
+            default -> mergeInto(stack, 0, machineSlots);
         };
+    }
+
+    private boolean mergeInto(ItemStack stack, int start, int end) {
+        return HbmInventoryMenuHelper.legacyMergeItemStack(slots, stack, start, end, false);
+    }
+
+    private static boolean isUpgrade(ItemStack stack, UpgradeType type) {
+        return stack.getItem() instanceof ItemMachineUpgrade upgrade && upgrade.getUpgradeType() == type;
     }
 
     private SlotItemHandler craneUpgradeSlot(int slot, int x, int y) {
         return new SlotItemHandler(blockEntity.getItems(), slot, x, y) {
             @Override
             public boolean mayPlace(ItemStack stack) {
-                return blockEntity.isValidUpgradeForSlot(slot, stack);
+                return stack.getItem() instanceof ItemMachineUpgrade;
+            }
+
+            @Override
+            public int getMaxStackSize() {
+                return blockEntity.getItems().getSlotLimit(slot);
+            }
+
+            @Override
+            public int getMaxStackSize(ItemStack stack) {
+                return Math.min(getMaxStackSize(), stack.getMaxStackSize());
             }
         };
     }

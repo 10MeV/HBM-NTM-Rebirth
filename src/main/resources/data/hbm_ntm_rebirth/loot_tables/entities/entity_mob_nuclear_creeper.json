@@ -2,8 +2,27 @@
   "type": "minecraft:entity",
   "pools": [
     {
-      "rolls": 1.0,
-      "bonus_rolls": 0.0,
+      "rolls": {
+        "type": "minecraft:uniform",
+        "min": 0,
+        "max": 2
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:tnt"
+        }
+      ]
+    },
+    {
+      "rolls": {
+        "type": "minecraft:uniform",
+        "min": 0,
+        "max": {
+          "type": "hbm_ntm_rebirth:context_value",
+          "field": "looting"
+        }
+      },
       "entries": [
         {
           "type": "minecraft:item",
@@ -11,6 +30,5 @@
         }
       ]
     }
-  ],
-  "random_sequence": "hbm_ntm_rebirth:entities/entity_mob_nuclear_creeper"
+  ]
 }

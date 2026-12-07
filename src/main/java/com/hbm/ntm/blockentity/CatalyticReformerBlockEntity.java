@@ -25,7 +25,8 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraftforge.items.ItemStackHandler;
 
-public class CatalyticReformerBlockEntity extends LegacyRemoteFluidMachineBlockEntity {
+public class CatalyticReformerBlockEntity extends LegacyRemoteFluidMachineBlockEntity
+        implements com.hbm.ntm.energy.HbmEnergyReceiver {
     public static final int SLOT_BATTERY = 0;
     public static final int SLOT_INPUT_CONTAINER = 1;
     public static final int SLOT_INPUT_CONTAINER_OUTPUT = 2;

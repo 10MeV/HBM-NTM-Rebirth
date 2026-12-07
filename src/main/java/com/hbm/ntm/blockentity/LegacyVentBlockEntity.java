@@ -21,7 +21,7 @@ public class LegacyVentBlockEntity extends BlockEntity {
         double y = vent.level.random.nextGaussian() * spread;
         double z = vent.level.random.nextGaussian() * spread;
         BlockPos target = pos.offset((int) x, (int) y, (int) z);
-        if (level.getBlockState(target).isCollisionShapeFullBlock(level, target)) return;
+        if (level.getBlockState(target).isSolidRender(level, target)) return;
         if (state.is(ModBlocks.VENT_CHLORINE.get())) {
             level.addFreshEntity(new EntityChlorineFX(level, target.getX(), target.getY(), target.getZ(), x / 2.0D, y / 2.0D, z / 2.0D));
         } else if (state.is(ModBlocks.VENT_CLOUD.get())) {

@@ -387,7 +387,6 @@ import com.hbm.ntm.client.screen.RefineryScreen;
 import com.hbm.ntm.client.screen.RemoteFluidMachineScreen;
 import com.hbm.ntm.client.screen.RotaryFurnaceScreen;
 import com.hbm.ntm.client.screen.RtgScreen;
-import com.hbm.ntm.client.screen.RtgFurnaceScreen;
 import com.hbm.ntm.client.screen.RustedLaunchPadScreen;
 import com.hbm.ntm.client.screen.SatelliteDockScreen;
 import com.hbm.ntm.client.screen.SatelliteLinkerScreen;
@@ -485,6 +484,15 @@ public final class ClientModEvents {
             new PerlinSimplexNoise(new WorldgenRandom(new LegacyRandomSource(2345L)), List.of(0));
 
     @SubscribeEvent
+    public static void onSoundEngineLoad(net.minecraftforge.client.event.sound.SoundEngineLoadEvent event) {
+        // Forge posts this event on the mod bus. Clear engine-owned references on the client thread.
+        Minecraft.getInstance().execute(() -> {
+            com.hbm.ntm.client.sound.LegacyMovingEntitySound.clearAll();
+            com.hbm.ntm.client.sound.SoundLoopSiren.clearAll();
+        });
+    }
+
+    @SubscribeEvent
     public static void clientSetup(FMLClientSetupEvent event) {
         SoyuzHologramRenderer.beginAsyncLoad();
         event.enqueueWork(() -> {
@@ -519,7 +527,6 @@ public final class ClientModEvents {
             MenuScreens.register(ModMenuTypes.KEY_FORGE.get(), KeyForgeScreen::new);
             MenuScreens.register(ModMenuTypes.ELECTRIC_FURNACE.get(), ElectricFurnaceScreen::new);
             MenuScreens.register(ModMenuTypes.BRICK_FURNACE.get(), BrickFurnaceScreen::new);
-            MenuScreens.register(ModMenuTypes.RTG_FURNACE.get(), RtgFurnaceScreen::new);
             MenuScreens.register(ModMenuTypes.LEGACY_FURNACE.get(), LegacyFurnaceScreen::new);
             MenuScreens.register(ModMenuTypes.AMMO_PRESS.get(), AmmoPressScreen::new);
             MenuScreens.register(ModMenuTypes.RADGEN.get(), RadGenScreen::new);
@@ -655,7 +662,8 @@ public final class ClientModEvents {
                     (stack, level, entity, seed) -> BedrockOreItem.modelVariant(stack));
             ItemProperties.register(ModItems.BEDROCK_ORE_FRAGMENT.get(), BedrockOreFragmentItem.VARIANT_PROPERTY,
                     (stack, level, entity, seed) -> BedrockOreFragmentItem.modelVariant(stack));
-            java.util.List.of(ModBlocks.SELLAFIELD, ModBlocks.DECO_TOASTER)
+            java.util.List.of(ModBlocks.SELLAFIELD, ModBlocks.DECO_TOASTER, ModBlocks.STEEL_SCAFFOLD,
+                            ModBlocks.RAD_ABSORBER, ModBlocks.WATZ_END)
                     .forEach(block -> ItemProperties.register(block.get().asItem(),
                             new ResourceLocation(HbmNtm.MOD_ID, "legacy_variant"),
                             (stack, level, entity, seed) ->
@@ -1141,6 +1149,14 @@ public final class ClientModEvents {
     }
 
     @SubscribeEvent
+    public static void bakeBrokenItem(ModelEvent.ModifyBakingResult event) {
+        var location = new net.minecraft.client.resources.model.ModelResourceLocation(
+                new ResourceLocation(HbmNtm.MOD_ID, "broken_item"), "inventory");
+        event.getModels().computeIfPresent(location, (key, original) ->
+                new com.hbm.ntm.client.model.BrokenItemBakedModel(original));
+    }
+
+    @SubscribeEvent
     public static void bakeFoundryStaticLayers(ModelEvent.ModifyBakingResult event) {
         for (String kind : java.util.List.of("mold", "basin", "channel", "tank", "outlet", "slagtap")) {
             var id = new net.minecraft.resources.ResourceLocation(HbmNtm.MOD_ID, "foundry_" + kind);
@@ -1186,6 +1202,8 @@ public final class ClientModEvents {
     @SubscribeEvent
     public static void registerReloadListeners(RegisterClientReloadListenersEvent event) {
         event.registerReloadListener(new LegacyModelReloadListener());
+        event.registerReloadListener(new com.hbm.ntm.client.guide.QmawLibrary());
+        event.registerReloadListener(new com.hbm.ntm.client.guide.JarTutorialLibrary());
     }
 
     @SubscribeEvent
@@ -1240,7 +1258,7 @@ public final class ClientModEvents {
         }, ModItems.FLUID_DUCT.get());
         // BlockSellafieldSlaked only tints the WORLD through colorMultiplier.
         // Legacy inventory rendering used white for both base and ore overlay.
-        event.register((stack, tintIndex) -> tintIndex == 0 ? GrassColor.getDefaultColor() : 0xFFFFFF,
+        event.register((stack, tintIndex) -> tintIndex == 0 ? GrassColor.get(0.5D, 1.0D) : 0xFFFFFF,
                 ModBlocks.PLANT_FLOWER_TOBACCO.get().asItem(),
                 ModBlocks.PLANT_FLOWER_WEED.get().asItem(),
                 ModBlocks.PLANT_TALL_WEED.get().asItem());
@@ -1305,7 +1323,7 @@ public final class ClientModEvents {
             return crater >= 0 ? crater : fallbackFoliageColor(level, pos);
         }, Blocks.OAK_LEAVES, Blocks.SPRUCE_LEAVES, Blocks.BIRCH_LEAVES, Blocks.JUNGLE_LEAVES, Blocks.ACACIA_LEAVES,
                 Blocks.DARK_OAK_LEAVES, Blocks.MANGROVE_LEAVES);
-        event.register((state, level, pos, tintIndex) -> tintIndex == 0 ? fallbackGrassColor(level, pos) : 0xFFFFFF,
+        event.register((state, level, pos, tintIndex) -> tintIndex == 0 ? legacyPlantColor(level, pos) : 0xFFFFFF,
                 ModBlocks.PLANT_FLOWER_TOBACCO.get(),
                 ModBlocks.PLANT_FLOWER_WEED.get(),
                 ModBlocks.PLANT_TALL_WEED.get());
@@ -1353,6 +1371,28 @@ public final class ClientModEvents {
         return level != null && pos != null ? BiomeColors.getAverageGrassColor(level, pos) : GrassColor.getDefaultColor();
     }
 
+    private static int legacyPlantColor(BlockAndTintGetter level, BlockPos pos) {
+        LevelReader biomes = level instanceof LevelReader reader ? reader : Minecraft.getInstance().level;
+        if (level == null || pos == null || biomes == null) {
+            return GrassColor.get(0.5D, 1.0D);
+        }
+        int red = 0;
+        int green = 0;
+        int blue = 0;
+        BlockPos.MutableBlockPos sample = new BlockPos.MutableBlockPos();
+        for (int dz = -1; dz <= 1; dz++) {
+            for (int dx = -1; dx <= 1; dx++) {
+                sample.set(pos.getX() + dx, pos.getY(), pos.getZ() + dz);
+                // Read each biome directly: getBlockTint would apply the client's adjustable blend radius.
+                int color = biomes.getBiome(sample).value().getFoliageColor();
+                red += color >> 16 & 255;
+                green += color >> 8 & 255;
+                blue += color & 255;
+            }
+        }
+        return (red / 9 << 16) | (green / 9 << 8) | blue / 9;
+    }
+
     private static int fallbackFoliageColor(BlockAndTintGetter level, BlockPos pos) {
         return level != null && pos != null ? BiomeColors.getAverageFoliageColor(level, pos) : FoliageColor.getDefaultColor();
     }
@@ -1394,6 +1434,7 @@ public final class ClientModEvents {
 
     @SubscribeEvent
     public static void registerKeyMappings(RegisterKeyMappingsEvent event) {
+        event.register(com.hbm.ntm.client.guide.GuideClientEvents.GUIDE);
         HbmClientKeybinds.register(event);
     }
 

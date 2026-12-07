@@ -12,10 +12,11 @@ import com.hbm.ntm.api.redstoneoverradio.RORValueProvider;
 import com.hbm.ntm.block.HorizontalMachineBlock;
 import com.hbm.ntm.fluid.FluidReleaseType;
 import com.hbm.ntm.fluid.FluidType;
+import com.hbm.ntm.fluid.ForgeFluidHandlerAdapter;
+import com.hbm.ntm.fluid.HbmFluidContainerRegistry;
 import com.hbm.ntm.fluid.HbmExtinguishType;
 import com.hbm.ntm.fluid.HbmFluidOverpressurable;
 import com.hbm.ntm.fluid.HbmFluidReleaseEffects;
-import com.hbm.ntm.fluid.HbmFluidItemTransfer;
 import com.hbm.ntm.fluid.HbmFluidRepairMaterials;
 import com.hbm.ntm.fluid.HbmFluidRepairMaterials.HbmRepairMaterial;
 import com.hbm.ntm.fluid.HbmFluidRepairable;
@@ -139,17 +140,34 @@ public class FluidTankBlockEntity extends HbmFluidNetworkBlockEntity
         if (level.isClientSide) {
             return;
         }
-        HbmFluidNetworkBlockEntity.serverTick(level, pos, state, blockEntity);
         boolean changed = false;
+        boolean barrelOrder = blockEntity.usesBarrelIoOrder();
+        if (barrelOrder) {
+            changed |= blockEntity.updateComparatorOutput(level, pos, state);
+        } else {
+            HbmFluidNetworkBlockEntity.serverTick(level, pos, state, blockEntity);
+        }
 
         if (!blockEntity.exploded) {
             blockEntity.age = (blockEntity.age + 1) % 20;
+            if (!barrelOrder) {
+                blockEntity.provideOutputToPorts();
+            }
             changed |= blockEntity.handleItemTransfer();
-            if (blockEntity.mode == MODE_OUTPUT && !blockEntity.tank.isEmpty()) {
-                blockEntity.tryProvideFluidToPorts(blockEntity.tank.getTankType(), blockEntity.tank.getPressure(), blockEntity);
+            if (barrelOrder) {
+                HbmFluidNetworkBlockEntity.serverTick(level, pos, state, blockEntity);
+                blockEntity.provideOutputToPorts();
+            } else {
+                changed |= blockEntity.updateComparatorOutput(level, pos, state);
             }
             changed |= blockEntity.checkHazards();
+            if (!barrelOrder && blockEntity.exploded) {
+                changed |= blockEntity.leakDamagedTank(level, pos);
+            }
         } else {
+            if (!barrelOrder) {
+                changed |= blockEntity.updateComparatorOutput(level, pos, state);
+            }
             changed |= blockEntity.leakDamagedTank(level, pos);
         }
 
@@ -157,11 +175,10 @@ public class FluidTankBlockEntity extends HbmFluidNetworkBlockEntity
             blockEntity.markPlayersOnFauxLadder(level, pos, state);
         }
 
-        int comparator = blockEntity.getComparatorPower();
-        if (comparator != blockEntity.lastComparatorPower) {
-            blockEntity.lastComparatorPower = comparator;
-            level.updateNeighbourForOutputSignal(pos, state.getBlock());
-            changed = true;
+        if (!barrelOrder) {
+            // TileEntityMachineFluidTank unloads even after it has exploded.
+            changed |= blockEntity.processFluidItemUnloadTransfer(blockEntity.items,
+                    SLOT_UNLOAD_INPUT, SLOT_UNLOAD_OUTPUT, blockEntity.tank);
         }
 
         if (changed || blockEntity.age == 0) {
@@ -179,7 +196,36 @@ public class FluidTankBlockEntity extends HbmFluidNetworkBlockEntity
         return 150;
     }
 
+    protected boolean usesBarrelIoOrder() {
+        return false;
+    }
+
+    private void provideOutputToPorts() {
+        if (mode == MODE_OUTPUT && !tank.isEmpty()) {
+            tryProvideFluidToPorts(tank.getTankType(), tank.getPressure(), this);
+        }
+    }
+
+    private boolean updateComparatorOutput(Level level, BlockPos pos, BlockState state) {
+        int comparator = getComparatorPower();
+        if (comparator == lastComparatorPower) {
+            return false;
+        }
+        lastComparatorPower = comparator;
+        level.updateNeighbourForOutputSignal(pos, state.getBlock());
+        for (FluidPort port : getFluidPorts()) {
+            level.updateNeighbourForOutputSignal(port.connectorPos(pos).relative(port.direction().getOpposite()),
+                    state.getBlock());
+        }
+        return true;
+    }
+
     protected boolean handleItemTransfer() {
+        // Small tank: network/provision -> load -> setType -> hazards -> unload.
+        if (!usesBarrelIoOrder()) {
+            return processFluidItemLoadTransfer(items, SLOT_LOAD_INPUT, SLOT_LOAD_OUTPUT, tank)
+                    | setTankTypeFromIdentifierSlot();
+        }
         boolean changed = false;
         changed |= setTankTypeFromIdentifierSlot();
         changed |= processFluidItemLoadTransfer(items, SLOT_LOAD_INPUT, SLOT_LOAD_OUTPUT, tank)
@@ -245,6 +291,17 @@ public class FluidTankBlockEntity extends HbmFluidNetworkBlockEntity
         FluidReleaseType release = getDamagedTankPollutionRelease(type);
         HbmFluidReleaseEffects.applyLegacyTraitRelease(level, pos, type, leaking, release);
         tank.drain(leaking, false);
+        if (onFire && type.hasTrait(FlammableFluidTrait.class)) {
+            AABB flameBox = new AABB(pos.getX() - 1.5D, pos.getY(), pos.getZ() - 1.5D,
+                    pos.getX() + 2.5D, pos.getY() + 5.0D, pos.getZ() + 2.5D);
+            for (net.minecraft.world.entity.Entity entity : level.getEntities((net.minecraft.world.entity.Entity) null, flameBox)) {
+                entity.setSecondsOnFire(5);
+            }
+            com.hbm.ntm.particle.ParticleUtil.spawnGasFlame(level,
+                    pos.getX() + level.random.nextDouble(), pos.getY() + 0.5D + level.random.nextDouble(),
+                    pos.getZ() + level.random.nextDouble(), level.random.nextGaussian() * 0.2D,
+                    0.1D, level.random.nextGaussian() * 0.2D);
+        }
         if (release != FluidReleaseType.VOID && level.getGameTime() % 5L == 0L) {
             HbmFluidReleaseEffects.applyLegacyPollutingRelease(level, pos, type, release, leaking * 5.0F);
         }
@@ -424,7 +481,7 @@ public class FluidTankBlockEntity extends HbmFluidNetworkBlockEntity
         if (type == HbmExtinguishType.WATER) {
             if (tank.getTankType().hasTrait(SimpleFluidTraits.Liquid.class) && level != null) {
                 level.explode(null, worldPosition.getX() + 0.5D, worldPosition.getY() + 1.5D,
-                        worldPosition.getZ() + 0.5D, 5.0F, Level.ExplosionInteraction.TNT);
+                        worldPosition.getZ() + 0.5D, 5.0F, true, Level.ExplosionInteraction.TNT);
             } else {
                 onFire = false;
                 onFluidContentsChanged();
@@ -542,11 +599,13 @@ public class FluidTankBlockEntity extends HbmFluidNetworkBlockEntity
 
     @Override
     public long transferFluid(FluidType type, int pressure, long amount) {
-        if (exploded || (mode != MODE_INPUT && mode != MODE_BUFFER) || amount <= 0L || !tank.canAccept(type, pressure)) {
+        if (amount <= 0L) {
             return amount;
         }
-        int accepted = tank.fill(type, (int) Math.min(Integer.MAX_VALUE, amount), pressure, false);
+        int accepted = (int) Math.min(amount, getDemand(type, pressure));
         if (accepted > 0) {
+            // Fixed-type legacy tanks do not auto-identify from incoming fluid.
+            tank.setFill(tank.getFill() + accepted);
             onFluidContentsChanged();
         }
         return amount - accepted;
@@ -554,7 +613,8 @@ public class FluidTankBlockEntity extends HbmFluidNetworkBlockEntity
 
     @Override
     public long getDemand(FluidType type, int pressure) {
-        if (exploded || (mode != MODE_INPUT && mode != MODE_BUFFER) || !tank.canAccept(type, pressure)) {
+        if ((mode != MODE_INPUT && mode != MODE_BUFFER)
+                || type != tank.getTankType() || pressure != tank.getPressure()) {
             return 0L;
         }
         return tank.getSpace();
@@ -640,9 +700,26 @@ public class FluidTankBlockEntity extends HbmFluidNetworkBlockEntity
     }
 
     @Override
+    protected ForgeFluidHandlerAdapter createFluidHandlerAdapter(@Nullable Direction side, HbmFluidSideMode mode) {
+        return new ForgeFluidHandlerAdapter(List.of(tank), List.of(tank), getInputPressure(side),
+                true, true, this::onFluidContentsChanged) {
+            @Override
+            protected boolean canFillNow() {
+                return !isRemoved() && tank.getTankType() != HbmFluids.NONE && getFluidSideMode(side).canFill();
+            }
+
+            @Override
+            protected boolean canDrainNow() {
+                return !isRemoved() && getFluidSideMode(side).canDrain();
+            }
+        };
+    }
+
+    @Override
     public boolean canConnectFluid(FluidType type, Direction side) {
-        return !exploded && side != null && type != null
-                && (mode == MODE_INPUT || mode == MODE_BUFFER || mode == MODE_OUTPUT);
+        // TileEntityMachineFluidTank explicitly accepts every native connector;
+        // getDemand and the Forge side adapter independently enforce transfer state.
+        return true;
     }
 
     @Override
@@ -682,8 +759,6 @@ public class FluidTankBlockEntity extends HbmFluidNetworkBlockEntity
         tag.putInt("mode", mode);
         tag.putBoolean("exploded", exploded);
         tag.putBoolean("onFire", onFire);
-        tag.putInt("age", age);
-        tag.putInt("lastComparatorPower", lastComparatorPower);
     }
 
     @Override
@@ -700,8 +775,8 @@ public class FluidTankBlockEntity extends HbmFluidNetworkBlockEntity
         mode = Math.max(MODE_INPUT, Math.min(MODE_NONE, tag.getInt("mode")));
         exploded = tag.getBoolean("exploded");
         onFire = tag.getBoolean("onFire");
-        age = Math.floorMod(tag.getInt("age"), 20);
-        lastComparatorPower = Math.max(0, Math.min(15, tag.getInt("lastComparatorPower")));
+        age = 0;
+        lastComparatorPower = 0;
         invalidateFluidHandlers();
         if (clientSmallTankModel
                 && (previousExploded != exploded || !previousTexture.equals(getSmallTankAtlasTexture()))) {
@@ -869,7 +944,7 @@ public class FluidTankBlockEntity extends HbmFluidNetworkBlockEntity
 
         @Override
         public ItemStack extractItem(int slot, int amount, boolean simulate) {
-            if (slot != SLOT_LOAD_OUTPUT && slot != SLOT_UNLOAD_OUTPUT) {
+            if (isRemoved() || slot != SLOT_LOAD_OUTPUT && slot != SLOT_UNLOAD_OUTPUT) {
                 return ItemStack.EMPTY;
             }
             return items.extractItem(slot, amount, simulate);
@@ -882,6 +957,7 @@ public class FluidTankBlockEntity extends HbmFluidNetworkBlockEntity
 
         @Override
         public boolean isItemValid(int slot, ItemStack stack) {
+            if (isRemoved()) return false;
             if (slot == SLOT_LOAD_INPUT) {
                 return wouldLoadFluid(stack);
             }
@@ -897,33 +973,14 @@ public class FluidTankBlockEntity extends HbmFluidNetworkBlockEntity
         }
 
         private boolean wouldLoadFluid(ItemStack stack) {
-            if (stack.isEmpty() || stack.getCount() <= 0 || tank.getTankType() == HbmFluids.NONE) {
-                return false;
-            }
-            ItemStackHandlerPreview preview = new ItemStackHandlerPreview(SLOT_LOAD_INPUT, stack);
-            HbmFluidTank previewTank = new HbmFluidTank(tank.getTankType(), tank.getMaxFill())
-                    .withPressure(tank.getPressure());
-            return HbmFluidItemTransfer.loadTankFromSlot(preview, SLOT_LOAD_INPUT, SLOT_LOAD_OUTPUT,
-                    previewTank, Integer.MAX_VALUE, true);
+            int content = HbmFluidContainerRegistry.getFluidContent(stack, tank.getTankType());
+            return content > 0 && content <= tank.getMaxFill();
         }
 
         private boolean wouldUnloadFluid(ItemStack stack) {
-            if (stack.isEmpty() || stack.getCount() <= 0 || tank.getTankType() == HbmFluids.NONE) {
-                return false;
-            }
-            ItemStackHandlerPreview preview = new ItemStackHandlerPreview(SLOT_UNLOAD_INPUT, stack);
-            HbmFluidTank previewTank = new HbmFluidTank(tank.getTankType(), tank.getMaxFill())
-                    .withPressure(tank.getPressure());
-            previewTank.setFill(previewTank.getMaxFill());
-            return HbmFluidItemTransfer.unloadTankToSlot(preview, SLOT_UNLOAD_INPUT, SLOT_UNLOAD_OUTPUT,
-                    previewTank, Integer.MAX_VALUE, true);
-        }
-    }
-
-    private static class ItemStackHandlerPreview extends ItemStackHandler {
-        ItemStackHandlerPreview(int slot, ItemStack stack) {
-            super(6);
-            setStackInSlot(slot, stack.copy());
+            ItemStack full = HbmFluidContainerRegistry.getFullContainer(stack, tank.getTankType());
+            return !full.isEmpty()
+                    && HbmFluidContainerRegistry.getFluidContent(full, tank.getTankType()) <= tank.getMaxFill();
         }
     }
 

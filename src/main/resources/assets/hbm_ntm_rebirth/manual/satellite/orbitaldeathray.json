@@ -1,0 +1,23 @@
+{
+  "name": "Orbital Death Ray",
+  "icon": [
+    "hbm:item.satellite",
+    1,
+    6
+  ],
+  "trigger": [
+    [
+      "hbm:item.satellite",
+      1,
+      6
+    ]
+  ],
+  "title": {
+    "en_us": "Orbital Death Ray",
+    "zh_cn": "轨道死光炮"
+  },
+  "content": {
+    "en_us": "The orbital death ray is a powerful nuclear-powered orbital weapon firing a laser that deals as much damage as a high-yield mini nuke, but without the radiation. Despite the powerful energy source, the ray takes five minutes to fully charge. Unlike the [[precision laser|Orbital Precision Laser]], it lacks the entity targeting option that would let it shoot down missiles or hit fast-moving targets.<br><br>* '§efire§r' will fire the laser at the current target position, assuming the ray has finished charging.<br>* '§ecanfire§r' will write either 'TRUE' or 'FALSE' to RX depending on whether the cooldown has elapsed and the death ray is ready to fire.<br><br>See also:<br>* [[Satellite]]<br>* [[Satellite Ground Station]]",
+    "zh_cn": "轨道死光炮是一种由核能供电的强力轨道武器。它发射的激光伤害相当于高当量迷你核弹，却不会产生辐射。尽管能源强劲，死光炮仍需五分钟才能充满能量。与[[轨道精确激光炮|Orbital Precision Laser]]不同，它没有实体锁定功能，因此不能依靠该功能拦截导弹或打击快速移动的目标。<br><br>* “§efire§r”在充能完成后，向当前目标位置发射激光。<br>* “§ecanfire§r”根据冷却是否结束、死光炮能否开火，将 TRUE 或 FALSE 写入 RX。<br><br>另见：<br>* [[卫星|Satellite]]<br>* [[卫星地面站|Satellite Ground Station]]"
+  }
+}

@@ -3,7 +3,6 @@ package com.hbm.ntm.block;
 import com.hbm.ntm.blockentity.FluidDuctBoxBlockEntity;
 import com.hbm.ntm.fluid.HbmFluidDuctVariants;
 import com.hbm.ntm.item.FluidDuctVariantBlockItem;
-import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockGetter;
@@ -13,7 +12,6 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
-import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -165,14 +163,6 @@ public class FluidDuctBoxBlock extends FluidPipeBlock {
             return FluidDuctVariantBlockItem.createStack(item, state.getValue(LEGACY_METADATA));
         }
         return super.getCloneItemStack(level, pos, state);
-    }
-
-    @Override
-    public List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
-        if (asItem() instanceof FluidDuctVariantBlockItem item) {
-            return List.of(FluidDuctVariantBlockItem.createStack(item, state.getValue(LEGACY_METADATA)));
-        }
-        return super.getDrops(state, params);
     }
 
     @Override

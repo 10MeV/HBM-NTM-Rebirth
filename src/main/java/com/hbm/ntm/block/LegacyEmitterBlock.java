@@ -55,7 +55,16 @@ public class LegacyEmitterBlock extends BaseEntityBlock implements Toolable {
 
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
-        return defaultBlockState().setValue(FACING, context.getNearestLookingDirection().getOpposite());
+        Direction facing = context.getHorizontalDirection().getOpposite();
+        Player player = context.getPlayer();
+        BlockPos pos = context.getClickedPos();
+        if (player != null && Math.abs((float) player.getX() - (float) pos.getX()) < 2.0F
+                && Math.abs((float) player.getZ() - (float) pos.getZ()) < 2.0F) {
+            double referenceHeight = player.getY() + 1.82D;
+            if (referenceHeight - pos.getY() > 2.0D) facing = Direction.UP;
+            else if (pos.getY() - referenceHeight > 0.0D) facing = Direction.DOWN;
+        }
+        return defaultBlockState().setValue(FACING, facing);
     }
 
     @Override
@@ -72,9 +81,7 @@ public class LegacyEmitterBlock extends BaseEntityBlock implements Toolable {
         }
         if (!level.isClientSide) {
             emitter.setColor(legacyDyeColor(dye.getDyeColor()));
-            if (!player.getAbilities().instabuild) {
-                stack.shrink(1);
-            }
+            stack.shrink(1);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }

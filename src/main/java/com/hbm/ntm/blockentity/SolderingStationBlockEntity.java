@@ -25,6 +25,7 @@ import com.hbm.ntm.recipe.SolderingStationRecipe;
 import com.hbm.ntm.recipe.SolderingStationRecipeRuntime;
 import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.util.HbmInventoryMenuHelper;
+import com.hbm.ntm.util.LegacyPatternMatcher;
 import com.hbm.ntm.util.LegacyUpgradeSlotSound;
 import java.util.List;
 import java.util.Map;
@@ -55,7 +56,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 public class SolderingStationBlockEntity extends HbmEnergyAndFluidBlockEntity
-        implements MenuProvider, HbmStandardFluidReceiver, HbmLegacyButtonReceiver {
+        implements com.hbm.ntm.energy.HbmEnergyReceiver, MenuProvider, HbmStandardFluidReceiver, HbmLegacyButtonReceiver {
     public static final int SLOT_TOPPING_0 = 0;
     public static final int SLOT_TOPPING_1 = 1;
     public static final int SLOT_TOPPING_2 = 2;
@@ -220,8 +221,9 @@ public class SolderingStationBlockEntity extends HbmEnergyAndFluidBlockEntity
     @Override
     public void deserializeLegacyBufPacket(FriendlyByteBuf data) {
         readLegacyLoadedTileBinary(data);
-        energy.setPower(data.readLong());
+        long receivedPower = data.readLong();
         setDynamicMaxPower(data.readLong());
+        energy.setPower(receivedPower);
         consumption = data.readLong();
         progress = data.readInt();
         processTime = data.readInt();
@@ -253,8 +255,7 @@ public class SolderingStationBlockEntity extends HbmEnergyAndFluidBlockEntity
     private void updateRecipeState(@Nullable SolderingStationRecipe recipe) {
         if (recipe == null) {
             consumption = DEFAULT_CONSUMPTION;
-            processTime = 1;
-            setDynamicMaxPower(DEFAULT_MAX_POWER);
+            setDynamicMaxPower(Math.max(DEFAULT_MAX_POWER, energy.getPower()));
             return;
         }
         LegacyMachineUpgradeManager.Levels levels = upgradeLevels();
@@ -315,7 +316,7 @@ public class SolderingStationBlockEntity extends HbmEnergyAndFluidBlockEntity
     private boolean canOutput(ItemStack output) {
         ItemStack existing = items.getStackInSlot(SLOT_OUTPUT);
         return existing.isEmpty()
-                || ItemStack.isSameItemSameTags(existing, output)
+                || LegacyPatternMatcher.matchesLegacyExact(existing, output)
                 && existing.getCount() + output.getCount() <= existing.getMaxStackSize();
     }
 
@@ -331,7 +332,7 @@ public class SolderingStationBlockEntity extends HbmEnergyAndFluidBlockEntity
 
     private boolean isUniqueInput(int slot, ItemStack stack, int startSlot, int endSlot) {
         for (int i = startSlot; i <= endSlot; i++) {
-            if (i != slot && ItemStack.isSameItemSameTags(items.getStackInSlot(i), stack)) {
+            if (i != slot && LegacyPatternMatcher.matchesLegacyExact(items.getStackInSlot(i), stack)) {
                 return false;
             }
         }
@@ -519,15 +520,10 @@ public class SolderingStationBlockEntity extends HbmEnergyAndFluidBlockEntity
         HbmInventoryMenuHelper.saveLegacyItemsCompoundToTag(tag, TAG_ITEMS, items);
         tag.putLong("power", energy.getPower());
         tag.putLong("maxPower", energy.getMaxPower());
-        tag.putLong("consumption", consumption);
         tag.putInt("progress", progress);
         tag.putInt("processTime", processTime);
         tag.putBoolean("collisionPrevention", collisionPrevention);
-        tag.putBoolean("isOn", isOn);
         tank.writeToNbt(tag, "t");
-        if (!displayStack.isEmpty()) {
-            tag.put(TAG_DISPLAY, displayStack.save(new CompoundTag()));
-        }
     }
 
     @Override
@@ -535,21 +531,21 @@ public class SolderingStationBlockEntity extends HbmEnergyAndFluidBlockEntity
         super.load(tag);
         HbmInventoryMenuHelper.loadLegacyOrForgeItemsCompound(tag, TAG_ITEMS, items);
         upgradeSlotCache.invalidate();
-        if (tag.contains("power")) {
-            energy.setPower(tag.getLong("power"));
-        }
         if (tag.contains("maxPower")) {
             setDynamicMaxPower(tag.getLong("maxPower"));
         }
-        consumption = tag.contains("consumption") ? Math.max(1L, tag.getLong("consumption")) : DEFAULT_CONSUMPTION;
+        if (tag.contains("power")) {
+            energy.setPower(tag.getLong("power"));
+        }
+        consumption = DEFAULT_CONSUMPTION;
         progress = tag.getInt("progress");
         processTime = tag.contains("processTime") ? Math.max(1, tag.getInt("processTime")) : 1;
         collisionPrevention = tag.getBoolean("collisionPrevention");
-        isOn = tag.getBoolean("isOn");
+        isOn = false;
         if (tag.contains("t") || tag.contains("t_type")) {
             tank.readFromNbt(tag, "t");
         }
-        displayStack = tag.contains(TAG_DISPLAY) ? ItemStack.of(tag.getCompound(TAG_DISPLAY)) : ItemStack.EMPTY;
+        displayStack = ItemStack.EMPTY;
     }
 
     @Override
@@ -577,11 +573,11 @@ public class SolderingStationBlockEntity extends HbmEnergyAndFluidBlockEntity
     @Override
     public void handleClientSyncTag(CompoundTag tag) {
         super.handleClientSyncTag(tag);
-        if (tag.contains("power")) {
-            energy.setPower(tag.getLong("power"));
-        }
         if (tag.contains("maxPower")) {
             setDynamicMaxPower(tag.getLong("maxPower"));
+        }
+        if (tag.contains("power")) {
+            energy.setPower(tag.getLong("power"));
         }
         if (tag.contains("consumption")) {
             consumption = Math.max(1L, tag.getLong("consumption"));
@@ -640,12 +636,12 @@ public class SolderingStationBlockEntity extends HbmEnergyAndFluidBlockEntity
 
         @Override
         public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
-            return slot >= SLOT_TOPPING_0 && slot <= SLOT_SOLDER ? items.insertItem(slot, stack, simulate) : stack;
+            return isLoaded() && slot >= SLOT_TOPPING_0 && slot <= SLOT_SOLDER ? items.insertItem(slot, stack, simulate) : stack;
         }
 
         @Override
         public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
-            return slot == SLOT_OUTPUT ? items.extractItem(slot, amount, simulate) : ItemStack.EMPTY;
+            return isLoaded() && slot == SLOT_OUTPUT ? items.extractItem(slot, amount, simulate) : ItemStack.EMPTY;
         }
 
         @Override
@@ -655,7 +651,7 @@ public class SolderingStationBlockEntity extends HbmEnergyAndFluidBlockEntity
 
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
-            return slot >= SLOT_TOPPING_0 && slot <= SLOT_SOLDER && items.isItemValid(slot, stack);
+            return isLoaded() && slot >= SLOT_TOPPING_0 && slot <= SLOT_SOLDER && items.isItemValid(slot, stack);
         }
     }
 }

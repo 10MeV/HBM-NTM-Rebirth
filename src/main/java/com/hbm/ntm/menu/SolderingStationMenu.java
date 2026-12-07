@@ -4,6 +4,9 @@ import com.hbm.ntm.api.fluid.IFluidIdentifierItem;
 import com.hbm.ntm.blockentity.SolderingStationBlockEntity;
 import com.hbm.ntm.fluid.HbmFluidGuiHelper;
 import com.hbm.ntm.item.ItemMachineUpgrade;
+import com.hbm.ntm.recipe.HbmIngredient;
+import com.hbm.ntm.recipe.SolderingStationRecipe;
+import com.hbm.ntm.recipe.SolderingStationRecipeRuntime;
 import com.hbm.ntm.registry.ModMenuTypes;
 import com.hbm.ntm.util.HbmInventoryMenuHelper;
 import com.hbm.ntm.util.HbmMenuDataSlots;
@@ -54,15 +57,15 @@ public class SolderingStationMenu extends AbstractContainerMenu {
                         17 + column * 18, 18 + row * 18));
             }
         }
-        addSlot(HbmInventoryMenuHelper.outputSlot(blockEntity.getItems(),
+        addSlot(HbmInventoryMenuHelper.craftingOutputSlot(playerInventory.player, blockEntity.getItems(),
                 SolderingStationBlockEntity.SLOT_OUTPUT, 107, 27));
         addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(),
                 SolderingStationBlockEntity.SLOT_BATTERY, 152, 72));
         addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(),
                 SolderingStationBlockEntity.SLOT_IDENTIFIER, 17, 63));
-        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(),
+        addSlot(HbmInventoryMenuHelper.upgradeSlot(blockEntity.getItems(),
                 SolderingStationBlockEntity.SLOT_UPGRADE_0, 89, 63));
-        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(),
+        addSlot(HbmInventoryMenuHelper.upgradeSlot(blockEntity.getItems(),
                 SolderingStationBlockEntity.SLOT_UPGRADE_1, 107, 63));
         HbmInventoryMenuHelper.addPlayerInventoryAndHotbar(this::addSlot, playerInventory, 8, 122, 180);
     }
@@ -136,7 +139,7 @@ public class SolderingStationMenu extends AbstractContainerMenu {
         ItemStack stack = slot.getItem();
         ItemStack original = stack.copy();
         if (index < MACHINE_SLOT_COUNT) {
-            if (!moveItemStackTo(stack, PLAYER_INVENTORY_START, HOTBAR_END, true)) {
+            if (!HbmInventoryMenuHelper.legacyMergeItemStack(slots, stack, PLAYER_INVENTORY_START, HOTBAR_END, true)) {
                 return ItemStack.EMPTY;
             }
         } else if (!movePlayerStackToMachine(stack)) {
@@ -148,36 +151,43 @@ public class SolderingStationMenu extends AbstractContainerMenu {
 
     private boolean movePlayerStackToMachine(ItemStack stack) {
         if (HbmInventoryMenuHelper.isLegacyBatteryItem(stack)) {
-            return HbmInventoryMenuHelper.moveStackToAnyRange(slots, stack,
+            return HbmInventoryMenuHelper.legacyMergeItemStack(slots, stack,
                     SolderingStationBlockEntity.SLOT_BATTERY,
-                    SolderingStationBlockEntity.SLOT_BATTERY + 1);
+                    SolderingStationBlockEntity.SLOT_BATTERY + 1, false);
         }
         if (stack.getItem() instanceof IFluidIdentifierItem) {
-            return HbmInventoryMenuHelper.moveStackToAnyRange(slots, stack,
+            return HbmInventoryMenuHelper.legacyMergeItemStack(slots, stack,
                     SolderingStationBlockEntity.SLOT_IDENTIFIER,
-                    SolderingStationBlockEntity.SLOT_IDENTIFIER + 1);
+                    SolderingStationBlockEntity.SLOT_IDENTIFIER + 1, false);
         }
         if (stack.getItem() instanceof ItemMachineUpgrade) {
-            return HbmInventoryMenuHelper.moveStackToAnyRange(slots, stack,
+            return HbmInventoryMenuHelper.legacyMergeItemStack(slots, stack,
                     SolderingStationBlockEntity.SLOT_UPGRADE_0,
-                    SolderingStationBlockEntity.SLOT_UPGRADE_1 + 1);
+                    SolderingStationBlockEntity.SLOT_UPGRADE_1 + 1, false);
         }
-        if (blockEntity.getItems().isItemValid(SolderingStationBlockEntity.SLOT_TOPPING_0, stack)) {
-            return HbmInventoryMenuHelper.moveStackToAnyRange(slots, stack,
-                    SolderingStationBlockEntity.SLOT_TOPPING_0,
-                    SolderingStationBlockEntity.SLOT_TOPPING_2 + 1);
+        var recipes = SolderingStationRecipeRuntime.recipes(blockEntity.getLevel());
+        if (!moveMatchingCategory(stack, recipes, SolderingStationRecipe::toppings, 0, 3)
+                || !moveMatchingCategory(stack, recipes, SolderingStationRecipe::pcb, 3, 5)
+                || !moveMatchingCategory(stack, recipes, SolderingStationRecipe::solder, 5, 6)) {
+            return false;
         }
-        if (blockEntity.getItems().isItemValid(SolderingStationBlockEntity.SLOT_PCB_0, stack)) {
-            return HbmInventoryMenuHelper.moveStackToAnyRange(slots, stack,
-                    SolderingStationBlockEntity.SLOT_PCB_0,
-                    SolderingStationBlockEntity.SLOT_PCB_1 + 1);
-        }
-        if (blockEntity.getItems().isItemValid(SolderingStationBlockEntity.SLOT_SOLDER, stack)) {
-            return HbmInventoryMenuHelper.moveStackToAnyRange(slots, stack,
-                    SolderingStationBlockEntity.SLOT_SOLDER,
-                    SolderingStationBlockEntity.SLOT_SOLDER + 1);
-        }
+        // ContainerMachineSolderingStation returns null for this ordinary-input
+        // branch even after transfers; returning success would let QUICK_MOVE retry.
         return false;
+    }
+
+    private boolean moveMatchingCategory(ItemStack stack, List<SolderingStationRecipe> recipes,
+            java.util.function.Function<SolderingStationRecipe, List<HbmIngredient>> category, int start, int end) {
+        var seen = new java.util.HashSet<com.google.gson.JsonObject>();
+        for (var recipe : recipes) for (var ingredient : category.apply(recipe)) {
+            // Legacy category sets deduplicate AStacks. Keep their count/NBT
+            // predicates while deriving the categories from the current datapack.
+            if (seen.add(ingredient.toJson()) && ingredient.test(stack)
+                    && !HbmInventoryMenuHelper.legacyMergeItemStack(slots, stack, start, end, false)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static SolderingStationBlockEntity getBlockEntity(Inventory inventory, BlockPos pos) {

@@ -7,7 +7,7 @@ import com.hbm.ntm.menu.MicrowaveMenu;
 import com.hbm.ntm.network.HbmLegacyButtonReceiver;
 import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.util.HbmInventoryMenuHelper;
-import com.hbm.ntm.util.HbmInventoryUtil;
+import com.hbm.ntm.util.LegacyPatternMatcher;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -38,7 +38,7 @@ import net.minecraftforge.items.ItemHandlerHelper;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-public class MicrowaveBlockEntity extends HbmEnergyBlockEntity implements MenuProvider, HbmLegacyButtonReceiver {
+public class MicrowaveBlockEntity extends HbmEnergyBlockEntity implements com.hbm.ntm.energy.HbmEnergyReceiver, MenuProvider, HbmLegacyButtonReceiver {
     public static final int SLOT_INPUT = 0;
     public static final int SLOT_OUTPUT = 1;
     public static final int SLOT_BATTERY = 2;
@@ -90,8 +90,7 @@ public class MicrowaveBlockEntity extends HbmEnergyBlockEntity implements MenuPr
                 microwave.energy.getReceiverSpeed());
 
         ItemStack output = microwave.getFoodSmeltingOutput(microwave.items.getStackInSlot(SLOT_INPUT));
-        boolean canProcess = !output.isEmpty()
-                && HbmInventoryUtil.doesHandlerHaveSpaceUnchecked(microwave.items, SLOT_OUTPUT, SLOT_OUTPUT, output);
+        boolean canProcess = microwave.canFitOutput(output);
         if (canProcess && microwave.speed > 0 && microwave.energy.getPower() >= CONSUMPTION) {
             if (microwave.speed >= 5) {
                 // TileEntityMicrowave calls World#func_147480_a directly.
@@ -99,18 +98,19 @@ public class MicrowaveBlockEntity extends HbmEnergyBlockEntity implements MenuPr
                 // inventory before the explosion; it does not silently burn
                 // the input stack or clear the battery first.
                 level.removeBlock(pos, false);
-                level.explode(null, pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D, 5.0F,
-                        Level.ExplosionInteraction.BLOCK);
+                com.hbm.ntm.explosion.vnt.WeaponExplosionUtil.smooth(level,
+                        pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D,
+                        5.0F, null, 50.0F, 1.0D, false).explode();
                 return;
             }
             if (microwave.time >= MAX_TIME) {
-                HbmInventoryUtil.tryAddItemToHandlerUnchecked(microwave.items, SLOT_OUTPUT, SLOT_OUTPUT, output);
+                ItemStack existing = microwave.items.getStackInSlot(SLOT_OUTPUT);
+                if (existing.isEmpty()) microwave.items.setStackInSlot(SLOT_OUTPUT, output.copy());
+                else existing.grow(output.getCount());
                 microwave.items.extractItem(SLOT_INPUT, 1, false);
                 microwave.time = 0;
                 output = microwave.getFoodSmeltingOutput(microwave.items.getStackInSlot(SLOT_INPUT));
-                canProcess = !output.isEmpty()
-                        && HbmInventoryUtil.doesHandlerHaveSpaceUnchecked(microwave.items, SLOT_OUTPUT, SLOT_OUTPUT,
-                        output);
+                canProcess = microwave.canFitOutput(output);
             }
             if (!canProcess) {
                 microwave.networkPackNT(50);
@@ -132,6 +132,13 @@ public class MicrowaveBlockEntity extends HbmEnergyBlockEntity implements MenuPr
 
     public ItemStackHandler getItems() {
         return items;
+    }
+
+    private boolean canFitOutput(ItemStack output) {
+        if (output.isEmpty()) return false;
+        ItemStack existing = items.getStackInSlot(SLOT_OUTPUT);
+        return existing.isEmpty() || LegacyPatternMatcher.matchesLegacyExact(existing, output)
+                && existing.getCount() + output.getCount() <= output.getMaxStackSize();
     }
 
     public IItemHandler getMenuItems() {
@@ -348,12 +355,12 @@ public class MicrowaveBlockEntity extends HbmEnergyBlockEntity implements MenuPr
 
         @Override
         public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
-            return slot == 0 && !output ? items.insertItem(SLOT_INPUT, stack, simulate) : stack;
+            return isLoaded() && slot == 0 && !output ? items.insertItem(SLOT_INPUT, stack, simulate) : stack;
         }
 
         @Override
         public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
-            return slot == 0 && output ? items.extractItem(SLOT_OUTPUT, amount, simulate) : ItemStack.EMPTY;
+            return isLoaded() && slot == 0 && output ? items.extractItem(SLOT_OUTPUT, amount, simulate) : ItemStack.EMPTY;
         }
 
         @Override
@@ -363,7 +370,7 @@ public class MicrowaveBlockEntity extends HbmEnergyBlockEntity implements MenuPr
 
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
-            return slot == 0 && !output && items.isItemValid(SLOT_INPUT, stack);
+            return isLoaded() && slot == 0 && !output && items.isItemValid(SLOT_INPUT, stack);
         }
     }
 

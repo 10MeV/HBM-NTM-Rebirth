@@ -38,15 +38,15 @@ public class RefineryMenu extends AbstractContainerMenu {
         this.blockEntity = blockEntity;
         ItemStackHandler items = blockEntity.getItems();
         addSlot(HbmInventoryMenuHelper.plainMachineSlot(items, RefineryBlockEntity.SLOT_BATTERY, 158, 108));
-        addSlot(new SlotItemHandler(items, RefineryBlockEntity.SLOT_INPUT_CONTAINER, 12, 90));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(items, RefineryBlockEntity.SLOT_INPUT_CONTAINER, 12, 90));
         addSlot(HbmInventoryMenuHelper.outputSlot(items, RefineryBlockEntity.SLOT_INPUT_CONTAINER_OUTPUT, 12, 108));
-        addSlot(new SlotItemHandler(items, RefineryBlockEntity.SLOT_HEAVY_CONTAINER, 64, 90));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(items, RefineryBlockEntity.SLOT_HEAVY_CONTAINER, 64, 90));
         addSlot(HbmInventoryMenuHelper.outputSlot(items, RefineryBlockEntity.SLOT_HEAVY_CONTAINER_OUTPUT, 64, 108));
-        addSlot(new SlotItemHandler(items, RefineryBlockEntity.SLOT_NAPHTHA_CONTAINER, 82, 90));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(items, RefineryBlockEntity.SLOT_NAPHTHA_CONTAINER, 82, 90));
         addSlot(HbmInventoryMenuHelper.outputSlot(items, RefineryBlockEntity.SLOT_NAPHTHA_CONTAINER_OUTPUT, 82, 108));
-        addSlot(new SlotItemHandler(items, RefineryBlockEntity.SLOT_LIGHT_CONTAINER, 100, 90));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(items, RefineryBlockEntity.SLOT_LIGHT_CONTAINER, 100, 90));
         addSlot(HbmInventoryMenuHelper.outputSlot(items, RefineryBlockEntity.SLOT_LIGHT_CONTAINER_OUTPUT, 100, 108));
-        addSlot(new SlotItemHandler(items, RefineryBlockEntity.SLOT_PETROLEUM_CONTAINER, 118, 90));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(items, RefineryBlockEntity.SLOT_PETROLEUM_CONTAINER, 118, 90));
         addSlot(HbmInventoryMenuHelper.outputSlot(items, RefineryBlockEntity.SLOT_PETROLEUM_CONTAINER_OUTPUT, 118, 108));
         addSlot(HbmInventoryMenuHelper.outputSlot(items, RefineryBlockEntity.SLOT_SOLID_OUTPUT, 38, 90));
         addSlot(HbmInventoryMenuHelper.plainMachineSlot(items, RefineryBlockEntity.SLOT_IDENTIFIER, 38, 108));
@@ -91,14 +91,30 @@ public class RefineryMenu extends AbstractContainerMenu {
 
     @Override
     public ItemStack quickMoveStack(Player player, int index) {
-        return HbmInventoryMenuHelper.moveMachineStack(slots, this::moveItemStackTo, index,
-                MACHINE_SLOT_COUNT, PLAYER_INVENTORY_START, PLAYER_SLOT_END,
-                RefineryBlockEntity.SLOT_BATTERY, RefineryBlockEntity.SLOT_BATTERY + 1,
-                RefineryBlockEntity.SLOT_INPUT_CONTAINER, RefineryBlockEntity.SLOT_INPUT_CONTAINER + 1,
-                RefineryBlockEntity.SLOT_HEAVY_CONTAINER, RefineryBlockEntity.SLOT_HEAVY_CONTAINER + 1,
-                RefineryBlockEntity.SLOT_NAPHTHA_CONTAINER, RefineryBlockEntity.SLOT_NAPHTHA_CONTAINER + 1,
-                RefineryBlockEntity.SLOT_LIGHT_CONTAINER, RefineryBlockEntity.SLOT_LIGHT_CONTAINER + 1,
-                RefineryBlockEntity.SLOT_PETROLEUM_CONTAINER, RefineryBlockEntity.SLOT_PETROLEUM_CONTAINER + 1);
+        if (index < 0 || index >= slots.size() || !slots.get(index).hasItem()) {
+            return ItemStack.EMPTY;
+        }
+        var slot = slots.get(index);
+        ItemStack stack = slot.getItem();
+        ItemStack result = stack.copy();
+        boolean moved = false;
+        if (index < MACHINE_SLOT_COUNT) {
+            moved = HbmInventoryMenuHelper.legacyMergeItemStack(slots, stack, PLAYER_INVENTORY_START, PLAYER_SLOT_END, true);
+        } else {
+            // The legacy nested merge calls stop after the first successful
+            // range, even when that range accepted only part of the stack.
+            for (int target : new int[] { 0, 1, 3, 5, 7, 9 }) {
+                if (HbmInventoryMenuHelper.legacyMergeItemStack(slots, stack, target, target + 1, false)) {
+                    moved = true;
+                    break;
+                }
+            }
+        }
+        if (!moved) {
+            return ItemStack.EMPTY;
+        }
+        HbmInventoryMenuHelper.finishQuickMove(slot, stack);
+        return result;
     }
 
     private void addDataSlots() {

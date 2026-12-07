@@ -296,6 +296,17 @@ public final class LegacyTexturedQuadRenderer {
                 color);
     }
 
+    public static void quadWithComputedNormalDirect(TexturedQuadBatch batch, int packedLight, int packedOverlay,
+            double x0, double y0, double z0, double u0, double v0,
+            double x1, double y1, double z1, double u1, double v1,
+            double x2, double y2, double z2, double u2, double v2,
+            double x3, double y3, double z3, double u3, double v3, int color, int alpha) {
+        float[] normal = computedNormalScratch(x0, y0, z0, x1, y1, z1, x2, y2, z2);
+        quadDirect(batch, packedLight, packedOverlay, normal[0], normal[1], normal[2],
+                x0, y0, z0, u0, v0, x1, y1, z1, u1, v1,
+                x2, y2, z2, u2, v2, x3, y3, z3, u3, v3, color, alpha);
+    }
+
     public static void quadWithComputedNormalDirect(VertexConsumer consumer, PoseStack.Pose pose,
             int packedLight, int packedOverlay,
             double x0, double y0, double z0, double u0, double v0, int alpha0,
@@ -612,6 +623,17 @@ public final class LegacyTexturedQuadRenderer {
                 packedLight, resolvedOverlay, x2, y2, z2, u2, v2, rgb, resolvedAlpha);
         emitPrimitiveSpriteVertex(consumer, position, normal, sprite, normalX, normalY, normalZ, pixelScale,
                 packedLight, resolvedOverlay, x3, y3, z3, u3, v3, rgb, resolvedAlpha);
+    }
+
+    public static SpritePixelQuadSink spritePixelQuadSink(PoseStack pose, MultiBufferSource buffer,
+            LegacyTexturedRenderMode mode) {
+        SpriteQuadBatch batch = spriteQuadBatch(pose, buffer, mode, 255);
+        return (sprite, light, overlay, nx, ny, nz,
+                x0, y0, z0, u0, v0, x1, y1, z1, u1, v1,
+                x2, y2, z2, u2, v2, x3, y3, z3, u3, v3, color, alpha) ->
+                spritePixelQuadDirect(sprite, batch, light, overlay, nx, ny, nz,
+                        x0, y0, z0, u0, v0, x1, y1, z1, u1, v1,
+                        x2, y2, z2, u2, v2, x3, y3, z3, u3, v3, color, alpha);
     }
 
     public static final class SpriteQuadBatch {

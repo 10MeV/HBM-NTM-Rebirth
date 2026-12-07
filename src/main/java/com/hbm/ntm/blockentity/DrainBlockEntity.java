@@ -192,6 +192,11 @@ public class DrainBlockEntity extends HbmFluidNetworkBlockEntity implements HbmS
     }
 
     @Override
+    public boolean canConnectFluid(FluidType type, Direction side) {
+        return super.canConnectFluid(type, side) && side.getAxis().isHorizontal();
+    }
+
+    @Override
     protected void saveAdditional(CompoundTag tag) {
         super.saveAdditional(tag);
         tank.writeToNbt(tag, "t");

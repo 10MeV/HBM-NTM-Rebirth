@@ -13,7 +13,7 @@ public final class RadarEnergyConnectionProfile {
     }
 
     public static HbmEnergySideMode sideMode(@Nullable Direction side) {
-        return side == null || side.getAxis().isHorizontal() ? HbmEnergySideMode.INPUT : HbmEnergySideMode.NONE;
+        return HbmEnergySideMode.INPUT;
     }
 
     public static Iterable<Direction> directConnectionSides(int energyPortDistance) {

@@ -1,0 +1,4256 @@
+{
+  "title": "cannery.stirling",
+  "icon": {
+    "id": "hbm:machine_stirling",
+    "count": 1,
+    "meta": 0
+  },
+  "world": [
+    5,
+    5,
+    5
+  ],
+  "scenes": [
+    [
+      {
+        "kind": "zoom",
+        "args": [
+          3.0,
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          4,
+          0,
+          0,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          4,
+          0,
+          1,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          4,
+          0,
+          2,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          4,
+          0,
+          3,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          4,
+          0,
+          4,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          2
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          3,
+          0,
+          0,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          3,
+          0,
+          1,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          3,
+          0,
+          2,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          3,
+          0,
+          3,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          3,
+          0,
+          4,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          2
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          2,
+          0,
+          0,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          2,
+          0,
+          1,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          2,
+          0,
+          2,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          2,
+          0,
+          3,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          2,
+          0,
+          4,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          2
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          1,
+          0,
+          0,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          1,
+          0,
+          1,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          1,
+          0,
+          2,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          1,
+          0,
+          3,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          1,
+          0,
+          4,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          2
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          0,
+          0,
+          0,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          0,
+          0,
+          1,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          0,
+          0,
+          2,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          0,
+          0,
+          3,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          0,
+          0,
+          4,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          2
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          8
+        ]
+      },
+      {
+        "kind": "create",
+        "args": [
+          0,
+          {
+            "renderer": "firebox",
+            "data": {
+              "x": 2.0,
+              "y": 1.0,
+              "z": 2.0,
+              "rotation": 5
+            }
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          10
+        ]
+      },
+      {
+        "kind": "create",
+        "args": [
+          1,
+          {
+            "renderer": "stirling",
+            "data": {
+              "x": 2.0,
+              "z": 2.0,
+              "rotation": 2
+            }
+          }
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          0.0
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "y",
+          2.0
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "type",
+          0
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "hasCog",
+          true
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "spin",
+          0.0
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "lastSpin",
+          0.0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          10
+        ]
+      },
+      {
+        "kind": "create",
+        "args": [
+          2,
+          {
+            "renderer": "panel",
+            "x": 0,
+            "y": -45,
+            "lines": [
+              [
+                {
+                  "translate": "cannery.stirling.0"
+                }
+              ]
+            ],
+            "wrap": 250,
+            "orientation": "BOTTOM",
+            "colors": [
+              -144760,
+              -2786225,
+              -5553629,
+              -15065310
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          60
+        ]
+      },
+      {
+        "kind": "create",
+        "args": [
+          2,
+          {
+            "renderer": "panel",
+            "x": 0,
+            "y": 40,
+            "lines": [
+              [
+                {
+                  "translate": "cannery.stirling.1"
+                }
+              ]
+            ],
+            "wrap": 250,
+            "orientation": "BOTTOM",
+            "colors": [
+              -144760,
+              -2786225,
+              -5553629,
+              -15065310
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          60
+        ]
+      },
+      {
+        "kind": "remove",
+        "args": [
+          2
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          5
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          0,
+          "open",
+          true
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          30
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          0,
+          "isOn",
+          true
+        ]
+      },
+      {
+        "kind": "create",
+        "args": [
+          2,
+          {
+            "renderer": "panel",
+            "x": -50,
+            "y": 40,
+            "lines": [
+              [
+                {
+                  "id": "minecraft:coal",
+                  "count": 1,
+                  "meta": 0
+                }
+              ]
+            ],
+            "wrap": 0,
+            "orientation": "RIGHT",
+            "colors": [
+              -144760,
+              -2786225,
+              -5553629,
+              -15065310
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          20
+        ]
+      },
+      {
+        "kind": "remove",
+        "args": [
+          2
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          10
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          0,
+          "open",
+          false
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          30
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          0.0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          0.2
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          0.4
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          0.6
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          0.8
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          1.0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          1.2
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          1.4
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          1.6
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          1.8
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          2.0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          2.2
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          2.4
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          2.6
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          2.8
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          3.0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          3.2
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          3.4
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          3.6
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          3.8
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          4.0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          4.2
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          4.4
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          4.6
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          4.8
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          5.0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          5.2
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          5.4
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          5.6
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          5.8
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          6.0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          6.2
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          6.4
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          6.6
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          6.8
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          7.0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          7.2
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          7.4
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          7.6
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          7.8
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          8.0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          8.2
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          8.4
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          8.6
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          8.8
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          9.0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          9.2
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          9.4
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          9.6
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          9.8
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          10.0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          10.2
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          10.4
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          10.6
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          10.8
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          11.0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          11.2
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          11.4
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          11.6
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          11.8
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          20
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          1,
+          2,
+          2,
+          {
+            "kind": "connector",
+            "type": null,
+            "meta": 0,
+            "amount": 0,
+            "closed": false,
+            "slots": [
+              null,
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          0,
+          2,
+          2,
+          {
+            "kind": "connector",
+            "type": null,
+            "meta": 0,
+            "amount": 0,
+            "closed": false,
+            "slots": [
+              null,
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          0,
+          1,
+          2,
+          {
+            "kind": "connector",
+            "type": null,
+            "meta": 0,
+            "amount": 0,
+            "closed": false,
+            "slots": [
+              null,
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          0,
+          1,
+          3,
+          {
+            "kind": "connector",
+            "type": null,
+            "meta": 0,
+            "amount": 0,
+            "closed": false,
+            "slots": [
+              null,
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          0,
+          2,
+          2,
+          "hbm:red_cable",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          0,
+          1,
+          2,
+          "hbm:red_cable",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          0,
+          1,
+          3,
+          "hbm:machine_detector",
+          0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          10
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          0,
+          1,
+          3,
+          "hbm:machine_detector",
+          1
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          40
+        ]
+      }
+    ],
+    [
+      {
+        "kind": "create",
+        "args": [
+          2,
+          {
+            "renderer": "panel",
+            "x": 0,
+            "y": -45,
+            "lines": [
+              [
+                {
+                  "translate": "cannery.stirling.2"
+                }
+              ]
+            ],
+            "wrap": 250,
+            "orientation": "BOTTOM",
+            "colors": [
+              -144760,
+              -2786225,
+              -5553629,
+              -15065310
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          60
+        ]
+      },
+      {
+        "kind": "remove",
+        "args": [
+          2
+        ]
+      },
+      {
+        "kind": "create",
+        "args": [
+          0,
+          {
+            "renderer": "oilburner",
+            "data": {
+              "x": 2.0,
+              "y": 1.0,
+              "z": 2.0,
+              "rotation": 5
+            }
+          }
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "y",
+          3.0
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          1,
+          2,
+          2,
+          null
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          1,
+          3,
+          2,
+          {
+            "kind": "connector",
+            "type": null,
+            "meta": 0,
+            "amount": 0,
+            "closed": false,
+            "slots": [
+              null,
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          0,
+          3,
+          2,
+          {
+            "kind": "connector",
+            "type": null,
+            "meta": 0,
+            "amount": 0,
+            "closed": false,
+            "slots": [
+              null,
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          0,
+          3,
+          2,
+          "hbm:red_cable",
+          0
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          12.0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          12.2
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          12.4
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          12.6
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          12.8
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          13.0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          13.2
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          13.4
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          13.6
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          13.8
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          14.0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          14.2
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          14.4
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          14.6
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          14.8
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          15.0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          15.2
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          15.4
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          15.6
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          15.8
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          16.0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          16.2
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          16.4
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          16.6
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          16.8
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          17.0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          17.2
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          17.4
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          17.6
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          17.8
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          18.0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          18.2
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          18.4
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          18.6
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          18.8
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          19.0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          19.2
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          19.4
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          19.6
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          19.8
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          20.0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          20.2
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          20.4
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          20.6
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          20.8
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          21.0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          21.2
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          21.4
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          21.6
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          21.8
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          22.0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          22.2
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          22.4
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          22.6
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          22.8
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          23.0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          23.2
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          23.4
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          23.6
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          23.8
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          24.0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          24.2
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          24.4
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          24.6
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          24.8
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          25.0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          25.2
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          25.4
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          25.6
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          25.8
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          26.0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          26.2
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          26.4
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          26.6
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          26.8
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          27.0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          27.2
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          27.4
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          27.6
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          27.8
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          28.0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          28.2
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          28.4
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          28.6
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          28.8
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          29.0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          29.2
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          29.4
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          29.6
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          29.8
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          30.0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          30.2
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          30.4
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          30.6
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          30.8
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          31.0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          31.2
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          31.4
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          31.6
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          31.8
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          20
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "hasCog",
+          false
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          0,
+          1,
+          3,
+          "hbm:machine_detector",
+          0
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          32.0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          30.0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          28.0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          26.0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          24.0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          22.0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          20.0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          18.0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          16.0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          14.0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          12.0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          10.0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          8.0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          6.0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          4.0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          2.0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          0.0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          20
+        ]
+      },
+      {
+        "kind": "create",
+        "args": [
+          2,
+          {
+            "renderer": "panel",
+            "x": 0,
+            "y": -45,
+            "lines": [
+              [
+                {
+                  "translate": "cannery.stirling.3"
+                }
+              ]
+            ],
+            "wrap": 250,
+            "orientation": "BOTTOM",
+            "colors": [
+              -144760,
+              -2786225,
+              -5553629,
+              -15065310
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          60
+        ]
+      },
+      {
+        "kind": "remove",
+        "args": [
+          2
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          20
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "hasCog",
+          true
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "type",
+          1
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          20
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          0.0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          0.2
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          0.4
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          0.6
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          0.8
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          1.0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          1.2
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          1.4
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          1.6
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          1.8
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          2.0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          2.2
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          2.4
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          2.6
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          2.8
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          3.0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          3.2
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          3.4
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          3.6
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          3.8
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          4.0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          4.2
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          4.4
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          4.6
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          4.8
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          5.0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          5.2
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          5.4
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          5.6
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          5.8
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          6.0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          6.2
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          6.4
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          6.6
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          6.8
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          7.0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          7.2
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          7.4
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          7.6
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          7.8
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          8.0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          8.2
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          8.4
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          8.6
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          8.8
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          9.0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          9.2
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          9.4
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          9.6
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          9.8
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          10.0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          10.2
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          10.4
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          10.6
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          10.8
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          11.0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          11.2
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          11.4
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          11.6
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "update",
+        "args": [
+          1,
+          "speed",
+          11.8
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          0,
+          1,
+          3,
+          "hbm:machine_detector",
+          1
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          100
+        ]
+      }
+    ]
+  ],
+  "triggers": [
+    {
+      "id": "hbm:machine_stirling",
+      "count": 1,
+      "meta": 0
+    },
+    {
+      "id": "hbm:machine_stirling_steel",
+      "count": 1,
+      "meta": 0
+    }
+  ],
+  "see_also": [
+    "cannery.firebox"
+  ]
+}

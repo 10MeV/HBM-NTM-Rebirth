@@ -69,8 +69,12 @@ public final class Mk2PileStructureBlock extends BaseEntityBlock implements Tool
     @Nullable
     @Override
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
-        return state.getValue(ROLE) == Role.CORE ? createTickerHelper(type, com.hbm.ntm.registry.ModBlockEntities.MK2_PILE_CORE.get(),
-                com.hbm.ntm.blockentity.Mk2PileCoreBlockEntity::serverTick) : null;
+        if (level.isClientSide) return null;
+        return state.getValue(ROLE) == Role.CORE
+                ? createTickerHelper(type, com.hbm.ntm.registry.ModBlockEntities.MK2_PILE_CORE.get(),
+                        com.hbm.ntm.blockentity.Mk2PileCoreBlockEntity::serverTick)
+                : createTickerHelper(type, com.hbm.ntm.registry.ModBlockEntities.MK2_PILE_MEMBER.get(),
+                        com.hbm.ntm.blockentity.Mk2PileMemberBlockEntity::serverTick);
     }
 
     @Override

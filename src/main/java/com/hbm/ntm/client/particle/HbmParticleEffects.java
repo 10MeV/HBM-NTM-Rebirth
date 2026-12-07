@@ -967,7 +967,7 @@ public final class HbmParticleEffects {
             }
         }
         if (!tiny) {
-            Minecraft.getInstance().particleEngine.add(new MukeFlashParticle(level, x, y, z, balefire));
+            Minecraft.getInstance().particleEngine.add(new MukeFlashParticle(level, x, y, z, balefire, continuousShockwave));
             applyClientJolt(15, 15);
             return;
         }

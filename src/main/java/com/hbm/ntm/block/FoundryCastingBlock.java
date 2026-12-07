@@ -104,20 +104,20 @@ public class FoundryCastingBlock extends Block implements EntityBlock, ICrucible
         }
         ItemStack output = casting.removeOutput();
         if (!output.isEmpty()) {
-            giveOrDrop(player, output);
+            giveOrDrop(player, output, pos);
             return InteractionResult.CONSUME;
         }
         ItemStack held = player.getItemInHand(hand);
         FoundryMoldItem.Mold mold = FoundryMoldItem.getMold(held);
         if (mold != null && mold.size() == casting.getMoldSize() && casting.installMold(held)) {
             held.shrink(1);
+            com.hbm.ntm.sound.LegacySoundPlayer.playSoundEffect(level, pos.getX() + 0.5D,
+                    pos.getY() + 0.5D, pos.getZ() + 0.5D, "hbm:item.upgradePlug", 1.0F, 1.0F);
             return InteractionResult.CONSUME;
         }
         if (isShovel(held)) {
-            ItemStack scrap = casting.drainAsScrap();
-            if (!scrap.isEmpty()) {
-                giveOrDrop(player, scrap);
-            }
+            com.hbm.ntm.util.HbmItemStackUtil.giveOrDropAll(player, casting.drainScrapDrops(), level,
+                    pos.getX() + 0.5D, pos.getY() + (moldSize == 0 ? 0.5D : 0.999D), pos.getZ() + 0.5D);
             return InteractionResult.CONSUME;
         }
         return InteractionResult.PASS;
@@ -136,7 +136,7 @@ public class FoundryCastingBlock extends Block implements EntityBlock, ICrucible
         if (!level.isClientSide) {
             ItemStack mold = casting.removeMold();
             if (!mold.isEmpty()) {
-                giveOrDrop(player, mold);
+                giveOrDrop(player, mold, pos);
             }
         }
         return true;
@@ -176,8 +176,9 @@ public class FoundryCastingBlock extends Block implements EntityBlock, ICrucible
     public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
         if (!state.is(newState.getBlock()) && !level.isClientSide
                 && level.getBlockEntity(pos) instanceof FoundryCastingBlockEntity casting) {
-            for (ItemStack stack : casting.getDrops()) {
-                Block.popResource(level, pos, stack);
+            for (ItemStack stack : casting.drainDrops()) {
+                com.hbm.ntm.util.HbmItemStackUtil.dropStack(level, pos.getX() + 0.5D,
+                        pos.getY() + (moldSize == 0 ? 0.5D : 0.999D), pos.getZ() + 0.5D, stack);
             }
         }
         super.onRemove(state, level, pos, newState, movedByPiston);
@@ -210,12 +211,11 @@ public class FoundryCastingBlock extends Block implements EntityBlock, ICrucible
     }
 
     private static boolean isShovel(ItemStack stack) {
-        return stack.getItem() instanceof ShovelItem;
+        return stack.canPerformAction(net.minecraftforge.common.ToolActions.SHOVEL_DIG);
     }
 
-    private static void giveOrDrop(Player player, ItemStack stack) {
-        if (!player.addItem(stack.copy())) {
-            player.drop(stack.copy(), false);
-        }
+    private void giveOrDrop(Player player, ItemStack stack, BlockPos pos) {
+        com.hbm.ntm.util.HbmItemStackUtil.giveOrDrop(player, stack, player.level(), pos.getX() + 0.5D,
+                pos.getY() + (moldSize == 0 ? 0.5D : 0.999D), pos.getZ() + 0.5D);
     }
 }

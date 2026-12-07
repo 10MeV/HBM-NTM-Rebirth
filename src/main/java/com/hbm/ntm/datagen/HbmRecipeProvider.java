@@ -2736,7 +2736,8 @@ public final class HbmRecipeProvider extends RecipeProvider {
     private static void fuelPoolRecipe(Consumer<FinishedRecipe> consumer, String name, ItemStack input,
             ItemStack output, int sourceOrder) {
         JsonObject json = new JsonObject();
-        json.add("input", HbmIngredient.exact(input).toJson());
+        // Default stacks carry only legacy metadata (Damage), not an NBTStack requirement.
+        json.add("input", HbmIngredient.partialNbt(input).toJson());
         json.add("output", HbmItemOutput.of(output).toJson());
         json.addProperty("source_order", sourceOrder);
         consumer.accept(finishedRecipe(id("fuel_pool/" + name), json, ModRecipes.FUEL_POOL.serializer().get()));
@@ -2745,6 +2746,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
     private static GenericMachineRecipeBuilder fusionRecipe(Consumer<FinishedRecipe> consumer, String name,
             long ignitionTemp, long outputTemp, double outputFlux, float r, float g, float b) {
         return GenericMachineRecipeBuilder.fusionReactor("fus." + name, 100, 25_000)
+                .customLocalization()
                 .fusionExtra(ignitionTemp, outputTemp, outputFlux, r, g, b);
     }
 
@@ -2994,6 +2996,25 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .outputItem(item("schrabidium_hammer"))
                 .sourceOrder(135)
                 .save(consumer, id("plasma_forge/schrabidium_hammer"));
+
+        // Source normal-mode Gerald recipe. The boss-only coin_ufo ingredient
+        // remains excluded; every other source input keeps its own stack slot.
+        GenericMachineRecipeBuilder.plasmaForge("plsm.gerald", 12_000, 50_000_000)
+                .plasmaForgeExtra(25_000_000)
+                .inputLegacyOre("plateCastSchrabidate", 64)
+                .inputLegacyOre("plateCastSchrabidate", 64)
+                .inputLegacyOre("wireDenseBSCCO", 64)
+                .inputLegacyOre("wireDenseBSCCO", 64)
+                .inputItem(ModBlocks.DET_NUKE.get(), 64)
+                .inputLegacyMeta(LegacyMetaItemMappings.PART_GENERIC, 4, 64)
+                .inputLegacyMeta(LegacyMetaItemMappings.PART_GENERIC, 4, 64)
+                .inputLegacyMeta(LegacyMetaItemMappings.PART_GENERIC, 4, 64)
+                .inputLegacyMeta(LegacyMetaItemMappings.PART_GENERIC, 4, 64)
+                .inputLegacyMeta(LegacyMetaItemMappings.CIRCUIT, 17, 64)
+                .outputItem(ModItems.SAT_GERALD.get())
+                .pool("discover.gerald")
+                .sourceOrder(136)
+                .save(consumer, id("plasma_forge/gerald"));
 
         GenericMachineRecipeBuilder.plasmaForge("plsm.dfccore", 12_000, 100_000_000)
                 .plasmaForgeExtra(50_000_000)
@@ -4051,6 +4072,10 @@ public final class HbmRecipeProvider extends RecipeProvider {
         anvilUpgradeRecipes(consumer, "iron", ModBlocks.ANVIL_IRON.get(), 0);
         anvilUpgradeRecipes(consumer, "lead", ModBlocks.ANVIL_LEAD.get(), 9);
         foundryMoldConstructionRecipes(consumer);
+        // AnvilRecipes.registerConstruction: the base wings precede murky smithing.
+        anvilConstructionRecipe(consumer, id("anvil_construction/wings_limp"), 2,
+                new ItemStack(ModItems.WINGS_LIMP.get()), HbmIngredient.of(Items.BONE, 16),
+                HbmIngredient.of(Items.LEATHER, 4), HbmIngredient.of(Items.FEATHER, 24));
         anvilConstructionRecipe(consumer, id("anvil_construction/machine_bat9000_recycling"), 3,
                 List.of(HbmItemOutput.of(new ItemStack(item("plate_welded_tcalloy"), 4)),
                         HbmItemOutput.of(new ItemStack(item("plate_steel"), 16))),
@@ -13067,7 +13092,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
                         .inputLegacyMeta(LegacyMetaItemMappings.PART_GENERIC, 3, 16)
                         .inputLegacyMeta(LegacyMetaItemMappings.CIRCUIT, 14, 3));
         xSatelliteRecipe(consumer, "death_ray", "ass.deathray", SatelliteItem.Variant.DEATH_RAY, 338,
-                builder -> builder.inputLegacyOre("shellWeaponSteel", 32).inputLegacyOre("billetPurpleGold", 32)
+                builder -> builder.inputLegacyOre("shellWeaponSteel", 32).inputLegacyOre("billetPlutoniumRG", 32)
                         .inputLegacyMeta(LegacyMetaItemMappings.BATTERY_PACK, 10, 1).inputLegacyOre("gemEmerald", 32)
                         .inputLegacyMeta(LegacyMetaItemMappings.PART_GENERIC, 3, 16)
                         .inputLegacyMeta(LegacyMetaItemMappings.CIRCUIT, 14, 5));

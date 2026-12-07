@@ -34,10 +34,34 @@ import java.util.function.IntConsumer;
 public final class HbmInventoryMenuHelper {
     public static final String LEGACY_ITEMS_TAG = HbmItemStackUtil.LEGACY_ITEMS_TAG;
     public static final String LEGACY_SLOT_TAG = HbmItemStackUtil.LEGACY_SLOT_TAG;
+    public static final String LEGACY_MACHINE_NAME_TAG = "name";
     public static final double LEGACY_MACHINE_USE_DISTANCE_SQR = 128.0D;
     public static final double LEGACY_CLOSE_MENU_USE_DISTANCE_SQR = 64.0D;
 
     private HbmInventoryMenuHelper() {
+    }
+
+    /** TileEntityMachineBase treats any nonempty string, including whitespace, as a literal name. */
+    public static boolean hasLegacyMachineName(@org.jetbrains.annotations.Nullable String name) {
+        return name != null && !name.isEmpty();
+    }
+
+    public static net.minecraft.network.chat.Component legacyMachineTitle(
+            @org.jetbrains.annotations.Nullable String name, String translationKey) {
+        return hasLegacyMachineName(name) ? net.minecraft.network.chat.Component.literal(name)
+                : net.minecraft.network.chat.Component.translatable(translationKey);
+    }
+
+    public static String loadLegacyMachineName(CompoundTag tag) {
+        return tag.getString(LEGACY_MACHINE_NAME_TAG);
+    }
+
+    public static void saveLegacyMachineName(CompoundTag tag, @org.jetbrains.annotations.Nullable String name) {
+        if (name != null) tag.putString(LEGACY_MACHINE_NAME_TAG, name);
+    }
+
+    public static void copyLegacyMachineName(ItemStack stack, java.util.function.Consumer<String> setter) {
+        if (stack.hasCustomHoverName()) setter.accept(stack.getHoverName().getString());
     }
 
     public static SlotItemHandler outputSlot(IItemHandler items, int slot, int x, int y) {
@@ -50,16 +74,17 @@ public final class HbmInventoryMenuHelper {
     }
 
     public static SlotItemHandler craftingOutputSlot(Player player, IItemHandler items, int slot, int x, int y) {
-        return outputSlot(player, items, slot, x, y, null);
+        return outputSlot(player, items, slot, x, y, null, false);
     }
 
     public static SlotItemHandler smeltingOutputSlot(Player player, IItemHandler items, int slot, int x, int y,
             OutputExperienceGetter experienceGetter) {
-        return outputSlot(player, items, slot, x, y, experienceGetter);
+        return outputSlot(player, items, slot, x, y,
+                experienceGetter != null ? experienceGetter : stack -> smeltingExperience(player.level(), stack), true);
     }
 
     private static SlotItemHandler outputSlot(Player player, IItemHandler items, int slot, int x, int y,
-            OutputExperienceGetter experienceGetter) {
+            OutputExperienceGetter experienceGetter, boolean smelting) {
         return new MenuItemSlot(items, slot, x, y) {
             private int removeCount;
 
@@ -80,19 +105,31 @@ public final class HbmInventoryMenuHelper {
             protected void onQuickCraft(ItemStack stack, int amount) {
                 removeCount += amount;
                 super.onQuickCraft(stack, amount);
+                checkTakeAchievements(stack);
+            }
+
+            @Override
+            public void onQuickCraft(ItemStack remaining, ItemStack original) {
+                // Forge SlotItemHandler overrides vanilla's count-difference callback with a no-op.
+                int taken = original.getCount() - remaining.getCount();
+                if (taken > 0) {
+                    onQuickCraft(original, taken);
+                }
             }
 
             @Override
             protected void checkTakeAchievements(ItemStack stack) {
                 stack.onCraftedBy(player.level(), player, removeCount);
-                // Forge only emits ItemCraftedEvent for the crafting grid.  Machine output
-                // slots must explicitly enter the legacy achievement bridge when the player
-                // actually takes their result.
-                HbmCraftingAdvancementUtil.fireCraftingAdvancement(
-                        player instanceof net.minecraft.server.level.ServerPlayer serverPlayer ? serverPlayer : null,
-                        stack);
                 if (experienceGetter != null && player.level() instanceof ServerLevel serverLevel) {
                     awardOutputExperience(player, serverLevel, stack, removeCount, experienceGetter);
+                }
+                if (smelting) {
+                    // SlotSmelting fired this event; CommonForgeEvents owns its rewards/advancements.
+                    net.minecraftforge.event.ForgeEventFactory.firePlayerSmeltedEvent(player, stack);
+                } else {
+                    HbmCraftingAdvancementUtil.fireCraftingAdvancement(
+                            player instanceof net.minecraft.server.level.ServerPlayer serverPlayer ? serverPlayer : null,
+                            stack);
                 }
                 removeCount = 0;
             }
@@ -322,7 +359,7 @@ public final class HbmInventoryMenuHelper {
             case "BalefireBombBlockEntity", "BombMultiBlockEntity", "CustomMissileLauncherBlockEntity",
                     "CustomNukeBlockEntity", "ForceFieldBlockEntity", "KeyForgeBlockEntity",
                     "MissileAssemblyBlockEntity", "NuclearDeviceBlockEntity", "RtgBlockEntity",
-                    "RtgFurnaceBlockEntity", "SatelliteDockBlockEntity", "SatelliteLinkerBlockEntity",
+                    "SatelliteDockBlockEntity", "SatelliteLinkerBlockEntity",
                     "ShredderBlockEntity", "SirenBlockEntity", "SteamTurbineBlockEntity",
                     // No old Container exists for these two port-only menus; retain their
                     // pre-existing close-range restriction rather than inventing a wider one.
@@ -374,12 +411,23 @@ public final class HbmInventoryMenuHelper {
         return allowStackSize ? stack.copy() : HbmItemStackUtil.carefulCopyWithSize(stack, 1);
     }
 
+    private static double smeltingExperience(Level level, ItemStack output) {
+        if (output.isEmpty()) {
+            return 0.0D;
+        }
+        // Legacy FurnaceRecipes looked up XP by output, even for a combination-oven result.
+        // Read live recipes so datapack reloads never leave a second stale XP table.
+        return level.getRecipeManager().getAllRecipesFor(net.minecraft.world.item.crafting.RecipeType.SMELTING)
+                .stream().filter(recipe -> recipe.getResultItem(level.registryAccess()).is(output.getItem()))
+                .findFirst().map(recipe -> (double) recipe.getExperience()).orElse(0.0D);
+    }
+
     private static void awardOutputExperience(Player player, ServerLevel level, ItemStack stack, int removeCount,
             OutputExperienceGetter experienceGetter) {
         if (removeCount <= 0) {
             return;
         }
-        double totalExperience = removeCount * Math.max(0.0D, experienceGetter.get(stack));
+        double totalExperience = removeCount * Math.max(0.0D, Math.min(1.0D, experienceGetter.get(stack)));
         int award = Mth.floor(totalExperience);
         if (award < Mth.ceil(totalExperience) && player.getRandom().nextDouble() < totalExperience - award) {
             award++;

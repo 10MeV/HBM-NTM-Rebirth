@@ -4,6 +4,7 @@ import com.hbm.ntm.registry.ModBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.BushBlock;
@@ -36,6 +37,11 @@ public final class LegacyDeadPlantBlock extends BushBlock {
                 || state.is(ModBlocks.WASTE_EARTH.get())
                 || isLegacySoil(state, "dirt_dead")
                 || isLegacySoil(state, "dirt_oily");
+    }
+
+    @Override
+    public boolean canSurvive(BlockState state, LevelReader level, BlockPos pos) {
+        return mayPlaceOn(level.getBlockState(pos.below()), level, pos.below());
     }
 
     private static boolean isLegacySoil(BlockState state, String name) {

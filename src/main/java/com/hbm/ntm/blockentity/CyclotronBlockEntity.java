@@ -140,8 +140,14 @@ public class CyclotronBlockEntity extends HbmFluidNetworkBlockEntity implements 
         getAllTanks().get(0).setTankType(HbmFluids.WATER);
         getAllTanks().get(1).setTankType(HbmFluids.SPENTSTEAM);
         getAllTanks().get(2).setTankType(HbmFluids.AMAT);
+        energy.setLoadedCheck(this::isLoaded);
         proxyFluidHandler = new ForgeFluidHandlerAdapter(List.of(water()), List.of(spentSteam(), amat()), 0, true, true,
-                this::onFluidContentsChanged);
+                this::onFluidContentsChanged) {
+            @Override
+            protected boolean canFillNow() { return super.canFillNow() && isLoaded(); }
+            @Override
+            protected boolean canDrainNow() { return super.canDrainNow() && isLoaded(); }
+        };
         proxyFluidCapability = LazyOptional.of(() -> proxyFluidHandler);
         laneItemHandlers = new LazyOptional[3];
         for (int lane = 0; lane < 3; lane++) {
@@ -213,6 +219,23 @@ public class CyclotronBlockEntity extends HbmFluidNetworkBlockEntity implements 
     }
 
     @Override
+    public CompoundTag getClientSyncTag() {
+        CompoundTag tag = super.getClientSyncTag();
+        tag.putLong(TAG_POWER, energy.getPower());
+        tag.putInt(TAG_PROGRESS, progress);
+        tag.putByte(TAG_PLUGS, plugs);
+        return tag;
+    }
+
+    @Override
+    public void handleClientSyncTag(CompoundTag tag) {
+        super.handleClientSyncTag(tag);
+        if (tag.contains(TAG_POWER)) energy.setPower(tag.getLong(TAG_POWER));
+        if (tag.contains(TAG_PROGRESS)) progress = tag.getInt(TAG_PROGRESS);
+        if (tag.contains(TAG_PLUGS)) plugs = tag.getByte(TAG_PLUGS);
+    }
+
+    @Override
     public void deserializeLegacyBufPacket(FriendlyByteBuf data) {
         readLegacyLoadedTileBinary(data);
         energy.setPower(data.readLong());
@@ -277,10 +300,10 @@ public class CyclotronBlockEntity extends HbmFluidNetworkBlockEntity implements 
         ItemStack existing = items.getStackInSlot(SLOT_OUTPUT_START + lane);
         return existing.isEmpty()
                 // TileEntityMachineCyclotron compares only the legacy item and
-                // damage value, then checks stackSize < maxStackSize.  Modern
-                // metadata variants are separate items, so item identity is
-                // the corresponding carrier and NBT is intentionally ignored.
-                || (existing.is(output.getItem()) && existing.getCount() < output.getMaxStackSize());
+                // damage value, then checks stackSize < maxStackSize.
+                // Ordinary NBT is ignored while the legacy damage identity remains required.
+                || (com.hbm.ntm.util.LegacyPatternMatcher.matchesLegacyExact(existing, output)
+                        && existing.getCount() < output.getMaxStackSize());
     }
 
     private void trySendFluids() {
@@ -467,6 +490,16 @@ public class CyclotronBlockEntity extends HbmFluidNetworkBlockEntity implements 
     @Override
     protected HbmFluidSideMode getFluidSideMode(@Nullable Direction side) {
         return side == null ? HbmFluidSideMode.BOTH : HbmFluidSideMode.NONE;
+    }
+
+    @Override
+    protected List<HbmFluidTank> getInputTanks(@Nullable Direction side) {
+        return getReceivingTanks();
+    }
+
+    @Override
+    protected List<HbmFluidTank> getOutputTanks(@Nullable Direction side) {
+        return getSendingTanks();
     }
 
     @Override
@@ -687,7 +720,7 @@ public class CyclotronBlockEntity extends HbmFluidNetworkBlockEntity implements 
         @Override
         public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
             int mapped = mapSlot(slot);
-            return mapped == SLOT_PARTICLE_START + lane || mapped == SLOT_TARGET_START + lane
+            return isLoaded() && (mapped == SLOT_PARTICLE_START + lane || mapped == SLOT_TARGET_START + lane)
                     ? items.insertItem(mapped, stack, simulate)
                     : stack;
         }
@@ -695,7 +728,7 @@ public class CyclotronBlockEntity extends HbmFluidNetworkBlockEntity implements 
         @Override
         public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
             int mapped = mapSlot(slot);
-            return mapped >= SLOT_OUTPUT_START && mapped < SLOT_OUTPUT_START + 3
+            return isLoaded() && mapped >= SLOT_OUTPUT_START && mapped < SLOT_OUTPUT_START + 3
                     ? items.extractItem(mapped, amount, simulate)
                     : ItemStack.EMPTY;
         }
@@ -709,7 +742,7 @@ public class CyclotronBlockEntity extends HbmFluidNetworkBlockEntity implements 
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
             int mapped = mapSlot(slot);
-            return mapped >= 0 && items.isItemValid(mapped, stack);
+            return isLoaded() && mapped >= 0 && items.isItemValid(mapped, stack);
         }
 
         private int mapSlot(int slot) {
@@ -744,7 +777,7 @@ public class CyclotronBlockEntity extends HbmFluidNetworkBlockEntity implements 
         @Override
         public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
             int mapped = mapSlot(slot);
-            return mapped >= SLOT_OUTPUT_START && mapped < SLOT_OUTPUT_START + 3
+            return isLoaded() && mapped >= SLOT_OUTPUT_START && mapped < SLOT_OUTPUT_START + 3
                     ? items.extractItem(mapped, amount, simulate)
                     : ItemStack.EMPTY;
         }

@@ -122,15 +122,12 @@ public final class HbmShadyUtil {
         builder.append(random.nextInt(0xffffff));
         builder.append(s2);
         random.setSeed(random.nextInt(0xffffff) + b2[0]);
-        random.setSeed(b2[0]);
         builder.append(random.nextInt(0xffffff));
         builder.append(s3);
         random.setSeed(random.nextInt(0xffffff) + b3[0]);
-        random.setSeed(b3[0]);
         builder.append(random.nextInt(0xffffff));
         builder.append(s4);
         random.setSeed(random.nextInt(0xffffff) + b4[0]);
-        random.setSeed(b4[0]);
         builder.append(random.nextInt(0xffffff));
         return getHash(builder.toString());
     }

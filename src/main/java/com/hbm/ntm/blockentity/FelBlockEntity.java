@@ -52,7 +52,7 @@ import net.minecraftforge.items.ItemStackHandler;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-public class FelBlockEntity extends HbmEnergyBlockEntity implements MenuProvider, HbmLegacyButtonReceiver {
+public class FelBlockEntity extends HbmEnergyBlockEntity implements com.hbm.ntm.energy.HbmEnergyReceiver, MenuProvider, HbmLegacyButtonReceiver {
     public static final int SLOT_BATTERY = 0;
     public static final int SLOT_CRYSTAL = 1;
     public static final int SLOT_COUNT = 2;
@@ -237,9 +237,22 @@ public class FelBlockEntity extends HbmEnergyBlockEntity implements MenuProvider
     }
 
     private static void dismantleInvalidSilex(Level level, BlockPos beamPos, SilexBlockEntity silex) {
+        if (!(level instanceof net.minecraft.server.level.ServerLevel server)) return;
+        BlockState state = silex.getBlockState();
+        var params = new net.minecraft.world.level.storage.loot.LootParams.Builder(server)
+                .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.ORIGIN,
+                        net.minecraft.world.phys.Vec3.atCenterOf(beamPos))
+                .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.BLOCK_STATE, state)
+                .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.BLOCK_ENTITY, silex)
+                .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.TOOL, ItemStack.EMPTY)
+                .create(net.minecraft.world.level.storage.loot.parameters.LootContextParamSets.BLOCK);
+        List<ItemStack> replacements = com.hbm.ntm.itempool.HbmItemPoolRegistry.rollTable(server,
+                state.getBlock().getLootTable(), params);
         level.destroyBlock(silex.getBlockPos(), false);
-        level.addFreshEntity(new ItemEntity(level, beamPos.getX() + 0.5D, beamPos.getY() + 0.5D,
-                beamPos.getZ() + 0.5D, new ItemStack(ModBlocks.MACHINE_SILEX.get())));
+        for (ItemStack replacement : replacements) {
+            level.addFreshEntity(new ItemEntity(level, beamPos.getX() + 0.5D, beamPos.getY() + 0.5D,
+                    beamPos.getZ() + 0.5D, replacement));
+        }
     }
 
     private record SilexBeamHit(boolean isSilexPart, @Nullable SilexBlockEntity core) {
@@ -259,7 +272,7 @@ public class FelBlockEntity extends HbmEnergyBlockEntity implements MenuProvider
             switch (mode) {
                 // TileEntityFEL intentionally falls through from VISIBLE into IR in 1.7.10.
                 case VISIBLE -> {
-                    entity.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 60 * 20, 0));
+                    entity.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 60 * 60 * 65536, 0));
                     entity.setSecondsOnFire(10);
                 }
                 case IR, UV -> entity.setSecondsOnFire(10);
@@ -334,7 +347,7 @@ public class FelBlockEntity extends HbmEnergyBlockEntity implements MenuProvider
 
     @Override
     protected HbmEnergySideMode getEnergySideMode(@Nullable Direction side) {
-        return side == null ? HbmEnergySideMode.INPUT : HbmEnergySideMode.NONE;
+        return HbmEnergySideMode.INPUT;
     }
 
     @Override

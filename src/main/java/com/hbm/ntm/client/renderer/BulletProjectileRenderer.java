@@ -26,6 +26,10 @@ import com.hbm.ntm.client.obj.ObjEffectModels;
 import com.hbm.ntm.client.obj.ObjNetworkModels;
 import com.hbm.ntm.client.obj.ObjProjectileModels;
 import com.hbm.ntm.client.obj.ObjWeaponModels;
+import com.hbm.ntm.client.render.LegacyMachineEffectPresenter;
+import com.hbm.ntm.client.render.LegacyMachineEffectPresenter.PresentStage;
+import com.hbm.ntm.client.render.LegacyMachineEffectPresenter.SolidBeamGroup;
+import com.hbm.ntm.client.render.shader.HbmShaderCompatibilityDetector;
 import com.hbm.ntm.client.render.LegacyPoseRotations;
 import com.hbm.ntm.client.render.LegacyRenderRandom;
 import com.hbm.ntm.entity.projectile.BulletProjectileEntity;
@@ -369,6 +373,21 @@ public class BulletProjectileRenderer extends EntityRenderer<BulletProjectileEnt
         }
     }
 
+    private static void submitLegacySolidBeams(PoseStack poseStack, MultiBufferSource buffer,
+            java.util.function.Consumer<SolidBeamGroup> beams) {
+        if (HbmShaderCompatibilityDetector.isRenderingShadowPass()) {
+            LegacyBeamRenderer.DirectSolidBeamBatch batch =
+                    LegacyBeamRenderer.directSolidBeamBatch(poseStack, buffer, false);
+            beams.accept((x, y, z, wave, outer, inner, seed, segments, size, layers, thickness) ->
+                    LegacyBeamRenderer.solidBeam(batch, x, y, z, wave, outer, inner,
+                            seed, segments, size, layers, thickness));
+            return;
+        }
+        // Evaluate the producer now: only pose/scalars survive to the completed world depth pass.
+        LegacyMachineEffectPresenter.enqueueSolidBeamGroup(PresentStage.AFTER_LEVEL,
+                poseStack, buffer, false, beams);
+    }
+
     private static void renderLegacyLightningBeam(BulletProjectileEntity entity, double age,
             double deltaX, double deltaY, double deltaZ, double length, double baseScale,
             PoseStack poseStack, MultiBufferSource buffer) {
@@ -377,17 +396,17 @@ public class BulletProjectileRenderer extends EntityRenderer<BulletProjectileEnt
         int colorInner = scaledColor(0x20, 0x20, 0x40, age);
         int colorOuter = scaledColor(0x40, 0x40, 0x80, age);
         int segments = legacyBeamSegments(length);
-        LegacyBeamRenderer.DirectSolidBeamBatch beamBatch =
-                LegacyBeamRenderer.directSolidBeamBatch(poseStack, buffer, false);
-        LegacyBeamRenderer.solidBeam(beamBatch, deltaX, deltaY, deltaZ, WaveType.RANDOM,
-                colorInner, colorInner, entity.tickCount / 3, segments, (float) (scale * widthScale),
-                4, (float) (0.25F * widthScale));
-        LegacyBeamRenderer.solidBeam(beamBatch, deltaX, deltaY, deltaZ, WaveType.RANDOM,
-                colorOuter, colorOuter, entity.tickCount, segments, (float) (scale * 7.0D * widthScale),
-                2, (float) (0.0625F * widthScale));
-        LegacyBeamRenderer.solidBeam(beamBatch, deltaX, deltaY, deltaZ, WaveType.RANDOM,
-                colorOuter, colorOuter, entity.tickCount / 2, segments, (float) (scale * 7.0D * widthScale),
-                2, (float) (0.0625F * widthScale));
+        submitLegacySolidBeams(poseStack, buffer, beamBatch -> {
+            beamBatch.add(deltaX, deltaY, deltaZ, WaveType.RANDOM,
+                    colorInner, colorInner, entity.tickCount / 3, segments, (float) (scale * widthScale),
+                    4, (float) (0.25F * widthScale));
+            beamBatch.add(deltaX, deltaY, deltaZ, WaveType.RANDOM,
+                    colorOuter, colorOuter, entity.tickCount, segments, (float) (scale * 7.0D * widthScale),
+                    2, (float) (0.0625F * widthScale));
+            beamBatch.add(deltaX, deltaY, deltaZ, WaveType.RANDOM,
+                    colorOuter, colorOuter, entity.tickCount / 2, segments, (float) (scale * 7.0D * widthScale),
+                    2, (float) (0.0625F * widthScale));
+        });
     }
 
     private static void renderLegacyTauBeam(BulletProjectileEntity entity, double age,
@@ -395,14 +414,27 @@ public class BulletProjectileRenderer extends EntityRenderer<BulletProjectileEnt
             PoseStack poseStack, MultiBufferSource buffer) {
         double widthScale = age / 2.0D + 0.5D;
         int colorInner = charge ? scaledColor(0x60, 0x50, 0x30, age) : scaledColor(0x30, 0x25, 0x10, age);
-        LegacyBeamRenderer.DirectSolidBeamBatch beamBatch =
-                LegacyBeamRenderer.directSolidBeamBatch(poseStack, buffer, false);
-        LegacyBeamRenderer.solidBeam(beamBatch, deltaX, deltaY, deltaZ, WaveType.RANDOM,
-                colorInner, colorInner, (entity.tickCount + entity.getId()) / 2, legacyBeamSegments(length),
-                (float) (0.075D * widthScale), 2, 0.0625F);
-        double barScale = age * 2.0D;
-        renderLegacyBeamBar(beamBatch, deltaX, deltaY, deltaZ, length, charge ? 0xFFF0A0 : 0xFFBF00, 0xFFFFFF,
-                Math.max(0.01D, barScale));
+        LegacyBeamRenderer.BeamAxesPlan axes = LegacyBeamRenderer.axesPlan(deltaX, deltaY, deltaZ);
+        poseStack.pushPose();
+        try {
+            // Keep both the source outer orientation and BeamPronter's own
+            // local +Y orientation; flattening them changes the seeded wave.
+            poseStack.mulPoseMatrix(new org.joml.Matrix4f()
+                    .m00((float) (axes.axisX().x() * widthScale))
+                    .m01((float) (axes.axisX().y() * widthScale)).m02((float) (axes.axisX().z() * widthScale))
+                    .m10((float) axes.axisY().x()).m11((float) axes.axisY().y()).m12((float) axes.axisY().z())
+                    .m20((float) (axes.axisZ().x() * widthScale))
+                    .m21((float) (axes.axisZ().y() * widthScale)).m22((float) (axes.axisZ().z() * widthScale)));
+            submitLegacySolidBeams(poseStack, buffer, beamBatch -> {
+                beamBatch.add(0.0D, length, 0.0D, WaveType.RANDOM,
+                        colorInner, colorInner, (entity.tickCount + entity.getId()) / 2, legacyBeamSegments(length),
+                        (float) 0.075D * 4.0F, 2, 0.0625F);
+            });
+        } finally {
+            poseStack.popPose();
+        }
+        renderLegacyBeamBar(deltaX, deltaY, deltaZ, length, charge ? 0xFFF0A0 : 0xFFBF00, 0xFFFFFF,
+                age * 2.0D, poseStack, buffer);
     }
 
     private static void renderLegacyLaserBeam(BulletProjectileEntity entity, double age,
@@ -410,11 +442,11 @@ public class BulletProjectileRenderer extends EntityRenderer<BulletProjectileEnt
             PoseStack poseStack, MultiBufferSource buffer) {
         double widthScale = age / 2.0D + 0.5D;
         int colorInner = scaledColor(red, green, blue, age);
-        LegacyBeamRenderer.DirectSolidBeamBatch beamBatch =
-                LegacyBeamRenderer.directSolidBeamBatch(poseStack, buffer, false);
-        LegacyBeamRenderer.solidBeam(beamBatch, deltaX, deltaY, deltaZ, WaveType.RANDOM,
-                colorInner, colorInner, entity.tickCount / 3, legacyBeamSegments(length), 0.0F,
-                4, (float) (0.025F * widthScale));
+        submitLegacySolidBeams(poseStack, buffer, beamBatch -> {
+            beamBatch.add(deltaX, deltaY, deltaZ, WaveType.RANDOM,
+                    colorInner, colorInner, entity.tickCount / 3, legacyBeamSegments(length), 0.0F,
+                    4, (float) (0.025F * widthScale));
+        });
     }
 
     private static void renderLegacyFollyBeam(BulletProjectileEntity entity, double age,
@@ -423,38 +455,70 @@ public class BulletProjectileRenderer extends EntityRenderer<BulletProjectileEnt
                 poseStack, buffer);
         double widthScale = (1.0D - age) * 25.0D + 2.5D;
         int colorInner = scaledColor(0x20, 0x20, 0x20, age);
-        LegacyBeamRenderer.DirectSolidBeamBatch beamBatch =
-                LegacyBeamRenderer.directSolidBeamBatch(poseStack, buffer, false);
-        LegacyBeamRenderer.solidBeam(beamBatch, deltaX, deltaY, deltaZ, WaveType.RANDOM,
-                colorInner, colorInner, entity.tickCount / 3, legacyBeamSegments(length), 0.0F,
-                8, (float) (0.0625F * widthScale));
+        submitLegacySolidBeams(poseStack, buffer, beamBatch -> {
+            beamBatch.add(deltaX, deltaY, deltaZ, WaveType.RANDOM,
+                    colorInner, colorInner, entity.tickCount / 3, legacyBeamSegments(length), 0.0F,
+                    8, (float) (0.0625F * widthScale));
+        });
     }
 
     private static void renderLegacyBeamBar(double age, double deltaX, double deltaY, double deltaZ, double length,
             int dark, int light, PoseStack poseStack, MultiBufferSource buffer) {
-        renderLegacyBeamBar(deltaX, deltaY, deltaZ, length, dark, light, Math.max(0.01D, age * 5.0D),
+        renderLegacyBeamBar(deltaX, deltaY, deltaZ, length, dark, light, age * 5.0D,
                 poseStack, buffer);
     }
 
     private static void renderLegacyBeamBar(double deltaX, double deltaY, double deltaZ, double length,
             int dark, int light, double widthScale, PoseStack poseStack, MultiBufferSource buffer) {
-        LegacyBeamRenderer.DirectSolidBeamBatch beamBatch =
-                LegacyBeamRenderer.directSolidBeamBatch(poseStack, buffer, false);
-        renderLegacyBeamBar(beamBatch, deltaX, deltaY, deltaZ, length, dark, light, widthScale);
+        if (length <= 0.0D || widthScale <= 0.0D) return;
+        LegacyBeamRenderer.BeamAxesPlan axes = LegacyBeamRenderer.axesPlan(deltaX, deltaY, deltaZ);
+        poseStack.pushPose();
+        try {
+            // Source: radial scale, translate to the impact, RZ(-90).
+            // Local prism x=0 is the white/wide impact cap; x=length is
+            // the darker/thinner muzzle cap, not a segmented additive bar.
+            poseStack.translate(deltaX, deltaY, deltaZ);
+            poseStack.mulPoseMatrix(new org.joml.Matrix4f()
+                    .m00((float) -axes.axisY().x()).m01((float) -axes.axisY().y()).m02((float) -axes.axisY().z())
+                    .m10((float) (axes.axisX().x() * widthScale))
+                    .m11((float) (axes.axisX().y() * widthScale)).m12((float) (axes.axisX().z() * widthScale))
+                    .m20((float) (axes.axisZ().x() * widthScale))
+                    .m21((float) (axes.axisZ().y() * widthScale)).m22((float) (axes.axisZ().z() * widthScale)));
+            if (HbmShaderCompatibilityDetector.isRenderingShadowPass()) {
+                LegacyUntexturedQuadRenderer.DirectQuadBatch batch =
+                        LegacyUntexturedQuadRenderer.lightmappedQuadBatch(poseStack, buffer, LEGACY_TRACER_FULL_BRIGHT);
+                LegacyUntexturedQuadRenderer.taperedPrism((x0, y0, z0, c0, a0, x1, y1, z1, c1, a1,
+                        x2, y2, z2, c2, a2, x3, y3, z3, c3, a3) ->
+                        LegacyUntexturedQuadRenderer.quadDirect(batch,
+                                x0, y0, z0, c0, a0, x1, y1, z1, c1, a1,
+                                x2, y2, z2, c2, a2, x3, y3, z3, c3, a3),
+                        length, 0.03125D, 0.03125D * 0.25D, dark, light);
+            } else {
+                LegacyMachineEffectPresenter.enqueueLightmappedQuadGroup(PresentStage.AFTER_LEVEL,
+                        poseStack, buffer, LEGACY_TRACER_FULL_BRIGHT, quads ->
+                        LegacyUntexturedQuadRenderer.taperedPrism(quads,
+                                length, 0.03125D, 0.03125D * 0.25D, dark, light));
+            }
+        } finally {
+            poseStack.popPose();
+        }
     }
 
-    private static void renderLegacyBeamBar(LegacyBeamRenderer.DirectSolidBeamBatch beamBatch,
-            double deltaX, double deltaY, double deltaZ, double length,
-            int dark, int light, double widthScale) {
-        LegacyBeamRenderer.solidBeam(beamBatch, deltaX, deltaY, deltaZ, WaveType.RANDOM,
-                dark, light, 0, Math.max(1, (int) Math.ceil(length)), 0.0F,
-                2, (float) (0.03125D * widthScale));
-    }
 
     private static void renderLegacyBeamFlare(double scale, float outerAlpha, float innerAlpha,
             PoseStack poseStack, MultiBufferSource buffer) {
         CameraBasis cameraBasis = LegacyBillboardRenderer.currentCameraBasisScratch();
         double innerScale = scale * 0.5D;
+        if (!HbmShaderCompatibilityDetector.isRenderingShadowPass()) {
+            LegacyMachineEffectPresenter.enqueueTexturedQuadGroup(PresentStage.AFTER_LEVEL, poseStack, buffer,
+                    FLARE_TEXTURE, LegacyTexturedRenderMode.ADDITIVE_NO_DEPTH_WRITE, quads -> {
+                        LegacyBillboardRenderer.planBillboardRgbaF(quads, cameraBasis, scale, scale,
+                                1.0F, 1.0F, 1.0F, outerAlpha, LightTexture.FULL_BRIGHT);
+                        LegacyBillboardRenderer.planBillboardRgbaF(quads, cameraBasis, innerScale, innerScale,
+                                1.0F, 1.0F, 1.0F, innerAlpha, LightTexture.FULL_BRIGHT);
+                    });
+            return;
+        }
         LegacyBillboardRenderer.billboardPairRgbaF(FLARE_TEXTURE, poseStack, buffer,
                 LegacyTexturedRenderMode.ADDITIVE_NO_DEPTH_WRITE, cameraBasis,
                 0.0D, 0.0D, 0.0D,
@@ -973,6 +1037,26 @@ public class BulletProjectileRenderer extends EntityRenderer<BulletProjectileEnt
             return;
         }
 
+        if (!HbmShaderCompatibilityDetector.isRenderingShadowPass()) {
+            LegacyMachineEffectPresenter.enqueueUntexturedQuadGroup(PresentStage.AFTER_LEVEL, poseStack, buffer,
+                    LegacyTexturedRenderMode.ADDITIVE_NO_DEPTH_WRITE, quads -> {
+                        for (int i = 0; i < nodes.size() - 1; i++) {
+                            BulletTauTrailUtil.TauTrailNode node = nodes.get(i);
+                            BulletTauTrailUtil.TauTrailNode past = nodes.get(i + 1);
+                            double nodeAlpha = node.weight() * timeAlpha;
+                            double pastAlpha = past.weight() * timeAlpha;
+                            if (nodeAlpha == 0.0D && pastAlpha == 0.0D) {
+                                break;
+                            }
+                            tauRibbon(quads, node, past, scale, red, green, blue,
+                                    (float) nodeAlpha, (float) pastAlpha);
+                            tauRibbon(quads, node, past, -scale, red, green, blue,
+                                    (float) nodeAlpha, (float) pastAlpha);
+                        }
+                    });
+            return;
+        }
+
         LegacyUntexturedQuadRenderer.DirectQuadBatch batch =
                 LegacyUntexturedQuadRenderer.directQuadBatch(poseStack, buffer,
                         LegacyTexturedRenderMode.ADDITIVE_NO_DEPTH_WRITE, 0);
@@ -991,6 +1075,20 @@ public class BulletProjectileRenderer extends EntityRenderer<BulletProjectileEnt
                     past.offset().x, past.offset().y, past.offset().z, -scale, red, green, blue,
                     (float) nodeAlpha, (float) pastAlpha);
         }
+    }
+
+    private static void tauRibbon(LegacyMachineEffectPresenter.UntexturedQuadGroup quads,
+            BulletTauTrailUtil.TauTrailNode node, BulletTauTrailUtil.TauTrailNode past,
+            double yOffset, float red, float green, float blue, float nodeAlpha, float pastAlpha) {
+        quads.add(node.offset().x, node.offset().y, node.offset().z,
+                node.offset().x, node.offset().y + yOffset, node.offset().z,
+                past.offset().x, past.offset().y + yOffset, past.offset().z,
+                past.offset().x, past.offset().y, past.offset().z,
+                LegacyUntexturedQuadRenderer.rgb(red, green, blue),
+                LegacyUntexturedQuadRenderer.alpha(nodeAlpha),
+                LegacyUntexturedQuadRenderer.alpha(nodeAlpha * 0.25F),
+                LegacyUntexturedQuadRenderer.alpha(pastAlpha * 0.25F),
+                LegacyUntexturedQuadRenderer.alpha(pastAlpha));
     }
 
     private static void tauRibbon(LegacyUntexturedQuadRenderer.DirectQuadBatch batch,

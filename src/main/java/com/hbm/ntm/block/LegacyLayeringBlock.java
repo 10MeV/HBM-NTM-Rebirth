@@ -92,7 +92,7 @@ public class LegacyLayeringBlock extends Block {
 
     @Override
     public boolean canBeReplaced(BlockState state, BlockPlaceContext context) {
-        return isFoam();
+        return isFoam() || kind == Kind.LEAVES || kind == Kind.OIL;
     }
 
     @Override
@@ -107,7 +107,9 @@ public class LegacyLayeringBlock extends Block {
 
     public enum Kind implements StringRepresentable {
         FOAM("foam"),
-        BORON_SAND("boron_sand");
+        BORON_SAND("boron_sand"),
+        LEAVES("leaves"),
+        OIL("oil");
 
         private final String name;
 

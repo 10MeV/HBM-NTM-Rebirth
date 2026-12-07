@@ -35,11 +35,21 @@ public record ToolHarvestContext(Level level, BlockPos pos, Player player, ItemS
             return destroyed;
         }
 
-        List<ItemStack> drops = net.minecraft.world.level.block.Block.getDrops(
-                state, serverLevel, pos, blockEntity, player, toolStack);
-        boolean destroyed = level.destroyBlock(pos, false, player);
+        // Legacy standardDigPost enters the block's player-removal hook before ordinary loot.
+        // This preserves container-owned drops, veto/replacement behavior and waterlogged fluid.
+        boolean creative = player.getAbilities().instabuild;
+        boolean canHarvest = !creative && state.canHarvestBlock(serverLevel, pos, player);
+        boolean destroyed = state.onDestroyedByPlayer(level, pos, player, canHarvest, level.getFluidState(pos));
         if (destroyed) {
-            drops.forEach(this::drop);
+            state.getBlock().destroy(level, pos, state);
+        }
+        if (creative) return destroyed;
+        if (destroyed) {
+            if (canHarvest) {
+                List<ItemStack> drops = net.minecraft.world.level.block.Block.getDrops(
+                        state, serverLevel, pos, blockEntity, player, toolStack);
+                drops.forEach(this::drop);
+            }
             hurtTool();
         }
         return destroyed;

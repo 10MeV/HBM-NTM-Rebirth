@@ -89,18 +89,19 @@ public class BlastDoorBlockEntity extends BlockEntity implements HbmClientTileEv
     }
 
     public boolean tryToggle(@Nullable Player player) {
+        if ((state != STATE_CLOSED && state != STATE_OPEN) || !canAccess(player)) {
+            return false;
+        }
+        return toggleAfterAccessCheck();
+    }
+
+    private boolean toggleAfterAccessCheck() {
         if (state == STATE_CLOSED) {
-            if (!canAccess(player)) {
-                return false;
-            }
             open();
             openNeighbors(new HashSet<>());
             return true;
         }
         if (state == STATE_OPEN) {
-            if (!canAccess(player)) {
-                return false;
-            }
             close();
             closeNeighbors(new HashSet<>());
             return true;
@@ -148,7 +149,7 @@ public class BlastDoorBlockEntity extends BlockEntity implements HbmClientTileEv
         boolean topPowered = level.hasNeighborSignal(pos.above(6));
         if ((!door.lockState.isLocked() && corePowered) || topPowered) {
             if (!door.redstoned) {
-                door.tryToggle(null);
+                door.toggleAfterAccessCheck();
             }
             door.redstoned = true;
         } else {

@@ -9,11 +9,18 @@ public final class MappedExternalItemHandler implements IItemHandler {
     private final int[] slots;
     private final IItemHandler items;
     private final java.util.function.IntPredicate canExtract;
+    private final java.util.function.BooleanSupplier available;
 
     public MappedExternalItemHandler(IItemHandler items, int[] slots, java.util.function.IntPredicate canExtract) {
+        this(items, slots, canExtract, () -> true);
+    }
+
+    public MappedExternalItemHandler(IItemHandler items, int[] slots, java.util.function.IntPredicate canExtract,
+            java.util.function.BooleanSupplier available) {
         this.slots = slots;
         this.items = items;
         this.canExtract = canExtract;
+        this.available = available;
     }
 
     @Override
@@ -30,13 +37,13 @@ public final class MappedExternalItemHandler implements IItemHandler {
     @Override
     public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
         int mapped = map(slot);
-        return mapped < 0 ? stack : items.insertItem(mapped, stack, simulate);
+        return mapped < 0 || !available.getAsBoolean() ? stack : items.insertItem(mapped, stack, simulate);
     }
 
     @Override
     public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
         int mapped = map(slot);
-        return mapped < 0 || !canExtract.test(mapped) ? ItemStack.EMPTY : items.extractItem(mapped, amount, simulate);
+        return mapped < 0 || !available.getAsBoolean() || !canExtract.test(mapped) ? ItemStack.EMPTY : items.extractItem(mapped, amount, simulate);
     }
 
     @Override
@@ -48,7 +55,7 @@ public final class MappedExternalItemHandler implements IItemHandler {
     @Override
     public boolean isItemValid(int slot, @NotNull ItemStack stack) {
         int mapped = map(slot);
-        return mapped >= 0 && items.isItemValid(mapped, stack);
+        return mapped >= 0 && available.getAsBoolean() && items.isItemValid(mapped, stack);
     }
 
     private int map(int slot) {

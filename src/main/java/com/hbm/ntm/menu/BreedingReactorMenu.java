@@ -2,7 +2,7 @@ package com.hbm.ntm.menu;
 
 import com.hbm.ntm.blockentity.BreedingReactorBlockEntity;
 import com.hbm.ntm.multiblock.MultiblockHelper;
-import com.hbm.ntm.recipe.BreedingReactorRecipeRuntime;
+import com.hbm.items.machine.ItemBreedingRod;
 import com.hbm.ntm.registry.ModMenuTypes;
 import com.hbm.ntm.util.HbmInventoryMenuHelper;
 import com.hbm.ntm.util.HbmMenuDataSlots;
@@ -31,8 +31,8 @@ public class BreedingReactorMenu extends AbstractContainerMenu {
     public BreedingReactorMenu(int containerId, Inventory playerInventory, BreedingReactorBlockEntity blockEntity) {
         super(ModMenuTypes.BREEDING_REACTOR.get(), containerId);
         this.blockEntity = blockEntity;
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(), 0, 35, 35));
-        addSlot(HbmInventoryMenuHelper.outputSlot(blockEntity.getItems(), 1, 125, 35));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), 0, 35, 35));
+        addSlot(HbmInventoryMenuHelper.craftingOutputSlot(playerInventory.player, blockEntity.getItems(), 1, 125, 35));
         HbmInventoryMenuHelper.addPlayerInventoryAndHotbar(this::addSlot, playerInventory, 8, 84, 142);
         HbmMenuDataSlots.addInt(this::addDataSlot, blockEntity::getFlux, value -> flux = value);
         HbmMenuDataSlots.addInt(this::addDataSlot, blockEntity::getProgressScaled, value -> progressScaled = value);
@@ -66,12 +66,13 @@ public class BreedingReactorMenu extends AbstractContainerMenu {
         }
         ItemStack stack = slot.getItem();
         ItemStack original = stack.copy();
-        if (index < MACHINE_SLOT_COUNT) {
-            if (!moveItemStackTo(stack, PLAYER_INVENTORY_START, PLAYER_SLOT_END, true)) {
+        // ContainerMachineReactorBreeding includes the first player slot in this branch.
+        if (index <= MACHINE_SLOT_COUNT) {
+            if (!HbmInventoryMenuHelper.legacyMergeItemStack(slots, stack, PLAYER_INVENTORY_START, PLAYER_SLOT_END, true)) {
                 return ItemStack.EMPTY;
             }
-        } else if (BreedingReactorRecipeRuntime.isInput(blockEntity.getLevel(), stack)) {
-            if (!moveItemStackTo(stack, 0, 1, false)) {
+        } else if (stack.getItem() instanceof ItemBreedingRod) {
+            if (!HbmInventoryMenuHelper.legacyMergeItemStack(slots, stack, 0, 1, false)) {
                 return ItemStack.EMPTY;
             }
         } else {

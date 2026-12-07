@@ -359,6 +359,7 @@ public class DfcCoreBlockEntity extends HbmFluidNetworkBlockEntity implements Me
     @Override
     public CompoundTag getClientSyncTag() {
         CompoundTag tag = super.getClientSyncTag();
+        tag.putInt("field", field);
         tag.putInt("heat", heat);
         tag.putInt("color", color);
         tag.putBoolean("meltdownTick", meltdownTick);
@@ -368,6 +369,7 @@ public class DfcCoreBlockEntity extends HbmFluidNetworkBlockEntity implements Me
     @Override
     public void handleClientSyncTag(CompoundTag tag) {
         super.handleClientSyncTag(tag);
+        field = tag.getInt("field");
         heat = tag.getInt("heat");
         color = tag.getInt("color");
         meltdownTick = tag.getBoolean("meltdownTick");

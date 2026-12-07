@@ -1,5 +1,7 @@
 {
-  "parent": "minecraft:block/cross",
+  "parent": "minecraft:block/tinted_cross",
   "render_type": "minecraft:cutout",
-  "textures": { "cross": "hbm_ntm_rebirth:block/plant_tall.weed.lower" }
+  "textures": {
+    "cross": "hbm_ntm_rebirth:block/plant_tall.weed.lower"
+  }
 }

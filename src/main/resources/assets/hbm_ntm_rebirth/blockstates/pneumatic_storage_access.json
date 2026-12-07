@@ -1,8 +1,27 @@
 {
   "variants": {
-    "facing=north": {"model": "hbm_ntm_rebirth:block/pneumatic_storage_access", "y": 180},
-    "facing=east": {"model": "hbm_ntm_rebirth:block/pneumatic_storage_access", "y": 270},
-    "facing=south": {"model": "hbm_ntm_rebirth:block/pneumatic_storage_access"},
-    "facing=west": {"model": "hbm_ntm_rebirth:block/pneumatic_storage_access", "y": 90}
+    "facing=north": {
+      "model": "hbm_ntm_rebirth:block/pneumatic_storage_access"
+    },
+    "facing=east": {
+      "model": "hbm_ntm_rebirth:block/pneumatic_storage_access",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "hbm_ntm_rebirth:block/pneumatic_storage_access",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "hbm_ntm_rebirth:block/pneumatic_storage_access",
+      "y": 270
+    },
+    "facing=down": {
+      "model": "hbm_ntm_rebirth:block/pneumatic_storage_access",
+      "x": 90
+    },
+    "facing=up": {
+      "model": "hbm_ntm_rebirth:block/pneumatic_storage_access",
+      "x": 270
+    }
   }
 }

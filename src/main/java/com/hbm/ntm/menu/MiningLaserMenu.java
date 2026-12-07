@@ -50,7 +50,7 @@ public class MiningLaserMenu extends AbstractContainerMenu implements LegacyUpgr
     public MiningLaserMenu(int containerId, Inventory playerInventory, MiningLaserBlockEntity blockEntity) {
         super(ModMenuTypes.MINING_LASER.get(), containerId);
         this.blockEntity = blockEntity;
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(),
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(),
                 MiningLaserBlockEntity.SLOT_BATTERY, 8, 108));
         for (int row = 0; row < 2; row++) {
             for (int column = 0; column < 4; column++) {
@@ -61,7 +61,7 @@ public class MiningLaserMenu extends AbstractContainerMenu implements LegacyUpgr
         }
         for (int row = 0; row < 3; row++) {
             for (int column = 0; column < 7; column++) {
-                addSlot(HbmInventoryMenuHelper.outputSlot(blockEntity.getItems(),
+                addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(),
                         MiningLaserBlockEntity.SLOT_OUTPUT_START + row * 7 + column,
                         44 + column * 18, 72 + row * 18));
             }

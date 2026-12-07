@@ -10,6 +10,7 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraftforge.network.NetworkEvent;
 
@@ -46,7 +47,8 @@ public record ClientTileBinarySyncRequestPacket(BlockPos pos, ResourceLocation c
         if (!level.hasChunk(packet.pos.getX() >> 4, packet.pos.getZ() >> 4)) {
             return;
         }
-        BlockEntity blockEntity = MultiblockHelper.resolveOperationalCoreBlockEntity(level, packet.pos);
+        // A sync request may inspect a layout, but must not repair it.
+        BlockEntity blockEntity = MultiblockHelper.resolveOperationalCoreBlockEntity((BlockGetter) level, packet.pos);
         BlockPos receiverPos = blockEntity == null ? packet.pos : blockEntity.getBlockPos();
         if (player.distanceToSqr(receiverPos.getX() + 0.5D, receiverPos.getY() + 0.5D,
                 receiverPos.getZ() + 0.5D) > MAX_DISTANCE_SQ) {

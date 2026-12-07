@@ -31,7 +31,7 @@ import net.minecraftforge.items.ItemStackHandler;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-public class RtgBlockEntity extends HbmEnergyBlockEntity implements MenuProvider {
+public class RtgBlockEntity extends HbmEnergyBlockEntity implements com.hbm.ntm.energy.HbmEnergyProvider, MenuProvider {
     public static final int SLOT_COUNT = 15;
     public static final long POWER_MAX = 100_000L;
     private static final String TAG_ITEMS = "items";
@@ -217,7 +217,7 @@ public class RtgBlockEntity extends HbmEnergyBlockEntity implements MenuProvider
     public record FuelSpec(ItemStack input, int heat, int powerPerTick) {
     }
 
-    private static final class AccessibleItemHandler implements IItemHandler {
+    private final class AccessibleItemHandler implements IItemHandler {
         private final IItemHandlerModifiable items;
 
         private AccessibleItemHandler(IItemHandlerModifiable items) {
@@ -236,7 +236,7 @@ public class RtgBlockEntity extends HbmEnergyBlockEntity implements MenuProvider
 
         @Override
         public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
-            return isSlot(slot) && isRtgPellet(stack) ? items.insertItem(slot, stack, simulate) : stack;
+            return isLoaded() && isSlot(slot) && isRtgPellet(stack) ? items.insertItem(slot, stack, simulate) : stack;
         }
 
         @Override
@@ -251,7 +251,7 @@ public class RtgBlockEntity extends HbmEnergyBlockEntity implements MenuProvider
 
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
-            return isSlot(slot) && isRtgPellet(stack);
+            return isLoaded() && isSlot(slot) && isRtgPellet(stack);
         }
 
         private boolean isSlot(int slot) {

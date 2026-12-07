@@ -34,10 +34,6 @@ public class LegacyLanternBlockEntity extends BlockEntity implements HbmLegacyLo
         if (level.isClientSide) {
             return;
         }
-        if (blockEntity.comTimer >= 0) {
-            blockEntity.comTimer--;
-            blockEntity.setChanged();
-        }
         // TileEntityLantern#updateEntity: the lamp's actual light sits five blocks above its base.
         if (level.getGameTime() % 20L == 0L) {
             AABB area = new AABB(pos.getX() + 0.5D, pos.getY() + 5.5D, pos.getZ() + 0.5D,
@@ -82,16 +78,21 @@ public class LegacyLanternBlockEntity extends BlockEntity implements HbmLegacyLo
     protected void saveAdditional(CompoundTag tag) {
         super.saveAdditional(tag);
         writeLegacyLoadedTileNbt(tag);
-        tag.putBoolean("isBroken", broken);
-        tag.putInt("comTimer", comTimer);
+        // TileEntityLantern has no durable gameplay state; these fields belong to
+        // the separate TileEntityLanternBehemoth in the source version.
+        if (this instanceof LanternBehemothBlockEntity) {
+            tag.putBoolean("isBroken", broken);
+            tag.putInt("comTimer", comTimer);
+        }
     }
 
     @Override
     public void load(CompoundTag tag) {
         super.load(tag);
         readLegacyLoadedTileNbt(tag);
-        broken = tag.getBoolean("isBroken");
-        comTimer = tag.getInt("comTimer");
+        boolean behemoth = this instanceof LanternBehemothBlockEntity;
+        broken = behemoth && tag.getBoolean("isBroken");
+        comTimer = behemoth ? tag.getInt("comTimer") : -1;
     }
 
     @Override

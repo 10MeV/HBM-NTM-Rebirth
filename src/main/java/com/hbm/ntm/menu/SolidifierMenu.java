@@ -38,11 +38,11 @@ public class SolidifierMenu extends AbstractContainerMenu {
         super(ModMenuTypes.SOLIDIFIER.get(), containerId);
         this.blockEntity = blockEntity;
         ItemStackHandler items = blockEntity.getItems();
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(items, SolidifierBlockEntity.SLOT_OUTPUT, 71, 45));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(items, SolidifierBlockEntity.SLOT_BATTERY, 134, 72));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(items, SolidifierBlockEntity.SLOT_OUTPUT, 71, 45));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(items, SolidifierBlockEntity.SLOT_BATTERY, 134, 72));
         addSlot(HbmInventoryMenuHelper.upgradeSlot(items, SolidifierBlockEntity.SLOT_UPGRADE_SPEED, 98, 36));
         addSlot(HbmInventoryMenuHelper.upgradeSlot(items, SolidifierBlockEntity.SLOT_UPGRADE_POWER, 98, 54));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(items, SolidifierBlockEntity.SLOT_IDENTIFIER, 71, 72));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(items, SolidifierBlockEntity.SLOT_IDENTIFIER, 71, 72));
         HbmInventoryMenuHelper.addPlayerInventoryAndHotbar(this::addSlot, playerInventory, 8, 122, 180);
         addDataSlots();
     }

@@ -63,9 +63,8 @@ public class ElectricFurnaceBlock extends HorizontalMachineBlock implements Enti
         super.setPlacedBy(level, pos, state, placer, stack);
         // 1.7.10 MachineElectricFurnace#onBlockPlacedBy copies a renamed
         // block stack into TileEntityMachineElectricFurnace's "name" field.
-        if (!level.isClientSide && stack.hasCustomHoverName()
-                && level.getBlockEntity(pos) instanceof ElectricFurnaceBlockEntity furnace) {
-            furnace.setCustomName(stack.getHoverName().getString());
+        if (!level.isClientSide && level.getBlockEntity(pos) instanceof ElectricFurnaceBlockEntity furnace) {
+            com.hbm.ntm.util.HbmInventoryMenuHelper.copyLegacyMachineName(stack, furnace::setCustomName);
         }
     }
 

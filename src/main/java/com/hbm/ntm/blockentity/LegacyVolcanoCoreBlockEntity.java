@@ -121,7 +121,7 @@ public class LegacyVolcanoCoreBlockEntity extends BlockEntity {
             BlockState targetState = level.getBlockState(target);
 
             if (!targetState.isAir() && targetState.getExplosionResistance(level, target, null) < Blocks.OBSIDIAN.getExplosionResistance()) {
-                level.setBlock(target, targetState.isCollisionShapeFullBlock(level, target) ? lavaState(state) : Blocks.AIR.defaultBlockState(), 3);
+                level.setBlock(target, targetState.isSolidRender(level, target) ? lavaState(state) : Blocks.AIR.defaultBlockState(), 3);
             }
         }
     }

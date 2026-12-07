@@ -4,11 +4,9 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonSyntaxException;
 import com.hbm.inventory.material.Mats.MaterialStack;
 import com.hbm.ntm.fluid.FluidType;
-import com.hbm.ntm.fluid.HbmFluidContainerRules;
 import com.hbm.ntm.fluid.HbmFluidStack;
 import com.hbm.ntm.fluid.HbmFluids;
 import com.hbm.ntm.item.FluidIconItem;
-import com.hbm.ntm.item.HbmFluidContainerItem;
 import com.hbm.ntm.registry.ModBlocks;
 import com.hbm.ntm.registry.ModItems;
 import com.hbm.ntm.util.BobMathUtil;
@@ -173,18 +171,7 @@ public class GenericMachineRecipe implements Recipe<Container> {
         if (type == null || type == HbmFluids.NONE) {
             return ItemStack.EMPTY;
         }
-        if (HbmFluidContainerRules.canFillGasTank(type)
-                && ModItems.GAS_FULL.get() instanceof HbmFluidContainerItem gasTank) {
-            return gasTank.createFilledStack(type, Math.max(1, fluid.amount()), fluid.pressure());
-        }
-        if (HbmFluidContainerRules.canFillCanister(type)
-                && ModItems.CANISTER_FULL.get() instanceof HbmFluidContainerItem canister) {
-            return canister.createFilledStack(type, Math.max(1, fluid.amount()), fluid.pressure());
-        }
-        if (HbmFluidContainerRules.canFillFluidPack(type)
-                && ModItems.FLUID_PACK_FULL.get() instanceof HbmFluidContainerItem fluidPack) {
-            return fluidPack.createFilledStack(type, Math.max(1, fluid.amount()), fluid.pressure());
-        }
+        // GenericRecipe#getIcon uses ItemFluidIcon; container exceptions belong to the recipe's icon.
         return ModItems.FLUID_ICON.isPresent()
                 ? FluidIconItem.make(type, Math.max(1, fluid.amount()), fluid.pressure()) : ItemStack.EMPTY;
     }

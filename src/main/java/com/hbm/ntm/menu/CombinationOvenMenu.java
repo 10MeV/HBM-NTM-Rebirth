@@ -34,11 +34,11 @@ public class CombinationOvenMenu extends AbstractContainerMenu {
     public CombinationOvenMenu(int containerId, Inventory playerInventory, CombinationOvenBlockEntity blockEntity) {
         super(ModMenuTypes.COMBINATION_OVEN.get(), containerId);
         this.blockEntity = blockEntity;
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(),
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(),
                 CombinationOvenBlockEntity.SLOT_INPUT, 26, 36));
         addSlot(HbmInventoryMenuHelper.smeltingOutputSlot(playerInventory.player, blockEntity.getItems(),
                 CombinationOvenBlockEntity.SLOT_OUTPUT, 89, 36, null));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(),
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(),
                 CombinationOvenBlockEntity.SLOT_TANK_INPUT, 136, 18));
         addSlot(HbmInventoryMenuHelper.craftingOutputSlot(playerInventory.player, blockEntity.getItems(),
                 CombinationOvenBlockEntity.SLOT_TANK_OUTPUT, 136, 54));
@@ -86,8 +86,12 @@ public class CombinationOvenMenu extends AbstractContainerMenu {
     @Override
     public ItemStack quickMoveStack(Player player, int index) {
         if (index < MACHINE_SLOT_COUNT) {
-            return HbmInventoryMenuHelper.moveMachineStack(slots, this::moveItemStackTo, index,
+            ItemStack original = HbmInventoryMenuHelper.moveMachineStack(slots, this::moveItemStackTo, index,
                     MACHINE_SLOT_COUNT, PLAYER_INVENTORY_START, PLAYER_SLOT_END);
+            if (!original.isEmpty()) {
+                slots.get(index).onQuickCraft(slots.get(index).getItem(), original);
+            }
+            return original;
         }
         return HbmInventoryMenuHelper.moveMachineStack(slots, this::moveItemStackTo, index,
                 MACHINE_SLOT_COUNT, PLAYER_INVENTORY_START, PLAYER_SLOT_END,

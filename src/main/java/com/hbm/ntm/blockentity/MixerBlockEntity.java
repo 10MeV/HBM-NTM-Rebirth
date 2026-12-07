@@ -49,7 +49,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 public class MixerBlockEntity extends HbmEnergyAndFluidBlockEntity
-        implements MenuProvider, HbmStandardFluidTransceiver, HbmLegacyButtonReceiver, HbmFluidCopiable {
+        implements com.hbm.ntm.energy.HbmEnergyReceiver, MenuProvider, HbmStandardFluidTransceiver, HbmLegacyButtonReceiver, HbmFluidCopiable {
     public static final int SLOT_BATTERY = 0;
     public static final int SLOT_SOLID_INPUT = 1;
     public static final int SLOT_FLUID_ID = 2;
@@ -154,7 +154,7 @@ public class MixerBlockEntity extends HbmEnergyAndFluidBlockEntity
                 || !oldInput2.equals(mixer.inputTank2.snapshot())
                 || !oldOutput.equals(mixer.outputTank.snapshot());
 
-        mixer.networkPackNT(25);
+        mixer.networkPackNT(50);
         if (changed) {
             mixer.setChanged();
             level.sendBlockUpdated(pos, state, state, Block.UPDATE_CLIENTS);
@@ -476,7 +476,6 @@ public class MixerBlockEntity extends HbmEnergyAndFluidBlockEntity
     public void handleLegacyButton(ServerPlayer player, int value, int id) {
         if (id == CONTROL_NEXT_RECIPE) {
             recipeIndex++;
-            progress = 0;
         }
     }
 
@@ -488,8 +487,6 @@ public class MixerBlockEntity extends HbmEnergyAndFluidBlockEntity
         tag.putInt(TAG_PROGRESS, progress);
         tag.putInt(TAG_PROCESS_TIME, processTime);
         tag.putInt(TAG_RECIPE, recipeIndex);
-        tag.putBoolean(TAG_WAS_ON, wasOn);
-        tag.putFloat(TAG_ROTATION, rotation);
         inputTank1.writeToNbt(tag, "0");
         inputTank2.writeToNbt(tag, "1");
         outputTank.writeToNbt(tag, "2");
@@ -506,9 +503,9 @@ public class MixerBlockEntity extends HbmEnergyAndFluidBlockEntity
         progress = tag.getInt(TAG_PROGRESS);
         processTime = tag.getInt(TAG_PROCESS_TIME);
         recipeIndex = tag.getInt(TAG_RECIPE);
-        wasOn = tag.getBoolean(TAG_WAS_ON);
-        rotation = tag.getFloat(TAG_ROTATION);
-        prevRotation = rotation;
+        wasOn = false;
+        rotation = 0.0F;
+        prevRotation = 0.0F;
         inputTank1.readFromNbt(tag, "0");
         inputTank2.readFromNbt(tag, "1");
         outputTank.readFromNbt(tag, "2");
@@ -605,7 +602,7 @@ public class MixerBlockEntity extends HbmEnergyAndFluidBlockEntity
 
         @Override
         public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
-            return slot == 0 && isValidSolidInput(stack)
+            return isLoaded() && slot == 0 && isValidSolidInput(stack)
                     ? items.insertItem(SLOT_SOLID_INPUT, stack, simulate)
                     : stack;
         }
@@ -622,7 +619,7 @@ public class MixerBlockEntity extends HbmEnergyAndFluidBlockEntity
 
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
-            return slot == 0 && isValidSolidInput(stack);
+            return isLoaded() && slot == 0 && isValidSolidInput(stack);
         }
     }
 }

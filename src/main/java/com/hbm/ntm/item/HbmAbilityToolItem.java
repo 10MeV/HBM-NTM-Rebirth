@@ -52,6 +52,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.GrowingPlantHeadBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -60,6 +61,7 @@ import net.minecraftforge.common.ToolAction;
 import net.minecraftforge.common.ToolActions;
 import net.minecraftforge.event.level.BlockEvent;
 import net.minecraftforge.network.NetworkHooks;
+import net.minecraftforge.fml.util.ObfuscationReflectionHelper;
 import org.jetbrains.annotations.Nullable;
 
 public class HbmAbilityToolItem extends DiggerItem implements DepthRockTool, HbmKeybindReceiver, IItemHUD {
@@ -443,19 +445,21 @@ public class HbmAbilityToolItem extends DiggerItem implements DepthRockTool, Hbm
 
     private static boolean isLookingAtInteractiveBlock(ServerPlayer player) {
         HitResult hitResult = player.pick(5.0D, 0.0F, false);
-        if (!(hitResult instanceof BlockHitResult blockHitResult)) {
+        if (!(hitResult instanceof BlockHitResult blockHitResult) || hitResult.getType() != HitResult.Type.BLOCK) {
             return false;
         }
 
         BlockState state = player.level().getBlockState(blockHitResult.getBlockPos());
         Block block = state.getBlock();
         try {
-            Method actual = block.getClass().getMethod("use", BlockState.class, Level.class, BlockPos.class,
+            // The default interaction is declared on BlockBehaviour; Forge resolves its SRG name
+            // in both development and production, where reflection strings are not reobfuscated.
+            Method vanilla = ObfuscationReflectionHelper.findMethod(BlockBehaviour.class, "m_6227_",
+                    BlockState.class, Level.class, BlockPos.class,
                     Player.class, InteractionHand.class, BlockHitResult.class);
-            Method vanilla = Block.class.getMethod("use", BlockState.class, Level.class, BlockPos.class,
-                    Player.class, InteractionHand.class, BlockHitResult.class);
+            Method actual = block.getClass().getMethod(vanilla.getName(), vanilla.getParameterTypes());
             return actual.getDeclaringClass() != vanilla.getDeclaringClass();
-        } catch (ReflectiveOperationException ignored) {
+        } catch (ReflectiveOperationException | ObfuscationReflectionHelper.UnableToFindMethodException ignored) {
             return false;
         }
     }

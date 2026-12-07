@@ -40,15 +40,15 @@ public class TurbofanMenu extends AbstractContainerMenu {
     public TurbofanMenu(int containerId, Inventory playerInventory, TurbofanBlockEntity blockEntity) {
         super(ModMenuTypes.TURBOFAN.get(), containerId);
         this.blockEntity = blockEntity;
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(),
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(),
                 TurbofanBlockEntity.SLOT_FLUID_INPUT, 17, 17));
         addSlot(HbmInventoryMenuHelper.outputSlot(blockEntity.getItems(),
                 TurbofanBlockEntity.SLOT_FLUID_OUTPUT, 17, 53));
-        addSlot(HbmInventoryMenuHelper.upgradeSlot(blockEntity.getItems(),
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(),
                 TurbofanBlockEntity.SLOT_AFTERBURN, 98, 71));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(),
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(),
                 TurbofanBlockEntity.SLOT_BATTERY, 143, 71));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(),
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(),
                 TurbofanBlockEntity.SLOT_IDENTIFIER, 44, 71));
         HbmInventoryMenuHelper.addPlayerInventoryAndHotbar(this::addSlot, playerInventory, 8, 121, 179);
         addDataSlots();

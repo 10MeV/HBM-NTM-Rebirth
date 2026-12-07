@@ -2,9 +2,7 @@ package com.hbm.ntm.block;
 
 import com.hbm.ntm.blockentity.ExcavatorBlockEntity;
 import com.hbm.ntm.registry.ModBlockEntities;
-import java.util.List;
 import net.minecraft.core.BlockPos;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -17,8 +15,6 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.loot.LootParams;
-import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraftforge.network.NetworkHooks;
 import org.jetbrains.annotations.Nullable;
@@ -57,17 +53,6 @@ public class ExcavatorBlock extends LegacyVisibleMultiblockMachineBlock {
                 Block.popResource(level, pos, stack);
             }
         }
-    }
-
-    @Override
-    public List<ItemStack> getDrops(BlockState state, LootParams.Builder builder) {
-        if (builder.getLevel() instanceof ServerLevel
-                && builder.getOptionalParameter(LootContextParams.BLOCK_ENTITY) instanceof ExcavatorBlockEntity excavator) {
-            List<ItemStack> drops = excavator.getDrops();
-            drops.add(new ItemStack(asItem()));
-            return drops;
-        }
-        return super.getDrops(state, builder);
     }
 
     @Nullable

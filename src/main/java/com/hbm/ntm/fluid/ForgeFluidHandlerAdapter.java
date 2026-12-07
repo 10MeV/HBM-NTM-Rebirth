@@ -60,14 +60,28 @@ public class ForgeFluidHandlerAdapter implements IFluidHandler {
         return outputTanks;
     }
 
+    /** Default adapters keep fixed permissions; dynamic hosts may recheck their current state. */
+    protected boolean canFillNow() {
+        return canFill;
+    }
+
+    protected boolean canDrainNow() {
+        return canDrain;
+    }
+
+    /** Encoded hosts may restrict individual input tanks without replacing the transfer path. */
+    protected boolean canFillTank(HbmFluidTank tank, FluidType type, int pressure) {
+        return tank.canAccept(type, pressure);
+    }
+
     public AdapterSnapshot createSnapshot() {
         return new AdapterSnapshot(
                 HbmFluidGuiHelper.snapshotTanks(tanks),
                 HbmFluidGuiHelper.snapshotTanks(inputTanks),
                 HbmFluidGuiHelper.snapshotTanks(outputTanks),
                 inputPressure,
-                canFill,
-                canDrain);
+                canFillNow(),
+                canDrainNow());
     }
 
     public static AdapterSnapshot emptySnapshot() {
@@ -84,6 +98,7 @@ public class ForgeFluidHandlerAdapter implements IFluidHandler {
     }
 
     public ForgeFillReport fillReport(FluidStack resource, FluidAction action) {
+        boolean canFill = canFillNow();
         boolean simulate = action == null || action.simulate();
         boolean stackPresent = resource != null && !resource.isEmpty();
         FluidType type = stackPresent ? HbmFluidForgeMappings.fromForge(resource) : HbmFluids.NONE;
@@ -103,7 +118,7 @@ public class ForgeFluidHandlerAdapter implements IFluidHandler {
             int before = tank.getFill();
             FluidType typeBefore = tank.getTankType();
             boolean eligible = HbmForgeFluidInterop.canFillFromForge(tank, inputPressure)
-                    && tank.canAccept(type, inputPressure);
+                    && canFillTank(tank, type, inputPressure);
             int accepted = eligible ? tank.fill(type, remaining, inputPressure, simulate) : 0;
             int after = tank.getFill();
             FluidType typeAfter = tank.getTankType();
@@ -153,7 +168,7 @@ public class ForgeFluidHandlerAdapter implements IFluidHandler {
 
     @Override
     public boolean isFluidValid(int tank, FluidStack stack) {
-        if (!canFill || !isValidTank(tank) || stack == null || stack.isEmpty()) {
+        if (!canFillNow() || !isValidTank(tank) || stack == null || stack.isEmpty()) {
             return false;
         }
         HbmFluidTank hbmTank = tanks.get(tank);
@@ -164,7 +179,7 @@ public class ForgeFluidHandlerAdapter implements IFluidHandler {
             return false;
         }
         FluidType type = HbmFluidForgeMappings.fromForge(stack);
-        return type != HbmFluids.NONE && hbmTank.canAccept(type, inputPressure);
+        return type != HbmFluids.NONE && canFillTank(hbmTank, type, inputPressure);
     }
 
     @Override
@@ -178,6 +193,7 @@ public class ForgeFluidHandlerAdapter implements IFluidHandler {
     }
 
     public ForgeDrainReport drainReport(FluidStack resource, FluidAction action) {
+        boolean canDrain = canDrainNow();
         boolean simulate = action == null || action.simulate();
         boolean stackPresent = resource != null && !resource.isEmpty();
         FluidType type = stackPresent ? HbmFluidForgeMappings.fromForgeExport(resource) : HbmFluids.NONE;
@@ -199,6 +215,7 @@ public class ForgeFluidHandlerAdapter implements IFluidHandler {
     }
 
     public ForgeDrainReport drainReport(int maxDrain, FluidAction action) {
+        boolean canDrain = canDrainNow();
         boolean simulate = action == null || action.simulate();
         FluidType type = HbmFluids.NONE;
         boolean stackPresent = maxDrain > 0;

@@ -92,25 +92,14 @@ public class NtmCrateMinecartEntity extends NtmMinecartEntity implements Contain
     @Override
     public void destroy(DamageSource damageSource) {
         kill();
-        if (!level().getGameRules().getBoolean(GameRules.RULE_DOENTITYDROPS)) {
-            return;
-        }
-
-        CompoundTag contentsTag = saveContentsToItemTag();
-        ItemStack stack = getCartItem();
-        if (!contentsTag.isEmpty()) {
-            stack.setTag(contentsTag.copy());
-        }
-        if (hasCustomName()) {
-            stack.setHoverName(getCustomName());
-        }
-
-        if (isOversizedDrop(contentsTag)) {
+        if (!(level() instanceof net.minecraft.server.level.ServerLevel level)) return;
+        var drops = com.hbm.ntm.itempool.HbmItemPoolRegistry.rollEntityActionTable(level,
+                new net.minecraft.resources.ResourceLocation(com.hbm.ntm.HbmNtm.MOD_ID,
+                        "entities/actions/crate_cart_destroy"), this, damageSource);
+        if (hasOversizedDrop()) {
             level().explode(this, getX(), getY(), getZ(), 2.0F, true, Level.ExplosionInteraction.BLOCK);
-            spawnAtLocation(getCartItem());
         }
-
-        spawnAtLocation(stack);
+        drops.forEach(this::spawnAtLocation);
     }
 
     @Override
@@ -228,7 +217,7 @@ public class NtmCrateMinecartEntity extends NtmMinecartEntity implements Contain
         }
     }
 
-    private CompoundTag saveContentsToItemTag() {
+    public CompoundTag saveContentsToItemTag() {
         CompoundTag tag = new CompoundTag();
         for (int slot = 0; slot < SLOT_COUNT; slot++) {
             ItemStack stack = items.getStackInSlot(slot);
@@ -238,6 +227,8 @@ public class NtmCrateMinecartEntity extends NtmMinecartEntity implements Contain
         }
         return tag;
     }
+
+    public boolean hasOversizedDrop() { return isOversizedDrop(saveContentsToItemTag()); }
 
     private static boolean isOversizedDrop(CompoundTag tag) {
         try (ByteArrayOutputStream output = new ByteArrayOutputStream()) {

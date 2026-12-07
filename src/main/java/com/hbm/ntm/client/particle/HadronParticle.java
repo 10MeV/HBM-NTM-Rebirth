@@ -63,7 +63,7 @@ public class HadronParticle extends TextureSheetParticle implements HbmDeferredP
         if (alpha <= 0.0F) {
             return;
         }
-        VertexConsumer consumer = HbmDeferredParticleRenderer.particleSheetAdditiveNoDepthWriteConsumer(buffer);
+        VertexConsumer consumer = HbmDeferredParticleRenderer.particleSheetAdditiveConsumer(buffer);
         float scale = progressAge * 0.15F * this.baseScale;
         Vec3 cameraPos = camera.getPosition();
         float x = (float) (Mth.lerp(partialTick, this.xo, this.x) - cameraPos.x());

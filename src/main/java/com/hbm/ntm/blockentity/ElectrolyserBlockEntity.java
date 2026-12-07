@@ -58,7 +58,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 public class ElectrolyserBlockEntity extends HbmEnergyAndFluidBlockEntity
-        implements MenuProvider, HbmStandardFluidTransceiver, HbmLegacyButtonReceiver, HbmFluidCopiable,
+        implements com.hbm.ntm.energy.HbmEnergyReceiver, MenuProvider, HbmStandardFluidTransceiver, HbmLegacyButtonReceiver, HbmFluidCopiable,
         LegacyUpgradeInfoProvider {
     public static final int SLOT_BATTERY = 0;
     public static final int SLOT_UPGRADE_1 = 1;
@@ -428,31 +428,13 @@ public class ElectrolyserBlockEntity extends HbmEnergyAndFluidBlockEntity
     }
 
     private boolean canFitByproducts(List<ItemStack> byproducts, int startSlot, int endSlot) {
-        ItemStack[] simulated = new ItemStack[endSlot - startSlot + 1];
-        for (int i = 0; i < simulated.length; i++) {
-            simulated[i] = items.getStackInSlot(startSlot + i).copy();
-        }
-        for (ItemStack byproduct : byproducts) {
-            if (byproduct.isEmpty()) {
-                continue;
-            }
-            ItemStack remaining = byproduct.copy();
-            for (int i = 0; i < simulated.length && !remaining.isEmpty(); i++) {
-                ItemStack existing = simulated[i];
-                if (existing.isEmpty()) {
-                    simulated[i] = remaining.copy();
-                    remaining = ItemStack.EMPTY;
-                } else if (ItemStack.isSameItemSameTags(existing, remaining)) {
-                    int move = Math.min(remaining.getCount(), existing.getMaxStackSize() - existing.getCount());
-                    if (move > 0) {
-                        existing.grow(move);
-                        remaining.shrink(move);
-                    }
-                }
-            }
-            if (!remaining.isEmpty()) {
-                return false;
-            }
+        if (byproducts.size() > endSlot - startSlot + 1) return false;
+        for (int i = 0; i < byproducts.size(); i++) {
+            ItemStack output = byproducts.get(i);
+            if (output.isEmpty()) continue;
+            ItemStack existing = items.getStackInSlot(startSlot + i);
+            if (!existing.isEmpty() && (!com.hbm.ntm.util.LegacyPatternMatcher.matchesLegacyExact(existing, output)
+                    || existing.getCount() + output.getCount() > existing.getMaxStackSize())) return false;
         }
         return true;
     }
@@ -525,21 +507,15 @@ public class ElectrolyserBlockEntity extends HbmEnergyAndFluidBlockEntity
     }
 
     private void mergeByproducts(List<ItemStack> byproducts, int startSlot, int endSlot) {
-        for (ItemStack byproduct : byproducts) {
-            ItemStack remaining = byproduct.copy();
-            for (int slot = startSlot; slot <= endSlot && !remaining.isEmpty(); slot++) {
-                ItemStack existing = items.getStackInSlot(slot);
-                if (existing.isEmpty()) {
-                    items.setStackInSlot(slot, remaining.copy());
-                    remaining = ItemStack.EMPTY;
-                } else if (ItemStack.isSameItemSameTags(existing, remaining)) {
-                    int move = Math.min(remaining.getCount(), existing.getMaxStackSize() - existing.getCount());
-                    if (move > 0) {
-                        existing.grow(move);
-                        items.setStackInSlot(slot, existing);
-                        remaining.shrink(move);
-                    }
-                }
+        // Source assigns byproduct i to 11+i (fluid) or 15+i (metal).
+        for (int i = 0; i < byproducts.size() && startSlot + i <= endSlot; i++) {
+            ItemStack output = byproducts.get(i);
+            if (output.isEmpty()) continue;
+            ItemStack existing = items.getStackInSlot(startSlot + i);
+            if (existing.isEmpty()) items.setStackInSlot(startSlot + i, output.copy());
+            else {
+                existing.grow(output.getCount());
+                items.setStackInSlot(startSlot + i, existing);
             }
         }
     }
@@ -925,7 +901,7 @@ public class ElectrolyserBlockEntity extends HbmEnergyAndFluidBlockEntity
         @Override
         public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
             int mapped = mapExternalSlot(slot);
-            if (mapped != SLOT_METAL_INPUT || ElectrolyserRecipeRuntime.metalForInput(level, stack) == null) {
+            if (!isLoaded() || mapped != SLOT_METAL_INPUT || ElectrolyserRecipeRuntime.metalForInput(level, stack) == null) {
                 return stack;
             }
             return items.insertItem(mapped, stack, simulate);
@@ -934,7 +910,7 @@ public class ElectrolyserBlockEntity extends HbmEnergyAndFluidBlockEntity
         @Override
         public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
             int mapped = mapExternalSlot(slot);
-            return mapped >= SLOT_FLUID_BYPRODUCT_START && mapped <= SLOT_METAL_OUTPUT_END
+            return isLoaded() && mapped >= SLOT_FLUID_BYPRODUCT_START && mapped <= SLOT_METAL_OUTPUT_END
                     && mapped != SLOT_METAL_INPUT
                     ? items.extractItem(mapped, amount, simulate)
                     : ItemStack.EMPTY;
@@ -951,7 +927,7 @@ public class ElectrolyserBlockEntity extends HbmEnergyAndFluidBlockEntity
 
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
-            return mapExternalSlot(slot) == SLOT_METAL_INPUT
+            return isLoaded() && mapExternalSlot(slot) == SLOT_METAL_INPUT
                     && ElectrolyserRecipeRuntime.metalForInput(level, stack) != null;
         }
 

@@ -1,21 +1,57 @@
 package com.hbm.ntm.turret;
 
 import com.hbm.ntm.bullet.BulletCasingEjectUtil;
+import com.hbm.ntm.bullet.BulletConfig;
+import com.hbm.ntm.bullet.LegacySednaRuntimeBulletConfigs;
 import com.hbm.ntm.config.WeaponConfig;
 import com.hbm.ntm.damage.EntityDamageUtil;
 import com.hbm.ntm.particle.LegacyCasingEjectors;
 import com.hbm.ntm.radiation.ModDamageSources;
 import com.hbm.ntm.registry.ModBlockEntities;
 import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
+import java.util.List;
 
 public class TurretHowardDamagedBlockEntity extends DamagedTurretBlockEntityBase {
     private int timer;
+    private int loaded;
 
     public TurretHowardDamagedBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.TURRET_HOWARD_DAMAGED.get(), pos, state);
+    }
+
+    @Override
+    protected List<BulletConfig> getAmmoConfigs() {
+        return List.of(LegacySednaRuntimeBulletConfigs.DGK_NORMAL);
+    }
+
+    @Override
+    protected void updateServerTick() {
+        // The damaged source still inherits Howard's one-time magazine load,
+        // although its own firing routine never spends the loaded counter.
+        if (loaded <= 0) {
+            BulletConfig config = getFirstConfigLoaded();
+            if (config != null) {
+                consumeAmmo(config);
+                loaded = 200;
+                playTurretSound("hbm:turret.howard_reload", 4.0F, 1.0F);
+            }
+        }
+    }
+
+    @Override
+    protected void saveAdditional(CompoundTag tag) {
+        super.saveAdditional(tag);
+        tag.putInt("loaded", loaded);
+    }
+
+    @Override
+    public void load(CompoundTag tag) {
+        super.load(tag);
+        loaded = tag.getInt("loaded");
     }
 
     @Override

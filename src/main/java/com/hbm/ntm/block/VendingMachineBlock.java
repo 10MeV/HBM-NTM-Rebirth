@@ -99,7 +99,9 @@ public class VendingMachineBlock extends LegacyXrMultiblockBlock implements Enti
 
     @Override
     protected void onCoreRemoved(Level level, BlockPos pos, BlockState state) {
-        Block.popResource(level, pos, createVariantStack(state.getValue(VARIANT)));
+        if (level instanceof ServerLevel serverLevel)
+            HbmItemPoolRegistry.rollRemovalTable(serverLevel, pos, state, null)
+                    .forEach(drop -> Block.popResource(level, pos, drop));
     }
 
     @Override

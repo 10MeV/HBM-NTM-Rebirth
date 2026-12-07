@@ -143,10 +143,12 @@ public final class EntityPigeon extends PathfinderMob {
     public boolean hurt(DamageSource source, float amount) {
         if (amount >= getMaxHealth() * 2.0F && !level().isClientSide()) {
             discard();
-            for (int index = 0; index < 10; index++) {
+            for (ItemStack stack : com.hbm.ntm.itempool.HbmItemPoolRegistry.rollEntityActionTable(
+                    (net.minecraft.server.level.ServerLevel) level(), new net.minecraft.resources.ResourceLocation(
+                            com.hbm.ntm.HbmNtm.MOD_ID, "entities/actions/pigeon_burst"), this, source)) {
                 Vec3 direction = new Vec3(random.nextGaussian(), random.nextGaussian(), random.nextGaussian()).normalize();
                 ItemEntity feather = new ItemEntity(level(), getX() + direction.x, getY() + getBbHeight() / 2.0D + direction.y,
-                        getZ() + direction.z, new ItemStack(Items.FEATHER));
+                        getZ() + direction.z, stack);
                 feather.setDeltaMovement(direction.scale(0.5D));
                 level().addFreshEntity(feather);
             }
@@ -157,11 +159,7 @@ public final class EntityPigeon extends PathfinderMob {
 
     @Override
     protected void dropCustomDeathLoot(DamageSource source, int looting, boolean recentlyHit) {
-        int feathers = random.nextInt(3) + random.nextInt(1 + looting);
-        for (int index = 0; index < feathers; index++) {
-            spawnAtLocation(Items.FEATHER);
-        }
-        spawnAtLocation(isOnFire() ? Items.COOKED_CHICKEN : Items.CHICKEN, isFat() ? 3 : 1);
+        // Declared in this EntityType's datapack table; do not add inherited vanilla drops.
     }
 
     @Override

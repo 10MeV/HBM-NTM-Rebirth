@@ -142,7 +142,7 @@ public class LegacyDirectionalShapeBlock extends BaseEntityBlock implements Tool
     @Nullable
     @Override
     public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
-        return new LegacyLightBlockEntity(pos, state);
+        return LegacyLightBlockEntity.create(pos, state);
     }
 
     @Nullable

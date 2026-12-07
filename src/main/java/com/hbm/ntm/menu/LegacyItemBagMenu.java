@@ -185,6 +185,18 @@ public abstract class LegacyItemBagMenu extends AbstractContainerMenu {
             return slotValidator.test(stack);
         }
 
+        /** Reload external producers before an extraction-only bag menu reads or saves its snapshot. */
+        protected void refreshFromStack() {
+            if (bagStack.isEmpty()) return;
+            loading = true;
+            try {
+                NonNullList<ItemStack> stacks = HbmItemStackUtil.readStacksFromNbt(bagStack, getContainerSize());
+                for (int slot = 0; slot < getContainerSize(); slot++) super.setItem(slot, stacks.get(slot));
+            } finally {
+                loading = false;
+            }
+        }
+
         @Override
         public int getMaxStackSize() {
             return slotStackLimit;

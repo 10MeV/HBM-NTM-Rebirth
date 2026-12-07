@@ -4,7 +4,9 @@ import api.hbm.block.ICrucibleAcceptor;
 import com.hbm.inventory.material.Mats;
 import com.hbm.inventory.material.Mats.MaterialStack;
 import com.hbm.inventory.material.NTMMaterial;
-import com.hbm.ntm.item.FoundryScrapsItem;
+import com.hbm.ntm.itempool.HbmItemPoolRegistry;
+import java.util.List;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
@@ -48,15 +50,22 @@ public abstract class FoundryBaseBlockEntity extends BlockEntity implements ICru
         return type == null || amount <= 0;
     }
 
-    public ItemStack drainAsScrap() {
-        if (type == null || amount <= 0) {
-            return ItemStack.EMPTY;
-        }
-        ItemStack scrap = FoundryScrapsItem.create(new MaterialStack(type, amount));
+    /** A pure state snapshot; datapack queries must never consume molten material. */
+    public List<ItemStack> getScrapDrops() {
+        return !isEmpty() && level instanceof ServerLevel server
+                ? HbmItemPoolRegistry.rollFoundryScrapTable(server, this) : List.of();
+    }
+
+    public List<ItemStack> drainScrapDrops() {
+        List<ItemStack> drops = getScrapDrops();
+        if (!isEmpty()) clearMaterial();
+        return drops;
+    }
+
+    public void clearMaterial() {
         type = null;
         amount = 0;
         setChangedAndUpdate();
-        return scrap;
     }
 
     protected boolean standardCheck(MaterialStack stack) {

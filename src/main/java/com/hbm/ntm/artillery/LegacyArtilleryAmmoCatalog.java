@@ -230,7 +230,11 @@ public final class LegacyArtilleryAmmoCatalog {
     }
 
     public static boolean applyArtyImpactPollution(Level level, BlockPos pos, ArtyShell shell) {
-        return PollutionManager.applyPollutionDelta(level, pos, artyImpactPollutionSample(shell));
+        boolean applied = false;
+        for (Map.Entry<PollutionType, Float> entry : artyImpactPollution(shell).entrySet()) {
+            applied |= PollutionManager.applyPollutionDelta(level, pos, entry.getKey(), entry.getValue());
+        }
+        return applied;
     }
 
     public static boolean applyArtyImpactPollution(Level level, BlockPos pos, ItemStack stack) {

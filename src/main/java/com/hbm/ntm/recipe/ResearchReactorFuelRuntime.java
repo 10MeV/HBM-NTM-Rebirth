@@ -44,6 +44,14 @@ public final class ResearchReactorFuelRuntime {
                 .anyMatch(spec -> ItemStack.isSameItem(stack, spec.waste()));
     }
 
+    /**
+     * TileEntityReactorResearch used fuelMap.containsValue(stack), which compares
+     * ItemStack identity. Reaction products are copies and do not pass that test.
+     */
+    public static boolean isSourceExtractableWaste(ItemStack stack) {
+        return !stack.isEmpty() && FUELS.values().stream().anyMatch(spec -> stack == spec.waste());
+    }
+
     public static List<DisplayFuel> displayFuels() {
         return FUELS.entrySet().stream()
                 .map(entry -> new DisplayFuel(new ItemStack(entry.getKey()), entry.getValue()))

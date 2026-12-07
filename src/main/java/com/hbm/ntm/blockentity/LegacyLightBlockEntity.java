@@ -24,7 +24,7 @@ import net.minecraftforge.energy.IEnergyStorage;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-public class LegacyLightBlockEntity extends BlockEntity implements HbmEnergyReceiver {
+public class LegacyLightBlockEntity extends BlockEntity {
     public static final long FLOODLIGHT_MAX_POWER = 5_000L;
     private static final long FLOODLIGHT_CONSUMPTION = 100L;
     private static final int FLOODLIGHT_BEAM_COUNT = 15;
@@ -38,21 +38,25 @@ public class LegacyLightBlockEntity extends BlockEntity implements HbmEnergyRece
     private Direction lastSubscribedInputSide;
     private final BlockPos[] lightPos = new BlockPos[FLOODLIGHT_BEAM_COUNT];
     private final LazyOptional<IEnergyStorage> energyHandler =
-            LazyOptional.of(() -> new ForgeEnergyAdapter(this, true, false));
+            LazyOptional.of(() -> new ForgeEnergyAdapter((HbmEnergyReceiver) this, true, false));
 
     public LegacyLightBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.LEGACY_LIGHT.get(), pos, state);
     }
 
+    public static LegacyLightBlockEntity create(BlockPos pos, BlockState state) {
+        return isFloodlight(state) ? new FloodlightBlockEntity(pos, state) : new LegacyLightBlockEntity(pos, state);
+    }
+
     public static void tick(Level level, BlockPos pos, BlockState state, LegacyLightBlockEntity blockEntity) {
-        if (level.isClientSide || !isFloodlight(state)) {
+        if (level.isClientSide || !isFloodlight(state) || !(blockEntity instanceof HbmEnergyReceiver receiver)) {
             return;
         }
 
         Direction inputSide = state.getValue(LegacyDirectionalShapeBlock.FACE).getOpposite();
         // Floodlight's legacy TileEntity retries its one back-side receiver
         // every server tick, including immediately after a cable replacement.
-        HbmEnergyUtil.subscribeReceiverToNeighborNetwork(level, pos, inputSide, blockEntity);
+        HbmEnergyUtil.subscribeReceiverToNeighborNetwork(level, pos, inputSide, receiver);
         blockEntity.lastSubscribedInputSide = inputSide;
 
         if (blockEntity.delay > 0) {
@@ -93,7 +97,6 @@ public class LegacyLightBlockEntity extends BlockEntity implements HbmEnergyRece
         return power;
     }
 
-    @Override
     public long getPower() {
         return power;
     }
@@ -106,7 +109,6 @@ public class LegacyLightBlockEntity extends BlockEntity implements HbmEnergyRece
         return on;
     }
 
-    @Override
     public void setPower(long power) {
         long clamped = Math.max(0L, Math.min(FLOODLIGHT_MAX_POWER, power));
         if (this.power != clamped) {
@@ -115,7 +117,6 @@ public class LegacyLightBlockEntity extends BlockEntity implements HbmEnergyRece
         }
     }
 
-    @Override
     public long getMaxPower() {
         return FLOODLIGHT_MAX_POWER;
     }
@@ -327,7 +328,7 @@ public class LegacyLightBlockEntity extends BlockEntity implements HbmEnergyRece
 
     @Override
     public @NotNull <T> LazyOptional<T> getCapability(@NotNull Capability<T> capability, @Nullable Direction side) {
-        if (capability == ForgeCapabilities.ENERGY && isFloodlight(getBlockState())
+        if (capability == ForgeCapabilities.ENERGY && this instanceof HbmEnergyReceiver && isFloodlight(getBlockState())
                 && (side == null || side == getBlockState().getValue(LegacyDirectionalShapeBlock.FACE).getOpposite())) {
             return energyHandler.cast();
         }

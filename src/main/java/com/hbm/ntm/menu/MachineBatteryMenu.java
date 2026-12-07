@@ -37,9 +37,9 @@ public class MachineBatteryMenu extends AbstractContainerMenu {
         super(ModMenuTypes.MACHINE_BATTERY.get(), containerId);
         this.blockEntity = blockEntity;
 
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(),
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(),
                 MachineBatteryBlockEntity.SLOT_DISCHARGE, 26, 17));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(),
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(),
                 MachineBatteryBlockEntity.SLOT_CHARGE, 26, 53));
         addPlayerInventory(playerInventory);
         addBatteryDataSlots();

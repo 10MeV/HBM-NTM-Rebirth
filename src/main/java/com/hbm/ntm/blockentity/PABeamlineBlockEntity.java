@@ -13,7 +13,7 @@ import net.minecraft.world.phys.AABB;
 
 import java.util.List;
 
-public class PABeamlineBlockEntity extends PABlockEntity implements PAParticleUser {
+public class PABeamlineBlockEntity extends PABlockEntity implements PAParticleUser, com.hbm.ntm.fluid.HbmFluidConnector {
     private static final String TAG_WINDOW = "window";
     private static final String TAG_DID_PASS = "didPass";
 
@@ -28,9 +28,25 @@ public class PABeamlineBlockEntity extends PABlockEntity implements PAParticleUs
 
     @Override
     public void serverTick() {
-        if (level != null && !level.isClientSide && level.getGameTime() % 150L == 0L) {
-            syncWindowBlockState(true);
+        if (level != null && !level.isClientSide) {
+            networkPackNT(150);
         }
+    }
+
+    @Override
+    public void serializeLegacyBufPacket(net.minecraft.network.FriendlyByteBuf data) {
+        writeLegacyLoadedTileBinary(data);
+        data.writeBoolean(window);
+        data.writeBoolean(didPass);
+        didPass = false;
+    }
+
+    @Override
+    public void deserializeLegacyBufPacket(net.minecraft.network.FriendlyByteBuf data) {
+        readLegacyLoadedTileBinary(data);
+        window = data.readBoolean();
+        didPass = data.readBoolean();
+        if (didPass) light = 2.0F;
     }
 
     public void clientTick() {
@@ -73,6 +89,11 @@ public class PABeamlineBlockEntity extends PABlockEntity implements PAParticleUs
     }
 
     @Override
+    public boolean canConnectFluid(com.hbm.ntm.fluid.FluidType type, Direction side) {
+        return false;
+    }
+
+    @Override
     public boolean canParticleEnter(PASourceBlockEntity.Particle particle, Direction dir, BlockPos entryPos) {
         Direction beam = beamSide(facing());
         return worldPosition.relative(beam.getOpposite()).equals(entryPos) && beam == dir;
@@ -109,7 +130,6 @@ public class PABeamlineBlockEntity extends PABlockEntity implements PAParticleUs
     protected void writePaClientSync(CompoundTag tag) {
         tag.putBoolean(TAG_WINDOW, window);
         tag.putBoolean(TAG_DID_PASS, didPass);
-        didPass = false;
     }
 
     @Override

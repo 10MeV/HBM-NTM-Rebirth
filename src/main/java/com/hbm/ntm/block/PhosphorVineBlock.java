@@ -67,7 +67,10 @@ public final class PhosphorVineBlock extends BaseEntityBlock implements IForgeSh
     @Override
     public List<ItemStack> onSheared(@Nullable net.minecraft.world.entity.player.Player player, ItemStack item,
             Level level, BlockPos pos, int fortune) {
-        return List.of(new ItemStack(this));
+        return level instanceof net.minecraft.server.level.ServerLevel server
+                ? com.hbm.ntm.itempool.HbmItemPoolRegistry.rollBlockActionTable(server, getLootTable(), pos,
+                        level.getBlockState(pos), player, item)
+                : List.of();
     }
 
     @Override

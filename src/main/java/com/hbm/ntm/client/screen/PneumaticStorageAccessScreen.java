@@ -101,7 +101,8 @@ public class PneumaticStorageAccessScreen extends AbstractContainerScreen<Pneuma
             int action = button == 0 && hasShiftDown() ? PneumaticStorageAccessMenu.ACTION_CACHE_SHIFT
                     : button == 0 ? PneumaticStorageAccessMenu.ACTION_CACHE_LEFT
                     : PneumaticStorageAccessMenu.ACTION_CACHE_RIGHT;
-            ModMessages.sendMenuAction(action, cacheSlot);
+            ModMessages.sendMenuAction(action, cacheSlot,
+                    PneumaticStorageAccessMenu.cacheClickData(menu.getSlot(cacheSlot).getItem()));
             playClick();
             return true;
         }

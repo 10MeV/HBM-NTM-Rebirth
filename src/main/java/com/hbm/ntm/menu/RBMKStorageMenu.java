@@ -27,7 +27,7 @@ public class RBMKStorageMenu extends AbstractContainerMenu {
         for (int row = 0; row < 3; row++) {
             for (int column = 0; column < 4; column++) {
                 int slot = row + column * 3;
-                addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.storageMenuItems(), slot,
+                addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.storageMenuItems(), slot,
                         32 + 32 * column, 29 + 16 * row));
             }
         }
@@ -40,7 +40,7 @@ public class RBMKStorageMenu extends AbstractContainerMenu {
 
     @Override
     public boolean stillValid(Player player) {
-        return true;
+        return !blockEntity.isRemoved() && (player.level().isClientSide || blockEntity.hasOperationalLayout());
     }
 
     @Override

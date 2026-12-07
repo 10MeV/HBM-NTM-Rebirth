@@ -47,7 +47,33 @@ public class BedrockOreDepositBlockEntity extends BlockEntity implements com.hbm
         this.tier = Math.max(1, tier);
         this.color = color;
         this.shape = Math.floorMod(shape, 10);
+        markConfigured();
+    }
+
+    public void configureCreative(ItemStack held, net.minecraft.util.RandomSource random) {
+        if (held.getItem() instanceof com.hbm.ntm.item.DrillbitItem drill) {
+            tier = drill.type().tier();
+        } else {
+            FluidType fluid = com.hbm.ntm.fluid.HbmFluidContainerRegistry.getFluidType(held);
+            if (fluid != HbmFluids.NONE) {
+                requiredFluid = fluid;
+                requiredFluidAmount = com.hbm.ntm.fluid.HbmFluidContainerRegistry.getFluidContent(held, fluid);
+            } else if (held.getItem() instanceof com.hbm.ntm.api.fluid.IFillableItem container) {
+                FluidType contained = container.getFirstFluidType(held);
+                if (contained != null) { requiredFluid = contained; requiredFluidAmount = container.getFill(held); }
+            } else {
+                resource = held.copy();
+                shape = random.nextInt(10);
+            }
+        }
+        markConfigured();
+    }
+
+    private void markConfigured() {
         setChanged();
+        if (level != null && !level.isClientSide) {
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
+        }
     }
 
     public ItemStack getResource() {
@@ -125,8 +151,12 @@ public class BedrockOreDepositBlockEntity extends BlockEntity implements com.hbm
 
     @Override
     public CompoundTag getUpdateTag() {
-        return new CompoundTag();
-}
+        return saveWithoutMetadata();
+    }
+
+    @Override public void onDataPacket(net.minecraft.network.Connection connection, ClientboundBlockEntityDataPacket packet) {
+        if (packet.getTag() != null) load(packet.getTag());
+    }
 
     @Nullable
     @Override

@@ -31,7 +31,8 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import org.jetbrains.annotations.Nullable;
 
 public class CapacitorBlockEntity extends HbmEnergyBlockEntity
-        implements HbmPersistentBlockState, LegacyLookOverlayProvider, RORValueProvider {
+        implements HbmEnergyReceiver, com.hbm.ntm.energy.HbmEnergyProvider,
+        HbmPersistentBlockState, LegacyLookOverlayProvider, RORValueProvider {
     private static final String TAG_POWER = "power";
     private static final String TAG_MAX_POWER = "maxPower";
 
@@ -87,6 +88,36 @@ public class CapacitorBlockEntity extends HbmEnergyBlockEntity
 
     public long getPowerSent() {
         return powerSent;
+    }
+
+    @Override
+    public long getReceiverSpeed() {
+        return getMaxPower() / 100L;
+    }
+
+    @Override
+    public long getProviderSpeed() {
+        return getMaxPower() / 300L;
+    }
+
+    @Override
+    public ConnectionPriority getPriority() {
+        return ConnectionPriority.LOW;
+    }
+
+    @Override
+    public long transferPower(long power) {
+        long before = getPower();
+        long remainder = HbmEnergyReceiver.super.transferPower(power);
+        powerReceived += Math.max(0L, getPower() - before);
+        return remainder;
+    }
+
+    @Override
+    public long usePower(long power) {
+        long used = com.hbm.ntm.energy.HbmEnergyProvider.super.usePower(power);
+        powerSent += used;
+        return used;
     }
 
     public Direction inputDirection() {

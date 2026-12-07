@@ -68,8 +68,8 @@ public class PADetectorBlockEntity extends PABlockEntity implements PAParticleUs
 
     @Override
     public void onParticleEnter(PASourceBlockEntity.Particle particle, Direction dir) {
-        // Legacy consumes the particle here, but reports SUCCESS only after a
-        // recipe has actually committed its outputs.
+        // Source consumes the particle before validation. A matching recipe
+        // reports SUCCESS even when full outputs prevent its product writes.
         particle.invalidate();
         if (particle.defocus() > 0) {
             particle.crash(PASourceBlockEntity.PAState.CRASH_DEFOCUS);
@@ -95,15 +95,14 @@ public class PADetectorBlockEntity extends PABlockEntity implements PAParticleUs
             particle.crash(PASourceBlockEntity.PAState.CRASH_UNDERSPEED);
             return;
         }
-        if (!canAccept(recipe)) {
-            return;
-        }
         ItemStack output1 = recipe.output1Stack();
         ItemStack output2 = recipe.output2Stack();
-        consumeOutputContainer(SLOT_CONTAINER_1, output1);
-        consumeOutputContainer(SLOT_CONTAINER_2, output2);
-        addOutput(SLOT_OUTPUT_1, output1);
-        addOutput(SLOT_OUTPUT_2, output2);
+        if (canAccept(recipe)) {
+            consumeOutputContainer(SLOT_CONTAINER_1, output1);
+            consumeOutputContainer(SLOT_CONTAINER_2, output2);
+            addOutput(SLOT_OUTPUT_1, output1);
+            addOutput(SLOT_OUTPUT_2, output2);
+        }
         if (output1.is(ModItems.PARTICLE_DIGAMMA.get()) || output2.is(ModItems.PARTICLE_DIGAMMA.get())) {
             for (ServerPlayer player : level.getEntitiesOfClass(ServerPlayer.class,
                     new net.minecraft.world.phys.AABB(worldPosition).inflate(100.0D, 50.0D, 100.0D))) {
@@ -131,7 +130,7 @@ public class PADetectorBlockEntity extends PABlockEntity implements PAParticleUs
             return true;
         }
         ItemStack current = items.getStackInSlot(slot);
-        return current.isEmpty() || ItemStack.isSameItemSameTags(current, output)
+        return current.isEmpty() || com.hbm.ntm.util.LegacyPatternMatcher.matchesLegacyExact(current, output)
                 && current.getCount() + output.getCount() <= current.getMaxStackSize();
     }
 
@@ -141,7 +140,7 @@ public class PADetectorBlockEntity extends PABlockEntity implements PAParticleUs
         }
         ItemStack expected = output.getCraftingRemainingItem();
         ItemStack current = items.getStackInSlot(slot);
-        return !expected.isEmpty() && ItemStack.isSameItemSameTags(current, expected);
+        return !expected.isEmpty() && com.hbm.ntm.util.LegacyPatternMatcher.matchesLegacyExact(current, expected);
     }
 
     private void consumeOutputContainer(int slot, ItemStack output) {
@@ -157,7 +156,7 @@ public class PADetectorBlockEntity extends PABlockEntity implements PAParticleUs
         ItemStack current = items.getStackInSlot(slot);
         if (current.isEmpty()) {
             items.setStackInSlot(slot, output.copy());
-        } else if (ItemStack.isSameItemSameTags(current, output)) {
+        } else if (com.hbm.ntm.util.LegacyPatternMatcher.matchesLegacyExact(current, output)) {
             current.grow(output.getCount());
         }
     }

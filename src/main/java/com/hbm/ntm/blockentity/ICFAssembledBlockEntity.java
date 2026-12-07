@@ -241,7 +241,7 @@ public class ICFAssembledBlockEntity extends BlockEntity implements HbmEnergyCon
 
     private boolean isActivePort() {
         BlockState state = getBlockState();
-        return port && hasOriginalBlock() && state.is(ModBlocks.ICF_BLOCK.get())
+        return !isRemoved() && port && hasOriginalBlock() && state.is(ModBlocks.ICF_BLOCK.get())
                 && state.hasProperty(ICFAssembledBlock.PORT) && state.getValue(ICFAssembledBlock.PORT);
     }
 

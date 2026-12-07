@@ -24,6 +24,7 @@ import com.hbm.ntm.registry.ModSounds;
 import com.hbm.ntm.sound.LegacySoundPlayer;
 import com.hbm.ntm.util.HbmInventoryMenuHelper;
 import com.hbm.ntm.util.HbmInventoryUtil;
+import com.hbm.ntm.util.LegacyPatternMatcher;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
@@ -399,14 +400,13 @@ public class BlastFurnaceBlockEntity extends HbmFluidBlockEntity
                 process(recipe);
                 progress = 0.0F;
                 fuel -= FUEL_RATE;
-                flueTank.setFill(flueTank.getFill() + FLUE_GAS);
-                if (flueTank.getFill() > flueTank.getMaxFill()) {
-                    int spill = flueTank.getFill() - flueTank.getMaxFill();
+                int spill = FLUE_GAS - flueTank.fill(flueTank.getTankType(), FLUE_GAS,
+                        flueTank.getPressure(), false);
+                if (spill > 0) {
                     HbmFluidReleaseEffects.applyLegacyTraitRelease(level, pos.above(7), flueTank.getTankType(), spill,
                             FluidReleaseType.SPILL);
                     HbmFluidReleaseEffects.applyLegacyPollutingRelease(level, pos, flueTank.getTankType(),
                             FluidReleaseType.SPILL, spill);
-                    flueTank.setFill(flueTank.getMaxFill());
                 }
             }
             if (level.random.nextInt(10) == 0) {
@@ -621,7 +621,7 @@ public class BlastFurnaceBlockEntity extends HbmFluidBlockEntity
 
         int otherSlot = slot == SLOT_INPUT_1 ? SLOT_INPUT_2 : SLOT_INPUT_1;
         // Legacy ItemStack#isItemEqual checks item and damage, but not NBT.
-        if (ItemStack.isSameItem(stack, items.getStackInSlot(otherSlot))) {
+        if (LegacyPatternMatcher.matchesLegacyExact(stack, items.getStackInSlot(otherSlot))) {
             return false;
         }
         if (level == null) {
@@ -649,7 +649,7 @@ public class BlastFurnaceBlockEntity extends HbmFluidBlockEntity
         @Override
         public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
             int mapped = map(slot);
-            if (!canInsertExternalItem(mapped, stack)) {
+            if (!isLoaded() || !canInsertExternalItem(mapped, stack)) {
                 return stack;
             }
             return items.insertItem(mapped, stack, simulate);
@@ -658,7 +658,7 @@ public class BlastFurnaceBlockEntity extends HbmFluidBlockEntity
         @Override
         public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
             int mapped = map(slot);
-            return mapped == SLOT_OUTPUT_1 || mapped == SLOT_OUTPUT_2
+            return isLoaded() && (mapped == SLOT_OUTPUT_1 || mapped == SLOT_OUTPUT_2)
                     ? items.extractItem(mapped, amount, simulate)
                     : ItemStack.EMPTY;
         }
@@ -672,7 +672,7 @@ public class BlastFurnaceBlockEntity extends HbmFluidBlockEntity
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
             int mapped = map(slot);
-            return mapped >= 0 && canInsertExternalItem(mapped, stack);
+            return isLoaded() && mapped >= 0 && canInsertExternalItem(mapped, stack);
         }
 
         private int map(int slot) {

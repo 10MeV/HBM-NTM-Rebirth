@@ -9,10 +9,10 @@ import java.util.Locale;
  * Legacy-name facade for common color helpers.
  */
 @Deprecated(forRemoval = false)
-public final class ColorUtil {
-    public static final HashMap<String, Integer> nameToColor = new HashMap<>(HbmColorUtil.NAME_TO_COLOR);
+public class ColorUtil {
+    public static HashMap<String, Integer> nameToColor = new HashMap<>(HbmColorUtil.NAME_TO_COLOR);
 
-    private ColorUtil() {
+    protected ColorUtil() {
     }
 
     public static int color(int red, int green, int blue) {
@@ -78,12 +78,13 @@ public final class ColorUtil {
             return null;
         }
         String normalized = tagName.toLowerCase(Locale.US);
-        int slash = normalized.lastIndexOf('/');
-        if (slash >= 0 && slash + 1 < normalized.length()) {
-            return normalized.substring(slash + 1).replace("_", "");
-        }
         int colon = normalized.lastIndexOf(':');
         String tail = colon >= 0 ? normalized.substring(colon + 1) : normalized;
-        return tail.startsWith("dye") && tail.length() > 3 ? tail.substring(3) : tail;
+        if (tail.startsWith("dyes/")) {
+            String color = tail.substring(5);
+            return color.indexOf('/') < 0 ? color.replace("_", "") : null;
+        }
+        return tail.startsWith("dye") && tail.length() > 3 && tail.indexOf('/') < 0
+                ? tail.substring(3) : null;
     }
 }

@@ -32,7 +32,7 @@ public class RtgMenu extends AbstractContainerMenu {
         this.blockEntity = blockEntity;
         for (int row = 0; row < 3; row++) {
             for (int column = 0; column < 5; column++) {
-                addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(),
+                addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(),
                         column + row * 5, 16 + column * 18, 18 + row * 18));
             }
         }
@@ -79,13 +79,11 @@ public class RtgMenu extends AbstractContainerMenu {
             return HbmInventoryMenuHelper.moveMachineStack(slots, this::moveItemStackTo, index,
                     MACHINE_SLOT_COUNT, PLAYER_INVENTORY_START, PLAYER_SLOT_END);
         }
-        ItemStack stack = slots.get(index).getItem();
-        if (RtgBlockEntity.isRtgPellet(stack)) {
-            return HbmInventoryMenuHelper.moveMachineStack(slots, this::moveItemStackTo, index,
-                    MACHINE_SLOT_COUNT, PLAYER_INVENTORY_START, PLAYER_SLOT_END,
-                    0, MACHINE_SLOT_COUNT);
-        }
-        return ItemStack.EMPTY;
+        // ContainerMachineRTG merges every player stack into its ordinary Slots.
+        // Pellet filtering belongs to the external sided inventory only.
+        return HbmInventoryMenuHelper.moveMachineStack(slots, this::moveItemStackTo, index,
+                MACHINE_SLOT_COUNT, PLAYER_INVENTORY_START, PLAYER_SLOT_END,
+                0, MACHINE_SLOT_COUNT);
     }
 
     private void addDataSlots() {

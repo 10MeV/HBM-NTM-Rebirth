@@ -33,6 +33,7 @@ public class KeyForgeBlockEntity extends BlockEntity implements MenuProvider {
     public static final int SLOT_TARGET = 1;
     public static final int SLOT_RANDOMIZE = 2;
     public static final int SLOT_COUNT = 3;
+    private String customName;
 
     private final ItemStackHandler items = new ItemStackHandler(SLOT_COUNT) {
         @Override
@@ -84,7 +85,13 @@ public class KeyForgeBlockEntity extends BlockEntity implements MenuProvider {
 
     @Override
     public Component getDisplayName() {
-        return Component.translatable("container.keyForge");
+        return customName != null && !customName.isEmpty()
+                ? Component.literal(customName) : Component.translatable("container.keyForge");
+    }
+
+    public void setCustomName(String name) {
+        customName = name;
+        setChanged();
     }
 
     @Nullable
@@ -97,12 +104,16 @@ public class KeyForgeBlockEntity extends BlockEntity implements MenuProvider {
     protected void saveAdditional(CompoundTag tag) {
         super.saveAdditional(tag);
         HbmInventoryMenuHelper.saveLegacyItemsCompoundToTag(tag, "Inventory", items);
+        if (customName != null) {
+            tag.putString("name", customName);
+        }
     }
 
     @Override
     public void load(CompoundTag tag) {
         super.load(tag);
         HbmInventoryMenuHelper.loadLegacyOrForgeItemsCompound(tag, "Inventory", items);
+        customName = tag.getString("name");
     }
 
     @Override
@@ -181,7 +192,7 @@ public class KeyForgeBlockEntity extends BlockEntity implements MenuProvider {
 
         @Override
         public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
-            return slot == 0 ? items.extractItem(mappedSlot, amount, simulate) : ItemStack.EMPTY;
+            return !isRemoved() && slot == 0 ? items.extractItem(mappedSlot, amount, simulate) : ItemStack.EMPTY;
         }
 
         @Override

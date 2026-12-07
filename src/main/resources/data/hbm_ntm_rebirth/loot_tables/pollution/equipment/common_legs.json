@@ -1,0 +1,44 @@
+{
+  "type": "minecraft:command",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:empty",
+          "weight": 7000
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:zirconium_legs",
+          "weight": 1
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:cobalt_legs",
+          "weight": 2
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:steel_legs",
+          "weight": 16
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:titanium_legs",
+          "weight": 8
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:robes_legs",
+          "weight": 32
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:alloy_legs",
+          "weight": 2
+        }
+      ]
+    }
+  ]
+}

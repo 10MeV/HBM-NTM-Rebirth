@@ -2,16 +2,21 @@
   "type": "minecraft:block",
   "pools": [
     {
-      "rolls": 1.0,
+      "rolls": 1,
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "hbm_ntm_rebirth:cargo_elevator"
-        }
-      ],
-      "conditions": [
-        {
-          "condition": "minecraft:survives_explosion"
+          "name": "hbm_ntm_rebirth:cargo_elevator",
+          "functions": [
+            {
+              "function": "hbm_ntm_rebirth:set_unbounded_count",
+              "count": {
+                "type": "hbm_ntm_rebirth:context_value",
+                "field": "cargo_height",
+                "offset": 1
+              }
+            }
+          ]
         }
       ]
     }

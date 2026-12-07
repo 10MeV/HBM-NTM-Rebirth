@@ -11,6 +11,20 @@
             {
               "function": "minecraft:set_nbt",
               "tag": "{hbmLegacyVariant:0}"
+            },
+            {
+              "function": "minecraft:set_count",
+              "count": 2.0,
+              "add": false,
+              "conditions": [
+                {
+                  "condition": "minecraft:block_state_property",
+                  "block": "hbm_ntm_rebirth:concrete_brick_slab",
+                  "properties": {
+                    "type": "double"
+                  }
+                }
+              ]
             }
           ]
         }
@@ -38,6 +52,20 @@
             {
               "function": "minecraft:set_nbt",
               "tag": "{hbmLegacyVariant:1}"
+            },
+            {
+              "function": "minecraft:set_count",
+              "count": 2.0,
+              "add": false,
+              "conditions": [
+                {
+                  "condition": "minecraft:block_state_property",
+                  "block": "hbm_ntm_rebirth:concrete_brick_slab",
+                  "properties": {
+                    "type": "double"
+                  }
+                }
+              ]
             }
           ]
         }
@@ -65,6 +93,20 @@
             {
               "function": "minecraft:set_nbt",
               "tag": "{hbmLegacyVariant:2}"
+            },
+            {
+              "function": "minecraft:set_count",
+              "count": 2.0,
+              "add": false,
+              "conditions": [
+                {
+                  "condition": "minecraft:block_state_property",
+                  "block": "hbm_ntm_rebirth:concrete_brick_slab",
+                  "properties": {
+                    "type": "double"
+                  }
+                }
+              ]
             }
           ]
         }
@@ -92,6 +134,20 @@
             {
               "function": "minecraft:set_nbt",
               "tag": "{hbmLegacyVariant:3}"
+            },
+            {
+              "function": "minecraft:set_count",
+              "count": 2.0,
+              "add": false,
+              "conditions": [
+                {
+                  "condition": "minecraft:block_state_property",
+                  "block": "hbm_ntm_rebirth:concrete_brick_slab",
+                  "properties": {
+                    "type": "double"
+                  }
+                }
+              ]
             }
           ]
         }
@@ -119,6 +175,20 @@
             {
               "function": "minecraft:set_nbt",
               "tag": "{hbmLegacyVariant:4}"
+            },
+            {
+              "function": "minecraft:set_count",
+              "count": 2.0,
+              "add": false,
+              "conditions": [
+                {
+                  "condition": "minecraft:block_state_property",
+                  "block": "hbm_ntm_rebirth:concrete_brick_slab",
+                  "properties": {
+                    "type": "double"
+                  }
+                }
+              ]
             }
           ]
         }

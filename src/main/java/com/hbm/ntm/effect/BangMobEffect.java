@@ -11,14 +11,8 @@ import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.animal.Cow;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
-import net.minecraftforge.registries.ForgeRegistries;
 
 public class BangMobEffect extends MobEffect {
-    private static final ResourceLocation CHEESE_ID = new ResourceLocation(HbmNtm.MOD_ID, "cheese");
-
     public BangMobEffect() {
         super(MobEffectCategory.HARMFUL, 0x111111);
     }
@@ -48,10 +42,10 @@ public class BangMobEffect extends MobEffect {
         if (!(entity instanceof Cow cow)) {
             return;
         }
-        Item cheese = ForgeRegistries.ITEMS.getValue(CHEESE_ID);
-        if (cheese == null || cheese == Items.AIR) {
-            return;
-        }
-        cow.spawnAtLocation(new ItemStack(cheese, cow.isBaby() ? 10 : 3), 1.0F);
+        com.hbm.ntm.itempool.HbmItemPoolRegistry.rollEntityActionTable(
+                (net.minecraft.server.level.ServerLevel) cow.level(),
+                new ResourceLocation(HbmNtm.MOD_ID, "entities/actions/bang_cow"), cow,
+                ModDamageSources.source(cow.level(), ModDamageSources.BANG))
+                .forEach(stack -> cow.spawnAtLocation(stack, 1.0F));
     }
 }

@@ -27,9 +27,9 @@ public class DfcInjectorMenu extends AbstractContainerMenu {
     public DfcInjectorMenu(int id, Inventory inventory, DfcInjectorBlockEntity blockEntity) {
         super(ModMenuTypes.DFC_INJECTOR.get(), id);
         this.blockEntity = blockEntity;
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(), 0, 26, 17));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), 0, 26, 17));
         addSlot(HbmInventoryMenuHelper.outputSlot(blockEntity.getItems(), 1, 26, 53));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(), 2, 134, 17));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), 2, 134, 17));
         addSlot(HbmInventoryMenuHelper.outputSlot(blockEntity.getItems(), 3, 134, 53));
         HbmInventoryMenuHelper.addPlayerInventoryAndHotbar(this::addSlot, inventory, 8, 84, 142);
         fuel1 = HbmFluidGuiHelper.watchTank(this::addDataSlot, blockEntity.getFuel1());

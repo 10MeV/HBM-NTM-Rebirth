@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:command",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:gun_light_revolver",
+          "weight": 6
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:gun_greasegun",
+          "weight": 8
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:gun_maresleg",
+          "weight": 4
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:gun_henry",
+          "weight": 6
+        }
+      ]
+    }
+  ]
+}

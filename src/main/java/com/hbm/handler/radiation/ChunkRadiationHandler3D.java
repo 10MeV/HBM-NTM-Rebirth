@@ -132,18 +132,20 @@ public class ChunkRadiationHandler3D extends ChunkRadiationHandler {
     @Override
     public void receiveChunkLoad(ChunkDataEvent.Load event) {
         if (event.getChunk().getWorldForge() instanceof Level level && !level.isClientSide()) {
-            ThreeDimRadiationPerWorld radWorld = perWorld.get(level);
-
-            if (radWorld != null) {
-                Float[] vals = new Float[16];
-
-                for (int i = 0; i < 16; i++) {
-                    vals[i] = event.getData().getFloat(NBT_KEY_CHUNK_RADIATION + i);
-                }
-
-                radWorld.radiation.put(legacyPos(event.getChunk().getPos()), vals);
+            Float[] values = new Float[16];
+            for (int i = 0; i < values.length; i++) {
+                values[i] = event.getData().getFloat(NBT_KEY_CHUNK_RADIATION + i);
             }
+            ChunkPos pos = event.getChunk().getPos();
+            if (level instanceof net.minecraft.server.level.ServerLevel serverLevel
+                    && deferChunkDataLoad(serverLevel, () -> applyChunkData(level, pos, values))) return;
+            applyChunkData(level, pos, values);
         }
+    }
+
+    private void applyChunkData(Level level, ChunkPos pos, Float[] values) {
+        ThreeDimRadiationPerWorld radWorld = perWorld.get(level);
+        if (radWorld != null) radWorld.radiation.put(legacyPos(pos), values);
     }
 
     @Override

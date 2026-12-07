@@ -133,7 +133,7 @@ public class RedCableBlock extends HbmEnergyNodeBlock {
                 | (state.getValue(NORTH) ? 1 : 0);
     }
 
-    private static CenterVisual computeCenterVisual(boolean north, boolean south, boolean east, boolean west,
+    public static CenterVisual computeCenterVisual(boolean north, boolean south, boolean east, boolean west,
             boolean up, boolean down) {
         if (north && south && !east && !west && !up && !down) {
             return CenterVisual.STRAIGHT_Z;

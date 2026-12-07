@@ -41,9 +41,9 @@ public class LegacyFurnaceMenu extends AbstractContainerMenu {
     }
 
     private void addIronSlots(Inventory playerInventory) {
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(), 0, 53, 17));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(), 1, 53, 53));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(), 2, 71, 53));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), 0, 53, 17));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), 1, 53, 53));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), 2, 71, 53));
         addSlot(HbmInventoryMenuHelper.smeltingOutputSlot(playerInventory.player,
                 blockEntity.getItems(), 3, 125, 35, null));
         addSlot(HbmInventoryMenuHelper.upgradeSlot(blockEntity.getItems(), 4, 17, 35));
@@ -145,6 +145,7 @@ public class LegacyFurnaceMenu extends AbstractContainerMenu {
             if (!moveItemStackTo(stack, machineSlotCount, playerSlotEnd, true)) {
                 return ItemStack.EMPTY;
             }
+            slot.onQuickCraft(stack, original);
         } else if (!movePlayerStackToMachine(stack)) {
             return ItemStack.EMPTY;
         }

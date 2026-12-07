@@ -93,7 +93,7 @@ public class RbmkAnimatedParticle extends TextureSheetParticle implements HbmDef
         if (alpha <= 0.0F) {
             return;
         }
-        VertexConsumer consumer = HbmDeferredParticleRenderer.particleSheetAdditiveNoDepthWriteConsumer(buffer);
+        VertexConsumer consumer = HbmDeferredParticleRenderer.particleSheetAdditiveNoFogConsumer(buffer);
         Vec3 cameraPos = camera.getPosition();
         float x = (float) (Mth.lerp(partialTick, this.xo, this.x) - cameraPos.x());
         float y = (float) (Mth.lerp(partialTick, this.yo, this.y) - cameraPos.y());
@@ -123,7 +123,7 @@ public class RbmkAnimatedParticle extends TextureSheetParticle implements HbmDef
             v1 = v0 + heightStep * (frame + 1);
             v0 += heightStep * frame;
         }
-        HbmDeferredParticleRenderer.emitLocalParticleSheetQuad(consumer, LightTexture.FULL_BRIGHT, rotation, x, y, z,
+        HbmDeferredParticleRenderer.emitLocalUnlitBillboardQuad(consumer, LightTexture.FULL_BRIGHT, rotation, x, y, z,
                 -width + offsetX, -height + offsetY, 0.0F, u1, v1,
                 -width + offsetX, height + offsetY, 0.0F, u1, v0,
                 width + offsetX, height + offsetY, 0.0F, u0, v0,

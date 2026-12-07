@@ -1,0 +1,21 @@
+{
+  "name": "Redstone-over-Radio Graph",
+  "icon": [
+    "hbm:tile.rbmk_graph",
+    1,
+    0
+  ],
+  "trigger": [
+    [
+      "hbm:tile.rbmk_graph"
+    ]
+  ],
+  "title": {
+    "en_us": "Redstone-over-Radio Graph",
+    "zh_cn": "无线红石信号图表面板"
+  },
+  "content": {
+    "en_us": "Aesthetic [[redstone over radio|Redstone over Radio]] receiving device, needs to be configured with a scredriver first. Can represent numeric RoR values over time using a line graph. Values are updated every half second, and the graph can log up to 15 seconds of input. Up to two graphs can be enabled using the red buttons, each graphs can receive one value over its own RoR channel. Useful for displaying values where the change over time is important, such as temperature curves.<br><br>See also:<br>[[Redstone-over-Radio Keypad]]<br>[[Redstone-over-Radio Gauge]]<br>[[Redstone-over-Radio Indicator Lights]]<br>[[Redstone-over-Radio Numeric Display]]<br>[[Redstone-over-Radio Lever]]",
+    "zh_cn": "用于显示的[[无线红石|Redstone over Radio]]接收设备，使用前需用螺丝刀配置。它用折线图显示 RoR 数值随时间的变化，每半秒更新一次，最多记录 15 秒的输入。可用红色按钮启用最多两张图表，每张图表通过独立的 RoR 频道接收一个值。适合显示温度曲线等需要关注变化趋势的数据。<br><br>另见：<br>[[无线红石信号按钮面板|Redstone-over-Radio Keypad]]<br>[[无线红石信号流量控制器面板|Redstone-over-Radio Gauge]]<br>[[无线红石信号指示灯|Redstone-over-Radio Indicator Lights]]<br>[[无线红石信号数字显示器|Redstone-over-Radio Numeric Display]]<br>[[无线红石信号拉杆|Redstone-over-Radio Lever]]"
+  }
+}

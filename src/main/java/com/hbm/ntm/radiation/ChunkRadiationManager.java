@@ -118,6 +118,18 @@ public final class ChunkRadiationManager {
 
     public static void loadLegacyChunkRadiation(ServerLevel level, ChunkPos chunkPos, float radiation) {
         if (RadiationConfig.chunkRadiationEnabled() && !RadiationConfig.prismRadiationEnabled()) {
+            MinecraftServer server = level.getServer();
+            if (!server.isSameThread()) {
+                // ChunkDataEvent.Load runs during asynchronous chunk IO. Capture
+                // only the scalar; SavedData and its import gates belong to the
+                // server thread, and must be rechecked after queued clear/writes.
+                server.execute(() -> {
+                    if (server.getLevel(level.dimension()) == level) {
+                        loadLegacyChunkRadiation(level, chunkPos, radiation);
+                    }
+                });
+                return;
+            }
             RadiationSavedData data = getData(level);
             if (!data.legacyChunkImportsSuppressed() && !data.contains(chunkPos)) {
                 data.loadChunk(chunkPos, radiation);

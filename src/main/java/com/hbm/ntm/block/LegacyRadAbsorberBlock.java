@@ -43,8 +43,9 @@ public class LegacyRadAbsorberBlock extends Block {
 
     @Override
     public ItemStack getCloneItemStack(net.minecraft.world.level.BlockGetter level, BlockPos pos, BlockState state) {
-        ItemStack stack = super.getCloneItemStack(level, pos, state);
-        return stack;
+        return asItem() instanceof com.hbm.ntm.item.LegacyStateBlockItem item
+                ? com.hbm.ntm.item.LegacyStateBlockItem.createStack(item, state.getValue(TIER))
+                : super.getCloneItemStack(level, pos, state);
     }
 }
 

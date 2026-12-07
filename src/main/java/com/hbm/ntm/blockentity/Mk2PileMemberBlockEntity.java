@@ -17,10 +17,19 @@ import java.util.List;
 
 /** Old TileEntityPileBaseMK2 equivalent: only tracks its owning dynamic core. */
 public final class Mk2PileMemberBlockEntity extends BlockEntity implements LegacyLookOverlayProvider {
-    private BlockPos corePos = BlockPos.ZERO;
+    private BlockPos corePos = new BlockPos(0, -999, 0);
 
     public Mk2PileMemberBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.MK2_PILE_MEMBER.get(), pos, state);
+    }
+
+    public static void serverTick(Level level, BlockPos pos, BlockState state, Mk2PileMemberBlockEntity member) {
+        if (level.isClientSide || member.corePos.getY() < level.getMinBuildHeight()
+                || !level.hasChunk(member.corePos.getX() >> 4, member.corePos.getZ() >> 4)) return;
+        if (!(level.getBlockEntity(member.corePos) instanceof Mk2PileCoreBlockEntity core) || core.isRemoved()) {
+            level.setBlock(pos, com.hbm.ntm.registry.ModBlocks.PILE_BRICK.get().defaultBlockState(),
+                    net.minecraft.world.level.block.Block.UPDATE_ALL);
+        }
     }
 
     public void setCorePos(BlockPos corePos) {

@@ -14,9 +14,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraftforge.common.ForgeHooks;
 
 public class BlastFurnaceMenu extends AbstractContainerMenu {
     private static final int MACHINE_SLOT_COUNT = BlastFurnaceBlockEntity.SLOT_COUNT;
@@ -103,26 +101,19 @@ public class BlastFurnaceMenu extends AbstractContainerMenu {
 
     @Override
     public ItemStack quickMoveStack(Player player, int index) {
-        ItemStack original = index >= 0 && index < slots.size() && slots.get(index).hasItem()
-                ? slots.get(index).getItem().copy() : ItemStack.EMPTY;
-        ItemStack moved;
-        if (index < MACHINE_SLOT_COUNT) {
-            moved = HbmInventoryMenuHelper.moveMachineStack(slots, this::moveItemStackTo, index,
-                    MACHINE_SLOT_COUNT, PLAYER_INVENTORY_START, PLAYER_SLOT_END);
-            if (!moved.isEmpty() && index >= BlastFurnaceBlockEntity.SLOT_OUTPUT_1) {
-                com.hbm.ntm.util.AchievementHandler.fire(player, original);
-            }
-            return moved;
+        if (index < 0 || index >= slots.size() || !slots.get(index).hasItem()) return ItemStack.EMPTY;
+        var slot = slots.get(index);
+        ItemStack stack = slot.getItem();
+        ItemStack original = stack.copy();
+        boolean moved = index < MACHINE_SLOT_COUNT
+                ? HbmInventoryMenuHelper.legacyMergeItemStack(slots, stack, PLAYER_INVENTORY_START, PLAYER_SLOT_END, true)
+                : HbmInventoryMenuHelper.legacyMergeItemStack(slots, stack, 0, MACHINE_SLOT_COUNT, false);
+        if (!moved) return ItemStack.EMPTY;
+        HbmInventoryMenuHelper.finishQuickMove(slot, stack);
+        if (index < MACHINE_SLOT_COUNT && index >= BlastFurnaceBlockEntity.SLOT_OUTPUT_1) {
+            com.hbm.ntm.util.AchievementHandler.fire(player, original);
         }
-        ItemStack stack = slots.get(index).getItem();
-        if (ForgeHooks.getBurnTime(stack, RecipeType.SMELTING) > 0) {
-            return HbmInventoryMenuHelper.moveMachineStack(slots, this::moveItemStackTo, index,
-                    MACHINE_SLOT_COUNT, PLAYER_INVENTORY_START, PLAYER_SLOT_END,
-                    BlastFurnaceBlockEntity.SLOT_FUEL, BlastFurnaceBlockEntity.SLOT_FUEL + 1);
-        }
-        return HbmInventoryMenuHelper.moveMachineStack(slots, this::moveItemStackTo, index,
-                MACHINE_SLOT_COUNT, PLAYER_INVENTORY_START, PLAYER_SLOT_END,
-                BlastFurnaceBlockEntity.SLOT_INPUT_1, BlastFurnaceBlockEntity.SLOT_INPUT_2 + 1);
+        return original;
     }
 
     private void addDataSlots() {

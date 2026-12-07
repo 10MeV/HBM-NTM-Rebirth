@@ -40,7 +40,7 @@ public final class LegacyTomRenderer {
 
     public static void renderMain(PoseStack poseStack, MultiBufferSource buffer, int packedOverlay) {
         renderAll(ObjWeaponModels.TOM_MAIN, ObjWeaponModels.TOM_MAIN_TEXTURE, poseStack, buffer,
-                LightTexture.FULL_BRIGHT, packedOverlay, LegacyTexturedRenderMode.CUTOUT_NO_CULL,
+                LightTexture.FULL_BRIGHT, packedOverlay, LegacyTexturedRenderMode.LIGHTMAP_ONLY_CUTOUT_NO_CULL,
                 LegacyWavefrontModel.UvTransform.DEFAULT);
     }
 
@@ -62,7 +62,7 @@ public final class LegacyTomRenderer {
         LegacyWavefrontModel.TexturedPreparedSequence flameSequence = FLAME_SEQUENCE.get();
         if (!ObjWeaponModels.TOM_FLAME.prepareTexturedAllSequence(flameSequence, ObjWeaponModels.TOM_FLAME_TEXTURE,
                 buffer, LightTexture.FULL_BRIGHT, packedOverlay, 255, 255, 255, 255, false,
-                LegacyTexturedRenderMode.ADDITIVE_NO_DEPTH_WRITE, uvTransform,
+                LegacyTexturedRenderMode.LIGHTMAP_ONLY_ADDITIVE_DEPTH_WRITE, uvTransform,
                 LegacyWavefrontModel.RenderBackendFallbackReason.GPU_UNSUPPORTED_UV_TRANSFORM)) {
             return;
         }

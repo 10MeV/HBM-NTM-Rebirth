@@ -47,9 +47,8 @@ public final class TomProjectileEntity extends Entity {
     @Override
     public void tick() {
         // EntityTom overrides onUpdate without invoking EntityThrowable or Entity.
-        // Besides avoiding the thrown-projectile raytrace path, that leaves its
-        // ticksExisted field unchanged: the old `% 100 == 0` alarm condition is
-        // true every tick.  Do not normalize this into modern base ticking.
+        // Do not normalize this into modern base ticking. The world's entity
+        // dispatcher owns tickCount; direct tick() calls do not advance it here.
         xo = getX();
         yo = getY();
         zo = getZ();
@@ -65,7 +64,7 @@ public final class TomProjectileEntity extends Entity {
 
         setDeltaMovement(getDeltaMovement().x, -0.5D, getDeltaMovement().z);
         BlockPos current = new BlockPos((int) getX(), (int) getY(), (int) getZ());
-        if (!level().isEmptyBlock(current) || getY() < 10.0D) {
+        if (!level().isEmptyBlock(current) || getY() < level().getMinBuildHeight() + 10.0D) {
             if (!level().isClientSide) {
                 level().addFreshEntity(TomBlastEntity.create(level(), getX(), getY(), getZ(), BLAST_RANGE));
                 level().addFreshEntity(CloudTomEntity.create(level(), getX(), getY(), getZ(), CLOUD_MAX_AGE));

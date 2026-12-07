@@ -17,6 +17,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Inventory;
@@ -26,6 +27,7 @@ import net.minecraft.world.inventory.CraftingContainer;
 import net.minecraft.world.inventory.TransientCraftingContainer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingRecipe;
+import net.minecraft.world.item.crafting.RecipeManager;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -40,7 +42,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 public class AutocrafterBlockEntity extends HbmEnergyBlockEntity
-        implements MenuProvider, CopiableSettings {
+        implements com.hbm.ntm.energy.HbmEnergyReceiver, MenuProvider, CopiableSettings {
     public static final int SLOT_TEMPLATE_START = 0;
     public static final int SLOT_TEMPLATE_END = 8;
     public static final int SLOT_TEMPLATE_OUTPUT = 9;
@@ -82,6 +84,8 @@ public class AutocrafterBlockEntity extends HbmEnergyBlockEntity
     private final LazyOptional<IItemHandler> menuItems = LazyOptional.of(() -> items);
     private final LazyOptional<IItemHandler> automationItems = LazyOptional.of(AccessibleItemHandler::new);
     private final List<CraftingRecipe> recipes = new ArrayList<>();
+    @Nullable
+    private RecipeManager recipeManager;
     private int recipeIndex;
     private int recipeCount;
     @Nullable
@@ -96,6 +100,7 @@ public class AutocrafterBlockEntity extends HbmEnergyBlockEntity
         if (level.isClientSide) {
             return;
         }
+        boolean recipesChanged = autocrafter.refreshRecipesIfNeeded();
         long oldPower = autocrafter.energy.getPower();
         ItemStack oldOutput = autocrafter.items.getStackInSlot(SLOT_OUTPUT).copy();
 
@@ -107,7 +112,7 @@ public class AutocrafterBlockEntity extends HbmEnergyBlockEntity
             autocrafter.tryCraft();
         }
 
-        if (oldPower != autocrafter.energy.getPower()
+        if (recipesChanged || oldPower != autocrafter.energy.getPower()
                 || !ItemStack.isSameItemSameTags(oldOutput, autocrafter.items.getStackInSlot(SLOT_OUTPUT))
                 || oldOutput.getCount() != autocrafter.items.getStackInSlot(SLOT_OUTPUT).getCount()) {
             autocrafter.setChangedAndUpdate();
@@ -205,6 +210,7 @@ public class AutocrafterBlockEntity extends HbmEnergyBlockEntity
         if (level == null || level.isClientSide) {
             return;
         }
+        refreshRecipesIfNeeded();
         recipeIndex++;
         if (recipeIndex >= recipes.size()) {
             recipeIndex = 0;
@@ -255,19 +261,49 @@ public class AutocrafterBlockEntity extends HbmEnergyBlockEntity
     }
 
     private void updateTemplateGrid() {
+        rebuildRecipes(false);
+    }
+
+    private boolean refreshRecipesIfNeeded() {
+        if (level == null || level.isClientSide || recipeManager == level.getRecipeManager()) {
+            return false;
+        }
+        rebuildRecipes(true);
+        return true;
+    }
+
+    private void rebuildRecipes(boolean preserveSelection) {
         if (level == null || level.isClientSide) {
             return;
         }
+        int previousIndex = recipeIndex;
+        var selectedId = preserveSelection && recipeIndex >= 0 && recipeIndex < recipes.size()
+                ? recipes.get(recipeIndex).getId() : null;
+        recipeManager = level.getRecipeManager();
         recipes.clear();
         CraftingContainer grid = templateGrid();
-        for (CraftingRecipe recipe : level.getRecipeManager().getAllRecipesFor(RecipeType.CRAFTING)) {
+        for (CraftingRecipe recipe : recipeManager.getAllRecipesFor(RecipeType.CRAFTING)) {
             if (recipe.matches(grid, level)) {
                 recipes.add(recipe);
             }
         }
         recipeCount = recipes.size();
-        recipeIndex = 0;
+        recipeIndex = preserveSelection ? Math.max(0, Math.min(previousIndex, recipeCount - 1)) : 0;
+        if (selectedId != null) {
+            for (int index = 0; index < recipes.size(); index++) {
+                if (selectedId.equals(recipes.get(index).getId())) {
+                    recipeIndex = index;
+                    break;
+                }
+            }
+        }
         refreshPreview();
+    }
+
+    @Override
+    public void onLoad() {
+        super.onLoad();
+        if (refreshRecipesIfNeeded()) setChangedAndUpdate();
     }
 
     private void refreshPreview() {
@@ -430,12 +466,10 @@ public class AutocrafterBlockEntity extends HbmEnergyBlockEntity
         matcher.readFromNbt(tag);
         recipeIndex = Math.max(0, tag.getInt(TAG_RECIPE));
         customName = tag.contains(TAG_NAME, Tag.TAG_STRING) ? tag.getString(TAG_NAME) : null;
+        recipeManager = null;
+        recipes.clear();
         if (level != null && !level.isClientSide) {
-            updateTemplateGrid();
-            if (!recipes.isEmpty()) {
-                recipeIndex = Math.min(recipeIndex, recipes.size() - 1);
-                refreshPreview();
-            }
+            rebuildRecipes(true);
         }
     }
 
@@ -492,6 +526,33 @@ public class AutocrafterBlockEntity extends HbmEnergyBlockEntity
         readClientRuntimeTag(tag);
     }
 
+    @Override
+    public void serializeLegacyBufPacket(FriendlyByteBuf data) {
+        writeLegacyLoadedTileBinary(data);
+        data.writeLong(energy.getPower());
+        for (int slot = 0; slot < 9; slot++) {
+            com.hbm.ntm.util.BufferUtil.writeString(data, matcher.getMode(slot));
+        }
+        data.writeInt(recipeCount);
+        data.writeInt(recipeIndex);
+    }
+
+    @Override
+    public void deserializeLegacyBufPacket(FriendlyByteBuf data) {
+        readLegacyLoadedTileBinary(data);
+        energy.setPower(data.readLong());
+        CompoundTag modes = new CompoundTag();
+        for (int slot = 0; slot < 9; slot++) {
+            String mode = com.hbm.ntm.util.BufferUtil.readString(data);
+            if (mode != null) {
+                modes.putString("mode" + slot, mode);
+            }
+        }
+        matcher.readFromNbt(modes);
+        recipeCount = Math.max(0, data.readInt());
+        recipeIndex = Math.max(0, data.readInt());
+    }
+
     private void readClientRuntimeTag(CompoundTag tag) {
         super.handleClientSyncTag(tag);
         matcher.readFromNbt(tag);
@@ -543,7 +604,7 @@ public class AutocrafterBlockEntity extends HbmEnergyBlockEntity
 
         @Override
         public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
-            if (!valid(slot)) {
+            if (!isLoaded() || !valid(slot)) {
                 return stack;
             }
             int target = slots[slot];
@@ -554,7 +615,7 @@ public class AutocrafterBlockEntity extends HbmEnergyBlockEntity
 
         @Override
         public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
-            if (!valid(slot) || amount <= 0) {
+            if (!isLoaded() || !valid(slot) || amount <= 0) {
                 return ItemStack.EMPTY;
             }
             int target = slots[slot];
@@ -569,7 +630,7 @@ public class AutocrafterBlockEntity extends HbmEnergyBlockEntity
 
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
-            return valid(slot) && items.isItemValid(slots[slot], stack);
+            return isLoaded() && valid(slot) && items.isItemValid(slots[slot], stack);
         }
 
         private boolean valid(int slot) {

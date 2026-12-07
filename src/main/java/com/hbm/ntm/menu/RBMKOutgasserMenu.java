@@ -30,7 +30,7 @@ public class RBMKOutgasserMenu extends AbstractContainerMenu {
     public RBMKOutgasserMenu(int containerId, Inventory inventory, RBMKColumnBlockEntity blockEntity) {
         super(ModMenuTypes.RBMK_OUTGASSER.get(), containerId);
         this.blockEntity = blockEntity;
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.outgasserMenuItems(), 0, 48, 45));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.outgasserMenuItems(), 0, 48, 45));
         addSlot(HbmInventoryMenuHelper.craftingOutputSlot(inventory.player, blockEntity.outgasserMenuItems(),
                 1, 112, 69));
         HbmInventoryMenuHelper.addPlayerInventoryAndHotbar(this::addSlot, inventory, 8, 104, 162);
@@ -60,7 +60,7 @@ public class RBMKOutgasserMenu extends AbstractContainerMenu {
 
     @Override
     public boolean stillValid(Player player) {
-        return true;
+        return !blockEntity.isRemoved() && (player.level().isClientSide || blockEntity.hasOperationalLayout());
     }
 
     @Override

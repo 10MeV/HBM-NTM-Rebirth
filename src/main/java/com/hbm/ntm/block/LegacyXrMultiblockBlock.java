@@ -62,6 +62,11 @@ public abstract class LegacyXrMultiblockBlock extends HorizontalMachineBlock imp
         return com.hbm.ntm.registry.ModBlocks.DUMMY_BLOCK.get().defaultBlockState();
     }
 
+    @Override
+    public BlockState getMultiblockDummyState(BlockState coreState, BlockPos offset) {
+        return getLegacyDummyState(coreState, offset);
+    }
+
     protected MultiblockExtents getExtents(BlockState state) {
         return MultiblockExtents.ofLegacyXr(getLegacyXrDimensions(), state.getValue(FACING));
     }

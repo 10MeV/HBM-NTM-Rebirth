@@ -1,0 +1,15 @@
+{
+  "type": "hbm_ntm_rebirth:sawmill",
+  "input": {
+    "ingredient": {
+      "tag": "minecraft:logs"
+    },
+    "count": 1
+  },
+  "source_order": 1,
+  "byproduct_table": "hbm_ntm_rebirth:blocks/actions/sawmill_byproduct",
+  "crafting_result": {
+    "numerator": 6,
+    "denominator": 4
+  }
+}

@@ -11,6 +11,7 @@ import com.hbm.ntm.util.HbmRegistryUtil;
 
 import com.hbm.ntm.energy.HbmEnergyConnector;
 import com.hbm.ntm.energy.HbmEnergyNodespace;
+import com.hbm.ntm.energy.HbmEnergyReceiver;
 import com.hbm.ntm.fluid.FluidType;
 import com.hbm.ntm.fluid.HbmFluidConnector;
 import com.hbm.ntm.fluid.HbmFluidForgeMappings;
@@ -44,6 +45,9 @@ import net.minecraftforge.common.capabilities.ICapabilityProvider;
 import net.minecraftforge.common.util.LazyOptional;
 import net.minecraftforge.fluids.FluidStack;
 import net.minecraftforge.fluids.capability.IFluidHandler;
+import net.minecraftforge.energy.IEnergyStorage;
+import net.minecraftforge.items.IItemHandler;
+import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.NotNull;
 
@@ -52,7 +56,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
-public class MultiblockDummyBlockEntity extends BlockEntity implements HbmEnergyConnector, HbmFluidConnector,
+public class MultiblockDummyBlockEntity extends BlockEntity implements HbmEnergyReceiver, HbmFluidConnector,
         HbmFluidReceiver, HeatSource, RORValueProvider, RORInteractive {
     private static final String TAG_CORE_POS = "CorePos";
     private static final String TAG_LEGACY_TARGET_X = "tx";
@@ -208,6 +212,45 @@ public class MultiblockDummyBlockEntity extends BlockEntity implements HbmEnergy
             refreshAdjacentEnergyConnections(previousProxyMode);
             refreshAdjacentFluidConnections(previousProxyMode);
         }
+    }
+
+    @Nullable
+    private HbmEnergyReceiver energyReceiverTarget() {
+        if (isRemoved() || !proxyMode.isProxy() || (!proxyMode.power() && !proxyMode.allCapabilities())) return null;
+        MultiblockHelper.CoreLookup core = operationalCore();
+        if (level == null || core == null) return null;
+        ICapabilityProvider target = legacyProxyTarget(level.getBlockEntity(core.pos()));
+        return target instanceof HbmEnergyReceiver receiver && target != this ? receiver : null;
+    }
+
+    @Override
+    public long getPower() {
+        HbmEnergyReceiver receiver = energyReceiverTarget();
+        return receiver == null ? 0L : receiver.getPower();
+    }
+
+    @Override
+    public void setPower(long power) {
+        HbmEnergyReceiver receiver = energyReceiverTarget();
+        if (receiver != null) receiver.setPower(power);
+    }
+
+    @Override
+    public long getMaxPower() {
+        HbmEnergyReceiver receiver = energyReceiverTarget();
+        return receiver == null ? 0L : receiver.getMaxPower();
+    }
+
+    @Override
+    public long transferPower(long power) {
+        HbmEnergyReceiver receiver = energyReceiverTarget();
+        return receiver == null ? power : receiver.transferPower(power);
+    }
+
+    @Override
+    public boolean allowDirectProvision() {
+        HbmEnergyReceiver receiver = energyReceiverTarget();
+        return receiver != null && receiver.allowDirectProvision();
     }
 
     @Override
@@ -479,17 +522,18 @@ public class MultiblockDummyBlockEntity extends BlockEntity implements HbmEnergy
     @Override
     public @NotNull <T> LazyOptional<T> getCapability(@NotNull Capability<T> capability, @Nullable Direction side) {
         MultiblockHelper.CoreLookup core = operationalCore();
-        if (proxyMode.allows(capability) && level != null && core != null && !core.pos().equals(worldPosition)) {
-            ICapabilityProvider target = legacyProxyTarget(level.getBlockEntity(core.pos()));
+        if (!isRemoved() && proxyMode.allows(capability) && level != null && core != null && !core.pos().equals(worldPosition)) {
+            BlockEntity originalCore = level.getBlockEntity(core.pos());
+            ICapabilityProvider target = legacyProxyTarget(originalCore);
             if (target != null) {
-                return forwardedCapability(capability, side, target);
+                return forwardedCapability(capability, side, originalCore, target);
             }
         }
         return super.getCapability(capability, side);
     }
 
     private <T> LazyOptional<T> forwardedCapability(Capability<T> capability, @Nullable Direction side,
-            ICapabilityProvider target) {
+            BlockEntity originalCore, ICapabilityProvider target) {
         ProxyCapabilityKey key = new ProxyCapabilityKey(capability, side);
         LazyOptional<?> cached = forwardedCapabilities.get(key);
         if (cached != null) {
@@ -503,7 +547,10 @@ public class MultiblockDummyBlockEntity extends BlockEntity implements HbmEnergy
         if (!targetCapability.isPresent()) {
             return LazyOptional.empty();
         }
-        LazyOptional<T> forwarded = LazyOptional.of(() -> targetCapability.resolve().orElseThrow());
+        ProxyAccessGuard access = new ProxyAccessGuard(capability, originalCore, target, targetCapability,
+                forwardedGeneration);
+        LazyOptional<T> forwarded = LazyOptional.of(() -> guardedProxyView(capability,
+                targetCapability.resolve().orElseThrow(), access));
         forwardedCapabilities.put(key, forwarded);
         targetCapability.addListener(ignored -> {
             forwarded.invalidate();
@@ -512,7 +559,79 @@ public class MultiblockDummyBlockEntity extends BlockEntity implements HbmEnergy
         return forwarded;
     }
 
+    private long forwardedGeneration;
+
+    /** A cached view belongs to this exact proxy session and the original target. */
+    private final class ProxyAccessGuard {
+        private final Capability<?> capability;
+        private final BlockEntity originalCore;
+        private final ICapabilityProvider originalTarget;
+        private final LazyOptional<?> originalCapability;
+        private final long generation;
+
+        private ProxyAccessGuard(Capability<?> capability, BlockEntity originalCore,
+                ICapabilityProvider originalTarget, LazyOptional<?> originalCapability, long generation) {
+            this.capability = capability;
+            this.originalCore = originalCore;
+            this.originalTarget = originalTarget;
+            this.originalCapability = originalCapability;
+            this.generation = generation;
+        }
+
+        private boolean active() {
+            if (generation != forwardedGeneration || isRemoved() || level == null
+                    || !proxyMode.allows(capability) || originalCore.isRemoved()
+                    || originalCore.getLevel() != level || !originalCapability.isPresent()
+                    || !HbmRegistryUtil.hasChunkAt(level, worldPosition)
+                    || !HbmRegistryUtil.hasChunkAt(level, originalCore.getBlockPos())
+                    || level.getBlockEntity(worldPosition) != MultiblockDummyBlockEntity.this
+                    || level.getBlockEntity(originalCore.getBlockPos()) != originalCore) {
+                return false;
+            }
+            MultiblockHelper.CoreLookup core = operationalCore();
+            return core != null && core.pos().equals(originalCore.getBlockPos())
+                    && legacyProxyTarget(originalCore) == originalTarget;
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private <T> T guardedProxyView(Capability<T> capability, T endpoint, ProxyAccessGuard access) {
+        if (capability == ForgeCapabilities.ITEM_HANDLER && endpoint instanceof IItemHandler items) {
+            return (T) new IItemHandler() {
+                @Override public int getSlots() { return items.getSlots(); }
+                @Override public @NotNull ItemStack getStackInSlot(int slot) { return access.active() ? items.getStackInSlot(slot) : ItemStack.EMPTY; }
+                @Override public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) { return access.active() ? items.insertItem(slot, stack, simulate) : stack; }
+                @Override public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) { return access.active() ? items.extractItem(slot, amount, simulate) : ItemStack.EMPTY; }
+                @Override public int getSlotLimit(int slot) { return access.active() ? items.getSlotLimit(slot) : 0; }
+                @Override public boolean isItemValid(int slot, @NotNull ItemStack stack) { return access.active() && items.isItemValid(slot, stack); }
+            };
+        }
+        if (capability == ForgeCapabilities.ENERGY && endpoint instanceof IEnergyStorage energy) {
+            return (T) new IEnergyStorage() {
+                @Override public int receiveEnergy(int amount, boolean simulate) { return access.active() ? energy.receiveEnergy(amount, simulate) : 0; }
+                @Override public int extractEnergy(int amount, boolean simulate) { return access.active() ? energy.extractEnergy(amount, simulate) : 0; }
+                @Override public int getEnergyStored() { return access.active() ? energy.getEnergyStored() : 0; }
+                @Override public int getMaxEnergyStored() { return access.active() ? energy.getMaxEnergyStored() : 0; }
+                @Override public boolean canExtract() { return access.active() && energy.canExtract(); }
+                @Override public boolean canReceive() { return access.active() && energy.canReceive(); }
+            };
+        }
+        if (capability == ForgeCapabilities.FLUID_HANDLER && endpoint instanceof IFluidHandler fluid) {
+            return (T) new IFluidHandler() {
+                @Override public int getTanks() { return fluid.getTanks(); }
+                @Override public @NotNull FluidStack getFluidInTank(int tank) { return access.active() ? fluid.getFluidInTank(tank) : FluidStack.EMPTY; }
+                @Override public int getTankCapacity(int tank) { return access.active() ? fluid.getTankCapacity(tank) : 0; }
+                @Override public boolean isFluidValid(int tank, @NotNull FluidStack stack) { return access.active() && fluid.isFluidValid(tank, stack); }
+                @Override public int fill(FluidStack stack, FluidAction action) { return access.active() ? fluid.fill(stack, action) : 0; }
+                @Override public @NotNull FluidStack drain(FluidStack stack, FluidAction action) { return access.active() ? fluid.drain(stack, action) : FluidStack.EMPTY; }
+                @Override public @NotNull FluidStack drain(int amount, FluidAction action) { return access.active() ? fluid.drain(amount, action) : FluidStack.EMPTY; }
+            };
+        }
+        return endpoint;
+    }
+
     private void invalidateForwardedCapabilities() {
+        forwardedGeneration++;
         forwardedCapabilities.values().forEach(LazyOptional::invalidate);
         forwardedCapabilities.clear();
     }

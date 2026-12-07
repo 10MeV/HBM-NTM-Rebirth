@@ -47,7 +47,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 public class SteamTurbineBlockEntity extends HbmEnergyAndFluidBlockEntity
-        implements MenuProvider, HbmStandardFluidReceiver, HbmStandardFluidSender {
+        implements com.hbm.ntm.energy.HbmEnergyProvider, MenuProvider, HbmStandardFluidReceiver, HbmStandardFluidSender {
     public static final int INPUT_TANK = 0;
     public static final int OUTPUT_TANK = 1;
     public static final int SLOT_IDENTIFIER = 0;
@@ -422,7 +422,7 @@ public class SteamTurbineBlockEntity extends HbmEnergyAndFluidBlockEntity
 
         @Override
         public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
-            return slot == 0 && allowsBatteryInsertion && HbmInventoryMenuHelper.isLegacyBatteryItem(stack)
+            return isLoaded() && slot == 0 && allowsBatteryInsertion && HbmInventoryMenuHelper.isLegacyBatteryItem(stack)
                     ? items.insertItem(mappedSlot, stack, simulate)
                     : stack;
         }
@@ -439,7 +439,7 @@ public class SteamTurbineBlockEntity extends HbmEnergyAndFluidBlockEntity
 
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
-            return slot == 0 && allowsBatteryInsertion && HbmInventoryMenuHelper.isLegacyBatteryItem(stack);
+            return isLoaded() && slot == 0 && allowsBatteryInsertion && HbmInventoryMenuHelper.isLegacyBatteryItem(stack);
         }
     }
 }

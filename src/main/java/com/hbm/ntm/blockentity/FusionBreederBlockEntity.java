@@ -154,6 +154,16 @@ public class FusionBreederBlockEntity extends HbmFluidNetworkBlockEntity
     }
 
     @Override
+    protected List<HbmFluidTank> getInputTanks(@Nullable Direction side) {
+        return getReceivingTanks();
+    }
+
+    @Override
+    protected List<HbmFluidTank> getOutputTanks(@Nullable Direction side) {
+        return getSendingTanks();
+    }
+
+    @Override
     public boolean supportsFluidSettingsCopy() {
         return false;
     }
@@ -548,11 +558,11 @@ public class FusionBreederBlockEntity extends HbmFluidNetworkBlockEntity
         }
         @Override public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
             int mapped = map(slot);
-            return mapped == SLOT_INPUT ? items.insertItem(mapped, stack, simulate) : stack;
+            return isLoaded() && mapped == SLOT_INPUT ? items.insertItem(mapped, stack, simulate) : stack;
         }
         @Override public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
             int mapped = map(slot);
-            return mapped == SLOT_OUTPUT ? items.extractItem(mapped, amount, simulate) : ItemStack.EMPTY;
+            return isLoaded() && mapped == SLOT_OUTPUT ? items.extractItem(mapped, amount, simulate) : ItemStack.EMPTY;
         }
         @Override public int getSlotLimit(int slot) {
             int mapped = map(slot);
@@ -560,7 +570,7 @@ public class FusionBreederBlockEntity extends HbmFluidNetworkBlockEntity
         }
         @Override public boolean isItemValid(int slot, @NotNull ItemStack stack) {
             int mapped = map(slot);
-            return mapped == SLOT_INPUT && items.isItemValid(mapped, stack);
+            return isLoaded() && mapped == SLOT_INPUT && items.isItemValid(mapped, stack);
         }
 
         private int map(int slot) {

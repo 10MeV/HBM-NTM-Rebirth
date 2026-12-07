@@ -58,10 +58,18 @@ public class CustomMissileLauncherRenderer implements BlockEntityRenderer<Custom
 
         poseStack.pushPose();
         poseStack.translate(0.5D, 0.0D, 0.5D);
-        LegacyPoseRotations.rotateYDegrees(poseStack, facing.toYRot());
+        boolean launchTable = state.getBlock() instanceof CustomMissileLauncherBlock launcher
+                && launcher.kind() == CustomMissileLauncherBlock.Kind.LAUNCH_TABLE;
+        float rotation = launchTable ? switch (facing) {
+            case NORTH -> 90.0F;
+            case EAST -> 0.0F;
+            case SOUTH -> 270.0F;
+            case WEST -> 180.0F;
+            default -> 270.0F;
+        } : facing.toYRot();
+        LegacyPoseRotations.rotateYDegrees(poseStack, rotation);
         try (var cullingScope = LegacyBlockEntityRenderCulling.recordMachineSubmissionScope(blockEntity)) {
-            if (state.getBlock() instanceof CustomMissileLauncherBlock launcher
-                    && launcher.kind() == CustomMissileLauncherBlock.Kind.LAUNCH_TABLE) {
+            if (launchTable) {
                 renderLaunchTable(blockEntity, poseStack, buffer, modelLight, packedLight);
             } else {
                 renderCompactLauncher(blockEntity, poseStack, buffer, modelLight, packedLight);

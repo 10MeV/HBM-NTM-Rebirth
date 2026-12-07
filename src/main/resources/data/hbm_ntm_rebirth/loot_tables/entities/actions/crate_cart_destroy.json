@@ -1,0 +1,40 @@
+{
+  "type": "minecraft:entity",
+  "pools": [
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "hbm_ntm_rebirth:context_state",
+          "state": "crate_cart_oversized",
+          "expected": true
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:cart_crate"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "conditions": [],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:cart_crate",
+          "functions": [
+            {
+              "function": "hbm_ntm_rebirth:copy_cart_contents"
+            },
+            {
+              "function": "minecraft:copy_name",
+              "source": "this"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

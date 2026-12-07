@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:command",
+  "pools": [
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "minecraft:random_chance",
+          "chance": 0.005
+        },
+        {
+          "condition": "hbm_ntm_rebirth:pollution_range",
+          "pollution": "soot",
+          "min": 2,
+          "min_exclusive": true
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:loot_table",
+          "name": "hbm_ntm_rebirth:pollution/equipment/hazmat_set"
+        }
+      ]
+    }
+  ]
+}

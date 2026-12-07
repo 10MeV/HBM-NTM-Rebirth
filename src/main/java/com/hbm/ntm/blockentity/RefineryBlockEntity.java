@@ -66,7 +66,7 @@ import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.NotNull;
 
 public class RefineryBlockEntity extends HbmEnergyAndFluidBlockEntity
-        implements HbmPersistentBlockState, HbmStandardFluidTransceiver, HbmFluidOverpressurable,
+        implements com.hbm.ntm.energy.HbmEnergyReceiver, HbmPersistentBlockState, HbmStandardFluidTransceiver, HbmFluidOverpressurable,
         HbmFluidRepairable, LegacyLookOverlayProvider, MenuProvider {
     private static final String TAG_SULFUR = "sulfur";
     private static final String TAG_EXPLODED = "exploded";
@@ -166,17 +166,17 @@ public class RefineryBlockEntity extends HbmEnergyAndFluidBlockEntity
 
     @Override
     protected List<HbmFluidTank> getInputTanks(@Nullable Direction side) {
-        return exploded ? List.of() : List.of(getAllTanks().get(0));
+        return List.of(getAllTanks().get(0));
     }
 
     @Override
     protected List<HbmFluidTank> getOutputTanks(@Nullable Direction side) {
-        return exploded ? List.of() : getAllTanks().subList(1, 5);
+        return getAllTanks().subList(1, 5);
     }
 
     @Override
     protected HbmFluidSideMode getFluidSideMode(@Nullable Direction side) {
-        if (exploded || side == Direction.DOWN) {
+        if (side == Direction.DOWN) {
             return HbmFluidSideMode.NONE;
         }
         return HbmFluidSideMode.BOTH;
@@ -184,12 +184,12 @@ public class RefineryBlockEntity extends HbmEnergyAndFluidBlockEntity
 
     @Override
     public List<HbmFluidTank> getReceivingTanks() {
-        return exploded ? List.of() : List.of(getAllTanks().get(0));
+        return List.of(getAllTanks().get(0));
     }
 
     @Override
     public List<HbmFluidTank> getSendingTanks() {
-        return exploded ? List.of() : getAllTanks().subList(1, 5);
+        return getAllTanks().subList(1, 5);
     }
 
     @Override
@@ -273,13 +273,19 @@ public class RefineryBlockEntity extends HbmEnergyAndFluidBlockEntity
 
     @Override
     protected HbmEnergySideMode getEnergySideMode(@Nullable Direction side) {
-        return exploded ? HbmEnergySideMode.NONE : HbmEnergySideMode.INPUT;
+        return HbmEnergySideMode.INPUT;
+    }
+
+    @Override
+    protected boolean shouldSubscribeAsEnergyReceiver() {
+        // The damaged source tile keeps its passive receiver but skips updateConnections.
+        return !exploded && super.shouldSubscribeAsEnergyReceiver();
     }
 
     @Override
     public boolean canConnectFluid(FluidType type, Direction side) {
-        return !exploded && side != null && side != Direction.DOWN
-                && type != null && getFluidNodeTypes().contains(type);
+        return side != null && side != Direction.DOWN
+                && type != null && type != HbmFluids.NONE;
     }
 
     public ItemStackHandler getItems() {
@@ -334,6 +340,8 @@ public class RefineryBlockEntity extends HbmEnergyAndFluidBlockEntity
     @Override
     public CompoundTag getClientSyncTag() {
         CompoundTag tag = super.getClientSyncTag();
+        tag.putBoolean(TAG_EXPLODED, exploded);
+        tag.putBoolean(TAG_ON_FIRE, onFire);
         tag.putBoolean(TAG_IS_ON, isOn);
         return tag;
     }
@@ -341,6 +349,8 @@ public class RefineryBlockEntity extends HbmEnergyAndFluidBlockEntity
     @Override
     public void handleClientSyncTag(CompoundTag tag) {
         super.handleClientSyncTag(tag);
+        exploded = tag.getBoolean(TAG_EXPLODED);
+        onFire = tag.getBoolean(TAG_ON_FIRE);
         isOn = tag.getBoolean(TAG_IS_ON);
         if (isOn) {
             audioTime = 20;
@@ -431,7 +441,7 @@ public class RefineryBlockEntity extends HbmEnergyAndFluidBlockEntity
 
     @Override
     public @NotNull <T> LazyOptional<T> getCapability(@NotNull Capability<T> capability, @Nullable Direction side) {
-        if (capability == ForgeCapabilities.ITEM_HANDLER && !exploded) {
+        if (capability == ForgeCapabilities.ITEM_HANDLER) {
             return side == null ? itemHandler.cast() : externalItemHandler.cast();
         }
         return super.getCapability(capability, side);
@@ -493,7 +503,7 @@ public class RefineryBlockEntity extends HbmEnergyAndFluidBlockEntity
         }
         if (type == HbmExtinguishType.WATER && level != null && hasStoredFluid()) {
             level.explode(null, worldPosition.getX() + 0.5D, worldPosition.getY() + 1.5D,
-                    worldPosition.getZ() + 0.5D, 5.0F, Level.ExplosionInteraction.TNT);
+                    worldPosition.getZ() + 0.5D, 5.0F, true, Level.ExplosionInteraction.TNT);
         }
     }
 
@@ -699,7 +709,7 @@ public class RefineryBlockEntity extends HbmEnergyAndFluidBlockEntity
         if (stack.isEmpty()) {
             return;
         }
-        HbmInventoryUtil.tryAddItemToHandlerUnchecked(items, SLOT_SOLID_OUTPUT, SLOT_SOLID_OUTPUT, stack);
+        HbmInventoryUtil.addLegacyOutput(items, SLOT_SOLID_OUTPUT, stack);
     }
 
     private HbmFluidTank inputTank() {
@@ -710,7 +720,7 @@ public class RefineryBlockEntity extends HbmEnergyAndFluidBlockEntity
         return getAllTanks().get(index + 1);
     }
 
-    private static final class RefineryExternalItemHandler implements IItemHandler {
+    private final class RefineryExternalItemHandler implements IItemHandler {
         private final IItemHandlerModifiable items;
 
         private RefineryExternalItemHandler(IItemHandlerModifiable items) {
@@ -734,7 +744,7 @@ public class RefineryBlockEntity extends HbmEnergyAndFluidBlockEntity
 
         @Override
         public ItemStack extractItem(int slot, int amount, boolean simulate) {
-            if (slot != 0 || amount <= 0) {
+            if (!isLoaded() || slot != 0 || amount <= 0) {
                 return ItemStack.EMPTY;
             }
             ItemStack existing = items.getStackInSlot(SLOT_SOLID_OUTPUT);

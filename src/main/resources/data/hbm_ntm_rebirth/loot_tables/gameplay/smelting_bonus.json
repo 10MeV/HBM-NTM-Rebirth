@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:fishing",
+  "pools": [
+    {
+      "rolls": 1,
+      "conditions": [
+        { "condition": "minecraft:match_tool", "predicate": { "items": ["minecraft:iron_ingot"] } },
+        { "condition": "hbm_ntm_rebirth:context_state", "state": "player_random_int_zero", "bound": 64 }
+      ],
+      "entries": [{ "type": "minecraft:item", "name": "hbm_ntm_rebirth:lodestone" }]
+    },
+    {
+      "rolls": 1,
+      "conditions": [
+        { "condition": "minecraft:match_tool", "predicate": { "items": ["hbm_ntm_rebirth:ingot_uranium"] } },
+        { "condition": "hbm_ntm_rebirth:context_state", "state": "player_random_int_zero", "bound": 64 }
+      ],
+      "entries": [{ "type": "minecraft:item", "name": "hbm_ntm_rebirth:quartz_plutonium" }]
+    }
+  ]
+}

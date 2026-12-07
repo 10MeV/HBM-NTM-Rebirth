@@ -33,7 +33,12 @@ import net.minecraftforge.registries.RegistryObject;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-public class BalefireBombBlockEntity extends BlockEntity implements MenuProvider, HbmLegacyButtonReceiver {
+public class BalefireBombBlockEntity extends BlockEntity implements MenuProvider, HbmLegacyButtonReceiver,
+        com.hbm.ntm.network.HbmLegacyLoadedTile {
+    private final com.hbm.ntm.network.HbmLegacyLoadedTileState legacyLoadedTile =
+            new com.hbm.ntm.network.HbmLegacyLoadedTileState();
+
+    @Override public com.hbm.ntm.network.HbmLegacyLoadedTileState getLegacyLoadedTileState() { return legacyLoadedTile; }
     public static final int SLOT_COUNT = 2;
     public static final int CONTROL_START = 0;
     public static final int CONTROL_TIMER_SECONDS = 1;
@@ -158,6 +163,7 @@ public class BalefireBombBlockEntity extends BlockEntity implements MenuProvider
                 || blockEntity.getTimerSeconds() != oldTimerSeconds) {
             blockEntity.syncChanged();
         }
+        blockEntity.networkPackNT(250);
     }
 
     @Override
@@ -184,6 +190,7 @@ public class BalefireBombBlockEntity extends BlockEntity implements MenuProvider
     @Override
     protected void saveAdditional(CompoundTag tag) {
         super.saveAdditional(tag);
+        writeLegacyLoadedTileNbt(tag);
         HbmItemStackUtil.saveLegacyItemsToTag(tag, TAG_ITEMS, items);
         tag.putBoolean(TAG_STARTED, started);
         tag.putInt(TAG_TIMER, timer);
@@ -195,6 +202,7 @@ public class BalefireBombBlockEntity extends BlockEntity implements MenuProvider
     @Override
     public void load(CompoundTag tag) {
         super.load(tag);
+        readLegacyLoadedTileNbt(tag);
         if (tag.contains(TAG_ITEMS, Tag.TAG_LIST)) {
             HbmItemStackUtil.loadLegacyItems(tag, TAG_ITEMS, items);
         } else if (tag.contains(TAG_MODERN_INVENTORY)) {
@@ -217,8 +225,44 @@ public class BalefireBombBlockEntity extends BlockEntity implements MenuProvider
 
     @Override
     public CompoundTag getUpdateTag() {
-        return new CompoundTag();
-}
+        return getClientSyncTag();
+    }
+
+    @Override public CompoundTag getClientSyncTag() {
+        CompoundTag tag = new CompoundTag();
+        writeLegacyLoadedTileClientTag(tag);
+        tag.putInt(TAG_TIMER, timer);
+        tag.putBoolean(TAG_STARTED, started);
+        tag.putBoolean("loaded", loaded);
+        return tag;
+    }
+
+    @Override public void handleClientSyncTag(CompoundTag tag) {
+        readLegacyLoadedTileClientTag(tag);
+        timer = tag.getInt(TAG_TIMER);
+        started = tag.getBoolean(TAG_STARTED);
+        loaded = tag.getBoolean("loaded");
+    }
+
+    @Override public void handleUpdateTag(CompoundTag tag) { handleClientSyncTag(tag); }
+
+    @Override public void onDataPacket(net.minecraft.network.Connection connection, ClientboundBlockEntityDataPacket packet) {
+        handleClientSyncTag(packet.getTag());
+    }
+
+    @Override public void serializeLegacyBufPacket(net.minecraft.network.FriendlyByteBuf data) {
+        writeLegacyLoadedTileBinary(data);
+        data.writeInt(timer);
+        data.writeBoolean(started);
+        data.writeBoolean(loaded);
+    }
+
+    @Override public void deserializeLegacyBufPacket(net.minecraft.network.FriendlyByteBuf data) {
+        readLegacyLoadedTileBinary(data);
+        timer = data.readInt();
+        started = data.readBoolean();
+        loaded = data.readBoolean();
+    }
 
     @Nullable
     @Override

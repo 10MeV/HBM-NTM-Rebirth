@@ -37,19 +37,19 @@ public class RadiolysisMenu extends AbstractContainerMenu {
         this.blockEntity = blockEntity;
         for (int i = 0; i < 2; i++) {
             for (int j = 0; j < 5; j++) {
-                addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(), j + i * 5,
+                addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), j + i * 5,
                         188 + i * 18, 8 + j * 18));
             }
         }
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(),
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(),
                 RadiolysisBlockEntity.SLOT_FLUID_ID_INPUT, 34, 17));
         addSlot(HbmInventoryMenuHelper.outputSlot(blockEntity.getItems(),
                 RadiolysisBlockEntity.SLOT_FLUID_ID_OUTPUT, 34, 53));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(),
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(),
                 RadiolysisBlockEntity.SLOT_STERILIZE_INPUT, 148, 17));
         addSlot(HbmInventoryMenuHelper.outputSlot(blockEntity.getItems(),
                 RadiolysisBlockEntity.SLOT_STERILIZE_OUTPUT, 148, 53));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(),
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(),
                 RadiolysisBlockEntity.SLOT_BATTERY, 8, 53));
         HbmInventoryMenuHelper.addPlayerInventoryAndHotbar(this::addSlot, playerInventory, 8, 84, 142);
         addDataSlots();

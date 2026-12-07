@@ -31,11 +31,14 @@ final class SmokeExhaustPollution {
 
     static void pollute(Level level, BlockPos pos, FluidType type, long amountMb, double multiplier) {
         PollutionType pollutionType = toPollutionType(type);
-        if (pollutionType == null || level == null || pos == null || amountMb <= 0L
-                || !Double.isFinite(multiplier) || multiplier <= 0.0D) {
+        if (pollutionType == null || level == null || pos == null
+                || !Double.isFinite(multiplier) || multiplier < 0.0D) {
             return;
         }
-        PollutionManager.incrementPollution(level, pos, pollutionType, (float) (amountMb * multiplier / 100.0D));
+        // TileEntityChimneyBase uses `long fluid; fluid *= getPollutionMod()`:
+        // Java narrows to long before the legacy float division, even for tiny transfers.
+        long emittedMb = (long) (amountMb * multiplier);
+        PollutionManager.incrementPollution(level, pos, pollutionType, emittedMb / 100.0F);
     }
 
     static boolean polluteBuffered(Level level, BlockPos pos, HbmFluidTank tank, PollutionType type, float amount) {

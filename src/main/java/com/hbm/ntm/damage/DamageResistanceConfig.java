@@ -617,20 +617,22 @@ public final class DamageResistanceConfig {
             return null;
         }
         ResourceLocation parsed = ResourceLocation.tryParse(id);
-        String path = parsed == null ? id : parsed.getPath();
-        RegistryObject<Item> legacy = ModItems.legacyItem(path);
-        if (legacy != null) {
-            try {
-                return legacy.get();
-            } catch (IllegalStateException ignored) {
-                // During early config/default audits, fall through to the Forge registry lookup.
-            }
-        }
-        ResourceLocation location = parsed == null ? ResourceLocation.tryParse(HbmNtm.MOD_ID + ":" + id) : parsed;
-        if (location == null) {
+        if (parsed == null) {
             return null;
         }
-        Item item = ForgeRegistries.ITEMS.getValue(location);
+        // Preserve HBM aliases without stealing an explicitly named foreign item.
+        if (!id.contains(":") || "hbm".equals(parsed.getNamespace())
+                || HbmNtm.MOD_ID.equals(parsed.getNamespace())) {
+            RegistryObject<Item> legacy = ModItems.legacyItem(parsed.getPath());
+            if (legacy != null) {
+                try {
+                    return legacy.get();
+                } catch (IllegalStateException ignored) {
+                    // During early config/default audits, fall through to the Forge registry lookup.
+                }
+            }
+        }
+        Item item = ForgeRegistries.ITEMS.getValue(parsed);
         return item == null || item == net.minecraft.world.item.Items.AIR ? null : item;
     }
 

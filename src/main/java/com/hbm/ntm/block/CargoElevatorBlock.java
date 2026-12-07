@@ -22,7 +22,6 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
-import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.BooleanOp;
 import net.minecraft.world.phys.shapes.CollisionContext;
@@ -255,22 +254,6 @@ public class CargoElevatorBlock extends LegacyXrMultiblockBlock implements Entit
         shape = Shapes.joinUnoptimized(shape, Shapes.box(-1.0D, 0.75D + extension, -1.0D,
                 2.0D, 1.0D + extension, 2.0D), BooleanOp.OR);
         return shape.optimize();
-    }
-
-    @Override
-    public List<ItemStack> getDrops(BlockState state, LootParams.Builder builder) {
-        if (builder.getOptionalParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.BLOCK_ENTITY)
-                instanceof CargoElevatorBlockEntity elevator) {
-            int count = elevator.getHeight() + 1;
-            List<ItemStack> drops = new ArrayList<>();
-            while (count > 0) {
-                int perStack = Math.min(count, 64);
-                count -= perStack;
-                drops.add(new ItemStack(this, perStack));
-            }
-            return drops;
-        }
-        return super.getDrops(state, builder);
     }
 
     @Override

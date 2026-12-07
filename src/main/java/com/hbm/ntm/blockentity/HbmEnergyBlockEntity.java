@@ -402,6 +402,11 @@ public abstract class HbmEnergyBlockEntity extends BlockEntity implements HbmEne
         return getClientSyncTag();
     }
 
+    @Override
+    public void handleUpdateTag(CompoundTag tag) {
+        handleClientSyncTag(tag);
+    }
+
     @Nullable
     @Override
     public ClientboundBlockEntityDataPacket getUpdatePacket() {

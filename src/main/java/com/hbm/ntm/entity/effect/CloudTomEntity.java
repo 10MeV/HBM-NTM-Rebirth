@@ -63,7 +63,9 @@ public final class CloudTomEntity extends Entity {
 
     @Override
     protected void defineSynchedData() {
-        entityData.define(MAX_AGE, 100);
+        // The source field maxAge=100 is unused. entityInit actually registers
+        // watcher 16 as zero, and getMaxAge reads that watcher, including reloads.
+        entityData.define(MAX_AGE, 0);
     }
 
     @Override

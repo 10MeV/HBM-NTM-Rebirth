@@ -1,5 +1,16 @@
 {
   "variants": {
-    "": { "model": "hbm_ntm_rebirth:block/concrete_pillar" }
+    "axis=x": {
+      "model": "hbm_ntm_rebirth:block/concrete_pillar_horizontal",
+      "x": 90,
+      "y": 90
+    },
+    "axis=y": {
+      "model": "hbm_ntm_rebirth:block/concrete_pillar"
+    },
+    "axis=z": {
+      "model": "hbm_ntm_rebirth:block/concrete_pillar_horizontal",
+      "x": 90
+    }
   }
 }

@@ -1,0 +1,23 @@
+{
+  "name": "Radar Satellite",
+  "icon": [
+    "hbm:item.satellite",
+    1,
+    2
+  ],
+  "trigger": [
+    [
+      "hbm:item.satellite",
+      1,
+      2
+    ]
+  ],
+  "title": {
+    "en_us": "Radar Satellite",
+    "zh_cn": "雷达探测卫星"
+  },
+  "content": {
+    "en_us": "The radar satellite can detect all radar-detectable entities like players and missiles in a 1,000 block radius around its target position. It can compile, filter, and provide a list of detected objects, along with their type and exact position.<br><br>* '§esurvey§r' scans the area and saves the results to a base list and a filtered list. These two lists are now the same, and stored within the satellite.<br>* '§efilter §ename§r' will overwrite the filtered list with a new list, containing only entries from the original list that match that name filter. Since the original list is retained, the filter operation can be run multiple times for multiple types without needing a survey operation.<br>* '§ecount§r' writes the amount of entries on the filterd list to RX.<br>* '§egettargetid §eindex§r' retrieves the unique entity ID from that entry on the list. This ID can be used for precise entity targeting by other satellites.<br>* '§egetposition §eindex§r' retrieves the exact x/y/z position of the specified entry. The coordinates are separated by semicolons.<br>* '§egetname §eindex§r' retrieves the class name of that entry, this name is what's used for filtering.<br><br>See also:<br>* [[Satellite]]<br>* [[Satellite Ground Station]]",
+    "zh_cn": "雷达探测卫星可探测目标位置周围 1,000 格内所有能被雷达发现的实体，例如玩家和导弹。它能整理、筛选并提供探测目标列表，以及目标类型和精确位置。<br><br>* “§esurvey§r”扫描区域，并将结果保存为原始列表和筛选列表。此时两个列表内容相同，均保存在卫星内部。<br>* “§efilter §ename§r”根据名称筛选原始列表，用匹配的条目覆盖筛选列表。原始列表会保留，因此无需重新扫描，就可以多次按不同类型筛选。<br>* “§ecount§r”将筛选列表的条目数量写入 RX。<br>* “§egettargetid §eindex§r”获取指定条目的唯一实体 ID，可供其他卫星精确锁定实体。<br>* “§egetposition §eindex§r”获取指定条目的精确 X/Y/Z 坐标，坐标以分号分隔。<br>* “§egetname §eindex§r”获取指定条目的类名，该名称也是筛选时使用的名称。<br><br>另见：<br>* [[卫星|Satellite]]<br>* [[卫星地面站|Satellite Ground Station]]"
+  }
+}

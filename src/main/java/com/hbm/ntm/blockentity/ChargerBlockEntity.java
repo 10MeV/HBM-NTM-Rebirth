@@ -6,6 +6,7 @@ import com.hbm.ntm.energy.HbmEnergyReceiver;
 import com.hbm.ntm.energy.HbmEnergySideMode;
 import com.hbm.ntm.energy.HbmEnergyStorage;
 import com.hbm.ntm.energy.HbmEnergyUtil;
+import com.hbm.ntm.energy.ForgeEnergyAdapter;
 import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.sound.LegacySoundPlayer;
 import net.minecraft.core.BlockPos;
@@ -25,6 +26,11 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
+import net.minecraftforge.common.capabilities.Capability;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
+import net.minecraftforge.common.util.LazyOptional;
+import net.minecraftforge.energy.IEnergyStorage;
+import org.jetbrains.annotations.NotNull;
 
 public class ChargerBlockEntity extends HbmEnergyBlockEntity implements HbmEnergyReceiver {
     private static final String TAG_USING = "usingTicks";
@@ -37,6 +43,15 @@ public class ChargerBlockEntity extends HbmEnergyBlockEntity implements HbmEnerg
     private int lastUsingTicks;
     private int delay;
     private long lastEnergySubscriptionDemand = Long.MIN_VALUE;
+    private final LazyOptional<IEnergyStorage> equipmentEnergy = LazyOptional.of(() ->
+            new ForgeEnergyAdapter(this, true, false) {
+                @Override
+                public int receiveEnergy(int amount, boolean simulate) {
+                    if (amount <= 0) return 0;
+                    long allowed = Math.min((long) amount, getReceiverSpeed());
+                    return HbmEnergyUtil.toForgeInt(allowed - transferToEquipment(allowed, simulate));
+                }
+            });
 
     public ChargerBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.CHARGER.get(), pos, state, new HbmEnergyStorage(0L, 0L, 0L));
@@ -76,7 +91,7 @@ public class ChargerBlockEntity extends HbmEnergyBlockEntity implements HbmEnerg
             level.playSound(null, pos, SoundEvents.PISTON_CONTRACT, SoundSource.BLOCKS, 0.5F, 0.5F);
         }
 
-        charger.networkPackNT(20);
+        charger.networkPackNT(50);
         if (previousUsing != charger.usingTicks || particles) {
             charger.setChanged();
             level.sendBlockUpdated(pos, state, state, Block.UPDATE_CLIENTS);
@@ -122,18 +137,22 @@ public class ChargerBlockEntity extends HbmEnergyBlockEntity implements HbmEnerg
 
     @Override
     public long transferPower(long power) {
-        if (level == null || level.isClientSide || usingTicks < MAX_USING_TICKS || power <= 0L) {
+        return transferToEquipment(power, false);
+    }
+
+    private long transferToEquipment(long power, boolean simulate) {
+        if (!isLoaded() || level.isClientSide || usingTicks < MAX_USING_TICKS || power <= 0L) {
             return Math.max(0L, power);
         }
         long remaining = power;
         for (Player player : level.getEntitiesOfClass(Player.class, chargeBox(worldPosition))) {
-            remaining = chargeStack(player.getMainHandItem(), remaining);
-            remaining = chargeStack(player.getItemBySlot(EquipmentSlot.FEET), remaining);
-            remaining = chargeStack(player.getItemBySlot(EquipmentSlot.LEGS), remaining);
-            remaining = chargeStack(player.getItemBySlot(EquipmentSlot.CHEST), remaining);
-            remaining = chargeStack(player.getItemBySlot(EquipmentSlot.HEAD), remaining);
+            remaining = chargeStack(player.getMainHandItem(), remaining, simulate);
+            remaining = chargeStack(player.getItemBySlot(EquipmentSlot.FEET), remaining, simulate);
+            remaining = chargeStack(player.getItemBySlot(EquipmentSlot.LEGS), remaining, simulate);
+            remaining = chargeStack(player.getItemBySlot(EquipmentSlot.CHEST), remaining, simulate);
+            remaining = chargeStack(player.getItemBySlot(EquipmentSlot.HEAD), remaining, simulate);
         }
-        if (remaining != power) {
+        if (!simulate && remaining != power) {
             delay = PARTICLE_TICKS;
             setChanged();
         }
@@ -163,14 +182,15 @@ public class ChargerBlockEntity extends HbmEnergyBlockEntity implements HbmEnerg
         return Math.max(0L, Math.min(battery.getMaxCharge(stack) - battery.getCharge(stack), battery.getChargeRate(stack)));
     }
 
-    private long chargeStack(ItemStack stack, long power) {
+    private long chargeStack(ItemStack stack, long power, boolean simulate) {
         if (stack.isEmpty() || power <= 0L || !(stack.getItem() instanceof HbmChargeableItem battery)) {
             return power;
         }
+        if (simulate) stack = stack.copy();
         long toCharge = Math.min(battery.getMaxCharge(stack) - battery.getCharge(stack), battery.getChargeRate(stack));
         toCharge = Math.min(toCharge, Math.max(power / 5L, 1L));
         if (toCharge > 0L) {
-            battery.chargeBattery(stack, toCharge);
+            if (!simulate) battery.chargeBattery(stack, toCharge);
             power -= toCharge;
         }
         return power;
@@ -179,6 +199,20 @@ public class ChargerBlockEntity extends HbmEnergyBlockEntity implements HbmEnerg
     private Direction inputSide() {
         BlockState state = getBlockState();
         return state.hasProperty(ChargerBlock.FACING) ? state.getValue(ChargerBlock.FACING).getOpposite() : Direction.SOUTH;
+    }
+
+    @Override
+    public @NotNull <T> LazyOptional<T> getCapability(@NotNull Capability<T> capability, @Nullable Direction side) {
+        if (capability == ForgeCapabilities.ENERGY) {
+            return canReceiveEnergy(side) ? equipmentEnergy.cast() : LazyOptional.empty();
+        }
+        return super.getCapability(capability, side);
+    }
+
+    @Override
+    public void invalidateCaps() {
+        super.invalidateCaps();
+        equipmentEnergy.invalidate();
     }
 
     private static AABB chargeBox(BlockPos pos) {

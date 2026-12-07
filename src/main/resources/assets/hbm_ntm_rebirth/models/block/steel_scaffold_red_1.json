@@ -1,0 +1,37 @@
+{
+  "loader": "hbm_ntm_rebirth:legacy_lit_obj",
+  "model": "hbm_ntm_rebirth:models/blocks/scaffold.obj",
+  "flip_v": true,
+  "automatic_culling": false,
+  "shade_quads": false,
+  "emissive_ambient": false,
+  "legacy_normal_mode": "face",
+  "render_type": "hbm_ntm_rebirth:legacy_lit_solid",
+  "textures": {
+    "default": "hbm_ntm_rebirth:block/scaffold_red",
+    "particle": "hbm_ntm_rebirth:block/scaffold_red"
+  },
+  "transform": {
+    "matrix": [
+      [
+        0,
+        0,
+        -1,
+        -0.5
+      ],
+      [
+        -1,
+        0,
+        0,
+        -0.5
+      ],
+      [
+        0,
+        1,
+        0,
+        0.0
+      ]
+    ]
+  },
+  "legacy_lighting": "obj_icon"
+}

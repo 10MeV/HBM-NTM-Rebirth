@@ -1,0 +1,21 @@
+{
+  "name": "Rotary Furnace",
+  "icon": [
+    "hbm:tile.machine_rotary_furnace",
+    1,
+    0
+  ],
+  "trigger": [
+    [
+      "hbm:tile.machine_rotary_furnace"
+    ]
+  ],
+  "title": {
+    "en_us": "Rotary Furnace",
+    "zh_cn": "回转炉"
+  },
+  "content": {
+    "en_us": "A type of alloying furnace that can accept multiple item inputs and a fluid and output the result as liquid metal which needs to be cast. Used to make [[weapon steel|Weapon Steel]] and [[saturnite|Saturnite]], and features alternate recipes for [[gunmetal|Gunmetal]] and [[steel|Steel]]. Requires both a solid fuel and [[steam|Steam]] to function, creating [[low-pressure steam|Low-Pressure Steam]] in the process.<br><br>Items can be inserted from the color-coded access points in the back. The input fluid can only be connected to one of the two grey ports on the output side. Steam and low-pressure steam ducts need to be connected to the steam engine on the left. Solid fuel can be inserted through the iron bars at the front. Exhaust smoke can be extracted from the opening at the top, the furnace will emit a smoke plume if not connected to a smoke stack.",
+    "zh_cn": "一种合金炉，可接收多种物品和一种流体，并输出需要浇铸的液态金属。它用于制造[[武器钢|Weapon Steel]]和[[土星合金|Saturnite]]，也提供[[炮铜|Gunmetal]]和[[钢|Steel]]的替代配方。工作时需要固体燃料和[[蒸汽|Steam]]，并产生[[低压蒸汽|Low-Pressure Steam]]。<br><br>物品可从背面以颜色标记的接口输入。输入流体只能接到出料侧的两个灰色接口之一。蒸汽和低压蒸汽管道应接在左侧的蒸汽机上。固体燃料可从正面的铁栅栏处送入。废气可从顶部开口抽走；未连接烟囱时，炉子会冒出烟柱。"
+  }
+}

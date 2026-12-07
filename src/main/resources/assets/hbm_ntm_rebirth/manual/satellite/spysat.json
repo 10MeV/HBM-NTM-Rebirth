@@ -1,0 +1,23 @@
+{
+  "name": "Spy Satellite",
+  "icon": [
+    "hbm:item.satellite",
+    1,
+    0
+  ],
+  "trigger": [
+    [
+      "hbm:item.satellite",
+      1,
+      0
+    ]
+  ],
+  "title": {
+    "en_us": "Spy Satellite",
+    "zh_cn": "间谍卫星"
+  },
+  "content": {
+    "en_us": "The spy satellite allows remote viewing of earth's surface. Due to RoR pixel displays not existing as of now, surface mapping functionality does not yet work. However, they can be used in detecting loaded chunks and spotting players in a small radius.<br><br>* '§etargetloaded§r' writes 'TRUE' or 'FALSE' to RX depending on if the chunk that the satellite is pointed at is loaded or not.<br>* '$egetsmog$r' writes the numeric value (rounded up) of the current target position's soot pollution to RX.<br>* '§espotplayers§r' detects surface players in a 250 block radius and writes all names separated by semicolon to RX.<br><br>See also:<br>* [[Satellite]]<br>* [[Satellite Ground Station]]",
+    "zh_cn": "间谍卫星用于远程观察地表。由于目前还没有 RoR 像素显示器，地表成像功能暂时无法使用。不过，它可以检测区块是否加载，以及发现小范围内的玩家。<br><br>* “§etargetloaded§r”根据卫星所指区块是否加载，将 TRUE 或 FALSE 写入 RX。<br>* “§egetsmog§r”将当前目标位置的烟尘污染数值向上取整后写入 RX。<br>* “§espotplayers§r”探测半径 250 格内的地表玩家，并将所有玩家名称以分号分隔写入 RX。<br><br>另见：<br>* [[卫星|Satellite]]<br>* [[卫星地面站|Satellite Ground Station]]"
+  }
+}

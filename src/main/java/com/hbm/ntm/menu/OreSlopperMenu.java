@@ -52,11 +52,11 @@ public class OreSlopperMenu extends AbstractContainerMenu implements LegacyUpgra
     }
 
     private void addMachineSlots(Inventory inventory) {
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(), OreSlopperBlockEntity.SLOT_BATTERY,
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), OreSlopperBlockEntity.SLOT_BATTERY,
                 8, 72));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(), OreSlopperBlockEntity.SLOT_IDENTIFIER,
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), OreSlopperBlockEntity.SLOT_IDENTIFIER,
                 26, 72));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(), OreSlopperBlockEntity.SLOT_INPUT,
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), OreSlopperBlockEntity.SLOT_INPUT,
                 71, 27));
         addSlot(HbmInventoryMenuHelper.craftingOutputSlot(inventory.player, blockEntity.getItems(),
                 OreSlopperBlockEntity.SLOT_OUTPUT_START, 134, 18));
@@ -70,9 +70,9 @@ public class OreSlopperMenu extends AbstractContainerMenu implements LegacyUpgra
                 OreSlopperBlockEntity.SLOT_OUTPUT_START + 4, 134, 54));
         addSlot(HbmInventoryMenuHelper.craftingOutputSlot(inventory.player, blockEntity.getItems(),
                 OreSlopperBlockEntity.SLOT_OUTPUT_START + 5, 152, 54));
-        addSlot(HbmInventoryMenuHelper.upgradeSlot(blockEntity.getItems(), OreSlopperBlockEntity.SLOT_UPGRADE_1,
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), OreSlopperBlockEntity.SLOT_UPGRADE_1,
                 62, 72));
-        addSlot(HbmInventoryMenuHelper.upgradeSlot(blockEntity.getItems(), OreSlopperBlockEntity.SLOT_UPGRADE_2,
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), OreSlopperBlockEntity.SLOT_UPGRADE_2,
                 80, 72));
         HbmInventoryMenuHelper.addPlayerInventoryAndHotbar(this::addSlot, inventory, 8, 122, 180);
     }

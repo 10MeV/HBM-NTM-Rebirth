@@ -158,10 +158,16 @@ public final class HazmatResistanceConfig {
         }
 
         ResourceLocation location = ResourceLocation.tryParse(id);
-        String path = location == null ? id : location.getPath();
-        RegistryObject<Item> legacy = ModItems.legacyItem(path);
-        if (legacy != null && legacy.isPresent()) {
-            return legacy.get();
+        if (location == null) {
+            return null;
+        }
+        // A fully qualified foreign item must never resolve through an HBM path alias.
+        if (!id.contains(":") || "hbm".equals(location.getNamespace())
+                || HbmNtm.MOD_ID.equals(location.getNamespace())) {
+            RegistryObject<Item> legacy = ModItems.legacyItem(location.getPath());
+            if (legacy != null && legacy.isPresent()) {
+                return legacy.get();
+            }
         }
 
         Item item = registryItem(location);
@@ -169,16 +175,13 @@ public final class HazmatResistanceConfig {
             return item;
         }
 
-        if (location != null && "hbm".equals(location.getNamespace())) {
+        if ("hbm".equals(location.getNamespace())) {
             item = registryItem(new ResourceLocation(HbmNtm.MOD_ID, location.getPath()));
             if (item != null) {
                 return item;
             }
         }
 
-        if (location == null) {
-            return registryItem(new ResourceLocation(HbmNtm.MOD_ID, id));
-        }
         return null;
     }
 

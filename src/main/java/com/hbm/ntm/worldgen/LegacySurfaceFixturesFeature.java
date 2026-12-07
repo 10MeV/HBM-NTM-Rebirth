@@ -6,6 +6,7 @@ import com.hbm.ntm.blockentity.LandmineBlockEntity;
 import com.hbm.ntm.blockentity.LanternBehemothBlockEntity;
 import com.hbm.ntm.config.WorldgenConfig;
 import com.hbm.ntm.registry.ModBlocks;
+import com.hbm.ntm.world.WorldUtil;
 import com.mojang.serialization.Codec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -19,7 +20,6 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.FenceBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.feature.Feature;
 import net.minecraft.world.level.levelgen.feature.FeaturePlaceContext;
 import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConfiguration;
@@ -83,7 +83,7 @@ public final class LegacySurfaceFixturesFeature extends Feature<NoneFeatureConfi
         }
         int x = origin.getX() + random.nextInt(16);
         int z = origin.getZ() + random.nextInt(16);
-        int y = level.getHeight(Heightmap.Types.WORLD_SURFACE_WG, x, z);
+        int y = WorldUtil.legacyGetHeightValue(level, x, z);
         BlockPos pos = new BlockPos(x, y, z);
         BlockPos support = pos.below();
         if (!inBuildHeight(level, pos) || !inBuildHeight(level, support) || !hasTorchSupport(level, support)) {
@@ -106,7 +106,7 @@ public final class LegacySurfaceFixturesFeature extends Feature<NoneFeatureConfi
         }
         int x = origin.getX() + random.nextInt(16) + 8;
         int z = origin.getZ() + random.nextInt(16) + 8;
-        int surfaceY = level.getHeight(Heightmap.Types.WORLD_SURFACE_WG, x, z);
+        int surfaceY = WorldUtil.legacyGetHeightValue(level, x, z);
         for (int y = surfaceY + 2; y >= surfaceY; y--) {
             BlockPos pos = new BlockPos(x, y, z);
             BlockPos support = pos.below();
@@ -132,7 +132,7 @@ public final class LegacySurfaceFixturesFeature extends Feature<NoneFeatureConfi
         }
         int x = origin.getX() + random.nextInt(16);
         int z = origin.getZ() + random.nextInt(16);
-        int y = level.getHeight(Heightmap.Types.WORLD_SURFACE_WG, x, z);
+        int y = WorldUtil.legacyGetHeightValue(level, x, z);
         BlockPos pos = new BlockPos(x, y, z);
         BlockPos support = pos.below();
         if (!inBuildHeight(level, support) || !hasTorchSupport(level, support) || !isReplaceable(level, pos)) {
@@ -165,7 +165,7 @@ public final class LegacySurfaceFixturesFeature extends Feature<NoneFeatureConfi
         }
         int x = origin.getX() + random.nextInt(16);
         int z = origin.getZ() + random.nextInt(16);
-        int surfaceY = level.getHeight(Heightmap.Types.WORLD_SURFACE_WG, x, z);
+        int surfaceY = WorldUtil.legacyGetHeightValue(level, x, z);
         BlockPos support = new BlockPos(x, surfaceY - 1, z);
         if (!inBuildHeight(level, support) || !level.getBlockState(support).is(Blocks.GRASS_BLOCK)) {
             return false;

@@ -1,0 +1,24 @@
+{
+  "name": "Technetium Steel",
+  "icon": [
+    "hbm:item.ingot_tcalloy",
+    1,
+    0
+  ],
+  "trigger": [
+    [
+      "hbm:item.ingot_tcalloy"
+    ],
+    [
+      "hbm:item.powder_tcalloy"
+    ]
+  ],
+  "title": {
+    "en_us": "Technetium Steel",
+    "zh_cn": "锝钢"
+  },
+  "content": {
+    "en_us": "Alloy made from [[steel|Steel]] and [[technetium|Technetium]]. Corrosion resistant, used in stronger fluid tanks and many advanced machines. Obtainable after either a [[ZIRNOX]] or [[PWR]] due to technetium being synthetic.<br><br>Fully interchangeable with [[cadmium steel|Cadmium Steel]].",
+    "zh_cn": "[[钢|Steel]]和[[锝|Technetium]]的合金，耐腐蚀，用于制作强度更高的液体储罐和多种高级机器。 由于锝需要人工制造，因此只能在建造[[锆诺克斯|ZIRNOX]]或[[PWR]]之后获取。<br><br>和[[镉钢|Cadmium Steel]]完全通用。"
+  }
+}

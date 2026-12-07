@@ -10,7 +10,6 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -20,14 +19,11 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.loot.LootParams;
-import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.phys.BlockHitResult;
 import org.jetbrains.annotations.Nullable;
@@ -69,9 +65,7 @@ public class StirlingBlock extends LegacyVisibleMultiblockMachineBlock {
         if (!level.isClientSide && resolveCoreBlockEntity(level, pos) instanceof StirlingBlockEntity stirling
                 && !stirling.hasCog()) {
             stirling.installCog();
-            if (!player.getAbilities().instabuild) {
-                held.shrink(1);
-            }
+            held.shrink(1);
             LegacySoundPlayer.playSoundEffect(level, pos, "hbm:item.upgradePlug",
                     SoundSource.BLOCKS, 1.5F, 0.75F);
             return InteractionResult.CONSUME;
@@ -102,17 +96,6 @@ public class StirlingBlock extends LegacyVisibleMultiblockMachineBlock {
         if (!level.isClientSide && level.getBlockEntity(pos) instanceof HbmPersistentBlockState persistent) {
             persistent.readPersistentStateFromStack(stack);
         }
-    }
-
-    @Override
-    public List<ItemStack> getDrops(BlockState state, LootParams.Builder builder) {
-        if (builder.getLevel() instanceof ServerLevel
-                && builder.getOptionalParameter(LootContextParams.BLOCK_ENTITY) instanceof StirlingBlockEntity stirling) {
-            ItemStack stack = new ItemStack(this);
-            stirling.writePersistentStateToStack(stack);
-            return List.of(stack);
-        }
-        return super.getDrops(state, builder);
     }
 
     @Override

@@ -1,0 +1,23 @@
+{
+  "name": "Cracked Light Oil",
+  "icon": [
+    "hbm:item.fluid_icon",
+    1,
+    65
+  ],
+  "trigger": [
+    [
+      "hbm:item.fluid_icon",
+      1,
+      65
+    ]
+  ],
+  "title": {
+    "en_us": "Cracked Light Oil",
+    "zh_cn": "裂化轻油"
+  },
+  "content": {
+    "en_us": "Obtained after [[refining|Oil Refinery]] [[heated|Boiler]] cracked crude oil. Cracked light oil has a variety of uses, it may be [[reformed|Catalytic Reformer]] or [[bred|Fusion Reactor Breeding Chamber]] to obtain [[reformate gas|Reformate Gas]] and other byproducts. It may also be used as an alternate to [[light oil|Light Oil]] in the production of [[desh|Desh]]. It can also be [[fractioned|Fractioning Tower]].<br><br>See also:<br>[[Basic Oil Processing]]<br>[[Advanced Oil Processing]]<br>[[Vacuum Oil Processing]]",
+    "zh_cn": "将[[加热|Boiler]]后的裂化原油送入[[炼油厂|Oil Refinery]]即可获得。裂化轻油用途广泛，可通过[[重整|Catalytic Reformer]]或[[增殖|Fusion Reactor Breeding Chamber]]获得[[重整气|Reformate Gas]]及其他副产物，也可以代替[[轻油|Light Oil]]用于制造[[Desh|Desh]]，还可以进行[[分馏|Fractioning Tower]]。<br><br>另见：<br>[[基础石油加工|Basic Oil Processing]]<br>[[进阶石油加工|Advanced Oil Processing]]<br>[[石油真空加工|Vacuum Oil Processing]]"
+  }
+}

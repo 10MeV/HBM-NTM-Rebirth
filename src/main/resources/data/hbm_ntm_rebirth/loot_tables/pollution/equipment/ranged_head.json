@@ -1,0 +1,87 @@
+{
+  "type": "minecraft:command",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:empty",
+          "weight": 8000
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:gas_mask_m65",
+          "weight": 16,
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{hfrFilter:{id:\"hbm_ntm_rebirth:gas_mask_filter\",Count:1b}}"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:gas_mask_olde",
+          "weight": 12,
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{hfrFilter:{id:\"hbm_ntm_rebirth:gas_mask_filter\",Count:1b}}"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:mask_of_infamy",
+          "weight": 8
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:gas_mask_mono",
+          "weight": 8,
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{hfrFilter:{id:\"hbm_ntm_rebirth:gas_mask_filter\",Count:1b}}"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:robes_helmet",
+          "weight": 32
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:no9",
+          "weight": 16
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:rag_piss",
+          "weight": 1
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:goggles",
+          "weight": 1
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:alloy_helmet",
+          "weight": 2
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:titanium_helmet",
+          "weight": 4
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:steel_helmet",
+          "weight": 8
+        }
+      ]
+    }
+  ]
+}

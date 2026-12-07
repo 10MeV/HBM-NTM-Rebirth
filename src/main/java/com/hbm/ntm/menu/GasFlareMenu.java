@@ -39,12 +39,12 @@ public class GasFlareMenu extends AbstractContainerMenu {
     public GasFlareMenu(int containerId, Inventory playerInventory, GasFlareBlockEntity blockEntity) {
         super(ModMenuTypes.GAS_FLARE.get(), containerId);
         this.blockEntity = blockEntity;
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(), GasFlareBlockEntity.SLOT_ENERGY_OUTPUT, 143, 71));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(), GasFlareBlockEntity.SLOT_FLUID_INPUT, 17, 17));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), GasFlareBlockEntity.SLOT_ENERGY_OUTPUT, 143, 71));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), GasFlareBlockEntity.SLOT_FLUID_INPUT, 17, 17));
         addSlot(HbmInventoryMenuHelper.outputSlot(blockEntity.getItems(), GasFlareBlockEntity.SLOT_FLUID_OUTPUT, 17, 53));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(), GasFlareBlockEntity.SLOT_IDENTIFIER, 35, 71));
-        addSlot(HbmInventoryMenuHelper.upgradeSlot(blockEntity.getItems(), GasFlareBlockEntity.SLOT_UPGRADE_SPEED, 80, 71));
-        addSlot(HbmInventoryMenuHelper.upgradeSlot(blockEntity.getItems(), GasFlareBlockEntity.SLOT_UPGRADE_EFFECT, 98, 71));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), GasFlareBlockEntity.SLOT_IDENTIFIER, 35, 71));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), GasFlareBlockEntity.SLOT_UPGRADE_SPEED, 80, 71));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), GasFlareBlockEntity.SLOT_UPGRADE_EFFECT, 98, 71));
         HbmInventoryMenuHelper.addPlayerInventoryAndHotbar(this::addSlot, playerInventory, 8, 121, 179);
         addDataSlots();
     }

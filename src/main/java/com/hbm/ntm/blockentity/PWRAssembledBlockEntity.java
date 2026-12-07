@@ -282,7 +282,7 @@ public class PWRAssembledBlockEntity extends BlockEntity implements RORValueProv
 
     private boolean isActivePort() {
         BlockState state = getBlockState();
-        return port && hasOriginalBlock() && state.is(ModBlocks.PWR_BLOCK.get())
+        return !isRemoved() && port && hasOriginalBlock() && state.is(ModBlocks.PWR_BLOCK.get())
                 && state.hasProperty(PWRAssembledBlock.PORT) && state.getValue(PWRAssembledBlock.PORT);
     }
 

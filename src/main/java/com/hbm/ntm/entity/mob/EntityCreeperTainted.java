@@ -15,7 +15,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 
-public class EntityCreeperTainted extends Creeper implements IRadiationImmune {
+public class EntityCreeperTainted extends LegacyCreeperMob implements IRadiationImmune {
     public EntityCreeperTainted(EntityType<? extends EntityCreeperTainted> type, Level level) {
         super(type, level);
     }

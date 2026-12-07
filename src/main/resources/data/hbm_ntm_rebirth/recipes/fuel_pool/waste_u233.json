@@ -3,13 +3,10 @@
   "source_order": 5,
   "input": {
     "count": 1,
-    "exact_stack": {
-      "item": "hbm_ntm_rebirth:waste_u233",
-      "nbt": "{Damage:1}"
-    },
     "ingredient": {
       "item": "hbm_ntm_rebirth:waste_u233"
-    }
+    },
+    "partial_nbt": "{Damage:1}"
   },
   "output": {
     "item": "hbm_ntm_rebirth:waste_u233",

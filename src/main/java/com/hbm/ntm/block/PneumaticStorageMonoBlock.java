@@ -59,9 +59,10 @@ public class PneumaticStorageMonoBlock extends BaseEntityBlock {
         if (!level.isClientSide && level.getBlockEntity(pos) instanceof PneumaticStorageMonoBlockEntity storage) {
             if (player.getAbilities().instabuild) storage.clearForRemoval();
             else {
-                ItemStack drop = storage.createDroppedStack(asItem());
+                var drops = com.hbm.ntm.itempool.HbmItemPoolRegistry.rollRemovalTable(
+                        (net.minecraft.server.level.ServerLevel) level, pos, state, player);
                 storage.clearForRemoval();
-                popResource(level, pos, drop);
+                drops.forEach(drop -> popResource(level, pos, drop));
             }
         }
         super.playerWillDestroy(level, pos, state, player);

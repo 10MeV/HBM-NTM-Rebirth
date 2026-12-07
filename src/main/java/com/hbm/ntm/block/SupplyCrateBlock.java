@@ -44,9 +44,9 @@ public class SupplyCrateBlock extends Block implements EntityBlock {
     @Override public boolean onDestroyedByPlayer(BlockState state, Level level, BlockPos pos, Player player,
             boolean willHarvest, FluidState fluidState) {
         if (!level.isClientSide() && !player.getAbilities().instabuild && willHarvest) {
-            SupplyCrateBlockEntity crate = (SupplyCrateBlockEntity) level.getBlockEntity(pos);
-            ItemStack drop = crate == null ? new ItemStack(this) : crate.createDroppedStack();
-            HbmItemStackUtil.dropStack(level, pos, drop);
+            com.hbm.ntm.itempool.HbmItemPoolRegistry.rollRemovalTable(
+                    (net.minecraft.server.level.ServerLevel) level, pos, state, player)
+                    .forEach(drop -> HbmItemStackUtil.dropStack(level, pos, drop));
         }
         return super.onDestroyedByPlayer(state, level, pos, player, willHarvest, fluidState);
     }

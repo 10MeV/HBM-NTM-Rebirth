@@ -48,7 +48,22 @@ public final class HbmFluidReleaseEffects {
     public static ReleaseReport applyLegacyPollutingRelease(Level level, BlockPos pos, FluidType fluid,
             FluidReleaseType releaseType, float amountMb) {
         int reportAmount = amountMb <= 0.0F ? 0 : Math.round(amountMb);
-        return collectEffects(fluid, reportAmount, releaseType, true, level, pos, false, true, amountMb);
+        ReleaseReport report = collectEffects(fluid, reportAmount, releaseType, false, null, null,
+                false, true, amountMb);
+        // FT_Polluting.pollute dispatches each mapped scalar, including zero,
+        // negative and non-finite configured values. The generic positive-only
+        // release accumulator must not erase those legacy writes or clamp
+        // unrelated pollution types by adding zero to every sample channel.
+        if (level != null && pos != null && fluid != null && releaseType != FluidReleaseType.VOID) {
+            PollutingFluidTrait trait = fluid.getTrait(PollutingFluidTrait.class);
+            if (trait != null) {
+                Map<PollutionKind, Float> source = releaseType == FluidReleaseType.BURN
+                        ? trait.getBurnPollution() : trait.getReleasePollution();
+                source.forEach((kind, amount) -> PollutionManager.incrementPollution(level, pos,
+                        kind.pollutionType(), amount * amountMb));
+            }
+        }
+        return report;
     }
 
     public static ReleaseReport previewLegacyPollutingRelease(FluidType fluid, FluidReleaseType releaseType,

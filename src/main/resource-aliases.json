@@ -579,7 +579,7 @@
     },
     {
       "source": "assets/hbm_ntm_rebirth/models/blocks/scaffold.mtl",
-      "sha256": "b125d98ba1dd8737655ee0af2080a29f2e9ad76428907305d1c42e0c42380314",
+      "sha256": "b7ce2e65f38ac604380ec51ef0a948b1706d18b73ea79eb38bf2cb42e0d7bd0b",
       "aliases": [
         "assets/hbm_ntm_rebirth/models/block/legacy_blocks/scaffold.mtl"
       ]
@@ -1361,7 +1361,6 @@
         "assets/hbm_ntm_rebirth/models/item/machine_excavator.json",
         "assets/hbm_ntm_rebirth/models/item/machine_exposure_chamber.json",
         "assets/hbm_ntm_rebirth/models/item/machine_fel.json",
-        "assets/hbm_ntm_rebirth/models/item/machine_fensu.json",
         "assets/hbm_ntm_rebirth/models/item/machine_flare.json",
         "assets/hbm_ntm_rebirth/models/item/machine_fluidtank.json",
         "assets/hbm_ntm_rebirth/models/item/machine_fracking_tower.json",
@@ -8880,41 +8879,6 @@
       "sha256": "26fdcefe5af5e16fff2fda0983ebf3410af42910039c0794617e8a237fbf07c2",
       "aliases": [
         "assets/hbm_ntm_rebirth/textures/block/legacy_blocks/machine_refinery.png"
-      ]
-    },
-    {
-      "source": "assets/hbm_ntm_rebirth/textures/block/machine_rtg_furnace_base.png",
-      "sha256": "55b3e1221334267aeb48f7efd3f700b82c69ef2aee4345c86517c7aa7c38c398",
-      "aliases": [
-        "assets/hbm_ntm_rebirth/textures/block/legacy_blocks/machine_rtg_furnace_base.png"
-      ]
-    },
-    {
-      "source": "assets/hbm_ntm_rebirth/textures/block/machine_rtg_furnace_base_alt.png",
-      "sha256": "2fa6dfaf077ff8335e7164e0d227ec8b0549debc4040709afd02c3860a6d78f0",
-      "aliases": [
-        "assets/hbm_ntm_rebirth/textures/block/legacy_blocks/machine_rtg_furnace_base_alt.png"
-      ]
-    },
-    {
-      "source": "assets/hbm_ntm_rebirth/textures/block/machine_rtg_furnace_off_alt.png",
-      "sha256": "1edbdf86d0985b3bb50f9b779f3db69fdc4b05f51ea6b14b34b71f4e9cb0363d",
-      "aliases": [
-        "assets/hbm_ntm_rebirth/textures/block/legacy_blocks/machine_rtg_furnace_off_alt.png"
-      ]
-    },
-    {
-      "source": "assets/hbm_ntm_rebirth/textures/block/machine_rtg_furnace_on_alt.png",
-      "sha256": "e58a4d313da410ed21c21504f569944f930c16a06e04c5f3d905abd9fe99fcca",
-      "aliases": [
-        "assets/hbm_ntm_rebirth/textures/block/legacy_blocks/machine_rtg_furnace_on_alt.png"
-      ]
-    },
-    {
-      "source": "assets/hbm_ntm_rebirth/textures/block/machine_rtg_furnace_side_alt.png",
-      "sha256": "996e1da21ba17005c0979825444794d63457a5e5c6a0a22470788b7dbfe1e325",
-      "aliases": [
-        "assets/hbm_ntm_rebirth/textures/block/legacy_blocks/machine_rtg_furnace_side_alt.png"
       ]
     },
     {

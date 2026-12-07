@@ -101,7 +101,6 @@ public class LanternBehemothBlock extends LegacyLanternBlock implements Toolable
     }
 
     private static boolean consumeRepairMaterials(Player player) {
-        if (player.getAbilities().instabuild) return true;
         Inventory inventory = player.getInventory();
         Item circuit = ModItems.legacyItem("circuit_basic").get();
         if (count(inventory.items, STEEL_PLATES) < 2 || count(inventory.items, circuit) < 1) return false;

@@ -38,13 +38,13 @@ public class AnnihilatorMenu extends AbstractContainerMenu {
                 AnnihilatorBlockEntity.SLOT_TRASH, 17, 45));
         addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(),
                 AnnihilatorBlockEntity.SLOT_FLUID_IDENTIFIER, 35, 45));
-        HbmInventoryMenuHelper.addOutputSlots(this::addSlot, blockEntity.getItems(),
+        HbmInventoryMenuHelper.addCraftingOutputSlots(this::addSlot, playerInventory.player, blockEntity.getItems(),
                 AnnihilatorBlockEntity.SLOT_PAYOUT_START, 80, 36, 2, 3);
         addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(),
                 AnnihilatorBlockEntity.SLOT_MONITOR, 152, 18));
         addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(),
                 AnnihilatorBlockEntity.SLOT_REQUEST, 152, 62));
-        addSlot(HbmInventoryMenuHelper.outputSlot(blockEntity.getItems(),
+        addSlot(HbmInventoryMenuHelper.craftingOutputSlot(playerInventory.player, blockEntity.getItems(),
                 AnnihilatorBlockEntity.SLOT_REQUEST_OUTPUT, 152, 80));
         HbmInventoryMenuHelper.addPlayerInventoryAndHotbar(this::addSlot, playerInventory, 8, 126, 184);
     }
@@ -82,6 +82,8 @@ public class AnnihilatorMenu extends AbstractContainerMenu {
         ItemStack stack = slot.getItem();
         ItemStack original = stack.copy();
         if (index < MACHINE_SLOT_COUNT) {
+            // Legacy Container checks every machine stack before merge, even if full.
+            com.hbm.ntm.util.AchievementHandler.fire(player, original);
             if (!moveItemStackTo(stack, PLAYER_INVENTORY_START, HOTBAR_END, true)) {
                 return ItemStack.EMPTY;
             }
@@ -97,6 +99,9 @@ public class AnnihilatorMenu extends AbstractContainerMenu {
             return ItemStack.EMPTY;
         }
         HbmInventoryMenuHelper.finishQuickMove(slot, stack);
+        // Source onPickupFromSlot, without a counted onSlotChange/onQuickCraft.
+        // Preserve the item's identity when modern EMPTY replaces legacy count0.
+        slot.onTake(player, stack.isEmpty() ? original : stack);
         return original;
     }
 

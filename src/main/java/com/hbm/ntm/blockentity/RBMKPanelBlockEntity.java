@@ -282,13 +282,45 @@ public class RBMKPanelBlockEntity extends BlockEntity
         super.saveAdditional(tag);
         writeLegacyLoadedTileNbt(tag);
         writePanelData(tag);
+        removeSessionPanelFields(tag);
     }
 
     @Override
     public void load(CompoundTag tag) {
         super.load(tag);
         readLegacyLoadedTileNbt(tag);
-        readPanelData(tag);
+        CompoundTag persisted = tag.copy();
+        removeSessionPanelFields(persisted);
+        readPanelData(persisted);
+    }
+
+    /** Source unit NBT saves values and graphs, but never interpolation/session caches. */
+    private void removeSessionPanelFields(CompoundTag tag) {
+        switch (panelType()) {
+            case GAUGE -> {
+                for (int i = 0; i < gauges.length; i++) {
+                    tag.remove("renderValue" + i); tag.remove("lastRenderValue" + i);
+                }
+            }
+            case KEYPAD -> { for (int i = 0; i < keys.length; i++) tag.remove("clickTimer" + i); }
+            case LEVER -> { for (int i = 0; i < levers.length; i++) tag.remove("prevFlipProgress" + i); }
+            case DISPLAY -> {
+                for (int i = 0; i < displayColumns.length; i++) {
+                    tag.remove("columnType" + i); tag.remove("columnData" + i);
+                }
+            }
+            default -> { }
+        }
+    }
+
+    @Override public CompoundTag getUpdateTag() { return getClientSyncTag(); }
+    @Override public void handleUpdateTag(CompoundTag tag) { handleClientSyncTag(tag); }
+    @Override public net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket getUpdatePacket() {
+        return net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket.create(this);
+    }
+    @Override public void onDataPacket(net.minecraft.network.Connection connection,
+            net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket packet) {
+        if (packet.getTag() != null) handleClientSyncTag(packet.getTag());
     }
 
     private boolean tickGauges(Level level) {
@@ -970,7 +1002,7 @@ public class RBMKPanelBlockEntity extends BlockEntity
         displayRotation = tag.getByte("rotation");
         RBMKConsolePlanner.ColumnType[] types = RBMKConsolePlanner.ColumnType.values();
         for (int i = 0; i < displayColumns.length; i++) {
-            int ordinal = tag.getByte("columnType" + i);
+            int ordinal = tag.contains("columnType" + i) ? tag.getByte("columnType" + i) : -1;
             if (ordinal < 0 || ordinal >= types.length) {
                 displayColumns[i] = null;
             } else {

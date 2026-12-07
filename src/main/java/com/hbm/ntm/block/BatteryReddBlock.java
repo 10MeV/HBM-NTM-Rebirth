@@ -11,7 +11,6 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -26,8 +25,6 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.loot.LootParams;
-import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraftforge.network.NetworkHooks;
 import org.jetbrains.annotations.Nullable;
@@ -74,17 +71,6 @@ public class BatteryReddBlock extends LegacyVisibleMultiblockMachineBlock {
                         tickLevel, tickPos, tickState, (BatteryReddBlockEntity) blockEntity)
                 : (tickLevel, tickPos, tickState, blockEntity) -> BatteryReddBlockEntity.serverTick(
                         tickLevel, tickPos, tickState, (BatteryReddBlockEntity) blockEntity);
-    }
-
-    @Override
-    public List<ItemStack> getDrops(BlockState state, LootParams.Builder builder) {
-        if (builder.getLevel() instanceof ServerLevel
-                && builder.getOptionalParameter(LootContextParams.BLOCK_ENTITY) instanceof BatteryReddBlockEntity battery) {
-            ItemStack stack = new ItemStack(this);
-            battery.writePersistentStateToStack(stack);
-            return List.of(stack);
-        }
-        return super.getDrops(state, builder);
     }
 
     @Override

@@ -304,6 +304,7 @@ import com.hbm.ntm.recipe.LegacyMetaItemMappings;
 import com.hbm.ntm.recipe.WatzFuelRuntime;
 import com.hbm.ntm.recipe.PWRFuelRuntime;
 import com.hbm.ntm.satellite.SatelliteChipItem;
+import com.hbm.ntm.satellite.LegacySatelliteType;
 import com.hbm.ntm.satellite.SatelliteDesignatorItem;
 import com.hbm.ntm.satellite.SatelliteInterfaceItem;
 import com.hbm.ntm.satellite.SatelliteItem;
@@ -2581,6 +2582,9 @@ public final class ModItems {
 
     public static final RegistryObject<Item> SATELLITE = registerLegacy("satellite",
             () -> new SatelliteItem(new Item.Properties().stacksTo(1)));
+    public static final RegistryObject<Item> SAT_GERALD = registerLegacy("sat_gerald",
+            () -> new SatelliteChipItem(new Item.Properties().stacksTo(1), LegacySatelliteType.HORIZONS,
+                    "satchip.gerald.desc.0", "satchip.gerald.desc.1", "satchip.gerald.desc.2"));
     public static final RegistryObject<Item> SAT_CHIP = registerLegacy("sat_chip",
             () -> new SatelliteChipItem(new Item.Properties().stacksTo(1)));
     public static final RegistryObject<Item> SAT_INTERFACE = registerLegacy("sat_interface",
@@ -2812,6 +2816,7 @@ public final class ModItems {
             DESIGNATOR_MANUAL,
             DESIGNATOR_ARTY_RANGE,
             SATELLITE,
+            SAT_GERALD,
             SAT_CHIP,
             SAT_INTERFACE,
             SAT_COORD,

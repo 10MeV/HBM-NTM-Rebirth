@@ -1,0 +1,266 @@
+{
+  "type": "minecraft:entity",
+  "pools": [
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "hbm_ntm_rebirth:context_state",
+          "state": "wither_skeleton",
+          "expected": true
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:alternatives",
+          "children": [
+            {
+              "type": "minecraft:item",
+              "name": "minecraft:wither_skeleton_skull",
+              "conditions": [
+                {
+                  "condition": "hbm_ntm_rebirth:context_state",
+                  "state": "random_int_zero",
+                  "expected": true,
+                  "bound": 20
+                }
+              ]
+            },
+            {
+              "type": "minecraft:item",
+              "name": "minecraft:coal",
+              "functions": [
+                {
+                  "function": "minecraft:set_count",
+                  "count": 3
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "hbm_ntm_rebirth:context_state",
+          "state": "skeleton",
+          "expected": true
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:skeleton_skull"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "hbm_ntm_rebirth:context_state",
+          "state": "zombie",
+          "expected": true
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:zombie_head"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "hbm_ntm_rebirth:context_state",
+          "state": "creeper",
+          "expected": true
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:creeper_head"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "hbm_ntm_rebirth:context_state",
+          "state": "magma_cube",
+          "expected": true
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:magma_cream",
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "hbm_ntm_rebirth:context_state",
+          "state": "slime",
+          "expected": true
+        },
+        {
+          "condition": "hbm_ntm_rebirth:context_state",
+          "state": "magma_cube",
+          "expected": false
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:slime_ball",
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "hbm_ntm_rebirth:context_state",
+          "state": "player",
+          "expected": true
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:player_head",
+          "functions": [
+            {
+              "function": "hbm_ntm_rebirth:copy_skull_owner"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "hbm_ntm_rebirth:context_state",
+          "state": "wither_skeleton",
+          "expected": false
+        },
+        {
+          "condition": "hbm_ntm_rebirth:context_state",
+          "state": "skeleton",
+          "expected": false
+        },
+        {
+          "condition": "hbm_ntm_rebirth:context_state",
+          "state": "zombie",
+          "expected": false
+        },
+        {
+          "condition": "hbm_ntm_rebirth:context_state",
+          "state": "creeper",
+          "expected": false
+        },
+        {
+          "condition": "hbm_ntm_rebirth:context_state",
+          "state": "magma_cube",
+          "expected": false
+        },
+        {
+          "condition": "hbm_ntm_rebirth:context_state",
+          "state": "slime",
+          "expected": false
+        },
+        {
+          "condition": "hbm_ntm_rebirth:context_state",
+          "state": "player",
+          "expected": false
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:rotten_flesh",
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "hbm_ntm_rebirth:context_state",
+          "state": "wither_skeleton",
+          "expected": false
+        },
+        {
+          "condition": "hbm_ntm_rebirth:context_state",
+          "state": "skeleton",
+          "expected": false
+        },
+        {
+          "condition": "hbm_ntm_rebirth:context_state",
+          "state": "zombie",
+          "expected": false
+        },
+        {
+          "condition": "hbm_ntm_rebirth:context_state",
+          "state": "creeper",
+          "expected": false
+        },
+        {
+          "condition": "hbm_ntm_rebirth:context_state",
+          "state": "magma_cube",
+          "expected": false
+        },
+        {
+          "condition": "hbm_ntm_rebirth:context_state",
+          "state": "slime",
+          "expected": false
+        },
+        {
+          "condition": "hbm_ntm_rebirth:context_state",
+          "state": "player",
+          "expected": false
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:bone",
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": 2
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

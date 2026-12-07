@@ -1,0 +1,27 @@
+{
+  "name": "Plutonium-239",
+  "icon": [
+    "hbm:item.billet_pu239",
+    1,
+    0
+  ],
+  "trigger": [
+    [
+      "hbm:item.ingot_pu239"
+    ],
+    [
+      "hbm:item.billet_pu239"
+    ],
+    [
+      "hbm:item.nugget_pu239"
+    ]
+  ],
+  "title": {
+    "en_us": "Plutonium-239",
+    "zh_cn": "钚-239"
+  },
+  "content": {
+    "en_us": "Primary fissile isotope of [[plutonium|Plutonium]]. Can be extracted from many spent fuels that use [[uranium-238|Uranium-238]] or directly from [[reactor-grade plutonium|Reactor-Grade Plutonium]]. Usable in high enriched fuels for various reactors, mixed with other isotopes for lower enriched fuels, or as fissile material in many nuclear bombs.<br><br>Moderately radioactive.",
+    "zh_cn": "[[钚|Plutonium]]主要的易裂变同位素，可从多种使用[[铀-238|Uranium-238]]的核燃料中提取，或直接从[[反应堆级钚|Reactor-Grade Plutonium]]中分离得到。可在多种反应堆中用作高浓缩度燃料，也可与其他同位素混合制成 浓缩度较低的燃料，还可在多种核弹中用作裂变材料。<br><br>放射性中等。"
+  }
+}

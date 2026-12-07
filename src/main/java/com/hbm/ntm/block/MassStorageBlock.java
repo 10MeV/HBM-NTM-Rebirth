@@ -104,13 +104,16 @@ public class MassStorageBlock extends HorizontalMachineBlock implements EntityBl
                 if (player.getAbilities().instabuild) {
                     storage.clearForRemoval();
                 } else {
-                    ItemStack drop = storage.createDroppedStack();
+                    var drops = com.hbm.ntm.itempool.HbmItemPoolRegistry.rollRemovalTable(
+                            (net.minecraft.server.level.ServerLevel) level, pos, state, player);
                     storage.clearForRemoval();
-                    Block.popResource(level, pos, drop);
+                    drops.forEach(drop -> Block.popResource(level, pos, drop));
                 }
             } else {
                 if (!player.getAbilities().instabuild) {
-                    Block.popResource(level, pos, new ItemStack(this));
+                    com.hbm.ntm.itempool.HbmItemPoolRegistry.rollRemovalTable(
+                            (net.minecraft.server.level.ServerLevel) level, pos, state, player)
+                            .forEach(drop -> Block.popResource(level, pos, drop));
                 }
                 if (storage.isLocked()) {
                     // BlockMassStorage shares the old locked-container behavior:

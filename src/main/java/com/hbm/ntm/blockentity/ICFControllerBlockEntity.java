@@ -34,7 +34,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 
 public class ICFControllerBlockEntity extends HbmEnergyBlockEntity
-        implements LegacyLookOverlayProvider, IInfoProviderEC {
+        implements com.hbm.ntm.energy.HbmEnergyReceiver, LegacyLookOverlayProvider, IInfoProviderEC {
     public static final int CAPACITOR_POWER = 2_500_000;
     public static final int TURBO_POWER = 5_000_000;
     private static final int LASER_RANGE = 50;

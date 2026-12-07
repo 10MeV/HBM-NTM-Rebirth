@@ -4,10 +4,8 @@ import com.google.gson.JsonObject;
 import com.google.gson.stream.JsonWriter;
 import com.hbm.handler.pollution.PollutionHandler;
 import com.hbm.ntm.fluid.FluidType;
-import com.hbm.ntm.fluid.HbmFluids;
 import com.hbm.ntm.fluid.trait.PollutingFluidTrait;
 import com.hbm.ntm.fluid.trait.PollutingFluidTrait.PollutionKind;
-import com.hbm.ntm.pollution.PollutionManager;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
@@ -145,25 +143,6 @@ public class FT_Polluting extends PollutingFluidTrait {
 
     public static void pollute(Level level, BlockPos pos, FluidType type,
             com.hbm.ntm.fluid.FluidReleaseType release, float amountMb) {
-        if (level == null || pos == null || type == null || type == HbmFluids.NONE
-                || release == com.hbm.ntm.fluid.FluidReleaseType.VOID
-                || !Float.isFinite(amountMb) || amountMb == 0.0F) {
-            return;
-        }
-
-        PollutingFluidTrait trait = type.getTrait(PollutingFluidTrait.class);
-        if (trait == null) {
-            return;
-        }
-
-        Map<PollutionKind, Float> source = release == com.hbm.ntm.fluid.FluidReleaseType.BURN
-                ? trait.getBurnPollution()
-                : trait.getReleasePollution();
-        for (Map.Entry<PollutionKind, Float> entry : source.entrySet()) {
-            float amount = entry.getValue() * amountMb;
-            if (Float.isFinite(amount) && amount != 0.0F) {
-                PollutionManager.incrementPollution(level, pos, entry.getKey().pollutionType(), amount);
-            }
-        }
+        com.hbm.ntm.fluid.HbmFluidReleaseEffects.applyLegacyPollutingRelease(level, pos, type, release, amountMb);
     }
 }

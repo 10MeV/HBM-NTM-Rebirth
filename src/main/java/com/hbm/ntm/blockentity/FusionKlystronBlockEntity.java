@@ -43,7 +43,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 public class FusionKlystronBlockEntity extends HbmEnergyAndFluidBlockEntity
-        implements MenuProvider, HbmStandardFluidReceiver, FusionKlystronProvider, HbmLegacyControlReceiver {
+        implements com.hbm.ntm.energy.HbmEnergyReceiver, MenuProvider, HbmStandardFluidReceiver, FusionKlystronProvider, HbmLegacyControlReceiver {
     public static final int SLOT_BATTERY = 0;
     public static final int SLOT_COUNT = 1;
     public static final long MAX_OUTPUT = 1_000_000L;
@@ -232,6 +232,12 @@ public class FusionKlystronBlockEntity extends HbmEnergyAndFluidBlockEntity
     }
 
     @Override
+    protected boolean shouldRefreshEnergyPortSubscriptionsEveryTick() {
+        // TileEntityFusionKlystron retries every getConPos Energy receiver each tick.
+        return true;
+    }
+
+    @Override
     public AABB getRenderBoundingBox() {
         return new AABB(worldPosition.offset(-4, 0, -4), worldPosition.offset(5, 5, 5));
     }
@@ -281,13 +287,13 @@ public class FusionKlystronBlockEntity extends HbmEnergyAndFluidBlockEntity
 
     @Override
     public void handleClientSyncTag(CompoundTag tag) {
-        super.handleClientSyncTag(tag);
-        if (tag.contains(TAG_POWER)) {
-            setPower(tag.getLong(TAG_POWER));
-        }
         if (tag.contains(TAG_MAX_POWER)) {
             maxPower = tag.getLong(TAG_MAX_POWER);
             energy.setMaxPower(maxPower);
+        }
+        super.handleClientSyncTag(tag);
+        if (tag.contains(TAG_POWER)) {
+            setPower(tag.getLong(TAG_POWER));
         }
         if (tag.contains(TAG_OUTPUT_TARGET)) {
             setOutputTarget(tag.getLong(TAG_OUTPUT_TARGET));
@@ -310,10 +316,11 @@ public class FusionKlystronBlockEntity extends HbmEnergyAndFluidBlockEntity
     @Override
     public void deserializeLegacyBufPacket(FriendlyByteBuf data) {
         readLegacyLoadedTileBinary(data);
-        setPower(data.readLong());
+        long receivedPower = data.readLong();
         maxPower = data.readLong();
         energy.setMaxPower(maxPower);
         energy.setTransferRates(maxPower, 0L);
+        setPower(receivedPower);
         setOutputTarget(data.readLong());
         output = data.readLong();
         readTank(data, airTank);

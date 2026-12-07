@@ -78,7 +78,6 @@ public class LegacyLargeTurbineBlockEntity extends LegacySteamTurbineBlockEntity
         }
     };
     private final LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(() -> items);
-    private final LazyOptional<IItemHandler> externalItemHandler = LazyOptional.of(() -> new AccessibleItemHandler());
     private float rotor;
     private float lastRotor;
     private float fanAcceleration;
@@ -312,13 +311,14 @@ public class LegacyLargeTurbineBlockEntity extends LegacySteamTurbineBlockEntity
     public void invalidateCaps() {
         super.invalidateCaps();
         internalItemHandler.invalidate();
-        externalItemHandler.invalidate();
     }
 
     @Override
     public @NotNull <T> LazyOptional<T> getCapability(@NotNull Capability<T> capability, @Nullable Direction side) {
         if (capability == ForgeCapabilities.ITEM_HANDLER) {
-            return (side == null ? internalItemHandler : externalItemHandler).cast();
+            // TileEntityMachineLargeTurbine inherits the empty sided inventory
+            // contract from TileEntityMachineBase; all seven slots are GUI-only.
+            return side == null ? internalItemHandler.cast() : LazyOptional.empty();
         }
         return super.getCapability(capability, side);
     }
@@ -328,38 +328,4 @@ public class LegacyLargeTurbineBlockEntity extends LegacySteamTurbineBlockEntity
         return trait != null && trait.getEfficiency(CoolableFluidTrait.CoolingType.TURBINE) > 0.0D;
     }
 
-    private final class AccessibleItemHandler implements IItemHandler {
-        @Override
-        public int getSlots() {
-            return SLOT_COUNT;
-        }
-
-        @Override
-        public @NotNull ItemStack getStackInSlot(int slot) {
-            return slot >= 0 && slot < SLOT_COUNT ? items.getStackInSlot(slot) : ItemStack.EMPTY;
-        }
-
-        @Override
-        public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
-            return slot == SLOT_BATTERY ? items.insertItem(slot, stack, simulate) : stack;
-        }
-
-        @Override
-        public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
-            return slot == SLOT_IDENTIFIER_OUTPUT || slot == SLOT_INPUT_CONTAINER_OUTPUT
-                    || slot == SLOT_OUTPUT_CONTAINER_OUTPUT
-                    ? items.extractItem(slot, amount, simulate)
-                    : ItemStack.EMPTY;
-        }
-
-        @Override
-        public int getSlotLimit(int slot) {
-            return slot >= 0 && slot < SLOT_COUNT ? items.getSlotLimit(slot) : 0;
-        }
-
-        @Override
-        public boolean isItemValid(int slot, @NotNull ItemStack stack) {
-            return slot == SLOT_BATTERY && items.isItemValid(slot, stack);
-        }
-    }
 }

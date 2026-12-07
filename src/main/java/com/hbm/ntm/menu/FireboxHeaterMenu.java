@@ -34,8 +34,8 @@ public class FireboxHeaterMenu extends AbstractContainerMenu {
     public FireboxHeaterMenu(int containerId, Inventory playerInventory, FireboxHeaterBlockEntity blockEntity) {
         super(ModMenuTypes.FIREBOX_HEATER.get(), containerId);
         this.blockEntity = blockEntity;
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(), 0, 44, 27));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(), 1, 62, 27));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), 0, 44, 27));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), 1, 62, 27));
         HbmInventoryMenuHelper.addPlayerInventoryAndHotbar(this::addSlot, playerInventory, 8, 86, 144);
         addDataSlots();
     }

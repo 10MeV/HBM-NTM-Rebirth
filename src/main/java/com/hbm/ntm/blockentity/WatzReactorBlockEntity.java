@@ -311,17 +311,6 @@ public class WatzReactorBlockEntity extends HbmFluidNetworkBlockEntity
     }
 
     @Override
-    public long getProviderSpeed(FluidType type, int pressure) {
-        if (type == HbmFluids.COOLANT_HOT) {
-            return Math.max(1L, hotCoolantTank.getFill());
-        }
-        if (type == HbmFluids.WATZ) {
-            return Math.max(1L, mudTank.getFill());
-        }
-        return 1L;
-    }
-
-    @Override
     protected Iterable<FluidPort> getFluidPorts() {
         return fluidPorts();
     }
@@ -922,12 +911,12 @@ public class WatzReactorBlockEntity extends HbmFluidNetworkBlockEntity
 
         @Override
         public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
-            return items.insertItem(slot, stack, simulate);
+            return isLoaded() ? items.insertItem(slot, stack, simulate) : stack;
         }
 
         @Override
         public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
-            if (slot < 0 || slot >= SLOT_COUNT) {
+            if (!isLoaded() || slot < 0 || slot >= SLOT_COUNT) {
                 return ItemStack.EMPTY;
             }
             ItemStack stack = items.getStackInSlot(slot);
@@ -944,7 +933,7 @@ public class WatzReactorBlockEntity extends HbmFluidNetworkBlockEntity
 
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
-            return items.isItemValid(slot, stack);
+            return isLoaded() && items.isItemValid(slot, stack);
         }
     }
 }

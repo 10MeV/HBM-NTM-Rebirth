@@ -641,12 +641,24 @@ public final class LegacyMachineEffectPresenter {
 
     public static void enqueueUntexturedQuadGroup(PresentStage stage, PoseStack poseStack, MultiBufferSource buffer,
             LegacyTexturedRenderMode renderMode, int renderAlpha, Consumer<UntexturedQuadGroup> quads) {
+        enqueueUntexturedQuadGroup(stage, poseStack, buffer, renderMode, renderAlpha, -1, quads);
+    }
+
+    public static void enqueueLightmappedQuadGroup(PresentStage stage, PoseStack poseStack, MultiBufferSource buffer,
+            int packedLight, Consumer<UntexturedQuadGroup> quads) {
+        enqueueUntexturedQuadGroup(stage, poseStack, buffer, LegacyTexturedRenderMode.CUTOUT_NO_CULL,
+                255, packedLight, quads);
+    }
+
+    private static void enqueueUntexturedQuadGroup(PresentStage stage, PoseStack poseStack, MultiBufferSource buffer,
+            LegacyTexturedRenderMode renderMode, int renderAlpha, int packedLight, Consumer<UntexturedQuadGroup> quads) {
         if (poseStack == null || buffer == null || renderMode == null || quads == null) {
             return;
         }
         PresentStage resolvedStage = stage == null ? PresentStage.AFTER_BLOCK_ENTITIES : stage;
         QueuedTask task = obtainTask().initUntexturedQuadGroup(poseStack, buffer, renderMode, renderAlpha,
                 HbmRenderFrameCulling.currentMachineRendererSubmissionScope());
+        task.untexturedQuadPackedLight = packedLight;
         boolean queued = false;
         try {
             quads.accept(task);
@@ -1057,7 +1069,7 @@ public final class LegacyMachineEffectPresenter {
                 int outerColor, int innerColor);
     }
 
-    public interface UntexturedQuadGroup {
+    public interface UntexturedQuadGroup extends LegacyUntexturedQuadRenderer.GradientQuadSink {
         void add(double x0, double y0, double z0,
                 double x1, double y1, double z1,
                 double x2, double y2, double z2,
@@ -1127,6 +1139,7 @@ public final class LegacyMachineEffectPresenter {
         private final List<TexturedQuadConsumerEntry> texturedQuadConsumerPool = new ArrayList<>();
         private final List<UntexturedConsumerEntry> untexturedConsumers = new ArrayList<>();
         private final List<UntexturedConsumerEntry> untexturedConsumerPool = new ArrayList<>();
+        private final List<MultiBufferSource> lightmappedQuadBuffers = new ArrayList<>();
         private final List<LineConsumerEntry> lineConsumers = new ArrayList<>();
         private final List<LineConsumerEntry> lineConsumerPool = new ArrayList<>();
         private final List<AtlasSpriteConsumerEntry> atlasSpriteConsumers = new ArrayList<>();
@@ -1136,6 +1149,8 @@ public final class LegacyMachineEffectPresenter {
                 LegacyTexturedRenderMode renderMode) {
             for (TexturedQuadConsumerEntry entry : texturedQuadConsumers) {
                 if (entry.matches(buffer, texture, renderMode)) {
+                    // Another task may have switched this BufferSource to a different material.
+                    entry.consumer = LegacyTexturedQuadRenderer.vertexAlphaConsumer(texture, buffer, renderMode);
                     return entry.consumer;
                 }
             }
@@ -1149,6 +1164,7 @@ public final class LegacyMachineEffectPresenter {
                 int alpha) {
             for (UntexturedConsumerEntry entry : untexturedConsumers) {
                 if (entry.matches(buffer, renderMode, alpha)) {
+                    entry.consumer = LegacyUntexturedQuadRenderer.consumer(buffer, renderMode, alpha);
                     return entry.consumer;
                 }
             }
@@ -1158,10 +1174,16 @@ public final class LegacyMachineEffectPresenter {
             return entry.consumer;
         }
 
+        private VertexConsumer lightmappedQuadConsumer(MultiBufferSource buffer) {
+            if (!lightmappedQuadBuffers.contains(buffer)) lightmappedQuadBuffers.add(buffer);
+            return buffer.getBuffer(LegacyUntexturedQuadRenderer.lightmappedNoCullType());
+        }
+
         private VertexConsumer lineConsumer(MultiBufferSource buffer, float lineWidth,
                 LegacyTexturedRenderMode renderMode, int alpha) {
             for (LineConsumerEntry entry : lineConsumers) {
                 if (entry.matches(buffer, lineWidth, renderMode, alpha)) {
+                    entry.consumer = LegacyLineRenderer.consumer(buffer, lineWidth, renderMode, alpha);
                     return entry.consumer;
                 }
             }
@@ -1244,6 +1266,11 @@ public final class LegacyMachineEffectPresenter {
                         bufferSource.endBatch(LegacyUntexturedQuadRenderer.type(entry.renderMode, entry.alpha));
                     }
                 }
+                for (MultiBufferSource buffer : lightmappedQuadBuffers) {
+                    if (buffer instanceof MultiBufferSource.BufferSource bufferSource) {
+                        bufferSource.endBatch(LegacyUntexturedQuadRenderer.lightmappedNoCullType());
+                    }
+                }
                 for (AtlasSpriteConsumerEntry entry : atlasSpriteConsumers) {
                     if (entry.buffer instanceof MultiBufferSource.BufferSource bufferSource) {
                         // Atlas effects have the same draw ownership as direct textures.
@@ -1260,6 +1287,7 @@ public final class LegacyMachineEffectPresenter {
         }
 
         private void clear() {
+            lightmappedQuadBuffers.clear();
             for (TexturedQuadConsumerEntry entry : texturedQuadConsumers) {
                 entry.release();
                 texturedQuadConsumerPool.add(entry);
@@ -1469,6 +1497,7 @@ public final class LegacyMachineEffectPresenter {
         private LegacyTexturedRenderMode untexturedQuadRenderMode;
         private int untexturedQuadRenderAlpha;
         private int untexturedQuadCount;
+        private int untexturedQuadPackedLight = -1;
         private double[] untexturedQuadDoubles = new double[0];
         private int[] untexturedQuadInts = new int[0];
         private MultiBufferSource solarBeamBuffer;
@@ -2533,31 +2562,42 @@ public final class LegacyMachineEffectPresenter {
         }
 
         private void runUntexturedQuadGroupTask() {
-            VertexConsumer consumer = context.untexturedConsumer(untexturedQuadBuffer, untexturedQuadRenderMode,
-                    untexturedQuadRenderAlpha);
+            VertexConsumer consumer = untexturedQuadPackedLight < 0
+                    ? context.untexturedConsumer(untexturedQuadBuffer, untexturedQuadRenderMode, untexturedQuadRenderAlpha)
+                    : context.lightmappedQuadConsumer(untexturedQuadBuffer);
             for (int index = 0; index < untexturedQuadCount; index++) {
                 int doubleOffset = index * UNTEXTURED_QUAD_DOUBLE_STRIDE;
                 int intOffset = index * UNTEXTURED_QUAD_INT_STRIDE;
-                LegacyUntexturedQuadRenderer.vertex(consumer, pose,
+                untexturedGroupVertex(consumer,
                         untexturedQuadDoubles[doubleOffset],
                         untexturedQuadDoubles[doubleOffset + 1],
                         untexturedQuadDoubles[doubleOffset + 2],
                         untexturedQuadInts[intOffset], untexturedQuadInts[intOffset + 1]);
-                LegacyUntexturedQuadRenderer.vertex(consumer, pose,
+                untexturedGroupVertex(consumer,
                         untexturedQuadDoubles[doubleOffset + 3],
                         untexturedQuadDoubles[doubleOffset + 4],
                         untexturedQuadDoubles[doubleOffset + 5],
                         untexturedQuadInts[intOffset + 2], untexturedQuadInts[intOffset + 3]);
-                LegacyUntexturedQuadRenderer.vertex(consumer, pose,
+                untexturedGroupVertex(consumer,
                         untexturedQuadDoubles[doubleOffset + 6],
                         untexturedQuadDoubles[doubleOffset + 7],
                         untexturedQuadDoubles[doubleOffset + 8],
                         untexturedQuadInts[intOffset + 4], untexturedQuadInts[intOffset + 5]);
-                LegacyUntexturedQuadRenderer.vertex(consumer, pose,
+                untexturedGroupVertex(consumer,
                         untexturedQuadDoubles[doubleOffset + 9],
                         untexturedQuadDoubles[doubleOffset + 10],
                         untexturedQuadDoubles[doubleOffset + 11],
                         untexturedQuadInts[intOffset + 6], untexturedQuadInts[intOffset + 7]);
+            }
+        }
+
+        private void untexturedGroupVertex(VertexConsumer consumer, double x, double y, double z, int color, int alpha) {
+            if (untexturedQuadPackedLight < 0) {
+                LegacyUntexturedQuadRenderer.vertex(consumer, pose, x, y, z, color, alpha);
+            } else {
+                consumer.vertex(pose, (float) x, (float) y, (float) z)
+                        .color(color >> 16 & 255, color >> 8 & 255, color & 255, alpha)
+                        .uv2(untexturedQuadPackedLight).endVertex();
             }
         }
 

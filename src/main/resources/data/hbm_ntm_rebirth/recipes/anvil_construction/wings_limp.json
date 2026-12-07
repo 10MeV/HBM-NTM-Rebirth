@@ -1,0 +1,11 @@
+{
+  "type": "hbm_ntm_rebirth:anvil_construction",
+  "inputs": [
+    { "ingredient": { "item": "minecraft:bone" }, "count": 16 },
+    { "ingredient": { "item": "minecraft:leather" }, "count": 4 },
+    { "ingredient": { "item": "minecraft:feather" }, "count": 24 }
+  ],
+  "output": { "item": "hbm_ntm_rebirth:wings_limp" },
+  "tier_lower": 2,
+  "overlay": "construction"
+}

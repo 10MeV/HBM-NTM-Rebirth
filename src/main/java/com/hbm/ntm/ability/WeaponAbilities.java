@@ -131,14 +131,9 @@ public final class WeaponAbilities {
                 return;
             }
 
-            RegistryObject<Item> nitra = ModItems.legacyItem("nitra_small");
-            if (nitra == null) {
-                return;
-            }
-
             int count = Math.min((int) Math.ceil(living.getMaxHealth() / dividerAtLevel[level]), 250);
+            actionLoot(context, "weapon_chainsaw_" + level).forEach(stack -> living.spawnAtLocation(stack, 1.0F));
             for (int i = 0; i < count; i++) {
-                drop(living, new ItemStack(nitra.get()));
                 serverLevel.addFreshEntity(new ExperienceOrb(serverLevel, living.getX(), living.getY(), living.getZ(), 1));
             }
 
@@ -155,32 +150,7 @@ public final class WeaponAbilities {
                 return;
             }
 
-            if (living instanceof WitherSkeleton) {
-                if (living.level().random.nextInt(20) == 0) {
-                    drop(living, new ItemStack(Items.WITHER_SKELETON_SKULL));
-                } else {
-                    drop(living, new ItemStack(Items.COAL, 3));
-                }
-            } else if (living instanceof Skeleton) {
-                drop(living, new ItemStack(Items.SKELETON_SKULL));
-            } else if (living instanceof Zombie) {
-                drop(living, new ItemStack(Items.ZOMBIE_HEAD));
-            } else if (living instanceof Creeper) {
-                drop(living, new ItemStack(Items.CREEPER_HEAD));
-            } else if (living instanceof MagmaCube) {
-                drop(living, new ItemStack(Items.MAGMA_CREAM, 3));
-            } else if (living instanceof Slime) {
-                drop(living, new ItemStack(Items.SLIME_BALL, 3));
-            } else if (living instanceof Player player) {
-                ItemStack head = new ItemStack(Items.PLAYER_HEAD);
-                CompoundTag tag = new CompoundTag();
-                tag.putString("SkullOwner", player.getGameProfile().getName());
-                head.setTag(tag);
-                drop(living, head);
-            } else {
-                drop(living, new ItemStack(Items.ROTTEN_FLESH, 3));
-                drop(living, new ItemStack(Items.BONE, 2));
-            }
+            actionLoot(context, "weapon_beheader").forEach(stack -> drop(living, stack));
         }
     };
 
@@ -191,19 +161,7 @@ public final class WeaponAbilities {
                 return;
             }
 
-            int chance = mob.getMaxHealth() > 20.0F ? 750 : 1000;
-            if (mob.level().random.nextInt(chance) != 0) {
-                return;
-            }
-
-            RegistryObject<? extends net.minecraft.world.level.block.Block> bobblehead = ModBlocks.legacyBlock("bobblehead");
-            if (bobblehead == null) {
-                return;
-            }
-
-            int variantCount = TrinketVariant.variantCount(TrinketVariant.Kind.BOBBLEHEAD);
-            int variant = mob.level().random.nextInt(variantCount - 1) + 1;
-            drop(mob, TrinketBlockItem.createStack(bobblehead.get().asItem(), variant));
+            actionLoot(context, "weapon_bobble").forEach(stack -> drop(mob, stack));
         }
     };
 
@@ -259,6 +217,14 @@ public final class WeaponAbilities {
 
     private static void drop(LivingEntity living, ItemStack stack) {
         living.spawnAtLocation(stack, 0.0F);
+    }
+
+    private static java.util.List<ItemStack> actionLoot(WeaponHitContext context, String path) {
+        if (!(context.level() instanceof ServerLevel level)) return java.util.List.of();
+        var source = context.player() == null ? level.damageSources().generic() : level.damageSources().playerAttack(context.player());
+        return com.hbm.ntm.itempool.HbmItemPoolRegistry.rollEntityActionTable(level,
+                new net.minecraft.resources.ResourceLocation(com.hbm.ntm.HbmNtm.MOD_ID, "entities/actions/" + path),
+                context.victim(), source);
     }
 
     private WeaponAbilities() {

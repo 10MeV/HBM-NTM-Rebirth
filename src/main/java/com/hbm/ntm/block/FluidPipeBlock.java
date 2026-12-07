@@ -1,12 +1,10 @@
 package com.hbm.ntm.block;
 
 import com.hbm.ntm.api.fluid.IFluidIdentifierItem;
-import com.hbm.ntm.blockentity.FluidPipeAnchorBlockEntity;
 import com.hbm.ntm.blockentity.FluidPipeBlockEntity;
 import com.hbm.ntm.fluid.FluidType;
 import com.hbm.ntm.fluid.HbmFluidDuctVariants;
 import com.hbm.ntm.item.FluidPipeBlockItem;
-import com.hbm.ntm.item.FluidPipeStyleBlockItem;
 import com.hbm.ntm.network.HbmKeybind;
 import com.hbm.ntm.network.HbmServerKeybinds;
 import com.hbm.ntm.registry.ModBlocks;
@@ -23,7 +21,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -37,8 +34,6 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
-
-import java.util.List;
 
 @SuppressWarnings("deprecation")
 public class FluidPipeBlock extends HbmFluidNodeBlock {
@@ -139,15 +134,6 @@ public class FluidPipeBlock extends HbmFluidNodeBlock {
             return FluidPipeBlockItem.createStack(item, pipe.getFluidType());
         }
         return super.getCloneItemStack(level, pos, state);
-    }
-
-    @Override
-    public List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
-        if (asItem() instanceof FluidPipeStyleBlockItem item) {
-            return List.of(FluidPipeStyleBlockItem.createStack(item,
-                    clampLegacyStyle(state.getValue(LEGACY_STYLE))));
-        }
-        return super.getDrops(state, params);
     }
 
     @Override

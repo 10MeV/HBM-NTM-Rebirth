@@ -277,15 +277,15 @@ public class DroneCrateBlockEntity extends HbmFluidNetworkBlockEntity
         if (level != null) level.playSound(null, worldPosition, ModSounds.ITEM_UNPACK.get(),
                 net.minecraft.sounds.SoundSource.BLOCKS, 0.5F, 0.75F);
     }
-    private static final class CargoItemHandler implements IItemHandler {
+    private final class CargoItemHandler implements IItemHandler {
         private final ItemStackHandler delegate;
         private CargoItemHandler(ItemStackHandler delegate) { this.delegate = delegate; }
         @Override public int getSlots() { return ITEM_SLOTS; }
         @Override public @NotNull ItemStack getStackInSlot(int slot) { return valid(slot) ? delegate.getStackInSlot(slot) : ItemStack.EMPTY; }
-        @Override public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) { return valid(slot) ? delegate.insertItem(slot, stack, simulate) : stack; }
-        @Override public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) { return valid(slot) ? delegate.extractItem(slot, amount, simulate) : ItemStack.EMPTY; }
+        @Override public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) { return isLoaded() && valid(slot) ? delegate.insertItem(slot, stack, simulate) : stack; }
+        @Override public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) { return isLoaded() && valid(slot) ? delegate.extractItem(slot, amount, simulate) : ItemStack.EMPTY; }
         @Override public int getSlotLimit(int slot) { return valid(slot) ? delegate.getSlotLimit(slot) : 0; }
-        @Override public boolean isItemValid(int slot, @NotNull ItemStack stack) { return valid(slot) && delegate.isItemValid(slot, stack); }
+        @Override public boolean isItemValid(int slot, @NotNull ItemStack stack) { return isLoaded() && valid(slot) && delegate.isItemValid(slot, stack); }
         private boolean valid(int slot) { return slot >= 0 && slot < ITEM_SLOTS; }
     }
 }

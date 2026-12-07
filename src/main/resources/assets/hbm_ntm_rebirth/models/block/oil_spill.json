@@ -1,19 +1,44 @@
 {
   "textures": {
     "particle": "hbm_ntm_rebirth:block/oil_spill",
-    "oil": "hbm_ntm_rebirth:block/oil_spill"
+    "layer": "hbm_ntm_rebirth:block/oil_spill"
   },
   "elements": [
     {
-      "from": [0, 0, 0],
-      "to": [16, 2, 16],
+      "from": [
+        0,
+        0,
+        0
+      ],
+      "to": [
+        16,
+        2,
+        16
+      ],
       "faces": {
-        "down": { "texture": "#oil", "cullface": "down" },
-        "up": { "texture": "#oil" },
-        "north": { "texture": "#oil" },
-        "south": { "texture": "#oil" },
-        "west": { "texture": "#oil" },
-        "east": { "texture": "#oil" }
+        "down": {
+          "texture": "#layer",
+          "cullface": "down"
+        },
+        "north": {
+          "texture": "#layer",
+          "cullface": "north"
+        },
+        "south": {
+          "texture": "#layer",
+          "cullface": "south"
+        },
+        "west": {
+          "texture": "#layer",
+          "cullface": "west"
+        },
+        "east": {
+          "texture": "#layer",
+          "cullface": "east"
+        },
+        "up": {
+          "texture": "#layer"
+        }
       }
     }
   ]

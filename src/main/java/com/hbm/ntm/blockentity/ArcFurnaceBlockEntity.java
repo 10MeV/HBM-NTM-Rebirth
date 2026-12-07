@@ -56,7 +56,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 public class ArcFurnaceBlockEntity extends HbmEnergyBlockEntity
-        implements MenuProvider, HbmLegacyButtonReceiver {
+        implements com.hbm.ntm.energy.HbmEnergyReceiver, MenuProvider, HbmLegacyButtonReceiver {
     public static final int SLOT_ELECTRODE_0 = 0;
     public static final int SLOT_ELECTRODE_1 = 1;
     public static final int SLOT_ELECTRODE_2 = 2;
@@ -133,7 +133,8 @@ public class ArcFurnaceBlockEntity extends HbmEnergyBlockEntity
     /** Legacy ISidedInventory contract for pipes and other external automation. */
     private final LazyOptional<IItemHandler> externalItemHandler = LazyOptional.of(AccessibleItemHandler::new);
 
-    private int progress;
+    // The source accumulates a fraction, so changing upgrades never rescales completed work.
+    private float progress;
     private int delay;
     private int upgrade;
     private float lid = 1.0F;
@@ -156,7 +157,7 @@ public class ArcFurnaceBlockEntity extends HbmEnergyBlockEntity
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, ArcFurnaceBlockEntity furnace) {
         long oldPower = furnace.energy.getPower();
-        int oldProgress = furnace.progress;
+        float oldProgress = furnace.progress;
         int oldDelay = furnace.delay;
         int oldUpgrade = furnace.upgrade;
         float oldLid = furnace.lid;
@@ -178,32 +179,37 @@ public class ArcFurnaceBlockEntity extends HbmEnergyBlockEntity
         boolean ingredients = furnace.hasIngredients(level);
         boolean electrodes = furnace.hasElectrodes();
         int consumption = furnace.consumption();
-        if (furnace.energy.getPower() > 0L && ingredients && electrodes && furnace.delay <= 0
-                && furnace.liquids.isEmpty()) {
-            if (furnace.lid > 0.0F) {
-                furnace.lid = Math.max(0.0F, furnace.lid - furnace.lidStep());
-                furnace.progress = 0;
-            } else if (furnace.energy.getPower() >= consumption) {
-                furnace.progress++;
-                furnace.progressing = true;
-                furnace.energy.setPower(furnace.energy.getPower() - consumption);
-                if (furnace.progress >= furnace.processTime()) {
-                    furnace.process(level);
+        if (furnace.energy.getPower() > 0L) {
+            if (ingredients && electrodes && furnace.delay <= 0
+                    && furnace.liquids.isEmpty()) {
+                if (furnace.lid > 0.0F) {
+                    furnace.lid = Math.max(0.0F, furnace.lid - furnace.lidStep());
                     furnace.progress = 0;
-                    furnace.delay = (int) (120.0D / (furnace.upgrade * 0.5D + 1.0D));
-                    PollutionManager.incrementPollution(level, pos, PollutionType.SOOT, 10.0F);
+                } else if (furnace.energy.getPower() >= consumption) {
+                    furnace.progress += 1.0F / furnace.processTime();
+                    furnace.progressing = true;
+                    furnace.energy.setPower(furnace.energy.getPower() - consumption);
+                    if (furnace.progress >= 1.0F) {
+                        furnace.process(level);
+                        furnace.progress = 0;
+                        furnace.delay = (int) (120.0D / (furnace.upgrade * 0.5D + 1.0D));
+                        PollutionManager.incrementPollution(level, pos, PollutionType.SOOT, 10.0F);
+                    }
+                }
+            } else {
+                if (furnace.delay > 0) {
+                    furnace.delay--;
+                }
+                furnace.progress = 0;
+                if (furnace.lid < 1.0F) {
+                    furnace.lid = Math.min(1.0F, furnace.lid + furnace.lidStep());
                 }
             }
-        } else {
-            if (furnace.delay > 0) {
-                furnace.delay--;
-            }
-            furnace.progress = 0;
-            if (furnace.lid < 1.0F) {
-                furnace.lid = Math.min(1.0F, furnace.lid + furnace.lidStep());
-            }
+            furnace.hasMaterial = ingredients;
         }
-        furnace.hasMaterial = ingredients || furnace.hasIngredients(level) || !furnace.liquids.isEmpty();
+        if (!furnace.hasMaterial) {
+            furnace.hasMaterial = furnace.hasIngredients(level);
+        }
         if (!furnace.liquids.isEmpty() && furnace.lid > 0.0F) {
             furnace.pourLiquids(level, pos, state);
         }
@@ -503,6 +509,16 @@ public class ArcFurnaceBlockEntity extends HbmEnergyBlockEntity
         return Math.min(getMaxInputSize(), Math.min(input.getMaxStackSize(), recipeMax));
     }
 
+    /** ContainerMachineArcFurnaceLarge.SlotArcFurnace has its own manual rule. */
+    public boolean isValidManualGridInput(ItemStack stack) {
+        if (liquidMode) return true;
+        GenericMachineRecipe recipe = level == null ? null : findRecipe(level, stack);
+        if (recipe == null || recipe.getItemOutputs().isEmpty()) return false;
+        ItemStack output = recipe.getItemOutputs().get(0);
+        return (long) output.getCount() * stack.getCount() <= output.getMaxStackSize()
+                && stack.getCount() <= getMaxInputSize();
+    }
+
     private float lidStep() {
         return (float) (1.0D / (60.0D / (upgrade * 0.5D + 1.0D)));
     }
@@ -534,6 +550,10 @@ public class ArcFurnaceBlockEntity extends HbmEnergyBlockEntity
     }
 
     public int getProgress() {
+        return Math.round(progress * processTime());
+    }
+
+    public float getProgressFraction() {
         return progress;
     }
 
@@ -710,7 +730,7 @@ public class ArcFurnaceBlockEntity extends HbmEnergyBlockEntity
         // 1.7.10 TileEntityMachineArcFurnaceLarge#serialize.
         writeLegacyLoadedTileBinary(data);
         data.writeLong(energy.getPower());
-        data.writeFloat(processTime() <= 0 ? 0.0F : (float) progress / processTime());
+        data.writeFloat(progress);
         data.writeFloat(lid);
         data.writeBoolean(progressing);
         data.writeBoolean(liquidMode);
@@ -727,10 +747,10 @@ public class ArcFurnaceBlockEntity extends HbmEnergyBlockEntity
 
     @Override
     public void deserializeLegacyBufPacket(FriendlyByteBuf data) {
-        // Keep the legacy field order while translating its normalized float progress into the modern tick counter.
+        // The packet and authoritative process state both use the source normalized fraction.
         readLegacyLoadedTileBinary(data);
         energy.setPower(data.readLong());
-        progress = Math.round(data.readFloat() * processTime());
+        progress = data.readFloat();
         receiveLidSync(data.readFloat());
         progressing = data.readBoolean();
         liquidMode = data.readBoolean();
@@ -780,7 +800,7 @@ public class ArcFurnaceBlockEntity extends HbmEnergyBlockEntity
         // TileEntityMachineArcFurnaceLarge#serialize after LoadedBase/power.
         // Inventory remains menu/persistence state; the renderer only needs
         // the old electrode state bytes and material queue.
-        tag.putInt(TAG_PROGRESS, progress);
+        tag.putFloat(TAG_PROGRESS, progress);
         tag.putFloat(TAG_LID, lid);
         tag.putBoolean(TAG_IS_PROGRESSING, progressing);
         tag.putBoolean(TAG_LIQUID_MODE, liquidMode);
@@ -793,7 +813,7 @@ public class ArcFurnaceBlockEntity extends HbmEnergyBlockEntity
 
     private void readClientSyncFields(CompoundTag tag) {
         if (tag.contains(TAG_PROGRESS)) {
-            progress = Math.max(0, tag.getInt(TAG_PROGRESS));
+            progress = readProgress(tag);
         }
         if (tag.contains(TAG_LID)) {
             receiveLidSync(tag.getFloat(TAG_LID));
@@ -823,7 +843,7 @@ public class ArcFurnaceBlockEntity extends HbmEnergyBlockEntity
     protected void saveAdditional(CompoundTag tag) {
         super.saveAdditional(tag);
         HbmInventoryMenuHelper.saveLegacyItemsCompoundToTag(tag, TAG_ITEMS, items);
-        tag.putInt(TAG_PROGRESS, progress);
+        tag.putFloat(TAG_PROGRESS, progress);
         tag.putInt(TAG_DELAY, delay);
         tag.putFloat(TAG_LID, lid);
         tag.putBoolean(TAG_LIQUID_MODE, liquidMode);
@@ -836,7 +856,6 @@ public class ArcFurnaceBlockEntity extends HbmEnergyBlockEntity
     public void load(CompoundTag tag) {
         super.load(tag);
         HbmInventoryMenuHelper.loadLegacyOrForgeItemsCompound(tag, TAG_ITEMS, items);
-        progress = tag.getInt(TAG_PROGRESS);
         delay = tag.getInt(TAG_DELAY);
         liquidMode = tag.getBoolean(TAG_LIQUID_MODE);
         progressing = tag.getBoolean(TAG_IS_PROGRESSING);
@@ -857,6 +876,13 @@ public class ArcFurnaceBlockEntity extends HbmEnergyBlockEntity
         liquids.addAll(Mats.readList(tag.getList(TAG_LIQUIDS, net.minecraft.nbt.Tag.TAG_COMPOUND)));
         upgradeSlotCache.invalidate();
         upgrade = upgradeLevels().getLevel(UpgradeType.SPEED);
+        progress = readProgress(tag);
+    }
+
+    private float readProgress(CompoundTag tag) {
+        // Read saves from this port's former tick-counter representation without altering new float saves.
+        return tag.contains(TAG_PROGRESS, net.minecraft.nbt.Tag.TAG_INT)
+                ? (float) tag.getInt(TAG_PROGRESS) / processTime() : tag.getFloat(TAG_PROGRESS);
     }
 
     private void receiveLidSync(float targetLid) {
@@ -903,6 +929,7 @@ public class ArcFurnaceBlockEntity extends HbmEnergyBlockEntity
         @Override
         public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
             int mapped = map(slot);
+            if (!isLoaded()) return stack;
             if (mapped < SLOT_ELECTRODE_0 || (mapped > SLOT_ELECTRODE_2 && mapped < SLOT_QUEUE_START)) {
                 return stack;
             }
@@ -915,7 +942,7 @@ public class ArcFurnaceBlockEntity extends HbmEnergyBlockEntity
         @Override
         public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
             int mapped = map(slot);
-            if (mapped < 0) {
+            if (!isLoaded() || mapped < 0) {
                 return ItemStack.EMPTY;
             }
             ItemStack stack = items.getStackInSlot(mapped);
@@ -945,7 +972,8 @@ public class ArcFurnaceBlockEntity extends HbmEnergyBlockEntity
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
             int mapped = map(slot);
-            return mapped >= 0 && items.isItemValid(mapped, stack);
+            return isLoaded() && (mapped >= SLOT_ELECTRODE_0 && mapped <= SLOT_ELECTRODE_2
+                    || mapped >= SLOT_QUEUE_START) && items.isItemValid(mapped, stack);
         }
 
         private int map(int slot) {

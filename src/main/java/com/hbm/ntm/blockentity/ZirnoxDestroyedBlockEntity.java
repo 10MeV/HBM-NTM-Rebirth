@@ -94,8 +94,8 @@ public class ZirnoxDestroyedBlockEntity extends BlockEntity {
 
     @Override
     public CompoundTag getUpdateTag() {
-        return new CompoundTag();
-}
+        return saveWithoutMetadata();
+    }
 
     @Override
     public ClientboundBlockEntityDataPacket getUpdatePacket() {

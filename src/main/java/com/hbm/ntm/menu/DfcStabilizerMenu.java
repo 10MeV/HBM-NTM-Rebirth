@@ -26,7 +26,7 @@ public class DfcStabilizerMenu extends AbstractContainerMenu {
     public DfcStabilizerMenu(int id, Inventory inventory, DfcStabilizerBlockEntity blockEntity) {
         super(ModMenuTypes.DFC_STABILIZER.get(), id);
         this.blockEntity = blockEntity;
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(), 0, 80, 17));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), 0, 80, 17));
         HbmInventoryMenuHelper.addPlayerInventoryAndHotbar(this::addSlot, inventory, 8, 84, 142);
         HbmMenuDataSlots.addLong(this::addDataSlot, blockEntity::getPower, () -> power, value -> power = value);
         HbmMenuDataSlots.addInt(this::addDataSlot, blockEntity::getWatts, value -> watts = value);

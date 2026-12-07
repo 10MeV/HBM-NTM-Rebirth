@@ -1,0 +1,45 @@
+{
+  "textures": {
+    "particle": "hbm_ntm_rebirth:block/waste_leaves",
+    "layer": "hbm_ntm_rebirth:block/waste_leaves"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        0,
+        0
+      ],
+      "to": [
+        16,
+        10,
+        16
+      ],
+      "faces": {
+        "down": {
+          "texture": "#layer",
+          "cullface": "down"
+        },
+        "north": {
+          "texture": "#layer",
+          "cullface": "north"
+        },
+        "south": {
+          "texture": "#layer",
+          "cullface": "south"
+        },
+        "west": {
+          "texture": "#layer",
+          "cullface": "west"
+        },
+        "east": {
+          "texture": "#layer",
+          "cullface": "east"
+        },
+        "up": {
+          "texture": "#layer"
+        }
+      }
+    }
+  ]
+}

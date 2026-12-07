@@ -13,6 +13,7 @@ import com.hbm.ntm.api.tile.ControlReceiver;
 import com.hbm.ntm.block.MachineBatteryBlock;
 import com.hbm.ntm.compat.CompatEnergyControl;
 import com.hbm.ntm.energy.HbmBatteryTransfer;
+import com.hbm.ntm.energy.HbmChargeableItem;
 import com.hbm.ntm.energy.HbmEnergyNode;
 import com.hbm.ntm.energy.HbmEnergyProvider;
 import com.hbm.ntm.energy.HbmEnergyReceiver;
@@ -208,6 +209,13 @@ public class MachineBatteryBlockEntity extends HbmEnergyNetworkBlockEntity imple
     @Override
     public long getProviderSpeed() {
         return batteryEnergy.getProviderSpeed();
+    }
+
+    @Override
+    public boolean canConnectEnergy(@Nullable Direction side) {
+        // TileEntityMachineBattery explicitly returns true, including UNKNOWN.
+        // The selected mode limits its external rates and membership instead.
+        return true;
     }
 
     @Override
@@ -643,11 +651,15 @@ public class MachineBatteryBlockEntity extends HbmEnergyNetworkBlockEntity imple
 
     private void updatePowerLog(long previousPower) {
         long currentPower = energy.getPower();
-        long average = (currentPower + previousPower) / 2L;
+        long average = averagePowerForLog(currentPower, previousPower);
         delta = average - powerLog[0];
         System.arraycopy(powerLog, 1, powerLog, 0, powerLog.length - 1);
         powerLog[powerLog.length - 1] = average;
         previousPowerState = currentPower;
+    }
+
+    protected long averagePowerForLog(long currentPower, long previousPower) {
+        return (currentPower + previousPower) / 2L;
     }
 
     @Override
@@ -663,10 +675,6 @@ public class MachineBatteryBlockEntity extends HbmEnergyNetworkBlockEntity imple
         tag.putShort(TAG_RED_LOW, redLow);
         tag.putShort(TAG_RED_HIGH, redHigh);
         tag.putBoolean(TAG_LAST_REDSTONE, lastRedstone);
-        tag.putLong("Delta", delta);
-        tag.putLong("prevPowerState", previousPowerState);
-        tag.putLongArray("PowerLog", powerLog);
-        tag.putInt("lastMode", lastMode);
         tag.putString(TAG_PRIORITY, batteryEnergy.getPriority().name());
         if (hasCustomName()) {
             tag.putString(TAG_CUSTOM_NAME, customName);
@@ -683,16 +691,10 @@ public class MachineBatteryBlockEntity extends HbmEnergyNetworkBlockEntity imple
         redLow = clampMode(tag.getShort(TAG_RED_LOW));
         redHigh = clampMode(tag.getShort(TAG_RED_HIGH));
         lastRedstone = tag.getBoolean(TAG_LAST_REDSTONE);
-        delta = tag.getLong("Delta");
-        previousPowerState = tag.getLong("prevPowerState");
-        if (tag.contains("PowerLog")) {
-            long[] storedLog = tag.getLongArray("PowerLog");
-            Arrays.fill(powerLog, 0L);
-            System.arraycopy(storedLog, 0, powerLog, 0, Math.min(storedLog.length, powerLog.length));
-        }
-        if (tag.contains("lastMode")) {
-            lastMode = clampMode((short) tag.getInt("lastMode"));
-        }
+        delta = 0L;
+        previousPowerState = 0L;
+        Arrays.fill(powerLog, 0L);
+        lastMode = -1;
         if (tag.contains(TAG_PRIORITY)) {
             batteryEnergy.setPriority(readLegacyPriority(tag));
         }
@@ -797,7 +799,7 @@ public class MachineBatteryBlockEntity extends HbmEnergyNetworkBlockEntity imple
         return sideItemHandler;
     }
 
-    private static final class BatterySidedItemHandler implements IItemHandler {
+    private final class BatterySidedItemHandler implements IItemHandler {
         private final ItemStackHandler items;
         private final int[] slots;
 
@@ -818,6 +820,7 @@ public class MachineBatteryBlockEntity extends HbmEnergyNetworkBlockEntity imple
 
         @Override
         public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
+            if (isRemoved()) return stack;
             int mappedSlot = mapSlot(slot);
             if (!items.isItemValid(mappedSlot, stack)) {
                 return stack;
@@ -827,6 +830,7 @@ public class MachineBatteryBlockEntity extends HbmEnergyNetworkBlockEntity imple
 
         @Override
         public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
+            if (isRemoved()) return ItemStack.EMPTY;
             int mappedSlot = mapSlot(slot);
             ItemStack stack = items.getStackInSlot(mappedSlot);
             if (!canExtract(mappedSlot, stack)) {
@@ -842,7 +846,7 @@ public class MachineBatteryBlockEntity extends HbmEnergyNetworkBlockEntity imple
 
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
-            return items.isItemValid(mapSlot(slot), stack);
+            return !isRemoved() && items.isItemValid(mapSlot(slot), stack);
         }
 
         private int mapSlot(int slot) {
@@ -853,9 +857,10 @@ public class MachineBatteryBlockEntity extends HbmEnergyNetworkBlockEntity imple
         }
 
         private static boolean canExtract(int slot, ItemStack stack) {
+            if (stack.isEmpty() || !(stack.getItem() instanceof HbmChargeableItem battery)) return false;
             return switch (slot) {
-                case SLOT_DISCHARGE -> HbmBatteryTransfer.isEmptyBattery(stack);
-                case SLOT_CHARGE -> HbmBatteryTransfer.isFullBattery(stack);
+                case SLOT_DISCHARGE -> battery.getCharge(stack) == 0L;
+                case SLOT_CHARGE -> battery.getCharge(stack) == battery.getMaxCharge(stack);
                 default -> false;
             };
         }
@@ -871,6 +876,22 @@ public class MachineBatteryBlockEntity extends HbmEnergyNetworkBlockEntity imple
 
         protected void bindModeSupplier(IntSupplier modeSupplier) {
             this.modeSupplier = modeSupplier == null ? () -> MODE_NONE : modeSupplier;
+        }
+
+        @Override
+        public long transferPower(long offered) {
+            if (offered <= 0L) return 0L;
+            long accepted = Math.min(offered, Math.max(0L, getMaxPower() - getPower()));
+            setPower(getPower() + accepted);
+            return offered - accepted;
+        }
+
+        @Override
+        public long usePower(long requested) {
+            if (requested <= 0L) return 0L;
+            long used = Math.min(requested, getPower());
+            setPower(getPower() - used);
+            return used;
         }
 
         @Override

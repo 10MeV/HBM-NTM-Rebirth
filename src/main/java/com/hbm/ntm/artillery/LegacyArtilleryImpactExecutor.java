@@ -29,7 +29,6 @@ import com.hbm.ntm.fluid.HbmFluids;
 import com.hbm.ntm.particle.ParticleUtil;
 import com.hbm.ntm.player.HbmLivingProperties;
 import com.hbm.ntm.pollution.PollutionManager;
-import com.hbm.ntm.pollution.PollutionSavedData.PollutionSample;
 import com.hbm.ntm.pollution.PollutionType;
 import com.hbm.ntm.registry.ModBlocks;
 import com.hbm.ntm.sound.LegacySoundPlayer;
@@ -220,14 +219,12 @@ public final class LegacyArtilleryImpactExecutor {
             }
         }
 
-        PollutionSample sample = new PollutionSample();
         for (Map.Entry<PollutionType, Float> entry : effect.pollution().entrySet()) {
             Float amount = entry.getValue();
-            if (amount != null && Float.isFinite(amount) && amount != 0.0F) {
-                sample.add(entry.getKey(), amount);
+            if (amount != null) {
+                PollutionManager.incrementPollution(level, impactBlockPos, entry.getKey(), amount);
             }
         }
-        PollutionManager.incrementPollution(level, impactBlockPos, sample);
     }
 
     private static void applyNuke(Level level, Vec3 hit, Vec3 center, ImpactKind kind, NukeEffect effect) {

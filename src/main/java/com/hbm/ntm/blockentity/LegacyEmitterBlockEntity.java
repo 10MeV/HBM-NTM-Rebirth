@@ -17,7 +17,9 @@ import net.minecraft.world.phys.Vec3;
 
 import java.awt.Color;
 
-public class LegacyEmitterBlockEntity extends BlockEntity implements HbmLegacyBufPacketReceiver {
+public class LegacyEmitterBlockEntity extends BlockEntity implements HbmLegacyBufPacketReceiver, com.hbm.ntm.network.HbmLegacyLoadedTile {
+    private final com.hbm.ntm.network.HbmLegacyLoadedTileState legacyLoadedTile = new com.hbm.ntm.network.HbmLegacyLoadedTileState();
+    @Override public com.hbm.ntm.network.HbmLegacyLoadedTileState getLegacyLoadedTileState() { return legacyLoadedTile; }
     private static final String TAG_BEAM = "beam";
     private static final String TAG_COLOR = "color";
     private static final String TAG_GIRTH = "girth";
@@ -62,7 +64,7 @@ public class LegacyEmitterBlockEntity extends BlockEntity implements HbmLegacyBu
             result = i;
             BlockPos beamPos = pos.relative(direction, i);
             BlockState beamState = level.getBlockState(beamPos);
-            if (beamState.isFaceSturdy(level, beamPos, direction)) {
+            if (beamState.blocksMotion()) {
                 break;
             }
         }
@@ -137,6 +139,7 @@ public class LegacyEmitterBlockEntity extends BlockEntity implements HbmLegacyBu
     @Override
     protected void saveAdditional(CompoundTag tag) {
         super.saveAdditional(tag);
+        writeLegacyLoadedTileNbt(tag);
         tag.putInt("color", color);
         tag.putFloat("girth", girth);
         tag.putInt("effect", effect);
@@ -145,6 +148,7 @@ public class LegacyEmitterBlockEntity extends BlockEntity implements HbmLegacyBu
     @Override
     public void load(CompoundTag tag) {
         super.load(tag);
+        readLegacyLoadedTileNbt(tag);
         color = tag.getInt("color");
         girth = tag.contains("girth") ? Math.max(0.125F, tag.getFloat("girth")) : 0.5F;
         effect = Math.floorMod(tag.getInt("effect"), EFFECT_COUNT);
@@ -157,6 +161,9 @@ public class LegacyEmitterBlockEntity extends BlockEntity implements HbmLegacyBu
     public CompoundTag getUpdateTag() {
         return createRuntimeSnapshot();
     }
+
+    @Override
+    public void handleUpdateTag(CompoundTag tag) { applyRuntimeSnapshot(tag); }
 
     @Override
     public ClientboundBlockEntityDataPacket getUpdatePacket() {
@@ -187,6 +194,7 @@ public class LegacyEmitterBlockEntity extends BlockEntity implements HbmLegacyBu
 
     private CompoundTag createRuntimeSnapshot() {
         CompoundTag tag = new CompoundTag();
+        writeLegacyLoadedTileClientTag(tag);
         tag.putInt(TAG_BEAM, beam);
         tag.putInt(TAG_COLOR, color);
         tag.putFloat(TAG_GIRTH, girth);
@@ -198,6 +206,7 @@ public class LegacyEmitterBlockEntity extends BlockEntity implements HbmLegacyBu
         if (tag == null) {
             return;
         }
+        readLegacyLoadedTileClientTag(tag);
         beam = Math.max(0, tag.getInt(TAG_BEAM));
         color = tag.getInt(TAG_COLOR) & 0xFFFFFF;
         girth = tag.contains(TAG_GIRTH) ? Math.max(0.125F, tag.getFloat(TAG_GIRTH)) : 0.5F;

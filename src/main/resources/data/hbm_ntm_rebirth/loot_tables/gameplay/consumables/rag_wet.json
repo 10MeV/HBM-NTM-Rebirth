@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:fishing",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:rag_damp",
+          "functions": [
+            {
+              "function": "hbm_ntm_rebirth:set_unbounded_count",
+              "count": {
+                "type": "hbm_ntm_rebirth:context_value",
+                "field": "tool_count"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

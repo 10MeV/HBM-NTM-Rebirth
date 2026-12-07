@@ -4,6 +4,7 @@ import com.hbm.ntm.config.RadiationConfig;
 import com.hbm.ntm.registry.ModBlocks;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.BlockGetter;
@@ -11,6 +12,7 @@ import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.BonemealableBlock;
 import net.minecraft.world.level.block.BushBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraftforge.common.PlantType;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
@@ -28,39 +30,54 @@ public class GlowingMushBlock extends BushBlock implements BonemealableBlock {
 
     @Override
     protected boolean mayPlaceOn(BlockState state, BlockGetter level, BlockPos pos) {
-        return super.mayPlaceOn(state, level, pos) || canMushGrowOn(state);
+        return state.isFaceSturdy(level, pos, Direction.UP) || canMushGrowOn(state);
+    }
+
+    @Override
+    public PlantType getPlantType(BlockGetter level, BlockPos pos) {
+        return PlantType.CAVE;
+    }
+
+    @Override
+    public boolean canSurvive(BlockState state, LevelReader level, BlockPos pos) {
+        return !level.isOutsideBuildHeight(pos)
+                && (level.getBlockState(pos.below()).canSustainPlant(level, pos.below(), Direction.UP, this)
+                || canMushGrowOn(level.getBlockState(pos.below())));
     }
 
     @Override
     public void randomTick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
         if (!canSurvive(state, level, pos)) {
             level.destroyBlock(pos, true);
-            return;
         }
 
         if (RadiationConfig.myceliumSpreadEnabled()
                 && level.getBlockState(pos.below()).is(ModBlocks.WASTE_EARTH.get())
                 && random.nextInt(5) == 0) {
-            level.setBlock(pos.below(), ModBlocks.WASTE_MYCELIUM.get().defaultBlockState(), 2);
+            level.setBlock(pos.below(), ModBlocks.WASTE_MYCELIUM.get().defaultBlockState(), 3);
         }
 
         if (random.nextInt(25) != 0 || nearbyMushrooms(level, pos) >= 3) {
             return;
         }
 
-        BlockPos candidate = pos.offset(random.nextInt(5) - 2, random.nextInt(2) - random.nextInt(2),
-                random.nextInt(5) - 2);
+        // BlockMush uses its z variable as candidate Y and y as candidate Z. Preserve the source calls.
+        BlockPos candidate = spreadCandidate(pos, random);
         for (int i = 0; i < 4; i++) {
             if (canSpreadTo(level, candidate)) {
-                pos = candidate;
+                pos = new BlockPos(candidate.getX(), candidate.getZ(), candidate.getY());
             }
-            candidate = pos.offset(random.nextInt(5) - 2, random.nextInt(2) - random.nextInt(2),
-                    random.nextInt(5) - 2);
+            candidate = spreadCandidate(pos, random);
         }
 
         if (canSpreadTo(level, candidate)) {
             level.setBlock(candidate, defaultBlockState(), 2);
         }
+    }
+
+    private static BlockPos spreadCandidate(BlockPos source, RandomSource random) {
+        return new BlockPos(source.getX() + random.nextInt(5) - 2,
+                source.getZ() + random.nextInt(2) - random.nextInt(2), source.getY() + random.nextInt(5) - 2);
     }
 
     @Override
@@ -86,27 +103,33 @@ public class GlowingMushBlock extends BushBlock implements BonemealableBlock {
         placeSquare(level, pos, 0, 1, cap);
         placeSquare(level, pos, 3, 1, cap);
         placeSquare(level, pos, 5, 2, cap);
-        for (int y = 6; y < 9; y++) {
-            placeSquare(level, pos, y, 4, cap);
+        for (int x = -4; x <= 4; x++) {
+            for (int z = -4; z <= 4; z++) {
+                for (int y = 6; y < 9; y++) {
+                    level.setBlock(pos.offset(x, y, z), cap, 3);
+                }
+            }
         }
         placeSquare(level, pos, 9, 3, cap);
         placeSquare(level, pos, 10, 1, cap);
         for (int y = 0; y < 8; y++) {
-            level.setBlock(pos.above(y), stem, 2);
+            level.setBlock(pos.above(y), stem, 3);
         }
     }
 
     private static void placeSquare(ServerLevel level, BlockPos origin, int yOffset, int radius, BlockState state) {
         for (int x = -radius; x <= radius; x++) {
             for (int z = -radius; z <= radius; z++) {
-                level.setBlock(origin.offset(x, yOffset, z), state, 2);
+                level.setBlock(origin.offset(x, yOffset, z), state, 3);
             }
         }
     }
 
     private static int nearbyMushrooms(BlockGetter level, BlockPos pos) {
         int count = 0;
-        for (BlockPos scan : BlockPos.betweenClosed(pos.offset(-4, -1, -4), pos.offset(4, 1, 4))) {
+        for (BlockPos scan : BlockPos.betweenClosed(
+                new BlockPos(pos.getX() - 4, pos.getZ() - 1, pos.getY() - 4),
+                new BlockPos(pos.getX() + 4, pos.getZ() + 1, pos.getY() + 4))) {
             if (level.getBlockState(scan).is(ModBlocks.MUSH.get()) && ++count >= 3) {
                 return count;
             }

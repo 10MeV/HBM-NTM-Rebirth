@@ -192,18 +192,8 @@ public class FluidPumpBlockEntity extends HbmFluidNetworkBlockEntity
     }
 
     @Override
-    public long getReceiverSpeed(FluidType type, int pressure) {
-        return bufferSize;
-    }
-
-    @Override
     public List<HbmFluidTank> getSendingTanks() {
         return redstone ? List.of() : List.of(tank);
-    }
-
-    @Override
-    public long getProviderSpeed(FluidType type, int pressure) {
-        return bufferSize;
     }
 
     @Override
@@ -271,7 +261,6 @@ public class FluidPumpBlockEntity extends HbmFluidNetworkBlockEntity
         tank.writeToNbt(tag, TAG_TANK);
         tag.putByte(TAG_PRIORITY, (byte) priority.ordinal());
         tag.putInt(TAG_BUFFER, bufferSize);
-        tag.putBoolean(TAG_REDSTONE, redstone);
     }
 
     @Override
@@ -290,7 +279,8 @@ public class FluidPumpBlockEntity extends HbmFluidNetworkBlockEntity
         if (tag.contains(TAG_BUFFER)) {
             bufferSize = Math.max(0, Math.min(MAX_BUFFER_SIZE, tag.getInt(TAG_BUFFER)));
         }
-        redstone = tag.getBoolean(TAG_REDSTONE);
+        // Source samples this from the world each tick; only t/p/buffer persist.
+        redstone = false;
         normalizeBuffer();
         invalidateFluidHandlers();
     }

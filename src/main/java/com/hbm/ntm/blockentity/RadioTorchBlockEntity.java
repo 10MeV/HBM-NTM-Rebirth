@@ -151,6 +151,12 @@ public abstract class RadioTorchBlockEntity extends BlockEntity
         }
     }
 
+    @Override
+    public void onDataPacket(net.minecraft.network.Connection connection,
+            net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket packet) {
+        if (packet.getTag() != null) handleUpdateTag(packet.getTag());
+    }
+
     protected void setChangedAndSync(boolean updateNeighbors) {
         setChanged();
         if (level != null) {

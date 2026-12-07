@@ -96,11 +96,11 @@ public class BatteryReddBlockEntity extends HbmEnergyNetworkBlockEntity
     };
     private final BigEnergy bigEnergy = new BigEnergy();
     private final LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> items);
-    private final LazyOptional<IEnergyStorage> forgeEnergy = LazyOptional.of(() -> new ForgeEnergyAdapter(bigEnergy));
+    private final LazyOptional<IEnergyStorage> forgeEnergy = LazyOptional.of(() -> forgeEnergyView(true, true));
     private final LazyOptional<IEnergyStorage> forgeEnergyInput =
-            LazyOptional.of(() -> new ForgeEnergyAdapter(bigEnergy, true, false));
+            LazyOptional.of(() -> forgeEnergyView(true, false));
     private final LazyOptional<IEnergyStorage> forgeEnergyOutput =
-            LazyOptional.of(() -> new ForgeEnergyAdapter(bigEnergy, false, true));
+            LazyOptional.of(() -> forgeEnergyView(false, true));
 
     private BigInteger power = BigInteger.ZERO;
     private BigInteger delta = BigInteger.ZERO;
@@ -117,6 +117,34 @@ public class BatteryReddBlockEntity extends HbmEnergyNetworkBlockEntity
         super(ModBlockEntities.BATTERY_REDD.get(), pos, state, new HbmEnergyStorage(0L));
     }
 
+    private IEnergyStorage forgeEnergyView(boolean input, boolean output) {
+        // Keep the source native defaults independent of mode, while a pipe
+        // retaining a Forge capability still observes later mode changes.
+        return new ForgeEnergyAdapter(bigEnergy, input, output) {
+            @Override
+            public boolean canReceive() {
+                int mode = getCurrentMode();
+                return (mode == MODE_INPUT || mode == MODE_BUFFER) && super.canReceive();
+            }
+
+            @Override
+            public boolean canExtract() {
+                int mode = getCurrentMode();
+                return (mode == MODE_OUTPUT || mode == MODE_BUFFER) && super.canExtract();
+            }
+
+            @Override
+            public int receiveEnergy(int amount, boolean simulate) {
+                return canReceive() ? super.receiveEnergy(amount, simulate) : 0;
+            }
+
+            @Override
+            public int extractEnergy(int amount, boolean simulate) {
+                return canExtract() ? super.extractEnergy(amount, simulate) : 0;
+            }
+        };
+    }
+
     public static void serverTick(Level level, BlockPos pos, BlockState state, BatteryReddBlockEntity battery) {
         if (level.isClientSide) {
             return;
@@ -131,13 +159,8 @@ public class BatteryReddBlockEntity extends HbmEnergyNetworkBlockEntity
         HbmEnergyNetworkBlockEntity.serverTick(level, pos, state, battery);
 
         boolean inventoryChanged = false;
-        inventoryChanged |= battery.chargeItemFromStorage();
         inventoryChanged |= battery.chargeStorageFromItem();
-
-        int mode = battery.getCurrentMode();
-        if (mode == MODE_OUTPUT) {
-            HbmEnergyUtil.tryProvideToPorts(level, pos, battery.getEnergyPorts(), battery.bigEnergy);
-        }
+        inventoryChanged |= battery.chargeItemFromStorage();
 
         battery.updatePowerLog(previousPower);
 
@@ -184,10 +207,9 @@ public class BatteryReddBlockEntity extends HbmEnergyNetworkBlockEntity
     }
 
     private boolean chargeStorageFromItem() {
-        long before = networkPower();
         long after = HbmBatteryTransfer.chargePowerFromItem(items.getStackInSlot(SLOT_DISCHARGE),
-                before, NETWORK_MAX_POWER);
-        long added = Math.max(0L, after - before);
+                0L, NETWORK_MAX_POWER);
+        long added = Math.max(0L, after);
         if (added > 0L) {
             addPower(BigInteger.valueOf(added));
         }
@@ -210,7 +232,7 @@ public class BatteryReddBlockEntity extends HbmEnergyNetworkBlockEntity
                 return true;
             }
         }
-        return level.hasNeighborSignal(worldPosition);
+        return false;
     }
 
     public int getComparatorPower() {
@@ -260,12 +282,12 @@ public class BatteryReddBlockEntity extends HbmEnergyNetworkBlockEntity
 
     @Override
     public long getReceiverSpeed() {
-        return bigEnergy.getReceiverSpeed();
+        return NETWORK_MAX_POWER;
     }
 
     @Override
     public long getProviderSpeed() {
-        return bigEnergy.getProviderSpeed();
+        return NETWORK_MAX_POWER;
     }
 
     @Override
@@ -414,6 +436,13 @@ public class BatteryReddBlockEntity extends HbmEnergyNetworkBlockEntity
     }
 
     @Override
+    public boolean canConnectEnergy(@Nullable Direction side) {
+        // BatteryBase selects node membership by mode; its conductor itself
+        // retains IEnergyConnectorMK2's default physical side contract.
+        return side != null;
+    }
+
+    @Override
     public AABB getRenderBoundingBox() {
         return LegacyMachineRenderBounds.visibleMultiblockOr(this, super.getRenderBoundingBox());
     }
@@ -497,7 +526,6 @@ public class BatteryReddBlockEntity extends HbmEnergyNetworkBlockEntity
         super.saveAdditional(tag);
         HbmInventoryMenuHelper.saveLegacyItemsCompoundToTag(tag, TAG_ITEMS, items);
         tag.putByteArray(TAG_POWER, power.toByteArray());
-        tag.putByteArray(TAG_DELTA, delta.toByteArray());
         tag.putShort(TAG_RED_LOW, redLow);
         tag.putShort(TAG_RED_HIGH, redHigh);
         tag.putBoolean(TAG_LAST_REDSTONE, lastRedstone);
@@ -509,7 +537,8 @@ public class BatteryReddBlockEntity extends HbmEnergyNetworkBlockEntity
         super.load(tag);
         HbmInventoryMenuHelper.loadLegacyOrForgeItemsCompound(tag, TAG_ITEMS, items);
         power = readBigInteger(tag, TAG_POWER);
-        delta = readBigInteger(tag, TAG_DELTA);
+        delta = BigInteger.ZERO;
+        java.util.Arrays.fill(log, BigInteger.ZERO);
         redLow = clampMode(tag.getShort(TAG_RED_LOW));
         redHigh = clampMode(tag.getShort(TAG_RED_HIGH));
         lastRedstone = tag.getBoolean(TAG_LAST_REDSTONE);
@@ -671,14 +700,12 @@ public class BatteryReddBlockEntity extends HbmEnergyNetworkBlockEntity
 
         @Override
         public long getProviderSpeed() {
-            int mode = getCurrentMode();
-            return mode == MODE_OUTPUT || mode == MODE_BUFFER ? NETWORK_MAX_POWER : 0L;
+            return NETWORK_MAX_POWER;
         }
 
         @Override
         public long getReceiverSpeed() {
-            int mode = getCurrentMode();
-            return mode == MODE_INPUT || mode == MODE_BUFFER ? NETWORK_MAX_POWER : 0L;
+            return NETWORK_MAX_POWER;
         }
 
         @Override

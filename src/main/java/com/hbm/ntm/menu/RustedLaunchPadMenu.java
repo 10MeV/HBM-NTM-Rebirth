@@ -1,7 +1,6 @@
 package com.hbm.ntm.menu;
 
 import com.hbm.ntm.blockentity.RustedLaunchPadBlockEntity;
-import com.hbm.ntm.registry.ModItems;
 import com.hbm.ntm.registry.ModMenuTypes;
 import com.hbm.ntm.util.HbmInventoryMenuHelper;
 import com.hbm.ntm.multiblock.MultiblockHelper;
@@ -12,7 +11,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraftforge.items.SlotItemHandler;
 
 public class RustedLaunchPadMenu extends AbstractContainerMenu {
     private static final int MACHINE_SLOT_COUNT = RustedLaunchPadBlockEntity.SLOT_COUNT;
@@ -29,21 +27,13 @@ public class RustedLaunchPadMenu extends AbstractContainerMenu {
         super(ModMenuTypes.LAUNCH_PAD_RUSTED.get(), containerId);
         this.blockEntity = blockEntity;
 
-        addSlot(HbmInventoryMenuHelper.outputSlot(blockEntity.getItems(),
+        addSlot(HbmInventoryMenuHelper.craftingOutputSlot(playerInventory.player, blockEntity.getItems(),
                 RustedLaunchPadBlockEntity.SLOT_RELEASED_MISSILE, 26, 72));
-        addSlot(new SlotItemHandler(blockEntity.getItems(), RustedLaunchPadBlockEntity.SLOT_CODE, 116, 45) {
-            @Override
-            public boolean mayPlace(ItemStack stack) {
-                return stack.is(ModItems.LAUNCH_CODE.get());
-            }
-        });
-        addSlot(new SlotItemHandler(blockEntity.getItems(), RustedLaunchPadBlockEntity.SLOT_KEY, 134, 45) {
-            @Override
-            public boolean mayPlace(ItemStack stack) {
-                return stack.is(ModItems.LAUNCH_KEY.get());
-            }
-        });
-        addSlot(HbmInventoryMenuHelper.validatedSlot(blockEntity.getItems(),
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(),
+                RustedLaunchPadBlockEntity.SLOT_CODE, 116, 45));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(),
+                RustedLaunchPadBlockEntity.SLOT_KEY, 134, 45));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(),
                 RustedLaunchPadBlockEntity.SLOT_DESIGNATOR, 26, 99));
         HbmInventoryMenuHelper.addPlayerInventoryAndHotbar(this::addSlot, playerInventory, 8, 154, 212);
     }

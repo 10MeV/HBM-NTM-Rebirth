@@ -12,6 +12,7 @@ import com.hbm.ntm.uninos.networkproviders.pneumatic.PneumaticNode;
 import com.hbm.ntm.uninos.networkproviders.pneumatic.PneumaticNodespace;
 import com.hbm.ntm.uninos.networkproviders.pneumatic.PneumaticStackCache;
 import com.hbm.ntm.uninos.networkproviders.pneumatic.PneumaticUtil;
+import com.hbm.ntm.util.HbmItemStackUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -62,7 +63,10 @@ public class PneumaticStorageExporterBlockEntity extends BlockEntity implements 
     private boolean rorConfiguredMode;
     private int requestMode;
     private boolean lastRedstone;
-    private final ItemStackHandler items = new ItemStackHandler(SLOT_COUNT) { @Override protected void onContentsChanged(int slot) { setChanged(); } };
+    private final ItemStackHandler items = new ItemStackHandler(SLOT_COUNT) {
+        @Override protected void onContentsChanged(int slot) { setChanged(); }
+        @Override public boolean isItemValid(int slot, @NotNull ItemStack stack) { return false; }
+    };
     private final LazyOptional<IItemHandler> allItems = LazyOptional.of(() -> items);
     private final LazyOptional<IItemHandler> outputItems = LazyOptional.of(() -> new OutputHandler());
     private PneumaticNode node;
@@ -73,6 +77,7 @@ public class PneumaticStorageExporterBlockEntity extends BlockEntity implements 
         java.util.Arrays.fill(rorFilters, ItemStack.EMPTY);
     }
     public static void serverTick(Level level, BlockPos pos, BlockState state, PneumaticStorageExporterBlockEntity exporter) {
+        if (level.isClientSide) return;
         exporter.refreshNetwork();
         if (exporter.cache == null || exporter.cache.hasExpired()) exporter.cache = new PneumaticStackCache(pos);
         PneumaticNetwork network = exporter.getPneumaticNet();
@@ -122,13 +127,18 @@ public class PneumaticStorageExporterBlockEntity extends BlockEntity implements 
         items.setStackInSlot(slot + FILTER_SLOT_COUNT, result);
         return true;
     }
-    private ItemStack filter(int slot) { return rorConfiguredMode ? rorFilters[slot] : items.getStackInSlot(slot); }
+    private ItemStack filter(int slot) {
+        return HbmItemStackUtil.copyItemAndLegacyMetadata(rorConfiguredMode ? rorFilters[slot] : items.getStackInSlot(slot));
+    }
     private long availability(ItemStack filter) {
         if (cache == null || cache.hasExpired() || filter.isEmpty()) return 0L;
-        PneumaticStackCache.CacheSlot entry = cache.getCacheSlots().get(PneumaticStackCache.StackIdentity.of(filter));
-        return entry == null || filter.hasTag() ? 0L : entry.getStackSize();
+        ItemStack prototype = HbmItemStackUtil.copyItemAndLegacyMetadata(filter);
+        PneumaticStackCache.CacheSlot entry = cache.getCacheSlots().get(PneumaticStackCache.StackIdentity.of(prototype));
+        return entry == null ? 0L : entry.getStackSize();
     }
-    private static boolean sameNoTag(ItemStack first, ItemStack second) { return !first.isEmpty() && first.getItem() == second.getItem() && first.getDamageValue() == second.getDamageValue() && !first.hasTag(); }
+    private static boolean sameNoTag(ItemStack first, ItemStack second) {
+        return !first.isEmpty() && ItemStack.isSameItemSameTags(first, second);
+    }
     public ItemStackHandler getItems() { return items; }
     public boolean isContinuousRequest() { return continuousRequest; }
     public boolean isRorConfiguredMode() { return rorConfiguredMode; }
@@ -234,14 +244,23 @@ public class PneumaticStorageExporterBlockEntity extends BlockEntity implements 
     @Override public void invalidateCaps() { super.invalidateCaps(); allItems.invalidate(); outputItems.invalidate(); }
     @Override public void setRemoved() { removeNetwork(); super.setRemoved(); }
     @Override public void onChunkUnloaded() { removeNetwork(); super.onChunkUnloaded(); }
-    private void refreshNetwork() { if (level == null || level.isClientSide) return; Set<Direction> connections = PneumaticUtil.allConnections(); if (node != null && !node.isExpired() && !node.getConnections().equals(connections)) removeNetwork(); if (node == null || node.isExpired()) node = PneumaticNodespace.createNode(level, new PneumaticNode(worldPosition, connections)); }
+    private void refreshNetwork() {
+        if (level == null || level.isClientSide) return;
+        Set<Direction> connections = PneumaticUtil.allConnections();
+        if (node != null && !node.isExpired() && !node.getConnections().equals(connections)) removeNetwork();
+        if (node == null || node.isExpired()) {
+            if (cache != null) cache.dissolveCache();
+            node = PneumaticNodespace.getNode(level, worldPosition);
+            if (node == null || node.isExpired()) node = PneumaticNodespace.createNode(level, new PneumaticNode(worldPosition, connections));
+        }
+    }
     private void removeNetwork() { if (level != null && !level.isClientSide) PneumaticNodespace.destroyNode(level, worldPosition); node = null; if (cache != null) { cache.dissolveCache(); cache = null; } }
     private final class OutputHandler implements IItemHandler {
         @Override public int getSlots() { return FILTER_SLOT_COUNT; }
         @Override public ItemStack getStackInSlot(int slot) { return slot >= 0 && slot < FILTER_SLOT_COUNT ? items.getStackInSlot(slot + FILTER_SLOT_COUNT) : ItemStack.EMPTY; }
         @Override public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) { return stack; }
-        @Override public ItemStack extractItem(int slot, int amount, boolean simulate) { return slot >= 0 && slot < FILTER_SLOT_COUNT ? items.extractItem(slot + FILTER_SLOT_COUNT, amount, simulate) : ItemStack.EMPTY; }
-        @Override public int getSlotLimit(int slot) { return 64; }
+        @Override public ItemStack extractItem(int slot, int amount, boolean simulate) { return !isRemoved() && slot >= 0 && slot < FILTER_SLOT_COUNT ? items.extractItem(slot + FILTER_SLOT_COUNT, amount, simulate) : ItemStack.EMPTY; }
+        @Override public int getSlotLimit(int slot) { return slot >= 0 && slot < FILTER_SLOT_COUNT ? 64 : 0; }
         @Override public boolean isItemValid(int slot, ItemStack stack) { return false; }
     }
 }

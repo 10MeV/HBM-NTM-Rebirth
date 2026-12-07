@@ -27,7 +27,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 
 public abstract class LegacySteamTurbineBlockEntity extends HbmEnergyAndFluidBlockEntity
-        implements HbmStandardFluidReceiver, HbmStandardFluidSender {
+        implements com.hbm.ntm.energy.HbmEnergyProvider, HbmStandardFluidReceiver, HbmStandardFluidSender {
     public static final int INPUT_TANK = 0;
     public static final int OUTPUT_TANK = 1;
 
@@ -41,6 +41,12 @@ public abstract class LegacySteamTurbineBlockEntity extends HbmEnergyAndFluidBlo
     protected LegacySteamTurbineBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state, long maxPower,
             int inputTankSize, int outputTankSize) {
         this(type, pos, state, new HbmEnergyStorage(maxPower, 0L, Math.max(1L, maxPower)),
+                inputTankSize, outputTankSize);
+    }
+
+    protected LegacySteamTurbineBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state,
+            HbmEnergyStorage energy, int inputTankSize, int outputTankSize) {
+        this(type, pos, state, energy,
                 new HbmFluidTank(HbmFluids.STEAM, inputTankSize),
                 new HbmFluidTank(HbmFluids.SPENTSTEAM, outputTankSize));
     }

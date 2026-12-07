@@ -1,0 +1,23 @@
+{
+  "name": "Unsaturated Hydrocarbons",
+  "icon": [
+    "hbm:item.fluid_icon",
+    1,
+    68
+  ],
+  "trigger": [
+    [
+      "hbm:item.fluid_icon",
+      1,
+      68
+    ]
+  ],
+  "title": {
+    "en_us": "Unsaturated Hydrocarbons",
+    "zh_cn": "不饱和烃"
+  },
+  "content": {
+    "en_us": "Obtained after [[refining|Oil Refinery]] [[heated|Boiler]] cracked crude oil. Unsaturated hydrocarbons are used in both [[rubber|Rubber]] and [[perfluoromethyl|Perfluoromethyl]]. It is also used in both [[PVC|PVC]] directly, and [[hard plastic|Hard Plastic]] through the production of [[phosgene|Phosgene]].<br><br>See also:<br>[[Basic Oil Processing]]<br>[[Advanced Oil Processing]]<br>[[Vacuum Oil Processing]]",
+    "zh_cn": "将[[加热|Boiler]]后的裂化原油送入[[炼油厂|Oil Refinery]]即可获得。不饱和烃用于制造[[橡胶|Rubber]]和[[四氟甲烷|Perfluoromethyl]]，也可直接用于制造[[PVC|PVC]]，或先制成[[光气|Phosgene]]，再用于制造[[硬塑料|Hard Plastic]]。<br><br>另见：<br>[[基础石油加工|Basic Oil Processing]]<br>[[进阶石油加工|Advanced Oil Processing]]<br>[[石油真空加工|Vacuum Oil Processing]]"
+  }
+}

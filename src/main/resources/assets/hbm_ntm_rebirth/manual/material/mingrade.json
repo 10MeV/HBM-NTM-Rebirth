@@ -1,0 +1,24 @@
+{
+  "name": "Minecraft Grade Copper",
+  "icon": [
+    "hbm:item.ingot_red_copper",
+    1,
+    0
+  ],
+  "trigger": [
+    [
+      "hbm:item.ingot_red_copper"
+    ],
+    [
+      "hbm:item.powder_red_copper"
+    ]
+  ],
+  "title": {
+    "en_us": "Minecraft Grade Copper (Red Copper)",
+    "zh_cn": "紫铜"
+  },
+  "content": {
+    "en_us": "Alloy made from copper and redstone in equal parts using the [[blast furnace|Blast Furnace]]. Used in almost all things electric, commonly in wire form.",
+    "zh_cn": "等量的铜和红石在[[高炉|Blast Furnace]]中制作的合金。 主要以线的形式用于几乎所有电力设备。"
+  }
+}

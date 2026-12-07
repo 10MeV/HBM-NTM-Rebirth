@@ -83,13 +83,27 @@ public class RequestDroneEntity extends DroneBaseEntity {
      * request drone item.  It was distinct from a failed DOCK step, which also dropped
      * held cargo; do not collapse those two legacy failure contracts.
      */
-    private void selfDestructWithoutCargo(){if(!level().isClientSide){spawnAtLocation(DroneItem.withType(new ItemStack(ModItems.DRONE.get()),DroneItem.DroneType.REQUEST));discard();}}
-    private void returnDrone(){if(!level().isClientSide){if(!held.isEmpty())spawnAtLocation(held);spawnAtLocation(DroneItem.withType(new ItemStack(ModItems.DRONE.get()),DroneItem.DroneType.REQUEST));discard();}}
+    private void dropReturnedDrone(DamageSource source) {
+        com.hbm.ntm.itempool.HbmItemPoolRegistry.rollEntityActionTable((net.minecraft.server.level.ServerLevel) level(),
+                new net.minecraft.resources.ResourceLocation(com.hbm.ntm.HbmNtm.MOD_ID, "entities/actions/request_drone_return"),
+                this, source).forEach(stack -> spawnAtLocation(stack, 1.0F));
+    }
+    private void selfDestructWithoutCargo() {
+        if (!level().isClientSide) { discard(); dropReturnedDrone(damageSources().generic()); }
+    }
+    private void returnDrone() { returnDrone(damageSources().generic()); }
+    private void returnDrone(DamageSource source) {
+        if (!level().isClientSide) {
+            discard();
+            if (!held.isEmpty()) spawnAtLocation(held, 1.0F);
+            dropReturnedDrone(source);
+        }
+    }
     @Override public boolean hurt(DamageSource source,float amount){
         // EntityRequestDrone#hitByEntity ignored all later hits after setDead(), so a
         // duplicate same-tick attack cannot return its held item and request drone twice.
         if(isRemoved())return false;
-        if(!level().isClientSide&&source.getEntity() instanceof Player)returnDrone();
+        if(!level().isClientSide&&source.getEntity() instanceof Player)returnDrone(source);
         return false;
     }
     @Override protected void addAdditionalSaveData(CompoundTag tag){super.addAdditionalSaveData(tag);if(!held.isEmpty())tag.put("held",held.save(new CompoundTag()));ListTag list=new ListTag();for(Step step:program)list.add(step.save());tag.put("program",list);}

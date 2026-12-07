@@ -20,6 +20,9 @@ public final class ClientTomImpactData {
     }
 
     public static void update(Level level, TomImpactSavedData.Snapshot snapshot) {
+        if (level == null || level.dimension() != Level.OVERWORLD) {
+            snapshot = null;
+        }
         lastSyncLevel = level;
         fire = snapshot == null ? 0.0F : snapshot.fire();
         dust = snapshot == null ? 0.0F : snapshot.dust();

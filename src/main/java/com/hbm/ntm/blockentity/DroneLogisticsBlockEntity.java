@@ -226,27 +226,27 @@ public class DroneLogisticsBlockEntity extends BlockEntity implements MenuProvid
         return Kind.DOCK;
     }
     /** Legacy requester sided inventory: stock slots 9-17 are extract-only; filters are GUI-only. */
-    private static final class RequesterExternalItemHandler implements IItemHandler {
+    private final class RequesterExternalItemHandler implements IItemHandler {
         private final ItemStackHandler delegate;
         private RequesterExternalItemHandler(ItemStackHandler delegate) { this.delegate = delegate; }
         @Override public int getSlots() { return 9; }
         @Override public @NotNull ItemStack getStackInSlot(int slot) { return valid(slot) ? delegate.getStackInSlot(slot + 9) : ItemStack.EMPTY; }
         @Override public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) { return stack; }
-        @Override public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) { return valid(slot) ? delegate.extractItem(slot + 9, amount, simulate) : ItemStack.EMPTY; }
+        @Override public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) { return isExternalInventoryLoaded() && valid(slot) ? delegate.extractItem(slot + 9, amount, simulate) : ItemStack.EMPTY; }
         @Override public int getSlotLimit(int slot) { return valid(slot) ? delegate.getSlotLimit(slot + 9) : 0; }
         @Override public boolean isItemValid(int slot, @NotNull ItemStack stack) { return false; }
         private boolean valid(int slot) { return slot >= 0 && slot < 9; }
     }
     /** TileEntityDroneProvider allowed insertion but explicitly rejected every sided extraction. */
-    private static final class ProviderExternalItemHandler implements IItemHandler {
+    private final class ProviderExternalItemHandler implements IItemHandler {
         private final ItemStackHandler delegate;
         private ProviderExternalItemHandler(ItemStackHandler delegate) { this.delegate = delegate; }
         @Override public int getSlots() { return delegate.getSlots(); }
         @Override public @NotNull ItemStack getStackInSlot(int slot) { return valid(slot) ? delegate.getStackInSlot(slot) : ItemStack.EMPTY; }
-        @Override public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) { return valid(slot) ? delegate.insertItem(slot, stack, simulate) : stack; }
+        @Override public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) { return isExternalInventoryLoaded() && valid(slot) ? delegate.insertItem(slot, stack, simulate) : stack; }
         @Override public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) { return ItemStack.EMPTY; }
         @Override public int getSlotLimit(int slot) { return valid(slot) ? delegate.getSlotLimit(slot) : 0; }
-        @Override public boolean isItemValid(int slot, @NotNull ItemStack stack) { return valid(slot) && delegate.isItemValid(slot, stack); }
+        @Override public boolean isItemValid(int slot, @NotNull ItemStack stack) { return isExternalInventoryLoaded() && valid(slot) && delegate.isItemValid(slot, stack); }
         private boolean valid(int slot) { return slot >= 0 && slot < delegate.getSlots(); }
     }
     /** TileEntityDroneDock inherited an empty sided inventory; its drone slots are player GUI only. */
@@ -259,5 +259,6 @@ public class DroneLogisticsBlockEntity extends BlockEntity implements MenuProvid
         @Override public int getSlotLimit(int slot) { return 0; }
         @Override public boolean isItemValid(int slot, @NotNull ItemStack stack) { return false; }
     }
+    private boolean isExternalInventoryLoaded() { return level != null && !isRemoved(); }
     public enum Kind { DOCK(9,"container.droneDock",DroneLogisticsNetwork.NodeKind.DOCK), PROVIDER(9,"container.droneProvider",DroneLogisticsNetwork.NodeKind.PROVIDER), REQUESTER(18,"container.droneRequester",DroneLogisticsNetwork.NodeKind.REQUESTER); final int slots; final String titleKey; final DroneLogisticsNetwork.NodeKind nodeKind; Kind(int slots,String titleKey,DroneLogisticsNetwork.NodeKind nodeKind){this.slots=slots;this.titleKey=titleKey;this.nodeKind=nodeKind;} }
 }

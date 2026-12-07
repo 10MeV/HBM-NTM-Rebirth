@@ -73,13 +73,10 @@ public abstract class NtmMinecartEntity extends Minecart {
     @Override
     public void destroy(DamageSource damageSource) {
         kill();
-        if (level().getGameRules().getBoolean(GameRules.RULE_DOENTITYDROPS)) {
-            ItemStack stack = getCartItem();
-            if (hasCustomName()) {
-                stack.setHoverName(getCustomName());
-            }
-            spawnAtLocation(stack);
-        }
+        if (level() instanceof net.minecraft.server.level.ServerLevel level)
+            com.hbm.ntm.itempool.HbmItemPoolRegistry.rollEntityActionTable(level,
+                    new net.minecraft.resources.ResourceLocation(com.hbm.ntm.HbmNtm.MOD_ID,
+                            "entities/actions/minecart_destroy"), this, damageSource).forEach(this::spawnAtLocation);
     }
 
     @Override

@@ -69,13 +69,13 @@ public final class RBMKDebrisPlanner {
 
     public static DebrisTypeSelection<RBMKDebrisType> rbmkTypeFromLegacyOrdinal(int ordinal) {
         RBMKDebrisType[] values = RBMKDebrisType.values();
-        int index = Math.abs(ordinal) % values.length;
+        int index = (int) (Math.abs((long) ordinal) % values.length);
         return new DebrisTypeSelection<>(values[index], index);
     }
 
     public static DebrisTypeSelection<ZirnoxDebrisType> zirnoxTypeFromLegacyOrdinal(int ordinal) {
         ZirnoxDebrisType[] values = ZirnoxDebrisType.values();
-        int index = Math.abs(ordinal) % values.length;
+        int index = (int) (Math.abs((long) ordinal) % values.length);
         return new DebrisTypeSelection<>(values[index], index);
     }
 

@@ -18,6 +18,7 @@ import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraftforge.network.NetworkHooks;
@@ -25,7 +26,7 @@ import org.jetbrains.annotations.Nullable;
 
 @SuppressWarnings("deprecation")
 public class PneumaticStorageAccessBlock extends BaseEntityBlock {
-    public static final DirectionProperty FACING = HorizontalMachineBlock.FACING;
+    public static final DirectionProperty FACING = BlockStateProperties.FACING;
 
     public PneumaticStorageAccessBlock(Properties properties) {
         super(properties);
@@ -47,7 +48,21 @@ public class PneumaticStorageAccessBlock extends BaseEntityBlock {
 
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
-        return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
+        Direction facing = context.getHorizontalDirection().getOpposite();
+        Player player = context.getPlayer();
+        BlockPos pos = context.getClickedPos();
+        // Legacy PneumoStorageAccess uses BlockPistonBase's relative-height test,
+        // then the placer yaw, rather than the nearest look direction.
+        if (player != null && Math.abs((float) player.getX() - (float) pos.getX()) < 2.0F
+                && Math.abs((float) player.getZ() - (float) pos.getZ()) < 2.0F) {
+            double referenceHeight = player.getY() + 1.82D;
+            if (referenceHeight - pos.getY() > 2.0D) {
+                facing = Direction.UP;
+            } else if (pos.getY() - referenceHeight > 0.0D) {
+                facing = Direction.DOWN;
+            }
+        }
+        return defaultBlockState().setValue(FACING, facing);
     }
 
     @Override

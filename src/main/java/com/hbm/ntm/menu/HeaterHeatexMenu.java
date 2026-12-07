@@ -37,7 +37,7 @@ public class HeaterHeatexMenu extends AbstractContainerMenu {
     public HeaterHeatexMenu(int containerId, Inventory playerInventory, HeaterHeatexBlockEntity blockEntity) {
         super(ModMenuTypes.HEATER_HEATEX.get(), containerId);
         this.blockEntity = blockEntity;
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(),
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(),
                 HeaterHeatexBlockEntity.SLOT_IDENTIFIER, 80, 72));
         HbmInventoryMenuHelper.addPlayerInventoryAndHotbar(this::addSlot, playerInventory, 8, 122, 180);
         addDataSlots();

@@ -54,7 +54,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 public abstract class CustomMissileLauncherBlockEntity extends HbmEnergyAndFluidBlockEntity
-        implements MenuProvider, HbmStandardFluidReceiver, RadarCommandReceiver, HbmClientMissileMultipartReceiver {
+        implements com.hbm.ntm.energy.HbmEnergyReceiver, MenuProvider, HbmStandardFluidReceiver, RadarCommandReceiver, HbmClientMissileMultipartReceiver {
     public static final int SLOT_MISSILE = 0;
     public static final int SLOT_DESIGNATOR = 1;
     public static final int SLOT_FUEL_INPUT = 2;
@@ -75,6 +75,8 @@ public abstract class CustomMissileLauncherBlockEntity extends HbmEnergyAndFluid
     private static final String TAG_CLIENT_FUSELAGE = "clientFuselage";
     private static final String TAG_CLIENT_FINS = "clientFins";
     private static final String TAG_CLIENT_THRUSTER = "clientThruster";
+
+    private String customName;
 
     private final ItemStackHandler items = new ItemStackHandler(SLOT_COUNT) {
         @Override
@@ -408,6 +410,16 @@ public abstract class CustomMissileLauncherBlockEntity extends HbmEnergyAndFluid
         }
     }
 
+    public void setCustomName(String name) {
+        customName = name;
+        setChanged();
+    }
+
+    protected net.minecraft.network.chat.Component namedDisplayName(net.minecraft.network.chat.Component fallback) {
+        return customName != null && !customName.isEmpty()
+                ? net.minecraft.network.chat.Component.literal(customName) : fallback;
+    }
+
     public ItemStackHandler getItems() {
         return items;
     }
@@ -539,9 +551,8 @@ public abstract class CustomMissileLauncherBlockEntity extends HbmEnergyAndFluid
 
     @Override
     public boolean canConnectFluid(FluidType type, Direction side) {
-        return acceptsConnectionOn(side)
-                && type != null && type != HbmFluids.NONE
-                && (type == fuelTank().getTankType() || type == oxidizerTank().getTankType());
+        return side != null && acceptsConnectionOn(side)
+                && type != null && type != HbmFluids.NONE;
     }
 
     private boolean acceptsConnectionOn(@Nullable Direction side) {
@@ -552,6 +563,7 @@ public abstract class CustomMissileLauncherBlockEntity extends HbmEnergyAndFluid
     protected void saveAdditional(CompoundTag tag) {
         super.saveAdditional(tag);
         HbmInventoryMenuHelper.saveLegacyItemsToTag(tag, items);
+        if (customName != null) tag.putString("name", customName);
         fuelTank().writeToNbt(tag, "fuel");
         oxidizerTank().writeToNbt(tag, "oxidizer");
         tag.putLong(TAG_POWER, energy.getPower());
@@ -563,6 +575,7 @@ public abstract class CustomMissileLauncherBlockEntity extends HbmEnergyAndFluid
     public void load(CompoundTag tag) {
         super.load(tag);
         HbmInventoryMenuHelper.loadLegacyOrForgeItems(tag, items);
+        customName = tag.getString("name");
         fuelTank().readFromNbt(tag, "fuel");
         oxidizerTank().readFromNbt(tag, "oxidizer");
         if (tag.contains(TAG_POWER)) {

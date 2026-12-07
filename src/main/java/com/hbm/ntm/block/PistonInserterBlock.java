@@ -42,7 +42,22 @@ public class PistonInserterBlock extends BaseEntityBlock {
     @Nullable
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
-        return defaultBlockState().setValue(FACING, context.getNearestLookingDirection());
+        Direction facing = context.getHorizontalDirection().getOpposite();
+        Player player = context.getPlayer();
+        BlockPos pos = context.getClickedPos();
+        // Source uses BlockPistonBase.determineOrientation: nearby relative
+        // height selects vertical faces; otherwise only the placer yaw counts.
+        // Modern entity positions are feet positions (the old yOffset is gone).
+        if (player != null && Math.abs((float) player.getX() - (float) pos.getX()) < 2.0F
+                && Math.abs((float) player.getZ() - (float) pos.getZ()) < 2.0F) {
+            double referenceHeight = player.getY() + 1.82D;
+            if (referenceHeight - pos.getY() > 2.0D) {
+                facing = Direction.UP;
+            } else if (pos.getY() - referenceHeight > 0.0D) {
+                facing = Direction.DOWN;
+            }
+        }
+        return defaultBlockState().setValue(FACING, facing);
     }
 
     @Override
@@ -86,7 +101,10 @@ public class PistonInserterBlock extends BaseEntityBlock {
         super.onPlace(state, level, pos, oldState, movedByPiston);
         if (!level.isClientSide && !oldState.is(state.getBlock())
                 && level.getBlockEntity(pos) instanceof PistonInserterBlockEntity piston) {
-            piston.updateRedstoneState(level.hasNeighborSignal(pos));
+            Direction facing = state.getValue(FACING);
+            if (!level.getBlockState(pos.relative(facing)).isSolidRender(level, pos.relative(facing))) {
+                piston.updateRedstoneState(level.hasNeighborSignal(pos));
+            }
         }
     }
 
@@ -118,11 +136,12 @@ public class PistonInserterBlock extends BaseEntityBlock {
             return InteractionResult.CONSUME;
         }
         ItemStack held = player.getItemInHand(hand);
-        if (!held.isEmpty() && piston.loadOne(held)) {
-            // PistonInserter#onBlockActivated always used decrStackSize on the
-            // selected inventory slot.  It therefore consumed the loaded item
-            // for creative players too; do not introduce a modern exemption.
-            held.shrink(1);
+        if (!held.isEmpty()) {
+            if (piston.loadOne(held)) {
+                // PistonInserter#onBlockActivated consumes one even in creative.
+                held.shrink(1);
+            }
+            // A filled inserter still consumes a front-face interaction with a held item.
             return InteractionResult.CONSUME;
         }
         return InteractionResult.PASS;

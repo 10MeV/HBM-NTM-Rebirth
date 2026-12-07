@@ -139,7 +139,7 @@ public class ArcWelderBlockEntity extends BlockEntity implements MenuProvider, H
             new ArcWelderAccessibleItemHandler(SLOT_INPUT_1, SLOT_OUTPUT));
     private final LazyOptional<IEnergyStorage> energyHandler = LazyOptional.of(() -> new ForgeEnergyAdapter(energy, true, false));
     private final LazyOptional<IFluidHandler> fluidHandler = LazyOptional.of(() ->
-            ForgeRecipeFluidHandlerAdapter.create(inputTankList, NO_TANKS, 0, this::onFluidContentsChanged));
+            ForgeRecipeFluidHandlerAdapter.create(inputTankList, NO_TANKS, 0, this::onFluidContentsChanged, this::isLoaded));
     private final HbmFluidPortSubscriptionTracker fluidPortSubscriptions = new HbmFluidPortSubscriptionTracker();
     private final ProxyCapabilityDelegate redProxyDelegate = new ProxyCapabilityDelegate(SLOT_INPUT_0);
     private final ProxyCapabilityDelegate yellowProxyDelegate = new ProxyCapabilityDelegate(SLOT_INPUT_1);
@@ -160,6 +160,7 @@ public class ArcWelderBlockEntity extends BlockEntity implements MenuProvider, H
 
     public ArcWelderBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.ARC_WELDER.get(), pos, state);
+        energy.setLoadedCheck(this::isLoaded);
     }
 
     @Override
@@ -472,7 +473,6 @@ public class ArcWelderBlockEntity extends BlockEntity implements MenuProvider, H
         tag.putLong(TAG_LEGACY_MAX_POWER, energy.getMaxPower());
         tag.putInt(TAG_PROGRESS, progress);
         tag.putInt(TAG_PROCESS_TIME, processTime);
-        tag.putBoolean(TAG_DID_PROCESS, didProcess);
         inputTank.writeToNbt(tag, TAG_TANK);
     }
 
@@ -482,17 +482,20 @@ public class ArcWelderBlockEntity extends BlockEntity implements MenuProvider, H
         readLegacyLoadedTileNbt(tag);
         HbmInventoryMenuHelper.loadLegacyOrForgeItemsCompound(tag, TAG_INVENTORY, items);
         customName = tag.contains(TAG_CUSTOM_NAME, Tag.TAG_STRING) ? tag.getString(TAG_CUSTOM_NAME) : null;
+        // Legacy dynamic capacity retains stored power before restoring the energy buffer.
+        long savedPower = tag.contains(TAG_ENERGY)
+                ? tag.getCompound(TAG_ENERGY).getLong(HbmEnergyStorage.DEFAULT_POWER_TAG)
+                : tag.getLong(TAG_LEGACY_POWER);
+        energy.setMaxPower(Math.max(DEFAULT_MAX_POWER,
+                Math.max(tag.getLong(TAG_LEGACY_MAX_POWER), savedPower)));
         if (tag.contains(TAG_ENERGY)) {
             energy.deserializeNBT(tag.getCompound(TAG_ENERGY));
         } else if (tag.contains(TAG_LEGACY_POWER)) {
             energy.setPower(tag.getLong(TAG_LEGACY_POWER));
         }
-        if (tag.contains(TAG_LEGACY_MAX_POWER)) {
-            energy.setMaxPower(Math.max(DEFAULT_MAX_POWER, tag.getLong(TAG_LEGACY_MAX_POWER)));
-        }
         progress = tag.getInt(TAG_PROGRESS);
         processTime = Math.max(1, tag.getInt(TAG_PROCESS_TIME));
-        didProcess = tag.getBoolean(TAG_DID_PROCESS);
+        didProcess = false;
         if (tag.contains(TAG_TANK)) {
             inputTank.readFromNbt(tag, TAG_TANK);
         }
@@ -525,11 +528,12 @@ public class ArcWelderBlockEntity extends BlockEntity implements MenuProvider, H
     @Override
     public void handleClientSyncTag(CompoundTag tag) {
         readLegacyLoadedTileClientTag(tag);
-        if (tag.contains(TAG_LEGACY_POWER, Tag.TAG_LONG)) {
-            energy.setPower(tag.getLong(TAG_LEGACY_POWER));
-        }
-        if (tag.contains(TAG_LEGACY_MAX_POWER, Tag.TAG_LONG)) {
-            energy.setMaxPower(Math.max(DEFAULT_MAX_POWER, tag.getLong(TAG_LEGACY_MAX_POWER)));
+        if (tag.contains(TAG_LEGACY_POWER, Tag.TAG_LONG) || tag.contains(TAG_LEGACY_MAX_POWER, Tag.TAG_LONG)) {
+            long syncedPower = tag.contains(TAG_LEGACY_POWER, Tag.TAG_LONG)
+                    ? tag.getLong(TAG_LEGACY_POWER) : energy.getPower();
+            energy.setMaxPower(Math.max(DEFAULT_MAX_POWER,
+                    Math.max(tag.getLong(TAG_LEGACY_MAX_POWER), syncedPower)));
+            energy.setPower(syncedPower);
         }
         if (tag.contains(TAG_SYNC_CONSUMPTION, Tag.TAG_LONG)) {
             consumption = tag.getLong(TAG_SYNC_CONSUMPTION);
@@ -573,8 +577,10 @@ public class ArcWelderBlockEntity extends BlockEntity implements MenuProvider, H
     @Override
     public void deserializeLegacyBufPacket(FriendlyByteBuf data) {
         readLegacyLoadedTileBinary(data);
-        energy.setPower(data.readLong());
-        energy.setMaxPower(Math.max(DEFAULT_MAX_POWER, data.readLong()));
+        long syncedPower = data.readLong();
+        long syncedMaxPower = data.readLong();
+        energy.setMaxPower(Math.max(DEFAULT_MAX_POWER, Math.max(syncedMaxPower, syncedPower)));
+        energy.setPower(syncedPower);
         consumption = data.readLong();
         progress = data.readInt();
         processTime = Math.max(1, data.readInt());
@@ -755,7 +761,7 @@ public class ArcWelderBlockEntity extends BlockEntity implements MenuProvider, H
         @Override
         public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
             int mapped = mapExternalSlot(slot);
-            if (mapped != inputSlot) {
+            if (!isLoaded() || mapped != inputSlot) {
                 return stack;
             }
             return items.insertItem(mapped, stack, simulate);
@@ -764,7 +770,7 @@ public class ArcWelderBlockEntity extends BlockEntity implements MenuProvider, H
         @Override
         public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
             int mapped = mapExternalSlot(slot);
-            return mapped == outputSlot ? items.extractItem(mapped, amount, simulate) : ItemStack.EMPTY;
+            return isLoaded() && mapped == outputSlot ? items.extractItem(mapped, amount, simulate) : ItemStack.EMPTY;
         }
 
         @Override
@@ -776,7 +782,7 @@ public class ArcWelderBlockEntity extends BlockEntity implements MenuProvider, H
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
             int mapped = mapExternalSlot(slot);
-            return mapped == inputSlot && items.isItemValid(mapped, stack);
+            return isLoaded() && mapped == inputSlot && items.isItemValid(mapped, stack);
         }
 
         private int mapExternalSlot(int slot) {
@@ -788,7 +794,7 @@ public class ArcWelderBlockEntity extends BlockEntity implements MenuProvider, H
         }
     }
 
-    private class ProxyCapabilityDelegate implements ICapabilityProvider {
+    private class ProxyCapabilityDelegate implements ICapabilityProvider, HbmEnergyReceiver {
         private final LazyOptional<IItemHandler> proxyItemHandler;
 
         private ProxyCapabilityDelegate(int inputSlot) {
@@ -797,6 +803,36 @@ public class ArcWelderBlockEntity extends BlockEntity implements MenuProvider, H
 
         private void invalidate() {
             proxyItemHandler.invalidate();
+        }
+
+        @Override
+        public long getPower() {
+            return ArcWelderBlockEntity.this.getPower();
+        }
+
+        @Override
+        public void setPower(long power) {
+            ArcWelderBlockEntity.this.setPower(power);
+        }
+
+        @Override
+        public long getMaxPower() {
+            return ArcWelderBlockEntity.this.getMaxPower();
+        }
+
+        @Override
+        public long transferPower(long power) {
+            return ArcWelderBlockEntity.this.transferPower(power);
+        }
+
+        @Override
+        public boolean canConnectEnergy(@Nullable Direction side) {
+            return ArcWelderBlockEntity.this.canConnectEnergy(side);
+        }
+
+        @Override
+        public boolean allowDirectProvision() {
+            return ArcWelderBlockEntity.this.allowDirectProvision();
         }
 
         @Override

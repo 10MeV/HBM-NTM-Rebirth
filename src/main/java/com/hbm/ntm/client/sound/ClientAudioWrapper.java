@@ -8,7 +8,7 @@ import net.minecraftforge.api.distmarker.OnlyIn;
 
 @OnlyIn(Dist.CLIENT)
 public class ClientAudioWrapper extends AudioWrapper {
-    private final HbmDynamicSound sound;
+    private HbmDynamicSound sound;
 
     public static AudioWrapper create(ResourceLocation source) {
         return source == null ? new AudioWrapper() : new ClientAudioWrapper(source);
@@ -55,7 +55,7 @@ public class ClientAudioWrapper extends AudioWrapper {
 
     @Override
     public float getVolume() {
-        return sound.getMaxVolume();
+        return sound.getCurrentVolume();
     }
 
     @Override
@@ -65,7 +65,7 @@ public class ClientAudioWrapper extends AudioWrapper {
 
     @Override
     public float getPitch() {
-        return sound.getPitch();
+        return sound.getCurrentPitch();
     }
 
     @Override
@@ -75,6 +75,13 @@ public class ClientAudioWrapper extends AudioWrapper {
 
     @Override
     public void startSound() {
+        if (sound.isStopped()) {
+            // The engine retains stopped instances for up to 20 ticks. Reusing their identity
+            // can append a second ticking entry and replace the old channel before removal.
+            sound = sound.copyForReplay();
+        } else if (sound.isPlaying()) {
+            return;
+        }
         sound.start();
     }
 

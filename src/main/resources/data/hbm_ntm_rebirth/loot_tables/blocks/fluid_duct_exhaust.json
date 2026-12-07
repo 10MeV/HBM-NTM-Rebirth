@@ -3,11 +3,12 @@
   "pools": [
     {
       "conditions": [
-        { "condition": "minecraft:survives_explosion" },
         {
           "condition": "minecraft:block_state_property",
           "block": "hbm_ntm_rebirth:fluid_duct_exhaust",
-          "properties": { "legacy_metadata": "0" }
+          "properties": {
+            "legacy_metadata": "0"
+          }
         }
       ],
       "entries": [
@@ -15,7 +16,10 @@
           "type": "minecraft:item",
           "name": "hbm_ntm_rebirth:fluid_duct_exhaust",
           "functions": [
-            { "function": "minecraft:set_nbt", "tag": "{hbmLegacyVariant:0}" }
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{hbmLegacyVariant:0}"
+            }
           ]
         }
       ],
@@ -23,11 +27,12 @@
     },
     {
       "conditions": [
-        { "condition": "minecraft:survives_explosion" },
         {
           "condition": "minecraft:block_state_property",
           "block": "hbm_ntm_rebirth:fluid_duct_exhaust",
-          "properties": { "legacy_metadata": "1" }
+          "properties": {
+            "legacy_metadata": "1"
+          }
         }
       ],
       "entries": [
@@ -35,7 +40,10 @@
           "type": "minecraft:item",
           "name": "hbm_ntm_rebirth:fluid_duct_exhaust",
           "functions": [
-            { "function": "minecraft:set_nbt", "tag": "{hbmLegacyVariant:1}" }
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{hbmLegacyVariant:1}"
+            }
           ]
         }
       ],
@@ -43,11 +51,12 @@
     },
     {
       "conditions": [
-        { "condition": "minecraft:survives_explosion" },
         {
           "condition": "minecraft:block_state_property",
           "block": "hbm_ntm_rebirth:fluid_duct_exhaust",
-          "properties": { "legacy_metadata": "2" }
+          "properties": {
+            "legacy_metadata": "2"
+          }
         }
       ],
       "entries": [
@@ -55,7 +64,10 @@
           "type": "minecraft:item",
           "name": "hbm_ntm_rebirth:fluid_duct_exhaust",
           "functions": [
-            { "function": "minecraft:set_nbt", "tag": "{hbmLegacyVariant:2}" }
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{hbmLegacyVariant:2}"
+            }
           ]
         }
       ],
@@ -63,11 +75,12 @@
     },
     {
       "conditions": [
-        { "condition": "minecraft:survives_explosion" },
         {
           "condition": "minecraft:block_state_property",
           "block": "hbm_ntm_rebirth:fluid_duct_exhaust",
-          "properties": { "legacy_metadata": "3" }
+          "properties": {
+            "legacy_metadata": "3"
+          }
         }
       ],
       "entries": [
@@ -75,7 +88,10 @@
           "type": "minecraft:item",
           "name": "hbm_ntm_rebirth:fluid_duct_exhaust",
           "functions": [
-            { "function": "minecraft:set_nbt", "tag": "{hbmLegacyVariant:3}" }
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{hbmLegacyVariant:3}"
+            }
           ]
         }
       ],
@@ -83,11 +99,12 @@
     },
     {
       "conditions": [
-        { "condition": "minecraft:survives_explosion" },
         {
           "condition": "minecraft:block_state_property",
           "block": "hbm_ntm_rebirth:fluid_duct_exhaust",
-          "properties": { "legacy_metadata": "4" }
+          "properties": {
+            "legacy_metadata": "4"
+          }
         }
       ],
       "entries": [
@@ -95,7 +112,10 @@
           "type": "minecraft:item",
           "name": "hbm_ntm_rebirth:fluid_duct_exhaust",
           "functions": [
-            { "function": "minecraft:set_nbt", "tag": "{hbmLegacyVariant:4}" }
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{hbmLegacyVariant:4}"
+            }
           ]
         }
       ],
@@ -103,11 +123,12 @@
     },
     {
       "conditions": [
-        { "condition": "minecraft:survives_explosion" },
         {
           "condition": "minecraft:block_state_property",
           "block": "hbm_ntm_rebirth:fluid_duct_exhaust",
-          "properties": { "legacy_metadata": "5" }
+          "properties": {
+            "legacy_metadata": "5"
+          }
         }
       ],
       "entries": [
@@ -115,7 +136,10 @@
           "type": "minecraft:item",
           "name": "hbm_ntm_rebirth:fluid_duct_exhaust",
           "functions": [
-            { "function": "minecraft:set_nbt", "tag": "{hbmLegacyVariant:5}" }
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{hbmLegacyVariant:5}"
+            }
           ]
         }
       ],
@@ -123,11 +147,12 @@
     },
     {
       "conditions": [
-        { "condition": "minecraft:survives_explosion" },
         {
           "condition": "minecraft:block_state_property",
           "block": "hbm_ntm_rebirth:fluid_duct_exhaust",
-          "properties": { "legacy_metadata": "6" }
+          "properties": {
+            "legacy_metadata": "6"
+          }
         }
       ],
       "entries": [
@@ -135,7 +160,10 @@
           "type": "minecraft:item",
           "name": "hbm_ntm_rebirth:fluid_duct_exhaust",
           "functions": [
-            { "function": "minecraft:set_nbt", "tag": "{hbmLegacyVariant:6}" }
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{hbmLegacyVariant:6}"
+            }
           ]
         }
       ],
@@ -143,11 +171,12 @@
     },
     {
       "conditions": [
-        { "condition": "minecraft:survives_explosion" },
         {
           "condition": "minecraft:block_state_property",
           "block": "hbm_ntm_rebirth:fluid_duct_exhaust",
-          "properties": { "legacy_metadata": "7" }
+          "properties": {
+            "legacy_metadata": "7"
+          }
         }
       ],
       "entries": [
@@ -155,7 +184,10 @@
           "type": "minecraft:item",
           "name": "hbm_ntm_rebirth:fluid_duct_exhaust",
           "functions": [
-            { "function": "minecraft:set_nbt", "tag": "{hbmLegacyVariant:7}" }
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{hbmLegacyVariant:7}"
+            }
           ]
         }
       ],
@@ -163,11 +195,12 @@
     },
     {
       "conditions": [
-        { "condition": "minecraft:survives_explosion" },
         {
           "condition": "minecraft:block_state_property",
           "block": "hbm_ntm_rebirth:fluid_duct_exhaust",
-          "properties": { "legacy_metadata": "8" }
+          "properties": {
+            "legacy_metadata": "8"
+          }
         }
       ],
       "entries": [
@@ -175,7 +208,10 @@
           "type": "minecraft:item",
           "name": "hbm_ntm_rebirth:fluid_duct_exhaust",
           "functions": [
-            { "function": "minecraft:set_nbt", "tag": "{hbmLegacyVariant:8}" }
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{hbmLegacyVariant:8}"
+            }
           ]
         }
       ],
@@ -183,11 +219,12 @@
     },
     {
       "conditions": [
-        { "condition": "minecraft:survives_explosion" },
         {
           "condition": "minecraft:block_state_property",
           "block": "hbm_ntm_rebirth:fluid_duct_exhaust",
-          "properties": { "legacy_metadata": "9" }
+          "properties": {
+            "legacy_metadata": "9"
+          }
         }
       ],
       "entries": [
@@ -195,7 +232,10 @@
           "type": "minecraft:item",
           "name": "hbm_ntm_rebirth:fluid_duct_exhaust",
           "functions": [
-            { "function": "minecraft:set_nbt", "tag": "{hbmLegacyVariant:9}" }
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{hbmLegacyVariant:9}"
+            }
           ]
         }
       ],
@@ -203,11 +243,12 @@
     },
     {
       "conditions": [
-        { "condition": "minecraft:survives_explosion" },
         {
           "condition": "minecraft:block_state_property",
           "block": "hbm_ntm_rebirth:fluid_duct_exhaust",
-          "properties": { "legacy_metadata": "10" }
+          "properties": {
+            "legacy_metadata": "10"
+          }
         }
       ],
       "entries": [
@@ -215,7 +256,10 @@
           "type": "minecraft:item",
           "name": "hbm_ntm_rebirth:fluid_duct_exhaust",
           "functions": [
-            { "function": "minecraft:set_nbt", "tag": "{hbmLegacyVariant:10}" }
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{hbmLegacyVariant:10}"
+            }
           ]
         }
       ],
@@ -223,11 +267,12 @@
     },
     {
       "conditions": [
-        { "condition": "minecraft:survives_explosion" },
         {
           "condition": "minecraft:block_state_property",
           "block": "hbm_ntm_rebirth:fluid_duct_exhaust",
-          "properties": { "legacy_metadata": "11" }
+          "properties": {
+            "legacy_metadata": "11"
+          }
         }
       ],
       "entries": [
@@ -235,7 +280,10 @@
           "type": "minecraft:item",
           "name": "hbm_ntm_rebirth:fluid_duct_exhaust",
           "functions": [
-            { "function": "minecraft:set_nbt", "tag": "{hbmLegacyVariant:11}" }
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{hbmLegacyVariant:11}"
+            }
           ]
         }
       ],
@@ -243,11 +291,12 @@
     },
     {
       "conditions": [
-        { "condition": "minecraft:survives_explosion" },
         {
           "condition": "minecraft:block_state_property",
           "block": "hbm_ntm_rebirth:fluid_duct_exhaust",
-          "properties": { "legacy_metadata": "12" }
+          "properties": {
+            "legacy_metadata": "12"
+          }
         }
       ],
       "entries": [
@@ -255,7 +304,10 @@
           "type": "minecraft:item",
           "name": "hbm_ntm_rebirth:fluid_duct_exhaust",
           "functions": [
-            { "function": "minecraft:set_nbt", "tag": "{hbmLegacyVariant:12}" }
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{hbmLegacyVariant:12}"
+            }
           ]
         }
       ],
@@ -263,11 +315,12 @@
     },
     {
       "conditions": [
-        { "condition": "minecraft:survives_explosion" },
         {
           "condition": "minecraft:block_state_property",
           "block": "hbm_ntm_rebirth:fluid_duct_exhaust",
-          "properties": { "legacy_metadata": "13" }
+          "properties": {
+            "legacy_metadata": "13"
+          }
         }
       ],
       "entries": [
@@ -275,7 +328,10 @@
           "type": "minecraft:item",
           "name": "hbm_ntm_rebirth:fluid_duct_exhaust",
           "functions": [
-            { "function": "minecraft:set_nbt", "tag": "{hbmLegacyVariant:13}" }
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{hbmLegacyVariant:13}"
+            }
           ]
         }
       ],
@@ -283,11 +339,12 @@
     },
     {
       "conditions": [
-        { "condition": "minecraft:survives_explosion" },
         {
           "condition": "minecraft:block_state_property",
           "block": "hbm_ntm_rebirth:fluid_duct_exhaust",
-          "properties": { "legacy_metadata": "14" }
+          "properties": {
+            "legacy_metadata": "14"
+          }
         }
       ],
       "entries": [
@@ -295,7 +352,10 @@
           "type": "minecraft:item",
           "name": "hbm_ntm_rebirth:fluid_duct_exhaust",
           "functions": [
-            { "function": "minecraft:set_nbt", "tag": "{hbmLegacyVariant:14}" }
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{hbmLegacyVariant:14}"
+            }
           ]
         }
       ],

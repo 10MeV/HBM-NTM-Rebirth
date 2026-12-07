@@ -14,7 +14,7 @@ Current target:
 
 - Minecraft `1.20.1`
 - Minecraft Forge `47.2.32`
-- Java `21` for Gradle and Forge client/server runs (`--release 17` for published bytecode)
+- Java `17` or newer for Minecraft client/server loading; Java `21` for the development toolchain (`--release 17` for published bytecode)
 - Gradle / ForgeGradle project layout
 
 ## Building
@@ -39,12 +39,12 @@ gradlew.bat runData --no-daemon
 run-client.bat
 ```
 
-The project pins Minecraft run tasks to the JDK 21 toolchain. Do not launch
-the client with an external JDK 17.0.8 runtime; that combination can terminate
-inside `jvm.dll` with `EXCEPTION_ACCESS_VIOLATION` during world creation.
-The mod also rejects Java runtimes older than 21 during loading, before world
-generation can reach that native-crash path. Gradle settings cannot change the
-JVM already selected by PCL or another external launcher.
+The mod accepts Java 17 or newer in external Minecraft launchers. Use a current
+Java 17 update: Microsoft JDK 17.0.8 previously terminated inside `jvm.dll` with
+`EXCEPTION_ACCESS_VIOLATION` during world creation on the development workstation.
+The development scripts and Gradle Minecraft run tasks continue to use JDK 21.
+Gradle settings cannot change the JVM already selected by PCL or another external
+launcher.
 
 Build outputs are written to `build/libs`.
 

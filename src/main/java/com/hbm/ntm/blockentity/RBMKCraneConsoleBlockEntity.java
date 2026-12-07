@@ -278,14 +278,14 @@ public class RBMKCraneConsoleBlockEntity extends BlockEntity implements HbmLegac
     protected void saveAdditional(CompoundTag tag) {
         super.saveAdditional(tag);
         writeLegacyLoadedTileNbt(tag);
-        writeCraneTag(tag, true);
+        writeCraneTag(tag, true, false);
     }
 
     @Override
     public void load(CompoundTag tag) {
         super.load(tag);
         readLegacyLoadedTileNbt(tag);
-        readCraneTag(tag, true);
+        readCraneTag(tag, true, false);
         syncFront = posFront;
         syncLeft = posLeft;
         syncProgress = progress;
@@ -296,6 +296,14 @@ public class RBMKCraneConsoleBlockEntity extends BlockEntity implements HbmLegac
         return getClientSyncTag();
 }
 
+    @Override
+    public void handleUpdateTag(CompoundTag tag) { handleClientSyncTag(tag); }
+
+    @Override
+    public void onDataPacket(net.minecraft.network.Connection connection, ClientboundBlockEntityDataPacket packet) {
+        if (packet.getTag() != null) handleClientSyncTag(packet.getTag());
+    }
+
     @Nullable
     @Override
     public ClientboundBlockEntityDataPacket getUpdatePacket() {
@@ -305,14 +313,14 @@ public class RBMKCraneConsoleBlockEntity extends BlockEntity implements HbmLegac
     @Override
     public CompoundTag getClientSyncTag() {
         CompoundTag tag = legacyLoadedTileClientTag();
-        writeCraneTag(tag, true);
+        writeCraneTag(tag, true, true);
         return tag;
     }
 
     @Override
     public void handleClientSyncTag(CompoundTag tag) {
         readLegacyLoadedTileClientTag(tag);
-        readCraneTag(tag, true);
+        readCraneTag(tag, true, true);
         syncFront = posFront;
         syncLeft = posLeft;
         syncProgress = progress;
@@ -513,7 +521,7 @@ public class RBMKCraneConsoleBlockEntity extends BlockEntity implements HbmLegac
         clientHasLoaded = !loadedItem.isEmpty();
     }
 
-    private void writeCraneTag(CompoundTag tag, boolean includeHeld) {
+    private void writeCraneTag(CompoundTag tag, boolean includeHeld, boolean runtime) {
         tag.putBoolean(TAG_CRANE, setUpCrane);
         tag.putInt(TAG_CRANE_ROTATION, craneRotationOffset);
         tag.putInt(TAG_CENTER_X, centerX);
@@ -526,16 +534,18 @@ public class RBMKCraneConsoleBlockEntity extends BlockEntity implements HbmLegac
         tag.putInt(TAG_HEIGHT, height);
         tag.putDouble(TAG_POS_FRONT, posFront);
         tag.putDouble(TAG_POS_LEFT, posLeft);
-        tag.putDouble(TAG_PROGRESS, progress);
-        tag.putDouble("loadedHeat", loadedHeat);
-        tag.putDouble("loadedEnrichment", loadedEnrichment);
-        tag.putBoolean("hasLoaded", !loadedItem.isEmpty() || clientHasLoaded);
+        if (runtime) {
+            tag.putDouble(TAG_PROGRESS, progress);
+            tag.putDouble("loadedHeat", loadedHeat);
+            tag.putDouble("loadedEnrichment", loadedEnrichment);
+            tag.putBoolean("hasLoaded", !loadedItem.isEmpty() || clientHasLoaded);
+        }
         if (includeHeld && !loadedItem.isEmpty()) {
             tag.put(RBMKCranePlanner.HELD_ITEM_NBT_KEY, loadedItem.save(new CompoundTag()));
         }
     }
 
-    private void readCraneTag(CompoundTag tag, boolean includeHeld) {
+    private void readCraneTag(CompoundTag tag, boolean includeHeld, boolean runtime) {
         setUpCrane = tag.getBoolean(TAG_CRANE);
         craneRotationOffset = tag.getInt(TAG_CRANE_ROTATION);
         centerX = tag.getInt(TAG_CENTER_X);
@@ -548,10 +558,11 @@ public class RBMKCraneConsoleBlockEntity extends BlockEntity implements HbmLegac
         height = tag.getInt(TAG_HEIGHT);
         posFront = tag.getDouble(TAG_POS_FRONT);
         posLeft = tag.getDouble(TAG_POS_LEFT);
-        progress = tag.contains(TAG_PROGRESS) ? tag.getDouble(TAG_PROGRESS) : 1.0D;
-        loadedHeat = tag.getDouble("loadedHeat");
-        loadedEnrichment = tag.getDouble("loadedEnrichment");
-        clientHasLoaded = tag.getBoolean("hasLoaded");
+        progress = runtime && tag.contains(TAG_PROGRESS) ? tag.getDouble(TAG_PROGRESS) : 1.0D;
+        loadedHeat = runtime ? tag.getDouble("loadedHeat") : 0.0D;
+        loadedEnrichment = runtime ? tag.getDouble("loadedEnrichment") : 0.0D;
+        clientHasLoaded = runtime && tag.getBoolean("hasLoaded");
+        if (!runtime) goesDown = false;
         if (includeHeld && tag.contains(RBMKCranePlanner.HELD_ITEM_NBT_KEY)) {
             loadedItem = ItemStack.of(tag.getCompound(RBMKCranePlanner.HELD_ITEM_NBT_KEY));
         } else if (!clientHasLoaded) {
@@ -570,6 +581,6 @@ public class RBMKCraneConsoleBlockEntity extends BlockEntity implements HbmLegac
     }
 
     private boolean hasCompleteLayout() {
-        return level != null && MultiblockHelper.isOperationalCoreLayoutComplete(level, worldPosition);
+        return isLoaded() && MultiblockHelper.isOperationalCoreLayoutComplete(level, worldPosition);
     }
 }

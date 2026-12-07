@@ -2,7 +2,51 @@
   "type": "minecraft:block",
   "pools": [
     {
-      "rolls": 1.0,
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:ingot_steel",
+          "functions": [
+            {
+              "function": "hbm_ntm_rebirth:set_unbounded_count",
+              "count": 4
+            }
+          ]
+        }
+      ],
+      "conditions": [
+        {
+          "condition": "hbm_ntm_rebirth:context_state",
+          "state": "boiler_exploded",
+          "expected": true
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:plate_copper",
+          "functions": [
+            {
+              "function": "hbm_ntm_rebirth:set_unbounded_count",
+              "count": 8
+            }
+          ]
+        }
+      ],
+      "conditions": [
+        {
+          "condition": "hbm_ntm_rebirth:context_state",
+          "state": "boiler_exploded",
+          "expected": true
+        }
+      ]
+    },
+    {
+      "rolls": 1,
       "entries": [
         {
           "type": "minecraft:item",
@@ -11,9 +55,11 @@
       ],
       "conditions": [
         {
-          "condition": "minecraft:survives_explosion"
+          "condition": "hbm_ntm_rebirth:context_state",
+          "state": "boiler_exploded",
+          "expected": false
         }
       ]
     }
   ]
-}
+}

@@ -37,6 +37,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.FurnaceBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -171,6 +172,36 @@ public class CraneLogisticsBlockEntity extends BlockEntity implements MenuProvid
         return inputSide == null ? Direction.NORTH : inputSide;
     }
 
+    /** Exact own-cell metadata write; unlike the screwdriver, this never toggles or swaps sides. */
+    public boolean setLegacyInputSide(int metadata) {
+        if (metadata < 0 || metadata > 5 || level == null || level.isClientSide || isRemoved()
+                || level.isOutsideBuildHeight(worldPosition) || !level.hasChunkAt(worldPosition)
+                || level.getBlockEntity(worldPosition) != this) {
+            return false;
+        }
+        BlockState actual = level.getBlockState(worldPosition);
+        if (!(actual.getBlock() instanceof com.hbm.ntm.block.CraneLogisticsBlock crane)
+                || actual.getBlock() != getBlockState().getBlock() || crane.kind() != kind
+                || kind == Kind.ROUTER || kind == Kind.PARTITIONER) {
+            return false;
+        }
+        if (metadata == getInputSide().get3DDataValue()) {
+            return true;
+        }
+        Direction previous = inputSide;
+        Direction target = Direction.from3DDataValue(metadata);
+        inputSide = target;
+        if (actual.getValue(com.hbm.ntm.block.CraneLogisticsBlock.FACING) != target
+                && !level.setBlock(worldPosition,
+                        actual.setValue(com.hbm.ntm.block.CraneLogisticsBlock.FACING, target), Block.UPDATE_ALL)) {
+            inputSide = previous;
+            return false;
+        }
+        // A raw world metadata write leaves the independent output override untouched.
+        setChangedAndUpdate();
+        return true;
+    }
+
     public Direction getOutputSide() {
         return outputOverride == null ? getInputSide().getOpposite() : outputOverride;
     }
@@ -225,17 +256,26 @@ public class CraneLogisticsBlockEntity extends BlockEntity implements MenuProvid
         }
         ItemStack pattern = stack.isEmpty() ? ItemStack.EMPTY : HbmItemStackUtil.carefulCopyWithSize(stack, 1);
         items.setStackInSlot(slot, pattern);
-        patternMatcher.initPatternSmart(pattern, slot);
+        if (kind == Kind.ROUTER) {
+            patternMatcher.initPatternSmart(pattern, slot);
+        } else {
+            patternMatcher.initPatternStandard(pattern, slot);
+        }
         setChangedAndUpdate();
     }
     public void setInput(Direction direction) {
         if (direction == null) {
             return;
         }
+        // TileEntityCraneBase freezes the current output before changing the input metadata.
+        outputOverride = getOutputSide();
         Direction oldSide = getInputSide();
-        Direction target = direction == getOutputSide() ? direction.getOpposite() : direction;
+        Direction target = direction == oldSide ? direction.getOpposite() : direction;
         boolean needSwapOutput = target == getOutputSide();
         inputSide = target;
+        if (level != null && getBlockState().hasProperty(com.hbm.ntm.block.CraneLogisticsBlock.FACING)) {
+            level.setBlock(worldPosition, getBlockState().setValue(com.hbm.ntm.block.CraneLogisticsBlock.FACING, target), Block.UPDATE_ALL);
+        }
         if (needSwapOutput) {
             setOutputOverride(oldSide);
         } else {
@@ -249,7 +289,7 @@ public class CraneLogisticsBlockEntity extends BlockEntity implements MenuProvid
         }
         Direction oldSide = getOutputSide();
         Direction target = oldSide == direction ? direction.getOpposite() : direction;
-        outputOverride = target == getInputSide().getOpposite() ? null : target;
+        outputOverride = target;
         if (target == getInputSide()) {
             setInput(oldSide);
         } else {
@@ -500,6 +540,11 @@ public class CraneLogisticsBlockEntity extends BlockEntity implements MenuProvid
                 if (available.isEmpty() || !filterAllows(available, 0, 9, whitelist)) {
                     continue;
                 }
+                // Legacy ISidedInventory.canExtractItem skipped locked slots
+                // before choosing a source; a visible input must not hide later outputs.
+                if (extractFrom(source, slot, 1, input.getOpposite(), true).isEmpty()) {
+                    continue;
+                }
                 int targetAmount = Math.min(amount, available.getMaxStackSize());
                 if (maxEject && available.getCount() < targetAmount) {
                     continue;
@@ -536,7 +581,7 @@ public class CraneLogisticsBlockEntity extends BlockEntity implements MenuProvid
                 }
                 ItemStack extracted = items.extractItem(slot, Math.min(amount, stack.getCount()), false);
                 if (!extracted.isEmpty()) {
-                    spawnMovingItem(worldPosition.relative(output), extracted, output);
+                    spawnMovingItemAndEnter(worldPosition.relative(output), extracted, output, output.getOpposite());
                 }
                 break;
             }
@@ -560,6 +605,10 @@ public class CraneLogisticsBlockEntity extends BlockEntity implements MenuProvid
         }
         IConveyorBelt belt = beltAt(worldPosition.relative(output));
         BlockEntity target = belt == null ? level.getBlockEntity(worldPosition.relative(output)) : null;
+        if (belt == null && !hasInsertionInventory(target, output.getOpposite())) {
+            syncChanged(15);
+            return;
+        }
         int remainingAmount = ejectionAmount();
         for (MovingItemEntity moving : movingItems) {
             ItemStack stack = moving.getItemStack();
@@ -684,6 +733,8 @@ public class CraneLogisticsBlockEntity extends BlockEntity implements MenuProvid
             }
         }
         if (!box.isEmpty()) {
+            // TileEntityCraneBoxer writes each source stack to box[--pack].
+            java.util.Collections.reverse(box);
             spawnMovingPackage(worldPosition.relative(getOutputSide()), box.toArray(new ItemStack[0]), getOutputSide());
         }
     }
@@ -900,29 +951,68 @@ public class CraneLogisticsBlockEntity extends BlockEntity implements MenuProvid
         return belt.getClosestSnappingPosition(level, pos, incoming);
     }
 
+    private boolean hasInsertionInventory(@Nullable BlockEntity target, Direction side) {
+        return target instanceof FurnaceBlockEntity || target instanceof BrickFurnaceBlockEntity
+                || target != null && target.getCapability(ForgeCapabilities.ITEM_HANDLER, side).isPresent();
+    }
+
     private ItemStack insertInto(BlockEntity target, ItemStack stack, Direction side) {
         if (target == null || stack.isEmpty()) {
             return stack;
         }
-        LazyOptional<IItemHandler> capability = target.getCapability(ForgeCapabilities.ITEM_HANDLER, side);
-        IItemHandler handler = capability.orElse(null);
-        if (handler == null) {
-            return stack;
+        IItemHandler handler;
+        // InventoryUtil.masquerade is distinct from the Extractor's output-only furnace view.
+        // The legacy insertion candidates are fuel, input (then brick ash, still rejecting input).
+        if (target instanceof FurnaceBlockEntity furnace) {
+            var inventory = new net.minecraftforge.items.wrapper.InvWrapper(furnace);
+            handler = new net.minecraftforge.items.wrapper.CombinedInvWrapper(
+                    new net.minecraftforge.items.wrapper.RangedWrapper(inventory, 1, 2),
+                    new net.minecraftforge.items.wrapper.RangedWrapper(inventory, 0, 1));
+        } else if (target instanceof BrickFurnaceBlockEntity furnace) {
+            var inventory = furnace.getItems();
+            handler = new net.minecraftforge.items.wrapper.CombinedInvWrapper(
+                    new net.minecraftforge.items.wrapper.RangedWrapper(inventory, 1, 2),
+                    new net.minecraftforge.items.wrapper.RangedWrapper(inventory, 0, 1),
+                    new net.minecraftforge.items.wrapper.RangedWrapper(inventory, 3, 4));
+        } else {
+            handler = target.getCapability(ForgeCapabilities.ITEM_HANDLER, side).orElse(null);
         }
-        return ItemHandlerHelper.insertItemStacked(handler, stack, false);
+        return handler == null ? stack : ItemHandlerHelper.insertItemStacked(handler, stack, false);
     }
 
     private int slotCount(BlockEntity source, Direction side) {
+        // TileEntityCraneExtractor.masquerade exposes only the ordinary
+        // furnace's result slot, including when accessing its top face.
+        if (source instanceof FurnaceBlockEntity) {
+            return 1;
+        }
         IItemHandler handler = source.getCapability(ForgeCapabilities.ITEM_HANDLER, side).orElse(null);
         return handler == null ? 0 : handler.getSlots();
     }
 
     private ItemStack extractFrom(BlockEntity source, int slot, int amount, Direction side, boolean simulate) {
+        if (source instanceof FurnaceBlockEntity furnace) {
+            ItemStack output = furnace.getItem(2);
+            if (slot != 0 || amount <= 0 || output.isEmpty() || !furnace.canTakeItemThroughFace(2, output, side)) {
+                return ItemStack.EMPTY;
+            }
+            if (simulate) {
+                return output.copyWithCount(Math.min(amount, output.getCount()));
+            }
+            ItemStack extracted = furnace.removeItem(2, amount);
+            if (!extracted.isEmpty()) {
+                furnace.setChanged();
+            }
+            return extracted;
+        }
         IItemHandler handler = source.getCapability(ForgeCapabilities.ITEM_HANDLER, side).orElse(null);
         return handler == null ? ItemStack.EMPTY : handler.extractItem(slot, amount, simulate);
     }
 
     private ItemStack stackIn(BlockEntity source, int slot, Direction side) {
+        if (source instanceof FurnaceBlockEntity furnace) {
+            return slot == 0 ? furnace.getItem(2) : ItemStack.EMPTY;
+        }
         IItemHandler handler = source.getCapability(ForgeCapabilities.ITEM_HANDLER, side).orElse(null);
         return handler == null ? ItemStack.EMPTY : handler.getStackInSlot(slot);
     }
@@ -1318,13 +1408,13 @@ public class CraneLogisticsBlockEntity extends BlockEntity implements MenuProvid
             // Legacy TileEntityMachineBase#canInsertItem delegated to the
             // machine's isItemValidForSlot.  ItemStackHandler already routes
             // through that same predicate, after this adapter's slot gate.
-            return internalSlot < 0 ? stack : items.insertItem(internalSlot, stack, simulate);
+            return isRemoved() || internalSlot < 0 ? stack : items.insertItem(internalSlot, stack, simulate);
         }
 
         @Override
         public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
             int internalSlot = sidedInternalSlot(slot);
-            return internalSlot < 0 || !canExtractFromSidedSlot(internalSlot)
+            return isRemoved() || internalSlot < 0 || !canExtractFromSidedSlot(internalSlot)
                     ? ItemStack.EMPTY
                     : items.extractItem(internalSlot, amount, simulate);
         }
@@ -1338,7 +1428,7 @@ public class CraneLogisticsBlockEntity extends BlockEntity implements MenuProvid
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
             int internalSlot = sidedInternalSlot(slot);
-            return internalSlot >= 0 && items.isItemValid(internalSlot, stack);
+            return !isRemoved() && internalSlot >= 0 && items.isItemValid(internalSlot, stack);
         }
     }
 

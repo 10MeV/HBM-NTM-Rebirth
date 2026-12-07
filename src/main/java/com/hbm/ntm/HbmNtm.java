@@ -79,7 +79,7 @@ import org.slf4j.Logger;
 public class HbmNtm {
     public static final String MOD_ID = "hbm_ntm_rebirth";
     public static final Logger LOGGER = LogUtils.getLogger();
-    private static final int MINIMUM_RUNTIME_JAVA_FEATURE = 21;
+    private static final int MINIMUM_RUNTIME_JAVA_FEATURE = 17;
 
     public HbmNtm() {
         requireSupportedJavaRuntime();
@@ -101,6 +101,8 @@ public class HbmNtm {
         ModFeatures.register(modBus);
         ModParticleTypes.PARTICLE_TYPES.register(modBus);
         ModCreativeTabs.register(modBus);
+        com.hbm.ntm.pollution.PollutionLootConditions.register(modBus);
+        com.hbm.ntm.itempool.LegacyLootOperators.register(modBus);
         RBMKDialRuntime.bootstrap();
         HbmFluidContainerIngredient.register();
         DroneVariantIngredient.register();
@@ -120,7 +122,8 @@ public class HbmNtm {
 
         String vendor = System.getProperty("java.vendor", "unknown vendor");
         String javaHome = System.getProperty("java.home", "unknown java.home");
-        throw new IllegalStateException("HBM-NTM: Rebirth requires Java 21 or newer for the Minecraft "
+        throw new IllegalStateException("HBM-NTM: Rebirth requires Java " + MINIMUM_RUNTIME_JAVA_FEATURE
+                + " or newer for the Minecraft "
                 + "client/server runtime. Detected Java " + runtimeVersion + " from " + vendor + " at " + javaHome
                 + ". Change this Minecraft instance's Java executable; a Gradle toolchain cannot replace the JVM "
                 + "already selected by an external launcher.");
@@ -168,6 +171,7 @@ public class HbmNtm {
             // Satellite#getIDFromItem and externally registered satellites.
             com.hbm.saveddata.satellites.Satellite.register();
             ModItems.registerToolStacks();
+            com.hbm.ntm.item.LegacyGrenadeDispenser.register();
             AchievementHandler.register();
         });
         if (HbmCommonConfig.startupLoggingEnabled()) {

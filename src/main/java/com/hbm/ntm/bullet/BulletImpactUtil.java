@@ -883,7 +883,7 @@ public final class BulletImpactUtil {
             level.addFreshEntity(fire);
         }
         if (projectile instanceof com.hbm.ntm.entity.projectile.BulletProjectileEntity bullet) {
-            bullet.applyLegacyExplosionDeath();
+            bullet.applyLegacyExplosionDeath(hitPosition);
         }
         if (lingering != null) placeLegacyLingeringFireBlocks(level, hitPosition, lingering.blockRadius());
         return new BlockImpactResult(true, lingering != null, false, false, true, false, false, lingering != null,

@@ -107,7 +107,8 @@ public class ICFReactorMenu extends AbstractContainerMenu {
             if (!HbmInventoryMenuHelper.moveStackToAnyRange(slots, stack, 11, 12)) {
                 return ItemStack.EMPTY;
             }
-        } else if (!HbmInventoryMenuHelper.moveStackToAnyRange(slots, stack, 5, 6, 0, 5)) {
+        } else if (!HbmInventoryMenuHelper.legacyMergeItemStack(slots, stack, 5, 6, false)
+                && !HbmInventoryMenuHelper.legacyMergeItemStack(slots, stack, 0, 5, false)) {
             return ItemStack.EMPTY;
         }
         HbmInventoryMenuHelper.finishQuickMove(slot, stack);

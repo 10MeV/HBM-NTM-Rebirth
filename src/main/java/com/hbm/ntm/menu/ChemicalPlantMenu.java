@@ -54,7 +54,8 @@ public class ChemicalPlantMenu extends AbstractContainerMenu {
                     ChemicalPlantBlockEntity.SLOT_ITEM_INPUT_START + i, 8 + i * 18, 99));
         }
         for (int i = 0; i < 3; i++) {
-            addOutputSlot(ChemicalPlantBlockEntity.SLOT_ITEM_OUTPUT_START + i, 80 + i * 18, 99);
+            addSlot(HbmInventoryMenuHelper.craftingOutputSlot(playerInventory.player, blockEntity.getItems(),
+                    ChemicalPlantBlockEntity.SLOT_ITEM_OUTPUT_START + i, 80 + i * 18, 99));
         }
         for (int i = 0; i < 3; i++) {
             addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(),
@@ -164,28 +165,34 @@ public class ChemicalPlantMenu extends AbstractContainerMenu {
         ItemStack stack = slot.getItem();
         ItemStack original = stack.copy();
         if (index < MACHINE_SLOT_COUNT) {
-            if (!moveItemStackTo(stack, PLAYER_INVENTORY_START, HOTBAR_END, true)) {
+            // The source checks achievements before even attempting the merge.
+            com.hbm.ntm.util.AchievementHandler.fire(player, original);
+            if (!HbmInventoryMenuHelper.legacyMergeItemStack(slots, stack, PLAYER_INVENTORY_START, HOTBAR_END, true)) {
                 return ItemStack.EMPTY;
             }
         } else if (!movePlayerStackToMachine(stack)) {
             return ItemStack.EMPTY;
         }
         HbmInventoryMenuHelper.finishQuickMove(slot, stack);
+        // Source onPickupFromSlot runs without onSlotChange/onQuickCraft here:
+        // crafting outputs retain a zero craft buffer for Shift. A fully moved
+        // modern EMPTY loses item identity, unlike the old zero-sized stack.
+        slot.onTake(player, stack.isEmpty() ? original : stack);
         return original;
     }
 
     private boolean movePlayerStackToMachine(ItemStack stack) {
         if (stack.getItem() instanceof ItemBlueprints) {
-            return HbmInventoryMenuHelper.moveStackToAnyRange(slots, stack,
-                    ChemicalPlantBlockEntity.SLOT_BLUEPRINT, ChemicalPlantBlockEntity.SLOT_BLUEPRINT + 1);
+            return HbmInventoryMenuHelper.legacyMergeItemStack(slots, stack,
+                    ChemicalPlantBlockEntity.SLOT_BLUEPRINT, ChemicalPlantBlockEntity.SLOT_BLUEPRINT + 1, false);
         }
         if (stack.getItem() instanceof ItemMachineUpgrade) {
-            return HbmInventoryMenuHelper.moveStackToAnyRange(slots, stack,
-                    ChemicalPlantBlockEntity.SLOT_UPGRADE_START, ChemicalPlantBlockEntity.SLOT_UPGRADE_END + 1);
+            return HbmInventoryMenuHelper.legacyMergeItemStack(slots, stack,
+                    ChemicalPlantBlockEntity.SLOT_UPGRADE_START, ChemicalPlantBlockEntity.SLOT_UPGRADE_END + 1, false);
         }
         if (HbmInventoryMenuHelper.isLegacyBatteryItem(stack)) {
-            return HbmInventoryMenuHelper.moveStackToAnyRange(slots, stack,
-                    ChemicalPlantBlockEntity.SLOT_BATTERY, ChemicalPlantBlockEntity.SLOT_BATTERY + 1);
+            return HbmInventoryMenuHelper.legacyMergeItemStack(slots, stack,
+                    ChemicalPlantBlockEntity.SLOT_BATTERY, ChemicalPlantBlockEntity.SLOT_BATTERY + 1, false);
         }
         return HbmInventoryMenuHelper.moveStackToAnyRange(slots, stack,
                 ChemicalPlantBlockEntity.SLOT_ITEM_INPUT_START, ChemicalPlantBlockEntity.SLOT_ITEM_INPUT_END + 1);

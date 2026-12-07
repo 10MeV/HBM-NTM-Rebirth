@@ -112,6 +112,8 @@ public class PurexMenu extends AbstractContainerMenu {
         ItemStack stack = slot.getItem();
         ItemStack original = stack.copy();
         if (index < MACHINE_SLOT_COUNT) {
+            // Legacy Container checks every machine stack before merge, even if full.
+            com.hbm.ntm.util.AchievementHandler.fire(player, original);
             if (!moveItemStackTo(stack, PLAYER_INVENTORY_START, HOTBAR_END, true)) {
                 return ItemStack.EMPTY;
             }
@@ -119,9 +121,9 @@ public class PurexMenu extends AbstractContainerMenu {
             return ItemStack.EMPTY;
         }
         HbmInventoryMenuHelper.finishQuickMove(slot, stack);
-        if (index < MACHINE_SLOT_COUNT) {
-            com.hbm.ntm.util.AchievementHandler.fire(player, original);
-        }
+        // Source onPickupFromSlot, without a counted onSlotChange/onQuickCraft.
+        // Preserve the item's identity when modern EMPTY replaces legacy count0.
+        slot.onTake(player, stack.isEmpty() ? original : stack);
         return original;
     }
 

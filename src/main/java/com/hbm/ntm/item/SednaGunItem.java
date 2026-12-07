@@ -3350,9 +3350,13 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
     }
 
     private BulletConfig hudBulletConfigOrNull(ItemStack stack, Player player, SednaMagazineConfig magazine) {
-        if (magazine.kind() == SednaMagazineConfig.Kind.BELT) {
+        if (magazine.kind() == SednaMagazineConfig.Kind.BELT && player != null) {
             RuntimeAmmo ammo = findBeltAmmoOrNull(player, magazine);
-            return ammo == null ? null : ammo.config();
+            if (ammo != null) {
+                return ammo.config();
+            }
+            // MagazineBelt.getFirstConfig keeps the cached/default accepted
+            // type visible even when no matching ammo remains in inventory.
         }
         if (magazine.kind() == SednaMagazineConfig.Kind.INFINITE) {
             List<BulletConfig> accepted = acceptedRuntimeConfigs(magazine);
@@ -3451,20 +3455,7 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
     }
 
     private void handleCasingBag(Player player, BulletConfig config, int shotsFired) {
-        if (config.casingItemName().isBlank() || config.casingItemAmount() <= 0 || shotsFired <= 0) {
-            return;
-        }
-        Item item = ForgeRegistries.ITEMS.getValue(BulletAmmo.legacyItem(config.casingItemName()).itemId());
-        if (item == null) {
-            return;
-        }
-        ItemStack casing = new ItemStack(item, Math.max(1, config.casingItemStackSize()));
-        float amount = 1.0F / config.casingItemAmount() * 0.5F * shotsFired;
-        for (ItemStack stack : player.getInventory().items) {
-            if (stack.is(ModItems.CASING_BAG.get()) && CasingBagItem.pushCasing(stack, casing, amount)) {
-                return;
-            }
-        }
+        CasingBagItem.collect(player, config, shotsFired);
     }
 
     protected void addWear(ItemStack stack, int configIndex, float wear) {

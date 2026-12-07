@@ -60,7 +60,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 public class TurbineGasBlockEntity extends HbmEnergyAndFluidBlockEntity
-        implements MenuProvider, HbmStandardFluidTransceiver, HbmLegacyButtonReceiver, HbmFluidCopiable,
+        implements com.hbm.ntm.energy.HbmEnergyProvider, MenuProvider, HbmStandardFluidTransceiver, HbmLegacyButtonReceiver, HbmFluidCopiable,
         RORInteractive, RORValueProvider {
     public static final int SLOT_BATTERY = 0;
     public static final int SLOT_IDENTIFIER = 1;
@@ -622,6 +622,11 @@ public class TurbineGasBlockEntity extends HbmEnergyAndFluidBlockEntity
     }
 
     @Override
+    public boolean canConnectFluid(FluidType type, Direction side) {
+        return side != Direction.DOWN && super.canConnectFluid(type, side);
+    }
+
+    @Override
     public List<HbmFluidTank> getReceivingTanks() {
         return receivingTanks;
     }
@@ -629,6 +634,16 @@ public class TurbineGasBlockEntity extends HbmEnergyAndFluidBlockEntity
     @Override
     public List<HbmFluidTank> getSendingTanks() {
         return sendingTanks;
+    }
+
+    @Override
+    protected List<HbmFluidTank> getInputTanks(@Nullable Direction side) {
+        return getReceivingTanks();
+    }
+
+    @Override
+    protected List<HbmFluidTank> getOutputTanks(@Nullable Direction side) {
+        return getSendingTanks();
     }
 
     @Override
@@ -818,7 +833,6 @@ public class TurbineGasBlockEntity extends HbmEnergyAndFluidBlockEntity
             tag.putInt("instPwr", 0);
             tag.putInt("counter", 0);
         }
-        tag.putDouble("fuelToConsume", fuelToConsume);
     }
 
     @Override
@@ -847,10 +861,9 @@ public class TurbineGasBlockEntity extends HbmEnergyAndFluidBlockEntity
             temp = 20;
             sliderPos = 0;
             throttle = 0;
-            autoMode = false;
             instantPowerOutput = 0;
         }
-        fuelToConsume = tag.getDouble("fuelToConsume");
+        fuelToConsume = 0.0D;
         powerBeforeNet = Math.min(energy.getPower(), MAX_POWER);
         normalizeTankTypes();
     }

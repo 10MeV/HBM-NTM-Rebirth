@@ -3,6 +3,8 @@ package com.hbm.ntm.blockentity;
 import com.hbm.ntm.api.block.LegacyLookOverlay;
 import com.hbm.ntm.api.block.LegacyLookOverlayProvider;
 import com.hbm.ntm.block.LegacyTallPlantBlock;
+import com.hbm.ntm.block.LegacyReedsBlock;
+import com.hbm.ntm.block.LegacyHugeMushBlock;
 import com.hbm.ntm.damage.EntityDamageUtil;
 import com.hbm.ntm.fluid.FluidType;
 import com.hbm.ntm.fluid.HbmFluidCopiable;
@@ -269,7 +271,7 @@ public class AutosawBlockEntity extends HbmFluidNetworkBlockEntity
 
     @Override
     public long getReceiverSpeed(FluidType type, int pressure) {
-        return acceptsFuel(type) ? tank.getSpace() : 0L;
+        return 1_000_000_000L;
     }
 
     @Override
@@ -405,7 +407,7 @@ public class AutosawBlockEntity extends HbmFluidNetworkBlockEntity
         if (state.isAir() || shouldIgnore(state) || state.getPistonPushReaction() == PushReaction.BLOCK) {
             return false;
         }
-        if (state.getBlock() instanceof BushBlock || state.is(BlockTags.LEAVES)) {
+        if (isCrop(state) || state.is(BlockTags.LEAVES)) {
             cutCrop(level, pos, state);
             return true;
         }
@@ -418,7 +420,13 @@ public class AutosawBlockEntity extends HbmFluidNetworkBlockEntity
 
     private boolean isSawTarget(BlockState state) {
         return !shouldIgnore(state)
-                && (state.is(BlockTags.LOGS) || state.is(BlockTags.LEAVES) || state.getBlock() instanceof BushBlock);
+                && (state.is(BlockTags.LOGS) || state.is(BlockTags.LEAVES) || isCrop(state));
+    }
+
+    private static boolean isCrop(BlockState state) {
+        // These legacy Material.plants carriers need not inherit the modern BushBlock.
+        return state.getBlock() instanceof BushBlock || state.getBlock() instanceof LegacyReedsBlock
+                || state.getBlock() instanceof LegacyHugeMushBlock;
     }
 
     private boolean shouldIgnore(BlockState state) {

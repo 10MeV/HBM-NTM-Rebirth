@@ -71,7 +71,7 @@ public class LaunchTableBlockEntity extends CustomMissileLauncherBlockEntity imp
 
     @Override
     public Component getDisplayName() {
-        return Component.translatable("container.hbm_ntm_rebirth.launch_table");
+        return namedDisplayName(Component.translatable("container.hbm_ntm_rebirth.launch_table"));
     }
 
     @Nullable

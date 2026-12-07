@@ -165,6 +165,29 @@ public final class HbmInventoryUtil {
         return tryAddItemToInventory(inventory, 0, inventory.items.size() - 1, stack);
     }
 
+    /** Uses vanilla player insertion rules, committing only if every stack is fully accepted. */
+    public static boolean tryAddAllToInventory(Inventory inventory, List<ItemStack> stacks) {
+        Inventory pending = new Inventory(inventory.player);
+        pending.selected = inventory.selected;
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+            pending.setItem(slot, inventory.getItem(slot).copy());
+        }
+        for (ItemStack stack : stacks) {
+            if (stack.isEmpty()) continue;
+            ItemStack remaining = stack.copy();
+            pending.add(remaining);
+            // Inventory.add may return true after only a partial insertion.
+            if (!remaining.isEmpty()) return false;
+        }
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+            if (!ItemStack.matches(inventory.getItem(slot), pending.getItem(slot))) {
+                inventory.setItem(slot, pending.getItem(slot));
+            }
+        }
+        inventory.setChanged();
+        return true;
+    }
+
     public static ItemStack tryAddItemToInventory(Inventory inventory, int start, int end, ItemStack stack) {
         if (inventory == null) {
             return HbmItemStackUtil.carefulCopy(stack);
@@ -245,6 +268,41 @@ public final class HbmInventoryUtil {
             }
         }
         return remainder;
+    }
+
+    /** Single legacy product slot: item and metadata match; the existing stack owns its ordinary NBT. */
+    public static boolean canFitLegacyOutput(ItemStackHandler inventory, int slot, List<ItemStack> outputs) {
+        ItemStack merged = inventory.getStackInSlot(slot).copy();
+        for (ItemStack output : outputs) {
+            if (output.isEmpty()) {
+                continue;
+            }
+            if (merged.isEmpty()) {
+                merged = output.copy();
+            } else {
+                if (!LegacyPatternMatcher.matchesLegacyExact(merged, output)) {
+                    return false;
+                }
+                merged.grow(output.getCount());
+            }
+            if (merged.getCount() > Math.min(inventory.getSlotLimit(slot), merged.getMaxStackSize())) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    public static boolean addLegacyOutput(ItemStackHandler inventory, int slot, ItemStack output) {
+        if (output.isEmpty() || !canFitLegacyOutput(inventory, slot, List.of(output))) {
+            return false;
+        }
+        ItemStack current = inventory.getStackInSlot(slot);
+        ItemStack merged = current.isEmpty() ? output.copy() : current.copy();
+        if (!current.isEmpty()) {
+            merged.grow(output.getCount());
+        }
+        inventory.setStackInSlot(slot, merged);
+        return true;
     }
 
     public static boolean doesHandlerHaveSpaceUnchecked(ItemStackHandler inventory, int start, int end,

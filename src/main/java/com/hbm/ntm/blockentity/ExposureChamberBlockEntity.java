@@ -13,6 +13,7 @@ import com.hbm.ntm.recipe.ExposureChamberRecipeRuntime;
 import com.hbm.ntm.recipe.LegacyMachineUpgradeManager;
 import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.util.HbmInventoryMenuHelper;
+import com.hbm.ntm.util.LegacyPatternMatcher;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -40,7 +41,7 @@ import net.minecraftforge.items.ItemStackHandler;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-public class ExposureChamberBlockEntity extends HbmEnergyBlockEntity implements MenuProvider {
+public class ExposureChamberBlockEntity extends HbmEnergyBlockEntity implements com.hbm.ntm.energy.HbmEnergyReceiver, MenuProvider {
     public static final int SLOT_PARTICLE = 0;
     public static final int SLOT_PARTICLE_CACHE = 1;
     public static final int SLOT_CONTAINER = 2;
@@ -263,7 +264,7 @@ public class ExposureChamberBlockEntity extends HbmEnergyBlockEntity implements 
     private boolean canMergeContainer(ItemStack container) {
         ItemStack existing = items.getStackInSlot(SLOT_CONTAINER);
         return existing.isEmpty()
-                || ItemStack.isSameItemSameTags(existing, container)
+                || LegacyPatternMatcher.matchesLegacyExact(existing, container)
                 && existing.getCount() + container.getCount() <= existing.getMaxStackSize();
     }
 
@@ -280,7 +281,7 @@ public class ExposureChamberBlockEntity extends HbmEnergyBlockEntity implements 
     private boolean canOutput(ItemStack output) {
         ItemStack existing = items.getStackInSlot(SLOT_OUTPUT);
         return existing.isEmpty()
-                || ItemStack.isSameItemSameTags(existing, output)
+                || LegacyPatternMatcher.matchesLegacyExact(existing, output)
                 && existing.getCount() + output.getCount() <= existing.getMaxStackSize();
     }
 
@@ -516,7 +517,7 @@ public class ExposureChamberBlockEntity extends HbmEnergyBlockEntity implements 
         @Override
         public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
             int mapped = mapExternalSlot(slot);
-            return mapped == SLOT_PARTICLE || mapped == SLOT_INGREDIENT
+            return isLoaded() && (mapped == SLOT_PARTICLE || mapped == SLOT_INGREDIENT)
                     ? items.insertItem(mapped, stack, simulate)
                     : stack;
         }
@@ -524,7 +525,7 @@ public class ExposureChamberBlockEntity extends HbmEnergyBlockEntity implements 
         @Override
         public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
             int mapped = mapExternalSlot(slot);
-            return mapped == SLOT_CONTAINER || mapped == SLOT_OUTPUT
+            return isLoaded() && (mapped == SLOT_CONTAINER || mapped == SLOT_OUTPUT)
                     ? items.extractItem(mapped, amount, simulate)
                     : ItemStack.EMPTY;
         }
@@ -538,7 +539,7 @@ public class ExposureChamberBlockEntity extends HbmEnergyBlockEntity implements 
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
             int mapped = mapExternalSlot(slot);
-            return mapped >= 0 && items.isItemValid(mapped, stack);
+            return isLoaded() && mapped >= 0 && items.isItemValid(mapped, stack);
         }
 
         private int mapExternalSlot(int slot) {

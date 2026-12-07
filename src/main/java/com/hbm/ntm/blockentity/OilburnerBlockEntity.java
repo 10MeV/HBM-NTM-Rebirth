@@ -70,7 +70,19 @@ public class OilburnerBlockEntity extends HbmFluidNetworkBlockEntity
     private static final String TAG_TANK = "tank";
     private static final String TAG_INVENTORY = "Inventory";
 
-    private final MachinePollutionBuffers pollution = new MachinePollutionBuffers(100);
+    private final MachinePollutionBuffers pollution = new MachinePollutionBuffers(this, 100);
+
+    @Override
+    public void setRemoved() {
+        pollution.detachFromNetworks();
+        super.setRemoved();
+    }
+
+    @Override
+    public void onChunkUnloaded() {
+        pollution.detachFromNetworks();
+        super.onChunkUnloaded();
+    }
     private final HbmFluidTank tank;
     private final ItemStackHandler items = new ItemStackHandler(SLOT_COUNT) {
         @Override
@@ -110,8 +122,6 @@ public class OilburnerBlockEntity extends HbmFluidNetworkBlockEntity
         if (level.isClientSide) {
             return;
         }
-        HbmFluidNetworkBlockEntity.serverTick(level, pos, state, burner);
-
         int oldHeat = burner.heatEnergy;
         int oldFill = burner.tank.getFill();
         boolean oldOn = burner.on;
@@ -119,9 +129,12 @@ public class OilburnerBlockEntity extends HbmFluidNetworkBlockEntity
 
         burner.lastBurned = 0;
         burner.lastHeatProduced = 0;
-        boolean changed = burner.setFluidTankTypeFromIdentifierSlot(burner.items, SLOT_IDENTIFIER, burner.tank);
-        changed |= burner.processFluidItemLoadTransfer(
+        boolean changed = burner.processFluidItemLoadTransfer(
                 burner.items, SLOT_FLUID_INPUT, SLOT_FLUID_OUTPUT, burner.tank);
+        changed |= burner.setFluidTankTypeFromIdentifierSlot(burner.items, SLOT_IDENTIFIER, burner.tank);
+        // TileEntityHeaterOilburner loads against the old type, applies the identifier,
+        // then subscribes its four ports using the final selection for this tick.
+        HbmFluidNetworkBlockEntity.serverTick(level, pos, state, burner);
 
         for (FluidPort port : FLUID_PORTS) {
             BlockPos connector = pos.offset(port.offset());
@@ -360,8 +373,8 @@ public class OilburnerBlockEntity extends HbmFluidNetworkBlockEntity
                 RORInfo.PREFIX_VALUE + "fuel",
                 RORInfo.PREFIX_VALUE + "burnRate",
                 RORInfo.PREFIX_VALUE + "state",
-                RORInfo.PREFIX_FUNCTION + "setState" + RORInteractive.NAME_SEPARATOR + "active",
-                RORInfo.PREFIX_FUNCTION + "setBurnRate" + RORInteractive.NAME_SEPARATOR + "rate"
+                RORInfo.PREFIX_FUNCTION + "setstate" + RORInteractive.NAME_SEPARATOR + "active",
+                RORInfo.PREFIX_FUNCTION + "setburnrate" + RORInteractive.NAME_SEPARATOR + "rate"
         };
     }
 
@@ -373,7 +386,7 @@ public class OilburnerBlockEntity extends HbmFluidNetworkBlockEntity
         if ((RORInfo.PREFIX_VALUE + "fuel").equals(name)) {
             return Integer.toString(tank.getFill());
         }
-        if ((RORInfo.PREFIX_VALUE + "burnRate").equals(name)) {
+        if ((RORInfo.PREFIX_VALUE + "burnrate").equals(name)) {
             return Integer.toString(setting);
         }
         if ((RORInfo.PREFIX_VALUE + "state").equals(name)) {
@@ -384,20 +397,15 @@ public class OilburnerBlockEntity extends HbmFluidNetworkBlockEntity
 
     @Override
     public String runRORFunction(String name, String[] params) {
-        if ((RORInfo.PREFIX_FUNCTION + "setState").equals(name)) {
+        if ((RORInfo.PREFIX_FUNCTION + "setstate").equals(name)) {
             on = params.length > 0 && "1".equals(params[0]);
             setChanged();
             return null;
         }
-        if ((RORInfo.PREFIX_FUNCTION + "setBurnRate").equals(name)) {
-            try {
-                int rate = Integer.parseInt(params[0]);
-                setting = Math.max(1, Math.min(10, rate));
-                setChanged();
-                return null;
-            } catch (Exception ex) {
-                return "Invalid number";
-            }
+        if ((RORInfo.PREFIX_FUNCTION + "setburnrate").equals(name)) {
+            setting = RORInteractive.parseInt(params[0], 1, 10);
+            setChanged();
+            return null;
         }
         return null;
     }

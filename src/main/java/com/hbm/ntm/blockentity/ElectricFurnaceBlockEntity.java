@@ -15,7 +15,7 @@ import com.hbm.ntm.recipe.LegacyMachineUpgradeManager;
 import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.registry.ModBlocks;
 import com.hbm.ntm.util.HbmInventoryMenuHelper;
-import com.hbm.ntm.util.HbmInventoryUtil;
+import com.hbm.ntm.util.LegacyPatternMatcher;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.core.BlockPos;
@@ -45,7 +45,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 public class ElectricFurnaceBlockEntity extends HbmEnergyBlockEntity
-        implements MenuProvider, LegacyUpgradeInfoProvider {
+        implements com.hbm.ntm.energy.HbmEnergyReceiver, MenuProvider, LegacyUpgradeInfoProvider {
     private static final String TAG_ITEMS = "Items";
     private static final String TAG_POWER = "power";
     private static final String TAG_PROGRESS = "progress";
@@ -231,13 +231,11 @@ public class ElectricFurnaceBlockEntity extends HbmEnergyBlockEntity
 
     @Override
     public Component getDisplayName() {
-        return customName != null && !customName.isBlank()
-                ? Component.literal(customName)
-                : Component.translatable("container.electricFurnace");
+        return HbmInventoryMenuHelper.legacyMachineTitle(customName, "container.electricFurnace");
     }
 
     public void setCustomName(String customName) {
-        this.customName = customName == null || customName.isBlank() ? null : customName;
+        this.customName = customName;
         setChanged();
     }
 
@@ -272,10 +270,7 @@ public class ElectricFurnaceBlockEntity extends HbmEnergyBlockEntity
         tag.putLong(TAG_POWER, energy.getPower());
         tag.putInt(TAG_PROGRESS, progress);
         tag.putBoolean(TAG_ACTIVE, active);
-        if (customName != null) {
-            // TileEntityMachineBase writes this exact legacy key.
-            tag.putString(TAG_NAME, customName);
-        }
+        HbmInventoryMenuHelper.saveLegacyMachineName(tag, customName);
     }
 
     @Override
@@ -287,7 +282,7 @@ public class ElectricFurnaceBlockEntity extends HbmEnergyBlockEntity
         }
         progress = tag.getInt(TAG_PROGRESS);
         active = tag.getBoolean(TAG_ACTIVE);
-        customName = tag.contains(TAG_NAME, Tag.TAG_STRING) ? tag.getString(TAG_NAME) : null;
+        customName = HbmInventoryMenuHelper.loadLegacyMachineName(tag);
         upgradeSlotCache.invalidate();
     }
 
@@ -364,8 +359,11 @@ public class ElectricFurnaceBlockEntity extends HbmEnergyBlockEntity
             return false;
         }
         ItemStack result = smeltingResult();
+        ItemStack output = items.getStackInSlot(SLOT_OUTPUT);
         return !result.isEmpty()
-                && HbmInventoryUtil.doesHandlerHaveSpaceUnchecked(items, SLOT_OUTPUT, SLOT_OUTPUT, result);
+                && (output.isEmpty() || LegacyPatternMatcher.matchesLegacyExact(output, result)
+                // TileEntityMachineElectricFurnace checks the existing stack's count.
+                && output.getCount() < output.getMaxStackSize());
     }
 
     private void processItem() {
@@ -373,7 +371,13 @@ public class ElectricFurnaceBlockEntity extends HbmEnergyBlockEntity
             return;
         }
         ItemStack result = smeltingResult();
-        HbmInventoryUtil.tryAddItemToHandlerUnchecked(items, SLOT_OUTPUT, SLOT_OUTPUT, result);
+        ItemStack output = items.getStackInSlot(SLOT_OUTPUT);
+        if (output.isEmpty()) {
+            items.setStackInSlot(SLOT_OUTPUT, result.copy());
+        } else {
+            output.grow(result.getCount());
+            items.setStackInSlot(SLOT_OUTPUT, output);
+        }
         items.extractItem(SLOT_INPUT, 1, false);
     }
 
@@ -408,7 +412,7 @@ public class ElectricFurnaceBlockEntity extends HbmEnergyBlockEntity
 
         @Override
         public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
-            if (!valid(slot) || slots[slot] == SLOT_OUTPUT) {
+            if (!isLoaded() || !valid(slot) || slots[slot] == SLOT_OUTPUT) {
                 return stack;
             }
             return items.insertItem(slots[slot], stack, simulate);
@@ -416,7 +420,7 @@ public class ElectricFurnaceBlockEntity extends HbmEnergyBlockEntity
 
         @Override
         public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
-            if (!valid(slot)) {
+            if (!isLoaded() || !valid(slot)) {
                 return ItemStack.EMPTY;
             }
             int target = slots[slot];
@@ -434,7 +438,7 @@ public class ElectricFurnaceBlockEntity extends HbmEnergyBlockEntity
 
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
-            return valid(slot) && items.isItemValid(slots[slot], stack);
+            return isLoaded() && valid(slot) && items.isItemValid(slots[slot], stack);
         }
 
         private boolean valid(int slot) {

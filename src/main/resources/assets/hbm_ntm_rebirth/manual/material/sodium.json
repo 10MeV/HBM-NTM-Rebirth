@@ -1,0 +1,21 @@
+{
+  "name": "Sodium",
+  "icon": [
+    "hbm:item.powder_sodium",
+    1,
+    0
+  ],
+  "trigger": [
+    [
+      "hbm:item.powder_sodium"
+    ]
+  ],
+  "title": {
+    "en_us": "Sodium",
+    "zh_cn": "钠"
+  },
+  "content": {
+    "en_us": "Mainly derived from sodalite, a gem which is found as a [[centrifuge|Centrifuge]] byproduct of many ores. Used in liquid form as a powerful [[PWR]] coolant.",
+    "zh_cn": "主要通过方钠石获取，方钠石可作为多种矿石的[[离心|Centrifuge]]副产物获得。其液体形式可用作强力的[[PWR]]冷却剂。"
+  }
+}

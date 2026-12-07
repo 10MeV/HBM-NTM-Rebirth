@@ -37,6 +37,13 @@ public final class Mk2PileDeviceBlock extends BaseEntityBlock implements Toolabl
     }
 
     @Override
+    public net.minecraft.world.item.ItemStack getCloneItemStack(net.minecraft.world.level.BlockGetter level, BlockPos pos, BlockState state) {
+        return asItem() instanceof Mk2PileDeviceBlockItem item
+                ? Mk2PileDeviceBlockItem.stack(item, state.getValue(KIND))
+                : super.getCloneItemStack(level, pos, state);
+    }
+
+    @Override
     public RenderShape getRenderShape(BlockState state) { return RenderShape.MODEL; }
 
     @Override

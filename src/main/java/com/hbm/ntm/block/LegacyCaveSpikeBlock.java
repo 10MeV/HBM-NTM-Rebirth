@@ -13,9 +13,6 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 public class LegacyCaveSpikeBlock extends Block {
-    private static final VoxelShape STALAGMITE_SHAPE = Block.box(3.0D, 0.0D, 3.0D, 13.0D, 14.0D, 13.0D);
-    private static final VoxelShape STALACTITE_SHAPE = Block.box(3.0D, 2.0D, 3.0D, 13.0D, 16.0D, 13.0D);
-
     private final Kind kind;
 
     public LegacyCaveSpikeBlock(Properties properties, Kind kind) {
@@ -25,7 +22,12 @@ public class LegacyCaveSpikeBlock extends Block {
 
     @Override
     public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return kind == Kind.STALACTITE ? STALACTITE_SHAPE : STALAGMITE_SHAPE;
+        return super.getShape(state, level, pos, context);
+    }
+
+    @Override
+    public PushReaction getPistonPushReaction(BlockState state) {
+        return super.getPistonPushReaction(state);
     }
 
     @Override
@@ -41,11 +43,6 @@ public class LegacyCaveSpikeBlock extends Block {
         return canSurvive(state, level, pos)
                 ? super.updateShape(state, direction, neighborState, level, pos, neighborPos)
                 : Blocks.AIR.defaultBlockState();
-    }
-
-    @Override
-    public PushReaction getPistonPushReaction(BlockState state) {
-        return PushReaction.DESTROY;
     }
 
     public enum Kind {

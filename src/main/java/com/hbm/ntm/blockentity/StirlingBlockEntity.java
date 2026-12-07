@@ -11,6 +11,7 @@ import com.hbm.ntm.energy.HbmEnergyProvider;
 import com.hbm.ntm.energy.HbmEnergyStorage;
 import com.hbm.ntm.energy.HbmEnergyUtil;
 import com.hbm.ntm.energy.HbmEnergyUtil.EnergyPort;
+import com.hbm.ntm.energy.ForgeEnergyAdapter;
 import com.hbm.ntm.entity.projectile.CogEntity;
 import com.hbm.ntm.entity.projectile.MachinePartProjectileEntity;
 import com.hbm.ntm.registry.ModBlockEntities;
@@ -30,6 +31,10 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraftforge.common.capabilities.Capability;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
+import net.minecraftforge.common.util.LazyOptional;
+import net.minecraftforge.energy.IEnergyStorage;
 import org.jetbrains.annotations.Nullable;
 
 public class StirlingBlockEntity extends HbmEnergyBlockEntity implements HbmPersistentBlockState, HbmEnergyProvider,
@@ -50,6 +55,8 @@ public class StirlingBlockEntity extends HbmEnergyBlockEntity implements HbmPers
     private long visualPower;
     private int visualHeat;
     private boolean hasVisualSnapshot;
+    private final LazyOptional<IEnergyStorage> outputEnergy =
+            LazyOptional.of(() -> new ForgeEnergyAdapter(this, false, true));
 
     public StirlingBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.STIRLING.get(), pos, state, new HbmEnergyStorage(0L, 0L, Long.MAX_VALUE));
@@ -95,9 +102,6 @@ public class StirlingBlockEntity extends HbmEnergyBlockEntity implements HbmPers
         } else {
             stirling.overspeed = 0;
             stirling.warnCooldown = 0;
-            if (stirling.powerBuffer > 0L) {
-                stirling.powerBuffer--;
-            }
             stirling.energy.setPower(0L);
         }
 
@@ -113,6 +117,10 @@ public class StirlingBlockEntity extends HbmEnergyBlockEntity implements HbmPers
         // This is also the input to the client's flywheel animation and look overlay.
         if (stirling.hasCog && stirling.powerBuffer > 0L) {
             stirling.tryProvideEnergyToPorts();
+        } else if (!stirling.hasCog && stirling.powerBuffer > 0L) {
+            // Source decrements after synchronization, including the very tick
+            // that overspeed broke the cog. Keep this outside the entry branch.
+            stirling.setPower(stirling.powerBuffer - 1L);
         }
         stirling.heat = 0;
     }
@@ -181,8 +189,6 @@ public class StirlingBlockEntity extends HbmEnergyBlockEntity implements HbmPers
 
     public void installCog() {
         hasCog = true;
-        overspeed = 0;
-        warnCooldown = 0;
         setChanged();
         if (level != null && !level.isClientSide) {
             BlockState state = getBlockState();
@@ -192,6 +198,22 @@ public class StirlingBlockEntity extends HbmEnergyBlockEntity implements HbmPers
 
     public long powerBuffer() {
         return powerBuffer;
+    }
+
+    @Override
+    public <T> LazyOptional<T> getCapability(Capability<T> capability, @Nullable Direction side) {
+        if (capability == ForgeCapabilities.ENERGY) {
+            // The source provider owns powerBuffer and its dynamic capacity.
+            // Wrapping the inherited storage would debit a separate mirror.
+            return outputEnergy.cast();
+        }
+        return super.getCapability(capability, side);
+    }
+
+    @Override
+    public void invalidateCaps() {
+        super.invalidateCaps();
+        outputEnergy.invalidate();
     }
 
     public int heat() {

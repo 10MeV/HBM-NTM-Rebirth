@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:entity",
+  "pools": [
+    {
+      "rolls": {
+        "type": "hbm_ntm_rebirth:ceil_divided",
+        "value": {
+          "type": "hbm_ntm_rebirth:context_value",
+          "field": "max_health"
+        },
+        "divisor": 10,
+        "maximum": 250
+      },
+      "conditions": [],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:nitra_small"
+        }
+      ]
+    }
+  ]
+}

@@ -87,8 +87,9 @@ public class FusionKlystronCreativeBlockEntity extends BlockEntity
         return GenericMachineRecipeRuntime.recipes(level, GenericMachineRecipe.Machine.FUSION_REACTOR).stream()
                 .flatMap(recipe -> recipe.getExtraData().fusion().stream())
                 .mapToLong(GenericMachineRecipeExtraData.Fusion::ignitionTemp)
-                .max()
-                .orElse(MAX_OUTPUT);
+                // FusionRecipes.registerPost starts maxInput at zero, including
+                // an empty recipe set or one whose ignition values are negative.
+                .reduce(0L, Math::max);
     }
 
     @Override

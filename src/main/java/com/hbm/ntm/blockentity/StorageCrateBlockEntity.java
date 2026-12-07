@@ -1,7 +1,8 @@
 package com.hbm.ntm.blockentity;
 
 import com.hbm.ntm.block.CrateBlock;
-import api.hbm.block.ILaserable;
+import com.hbm.ntm.recipe.ModRecipes;
+import com.hbm.ntm.recipe.TungstenCrateRecipe;
 import com.hbm.ntm.api.block.LegacyLookOverlay;
 import com.hbm.ntm.api.block.LegacyLookOverlayProvider;
 import com.hbm.ntm.item.KeyPinItem;
@@ -44,7 +45,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class StorageCrateBlockEntity extends BlockEntity
-        implements MenuProvider, ILaserable, LegacyLookOverlayProvider {
+        implements MenuProvider, LegacyLookOverlayProvider {
     public static final String LEGACY_NAME_TAG = "name";
     public static final String LEGACY_LOCK_TAG = "lock";
     public static final String LEGACY_LOCKED_TAG = "isLocked";
@@ -65,6 +66,11 @@ public class StorageCrateBlockEntity extends BlockEntity
     private boolean cheesable = true;
     private boolean hasSpiders;
     private int heatTimer;
+
+    public static StorageCrateBlockEntity create(BlockPos pos, BlockState state) {
+        return kindFromState(state) == Kind.TUNGSTEN
+                ? new TungstenCrateBlockEntity(pos, state) : new StorageCrateBlockEntity(pos, state);
+    }
 
     public StorageCrateBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.STORAGE_CRATE.get(), pos, state);
@@ -88,7 +94,7 @@ public class StorageCrateBlockEntity extends BlockEntity
 
             @Override
             public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
-                if (locked) {
+                if (isRemoved() || locked) {
                     return stack;
                 }
                 return items.insertItem(slot, stack, simulate);
@@ -96,7 +102,7 @@ public class StorageCrateBlockEntity extends BlockEntity
 
             @Override
             public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
-                if (locked) {
+                if (isRemoved() || locked) {
                     return ItemStack.EMPTY;
                 }
                 ItemStack stack = items.getStackInSlot(slot);
@@ -113,7 +119,7 @@ public class StorageCrateBlockEntity extends BlockEntity
 
             @Override
             public boolean isItemValid(int slot, @NotNull ItemStack stack) {
-                return items.isItemValid(slot, stack);
+                return !isRemoved() && items.isItemValid(slot, stack);
             }
         });
     }
@@ -223,6 +229,16 @@ public class StorageCrateBlockEntity extends BlockEntity
             heatTimer--;
         }
         boolean isHot = heatTimer > 0;
+        // The old TE overwrites its initial2..5 placement metadata with0/1.
+        // Keep that stored state distinct from the existing heatTimer source.
+        BlockState state = level.getBlockState(worldPosition);
+        if (state.getBlock() instanceof com.hbm.ntm.block.TungstenCrateBlock) {
+            var target = isHot ? com.hbm.ntm.block.TungstenCrateBlock.SourceState.HOT
+                    : com.hbm.ntm.block.TungstenCrateBlock.SourceState.COLD;
+            if (state.getValue(com.hbm.ntm.block.TungstenCrateBlock.SOURCE_STATE) != target) {
+                level.setBlock(worldPosition, state.setValue(com.hbm.ntm.block.TungstenCrateBlock.SOURCE_STATE, target), net.minecraft.world.level.block.Block.UPDATE_ALL);
+            }
+        }
         if (wasHot != isHot) {
             setChangedAndUpdate();
         }
@@ -478,32 +494,38 @@ public class StorageCrateBlockEntity extends BlockEntity
         itemCapability.invalidate();
     }
 
-    @Override
     public void addEnergy(net.minecraft.world.level.Level level, BlockPos pos, long energy, @Nullable Direction side) {
         if (kind != Kind.TUNGSTEN || level == null || level.isClientSide) {
             return;
         }
         heatTimer = 5;
-        smeltContents();
+        smeltContents(energy);
         setChangedAndUpdate();
     }
 
-    private void smeltContents() {
+    private void smeltContents(long energy) {
         if (level == null) {
             return;
         }
+        List<TungstenCrateRecipe> specialRecipes = tungstenRecipes();
         for (int slot = 0; slot < items.getSlots(); slot++) {
             ItemStack stack = items.getStackInSlot(slot);
             if (stack.isEmpty()) {
                 continue;
             }
             ItemStack result = getSmeltingResult(stack);
+            for (TungstenCrateRecipe recipe : specialRecipes) {
+                if (recipe.accepts(stack, energy)) {
+                    result = recipe.output().representativeStack().copy();
+                    break;
+                }
+            }
             if (result.isEmpty()) {
                 continue;
             }
-            int count = result.getCount() * stack.getCount();
+            long count = (long) result.getCount() * stack.getCount();
             if (count <= result.getMaxStackSize()) {
-                items.setStackInSlot(slot, result.copyWithCount(count));
+                items.setStackInSlot(slot, result.copyWithCount((int) count));
             }
         }
     }
@@ -519,7 +541,23 @@ public class StorageCrateBlockEntity extends BlockEntity
     }
 
     private boolean isProtectedTungstenExtraction(ItemStack stack) {
-        return !stack.isEmpty() && !getSmeltingResult(stack).isEmpty();
+        if (stack.isEmpty()) {
+            return false;
+        }
+        if (stack.is(ModItems.legacyItem("billet_polonium").get())
+                || stack.is(ModItems.CRUCIBLE.get()) && stack.getDamageValue() > 0
+                || !getSmeltingResult(stack).isEmpty()) {
+            return true;
+        }
+        return tungstenRecipes().stream().anyMatch(recipe -> recipe.matchesInput(stack));
+    }
+
+    private List<TungstenCrateRecipe> tungstenRecipes() {
+        return level == null ? List.of() : level.getRecipeManager()
+                .getAllRecipesFor(ModRecipes.TUNGSTEN_CRATE.type().get()).stream()
+                .sorted(java.util.Comparator.comparingInt(TungstenCrateRecipe::sourceOrder)
+                        .thenComparing(recipe -> recipe.getId().toString()))
+                .toList();
     }
 
     private boolean tryPick(Player player, ItemStack held) {

@@ -1,0 +1,89 @@
+{
+  "type": "minecraft:entity",
+  "pools": [
+    {
+      "rolls": {
+        "type": "minecraft:uniform",
+        "min": 0,
+        "max": 2
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:feather"
+        }
+      ]
+    },
+    {
+      "rolls": {
+        "type": "minecraft:uniform",
+        "min": 0,
+        "max": {
+          "type": "hbm_ntm_rebirth:context_value",
+          "field": "looting"
+        }
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:feather"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:alternatives",
+          "children": [
+            {
+              "type": "minecraft:item",
+              "name": "minecraft:cooked_chicken",
+              "conditions": [
+                {
+                  "condition": "minecraft:entity_properties",
+                  "entity": "this",
+                  "predicate": {
+                    "flags": {
+                      "is_on_fire": true
+                    }
+                  }
+                }
+              ],
+              "functions": [
+                {
+                  "function": "hbm_ntm_rebirth:set_unbounded_count",
+                  "count": 3,
+                  "conditions": [
+                    {
+                      "condition": "hbm_ntm_rebirth:context_state",
+                      "state": "fat",
+                      "expected": true
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "minecraft:item",
+              "name": "minecraft:chicken",
+              "functions": [
+                {
+                  "function": "hbm_ntm_rebirth:set_unbounded_count",
+                  "count": 3,
+                  "conditions": [
+                    {
+                      "condition": "hbm_ntm_rebirth:context_state",
+                      "state": "fat",
+                      "expected": true
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

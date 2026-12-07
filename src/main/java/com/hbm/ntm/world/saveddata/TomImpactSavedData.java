@@ -10,9 +10,12 @@ import com.hbm.util.fauxpointtwelve.WorldSavedData;
 import net.minecraft.world.level.Level;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.WeakHashMap;
 
 public class TomImpactSavedData extends WorldSavedData {
     public static final String DATA_NAME = "impactData";
@@ -26,10 +29,14 @@ public class TomImpactSavedData extends WorldSavedData {
     public static final float FIRE_COOL_PER_TICK = 1.0F / 24_000.0F;
 
     private static TomImpactSavedData lastCachedUnsafe;
+    // References to the canonical storage objects, keyed by actual world lifetime.
+    // Values must never retain their ServerLevel; old generation tasks own that lifetime.
+    private static final Map<ServerLevel, TomImpactSavedData> generationData =
+            Collections.synchronizedMap(new WeakHashMap<>());
 
-    public float dust;
-    public float fire;
-    public boolean impact;
+    public volatile float dust;
+    public volatile float fire;
+    public volatile boolean impact;
     private LoadDiagnostics loadDiagnostics = LoadDiagnostics.empty();
 
     public TomImpactSavedData() {
@@ -60,6 +67,7 @@ public class TomImpactSavedData extends WorldSavedData {
     public static TomImpactSavedData forLevel(ServerLevel level) {
         TomImpactSavedData data = WorldSavedDataHelper.get(level, DATA_NAME, TomImpactSavedData::load,
                 TomImpactSavedData::createData);
+        publishGenerationData(level, data);
         lastCachedUnsafe = data;
         return data;
     }
@@ -67,6 +75,9 @@ public class TomImpactSavedData extends WorldSavedData {
     public static Optional<TomImpactSavedData> forLevel(Level level) {
         Optional<TomImpactSavedData> data = WorldSavedDataHelper.get(level, DATA_NAME, TomImpactSavedData::load,
                 TomImpactSavedData::createData);
+        if (level instanceof ServerLevel serverLevel) {
+            data.ifPresent(value -> publishGenerationData(serverLevel, value));
+        }
         data.ifPresent(value -> lastCachedUnsafe = value);
         return data;
     }
@@ -88,20 +99,22 @@ public class TomImpactSavedData extends WorldSavedData {
     }
 
     public static Optional<TomImpactSavedData> getExisting(ServerLevel level) {
-        return WorldSavedDataHelper.getExisting(level, DATA_NAME, TomImpactSavedData::load);
+        Optional<TomImpactSavedData> data = WorldSavedDataHelper.getExisting(level, DATA_NAME, TomImpactSavedData::load);
+        data.ifPresent(value -> publishGenerationData(level, value));
+        return data;
     }
 
     public static Optional<TomImpactSavedData> getExisting(MinecraftServer server) {
-        return WorldSavedDataHelper.getExisting(server, DATA_NAME, TomImpactSavedData::load);
+        return getExisting(server.overworld());
     }
 
     public static Optional<TomImpactSavedData> getExisting(MinecraftServer server, ResourceKey<Level> dimension) {
-        return WorldSavedDataHelper.getExisting(server, dimension, DATA_NAME,
-                TomImpactSavedData::load);
+        ServerLevel level = server.getLevel(dimension);
+        return level == null ? Optional.empty() : getExisting(level);
     }
 
     public static Optional<TomImpactSavedData> getExisting(Level level) {
-        return WorldSavedDataHelper.getExisting(level, DATA_NAME, TomImpactSavedData::load);
+        return level instanceof ServerLevel serverLevel ? getExisting(serverLevel) : Optional.empty();
     }
 
     public static TomImpactSavedData getData(ServerLevel level) {
@@ -113,16 +126,41 @@ public class TomImpactSavedData extends WorldSavedData {
     }
 
     public static TomImpactSavedData getData(MinecraftServer server) {
-        TomImpactSavedData data = WorldSavedDataHelper.get(server, DATA_NAME, TomImpactSavedData::load,
-                TomImpactSavedData::createData);
-        lastCachedUnsafe = data;
-        return data;
+        return forLevel(server.overworld());
     }
 
     public static Optional<TomImpactSavedData> getData(MinecraftServer server, ResourceKey<Level> dimension) {
-        Optional<TomImpactSavedData> data = WorldSavedDataHelper.get(server, dimension, DATA_NAME,
-                TomImpactSavedData::load, TomImpactSavedData::createData);
-        data.ifPresent(value -> lastCachedUnsafe = value);
+        ServerLevel level = server.getLevel(dimension);
+        return level == null ? Optional.empty() : Optional.of(forLevel(level));
+    }
+
+    /** Called on LevelEvent.Load, before the native server starts generation workers. */
+    public static void prepareGenerationData(ServerLevel level) {
+        if (!level.getServer().isSameThread()) {
+            throw new IllegalStateException("TOM generation data must be prepared on the server thread");
+        }
+        forLevel(level);
+    }
+
+    public static boolean impactForGeneration(ServerLevel level) {
+        return level.getServer().isSameThread() ? forLevel(level).impact : publishedGenerationData(level).impact;
+    }
+
+    public static float dustForEnvironment(ServerLevel level) {
+        return level.getServer().isSameThread()
+                ? getExisting(level).map(TomImpactSavedData::dust).orElse(0.0F)
+                : publishedGenerationData(level).dust;
+    }
+
+    private static void publishGenerationData(ServerLevel level, TomImpactSavedData data) {
+        generationData.put(level, data);
+    }
+
+    private static TomImpactSavedData publishedGenerationData(ServerLevel level) {
+        TomImpactSavedData data = generationData.get(level);
+        if (data == null) {
+            throw new IllegalStateException("TOM generation data was not prepared for " + level.dimension().location());
+        }
         return data;
     }
 
@@ -319,7 +357,11 @@ public class TomImpactSavedData extends WorldSavedData {
     }
 
     public static void appendPermaSyncData(ServerLevel level, CompoundTag data) {
-        forLevel(level).appendPermaSyncData(data);
+        if (level.dimension() == Level.OVERWORLD) {
+            forLevel(level).appendPermaSyncData(data);
+        } else {
+            data.put(TAG_PERMA_SYNC, writeSnapshotTag(new Snapshot(0.0F, 0.0F, false)));
+        }
     }
 
     public static CompoundTag writeSnapshotTag(Snapshot snapshot) {

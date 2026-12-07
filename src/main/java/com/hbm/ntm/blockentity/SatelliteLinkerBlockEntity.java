@@ -42,8 +42,8 @@ public class SatelliteLinkerBlockEntity extends BlockEntity implements MenuProvi
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
             // TileEntityMachineSatLinker#isItemValidForSlot returns false for
-            // all three slots.  The old container uses ordinary Slots, which
-            // delegate their placement check to that inventory contract.
+            // all three slots for automation. Its ordinary container Slots
+            // separately permit manual placement through the menu view.
             return false;
         }
 
@@ -53,6 +53,9 @@ public class SatelliteLinkerBlockEntity extends BlockEntity implements MenuProvi
         }
     };
     private final LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> items);
+    private final LazyOptional<IItemHandler> topItems = LazyOptional.of(() -> new ExtractionOnlySideHandler(SLOT_SOURCE));
+    private final LazyOptional<IItemHandler> bottomItems = LazyOptional.of(() -> new ExtractionOnlySideHandler(SLOT_TARGET));
+    private final LazyOptional<IItemHandler> sideItems = LazyOptional.of(() -> new ExtractionOnlySideHandler(SLOT_RANDOMIZE));
     private String customName;
 
     public SatelliteLinkerBlockEntity(BlockPos pos, BlockState state) {
@@ -154,18 +157,53 @@ public class SatelliteLinkerBlockEntity extends BlockEntity implements MenuProvi
     public void invalidateCaps() {
         super.invalidateCaps();
         itemHandler.invalidate();
+        topItems.invalidate();
+        bottomItems.invalidate();
+        sideItems.invalidate();
     }
 
     @Override
     public @NotNull <T> LazyOptional<T> getCapability(@NotNull Capability<T> capability, @Nullable Direction side) {
         if (capability == ForgeCapabilities.ITEM_HANDLER) {
-            // The three chip slots are all machine inputs/state, not product
-            // slots.  Keep the complete view for menus/internal code, but do
-            // not publish any physical-side item capability that a hopper or
-            // another mod could use to pull chips out.
-            return side == null ? itemHandler.cast() : LazyOptional.empty();
+            // TileEntityMachineSatLinker exposes top {0}, bottom {1}, sides
+            // {2}; insertion is always false, extraction is always true.
+            if (side == null) return itemHandler.cast();
+            if (side == Direction.UP) return topItems.cast();
+            return side == Direction.DOWN ? bottomItems.cast() : sideItems.cast();
         }
         return super.getCapability(capability, side);
+    }
+
+    private final class ExtractionOnlySideHandler implements IItemHandler {
+        private final int mappedSlot;
+
+        private ExtractionOnlySideHandler(int mappedSlot) {
+            this.mappedSlot = mappedSlot;
+        }
+
+        @Override
+        public int getSlots() { return 1; }
+
+        @Override
+        public @NotNull ItemStack getStackInSlot(int slot) {
+            return slot == 0 ? items.getStackInSlot(mappedSlot) : ItemStack.EMPTY;
+        }
+
+        @Override
+        public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
+            return stack;
+        }
+
+        @Override
+        public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
+            return !isRemoved() && slot == 0 ? items.extractItem(mappedSlot, amount, simulate) : ItemStack.EMPTY;
+        }
+
+        @Override
+        public int getSlotLimit(int slot) { return slot == 0 ? items.getSlotLimit(mappedSlot) : 0; }
+
+        @Override
+        public boolean isItemValid(int slot, @NotNull ItemStack stack) { return false; }
     }
 
 }

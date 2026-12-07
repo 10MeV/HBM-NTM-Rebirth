@@ -1,0 +1,24 @@
+{
+  "name": "Polymer",
+  "icon": [
+    "hbm:item.ingot_polymer",
+    1,
+    0
+  ],
+  "trigger": [
+    [
+      "hbm:item.ingot_polymer"
+    ],
+    [
+      "hbm:item.powder_polymer"
+    ]
+  ],
+  "title": {
+    "en_us": "Polymer",
+    "zh_cn": "聚合物"
+  },
+  "content": {
+    "en_us": "Polymer ('Teflon') is the first available type of plastic. Requires [[petroleum gas|Petroleum Gas]] and therefore [[oil processing|Basic Oil Processing]].<br><br>Fully interchangeable with [[Bakelite]], which becomes available after [[oil cracking|Catalytic Cracking Tower]].",
+    "zh_cn": "聚合物（“特氟龙”）是第一种可获取的塑料。需要[[石油气|Petroleum Gas]]制作，因此需要 [[原油处理|Basic Oil Processing]]。和[[电木|Bakelite]]完全通用，后者在获得[[催化裂化塔|Catalytic Cracking Tower]]后才可制作。"
+  }
+}

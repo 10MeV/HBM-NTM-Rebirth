@@ -51,6 +51,7 @@ public class AirstrikeBomberEntity extends Entity {
     private int lifetime = 200;
     private int flightTicks;
     private long forcedChunk = Long.MIN_VALUE;
+    private com.hbm.ntm.sound.AudioWrapper audio;
 
     public AirstrikeBomberEntity(EntityType<? extends AirstrikeBomberEntity> type, Level level) {
         super(type, level);
@@ -234,12 +235,9 @@ public class AirstrikeBomberEntity extends Entity {
     }
 
     private void startClientLoopSound() {
-        DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () ->
-                com.hbm.ntm.client.sound.LegacyMovingEntitySound.startForEntity(
-                        com.hbm.ntm.sound.LegacySoundIds.resolveLocation(
-                                bombType() <= TYPE_ATOMIC ? "hbm:entity.bomberSmallLoop" : "hbm:entity.bomberLoop"),
-                        this, "airstrike_bomber", SoundSource.HOSTILE, 2.0F, 1.0F,
-                        entity -> entity instanceof AirstrikeBomberEntity bomber && bomber.getHealth() > 0.0F));
+        audio = com.hbm.ntm.sound.LegacyEntityAudioBridge.updateDynamicLoop(audio, this,
+                bombType() <= TYPE_ATOMIC ? "hbm:entity.bomberSmallLoop" : "hbm:entity.bomberLoop",
+                getHealth() > 0.0F, 2.0F, 250.0F, 1.0F, 20);
     }
 
     private void updateRotationFromMotion() {

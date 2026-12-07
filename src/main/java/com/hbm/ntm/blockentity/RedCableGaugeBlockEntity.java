@@ -12,6 +12,7 @@ import com.hbm.ntm.registry.ModBlockEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
@@ -22,7 +23,6 @@ import java.util.List;
 public class RedCableGaugeBlockEntity extends HbmEnergyNodeBlockEntity
         implements LegacyLookOverlayProvider, RORValueProvider, HbmLegacyBufPacketReceiver {
     private static final String TAG_DELTA_TICK = "deltaTick";
-    private static final String TAG_DELTA_SECOND = "deltaSecond";
     private static final String TAG_DELTA_LAST_SECOND = "deltaLastSecond";
     private final RORDispatcher ror;
 
@@ -86,19 +86,24 @@ public class RedCableGaugeBlockEntity extends HbmEnergyNodeBlockEntity
     }
 
     @Override
-    protected void saveAdditional(CompoundTag tag) {
-        super.saveAdditional(tag);
-        tag.putLong(TAG_DELTA_TICK, deltaTick);
-        tag.putLong(TAG_DELTA_SECOND, deltaSecond);
-        tag.putLong(TAG_DELTA_LAST_SECOND, deltaLastSecond);
+    public void load(CompoundTag tag) {
+        super.load(tag);
+        // Source observation windows belong to a live network, not the world save.
+        deltaTick = 0L;
+        deltaSecond = 0L;
+        deltaLastSecond = 0L;
     }
 
     @Override
-    public void load(CompoundTag tag) {
-        super.load(tag);
+    public void handleUpdateTag(CompoundTag tag) {
         deltaTick = Math.max(0L, tag.getLong(TAG_DELTA_TICK));
-        deltaSecond = Math.max(0L, tag.getLong(TAG_DELTA_SECOND));
         deltaLastSecond = Math.max(0L, tag.getLong(TAG_DELTA_LAST_SECOND));
+    }
+
+    @Override
+    public void onDataPacket(Connection connection, ClientboundBlockEntityDataPacket packet) {
+        CompoundTag tag = packet.getTag();
+        if (tag != null) handleUpdateTag(tag);
     }
 
     @Override

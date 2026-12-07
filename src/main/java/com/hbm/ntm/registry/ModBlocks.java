@@ -315,7 +315,6 @@ import com.hbm.ntm.block.RadioTorchReceiverBlock;
 import com.hbm.ntm.block.RadioTorchSenderBlock;
 import com.hbm.ntm.block.RustedLaunchPadBlock;
 import com.hbm.ntm.block.RtgBlock;
-import com.hbm.ntm.block.RtgFurnaceBlock;
 import com.hbm.ntm.block.ReactorControlBlock;
 import com.hbm.ntm.block.SafeBlock;
 import com.hbm.ntm.block.SawmillBlock;
@@ -501,6 +500,9 @@ public final class ModBlocks {
 
     public static final DeferredRegister<Block> BLOCKS = DeferredRegister.create(ForgeRegistries.BLOCKS, HbmNtm.MOD_ID);
     private static final Map<String, RegistryObject<? extends Block>> BLOCKS_BY_LEGACY_NAME = new LinkedHashMap<>();
+    private static final SoundType FLESH_SOUND = new ForgeSoundType(0.5F, 1.0F,
+            ModSounds.BLOCK_FLESH, ModSounds.BLOCK_FLESH, ModSounds.BLOCK_FLESH,
+            ModSounds.BLOCK_FLESH, ModSounds.BLOCK_FLESH);
     private static final SoundType PIPE_SOUND = new ForgeSoundType(
             0.85F,
             0.85F,
@@ -1023,6 +1025,11 @@ public final class ModBlocks {
             hiddenBlock("spotlight_halogen_off", () -> LegacySpotlightBlock.halogen(
                     simpleResourceProperties("spotlight_halogen_off", "flood_lamp_off").noOcclusion(), false));
     public static final RegistryObject<Block> DUMMY_BLOCK = dummyBlock("dummy_block");
+    public static final RegistryObject<Block> DUMMY_PLATE_COMPACT_LAUNCHER = independentDummy("dummy_plate_compact_launcher", COMPACT_LAUNCHER, net.minecraft.world.phys.shapes.Shapes.empty());
+    public static final RegistryObject<Block> DUMMY_PORT_COMPACT_LAUNCHER = independentDummy("dummy_port_compact_launcher", COMPACT_LAUNCHER, net.minecraft.world.phys.shapes.Shapes.block());
+    public static final RegistryObject<Block> DUMMY_PLATE_LAUNCH_TABLE = independentDummy("dummy_plate_launch_table", LAUNCH_TABLE, net.minecraft.world.phys.shapes.Shapes.empty());
+    public static final RegistryObject<Block> DUMMY_PORT_LAUNCH_TABLE = independentDummy("dummy_port_launch_table", LAUNCH_TABLE, net.minecraft.world.phys.shapes.Shapes.block());
+    public static final RegistryObject<Block> DUMMY_PLATE_CARGO = independentDummy("dummy_plate_cargo", SAT_DOCK, Block.box(0, 0, 0, 16, 8, 16));
     // Internal modern carriers for legacy custom-rail dummy metadata.  They
     // deliberately have no item form: old rails owned every segment under the
     // same block ID and never exposed a standalone dummy item.
@@ -1359,8 +1366,6 @@ public final class ModBlocks {
     public static final RegistryObject<Block> CAPACITOR_BUS = capacitorBus("capacitor_bus");
     public static final RegistryObject<Block> MACHINE_FURNACE_BRICK =
             brickFurnaceMachine("machine_furnace_brick_off");
-    public static final RegistryObject<Block> MACHINE_RTG_FURNACE =
-            rtgFurnaceMachine("machine_rtg_furnace_off");
     public static final RegistryObject<Block> FURNACE_IRON = legacyFurnaceMachine("furnace_iron",
             furnaceIronDefinition(), LegacyFurnaceBlockEntity.Kind.IRON);
     public static final RegistryObject<Block> FURNACE_STEEL = legacyFurnaceMachine("furnace_steel",
@@ -2075,7 +2080,6 @@ public final class ModBlocks {
             CAPACITOR_NIOBIUM,
             CAPACITOR_TANTALIUM,
             CAPACITOR_SCHRABIDATE,
-            MACHINE_RTG_FURNACE,
             MACHINE_BATTERY,
             MACHINE_BATTERY_POTATO,
             MACHINE_DINEUTRONIUM_BATTERY
@@ -2108,6 +2112,26 @@ public final class ModBlocks {
             caveSpike("stalagmite_sulfur", "stalagmite.sulfur", LegacyCaveSpikeBlock.Kind.STALAGMITE);
     public static final RegistryObject<Block> STALAGMITE_ASBESTOS =
             caveSpike("stalagmite_asbestos", "stalagmite.asbestos", LegacyCaveSpikeBlock.Kind.STALAGMITE);
+    public static final RegistryObject<Block> STALACTITE_ICE =
+            caveSpike("stalactite_ice", "stalactite.ice", LegacyCaveSpikeBlock.Kind.STALACTITE);
+    public static final RegistryObject<Block> STALACTITE_SNOW =
+            caveSpike("stalactite_snow", "stalactite.snow", LegacyCaveSpikeBlock.Kind.STALACTITE);
+    public static final RegistryObject<Block> STALACTITE_GLYPHID1 =
+            caveSpike("stalactite_glyphid1", "stalactite.glyphid1", LegacyCaveSpikeBlock.Kind.STALACTITE);
+    public static final RegistryObject<Block> STALACTITE_GLYPHID2 =
+            caveSpike("stalactite_glyphid2", "stalactite.glyphid2", LegacyCaveSpikeBlock.Kind.STALACTITE);
+    public static final RegistryObject<Block> STALACTITE_GLYPHID3 =
+            caveSpike("stalactite_glyphid3", "stalactite.glyphid3", LegacyCaveSpikeBlock.Kind.STALACTITE);
+    public static final RegistryObject<Block> STALAGMITE_ICE =
+            caveSpike("stalagmite_ice", "stalagmite.ice", LegacyCaveSpikeBlock.Kind.STALAGMITE);
+    public static final RegistryObject<Block> STALAGMITE_SNOW =
+            caveSpike("stalagmite_snow", "stalagmite.snow", LegacyCaveSpikeBlock.Kind.STALAGMITE);
+    public static final RegistryObject<Block> STALAGMITE_GLYPHID1 =
+            caveSpike("stalagmite_glyphid1", "stalagmite.glyphid1", LegacyCaveSpikeBlock.Kind.STALAGMITE);
+    public static final RegistryObject<Block> STALAGMITE_GLYPHID2 =
+            caveSpike("stalagmite_glyphid2", "stalagmite.glyphid2", LegacyCaveSpikeBlock.Kind.STALAGMITE);
+    public static final RegistryObject<Block> STALAGMITE_GLYPHID3 =
+            caveSpike("stalagmite_glyphid3", "stalagmite.glyphid3", LegacyCaveSpikeBlock.Kind.STALAGMITE);
     public static final RegistryObject<Block> STONE_BIOME = biomeStone("stone_biome");
     public static final RegistryObject<Block> VINE_PHOSPHOR = phosphorVine("vine_phosphor");
     public static final RegistryObject<Block> PLATEMETAL = platemetal("platemetal");
@@ -2405,6 +2429,8 @@ public final class ModBlocks {
                     ORE_TEKTITE_OSMIRIDIUM, BLOCK_SEMTEX, BLOCK_C4,
                     REINFORCED_LAMP_OFF, LAMP_TRITIUM_GREEN_OFF, LAMP_TRITIUM_BLUE_OFF,
                     STALACTITE_SULFUR, STALACTITE_ASBESTOS, STALAGMITE_SULFUR, STALAGMITE_ASBESTOS,
+                    STALACTITE_ICE, STALACTITE_SNOW, STALACTITE_GLYPHID1, STALACTITE_GLYPHID2, STALACTITE_GLYPHID3,
+                    STALAGMITE_ICE, STALAGMITE_SNOW, STALAGMITE_GLYPHID1, STALAGMITE_GLYPHID2, STALAGMITE_GLYPHID3,
                     LADDER_STURDY, LADDER_GOLD, LADDER_COPPER, LADDER_TITANIUM, LADDER_STEEL, TRAPDOOR_STEEL,
                     GLYPHID_BASE, GLYPHID_SPAWNER),
             EXTRA_BLOCK_TAB_BLOCKS.stream()).toList();
@@ -2700,14 +2726,6 @@ public final class ModBlocks {
                 .mapColor(MapColor.METAL)
                 .strength(5.0F, 10.0F)
                 .sound(SoundType.STONE)
-                .requiresCorrectToolForDrops()));
-    }
-
-    private static RegistryObject<Block> rtgFurnaceMachine(String name) {
-        return registerBlockWithItem(name, () -> new RtgFurnaceBlock(BlockBehaviour.Properties.of()
-                .mapColor(MapColor.METAL)
-                .strength(5.0F, 10.0F)
-                .sound(SoundType.METAL)
                 .requiresCorrectToolForDrops()));
     }
 
@@ -3531,6 +3549,16 @@ public final class ModBlocks {
                                 : "block.hbm_ntm_rebirth.rad_absorber." + variant)));
     }
 
+    private static RegistryObject<Block> independentDummy(String name, RegistryObject<Block> pickedBlock,
+            net.minecraft.world.phys.shapes.VoxelShape shape) {
+        return registerBlockWithItem(name, () -> new com.hbm.ntm.multiblock.LegacyIndependentDummyBlock(
+                BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(5.0F, 6.0F)
+                        .sound(SoundType.STONE).requiresCorrectToolForDrops().dynamicShape().noOcclusion()
+                        .isSuffocating((state, level, pos) -> false)
+                        .isRedstoneConductor((state, level, pos) -> false)
+                        .isViewBlocking((state, level, pos) -> false), pickedBlock, shape));
+    }
+
     private static RegistryObject<Block> dummyBlock(String name) {
         return registerBlockWithItem(name, () -> new DummyBlock(BlockBehaviour.Properties.of()
                 .mapColor(MapColor.METAL)
@@ -3637,7 +3665,9 @@ public final class ModBlocks {
                 .noOcclusion()
                 .isSuffocating((state, level, pos) -> false)
                 .isRedstoneConductor((state, level, pos) -> false)
-                .isViewBlocking((state, level, pos) -> false)));
+                .isViewBlocking((state, level, pos) -> false)),
+                block -> new LegacyStateBlockItem(block.get(), new Item.Properties(), SteelScaffoldBlock.VARIANT, 4,
+                        variant -> Component.translatable("block.hbm_ntm_rebirth.steel_scaffold")));
     }
 
     private static RegistryObject<Block> steelGrate(String name, boolean wide) {
@@ -4297,7 +4327,9 @@ public final class ModBlocks {
                 .mapColor(MapColor.METAL)
                 .strength(5.0F, 10.0F)
                 .sound(SoundType.METAL)
-                .requiresCorrectToolForDrops()));
+                .requiresCorrectToolForDrops()),
+                block -> new LegacyStateBlockItem(block.get(), new Item.Properties(), WatzEndBlock.RIVETED, 2,
+                        variant -> Component.translatable("block.hbm_ntm_rebirth.watz_end" + (variant == 1 ? "_riveted" : ""))));
     }
 
     private static RegistryObject<Block> pwrPillar(String name, PWRComponentBlock.PillarKind kind) {
@@ -6061,6 +6093,8 @@ public final class ModBlocks {
                         new ResourceLocation(HbmNtm.MOD_ID, "textures/models/machines/breeder.png"))
                 .legacyXrDimensions(2, 0, 0, 0, 0, 0)
                 .legacyOffset(0)
+                .layout(facing -> LegacyMultiblockLayout.ofLegacyXrChecked(new int[] { 2, 0, 0, 0, 0, 0 }, facing)
+                        .withProxyPredicate(offset -> !offset.equals(BlockPos.ZERO), proxyInventory()))
                 .legacyItemScale(4.0F)
                 .yRotation(ModBlocks::solidifierRotation)
                 .renderBoundingBox(pos -> new AABB(pos.offset(-1, 0, -1), pos.offset(2, 4, 2)))
@@ -7527,12 +7561,12 @@ public final class ModBlocks {
     }
 
     private static RegistryObject<Block> storageCrate(String name, StorageCrateBlockEntity.Kind kind) {
-        return registerBlockWithItem(name, () -> new CrateBlock(BlockBehaviour.Properties.of()
-                .mapColor(MapColor.METAL)
-                .strength(5.0F, 10.0F)
-                .sound(SoundType.METAL)
-                .requiresCorrectToolForDrops(), kind),
-                block -> new CrateBlockItem(block.get(), new Item.Properties()));
+        return registerBlockWithItem(name, () -> {
+            var properties = BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(5.0F, 10.0F)
+                    .sound(SoundType.METAL).requiresCorrectToolForDrops();
+            return kind == StorageCrateBlockEntity.Kind.TUNGSTEN
+                    ? new com.hbm.ntm.block.TungstenCrateBlock(properties) : new CrateBlock(properties, kind);
+        }, block -> new CrateBlockItem(block.get(), new Item.Properties()));
     }
 
     private static RegistryObject<Block> safe(String name) {
@@ -7606,7 +7640,7 @@ public final class ModBlocks {
                 0,
                 LegacyProxyMode.none(),
                 false,
-                false), ModBlocks::turretBlockItem);
+                true), ModBlocks::turretBlockItem);
     }
 
     private static RegistryObject<Block> turretSentryDamaged(String name) {
@@ -8045,7 +8079,6 @@ public final class ModBlocks {
                 .strength(0.1F)
                 .sound(SoundType.SNOW)
                 .noOcclusion()
-                .noCollission()
                 .isSuffocating((state, level, pos) -> false)
                 .isViewBlocking((state, level, pos) -> false)));
     }
@@ -8167,7 +8200,7 @@ public final class ModBlocks {
     private static RegistryObject<Block> caveSpike(String name, String textureName, LegacyCaveSpikeBlock.Kind kind) {
         return registerBlockWithItem(name, () -> new LegacyCaveSpikeBlock(BlockBehaviour.Properties.of()
                 .mapColor(MapColor.STONE)
-                .strength(0.5F, 2.0F)
+                .strength(0.5F, 1.2F)
                 .sound(SoundType.STONE)
                 .noCollission()
                 .noOcclusion()
@@ -8762,7 +8795,8 @@ public final class ModBlocks {
     }
 
     private static RegistryObject<Block> meteorPillar(String name) {
-        return registerBlockWithItem(name, () -> new RotatedPillarBlock(stoneBlast(15.0F, 360.0F)));
+        return registerBlockWithItem(name, () -> new RotatedPillarBlock(
+                stoneBlast(15.0F, name.equals("meteor_pillar") ? 216.0F : 360.0F)));
     }
 
     private static RegistryObject<Block> uberConcrete(String name) {
@@ -8773,6 +8807,10 @@ public final class ModBlocks {
 
     private static RegistryObject<Block> simpleBlockResourceBlock(String name, String textureName) {
         return registerBlockWithItem(name, () -> switch (name) {
+            case "stone_porous" -> new Block(stoneBlast(1.5F, 18.0F));
+            case "block_schrabidium_cluster", "block_euphemium_cluster", "block_insulator",
+                    "block_fiberglass", "block_tritium", "concrete_pillar" ->
+                    new com.hbm.ntm.block.LegacyRotatablePillarBlock(legacyRotatablePillarProperties(name), name.equals("concrete_pillar"));
             case "lamp_demon" -> new LegacyDemonLampBlock(simpleResourceProperties(name, textureName).noOcclusion().lightLevel(state -> 15));
             case "deco_emitter" -> new LegacyEmitterBlock(simpleResourceProperties(name, textureName).noOcclusion());
             // PartEmitter was explicitly hardness 5 / blast resistance 20 in ModBlocks, rather
@@ -8874,6 +8912,8 @@ public final class ModBlocks {
                     new BlockOutgas(name, simpleResourceProperties(name, textureName), GAS_ASBESTOS::get, false, 5, true);
             default -> new RadiatingHazardBlock(name, simpleResourceProperties(name, textureName));
         }, block -> switch (name) {
+            case "block_schrabidium_cluster" -> new BlockItem(block.get(), new Item.Properties().rarity(Rarity.RARE));
+            case "block_euphemium_cluster" -> new BlockItem(block.get(), new Item.Properties().rarity(Rarity.EPIC));
             case "floodlight" -> new LegacyFloodlightBlockItem(block.get(), new Item.Properties());
             case "rebar" -> new com.hbm.ntm.item.RebarBlockItem(block.get(), new Item.Properties());
             case "lamp_demon" -> new LegacyDemonLampBlockItem(block.get(), new Item.Properties());
@@ -8891,11 +8931,27 @@ public final class ModBlocks {
         });
     }
 
+    private static BlockBehaviour.Properties legacyRotatablePillarProperties(String name) {
+        // Legacy Block.setResistance stores input * 3; getExplosionResistance returns stored / 5.
+        return switch (name) {
+            case "block_schrabidium_cluster", "block_euphemium_cluster" -> stoneBlast(5.0F, 36_000.0F);
+            case "concrete_pillar" -> stoneBlast(15.0F, 108.0F);
+            case "block_insulator" -> BlockBehaviour.Properties.of().mapColor(MapColor.WOOL)
+                    .strength(5.0F, 6.0F).sound(SoundType.WOOL).ignitedByLava();
+            case "block_fiberglass" -> BlockBehaviour.Properties.of().mapColor(MapColor.WOOL)
+                    .strength(5.0F, 9.0F).sound(SoundType.WOOL).ignitedByLava();
+            case "block_tritium" -> BlockBehaviour.Properties.of().mapColor(MapColor.NONE)
+                    .strength(3.0F, 1.2F).sound(SoundType.GLASS)
+                    .isRedstoneConductor((state, level, pos) -> false);
+            default -> throw new IllegalArgumentException("Not a source rotatable pillar: " + name);
+        };
+    }
+
     private static BlockBehaviour.Properties glyphidProperties() {
         return BlockBehaviour.Properties.of()
                 .mapColor(MapColor.COLOR_ORANGE)
                 .strength(0.5F)
-                .sound(SoundType.WOOL);
+                .sound(FLESH_SOUND);
     }
 
     private static BlockBehaviour.Properties crystalVirusProperties() {

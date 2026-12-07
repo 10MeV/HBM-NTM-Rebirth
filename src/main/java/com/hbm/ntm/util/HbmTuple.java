@@ -27,7 +27,7 @@ public final class HbmTuple {
 
         @Override
         public int hashCode() {
-            return PRIME * Objects.hashCode(key) + Objects.hashCode(value);
+            return (PRIME + Objects.hashCode(key)) * PRIME + Objects.hashCode(value);
         }
 
         @Override

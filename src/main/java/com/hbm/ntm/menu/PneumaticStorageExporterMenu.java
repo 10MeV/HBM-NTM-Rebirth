@@ -9,7 +9,6 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.DataSlot;
-import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -39,11 +38,8 @@ public class PneumaticStorageExporterMenu extends AbstractContainerMenu {
     }
     @Override public ItemStack quickMoveStack(Player player, int index) { if (index < 0 || index >= 18) return ItemStack.EMPTY; return HbmInventoryMenuHelper.moveMachineStack(slots, this::moveItemStackTo, index, 18, 18, 54, 0, 0); }
     @Override public void clicked(int slotId, int button, ClickType clickType, Player player) {
-        if (slotId >= 0 && slotId < PneumaticStorageExporterBlockEntity.FILTER_SLOT_COUNT && clickType == ClickType.PICKUP) {
-            Slot slot = slots.get(slotId);
-            ItemStack previous = slot.getItem().copy();
-            slot.set(getCarried());
-            setCarried(previous);
+        if (slotId >= 0 && slotId < PneumaticStorageExporterBlockEntity.FILTER_SLOT_COUNT) {
+            slots.get(slotId).set(getCarried());
             broadcastChanges();
             return;
         }

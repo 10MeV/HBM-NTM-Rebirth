@@ -1,0 +1,21 @@
+{
+  "name": "Arsenic Bronze",
+  "icon": [
+    "hbm:item.ingot_arsenic_bronze",
+    1,
+    0
+  ],
+  "trigger": [
+    [
+      "hbm:item.ingot_arsenic_bronze"
+    ]
+  ],
+  "title": {
+    "en_us": "Arsenic Bronze",
+    "zh_cn": "砷青铜"
+  },
+  "content": {
+    "en_us": "Derivative of [[arsenic|Arsenic]] made in the [[crucible|Crucible]], therefore available only after building an [[RBMK]] due to requiring [[high-performance solvent|High-Performance Solvent]].<br><br>Fully interchangeable with [[bismuth bronze|Bismuth Bronze]].",
+    "zh_cn": "使用[[砷|Arsenic]]在[[坩埚|Crucible]]中制作的衍生物，只能在建造[[RBMK]]之后获得，因为提取砷需要用到[[高性能溶剂|High-Performance Solvent]]。<br><br>和[[铋青铜|Bismuth Bronze]]完全通用。"
+  }
+}

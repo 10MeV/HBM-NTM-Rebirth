@@ -7,13 +7,13 @@ import com.hbm.ntm.api.block.LegacyLookOverlay;
 import com.hbm.ntm.api.block.LegacyLookOverlayPorts;
 import com.hbm.ntm.block.HorizontalMachineBlock;
 import com.hbm.ntm.fluid.FluidType;
-import com.hbm.ntm.fluid.ForgeFluidHandlerAdapter;
 import com.hbm.ntm.fluid.HbmFluidSideMode;
 import com.hbm.ntm.fluid.HbmFluidTank;
 import com.hbm.ntm.fluid.HbmFluidUtil;
 import com.hbm.ntm.fluid.HbmFluidUtil.FluidPort;
 import com.hbm.ntm.fluid.HbmFluids;
 import com.hbm.ntm.fluid.HbmStandardFluidTransceiver;
+import com.hbm.ntm.fluid.HbmFluidConnector;
 import com.hbm.ntm.fluid.LegacyFluidTankPacket;
 import com.hbm.ntm.fuel.LegacyBurnTimeModule;
 import com.hbm.ntm.menu.RotaryFurnaceMenu;
@@ -55,7 +55,6 @@ import net.minecraftforge.common.capabilities.Capability;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.common.capabilities.ICapabilityProvider;
 import net.minecraftforge.common.util.LazyOptional;
-import net.minecraftforge.fluids.capability.IFluidHandler;
 import net.minecraftforge.items.IItemHandler;
 import net.minecraftforge.items.ItemStackHandler;
 import org.jetbrains.annotations.NotNull;
@@ -141,12 +140,6 @@ public class RotaryFurnaceBlockEntity extends HbmFluidBlockEntity
     private final IItemHandler input1Handler = new InsertOnlySlotHandler(SLOT_INPUT_1);
     private final IItemHandler input2Handler = new InsertOnlySlotHandler(SLOT_INPUT_2);
     private final IItemHandler fuelHandler = new InsertOnlySlotHandler(SLOT_FUEL);
-    private final IFluidHandler steamFluidHandler;
-    private final IFluidHandler inputFluidHandler;
-    private final IFluidHandler smokeFluidHandler;
-    private final FluidDelegate steamDelegate;
-    private final FluidDelegate inputFluidDelegate;
-    private final FluidDelegate smokeDelegate;
     private final ItemDelegate input0Delegate = new ItemDelegate(input0Handler);
     private final ItemDelegate input1Delegate = new ItemDelegate(input1Handler);
     private final ItemDelegate input2Delegate = new ItemDelegate(input2Handler);
@@ -184,15 +177,7 @@ public class RotaryFurnaceBlockEntity extends HbmFluidBlockEntity
         this.steamTank.setTankType(HbmFluids.STEAM);
         this.spentSteamTank.setTankType(HbmFluids.SPENTSTEAM);
         this.smokeTank.setTankType(HbmFluids.SMOKE);
-        steamFluidHandler = new ForgeFluidHandlerAdapter(List.of(steamTank), List.of(spentSteamTank),
-                0, true, true, this::onFluidContentsChanged);
-        inputFluidHandler = new ForgeFluidHandlerAdapter(List.of(inputTank), List.of(), 0, true, false,
-                this::onFluidContentsChanged);
-        smokeFluidHandler = new ForgeFluidHandlerAdapter(List.of(), List.of(smokeTank), 0, false, true,
-                this::onFluidContentsChanged);
-        steamDelegate = new FluidDelegate(steamFluidHandler);
-        inputFluidDelegate = new FluidDelegate(inputFluidHandler);
-        smokeDelegate = new FluidDelegate(smokeFluidHandler);
+
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, RotaryFurnaceBlockEntity furnace) {
@@ -483,16 +468,13 @@ public class RotaryFurnaceBlockEntity extends HbmFluidBlockEntity
         input1Delegate.invalidate();
         input2Delegate.invalidate();
         fuelDelegate.invalidate();
-        steamDelegate.invalidate();
-        inputFluidDelegate.invalidate();
-        smokeDelegate.invalidate();
     }
 
     @Override
     public @NotNull <T> LazyOptional<T> getCapability(@NotNull Capability<T> capability,
             @Nullable Direction side) {
         if (capability == ForgeCapabilities.ITEM_HANDLER) {
-            return coreItemHandler.cast();
+            return side == null ? coreItemHandler.cast() : LazyOptional.empty();
         }
         return super.getCapability(capability, side);
     }
@@ -512,20 +494,8 @@ public class RotaryFurnaceBlockEntity extends HbmFluidBlockEntity
         if (rel.equals(relative(facing, rot, -1, 0, 0))) {
             return input2Delegate;
         }
-        if (rel.equals(relative(facing, rot, 1, 1, 0))) {
+        if (rel.equals(relative(facing, rot, 1, -1, 0))) {
             return fuelDelegate;
-        }
-        Direction downRot = legacyDownSide(facing);
-        if (rel.equals(relative(facing, downRot, -1, -1, 0))
-                || rel.equals(relative(facing, downRot, -1, -2, 0))) {
-            return steamDelegate;
-        }
-        if (rel.equals(relative(facing, downRot, 1, 2, 0))
-                || rel.equals(relative(facing, downRot, -1, 2, 0))) {
-            return inputFluidDelegate;
-        }
-        if (rel.equals(relative(facing, downRot, 0, 1, 4))) {
-            return smokeDelegate;
         }
         return null;
     }
@@ -542,10 +512,6 @@ public class RotaryFurnaceBlockEntity extends HbmFluidBlockEntity
         tag.putInt(TAG_BURN, burnTime);
         tag.putDouble(TAG_HEAT, burnHeat);
         tag.putInt(TAG_MAX_BURN, maxBurnTime);
-        tag.putInt(TAG_STEAM_USED, steamUsed);
-        tag.putBoolean(TAG_VENTING, isVenting);
-        tag.putInt(TAG_ANIM, anim);
-        tag.putInt(TAG_LAST_ANIM, lastAnim);
         if (output != null && !output.isEmpty()) {
             tag.putInt(TAG_OUT_TYPE, output.material.id);
             tag.putInt(TAG_OUT_AMOUNT, output.amount);
@@ -576,10 +542,10 @@ public class RotaryFurnaceBlockEntity extends HbmFluidBlockEntity
         burnTime = tag.getInt(TAG_BURN);
         burnHeat = tag.contains(TAG_HEAT) ? tag.getDouble(TAG_HEAT) : 1.0D;
         maxBurnTime = tag.getInt(TAG_MAX_BURN);
-        steamUsed = tag.getInt(TAG_STEAM_USED);
-        isVenting = tag.getBoolean(TAG_VENTING);
-        anim = tag.getInt(TAG_ANIM);
-        lastAnim = tag.getInt(TAG_LAST_ANIM);
+        steamUsed = 0;
+        isVenting = false;
+        anim = 0;
+        lastAnim = 0;
         if (tag.contains(TAG_OUT_TYPE) && tag.contains(TAG_OUT_AMOUNT)) {
             output = new MaterialStack(Mats.matById.get(tag.getInt(TAG_OUT_TYPE)), tag.getInt(TAG_OUT_AMOUNT));
             if (output.isEmpty()) {
@@ -681,7 +647,7 @@ public class RotaryFurnaceBlockEntity extends HbmFluidBlockEntity
         burnHeat = BURN_MODULE.getBurnHeat(1000, stack) / 1000.0D;
         maxBurnTime = burnTime = Math.max(1, burn / 2);
         ItemStack remainder = stack.getCraftingRemainingItem();
-        items.extractItem(SLOT_FUEL, 1, false);
+        consumeStack(SLOT_FUEL, 1);
         if (items.getStackInSlot(SLOT_FUEL).isEmpty() && !remainder.isEmpty()) {
             items.setStackInSlot(SLOT_FUEL, remainder.copy());
         }
@@ -736,10 +702,18 @@ public class RotaryFurnaceBlockEntity extends HbmFluidBlockEntity
         for (int slot = SLOT_INPUT_0; slot <= SLOT_INPUT_2; slot++) {
             ItemStack stack = items.getStackInSlot(slot);
             if (ingredient.test(stack)) {
-                items.extractItem(slot, ingredient.count(), false);
+                consumeStack(slot, ingredient.count());
                 return;
             }
         }
+    }
+
+    private void consumeStack(int slot, int amount) {
+        // Legacy decrStackSize is internal consumption, independent of the
+        // canExtractItem=false automation contract kept by items/delegates.
+        ItemStack remaining = items.getStackInSlot(slot).copy();
+        remaining.shrink(amount);
+        items.setStackInSlot(slot, remaining);
     }
 
     private void pourOutput(Level level, BlockPos pos, BlockState state) {
@@ -767,17 +741,9 @@ public class RotaryFurnaceBlockEntity extends HbmFluidBlockEntity
 
 
     private void pollute(PollutionType type, float amount) {
-        if (amount <= 0.0F) {
-            return;
-        }
-        int fluidAmount = (int) Math.ceil(amount * 100.0F);
-        smokeTank.setFill(smokeTank.getFill() + fluidAmount);
-        if (smokeTank.getFill() > smokeTank.getMaxFill() && level != null) {
-            int overflow = smokeTank.getFill() - smokeTank.getMaxFill();
-            smokeTank.setFill(smokeTank.getMaxFill());
-            PollutionManager.incrementPollution(level, worldPosition, type, overflow / 100.0F);
-            isVenting = true;
-        }
+        // The modern tank clamps setFill immediately. Compute overflow through
+        // the shared buffer path, retaining the old rotary override's silent vent.
+        isVenting |= SmokeExhaustPollution.polluteBuffered(level, worldPosition, smokeTank, type, amount, false);
     }
 
     private static Direction facing(BlockState state) {
@@ -854,7 +820,7 @@ public class RotaryFurnaceBlockEntity extends HbmFluidBlockEntity
 
         @Override
         public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
-            return slot == 0 ? items.insertItem(this.slot, stack, simulate) : stack;
+            return isLoaded() && slot == 0 ? items.insertItem(this.slot, stack, simulate) : stack;
         }
 
         @Override
@@ -869,11 +835,11 @@ public class RotaryFurnaceBlockEntity extends HbmFluidBlockEntity
 
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
-            return slot == 0 && items.isItemValid(this.slot, stack);
+            return isLoaded() && slot == 0 && items.isItemValid(this.slot, stack);
         }
     }
 
-    private static final class ItemDelegate implements ICapabilityProvider {
+    private final class ItemDelegate implements ICapabilityProvider, HbmStandardFluidTransceiver, HbmFluidConnector {
         private final LazyOptional<IItemHandler> handler;
 
         private ItemDelegate(IItemHandler handler) {
@@ -887,29 +853,29 @@ public class RotaryFurnaceBlockEntity extends HbmFluidBlockEntity
         @Override
         public @NotNull <T> LazyOptional<T> getCapability(@NotNull Capability<T> capability,
             @Nullable Direction side) {
-            return capability == ForgeCapabilities.ITEM_HANDLER
-                    ? handler.cast()
-                    : LazyOptional.empty();
+            if (capability == ForgeCapabilities.ITEM_HANDLER) {
+                Direction facing = facing(getBlockState());
+                Direction allowed = this == fuelDelegate ? facing : facing.getOpposite();
+                return side == null || side == allowed ? handler.cast() : LazyOptional.empty();
+            }
+            if (capability == ForgeCapabilities.FLUID_HANDLER) {
+                return RotaryFurnaceBlockEntity.this.getCapability(capability, side);
+            }
+            return LazyOptional.empty();
+        }
+
+        @Override public List<HbmFluidTank> getAllTanks() { return RotaryFurnaceBlockEntity.this.getAllTanks(); }
+        @Override public List<HbmFluidTank> getReceivingTanks() { return receivingTanks; }
+        @Override public List<HbmFluidTank> getSendingTanks() { return sendingTanks; }
+        @Override public long transferFluid(FluidType type, int pressure, long amount) {
+            return RotaryFurnaceBlockEntity.this.transferFluid(type, pressure, amount);
+        }
+        @Override public void useUpFluid(FluidType type, int pressure, long amount) {
+            RotaryFurnaceBlockEntity.this.useUpFluid(type, pressure, amount);
+        }
+        @Override public boolean canConnectFluid(FluidType type, Direction side) {
+            return type != null && type != HbmFluids.NONE && side != null;
         }
     }
 
-    private static final class FluidDelegate implements ICapabilityProvider {
-        private final LazyOptional<IFluidHandler> handler;
-
-        private FluidDelegate(IFluidHandler handler) {
-            this.handler = LazyOptional.of(() -> handler);
-        }
-
-        private void invalidate() {
-            handler.invalidate();
-        }
-
-        @Override
-        public @NotNull <T> LazyOptional<T> getCapability(@NotNull Capability<T> capability,
-            @Nullable Direction side) {
-            return capability == ForgeCapabilities.FLUID_HANDLER
-                    ? handler.cast()
-                    : LazyOptional.empty();
-        }
-    }
 }

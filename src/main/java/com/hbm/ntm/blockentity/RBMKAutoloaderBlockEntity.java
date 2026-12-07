@@ -442,6 +442,20 @@ public class RBMKAutoloaderBlockEntity extends BlockEntity implements MenuProvid
         return getClientSyncTag();
 }
 
+    @Override
+    public void handleUpdateTag(CompoundTag tag) {
+        handleClientSyncTag(tag);
+    }
+
+    @Override
+    public void onDataPacket(net.minecraft.network.Connection connection,
+            ClientboundBlockEntityDataPacket packet) {
+        CompoundTag tag = packet.getTag();
+        if (tag != null) {
+            handleClientSyncTag(tag);
+        }
+    }
+
     @Nullable
     @Override
     public ClientboundBlockEntityDataPacket getUpdatePacket() {
@@ -466,7 +480,7 @@ public class RBMKAutoloaderBlockEntity extends BlockEntity implements MenuProvid
     }
 
     public boolean hasCompleteLayout() {
-        return level != null && MultiblockHelper.isOperationalCoreLayoutComplete(level, worldPosition);
+        return isLoaded() && MultiblockHelper.isOperationalCoreLayoutComplete(level, worldPosition);
     }
 
     private void loadItems(CompoundTag tag) {

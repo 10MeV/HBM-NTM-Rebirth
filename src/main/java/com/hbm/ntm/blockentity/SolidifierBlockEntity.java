@@ -21,7 +21,7 @@ import com.hbm.ntm.item.ItemMachineUpgrade.UpgradeType;
 import com.hbm.ntm.menu.SolidifierMenu;
 import com.hbm.ntm.recipe.LegacyMachineUpgradeManager;
 import com.hbm.ntm.registry.ModBlockEntities;
-import com.hbm.ntm.util.HbmInventoryUtil;
+import com.hbm.ntm.util.LegacyPatternMatcher;
 import com.hbm.ntm.util.HbmInventoryMenuHelper;
 import com.hbm.ntm.util.HbmItemStackUtil;
 import java.util.List;
@@ -51,7 +51,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 public class SolidifierBlockEntity extends HbmEnergyAndFluidBlockEntity
-        implements MenuProvider, HbmStandardFluidReceiver {
+        implements com.hbm.ntm.energy.HbmEnergyReceiver, MenuProvider, HbmStandardFluidReceiver {
     private static final String TAG_INVENTORY = HbmInventoryMenuHelper.LEGACY_ITEMS_TAG;
     private static final String TAG_MODERN_INVENTORY = "Inventory";
     private static final String TAG_CUSTOM_NAME = "name";
@@ -266,6 +266,8 @@ public class SolidifierBlockEntity extends HbmEnergyAndFluidBlockEntity
     @Override
     protected void saveAdditional(CompoundTag tag) {
         super.saveAdditional(tag);
+        // TileEntityMachineSolidifier saves inventory/name/tank, not its runtime charge.
+        tag.remove("Energy");
         HbmInventoryMenuHelper.saveLegacyItemsToTag(tag, items);
         if (customName != null && !customName.isBlank()) {
             tag.putString(TAG_CUSTOM_NAME, customName);
@@ -279,7 +281,10 @@ public class SolidifierBlockEntity extends HbmEnergyAndFluidBlockEntity
         loadInventory(tag);
         upgradeSlotCache.invalidate();
         customName = tag.contains(TAG_CUSTOM_NAME, Tag.TAG_STRING) ? tag.getString(TAG_CUSTOM_NAME) : null;
-        readRuntimeSyncTag(tag);
+        energy.setPower(0L);
+        progress = 0;
+        usage = USAGE_BASE;
+        processTime = PROCESS_TIME_BASE;
         if (hasTankTag(tag, TAG_LEGACY_TANK)) {
             tank.readFromNbt(tag, TAG_LEGACY_TANK);
         }
@@ -442,14 +447,22 @@ public class SolidifierBlockEntity extends HbmEnergyAndFluidBlockEntity
         if (stack.isEmpty()) {
             return false;
         }
-        return HbmInventoryUtil.doesHandlerHaveSpaceUnchecked(items, SLOT_OUTPUT, SLOT_OUTPUT, stack);
+        ItemStack output = items.getStackInSlot(SLOT_OUTPUT);
+        return output.isEmpty() || LegacyPatternMatcher.matchesLegacyExact(output, stack)
+                && output.getCount() + stack.getCount() <= output.getMaxStackSize();
     }
 
     private void addOutput(ItemStack stack) {
-        HbmInventoryUtil.tryAddItemToHandlerUnchecked(items, SLOT_OUTPUT, SLOT_OUTPUT, stack);
+        ItemStack output = items.getStackInSlot(SLOT_OUTPUT);
+        if (output.isEmpty()) {
+            items.setStackInSlot(SLOT_OUTPUT, stack.copy());
+        } else {
+            output.grow(stack.getCount());
+            items.setStackInSlot(SLOT_OUTPUT, output);
+        }
     }
 
-    private static final class SolidifierExternalItemHandler implements IItemHandler {
+    private final class SolidifierExternalItemHandler implements IItemHandler {
         private final IItemHandlerModifiable items;
 
         private SolidifierExternalItemHandler(IItemHandlerModifiable items) {
@@ -473,7 +486,7 @@ public class SolidifierBlockEntity extends HbmEnergyAndFluidBlockEntity
 
         @Override
         public ItemStack extractItem(int slot, int amount, boolean simulate) {
-            if (slot != 0 || amount <= 0) {
+            if (!isLoaded() || slot != 0 || amount <= 0) {
                 return ItemStack.EMPTY;
             }
             ItemStack existing = items.getStackInSlot(SLOT_OUTPUT);

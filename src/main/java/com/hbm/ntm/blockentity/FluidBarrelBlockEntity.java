@@ -49,7 +49,7 @@ public class FluidBarrelBlockEntity extends FluidTankBlockEntity {
             dropInventoryItems();
             level.destroyBlock(worldPosition, false);
             level.explode(null, worldPosition.getX() + 0.5D, worldPosition.getY() + 0.5D,
-                    worldPosition.getZ() + 0.5D, 5.0F, Level.ExplosionInteraction.BLOCK);
+                    worldPosition.getZ() + 0.5D, 5.0F, true, Level.ExplosionInteraction.BLOCK);
             getTank().setFill(0);
             return fill > 0;
         }
@@ -116,6 +116,11 @@ public class FluidBarrelBlockEntity extends FluidTankBlockEntity {
     }
 
     @Override
+    protected boolean usesBarrelIoOrder() {
+        return true;
+    }
+
+    @Override
     protected long getTransferSpeedFloor() {
         return 250L;
     }
@@ -143,7 +148,7 @@ public class FluidBarrelBlockEntity extends FluidTankBlockEntity {
 
     @Override
     public boolean canConnectFluid(FluidType type, Direction side) {
-        return super.canConnectFluid(type, side) && type == getTank().getTankType();
+        return type == getTank().getTankType();
     }
 
     @Override

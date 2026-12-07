@@ -1,7 +1,6 @@
 package com.hbm.ntm.entity.mob;
 
 import com.hbm.ntm.entity.item.BuoyantItemEntity;
-import com.hbm.ntm.registry.ModItems;
 import com.hbm.ntm.util.HbmModelRenderDistances;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
@@ -41,12 +40,23 @@ public final class EntityPlasticBag extends PathfinderMob {
     public boolean hurt(DamageSource source, float amount) {
         if (!level().isClientSide()) {
             discard();
-            BuoyantItemEntity item = new BuoyantItemEntity(level(), getX(), getY(), getZ(),
-                    new ItemStack(ModItems.PLASTIC_BAG.get()));
-            item.setPickUpDelay(10);
-            level().addFreshEntity(item);
+            com.hbm.ntm.itempool.HbmItemPoolRegistry.rollEntityActionTable(
+                    (net.minecraft.server.level.ServerLevel) level(), new net.minecraft.resources.ResourceLocation(
+                            com.hbm.ntm.HbmNtm.MOD_ID, "entities/actions/plastic_bag_hurt"), this, source)
+                    .forEach(this::spawnAtLocation);
         }
         return true;
+    }
+
+    @Override
+    @org.jetbrains.annotations.Nullable
+    public net.minecraft.world.entity.item.ItemEntity spawnAtLocation(ItemStack stack, float offset) {
+        if (stack.isEmpty() || level().isClientSide()) return null;
+        BuoyantItemEntity item = new BuoyantItemEntity(level(), getX(), getY() + offset, getZ(), stack);
+        item.setPickUpDelay(10);
+        if (captureDrops() != null) captureDrops().add(item);
+        else level().addFreshEntity(item);
+        return item;
     }
 
     @Override

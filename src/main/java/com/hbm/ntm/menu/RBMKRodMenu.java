@@ -37,7 +37,7 @@ public class RBMKRodMenu extends AbstractContainerMenu {
 
     @Override
     public boolean stillValid(Player player) {
-        return true;
+        return !blockEntity.isRemoved() && (player.level().isClientSide || blockEntity.hasOperationalLayout());
     }
 
     @Override
@@ -51,7 +51,9 @@ public class RBMKRodMenu extends AbstractContainerMenu {
             ItemStack stack = slot.getItem();
             result = stack.copy();
             if (index < TILE_SLOTS) {
-                if (!player.getAbilities().instabuild && !blockEntity.canManualUnloadFuelRod()) {
+                if (!player.getAbilities().instabuild
+                        && stack.getItem() instanceof com.hbm.ntm.item.RBMKFuelRodItem
+                        && !blockEntity.canManualUnloadFuelRod()) {
                     return ItemStack.EMPTY;
                 }
                 if (!moveItemStackTo(stack, TILE_SLOTS, slots.size(), true)) {

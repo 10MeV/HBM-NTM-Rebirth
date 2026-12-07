@@ -146,6 +146,7 @@ public class LegacyGenericSelectorMachineBlockEntity extends BlockEntity impleme
         this.ror = createRorDispatcher();
         this.items = createItemHandler(kind);
         this.energy = new HbmEnergyStorage(kind.defaultMaxPower, kind.defaultMaxPower, 0L);
+        this.energy.setLoadedCheck(this::isLoaded);
         this.inputTanks = createTanks(kind.inputTankCount, kind.tankCapacity);
         this.outputTanks = createTanks(kind.outputTankCount, kind.tankCapacity);
         this.inputTankList = Arrays.asList(inputTanks);
@@ -155,9 +156,9 @@ public class LegacyGenericSelectorMachineBlockEntity extends BlockEntity impleme
         this.externalItemHandler = LazyOptional.of(() -> new AccessibleItemHandler());
         this.energyHandler = LazyOptional.of(() -> new ForgeEnergyAdapter(energy, true, false));
         this.fluidHandler = LazyOptional.of(() -> ForgeRecipeFluidHandlerAdapter.create(inputTankList,
-                outputTankList, 0, this::onFluidContentsChanged));
+                outputTankList, 0, this::onFluidContentsChanged, this::isLoaded));
         this.allFluidHandler = LazyOptional.of(() -> ForgeRecipeFluidHandlerAdapter.create(inputTankList,
-                outputTankList, 0, this::onFluidContentsChanged));
+                outputTankList, 0, this::onFluidContentsChanged, this::isLoaded));
     }
 
     private RORDispatcher createRorDispatcher() {
@@ -446,7 +447,7 @@ public class LegacyGenericSelectorMachineBlockEntity extends BlockEntity impleme
     }
 
     private void updateDynamicCapacity(@Nullable GenericMachineRecipe recipe) {
-        applyDynamicCapacity(recipe == null ? kind.defaultMaxPower : recipe.getPower() * 100L);
+        applyDynamicCapacity(recipe == null ? energy.getMaxPower() : recipe.getPower() * 100L);
     }
 
     private void applyDynamicCapacity(long targetBase) {
@@ -708,6 +709,11 @@ public class LegacyGenericSelectorMachineBlockEntity extends BlockEntity impleme
         super.load(tag);
         readLegacyLoadedTileNbt(tag);
         loadItems(tag);
+        long savedPower = tag.contains(TAG_ENERGY)
+                ? tag.getCompound(TAG_ENERGY).getLong(HbmEnergyStorage.DEFAULT_POWER_TAG)
+                : tag.getLong(TAG_LEGACY_POWER);
+        energy.setMaxPower(Math.max(kind.defaultMaxPower,
+                Math.max(tag.getLong(TAG_LEGACY_MAX_POWER), savedPower)));
         if (tag.contains(TAG_ENERGY)) {
             energy.deserializeNBT(tag.getCompound(TAG_ENERGY));
         } else if (tag.contains(TAG_LEGACY_POWER)) {
@@ -801,8 +807,9 @@ public class LegacyGenericSelectorMachineBlockEntity extends BlockEntity impleme
         for (HbmFluidTank tank : outputTanks) {
             LegacyFluidTankPacket.read(data, tank);
         }
-        energy.setPower(data.readLong());
-        energy.setMaxPower(Math.max(kind.defaultMaxPower, data.readLong()));
+        long incomingPower = data.readLong();
+        energy.setMaxPower(Math.max(kind.defaultMaxPower, Math.max(data.readLong(), incomingPower)));
+        energy.setPower(incomingPower);
         didProcess = data.readBoolean();
         progress = data.readDouble();
         selectedRecipe = GenericMachineRecipeSelector.normalize(BufferUtil.readString(data));
@@ -817,6 +824,7 @@ public class LegacyGenericSelectorMachineBlockEntity extends BlockEntity impleme
         // out of this compact snapshot.
         writeLegacyLoadedTileClientTag(tag);
         tag.put(TAG_ENERGY, energy.serializeNBT());
+        tag.putLong(TAG_LEGACY_MAX_POWER, energy.getMaxPower());
         writeTanks(tag);
         tag.putDouble(TAG_PROGRESS, progress);
         tag.putString(TAG_RECIPE, selectedRecipe);
@@ -826,6 +834,9 @@ public class LegacyGenericSelectorMachineBlockEntity extends BlockEntity impleme
     private void readClientSyncFields(CompoundTag tag) {
         readLegacyLoadedTileClientTag(tag);
         if (tag.contains(TAG_ENERGY, Tag.TAG_COMPOUND)) {
+            long incomingPower = tag.getCompound(TAG_ENERGY).getLong(HbmEnergyStorage.DEFAULT_POWER_TAG);
+            energy.setMaxPower(Math.max(kind.defaultMaxPower,
+                    Math.max(tag.getLong(TAG_LEGACY_MAX_POWER), incomingPower)));
             energy.deserializeNBT(tag.getCompound(TAG_ENERGY));
         }
         if (tag.contains(TAG_RECIPE, Tag.TAG_STRING)) {
@@ -922,13 +933,13 @@ public class LegacyGenericSelectorMachineBlockEntity extends BlockEntity impleme
         @Override
         public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
             int mapped = mapExternalSlot(slot);
-            return mapped >= 0 && kind.isInputSlot(mapped) ? items.insertItem(mapped, stack, simulate) : stack;
+            return isLoaded() && mapped >= 0 && kind.isInputSlot(mapped) ? items.insertItem(mapped, stack, simulate) : stack;
         }
 
         @Override
         public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
             int mapped = mapExternalSlot(slot);
-            return mapped >= 0 && canExtractExternalSlot(mapped)
+            return isLoaded() && mapped >= 0 && canExtractExternalSlot(mapped)
                     ? items.extractItem(mapped, amount, simulate)
                     : ItemStack.EMPTY;
         }
@@ -942,7 +953,7 @@ public class LegacyGenericSelectorMachineBlockEntity extends BlockEntity impleme
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
             int mapped = mapExternalSlot(slot);
-            return mapped >= 0 && items.isItemValid(mapped, stack);
+            return isLoaded() && mapped >= 0 && items.isItemValid(mapped, stack);
         }
 
         private int mapExternalSlot(int slot) {

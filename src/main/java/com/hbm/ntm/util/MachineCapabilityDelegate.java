@@ -1,5 +1,13 @@
 package com.hbm.ntm.util;
 
+import com.hbm.ntm.energy.HbmEnergyReceiver;
+import com.hbm.ntm.fluid.FluidType;
+import com.hbm.ntm.fluid.HbmFluidConnector;
+import com.hbm.ntm.fluid.HbmFluidTank;
+import com.hbm.ntm.fluid.HbmFluids;
+import com.hbm.ntm.fluid.HbmStandardFluidTransceiver;
+import java.util.List;
+
 import net.minecraft.core.Direction;
 import net.minecraftforge.common.capabilities.Capability;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
@@ -12,13 +20,19 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /** Shared module capability routing; energy ownership and invalidation stay with the machine. */
-public final class MachineCapabilityDelegate implements ICapabilityProvider {
+public final class MachineCapabilityDelegate implements ICapabilityProvider, HbmEnergyReceiver,
+        HbmStandardFluidTransceiver, HbmFluidConnector {
+    private final HbmEnergyReceiver nativeEnergy;
+    private final HbmStandardFluidTransceiver nativeFluid;
     private final LazyOptional<IEnergyStorage> energyHandler;
     @Nullable
     private final IItemHandler itemHandler;
     private final IFluidHandler fluidHandler;
 
-    public MachineCapabilityDelegate(LazyOptional<IEnergyStorage> energyHandler, @Nullable IItemHandler itemHandler, IFluidHandler fluidHandler) {
+    public MachineCapabilityDelegate(HbmEnergyReceiver nativeEnergy, HbmStandardFluidTransceiver nativeFluid,
+            LazyOptional<IEnergyStorage> energyHandler, @Nullable IItemHandler itemHandler, IFluidHandler fluidHandler) {
+        this.nativeEnergy = nativeEnergy;
+        this.nativeFluid = nativeFluid;
         this.energyHandler = energyHandler;
         this.itemHandler = itemHandler;
         this.fluidHandler = fluidHandler;
@@ -33,6 +47,46 @@ public final class MachineCapabilityDelegate implements ICapabilityProvider {
         itemCapability.invalidate();
         fluidCapability.invalidate();
     }
+
+    @Override
+    public long getPower() { return nativeEnergy.getPower(); }
+
+    @Override
+    public void setPower(long power) { nativeEnergy.setPower(power); }
+
+    @Override
+    public long getMaxPower() { return nativeEnergy.getMaxPower(); }
+
+    @Override
+    public long transferPower(long power) { return nativeEnergy.transferPower(power); }
+
+    @Override
+    public boolean canConnectEnergy(@Nullable Direction side) { return nativeEnergy.canConnectEnergy(side); }
+
+    @Override
+    public boolean allowDirectProvision() { return nativeEnergy.allowDirectProvision(); }
+
+    @Override
+    public boolean canConnectFluid(FluidType type, Direction side) {
+        return type != null && type != HbmFluids.NONE && side != null;
+    }
+
+    @Override
+    public List<HbmFluidTank> getAllTanks() { return nativeFluid.getAllTanks(); }
+
+    @Override
+    public List<HbmFluidTank> getReceivingTanks() { return nativeFluid.getReceivingTanks(); }
+
+    @Override
+    public List<HbmFluidTank> getSendingTanks() { return nativeFluid.getSendingTanks(); }
+
+    @Override
+    public long transferFluid(FluidType type, int pressure, long amount) {
+        return nativeFluid.transferFluid(type, pressure, amount);
+    }
+
+    @Override
+    public void useUpFluid(FluidType type, int pressure, long amount) { nativeFluid.useUpFluid(type, pressure, amount); }
 
     @Override
     public @NotNull <T> LazyOptional<T> getCapability(@NotNull Capability<T> capability, @Nullable Direction side) {

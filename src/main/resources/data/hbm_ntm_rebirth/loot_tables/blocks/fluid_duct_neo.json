@@ -3,11 +3,12 @@
   "pools": [
     {
       "conditions": [
-        { "condition": "minecraft:survives_explosion" },
         {
           "condition": "minecraft:block_state_property",
           "block": "hbm_ntm_rebirth:fluid_duct_neo",
-          "properties": { "legacy_style": "0" }
+          "properties": {
+            "legacy_style": "0"
+          }
         }
       ],
       "entries": [
@@ -15,7 +16,10 @@
           "type": "minecraft:item",
           "name": "hbm_ntm_rebirth:fluid_duct_neo",
           "functions": [
-            { "function": "minecraft:set_nbt", "tag": "{hbmLegacyVariant:0}" }
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{hbmLegacyVariant:0}"
+            }
           ]
         }
       ],
@@ -23,11 +27,12 @@
     },
     {
       "conditions": [
-        { "condition": "minecraft:survives_explosion" },
         {
           "condition": "minecraft:block_state_property",
           "block": "hbm_ntm_rebirth:fluid_duct_neo",
-          "properties": { "legacy_style": "1" }
+          "properties": {
+            "legacy_style": "1"
+          }
         }
       ],
       "entries": [
@@ -35,7 +40,10 @@
           "type": "minecraft:item",
           "name": "hbm_ntm_rebirth:fluid_duct_neo",
           "functions": [
-            { "function": "minecraft:set_nbt", "tag": "{hbmLegacyVariant:1}" }
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{hbmLegacyVariant:1}"
+            }
           ]
         }
       ],
@@ -43,11 +51,12 @@
     },
     {
       "conditions": [
-        { "condition": "minecraft:survives_explosion" },
         {
           "condition": "minecraft:block_state_property",
           "block": "hbm_ntm_rebirth:fluid_duct_neo",
-          "properties": { "legacy_style": "2" }
+          "properties": {
+            "legacy_style": "2"
+          }
         }
       ],
       "entries": [
@@ -55,7 +64,10 @@
           "type": "minecraft:item",
           "name": "hbm_ntm_rebirth:fluid_duct_neo",
           "functions": [
-            { "function": "minecraft:set_nbt", "tag": "{hbmLegacyVariant:2}" }
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{hbmLegacyVariant:2}"
+            }
           ]
         }
       ],

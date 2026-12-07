@@ -44,7 +44,7 @@ public class ExposureChamberMenu extends AbstractContainerMenu {
         addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), ExposureChamberBlockEntity.SLOT_PARTICLE, 8, 18));
         addSlot(HbmInventoryMenuHelper.takeOnlySlot(blockEntity.getItems(), ExposureChamberBlockEntity.SLOT_CONTAINER, 8, 54));
         addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), ExposureChamberBlockEntity.SLOT_INGREDIENT, 80, 36));
-        addSlot(HbmInventoryMenuHelper.outputSlot(blockEntity.getItems(), ExposureChamberBlockEntity.SLOT_OUTPUT, 116, 36));
+        addSlot(HbmInventoryMenuHelper.craftingOutputSlot(playerInventory.player, blockEntity.getItems(), ExposureChamberBlockEntity.SLOT_OUTPUT, 116, 36));
         addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), ExposureChamberBlockEntity.SLOT_BATTERY, 152, 54));
         addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), ExposureChamberBlockEntity.SLOT_UPGRADE_0, 44, 54));
         addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), ExposureChamberBlockEntity.SLOT_UPGRADE_1, 62, 54));
@@ -104,7 +104,7 @@ public class ExposureChamberMenu extends AbstractContainerMenu {
         ItemStack stack = slot.getItem();
         ItemStack original = stack.copy();
         if (index < MACHINE_SLOT_COUNT) {
-            if (!moveItemStackTo(stack, PLAYER_INVENTORY_START, HOTBAR_END, true)) {
+            if (!HbmInventoryMenuHelper.legacyMergeItemStack(slots, stack, PLAYER_INVENTORY_START, HOTBAR_END, true)) {
                 return ItemStack.EMPTY;
             }
         } else if (!movePlayerStackToMachine(stack)) {
@@ -116,18 +116,14 @@ public class ExposureChamberMenu extends AbstractContainerMenu {
 
     private boolean movePlayerStackToMachine(ItemStack stack) {
         if (stack.getItem() instanceof ItemMachineUpgrade) {
-            return HbmInventoryMenuHelper.moveStackToAnyRange(slots, stack, 5, 7);
+            return HbmInventoryMenuHelper.legacyMergeItemStack(slots, stack, 5, 7, false);
         }
         if (HbmInventoryMenuHelper.isLegacyBatteryItem(stack)) {
-            return HbmInventoryMenuHelper.moveStackToAnyRange(slots, stack, 4, 5);
+            return HbmInventoryMenuHelper.legacyMergeItemStack(slots, stack, 4, 5, false);
         }
-        if (blockEntity.getItems().isItemValid(ExposureChamberBlockEntity.SLOT_PARTICLE, stack)) {
-            return HbmInventoryMenuHelper.moveStackToAnyRange(slots, stack, 0, 1);
-        }
-        if (blockEntity.getItems().isItemValid(ExposureChamberBlockEntity.SLOT_INGREDIENT, stack)) {
-            return HbmInventoryMenuHelper.moveStackToAnyRange(slots, stack, 2, 3);
-        }
-        return false;
+        // Source Container routes ordinary player stacks through all three GUI
+        // slots. Plain inputs are independent of the external recipe filter.
+        return HbmInventoryMenuHelper.legacyMergeItemStack(slots, stack, 0, 3, false);
     }
 
     private void addDataSlots() {

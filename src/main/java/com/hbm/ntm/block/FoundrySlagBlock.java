@@ -21,13 +21,6 @@ import org.jetbrains.annotations.Nullable;
 
 @SuppressWarnings("deprecation")
 public class FoundrySlagBlock extends Block implements EntityBlock {
-    /**
-     * Legacy {@code BlockDynamicSlag#onBlockHarvested} only emitted its material
-     * scraps for non-creative harvests. {@link #onRemove} has no player context,
-     * so retain that context for the immediately following removal.
-     */
-    private final ThreadLocal<Boolean> suppressCreativeHarvestDrops = ThreadLocal.withInitial(() -> false);
-
     public FoundrySlagBlock(Properties properties) {
         super(properties);
     }
@@ -91,30 +84,24 @@ public class FoundrySlagBlock extends Block implements EntityBlock {
     }
 
     @Override
-    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
-        boolean suppressDrops = suppressCreativeHarvestDrops.get();
-        try {
-            if (!state.is(newState.getBlock()) && !level.isClientSide && !suppressDrops
-                    && level.getBlockEntity(pos) instanceof FoundrySlagBlockEntity slag) {
-                ItemStack scrap = slag.asScrap();
-                if (!scrap.isEmpty()) {
-                    Block.popResource(level, pos, scrap);
-                }
-            }
-        } finally {
-            if (!level.isClientSide) {
-                suppressCreativeHarvestDrops.remove();
-            }
+    public void playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
+        // Source onBlockHarvested drops before removal, even for an unsuitable tool.
+        // Consume only after evaluation so later vanilla playerDestroy cannot duplicate it.
+        if (level instanceof ServerLevel server && !player.getAbilities().instabuild
+                && level.getBlockEntity(pos) instanceof FoundrySlagBlockEntity slag) {
+            com.hbm.ntm.itempool.HbmItemPoolRegistry.rollRemovalTable(server, pos, state, player)
+                    .forEach(stack -> Block.popResource(level, pos, stack));
+            slag.consume(slag.getAmount());
         }
-        super.onRemove(state, level, pos, newState, movedByPiston);
+        super.playerWillDestroy(level, pos, state, player);
     }
 
     @Override
-    public void playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
-        if (!level.isClientSide) {
-            suppressCreativeHarvestDrops.set(player.getAbilities().instabuild);
-        }
-        super.playerWillDestroy(level, pos, state, player);
+    public void playerDestroy(Level level, Player player, BlockPos pos, BlockState state,
+            @Nullable BlockEntity blockEntity, ItemStack tool) {
+        // BlockDynamicSlag#harvestBlock updates statistics only: loot was already emitted above.
+        player.awardStat(net.minecraft.stats.Stats.BLOCK_MINED.get(this));
+        player.causeFoodExhaustion(0.025F);
     }
 
     @Override

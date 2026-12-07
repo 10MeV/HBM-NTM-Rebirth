@@ -17,9 +17,6 @@
       ],
       "conditions": [
         {
-          "condition": "minecraft:survives_explosion"
-        },
-        {
           "condition": "minecraft:block_state_property",
           "block": "hbm_ntm_rebirth:filing_cabinet",
           "properties": {
@@ -43,9 +40,6 @@
         }
       ],
       "conditions": [
-        {
-          "condition": "minecraft:survives_explosion"
-        },
         {
           "condition": "minecraft:block_state_property",
           "block": "hbm_ntm_rebirth:filing_cabinet",

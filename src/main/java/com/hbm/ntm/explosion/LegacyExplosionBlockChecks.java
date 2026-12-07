@@ -6,12 +6,7 @@ import net.minecraft.world.level.block.state.BlockState;
 
 final class LegacyExplosionBlockChecks {
     static boolean isLegacyVanillaLog(BlockState state) {
-        return state.is(Blocks.OAK_LOG)
-                || state.is(Blocks.SPRUCE_LOG)
-                || state.is(Blocks.BIRCH_LOG)
-                || state.is(Blocks.JUNGLE_LOG)
-                || state.is(Blocks.ACACIA_LOG)
-                || state.is(Blocks.DARK_OAK_LOG);
+        return com.hbm.ntm.util.HbmBlockStateUtil.isLegacyVanillaLog(state);
     }
 
     static boolean isLegacyVanillaPlanks(BlockState state) {

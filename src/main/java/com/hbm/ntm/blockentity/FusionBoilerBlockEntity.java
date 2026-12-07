@@ -122,6 +122,16 @@ public class FusionBoilerBlockEntity extends HbmFluidNetworkBlockEntity
     }
 
     @Override
+    protected List<HbmFluidTank> getInputTanks(Direction side) {
+        return getReceivingTanks();
+    }
+
+    @Override
+    protected List<HbmFluidTank> getOutputTanks(Direction side) {
+        return getSendingTanks();
+    }
+
+    @Override
     public boolean supportsFluidSettingsCopy() {
         return false;
     }

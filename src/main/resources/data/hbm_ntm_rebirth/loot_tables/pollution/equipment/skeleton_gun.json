@@ -1,0 +1,50 @@
+{
+  "type": "minecraft:command",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:alternatives",
+          "children": [
+            {
+              "type": "minecraft:dynamic",
+              "name": "hbm_ntm_rebirth:pollution_weapon_candidate",
+              "conditions": [
+                {
+                  "condition": "hbm_ntm_rebirth:dynamic_drop_present",
+                  "name": "hbm_ntm_rebirth:pollution_weapon_candidate"
+                },
+                {
+                  "condition": "hbm_ntm_rebirth:context_state",
+                  "state": "random_int_at_least",
+                  "bound": 51,
+                  "threshold": 50
+                }
+              ]
+            },
+            {
+              "type": "minecraft:empty",
+              "conditions": [
+                {
+                  "condition": "minecraft:inverted",
+                  "term": {
+                    "condition": "hbm_ntm_rebirth:dynamic_drop_present",
+                    "name": "hbm_ntm_rebirth:pollution_weapon_candidate"
+                  }
+                },
+                {
+                  "condition": "hbm_ntm_rebirth:context_state",
+                  "state": "random_int_at_least",
+                  "bound": 50,
+                  "threshold": 50,
+                  "expected": false
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

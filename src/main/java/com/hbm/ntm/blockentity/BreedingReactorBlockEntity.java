@@ -10,6 +10,7 @@ import com.hbm.ntm.recipe.BreedingReactorRecipeRuntime;
 import com.hbm.ntm.recipe.BreedingReactorRecipeRuntime.BreederRecipe;
 import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.util.HbmInventoryMenuHelper;
+import com.hbm.ntm.util.LegacyPatternMatcher;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -104,7 +105,7 @@ public class BreedingReactorBlockEntity extends BlockEntity implements MenuProvi
             return changed;
         }
         BreederRecipe recipe = BreedingReactorRecipeRuntime.recipeFor(level, items.getStackInSlot(INPUT_SLOT));
-        progress += 0.0025F * (flux / (float) recipe.flux());
+        progress += 0.0025F * (flux / recipe.flux());
         if (progress >= 1.0F) {
             progress = 0.0F;
             processItem(level, recipe);
@@ -122,7 +123,7 @@ public class BreedingReactorBlockEntity extends BlockEntity implements MenuProvi
             return true;
         }
         ItemStack recipeOutput = recipe.output();
-        return ItemStack.isSameItemSameTags(output, recipeOutput) && output.getCount() < output.getMaxStackSize();
+        return LegacyPatternMatcher.matchesLegacyExact(output, recipeOutput) && output.getCount() < output.getMaxStackSize();
     }
 
     private void processItem(Level level, BreederRecipe recipe) {
@@ -133,7 +134,7 @@ public class BreedingReactorBlockEntity extends BlockEntity implements MenuProvi
         ItemStack recipeOutput = recipe.output();
         if (output.isEmpty()) {
             items.setStackInSlot(OUTPUT_SLOT, recipeOutput.copy());
-        } else if (ItemStack.isSameItemSameTags(output, recipeOutput)) {
+        } else if (LegacyPatternMatcher.matchesLegacyExact(output, recipeOutput)) {
             output.grow(recipeOutput.getCount());
             items.setStackInSlot(OUTPUT_SLOT, output);
         }
@@ -297,12 +298,12 @@ public class BreedingReactorBlockEntity extends BlockEntity implements MenuProvi
 
         @Override
         public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
-            return slot == INPUT_SLOT ? items.insertItem(slot, stack, simulate) : stack;
+            return isLoaded() && slot == INPUT_SLOT ? items.insertItem(slot, stack, simulate) : stack;
         }
 
         @Override
         public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
-            return slot == OUTPUT_SLOT ? items.extractItem(slot, amount, simulate) : ItemStack.EMPTY;
+            return isLoaded() && slot == OUTPUT_SLOT ? items.extractItem(slot, amount, simulate) : ItemStack.EMPTY;
         }
 
         @Override
@@ -312,7 +313,7 @@ public class BreedingReactorBlockEntity extends BlockEntity implements MenuProvi
 
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
-            return slot == INPUT_SLOT && !stack.isEmpty();
+            return isLoaded() && slot == INPUT_SLOT && !stack.isEmpty();
         }
     }
 }

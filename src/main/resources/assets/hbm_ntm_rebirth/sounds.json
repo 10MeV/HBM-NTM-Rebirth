@@ -1,4 +1,5 @@
 {
+  "block.flesh": {"sounds": ["hbm_ntm_rebirth:block/flesh1", "hbm_ntm_rebirth:block/flesh2", "hbm_ntm_rebirth:block/flesh4", "hbm_ntm_rebirth:block/flesh5"]},
   "block.press_operate": {
     "subtitle": "subtitles.hbm_ntm_rebirth.block.press_operate",
     "sounds": [
@@ -2665,6 +2666,14 @@
   "step.platemetal": {
     "subtitle": "subtitles.hbm_ntm_rebirth.block.platemetal",
     "sounds": ["hbm_ntm_rebirth:block/platemetal_step"]
+  },
+  "entity.ufo_blast": {
+    "sounds": [
+      {
+        "name": "hbm_ntm_rebirth:entity/ufo_blast",
+        "stream": false
+      }
+    ]
   },
   "door.sliding_seal_stop": {
     "subtitle": "subtitles.hbm_ntm_rebirth.door.stop",

@@ -13,6 +13,16 @@ import net.minecraftforge.event.level.LevelEvent;
  */
 @Deprecated(forRemoval = false)
 public abstract class ChunkRadiationHandler {
+    /** Data-load receivers may arrive from Forge chunk IO before server state is safe to mutate. */
+    protected final boolean deferChunkDataLoad(net.minecraft.server.level.ServerLevel level, Runnable load) {
+        var server = level.getServer();
+        if (server.isSameThread()) return false;
+        server.execute(() -> {
+            if (server.getLevel(level.dimension()) == level) load.run();
+        });
+        return true;
+    }
+
     public abstract void updateSystem();
 
     public abstract float getRadiation(Level level, int x, int y, int z);

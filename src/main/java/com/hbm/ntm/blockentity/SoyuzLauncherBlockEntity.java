@@ -19,7 +19,6 @@ import com.hbm.ntm.multiblock.LegacyMultiblockOffsets;
 import com.hbm.ntm.network.HbmLegacyButtonReceiver;
 import com.hbm.ntm.particle.ParticleUtil;
 import com.hbm.ntm.registry.ModBlockEntities;
-import com.hbm.ntm.registry.ModBlocks;
 import com.hbm.ntm.registry.ModItems;
 import com.hbm.ntm.satellite.LegacySatelliteType;
 import com.hbm.ntm.satellite.SatelliteItem;
@@ -53,7 +52,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 public class SoyuzLauncherBlockEntity extends HbmEnergyAndFluidBlockEntity
-        implements MenuProvider, HbmStandardFluidReceiver, HbmLegacyButtonReceiver {
+        implements com.hbm.ntm.energy.HbmEnergyReceiver, MenuProvider, HbmStandardFluidReceiver, HbmLegacyButtonReceiver {
     public static final int SLOT_ROCKET = 0;
     public static final int SLOT_DESIGNATOR = 1;
     public static final int SLOT_SATELLITE = 2;
@@ -336,7 +335,7 @@ public class SoyuzLauncherBlockEntity extends HbmEnergyAndFluidBlockEntity
     }
 
     private static boolean requiresOrbitalModule(ItemStack stack) {
-        return stack.getItem() instanceof SatelliteItem
+        return stack.is(ModItems.SAT_GERALD.get()) || stack.getItem() instanceof SatelliteItem
                 && (SatelliteItem.variantOf(stack) == SatelliteItem.Variant.MINER_LUNAR
                 || SatelliteItem.variantOf(stack).satelliteType() == LegacySatelliteType.HORIZONS);
     }
@@ -373,10 +372,17 @@ public class SoyuzLauncherBlockEntity extends HbmEnergyAndFluidBlockEntity
 
     public List<ItemStack> getDrops() {
         List<ItemStack> drops = new ArrayList<>(HbmInventoryMenuHelper.clearToDrops(items));
-        appendDropStacks(drops, ModBlocks.STRUCT_LAUNCHER.get(), 414);
-        appendDropStacks(drops, ModBlocks.legacyBlock("concrete_smooth").get(), 294);
-        appendDropStacks(drops, ModBlocks.STRUCT_SCAFFOLD.get(), 447);
-        appendDropStacks(drops, ModBlocks.STRUCT_SOYUZ_CORE.get(), 1);
+        if (level instanceof ServerLevel serverLevel) {
+            var params = new net.minecraft.world.level.storage.loot.LootParams.Builder(serverLevel)
+                    .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.ORIGIN, Vec3.atCenterOf(worldPosition))
+                    .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.BLOCK_STATE, getBlockState())
+                    .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.TOOL, ItemStack.EMPTY)
+                    .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.BLOCK_ENTITY, this)
+                    .create(net.minecraft.world.level.storage.loot.parameters.LootContextParamSets.BLOCK);
+            drops.addAll(com.hbm.ntm.itempool.HbmItemPoolRegistry.rollTable(serverLevel,
+                    new net.minecraft.resources.ResourceLocation(com.hbm.ntm.HbmNtm.MOD_ID,
+                            "blocks/actions/soyuz_launcher_structure_return"), params));
+        }
         return drops;
     }
 
@@ -682,16 +688,6 @@ public class SoyuzLauncherBlockEntity extends HbmEnergyAndFluidBlockEntity
         }
         launcherPorts = List.copyOf(ports);
         return launcherPorts;
-    }
-
-    private static void appendDropStacks(List<ItemStack> drops, Block block, int count) {
-        int remaining = count;
-        int maxStackSize = new ItemStack(block).getMaxStackSize();
-        while (remaining > 0) {
-            int stackSize = Math.min(remaining, maxStackSize);
-            drops.add(new ItemStack(block, stackSize));
-            remaining -= stackSize;
-        }
     }
 
     private record LauncherPort(BlockPos offset, Direction direction) {

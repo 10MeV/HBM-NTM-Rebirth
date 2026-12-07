@@ -100,8 +100,6 @@ public class HeaterHeatexBlockEntity extends HbmFluidNetworkBlockEntity
         if (level.isClientSide) {
             return;
         }
-        HbmFluidNetworkBlockEntity.serverTick(level, pos, state, heatex);
-
         int oldHeat = heatex.heatEnergy;
         int oldInputFill = heatex.inputTank.getFill();
         int oldOutputFill = heatex.outputTank.getFill();
@@ -112,6 +110,8 @@ public class HeaterHeatexBlockEntity extends HbmFluidNetworkBlockEntity
 
         boolean changed = heatex.setFluidTankTypeFromIdentifierSlot(heatex.items, SLOT_IDENTIFIER, heatex.inputTank);
         changed |= heatex.setupTanks();
+        // The source selects its identifier type before updating remote receivers.
+        HbmFluidNetworkBlockEntity.serverTick(level, pos, state, heatex);
         heatex.heatEnergy = Math.max(0, (int) (heatex.heatEnergy * 0.999D));
         heatex.legacyPacketInputTank = copyPacketTank(heatex.inputTank);
         changed |= heatex.tryConvert(level);
@@ -301,6 +301,11 @@ public class HeaterHeatexBlockEntity extends HbmFluidNetworkBlockEntity
     }
 
     @Override
+    public boolean canConnectFluid(FluidType type, Direction side) {
+        return super.canConnectFluid(type, side) && canConnectFluidSide(side);
+    }
+
+    @Override
     public LegacyLookOverlay getLookOverlay(Level level, BlockPos viewedPos) {
         return LegacyLookOverlay.forBlock(this,
                 List.of(Component.literal(String.format(Locale.US, "%,d", heatEnergy) + " TU")));
@@ -443,6 +448,9 @@ public class HeaterHeatexBlockEntity extends HbmFluidNetworkBlockEntity
     @Override
     public CompoundTag getClientSyncTag() {
         CompoundTag tag = super.getClientSyncTag();
+        tag.putInt(TAG_HEAT, heatEnergy);
+        tag.putInt(TAG_TO_COOL, amountToCool);
+        tag.putInt(TAG_DELAY, tickDelay);
         tag.putInt("lastInputUsed", lastInputUsed);
         tag.putInt("lastOutputProduced", lastOutputProduced);
         return tag;
@@ -451,6 +459,9 @@ public class HeaterHeatexBlockEntity extends HbmFluidNetworkBlockEntity
     @Override
     public void handleClientSyncTag(CompoundTag tag) {
         super.handleClientSyncTag(tag);
+        heatEnergy = Math.max(0, tag.getInt(TAG_HEAT));
+        amountToCool = Mth.clamp(tag.getInt(TAG_TO_COOL), 1, inputTank.getMaxFill());
+        tickDelay = Math.max(1, tag.getInt(TAG_DELAY));
         lastInputUsed = Math.max(0, tag.getInt("lastInputUsed"));
         lastOutputProduced = Math.max(0, tag.getInt("lastOutputProduced"));
     }

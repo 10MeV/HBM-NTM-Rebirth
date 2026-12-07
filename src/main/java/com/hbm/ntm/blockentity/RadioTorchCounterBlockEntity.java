@@ -170,6 +170,15 @@ public class RadioTorchCounterBlockEntity extends RadioTorchBlockEntity implemen
     }
 
     @Override
+    public boolean canReceiveClientControl(net.minecraft.server.level.ServerPlayer player, CompoundTag tag) {
+        // The counter derives permission from MachineBase, not RadioTorchBase.
+        return tag != null && !tag.isEmpty() && !isRemoved() && level != null
+                && level.getBlockEntity(worldPosition) == this
+                && player.distanceToSqr(worldPosition.getX() + 0.5D, worldPosition.getY() + 0.5D,
+                worldPosition.getZ() + 0.5D) <= 128.0D;
+    }
+
+    @Override
     protected int legacyNetworkPackRange() {
         return 15;
     }

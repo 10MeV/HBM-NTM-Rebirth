@@ -2,7 +2,10 @@ package com.hbm.ntm.blockentity;
 
 import com.hbm.ntm.block.ParticleAcceleratorBlock;
 import com.hbm.ntm.energy.HbmEnergyUtil.EnergyPort;
+import com.hbm.ntm.fluid.FluidType;
+import com.hbm.ntm.fluid.HbmFluidConnector;
 import com.hbm.ntm.fluid.HbmFluidUtil.FluidPort;
+import com.hbm.ntm.fluid.HbmFluids;
 import com.hbm.ntm.item.PACoilItem;
 import com.hbm.ntm.registry.ModBlockEntities;
 import net.minecraft.core.BlockPos;
@@ -12,14 +15,20 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraftforge.common.capabilities.Capability;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
+import net.minecraftforge.common.util.LazyOptional;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-public class PADipoleBlockEntity extends PABlockEntity implements PAParticleUser {
+public class PADipoleBlockEntity extends PABlockEntity implements PAParticleUser, HbmFluidConnector {
     public static final int SLOT_COIL = 1;
     public static final long USAGE = 100_000L;
+
     private static final String TAG_DIR_LOWER = "dirLower";
     private static final String TAG_DIR_UPPER = "dirUpper";
     private static final String TAG_DIR_REDSTONE = "dirRedstone";
@@ -33,6 +42,23 @@ public class PADipoleBlockEntity extends PABlockEntity implements PAParticleUser
     public PADipoleBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.PA_DIPOLE.get(), pos, state, ParticleAcceleratorBlock.Variant.DIPOLE,
                 2, 2_500_000L);
+    }
+
+    @Override
+    public boolean canConnectEnergy(Direction side) {
+        return side != null && side.getAxis().isVertical();
+    }
+
+    @Override
+    public boolean canConnectFluid(FluidType type, Direction side) {
+        return type != null && type != HbmFluids.NONE && canConnectEnergy(side);
+    }
+
+    @Override
+    public @NotNull <T> LazyOptional<T> getCapability(@NotNull Capability<T> capability, @Nullable Direction side) {
+        if ((capability == ForgeCapabilities.ENERGY || capability == ForgeCapabilities.FLUID_HANDLER)
+                && side != null && !canConnectEnergy(side)) return LazyOptional.empty();
+        return super.getCapability(capability, side);
     }
 
     @Override
@@ -154,6 +180,22 @@ public class PADipoleBlockEntity extends PABlockEntity implements PAParticleUser
     @Override
     protected void writePaClientSync(CompoundTag tag) {
         savePa(tag);
+    }
+
+    @Override
+    protected void writePaBinary(net.minecraft.network.FriendlyByteBuf data) {
+        data.writeInt(dirLower);
+        data.writeInt(dirUpper);
+        data.writeInt(dirRedstone);
+        data.writeInt(threshold);
+    }
+
+    @Override
+    protected void readPaBinary(net.minecraft.network.FriendlyByteBuf data) {
+        dirLower = data.readInt();
+        dirUpper = data.readInt();
+        dirRedstone = data.readInt();
+        threshold = data.readInt();
     }
 
     @Override

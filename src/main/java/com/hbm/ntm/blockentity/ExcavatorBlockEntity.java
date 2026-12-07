@@ -77,7 +77,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 public class ExcavatorBlockEntity extends HbmEnergyAndFluidBlockEntity
-        implements MenuProvider, HbmStandardFluidReceiver, HbmLegacyControlReceiver, LegacyUpgradeInfoProvider {
+        implements com.hbm.ntm.energy.HbmEnergyReceiver, MenuProvider, HbmStandardFluidReceiver, HbmLegacyControlReceiver, LegacyUpgradeInfoProvider {
     public static final long MAX_POWER = 1_000_000L;
     public static final long BASE_CONSUMPTION = 10_000L;
     public static final int TANK_CAPACITY = 16_000;
@@ -959,10 +959,7 @@ public class ExcavatorBlockEntity extends HbmEnergyAndFluidBlockEntity
         tag.putBoolean(TAG_WALLING, enableWalling);
         tag.putBoolean(TAG_VEIN, enableVeinMiner);
         tag.putBoolean(TAG_SILK, enableSilkTouch);
-        tag.putBoolean(TAG_OPERATIONAL, operational);
         tag.putInt(TAG_TARGET_DEPTH, targetDepth);
-        tag.putInt(TAG_TICKS_WORKED, ticksWorked);
-        tag.putInt(TAG_CHUTE, chuteTimer);
         tag.putLong("p", getPower());
     }
 
@@ -981,10 +978,10 @@ public class ExcavatorBlockEntity extends HbmEnergyAndFluidBlockEntity
         enableWalling = tag.getBoolean(TAG_WALLING);
         enableVeinMiner = tag.getBoolean(TAG_VEIN);
         enableSilkTouch = tag.getBoolean(TAG_SILK);
-        operational = tag.getBoolean(TAG_OPERATIONAL);
+        operational = false;
         targetDepth = tag.getInt(TAG_TARGET_DEPTH);
-        ticksWorked = tag.getInt(TAG_TICKS_WORKED);
-        chuteTimer = tag.getInt(TAG_CHUTE);
+        ticksWorked = 0;
+        chuteTimer = 0;
         if (tag.contains("p")) {
             setPower(tag.getLong("p"));
         }

@@ -8,6 +8,7 @@ import com.hbm.ntm.recipe.AmmoPressRecipe;
 import com.hbm.ntm.recipe.AmmoPressRecipeRuntime;
 import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.util.HbmInventoryMenuHelper;
+import com.hbm.ntm.util.LegacyPatternMatcher;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
@@ -38,9 +39,6 @@ public class AmmoPressBlockEntity extends BlockEntity implements MenuProvider, H
     private static final String TAG_INVENTORY = "items";
     private static final String TAG_RECIPE = "recipe";
     private static final String TAG_PLAY_ANIMATION = "playAnimation";
-    private static final String TAG_ANIM_STATE = "animState";
-    private static final String TAG_LIFT = "lift";
-    private static final String TAG_PRESS = "press";
     private static final String TAG_SELECTION = "selection";
 
     public static final int SLOT_INPUT_START = 0;
@@ -168,7 +166,7 @@ public class AmmoPressBlockEntity extends BlockEntity implements MenuProvider, H
     private boolean canProduce(AmmoPressRecipe recipe) {
         ItemStack output = recipe.output();
         ItemStack existing = items.getStackInSlot(SLOT_OUTPUT);
-        if (!existing.isEmpty() && !ItemStack.isSameItemSameTags(existing, output)) {
+        if (!existing.isEmpty() && !LegacyPatternMatcher.matchesLegacyExact(existing, output)) {
             return false;
         }
         if (!existing.isEmpty() && existing.getCount() + output.getCount() > existing.getMaxStackSize()) {
@@ -246,10 +244,6 @@ public class AmmoPressBlockEntity extends BlockEntity implements MenuProvider, H
         writeLegacyLoadedTileNbt(tag);
         HbmInventoryMenuHelper.saveLegacyItemsCompoundToTag(tag, TAG_INVENTORY, items);
         tag.putInt(TAG_RECIPE, selectedRecipe);
-        tag.putInt(TAG_PLAY_ANIMATION, playAnimation);
-        tag.putString(TAG_ANIM_STATE, animState.name());
-        tag.putFloat(TAG_LIFT, lift);
-        tag.putFloat(TAG_PRESS, press);
     }
 
     @Override
@@ -258,20 +252,12 @@ public class AmmoPressBlockEntity extends BlockEntity implements MenuProvider, H
         readLegacyLoadedTileNbt(tag);
         HbmInventoryMenuHelper.loadLegacyOrForgeItemsCompound(tag, TAG_INVENTORY, items);
         selectedRecipe = tag.getInt(TAG_RECIPE);
-        playAnimation = tag.getInt(TAG_PLAY_ANIMATION);
-        animState = parseAnimationState(tag.getString(TAG_ANIM_STATE));
-        lift = tag.getFloat(TAG_LIFT);
-        prevLift = lift;
-        press = tag.getFloat(TAG_PRESS);
-        prevPress = press;
-    }
-
-    private static AnimationState parseAnimationState(String name) {
-        try {
-            return name == null || name.isBlank() ? AnimationState.LIFTING : AnimationState.valueOf(name);
-        } catch (IllegalArgumentException ignored) {
-            return AnimationState.LIFTING;
-        }
+        playAnimation = 0;
+        animState = AnimationState.LIFTING;
+        lift = 0.0F;
+        prevLift = 0.0F;
+        press = 0.0F;
+        prevPress = 0.0F;
     }
 
     @Override
@@ -400,12 +386,12 @@ public class AmmoPressBlockEntity extends BlockEntity implements MenuProvider, H
 
         @Override
         public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
-            return slot >= SLOT_INPUT_START && slot <= SLOT_INPUT_END ? items.insertItem(slot, stack, simulate) : stack;
+            return isLoaded() && slot >= SLOT_INPUT_START && slot <= SLOT_INPUT_END ? items.insertItem(slot, stack, simulate) : stack;
         }
 
         @Override
         public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
-            return slot == SLOT_OUTPUT ? items.extractItem(slot, amount, simulate) : ItemStack.EMPTY;
+            return isLoaded() && slot == SLOT_OUTPUT ? items.extractItem(slot, amount, simulate) : ItemStack.EMPTY;
         }
 
         @Override
@@ -415,7 +401,7 @@ public class AmmoPressBlockEntity extends BlockEntity implements MenuProvider, H
 
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
-            return slot >= SLOT_INPUT_START && slot <= SLOT_INPUT_END && items.isItemValid(slot, stack);
+            return isLoaded() && slot >= SLOT_INPUT_START && slot <= SLOT_INPUT_END && items.isItemValid(slot, stack);
         }
     }
 

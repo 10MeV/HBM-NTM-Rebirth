@@ -28,7 +28,7 @@ public class ArcFurnaceMenu extends AbstractContainerMenu {
     private final ArcFurnaceBlockEntity blockEntity;
     private long power;
     private long maxPower;
-    private int progress;
+    private float progress;
     private int processTime;
     private int consumption;
     private int lid;
@@ -62,8 +62,33 @@ public class ArcFurnaceMenu extends AbstractContainerMenu {
         for (int row = 0; row < 4; row++) {
             for (int column = 0; column < 5; column++) {
                 int slot = ArcFurnaceBlockEntity.SLOT_GRID_START + column + row * 5;
-                addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(), slot,
-                        44 + column * 18, 54 + row * 18));
+                addSlot(new net.minecraftforge.items.SlotItemHandler(blockEntity.getItems(), slot,
+                        44 + column * 18, 54 + row * 18) {
+                    @Override
+                    public boolean mayPlace(ItemStack stack) {
+                        return blockEntity.isValidManualGridInput(stack);
+                    }
+
+                    @Override
+                    public int getMaxStackSize() {
+                        return hasItem() ? blockEntity.getMaxInputSize() : 1;
+                    }
+
+                    @Override
+                    public int getMaxStackSize(ItemStack stack) {
+                        return Math.min(stack.getMaxStackSize(), getMaxStackSize());
+                    }
+
+                    @Override
+                    public boolean mayPickup(Player player) {
+                        return true;
+                    }
+
+                    @Override
+                    public ItemStack remove(int amount) {
+                        return blockEntity.getItems().extractItem(slot, amount, false);
+                    }
+                });
             }
         }
         for (int i = 0; i < 5; i++) {
@@ -77,7 +102,8 @@ public class ArcFurnaceMenu extends AbstractContainerMenu {
         HbmMenuDataSlots.addLong(this::addDataSlot, blockEntity::getPower, () -> power, value -> power = value);
         HbmMenuDataSlots.addLong(this::addDataSlot, blockEntity::getMaxPower,
                 () -> maxPower, value -> maxPower = value);
-        HbmMenuDataSlots.addInt(this::addDataSlot, blockEntity::getProgress, value -> progress = value);
+        HbmMenuDataSlots.addInt(this::addDataSlot, () -> Float.floatToRawIntBits(blockEntity.getProgressFraction()),
+                value -> progress = Float.intBitsToFloat(value));
         HbmMenuDataSlots.addInt(this::addDataSlot, blockEntity::getProcessTime, value -> processTime = value);
         HbmMenuDataSlots.addInt(this::addDataSlot, blockEntity::consumption, value -> consumption = value);
         HbmMenuDataSlots.addInt(this::addDataSlot, () -> Math.round(blockEntity.getLid() * 1000.0F),
@@ -132,7 +158,7 @@ public class ArcFurnaceMenu extends AbstractContainerMenu {
     }
 
     public int getProgressBarHeight(int maxHeight) {
-        return processTime <= 0 ? 0 : progress * maxHeight / processTime;
+        return (int) (progress * maxHeight);
     }
 
     public int getLiquidAmount() {

@@ -46,9 +46,9 @@ public class TurbineGasMenu extends AbstractContainerMenu {
     public TurbineGasMenu(int containerId, Inventory playerInventory, TurbineGasBlockEntity blockEntity) {
         super(ModMenuTypes.TURBINE_GAS.get(), containerId);
         this.blockEntity = blockEntity;
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(),
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(),
                 TurbineGasBlockEntity.SLOT_BATTERY, 8, 109));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(),
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(),
                 TurbineGasBlockEntity.SLOT_IDENTIFIER, 36, 17));
         HbmInventoryMenuHelper.addPlayerInventoryAndHotbar(this::addSlot, playerInventory, 8, 141, 199);
         addDataSlots();

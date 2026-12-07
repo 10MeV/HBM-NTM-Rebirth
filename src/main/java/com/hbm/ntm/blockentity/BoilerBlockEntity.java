@@ -301,8 +301,9 @@ public class BoilerBlockEntity extends HbmFluidNetworkBlockEntity implements Hbm
                 if (transferred > 0) {
                     source.useUpHeat(transferred);
                     heat = Math.min(maxHeat(), heat + transferred);
-                    return;
                 }
+                // Source diff > 0 returns even if a full boiler accepts zero heat.
+                return;
             }
             if (diff == 0) {
                 return;

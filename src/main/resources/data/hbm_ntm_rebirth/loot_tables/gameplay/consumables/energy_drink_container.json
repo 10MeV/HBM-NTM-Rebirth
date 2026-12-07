@@ -1,0 +1,75 @@
+{
+  "type": "minecraft:fishing",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:can_empty"
+        }
+      ],
+      "conditions": [
+        {
+          "condition": "minecraft:match_tool",
+          "predicate": {
+            "items": [
+              "hbm_ntm_rebirth:can_smart",
+              "hbm_ntm_rebirth:can_creature",
+              "hbm_ntm_rebirth:can_redbomb",
+              "hbm_ntm_rebirth:can_mrsugar",
+              "hbm_ntm_rebirth:can_overcharge",
+              "hbm_ntm_rebirth:can_bepis",
+              "hbm_ntm_rebirth:can_luna",
+              "hbm_ntm_rebirth:can_mug",
+              "hbm_ntm_rebirth:can_breen"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:bottle_empty"
+        }
+      ],
+      "conditions": [
+        {
+          "condition": "minecraft:match_tool",
+          "predicate": {
+            "items": [
+              "hbm_ntm_rebirth:bottle_nuka",
+              "hbm_ntm_rebirth:bottle_cherry",
+              "hbm_ntm_rebirth:bottle_quantum",
+              "hbm_ntm_rebirth:bottle_sparkle",
+              "hbm_ntm_rebirth:bottle_rad"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:bottle2_empty"
+        }
+      ],
+      "conditions": [
+        {
+          "condition": "minecraft:match_tool",
+          "predicate": {
+            "items": [
+              "hbm_ntm_rebirth:bottle2_korl",
+              "hbm_ntm_rebirth:bottle2_fritz"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

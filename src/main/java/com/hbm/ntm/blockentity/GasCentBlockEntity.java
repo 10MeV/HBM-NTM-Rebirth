@@ -52,7 +52,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 public class GasCentBlockEntity extends HbmEnergyAndFluidBlockEntity
-        implements MenuProvider, HbmStandardFluidReceiver {
+        implements com.hbm.ntm.energy.HbmEnergyReceiver, MenuProvider, HbmStandardFluidReceiver {
     public static final int SLOT_OUTPUT_0 = 0;
     public static final int SLOT_OUTPUT_1 = 1;
     public static final int SLOT_OUTPUT_2 = 2;
@@ -144,9 +144,9 @@ public class GasCentBlockEntity extends HbmEnergyAndFluidBlockEntity
         if (gasCent.canEnrich()) {
             gasCent.isProgressing = true;
             gasCent.progress++;
-            gasCent.energy.setPower(gasCent.energy.getPower() - gasCent.getConsumption());
-            if (gasCent.energy.getPower() < 0L) {
-                gasCent.energy.setPower(0L);
+            long remainingPower = gasCent.energy.getPower() - gasCent.getConsumption();
+            gasCent.energy.setPower(Math.max(0L, remainingPower));
+            if (remainingPower < 0L) {
                 gasCent.progress = 0;
             }
             if (gasCent.progress >= gasCent.getProcessingSpeed()) {
@@ -493,7 +493,7 @@ public class GasCentBlockEntity extends HbmEnergyAndFluidBlockEntity
 
     @Override
     protected HbmEnergySideMode getEnergySideMode(@Nullable Direction side) {
-        return side == null || side != Direction.UP ? HbmEnergySideMode.INPUT : HbmEnergySideMode.NONE;
+        return HbmEnergySideMode.INPUT;
     }
 
     @Override
@@ -541,7 +541,6 @@ public class GasCentBlockEntity extends HbmEnergyAndFluidBlockEntity
         tank.writeToNbt(tag, "tank");
         inputTank.writeToNbt(tag, "inputTank");
         outputTank.writeToNbt(tag, "outputTank");
-        tag.putBoolean("isProgressing", isProgressing);
     }
 
     @Override
@@ -558,7 +557,7 @@ public class GasCentBlockEntity extends HbmEnergyAndFluidBlockEntity
         }
         inputTank.readFromNbt(tag, "inputTank");
         outputTank.readFromNbt(tag, "outputTank");
-        isProgressing = tag.getBoolean("isProgressing");
+        isProgressing = false;
     }
 
     private void loadInventory(CompoundTag tag) {
@@ -816,7 +815,7 @@ public class GasCentBlockEntity extends HbmEnergyAndFluidBlockEntity
 
         @Override
         public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
-            return slot >= SLOT_OUTPUT_0 && slot <= SLOT_OUTPUT_3
+            return isLoaded() && slot >= SLOT_OUTPUT_0 && slot <= SLOT_OUTPUT_3
                     ? items.extractItem(slot, amount, simulate)
                     : ItemStack.EMPTY;
         }

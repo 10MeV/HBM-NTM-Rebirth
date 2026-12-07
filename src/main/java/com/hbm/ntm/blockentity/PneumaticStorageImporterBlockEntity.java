@@ -34,15 +34,22 @@ import java.util.Set;
 public class PneumaticStorageImporterBlockEntity extends BlockEntity implements MenuProvider, PneumaticConnector {
     public static final int SLOT_COUNT = 9;
     private static final String TAG_ITEMS = "Items";
-    private static final String TAG_DELAY = "delay";
     private final int[] delay = new int[SLOT_COUNT];
     private final ItemStackHandler items = new ItemStackHandler(SLOT_COUNT) {
         @Override
         protected void onContentsChanged(int slot) {
-            if (!getStackInSlot(slot).isEmpty()) {
-                delay[slot] = Math.max(delay[slot], 1);
-            }
             setChanged();
+        }
+
+        @Override public void setStackInSlot(int slot, @NotNull ItemStack stack) {
+            super.setStackInSlot(slot, stack);
+            if (!stack.isEmpty()) delay[slot] = Math.max(delay[slot], 1);
+        }
+
+        @Override public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
+            ItemStack remaining = super.insertItem(slot, stack, simulate);
+            if (!simulate && remaining.getCount() < stack.getCount()) delay[slot] = Math.max(delay[slot], 1);
+            return remaining;
         }
     };
     private final LazyOptional<IItemHandler> internalItems = LazyOptional.of(() -> items);
@@ -55,6 +62,7 @@ public class PneumaticStorageImporterBlockEntity extends BlockEntity implements 
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, PneumaticStorageImporterBlockEntity importer) {
+        if (level.isClientSide) return;
         importer.refreshNetwork();
         if (importer.cache == null || importer.cache.hasExpired()) {
             importer.cache = new PneumaticStackCache(pos);
@@ -98,14 +106,12 @@ public class PneumaticStorageImporterBlockEntity extends BlockEntity implements 
     @Override protected void saveAdditional(CompoundTag tag) {
         super.saveAdditional(tag);
         tag.put(TAG_ITEMS, items.serializeNBT());
-        tag.putIntArray(TAG_DELAY, delay);
     }
 
     @Override public void load(CompoundTag tag) {
         super.load(tag);
         if (tag.contains(TAG_ITEMS)) items.deserializeNBT(tag.getCompound(TAG_ITEMS));
-        int[] savedDelay = tag.getIntArray(TAG_DELAY);
-        System.arraycopy(savedDelay, 0, delay, 0, Math.min(delay.length, savedDelay.length));
+        java.util.Arrays.fill(delay, 0);
     }
 
     @Override public <T> @NotNull LazyOptional<T> getCapability(@NotNull Capability<T> cap, @Nullable Direction side) {
@@ -122,7 +128,11 @@ public class PneumaticStorageImporterBlockEntity extends BlockEntity implements 
         if (level == null || level.isClientSide) return;
         Set<Direction> connections = PneumaticUtil.allConnections();
         if (node != null && !node.isExpired() && !node.getConnections().equals(connections)) removeNetwork();
-        if (node == null || node.isExpired()) node = PneumaticNodespace.createNode(level, new PneumaticNode(worldPosition, connections));
+        if (node == null || node.isExpired()) {
+            if (cache != null) cache.dissolveCache();
+            node = PneumaticNodespace.getNode(level, worldPosition);
+            if (node == null || node.isExpired()) node = PneumaticNodespace.createNode(level, new PneumaticNode(worldPosition, connections));
+        }
     }
     private void removeNetwork() {
         if (level != null && !level.isClientSide) PneumaticNodespace.destroyNode(level, worldPosition);
@@ -137,12 +147,12 @@ public class PneumaticStorageImporterBlockEntity extends BlockEntity implements 
             return slot >= 0 && slot < SLOT_COUNT ? items.getStackInSlot(slot) : ItemStack.EMPTY;
         }
         @Override public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
-            return slot >= 0 && slot < SLOT_COUNT ? items.insertItem(slot, stack, simulate) : stack;
+            return !isRemoved() && slot >= 0 && slot < SLOT_COUNT ? items.insertItem(slot, stack, simulate) : stack;
         }
         @Override public ItemStack extractItem(int slot, int amount, boolean simulate) { return ItemStack.EMPTY; }
         @Override public int getSlotLimit(int slot) { return slot >= 0 && slot < SLOT_COUNT ? items.getSlotLimit(slot) : 0; }
         @Override public boolean isItemValid(int slot, ItemStack stack) {
-            return slot >= 0 && slot < SLOT_COUNT && items.isItemValid(slot, stack);
+            return !isRemoved() && slot >= 0 && slot < SLOT_COUNT && items.isItemValid(slot, stack);
         }
     }
 }

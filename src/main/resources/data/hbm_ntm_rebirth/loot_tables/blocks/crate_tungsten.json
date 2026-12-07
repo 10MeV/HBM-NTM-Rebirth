@@ -1,4 +1,25 @@
 {
   "type": "minecraft:block",
-  "pools": []
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:crate_tungsten",
+          "functions": [
+            {
+              "function": "hbm_ntm_rebirth:copy_container_item",
+              "conditions": [
+                {
+                  "condition": "hbm_ntm_rebirth:context_state",
+                  "state": "crate_keep_contents"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
 }

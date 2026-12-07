@@ -1,8 +1,7 @@
 {
-  "parent": "minecraft:block/cube_bottom_top",
+  "parent": "minecraft:block/cube_column",
   "textures": {
     "side": "hbm_ntm_rebirth:block/concrete_pillar_side",
-    "top": "hbm_ntm_rebirth:block/concrete_pillar_top",
-    "bottom": "hbm_ntm_rebirth:block/concrete_pillar_top"
+    "end": "hbm_ntm_rebirth:block/concrete_pillar_top"
   }
 }

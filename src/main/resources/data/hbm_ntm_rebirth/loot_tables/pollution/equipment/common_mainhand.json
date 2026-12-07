@@ -1,0 +1,79 @@
+{
+  "type": "minecraft:command",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:empty",
+          "weight": 10000
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:pipe_lead",
+          "weight": 30
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:crowbar",
+          "weight": 25
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:geiger_counter",
+          "weight": 20
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:reer_graar",
+          "weight": 16
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:steel_pickaxe",
+          "weight": 12
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:stopsign",
+          "weight": 10
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:sopsign",
+          "weight": 8
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:chernobylsign",
+          "weight": 6
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:steel_sword",
+          "weight": 15
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:titanium_sword",
+          "weight": 8
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:lead_gavel",
+          "weight": 4
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:wrench_flipped",
+          "weight": 2
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:wrench",
+          "weight": 20
+        }
+      ]
+    }
+  ]
+}

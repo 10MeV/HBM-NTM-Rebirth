@@ -5,6 +5,7 @@ import com.hbm.ntm.fluid.HbmFluidGuiHelper;
 import com.hbm.ntm.multiblock.MultiblockHelper;
 import com.hbm.ntm.registry.ModMenuTypes;
 import com.hbm.ntm.util.HbmInventoryMenuHelper;
+import com.hbm.ntm.util.HbmInventoryUtil;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
@@ -78,13 +79,14 @@ public class StorageDrumMenu extends AbstractContainerMenu {
         ItemStack stack = slot.getItem();
         ItemStack original = stack.copy();
         if (index < MACHINE_SLOT_COUNT) {
-            if (!moveItemStackTo(stack, PLAYER_START, PLAYER_END, true)) {
+            if (!HbmInventoryUtil.mergeItemStack(slots, stack, PLAYER_START, PLAYER_END, true)) {
                 return ItemStack.EMPTY;
             }
-        } else if (!moveItemStackTo(stack, 0, MACHINE_SLOT_COUNT, false)) {
+        } else if (!HbmInventoryUtil.mergeItemStack(slots, stack, 0, MACHINE_SLOT_COUNT, false)) {
             return ItemStack.EMPTY;
         }
         HbmInventoryMenuHelper.finishQuickMove(slot, stack);
+        slot.onTake(player, stack.isEmpty() ? original : stack);
         return original;
     }
 

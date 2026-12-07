@@ -40,17 +40,17 @@ public class WoodBurnerMenu extends AbstractContainerMenu {
     public WoodBurnerMenu(int containerId, Inventory playerInventory, WoodBurnerBlockEntity blockEntity) {
         super(ModMenuTypes.WOOD_BURNER.get(), containerId);
         this.blockEntity = blockEntity;
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(), WoodBurnerBlockEntity.SLOT_FUEL,
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), WoodBurnerBlockEntity.SLOT_FUEL,
                 26, 18));
         addSlot(HbmInventoryMenuHelper.outputSlot(blockEntity.getItems(), WoodBurnerBlockEntity.SLOT_ASH,
                 26, 54));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(), WoodBurnerBlockEntity.SLOT_IDENTIFIER,
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), WoodBurnerBlockEntity.SLOT_IDENTIFIER,
                 98, 54));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(), WoodBurnerBlockEntity.SLOT_FLUID_INPUT,
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), WoodBurnerBlockEntity.SLOT_FLUID_INPUT,
                 98, 18));
         addSlot(HbmInventoryMenuHelper.outputSlot(blockEntity.getItems(), WoodBurnerBlockEntity.SLOT_FLUID_OUTPUT,
                 98, 36));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(), WoodBurnerBlockEntity.SLOT_BATTERY,
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), WoodBurnerBlockEntity.SLOT_BATTERY,
                 143, 54));
         HbmInventoryMenuHelper.addPlayerInventoryAndHotbar(this::addSlot, playerInventory, 8, 104, 162);
         addDataSlots();

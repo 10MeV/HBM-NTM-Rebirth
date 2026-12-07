@@ -7,6 +7,7 @@ import com.hbm.ntm.uninos.networkproviders.pneumatic.PneumaticStackCache;
 import com.hbm.ntm.util.HbmInventoryMenuHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.SimpleContainer;
@@ -14,6 +15,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.DataSlot;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
@@ -34,6 +36,7 @@ public class PneumaticStorageAccessMenu extends AbstractContainerMenu implements
     public static final int CACHE_SLOT_COUNT = 48;
     public static final String CACHE_AMOUNT_TAG = "hbmPneumaticCacheAmount";
     public static final String CACHE_STACKS_TAG = "hbmPneumaticCacheStacks";
+    public static final String CACHE_IDENTITY_TAG = "hbmPneumaticCacheIdentity";
     public static final int ACTION_CACHE_LEFT = 0;
     public static final int ACTION_CACHE_RIGHT = 1;
     public static final int ACTION_CACHE_SHIFT = 2;
@@ -89,7 +92,9 @@ public class PneumaticStorageAccessMenu extends AbstractContainerMenu implements
 
     @Override
     public boolean stillValid(Player player) {
-        return player == playerInventory.player && player.distanceToSqr(blockEntity.getBlockPos().getX() + 0.5D,
+        return !blockEntity.isRemoved() && blockEntity.getLevel() != null
+                && blockEntity.getLevel().getBlockEntity(blockEntity.getBlockPos()) == blockEntity
+                && player == playerInventory.player && player.distanceToSqr(blockEntity.getBlockPos().getX() + 0.5D,
                 blockEntity.getBlockPos().getY() + 0.5D, blockEntity.getBlockPos().getZ() + 0.5D) <= 225.0D;
     }
 
@@ -101,7 +106,7 @@ public class PneumaticStorageAccessMenu extends AbstractContainerMenu implements
 
     @Override
     public ItemStack quickMoveStack(Player player, int index) {
-        if (index < PLAYER_SLOT_START || index >= slots.size() || player != playerInventory.player) {
+        if (index < PLAYER_SLOT_START || index >= slots.size() || !stillValid(player)) {
             return ItemStack.EMPTY;
         }
         Slot slot = slots.get(index);
@@ -134,7 +139,9 @@ public class PneumaticStorageAccessMenu extends AbstractContainerMenu implements
             return false;
         }
         if (action <= ACTION_CACHE_SHIFT) {
-            return value >= 0 && value < CACHE_SLOT_COUNT && usableCache() != null;
+            return value >= 0 && value < CACHE_SLOT_COUNT && usableCache() != null
+                    && (data.getBoolean("empty") || data.contains("identity", Tag.TAG_COMPOUND)
+                    && !ItemStack.of(data.getCompound("identity")).isEmpty());
         }
         if (action == ACTION_SET_SEARCH) {
             return data.contains("search") && data.getString("search").length() <= 50;
@@ -144,10 +151,11 @@ public class PneumaticStorageAccessMenu extends AbstractContainerMenu implements
 
     @Override
     public void handleMenuAction(ServerPlayer player, int action, int value, CompoundTag data) {
+        if (!canReceiveMenuAction(player, action, value, data)) return;
         switch (action) {
-            case ACTION_CACHE_LEFT -> interactCache(player, value, false, false);
-            case ACTION_CACHE_RIGHT -> interactCache(player, value, true, false);
-            case ACTION_CACHE_SHIFT -> interactCache(player, value, false, true);
+            case ACTION_CACHE_LEFT -> interactCache(player, data, false, false);
+            case ACTION_CACHE_RIGHT -> interactCache(player, data, true, false);
+            case ACTION_CACHE_SHIFT -> interactCache(player, data, false, true);
             case ACTION_SET_PAGE -> page = Math.max(0, Math.min(value, getPageLimit()));
             case ACTION_SET_SORT -> {
                 if (value >= 0 && value < SortMode.values().length) {
@@ -167,41 +175,49 @@ public class PneumaticStorageAccessMenu extends AbstractContainerMenu implements
         }
     }
 
-    private void interactCache(ServerPlayer player, int slotIndex, boolean rightClick, boolean shiftClick) {
-        PneumaticStackCache.CacheSlot entry = getEntryAt(slotIndex);
+    private void interactCache(ServerPlayer player, CompoundTag data, boolean rightClick, boolean shiftClick) {
         PneumaticStackCache cache = usableCache();
         if (cache == null) {
             return;
         }
-        ItemStack carried = player.containerMenu.getCarried();
+        ItemStack identity = data.getBoolean("empty") ? ItemStack.EMPTY : ItemStack.of(data.getCompound("identity"));
+        PneumaticStackCache.CacheSlot entry = identity.isEmpty() ? null
+                : cache.getCacheSlots().get(PneumaticStackCache.StackIdentity.of(identity));
+        ItemStack carried = getCarried();
         // The old null-identity cache slot is intentionally clickable: dropping an item on an
         // empty visible cell is how a player assigns a free Mono/Clutter storage slot.
         if (entry == null || entry.getDisplayStack() == null) {
-            if (!carried.isEmpty() && !shiftClick) {
-                int requested = rightClick ? 1 : carried.getCount();
-                long remainder = cache.addItemsAndReturnQuantity(carried, requested);
-                carried.shrink(requested - (int) Math.min(Integer.MAX_VALUE, remainder));
-                player.containerMenu.setCarried(carried.isEmpty() ? ItemStack.EMPTY : carried);
+            if (!carried.isEmpty() && !shiftClick && (identity.isEmpty() || !ItemStack.isSameItemSameTags(carried, identity))) {
+                depositCarried(player, cache, carried, rightClick);
             }
             return;
         }
         ItemStack source = entry.getDisplayStack().copy();
         if (shiftClick) {
             int requested = (int) Math.min(source.getMaxStackSize(), entry.getStackSize());
+            Inventory available = new Inventory(player);
+            available.selected = player.getInventory().selected;
+            for (int slot = 0; slot < available.getContainerSize(); slot++) {
+                available.setItem(slot, player.getInventory().getItem(slot).copy());
+            }
             source.setCount(requested);
-            if (player.getInventory().add(source)) {
-                cache.consumeItemsAndReturnQuantity(entry.getDisplayStack(), requested);
-            } else {
-                int inserted = requested - source.getCount();
-                if (inserted > 0) cache.consumeItemsAndReturnQuantity(entry.getDisplayStack(), inserted);
+            // Use native insertion semantics, including selected/offhand stacks, on a copy.
+            available.add(source);
+            int capacity = requested - source.getCount();
+            if (capacity <= 0) {
+                return;
+            }
+            // Cache totals can lag live storage until the next monitor update.
+            long grabbed = cache.consumeItemsAndReturnQuantity(entry.getDisplayStack(), capacity);
+            if (grabbed > 0) {
+                source.setCount((int) grabbed);
+                player.getInventory().add(source);
+                if (!source.isEmpty()) HbmInventoryMenuHelper.giveOrDrop(player, source);
             }
             return;
         }
         if (!carried.isEmpty() && !ItemStack.isSameItemSameTags(carried, source)) {
-            int requested = rightClick ? 1 : carried.getCount();
-            long remainder = cache.addItemsAndReturnQuantity(carried, requested);
-            carried.shrink(requested - (int) Math.min(Integer.MAX_VALUE, remainder));
-            player.containerMenu.setCarried(carried.isEmpty() ? ItemStack.EMPTY : carried);
+            depositCarried(player, cache, carried, rightClick);
             return;
         }
         int alreadyHeld = carried.isEmpty() ? 0 : carried.getCount();
@@ -215,13 +231,37 @@ public class PneumaticStorageAccessMenu extends AbstractContainerMenu implements
             return;
         }
         source.setCount(alreadyHeld + (int) grabbed);
-        player.containerMenu.setCarried(source);
+        setCarried(source);
     }
 
-    private PneumaticStackCache.CacheSlot getEntryAt(int slotIndex) {
-        int entryIndex = page * 8 + slotIndex;
-        List<PneumaticStackCache.CacheSlot> entries = getEntries();
-        return entryIndex >= 0 && entryIndex < entries.size() ? entries.get(entryIndex) : null;
+    private void depositCarried(ServerPlayer player, PneumaticStackCache cache, ItemStack carried, boolean rightClick) {
+        int requested = rightClick ? 1 : carried.getCount();
+        long remainder = cache.addItemsAndReturnQuantity(carried, requested);
+        carried.shrink(requested - (int) Math.min(Integer.MAX_VALUE, remainder));
+        // The source returns the remaining hand stack to the main inventory. Keep any
+        // full-bag remainder on the cursor instead of discarding an ignored helper return.
+        setCarried(ItemStack.EMPTY);
+        if (!carried.isEmpty()) {
+            player.getInventory().add(carried);
+            if (!carried.isEmpty()) setCarried(carried);
+        }
+    }
+
+    /** Captures the displayed identity; counts and sort positions are never trusted as stock. */
+    public static CompoundTag cacheClickData(ItemStack displayed) {
+        CompoundTag data = new CompoundTag();
+        if (displayed.isEmpty() || displayed.getTag() == null || !displayed.getTag().contains(CACHE_IDENTITY_TAG, Tag.TAG_COMPOUND)) {
+            data.putBoolean("empty", true);
+        } else {
+            data.put("identity", displayed.getTag().getCompound(CACHE_IDENTITY_TAG).copy());
+        }
+        return data;
+    }
+
+    @Override
+    public void clicked(int slotId, int button, ClickType clickType, Player player) {
+        if (clickType == ClickType.PICKUP_ALL || slotId >= 0 && slotId < CACHE_SLOT_COUNT) return;
+        super.clicked(slotId, button, clickType, player);
     }
 
     private PneumaticStackCache usableCache() {
@@ -264,8 +304,10 @@ public class PneumaticStorageAccessMenu extends AbstractContainerMenu implements
             PneumaticStackCache.CacheSlot entry = entries.get(entryIndex);
             ItemStack display = entry.getDisplayStack().copy();
             display.setCount(1);
+            CompoundTag identity = display.save(new CompoundTag());
             display.getOrCreateTag().putLong(CACHE_AMOUNT_TAG, entry.getStackSize());
             display.getTag().putInt(CACHE_STACKS_TAG, entry.getMonitors().size());
+            display.getTag().put(CACHE_IDENTITY_TAG, identity);
             listing.setItem(slot, display);
         }
     }

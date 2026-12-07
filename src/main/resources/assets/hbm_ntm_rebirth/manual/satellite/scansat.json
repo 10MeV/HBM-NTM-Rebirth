@@ -1,0 +1,23 @@
+{
+  "name": "Depth Scanning Satellite",
+  "icon": [
+    "hbm:item.satellite",
+    1,
+    1
+  ],
+  "trigger": [
+    [
+      "hbm:item.satellite",
+      1,
+      1
+    ]
+  ],
+  "title": {
+    "en_us": "Depth Scanning Satellite",
+    "zh_cn": "深度扫描卫星"
+  },
+  "content": {
+    "en_us": "The depth scanning satellite is required for the neutrino lens to work. It does not yet have any special interactions with the ground station.<br><br>See also:<br>* [[Satellite]]<br>* [[Satellite Ground Station]]",
+    "zh_cn": "中微子透镜需要深度扫描卫星才能工作。它目前没有与地面站进行特殊交互的功能。<br><br>另见：<br>* [[卫星|Satellite]]<br>* [[卫星地面站|Satellite Ground Station]]"
+  }
+}

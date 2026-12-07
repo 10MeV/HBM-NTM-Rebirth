@@ -303,7 +303,7 @@ public class CrucibleBlockEntity extends BlockEntity
      * extraction predicate rejected every sided extraction.  Slot zero is an
      * internal padding slot retained for the original inventory/NBT layout.
      */
-    private static final class CrucibleExternalItemHandler implements IItemHandler {
+    private final class CrucibleExternalItemHandler implements IItemHandler {
         private final ItemStackHandler items;
 
         private CrucibleExternalItemHandler(ItemStackHandler items) {
@@ -322,7 +322,7 @@ public class CrucibleBlockEntity extends BlockEntity
 
         @Override
         public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
-            return valid(slot) ? items.insertItem(SLOT_INPUT_START + slot, stack, simulate) : stack;
+            return isLoaded() && valid(slot) ? items.insertItem(SLOT_INPUT_START + slot, stack, simulate) : stack;
         }
 
         @Override
@@ -337,7 +337,7 @@ public class CrucibleBlockEntity extends BlockEntity
 
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
-            return valid(slot) && items.isItemValid(SLOT_INPUT_START + slot, stack);
+            return isLoaded() && valid(slot) && items.isItemValid(SLOT_INPUT_START + slot, stack);
         }
 
         private boolean valid(int slot) {
@@ -489,6 +489,9 @@ public class CrucibleBlockEntity extends BlockEntity
         BlockEntity below = level.getBlockEntity(pos.below());
         if (below instanceof HeatSource source) {
             int diff = source.getHeatStored() - heat;
+            if (diff == 0) {
+                return;
+            }
             diff = Math.min(diff, MAX_HEAT - heat);
             if (diff > 0) {
                 int pulled = (int) Math.ceil(diff * DIFFUSION);
@@ -519,11 +522,11 @@ public class CrucibleBlockEntity extends BlockEntity
                     ItemStack one = stack.copyWithCount(1);
                     items.setStackInSlot(slot, one);
                     stack.shrink(1);
-                    entity.setPickUpDelay(60);
                     if (stack.isEmpty()) {
+                        entity.setPickUpDelay(60);
                         entity.discard();
+                        break;
                     }
-                    break;
                 }
             }
         }
@@ -642,11 +645,24 @@ public class CrucibleBlockEntity extends BlockEntity
         int recipeAmount = getRecipeAmount();
         int wasteAmount = getWasteAmount();
         for (MaterialStack material : materials) {
-            if (CrucibleRecipeRuntime.canFitRecipeMaterial(loadedRecipe, recipeStack, material, RECIPE_CAPACITY)) {
+            if (CrucibleRecipeRuntime.isRecipeOutput(loadedRecipe, material.material)) {
                 matchesRecipe = true;
                 recipeAmount += material.amount;
             } else {
-                wasteAmount += material.amount;
+                int required = CrucibleRecipeRuntime.recipeInputAmount(loadedRecipe, material.material);
+                if (required <= 0) {
+                    wasteAmount += material.amount;
+                } else {
+                    int maximum = required * RECIPE_CAPACITY
+                            / Math.max(1, CrucibleRecipeRuntime.recipeInputAmount(loadedRecipe));
+                    if (amountOf(recipeStack, material.material) + material.amount > maximum) {
+                        // Source rejects the whole item. A required material
+                        // beyond its ratio must not be reclassified as waste.
+                        return false;
+                    }
+                    matchesRecipe = true;
+                    recipeAmount += material.amount;
+                }
             }
         }
         return recipeAmount <= RECIPE_CAPACITY && wasteAmount <= WASTE_CAPACITY && matchesRecipe;
@@ -702,8 +718,7 @@ public class CrucibleBlockEntity extends BlockEntity
     private void addMaterial(MaterialStack material) {
         CrucibleRecipeRuntime.Recipe loadedRecipe = getSelectedRecipeDefinition();
         if (loadedRecipe != null
-                && CrucibleRecipeRuntime.isRecipeMaterial(loadedRecipe, material.material)
-                && CrucibleRecipeRuntime.canFitRecipeMaterial(loadedRecipe, recipeStack, material, RECIPE_CAPACITY)) {
+                && CrucibleRecipeRuntime.isRecipeMaterial(loadedRecipe, material.material)) {
             addToStack(recipeStack, material);
             return;
         }

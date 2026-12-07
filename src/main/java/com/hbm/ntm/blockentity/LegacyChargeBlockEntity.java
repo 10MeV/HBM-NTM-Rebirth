@@ -35,6 +35,7 @@ public class LegacyChargeBlockEntity extends BlockEntity implements HbmLegacyLoa
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, LegacyChargeBlockEntity blockEntity) {
         if (!blockEntity.started) {
+            blockEntity.networkPackNT(100);
             return;
         }
 
@@ -53,6 +54,7 @@ public class LegacyChargeBlockEntity extends BlockEntity implements HbmLegacyLoa
             blockEntity.setChanged();
             level.sendBlockUpdated(pos, state, state, Block.UPDATE_CLIENTS);
         }
+        blockEntity.networkPackNT(100);
     }
 
     public boolean isStarted() {
@@ -112,6 +114,7 @@ public class LegacyChargeBlockEntity extends BlockEntity implements HbmLegacyLoa
         if (level != null && !level.isClientSide) {
             BlockState state = getBlockState();
             level.sendBlockUpdated(worldPosition, state, state, Block.UPDATE_CLIENTS);
+            networkPackNT(100);
         }
     }
 
@@ -119,31 +122,46 @@ public class LegacyChargeBlockEntity extends BlockEntity implements HbmLegacyLoa
     protected void saveAdditional(CompoundTag tag) {
         super.saveAdditional(tag);
         writeLegacyLoadedTileNbt(tag);
-        tag.putBoolean(TAG_STARTED, started);
-        tag.putInt(TAG_TIMER, timer);
     }
 
     @Override
     public void load(CompoundTag tag) {
         super.load(tag);
         readLegacyLoadedTileNbt(tag);
-        started = tag.getBoolean(TAG_STARTED);
-        timer = tag.getInt(TAG_TIMER);
+        started = false;
+        timer = 0;
     }
 
     @Override
     public CompoundTag getUpdateTag() {
         return getClientSyncTag();
-}
+    }
 
     @Override
     public CompoundTag getClientSyncTag() {
-        return new CompoundTag();
+        // Runtime state is not saved by TileEntityCharge, but both chunk updates
+        // and live block updates need it to render the configured countdown.
+        CompoundTag tag = new CompoundTag();
+        tag.putBoolean(TAG_STARTED, started);
+        tag.putInt(TAG_TIMER, timer);
+        return tag;
+    }
+
+    @Override
+    public void handleUpdateTag(CompoundTag tag) {
+        handleClientSyncTag(tag);
+    }
+
+    @Override
+    public void onDataPacket(net.minecraft.network.Connection connection, ClientboundBlockEntityDataPacket packet) {
+        handleClientSyncTag(packet.getTag());
     }
 
     @Override
     public void handleClientSyncTag(CompoundTag tag) {
-        load(tag);
+        // Do not call load(): loading disk NBT resets this legacy runtime state.
+        started = tag.getBoolean(TAG_STARTED);
+        timer = tag.getInt(TAG_TIMER);
     }
 
     @Override

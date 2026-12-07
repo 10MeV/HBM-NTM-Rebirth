@@ -1,0 +1,45 @@
+{
+  "type": "minecraft:command",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:gun_am180",
+          "weight": 6
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:gun_uzi",
+          "weight": 10
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:gun_spas12",
+          "weight": 8
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:gun_henry_lincoln",
+          "weight": 2
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:gun_heavy_revolver",
+          "weight": 12
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:gun_flaregun",
+          "weight": 4
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:gun_flamer",
+          "weight": 2
+        }
+      ]
+    }
+  ]
+}

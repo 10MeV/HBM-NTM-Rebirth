@@ -35,7 +35,7 @@ public class AmmoPressMenu extends AbstractContainerMenu {
         for (int row = 0; row < 3; row++) {
             for (int column = 0; column < 3; column++) {
                 int slot = row * 3 + column;
-                addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(), slot,
+                addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), slot,
                         116 + column * 18, 18 + row * 18));
             }
         }
@@ -71,28 +71,30 @@ public class AmmoPressMenu extends AbstractContainerMenu {
         ItemStack stack = slot.getItem();
         ItemStack original = stack.copy();
         if (index < MACHINE_SLOT_COUNT) {
-            if (!moveItemStackTo(stack, PLAYER_INVENTORY_START, HOTBAR_END, true)) {
+            if (!HbmInventoryMenuHelper.legacyMergeItemStack(slots, stack, PLAYER_INVENTORY_START, HOTBAR_END, true)) {
                 return ItemStack.EMPTY;
             }
-        } else if (!movePlayerStackToMachine(stack)) {
+        } else {
+            // ContainerMachineAmmoPress visits every matching recipe slot, then
+            // returns null even after a transfer. Do not let QUICK_MOVE retry it.
+            movePlayerStackToMachine(stack);
             return ItemStack.EMPTY;
         }
         HbmInventoryMenuHelper.finishQuickMove(slot, stack);
         return original;
     }
 
-    private boolean movePlayerStackToMachine(ItemStack stack) {
+    private void movePlayerStackToMachine(ItemStack stack) {
         AmmoPressRecipe recipe = blockEntity.getSelectedRecipe();
         if (recipe == null) {
-            return false;
+            return;
         }
         for (int slot = 0; slot < AmmoPressRecipe.INPUT_SLOTS; slot++) {
             if (recipe.matchesSlot(slot, stack)
-                    && HbmInventoryMenuHelper.moveStackToAnyRange(slots, stack, slot, slot + 1)) {
-                return true;
+                    && !HbmInventoryMenuHelper.legacyMergeItemStack(slots, stack, slot, slot + 1, false)) {
+                return;
             }
         }
-        return false;
     }
 
     private static AmmoPressBlockEntity getBlockEntity(Inventory inventory, BlockPos pos) {

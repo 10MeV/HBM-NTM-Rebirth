@@ -32,9 +32,13 @@ public abstract class ExplosionChunkLoadingEntity extends Entity {
         if (centerChunk == packed) {
             return;
         }
-        releaseForcedChunk(centerChunk);
+        if (centerChunk != workChunk) {
+            releaseForcedChunk(centerChunk);
+        }
         centerChunk = packed;
-        forceChunk(chunkPos.x, chunkPos.z);
+        if (centerChunk != workChunk) {
+            forceChunk(chunkPos.x, chunkPos.z);
+        }
     }
 
     protected void loadChunk(int chunkX, int chunkZ) {
@@ -46,14 +50,20 @@ public abstract class ExplosionChunkLoadingEntity extends Entity {
         if (workChunk == packed) {
             return;
         }
-        releaseForcedChunk(workChunk);
+        if (workChunk != centerChunk) {
+            releaseForcedChunk(workChunk);
+        }
         workChunk = packed;
-        forceChunk(chunkX, chunkZ);
+        if (workChunk != centerChunk) {
+            forceChunk(chunkX, chunkZ);
+        }
     }
 
     protected void clearChunkLoader() {
         releaseForcedChunk(centerChunk);
-        releaseForcedChunk(workChunk);
+        if (workChunk != centerChunk) {
+            releaseForcedChunk(workChunk);
+        }
         centerChunk = Long.MIN_VALUE;
         workChunk = Long.MIN_VALUE;
     }

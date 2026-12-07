@@ -7,6 +7,7 @@ import com.hbm.ntm.client.render.HbmGlVaoSafety;
 import com.hbm.ntm.client.render.HbmMdiRenderDiag;
 import com.hbm.ntm.client.render.HbmRenderFrameLight;
 import com.hbm.ntm.client.render.LegacyModelViewRenderContext;
+import com.hbm.ntm.client.render.LegacyFixedFunctionLighting;
 import com.hbm.ntm.client.renderer.LegacyItemRenderContext;
 import com.hbm.ntm.client.render.HbmRenderFrameFlags;
 import com.hbm.ntm.client.render.HbmRenderBackendDiagnostics;
@@ -2064,6 +2065,13 @@ public final class LegacyWavefrontModel {
     private static void emitTexturedPreparedVertices(List<PreparedVertex> vertices, VertexConsumer consumer,
             Matrix4f position, Matrix3f normal, int packedLight, int packedOverlay,
             int red, int green, int blue, int alpha, boolean legacyShadow, boolean smoothing, UvTransform uvTransform) {
+        if (LegacyFixedFunctionLighting.isActive()) {
+            normal = LegacyFixedFunctionLighting.rescaledNormal(position);
+            // Light before packing signed-byte normals; source normals may exceed unit length.
+            emitPreparedVertices(vertices, consumer, position, normal, packedLight, packedOverlay,
+                    red, green, blue, alpha, legacyShadow, smoothing, uvTransform);
+            return;
+        }
         if (consumer.getClass() == BufferBuilder.class
                 && !HbmShaderCompatibilityDetector.isExternalShaderActive()
                 && !HbmShaderCompatibilityDetector.isRenderingShadowPass()) {
@@ -2292,6 +2300,7 @@ public final class LegacyWavefrontModel {
         Vector3f point = vertex.position();
         positionScratch.set(point.x(), point.y(), point.z(), 1.0F).mul(position);
         normalScratch.set(vertexNormal).mul(normal);
+        shadow *= LegacyFixedFunctionLighting.factor(normalScratch);
         // BufferBuilder's NEW_ENTITY fastFormat writes one complete vertex; wrappers retain their own API path.
         consumer.vertex(positionScratch.x(), positionScratch.y(), positionScratch.z(),
                 clampColor(red * shadow) / 255.0F, clampColor(green * shadow) / 255.0F,
@@ -3212,7 +3221,7 @@ public final class LegacyWavefrontModel {
         float determinant = position.m00() * (position.m11() * position.m22() - position.m12() * position.m21())
                 - position.m01() * (position.m10() * position.m22() - position.m12() * position.m20())
                 + position.m02() * (position.m10() * position.m21() - position.m11() * position.m20());
-        if (LegacyItemRenderContext.isGui()) {
+        if (LegacyItemRenderContext.isGui() || LegacyModelViewRenderContext.hasGuiProjection()) {
             // GuiGraphics carries a screen-space Y reflection. The GUI projection cancels it,
             // so it must not be treated as a model-local mirror when resolving face culling.
             determinant = -determinant;
@@ -5469,6 +5478,9 @@ public final class LegacyWavefrontModel {
             if (batch.empty()) {
                 return RenderBackendFallbackReason.NONE;
             }
+            if (LegacyModelViewRenderContext.isActive()) {
+                return RenderBackendFallbackReason.GPU_CALLER_OWNED_MODEL_VIEW;
+            }
             HbmRenderFrameFlags.Snapshot flags = HbmRenderFrameFlags.current();
             if (!flags.experimentalGpuBackendEnabled()) {
                 return RenderBackendFallbackReason.GPU_DISABLED;
@@ -5489,6 +5501,9 @@ public final class LegacyWavefrontModel {
             if (batch.empty()) {
                 return RenderBackendFallbackReason.NONE;
             }
+            if (LegacyModelViewRenderContext.isActive()) {
+                return RenderBackendFallbackReason.GPU_CALLER_OWNED_MODEL_VIEW;
+            }
             HbmRenderFrameFlags.Snapshot flags = HbmRenderFrameFlags.current();
             if (!flags.experimentalGpuBackendEnabled()) {
                 return RenderBackendFallbackReason.GPU_DISABLED;
@@ -5503,6 +5518,9 @@ public final class LegacyWavefrontModel {
         }
 
         private RenderBackendFallbackReason unsupportedUntexturedVertexColorTransientReason() {
+            if (LegacyModelViewRenderContext.isActive()) {
+                return RenderBackendFallbackReason.GPU_CALLER_OWNED_MODEL_VIEW;
+            }
             HbmRenderFrameFlags.Snapshot flags = HbmRenderFrameFlags.current();
             if (!flags.experimentalGpuBackendEnabled()) {
                 return RenderBackendFallbackReason.GPU_DISABLED;
@@ -5572,7 +5590,8 @@ public final class LegacyWavefrontModel {
         private static boolean isDepthWriteTransparentMode(LegacyTexturedRenderMode renderMode) {
             return renderMode == LegacyTexturedRenderMode.TRANSLUCENT
                     || renderMode == LegacyTexturedRenderMode.TRANSLUCENT_DEPTH_WRITE
-                    || renderMode == LegacyTexturedRenderMode.ADDITIVE_DEPTH_WRITE;
+                    || renderMode == LegacyTexturedRenderMode.ADDITIVE_DEPTH_WRITE
+                    || renderMode == LegacyTexturedRenderMode.LIGHTMAP_ONLY_ADDITIVE_DEPTH_WRITE;
         }
 
         private static boolean supportsSingleMeshDepthWriteTransparent(LegacyTexturedRenderMode renderMode) {
@@ -5635,6 +5654,8 @@ public final class LegacyWavefrontModel {
             // Use the shared lightmap-only RenderType fallback for these materials.
             return renderMode != LegacyTexturedRenderMode.LIGHTMAP_ONLY_CUTOUT_NO_CULL
                     && renderMode != LegacyTexturedRenderMode.LIGHTMAP_ONLY_ADDITIVE_NO_DEPTH_WRITE
+                    && renderMode != LegacyTexturedRenderMode.LIGHTMAP_ONLY_ADDITIVE_DEPTH_WRITE
+                    && renderMode != LegacyTexturedRenderMode.LIGHTMAP_ONLY_TRANSLUCENT_NO_DEPTH_WRITE
                     && flags.experimentalGpuBackendEnabled()
                     && flags.irisExtendedShaderPathEnabled()
                     && flags.shaderPackDetected()
@@ -5655,6 +5676,8 @@ public final class LegacyWavefrontModel {
             // Use the shared lightmap-only RenderType fallback for these materials.
             return renderMode != LegacyTexturedRenderMode.LIGHTMAP_ONLY_CUTOUT_NO_CULL
                     && renderMode != LegacyTexturedRenderMode.LIGHTMAP_ONLY_ADDITIVE_NO_DEPTH_WRITE
+                    && renderMode != LegacyTexturedRenderMode.LIGHTMAP_ONLY_ADDITIVE_DEPTH_WRITE
+                    && renderMode != LegacyTexturedRenderMode.LIGHTMAP_ONLY_TRANSLUCENT_NO_DEPTH_WRITE
                     && flags.experimentalGpuBackendEnabled()
                     && flags.irisExtendedShaderPathEnabled()
                     && flags.shaderPackDetected()
@@ -5686,6 +5709,8 @@ public final class LegacyWavefrontModel {
             // Use the shared lightmap-only RenderType fallback for these materials.
             return renderMode != LegacyTexturedRenderMode.LIGHTMAP_ONLY_CUTOUT_NO_CULL
                     && renderMode != LegacyTexturedRenderMode.LIGHTMAP_ONLY_ADDITIVE_NO_DEPTH_WRITE
+                    && renderMode != LegacyTexturedRenderMode.LIGHTMAP_ONLY_ADDITIVE_DEPTH_WRITE
+                    && renderMode != LegacyTexturedRenderMode.LIGHTMAP_ONLY_TRANSLUCENT_NO_DEPTH_WRITE
                     && flags.experimentalGpuBackendEnabled()
                     && flags.irisExtendedShaderPathEnabled()
                     && flags.shaderPackDetected()

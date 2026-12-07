@@ -68,9 +68,9 @@ public class MicrowaveRenderer implements BlockEntityRenderer<MicrowaveBlockEnti
                 ? state.getValue(HorizontalMachineBlock.FACING)
                 : Direction.NORTH;
         return switch (facing) {
-            case EAST -> 90.0F;
+            case EAST -> 270.0F;
             case SOUTH -> 180.0F;
-            case WEST -> 270.0F;
+            case WEST -> 90.0F;
             default -> 0.0F;
         };
     }

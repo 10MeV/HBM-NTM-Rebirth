@@ -29,6 +29,11 @@ public class PartEmitterBlock extends BaseEntityBlock implements Toolable {
     }
 
     @Override
+    public net.minecraft.world.level.block.RenderShape getRenderShape(BlockState state) {
+        return net.minecraft.world.level.block.RenderShape.MODEL;
+    }
+
+    @Override
     public boolean onToolUse(Level level, Player player, BlockPos pos, Direction side, Vec3 hit, ToolType tool) {
         if (tool != ToolType.HAND_DRILL || !(level.getBlockEntity(pos) instanceof PartEmitterBlockEntity emitter)) {
             return false;

@@ -90,6 +90,8 @@ public class BulletProjectileEntity extends Entity implements RadarDetectable, I
     private double prevTauRenderZ;
     private boolean hasTauRenderPosition;
     private int turnProgress;
+    private boolean clientTeleportInterpolation;
+    @Nullable private Vec3 terminalTracerPosition;
     private double syncPosX;
     private double syncPosY;
     private double syncPosZ;
@@ -394,6 +396,16 @@ public class BulletProjectileEntity extends Entity implements RadarDetectable, I
                 BulletTauTrailUtil.appendClientNode(currentConfig, true, hasTauTrailNodes, motion);
         hasTauTrailNodes = hasTauTrailNodes || tauTrail.appended();
         appendTauTrailNode(tauTrail);
+        interpolateClientPosition(previousPosition, currentConfig);
+
+        Vec3 currentPosition = position();
+        BulletFlightVisualUtil.spawnFlamethrowerTrail(currentConfig, level(), currentPosition);
+        BulletFlightVisualUtil.spawnFireExtinguisherTrail(currentConfig, level(), currentPosition, motion, projectileRandom());
+        BulletFlightVisualUtil.spawnVanillaTrail(currentConfig, level(), previousPosition, currentPosition);
+        applyCompletedTickUpdates(currentConfig, previousPosition);
+    }
+
+    private void interpolateClientPosition(Vec3 previousPosition, BulletConfig currentConfig) {
         if (turnProgress > 0) {
             double interpX = getX() + (syncPosX - getX()) / (double) turnProgress;
             double interpY = getY() + (syncPosY - getY()) / (double) turnProgress;
@@ -415,10 +427,31 @@ public class BulletProjectileEntity extends Entity implements RadarDetectable, I
         if (currentConfig.hasBehavior(BulletBehaviorTag.SEDNA_MOVEMENT_ROTATION)) {
             updateRotationFromMovement(movement);
         }
-        BulletFlightVisualUtil.spawnFlamethrowerTrail(currentConfig, level(), currentPosition);
-        BulletFlightVisualUtil.spawnFireExtinguisherTrail(currentConfig, level(), currentPosition, motion, projectileRandom());
-        BulletFlightVisualUtil.spawnVanillaTrail(currentConfig, level(), previousPosition, currentPosition);
-        applyCompletedTickUpdates(currentConfig, previousPosition);
+    }
+
+    /** A terminal teleport may be followed by removal before even one client tick. */
+    public boolean hasPendingLegacyTerminalTracer() {
+        BulletConfig currentConfig = config();
+        return level().isClientSide() && hasLegacyBulletTracer(currentConfig)
+                && clientTeleportInterpolation && turnProgress > 0
+                && position().distanceToSqr(syncPosX, syncPosY, syncPosZ) > 1.0E-14D;
+    }
+
+    private boolean hasLegacyBulletTracer(@Nullable BulletConfig currentConfig) {
+        int trail = Byte.toUnsignedInt(trailId());
+        return currentConfig != null
+                && currentConfig.hasBehavior(BulletBehaviorTag.SEDNA_PROJECTILE)
+                && currentConfig.plink() != BulletPlink.ENERGY && styleId() == 0
+                && trail >= com.hbm.ntm.bullet.LegacySednaBulletAppearance.STANDARD
+                && trail <= com.hbm.ntm.bullet.LegacySednaBulletAppearance.FLECHETTE;
+    }
+
+    /** Visual-only continuation after removal: no entity tick, impacts, particles or world updates. */
+    public boolean advanceLegacyTerminalTracer() {
+        if (!level().isClientSide() || turnProgress <= 0 || config() == null) return false;
+        setOldPosAndRot();
+        interpolateClientPosition(position(), config());
+        return true;
     }
 
     @Nullable
@@ -663,6 +696,12 @@ public class BulletProjectileEntity extends Entity implements RadarDetectable, I
         TrackerUtil.sendTeleport(this);
     }
 
+    /** Explosive bullets keep their source death position; only their tracer reaches the known impact. */
+    public void applyLegacyExplosionDeath(Vec3 hitPosition) {
+        if (hasLegacyBulletTracer(config())) terminalTracerPosition = hitPosition;
+        applyLegacyExplosionDeath();
+    }
+
     private void applyPortalState(BulletProjectileTickUtil.TickResult result) {
         if (result == null || !result.enteredPortal() || result.hit().scan().blockHit() == null) {
             return;
@@ -751,6 +790,14 @@ public class BulletProjectileEntity extends Entity implements RadarDetectable, I
 
     @Override
     public void remove(RemovalReason reason) {
+        // Modern removal drops the tracker synchronously. MK4's terminal
+        // teleport must reach its viewers before that happens, for every
+        // callback (including those that call discard directly).
+        if (!level().isClientSide() && !isRemoved() && reason.shouldDestroy()
+                && config() != null && config().hasBehavior(BulletBehaviorTag.SEDNA_PROJECTILE)) {
+            if (terminalTracerPosition != null) TrackerUtil.sendTeleport(this, terminalTracerPosition);
+            else TrackerUtil.sendTeleport(this);
+        }
         clearForcedChunk();
         super.remove(reason);
     }
@@ -770,7 +817,8 @@ public class BulletProjectileEntity extends Entity implements RadarDetectable, I
      * removal so one-tick projectiles could render their terminal position.
      */
     private void discardWithLegacyTeleport() {
-        if (!level().isClientSide() && !isRemoved()) {
+        if (!level().isClientSide() && !isRemoved()
+                && (config() == null || !config().hasBehavior(BulletBehaviorTag.SEDNA_PROJECTILE))) {
             TrackerUtil.sendTeleport(this);
         }
         discard();
@@ -801,6 +849,7 @@ public class BulletProjectileEntity extends Entity implements RadarDetectable, I
         syncYaw = yaw;
         syncPitch = pitch;
         turnProgress = steps;
+        clientTeleportInterpolation = teleport;
         setDeltaMovement(velocityX, velocityY, velocityZ);
     }
 

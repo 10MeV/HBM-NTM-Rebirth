@@ -99,6 +99,8 @@ public class FusionPlasmaForgeMenu extends AbstractContainerMenu {
         ItemStack stack = slot.getItem();
         ItemStack original = stack.copy();
         if (index < MACHINE_SLOT_COUNT) {
+            // Legacy Container checks every machine stack before merge, even if full.
+            com.hbm.ntm.util.AchievementHandler.fire(player, original);
             if (!moveItemStackTo(stack, PLAYER_START, PLAYER_END, true)) return ItemStack.EMPTY;
         } else if (HbmInventoryMenuHelper.isLegacyBatteryItem(stack)) {
             if (!moveItemStackTo(stack, FusionPlasmaForgeBlockEntity.SLOT_BATTERY,
@@ -111,6 +113,9 @@ public class FusionPlasmaForgeMenu extends AbstractContainerMenu {
             return ItemStack.EMPTY;
         }
         HbmInventoryMenuHelper.finishQuickMove(slot, stack);
+        // Source onPickupFromSlot, without a counted onSlotChange/onQuickCraft.
+        // Preserve the item's identity when modern EMPTY replaces legacy count0.
+        slot.onTake(player, stack.isEmpty() ? original : stack);
         return original;
     }
 

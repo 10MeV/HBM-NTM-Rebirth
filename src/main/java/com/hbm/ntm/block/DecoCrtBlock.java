@@ -29,6 +29,13 @@ public final class DecoCrtBlock extends BaseEntityBlock {
         registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(VARIANT, 0));
     }
 
+    @Override
+    public net.minecraft.world.item.ItemStack getCloneItemStack(net.minecraft.world.level.BlockGetter level, BlockPos pos, BlockState state) {
+        return asItem() instanceof com.hbm.ntm.item.LegacyStateBlockItem item
+                ? com.hbm.ntm.item.LegacyStateBlockItem.createStack(item, state.getValue(VARIANT))
+                : super.getCloneItemStack(level, pos, state);
+    }
+
     @Nullable
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {

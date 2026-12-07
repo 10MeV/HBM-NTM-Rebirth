@@ -30,9 +30,9 @@ public class SatelliteResonator extends SatelliteBase {
         playTeleportSound(level, player);
         player.stopRiding();
         level.getChunk(x >> 4, z >> 4);
-        // Current-source ItemSatInterface uses -1 for an omitted Y. This is
-        // an explicit surface-target sentinel, not the world's minimum height.
-        if (y < 0) {
+        // ItemSatInterface's old -1 sentinel was below the legacy world bottom.
+        // Preserve that meaning while accepting every modern in-range negative Y.
+        if (y < level.getMinBuildHeight()) {
             y = com.hbm.ntm.world.WorldUtil.legacyGetHeightValue(level, x, z);
         }
         player.teleportTo(level, x + 0.5D, y, z + 0.5D, player.getYRot(), player.getXRot());

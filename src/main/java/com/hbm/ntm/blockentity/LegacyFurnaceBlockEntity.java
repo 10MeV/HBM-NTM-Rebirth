@@ -16,6 +16,7 @@ import com.hbm.ntm.sound.LegacySoundPlayer;
 import com.hbm.ntm.util.BufferUtil;
 import com.hbm.ntm.util.HbmInventoryMenuHelper;
 import com.hbm.ntm.util.HbmItemStackUtil;
+import com.hbm.ntm.util.LegacyPatternMatcher;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
@@ -234,7 +235,7 @@ public class LegacyFurnaceBlockEntity extends BlockEntity implements MenuProvide
 
         for (int i = 0; i < 3; i++) {
             ItemStack input = items.getStackInSlot(i);
-            if (input.isEmpty() || lastItems[i].isEmpty() || !ItemStack.isSameItemSameTags(input, lastItems[i])) {
+            if (input.isEmpty() || lastItems[i].isEmpty() || !LegacyPatternMatcher.matchesLegacyExact(input, lastItems[i])) {
                 steelProgress[i] = 0;
                 steelBonus[i] = 0;
             }
@@ -356,7 +357,7 @@ public class LegacyFurnaceBlockEntity extends BlockEntity implements MenuProvide
     private boolean canMergeOutput(int slot, ItemStack result) {
         ItemStack existing = items.getStackInSlot(slot);
         return existing.isEmpty()
-                || ItemStack.isSameItemSameTags(existing, result)
+                || LegacyPatternMatcher.matchesLegacyExact(existing, result)
                 && existing.getCount() + result.getCount() <= existing.getMaxStackSize();
     }
 
@@ -592,6 +593,7 @@ public class LegacyFurnaceBlockEntity extends BlockEntity implements MenuProvide
 
         @Override
         public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
+            if (!isLoaded()) return stack;
             int mapped = mapExternalSlot(slot);
             if (kind == Kind.IRON) {
                 if (mapped < 0 || mapped == 3) {
@@ -609,7 +611,7 @@ public class LegacyFurnaceBlockEntity extends BlockEntity implements MenuProvide
         public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
             int mapped = mapExternalSlot(slot);
             boolean canExtract = kind == Kind.IRON ? mapped == 3 : mapped > 2;
-            return canExtract ? items.extractItem(mapped, amount, simulate) : ItemStack.EMPTY;
+            return isLoaded() && canExtract ? items.extractItem(mapped, amount, simulate) : ItemStack.EMPTY;
         }
 
         @Override
@@ -621,7 +623,7 @@ public class LegacyFurnaceBlockEntity extends BlockEntity implements MenuProvide
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
             int mapped = mapExternalSlot(slot);
-            return mapped >= 0 && items.isItemValid(mapped, stack);
+            return isLoaded() && mapped >= 0 && items.isItemValid(mapped, stack);
         }
 
         private int mapExternalSlot(int slot) {

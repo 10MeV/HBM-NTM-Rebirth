@@ -201,6 +201,15 @@ public final class LegacyBurnTimeModule {
                 return mod[MOD_ROCKET];
             }
         }
+        // Forge's old logWood/plankWood names were part of ModuleBurnTime.
+        // Modern minecraft:planks contains no "wood" substring, so it needs
+        // its actual tag bridge rather than the legacy-name fallback below.
+        if (stack.is(net.minecraft.tags.ItemTags.LOGS)) {
+            return mod[MOD_LOG];
+        }
+        if (stack.is(net.minecraft.tags.ItemTags.PLANKS)) {
+            return mod[MOD_WOOD];
+        }
         for (String tag : lowerTagNames(stack)) {
             if (tag.contains("coke")) {
                 return mod[MOD_COKE];

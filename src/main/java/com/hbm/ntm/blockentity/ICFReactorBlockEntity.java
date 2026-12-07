@@ -245,17 +245,6 @@ public class ICFReactorBlockEntity extends HbmFluidNetworkBlockEntity
     }
 
     @Override
-    public long getProviderSpeed(FluidType type, int pressure) {
-        if (type == hotCoolantTank.getTankType()) {
-            return Math.max(1L, hotCoolantTank.getFill());
-        }
-        if (type == stellarFluxTank.getTankType()) {
-            return Math.max(1L, stellarFluxTank.getFill());
-        }
-        return 1L;
-    }
-
-    @Override
     protected Iterable<FluidPort> getFluidPorts() {
         return fluidPorts();
     }
@@ -338,12 +327,14 @@ public class ICFReactorBlockEntity extends HbmFluidNetworkBlockEntity
         CompoundTag tag = super.getClientSyncTag();
         tag.putLong(TAG_LASER, laser);
         tag.putLong(TAG_MAX_LASER, maxLaser);
+        tag.putLong("heat", heat);
         return tag;
     }
 
     @Override
     public void handleClientSyncTag(CompoundTag tag) {
         super.handleClientSyncTag(tag);
+        heat = Math.max(0L, tag.getLong("heat"));
         if (tag.contains(TAG_LASER)) {
             laser = tag.getLong(TAG_LASER);
         }
@@ -549,13 +540,13 @@ public class ICFReactorBlockEntity extends HbmFluidNetworkBlockEntity
         }
         @Override public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
             int mapped = map(slot);
-            return mapped >= SLOT_INPUT_START && mapped < SLOT_INPUT_START + 5 && stack.is(ModItems.ICF_PELLET.get())
+            return isLoaded() && mapped >= SLOT_INPUT_START && mapped < SLOT_INPUT_START + 5 && stack.is(ModItems.ICF_PELLET.get())
                     ? items.insertItem(mapped, stack, simulate)
                     : stack;
         }
         @Override public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
             int mapped = map(slot);
-            return mapped >= SLOT_OUTPUT_START && mapped < SLOT_OUTPUT_START + 5
+            return isLoaded() && mapped >= SLOT_OUTPUT_START && mapped < SLOT_OUTPUT_START + 5
                     ? items.extractItem(mapped, amount, simulate)
                     : ItemStack.EMPTY;
         }
@@ -565,7 +556,7 @@ public class ICFReactorBlockEntity extends HbmFluidNetworkBlockEntity
         }
         @Override public boolean isItemValid(int slot, @NotNull ItemStack stack) {
             int mapped = map(slot);
-            return mapped >= SLOT_INPUT_START && mapped < SLOT_INPUT_START + 5 && stack.is(ModItems.ICF_PELLET.get());
+            return isLoaded() && mapped >= SLOT_INPUT_START && mapped < SLOT_INPUT_START + 5 && stack.is(ModItems.ICF_PELLET.get());
         }
 
         private int map(int slot) {

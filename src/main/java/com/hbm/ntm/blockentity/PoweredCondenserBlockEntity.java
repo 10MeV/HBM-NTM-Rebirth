@@ -32,7 +32,7 @@ import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
 
 public class PoweredCondenserBlockEntity extends HbmEnergyAndFluidBlockEntity
-        implements HbmStandardFluidReceiver, HbmStandardFluidSender {
+        implements com.hbm.ntm.energy.HbmEnergyReceiver, HbmStandardFluidReceiver, HbmStandardFluidSender {
     private static final int LEGACY_POWER_GATE_HE_PER_MB = 10;
 
     private final HbmFluidTank inputTank;
@@ -223,6 +223,13 @@ public class PoweredCondenserBlockEntity extends HbmEnergyAndFluidBlockEntity
             ports.add(new EnergyPort(port.offset(), port.direction()));
         }
         return List.copyOf(ports);
+    }
+
+    @Override
+    protected boolean shouldRefreshEnergyPortSubscriptionsEveryTick() {
+        // TileEntityCondenser#updateEntity dispatches subscribeToAllAround to
+        // TileEntityCondenserPowered every tick, retrying both Fluid and Energy.
+        return true;
     }
 
     @Override

@@ -1,0 +1,24 @@
+{
+  "name": "Weapon Steel",
+  "icon": [
+    "hbm:item.ingot_weaponsteel",
+    1,
+    0
+  ],
+  "trigger": [
+    [
+      "hbm:item.ingot_weaponsteel"
+    ],
+    [
+      "hbm:item.plate_weaponsteel"
+    ]
+  ],
+  "title": {
+    "en_us": "Weapon Steel",
+    "zh_cn": "武器级钢"
+  },
+  "content": {
+    "en_us": "High-purity version of [[steel|Steel]] made in a [[rotary furnace|Rotary Furnace]]. Requires [[coker gas|Coker Gas]], and therefore a [[coker unit|Coker Unit]]. Used in many mid-game weapons, weapon modifications and missile warheads.",
+    "zh_cn": "在[[回转炉|Rotary Furnace]]中制作的高纯度[[钢|Steel]]。需要[[焦化气|Coker Gas]]，焦化气则需要[[焦化装置|Coker Unit]]来制作。用于游戏中期的武器制作和改装以及导弹弹头的制作。"
+  }
+}

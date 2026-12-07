@@ -45,6 +45,12 @@ public final class LegacyLitObjModelLoader
                     "legacy_normal_mode must be either 'corner' or 'face', got '"
                             + normalModeName + "'");
         };
+        String lighting = json.has("legacy_lighting") ? json.get("legacy_lighting").getAsString() : "standard";
+        boolean iconLighting = switch (lighting) {
+            case "standard" -> false;
+            case "obj_icon" -> true;
+            default -> throw new JsonParseException("legacy_lighting must be 'standard' or 'obj_icon'");
+        };
         String legacyDefaultMaterial = json.has("legacy_default_material")
                 ? json.get("legacy_default_material").getAsString().trim()
                 : "";
@@ -60,12 +66,13 @@ public final class LegacyLitObjModelLoader
         delegatedJson.remove("legacy_normal_mode");
         delegatedJson.remove("legacy_default_material");
         delegatedJson.remove("legacy_double_sided");
+        delegatedJson.remove("legacy_lighting");
         delegatedJson.addProperty("shade_quads", false);
         delegatedJson.addProperty("emissive_ambient", false);
         ObjModel model = legacyDefaultMaterial.isEmpty()
                 ? ObjLoader.INSTANCE.read(delegatedJson, context)
                 : readWithLegacyDefaultMaterial(delegatedJson, legacyDefaultMaterial);
-        return new LegacyLitObjGeometry(model, normalMode, legacyDoubleSided);
+        return new LegacyLitObjGeometry(model, normalMode, legacyDoubleSided, iconLighting);
     }
 
     /**
@@ -113,8 +120,11 @@ public final class LegacyLitObjModelLoader
         FACE
     }
 
-    public record LegacyLitObjGeometry(ObjModel model, NormalMode normalMode, boolean doubleSided)
+    public record LegacyLitObjGeometry(ObjModel model, NormalMode normalMode, boolean doubleSided, boolean iconLighting)
             implements IUnbakedGeometry<LegacyLitObjGeometry> {
+        public LegacyLitObjGeometry(ObjModel model, NormalMode normalMode, boolean doubleSided) {
+            this(model, normalMode, doubleSided, false);
+        }
         @Override
         public BakedModel bake(IGeometryBakingContext context, ModelBaker baker,
                 Function<Material, TextureAtlasSprite> spriteGetter, ModelState modelState,
@@ -123,7 +133,7 @@ public final class LegacyLitObjModelLoader
                     model.bake(context, baker, spriteGetter, modelState, overrides, modelLocation),
                     normalMode == NormalMode.FACE,
                     hasNegativeDeterminant(context, modelState),
-                    doubleSided);
+                    doubleSided, iconLighting);
         }
 
         private static boolean hasNegativeDeterminant(IGeometryBakingContext context, ModelState modelState) {

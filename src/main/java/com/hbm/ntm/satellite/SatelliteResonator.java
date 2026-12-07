@@ -24,7 +24,8 @@ public final class SatelliteResonator extends Satellite {
         playTeleportSound(level, player);
         player.stopRiding();
         level.getChunk(x >> 4, z >> 4);
-        if (y < 0) {
+        // The legacy sentinel lay below the world's build range. Negative Y is now usable terrain.
+        if (y < level.getMinBuildHeight()) {
             y = com.hbm.ntm.world.WorldUtil.legacyGetHeightValue(level, x, z);
         }
         player.teleportTo(level, x + 0.5D, y, z + 0.5D, player.getYRot(), player.getXRot());

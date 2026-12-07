@@ -4,7 +4,6 @@ import com.hbm.handler.radiation.ChunkRadiationManager;
 import com.hbm.ntm.api.entity.IRadiationImmune;
 import com.hbm.ntm.particle.ParticleUtil;
 import com.hbm.ntm.radiation.ModDamageSources;
-import com.hbm.ntm.registry.ModItems;
 import com.hbm.ntm.registry.ModSounds;
 import java.util.EnumSet;
 import net.minecraft.core.particles.ParticleTypes;
@@ -30,12 +29,8 @@ import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
-import net.minecraftforge.registries.RegistryObject;
-
 public class EntityRADBeast extends Monster implements IRadiationImmune {
     private static final EntityDataAccessor<Integer> DATA_BEAM_TARGET_ID =
             SynchedEntityData.defineId(EntityRADBeast.class, EntityDataSerializers.INT);
@@ -241,35 +236,7 @@ public class EntityRADBeast extends Monster implements IRadiationImmune {
 
     @Override
     protected void dropCustomDeathLoot(DamageSource source, int looting, boolean recentlyHit) {
-        if (!recentlyHit) {
-            return;
-        }
-
-        if (looting > 0) {
-            dropLegacyItem("nugget_polonium", looting);
-        }
-
-        boolean wet = isInWaterRainOrBubble();
-        int count = random.nextInt(3) + 1;
-        for (int i = 0; i < count; i++) {
-            switch (random.nextInt(3)) {
-                case 0 -> dropLegacyItem(wet ? "waste_uranium" : "rod_zirnox_uranium_fuel_depleted", wet ? 2 : 1);
-                case 1 -> dropLegacyItem(wet ? "waste_mox" : "rod_zirnox_mox_fuel_depleted", wet ? 2 : 1);
-                case 2 -> dropLegacyItem(wet ? "waste_plutonium" : "rod_zirnox_plutonium_fuel_depleted", wet ? 2 : 1);
-                default -> {
-                }
-            }
-        }
-    }
-
-    private void dropLegacyItem(String name, int count) {
-        if (count <= 0) {
-            return;
-        }
-        RegistryObject<Item> item = ModItems.legacyItem(name);
-        if (item != null) {
-            spawnAtLocation(new ItemStack(item.get(), count));
-        }
+        // Declared in this EntityType's datapack table; do not add inherited vanilla drops.
     }
 
     private static final class LegacyRADAttackGoal extends Goal {

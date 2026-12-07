@@ -9,7 +9,7 @@ import com.hbm.ntm.network.HbmLegacyLoadedTile;
 import com.hbm.ntm.network.HbmLegacyLoadedTileState;
 import com.hbm.ntm.sound.LegacySoundPlayer;
 import com.hbm.ntm.util.BufferUtil;
-import com.hbm.ntm.util.HbmInventoryUtil;
+import com.hbm.ntm.util.LegacyPatternMatcher;
 import com.hbm.ntm.util.HbmInventoryMenuHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -76,13 +76,15 @@ public class BasicMachineBlockEntity extends BlockEntity implements MenuProvider
 
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
+            // TileEntityMachinePress checks stamps before fuel/input: stamps
+            // may only enter slot 1 through automation, never the input lane.
+            if (stack.getItem() instanceof ItemPressStamp) {
+                return slot == SLOT_STAMP;
+            }
             if (slot == SLOT_FUEL) {
                 return ForgeHooks.getBurnTime(stack, RecipeType.SMELTING) > 0;
             }
-            if (slot == SLOT_STAMP) {
-                return stack.getItem() instanceof ItemPressStamp;
-            }
-            return slot != SLOT_OUTPUT;
+            return slot == SLOT_INPUT;
         }
 
         @Override
@@ -126,17 +128,13 @@ public class BasicMachineBlockEntity extends BlockEntity implements MenuProvider
         boolean previousRetracting = blockEntity.retracting;
         int previousDelay = blockEntity.delay;
         PressRecipe recipe = blockEntity.findMatchingPressRecipe(level);
-        boolean canProcess = recipe != null;
+        boolean canProcess = recipe != null && blockEntity.burnTime >= FUEL_PER_OPERATION;
 
         if ((canProcess || blockEntity.retracting) && blockEntity.burnTime >= FUEL_PER_OPERATION) {
             int acceleration = blockEntity.hasPressPreheater(level, pos) ? 4 : 1;
             blockEntity.speed = Math.min(MAX_SPEED, blockEntity.speed + acceleration);
         } else {
             blockEntity.speed = Math.max(0, blockEntity.speed - 1);
-        }
-
-        if (blockEntity.burnTime < FUEL_PER_OPERATION) {
-            blockEntity.consumeFuel();
         }
 
         if (blockEntity.delay > 0) {
@@ -162,6 +160,12 @@ public class BasicMachineBlockEntity extends BlockEntity implements MenuProvider
             } else if (blockEntity.press > 0) {
                 blockEntity.retracting = true;
             }
+        }
+
+        // TileEntityMachinePress refuels after motion. Newly loaded fuel is
+        // available to the next tick, not to an extension already in flight.
+        if (blockEntity.burnTime < FUEL_PER_OPERATION) {
+            blockEntity.consumeFuel();
         }
 
         boolean machineStateChanged = previousBurnTime != blockEntity.burnTime
@@ -462,12 +466,20 @@ public class BasicMachineBlockEntity extends BlockEntity implements MenuProvider
 
     private boolean canFitOutput(PressRecipe recipe) {
         ItemStack result = recipe.getResultItem(level.registryAccess());
-        return HbmInventoryUtil.doesHandlerHaveSpaceUnchecked(items, SLOT_OUTPUT, SLOT_OUTPUT, result);
+        ItemStack existing = items.getStackInSlot(SLOT_OUTPUT);
+        return existing.isEmpty() || (LegacyPatternMatcher.matchesLegacyExact(existing, result)
+                && existing.getCount() + result.getCount() <= existing.getMaxStackSize());
     }
 
     private void finishPressRecipe(PressRecipe recipe) {
         ItemStack result = recipe.getResultItem(level.registryAccess());
-        HbmInventoryUtil.tryAddItemToHandlerUnchecked(items, SLOT_OUTPUT, SLOT_OUTPUT, result);
+        ItemStack existing = items.getStackInSlot(SLOT_OUTPUT);
+        if (existing.isEmpty()) {
+            items.setStackInSlot(SLOT_OUTPUT, result.copy());
+        } else {
+            existing.grow(result.getCount());
+            items.setStackInSlot(SLOT_OUTPUT, existing);
+        }
 
         LegacySoundPlayer.playLegacyPressOperate(level, worldPosition, 1.5F, 1.0F);
 
@@ -496,7 +508,7 @@ public class BasicMachineBlockEntity extends BlockEntity implements MenuProvider
 
         @Override
         public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
-            if (!valid(slot) || slots[slot] == SLOT_OUTPUT) {
+            if (isRemoved() || !valid(slot) || slots[slot] == SLOT_OUTPUT) {
                 return stack;
             }
             return items.insertItem(slots[slot], stack, simulate);
@@ -504,7 +516,7 @@ public class BasicMachineBlockEntity extends BlockEntity implements MenuProvider
 
         @Override
         public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
-            return valid(slot) && slots[slot] == SLOT_OUTPUT
+            return !isRemoved() && valid(slot) && slots[slot] == SLOT_OUTPUT
                     ? items.extractItem(slots[slot], amount, simulate)
                     : ItemStack.EMPTY;
         }
@@ -516,7 +528,7 @@ public class BasicMachineBlockEntity extends BlockEntity implements MenuProvider
 
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
-            return valid(slot) && slots[slot] != SLOT_OUTPUT && items.isItemValid(slots[slot], stack);
+            return !isRemoved() && valid(slot) && slots[slot] != SLOT_OUTPUT && items.isItemValid(slots[slot], stack);
         }
 
         private boolean valid(int slot) {

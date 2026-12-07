@@ -27,7 +27,6 @@ final class LegacyJeiVisibility {
             "ingot_metal_detector",
             "memory",
             "machine_electric_furnace_on",
-            "machine_rtg_furnace_on",
             "reinforced_lamp_on",
             "statue_elb_f",
             "euphemium_kit",

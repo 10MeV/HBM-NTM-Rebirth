@@ -19,7 +19,7 @@ public class ForgeEnergyAdapter implements IEnergyStorage {
 
     @Override
     public int receiveEnergy(int maxReceive, boolean simulate) {
-        if (!canReceive || !(handler instanceof HbmEnergyReceiver receiver) || maxReceive <= 0) {
+        if (!isLoaded() || !canReceive || !(handler instanceof HbmEnergyReceiver receiver) || maxReceive <= 0) {
             return 0;
         }
         long allowed = Math.min((long) maxReceive, receiver.getReceiverSpeed());
@@ -32,7 +32,7 @@ public class ForgeEnergyAdapter implements IEnergyStorage {
 
     @Override
     public int extractEnergy(int maxExtract, boolean simulate) {
-        if (!canExtract || !(handler instanceof HbmEnergyProvider provider) || maxExtract <= 0) {
+        if (!isLoaded() || !canExtract || !(handler instanceof HbmEnergyProvider provider) || maxExtract <= 0) {
             return 0;
         }
         long allowed = Math.min((long) maxExtract, provider.getProviderSpeed());
@@ -55,11 +55,16 @@ public class ForgeEnergyAdapter implements IEnergyStorage {
 
     @Override
     public boolean canExtract() {
-        return canExtract && handler instanceof HbmEnergyProvider provider && provider.getProviderSpeed() > 0L;
+        return isLoaded() && canExtract && handler instanceof HbmEnergyProvider provider && provider.getProviderSpeed() > 0L;
     }
 
     @Override
     public boolean canReceive() {
-        return canReceive && handler instanceof HbmEnergyReceiver receiver && receiver.getReceiverSpeed() > 0L;
+        return isLoaded() && canReceive && handler instanceof HbmEnergyReceiver receiver && receiver.getReceiverSpeed() > 0L;
+    }
+
+    private boolean isLoaded() {
+        // Keep cached Forge views behind the same subscriber lifetime gate as MK2.
+        return !(handler instanceof HbmLoadedEnergy loaded) || loaded.isEnergyLoaded();
     }
 }

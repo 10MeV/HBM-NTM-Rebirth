@@ -49,13 +49,14 @@ public final class BrokenItem extends Item {
         return Component.translatable(getDescriptionId() + ".prefix", source.getHoverName());
     }
 
-    private static ItemStack sourceStack(ItemStack broken) {
+    public static ItemStack sourceStack(ItemStack broken) {
         if (!broken.hasTag()) {
             return ItemStack.EMPTY;
         }
         CompoundTag tag = broken.getTag();
         ResourceLocation itemId = ResourceLocation.tryParse(tag.getString(TAG_ITEM_ID));
-        if (itemId == null || !BuiltInRegistries.ITEM.containsKey(itemId)) {
+        if (itemId == null || !BuiltInRegistries.ITEM.containsKey(itemId)
+                || BuiltInRegistries.ITEM.get(itemId) instanceof BrokenItem) {
             return ItemStack.EMPTY;
         }
         ItemStack source = new ItemStack(BuiltInRegistries.ITEM.get(itemId));

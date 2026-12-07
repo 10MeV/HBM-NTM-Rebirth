@@ -119,9 +119,10 @@ public class ParticleAcceleratorMenu extends AbstractContainerMenu {
                     machineSlotCount, playerStart, hotbarEnd, 0, machineSlotCount);
         }
         ItemStack stack = slots.get(index).getItem();
+        ItemStack original = stack.copy();
         if (HbmInventoryMenuHelper.isLegacyBatteryItem(stack)) {
             return HbmInventoryMenuHelper.moveStackToAnyRange(slots, stack, 0, 1)
-                    ? finishMove(index, stack) : ItemStack.EMPTY;
+                    ? finishMove(index, stack, original) : ItemStack.EMPTY;
         }
         int inputStart = switch (getVariant()) {
             case SOURCE, DETECTOR -> 1;
@@ -134,12 +135,11 @@ public class ParticleAcceleratorMenu extends AbstractContainerMenu {
             default -> 1;
         };
         return inputEnd > inputStart && HbmInventoryMenuHelper.moveStackToAnyRange(slots, stack, inputStart, inputEnd)
-                ? finishMove(index, stack) : ItemStack.EMPTY;
+                ? finishMove(index, stack, original) : ItemStack.EMPTY;
     }
 
-    private ItemStack finishMove(int index, ItemStack stack) {
+    private ItemStack finishMove(int index, ItemStack stack, ItemStack original) {
         Slot slot = slots.get(index);
-        ItemStack original = stack.copy();
         HbmInventoryMenuHelper.finishQuickMove(slot, stack);
         return original;
     }

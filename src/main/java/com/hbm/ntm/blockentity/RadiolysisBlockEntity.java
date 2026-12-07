@@ -1,5 +1,7 @@
 package com.hbm.ntm.blockentity;
 
+import com.hbm.ntm.fluid.HbmFluidConnector;
+
 import com.hbm.ntm.api.tile.InfoProviderEC;
 import com.hbm.ntm.compat.CompatEnergyControl;
 import com.hbm.ntm.energy.ForgeEnergyAdapter;
@@ -51,8 +53,11 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 public class RadiolysisBlockEntity extends HbmFluidBlockEntity
-        implements MenuProvider, HbmStandardFluidTransceiver, HbmEnergyProvider, HbmEnergyPortInspectable,
-        InfoProviderEC {
+        implements MenuProvider, HbmStandardFluidTransceiver, HbmFluidConnector, HbmEnergyProvider, HbmEnergyPortInspectable,
+        InfoProviderEC, com.hbm.ntm.energy.HbmLoadedEnergy {
+    @Override
+    public boolean isEnergyLoaded() { return isLoaded(); }
+
     public static final int SLOT_RTG_START = 0;
     public static final int SLOT_RTG_END = 9;
     public static final int SLOT_FLUID_ID_INPUT = 10;
@@ -238,6 +243,11 @@ public class RadiolysisBlockEntity extends HbmFluidBlockEntity
     @Override
     protected HbmFluidSideMode getFluidSideMode(@Nullable Direction side) {
         return side == Direction.DOWN ? HbmFluidSideMode.NONE : HbmFluidSideMode.BOTH;
+    }
+
+    @Override
+    public boolean canConnectFluid(FluidType type, Direction side) {
+        return type != null && type != HbmFluids.NONE && side != null && side != Direction.DOWN;
     }
 
     @Override
@@ -437,7 +447,7 @@ public class RadiolysisBlockEntity extends HbmFluidBlockEntity
         if (existing.isEmpty()) {
             items.extractItem(SLOT_STERILIZE_INPUT, 1, false);
             items.setStackInSlot(SLOT_STERILIZE_OUTPUT, output);
-        } else if (HbmItemStackUtil.doesStackDataMatch(existing, output)
+        } else if (com.hbm.ntm.util.LegacyPatternMatcher.matchesLegacyExact(existing, output)
                 && existing.getCount() + output.getCount() <= existing.getMaxStackSize()) {
             items.extractItem(SLOT_STERILIZE_INPUT, 1, false);
             existing.grow(1);
@@ -461,10 +471,6 @@ public class RadiolysisBlockEntity extends HbmFluidBlockEntity
     private static boolean isPancake(ItemStack stack) {
         ResourceLocation id = ForgeRegistries.ITEMS.getKey(stack.getItem());
         return id != null && "pancake".equals(id.getPath());
-    }
-
-    private static int rtgHeat(ItemStack stack) {
-        return RtgPelletRuntime.heat(stack);
     }
 
     private static boolean isDepletedRtg(ItemStack stack) {
@@ -491,7 +497,7 @@ public class RadiolysisBlockEntity extends HbmFluidBlockEntity
                 EnergyPort.of(0, 0, -2, Direction.NORTH));
     }
 
-    private static final class AccessibleItemHandler implements IItemHandler {
+    private final class AccessibleItemHandler implements IItemHandler {
         private static final int[] SLOT_IO = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 13};
         private final IItemHandlerModifiable items;
 
@@ -513,7 +519,8 @@ public class RadiolysisBlockEntity extends HbmFluidBlockEntity
         @Override
         public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
             int mapped = map(slot);
-            if ((mapped >= SLOT_RTG_START && mapped <= SLOT_RTG_END && rtgHeat(stack) > 0)
+            if (!isLoaded()) return stack;
+            if ((mapped >= SLOT_RTG_START && mapped <= SLOT_RTG_END && RtgPelletRuntime.isPellet(stack))
                     || mapped == SLOT_STERILIZE_INPUT) {
                 return items.insertItem(mapped, stack, simulate);
             }
@@ -523,6 +530,7 @@ public class RadiolysisBlockEntity extends HbmFluidBlockEntity
         @Override
         public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
             int mapped = map(slot);
+            if (!isLoaded()) return ItemStack.EMPTY;
             if (mapped == SLOT_STERILIZE_OUTPUT
                     || (mapped >= SLOT_RTG_START && mapped <= SLOT_RTG_END
                     && isDepletedRtg(items.getStackInSlot(mapped)))) {
@@ -540,8 +548,8 @@ public class RadiolysisBlockEntity extends HbmFluidBlockEntity
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
             int mapped = map(slot);
-            return (mapped >= SLOT_RTG_START && mapped <= SLOT_RTG_END && rtgHeat(stack) > 0)
-                    || mapped == SLOT_STERILIZE_INPUT;
+            return isLoaded() && ((mapped >= SLOT_RTG_START && mapped <= SLOT_RTG_END && RtgPelletRuntime.isPellet(stack))
+                    || mapped == SLOT_STERILIZE_INPUT);
         }
 
         private int map(int slot) {

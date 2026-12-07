@@ -85,9 +85,13 @@ public class RadioboxBlock extends BaseEntityBlock {
 
     @Override
     public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
-        if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof RadioboxBlockEntity box
-                && box.isInfinite()) {
-            popResource(level, pos, new ItemStack(ModItems.BATTERY_SPARK.get()));
+        if (!state.is(newState.getBlock()) && level instanceof net.minecraft.server.level.ServerLevel server
+                && level.getBlockEntity(pos) instanceof RadioboxBlockEntity) {
+            com.hbm.ntm.itempool.HbmItemPoolRegistry.rollBlockActionTable(server,
+                    new net.minecraft.resources.ResourceLocation(com.hbm.ntm.HbmNtm.MOD_ID,
+                            "blocks/actions/radiobox_remove"), pos, state, null).forEach(stack ->
+                    server.addFreshEntity(new net.minecraft.world.entity.item.ItemEntity(server,
+                            pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D, stack)));
         }
         super.onRemove(state, level, pos, newState, movedByPiston);
     }

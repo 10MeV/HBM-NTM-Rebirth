@@ -5,8 +5,6 @@ import com.google.common.collect.Multimap;
 import com.hbm.items.armor.ItemModObsidian;
 import com.hbm.ntm.HbmNtm;
 import com.hbm.ntm.bullet.BulletConfig;
-import com.hbm.ntm.bullet.BulletConfigSyncRegistry;
-import com.hbm.ntm.bullet.BulletKinematicsUtil;
 import com.hbm.ntm.bullet.BulletLaunchUtil;
 import com.hbm.ntm.bullet.LegacySednaRuntimeBulletConfigs;
 import com.hbm.ntm.entity.projectile.BulletProjectileEntity;
@@ -14,7 +12,6 @@ import com.hbm.ntm.radiation.HazardExposureUtil;
 import com.hbm.ntm.registry.ModItems;
 import com.hbm.ntm.sound.LegacySoundPlayer;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attribute;
@@ -122,6 +119,9 @@ public final class ArmorModEvents {
             BulletProjectileEntity bullet = BulletProjectileEntity.fromLaunchPlan(level, plan, player);
             bullet.overrideDamage = 15.0F * ammo.config().damageMin();
             level.addFreshEntity(bullet);
+            if (i == 0 && ammo.config().blackPowder()) {
+                com.hbm.ntm.particle.ParticleUtil.spawnMk4BlackPowder(bullet);
+            }
         }
         LegacySoundPlayer.playLegacyShotgunShoot(player, 1.0F, 1.0F);
     }
@@ -182,15 +182,9 @@ public final class ArmorModEvents {
     }
 
     private static BulletLaunchUtil.LaunchPlan gauntletLaunchPlan(Player player, BulletConfig config) {
-        Vec3 offset = new Vec3(-0.1875D, -0.0625D, 0.5D)
-                .xRot(-player.getXRot() * Mth.DEG_TO_RAD)
-                .yRot(-player.getYRot() * Mth.DEG_TO_RAD);
-        Vec3 position = new Vec3(player.getX(), player.getY() + player.getEyeHeight(), player.getZ()).add(offset);
-        Vec3 motion = BulletKinematicsUtil.directionFromRotation(player.getYRot(), player.getXRot());
-        BulletLaunchUtil.Rotation rotation = BulletLaunchUtil.rotationFromMotion(motion);
-        return new BulletLaunchUtil.LaunchPlan(config, BulletConfigSyncRegistry.syncedState(config), position, motion,
-                rotation.yaw(), rotation.pitch(), BulletKinematicsUtil.ENTITY_SIZE,
-                BulletKinematicsUtil.RENDER_DISTANCE_WEIGHT, true);
+        // ModEventHandler constructs the ordinary MK4 gun bullet with spread=0.
+        return BulletLaunchUtil.sednaBulletLaunchPlan(config, player.getEyePosition(), player.getYRot(),
+                player.getXRot(), 0F, -0.1875D, -0.0625D, 0.5D, net.minecraft.util.RandomSource.create());
     }
 
     private record GauntletAmmo(RegistryObject<Item> item, BulletConfig config) {

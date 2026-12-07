@@ -65,6 +65,13 @@ public class ItemArmorMod extends ArmorModItem {
     }
 
     @Override
+    public void onClientArmorModTick(LivingEntity entity, ItemStack armor, ItemStack mod) {
+        // Legacy ModEventHandler invoked modUpdate on both logical sides. In
+        // particular the registered ItemModWD40 owns its particles in that method.
+        modUpdate(entity, armor);
+    }
+
+    @Override
     public void onArmorModHurt(LivingHurtEvent event, ItemStack armor, ItemStack mod) {
         modDamage(event, armor);
     }

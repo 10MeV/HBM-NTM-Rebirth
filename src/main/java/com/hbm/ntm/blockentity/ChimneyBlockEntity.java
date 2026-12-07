@@ -4,9 +4,9 @@ import com.hbm.ntm.config.RadiationConfig;
 import com.hbm.ntm.fluid.FluidType;
 import com.hbm.ntm.fluid.HbmFluidConnector;
 import com.hbm.ntm.fluid.HbmFluidPortLayouts;
+import com.hbm.ntm.fluid.HbmFluidPortSubscriptionTracker;
 import com.hbm.ntm.fluid.HbmFluidReceiver;
 import com.hbm.ntm.fluid.HbmFluidTank;
-import com.hbm.ntm.fluid.HbmFluidUtil;
 import com.hbm.ntm.fluid.HbmFluidUtil.FluidPort;
 import com.hbm.ntm.network.HbmLegacyLoadedTile;
 import com.hbm.ntm.network.HbmLegacyLoadedTileState;
@@ -18,6 +18,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -26,10 +28,10 @@ import net.minecraft.world.phys.AABB;
 public class ChimneyBlockEntity extends BlockEntity
         implements HbmFluidConnector, HbmFluidReceiver, HbmLegacyLoadedTile {
     private static final String TAG_ON_TICKS = "onTicks";
-    private static final String TAG_ASH_TICK = "ashTick";
-    private static final String TAG_SOOT_TICK = "sootTick";
     private static final List<FluidPort> SMOKE_PORTS = HbmFluidPortLayouts.cardinal(2);
+    private static final List<FluidType> SMOKE_TYPES = List.of(SmokeExhaustPollution.SMOKES);
     private final HbmLegacyLoadedTileState legacyLoadedTile = new HbmLegacyLoadedTileState();
+    private final HbmFluidPortSubscriptionTracker subscriptions = new HbmFluidPortSubscriptionTracker();
     private int onTicks;
     private long ashTick;
     private long sootTick;
@@ -87,13 +89,13 @@ public class ChimneyBlockEntity extends BlockEntity
 
     @Override
     public long transferFluid(FluidType type, int pressure, long amount) {
-        if (!SmokeExhaustPollution.isSmoke(type) || amount <= 0L) {
+        if (!SmokeExhaustPollution.isSmoke(type)) {
             return amount;
         }
         onTicks = 20;
-        ashTick = addClamped(ashTick, amount);
+        ashTick += amount;
         if (getBlockState().is(ModBlocks.CHIMNEY_INDUSTRIAL.get())) {
-            sootTick = addClamped(sootTick, amount);
+            sootTick += amount;
         }
         SmokeExhaustPollution.pollute(level, worldPosition, type, amount, pollutionMultiplier());
         return 0L;
@@ -101,7 +103,7 @@ public class ChimneyBlockEntity extends BlockEntity
 
     @Override
     public long getDemand(FluidType type, int pressure) {
-        return SmokeExhaustPollution.isSmoke(type) ? 1_000_000L : 0L;
+        return 1_000_000L;
     }
 
     @Override
@@ -112,10 +114,24 @@ public class ChimneyBlockEntity extends BlockEntity
     }
 
     private void refreshSubscriptions() {
-        for (FluidType type : SmokeExhaustPollution.SMOKES) {
-            for (FluidPort port : SMOKE_PORTS) {
-                HbmFluidUtil.subscribeReceiverToPort(level, worldPosition, port, type, this);
-            }
+        subscriptions.refreshReceiverTypesNoReport(level, worldPosition, SMOKE_PORTS, SMOKE_TYPES, this);
+    }
+
+    @Override
+    public void setRemoved() {
+        detachSubscriptions();
+        super.setRemoved();
+    }
+
+    @Override
+    public void onChunkUnloaded() {
+        detachSubscriptions();
+        super.onChunkUnloaded();
+    }
+
+    private void detachSubscriptions() {
+        if (level != null) {
+            subscriptions.detachAllTracked(level, worldPosition, this, null);
         }
     }
 
@@ -127,18 +143,16 @@ public class ChimneyBlockEntity extends BlockEntity
     protected void saveAdditional(CompoundTag tag) {
         super.saveAdditional(tag);
         writeLegacyLoadedTileNbt(tag);
-        tag.putInt(TAG_ON_TICKS, onTicks);
-        tag.putLong(TAG_ASH_TICK, ashTick);
-        tag.putLong(TAG_SOOT_TICK, sootTick);
     }
 
     @Override
     public void load(CompoundTag tag) {
         super.load(tag);
         readLegacyLoadedTileNbt(tag);
-        onTicks = Math.max(0, tag.getInt(TAG_ON_TICKS));
-        ashTick = Math.max(0L, tag.getLong(TAG_ASH_TICK));
-        sootTick = Math.max(0L, tag.getLong(TAG_SOOT_TICK));
+        // TileEntityChimneyBase never saves its per-tick accumulators/activity.
+        onTicks = 0;
+        ashTick = 0L;
+        sootTick = 0L;
     }
 
     @Override
@@ -158,6 +172,29 @@ public class ChimneyBlockEntity extends BlockEntity
     }
 
     @Override
+    public CompoundTag getUpdateTag() {
+        return getClientSyncTag();
+    }
+
+    @Override
+    public void handleUpdateTag(CompoundTag tag) {
+        handleClientSyncTag(tag);
+    }
+
+    @Override
+    public ClientboundBlockEntityDataPacket getUpdatePacket() {
+        return ClientboundBlockEntityDataPacket.create(this);
+    }
+
+    @Override
+    public void onDataPacket(Connection connection, ClientboundBlockEntityDataPacket packet) {
+        CompoundTag tag = packet.getTag();
+        if (tag != null) {
+            handleClientSyncTag(tag);
+        }
+    }
+
+    @Override
     public void serializeLegacyBufPacket(FriendlyByteBuf data) {
         // TileEntityChimneyBase has no inherited packet prefix.
         data.writeInt(onTicks);
@@ -173,23 +210,12 @@ public class ChimneyBlockEntity extends BlockEntity
             return;
         }
         if (level.getBlockEntity(worldPosition.below()) instanceof AshpitBlockEntity ashpit) {
-            if (ashTick > 0L) {
-                ashpit.addFlyAsh(ashTick);
-            }
-            if (sootTick > 0L) {
-                ashpit.addSoot(sootTick);
-            }
+            ashpit.addFlyAsh(ashTick);
+            ashpit.addSoot(sootTick);
         }
         ashTick = 0L;
         sootTick = 0L;
         setChanged();
     }
 
-    private static long addClamped(long current, long amount) {
-        if (amount <= 0L) {
-            return current;
-        }
-        long result = current + amount;
-        return result < 0L ? Long.MAX_VALUE : result;
-    }
 }

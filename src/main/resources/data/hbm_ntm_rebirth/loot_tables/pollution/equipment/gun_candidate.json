@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:command",
+  "pools": [
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "hbm_ntm_rebirth:pollution_log_chance",
+          "pollution": "soot",
+          "weapon_soot_reduction": true,
+          "factor": 0.25
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:loot_table",
+          "name": "hbm_ntm_rebirth:pollution/equipment/gun_selection"
+        }
+      ]
+    }
+  ]
+}

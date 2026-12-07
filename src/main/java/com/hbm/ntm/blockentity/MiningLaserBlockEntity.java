@@ -71,7 +71,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 public class MiningLaserBlockEntity extends HbmEnergyAndFluidBlockEntity
-        implements MenuProvider, HbmStandardFluidSender, HbmLegacyButtonReceiver {
+        implements com.hbm.ntm.energy.HbmEnergyReceiver, MenuProvider, HbmStandardFluidSender, HbmLegacyButtonReceiver {
     public static final int SLOT_BATTERY = 0;
     public static final int SLOT_UPGRADE_START = 1;
     public static final int SLOT_UPGRADE_END = 8;
@@ -211,9 +211,11 @@ public class MiningLaserBlockEntity extends HbmEnergyAndFluidBlockEntity
         } else {
             laser.targetY = pos.getY() - 2;
             laser.beam = false;
-            laser.breakProgress = 0.0D;
         }
 
+        for (Direction direction : Direction.Plane.HORIZONTAL) {
+            laser.tryFillContainer(level, pos.relative(direction, 2));
+        }
         laser.networkPackNT(250);
         boolean changed = oldPower != laser.energy.getPower()
                 || oldOil != laser.oilTank.getFill()
@@ -320,6 +322,29 @@ public class MiningLaserBlockEntity extends HbmEnergyAndFluidBlockEntity
         clientBreakProgress = 0.0D;
     }
 
+    private void tryFillContainer(Level level, BlockPos target) {
+        BlockState state = level.getBlockState(target);
+        BlockEntity receiver = level.getBlockEntity(target);
+        boolean vanilla = state.is(Blocks.CHEST) || state.is(Blocks.TRAPPED_CHEST) || state.is(Blocks.HOPPER);
+        StorageCrateBlockEntity crate = receiver instanceof StorageCrateBlockEntity storage
+                && storage.kind() != StorageCrateBlockEntity.Kind.TUNGSTEN ? storage : null;
+        if ((!vanilla || !(receiver instanceof Container)) && crate == null) return;
+        for (int slot = SLOT_OUTPUT_START; slot <= SLOT_OUTPUT_END; slot++) {
+            ItemStack stack = items.getStackInSlot(slot);
+            if (stack.isEmpty()) continue;
+            int before = stack.getCount();
+            ItemStack remainder = crate != null
+                    ? com.hbm.ntm.util.HbmInventoryUtil.tryAddItemToInventory(crate.getItems(), stack)
+                    : com.hbm.ntm.util.HbmInventoryUtil.tryAddItemToInventory((Container) receiver, stack);
+            if (remainder.getCount() < before) {
+                items.setStackInSlot(slot, remainder);
+                receiver.setChanged();
+                setChanged();
+                return;
+            }
+        }
+    }
+
     private void buildDam(ServerLevel level, BlockPos target) {
         for (Direction direction : Direction.values()) {
             BlockPos neighbor = target.relative(direction);
@@ -336,22 +361,19 @@ public class MiningLaserBlockEntity extends HbmEnergyAndFluidBlockEntity
             if (processed != null) {
                 return processed;
             }
-        }
-        if (!blockStack.isEmpty() && hasCentrifugeUpgrade()) {
+        } else if (!blockStack.isEmpty() && hasCentrifugeUpgrade()) {
             List<ItemStack> processed = processItemMachineDrop(level, ItemProcessingRecipe.Machine.CENTRIFUGE,
                     blockStack, false);
             if (processed != null) {
                 return processed;
             }
-        }
-        if (!blockStack.isEmpty() && hasShredderUpgrade()) {
+        } else if (!blockStack.isEmpty() && hasShredderUpgrade()) {
             List<ItemStack> processed = processItemMachineDrop(level, ItemProcessingRecipe.Machine.SHREDDER,
                     blockStack, true);
             if (processed != null) {
                 return processed;
             }
-        }
-        if (!blockStack.isEmpty() && hasSmelterUpgrade()) {
+        } else if (!blockStack.isEmpty() && hasSmelterUpgrade()) {
             SimpleContainer container = new SimpleContainer(blockStack.copy());
             SmeltingRecipe recipe = level.getRecipeManager().getRecipeFor(RecipeType.SMELTING, container, level)
                     .orElse(null);
@@ -427,11 +449,10 @@ public class MiningLaserBlockEntity extends HbmEnergyAndFluidBlockEntity
     }
 
     private ItemStack insertIntoOutputs(ItemStack stack) {
-        ItemStack remaining = stack;
-        for (int slot = SLOT_OUTPUT_START; slot <= SLOT_OUTPUT_END && !remaining.isEmpty(); slot++) {
-            remaining = items.insertItem(slot, remaining, false);
-        }
-        return remaining;
+        // Source suckDrops writes its own outputs directly; the automation
+        // insertion filter deliberately rejects these same output slots.
+        return com.hbm.ntm.util.HbmInventoryUtil.tryAddItemToHandlerUnchecked(
+                items, SLOT_OUTPUT_START, SLOT_OUTPUT_END, stack);
     }
 
     private boolean isMultiblockRedstonePowered(Level level, BlockPos pos) {
@@ -447,6 +468,7 @@ public class MiningLaserBlockEntity extends HbmEnergyAndFluidBlockEntity
 
     private static boolean canBreak(ServerLevel level, BlockPos pos, BlockState state) {
         return !state.isAir()
+                && !(state.getBlock() instanceof com.hbm.ntm.block.LegacyGasBlock)
                 && !isLiquid(state)
                 && !state.is(Blocks.BEDROCK)
                 && state.getDestroySpeed(level, pos) >= 0.0F;
@@ -896,7 +918,7 @@ public class MiningLaserBlockEntity extends HbmEnergyAndFluidBlockEntity
         @Override
         public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
             int mapped = map(slot);
-            return mapped < 0 ? ItemStack.EMPTY : items.extractItem(mapped, amount, simulate);
+            return !isLoaded() || mapped < 0 ? ItemStack.EMPTY : items.extractItem(mapped, amount, simulate);
         }
 
         @Override

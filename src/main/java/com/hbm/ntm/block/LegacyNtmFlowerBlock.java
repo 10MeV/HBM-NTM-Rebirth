@@ -4,7 +4,6 @@ import com.hbm.ntm.registry.ModBlocks;
 import java.util.Locale;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.tags.FluidTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
@@ -18,7 +17,7 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 public class LegacyNtmFlowerBlock extends BushBlock implements BonemealableBlock {
-    private static final VoxelShape SHAPE = Block.box(2.0D, 0.0D, 2.0D, 14.0D, 13.0D, 14.0D);
+    private static final VoxelShape SHAPE = Block.box(0.0D, 0.0D, 0.0D, 16.0D, 16.0D, 16.0D);
 
     private final Kind kind;
 
@@ -46,9 +45,13 @@ public class LegacyNtmFlowerBlock extends BushBlock implements BonemealableBlock
     }
 
     @Override
+    public boolean canSurvive(BlockState state, LevelReader level, BlockPos pos) {
+        return mayPlaceOn(level.getBlockState(pos.below()), level, pos.below());
+    }
+
+    @Override
     public void randomTick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
-        if (!state.canSurvive(level, pos)) {
-            level.destroyBlock(pos, true);
+        if (kind != Kind.WEED && kind != Kind.CD0 && kind != Kind.CD1) {
             return;
         }
         if (isValidBonemealTarget(level, pos, state, false)
@@ -60,27 +63,42 @@ public class LegacyNtmFlowerBlock extends BushBlock implements BonemealableBlock
 
     @Override
     public boolean isValidBonemealTarget(LevelReader level, BlockPos pos, BlockState state, boolean clientSide) {
-        return kind == Kind.CD0 && hasCadmiumWillowWater(level, pos);
+        if ((kind == Kind.CD0 || kind == Kind.CD1) && !hasCadmiumWillowWater(level, pos)) {
+            return false;
+        }
+        return kind != Kind.WEED && kind != Kind.CD1
+                || pos.getY() < level.getMaxBuildHeight() - 1 && level.isEmptyBlock(pos.above());
     }
 
     @Override
     public boolean isBonemealSuccess(Level level, RandomSource random, BlockPos pos, BlockState state) {
-        return random.nextFloat() < 0.33F;
+        return kind != Kind.WEED && kind != Kind.CD0 && kind != Kind.CD1 || random.nextFloat() < 0.33F;
     }
 
     @Override
     public void performBonemeal(ServerLevel level, RandomSource random, BlockPos pos, BlockState state) {
-        if (kind == Kind.CD0) {
-            level.setBlock(pos, ModBlocks.PLANT_FLOWER_CD1.get().defaultBlockState(), Block.UPDATE_ALL);
+        switch (kind) {
+            case WEED -> {
+                BlockState soil = level.getBlockState(pos.below());
+                if (isLegacySoil(soil, "dirt_dead") || isLegacySoil(soil, "dirt_oily")) {
+                    level.setBlock(pos, ((LegacyDeadPlantBlock) ModBlocks.PLANT_DEAD_BIGFLOWER.get())
+                            .stateFor(LegacyDeadPlantBlock.Type.GENERIC), Block.UPDATE_ALL);
+                } else {
+                    LegacyTallPlantBlock.placePair(level, pos, ModBlocks.PLANT_TALL_WEED.get());
+                }
+            }
+            case CD0 -> level.setBlock(pos, ModBlocks.PLANT_FLOWER_CD1.get().defaultBlockState(), Block.UPDATE_ALL);
+            case CD1 -> LegacyTallPlantBlock.placePair(level, pos, ModBlocks.PLANT_TALL_CD2.get());
+            default -> Block.dropResources(state, level, pos);
         }
     }
 
     private static boolean hasCadmiumWillowWater(LevelReader level, BlockPos pos) {
         BlockPos base = pos.below();
-        return level.getFluidState(base.east()).is(FluidTags.WATER)
-                || level.getFluidState(base.west()).is(FluidTags.WATER)
-                || level.getFluidState(base.north()).is(FluidTags.WATER)
-                || level.getFluidState(base.south()).is(FluidTags.WATER);
+        return level.getBlockState(base.east()).is(Blocks.WATER)
+                || level.getBlockState(base.west()).is(Blocks.WATER)
+                || level.getBlockState(base.north()).is(Blocks.WATER)
+                || level.getBlockState(base.south()).is(Blocks.WATER);
     }
 
     private static boolean isLegacySoil(BlockState state, String name) {

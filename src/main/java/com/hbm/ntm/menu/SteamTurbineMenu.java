@@ -102,12 +102,20 @@ public class SteamTurbineMenu extends AbstractContainerMenu {
         if (index < 0 || index >= slots.size() || !slots.get(index).hasItem()) {
             return ItemStack.EMPTY;
         }
-        return HbmInventoryMenuHelper.moveMachineStack(slots, this::moveItemStackTo, index,
-                MACHINE_SLOT_COUNT, PLAYER_INVENTORY_START, PLAYER_SLOT_END,
-                SteamTurbineBlockEntity.SLOT_BATTERY, SteamTurbineBlockEntity.SLOT_BATTERY + 1,
-                SteamTurbineBlockEntity.SLOT_INPUT_CONTAINER, SteamTurbineBlockEntity.SLOT_INPUT_CONTAINER + 1,
-                SteamTurbineBlockEntity.SLOT_OUTPUT_CONTAINER, SteamTurbineBlockEntity.SLOT_OUTPUT_CONTAINER + 1,
-                SteamTurbineBlockEntity.SLOT_IDENTIFIER, SteamTurbineBlockEntity.SLOT_IDENTIFIER + 1);
+        var slot = slots.get(index);
+        ItemStack stack = slot.getItem();
+        ItemStack original = stack.copy();
+        // The source nested fallbacks stop after the first successful range,
+        // including a partial merge into that range.
+        for (int target : new int[] {SteamTurbineBlockEntity.SLOT_BATTERY,
+                SteamTurbineBlockEntity.SLOT_INPUT_CONTAINER, SteamTurbineBlockEntity.SLOT_OUTPUT_CONTAINER,
+                SteamTurbineBlockEntity.SLOT_IDENTIFIER}) {
+            if (HbmInventoryMenuHelper.legacyMergeItemStack(slots, stack, target, target + 1, false)) {
+                HbmInventoryMenuHelper.finishQuickMove(slot, stack);
+                return original;
+            }
+        }
+        return ItemStack.EMPTY;
     }
 
     private void addDataSlots() {

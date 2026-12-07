@@ -1,0 +1,113 @@
+{
+  "type": "minecraft:entity",
+  "pools": [
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "hbm_ntm_rebirth:context_state",
+          "state": "drone_express",
+          "expected": false
+        },
+        {
+          "condition": "hbm_ntm_rebirth:context_state",
+          "state": "drone_chunkloading",
+          "expected": false
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:drone",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{droneType:\"patrol\"}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "hbm_ntm_rebirth:context_state",
+          "state": "drone_express",
+          "expected": false
+        },
+        {
+          "condition": "hbm_ntm_rebirth:context_state",
+          "state": "drone_chunkloading",
+          "expected": true
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:drone",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{droneType:\"patrol_chunkloading\"}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "hbm_ntm_rebirth:context_state",
+          "state": "drone_express",
+          "expected": true
+        },
+        {
+          "condition": "hbm_ntm_rebirth:context_state",
+          "state": "drone_chunkloading",
+          "expected": false
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:drone",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{droneType:\"patrol_express\"}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "hbm_ntm_rebirth:context_state",
+          "state": "drone_express",
+          "expected": true
+        },
+        {
+          "condition": "hbm_ntm_rebirth:context_state",
+          "state": "drone_chunkloading",
+          "expected": true
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:drone",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{droneType:\"patrol_express_chunkloading\"}"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

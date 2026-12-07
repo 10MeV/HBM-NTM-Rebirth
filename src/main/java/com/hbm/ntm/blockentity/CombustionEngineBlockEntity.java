@@ -55,7 +55,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 public class CombustionEngineBlockEntity extends HbmEnergyAndFluidBlockEntity
-        implements HbmStandardFluidReceiver, HbmLegacyButtonReceiver, MenuProvider, RORValueProvider, RORInteractive {
+        implements com.hbm.ntm.energy.HbmEnergyProvider, HbmStandardFluidReceiver, HbmLegacyButtonReceiver, MenuProvider, RORValueProvider, RORInteractive {
     public static final int SLOT_FLUID_INPUT = 0;
     public static final int SLOT_FLUID_OUTPUT = 1;
     public static final int SLOT_PISTON = 2;
@@ -70,7 +70,19 @@ public class CombustionEngineBlockEntity extends HbmEnergyAndFluidBlockEntity
     private static final long MAX_POWER = 2_500_000L;
     private static final int TANK_CAPACITY = 24_000;
     private final HbmFluidTank tank;
-    private final MachinePollutionBuffers pollution = new MachinePollutionBuffers(50);
+    private final MachinePollutionBuffers pollution = new MachinePollutionBuffers(this, 50);
+
+    @Override
+    public void setRemoved() {
+        pollution.detachFromNetworks();
+        super.setRemoved();
+    }
+
+    @Override
+    public void onChunkUnloaded() {
+        pollution.detachFromNetworks();
+        super.onChunkUnloaded();
+    }
     private final RORDispatcher ror;
     private final ItemStackHandler items = new ItemStackHandler(5) {
         @Override
@@ -242,13 +254,13 @@ public class CombustionEngineBlockEntity extends HbmEnergyAndFluidBlockEntity
                 .value("power", () -> Long.toString(energy.getPower()))
                 .value("fuel", () -> Integer.toString(tank.getFill()))
                 .value("efficiency", () -> Integer.toString((int) Math.round(currentEfficiency() * 100.0D)))
-                .function("setState", params -> {
+                .function("setstate", params -> {
                     if (params.length > 0) {
                         setStateFromRor(params[0]);
                     }
                     return null;
                 }, "state")
-                .function("setThrottle", params -> {
+                .function("setthrottle", params -> {
                     if (params.length > 0) {
                         setThrottleFromRor(params[0]);
                     }
@@ -442,6 +454,11 @@ public class CombustionEngineBlockEntity extends HbmEnergyAndFluidBlockEntity
     }
 
     @Override
+    public boolean canConnectFluid(FluidType type, Direction side) {
+        return side != Direction.DOWN && super.canConnectFluid(type, side);
+    }
+
+    @Override
     protected HbmEnergySideMode getEnergySideMode(@Nullable Direction side) {
         return side == Direction.DOWN ? HbmEnergySideMode.NONE : HbmEnergySideMode.OUTPUT;
     }
@@ -563,14 +580,8 @@ public class CombustionEngineBlockEntity extends HbmEnergyAndFluidBlockEntity
         tank.writeToNbt(tag, TAG_LEGACY_TANK);
         tag.putLong(TAG_LEGACY_POWER, energy.getPower());
         tag.putBoolean("isOn", on);
-        tag.putBoolean("wasOn", wasOn);
         tag.putInt("setting", throttle);
         tag.putInt("tenth", tenth);
-        tag.putInt("playersUsing", playersUsing);
-        tag.putFloat("doorAngle", doorAngle);
-        tag.putFloat("prevDoorAngle", prevDoorAngle);
-        tag.putInt("fuelUsedTenths", lastFuelUsedTenths);
-        tag.putLong("lastPowerProduced", lastPowerProduced);
         pollution.writeLegacyNbt(tag);
     }
 
@@ -585,14 +596,14 @@ public class CombustionEngineBlockEntity extends HbmEnergyAndFluidBlockEntity
             energy.setPower(tag.getLong(TAG_LEGACY_POWER));
         }
         on = tag.getBoolean("isOn");
-        wasOn = tag.getBoolean("wasOn");
+        wasOn = false;
         throttle = Mth.clamp(tag.getInt("setting"), 0, 30);
         tenth = Mth.clamp(tag.getInt("tenth"), 0, 9);
-        playersUsing = Math.max(0, tag.getInt("playersUsing"));
-        doorAngle = tag.getFloat("doorAngle");
-        prevDoorAngle = tag.getFloat("prevDoorAngle");
-        lastFuelUsedTenths = tag.getInt("fuelUsedTenths");
-        lastPowerProduced = tag.getLong("lastPowerProduced");
+        playersUsing = 0;
+        doorAngle = 0.0F;
+        prevDoorAngle = 0.0F;
+        lastFuelUsedTenths = 0;
+        lastPowerProduced = 0L;
         pollution.readLegacyNbt(tag);
     }
 

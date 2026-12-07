@@ -15,7 +15,6 @@ import com.hbm.ntm.fluid.HbmStandardFluidReceiver;
 import com.hbm.ntm.fluid.LegacyFluidTankPacket;
 import com.hbm.ntm.particle.ParticleUtil;
 import com.hbm.ntm.registry.ModBlockEntities;
-import com.hbm.ntm.registry.ModItems;
 import com.hbm.ntm.sound.LegacyMachineAudioBridge;
 import java.util.ArrayList;
 import java.util.List;
@@ -33,7 +32,6 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -283,9 +281,17 @@ public class ThresherBlockEntity extends HbmFluidNetworkBlockEntity
                 .inflate(Math.abs(dir.getStepX() * 0.5D) + Math.abs(rot.getStepX() * 4.5D), 0.5D,
                         Math.abs(dir.getStepZ() * 0.5D) + Math.abs(rot.getStepZ() * 4.5D));
         for (LivingEntity living : level.getEntitiesOfClass(LivingEntity.class, hitBox)) {
-            if (EntityDamageUtil.attackEntityFromNt(living, level.damageSources().generic(), 100.0F)) {
-                if (living instanceof Monster && !living.isAlive()) {
-                    dropFromBack(new ItemStack(ModItems.legacyItem("nitra_small").get()));
+            var damage = level.damageSources().generic();
+            if (EntityDamageUtil.attackEntityFromNt(living, damage, 100.0F)) {
+                if (!living.isAlive() && level instanceof ServerLevel serverLevel) {
+                    var params = new net.minecraft.world.level.storage.loot.LootParams.Builder(serverLevel)
+                            .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.THIS_ENTITY, living)
+                            .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.ORIGIN, living.position())
+                            .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.DAMAGE_SOURCE, damage)
+                            .create(net.minecraft.world.level.storage.loot.parameters.LootContextParamSets.ENTITY);
+                    com.hbm.ntm.itempool.HbmItemPoolRegistry.rollTable(serverLevel,
+                            new net.minecraft.resources.ResourceLocation(com.hbm.ntm.HbmNtm.MOD_ID, "blocks/actions/thresher_kill"), params)
+                            .forEach(this::dropFromBack);
                 }
                 level.playSound(null, living.blockPosition(), SoundEvents.ZOMBIE_BREAK_WOODEN_DOOR,
                         SoundSource.HOSTILE, 2.0F, 0.95F + level.random.nextFloat() * 0.2F);
@@ -303,12 +309,18 @@ public class ThresherBlockEntity extends HbmFluidNetworkBlockEntity
             lowerPos = pos.below();
             lowerState = level.getBlockState(lowerPos);
         }
-        if (lowerState.is(Blocks.SUNFLOWER) && level.random.nextInt(250) == 0) {
-            level.levelEvent(2001, lowerPos, Block.getId(lowerState));
-            dropFromBack(new ItemStack(Blocks.SUNFLOWER));
-        } else if (lowerState.is(Blocks.TALL_GRASS) && level.random.nextInt(100) == 0) {
-            level.levelEvent(2001, lowerPos, Block.getId(lowerState));
-            dropFromBack(new ItemStack(Items.WHEAT_SEEDS));
+        if (level instanceof ServerLevel serverLevel) {
+            var params = new net.minecraft.world.level.storage.loot.LootParams.Builder(serverLevel)
+                    .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.BLOCK_STATE, lowerState)
+                    .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.ORIGIN, Vec3.atCenterOf(lowerPos))
+                    .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.TOOL, ItemStack.EMPTY)
+                    .create(net.minecraft.world.level.storage.loot.parameters.LootContextParamSets.BLOCK);
+            var drops = com.hbm.ntm.itempool.HbmItemPoolRegistry.rollTable(serverLevel,
+                    new net.minecraft.resources.ResourceLocation(com.hbm.ntm.HbmNtm.MOD_ID, "blocks/actions/thresher_double_plant"), params, level.random);
+            if (!drops.isEmpty()) {
+                level.levelEvent(2001, lowerPos, Block.getId(lowerState));
+                drops.forEach(this::dropFromBack);
+            }
         }
     }
 
@@ -387,10 +399,12 @@ public class ThresherBlockEntity extends HbmFluidNetworkBlockEntity
         Direction metaDirection = facing(getBlockState()).getOpposite();
         double spawnX = worldPosition.getX() + 0.5D - metaDirection.getStepX() * 0.75D;
         double spawnZ = worldPosition.getZ() + 0.5D - metaDirection.getStepZ() * 0.75D;
-        ItemEntity itemEntity = new ItemEntity(level, spawnX, worldPosition.getY(), spawnZ, stack.copy());
+        // The legacy EntityItem used its own/global randomness, not world.rand.
+        // Modern's short constructor consumes two level.random doubles for X/Z
+        // that this machine immediately overrides, perturbing later harvest rolls.
+        ItemEntity itemEntity = new ItemEntity(level, spawnX, worldPosition.getY(), spawnZ, stack.copy(),
+                metaDirection.getStepX() * -0.2D + 0.2D, 0.20000000298023224D, metaDirection.getStepZ() * -0.2D);
         itemEntity.setPickUpDelay(10);
-        itemEntity.setDeltaMovement(metaDirection.getStepX() * -0.2D + 0.2D, itemEntity.getDeltaMovement().y,
-                metaDirection.getStepZ() * -0.2D);
         level.addFreshEntity(itemEntity);
     }
 
@@ -417,7 +431,7 @@ public class ThresherBlockEntity extends HbmFluidNetworkBlockEntity
 
     @Override
     public long getReceiverSpeed(FluidType type, int pressure) {
-        return acceptsFuel(type) ? tank.getSpace() : 0L;
+        return 1_000_000_000L;
     }
 
     @Override

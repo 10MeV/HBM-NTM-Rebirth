@@ -99,6 +99,27 @@ public final class LegacyBillboardRenderer {
                 xy - wz, 1.0F - xx - zz, yz + wx);
     }
 
+    /** Captures the same float-rounded billboard in the presenter's late world quad group. */
+    public static void planBillboardRgbaF(
+            com.hbm.ntm.client.render.LegacyMachineEffectPresenter.TexturedQuadGroup quads,
+            CameraBasis basis, double halfWidth, double halfHeight,
+            float red, float green, float blue, float alpha, int packedLight) {
+        float rightX = basis.rightX() * (float) halfWidth;
+        float rightY = basis.rightY() * (float) halfWidth;
+        float rightZ = basis.rightZ() * (float) halfWidth;
+        float upX = basis.upX() * (float) halfHeight;
+        float upY = basis.upY() * (float) halfHeight;
+        float upZ = basis.upZ() * (float) halfHeight;
+        int color = channel(red) << 16 | channel(green) << 8 | channel(blue);
+        int alphaByte = channel(alpha);
+        quads.add(packedLight, OverlayTexture.NO_OVERLAY, 0.0F, 1.0F, 0.0F,
+                -rightX - upX, -rightY - upY, -rightZ - upZ, 1.0D, 1.0D, alphaByte,
+                -rightX + upX, -rightY + upY, -rightZ + upZ, 1.0D, 0.0D, alphaByte,
+                rightX + upX, rightY + upY, rightZ + upZ, 0.0D, 0.0D, alphaByte,
+                rightX - upX, rightY - upY, rightZ - upZ, 0.0D, 1.0D, alphaByte,
+                color);
+    }
+
     public static void billboardRgbaF(VertexConsumer consumer, PoseStack.Pose pose, CameraBasis basis,
             double x, double y, double z, double halfWidth, double halfHeight,
             float red, float green, float blue, float alpha, int packedLight) {

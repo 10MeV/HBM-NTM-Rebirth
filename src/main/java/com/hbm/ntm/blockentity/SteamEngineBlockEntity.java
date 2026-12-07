@@ -34,7 +34,7 @@ import net.minecraft.util.Mth;
 import org.jetbrains.annotations.Nullable;
 
 public class SteamEngineBlockEntity extends HbmEnergyAndFluidBlockEntity
-        implements HbmStandardFluidReceiver, HbmStandardFluidSender {
+        implements com.hbm.ntm.energy.HbmEnergyProvider, HbmStandardFluidReceiver, HbmStandardFluidSender {
     private static final long MAX_POWER = 1_000_000L;
 
     private final HbmFluidTank steamTank;

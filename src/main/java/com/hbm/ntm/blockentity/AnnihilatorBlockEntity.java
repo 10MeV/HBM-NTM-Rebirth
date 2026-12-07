@@ -526,13 +526,13 @@ public class AnnihilatorBlockEntity extends HbmFluidNetworkBlockEntity
         @Override
         public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
             int mapped = mapSlot(slot);
-            return mapped == SLOT_TRASH ? items.insertItem(SLOT_TRASH, stack, simulate) : stack;
+            return isLoaded() && mapped == SLOT_TRASH ? items.insertItem(SLOT_TRASH, stack, simulate) : stack;
         }
 
         @Override
         public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
             int mapped = mapSlot(slot);
-            return mapped >= SLOT_PAYOUT_START && mapped <= SLOT_PAYOUT_END
+            return isLoaded() && mapped >= SLOT_PAYOUT_START && mapped <= SLOT_PAYOUT_END
                     ? items.extractItem(mapped, amount, simulate)
                     : ItemStack.EMPTY;
         }
@@ -546,7 +546,7 @@ public class AnnihilatorBlockEntity extends HbmFluidNetworkBlockEntity
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
             int mapped = mapSlot(slot);
-            return mapped == SLOT_TRASH && items.isItemValid(SLOT_TRASH, stack);
+            return isLoaded() && mapped == SLOT_TRASH && items.isItemValid(SLOT_TRASH, stack);
         }
 
         private int mapSlot(int slot) {

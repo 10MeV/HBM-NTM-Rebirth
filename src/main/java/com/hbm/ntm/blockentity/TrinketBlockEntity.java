@@ -13,7 +13,6 @@ import net.minecraft.world.level.block.state.BlockState;
 
 public class TrinketBlockEntity extends BlockEntity {
     private static final String TAG_YAW_STEPS = "Yaw";
-    private static final String TAG_SQUISH_TIMER = "SquishTimer";
 
     private int variant;
     private int yawSteps;
@@ -72,7 +71,6 @@ public class TrinketBlockEntity extends BlockEntity {
         super.saveAdditional(tag);
         tag.putInt(TrinketVariant.TAG_VARIANT, variant());
         tag.putInt(TAG_YAW_STEPS, yawSteps());
-        tag.putInt(TAG_SQUISH_TIMER, squishTimer);
     }
 
     @Override
@@ -80,7 +78,7 @@ public class TrinketBlockEntity extends BlockEntity {
         super.load(tag);
         variant = TrinketVariant.clamp(kind(), tag.getInt(TrinketVariant.TAG_VARIANT));
         yawSteps = tag.getInt(TAG_YAW_STEPS) & 15;
-        squishTimer = tag.getInt(TAG_SQUISH_TIMER);
+        squishTimer = 0;
     }
 
     @Override
@@ -114,7 +112,6 @@ public class TrinketBlockEntity extends BlockEntity {
         CompoundTag tag = new CompoundTag();
         tag.putInt(TrinketVariant.TAG_VARIANT, variant());
         tag.putInt(TAG_YAW_STEPS, yawSteps());
-        tag.putInt(TAG_SQUISH_TIMER, squishTimer);
         return tag;
     }
 
@@ -124,6 +121,5 @@ public class TrinketBlockEntity extends BlockEntity {
         }
         variant = TrinketVariant.clamp(kind(), tag.getInt(TrinketVariant.TAG_VARIANT));
         yawSteps = tag.getInt(TAG_YAW_STEPS) & 15;
-        squishTimer = Math.max(0, tag.getInt(TAG_SQUISH_TIMER));
     }
 }

@@ -14,6 +14,11 @@ import org.jetbrains.annotations.Nullable;
  * Marker for blocks that own dummy blocks placed by {@link MultiblockHelper}.
  */
 public interface MultiblockCoreBlock {
+    /** Native carrier for a cell; shared placement and repair must use the same source contract. */
+    default BlockState getMultiblockDummyState(BlockState coreState, BlockPos offset) {
+        return com.hbm.ntm.registry.ModBlocks.DUMMY_BLOCK.get().defaultBlockState();
+    }
+
     /** Opt-in native-cell neighbour behaviour, as on a legacy BlockDummyable subclass. */
     default void onMultiblockDummyNeighborChanged(BlockState state, Level level, BlockPos corePos,
             BlockPos dummyPos, net.minecraft.world.level.block.Block changedBlock, BlockPos fromPos, boolean moving) {

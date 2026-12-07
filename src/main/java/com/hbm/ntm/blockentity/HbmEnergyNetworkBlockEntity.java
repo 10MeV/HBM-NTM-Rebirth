@@ -23,7 +23,6 @@ import java.util.Set;
 
 public abstract class HbmEnergyNetworkBlockEntity extends HbmEnergyBlockEntity implements HbmEnergyNodeHost, HbmEnergyConnector {
     private static final int ENERGY_NODE_KEEPALIVE_TICKS = 40;
-    private static final int ENERGY_SUBSCRIPTION_KEEPALIVE_TICKS = 20;
 
     private HbmEnergyNode energyNode;
     private boolean energyNodeDirty = true;
@@ -261,16 +260,13 @@ public abstract class HbmEnergyNetworkBlockEntity extends HbmEnergyBlockEntity i
     }
 
     protected boolean shouldRefreshEnergyNetworkSubscriptionsNow() {
-        if (energySubscriptionDirty
-                || energyProviderSubscribed != shouldSubscribeAsProvider()
-                || energyReceiverSubscribed != shouldSubscribeAsReceiver()) {
-            return true;
-        }
-        int portShapeSignature = energyPortShapeSignature(getNetworkEnergyPorts());
-        if (portShapeSignature != lastEnergyPortShapeSignature) {
-            return true;
-        }
-        return isStaggeredKeepalive(ENERGY_SUBSCRIPTION_KEEPALIVE_TICKS);
+        // TileEntityBatteryBase updates the current node.net membership every
+        // tick. Cable removal can replace that net while the machine's node,
+        // port shape and mode remain unchanged; remembered booleans do not
+        // prove membership in the replacement network. Keep node-shape LOD
+        // separate from the source's per-tick provider/receiver registration.
+        return energySubscriptionDirty || energyProviderSubscribed || energyReceiverSubscribed
+                || shouldSubscribeAsProvider() || shouldSubscribeAsReceiver();
     }
 
     private boolean isStaggeredKeepalive(int interval) {

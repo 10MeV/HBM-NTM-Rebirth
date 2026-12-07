@@ -2,6 +2,8 @@ package com.hbm.ntm.item;
 
 import com.hbm.ntm.util.HbmItemStackUtil;
 import com.hbm.ntm.menu.CasingBagMenu;
+import com.hbm.ntm.bullet.BulletConfig;
+import com.hbm.ntm.bullet.BulletAmmo;
 import net.minecraft.core.NonNullList;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -66,6 +68,21 @@ public class CasingBagItem extends Item {
         }
         HbmItemStackUtil.setStacksToNbt(bag, slots, false);
         return accepted;
+    }
+
+    /** One source consumption event; main inventory first, then the modern offhand slot. */
+    public static void collect(Player player, BulletConfig config, int shotsFired) {
+        if (player == null || config.casingItemName().isBlank()
+                || config.casingItemAmount() <= 0 || shotsFired <= 0) return;
+        Item item = ForgeRegistries.ITEMS.getValue(BulletAmmo.legacyItem(config.casingItemName()).itemId());
+        if (item == null || item == net.minecraft.world.item.Items.AIR) return;
+        ItemStack casing = new ItemStack(item, Math.max(1, config.casingItemStackSize()));
+        float amount = 1.0F / config.casingItemAmount() * 0.5F * shotsFired;
+        for (ItemStack stack : player.getInventory().items) {
+            if (stack.getItem() instanceof CasingBagItem && pushCasing(stack, casing, amount)) return;
+        }
+        ItemStack offhand = player.getOffhandItem();
+        if (offhand.getItem() instanceof CasingBagItem) pushCasing(offhand, casing, amount);
     }
 
     private static boolean insertOneCasingStack(NonNullList<ItemStack> slots, ItemStack toAdd) {

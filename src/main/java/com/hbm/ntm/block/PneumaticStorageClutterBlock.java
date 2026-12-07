@@ -67,7 +67,9 @@ public class PneumaticStorageClutterBlock extends BaseEntityBlock {
                 // Legacy removedByPlayer never creates a populated storage item for creative players.
                 storage.clearForRemoval();
             } else {
-                Block.popResource(level, pos, storage.createDroppedStack(asItem()));
+                com.hbm.ntm.itempool.HbmItemPoolRegistry.rollRemovalTable(
+                        (net.minecraft.server.level.ServerLevel) level, pos, state, player)
+                        .forEach(drop -> Block.popResource(level, pos, drop));
                 storage.clearForRemoval();
             }
         }

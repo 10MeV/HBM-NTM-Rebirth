@@ -41,6 +41,8 @@ public class PASourceBlockEntity extends PABlockEntity {
         if (level == null || level.isClientSide) {
             return;
         }
+        // Source funds particle work from slot0 before its inherited thermal pass.
+        chargeBatteryFromItem();
         // Keep the legacy loop structure: the number of passes is sampled from
         // the particle that existed at tick start.  If a fast particle crashes
         // during an early pass, a remaining pass may start the next queued run
@@ -61,7 +63,7 @@ public class PASourceBlockEntity extends PABlockEntity {
                 break;
             }
         }
-        super.serverTick();
+        tickCooledBase(false);
     }
 
     @Override
@@ -146,10 +148,7 @@ public class PASourceBlockEntity extends PABlockEntity {
         if (input.isEmpty() || !input.hasCraftingRemainingItem()) {
             return true;
         }
-        ItemStack remainder = input.getCraftingRemainingItem();
-        ItemStack current = items.getStackInSlot(outputSlot);
-        return current.isEmpty() || ItemStack.isSameItemSameTags(current, remainder)
-                && current.getCount() + remainder.getCount() <= current.getMaxStackSize();
+        return items.getStackInSlot(outputSlot).isEmpty();
     }
 
     private void moveContainerRemainder(int inputSlot, int outputSlot) {
@@ -184,17 +183,14 @@ public class PASourceBlockEntity extends PABlockEntity {
 
     @Override
     protected void loadPa(CompoundTag tag) {
-        debugSpeed = tag.getInt(TAG_DEBUG_SPEED);
-        lastSpeed = tag.getInt(TAG_LAST_SPEED);
-        state = PAState.byOrdinal(tag.getInt(TAG_STATE));
+        debugSpeed = 0;
+        lastSpeed = 0;
+        state = PAState.IDLE;
         particle = tag.contains(TAG_PARTICLE) ? Particle.read(this, tag.getCompound(TAG_PARTICLE)) : null;
     }
 
     @Override
     protected void savePa(CompoundTag tag) {
-        tag.putInt(TAG_DEBUG_SPEED, debugSpeed);
-        tag.putInt(TAG_LAST_SPEED, lastSpeed);
-        tag.putInt(TAG_STATE, state.ordinal());
         if (particle != null) {
             tag.put(TAG_PARTICLE, particle.write());
         }
@@ -205,6 +201,20 @@ public class PASourceBlockEntity extends PABlockEntity {
         tag.putInt(TAG_DEBUG_SPEED, debugSpeed);
         tag.putInt(TAG_LAST_SPEED, lastSpeed);
         tag.putInt(TAG_STATE, state.ordinal());
+    }
+
+    @Override
+    protected void writePaBinary(net.minecraft.network.FriendlyByteBuf data) {
+        data.writeInt(debugSpeed);
+        data.writeByte(state.ordinal());
+        data.writeInt(lastSpeed);
+    }
+
+    @Override
+    protected void readPaBinary(net.minecraft.network.FriendlyByteBuf data) {
+        debugSpeed = data.readInt();
+        state = PAState.byOrdinal(data.readByte());
+        lastSpeed = data.readInt();
     }
 
     @Override

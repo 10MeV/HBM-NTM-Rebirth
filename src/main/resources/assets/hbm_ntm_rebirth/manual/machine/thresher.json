@@ -1,0 +1,21 @@
+{
+  "name": "Automatic Thresher",
+  "icon": [
+    "hbm:tile.machine_thresher",
+    1,
+    0
+  ],
+  "trigger": [
+    [
+      "hbm:tile.machine_thresher"
+    ]
+  ],
+  "title": {
+    "en_us": "Automatic Thresher",
+    "zh_cn": "自动脱粒机"
+  },
+  "content": {
+    "en_us": "Automatic machine that will harvest crops and plants in a 7x7 area. When supplied with fuel (like wood oil), it will extend in intervals between 10-15 seconds, even if no blocks can be harvested. Crops like wheat and carrots will be replanted automatically when harvested. Sugar cane and cacti can be harvested too, if the lowest block is hit by the thresher then it will be kept, and only the upper blocks are broken. Also works on double plants like hemp and mustard willow, where only the upper block is removed, regardless of where the thresher hits the plant. Mustard willows are only harvested when mature. Sunflowers and tall grass also yield items, but due to them not being growable crops, they aren't broken at all, only yielding sunflowers and wheat seeds respectively at a low rate. Unlike the [[automatic buzzsaw|Automatic Buzzsaw]], the thresher will collect the harvested items and eject them at the back of the machine.<br><br>Hostile mobs struck by the thresher's reel will yield small piles of nitra on death. The operating parts are still dangerous to players and passive mobs, though.",
+    "zh_cn": "自动收割 7×7 范围内作物和植物的机器。供应木油等燃料后，它会每隔 10～15 秒伸出一次收割部件，即使范围内没有可收割的方块也会如此。小麦、胡萝卜等作物在收割后会自动补种。它也能收割甘蔗和仙人掌：即使击中最底部的方块，也只会破坏上方部分，保留底部。对于大麻和芥子柳等双格植物，无论收割部件击中哪里，都只移除上半部分。芥子柳只在成熟后收割。向日葵和高草也会产出物品，但由于它们不是可再生长的作物，机器不会破坏它们，只会以较低概率分别产出向日葵和小麦种子。与[[自动嗡嗡锯|Automatic Buzzsaw]]不同，脱粒机会收集收获物并从机器背面排出。<br><br>被脱粒机拨禾轮击中的敌对生物死亡时会产出小撮硝石。不过，运转中的部件对玩家和被动生物仍然危险。"
+  }
+}

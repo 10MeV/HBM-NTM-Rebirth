@@ -14,7 +14,11 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 
-public class PinkCloudBroadcasterBlockEntity extends BlockEntity {
+public class PinkCloudBroadcasterBlockEntity extends BlockEntity implements com.hbm.ntm.network.HbmLegacyLoadedTile {
+    private final com.hbm.ntm.network.HbmLegacyLoadedTileState legacyLoadedTile = new com.hbm.ntm.network.HbmLegacyLoadedTileState();
+    @Override public com.hbm.ntm.network.HbmLegacyLoadedTileState getLegacyLoadedTileState() { return legacyLoadedTile; }
+    @Override protected void saveAdditional(net.minecraft.nbt.CompoundTag tag) { super.saveAdditional(tag); writeLegacyLoadedTileNbt(tag); }
+    @Override public void load(net.minecraft.nbt.CompoundTag tag) { super.load(tag); readLegacyLoadedTileNbt(tag); }
     private AudioWrapper audio;
     public PinkCloudBroadcasterBlockEntity(BlockPos pos, BlockState state) { super(ModBlockEntities.BROADCASTER_PC.get(), pos, state); }
     public static void tick(Level level, BlockPos pos, BlockState state, PinkCloudBroadcasterBlockEntity broadcaster) {
@@ -32,12 +36,13 @@ public class PinkCloudBroadcasterBlockEntity extends BlockEntity {
         }
     }
     private void keepAudioAlive() {
-        if (audio == null) {
+        if (audio == null || !audio.isPlaying()) {
+            if (audio != null) audio.stopSound();
             int variant = new java.util.Random(worldPosition.getX() + worldPosition.getY() + worldPosition.getZ()).nextInt(3) + 1;
             audio = AudioWrapper.getLoopedSound(level, new ResourceLocation(HbmNtm.MOD_ID, "block.broadcast" + variant),
                     worldPosition.getX(), worldPosition.getY(), worldPosition.getZ(), 25.0F, 25.0F, 1.0F, 20);
             audio.startSound();
-        } else if (!audio.isPlaying()) audio.startSound();
+        }
         audio.keepAlive();
     }
     @Override public void setRemoved() { super.setRemoved(); if (audio != null) { audio.stopSound(); audio = null; } }

@@ -23,7 +23,10 @@ public class FileCabinetMenu extends AbstractContainerMenu {
     public FileCabinetMenu(int containerId, Inventory playerInventory, LegacyFileCabinetBlockEntity blockEntity) {
         super(ModMenuTypes.FILE_CABINET.get(), containerId);
         this.blockEntity = blockEntity;
-        HbmInventoryMenuHelper.addSlots(this::addSlot, blockEntity.getItems(), 0, 53, 18, 2, 4);
+        for (int row = 0; row < 2; row++) {
+            HbmInventoryMenuHelper.addSlots(this::addSlot, blockEntity.getItems(), row * 4,
+                    53, 18 + row * 36, 1, 4);
+        }
         HbmInventoryMenuHelper.addPlayerInventoryAndHotbar(this::addSlot, playerInventory, 8, 88, 146);
         blockEntity.openInventory();
     }

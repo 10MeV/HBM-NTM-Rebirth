@@ -22,6 +22,7 @@ import com.hbm.ntm.gametest.RuntimeLifecycleGameTests;
 import com.hbm.ntm.gametest.BulletRuntimeGameTests;
 import com.hbm.ntm.gametest.RBMKConsoleGameTests;
 import com.hbm.ntm.gametest.RBMKNeutronGameTests;
+import com.hbm.ntm.gametest.RBMKFluidGameTests;
 import com.hbm.ntm.gametest.ICFGameTests;
 
 /** Development event subscribers, retained in source but omitted from production jars. */
@@ -52,7 +53,12 @@ public final class HbmDevelopmentEvents {
                     DroneLogisticsGameTests.class, AbilityGameTests.class, OilSpotGameTests.class, Mk2PileGameTests.class,
                     LegacySurfacePlantGameTests.class, RuntimeLifecycleGameTests.class,
                     com.hbm.ntm.gametest.TurbofanGameTests.class, RBMKConsoleGameTests.class,
-                    RBMKNeutronGameTests.class, ICFGameTests.class)) {
+                    RBMKNeutronGameTests.class, RBMKFluidGameTests.class, ICFGameTests.class, com.hbm.ntm.gametest.PollutionGameTests.class,
+                    com.hbm.ntm.gametest.ParityRepairGameTests.class,
+                    com.hbm.ntm.gametest.NuclearProductionIoGameTests.class,
+                    com.hbm.ntm.gametest.SteamPowerIoGameTests.class,
+                    com.hbm.ntm.gametest.MetallurgyIoGameTests.class,
+                    com.hbm.ntm.gametest.ProductionProcessingIoGameTests.class)) {
                 Arrays.stream(suite.getDeclaredMethods())
                         .filter(method -> method.getAnnotation(GameTest.class) != null
                                 && names.contains(method.getName().toLowerCase(java.util.Locale.ROOT)))
@@ -136,6 +142,12 @@ public final class HbmDevelopmentEvents {
         RBMKConsoleGameTests.register(event);
         RBMKNeutronGameTests.register(event);
         ICFGameTests.register(event);
+        event.register(com.hbm.ntm.gametest.PollutionGameTests.class);
+        event.register(com.hbm.ntm.gametest.ParityRepairGameTests.class);
+        event.register(com.hbm.ntm.gametest.SteamPowerIoGameTests.class);
+        event.register(com.hbm.ntm.gametest.NuclearProductionIoGameTests.class);
+        event.register(com.hbm.ntm.gametest.MetallurgyIoGameTests.class);
+        event.register(com.hbm.ntm.gametest.ProductionProcessingIoGameTests.class);
     }
 
 }

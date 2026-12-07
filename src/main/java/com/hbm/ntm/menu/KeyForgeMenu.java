@@ -54,8 +54,10 @@ public class KeyForgeMenu extends AbstractContainerMenu {
         }
         ItemStack stack = slot.getItem();
         ItemStack original = stack.copy();
-        if (index < MACHINE_SLOT_COUNT) {
-            if (!moveItemStackTo(stack, PLAYER_INVENTORY_START, HOTBAR_END, true)) {
+        if (index == KeyForgeBlockEntity.SLOT_SOURCE) {
+            // ContainerMachineKeyForge moves only index 0 toward [1, end).
+            // Its target/randomize slots, like player slots, move back to 0.
+            if (!moveItemStackTo(stack, KeyForgeBlockEntity.SLOT_SOURCE + 1, HOTBAR_END, true)) {
                 return ItemStack.EMPTY;
             }
         } else if (!moveItemStackTo(stack, KeyForgeBlockEntity.SLOT_SOURCE, KeyForgeBlockEntity.SLOT_SOURCE + 1, false)) {

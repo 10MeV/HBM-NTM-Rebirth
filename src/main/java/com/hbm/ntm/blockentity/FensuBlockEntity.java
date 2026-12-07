@@ -2,6 +2,8 @@ package com.hbm.ntm.blockentity;
 
 import com.hbm.ntm.energy.HbmEnergySideMode;
 import com.hbm.ntm.energy.HbmEnergyUtil;
+import com.hbm.ntm.energy.HbmEnergyNode;
+import com.hbm.ntm.energy.HbmNetworkNode;
 import com.hbm.ntm.registry.ModBlockEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -21,7 +23,7 @@ public class FensuBlockEntity extends MachineBatteryBlockEntity {
     private float rotation;
 
     public FensuBlockEntity(BlockPos pos, BlockState state) {
-        super(ModBlockEntities.MACHINE_FENSU.get(), pos, state, Long.MAX_VALUE, MAX_TRANSFER, MAX_TRANSFER);
+        super(ModBlockEntities.MACHINE_FENSU.get(), pos, state, new FensuEnergyStorage());
     }
 
     public static void clientTick(Level level, BlockPos pos, BlockState state, FensuBlockEntity blockEntity) {
@@ -63,6 +65,18 @@ public class FensuBlockEntity extends MachineBatteryBlockEntity {
     }
 
     @Override
+    protected HbmEnergyNode createEnergyNode() {
+        return HbmEnergyNode.withConnectionPoints(java.util.Set.of(worldPosition), java.util.Set.of(
+                new HbmNetworkNode.NodeConnection(worldPosition.below(), Direction.DOWN)));
+    }
+
+    @Override
+    protected long averagePowerForLog(long currentPower, long previousPower) {
+        // TileEntityMachineFENSU deliberately divides before adding.
+        return currentPower / 2L + previousPower / 2L;
+    }
+
+    @Override
     protected boolean shouldKeepEnergyNodeForMode(int currentMode) {
         return true;
     }
@@ -100,7 +114,25 @@ public class FensuBlockEntity extends MachineBatteryBlockEntity {
     }
 
     @Override
+    protected void handleBufferMode() {
+        handleOutputMode();
+    }
+
+    @Override
     public Component getDisplayName() {
         return Component.translatable("container.hbm_ntm_rebirth.fensu");
+    }
+
+    private static final class FensuEnergyStorage extends BatteryEnergyStorage {
+        private FensuEnergyStorage() {
+            super(Long.MAX_VALUE, MAX_TRANSFER, MAX_TRANSFER);
+        }
+
+        @Override
+        public long transferPower(long offered) {
+            if (offered <= 0L) return 0L;
+            long limited = Math.min(offered, MAX_TRANSFER);
+            return offered - limited + super.transferPower(limited);
+        }
     }
 }

@@ -8,8 +8,8 @@
   "legacy_normal_mode": "face",
   "render_type": "hbm_ntm_rebirth:legacy_lit_solid",
   "textures": {
-    "default": "hbm_ntm_rebirth:block/legacy_blocks/deco_steel_orig",
-    "particle": "hbm_ntm_rebirth:block/legacy_blocks/deco_steel_orig"
+    "default": "hbm_ntm_rebirth:block/scaffold_steel",
+    "particle": "hbm_ntm_rebirth:block/scaffold_steel"
   },
   "transform": {
     "translation": [
@@ -17,5 +17,6 @@
       0,
       0.5
     ]
-  }
+  },
+  "legacy_lighting": "obj_icon"
 }

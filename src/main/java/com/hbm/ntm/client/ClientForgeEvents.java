@@ -659,7 +659,7 @@ public final class ClientForgeEvents {
     @SubscribeEvent(priority = EventPriority.LOW)
     public static void onRenderFog(ViewportEvent.RenderFog event) {
         float soot = visibleSoot();
-        if (soot <= 0.0F) {
+        if (!(soot > 0.0F)) {
             return;
         }
 
@@ -699,7 +699,7 @@ public final class ClientForgeEvents {
     @SubscribeEvent(priority = EventPriority.LOW)
     public static void onFogColor(ViewportEvent.ComputeFogColor event) {
         float soot = visibleSoot();
-        if (soot <= 0.0F) {
+        if (!(soot > 0.0F)) {
             return;
         }
 
@@ -878,7 +878,7 @@ public final class ClientForgeEvents {
             renderSoot = target;
         } else if (renderSoot < target) {
             renderSoot += step;
-        } else {
+        } else if (renderSoot > target) {
             renderSoot -= step;
         }
     }

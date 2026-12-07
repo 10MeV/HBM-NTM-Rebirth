@@ -1,0 +1,23 @@
+{
+  "name": "Lunar Mining Ship",
+  "icon": [
+    "hbm:item.satellite",
+    1,
+    4
+  ],
+  "trigger": [
+    [
+      "hbm:item.satellite",
+      1,
+      4
+    ]
+  ],
+  "title": {
+    "en_us": "Lunar Mining Ship",
+    "zh_cn": "月球采矿飞船"
+  },
+  "content": {
+    "en_us": "The lunar mining ship will, if connected to a satellite ID chip which is inserted into a cargo landing pad, land in regular intervals to deliver items mined on the moon. Do note that one mining ship can only supply a single cargo landing pad. Also keep the landing pad free of obstructions, as the drop ship may explode when impacting other blocks.<br><br>Unlike the [[asteroid mining ship|Asteroid Mining Ship]], the selection of items it can harvest is much smaller, however, the large quantities of moon turf it can produce are important for [[helium-3|Helium-3]], a powerful fuel for the [[fusion reactor|Fusion Reactor]].<br><br>See also:<br>* [[Satellite]]<br>* [[Satellite Ground Station]]",
+    "zh_cn": "将月球采矿飞船的卫星 ID 芯片插入货运着陆平台后，飞船会定期降落，运送在月球上开采的物品。请注意，每艘采矿飞船只能服务一个货运着陆平台。平台周围也应保持畅通，因为运输飞船撞上其他方块时可能爆炸。<br><br>与[[小行星采矿飞船|Asteroid Mining Ship]]相比，它能采集的物品种类少得多。不过，它能大量提供月壤，而月壤是获取[[氦-3|Helium-3]]的重要原料，氦-3 则是一种强力的[[聚变反应堆|Fusion Reactor]]燃料。<br><br>另见：<br>* [[卫星|Satellite]]<br>* [[卫星地面站|Satellite Ground Station]]"
+  }
+}

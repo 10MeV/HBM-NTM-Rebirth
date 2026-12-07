@@ -18,5 +18,25 @@
         0.625
       ]
     }
-  }
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:legacy_variant": 1
+      },
+      "model": "hbm_ntm_rebirth:item/steel_scaffold_red"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:legacy_variant": 2
+      },
+      "model": "hbm_ntm_rebirth:item/steel_scaffold_white"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:legacy_variant": 3
+      },
+      "model": "hbm_ntm_rebirth:item/steel_scaffold_yellow"
+    }
+  ]
 }

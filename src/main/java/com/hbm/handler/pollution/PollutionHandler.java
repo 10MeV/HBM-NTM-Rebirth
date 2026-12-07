@@ -133,7 +133,17 @@ public class PollutionHandler {
     @SubscribeEvent
     public void decorateMob(MobSpawnEvent.FinalizeSpawn event) {
         Mob mob = event.getEntity();
-        PollutionManager.decorateMob(mob);
+        PollutionManager.decorateMobOnSpawn(mob, event.getSpawnType());
+    }
+
+    @SubscribeEvent
+    public void decorateMob(MobSpawnEvent.PositionCheck event) {
+        PollutionManager.decorateMobOnSpawn(event.getEntity(), event.getSpawnType());
+    }
+
+    @SubscribeEvent
+    public void decorateMob(MobSpawnEvent.AllowDespawn event) {
+        PollutionManager.decorateMobOnDespawnCheck(event.getEntity());
     }
 
     @SubscribeEvent

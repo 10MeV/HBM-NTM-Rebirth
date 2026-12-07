@@ -18,7 +18,7 @@ import com.hbm.ntm.recipe.ModRecipes;
 import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.sound.LegacySoundPlayer;
 import com.hbm.ntm.util.HbmInventoryMenuHelper;
-import com.hbm.ntm.util.HbmInventoryUtil;
+import com.hbm.ntm.util.LegacyPatternMatcher;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
@@ -66,7 +66,7 @@ public class CombinationOvenBlockEntity extends HbmFluidBlockEntity
     private static final String TAG_WAS_ON = "wasOn";
 
     private final HbmFluidTank tank;
-    private final MachinePollutionBuffers pollution = new MachinePollutionBuffers(50);
+    private final MachinePollutionBuffers pollution = new MachinePollutionBuffers(this, 50);
     private final ItemStackHandler items = new ItemStackHandler(SLOT_COUNT) {
         @Override
         protected void onContentsChanged(int slot) {
@@ -406,7 +406,7 @@ public class CombinationOvenBlockEntity extends HbmFluidBlockEntity
             ItemStack output = recipe.outputItem().get().representativeStack();
             ItemStack existing = items.getStackInSlot(SLOT_OUTPUT);
             if (!existing.isEmpty()) {
-                if (!ItemStack.isSameItemSameTags(output, existing)) {
+                if (!LegacyPatternMatcher.matchesLegacyExact(output, existing)) {
                     return false;
                 }
                 if (existing.getCount() + output.getCount() > existing.getMaxStackSize()) {
@@ -437,7 +437,13 @@ public class CombinationOvenBlockEntity extends HbmFluidBlockEntity
         if (output.isEmpty()) {
             return;
         }
-        HbmInventoryUtil.tryAddItemToHandlerUnchecked(items, SLOT_OUTPUT, SLOT_OUTPUT, output.copy());
+        ItemStack existing = items.getStackInSlot(SLOT_OUTPUT);
+        if (existing.isEmpty()) {
+            items.setStackInSlot(SLOT_OUTPUT, output.copy());
+        } else {
+            existing.grow(output.getCount());
+            items.setStackInSlot(SLOT_OUTPUT, existing);
+        }
     }
 
     private void addOutputFluid(HbmFluidStack output) {
@@ -483,7 +489,19 @@ public class CombinationOvenBlockEntity extends HbmFluidBlockEntity
                 : Direction.SOUTH;
     }
 
-    private static final class CombinationOvenExternalItemHandler implements IItemHandler {
+    @Override
+    public void setRemoved() {
+        pollution.detachFromNetworks();
+        super.setRemoved();
+    }
+
+    @Override
+    public void onChunkUnloaded() {
+        pollution.detachFromNetworks();
+        super.onChunkUnloaded();
+    }
+
+    private final class CombinationOvenExternalItemHandler implements IItemHandler {
         private final IItemHandlerModifiable items;
 
         private CombinationOvenExternalItemHandler(IItemHandlerModifiable items) {
@@ -506,7 +524,7 @@ public class CombinationOvenBlockEntity extends HbmFluidBlockEntity
 
         @Override
         public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
-            if (slot != 0 || stack.isEmpty() || !items.isItemValid(SLOT_INPUT, stack)) {
+            if (!isLoaded() || slot != 0 || stack.isEmpty() || !items.isItemValid(SLOT_INPUT, stack)) {
                 return stack;
             }
             return items.insertItem(SLOT_INPUT, stack, simulate);
@@ -514,7 +532,7 @@ public class CombinationOvenBlockEntity extends HbmFluidBlockEntity
 
         @Override
         public ItemStack extractItem(int slot, int amount, boolean simulate) {
-            if (slot != 1 || amount <= 0) {
+            if (!isLoaded() || slot != 1 || amount <= 0) {
                 return ItemStack.EMPTY;
             }
             return items.extractItem(SLOT_OUTPUT, amount, simulate);
@@ -531,7 +549,7 @@ public class CombinationOvenBlockEntity extends HbmFluidBlockEntity
 
         @Override
         public boolean isItemValid(int slot, ItemStack stack) {
-            return slot == 0 && items.isItemValid(SLOT_INPUT, stack);
+            return isLoaded() && slot == 0 && items.isItemValid(SLOT_INPUT, stack);
         }
     }
 }

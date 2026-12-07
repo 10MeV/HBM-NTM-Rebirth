@@ -119,11 +119,12 @@ public class FoundryOutletBlock extends Block implements EntityBlock, ICrucibleA
 
     @Override
     public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        // Source metadata names the flow direction; the spout occupies its opposite edge.
         return switch (state.getValue(FACING)) {
-            case EAST -> EAST_SHAPE;
-            case WEST -> WEST_SHAPE;
-            case SOUTH -> SOUTH_SHAPE;
-            default -> NORTH_SHAPE;
+            case EAST -> WEST_SHAPE;
+            case WEST -> EAST_SHAPE;
+            case SOUTH -> NORTH_SHAPE;
+            default -> SOUTH_SHAPE;
         };
     }
 

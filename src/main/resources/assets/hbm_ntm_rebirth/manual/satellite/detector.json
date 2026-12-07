@@ -1,0 +1,23 @@
+{
+  "name": "Wideband Radio Emission Detector Satellite",
+  "icon": [
+    "hbm:item.satellite",
+    1,
+    9
+  ],
+  "trigger": [
+    [
+      "hbm:item.satellite",
+      1,
+      9
+    ]
+  ],
+  "title": {
+    "en_us": "Wideband Radio Emission Detector Satellite",
+    "zh_cn": "宽带无线电探测卫星"
+  },
+  "content": {
+    "en_us": "The wideband radio emission detector is a type of [[satellite|Satellite]] that can detect certain types of high-energy events from the entire map, albeit with low accuracy. The detector can only give a very rough idea of where such an event is taking place, for more accurate results, the area needs to be scanned wither with a [[spy satellite|Spy Satellite]] or [[narrowband scanner|Narrowband Emission Scanning Satellite]].<br><br>The types of events this satellite can pick up are as follows:<br>* Mini nuke explosions (low intensity, accuracy <10,000m)<br>* Radar (medium intensity, accuracy <2,500m)<br>* Particle accelerator operations (medium intensity, accuracy <2,500m)<br>Nuclear explosions (high intensity, accuracy <500m)<br><br>Events are timed, medium intense ones are the shortest lived as they only show up for half a second, while other events can show up for multiple seconds or even up to a minute. It is therefore important to scan any given area multiple times in rapid succession to get an accurate result.<br><br>* '§esurvey§r' will report any recent events that have not timed out yet. The detector's field of view covers the entire map, so there is no range limitations. All detected results are saved to an internal list.<br>* '§ecount§r' will write the amount of detected events to RX.<br>* '§egettype §eindex§r' will write the type (LOW/MEDIUM/HIGH) of the specified event to RX.<br>* '§egetposition §eindex§r' will write the estimated X/Z position of the specified event to RX. The coordinated are separated by semicolon.<br><br>See also:<br>* [[Satellite]]<br>* [[Satellite Ground Station]]",
+    "zh_cn": "宽带无线电探测器是一种[[卫星|Satellite]]，能够检测整张地图中的某些高能事件，但精度较低。它只能大致指出事件发生的位置；若要获得更准确的结果，需要用[[间谍卫星|Spy Satellite]]或[[窄带扫描卫星|Narrowband Emission Scanning Satellite]]进一步扫描该区域。<br><br>它能探测的事件如下：<br>* 迷你核弹爆炸：低强度，误差小于 10,000 米<br>* 雷达：中等强度，误差小于 2,500 米<br>* 粒子加速器运行：中等强度，误差小于 2,500 米<br>* 核爆炸：高强度，误差小于 500 米<br><br>事件信号会随时间消失。中等强度事件持续时间最短，仅显示半秒；其他事件可显示数秒，甚至长达一分钟。因此，需要快速连续扫描同一区域多次，才能获得可靠的结果。<br><br>* “§esurvey§r”报告近期尚未消失的事件。探测器覆盖整张地图，没有距离限制，所有结果保存到内部列表。<br>* “§ecount§r”将检测到的事件数量写入 RX。<br>* “§egettype §eindex§r”将指定事件的类型（LOW/MEDIUM/HIGH）写入 RX。<br>* “§egetposition §eindex§r”将指定事件估计的 X/Z 坐标写入 RX，坐标以分号分隔。<br><br>另见：<br>* [[卫星|Satellite]]<br>* [[卫星地面站|Satellite Ground Station]]"
+  }
+}

@@ -6,7 +6,6 @@ import com.hbm.ntm.network.HbmLegacyLoadedTile;
 import com.hbm.ntm.network.HbmLegacyLoadedTileState;
 import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.registry.ModItems;
-import com.hbm.ntm.util.HbmInventoryUtil;
 import com.hbm.ntm.util.HbmInventoryMenuHelper;
 import java.util.List;
 import net.minecraft.core.BlockPos;
@@ -42,8 +41,6 @@ public class AshpitBlockEntity extends BlockEntity implements MenuProvider, HbmL
     private static final String TAG_ASH_FLY = "ashLevelFly";
     private static final String TAG_ASH_SOOT = "ashLevelSoot";
     private static final String TAG_PLAYERS_USING = "playersUsing";
-    private static final String TAG_DOOR_ANGLE = "doorAngle";
-    private static final String TAG_PREV_DOOR_ANGLE = "prevDoorAngle";
     private static final String TAG_IS_FULL = "isFull";
 
     private final ItemStackHandler items = new ItemStackHandler(SLOT_COUNT) {
@@ -141,23 +138,23 @@ public class AshpitBlockEntity extends BlockEntity implements MenuProvider, HbmL
     }
 
     public void addWoodAsh(long amount) {
-        ashLevelWood = addClamped(ashLevelWood, amount);
+        ashLevelWood = addAsh(ashLevelWood, amount);
     }
 
     public void addCoalAsh(long amount) {
-        ashLevelCoal = addClamped(ashLevelCoal, amount);
+        ashLevelCoal = addAsh(ashLevelCoal, amount);
     }
 
     public void addMiscAsh(long amount) {
-        ashLevelMisc = addClamped(ashLevelMisc, amount);
+        ashLevelMisc = addAsh(ashLevelMisc, amount);
     }
 
     public void addFlyAsh(long amount) {
-        ashLevelFly = addClamped(ashLevelFly, amount);
+        ashLevelFly = addAsh(ashLevelFly, amount);
     }
 
     public void addSoot(long amount) {
-        ashLevelSoot = addClamped(ashLevelSoot, amount);
+        ashLevelSoot = addAsh(ashLevelSoot, amount);
     }
 
     private boolean processAsh(AshType type) {
@@ -173,8 +170,23 @@ public class AshpitBlockEntity extends BlockEntity implements MenuProvider, HbmL
     }
 
     private boolean insertAsh(AshType type) {
-        return HbmInventoryUtil.tryAddItemToHandlerUnchecked(items, 0, SLOT_COUNT - 1,
-                new ItemStack(type.item())).isEmpty();
+        ItemStack output = new ItemStack(type.item());
+        for (int slot = 0; slot < SLOT_COUNT; slot++) {
+            ItemStack existing = items.getStackInSlot(slot);
+            if (existing.isEmpty()) {
+                items.setStackInSlot(slot, output);
+                // Source processAsh also debits wood on every empty-slot insert;
+                // updateEntity then debits the requested type (wood is debited twice).
+                ashLevelWood -= type.threshold();
+                return true;
+            }
+            if (existing.is(output.getItem()) && existing.getCount() < existing.getMaxStackSize()) {
+                existing.grow(1);
+                items.setStackInSlot(slot, existing);
+                return true;
+            }
+        }
+        return false;
     }
 
     private boolean hasOutputAsh() {
@@ -206,13 +218,10 @@ public class AshpitBlockEntity extends BlockEntity implements MenuProvider, HbmL
         }
     }
 
-    private int addClamped(int current, long amount) {
-        if (amount <= 0L) {
-            return current;
-        }
+    private int addAsh(int current, long amount) {
         setChanged();
-        long result = current + amount;
-        return result > Integer.MAX_VALUE ? Integer.MAX_VALUE : (int) result;
+        // Old int += long narrows after addition; it does not saturate.
+        return (int) (current + amount);
     }
 
     @Override
@@ -247,10 +256,6 @@ public class AshpitBlockEntity extends BlockEntity implements MenuProvider, HbmL
         tag.putInt(TAG_ASH_MISC, ashLevelMisc);
         tag.putInt(TAG_ASH_FLY, ashLevelFly);
         tag.putInt(TAG_ASH_SOOT, ashLevelSoot);
-        tag.putInt(TAG_PLAYERS_USING, playersUsing);
-        tag.putFloat(TAG_DOOR_ANGLE, doorAngle);
-        tag.putFloat(TAG_PREV_DOOR_ANGLE, prevDoorAngle);
-        tag.putBoolean(TAG_IS_FULL, isFull);
     }
 
     @Override
@@ -263,27 +268,53 @@ public class AshpitBlockEntity extends BlockEntity implements MenuProvider, HbmL
         ashLevelMisc = tag.getInt(TAG_ASH_MISC);
         ashLevelFly = tag.getInt(TAG_ASH_FLY);
         ashLevelSoot = tag.getInt(TAG_ASH_SOOT);
-        playersUsing = Math.max(0, tag.getInt(TAG_PLAYERS_USING));
-        doorAngle = tag.getFloat(TAG_DOOR_ANGLE);
-        prevDoorAngle = tag.getFloat(TAG_PREV_DOOR_ANGLE);
-        isFull = tag.getBoolean(TAG_IS_FULL) || hasOutputAsh();
+        playersUsing = 0;
+        doorAngle = 0.0F;
+        prevDoorAngle = 0.0F;
+        isFull = hasOutputAsh();
     }
 
     @Override
     public CompoundTag getClientSyncTag() {
-        return saveWithoutMetadata();
+        CompoundTag tag = new CompoundTag();
+        writeLegacyLoadedTileClientTag(tag);
+        tag.putInt(TAG_PLAYERS_USING, playersUsing);
+        tag.putBoolean(TAG_IS_FULL, isFull);
+        return tag;
     }
 
     @Override
     public void handleClientSyncTag(CompoundTag tag) {
-        load(tag);
+        readLegacyLoadedTileClientTag(tag);
+        playersUsing = tag.getInt(TAG_PLAYERS_USING);
+        isFull = tag.getBoolean(TAG_IS_FULL);
+    }
+
+    @Override
+    public CompoundTag getUpdateTag() {
+        return getClientSyncTag();
+    }
+
+    @Override
+    public void handleUpdateTag(CompoundTag tag) {
+        handleClientSyncTag(tag);
+    }
+
+    @Override
+    public net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket getUpdatePacket() {
+        return net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket.create(this);
+    }
+
+    @Override
+    public void onDataPacket(net.minecraft.network.Connection connection,
+            net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket packet) {
+        if (packet.getTag() != null) handleClientSyncTag(packet.getTag());
     }
 
     @Override
     public void serializeLegacyBufPacket(FriendlyByteBuf data) {
         // TileEntityAshpit#serialize: TileEntityLoadedBase state, then the two renderer inputs.
-        // The ash counters, inventory, and door interpolation are persisted locally and were never
-        // part of the 1.7.10 runtime packet.
+        // Ash counters/inventory are saved; door interpolation is client-local.
         writeLegacyLoadedTileBinary(data);
         data.writeInt(playersUsing);
         data.writeBoolean(isFull);
@@ -329,7 +360,7 @@ public class AshpitBlockEntity extends BlockEntity implements MenuProvider, HbmL
 
         @Override
         public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
-            return slot >= 0 && slot < SLOT_COUNT ? items.extractItem(slot, amount, simulate) : ItemStack.EMPTY;
+            return isLoaded() && slot >= 0 && slot < SLOT_COUNT ? items.extractItem(slot, amount, simulate) : ItemStack.EMPTY;
         }
 
         @Override

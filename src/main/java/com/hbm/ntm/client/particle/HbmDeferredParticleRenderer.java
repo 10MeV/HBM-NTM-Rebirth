@@ -2,6 +2,7 @@ package com.hbm.ntm.client.particle;
 
 import com.hbm.ntm.client.render.LegacyPoseRotations;
 import com.hbm.ntm.client.obj.LegacyBillboardRenderer;
+import com.hbm.ntm.client.render.HbmOptimizedRenderShaders;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
@@ -33,6 +34,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
 
 @OnlyIn(Dist.CLIENT)
 public final class HbmDeferredParticleRenderer {
@@ -70,6 +72,9 @@ public final class HbmDeferredParticleRenderer {
     private static final RenderType PARTICLE_SHEET_ADDITIVE_NO_DEPTH_WRITE = createRenderType(
             "hbm_deferred_particle_sheet_additive_no_depth_write", TextureAtlas.LOCATION_PARTICLES,
             ADDITIVE_TRANSPARENCY, false);
+    private static final RenderType PARTICLE_SHEET_ADDITIVE = createRenderType(
+            "hbm_deferred_particle_sheet_additive", TextureAtlas.LOCATION_PARTICLES,
+            ADDITIVE_TRANSPARENCY, false, HbmOptimizedRenderShaders::legacyParticleAdditiveShader);
     // ParticlePlasmaBlast disables fog and lighting in 1.7.10. Fogging its
     // opaque black texels adds the fog color over the entire rectangular quad.
     private static final RenderType PARTICLE_SHEET_ADDITIVE_NO_FOG =
@@ -77,6 +82,7 @@ public final class HbmDeferredParticleRenderer {
     private static final Map<ResourceLocation, RenderType> TEXTURED_DEPTH_WRITE = new ConcurrentHashMap<>();
     private static final Map<ResourceLocation, RenderType> TEXTURED_NO_DEPTH_WRITE = new ConcurrentHashMap<>();
     private static final Map<ResourceLocation, RenderType> TEXTURED_ADDITIVE_NO_DEPTH_WRITE = new ConcurrentHashMap<>();
+    private static final Map<ResourceLocation, RenderType> TEXTURED_ADDITIVE_NO_FOG = new ConcurrentHashMap<>();
     private static final List<Entry> QUEUE = new ArrayList<>();
     private static final List<Entry> DRAIN = new ArrayList<>();
     private static final List<Entry> ENTRY_POOL = new ArrayList<>();
@@ -198,6 +204,19 @@ public final class HbmDeferredParticleRenderer {
 
     public static VertexConsumer particleSheetAdditiveNoFogConsumer(MultiBufferSource buffer) {
         return buffer.getBuffer(PARTICLE_SHEET_ADDITIVE_NO_FOG);
+    }
+
+    public static VertexConsumer particleSheetAdditiveConsumer(MultiBufferSource buffer) {
+        return buffer.getBuffer(PARTICLE_SHEET_ADDITIVE);
+    }
+
+    public static VertexConsumer texturedAdditiveNoFogConsumer(ResourceLocation texture, MultiBufferSource buffer) {
+        RenderPassParticleSheetConsumers consumers = RENDER_PASS_PARTICLE_SHEET_CONSUMERS.get();
+        if (consumers.valid && consumers.buffer == buffer) {
+            consumers.texturedAdditiveNoFogTextures.add(texture);
+        }
+        return buffer.getBuffer(TEXTURED_ADDITIVE_NO_FOG.computeIfAbsent(texture,
+                LegacyBillboardRenderer::additiveNoFogRenderType));
     }
 
     public static RenderType texturedAdditiveNoDepthWrite(ResourceLocation texture) {
@@ -534,6 +553,7 @@ public final class HbmDeferredParticleRenderer {
             RenderPassParticleSheetConsumers consumers) {
         buffer.endBatch(PARTICLE_SHEET_DEPTH_WRITE);
         buffer.endBatch(PARTICLE_SHEET_ADDITIVE_NO_DEPTH_WRITE);
+        buffer.endBatch(PARTICLE_SHEET_ADDITIVE);
         buffer.endBatch(PARTICLE_SHEET_ADDITIVE_NO_FOG);
         consumers.endUsedTexturedBatches(buffer);
     }
@@ -568,9 +588,15 @@ public final class HbmDeferredParticleRenderer {
 
     private static RenderType createRenderType(String name, ResourceLocation texture,
             RenderStateShard.TransparencyStateShard transparency, boolean depthWrite) {
+        return createRenderType(name, texture, transparency, depthWrite, GameRenderer::getParticleShader);
+    }
+
+    private static RenderType createRenderType(String name, ResourceLocation texture,
+            RenderStateShard.TransparencyStateShard transparency, boolean depthWrite,
+            Supplier<net.minecraft.client.renderer.ShaderInstance> shader) {
         return RenderType.create(name, DefaultVertexFormat.PARTICLE, VertexFormat.Mode.QUADS, 256,
                 false, true, RenderType.CompositeState.builder()
-                        .setShaderState(new RenderStateShard.ShaderStateShard(GameRenderer::getParticleShader))
+                        .setShaderState(new RenderStateShard.ShaderStateShard(shader))
                         .setTextureState(new RenderStateShard.TextureStateShard(texture, false, false))
                         .setTransparencyState(transparency)
                         .setDepthTestState(LEQUAL_DEPTH_TEST)
@@ -624,6 +650,7 @@ public final class HbmDeferredParticleRenderer {
         private final Set<ResourceLocation> texturedDepthWriteTextures = new HashSet<>();
         private final Set<ResourceLocation> texturedNoDepthWriteTextures = new HashSet<>();
         private final Set<ResourceLocation> texturedAdditiveNoDepthWriteTextures = new HashSet<>();
+        private final Set<ResourceLocation> texturedAdditiveNoFogTextures = new HashSet<>();
         private boolean valid;
 
         private void begin(MultiBufferSource buffer) {
@@ -631,6 +658,7 @@ public final class HbmDeferredParticleRenderer {
             this.texturedDepthWriteTextures.clear();
             this.texturedNoDepthWriteTextures.clear();
             this.texturedAdditiveNoDepthWriteTextures.clear();
+            this.texturedAdditiveNoFogTextures.clear();
             this.valid = true;
         }
 
@@ -639,6 +667,7 @@ public final class HbmDeferredParticleRenderer {
             this.texturedDepthWriteTextures.clear();
             this.texturedNoDepthWriteTextures.clear();
             this.texturedAdditiveNoDepthWriteTextures.clear();
+            this.texturedAdditiveNoFogTextures.clear();
             this.valid = false;
         }
 
@@ -647,6 +676,7 @@ public final class HbmDeferredParticleRenderer {
             endUsedTexturedBatches(buffer, this.texturedNoDepthWriteTextures, TEXTURED_NO_DEPTH_WRITE);
             endUsedTexturedBatches(buffer, this.texturedAdditiveNoDepthWriteTextures,
                     TEXTURED_ADDITIVE_NO_DEPTH_WRITE);
+            endUsedTexturedBatches(buffer, this.texturedAdditiveNoFogTextures, TEXTURED_ADDITIVE_NO_FOG);
         }
 
         private static void endUsedTexturedBatches(MultiBufferSource.BufferSource buffer,

@@ -47,12 +47,11 @@ public final class CrucibleRecipeRuntime {
         if (recipeManager == null) {
             return recipes();
         }
-        List<Recipe> recipes = recipeManager.getAllRecipesFor(ModRecipes.CRUCIBLE.type().get()).stream()
+        return recipeManager.getAllRecipesFor(ModRecipes.CRUCIBLE.type().get()).stream()
                 .sorted(Comparator.comparingInt(CrucibleRecipe::sourceOrder)
                         .thenComparing(recipe -> recipe.getId().toString()))
                 .map(CrucibleRecipe::runtimeRecipe)
                 .toList();
-        return recipes.isEmpty() ? RECIPES : recipes;
     }
 
     @Nullable

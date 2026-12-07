@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:entity",
+  "pools": [
+    {
+      "rolls": 1,
+      "conditions": [],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:drone",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{droneType:\"request\"}"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

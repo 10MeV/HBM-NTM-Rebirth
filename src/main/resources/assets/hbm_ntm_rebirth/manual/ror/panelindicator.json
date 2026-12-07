@@ -1,0 +1,21 @@
+{
+  "name": "Redstone-over-Radio Indicator Lights",
+  "icon": [
+    "hbm:tile.rbmk_indicator",
+    1,
+    0
+  ],
+  "trigger": [
+    [
+      "hbm:tile.rbmk_indicator"
+    ]
+  ],
+  "title": {
+    "en_us": "Redstone-over-Radio Indicator Lights",
+    "zh_cn": "无线红石信号指示灯"
+  },
+  "content": {
+    "en_us": "Aesthetic [[redstone over radio|Redstone over Radio]] receiving device, needs to be configured with a scredriver first. Indicator panels will light up, if a numeric RoR signal falls within the configured threshold (bounds are inclusive).If the minimum threshold is larger than the maximum, then the behavior is inverted, making the indicator light up outside of the configured threshold.<br><br>See also:<br>[[Redstone-over-Radio Keypad]]<br>[[Redstone-over-Radio Gauge]]<br>[[Redstone-over-Radio Numeric Display]]<br>[[Redstone-over-Radio Graph]]<br>[[Redstone-over-Radio Lever]]",
+    "zh_cn": "用于显示的[[无线红石|Redstone over Radio]]接收设备，使用前需用螺丝刀配置。收到的 RoR 数值位于设定阈值范围内时，指示灯会亮起，范围包含上下边界。若最小阈值大于最大阈值，行为反转，指示灯改为在数值位于范围外时亮起。<br><br>另见：<br>[[无线红石信号按钮面板|Redstone-over-Radio Keypad]]<br>[[无线红石信号流量控制器面板|Redstone-over-Radio Gauge]]<br>[[无线红石信号数字显示器|Redstone-over-Radio Numeric Display]]<br>[[无线红石信号图表面板|Redstone-over-Radio Graph]]<br>[[无线红石信号拉杆|Redstone-over-Radio Lever]]"
+  }
+}

@@ -85,12 +85,20 @@ public final class LegacyReactorRecipeImportProvider implements DataProvider {
 
     private List<CompletableFuture<?>> importFuelPool(CachedOutput output, JsonArray handlers) {
         return importLegacyFile(output, handlers, FUEL_POOL, (sourceIndex, object) -> {
-            ItemStack inputStack = readLegacyItemStack(object.getAsJsonArray("input"), "input", sourceIndex);
+            JsonArray inputData = object.getAsJsonArray("input");
+            // FuelPoolRecipes.readRecipe keys inputs by ComparableStack, which discards NBT.
+            JsonArray comparableInput = new JsonArray();
+            if (inputData != null) {
+                for (int i = 0; i < Math.min(3, inputData.size()); i++) {
+                    comparableInput.add(inputData.get(i));
+                }
+            }
+            ItemStack inputStack = readLegacyItemStack(comparableInput, "input", sourceIndex);
             ItemStack outputStack = readLegacyItemStack(object.getAsJsonArray("output"), "output", sourceIndex);
 
             JsonObject json = new JsonObject();
             json.addProperty("type", ModRecipes.FUEL_POOL.serializer().getId().toString());
-            json.add("input", HbmIngredient.exact(inputStack).toJson());
+            json.add("input", HbmIngredient.partialNbt(inputStack).toJson());
             json.add("output", HbmItemOutput.of(outputStack).toJson());
             json.addProperty("source_order", sourceIndex);
 

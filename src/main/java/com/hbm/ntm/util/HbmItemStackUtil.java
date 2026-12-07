@@ -41,6 +41,30 @@ public final class HbmItemStackUtil {
         return stack == null || stack.isEmpty() ? ItemStack.EMPTY : stack.copy();
     }
 
+    /** Source new ItemStack(item, count, meta), retaining recorded modern metadata carriers only. */
+    public static ItemStack copyItemAndLegacyMetadata(ItemStack source) {
+        if (source == null || source.isEmpty()) return ItemStack.EMPTY;
+        ItemStack result = new ItemStack(source.getItem(), source.getCount());
+        if (source.getDamageValue() != 0 || source.isDamageableItem()) result.setDamageValue(source.getDamageValue());
+        CompoundTag tag = source.getTag();
+        if (tag == null) return result;
+        if (tag.contains(com.hbm.ntm.item.LegacyStateBlockItem.TAG_VARIANT, Tag.TAG_INT)) {
+            if (source.getItem() instanceof com.hbm.ntm.item.LegacyStateBlockItem item) {
+                result = com.hbm.ntm.item.LegacyStateBlockItem.createStack(item, item.getVariant(source));
+            } else if (source.getItem() instanceof com.hbm.ntm.item.LegacyStateMultiblockBlockItem item) {
+                result = com.hbm.ntm.item.LegacyStateMultiblockBlockItem.createStack(item, item.getVariant(source));
+            } else if (source.getItem() instanceof com.hbm.ntm.satellite.SatelliteItem) {
+                result = com.hbm.ntm.satellite.SatelliteItem.stack(source.getItem(),
+                        com.hbm.ntm.satellite.SatelliteItem.variantOf(source));
+            }
+        }
+        if (source.getItem() instanceof com.hbm.ntm.item.DroneItem && tag.contains("droneType", Tag.TAG_STRING)) {
+            com.hbm.ntm.item.DroneItem.withType(result, com.hbm.ntm.item.DroneItem.typeOf(source));
+        }
+        result.setCount(source.getCount());
+        return result;
+    }
+
     public static ItemStack carefulCopyWithSize(ItemStack stack, int size) {
         if (stack == null || stack.isEmpty() || size <= 0) {
             return ItemStack.EMPTY;
@@ -973,7 +997,7 @@ public final class HbmItemStackUtil {
             return true;
         }
         ItemStack copy = stack.copy();
-        boolean inserted = player.getInventory().add(copy);
+        boolean inserted = addWithoutCreativeDiscard(player, copy);
         if (!copy.isEmpty()) {
             player.drop(copy, throwRandomly);
         }
@@ -985,11 +1009,23 @@ public final class HbmItemStackUtil {
             return true;
         }
         ItemStack copy = stack.copy();
-        boolean inserted = player.getInventory().add(copy);
+        boolean inserted = addWithoutCreativeDiscard(player, copy);
         if (!copy.isEmpty() && fallbackLevel != null && !fallbackLevel.isClientSide) {
             dropStack(fallbackLevel, x, y, z, copy);
         }
         return inserted && copy.isEmpty();
+    }
+
+    private static boolean addWithoutCreativeDiscard(Player player, ItemStack stack) {
+        // Inventory.add otherwise deletes the unaccepted remainder in creative
+        // mode. Delivery must retain that remainder for the existing drop path.
+        boolean instabuild = player.getAbilities().instabuild;
+        try {
+            player.getAbilities().instabuild = false;
+            return player.getInventory().add(stack);
+        } finally {
+            player.getAbilities().instabuild = instabuild;
+        }
     }
 
     public static boolean giveOrDrop(Player player, ItemStack stack, Level fallbackLevel, BlockPos pos) {
@@ -1002,6 +1038,29 @@ public final class HbmItemStackUtil {
 
     public static boolean giveOrDropAll(Player player, Iterable<ItemStack> stacks) {
         return giveOrDropAll(player, stacks, false);
+    }
+
+    /** Keep native use/attack completion from clearing rewards inserted into the consumed hand. */
+    public static boolean giveOrDropAllAfterConsumption(Player player, ItemStack consumed,
+            ItemStack beforeConsumption, Iterable<ItemStack> stacks) {
+        net.minecraft.world.InteractionHand reservedHand = null;
+        if (consumed.isEmpty() && !beforeConsumption.isEmpty()) {
+            for (net.minecraft.world.InteractionHand hand : net.minecraft.world.InteractionHand.values()) {
+                if (player.getItemInHand(hand) == consumed) {
+                    reservedHand = hand;
+                    // A full copy of the actual consumed item blocks every native insertion
+                    // into this slot, including datapack outputs equal to that item.
+                    player.setItemInHand(hand, beforeConsumption.copyWithCount(Math.max(
+                            beforeConsumption.getMaxStackSize(), player.getInventory().getMaxStackSize())));
+                    break;
+                }
+            }
+        }
+        try {
+            return giveOrDropAll(player, stacks);
+        } finally {
+            if (reservedHand != null) player.setItemInHand(reservedHand, consumed);
+        }
     }
 
     public static boolean giveOrDropAll(Player player, Iterable<ItemStack> stacks, boolean throwRandomly) {

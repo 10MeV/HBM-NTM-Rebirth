@@ -494,7 +494,7 @@ public final class ModEntityTypes {
             ENTITY_TYPES.register("entity_nuke_explosion_mk5", () -> EntityType.Builder
                     .<NukeExplosionMk5Entity>of(NukeExplosionMk5Entity::new, MobCategory.MISC)
                     .sized(0.1F, 0.1F)
-                    .clientTrackingRange(256)
+                    .clientTrackingRange(legacyTrackingRange(1000))
                     .updateInterval(1)
                     .noSummon()
                     .build("entity_nuke_explosion_mk5"));
@@ -537,7 +537,7 @@ public final class ModEntityTypes {
             ENTITY_TYPES.register("entity_fallout_rain", () -> EntityType.Builder
                     .<FalloutRainEntity>of(FalloutRainEntity::new, MobCategory.MISC)
                     .sized(4.0F, 20.0F)
-                    .clientTrackingRange(1000)
+                    .clientTrackingRange(legacyTrackingRange(1000))
                     .updateInterval(20)
                     .fireImmune()
                     .noSummon()
@@ -557,7 +557,7 @@ public final class ModEntityTypes {
             ENTITY_TYPES.register("entity_cloud_solinium", () -> EntityType.Builder
                     .<CloudSoliniumEntity>of(CloudSoliniumEntity::new, MobCategory.MISC)
                     .sized(20.0F, 40.0F)
-                    .clientTrackingRange(1000)
+                    .clientTrackingRange(legacyTrackingRange(1000))
                     .updateInterval(1)
                     .fireImmune()
                     .noSummon()
@@ -697,7 +697,7 @@ public final class ModEntityTypes {
             ENTITY_TYPES.register("entity_spear", () -> EntityType.Builder
                     .<DigammaSpearEntity>of(DigammaSpearEntity::new, MobCategory.MISC)
                     .sized(2.0F, 10.0F)
-                    .clientTrackingRange(1000)
+                    .clientTrackingRange(legacyTrackingRange(1000))
                     .updateInterval(1)
                     .fireImmune()
                     .noSummon()
@@ -735,7 +735,7 @@ public final class ModEntityTypes {
             ENTITY_TYPES.register("entity_falling_nuke", () -> EntityType.Builder
                     .<FallingNukeEntity>of(FallingNukeEntity::new, MobCategory.MISC)
                     .sized(0.98F, 0.98F)
-                    .clientTrackingRange(256)
+                    .clientTrackingRange(legacyTrackingRange(1000))
                     .updateInterval(1)
                     .build("entity_falling_nuke"));
 
@@ -743,7 +743,7 @@ public final class ModEntityTypes {
             ENTITY_TYPES.register("entity_tnt_primed_base", () -> EntityType.Builder
                     .<LegacyPrimedExplosiveEntity>of(LegacyPrimedExplosiveEntity::new, MobCategory.MISC)
                     .sized(0.98F, 0.98F)
-                    .clientTrackingRange(160)
+                    .clientTrackingRange(legacyTrackingRange(1000))
                     .updateInterval(1)
                     .build("entity_tnt_primed_base"));
 
@@ -1113,8 +1113,9 @@ public final class ModEntityTypes {
             ENTITY_TYPES.register("entity_bullet_base_nt", () -> EntityType.Builder
                     .<BulletProjectileEntity>of(BulletProjectileEntity::new, MobCategory.MISC)
                     .sized(0.5F, 0.5F)
-                    .clientTrackingRange(128)
+                    .clientTrackingRange(legacyTrackingRange(250))
                     .updateInterval(1)
+                    .setShouldReceiveVelocityUpdates(false)
                     .build("entity_bullet_base_nt"));
 
     public static final RegistryObject<EntityType<ArtilleryShellEntity>> ARTILLERY_SHELL =
@@ -1162,7 +1163,7 @@ public final class ModEntityTypes {
             ENTITY_TYPES.register("entity_bomblet_zeta", () -> EntityType.Builder
                     .<AirstrikeBombletEntity>of(AirstrikeBombletEntity::new, MobCategory.MISC)
                     .sized(0.25F, 0.25F)
-                    .clientTrackingRange(250)
+                    .clientTrackingRange(legacyTrackingRange(1000))
                     .updateInterval(1)
                     .build("entity_bomblet_zeta"));
 
@@ -1196,7 +1197,7 @@ public final class ModEntityTypes {
             ENTITY_TYPES.register("entity_dynamite_stick", () -> EntityType.Builder
                     .<DynamiteStickEntity>of(DynamiteStickEntity::new, MobCategory.MISC)
                     .sized(0.25F, 0.25F)
-                    .clientTrackingRange(128)
+                    .clientTrackingRange(legacyTrackingRange(250))
                     .updateInterval(1)
                     .build("entity_dynamite_stick"));
 
@@ -1204,7 +1205,7 @@ public final class ModEntityTypes {
             ENTITY_TYPES.register("entity_disperser_canister", () -> EntityType.Builder
                     .<DisperserCanisterEntity>of(DisperserCanisterEntity::new, MobCategory.MISC)
                     .sized(0.25F, 0.25F)
-                    .clientTrackingRange(128)
+                    .clientTrackingRange(legacyTrackingRange(250))
                     .updateInterval(1)
                     .build("entity_disperser_canister"));
 

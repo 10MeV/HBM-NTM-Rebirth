@@ -1181,13 +1181,13 @@ public abstract class TurretBlockEntityBase extends HbmEnergyBlockEntity impleme
     @Override
     public String[] getFunctionInfo() {
         return new String[] {
-                ROR.functionInfo("setActive", "active (0 or 1)"),
-                ROR.functionInfo("targetPlayers", "enabled (0 or 1)"),
-                ROR.functionInfo("targetAnimals", "enabled (0 or 1)"),
-                ROR.functionInfo("targetMobs", "enabled (0 or 1)"),
-                ROR.functionInfo("targetMachines", "enabled (0 or 1)"),
-                ROR.functionInfo("addWhitelist", "name"),
-                ROR.functionInfo("removeWhitelist", "name"),
+                ROR.functionInfo("setactive", "active (0 or 1)"),
+                ROR.functionInfo("targetplayers", "enabled (0 or 1)"),
+                ROR.functionInfo("targetanimals", "enabled (0 or 1)"),
+                ROR.functionInfo("targetmobs", "enabled (0 or 1)"),
+                ROR.functionInfo("targetmachines", "enabled (0 or 1)"),
+                ROR.functionInfo("addwhitelist", "name"),
+                ROR.functionInfo("removewhitelist", "name"),
         };
     }
 
@@ -1196,46 +1196,46 @@ public abstract class TurretBlockEntityBase extends HbmEnergyBlockEntity impleme
         if (params == null) {
             params = new String[0];
         }
-        if (ROR.function("setActive").equals(name) && params.length > 0) {
+        if (ROR.function("setactive").equals(name) && params.length > 0) {
             Boolean value = parseLegacyBool(params[0]);
             if (value != null) {
                 isOn = value;
                 syncRuntimeToTracking();
             }
         }
-        if (ROR.function("targetPlayers").equals(name) && params.length > 0) {
+        if (ROR.function("targetplayers").equals(name) && params.length > 0) {
             Boolean value = parseLegacyBool(params[0]);
             if (value != null) {
                 targetPlayers = value;
                 syncRuntimeToTracking();
             }
         }
-        if (ROR.function("targetAnimals").equals(name) && params.length > 0) {
+        if (ROR.function("targetanimals").equals(name) && params.length > 0) {
             Boolean value = parseLegacyBool(params[0]);
             if (value != null) {
                 targetFriendly = value;
                 syncRuntimeToTracking();
             }
         }
-        if (ROR.function("targetMobs").equals(name) && params.length > 0) {
+        if (ROR.function("targetmobs").equals(name) && params.length > 0) {
             Boolean value = parseLegacyBool(params[0]);
             if (value != null) {
                 targetHostile = value;
                 syncRuntimeToTracking();
             }
         }
-        if (ROR.function("targetMachines").equals(name) && params.length > 0) {
+        if (ROR.function("targetmachines").equals(name) && params.length > 0) {
             Boolean value = parseLegacyBool(params[0]);
             if (value != null) {
                 targetMachines = value;
                 syncRuntimeToTracking();
             }
         }
-        if (ROR.function("addWhitelist").equals(name) && params.length > 0) {
+        if (ROR.function("addwhitelist").equals(name) && params.length > 0) {
             addName(params[0]);
             syncRuntimeToTracking();
         }
-        if (ROR.function("removeWhitelist").equals(name) && params.length > 0) {
+        if (ROR.function("removewhitelist").equals(name) && params.length > 0) {
             List<String> whitelist = getWhitelist();
             int index = whitelist.indexOf(params[0]);
             if (index >= 0) {
@@ -1453,7 +1453,7 @@ public abstract class TurretBlockEntityBase extends HbmEnergyBlockEntity impleme
         @Override
         public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
             int mappedSlot = mapSlot(slot);
-            if (!items.isItemValid(mappedSlot, stack)) {
+            if (!turret.isEnergyLoaded() || !items.isItemValid(mappedSlot, stack)) {
                 return stack;
             }
             return items.insertItem(mappedSlot, stack, simulate);
@@ -1461,7 +1461,9 @@ public abstract class TurretBlockEntityBase extends HbmEnergyBlockEntity impleme
 
         @Override
         public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
-            return items.extractItem(mapSlot(slot), amount, simulate);
+            mapSlot(slot);
+            // TileEntityTurretBaseNT inherits TileEntityMachineBase.canExtractItem=false.
+            return ItemStack.EMPTY;
         }
 
         @Override
@@ -1471,7 +1473,7 @@ public abstract class TurretBlockEntityBase extends HbmEnergyBlockEntity impleme
 
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
-            return items.isItemValid(mapSlot(slot), stack);
+            return turret.isEnergyLoaded() && items.isItemValid(mapSlot(slot), stack);
         }
 
         private int mapSlot(int slot) {

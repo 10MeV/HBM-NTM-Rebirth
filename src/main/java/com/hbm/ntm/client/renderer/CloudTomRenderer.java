@@ -1,17 +1,19 @@
 package com.hbm.ntm.client.renderer;
 
 import com.hbm.ntm.HbmNtm;
+import com.hbm.ntm.client.obj.LegacyTexturedQuadRenderer;
+import com.hbm.ntm.client.obj.LegacyTexturedRenderMode;
 import com.hbm.ntm.entity.effect.CloudTomEntity;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 
 /** Direct buffered conversion of RenderCloudTom's five translucent 16-sided curtains. */
 public final class CloudTomRenderer extends EntityRenderer<CloudTomEntity> {
@@ -19,6 +21,16 @@ public final class CloudTomRenderer extends EntityRenderer<CloudTomEntity> {
             new ResourceLocation(HbmNtm.MOD_ID, "textures/models/explosion/tomblast.png");
     private static final int SEGMENTS = 16;
     private static final int LAYERS = 5;
+    private static final float SEGMENT_ANGLE = (float) Math.toRadians(360.0D / SEGMENTS);
+    private static final float[] COSINES = new float[SEGMENTS];
+    private static final float[] SINES = new float[SEGMENTS];
+
+    static {
+        for (int i = 0; i < SEGMENTS; i++) {
+            COSINES[i] = Mth.cos(SEGMENT_ANGLE * i);
+            SINES[i] = Mth.sin(SEGMENT_ANGLE * i);
+        }
+    }
 
     public CloudTomRenderer(EntityRendererProvider.Context context) {
         super(context);
@@ -28,40 +40,38 @@ public final class CloudTomRenderer extends EntityRenderer<CloudTomEntity> {
     @Override
     public void render(CloudTomEntity cloud, float yaw, float partialTick, PoseStack poseStack,
             MultiBufferSource buffer, int packedLight) {
-        VertexConsumer vertices = buffer.getBuffer(RenderType.entityTranslucent(TEXTURE));
-        float scale = cloud.age() + partialTick;
+        VertexConsumer vertices = LegacyTexturedQuadRenderer.vertexAlphaConsumer(TEXTURE, buffer,
+                LegacyTexturedRenderMode.LIGHTMAP_ONLY_TRANSLUCENT_NO_DEPTH_WRITE);
+        // RenderCloudTom uses its first Render#doRender float (yaw), not f1.
+        // Preserve this source boundary instead of adding sub-tick expansion.
+        double scale = cloud.age() + yaw;
         float textureMovement = -((Minecraft.getInstance().player == null
-                ? 0.0F : Minecraft.getInstance().player.tickCount) + partialTick) * 0.05F;
-        float segmentAngle = (float) (Math.PI * 2.0D / SEGMENTS);
+                ? 0.0F : Minecraft.getInstance().player.tickCount) + yaw) * 0.005F * 10;
+        float cos = Mth.cos(SEGMENT_ANGLE);
+        float sin = Mth.sin(SEGMENT_ANGLE);
 
-        poseStack.pushPose();
         for (int segment = 0; segment < SEGMENTS; segment++) {
+            double rawX = scale * COSINES[segment];
+            double rawZ = -scale * SINES[segment];
+            // Legacy Vec3 rotates the first endpoint again for endpoint two.
+            double nextX = rawX * cos + rawZ * sin;
+            double nextZ = rawZ * cos - rawX * sin;
             for (int layer = 0; layer < LAYERS; layer++) {
-                float modifier = 1.0F - layer * 0.025F;
-                float height = 20.0F + layer * 10.0F;
-                float offset = 1.0F / layer; // RenderCloudTom deliberately emits infinity for layer zero.
-                float angle0 = segmentAngle * segment;
-                float angle1 = angle0 + segmentAngle;
-                float x0 = (float) Math.cos(angle0) * scale * modifier;
-                float z0 = (float) -Math.sin(angle0) * scale * modifier;
-                float x1 = (float) Math.cos(angle1) * scale * modifier;
-                float z1 = (float) -Math.sin(angle1) * scale * modifier;
-                PoseStack.Pose pose = poseStack.last();
-                vertex(vertices, pose, x0, height, z0, 0.0F, 1.0F + offset + textureMovement, 0);
-                vertex(vertices, pose, x0, -20.0F, z0, 0.0F, offset + textureMovement, 255);
-                vertex(vertices, pose, x1, -20.0F, z1, 1.0F, offset + textureMovement, 255);
-                vertex(vertices, pose, x1, height, z1, 1.0F, 1.0F + offset + textureMovement, 0);
+                double modifier = 1.0D - layer * 0.025D;
+                double height = 20.0D + layer * 10.0D;
+                double offset = 1.0D / layer; // Original layer zero uses infinite UVs.
+                float topV = (float) (1.0D + offset) + textureMovement;
+                float bottomV = (float) offset + textureMovement;
+                LegacyTexturedQuadRenderer.quadWithVertexAlpha(vertices, poseStack.last(),
+                        LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, 0.0F, 1.0F, 0.0F,
+                        rawX * modifier, height, rawZ * modifier, 0, topV, 0,
+                        rawX * modifier, -20, rawZ * modifier, 0, bottomV, 255,
+                        nextX * modifier, -20, nextZ * modifier, 1, bottomV, 255,
+                        nextX * modifier, height, nextZ * modifier, 1, topV, 0,
+                        0xFFFFFF);
             }
         }
-        poseStack.popPose();
         super.render(cloud, yaw, partialTick, poseStack, buffer, packedLight);
-    }
-
-    private static void vertex(VertexConsumer consumer, PoseStack.Pose pose, float x, float y, float z,
-            float u, float v, int alpha) {
-        consumer.vertex(pose.pose(), x, y, z).color(255, 255, 255, alpha).uv(u, v)
-                .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(LightTexture.FULL_BRIGHT)
-                .normal(pose.normal(), 0.0F, 1.0F, 0.0F).endVertex();
     }
 
     @Override

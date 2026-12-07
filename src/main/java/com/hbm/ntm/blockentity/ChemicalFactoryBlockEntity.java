@@ -112,7 +112,7 @@ public class ChemicalFactoryBlockEntity extends BlockEntity implements MenuProvi
     public static final int MODULE_STRIDE = 7;
 
     private final HbmStandardFluidTransceiver coolingFluidNetwork = new NotifyingFluidTankView(
-            () -> this.coolingAllTankList, () -> this.coolingReceivingTankList,
+            this::getAllTanks, () -> this.coolingReceivingTankList,
             () -> this.coolingSendingTankList, this::onFluidContentsChanged);
     private final HbmFluidPortSubscriptionTracker recipeFluidPortSubscriptions = new HbmFluidPortSubscriptionTracker();
     private final HbmFluidPortSubscriptionTracker coolingFluidPortSubscriptions = new HbmFluidPortSubscriptionTracker();
@@ -172,7 +172,7 @@ public class ChemicalFactoryBlockEntity extends BlockEntity implements MenuProvi
     /** Full 32-slot inventory for the menu and internal callers (side == null only). */
     private final LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(() -> items);
     /** Legacy ISidedInventory view for pipes and other external automation. */
-    private final LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> new MappedExternalItemHandler(items, allExternalSlots(), this::canExtractExternalSlot));
+    private final LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> new MappedExternalItemHandler(items, allExternalSlots(), this::canExtractExternalSlot, this::isLoaded));
     private final LazyOptional<IEnergyStorage> energyHandler = LazyOptional.of(() -> new ForgeEnergyAdapter(energy, true, false));
     private final LazyOptional<IFluidHandler> fluidHandler;
     private final MachineCapabilityDelegate coolingDelegate;
@@ -198,6 +198,7 @@ public class ChemicalFactoryBlockEntity extends BlockEntity implements MenuProvi
     @SuppressWarnings("unchecked")
     public ChemicalFactoryBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.CHEMICAL_FACTORY.get(), pos, state);
+        energy.setLoadedCheck(this::isLoaded);
         moduleInputTankLists = (List<HbmFluidTank>[]) new List<?>[MODULES];
         moduleOutputTankLists = (List<HbmFluidTank>[]) new List<?>[MODULES];
         for (int i = 0; i < inputTanks.length; i++) {
@@ -216,12 +217,15 @@ public class ChemicalFactoryBlockEntity extends BlockEntity implements MenuProvi
         sendingTankList = outputTankList;
         allTankList = join(join(inputTankList, outputTankList), coolingAllTankList);
         IFluidHandler recipeFluidHandler = ForgeRecipeFluidHandlerAdapter.create(receivingTankList, sendingTankList, 0,
-                this::onFluidContentsChanged);
+                this::onFluidContentsChanged, this::isLoaded);
         fluidHandler = LazyOptional.of(() -> recipeFluidHandler);
-        coolingDelegate = new MachineCapabilityDelegate(energyHandler, null, new ForgeFluidHandlerAdapter(coolingReceivingTankList, coolingSendingTankList, 0,
-                true, true, this::onFluidContentsChanged));
+        coolingDelegate = new MachineCapabilityDelegate(this, coolingFluidNetwork, energyHandler, null, new ForgeFluidHandlerAdapter(coolingReceivingTankList, coolingSendingTankList, 0,
+                true, true, this::onFluidContentsChanged) {
+            @Override protected boolean canFillNow() { return isLoaded() && super.canFillNow(); }
+            @Override protected boolean canDrainNow() { return isLoaded() && super.canDrainNow(); }
+        });
         for (int i = 0; i < MODULES; i++) {
-            moduleDelegates[i] = new MachineCapabilityDelegate(energyHandler, new MappedExternalItemHandler(items, moduleExternalSlots(i), this::canExtractExternalSlot),
+            moduleDelegates[i] = new MachineCapabilityDelegate(this, this, energyHandler, new MappedExternalItemHandler(items, moduleExternalSlots(i), this::canExtractExternalSlot, this::isLoaded),
                     recipeFluidHandler);
         }
     }
@@ -441,6 +445,12 @@ public class ChemicalFactoryBlockEntity extends BlockEntity implements MenuProvi
         readLegacyLoadedTileNbt(tag);
         loadInventory(tag);
         customName = tag.contains(TAG_CUSTOM_NAME, Tag.TAG_STRING) ? tag.getString(TAG_CUSTOM_NAME) : null;
+        // Legacy dynamic capacity retains stored power before restoring the energy buffer.
+        long savedPower = tag.contains(TAG_ENERGY)
+                ? tag.getCompound(TAG_ENERGY).getLong(HbmEnergyStorage.DEFAULT_POWER_TAG)
+                : tag.getLong(TAG_LEGACY_POWER);
+        energy.setMaxPower(Math.max(DEFAULT_MAX_POWER,
+                Math.max(tag.getLong(TAG_LEGACY_MAX_POWER), savedPower)));
         if (tag.contains(TAG_ENERGY)) {
             energy.deserializeNBT(tag.getCompound(TAG_ENERGY));
         } else if (tag.contains(TAG_LEGACY_POWER)) {
@@ -527,8 +537,10 @@ public class ChemicalFactoryBlockEntity extends BlockEntity implements MenuProvi
         }
         LegacyFluidTankPacket.read(data, water);
         LegacyFluidTankPacket.read(data, spentSteam);
-        energy.setPower(data.readLong());
-        energy.setMaxPower(Math.max(DEFAULT_MAX_POWER, data.readLong()));
+        long syncedPower = data.readLong();
+        long syncedMaxPower = data.readLong();
+        energy.setMaxPower(Math.max(DEFAULT_MAX_POWER, Math.max(syncedMaxPower, syncedPower)));
+        energy.setPower(syncedPower);
         for (int i = 0; i < MODULES; i++) {
             didProcess[i] = data.readBoolean();
         }
@@ -544,6 +556,7 @@ public class ChemicalFactoryBlockEntity extends BlockEntity implements MenuProvi
         // must not receive the inventory or custom persistent name here.
         writeLegacyLoadedTileClientTag(tag);
         tag.put(TAG_ENERGY, energy.serializeNBT());
+        tag.putLong(TAG_LEGACY_MAX_POWER, energy.getMaxPower());
         for (int i = 0; i < inputTanks.length; i++) {
             inputTanks[i].writeToNbt(tag, TAG_INPUT_TANK + i);
             outputTanks[i].writeToNbt(tag, TAG_OUTPUT_TANK + i);
@@ -560,6 +573,9 @@ public class ChemicalFactoryBlockEntity extends BlockEntity implements MenuProvi
     private void readClientSyncFields(CompoundTag tag) {
         readLegacyLoadedTileClientTag(tag);
         if (tag.contains(TAG_ENERGY, Tag.TAG_COMPOUND)) {
+            long syncedPower = tag.getCompound(TAG_ENERGY).getLong(HbmEnergyStorage.DEFAULT_POWER_TAG);
+            energy.setMaxPower(Math.max(DEFAULT_MAX_POWER,
+                    Math.max(tag.getLong(TAG_LEGACY_MAX_POWER), syncedPower)));
             energy.deserializeNBT(tag.getCompound(TAG_ENERGY));
         }
         for (int i = 0; i < inputTanks.length; i++) {

@@ -11,8 +11,7 @@ import com.hbm.ntm.recipe.ItemProcessingRecipeRuntime;
 import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.sound.LegacySoundPlayer;
 import com.hbm.ntm.util.HbmInventoryMenuHelper;
-import com.hbm.ntm.util.HbmInventoryUtil;
-import com.hbm.ntm.util.HbmItemStackUtil;
+import com.hbm.ntm.util.LegacyPatternMatcher;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -38,11 +37,10 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 public class ShredderBlockEntity extends HbmEnergyBlockEntity
-        implements MenuProvider {
+        implements com.hbm.ntm.energy.HbmEnergyReceiver, MenuProvider {
     private static final String TAG_ITEMS = "items";
     private static final String TAG_INVENTORY = "Inventory";
     private static final String TAG_POWER = "powerTime";
-    private static final String TAG_PROGRESS = "progress";
     private static final String TAG_NAME = "name";
 
     public static final long MAX_POWER = 10_000L;
@@ -197,7 +195,6 @@ public class ShredderBlockEntity extends HbmEnergyBlockEntity
         super.saveAdditional(tag);
         HbmInventoryMenuHelper.saveLegacyItemsToTag(tag, TAG_ITEMS, items);
         tag.putLong(TAG_POWER, energy.getPower());
-        tag.putInt(TAG_PROGRESS, progress);
         if (customName != null && !customName.isBlank()) {
             tag.putString(TAG_NAME, customName);
         }
@@ -210,7 +207,7 @@ public class ShredderBlockEntity extends HbmEnergyBlockEntity
         if (tag.contains(TAG_POWER)) {
             energy.setPower(tag.getLong(TAG_POWER));
         }
-        progress = tag.getInt(TAG_PROGRESS);
+        progress = 0;
         customName = tag.contains(TAG_NAME, Tag.TAG_STRING) ? tag.getString(TAG_NAME) : null;
     }
 
@@ -285,7 +282,7 @@ public class ShredderBlockEntity extends HbmEnergyBlockEntity
             return false;
         }
         List<ItemStack> outputs = recipe.rollOutputStacks(level.random);
-        return HbmInventoryUtil.doesHandlerHaveSpaceUnchecked(items, SLOT_OUTPUT_START, SLOT_OUTPUT_END, outputs);
+        return outputs.size() == 1 && hasSourceOutputSpace(outputs.get(0));
     }
 
     private void processItems() {
@@ -299,14 +296,41 @@ public class ShredderBlockEntity extends HbmEnergyBlockEntity
                 continue;
             }
             List<ItemStack> outputs = recipe.rollOutputStacks(level.random);
-            if (!HbmInventoryUtil.doesHandlerHaveSpaceUnchecked(items, SLOT_OUTPUT_START, SLOT_OUTPUT_END, outputs)) {
+            if (outputs.size() != 1 || !depositSourceOutput(outputs.get(0))) {
                 continue;
-            }
-            for (ItemStack output : outputs) {
-                HbmInventoryUtil.tryAddItemToHandlerUnchecked(items, SLOT_OUTPUT_START, SLOT_OUTPUT_END, output);
             }
             items.extractItem(inputSlot, 1, false);
         }
+    }
+
+    private boolean hasSourceOutputSpace(ItemStack result) {
+        if (result.isEmpty()) return false;
+        for (int slot = SLOT_OUTPUT_START; slot <= SLOT_OUTPUT_END; slot++) {
+            ItemStack existing = items.getStackInSlot(slot);
+            // Legacy hasSpace deliberately checks item only; processItem below
+            // still requires metadata and an actual whole-stack deposit.
+            if (existing.isEmpty() || ItemStack.isSameItem(existing, result)
+                    && existing.getCount() + result.getCount() <= result.getMaxStackSize()) return true;
+        }
+        return false;
+    }
+
+    private boolean depositSourceOutput(ItemStack result) {
+        if (result.isEmpty()) return false;
+        for (int slot = SLOT_OUTPUT_START; slot <= SLOT_OUTPUT_END; slot++) {
+            ItemStack existing = items.getStackInSlot(slot);
+            if (LegacyPatternMatcher.matchesLegacyExact(existing, result)
+                    && existing.getCount() + result.getCount() <= result.getMaxStackSize()) {
+                ItemStack merged = existing.copy(); merged.grow(result.getCount());
+                items.setStackInSlot(slot, merged); return true;
+            }
+        }
+        for (int slot = SLOT_OUTPUT_START; slot <= SLOT_OUTPUT_END; slot++) {
+            if (items.getStackInSlot(slot).isEmpty()) {
+                items.setStackInSlot(slot, result.copy()); return true;
+            }
+        }
+        return false;
     }
 
     private int bladeState(int slot) {
@@ -368,11 +392,11 @@ public class ShredderBlockEntity extends HbmEnergyBlockEntity
 
         @Override
         public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
-            if (!valid(slot)) {
+            if (!isLoaded() || !valid(slot)) {
                 return stack;
             }
             int target = slots[slot];
-            if (target >= SLOT_OUTPUT_START && target <= SLOT_OUTPUT_END) {
+            if (target == SLOT_BATTERY || target >= SLOT_OUTPUT_START && target <= SLOT_OUTPUT_END) {
                 return stack;
             }
             if (target >= SLOT_INPUT_START && target <= SLOT_INPUT_END
@@ -384,7 +408,7 @@ public class ShredderBlockEntity extends HbmEnergyBlockEntity
 
         @Override
         public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
-            if (!valid(slot)) {
+            if (!isLoaded() || !valid(slot)) {
                 return ItemStack.EMPTY;
             }
             int target = slots[slot];
@@ -393,7 +417,7 @@ public class ShredderBlockEntity extends HbmEnergyBlockEntity
                 return items.extractItem(target, amount, simulate);
             }
             if ((target == SLOT_BLADE_LEFT || target == SLOT_BLADE_RIGHT)
-                    && stack.isDamageableItem() && stack.getDamageValue() >= stack.getMaxDamage()) {
+                    && stack.isDamageableItem() && stack.getDamageValue() == stack.getMaxDamage()) {
                 return items.extractItem(target, amount, simulate);
             }
             return ItemStack.EMPTY;
@@ -406,7 +430,7 @@ public class ShredderBlockEntity extends HbmEnergyBlockEntity
 
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
-            return valid(slot) && items.isItemValid(slots[slot], stack);
+            return isLoaded() && valid(slot) && slots[slot] != SLOT_BATTERY && items.isItemValid(slots[slot], stack);
         }
 
         private boolean valid(int slot) {
@@ -424,7 +448,7 @@ public class ShredderBlockEntity extends HbmEnergyBlockEntity
                 if (existing.isEmpty()) {
                     return false;
                 }
-                if (HbmItemStackUtil.areStacksCompatible(existing, stack) && existing.getCount() < targetSize) {
+                if (LegacyPatternMatcher.matchesLegacyExact(existing, stack) && existing.getCount() < targetSize) {
                     return false;
                 }
             }

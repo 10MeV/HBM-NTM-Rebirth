@@ -39,7 +39,7 @@ import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
 
 public class DfcEmitterBlockEntity extends HbmEnergyAndFluidBlockEntity
-        implements MenuProvider, HbmStandardFluidReceiver, Laserable, HbmLegacyButtonReceiver {
+        implements com.hbm.ntm.energy.HbmEnergyReceiver, MenuProvider, HbmStandardFluidReceiver, Laserable, HbmLegacyButtonReceiver, com.hbm.ntm.api.redstoneoverradio.RORInteractive {
     public static final long MAX_POWER = 1_000_000_000L;
     public static final int CRYOGEL_CAPACITY = 64_000;
     public static final int RANGE = 50;
@@ -132,8 +132,7 @@ public class DfcEmitterBlockEntity extends HbmEnergyAndFluidBlockEntity
                 if (targetState.getBlock() instanceof LiquidBlock) {
                     LegacySoundPlayer.playSoundEffect(level, target, "random.fizz", 1.0F, 1.0F);
                     level.setBlock(target, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
-                } else if (targetState.getDestroySpeed(level, target) >= 0.0F
-                        && targetState.getExplosionResistance(level, target, null) < 6000.0F
+                } else if (targetState.getExplosionResistance(level, target, null) < 6000.0F
                         && level.random.nextInt(20) == 0) {
                     level.destroyBlock(target, false);
                 }
@@ -180,6 +179,28 @@ public class DfcEmitterBlockEntity extends HbmEnergyAndFluidBlockEntity
             isOn = !isOn;
         }
         setChanged();
+    }
+
+    @Override
+    public String[] getFunctionInfo() {
+        return new String[] { "FUN:setpower!percent", "FUN:toggle", "FUN:switch!on/off" };
+    }
+
+    @Override
+    public String runRORFunction(String name, String[] params) {
+        if ("FUN:setpower".equals(name) && params.length > 0) {
+            watts = com.hbm.ntm.api.redstoneoverradio.RORInteractive.parseInt(params[0], 0, 100);
+            setChanged();
+        } else if ("FUN:toggle".equals(name)) {
+            isOn = !isOn;
+            setChanged();
+        } else if ("FUN:switch".equals(name) && params.length > 0) {
+            if ("on".equals(params[0]) || "off".equals(params[0])) {
+                isOn = "on".equals(params[0]);
+                setChanged();
+            }
+        }
+        return null;
     }
 
     public HbmFluidTank getCryogelTank() { return cryogel; }

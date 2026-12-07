@@ -184,8 +184,8 @@ public final class GenericMachineRecipeRuntime {
         }
         List<HbmIngredient> inputs = recipe.getItemInputs();
         for (int i = 0; i < Math.min(inputSlots.length, inputs.size()); i++) {
-            if (inputSlots[i] == slot) {
-                return inputs.get(i).test(stack, true);
+            if (inputSlots[i] == slot && inputs.get(i).test(stack, true)) {
+                return true;
             }
         }
         if (recipe.getAutoSwitchGroup() == null || inputSlots.length == 0 || inputSlots[0] != slot) {
@@ -294,7 +294,8 @@ public final class GenericMachineRecipeRuntime {
     }
 
     private static boolean isSameLegacyOutputStack(ItemStack current, ItemStack output) {
-        return ItemStack.isSameItemSameTags(current, output);
+        // ModuleMachineBase compares legacy item + metadata and keeps existing output NBT.
+        return com.hbm.ntm.util.LegacyPatternMatcher.matchesLegacyExact(current, output);
     }
 
     private static boolean hasItemInputs(GenericMachineRecipe recipe, ItemStackHandler items, int[] inputSlots) {

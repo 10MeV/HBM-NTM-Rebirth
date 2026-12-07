@@ -7,7 +7,6 @@ import com.hbm.ntm.energy.HbmEnergyUtil.EnergyPort;
 import com.hbm.ntm.entity.missile.MissileEntity;
 import com.hbm.ntm.fluid.FluidType;
 import com.hbm.ntm.fluid.HbmFluidItemTransfer;
-import com.hbm.ntm.fluid.HbmFluidSideMode;
 import com.hbm.ntm.fluid.HbmFluidTank;
 import com.hbm.ntm.fluid.HbmFluidUtil.FluidPort;
 import com.hbm.ntm.fluid.HbmFluids;
@@ -121,17 +120,8 @@ public class LargeLaunchPadBlockEntity extends LaunchPadBlockEntity {
         prevLift = lift;
         prevErector = erector;
 
-        processFluidItemLoadTransfers(getItems(), SLOT_FUEL_INPUT, SLOT_FUEL_OUTPUT, 2, fuelTank(), oxidizerTank());
-        HbmEnergyUtil.chargeStorageFromItem(getItems().getStackInSlot(SLOT_BATTERY), energy, energy.getReceiverSpeed());
-        updateFuelTankTypes();
         updateFormFactor();
         tickAnimation(level, pos);
-
-        redstonePowered = isLaunchPadPowered(level, pos, blockState);
-        if (redstonePowered && !prevRedstonePowered) {
-            launchFromDesignator();
-        }
-        prevRedstonePowered = redstonePowered;
 
         if (!hasFuel() || !isMissileValid() || !canInstantiateMissile()) {
             state = STATE_MISSING;
@@ -140,6 +130,18 @@ public class LargeLaunchPadBlockEntity extends LaunchPadBlockEntity {
         } else {
             state = STATE_LOADING;
         }
+
+        // TileEntityLaunchPadLarge completes its animation/readiness phase
+        // before TileEntityLaunchPadBase evaluates the edge and loads resources.
+        redstonePowered = isLaunchPadPowered(level, pos, blockState);
+        if (redstonePowered && !prevRedstonePowered) {
+            launchFromDesignator();
+        }
+        prevRedstonePowered = redstonePowered;
+
+        HbmEnergyUtil.chargeStorageFromItem(getItems().getStackInSlot(SLOT_BATTERY), energy, energy.getReceiverSpeed());
+        processFluidItemLoadTransfers(getItems(), SLOT_FUEL_INPUT, SLOT_FUEL_OUTPUT, 2, fuelTank(), oxidizerTank());
+        updateFuelTankTypes();
 
         return oldPower != energy.getPower()
                 || oldFuel != fuelTank().getFill()
@@ -323,14 +325,6 @@ public class LargeLaunchPadBlockEntity extends LaunchPadBlockEntity {
     }
 
     @Override
-    protected HbmFluidSideMode getFluidSideMode(@Nullable Direction side) {
-        // TileEntityLaunchPadBase#canConnect rejects both vertical physical
-        // faces; the large pad inherited that contract in 1.7.10.
-        return side == Direction.UP || side == Direction.DOWN
-                ? HbmFluidSideMode.NONE : HbmFluidSideMode.INPUT;
-    }
-
-    @Override
     protected HbmEnergySideMode getEnergySideMode(@Nullable Direction side) {
         return side == Direction.UP || side == Direction.DOWN
                 ? HbmEnergySideMode.NONE : HbmEnergySideMode.INPUT;
@@ -338,7 +332,7 @@ public class LargeLaunchPadBlockEntity extends LaunchPadBlockEntity {
 
     @Override
     public net.minecraft.network.chat.Component getDisplayName() {
-        return net.minecraft.network.chat.Component.translatable("container.hbm_ntm_rebirth.launch_pad_large");
+        return namedDisplayName(net.minecraft.network.chat.Component.translatable("container.hbm_ntm_rebirth.launch_pad_large"));
     }
 
     @Override

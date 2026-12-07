@@ -1,11 +1,12 @@
 package com.hbm.ntm.item;
 
-import com.hbm.ntm.api.fluid.IFluidStandardReceiverMK2;
+import com.hbm.ntm.fluid.HbmStandardFluidReceiver;
 import com.hbm.ntm.compat.CompatExternal;
 import com.hbm.ntm.fluid.FluidType;
 import com.hbm.ntm.fluid.HbmFluidContainerRegistry;
 import com.hbm.ntm.fluid.HbmFluidTank;
 import com.hbm.ntm.fluid.trait.SimpleFluidTraits;
+import com.hbm.ntm.util.HbmItemStackUtil;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.InteractionResult;
@@ -31,7 +32,7 @@ public class FluidSiphonItem extends Item {
             return InteractionResult.PASS;
         }
         BlockEntity core = CompatExternal.getCoreFromPos(level, context.getClickedPos());
-        if (!(core instanceof IFluidStandardReceiverMK2 receiver)) {
+        if (!(core instanceof HbmStandardFluidReceiver receiver)) {
             return InteractionResult.PASS;
         }
         if (level.isClientSide) {
@@ -89,12 +90,11 @@ public class FluidSiphonItem extends Item {
             }
             while (tank.getFill() >= container.content() && !emptyStack.isEmpty()) {
                 emptyStack.shrink(1);
+                // Clear the consumed input before native insertion can reuse its slot.
+                if (emptyStack.isEmpty()) inventory.items.set(slot, ItemStack.EMPTY);
                 tank.setFill(tank.getFill() - container.content());
                 giveOrDrop(player, fullContainer.copy());
                 drained = true;
-            }
-            if (emptyStack.isEmpty()) {
-                inventory.items.set(slot, ItemStack.EMPTY);
             }
         }
         if (!availablePipette.isEmpty() && tank.getFill() < 1_000
@@ -107,9 +107,7 @@ public class FluidSiphonItem extends Item {
     }
 
     private static void giveOrDrop(Player player, ItemStack stack) {
-        if (!player.getInventory().add(stack) && !stack.isEmpty()) {
-            player.drop(stack, false);
-        }
+        HbmItemStackUtil.giveOrDrop(player, stack);
     }
 
     private static void markFluidTargetChanged(Level level, BlockEntity core) {

@@ -12,7 +12,6 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraftforge.items.SlotItemHandler;
 
 public class ReactorControlMenu extends AbstractContainerMenu {
     private static final int MACHINE_SLOT_COUNT = 1;
@@ -37,7 +36,7 @@ public class ReactorControlMenu extends AbstractContainerMenu {
     public ReactorControlMenu(int containerId, Inventory playerInventory, ReactorControlBlockEntity blockEntity) {
         super(ModMenuTypes.REACTOR_CONTROL.get(), containerId);
         this.blockEntity = blockEntity;
-        addSlot(new SlotItemHandler(blockEntity.getItems(), 0, 92, 38));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), 0, 92, 38));
         HbmInventoryMenuHelper.addPlayerInventoryAndHotbar(this::addSlot, playerInventory, 8, 84, 142);
         addDataSlots();
     }
@@ -113,9 +112,9 @@ public class ReactorControlMenu extends AbstractContainerMenu {
 
     private void addDataSlots() {
         HbmMenuDataSlots.addInt(this::addDataSlot, () -> blockEntity.isLinked() ? 1 : 0, value -> linked = value);
-        HbmMenuDataSlots.addInt(this::addDataSlot, blockEntity::getFlux, value -> flux = value);
+        HbmMenuDataSlots.addInt(this::addDataSlot, () -> blockEntity.getDisplayData()[1], value -> flux = value);
         HbmMenuDataSlots.addInt(this::addDataSlot, () -> blockEntity.getDisplayData()[0], value -> levelPercent = value);
-        HbmMenuDataSlots.addInt(this::addDataSlot, blockEntity::getTemperatureDisplay, value -> temperature = value);
+        HbmMenuDataSlots.addInt(this::addDataSlot, () -> blockEntity.getDisplayData()[2], value -> temperature = value);
         HbmMenuDataSlots.addInt(this::addDataSlot, blockEntity::getLevelLowerInt, value -> levelLower = value);
         HbmMenuDataSlots.addInt(this::addDataSlot, blockEntity::getLevelUpperInt, value -> levelUpper = value);
         HbmMenuDataSlots.addInt(this::addDataSlot, blockEntity::getHeatLowerDiv50, value -> heatLower = value);

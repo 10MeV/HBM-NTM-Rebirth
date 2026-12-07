@@ -72,6 +72,7 @@ final class PrismChunkRadiationHandler {
         if (chunk[sectionIndex] == null) {
             chunk[sectionIndex] = new SubChunk().rebuild(level, chunkPos, sectionIndex);
         }
+        chunk[sectionIndex].completeInitialResistance(level, chunkPos, sectionIndex);
         chunk[sectionIndex].radiation = legacySetClamp(radiation);
         markChunkUnsaved(level, chunkPos);
     }
@@ -176,7 +177,9 @@ final class PrismChunkRadiationHandler {
 
         for (int i = 0; i < sections; i++) {
             if (!tag.getBoolean(TAG_EXISTS + i)) {
-                chunk[i] = new SubChunk().rebuild(level, pos, i);
+                // Forge calls ChunkDataEvent.Load from asynchronous chunk IO,
+                // before the chunk is promoted to FULL. Never look it up here.
+                chunk[i] = new SubChunk().deferInitialResistance();
                 continue;
             }
             SubChunk subChunk = new SubChunk();
@@ -202,6 +205,12 @@ final class PrismChunkRadiationHandler {
         for (int i = 0; i < sections; i++) {
             SubChunk subChunk = i < chunk.length ? chunk[i] : null;
             if (subChunk == null) {
+                continue;
+            }
+            if (subChunk.initialResistancePending) {
+                // A later load must still rebuild this section, rather than
+                // accepting uncomputed zero arrays as saved resistance.
+                tag.remove(TAG_EXISTS + i);
                 continue;
             }
             tag.putFloat(TAG_RADIATION + i, subChunk.radiation);
@@ -247,10 +256,13 @@ final class PrismChunkRadiationHandler {
                 subChunk.radiation = 0.0F;
 
                 boolean rebuilt = false;
-                if (rebuildAllowance > 0 && subChunk.needsRebuild) {
+                boolean initialResistance = subChunk.initialResistancePending;
+                if ((rebuildAllowance > 0 || initialResistance) && subChunk.needsRebuild) {
                     subChunk.rebuild(level, chunkPos, i);
                     if (!subChunk.needsRebuild) {
-                        rebuildAllowance--;
+                        // Initial imports must be ready before this pass spreads
+                        // radiation, even in dimensions with more than25sections.
+                        if (!initialResistance) rebuildAllowance--;
                         rebuilt = true;
                         markChunkUnsaved(level, chunkPos);
                     }
@@ -276,7 +288,8 @@ final class PrismChunkRadiationHandler {
             ChunkPos chunkPos = new ChunkPos(entry.getKey());
             for (int i = 0; i < chunk.length; i++) {
                 SubChunk subChunk = chunk[i];
-                if (subChunk == null || subChunk.prevRadiation <= 0.0F || !Float.isFinite(subChunk.prevRadiation)) {
+                if (subChunk == null || subChunk.initialResistancePending
+                        || subChunk.prevRadiation <= 0.0F || !Float.isFinite(subChunk.prevRadiation)) {
                     continue;
                 }
                 float spread = 0.0F;
@@ -309,6 +322,9 @@ final class PrismChunkRadiationHandler {
             if (chunk[targetSection] == null) {
                 chunk[targetSection] = new SubChunk().rebuild(level, origin, targetSection);
             }
+            if (!chunk[targetSection].completeInitialResistance(level, origin, targetSection)) {
+                return amount;
+            }
             return spreadRadiationTo(source, chunk[targetSection], amount, direction);
         }
 
@@ -324,6 +340,9 @@ final class PrismChunkRadiationHandler {
         }
         if (targetChunk[sectionIndex] == null) {
             targetChunk[sectionIndex] = new SubChunk().rebuild(level, targetPos, sectionIndex);
+        }
+        if (!targetChunk[sectionIndex].completeInitialResistance(level, targetPos, sectionIndex)) {
+            return amount;
         }
         float moved = spreadRadiationTo(source, targetChunk[sectionIndex], amount, direction);
         markChunkUnsaved(level, targetPos);
@@ -419,7 +438,19 @@ final class PrismChunkRadiationHandler {
         private final float[] yResist = new float[16];
         private final float[] zResist = new float[16];
         private boolean needsRebuild;
+        private boolean initialResistancePending;
         private int checksum;
+
+        private SubChunk deferInitialResistance() {
+            needsRebuild = true;
+            initialResistancePending = true;
+            return this;
+        }
+
+        private boolean completeInitialResistance(ServerLevel level, ChunkPos chunkPos, int sectionIndex) {
+            if (initialResistancePending) rebuild(level, chunkPos, sectionIndex);
+            return !initialResistancePending;
+        }
 
         private SubChunk rebuild(ServerLevel level, ChunkPos chunkPos, int sectionIndex) {
             needsRebuild = true;
@@ -464,6 +495,7 @@ final class PrismChunkRadiationHandler {
             }
 
             needsRebuild = false;
+            initialResistancePending = false;
             return this;
         }
 

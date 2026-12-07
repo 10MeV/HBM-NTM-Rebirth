@@ -109,7 +109,7 @@ public class ItemModInsert extends ItemArmorMod {
 
         LivingEntity entity = event.getEntity();
         if (!entity.level().isClientSide && this == ModItems.INSERT_ERA.get()) {
-            entity.level().explode(event.getSource().getEntity(), entity.getX(),
+            entity.level().explode(entity, entity.getX(),
                     entity.getY() + entity.getBbHeight() * 0.5D, entity.getZ(),
                     0.05F, false, Level.ExplosionInteraction.NONE);
         }

@@ -1,0 +1,26 @@
+{
+  "parent": "hbm_ntm_rebirth:block/steel_scaffold",
+  "textures": {
+    "default": "hbm_ntm_rebirth:block/scaffold_white",
+    "particle": "hbm_ntm_rebirth:block/scaffold_white"
+  },
+  "display": {
+    "gui": {
+      "rotation": [
+        30,
+        45,
+        0
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.625,
+        0.625,
+        0.625
+      ]
+    }
+  }
+}

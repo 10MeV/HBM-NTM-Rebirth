@@ -119,6 +119,8 @@ public final class ModRecipes {
             register("breeding_reactor", BreedingReactorRecipe.Serializer::new);
     public static final RecipeHolder<FuelPoolRecipe> FUEL_POOL =
             register("fuel_pool", FuelPoolRecipe.Serializer::new);
+    public static final RecipeHolder<TungstenCrateRecipe> TUNGSTEN_CRATE =
+            register("tungsten_crate", TungstenCrateRecipe.Serializer::new);
     public static final RecipeHolder<ExposureChamberRecipe> EXPOSURE_CHAMBER =
             register("exposure_chamber", ExposureChamberRecipe.Serializer::new);
     public static final RecipeHolder<RadGenRecipe> RADGEN =
@@ -131,6 +133,8 @@ public final class ModRecipes {
             register("particle_accelerator", ParticleAcceleratorRecipe.Serializer::new);
     public static final RecipeHolder<SilexRecipe> SILEX =
             register("silex", SilexRecipe.Serializer::new);
+    public static final RecipeHolder<SawmillRecipe> SAWMILL =
+            register("sawmill", SawmillRecipe.Serializer::new);
     public static final RecipeHolder<SolderingStationRecipe> SOLDERING_STATION =
             register("soldering_station", SolderingStationRecipe.Serializer::new);
     public static final RecipeHolder<AnnihilatorRecipe> ANNIHILATOR =

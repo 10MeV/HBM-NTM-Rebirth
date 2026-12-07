@@ -1,0 +1,30 @@
+{
+  "name": "Plutonium",
+  "icon": [
+    "hbm:item.ingot_plutonium",
+    1,
+    0
+  ],
+  "trigger": [
+    [
+      "hbm:item.ingot_plutonium"
+    ],
+    [
+      "hbm:item.billet_plutonium"
+    ],
+    [
+      "hbm:item.nugget_plutonium"
+    ],
+    [
+      "hbm:item.powder_plutonium"
+    ]
+  ],
+  "title": {
+    "en_us": "Plutonium",
+    "zh_cn": "钚"
+  },
+  "content": {
+    "en_us": "Rare form of impure plutonium, composed of plutonium-238, 239 and 240. Plutonium in ore form is disabled by default. May be processed in a [[gas centrifuge|Gas Centrifuge]] in hexafluoride form, or used for certain [[cyclotron|Cyclotron]] recipes.<br><br>Moderately radioactive.<br><br>See also:<br>[[Plutonium-238]]<br>[[Plutonium-239]]<br>[[Plutonium-240]]<br>[[Plutonium-241]]",
+    "zh_cn": "不纯钚的稀有形式，由钚-238、钚-239、钚-240组成。 钚的矿石形式默认禁用。钚可以以六氟化钚的形式在[[气体离心机|Gas Centrifuge]]中处理，也用于某些[[回旋加速器|Cyclotron]]配方。<br><br>放射性中等。<br><br>另见：<br>[[钚-238|Plutonium-238]]<br>[[钚-239|Plutonium-239]]<br>[[钚-240|Plutonium-240]]<br>[[钚-241|Plutonium-241]]"
+  }
+}

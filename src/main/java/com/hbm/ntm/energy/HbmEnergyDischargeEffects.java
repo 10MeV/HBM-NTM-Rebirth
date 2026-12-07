@@ -75,16 +75,13 @@ public final class HbmEnergyDischargeEffects {
         }
 
         BulletConfig config = LegacySednaRuntimeBulletConfigs.BATTERY_SOCKET_DISCHARGE;
-        float throwForce = config.velocity() <= 0.0F
-                ? (float) actualDelta.length()
-                : (float) (actualDelta.length() / config.velocity());
-        BulletLaunchUtil.LaunchPlan plan = BulletLaunchUtil.directedLaunchPlan(config, beamStart, actualDelta,
-                throwForce, 0.0F, level.random);
+        BulletLaunchUtil.LaunchPlan plan = BulletLaunchUtil.directedBeamLaunchPlan(config, beamStart, actualDelta,
+                actualDelta.length());
         BulletProjectileEntity projectile = BulletProjectileEntity.fromLaunchPlan(level, plan, null);
         projectile.overrideDamage = SELF_CHARGING_BEAM_DAMAGE;
 
-        BulletCollisionUtil.CollisionScan scan = BulletCollisionUtil.scan(config, level, projectile, null,
-                projectile.getBoundingBox(), beamStart, plan.motion(), 3);
+        BulletCollisionUtil.CollisionScan scan = BulletCollisionUtil.scanBeam(config, level, projectile, null,
+                projectile.getBoundingBox(), beamStart, plan.beamMovement());
         BulletProjectileHitUtil.HitApplication hit = BulletProjectileHitUtil.applyScannedHits(config, level,
                 projectile, null, plan.motion(), scan, level.random, SELF_CHARGING_BEAM_DAMAGE, false, 3);
         BulletProjectileEntity.spawnAll(level, hit.spawnRequests());

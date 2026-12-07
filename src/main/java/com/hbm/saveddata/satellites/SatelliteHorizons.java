@@ -73,6 +73,18 @@ public class SatelliteHorizons extends SatelliteBase {
     @Override
     public boolean tryCoordAction(ServerLevel level, ServerPlayer player, int x, int y, int z) {
         setTarget(x, z);
+        return launchTom(level, x, z);
+    }
+
+    /** Public source entry point used by the satellite command path. */
+    public void theHorizons(ServerLevel level, int x, int z) {
+        launchTom(level, x, z);
+    }
+
+    private boolean launchTom(ServerLevel level, int x, int z) {
+        if (level.dimension() != net.minecraft.world.level.Level.OVERWORLD) {
+            return false;
+        }
         if (used) {
             return false;
         }

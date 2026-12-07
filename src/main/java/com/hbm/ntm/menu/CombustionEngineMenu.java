@@ -39,15 +39,15 @@ public class CombustionEngineMenu extends AbstractContainerMenu {
     public CombustionEngineMenu(int containerId, Inventory playerInventory, CombustionEngineBlockEntity blockEntity) {
         super(ModMenuTypes.COMBUSTION_ENGINE.get(), containerId);
         this.blockEntity = blockEntity;
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(),
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(),
                 CombustionEngineBlockEntity.SLOT_FLUID_INPUT, 17, 17));
         addSlot(HbmInventoryMenuHelper.craftingOutputSlot(playerInventory.player, blockEntity.getItems(),
                 CombustionEngineBlockEntity.SLOT_FLUID_OUTPUT, 17, 53));
         addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(),
                 CombustionEngineBlockEntity.SLOT_PISTON, 88, 71));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(),
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(),
                 CombustionEngineBlockEntity.SLOT_ENERGY_OUTPUT, 143, 71));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(),
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(),
                 CombustionEngineBlockEntity.SLOT_IDENTIFIER, 35, 71));
         HbmInventoryMenuHelper.addPlayerInventoryAndHotbar(this::addSlot, playerInventory, 8, 121, 179);
         addDataSlots();

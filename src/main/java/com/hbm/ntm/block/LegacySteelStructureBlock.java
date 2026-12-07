@@ -60,7 +60,8 @@ public class LegacySteelStructureBlock extends Block {
 
     @Override
     public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return shape(state.getValue(FACING));
+        // DecoBlock selects the whole corner cell, but collides with its three wall pieces.
+        return kind == Kind.CORNER ? Shapes.block() : shape(state.getValue(FACING));
     }
 
     @Override
@@ -73,15 +74,15 @@ public class LegacySteelStructureBlock extends Block {
         if (kind == Kind.WALL) return switch (facing) {
             case NORTH -> WALL_NORTH;
             case SOUTH -> WALL_SOUTH;
-            case EAST -> WALL_EAST;
-            case WEST -> WALL_WEST;
+            case EAST -> WALL_WEST;
+            case WEST -> WALL_EAST;
             default -> WALL_NORTH;
         };
         return switch (facing) {
             case NORTH -> Shapes.or(box(4, 0, 14, 16, 16, 16), box(0, 0, 12, 4, 16, 16), box(0, 0, 0, 2, 16, 12));
             case SOUTH -> Shapes.or(box(0, 0, 0, 12, 16, 2), box(12, 0, 0, 16, 16, 4), box(14, 0, 4, 16, 16, 16));
-            case EAST -> Shapes.or(box(14, 0, 0, 16, 16, 12), box(12, 0, 12, 16, 16, 16), box(0, 0, 14, 12, 16, 16));
-            case WEST -> Shapes.or(box(0, 0, 4, 2, 16, 16), box(0, 0, 0, 4, 16, 4), box(4, 0, 0, 16, 16, 2));
+            case WEST -> Shapes.or(box(14, 0, 0, 16, 16, 12), box(12, 0, 12, 16, 16, 16), box(0, 0, 14, 12, 16, 16));
+            case EAST -> Shapes.or(box(0, 0, 4, 2, 16, 16), box(0, 0, 0, 4, 16, 4), box(4, 0, 0, 16, 16, 2));
             default -> Shapes.empty();
         };
     }

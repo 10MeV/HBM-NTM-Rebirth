@@ -36,8 +36,6 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.loot.LootParams;
-import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraftforge.network.NetworkHooks;
 import org.jetbrains.annotations.Nullable;
@@ -176,15 +174,6 @@ public class RemoteFluidMachineBlock extends LegacyVisibleMultiblockMachineBlock
                 Block.popResource(level, pos, stack);
             }
         }
-    }
-
-    @Override
-    public List<ItemStack> getDrops(BlockState state, LootParams.Builder builder) {
-        if (kind.hasPersistentBlockDrop()
-                && builder.getOptionalParameter(LootContextParams.BLOCK_ENTITY) instanceof LegacyRemoteFluidMachineBlockEntity machine) {
-            return List.of(machine.createPersistentBlockDrop(asItem()));
-        }
-        return super.getDrops(state, builder);
     }
 
     @Override

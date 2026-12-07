@@ -13,6 +13,17 @@ public final class HbmFluidThermalExchange {
     }
 
     public static ThermalResult heat(HbmFluidTank input, HbmFluidTank output, HeatingType heatingType, int availableHeat, double machineEfficiency, int maxInputMb, boolean simulate) {
+        return heat(input, output, heatingType, availableHeat, machineEfficiency, maxInputMb, simulate, false);
+    }
+
+    /** Hephaestus checks exchanger eligibility, then uses the source step's unadjusted heat requirement. */
+    public static ThermalResult heatAtRawRequirement(HbmFluidTank input, HbmFluidTank output,
+            HeatingType heatingType, int availableHeat, boolean simulate) {
+        return heat(input, output, heatingType, availableHeat, 1.0D, Integer.MAX_VALUE, simulate, true);
+    }
+
+    private static ThermalResult heat(HbmFluidTank input, HbmFluidTank output, HeatingType heatingType,
+            int availableHeat, double machineEfficiency, int maxInputMb, boolean simulate, boolean rawRequirement) {
         if (input == null || output == null || heatingType == null || availableHeat <= 0 || maxInputMb <= 0) {
             return ThermalResult.empty();
         }
@@ -28,7 +39,8 @@ public final class HbmFluidThermalExchange {
 
         // TileEntityHeatBoiler truncates the positive per-operation requirement;
         // rounding upward can stall an otherwise valid source conversion.
-        int heatPerOperation = Math.max((int) (step.heatRequired() / (trait.getEfficiency(heatingType) * machineEfficiency)), 1);
+        int heatPerOperation = rawRequirement ? step.heatRequired()
+                : Math.max((int) (step.heatRequired() / (trait.getEfficiency(heatingType) * machineEfficiency)), 1);
         int operations = Math.min(input.getFill() / step.amountRequired(), output.getSpaceFor(step.producedType()) / step.amountProduced());
         operations = Math.min(operations, availableHeat / heatPerOperation);
         operations = Math.min(operations, maxInputMb / step.amountRequired());

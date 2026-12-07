@@ -141,20 +141,28 @@ public class RBMKConsoleBlockEntity extends BlockEntity implements HbmLegacyLoad
     protected void saveAdditional(CompoundTag tag) {
         super.saveAdditional(tag);
         writeLegacyLoadedTileNbt(tag);
-        writeConsoleData(tag);
+        writeConsoleData(tag, false);
     }
 
     @Override
     public void load(CompoundTag tag) {
         super.load(tag);
         readLegacyLoadedTileNbt(tag);
-        readConsoleData(tag);
+        readConsoleData(tag, false);
     }
 
     @Override
     public CompoundTag getUpdateTag() {
         return getClientSyncTag();
 }
+
+    @Override
+    public void handleUpdateTag(CompoundTag tag) { handleClientSyncTag(tag); }
+
+    @Override
+    public void onDataPacket(net.minecraft.network.Connection connection, ClientboundBlockEntityDataPacket packet) {
+        if (packet.getTag() != null) handleClientSyncTag(packet.getTag());
+    }
 
     @Nullable
     @Override
@@ -165,14 +173,14 @@ public class RBMKConsoleBlockEntity extends BlockEntity implements HbmLegacyLoad
     @Override
     public CompoundTag getClientSyncTag() {
         CompoundTag tag = legacyLoadedTileClientTag();
-        writeConsoleData(tag);
+        writeConsoleData(tag, true);
         return tag;
     }
 
     @Override
     public void handleClientSyncTag(CompoundTag tag) {
         readLegacyLoadedTileClientTag(tag);
-        readConsoleData(tag);
+        readConsoleData(tag, true);
     }
 
     @Override
@@ -378,7 +386,7 @@ public class RBMKConsoleBlockEntity extends BlockEntity implements HbmLegacyLoad
         return selected;
     }
 
-    private void writeConsoleData(CompoundTag tag) {
+    private void writeConsoleData(CompoundTag tag, boolean runtime) {
         RBMKConsolePlanner.ConsoleNbtPlan plan = RBMKConsolePlanner.nbtSnapshot(target, rotation, screens);
         tag.putInt(plan.targetXTag(), plan.target().getX());
         tag.putInt(plan.targetYTag(), plan.target().getY());
@@ -388,10 +396,11 @@ public class RBMKConsoleBlockEntity extends BlockEntity implements HbmLegacyLoad
             RBMKConsolePlanner.ScreenState screen = plan.screens()[i];
             tag.putByte(plan.screenTypeTagPrefix() + i, (byte) screen.type().ordinal());
             tag.putIntArray(plan.screenColumnsTagPrefix() + i, screen.columns());
-            if (screen.display() != null) {
+            if (runtime && screen.display() != null) {
                 tag.putString("display" + i, screen.display());
             }
         }
+        if (!runtime) return;
         tag.putIntArray("fluxBuffer", fluxBuffer);
         for (int i = 0; i < columns.length; i++) {
             RBMKConsolePlanner.ColumnSnapshot column = columns[i];
@@ -404,7 +413,7 @@ public class RBMKConsoleBlockEntity extends BlockEntity implements HbmLegacyLoad
         }
     }
 
-    private void readConsoleData(CompoundTag tag) {
+    private void readConsoleData(CompoundTag tag, boolean runtime) {
         target = new BlockPos(
                 tag.getInt(RBMKConsolePlanner.TARGET_X_TAG),
                 tag.getInt(RBMKConsolePlanner.TARGET_Y_TAG),
@@ -418,16 +427,21 @@ public class RBMKConsoleBlockEntity extends BlockEntity implements HbmLegacyLoad
                     ? screenTypes[typeOrdinal] : RBMKConsolePlanner.ScreenType.NONE;
             nextScreens[i] = new RBMKConsolePlanner.ScreenState(type,
                     tag.getIntArray(RBMKConsolePlanner.SCREEN_COLUMNS_TAG_PREFIX + i),
-                    tag.contains("display" + i) ? tag.getString("display" + i) : null);
+                    runtime && tag.contains("display" + i) ? tag.getString("display" + i) : null);
         }
         screens = nextScreens;
+        if (!runtime) {
+            fluxBuffer = new int[RBMKConsolePlanner.FLUX_BUFFER_SIZE];
+            clearColumns();
+            return;
+        }
         int[] loadedFlux = tag.getIntArray("fluxBuffer");
         if (loadedFlux.length == fluxBuffer.length) {
             fluxBuffer = loadedFlux;
         }
         RBMKConsolePlanner.ColumnType[] columnTypes = RBMKConsolePlanner.ColumnType.values();
         for (int i = 0; i < columns.length; i++) {
-            int ordinal = tag.getByte("columnType" + i);
+            int ordinal = tag.contains("columnType" + i) ? tag.getByte("columnType" + i) : -1;
             if (ordinal < 0 || ordinal >= columnTypes.length) {
                 columns[i] = null;
             } else {

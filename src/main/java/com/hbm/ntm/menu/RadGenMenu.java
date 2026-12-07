@@ -39,14 +39,14 @@ public class RadGenMenu extends AbstractContainerMenu {
         for (int row = 0; row < 4; row++) {
             for (int col = 0; col < 3; col++) {
                 int lane = col + row * 3;
-                addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(), lane,
+                addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), lane,
                         8 + col * 18, 17 + row * 18));
             }
         }
         for (int row = 0; row < 4; row++) {
             for (int col = 0; col < 3; col++) {
                 int lane = col + row * 3;
-                addSlot(HbmInventoryMenuHelper.outputSlot(blockEntity.getItems(), lane + LANES,
+                addSlot(HbmInventoryMenuHelper.craftingOutputSlot(playerInventory.player, blockEntity.getItems(), lane + LANES,
                         116 + col * 18, 17 + row * 18));
             }
         }

@@ -268,6 +268,8 @@ public final class HbmJeiPlugin implements IModPlugin {
             RecipeType.create(HbmNtm.MOD_ID, "pwr", PWRFuelRuntime.DisplayFuel.class);
     public static final RecipeType<FuelPoolRecipes.DisplayRecipe> FUEL_POOL =
             RecipeType.create(HbmNtm.MOD_ID, "fuel_pool", FuelPoolRecipes.DisplayRecipe.class);
+    public static final RecipeType<com.hbm.ntm.recipe.TungstenCrateRecipe> TUNGSTEN_CRATE =
+            RecipeType.create(HbmNtm.MOD_ID, "tungsten_crate", com.hbm.ntm.recipe.TungstenCrateRecipe.class);
     public static final RecipeType<ZirnoxFuelRuntime.DisplayRod> ZIRNOX =
             RecipeType.create(HbmNtm.MOD_ID, "zirnox", ZirnoxFuelRuntime.DisplayRod.class);
     public static final RecipeType<WatzFuelRuntime.DisplayPellet> WATZ =
@@ -303,6 +305,8 @@ public final class HbmJeiPlugin implements IModPlugin {
     private IJeiRuntime runtime;
     private List<SatelliteCargoRecipeCategory.DisplayRecipe> satelliteRecipes = List.of();
     private CompoundTag satelliteSnapshot = new CompoundTag();
+    private List<SawmillJeiRecipe> sawmillRecipes = List.of();
+    private CompoundTag sawmillSnapshot = new CompoundTag();
     private final ClientPanelDataListener satelliteListener = (panel, legacyType, data) -> {
         if (HbmItemPoolDisplaySync.PANEL.equals(panel) && runtime != null && !satelliteSnapshot.equals(data)) {
             runtime.getRecipeManager().hideRecipes(SATELLITE_CARGO, satelliteRecipes);
@@ -311,10 +315,17 @@ public final class HbmJeiPlugin implements IModPlugin {
             runtime.getRecipeManager().addRecipes(SATELLITE_CARGO, satelliteRecipes);
             HbmNtm.LOGGER.info("JEI refreshed {} server satellite cargo recipes.", satelliteRecipes.size());
         }
+        if (HbmItemPoolDisplaySync.SAWMILL_PANEL.equals(panel) && runtime != null && !sawmillSnapshot.equals(data)) {
+            runtime.getRecipeManager().hideRecipes(SAWMILL, sawmillRecipes);
+            sawmillSnapshot = data.copy();
+            sawmillRecipes = SawmillRecipeCategory.recipes(data);
+            runtime.getRecipeManager().addRecipes(SAWMILL, sawmillRecipes);
+        }
     };
 
     public HbmJeiPlugin() {
         ClientPanelData.retainAcrossLevels(HbmItemPoolDisplaySync.PANEL);
+        ClientPanelData.retainAcrossLevels(HbmItemPoolDisplaySync.SAWMILL_PANEL);
     }
     @Override
     public ResourceLocation getPluginUid() {
@@ -348,6 +359,8 @@ public final class HbmJeiPlugin implements IModPlugin {
         ClientPanelData.addConnectionListener(satelliteListener);
         ClientPanelData.get(HbmItemPoolDisplaySync.PANEL).ifPresent(panel ->
                 satelliteListener.onClientPanelData(HbmItemPoolDisplaySync.PANEL, 0, panel.data()));
+        ClientPanelData.get(HbmItemPoolDisplaySync.SAWMILL_PANEL).ifPresent(panel ->
+                satelliteListener.onClientPanelData(HbmItemPoolDisplaySync.SAWMILL_PANEL, 0, panel.data()));
         List<ItemStack> hidden = LegacyJeiVisibility.hiddenRuntimeItems(
                 jeiRuntime.getIngredientManager().getAllItemStacks());
         if (!hidden.isEmpty()) {
@@ -362,6 +375,8 @@ public final class HbmJeiPlugin implements IModPlugin {
         runtime = null;
         satelliteRecipes = List.of();
         satelliteSnapshot = new CompoundTag();
+        sawmillRecipes = List.of();
+        sawmillSnapshot = new CompoundTag();
     }
 
     @Override
@@ -461,6 +476,7 @@ public final class HbmJeiPlugin implements IModPlugin {
                         ModBlocks.MACHINE_REACTOR_BREEDING.get(), guiHelper),
                 new PWRFuelRecipeCategory(PWR, ModBlocks.PWR_CONTROLLER.get(), guiHelper),
                 new FuelPoolRecipeCategory(FUEL_POOL, ModBlocks.MACHINE_WASTE_DRUM.get(), guiHelper),
+                new TungstenCrateRecipeCategory(TUNGSTEN_CRATE, guiHelper),
                 new ZirnoxFuelRecipeCategory(ZIRNOX, ModBlocks.REACTOR_ZIRNOX.get(), guiHelper),
                 new WatzFuelRecipeCategory(WATZ, ModBlocks.WATZ.get(), guiHelper),
                 new ICFPelletRecipeCategory(ICF_PELLET, ModBlocks.MACHINE_ICF_PRESS.get(), guiHelper),
@@ -524,7 +540,10 @@ public final class HbmJeiPlugin implements IModPlugin {
         registration.addRecipes(CENTRIFUGE, sortedItemProcessing(recipeManager.getAllRecipesFor(ModRecipes.CENTRIFUGE.type().get())));
         registration.addRecipes(CRYSTALLIZER, sortedItemProcessing(recipeManager.getAllRecipesFor(ModRecipes.CRYSTALLIZER.type().get())));
         registration.addRecipes(GAS_CENT, GasCentRecipeCategory.recipes(recipeManager));
-        registration.addRecipes(SAWMILL, SawmillRecipeCategory.recipes());
+        sawmillSnapshot = ClientPanelData.get(HbmItemPoolDisplaySync.SAWMILL_PANEL)
+                .map(ClientPanelData.PanelData::data).orElseGet(CompoundTag::new).copy();
+        sawmillRecipes = SawmillRecipeCategory.recipes(sawmillSnapshot);
+        registration.addRecipes(SAWMILL, sawmillRecipes);
         registration.addRecipes(CYCLOTRON, CyclotronRecipeRuntime.displayRecipes(recipeManager));
         registration.addRecipes(PARTICLE_ACCELERATOR, ParticleAcceleratorRecipeCategory.sorted(
                 recipeManager.getAllRecipesFor(ModRecipes.PARTICLE_ACCELERATOR.type().get())));
@@ -559,6 +578,10 @@ public final class HbmJeiPlugin implements IModPlugin {
         registration.addRecipes(BREEDING_REACTOR, BreedingReactorRecipeRuntime.displayRecipes(Minecraft.getInstance().level));
         registration.addRecipes(PWR, PWRFuelRuntime.displayFuels());
         registration.addRecipes(FUEL_POOL, FuelPoolRecipes.displayRecipes(Minecraft.getInstance().level));
+        registration.addRecipes(TUNGSTEN_CRATE, recipeManager
+                .getAllRecipesFor(ModRecipes.TUNGSTEN_CRATE.type().get()).stream()
+                .sorted(java.util.Comparator.comparingInt(com.hbm.ntm.recipe.TungstenCrateRecipe::sourceOrder)
+                        .thenComparing(recipe -> recipe.getId().toString())).toList());
         registration.addRecipes(ZIRNOX, ZirnoxFuelRuntime.displayRods());
         registration.addRecipes(WATZ, WatzFuelRuntime.displayPellets());
         registration.addRecipes(ICF_PELLET, ICFPelletRecipeRuntime.displayPellets());
@@ -787,6 +810,8 @@ public final class HbmJeiPlugin implements IModPlugin {
         registration.addRecipeCatalyst(new ItemStack(ModBlocks.PWR_CONTROLLER.get()), PWR);
         registration.addRecipeCatalyst(new ItemStack(ModBlocks.PWR_FUEL.get()), PWR);
         registration.addRecipeCatalyst(new ItemStack(ModBlocks.MACHINE_WASTE_DRUM.get()), FUEL_POOL);
+        registration.addRecipeCatalyst(new ItemStack(ModBlocks.CRATE_TUNGSTEN.get()), TUNGSTEN_CRATE);
+        registration.addRecipeCatalyst(new ItemStack(ModBlocks.DFC_EMITTER.get()), TUNGSTEN_CRATE);
         registration.addRecipeCatalyst(new ItemStack(ModBlocks.REACTOR_ZIRNOX.get()), ZIRNOX);
         registration.addRecipeCatalyst(new ItemStack(ModBlocks.WATZ.get()), WATZ);
         registration.addRecipeCatalyst(new ItemStack(ModBlocks.MACHINE_ICF_PRESS.get()), ICF_PELLET);

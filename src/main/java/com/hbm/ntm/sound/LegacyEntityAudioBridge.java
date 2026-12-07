@@ -9,6 +9,24 @@ import net.minecraftforge.fml.DistExecutor;
 import java.util.function.Predicate;
 
 public final class LegacyEntityAudioBridge {
+    /** EntityC130/EntityBomber used AudioDynamic's custom range, not vanilla attenuation. */
+    public static AudioWrapper updateDynamicLoop(AudioWrapper current, Entity entity, String sound,
+            boolean active, float volume, float range, float pitch, int keepAlive) {
+        if (!active || entity.isRemoved()) {
+            if (current != null) current.stopSound();
+            return null;
+        }
+        if (current == null || !current.isPlaying()) {
+            if (current != null) current.stopSound();
+            current = AudioWrapper.getLoopedSound(entity.level(), sound, entity.getX(), entity.getY(), entity.getZ(),
+                    volume, range, pitch, keepAlive);
+            current.startSound();
+        }
+        current.keepAlive();
+        current.updatePosition(entity.getX(), entity.getY(), entity.getZ());
+        return current;
+    }
+
     public static Object startLoop(Entity entity, String sound, String loopKey, float volume, float pitch) {
         return startLoop(entity, sound, loopKey, SoundSource.HOSTILE, volume, pitch);
     }

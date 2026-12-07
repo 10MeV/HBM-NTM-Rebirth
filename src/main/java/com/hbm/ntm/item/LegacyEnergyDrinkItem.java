@@ -2,15 +2,17 @@ package com.hbm.ntm.item;
 
 import com.hbm.ntm.config.PotionConfig;
 import com.hbm.ntm.explosion.ExplosionLarge;
+import com.hbm.ntm.itempool.HbmItemPoolRegistry;
 import com.hbm.ntm.player.HbmLivingProperties;
 import com.hbm.ntm.radiation.HazardType;
 import com.hbm.ntm.radiation.RadiationUtil;
 import com.hbm.ntm.registry.ModItems;
 import com.hbm.ntm.util.AchievementHandler;
-import com.hbm.ntm.util.InventoryUtil;
+import com.hbm.ntm.util.HbmItemStackUtil;
 import java.util.List;
 import java.util.function.Supplier;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -88,6 +90,7 @@ public class LegacyEnergyDrinkItem extends Item {
             return stack;
         }
 
+        ItemStack consumed = stack.copy();
         boolean creative = player.getAbilities().instabuild;
         if (!creative) {
             stack.shrink(1);
@@ -103,15 +106,16 @@ public class LegacyEnergyDrinkItem extends Item {
         applyDrinkEffects(player);
 
         if (!creative) {
-            if (cap != null) {
-                InventoryUtil.giveOrDrop(player, new ItemStack(cap.get()));
-            }
-            if (container != null) {
-                if (stack.isEmpty()) {
-                    return new ItemStack(container.get());
-                }
-                InventoryUtil.giveOrDrop(player, new ItemStack(container.get()));
-            }
+            var caps = cap == null ? List.<ItemStack>of()
+                    : HbmItemPoolRegistry.rollConsumptionTable((ServerLevel) level, "energy_drink_cap", consumed, player);
+            var containers = container == null ? List.<ItemStack>of()
+                    : HbmItemPoolRegistry.rollConsumptionTable((ServerLevel) level, "energy_drink_container", consumed, player);
+            ItemStack result = stack.isEmpty() && !containers.isEmpty() ? containers.get(0) : stack;
+            var bonuses = new java.util.ArrayList<>(caps);
+            bonuses.addAll(result == stack ? containers : containers.subList(1, containers.size()));
+            HbmItemStackUtil.giveOrDropAllAfterConsumption(player, stack, consumed, bonuses);
+            player.inventoryMenu.broadcastChanges();
+            return result;
         }
 
         return stack;

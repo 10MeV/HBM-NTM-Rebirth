@@ -1,0 +1,27 @@
+{
+  "name": "Steel",
+  "icon": [
+    "hbm:item.ingot_steel",
+    1,
+    0
+  ],
+  "trigger": [
+    [
+      "hbm:item.ingot_steel"
+    ],
+    [
+      "hbm:item.plate_steel"
+    ],
+    [
+      "hbm:item.powder_steel"
+    ]
+  ],
+  "title": {
+    "en_us": "Steel",
+    "zh_cn": "钢"
+  },
+  "content": {
+    "en_us": "Upgraded version of iron, basic material. Used in almost everything. Initially obtained by combining sand, coal and iron in a [[blast furnace|Blast Furnace]]. Upgraded recipes are available later on via [[crucible|Crucible]] and [[rotary furnace|Rotary Furnace]].",
+    "zh_cn": "铁的升级版，是一种基础金属，几乎所有东西都要用到钢。最初可通过在[[高炉|Blast Furnace]]中混合煤炭和铁获取，而之后也有通过[[坩埚|Crucible]]和[[回转炉|Rotary Furnace]]制作的高级配方。"
+  }
+}

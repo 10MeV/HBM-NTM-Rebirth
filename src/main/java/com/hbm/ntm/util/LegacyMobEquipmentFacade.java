@@ -77,7 +77,7 @@ public abstract class LegacyMobEquipmentFacade {
 
     public static void addFireTask(LivingEntity entity) {
         if (entity instanceof Mob mob) {
-            mob.setDropChance(EquipmentSlot.MAINHAND, 0.0F);
+            com.hbm.ntm.entity.ai.SednaGunMobAttackGoal.ensureAttached(mob);
         }
     }
 

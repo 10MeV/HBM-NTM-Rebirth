@@ -1,0 +1,313 @@
+{
+  "type": "minecraft:entity",
+  "pools": [
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "hbm_ntm_rebirth:context_state",
+          "state": "cart_empty",
+          "expected": true
+        },
+        {
+          "condition": "hbm_ntm_rebirth:context_state",
+          "state": "cart_base",
+          "expected": true,
+          "threshold": 1
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:cart_empty_wood",
+          "functions": [
+            {
+              "function": "minecraft:copy_name",
+              "source": "this"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "hbm_ntm_rebirth:context_state",
+          "state": "cart_empty",
+          "expected": true
+        },
+        {
+          "condition": "hbm_ntm_rebirth:context_state",
+          "state": "cart_base",
+          "expected": true,
+          "threshold": 2
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:cart_empty_steel",
+          "functions": [
+            {
+              "function": "minecraft:copy_name",
+              "source": "this"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "hbm_ntm_rebirth:context_state",
+          "state": "cart_empty",
+          "expected": true
+        },
+        {
+          "condition": "hbm_ntm_rebirth:context_state",
+          "state": "cart_base",
+          "expected": true,
+          "threshold": 3
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:cart_empty_painted",
+          "functions": [
+            {
+              "function": "minecraft:copy_name",
+              "source": "this"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "hbm_ntm_rebirth:context_state",
+          "state": "cart_powder",
+          "expected": true
+        },
+        {
+          "condition": "hbm_ntm_rebirth:context_state",
+          "state": "cart_base",
+          "expected": true,
+          "threshold": 1
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:cart_powder_wood",
+          "functions": [
+            {
+              "function": "minecraft:copy_name",
+              "source": "this"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "hbm_ntm_rebirth:context_state",
+          "state": "cart_powder",
+          "expected": true
+        },
+        {
+          "condition": "hbm_ntm_rebirth:context_state",
+          "state": "cart_base",
+          "expected": true,
+          "threshold": 2
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:cart_powder_steel",
+          "functions": [
+            {
+              "function": "minecraft:copy_name",
+              "source": "this"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "hbm_ntm_rebirth:context_state",
+          "state": "cart_powder",
+          "expected": true
+        },
+        {
+          "condition": "hbm_ntm_rebirth:context_state",
+          "state": "cart_base",
+          "expected": true,
+          "threshold": 3
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:cart_powder_painted",
+          "functions": [
+            {
+              "function": "minecraft:copy_name",
+              "source": "this"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "hbm_ntm_rebirth:context_state",
+          "state": "cart_semtex",
+          "expected": true
+        },
+        {
+          "condition": "hbm_ntm_rebirth:context_state",
+          "state": "cart_base",
+          "expected": true,
+          "threshold": 1
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:cart_semtex_wood",
+          "functions": [
+            {
+              "function": "minecraft:copy_name",
+              "source": "this"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "hbm_ntm_rebirth:context_state",
+          "state": "cart_semtex",
+          "expected": true
+        },
+        {
+          "condition": "hbm_ntm_rebirth:context_state",
+          "state": "cart_base",
+          "expected": true,
+          "threshold": 2
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:cart_semtex_steel",
+          "functions": [
+            {
+              "function": "minecraft:copy_name",
+              "source": "this"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "hbm_ntm_rebirth:context_state",
+          "state": "cart_semtex",
+          "expected": true
+        },
+        {
+          "condition": "hbm_ntm_rebirth:context_state",
+          "state": "cart_base",
+          "expected": true,
+          "threshold": 3
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:cart_semtex_painted",
+          "functions": [
+            {
+              "function": "minecraft:copy_name",
+              "source": "this"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "hbm_ntm_rebirth:context_state",
+          "state": "cart_destroyer",
+          "expected": true
+        },
+        {
+          "condition": "hbm_ntm_rebirth:context_state",
+          "state": "cart_base",
+          "expected": true,
+          "threshold": 2
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:cart_destroyer_steel",
+          "functions": [
+            {
+              "function": "minecraft:copy_name",
+              "source": "this"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "hbm_ntm_rebirth:context_state",
+          "state": "cart_destroyer",
+          "expected": true
+        },
+        {
+          "condition": "hbm_ntm_rebirth:context_state",
+          "state": "cart_base",
+          "expected": true,
+          "threshold": 3
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:cart_destroyer_painted",
+          "functions": [
+            {
+              "function": "minecraft:copy_name",
+              "source": "this"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

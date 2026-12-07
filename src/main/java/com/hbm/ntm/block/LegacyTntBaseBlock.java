@@ -156,8 +156,10 @@ public class LegacyTntBaseBlock extends Block implements ChainExplodable, Toolab
     public boolean onToolUse(Level level, Player player, BlockPos pos, Direction side, Vec3 hit, ToolType tool) {
         if (tool == ToolType.DEFUSER) {
             if (!level.isClientSide) {
+                var drops = com.hbm.ntm.itempool.HbmItemPoolRegistry.rollDefuseTable(
+                        (net.minecraft.server.level.ServerLevel) level, pos, level.getBlockState(pos), player);
                 level.removeBlock(pos, false);
-                popResource(level, pos, new ItemStack(this));
+                drops.forEach(stack -> popResource(level, pos, stack));
             }
             return true;
         }

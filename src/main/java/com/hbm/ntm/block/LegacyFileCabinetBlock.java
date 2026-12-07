@@ -50,6 +50,13 @@ public class LegacyFileCabinetBlock extends BaseEntityBlock {
     }
 
     @Override
+    public ItemStack getCloneItemStack(BlockGetter level, BlockPos pos, BlockState state) {
+        return asItem() instanceof LegacyFileCabinetBlockItem item
+                ? com.hbm.ntm.item.LegacyStateBlockItem.createStack(item, state.getValue(VARIANT))
+                : super.getCloneItemStack(level, pos, state);
+    }
+
+    @Override
     public RenderShape getRenderShape(BlockState state) {
         return LegacyMachineRenderShapes.chunkBakedStaticOrEntity();
     }
@@ -118,15 +125,6 @@ public class LegacyFileCabinetBlock extends BaseEntityBlock {
             cabinet.getDrops().forEach(stack -> Block.popResource(level, pos, stack));
         }
         super.onRemove(state, level, pos, newState, movedByPiston);
-    }
-
-    @Override
-    public java.util.List<ItemStack> getDrops(BlockState state,
-            net.minecraft.world.level.storage.loot.LootParams.Builder builder) {
-        ItemStack stack = new ItemStack(asItem());
-        stack.getOrCreateTag().putInt(com.hbm.ntm.item.LegacyStateBlockItem.TAG_VARIANT,
-                state.hasProperty(VARIANT) ? state.getValue(VARIANT) : 0);
-        return java.util.List.of(stack);
     }
 
     @Nullable

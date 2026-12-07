@@ -12,7 +12,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 
 /** Exact 1.7.10 EntityCreeperPhosgene behavior. */
-public class EntityCreeperPhosgene extends Creeper {
+public class EntityCreeperPhosgene extends LegacyCreeperMob {
     public EntityCreeperPhosgene(EntityType<? extends EntityCreeperPhosgene> type, Level level) {
         super(type, level);
         this.maxSwell = 20;

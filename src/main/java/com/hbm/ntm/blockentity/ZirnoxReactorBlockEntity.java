@@ -89,8 +89,8 @@ public class ZirnoxReactorBlockEntity extends HbmFluidNetworkBlockEntity
             RORInfo.PREFIX_VALUE + "steam",
             RORInfo.PREFIX_VALUE + "co2",
             RORInfo.PREFIX_VALUE + "state",
-            RORInfo.PREFIX_FUNCTION + "setState" + RORInteractive.NAME_SEPARATOR + "active (0 or 1)",
-            RORInfo.PREFIX_FUNCTION + "ventCO2"
+            RORInfo.PREFIX_FUNCTION + "setstate" + RORInteractive.NAME_SEPARATOR + "active (0 or 1)",
+            RORInfo.PREFIX_FUNCTION + "ventco2"
     };
     private static final int[][] NEIGHBORS = {
             {1, 7}, {0, 2, 8}, {1, 9}, {4, 10}, {3, 5, 11}, {4, 6, 12}, {5, 13},
@@ -319,11 +319,6 @@ public class ZirnoxReactorBlockEntity extends HbmFluidNetworkBlockEntity
     }
 
     @Override
-    public long getProviderSpeed(FluidType type, int pressure) {
-        return Math.max(1L, steamTank.getFill());
-    }
-
-    @Override
     protected Iterable<FluidPort> getFluidPorts() {
         return fluidPorts(getBlockState());
     }
@@ -370,7 +365,6 @@ public class ZirnoxReactorBlockEntity extends HbmFluidNetworkBlockEntity
         tag.putInt("heat", heat);
         tag.putInt("pressure", pressure);
         tag.putBoolean("isOn", on);
-        tag.putBoolean("redstonePowered", redstonePowered);
         steamTank.writeToNbt(tag, LEGACY_STEAM_TANK);
         carbonDioxideTank.writeToNbt(tag, LEGACY_CARBON_DIOXIDE_TANK);
         waterTank.writeToNbt(tag, LEGACY_WATER_TANK);
@@ -383,7 +377,7 @@ public class ZirnoxReactorBlockEntity extends HbmFluidNetworkBlockEntity
         heat = tag.getInt("heat");
         pressure = tag.getInt("pressure");
         on = tag.getBoolean("isOn");
-        redstonePowered = tag.getBoolean("redstonePowered");
+        redstonePowered = false;
         output = 0;
         readLegacyTank(tag, LEGACY_STEAM_TANK, steamTank);
         readLegacyTank(tag, LEGACY_CARBON_DIOXIDE_TANK, carbonDioxideTank);
@@ -458,7 +452,7 @@ public class ZirnoxReactorBlockEntity extends HbmFluidNetworkBlockEntity
 
     @Override
     public String runRORFunction(String name, String[] params) {
-        if ((RORInfo.PREFIX_FUNCTION + "setState").equals(name) && params.length > 0) {
+        if ((RORInfo.PREFIX_FUNCTION + "setstate").equals(name) && params.length > 0) {
             if (!redstonePowered) {
                 try {
                     on = Integer.parseInt(params[0]) == 1;
@@ -468,7 +462,7 @@ public class ZirnoxReactorBlockEntity extends HbmFluidNetworkBlockEntity
             }
             return null;
         }
-        if ((RORInfo.PREFIX_FUNCTION + "ventCO2").equals(name)) {
+        if ((RORInfo.PREFIX_FUNCTION + "ventco2").equals(name)) {
             ventCarbonDioxide();
             return null;
         }
@@ -825,14 +819,14 @@ public class ZirnoxReactorBlockEntity extends HbmFluidNetworkBlockEntity
 
         @Override
         public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
-            return slot >= 0 && slot < ROD_SLOT_COUNT && ZirnoxFuelRuntime.isRod(stack)
+            return isLoaded() && slot >= 0 && slot < ROD_SLOT_COUNT && ZirnoxFuelRuntime.isRod(stack)
                     ? items.insertItem(slot, stack, simulate)
                     : stack;
         }
 
         @Override
         public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
-            if (slot < 0 || slot >= ROD_SLOT_COUNT) {
+            if (!isLoaded() || slot < 0 || slot >= ROD_SLOT_COUNT) {
                 return ItemStack.EMPTY;
             }
             ItemStack stack = items.getStackInSlot(slot);
@@ -849,7 +843,7 @@ public class ZirnoxReactorBlockEntity extends HbmFluidNetworkBlockEntity
 
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
-            return slot >= 0 && slot < ROD_SLOT_COUNT && ZirnoxFuelRuntime.isRod(stack);
+            return isLoaded() && slot >= 0 && slot < ROD_SLOT_COUNT && ZirnoxFuelRuntime.isRod(stack);
         }
     }
 }

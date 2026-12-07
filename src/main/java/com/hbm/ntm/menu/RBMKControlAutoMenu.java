@@ -110,7 +110,7 @@ public class RBMKControlAutoMenu extends AbstractContainerMenu {
 
     @Override
     public boolean stillValid(Player player) {
-        return true;
+        return !blockEntity.isRemoved() && (player.level().isClientSide || blockEntity.hasOperationalLayout());
     }
 
     @Override

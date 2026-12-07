@@ -1,0 +1,23 @@
+{
+  "name": "Petroleum Gas",
+  "icon": [
+    "hbm:item.fluid_icon",
+    1,
+    24
+  ],
+  "trigger": [
+    [
+      "hbm:item.fluid_icon",
+      1,
+      24
+    ]
+  ],
+  "title": {
+    "en_us": "Petroleum Gas",
+    "zh_cn": "石油气"
+  },
+  "content": {
+    "en_us": "Obtained after [[refining|Oil Refinery]] [[heated|Boiler]] crude oil. Petroleum gas is the main ingredient in [[polymer|Polymer]], [[bakelite|Bakelite]], and [[perfluoromethyl|Perfluoromethyl]] making it a key ingredient for progression in all stages of the game. It is also the primary fluid used in [[fracking solution|Fracking Solution]].<br><br>See also:<br>[[Basic Oil Processing]]<br>[[Advanced Oil Processing]]<br>[[Vacuum Oil Processing]]",
+    "zh_cn": "将[[加热|Boiler]]后的原油送入[[炼油厂|Oil Refinery]]即可获得。石油气是制造[[聚合物|Polymer]]、[[胶木|Bakelite]]和[[四氟甲烷|Perfluoromethyl]]的主要原料，因此在游戏各阶段的技术发展中都十分重要。它也是制造[[水力压裂液|Fracking Solution]]所用的主要流体。<br><br>另见：<br>[[基础石油加工|Basic Oil Processing]]<br>[[进阶石油加工|Advanced Oil Processing]]<br>[[石油真空加工|Vacuum Oil Processing]]"
+  }
+}

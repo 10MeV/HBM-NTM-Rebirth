@@ -1,0 +1,27 @@
+{
+  "name": "Plutonium-240",
+  "icon": [
+    "hbm:item.billet_pu240",
+    1,
+    0
+  ],
+  "trigger": [
+    [
+      "hbm:item.ingot_pu240"
+    ],
+    [
+      "hbm:item.billet_pu240"
+    ],
+    [
+      "hbm:item.nugget_pu240"
+    ]
+  ],
+  "title": {
+    "en_us": "Plutonium-240",
+    "zh_cn": "钚-240"
+  },
+  "content": {
+    "en_us": "Non-fissile isotope found in [[plutonium|Plutonium]] and [[reactor-grade plutonium|Reactor-Grade-Plutonium]]. Only useful when manually making reactor-grade plutonium from [[plutonium-239|Plutonium-239]] or in specialized [[zirconium|Zirconium]] fast breeder rods for making [[plutonium-241|Plutonium-241]] in the [[RBMK]].",
+    "zh_cn": "[[钚|Plutonium]]和[[反应堆级钚|Reactor-Grade Plutonium]]中存在的不易裂变同位素。仅有的用途是手动与[[钚-239|Plutonium-239]]混合为反应堆级钚，或与[[锆|Zirconium]]一同制成专用于增殖的ZFB燃料棒，以在[[RBMK]]中生产[[钚-241|Plutonium-241]]。"
+  }
+}

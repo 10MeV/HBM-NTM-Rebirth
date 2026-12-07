@@ -3,6 +3,7 @@ package com.hbm.ntm.blockentity;
 import com.hbm.ntm.api.block.LegacyLookOverlay;
 import com.hbm.ntm.api.block.LegacyLookOverlayLines;
 import com.hbm.ntm.fluid.FluidType;
+import com.hbm.ntm.fluid.HbmFluidConnector;
 import com.hbm.ntm.fluid.HbmFluidPortLayouts;
 import com.hbm.ntm.fluid.HbmFluidSideMode;
 import com.hbm.ntm.fluid.HbmFluidTank;
@@ -32,7 +33,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.core.particles.ParticleTypes;
 import org.jetbrains.annotations.Nullable;
 
-public class HephaestusBlockEntity extends HbmFluidBlockEntity implements HbmStandardFluidTransceiver {
+public class HephaestusBlockEntity extends HbmFluidBlockEntity implements HbmStandardFluidTransceiver, HbmFluidConnector {
     private static final int TANK_CAPACITY = 24_000;
     private static final int HEAT_LAYER_COUNT = 10;
     private static final int HEAT_SCAN_RANGE = 7;
@@ -49,7 +50,7 @@ public class HephaestusBlockEntity extends HbmFluidBlockEntity implements HbmSta
     private final HbmFluidTank inputTank;
     private final HbmFluidTank outputTank;
     private final int[] heat = new int[HEAT_LAYER_COUNT];
-    private long fissureScanTime = Long.MIN_VALUE;
+    private long fissureScanTime;
     private int bufferedHeat;
     private float rot;
     private float prevRot;
@@ -84,7 +85,7 @@ public class HephaestusBlockEntity extends HbmFluidBlockEntity implements HbmSta
         }
 
         hephaestus.scanHeatLayer(level);
-        HbmFluidThermalExchange.ThermalResult result = HbmFluidThermalExchange.heat(
+        HbmFluidThermalExchange.ThermalResult result = HbmFluidThermalExchange.heatAtRawRequirement(
                 hephaestus.inputTank, hephaestus.outputTank, HeatingType.HEATEXCHANGER,
                 hephaestus.getTotalHeat(), false);
         if (result.converted()) {
@@ -262,6 +263,11 @@ public class HephaestusBlockEntity extends HbmFluidBlockEntity implements HbmSta
     }
 
     @Override
+    public boolean canConnectFluid(FluidType type, Direction side) {
+        return type != null && type != HbmFluids.NONE && side != null && side.getAxis().isHorizontal();
+    }
+
+    @Override
     protected Iterable<FluidPort> getFluidPorts() {
         return FLUID_PORTS;
     }
@@ -279,7 +285,6 @@ public class HephaestusBlockEntity extends HbmFluidBlockEntity implements HbmSta
         super.saveAdditional(tag);
         inputTank.writeToNbt(tag, "0");
         outputTank.writeToNbt(tag, "1");
-        writeHephaestusState(tag);
     }
 
     @Override
@@ -291,7 +296,12 @@ public class HephaestusBlockEntity extends HbmFluidBlockEntity implements HbmSta
         if (tag.contains("1_type") || tag.contains("1_type_id") || tag.contains("1")) {
             outputTank.readFromNbt(tag, "1");
         }
-        readHephaestusState(tag);
+        // The source only persists the two tanks; heat layers and animation are runtime state.
+        java.util.Arrays.fill(heat, 0);
+        fissureScanTime = 0L;
+        bufferedHeat = 0;
+        rot = 0.0F;
+        prevRot = 0.0F;
     }
 
     @Override

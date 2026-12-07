@@ -7,7 +7,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraftforge.common.capabilities.Capability;
@@ -16,16 +15,10 @@ import net.minecraftforge.common.util.LazyOptional;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.List;
 
 public abstract class DamagedTurretBlockEntityBase extends TurretBlockEntityBase {
     protected DamagedTurretBlockEntityBase(BlockEntityType<?> type, BlockPos pos, BlockState state) {
         super(type, pos, state, 0L);
-    }
-
-    @Override
-    public List<ItemStack> getDrops() {
-        return List.of();
     }
 
     @Override
@@ -70,7 +63,7 @@ public abstract class DamagedTurretBlockEntityBase extends TurretBlockEntityBase
 
     @Override
     public @NotNull <T> LazyOptional<T> getCapability(@NotNull Capability<T> capability, @Nullable Direction side) {
-        if (capability == ForgeCapabilities.ITEM_HANDLER || capability == ForgeCapabilities.ENERGY) {
+        if (capability == ForgeCapabilities.ENERGY) {
             return LazyOptional.empty();
         }
         return super.getCapability(capability, side);

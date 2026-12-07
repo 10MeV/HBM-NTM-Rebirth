@@ -4,6 +4,7 @@ import com.hbm.ntm.api.tile.LegacyUpgradeInfoProvider;
 import com.hbm.ntm.api.fluid.IFluidIdentifierItem;
 import com.hbm.ntm.blockentity.CompressorBlockEntity;
 import com.hbm.ntm.fluid.HbmFluidGuiHelper;
+import com.hbm.ntm.item.ItemMachineUpgrade;
 import com.hbm.ntm.item.ItemMachineUpgrade.UpgradeType;
 import com.hbm.ntm.registry.ModMenuTypes;
 import com.hbm.ntm.util.HbmInventoryMenuHelper;
@@ -48,9 +49,9 @@ public class CompressorMenu extends AbstractContainerMenu implements LegacyUpgra
                 CompressorBlockEntity.SLOT_IDENTIFIER, 17, 72));
         addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(),
                 CompressorBlockEntity.SLOT_BATTERY, 152, 72));
-        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(),
+        addSlot(HbmInventoryMenuHelper.upgradeSlot(blockEntity.getItems(),
                 CompressorBlockEntity.SLOT_UPGRADE_SPEED, 52, 72));
-        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(),
+        addSlot(HbmInventoryMenuHelper.upgradeSlot(blockEntity.getItems(),
                 CompressorBlockEntity.SLOT_UPGRADE_POWER, 70, 72));
         HbmInventoryMenuHelper.addPlayerInventoryAndHotbar(this::addSlot, playerInventory, 8, 122, 180);
         addDataSlots();
@@ -129,6 +130,9 @@ public class CompressorMenu extends AbstractContainerMenu implements LegacyUpgra
                 return HbmInventoryMenuHelper.moveMachineStack(slots, this::moveItemStackTo, index,
                         MACHINE_SLOT_COUNT, PLAYER_INVENTORY_START, HOTBAR_END,
                         CompressorBlockEntity.SLOT_IDENTIFIER, CompressorBlockEntity.SLOT_IDENTIFIER + 1);
+            }
+            if (!(stack.getItem() instanceof ItemMachineUpgrade)) {
+                return ItemStack.EMPTY;
             }
         }
         return HbmInventoryMenuHelper.moveMachineStack(slots, this::moveItemStackTo, index,

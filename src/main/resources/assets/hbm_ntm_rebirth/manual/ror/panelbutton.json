@@ -1,0 +1,21 @@
+{
+  "name": "Redstone-over-Radio Keypad",
+  "icon": [
+    "hbm:tile.rbmk_key_pad",
+    1,
+    0
+  ],
+  "trigger": [
+    [
+      "hbm:tile.rbmk_key_pad"
+    ]
+  ],
+  "title": {
+    "en_us": "Redstone-over-Radio Keypad",
+    "zh_cn": "无线红石信号按钮面板"
+  },
+  "content": {
+    "en_us": "Interactive [[redstone over radio|Redstone over Radio]] transmitting device, needs to be configured with a scredriver first. Up to four buttons can be enabled using the red buttons, each button can transmit one value over its own RoR channel. This is useful for [RoR controllers|Redstone-over-Radio Controller], allowing things like RBMK settings to be adjusted with the push of a button.<br><br>The color setting accepts hexadecimal values, i.e. up to six characters with groups of two representing red, green and blue color components respectively. As a rule of thumb: FF is full color, 80 is half color and 00 is no color. FF8000 (full red, half green and no blue) is therefore orange.<br><br>The polling setting on the keypad turns the button into a locking one, the button remains pressed, sending the RoR signal each tick, until it is unpressed. State change buttons only send the command once when initially pressed.<br><br>See also:<br>[[Redstone-over-Radio Gauge]]<br>[[Redstone-over-Radio Indicator Lights]]<br>[[Redstone-over-Radio Numeric Display]]<br>[[Redstone-over-Radio Graph]]<br>[[Redstone-over-Radio Lever]]",
+    "zh_cn": "可交互的[[无线红石|Redstone over Radio]]发送设备，使用前需用螺丝刀配置。可用红色按钮启用最多四个按键，每个按键都可通过独立的 RoR 频道发送一个值。配合[[无线红石控制器|Redstone-over-Radio Controller]]，即可按一下按钮调节 RBMK 设置等参数。<br><br>颜色设置接受最多六位十六进制数，每两位依次表示红、绿、蓝分量。FF 表示满强度，80 约为一半，00 表示没有该分量。因此 FF8000 表示橙色：全红、半绿、不含蓝。<br><br>轮询模式会将按键变成锁定式开关：按下后保持按下状态，每 tick 发送 RoR 信号，直到再次松开。状态变化模式则只在最初按下时发送一次命令。<br><br>另见：<br>[[无线红石信号流量控制器面板|Redstone-over-Radio Gauge]]<br>[[无线红石信号指示灯|Redstone-over-Radio Indicator Lights]]<br>[[无线红石信号数字显示器|Redstone-over-Radio Numeric Display]]<br>[[无线红石信号图表面板|Redstone-over-Radio Graph]]<br>[[无线红石信号拉杆|Redstone-over-Radio Lever]]"
+  }
+}

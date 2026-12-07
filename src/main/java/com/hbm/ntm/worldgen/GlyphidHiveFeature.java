@@ -2,12 +2,12 @@ package com.hbm.ntm.worldgen;
 
 import com.hbm.ntm.config.RadiationConfig;
 import com.hbm.ntm.world.feature.GlyphidHive;
+import com.hbm.ntm.world.WorldUtil;
 import com.mojang.serialization.Codec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.feature.Feature;
 import net.minecraft.world.level.levelgen.feature.FeaturePlaceContext;
 import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConfiguration;
@@ -36,7 +36,7 @@ public final class GlyphidHiveFeature extends Feature<NoneFeatureConfiguration> 
         BlockPos chunkOrigin = context.origin();
         int x = chunkOrigin.getX() + random.nextInt(16) + 8;
         int z = chunkOrigin.getZ() + random.nextInt(16) + 8;
-        int surfaceY = level.getHeight(Heightmap.Types.WORLD_SURFACE_WG, x, z);
+        int surfaceY = WorldUtil.legacyGetHeightValue(level, x, z);
 
         for (int offset = 3; offset >= -1; offset--) {
             BlockPos support = new BlockPos(x, surfaceY - 1 + offset, z);

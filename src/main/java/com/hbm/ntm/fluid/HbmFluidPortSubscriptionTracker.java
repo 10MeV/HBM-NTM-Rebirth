@@ -74,6 +74,28 @@ public final class HbmFluidPortSubscriptionTracker {
         scratchReceiverPorts.clear();
     }
 
+    /** Refreshes a receiver whose legacy contract has no tank (for example a
+     * smoke stack) but explicitly accepts a fixed set of fluid types. */
+    public void refreshReceiverTypesNoReport(Level level, BlockPos origin, Iterable<FluidPort> ports,
+            Iterable<FluidType> types, HbmFluidReceiver receiver) {
+        copyPorts(ports, scratchReceiverPorts);
+        scratchReceiverTypes.clear();
+        if (types != null) {
+            for (FluidType type : types) {
+                if (type != null && type != HbmFluids.NONE) {
+                    scratchReceiverTypes.add(type);
+                }
+            }
+        }
+        detachObsoleteReceiversNoReport(level, origin, scratchReceiverPorts, scratchReceiverTypes, receiver);
+        refreshReceiverPortsForTypesNoReport(level, origin, scratchReceiverPorts, scratchReceiverTypes, receiver);
+        receiverTypes.clear();
+        receiverTypes.addAll(scratchReceiverTypes);
+        replacePorts(receiverPorts, scratchReceiverPorts);
+        scratchReceiverTypes.clear();
+        scratchReceiverPorts.clear();
+    }
+
     public TrackedPortRefreshReport refreshReceiver(Level level, BlockPos origin, Iterable<FluidPort> ports,
             Iterable<HbmFluidTank> receivingTanks, HbmFluidReceiver receiver) {
         copyPorts(ports, scratchReceiverPorts);

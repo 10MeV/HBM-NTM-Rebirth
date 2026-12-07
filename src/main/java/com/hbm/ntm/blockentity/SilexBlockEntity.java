@@ -20,6 +20,7 @@ import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.registry.ModItems;
 import com.hbm.ntm.util.BufferUtil;
 import com.hbm.ntm.util.HbmInventoryMenuHelper;
+import com.hbm.ntm.util.LegacyPatternMatcher;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
@@ -128,13 +129,15 @@ public class SilexBlockEntity extends HbmFluidNetworkBlockEntity
         if (level.isClientSide) {
             return;
         }
-        HbmFluidNetworkBlockEntity.serverTick(level, pos, state, silex);
         int oldFill = silex.currentFill;
         int oldProgress = silex.progress;
         int oldTank = silex.tank.getFill();
         FluidType oldType = silex.tank.getTankType();
         silex.setFluidTankTypeFromIdentifierSlot(silex.items, SLOT_IDENTIFIER, silex.tank);
         HbmFluidItemTransfer.loadTankFromSlot(silex.items, SLOT_CONTAINER_IN, SLOT_CONTAINER_OUT, silex.tank);
+        // Source setType/loadTank precede both remote subscriptions, including
+        // the very tick in which the identifier selects a different fluid.
+        HbmFluidNetworkBlockEntity.serverTick(level, pos, state, silex);
         silex.loadFluidSource();
         if (!silex.process()) {
             silex.progress = 0;
@@ -195,7 +198,8 @@ public class SilexBlockEntity extends HbmFluidNetworkBlockEntity
         if (recipe.isEmpty()) {
             return;
         }
-        boolean sameSource = currentFill == 0 || (!currentStack.isEmpty() && ItemStack.isSameItemSameTags(currentStack, input));
+        boolean sameSource = currentFill == 0 || (!currentStack.isEmpty()
+                && LegacyPatternMatcher.matchesLegacyExact(currentStack, input));
         if (!sameSource) {
             return;
         }
@@ -220,6 +224,7 @@ public class SilexBlockEntity extends HbmFluidNetworkBlockEntity
         progress += speed;
         if (progress >= PROCESS_TIME) {
             currentFill -= recipe.get().fluidConsumed();
+            recipeIndex %= recipe.get().totalWeight();
             items.setStackInSlot(SLOT_OUTPUT, recipe.get().selectOutput(recipeIndex));
             recipeIndex += PRIME;
             progress = 0;
@@ -235,6 +240,14 @@ public class SilexBlockEntity extends HbmFluidNetworkBlockEntity
             return SilexRecipeRuntime.findFluidSource(level, currentFluid);
         }
         return SilexRecipeRuntime.find(level, currentStack);
+    }
+
+    @Override
+    protected boolean shouldRefreshFluidNetworkSubscriptionsEveryTick() {
+        // TileEntitySILEX called both remote Fluid Mk2 subscriptions from every
+        // updateEntity pass, so a late duct or rebuilt network is retried on the
+        // very next machine tick rather than waiting for the shared keepalive.
+        return true;
     }
 
     private void dequeue() {
@@ -386,14 +399,26 @@ public class SilexBlockEntity extends HbmFluidNetworkBlockEntity
     @Override
     public CompoundTag getClientSyncTag() {
         CompoundTag tag = super.getClientSyncTag();
+        tag.putInt(TAG_FILL, currentFill);
         tag.putInt(TAG_PROGRESS, progress);
+        tag.putString(TAG_MODE, mode.name());
+        writeCurrentSource(tag);
+        tag.putString(TAG_CURRENT_FLUID, currentFluid.getName());
+        if (!currentStack.isEmpty()) tag.put(TAG_CURRENT_STACK, currentStack.save(new CompoundTag()));
         return tag;
     }
 
     @Override
     public void handleClientSyncTag(CompoundTag tag) {
         super.handleClientSyncTag(tag);
+        currentFill = Math.max(0, tag.getInt(TAG_FILL));
         progress = tag.getInt(TAG_PROGRESS);
+        mode = safeWavelength(tag.getString(TAG_MODE));
+        currentFluid = tag.contains(TAG_CURRENT_FLUID)
+                ? HbmFluidJsonUtil.readFluidReference(tag.getString(TAG_CURRENT_FLUID)) : HbmFluids.NONE;
+        currentStack = tag.contains(TAG_CURRENT_STACK)
+                ? ItemStack.of(tag.getCompound(TAG_CURRENT_STACK)) : ItemStack.EMPTY;
+        readLegacyCurrentSource(tag);
     }
 
     @Override
@@ -459,13 +484,13 @@ public class SilexBlockEntity extends HbmFluidNetworkBlockEntity
         @Override
         public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
             int mapped = mapExternalSlot(slot);
-            return mapped == SLOT_INPUT ? items.insertItem(mapped, stack, simulate) : stack;
+            return isLoaded() && mapped == SLOT_INPUT ? items.insertItem(mapped, stack, simulate) : stack;
         }
 
         @Override
         public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
             int mapped = mapExternalSlot(slot);
-            return amount > 0 && mapped >= SLOT_QUEUE_START ? items.extractItem(mapped, amount, simulate)
+            return isLoaded() && amount > 0 && mapped >= SLOT_QUEUE_START ? items.extractItem(mapped, amount, simulate)
                     : ItemStack.EMPTY;
         }
 
@@ -478,7 +503,7 @@ public class SilexBlockEntity extends HbmFluidNetworkBlockEntity
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
             int mapped = mapExternalSlot(slot);
-            return mapped == SLOT_INPUT && items.isItemValid(mapped, stack);
+            return isLoaded() && mapped == SLOT_INPUT && items.isItemValid(mapped, stack);
         }
 
         private int mapExternalSlot(int slot) {
@@ -501,7 +526,7 @@ public class SilexBlockEntity extends HbmFluidNetworkBlockEntity
         }
         if (!currentStack.isEmpty()) {
             tag.putInt(TAG_LEGACY_ITEM, Item.getId(currentStack.getItem()));
-            tag.putInt(TAG_LEGACY_META, 0);
+            tag.putInt(TAG_LEGACY_META, currentStack.getDamageValue());
         } else if (currentFluid != HbmFluids.NONE) {
             tag.putInt(TAG_LEGACY_ITEM, Item.getId(ModItems.FLUID_ICON.get()));
             tag.putInt(TAG_LEGACY_META, currentFluid.getId());
@@ -522,6 +547,7 @@ public class SilexBlockEntity extends HbmFluidNetworkBlockEntity
         if (!tag.contains(TAG_CURRENT_STACK)) {
             Item item = Item.byId(legacyItem);
             currentStack = item == null ? ItemStack.EMPTY : new ItemStack(item);
+            if (!currentStack.isEmpty() && legacyMeta != 0) currentStack.setDamageValue(legacyMeta);
             currentFluid = HbmFluids.NONE;
         }
     }
@@ -537,7 +563,7 @@ public class SilexBlockEntity extends HbmFluidNetworkBlockEntity
         }
         if (!currentStack.isEmpty()) {
             data.writeInt(Item.getId(currentStack.getItem()));
-            data.writeInt(0);
+            data.writeInt(currentStack.getDamageValue());
             return;
         }
         data.writeInt(Item.getId(ModItems.FLUID_ICON.get()));
@@ -558,6 +584,7 @@ public class SilexBlockEntity extends HbmFluidNetworkBlockEntity
         }
         Item item = Item.byId(legacyItem);
         currentStack = item == null ? ItemStack.EMPTY : new ItemStack(item);
+        if (!currentStack.isEmpty() && legacyMeta != 0) currentStack.setDamageValue(legacyMeta);
         currentFluid = HbmFluids.NONE;
     }
 

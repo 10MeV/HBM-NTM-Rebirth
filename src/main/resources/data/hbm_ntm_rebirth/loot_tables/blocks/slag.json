@@ -1,1 +1,19 @@
-{"type":"minecraft:block","pools":[]}
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:scraps",
+          "functions": [
+            {
+              "function": "hbm_ntm_rebirth:copy_foundry_scrap"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

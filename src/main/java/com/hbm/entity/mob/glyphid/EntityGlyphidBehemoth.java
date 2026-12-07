@@ -4,9 +4,7 @@ import com.hbm.entity.effect.EntityMist;
 import com.hbm.entity.projectile.EntityChemical;
 import com.hbm.ntm.HbmNtm;
 import com.hbm.ntm.fluid.HbmFluids;
-import com.hbm.ntm.item.HbmFluidContainerItem;
 import com.hbm.ntm.registry.ModEntityTypes;
-import com.hbm.ntm.registry.ModItems;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -17,7 +15,6 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.Monster;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
 /** Source-backed 1.7.10 Glyphid Behemoth sulfuric breath carrier. */
@@ -99,12 +96,7 @@ public class EntityGlyphidBehemoth extends EntityGlyphid {
 
     @Override
     protected void dropCustomDeathLoot(DamageSource source, int looting, boolean recentlyHit) {
-        if (ModItems.GLYPHID_GLAND.get() instanceof HbmFluidContainerItem gland) {
-            spawnAtLocation(gland.createFilledStack(HbmFluids.SULFURIC_ACID));
-        } else {
-            spawnAtLocation(new ItemStack(ModItems.GLYPHID_GLAND.get()));
-        }
-        super.dropCustomDeathLoot(source, looting, recentlyHit);
+        // Declared in this EntityType's datapack table; do not add inherited vanilla drops.
     }
 
     @Override

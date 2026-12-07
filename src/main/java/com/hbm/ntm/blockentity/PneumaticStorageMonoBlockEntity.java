@@ -70,6 +70,7 @@ public class PneumaticStorageMonoBlockEntity extends HbmFluidNetworkBlockEntity 
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, PneumaticStorageMonoBlockEntity storage) {
+        if (level.isClientSide) return;
         HbmFluidNetworkBlockEntity.serverTick(level, pos, state, storage);
         storage.refreshNode();
         boolean available = storage.isAvailable();
@@ -93,7 +94,7 @@ public class PneumaticStorageMonoBlockEntity extends HbmFluidNetworkBlockEntity 
     @Override public boolean canConnectPneumatic(Direction side) { return side != null; }
     @Override public List<HbmFluidTank> getReceivingTanks() { return List.of(compair()); }
     @Override public long getReceiverSpeed(FluidType type, int pressure) {
-        return type == HbmFluids.AIR && pressure == compair().getPressure() ? compair().getSpace() : 0L;
+        return 1_000_000_000L;
     }
     @Override protected boolean shouldSubscribeAsFluidReceiver(FluidType type) { return type == HbmFluids.AIR; }
     @Override protected boolean shouldCreateFluidNode() { return false; }
@@ -106,7 +107,7 @@ public class PneumaticStorageMonoBlockEntity extends HbmFluidNetworkBlockEntity 
     @Override protected boolean shouldRefreshFluidNetworkSubscriptionsNow() {
         return level != null && level.getGameTime() % 10L == 0L;
     }
-    @Override public boolean canConnectFluid(FluidType type, Direction side) { return type == HbmFluids.AIR && side != null; }
+    @Override public boolean canConnectFluid(FluidType type, Direction side) { return side != null; }
     @Override public PneumaticSlotMonitor[] getMonitors() { return monitors; }
     @Override public ItemStack getSlotAt(int index) { return index >= 0 && index < SLOT_COUNT ? filters.getStackInSlot(index) : ItemStack.EMPTY; }
     @Override public long getAmountAt(int index) { return getAmount(index); }
@@ -119,7 +120,7 @@ public class PneumaticStorageMonoBlockEntity extends HbmFluidNetworkBlockEntity 
         return amount - removed;
     }
     @Override public long addItem(int index, long amount) {
-        if (amount <= 0 || index < 0 || index >= SLOT_COUNT || filters.getStackInSlot(index).isEmpty()) return Math.max(0L, amount);
+        if (amount <= 0 || index < 0 || index >= SLOT_COUNT) return Math.max(0L, amount);
         int added = (int) Math.min(amount, CAPACITY - amounts[index]);
         if (added > 0) { amounts[index] += added; setChangedAndUpdate(); }
         return amount - Math.max(added, 0);
@@ -132,7 +133,7 @@ public class PneumaticStorageMonoBlockEntity extends HbmFluidNetworkBlockEntity 
         int range = PneumaticUtil.rangeForPressure(compair().getPressure());
         return dx * dx + dy * dy + dz * dz <= (long) range * range;
     }
-    @Override public PneumaticNetwork getRelevantNetwork() { return node == null ? null : node.getPneumaticNet(); }
+    @Override public PneumaticNetwork getRelevantNetwork() { return node == null || node.isExpired() || !node.hasValidNet() ? null : node.getPneumaticNet(); }
     @Override public boolean hasExpired() { return !isAvailable() || node == null || node.isExpired(); }
 
     @Override public Component getDisplayName() { return Component.translatable("container.pneumoStorageMono"); }
@@ -209,12 +210,26 @@ public class PneumaticStorageMonoBlockEntity extends HbmFluidNetworkBlockEntity 
         return super.getCapability(cap, side);
     }
     @Override public void invalidateCaps() { super.invalidateCaps(); itemCapability.invalidate(); }
+
+    @Nullable
+    @Override protected com.hbm.ntm.fluid.ForgeFluidHandlerAdapter createFluidHandlerAdapter(
+            @Nullable Direction side, com.hbm.ntm.fluid.HbmFluidSideMode mode) {
+        if (mode == null || mode == com.hbm.ntm.fluid.HbmFluidSideMode.NONE) return null;
+        return new com.hbm.ntm.fluid.ForgeFluidHandlerAdapter(getInputTanks(side), getOutputTanks(side),
+                getInputPressure(side), mode.canFill(), mode.canDrain(), this::onFluidContentsChanged) {
+            @Override protected boolean canFillNow() { return !isRemoved() && super.canFillNow(); }
+            @Override protected boolean canDrainNow() { return !isRemoved() && super.canDrainNow(); }
+        };
+    }
     @Override public void setRemoved() { removeNode(); super.setRemoved(); }
     @Override public void onChunkUnloaded() { super.onChunkUnloaded(); detachFromPneumaticNetwork(); }
 
     private void refreshNode() {
-        if (level != null && !level.isClientSide && (node == null || node.isExpired()))
-            node = PneumaticNodespace.createNode(level, new PneumaticNode(worldPosition, Set.of(Direction.values())));
+        if (level != null && !level.isClientSide && (node == null || node.isExpired())) {
+            node = PneumaticNodespace.getNode(level, worldPosition);
+            if (node == null || node.isExpired())
+                node = PneumaticNodespace.createNode(level, new PneumaticNode(worldPosition, Set.of(Direction.values())));
+        }
     }
     private void removeNode() {
         detachFromPneumaticNetwork(); if (level != null && !level.isClientSide) PneumaticNodespace.destroyNode(level, worldPosition); node = null;
@@ -224,7 +239,7 @@ public class PneumaticStorageMonoBlockEntity extends HbmFluidNetworkBlockEntity 
         PneumaticNetwork network = getRelevantNetwork(); if (network != null) network.removeStorage(this);
     }
     private void consumeLegacyIdleAir() {
-        int fill = compair().getFill(); if (fill > 0) compair().setFill(Math.max(fill - ((int) Math.ceil((double) fill * 9.0D / compair().getMaxFill()) + 1), 0));
+        int fill = compair().getFill(); if (fill > 0) compair().setFill(Math.max(fill - (fill * 9 / compair().getMaxFill() + 1), 0));
     }
 
     private void setChangedAndUpdate() {

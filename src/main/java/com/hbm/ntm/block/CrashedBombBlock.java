@@ -40,6 +40,13 @@ public class CrashedBombBlock extends Block implements EntityBlock, RemoteDetona
     }
 
     @Override
+    public ItemStack getCloneItemStack(net.minecraft.world.level.BlockGetter level, BlockPos pos, BlockState state) {
+        return asItem() instanceof com.hbm.ntm.item.CrashedBombBlockItem item
+                ? com.hbm.ntm.item.CrashedBombBlockItem.createStack(item, state.getValue(TYPE))
+                : super.getCloneItemStack(level, pos, state);
+    }
+
+    @Override
     public RenderShape getRenderShape(BlockState state) {
         // The legacy block was always TESR-rendered: each position has a deterministic crash attitude.
         return RenderShape.ENTITYBLOCK_ANIMATED;
@@ -67,7 +74,10 @@ public class CrashedBombBlock extends Block implements EntityBlock, RemoteDetona
             return InteractionResult.PASS;
         }
         if (!level.isClientSide) {
-            for (ItemStack drop : defuserDrops(state.getValue(TYPE))) {
+            for (ItemStack drop : com.hbm.ntm.itempool.HbmItemPoolRegistry.rollBlockActionTable(
+                    (net.minecraft.server.level.ServerLevel) level, new net.minecraft.resources.ResourceLocation(
+                            com.hbm.ntm.HbmNtm.MOD_ID, "blocks/actions/crashed_bomb_defuse"), pos, state, player,
+                    player.getItemInHand(hand))) {
                 level.addFreshEntity(new ItemEntity(level, pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D,
                         drop));
             }
@@ -119,18 +129,6 @@ public class CrashedBombBlock extends Block implements EntityBlock, RemoteDetona
     private static void spawnMush(Level level, double x, double y, double z, boolean balefire) {
         LegacySoundPlayer.playLegacyMukeExplosion(level, x, y, z);
         ParticleUtil.spawnMuke(level, x, y, z, balefire);
-    }
-
-    private static ItemStack[] defuserDrops(CrashedBombType type) {
-        return switch (type) {
-            case BALEFIRE -> new ItemStack[] {new ItemStack(ModItems.legacyItem("egg_balefire_shard").get())};
-            case CONVENTIONAL -> new ItemStack[] {new ItemStack(ModItems.legacyItem("ball_tnt").get(), 16)};
-            case NUKE -> new ItemStack[] {new ItemStack(ModItems.legacyItem("ball_tnt").get(), 8),
-                    new ItemStack(ModItems.legacyItem("billet_plutonium").get(), 4)};
-            case SALTED -> new ItemStack[] {new ItemStack(ModItems.legacyItem("ball_tnt").get(), 8),
-                    new ItemStack(ModItems.legacyItem("billet_plutonium").get(), 2),
-                    new ItemStack(ModItems.COBALT_INGOT.get(), 12)};
-        };
     }
 
     @Override

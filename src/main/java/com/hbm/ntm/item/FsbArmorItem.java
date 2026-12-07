@@ -42,6 +42,8 @@ import org.jetbrains.annotations.Nullable;
 
 public class FsbArmorItem extends ArmorItem implements ArmorDashProvider {
     private static final String TAG_NEXT_STEP_SOUND_DISTANCE = "hbm_fsb_next_step_sound_distance";
+    private static final java.lang.reflect.Field VANILLA_NEXT_STEP =
+            net.minecraftforge.fml.util.ObfuscationReflectionHelper.findField(Entity.class, "f_19829_");
     private static final UUID STEP_HEIGHT_UUID = UUID.fromString("81746137-8b5a-44f9-a89b-ad48dcc7dc11");
     private static final FullSetTraits LEGACY_CONTRIBUTOR_POWERED_STEP = FullSetTraits.builder()
             .step("hbm:step.powered")
@@ -419,16 +421,21 @@ public class FsbArmorItem extends ArmorItem implements ArmorDashProvider {
             if (stepSound == null || player == null || !player.onGround()) {
                 return;
             }
-            float next = player.getPersistentData().getFloat(TAG_NEXT_STEP_SOUND_DISTANCE);
-            if (next <= 0.0F) {
-                next = player.walkDist + 1.0F;
+            try {
+                // ArmorFSB.steppy used the vanilla step threshold, including vertical
+                // step distance, rather than maintaining a second walkDist + 1 clock.
+                float vanillaNext = VANILLA_NEXT_STEP.getFloat(player);
+                float previous = player.getPersistentData().getFloat(TAG_NEXT_STEP_SOUND_DISTANCE);
+                if (previous == 0F) {
+                    previous = vanillaNext;
+                }
+                if (!player.getBlockStateOn().isAir() && previous <= player.moveDist) {
+                    play(player, stepSound, 0.25F);
+                }
+                player.getPersistentData().putFloat(TAG_NEXT_STEP_SOUND_DISTANCE, vanillaNext);
+            } catch (IllegalAccessException ignored) {
+                // Same reflection-failure boundary as the source steppy helper.
             }
-            if (player.walkDist < next || player.getBlockStateOn().isAir()) {
-                player.getPersistentData().putFloat(TAG_NEXT_STEP_SOUND_DISTANCE, next);
-                return;
-            }
-            play(player, stepSound, 0.25F);
-            player.getPersistentData().putFloat(TAG_NEXT_STEP_SOUND_DISTANCE, player.walkDist + 1.0F);
         }
 
         private void handleHardLanding(Player player, float fallDistance) {

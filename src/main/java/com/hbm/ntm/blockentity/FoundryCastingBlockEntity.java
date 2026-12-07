@@ -72,7 +72,7 @@ public class FoundryCastingBlockEntity extends FoundryBaseBlockEntity implements
 
         @Override
         public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
-            return slot == 0 ? items.extractItem(SLOT_OUTPUT, amount, simulate) : ItemStack.EMPTY;
+            return !isRemoved() && slot == 0 ? items.extractItem(SLOT_OUTPUT, amount, simulate) : ItemStack.EMPTY;
         }
 
         @Override
@@ -177,11 +177,16 @@ public class FoundryCastingBlockEntity extends FoundryBaseBlockEntity implements
     }
 
     public List<ItemStack> getDrops() {
-        List<ItemStack> drops = new ArrayList<>(HbmInventoryMenuHelper.clearToDrops(items));
-        ItemStack scrap = drainAsScrap();
-        if (!scrap.isEmpty()) {
-            drops.add(scrap);
+        List<ItemStack> drops = new ArrayList<>(getScrapDrops());
+        for (int slot = 0; slot < items.getSlots(); slot++) {
+            if (!items.getStackInSlot(slot).isEmpty()) drops.add(items.getStackInSlot(slot).copy());
         }
+        return drops;
+    }
+
+    public List<ItemStack> drainDrops() {
+        List<ItemStack> drops = new ArrayList<>(drainScrapDrops());
+        drops.addAll(HbmInventoryMenuHelper.clearToDrops(items));
         return drops;
     }
 

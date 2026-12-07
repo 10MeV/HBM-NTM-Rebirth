@@ -248,21 +248,7 @@ public final class PowerArmorWeaponRuntime {
     }
 
     private static void handleCasingBag(Player player, BulletConfig config) {
-        if (config.casingItemName().isBlank() || config.casingItemAmount() <= 0) {
-            return;
-        }
-        Item casingItem = net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(
-                com.hbm.ntm.bullet.BulletAmmo.legacyItem(config.casingItemName()).itemId());
-        if (casingItem == null) {
-            return;
-        }
-        ItemStack casing = new ItemStack(casingItem, Math.max(1, config.casingItemStackSize()));
-        float amount = 1.0F / config.casingItemAmount() * 0.5F;
-        for (ItemStack stack : player.getInventory().items) {
-            if (stack.is(ModItems.CASING_BAG.get()) && CasingBagItem.pushCasing(stack, casing, amount)) {
-                return;
-            }
-        }
+        CasingBagItem.collect(player, config, 1);
     }
 
     private static boolean isHitFrame(boolean ncrpa, int phase, int age) {

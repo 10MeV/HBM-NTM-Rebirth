@@ -63,7 +63,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 public class GasFlareBlockEntity extends HbmEnergyAndFluidBlockEntity
-        implements HbmStandardFluidReceiver, HbmLegacyButtonReceiver, MenuProvider {
+        implements com.hbm.ntm.energy.HbmEnergyProvider, HbmStandardFluidReceiver, HbmLegacyButtonReceiver, MenuProvider {
     private static final int FLOOR_COUNT = 2 * 2;
     public static final int SLOT_ENERGY_OUTPUT = 0;
     public static final int SLOT_FLUID_INPUT = 1;
@@ -312,11 +312,6 @@ public class GasFlareBlockEntity extends HbmEnergyAndFluidBlockEntity
             onFluidContentsChanged();
         }
         return leftover;
-    }
-
-    @Override
-    public long getReceiverSpeed(FluidType type, int pressure) {
-        return tank.getSpace();
     }
 
     @Override
@@ -576,10 +571,6 @@ public class GasFlareBlockEntity extends HbmEnergyAndFluidBlockEntity
         tank.writeToNbt(tag, "gas");
         tag.putBoolean("isOn", on);
         tag.putBoolean("doesBurn", burn);
-        tag.putInt("fluidUsed", fluidUsed);
-        tag.putInt("output", lastOutput);
-        tag.putInt("speedLevel", speedLevel);
-        tag.putInt("effectLevel", effectLevel);
     }
 
     @Override
@@ -596,10 +587,10 @@ public class GasFlareBlockEntity extends HbmEnergyAndFluidBlockEntity
         customName = tag.contains(TAG_CUSTOM_NAME, Tag.TAG_STRING) ? tag.getString(TAG_CUSTOM_NAME) : null;
         on = tag.getBoolean("isOn");
         burn = tag.getBoolean("doesBurn");
-        fluidUsed = tag.getInt("fluidUsed");
-        lastOutput = tag.getInt("output");
-        speedLevel = tag.getInt("speedLevel");
-        effectLevel = tag.getInt("effectLevel");
+        fluidUsed = 0;
+        lastOutput = 0;
+        speedLevel = 0;
+        effectLevel = 0;
     }
 
     @Override

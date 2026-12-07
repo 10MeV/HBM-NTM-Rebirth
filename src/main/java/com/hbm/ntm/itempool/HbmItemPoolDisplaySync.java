@@ -29,17 +29,71 @@ import net.minecraftforge.fml.common.Mod;
 @Mod.EventBusSubscriber(modid = HbmNtm.MOD_ID)
 public final class HbmItemPoolDisplaySync {
     public static final ResourceLocation PANEL = new ResourceLocation(HbmNtm.MOD_ID, "satellite_cargo_recipes");
+    public static final ResourceLocation SAWMILL_PANEL = new ResourceLocation(HbmNtm.MOD_ID, "sawmill_recipes");
     private static final Gson LOOT_GSON = Deserializers.createLootTableSerializer().create();
 
     @SubscribeEvent
     public static void onDatapackSync(OnDatapackSyncEvent event) {
         CompoundTag snapshot = snapshot(event.getPlayerList().getServer());
+        CompoundTag sawmill = com.hbm.ntm.recipe.SawmillRecipeDisplay.snapshot(event.getPlayerList().getServer());
         if (event.getPlayer() != null) {
             ModMessages.syncClientPanelData(event.getPlayer(), PANEL, 0, snapshot);
+            ModMessages.syncClientPanelData(event.getPlayer(), SAWMILL_PANEL, 0, sawmill);
         } else {
-            event.getPlayerList().getPlayers().forEach(player ->
-                    ModMessages.syncClientPanelData(player, PANEL, 0, snapshot));
+            event.getPlayerList().getPlayers().forEach(player -> {
+                ModMessages.syncClientPanelData(player, PANEL, 0, snapshot);
+                ModMessages.syncClientPanelData(player, SAWMILL_PANEL, 0, sawmill);
+            });
         }
+    }
+
+    /** Exact single-slot projection; context predicates are evaluated, chance is never sampled. */
+    public static ListTag projectSingleSlot(MinecraftServer server, ResourceLocation id,
+            net.minecraft.world.level.storage.loot.LootParams params) {
+        LootTable table = server.getLootData().getElement(new LootDataId<>(LootDataType.TABLE, id));
+        require(table != null, "missing loot table " + id);
+        JsonObject json = LOOT_GSON.toJsonTree(table).getAsJsonObject();
+        requireEmpty(json, "functions");
+        JsonArray pools = json.getAsJsonArray("pools");
+        if (pools == null || pools.isEmpty()) return new ListTag();
+        var context = new net.minecraft.world.level.storage.loot.LootContext(params,
+                net.minecraft.util.RandomSource.create(0), server.getLootData());
+        ListTag result = new ListTag();
+        int activePools = 0;
+        for (JsonElement element : pools) {
+            JsonObject pool = element.getAsJsonObject();
+            double chance = 1;
+            if (pool.has("conditions")) for (var condition : pool.getAsJsonArray("conditions")) {
+                JsonObject conditionJson = condition.getAsJsonObject();
+                if (conditionJson.get("condition").getAsString().equals("minecraft:random_chance")) {
+                    chance *= conditionJson.get("chance").getAsDouble();
+                } else {
+                    require(deterministicToolCondition(conditionJson), "context-dependent single-slot loot condition");
+                    if (!LOOT_GSON.fromJson(conditionJson,
+                            net.minecraft.world.level.storage.loot.predicates.LootItemCondition.class).test(context)) chance = 0;
+                }
+            }
+            require(Double.isFinite(chance) && chance >= 0 && chance <= 1, "invalid loot chance");
+            if (chance == 0) continue;
+            require(++activePools == 1, "multiple independent outputs cannot be projected into one slot");
+            JsonObject copy = pool.deepCopy(); copy.remove("conditions");
+            JsonObject one = new JsonObject(); JsonArray onePool = new JsonArray(); onePool.add(copy); one.add("pools", onePool);
+            // Reuse weighted item/count/NBT projection; its satellite backup semantics stay unchanged.
+            ListTag outputs = project(one);
+            for (int i = 0; i < outputs.size(); i++) {
+                CompoundTag output = outputs.getCompound(i).copy();
+                output.putDouble("chance", output.getDouble("chance") * chance);
+                result.add(output);
+            }
+        }
+        return result;
+    }
+
+    private static boolean deterministicToolCondition(JsonObject condition) {
+        String type = condition.get("condition").getAsString();
+        if (type.equals("minecraft:match_tool")) return true;
+        return type.equals("minecraft:inverted") && condition.has("term")
+                && deterministicToolCondition(condition.getAsJsonObject("term"));
     }
 
     public static CompoundTag snapshot(MinecraftServer server) {

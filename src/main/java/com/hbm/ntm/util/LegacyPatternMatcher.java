@@ -73,8 +73,13 @@ public class LegacyPatternMatcher {
 
     private static boolean tagMatchesPrefix(String name, String prefix) {
         ResourceLocation id = ResourceLocation.tryParse(name);
-        String path = id == null ? name : id.getPath();
-        return path.startsWith(prefix);
+        if (id == null || !name.contains(":")) {
+            return name.startsWith(prefix);
+        }
+        // Parent tags such as forge:ingots have no legacy ingot<Material> equivalent.
+        // Reuse the recipe library's shape mapping, including block -> storage_blocks.
+        return com.hbm.ntm.recipe.LegacyOreDictionaryMappings.legacyNamesForTag(id).stream()
+                .anyMatch(legacyName -> legacyName.startsWith(prefix));
     }
 
     public void nextMode(ItemStack pattern, int slot) {

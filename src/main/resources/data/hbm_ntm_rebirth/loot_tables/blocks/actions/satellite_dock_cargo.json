@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": { "type": "minecraft:uniform", "min": 10, "max": 15 },
+      "entries": [
+        { "type": "minecraft:dynamic", "name": "hbm_ntm_rebirth:satellite_cargo_pool" }
+      ]
+    }
+  ]
+}

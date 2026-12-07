@@ -40,7 +40,7 @@ public class PneumaticStorageMonoMenu extends AbstractContainerMenu {
         if (slotId >= 0 && slotId < PneumaticStorageMonoBlockEntity.SLOT_COUNT) {
             Slot slot = slots.get(slotId);
             if (blockEntity.getAmount(slotId) > 0 && slot.hasItem()) return;
-            ItemStack previous = slot.getItem().copy(); slot.set(getCarried()); setCarried(previous); broadcastChanges(); return;
+            slot.set(getCarried()); broadcastChanges(); return;
         }
         super.clicked(slotId, button, type, player);
     }

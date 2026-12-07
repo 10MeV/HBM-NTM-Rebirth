@@ -31,7 +31,7 @@ public class FunnelMenu extends AbstractContainerMenu {
         super(ModMenuTypes.FUNNEL.get(), containerId);
         this.blockEntity = blockEntity;
         for (int slot = 0; slot < 9; slot++) {
-            addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(),
+            addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(),
                     FunnelBlockEntity.SLOT_INPUT_START + slot, 8 + 18 * slot, 18));
         }
         for (int slot = 0; slot < 9; slot++) {

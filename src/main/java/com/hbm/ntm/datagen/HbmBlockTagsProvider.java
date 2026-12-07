@@ -23,6 +23,10 @@ public class HbmBlockTagsProvider extends BlockTagsProvider {
 
     @Override
     protected void addTags(HolderLookup.Provider provider) {
+        addLegacyMineable(BlockTags.MINEABLE_WITH_PICKAXE, "stone_porous");
+        addLegacyMineable(BlockTags.STONE_ORE_REPLACEABLES, "stone_porous");
+        addLegacyMineable(BlockTags.MINEABLE_WITH_PICKAXE, "block_schrabidium_cluster", "block_euphemium_cluster",
+                "concrete_pillar", "meteor_pillar");
         tag(BlockTags.DOORS).add(ModBlocks.DOOR_METAL.get(), ModBlocks.DOOR_OFFICE.get(),
                 ModBlocks.DOOR_BUNKER.get(), ModBlocks.DOOR_RED.get());
         tag(BlockTags.TRAPDOORS).add(ModBlocks.TRAPDOOR_STEEL.get());
@@ -37,6 +41,8 @@ public class HbmBlockTagsProvider extends BlockTagsProvider {
         ModBlocks.SATELLITE_TAB_BLOCKS.forEach(block -> tag(BlockTags.MINEABLE_WITH_PICKAXE).add(block.get()));
         ModBlocks.SATELLITE_TAB_BLOCKS.forEach(block -> tag(BlockTags.NEEDS_IRON_TOOL).add(block.get()));
         tag(BlockTags.MINEABLE_WITH_PICKAXE).add(ModBlocks.DUMMY_BLOCK.get());
+        addLegacyMineable(BlockTags.MINEABLE_WITH_PICKAXE, "dummy_plate_compact_launcher", "dummy_port_compact_launcher",
+                "dummy_plate_launch_table", "dummy_port_launch_table", "dummy_plate_cargo");
         tag(BlockTags.NEEDS_IRON_TOOL).add(ModBlocks.DUMMY_BLOCK.get());
         tag(BlockTags.MINEABLE_WITH_PICKAXE).add(ModBlocks.RAIL_NARROW_STRAIGHT.get(),
                 ModBlocks.RAIL_LARGE_STRAIGHT.get(), ModBlocks.RAIL_LARGE_STRAIGHT_SHORT.get(),
@@ -151,6 +157,8 @@ public class HbmBlockTagsProvider extends BlockTagsProvider {
                 "stone_biome",
                 "platemetal",
                 "stalactite_sulfur", "stalactite_asbestos", "stalagmite_sulfur", "stalagmite_asbestos",
+                "stalactite_ice", "stalactite_snow", "stalactite_glyphid1", "stalactite_glyphid2", "stalactite_glyphid3",
+                "stalagmite_ice", "stalagmite_snow", "stalagmite_glyphid1", "stalagmite_glyphid2", "stalagmite_glyphid3",
                 "cluster_iron", "cluster_titanium", "cluster_aluminium", "cluster_copper",
                 "ore_nether_uranium", "ore_nether_tungsten", "ore_nether_sulfur", "ore_nether_fire",
                 "ore_nether_coal", "ore_nether_cobalt", "ore_nether_plutonium", "ore_tikite",
@@ -164,9 +172,9 @@ public class HbmBlockTagsProvider extends BlockTagsProvider {
                 "platemetal", "cluster_iron", "cluster_titanium", "cluster_aluminium",
                 "cluster_copper", "block_meteor", "block_meteor_cobble", "block_meteor_broken",
                 "block_meteor_molten", "block_meteor_treasure", "meteor_polished", "meteor_brick",
-                "meteor_brick_mossy", "meteor_brick_cracked", "meteor_pillar", "meteor_battery");
+                "meteor_brick_mossy", "meteor_brick_cracked", "meteor_battery");
         tag(BlockTags.MINEABLE_WITH_AXE).add(ModBlocks.FROZEN_LOG.get(), ModBlocks.FROZEN_PLANKS.get(),
-                ModBlocks.WOOD_STRUCTURE.get(), ModBlocks.RAIL_WOOD.get());
+                ModBlocks.WOOD_STRUCTURE.get(), ModBlocks.RAIL_WOOD.get(), ModBlocks.CRATE_SUPPLY.get());
         tag(BlockTags.MINEABLE_WITH_PICKAXE).add(ModBlocks.RAIL_NARROW.get(), ModBlocks.RAIL_HIGHSPEED.get(),
                 ModBlocks.RAIL_BOOSTER.get());
         ModBlocks.CONVEYOR_BLOCKS.forEach(block -> tag(BlockTags.MINEABLE_WITH_PICKAXE).add(block.get()));

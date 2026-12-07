@@ -3,10 +3,10 @@ package com.hbm.ntm.explosion;
 import com.hbm.ntm.registry.ModBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
 
 public class ExplosionTom {
     public int posX;
@@ -99,7 +99,8 @@ public class ExplosionTom {
 
         int worldX = posX + x;
         int worldZ = posZ + z;
-        double distance = Math.sqrt(Math.pow(posX - worldX, 2.0D) + Math.pow(posZ - worldZ, 2.0D));
+        // MathHelper.sqrt_double returned float in 1.7.10, even when assigned to double.
+        double distance = (float) Math.sqrt(Math.pow(posX - worldX, 2.0D) + Math.pow(posZ - worldZ, 2.0D));
         int terrain = 63;
         double radialDistance = Math.sqrt(x * x + z * z);
         double craterBase = terrain - Math.pow(Math.E, -Math.pow(radialDistance, 2.0D) / 40000.0D) * 13.0D + level.random.nextInt(2);
@@ -111,38 +112,48 @@ public class ExplosionTom {
         // an absolute modern Y=256 cap.  Starting at this dimension's ceiling
         // preserves that terrain-search contract in tall and negative-Y worlds.
         int sampleTop = level.getMaxBuildHeight() - 1;
-        int y = sampleTop;
+        // WORLD_SURFACE tracks exactly !state.isAir(), including water and
+        // foliage. Its first-free Y replaces only the empty top-of-column scan;
+        // all destructive writes still use Level, in the original order.
+        // Obtain the real chunk first: Level#getHeight returns the world bottom
+        // for an unloaded chunk, whereas the source getBlock always loads it.
+        int surface = level.getChunk(worldX >> 4, worldZ >> 4)
+                .getHeight(Heightmap.Types.WORLD_SURFACE, worldX & 15, worldZ & 15);
+        int floorProbe = craterFloor >= minBuildHeight && craterFloor <= sampleTop
+                ? craterFloor : minBuildHeight - 1;
+        int firstMatch = Math.max(surface, floorProbe);
+        int y = firstMatch >= minBuildHeight ? Math.min(sampleTop, firstMatch) : sampleTop;
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
-        for (int sampleY = sampleTop; sampleY >= minBuildHeight; sampleY--) {
-            cursor.set(worldX, sampleY, worldZ);
-            if (sampleY == craterFloor || !level.getBlockState(cursor).isAir()) {
-                y = sampleY;
-                break;
-            }
-        }
+        BlockPos.MutableBlockPos neighbor = new BlockPos.MutableBlockPos();
+        BlockPos.MutableBlockPos base = new BlockPos.MutableBlockPos();
 
         int height = terrain - 14;
         int offset = 20;
-        int threshold = (int) (radialDistance * (height + offset) / Math.max(1.0D, radius) + level.random.nextInt(2) - offset);
-        while (y > threshold && y >= minBuildHeight) {
+        int threshold = (int) ((float) radialDistance * (float) (height + offset) / (float) radius)
+                + level.random.nextInt(2) - offset;
+        // A source threshold at/below zero dug to the old world floor. Preserve
+        // that meaning, and the source's untouched bottom layer, in modern worlds.
+        if (threshold <= 0) {
+            threshold = minBuildHeight;
+        }
+        while (y > threshold && y > minBuildHeight) {
             cursor.set(worldX, y, worldZ);
             if (y <= craterFloor) {
-                level.setBlock(cursor, level.random.nextInt(200) == 0 ? tektiteOreState() : tektiteState(), 3);
+                level.setBlock(cursor, level.random.nextInt(200) == 0 ? tektiteOreState() : tektiteState(), 2);
             } else if (y > terrain + 1) {
                 if (distance < 500.0D) {
-                    clearVolatileNeighborhood(cursor, true);
+                    clearVolatileNeighborhood(cursor, neighbor);
                     clearBlock(cursor, 2);
                 }
             } else {
-                floodLavaNeighborhood(cursor);
+                floodLavaNeighborhood(cursor, neighbor, base);
                 level.setBlock(cursor, Blocks.LAVA.defaultBlockState(), 2);
             }
             y--;
         }
     }
 
-    private void clearVolatileNeighborhood(BlockPos center, boolean clearCenter) {
-        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+    private void clearVolatileNeighborhood(BlockPos center, BlockPos.MutableBlockPos cursor) {
         for (int dx = -2; dx < 3; dx++) {
             for (int dy = -2; dy < 3; dy++) {
                 for (int dz = -2; dz < 3; dz++) {
@@ -151,19 +162,16 @@ public class ExplosionTom {
                         continue;
                     }
                     if (isTomVolatile(level.getBlockState(cursor))) {
-                        clearBlock(cursor, 2);
-                        if (clearCenter) {
-                            clearBlock(center, 2);
-                        }
+                        clearBlock(cursor, 3);
+                        clearBlock(center, 3);
                     }
                 }
             }
         }
     }
 
-    private void floodLavaNeighborhood(BlockPos center) {
-        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
-        BlockPos.MutableBlockPos baseCursor = new BlockPos.MutableBlockPos();
+    private void floodLavaNeighborhood(BlockPos center, BlockPos.MutableBlockPos cursor,
+            BlockPos.MutableBlockPos baseCursor) {
         for (int dx = -2; dx < 3; dx++) {
             for (int dy = -2; dy < 3; dy++) {
                 for (int dz = -2; dz < 3; dz++) {
@@ -176,6 +184,7 @@ public class ExplosionTom {
                     BlockState baseState = level.getBlockState(baseCursor);
                     if (isLegacyWaterBlock(scannedState) || scannedState.is(Blocks.ICE) || baseState.isAir()) {
                         level.setBlock(baseCursor, Blocks.LAVA.defaultBlockState(), 2);
+                        level.setBlock(center, Blocks.LAVA.defaultBlockState(), 2);
                     }
                 }
             }
@@ -185,10 +194,9 @@ public class ExplosionTom {
     private boolean isTomVolatile(BlockState state) {
         return isLegacyWaterBlock(state)
                 || state.is(Blocks.ICE)
-                || state.is(BlockTags.SNOW)
-                || state.is(BlockTags.LEAVES)
-                || state.is(BlockTags.LOGS)
-                || state.is(BlockTags.PLANKS)
+                // Material.snow is the thin snow layer, not craftedSnow or
+                // modern powder snow. ignitedByLava carries old canBurn.
+                || state.is(Blocks.SNOW)
                 || state.ignitedByLava();
     }
 

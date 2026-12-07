@@ -61,7 +61,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 public class OilDrillBlockEntity extends HbmEnergyAndFluidBlockEntity
-        implements HbmPersistentBlockState, HbmStandardFluidTransceiver, MenuProvider, LegacyUpgradeInfoProvider {
+        implements com.hbm.ntm.energy.HbmEnergyReceiver, HbmPersistentBlockState, HbmStandardFluidTransceiver, MenuProvider, LegacyUpgradeInfoProvider {
     private static final TagKey<Block> URANIUM_ORES =
             BlockTags.create(new ResourceLocation("forge", "ores/uranium"));
     private static final TagKey<Block> ASBESTOS_ORES =
@@ -368,10 +368,6 @@ public class OilDrillBlockEntity extends HbmEnergyAndFluidBlockEntity
             tag.putString(TAG_CUSTOM_NAME, customName);
         }
         tag.putLong("power", getPower());
-        tag.putInt(TAG_SPEED_LEVEL, speedLevel);
-        tag.putInt(TAG_ENERGY_LEVEL, energyLevel);
-        tag.putInt(TAG_OVER_LEVEL, overLevel);
-        tag.putInt(TAG_AFTERBURN_LEVEL, afterburnLevel);
         for (int i = 0; i < getAllTanks().size(); i++) {
             getAllTanks().get(i).writeToNbt(tag, "t" + i);
         }
@@ -387,10 +383,7 @@ public class OilDrillBlockEntity extends HbmEnergyAndFluidBlockEntity
         if (tag.contains("power")) {
             setPower(tag.getLong("power"));
         }
-        speedLevel = tag.getInt(TAG_SPEED_LEVEL);
-        energyLevel = tag.getInt(TAG_ENERGY_LEVEL);
-        overLevel = Math.max(1, tag.contains(TAG_OVER_LEVEL) ? tag.getInt(TAG_OVER_LEVEL) : 1);
-        afterburnLevel = tag.getInt(TAG_AFTERBURN_LEVEL);
+        updateUpgrades();
         for (int i = 0; i < getAllTanks().size(); i++) {
             getAllTanks().get(i).readFromNbt(tag, "t" + i);
         }
@@ -661,8 +654,7 @@ public class OilDrillBlockEntity extends HbmEnergyAndFluidBlockEntity
 
     private void tryDrill(Level level, BlockPos sample) {
         BlockState state = level.getBlockState(sample);
-        if (!state.isAir() && HbmBlockStateUtil.explosionResistance(state, level, sample) < 1000.0F
-                && state.getDestroySpeed(level, sample) >= 0.0F) {
+        if (HbmBlockStateUtil.explosionResistance(state, level, sample) < 1000.0F) {
             onDrill(level, state);
             level.setBlock(sample, ModBlocks.OIL_PIPE.get().defaultBlockState(), Block.UPDATE_ALL);
         } else {
@@ -1010,12 +1002,12 @@ public class OilDrillBlockEntity extends HbmEnergyAndFluidBlockEntity
 
         @Override
         public int getSlotLimit(int slot) {
-            return items.getSlotLimit(slot);
+            return 0;
         }
 
         @Override
         public boolean isItemValid(int slot, ItemStack stack) {
-            return items.isItemValid(slot, stack);
+            return false;
         }
     }
 }

@@ -7,6 +7,7 @@ import com.hbm.ntm.api.redstoneoverradio.RORValueProvider;
 import com.hbm.ntm.config.SteamTurbineConfig;
 import com.hbm.ntm.compat.CompatEnergyControl;
 import com.hbm.ntm.energy.HbmEnergySideMode;
+import com.hbm.ntm.energy.HbmGeneratedEnergyStorage;
 import com.hbm.ntm.energy.HbmEnergyUtil.EnergyPort;
 import com.hbm.ntm.fluid.FluidType;
 import com.hbm.ntm.fluid.HbmFluidSideMode;
@@ -30,7 +31,6 @@ import org.jetbrains.annotations.Nullable;
 
 public class IndustrialSteamTurbineBlockEntity extends LegacySteamTurbineBlockEntity implements RORValueProvider {
     private static final String[] SPIN_BLOCKS = new String[] {"▖ ", "▘ ", " ▘", " ▖"};
-    private static final long MAX_STORED_POWER = 100_000_000L;
     private static final double CONSUMPTION_PERCENT = 0.2D;
     private static final double FLYWHEEL_MAX_ENERGY = 50_000_000D;
 
@@ -45,7 +45,7 @@ public class IndustrialSteamTurbineBlockEntity extends LegacySteamTurbineBlockEn
     private final RORDispatcher ror;
 
     public IndustrialSteamTurbineBlockEntity(BlockPos pos, BlockState state) {
-        super(ModBlockEntities.INDUSTRIAL_STEAM_TURBINE.get(), pos, state, MAX_STORED_POWER,
+        super(ModBlockEntities.INDUSTRIAL_STEAM_TURBINE.get(), pos, state, new HbmGeneratedEnergyStorage(),
                 SteamTurbineConfig.industrialInputTankSize(), SteamTurbineConfig.industrialOutputTankSize());
         this.audioDesync = new Random(pos.asLong()).nextFloat() * 0.05F;
         this.ror = RORDispatcher.builder()
@@ -83,8 +83,11 @@ public class IndustrialSteamTurbineBlockEntity extends LegacySteamTurbineBlockEn
 
     @Override
     protected void applyGeneratedPower(long power) {
-        maxPowerTarget = HbmTurbineConversion.previewMaxPowerForPercent(inputTank, getEfficiency(),
-                CONSUMPTION_PERCENT);
+        // TileEntityTurbineBase only invokes generatePower after an actual conversion.
+        if (getLastInputUsed() > 0) {
+            maxPowerTarget = HbmTurbineConversion.previewMaxPowerForPercent(inputTank, getEfficiency(),
+                    CONSUMPTION_PERCENT);
+        }
         if (power > 0L) {
             flywheelEnergy = Math.min(Long.MAX_VALUE - power, flywheelEnergy) + power;
         }
@@ -101,7 +104,7 @@ public class IndustrialSteamTurbineBlockEntity extends LegacySteamTurbineBlockEn
         spin = Math.max(0.0D, flywheelEnergy / FLYWHEEL_MAX_ENERGY);
         lastPowerTarget = Math.min((long) (Math.max(spin, 0.05D) * maxPowerTarget), flywheelEnergy);
         flywheelEnergy -= lastPowerTarget;
-        energy.setPower(Math.min(energy.getMaxPower(), lastPowerTarget));
+        energy.setPower(lastPowerTarget);
     }
 
     public void onLeverPull() {
@@ -292,6 +295,13 @@ public class IndustrialSteamTurbineBlockEntity extends LegacySteamTurbineBlockEn
         // The legacy fluid connector rejected only the front and back faces.
         return side == null || side != facing() && side != facing().getOpposite()
                 ? HbmFluidSideMode.BOTH : HbmFluidSideMode.NONE;
+    }
+
+    @Override
+    public boolean canConnectFluid(FluidType type, Direction side) {
+        return super.canConnectFluid(type, side)
+                && (type.hasTrait(CoolableFluidTrait.class) || type == HbmFluids.SPENTSTEAM)
+                && side != facing() && side != facing().getOpposite();
     }
 
     @Override

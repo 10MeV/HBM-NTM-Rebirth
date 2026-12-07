@@ -3,12 +3,16 @@ package com.hbm.ntm.block;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.item.ItemStack;
+import com.hbm.ntm.item.LegacyStateBlockItem;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
@@ -16,6 +20,9 @@ import org.jetbrains.annotations.Nullable;
 @SuppressWarnings("deprecation")
 public class SteelScaffoldBlock extends Block {
     public static final EnumProperty<Direction.Axis> AXIS = BlockStateProperties.AXIS;
+    public static final IntegerProperty VARIANT = IntegerProperty.create("variant", 0, 3);
+    // Distinguishes the two source Y-thin orientations without changing existing AXIS saves.
+    public static final BooleanProperty CROSSWISE = BooleanProperty.create("crosswise");
 
     private static final VoxelShape X_SHAPE = box(2.0D, 0.0D, 0.0D, 14.0D, 16.0D, 16.0D);
     private static final VoxelShape Y_SHAPE = box(0.0D, 2.0D, 0.0D, 16.0D, 14.0D, 16.0D);
@@ -23,7 +30,8 @@ public class SteelScaffoldBlock extends Block {
 
     public SteelScaffoldBlock(Properties properties) {
         super(properties);
-        registerDefaultState(stateDefinition.any().setValue(AXIS, Direction.Axis.Z));
+        registerDefaultState(stateDefinition.any().setValue(AXIS, Direction.Axis.Z)
+                .setValue(VARIANT, 0).setValue(CROSSWISE, false));
     }
 
     @Nullable
@@ -33,7 +41,21 @@ public class SteelScaffoldBlock extends Block {
         Direction.Axis axis = face.getAxis().isVertical()
                 ? context.getHorizontalDirection().getAxis()
                 : Direction.Axis.Y;
-        return defaultBlockState().setValue(AXIS, axis);
+        return defaultBlockState().setValue(AXIS, axis).setValue(CROSSWISE, face.getAxis() == Direction.Axis.Z);
+    }
+
+    /** Source BlockScaffold / RenderScaffoldBlock metadata group, excluding color. */
+    public static int orientationGroup(BlockState state) {
+        return switch (state.getValue(AXIS)) {
+            case Z -> 0;
+            case X -> 2;
+            case Y -> state.getValue(CROSSWISE) ? 1 : 3;
+        };
+    }
+
+    @Override
+    public ItemStack getCloneItemStack(BlockGetter level, BlockPos pos, BlockState state) {
+        return LegacyStateBlockItem.createStack((LegacyStateBlockItem) asItem(), state.getValue(VARIANT));
     }
 
     @Override
@@ -56,6 +78,6 @@ public class SteelScaffoldBlock extends Block {
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(AXIS);
+        builder.add(AXIS, VARIANT, CROSSWISE);
     }
 }

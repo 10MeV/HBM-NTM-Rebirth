@@ -425,7 +425,8 @@ public class LegacyOreSetFeature extends Feature<LegacyOreSetFeature.Configurati
     }
 
     private static int findSurfaceSandY(WorldGenLevel level, int x, int z) {
-        int surfaceY = level.getHeight(Heightmap.Types.WORLD_SURFACE_WG, x, z);
+        // The documented modern sand-layer anchor needs the current surface, not a generation cache.
+        int surfaceY = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         for (int y = surfaceY; y >= Math.max(level.getMinBuildHeight(), surfaceY - 16); y--) {
             cursor.set(x, y, z);
@@ -459,8 +460,9 @@ public class LegacyOreSetFeature extends Feature<LegacyOreSetFeature.Configurati
             if (!bounds.contains(x, z)) {
                 continue;
             }
-            int surfaceY = level.getHeight(Heightmap.Types.WORLD_SURFACE_WG, x, z);
-            for (int y = surfaceY; y > surfaceY - 4 && y >= level.getMinBuildHeight(); y--) {
+            int surfaceY = com.hbm.ntm.world.WorldUtil.legacyGetOpaqueSurfaceHeight(level, x, z);
+            for (int y = Math.min(surfaceY, level.getMaxBuildHeight() - 1);
+                    y > surfaceY - 4 && y >= level.getMinBuildHeight(); y--) {
                 cursor.set(x, y, z);
                 BlockState target = level.getBlockState(cursor);
                 if (target.is(Blocks.GRASS_BLOCK) || target.is(Blocks.DIRT)) {
@@ -922,8 +924,7 @@ public class LegacyOreSetFeature extends Feature<LegacyOreSetFeature.Configurati
     }
 
     private static boolean isOreCaveSpike(BlockState state) {
-        return state.is(ModBlocks.STALACTITE_SULFUR.get()) || state.is(ModBlocks.STALACTITE_ASBESTOS.get())
-                || state.is(ModBlocks.STALAGMITE_SULFUR.get()) || state.is(ModBlocks.STALAGMITE_ASBESTOS.get());
+        return state.getBlock() instanceof com.hbm.ntm.block.LegacyCaveSpikeBlock;
     }
 
     private boolean placeGneissOres(FeaturePlaceContext<Configuration> context) {

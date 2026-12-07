@@ -9,10 +9,17 @@ public class ForgeRecipeFluidHandlerAdapter extends ForgeFluidHandlerAdapter {
     private final List<HbmFluidTank> recipeInputTanks;
     private final List<HbmFluidTank> recipeOutputTanks;
     private final Runnable onChanged;
+    private final java.util.function.BooleanSupplier available;
 
     public ForgeRecipeFluidHandlerAdapter(List<HbmFluidTank> inputTanks, List<HbmFluidTank> outputTanks,
             int inputPressure, Runnable onChanged) {
+        this(inputTanks, outputTanks, inputPressure, onChanged, () -> true);
+    }
+
+    public ForgeRecipeFluidHandlerAdapter(List<HbmFluidTank> inputTanks, List<HbmFluidTank> outputTanks,
+            int inputPressure, Runnable onChanged, java.util.function.BooleanSupplier available) {
         super(safeTanks(inputTanks), safeTanks(outputTanks), inputPressure, true, true, onChanged);
+        this.available = available;
         this.recipeInputTanks = safeTanks(inputTanks);
         this.recipeOutputTanks = safeTanks(outputTanks);
         this.recipeVisibleTanks = mergeVisibleTanks(this.recipeInputTanks, this.recipeOutputTanks);
@@ -25,9 +32,21 @@ public class ForgeRecipeFluidHandlerAdapter extends ForgeFluidHandlerAdapter {
         return new ForgeRecipeFluidHandlerAdapter(inputTanks, outputTanks, inputPressure, onChanged);
     }
 
+    public static ForgeRecipeFluidHandlerAdapter create(List<HbmFluidTank> inputTanks,
+            List<HbmFluidTank> outputTanks, int inputPressure, Runnable onChanged,
+            java.util.function.BooleanSupplier available) {
+        return new ForgeRecipeFluidHandlerAdapter(inputTanks, outputTanks, inputPressure, onChanged, available);
+    }
+
+    @Override
+    protected boolean canFillNow() { return available.getAsBoolean() && super.canFillNow(); }
+
+    @Override
+    protected boolean canDrainNow() { return available.getAsBoolean() && super.canDrainNow(); }
+
     @Override
     public boolean isFluidValid(int tank, FluidStack stack) {
-        if (tank < 0 || tank >= recipeInputTanks.size() || stack == null || stack.isEmpty()) {
+        if (!canFillNow() || tank < 0 || tank >= recipeInputTanks.size() || stack == null || stack.isEmpty()) {
             return false;
         }
         HbmFluidTank hbmTank = recipeInputTanks.get(tank);
@@ -72,8 +91,8 @@ public class ForgeRecipeFluidHandlerAdapter extends ForgeFluidHandlerAdapter {
             return new RecipeForgeFillReport(simulate, false, false, HbmFluids.NONE, 0, 0, List.of());
         }
         FluidType type = HbmFluidForgeMappings.fromForge(resource);
-        if (type == HbmFluids.NONE) {
-            return new RecipeForgeFillReport(simulate, true, false, HbmFluids.NONE,
+        if (type == HbmFluids.NONE || !canFillNow()) {
+            return new RecipeForgeFillReport(simulate, true, type != HbmFluids.NONE, type,
                     resource.getAmount(), 0, List.of());
         }
         int remaining = resource.getAmount();
@@ -118,7 +137,7 @@ public class ForgeRecipeFluidHandlerAdapter extends ForgeFluidHandlerAdapter {
         FluidType type = requestPresent ? HbmFluidForgeMappings.fromForgeExport(resource) : HbmFluids.NONE;
         boolean exportMapped = type != HbmFluids.NONE;
         int requested = requestPresent ? resource.getAmount() : 0;
-        if (!requestPresent || !exportMapped || requested <= 0) {
+        if (!canDrainNow() || !requestPresent || !exportMapped || requested <= 0) {
             return new RecipeForgeDrainReport(simulate, requestPresent, exportMapped, type, requested,
                     0, FluidStack.EMPTY, List.of());
         }
@@ -130,7 +149,7 @@ public class ForgeRecipeFluidHandlerAdapter extends ForgeFluidHandlerAdapter {
 
     public RecipeForgeDrainReport drainRecipeReport(int maxDrain, FluidAction action) {
         boolean simulate = action == null || action.simulate();
-        if (maxDrain <= 0) {
+        if (!canDrainNow() || maxDrain <= 0) {
             return new RecipeForgeDrainReport(simulate, maxDrain > 0, false, HbmFluids.NONE,
                     Math.max(0, maxDrain), 0, FluidStack.EMPTY, List.of());
         }

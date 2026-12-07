@@ -1,6 +1,7 @@
 package com.hbm.ntm.blockentity;
 
 import com.hbm.ntm.fluid.HbmFluidTank;
+import com.hbm.ntm.fluid.FluidType;
 import com.hbm.ntm.fluid.HbmFluidUtil.FluidPort;
 import com.hbm.ntm.fluid.HbmFluids;
 import com.hbm.ntm.registry.ModBlockEntities;
@@ -63,6 +64,16 @@ public class Bat9000BlockEntity extends LegacyBigTankBlockEntity {
     @Override
     protected Iterable<FluidPort> getFluidPorts() {
         return FLUID_PORTS;
+    }
+
+    @Override
+    public long getProviderSpeed(FluidType type, int pressure) {
+        return 1_000_000_000L;
+    }
+
+    @Override
+    public long getReceiverSpeed(FluidType type, int pressure) {
+        return 1_000_000_000L;
     }
 
     @Override

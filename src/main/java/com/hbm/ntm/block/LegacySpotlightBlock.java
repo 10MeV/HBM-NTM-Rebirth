@@ -183,26 +183,34 @@ public class LegacySpotlightBlock extends LegacyDirectionalShapeBlock {
     }
 
     public static void propagateBeam(Level level, BlockPos source, Direction direction, int distance) {
+        propagateBeam(level, source, direction, distance, 0);
+    }
+
+    /** World color is independent of the incoming-direction set stored in the beam BE. */
+    public static void propagateBeam(Level level, BlockPos source, Direction direction, int distance, int color) {
+        if (color < 0 || color > 2) return;
         if (--distance <= 0) {
             return;
         }
         BlockPos pos = source.relative(direction);
+        if (level.isOutsideBuildHeight(pos) || !level.hasChunkAt(pos)) return;
         BlockState state = level.getBlockState(pos);
         if (!state.isAir() && !state.is(ModBlocks.SPOTLIGHT_BEAM.get())) {
             return;
         }
         if (!state.is(ModBlocks.SPOTLIGHT_BEAM.get())) {
-            level.setBlock(pos, ModBlocks.SPOTLIGHT_BEAM.get().defaultBlockState(), Block.UPDATE_ALL);
+            level.setBlock(pos, ModBlocks.SPOTLIGHT_BEAM.get().defaultBlockState().setValue(SpotlightBeamBlock.COLOR, color), Block.UPDATE_ALL);
         }
         if (!(level.getBlockEntity(pos) instanceof SpotlightBeamBlockEntity beam)
                 || beam.setDirection(direction, true) == 0) {
             return;
         }
-        propagateBeam(level, pos, direction, distance);
+        propagateBeam(level, pos, direction, distance, color);
     }
 
     public static void unpropagateBeam(LevelAccessor level, BlockPos source, Direction direction) {
         BlockPos pos = source.relative(direction);
+        if (level.isOutsideBuildHeight(pos) || !level.hasChunkAt(pos)) return;
         BlockState state = level.getBlockState(pos);
         if (!state.is(ModBlocks.SPOTLIGHT_BEAM.get())) {
             return;
@@ -215,12 +223,28 @@ public class LegacySpotlightBlock extends LegacyDirectionalShapeBlock {
     }
 
     public static void backPropagate(Level level, BlockPos beamPos, Direction direction) {
+        if (level.isOutsideBuildHeight(beamPos) || !level.hasChunkAt(beamPos)) return;
+        BlockState state = level.getBlockState(beamPos);
+        backPropagate(level, beamPos, direction, state.is(ModBlocks.SPOTLIGHT_BEAM.get()) ? state.getValue(SpotlightBeamBlock.COLOR) : 0);
+    }
+
+    public static void backPropagate(Level level, BlockPos beamPos, Direction direction, int color) {
+        if (color < 0 || color > 2) return;
         BlockPos pos = beamPos.relative(direction.getOpposite());
+        if (level.isOutsideBuildHeight(pos) || !level.hasChunkAt(pos)) return;
         BlockState state = level.getBlockState(pos);
-        if (state.getBlock() instanceof LegacySpotlightBlock spotlight) {
-            propagateBeam(level, pos, direction, spotlight.beamLength);
-        } else if (state.is(ModBlocks.SPOTLIGHT_BEAM.get())) {
-            backPropagate(level, pos, direction);
+        if (isLegacySpotlight(state.getBlock())) {
+            int length = state.getBlock() instanceof LegacySpotlightBlock spotlight ? spotlight.beamLength : 8;
+            propagateBeam(level, pos, direction, length, color);
+        } else if (!state.is(ModBlocks.SPOTLIGHT_BEAM.get())) {
+            return;
         }
+        backPropagate(level, pos, direction, color);
+    }
+
+    /** Source ISpotlight identity across the modern merged lamp implementation. */
+    public static boolean isLegacySpotlight(Block block) {
+        return block instanceof LegacySpotlightBlock
+                || block instanceof LegacyRedstoneLampBlock lamp && lamp.hasSpotlightBeam();
     }
 }

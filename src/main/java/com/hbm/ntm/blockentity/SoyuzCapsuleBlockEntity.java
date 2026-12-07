@@ -28,10 +28,9 @@ public class SoyuzCapsuleBlockEntity extends BlockEntity implements MenuProvider
     private final ItemStackHandler items = new ItemStackHandler(SLOT_COUNT) {
         @Override
         public boolean isItemValid(int slot, @org.jetbrains.annotations.NotNull ItemStack stack) {
-            // TileEntitySoyuzCapsule inherits TileEntityInventoryBase's
-            // all-slot false predicate. The recovered cargo inventory is
-            // extract-only to players; EntitySoyuzCapsule fills it through
-            // the direct landing setters below rather than through a Slot.
+            // TileEntitySoyuzCapsule inherits the inventory base's false
+            // automation predicate. Its Container uses ordinary Slot instances
+            // and permits manual insertion independently of that predicate.
             return false;
         }
 

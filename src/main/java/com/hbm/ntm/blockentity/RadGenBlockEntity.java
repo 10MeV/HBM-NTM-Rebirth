@@ -15,6 +15,7 @@ import com.hbm.ntm.recipe.RadGenRecipeRuntime;
 import com.hbm.ntm.recipe.RadGenRecipeRuntime.FuelSpec;
 import com.hbm.ntm.util.BufferUtil;
 import com.hbm.ntm.util.HbmInventoryMenuHelper;
+import com.hbm.ntm.util.LegacyPatternMatcher;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -179,7 +180,7 @@ public class RadGenBlockEntity extends BlockEntity
             if (candidate.isEmpty()) {
                 return false;
             }
-            if (ItemStack.isSameItemSameTags(candidate, stack) && candidate.getCount() < size) {
+            if (LegacyPatternMatcher.matchesLegacyExact(candidate, stack) && candidate.getCount() < size) {
                 return false;
             }
         }
@@ -217,7 +218,7 @@ public class RadGenBlockEntity extends BlockEntity
         }
         ItemStack existing = items.getStackInSlot(lane + LANES);
         return existing.isEmpty()
-                || (ItemStack.isSameItemSameTags(existing, output)
+                || (LegacyPatternMatcher.matchesLegacyExact(existing, output)
                 && existing.getCount() + output.getCount() <= existing.getMaxStackSize());
     }
 
@@ -229,7 +230,7 @@ public class RadGenBlockEntity extends BlockEntity
         ItemStack existing = items.getStackInSlot(slot);
         if (existing.isEmpty()) {
             items.setStackInSlot(slot, output.copy());
-        } else if (ItemStack.isSameItemSameTags(existing, output)) {
+        } else if (LegacyPatternMatcher.matchesLegacyExact(existing, output)) {
             existing.grow(output.getCount());
             items.setStackInSlot(slot, existing);
         }
@@ -501,12 +502,12 @@ public class RadGenBlockEntity extends BlockEntity
 
         @Override
         public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
-            return slot >= 0 && slot < LANES ? items.insertItem(slot, stack, simulate) : stack;
+            return isLoaded() && slot >= 0 && slot < LANES ? items.insertItem(slot, stack, simulate) : stack;
         }
 
         @Override
         public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
-            return slot >= LANES && slot < LANES * 2 ? items.extractItem(slot, amount, simulate) : ItemStack.EMPTY;
+            return isLoaded() && slot >= LANES && slot < LANES * 2 ? items.extractItem(slot, amount, simulate) : ItemStack.EMPTY;
         }
 
         @Override
@@ -516,7 +517,7 @@ public class RadGenBlockEntity extends BlockEntity
 
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
-            return slot >= 0 && slot < LANES && items.isItemValid(slot, stack);
+            return isLoaded() && slot >= 0 && slot < LANES && items.isItemValid(slot, stack);
         }
     }
 

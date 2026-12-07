@@ -64,7 +64,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 public class OreSlopperBlockEntity extends HbmEnergyAndFluidBlockEntity
-        implements MenuProvider, HbmStandardFluidTransceiver, HbmFluidCopiable, LegacyUpgradeInfoProvider {
+        implements com.hbm.ntm.energy.HbmEnergyReceiver, MenuProvider, HbmStandardFluidTransceiver, HbmFluidCopiable, LegacyUpgradeInfoProvider {
     public static final int SLOT_BATTERY = 0;
     public static final int SLOT_IDENTIFIER = 1;
     public static final int SLOT_INPUT = 2;
@@ -715,13 +715,13 @@ public class OreSlopperBlockEntity extends HbmEnergyAndFluidBlockEntity
 
         @Override
         public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
-            return slot == 0 ? items.insertItem(SLOT_INPUT, stack, simulate) : stack;
+            return isLoaded() && slot == 0 ? items.insertItem(SLOT_INPUT, stack, simulate) : stack;
         }
 
         @Override
         public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
             int mapped = mapSlot(slot);
-            return mapped >= SLOT_OUTPUT_START && mapped <= SLOT_OUTPUT_END
+            return isLoaded() && mapped >= SLOT_OUTPUT_START && mapped <= SLOT_OUTPUT_END
                     ? items.extractItem(mapped, amount, simulate)
                     : ItemStack.EMPTY;
         }
@@ -734,7 +734,7 @@ public class OreSlopperBlockEntity extends HbmEnergyAndFluidBlockEntity
 
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
-            return slot == 0 && items.isItemValid(SLOT_INPUT, stack);
+            return isLoaded() && slot == 0 && items.isItemValid(SLOT_INPUT, stack);
         }
 
         private int mapSlot(int slot) {

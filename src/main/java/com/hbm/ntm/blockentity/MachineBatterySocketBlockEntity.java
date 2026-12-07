@@ -60,7 +60,7 @@ import java.util.Set;
 import java.util.function.IntSupplier;
 import java.util.function.Supplier;
 
-public class MachineBatterySocketBlockEntity extends HbmEnergyNetworkBlockEntity implements MenuProvider, RORValueProvider,
+public class MachineBatterySocketBlockEntity extends HbmEnergyNetworkBlockEntity implements com.hbm.ntm.energy.HbmEnergyProvider, HbmEnergyReceiver, MenuProvider, RORValueProvider,
         RORInteractive, LegacyLookOverlayProvider, ControlReceiver, CopiableSettings {
     @Override
     public net.minecraft.world.phys.AABB getRenderBoundingBox() {
@@ -195,6 +195,38 @@ public class MachineBatterySocketBlockEntity extends HbmEnergyNetworkBlockEntity
 
     public long getMaxPower() {
         return socketEnergy.getMaxPower();
+    }
+
+    @Override
+    public long getReceiverSpeed() {
+        return socketEnergy.getReceiverSpeed();
+    }
+
+    @Override
+    public long getProviderSpeed() {
+        return socketEnergy.getProviderSpeed();
+    }
+
+    @Override
+    public HbmEnergyReceiver.ConnectionPriority getPriority() {
+        return socketEnergy.getPriority();
+    }
+
+    @Override
+    public boolean allowDirectProvision() {
+        return false;
+    }
+
+    @Override
+    public long transferPower(long power) {
+        // TileEntityBatteryBase inherits the capacity-bound direct method;
+        // the node/network enforces the separately exposed battery charge rate.
+        return HbmEnergyReceiver.super.transferPower(power);
+    }
+
+    @Override
+    public long usePower(long power) {
+        return com.hbm.ntm.energy.HbmEnergyProvider.super.usePower(power);
     }
 
     @Override
@@ -588,6 +620,9 @@ public class MachineBatterySocketBlockEntity extends HbmEnergyNetworkBlockEntity
     protected void saveAdditional(CompoundTag tag) {
         super.saveAdditional(tag);
         saveSocketData(tag);
+        tag.remove(TAG_DELTA);
+        tag.remove(TAG_FRAME);
+        tag.remove(TAG_POWER_LOG);
     }
 
     @Override
@@ -597,13 +632,9 @@ public class MachineBatterySocketBlockEntity extends HbmEnergyNetworkBlockEntity
         redLow = clampMode(tag.getShort(TAG_RED_LOW));
         redHigh = clampMode(tag.getShort(TAG_RED_HIGH));
         lastRedstone = tag.getBoolean(TAG_LAST_REDSTONE);
-        delta = tag.getLong(TAG_DELTA);
-        frame = tag.getBoolean(TAG_FRAME);
-        if (tag.contains(TAG_POWER_LOG)) {
-            long[] storedLog = tag.getLongArray(TAG_POWER_LOG);
-            Arrays.fill(powerLog, 0L);
-            System.arraycopy(storedLog, 0, powerLog, 0, Math.min(storedLog.length, powerLog.length));
-        }
+        delta = 0L;
+        frame = false;
+        Arrays.fill(powerLog, 0L);
         damageTimer = tag.getInt(TAG_DAMAGE_TIMER);
         damageTarget = tag.getInt(TAG_DAMAGE_TARGET);
         scPowerMult = tag.getDouble(TAG_SC_POWER_MULT);
@@ -656,12 +687,21 @@ public class MachineBatterySocketBlockEntity extends HbmEnergyNetworkBlockEntity
     @Override
     public void handleClientSyncTag(CompoundTag tag) {
         load(tag);
+        delta = tag.getLong(TAG_DELTA);
+        frame = tag.getBoolean(TAG_FRAME);
+        long[] storedLog = tag.getLongArray(TAG_POWER_LOG);
+        System.arraycopy(storedLog, 0, powerLog, 0, Math.min(storedLog.length, powerLog.length));
     }
 
     @Override
     public CompoundTag getUpdateTag() {
         return getClientSyncTag();
 }
+
+    @Override
+    public void handleUpdateTag(CompoundTag tag) {
+        handleClientSyncTag(tag);
+    }
 
     @Nullable
     @Override
@@ -671,7 +711,7 @@ public class MachineBatterySocketBlockEntity extends HbmEnergyNetworkBlockEntity
 
     @Override
     public void onDataPacket(Connection net, ClientboundBlockEntityDataPacket packet) {
-        load(packet.getTag());
+        if (packet.getTag() != null) handleClientSyncTag(packet.getTag());
     }
 
     @Override
@@ -779,14 +819,14 @@ public class MachineBatterySocketBlockEntity extends HbmEnergyNetworkBlockEntity
 
         @Override
         public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
-            return slot == SLOT_BATTERY && items.isItemValid(SLOT_BATTERY, stack)
+            return !isRemoved() && slot == SLOT_BATTERY && items.isItemValid(SLOT_BATTERY, stack)
                     ? items.insertItem(SLOT_BATTERY, stack, simulate)
                     : stack;
         }
 
         @Override
         public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
-            if (slot != SLOT_BATTERY || !canExtractBattery(items.getStackInSlot(SLOT_BATTERY))) {
+            if (isRemoved() || slot != SLOT_BATTERY || !canExtractBattery(items.getStackInSlot(SLOT_BATTERY))) {
                 return ItemStack.EMPTY;
             }
             return items.extractItem(SLOT_BATTERY, amount, simulate);
@@ -807,7 +847,7 @@ public class MachineBatterySocketBlockEntity extends HbmEnergyNetworkBlockEntity
 
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
-            return slot == SLOT_BATTERY && items.isItemValid(SLOT_BATTERY, stack);
+            return !isRemoved() && slot == SLOT_BATTERY && items.isItemValid(SLOT_BATTERY, stack);
         }
     }
 

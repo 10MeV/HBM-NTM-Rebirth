@@ -33,7 +33,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 
 public class ElectricHeaterBlockEntity extends HbmEnergyBlockEntity
-        implements HeatSource, LegacyLookOverlayProvider, CopiableSettings, HbmLegacyLoadedTile {
+        implements com.hbm.ntm.energy.HbmEnergyReceiver, HeatSource, LegacyLookOverlayProvider, CopiableSettings, HbmLegacyLoadedTile {
     private static final String TAG_SETTING = "setting";
     private static final String TAG_HEAT = "heatEnergy";
     private static final String TAG_ACTIVE = "isOn";
@@ -46,7 +46,14 @@ public class ElectricHeaterBlockEntity extends HbmEnergyBlockEntity
     private final HbmLegacyLoadedTileState legacyLoadedTile = new HbmLegacyLoadedTileState();
 
     public ElectricHeaterBlockEntity(BlockPos pos, BlockState state) {
-        super(ModBlockEntities.ELECTRIC_HEATER.get(), pos, state, new HbmEnergyStorage(0L, 0L, 0L));
+        super(ModBlockEntities.ELECTRIC_HEATER.get(), pos, state, new HbmEnergyStorage(0L, 0L, 0L) {
+            @Override
+            public long clampPower(long power) {
+                // Source power is a raw long; changing the setting changes intake
+                // capacity without deleting the charge already in the heater.
+                return power;
+            }
+        });
         updateEnergyLimit();
     }
 

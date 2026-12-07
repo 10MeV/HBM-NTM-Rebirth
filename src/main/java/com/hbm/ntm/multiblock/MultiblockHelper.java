@@ -247,8 +247,14 @@ public final class MultiblockHelper {
     }
 
     public static boolean fillLayout(Level level, BlockPos corePos, LegacyMultiblockLayout layout) {
-        return fillOffsetsWithProxyModes(level, corePos, layout.offsets(), layout::proxyMode,
+        CoreLookup core = findCoreAt(level, corePos);
+        return fillOffsetsWithProxyModes(level, corePos, layout.offsets(), offset -> dummyStateFor(core, offset), layout::proxyMode,
                 layout::isLegacyExtraOffset);
+    }
+
+    private static BlockState dummyStateFor(@Nullable CoreLookup core, BlockPos offset) {
+        return core != null && core.state().getBlock() instanceof MultiblockCoreBlock block
+                ? block.getMultiblockDummyState(core.state(), offset) : ModBlocks.DUMMY_BLOCK.get().defaultBlockState();
     }
 
     public static boolean isLayoutComplete(BlockGetter level, BlockPos corePos, LegacyMultiblockLayout layout) {
@@ -385,7 +391,7 @@ public final class MultiblockHelper {
                 continue;
             }
             BlockPos pos = corePos.offset(offset);
-            repaired |= placeOrConfigureDummy(level, corePos, pos, ModBlocks.DUMMY_BLOCK.get().defaultBlockState(),
+            repaired |= placeOrConfigureDummy(level, corePos, pos, dummyStateFor(findCoreAt(level, corePos), offset),
                     layout.proxyMode(offset), layout.isLegacyExtraOffset(offset));
         }
         if (repaired) {
@@ -632,6 +638,10 @@ public final class MultiblockHelper {
                 || !(level.getBlockEntity(pos) instanceof MultiblockDummyBlockEntity dummy)) {
             return false;
         }
+        BlockState expected = dummyStateFor(findCoreAt(level, corePos), offset);
+        if (expected.getBlock() instanceof LegacyIndependentDummyBlock && !level.getBlockState(pos).is(expected.getBlock())) {
+            return false;
+        }
         return corePos.equals(dummy.getCorePos())
                 && layout.proxyMode(offset).equals(dummy.getProxyMode())
                 && layout.isLegacyExtraOffset(offset) == dummy.isLegacyExtra();
@@ -667,6 +677,10 @@ public final class MultiblockHelper {
         }
         if (!corePos.equals(dummy.getCorePos())) {
             return LayoutProblemType.WRONG_CORE;
+        }
+        BlockState expected = dummyStateFor(findCoreAt(level, corePos), offset);
+        if (expected.getBlock() instanceof LegacyIndependentDummyBlock && !level.getBlockState(pos).is(expected.getBlock())) {
+            return LayoutProblemType.WRONG_DUMMY_STATE;
         }
         if (!layout.proxyMode(offset).equals(dummy.getProxyMode())) {
             return LayoutProblemType.WRONG_PROXY_MODE;
@@ -723,6 +737,16 @@ public final class MultiblockHelper {
             BlockPos owner = dummy.getCorePos();
             if (owner != null && !corePos.equals(owner)) {
                 return false;
+            }
+            if (dummyState.getBlock() instanceof LegacyIndependentDummyBlock && !existingState.is(dummyState.getBlock())) {
+                // Upgrade only the source-authorized cell; keep saved link data and suppress core teardown.
+                var saved = dummy.saveWithoutMetadata();
+                boolean[] replaced = {false};
+                withLegacySourceOverwrite(() -> replaced[0] = level.setBlock(pos, dummyState, Block.UPDATE_ALL));
+                if (!replaced[0] || !(level.getBlockEntity(pos) instanceof MultiblockDummyBlockEntity replacement)) return false;
+                replacement.load(saved);
+                configureDummy(replacement, corePos, proxyMode, legacyExtra);
+                return true;
             }
             configureDummy(dummy, corePos, proxyMode, legacyExtra);
             return true;
@@ -829,6 +853,7 @@ public final class MultiblockHelper {
         MISSING_DUMMY_ENTITY,
         BLOCKED_DUMMY,
         WRONG_CORE,
+        WRONG_DUMMY_STATE,
         WRONG_PROXY_MODE,
         WRONG_LEGACY_EXTRA,
         BLOCKED_CHECK_ONLY

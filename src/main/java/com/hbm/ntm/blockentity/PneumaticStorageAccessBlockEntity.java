@@ -1,7 +1,6 @@
 package com.hbm.ntm.blockentity;
 
 import com.hbm.ntm.api.ntl.PneumaticConnector;
-import com.hbm.ntm.block.PneumaticStorageAccessBlock;
 import com.hbm.ntm.menu.PneumaticStorageAccessMenu;
 import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.uninos.networkproviders.pneumatic.PneumaticNetwork;
@@ -32,6 +31,7 @@ public class PneumaticStorageAccessBlockEntity extends BlockEntity implements Me
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, PneumaticStorageAccessBlockEntity access) {
+        if (level.isClientSide) return;
         access.refreshNode();
         if (access.cache == null || access.cache.hasExpired()) {
             access.cache = new PneumaticStackCache(pos);
@@ -52,7 +52,7 @@ public class PneumaticStorageAccessBlockEntity extends BlockEntity implements Me
 
     @Override
     public boolean canConnectPneumatic(Direction side) {
-        return side != null && side == getBlockState().getValue(PneumaticStorageAccessBlock.FACING).getOpposite();
+        return side != null;
     }
 
     @Override
@@ -84,15 +84,15 @@ public class PneumaticStorageAccessBlockEntity extends BlockEntity implements Me
         if (level == null || level.isClientSide) {
             return;
         }
-        // Legacy TileEntityPneumoStorageAccess uses setStandardConnections for
-        // its node. Its facing only limits the block connector API, not the
-        // six endpoint declarations consumed by UniNodespace.
+        // Both the inherited source connector and its standard node expose all six sides.
         Set<Direction> connections = PneumaticUtil.allConnections();
         if (node != null && !node.isExpired() && !node.getConnections().equals(connections)) {
             removeNode();
         }
         if (node == null || node.isExpired()) {
-            node = PneumaticNodespace.createNode(level, new PneumaticNode(worldPosition, connections));
+            dissolveCache();
+            node = PneumaticNodespace.getNode(level, worldPosition);
+            if (node == null || node.isExpired()) node = PneumaticNodespace.createNode(level, new PneumaticNode(worldPosition, connections));
         }
     }
 

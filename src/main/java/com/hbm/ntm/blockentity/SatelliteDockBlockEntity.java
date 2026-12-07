@@ -142,10 +142,22 @@ public class SatelliteDockBlockEntity extends BlockEntity implements MenuProvide
     }
 
     private void unloadCargo(ServerLevel level, String pool) {
-        int itemAmount = level.random.nextInt(6) + 10;
         Vec3 origin = Vec3.atCenterOf(worldPosition);
-        for (int i = 0; i < itemAmount; i++) {
-            addToOutput(HbmItemPoolRegistry.getStack(level, pool, origin));
+        var dynamicPool = new net.minecraft.resources.ResourceLocation(com.hbm.ntm.HbmNtm.MOD_ID, "satellite_cargo_pool");
+        var params = new net.minecraft.world.level.storage.loot.LootParams.Builder(level)
+                .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.ORIGIN, origin)
+                .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.BLOCK_STATE, getBlockState())
+                .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.TOOL, ItemStack.EMPTY)
+                .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.BLOCK_ENTITY, this)
+                // Preserve the concrete satellite's public cargo-pool mapping.
+                // The live action table owns the roll count; each dynamic roll
+                // uses the existing current-data item-pool resolver exactly once.
+                .withDynamicDrop(dynamicPool, output -> output.accept(HbmItemPoolRegistry.getStack(level, pool, origin)))
+                .create(net.minecraft.world.level.storage.loot.parameters.LootContextParamSets.BLOCK);
+        for (ItemStack stack : HbmItemPoolRegistry.rollTable(level,
+                new net.minecraft.resources.ResourceLocation(com.hbm.ntm.HbmNtm.MOD_ID,
+                        "blocks/actions/satellite_dock_cargo"), params, level.random)) {
+            addToOutput(stack);
         }
     }
 
@@ -247,7 +259,7 @@ public class SatelliteDockBlockEntity extends BlockEntity implements MenuProvide
         return super.getCapability(capability, side);
     }
 
-    private static final class ExtractOnlySidedItemHandler implements IItemHandler {
+    private final class ExtractOnlySidedItemHandler implements IItemHandler {
         private final ItemStackHandler items;
         private final int[] slots;
 
@@ -273,7 +285,7 @@ public class SatelliteDockBlockEntity extends BlockEntity implements MenuProvide
 
         @Override
         public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
-            return items.extractItem(mapSlot(slot), amount, simulate);
+            return !isRemoved() ? items.extractItem(mapSlot(slot), amount, simulate) : ItemStack.EMPTY;
         }
 
         @Override

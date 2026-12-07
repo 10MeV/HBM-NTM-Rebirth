@@ -1,0 +1,19 @@
+{
+  "name": "Satellite Ground Station",
+  "icon": [
+    "hbm:tile.machine_satlink"
+  ],
+  "trigger": [
+    [
+      "hbm:tile.machine_satlink"
+    ]
+  ],
+  "title": {
+    "en_us": "Satellite Ground Station",
+    "zh_cn": "卫星地面站"
+  },
+  "content": {
+    "en_us": "The satellite ground station is an advanced [[Redstone over Radio]] component that allows indirect connection of traditional RoR components and [[satellites|Satellite]]. It doesn't send or receive RoR signals directly, instead, it needs an external [[receiver|Redstone-over-Radio Controller]] or [[transmitter|Redstone-over-Radio Reader]] to interface with RoR.<br><br>The ground station can only connect to one satellite at a time. The frequency can be set either by using a configured satellite ID chip on the ground station, or via RoR command.<br><br>The two most important RoR functions the ground station has are RX and TX.<br><br>RX is a readable value that is relayed from the satellite. The contents of that value depend on the satellite, and is usually set in response to a command. For example, on the [[orbital precision laser|Orbital Precision Laser]], the function 'canfire' will set the RX value to either 'TRUE' or 'FALSE' depending on whether the laser is ready to fire.<br><br>TX is a function that allows commands to be relayed from the ground station to the satellite to control it or to request data. For example, the RoR command 'tx!settarget 200 300' will relay the command 'settarget 200 300' to the connected satellite. Do note that satellite commands do not use parameter separators like RoR commands do, since the satellite command is technically just one big RoR parameter.<br><br>In conjunction with the [[AUTOCAL]], the ground station becomes incredibly powerful, as it allows for automated targeting of satellites, data processing and more. For example, a [[radar satellite|Radar Satellite]] could survey the airspace for airborne missiles, relay that data to the AUTOCAL which then sends a signal to a precision laser which intercepts the missile.",
+    "zh_cn": "卫星地面站是一种高级[[无线红石|Redstone over Radio]]部件，可间接连接传统 RoR 部件与[[卫星|Satellite]]。它不直接收发 RoR 信号，需要外接[[接收器|Redstone-over-Radio Controller]]或[[发送器|Redstone-over-Radio Reader]]来与 RoR 交互。<br><br>地面站一次只能连接一颗卫星。可拿着已设置的卫星 ID 芯片点击地面站，或使用 RoR 命令设置频率。<br><br>地面站最重要的两项 RoR 功能是 RX 和 TX。<br><br>RX 是从卫星转发来的可读取值，其内容取决于卫星类型，通常由命令执行结果决定。例如，对[[轨道精确激光炮|Orbital Precision Laser]]执行 canfire，会根据激光炮能否开火，将 RX 设为 TRUE 或 FALSE。<br><br>TX 用于向卫星转发命令，以控制卫星或请求数据。例如 RoR 命令“tx!settarget 200 300”会向相连卫星转发“settarget 200 300”。卫星命令不使用 RoR 那样的参数分隔符，因为整条卫星命令实际上只是一个完整的 RoR 参数。<br><br>配合 [[AUTOCAL]]，地面站可实现卫星自动瞄准、数据处理等功能。例如，[[雷达探测卫星|Radar Satellite]]可扫描空中的导弹，将数据交给 AUTOCAL，再由它控制精确激光炮拦截导弹。"
+  }
+}

@@ -31,7 +31,7 @@ public class RBMKHeaterMenu extends AbstractContainerMenu {
     public RBMKHeaterMenu(int containerId, Inventory inventory, RBMKColumnBlockEntity blockEntity) {
         super(ModMenuTypes.RBMK_HEATER.get(), containerId);
         this.blockEntity = blockEntity;
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.heaterMenuItems(), 0, 41, 45));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.heaterMenuItems(), 0, 41, 45));
         HbmInventoryMenuHelper.addPlayerInventoryAndHotbar(this::addSlot, inventory, 8, 104, 162);
         feedTank = HbmFluidGuiHelper.watchTank(this::addDataSlot, blockEntity.heaterFeedTank(),
                 blockEntity::hasOperationalLayout);
@@ -61,7 +61,7 @@ public class RBMKHeaterMenu extends AbstractContainerMenu {
 
     @Override
     public boolean stillValid(Player player) {
-        return true;
+        return !blockEntity.isRemoved() && (player.level().isClientSide || blockEntity.hasOperationalLayout());
     }
 
     @Override

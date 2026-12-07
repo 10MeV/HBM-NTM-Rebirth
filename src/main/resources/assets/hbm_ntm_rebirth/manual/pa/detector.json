@@ -1,0 +1,21 @@
+{
+  "name": "Particle Detector",
+  "icon": [
+    "hbm:tile.pa_detector",
+    1,
+    0
+  ],
+  "trigger": [
+    [
+      "hbm:tile.pa_detector"
+    ]
+  ],
+  "title": {
+    "en_us": "Particle Detector",
+    "zh_cn": "粒子探测器"
+  },
+  "content": {
+    "en_us": "Final component of the [[particle accelerator|Particle Accelerator]], ends the simulation and tries to perform the recipe. Requires empty capsules to catch the resulting particles, inputs are simply voided if the particle cannot be collected. Particle detection requires a defocus of 0, ensure that the accelerator has sufficient [[quadrupoles|Quadrupole Magnets]].<br><br>This component requires cooling through [[cold perfluoromethyl|Perfluoromethyl]]. The returned room temperature fluid can be cooled again using [[compressors|Compressor]].",
+    "zh_cn": "[[粒子加速器|Particle Accelerator]]的最终部件，结束模拟并尝试处理配方。需要空粒子胶囊才能 收集产物，无法收集产物时输出会被直接浪费掉。粒子检测器需要粒子失焦值 为0才能处理配方，因此需要确保加速器中含有足够的[[四极磁铁|Quadrupole Magnets]]。<br><br>此部件需要[[冷四氟甲烷|Perfluoromethyl]]冷却，返还的普通四氟甲烷可以用[[压缩机|Compressor]] 重新冷却。"
+  }
+}

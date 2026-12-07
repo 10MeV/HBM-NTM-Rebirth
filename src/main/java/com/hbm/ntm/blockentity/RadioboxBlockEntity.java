@@ -18,7 +18,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
 
-public class RadioboxBlockEntity extends HbmEnergyBlockEntity {
+public class RadioboxBlockEntity extends HbmEnergyBlockEntity implements com.hbm.ntm.energy.HbmEnergyReceiver {
     public static final long MAX_POWER = 500_000L;
     private static final long CONSUMPTION = 25_000L;
     private static final int RANGE = 15;

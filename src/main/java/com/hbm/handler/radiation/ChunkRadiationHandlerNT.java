@@ -196,14 +196,26 @@ public class ChunkRadiationHandlerNT extends ChunkRadiationHandler {
     @Override
     public void receiveChunkLoad(ChunkDataEvent.Load event) {
         if (event.getChunk().getWorldForge() instanceof Level level && !level.isClientSide()) {
-            NBTTagCompound dataTag = NBTTagCompound.copyOf(event.getData());
-            if (dataTag.hasKey(NBT_KEY_ROOT)) {
-                WorldRadiationData data = getWorldRadData(level);
-                ChunkRadiationStorage cData = new ChunkRadiationStorage(data, levelChunk(level, event.getChunk()));
-                cData.readFromNBT(dataTag.getCompoundTag(NBT_KEY_ROOT));
-                data.data.put(legacyPos(event.getChunk().getPos()), cData);
-            }
+            if (!event.getData().contains(NBT_KEY_ROOT)) return;
+            // Only our root is captured; never promote/copy unrelated native
+            // chunk sections or retain a caller-owned byte array for later IO.
+            var captured = new NBTTagCompound();
+            captured.setTag(NBT_KEY_ROOT, event.getData().get(NBT_KEY_ROOT).copy());
+            // Retain the legacy root-type failure instead of silently turning
+            // a wrong-typed existing root into an empty native CompoundTag.
+            var snapshot = captured.getCompoundTag(NBT_KEY_ROOT);
+            ChunkAccess chunk = event.getChunk();
+            if (level instanceof net.minecraft.server.level.ServerLevel serverLevel
+                    && deferChunkDataLoad(serverLevel, () -> applyChunkData(level, chunk, snapshot))) return;
+            applyChunkData(level, chunk, snapshot);
         }
+    }
+
+    private void applyChunkData(Level level, ChunkAccess chunk, net.minecraft.nbt.CompoundTag snapshot) {
+        WorldRadiationData data = getWorldRadData(level);
+        ChunkRadiationStorage cData = new ChunkRadiationStorage(data, levelChunk(level, chunk));
+        cData.readFromNBT(NBTTagCompound.copyOf(snapshot));
+        data.data.put(legacyPos(chunk.getPos()), cData);
     }
 
     @Override

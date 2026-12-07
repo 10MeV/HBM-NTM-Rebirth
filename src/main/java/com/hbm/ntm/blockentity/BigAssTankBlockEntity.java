@@ -116,6 +116,11 @@ public class BigAssTankBlockEntity extends LegacyBigTankBlockEntity {
     }
 
     @Override
+    protected int tryProvideFluidToPorts(FluidType type, int pressure, HbmFluidProvider provider) {
+        return isTilted() ? 0 : super.tryProvideFluidToPorts(type, pressure, provider);
+    }
+
+    @Override
     protected HbmFluidUtil.PortTransferReport tryProvideFluidToPortsReport(FluidType type, int pressure,
             HbmFluidProvider provider) {
         return isTilted() ? HbmFluidUtil.PortTransferReport.empty()

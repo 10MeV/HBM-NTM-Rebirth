@@ -1,5 +1,16 @@
 {
   "variants": {
-    "": { "model": "hbm_ntm_rebirth:block/block_tritium" }
+    "axis=x": {
+      "model": "hbm_ntm_rebirth:block/block_tritium_horizontal",
+      "x": 90,
+      "y": 90
+    },
+    "axis=y": {
+      "model": "hbm_ntm_rebirth:block/block_tritium"
+    },
+    "axis=z": {
+      "model": "hbm_ntm_rebirth:block/block_tritium_horizontal",
+      "x": 90
+    }
   }
 }

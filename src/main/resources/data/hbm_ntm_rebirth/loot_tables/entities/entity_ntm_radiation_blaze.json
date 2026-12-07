@@ -1,5 +1,120 @@
 {
   "type": "minecraft:entity",
-  "pools": [],
-  "random_sequence": "hbm_ntm_rebirth:entities/entity_ntm_radiation_blaze"
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:nugget_polonium",
+          "functions": [
+            {
+              "function": "hbm_ntm_rebirth:set_unbounded_count",
+              "count": {
+                "type": "hbm_ntm_rebirth:context_value",
+                "field": "looting"
+              }
+            }
+          ]
+        }
+      ],
+      "conditions": [
+        {
+          "condition": "minecraft:killed_by_player"
+        }
+      ]
+    },
+    {
+      "rolls": {
+        "type": "minecraft:uniform",
+        "min": 1,
+        "max": 3
+      },
+      "entries": [
+        {
+          "type": "minecraft:alternatives",
+          "children": [
+            {
+              "type": "minecraft:item",
+              "name": "hbm_ntm_rebirth:waste_uranium",
+              "functions": [
+                {
+                  "function": "hbm_ntm_rebirth:set_unbounded_count",
+                  "count": 2
+                }
+              ],
+              "conditions": [
+                {
+                  "condition": "hbm_ntm_rebirth:context_state",
+                  "state": "wet",
+                  "expected": true
+                }
+              ]
+            },
+            {
+              "type": "minecraft:item",
+              "name": "hbm_ntm_rebirth:rod_zirnox_uranium_fuel_depleted"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:alternatives",
+          "children": [
+            {
+              "type": "minecraft:item",
+              "name": "hbm_ntm_rebirth:waste_mox",
+              "functions": [
+                {
+                  "function": "hbm_ntm_rebirth:set_unbounded_count",
+                  "count": 2
+                }
+              ],
+              "conditions": [
+                {
+                  "condition": "hbm_ntm_rebirth:context_state",
+                  "state": "wet",
+                  "expected": true
+                }
+              ]
+            },
+            {
+              "type": "minecraft:item",
+              "name": "hbm_ntm_rebirth:rod_zirnox_mox_fuel_depleted"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:alternatives",
+          "children": [
+            {
+              "type": "minecraft:item",
+              "name": "hbm_ntm_rebirth:waste_plutonium",
+              "functions": [
+                {
+                  "function": "hbm_ntm_rebirth:set_unbounded_count",
+                  "count": 2
+                }
+              ],
+              "conditions": [
+                {
+                  "condition": "hbm_ntm_rebirth:context_state",
+                  "state": "wet",
+                  "expected": true
+                }
+              ]
+            },
+            {
+              "type": "minecraft:item",
+              "name": "hbm_ntm_rebirth:rod_zirnox_plutonium_fuel_depleted"
+            }
+          ]
+        }
+      ],
+      "conditions": [
+        {
+          "condition": "minecraft:killed_by_player"
+        }
+      ]
+    }
+  ]
 }

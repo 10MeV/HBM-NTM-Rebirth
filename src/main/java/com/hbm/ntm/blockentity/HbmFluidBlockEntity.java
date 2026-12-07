@@ -1349,28 +1349,31 @@ public abstract class HbmFluidBlockEntity extends BlockEntity implements HbmFlui
     }
 
     @Nullable
-    private ForgeFluidHandlerAdapter createFluidHandlerAdapter(@Nullable Direction side, HbmFluidSideMode mode) {
+    protected ForgeFluidHandlerAdapter createFluidHandlerAdapter(@Nullable Direction side, HbmFluidSideMode mode) {
         if (mode == null || mode == HbmFluidSideMode.NONE) {
             return null;
         }
-        if (mode == HbmFluidSideMode.BOTH) {
-            return new ForgeFluidHandlerAdapter(
-                    getInputTanks(side),
-                    getOutputTanks(side),
-                    getInputPressure(side),
-                    true,
-                    true,
-                    this::onFluidContentsChanged);
-        }
-        List<HbmFluidTank> inputTanks = mode == HbmFluidSideMode.INPUT ? getInputTanks(side) : List.of();
-        List<HbmFluidTank> outputTanks = mode == HbmFluidSideMode.OUTPUT ? getOutputTanks(side) : List.of();
+        List<HbmFluidTank> inputTanks = mode.canFill() ? getInputTanks(side) : List.of();
+        List<HbmFluidTank> outputTanks = mode.canDrain() ? getOutputTanks(side) : List.of();
         return new ForgeFluidHandlerAdapter(
                 inputTanks,
                 outputTanks,
                 getInputPressure(side),
                 mode.canFill(),
                 mode.canDrain(),
-                this::onFluidContentsChanged);
+                this::onFluidContentsChanged) {
+            @Override
+            protected boolean canFillNow() {
+                return super.canFillNow() && isLoaded()
+                        && normalizeFluidSideMode(getFluidSideMode(side)).canFill();
+            }
+
+            @Override
+            protected boolean canDrainNow() {
+                return super.canDrainNow() && isLoaded()
+                        && normalizeFluidSideMode(getFluidSideMode(side)).canDrain();
+            }
+        };
     }
 
     protected int getInputPressure(@Nullable Direction side) {

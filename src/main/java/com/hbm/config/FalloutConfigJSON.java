@@ -19,7 +19,7 @@ import java.util.Random;
 @Deprecated(forRemoval = false)
 public final class FalloutConfigJSON {
     public static final List<FalloutEntry> entries = new ArrayList<>();
-    public static final Random rand = new Random();
+    public static final Random rand = LegacyFalloutConversions.legacySelectionRandom();
 
     static {
         entries.add(FalloutEntry.delegate());
@@ -128,8 +128,14 @@ public final class FalloutConfigJSON {
         }
 
         public boolean eval(Level level, BlockPos pos, BlockState state, double distancePercent) {
+            return eval(level, pos, state, null, distancePercent);
+        }
+
+        private boolean eval(Level level, BlockPos pos, BlockState state, Integer explicitMetadata, double distancePercent) {
             if (delegate) {
-                LegacyFalloutConversions.Result result = LegacyFalloutConversions.apply(level, pos, state, distancePercent);
+                LegacyFalloutConversions.Result result = explicitMetadata == null
+                        ? LegacyFalloutConversions.apply(level, pos, state, distancePercent)
+                        : LegacyFalloutConversions.apply(level, pos, state, explicitMetadata.intValue(), distancePercent);
                 lastRestrictDepth = result.restrictDepth();
                 return result.matched();
             }
@@ -137,6 +143,14 @@ public final class FalloutConfigJSON {
                 return false;
             }
             if (matchesBlock != null && !state.is(matchesBlock)) {
+                return false;
+            }
+            if (!LegacyFalloutConversions.matchesLegacyBuilderMaterial(level, pos, state, matchesMaterial)) {
+                return false;
+            }
+            if (explicitMetadata == null
+                    ? !LegacyFalloutConversions.matchesKnownLegacyMetadata(level, pos, state, matchesMeta)
+                    : matchesMeta != -1 && matchesMeta != explicitMetadata) {
                 return false;
             }
             if (matchesOpaque && !state.isSolidRender(level, pos)) {
@@ -147,11 +161,16 @@ public final class FalloutConfigJSON {
             }
             Tuple.Triplet<Block, Integer, Integer>[] choices =
                     primaryChance == 1.0D || rand.nextDouble() < primaryChance ? primaryBlocks : secondaryBlocks;
-            Block replacement = chooseRandomOutcome(choices);
+            Tuple.Triplet<Block, Integer, Integer> replacement = chooseRandomOutcome(choices);
             if (replacement == null) {
                 return false;
             }
-            level.setBlock(pos, replacement.defaultBlockState(), 3);
+            boolean applied = explicitMetadata == null
+                    ? LegacyFalloutConversions.applyLegacyBuilderOutcome(level, pos, state, replacement.getX(), replacement.getY())
+                    : LegacyFalloutConversions.applyLegacyBuilderOutcome(level, pos, state, explicitMetadata.intValue(), replacement.getX(), replacement.getY());
+            if (!applied) {
+                return false;
+            }
             lastRestrictDepth = solid;
             return true;
         }
@@ -159,7 +178,7 @@ public final class FalloutConfigJSON {
         public boolean eval(Level level, int x, int y, int z, Block block, int meta, double distancePercent) {
             BlockPos pos = new BlockPos(x, y, z);
             BlockState state = block == null ? level.getBlockState(pos) : block.defaultBlockState();
-            return eval(level, pos, state, distancePercent);
+            return eval(level, pos, state, meta, distancePercent);
         }
 
         public boolean isSolid() {
@@ -175,7 +194,7 @@ public final class FalloutConfigJSON {
             return Math.abs(level.random.nextGaussian()) < Math.pow(distance, 2.0D) * 3.0D;
         }
 
-        private Block chooseRandomOutcome(Tuple.Triplet<Block, Integer, Integer>[] blocks) {
+        private Tuple.Triplet<Block, Integer, Integer> chooseRandomOutcome(Tuple.Triplet<Block, Integer, Integer>[] blocks) {
             if (blocks == null || blocks.length == 0) {
                 return null;
             }
@@ -190,10 +209,10 @@ public final class FalloutConfigJSON {
             for (Tuple.Triplet<Block, Integer, Integer> choice : blocks) {
                 r -= Math.max(0, choice.getZ());
                 if (r <= 0) {
-                    return choice.getX();
+                    return choice;
                 }
             }
-            return blocks[0].getX();
+            return blocks[0];
         }
     }
 

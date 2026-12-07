@@ -35,13 +35,13 @@ public class DieselGeneratorMenu extends AbstractContainerMenu {
     public DieselGeneratorMenu(int containerId, Inventory playerInventory, DieselGeneratorBlockEntity blockEntity) {
         super(ModMenuTypes.DIESEL_GENERATOR.get(), containerId);
         this.blockEntity = blockEntity;
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(),
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(),
                 DieselGeneratorBlockEntity.SLOT_FLUID_INPUT, 17, 17));
         addSlot(HbmInventoryMenuHelper.outputSlot(blockEntity.getItems(),
                 DieselGeneratorBlockEntity.SLOT_FLUID_OUTPUT, 17, 53));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(),
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(),
                 DieselGeneratorBlockEntity.SLOT_BATTERY, 141, 71));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(),
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(),
                 DieselGeneratorBlockEntity.SLOT_IDENTIFIER, 35, 71));
         HbmInventoryMenuHelper.addPlayerInventoryAndHotbar(this::addSlot, playerInventory, 8, 121, 179);
         addDataSlots();

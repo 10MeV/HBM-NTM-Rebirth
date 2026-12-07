@@ -1,0 +1,23 @@
+{
+  "name": "Narrowband Emission Scanning Satellite",
+  "icon": [
+    "hbm:item.satellite",
+    1,
+    10
+  ],
+  "trigger": [
+    [
+      "hbm:item.satellite",
+      1,
+      10
+    ]
+  ],
+  "title": {
+    "en_us": "Narrowband Emission Scanning Satellite",
+    "zh_cn": "窄带发射扫描卫星"
+  },
+  "content": {
+    "en_us": "The narrowband scanner can detect certain high-energy events with high precision in a small area. While the [[wideband detector|Wideband Radio Emission Detector Satellite]] can only give a rough estimation of where a small number of things are happening, the narrowband scanner can detect more types of emission and pinpint their location.<br><br>Types of emissions that can be detected include:<br>* '§6NEUTRON_EMISSION§r' from nuclear reactors<br>* '§6HIGH_ENERGY_PARTICLES§r' from fusion reacotrs and particle accelerators<br>* '§6RADAR_WAVES§r' from terrestrial radar<br>* '§6RADIO_WAVES§r' from satellite ground stations with active TX<br><br>Like with the wideband detector, these emissions are timed, certain events only happen once or in a time interval, so for best results, repeated scans over a timespan are recommended.<br><br>* '§esurvey§r' will perform a scan with a radius of 250m around the target location. The results are saved in an internal list.<br>* '§ecount§r' will write the amount of scan results to RX.<br>* '§egetinfo §eindex§r' will write the specified entry's emission type to RX.<br>* '§egetposition §eindex§r' will write the X/Z position of the specified event to RX. The coordinated are separated by semicolon.<br><br>See also:<br>* [[Satellite]]<br>* [[Satellite Ground Station]]",
+    "zh_cn": "窄带扫描卫星能在较小区域内高精度探测特定高能事件。[[宽带无线电探测卫星|Wideband Radio Emission Detector Satellite]]只能粗略估计少数事件发生的位置，而窄带扫描卫星能识别更多发射类型，并准确定位。<br><br>可探测的发射类型包括：<br>* 核反应堆的“§6NEUTRON_EMISSION§r”（中子发射）<br>* 聚变反应堆和粒子加速器的“§6HIGH_ENERGY_PARTICLES§r”（高能粒子）<br>* 地面雷达的“§6RADAR_WAVES§r”（雷达波）<br>* 正在发送 TX 的卫星地面站的“§6RADIO_WAVES§r”（无线电波）<br><br>与宽带探测器一样，这些发射信号会随时间消失。有些事件只发生一次或间歇发生，因此建议在一段时间内重复扫描。<br><br>* “§esurvey§r”扫描目标位置周围半径 250 米的区域，将结果保存到内部列表。<br>* “§ecount§r”将扫描结果的数量写入 RX。<br>* “§egetinfo §eindex§r”将指定条目的发射类型写入 RX。<br>* “§egetposition §eindex§r”将指定事件的 X/Z 坐标写入 RX，坐标以分号分隔。<br><br>另见：<br>* [[卫星|Satellite]]<br>* [[卫星地面站|Satellite Ground Station]]"
+  }
+}

@@ -6,9 +6,12 @@ import com.hbm.ntm.neutron.RBMKDebrisPlanner.RBMKDebrisPlan;
 import com.hbm.ntm.neutron.RBMKDebrisPlanner.RBMKDebrisType;
 import com.hbm.ntm.registry.ModEffects;
 import com.hbm.ntm.registry.ModEntityTypes;
-import com.hbm.ntm.registry.ModItems;
+import com.hbm.ntm.HbmNtm;
+import com.hbm.ntm.itempool.HbmItemPoolRegistry;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -25,8 +28,6 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -36,7 +37,6 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.network.NetworkHooks;
-import net.minecraftforge.registries.RegistryObject;
 
 public class RBMKDebrisEntity extends Entity {
     private static final String TAG_DEBRIS_TYPE = "debtype";
@@ -153,19 +153,11 @@ public class RBMKDebrisEntity extends Entity {
 
     @Override
     public InteractionResult interact(Player player, InteractionHand hand) {
-        if (!level().isClientSide && !isRemoved()) {
-            ItemStack stack = pickupStack();
-            if (!stack.isEmpty() && player.getInventory().add(stack)) {
-                player.containerMenu.broadcastChanges();
-                discard();
-            }
+        if (level() instanceof ServerLevel level && !isRemoved()) {
+            HbmItemPoolRegistry.collectEntityInteractionTable(level,
+                    new ResourceLocation(HbmNtm.MOD_ID, "entities/actions/rbmk_debris_pickup"), this, player);
         }
         return InteractionResult.PASS;
-    }
-
-    private ItemStack pickupStack() {
-        RegistryObject<Item> item = ModItems.legacyItem(plan().pickupItemId());
-        return item == null ? ItemStack.EMPTY : new ItemStack(item.get());
     }
 
     @Override

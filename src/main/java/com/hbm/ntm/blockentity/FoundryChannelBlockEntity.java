@@ -71,12 +71,11 @@ public class FoundryChannelBlockEntity extends FoundryBaseBlockEntity {
     }
 
     @Override
-    public ItemStack drainAsScrap() {
-        ItemStack scrap = super.drainAsScrap();
+    public void clearMaterial() {
+        super.clearMaterial();
         if (level != null && !level.isClientSide) {
             syncNodeMaterial(level);
         }
-        return scrap;
     }
 
     @Override
@@ -207,6 +206,9 @@ public class FoundryChannelBlockEntity extends FoundryBaseBlockEntity {
         if (node == null || node.isExpired()) {
             node = FoundryNodespace.createNode(level, new FoundryNode(worldPosition,
                     EnumSet.of(Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST)));
+            // TileEntityFoundryChannel#initNode initializes the filter from the
+            // restored reservoir before any neighboring pour can query it.
+            node.setMaterial(amount > 0 ? type : null);
         }
         return node;
     }

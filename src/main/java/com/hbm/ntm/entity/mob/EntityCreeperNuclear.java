@@ -23,7 +23,7 @@ import net.minecraft.world.level.Level;
 
 import java.util.List;
 
-public class EntityCreeperNuclear extends Creeper implements IRadiationImmune {
+public class EntityCreeperNuclear extends LegacyCreeperMob implements IRadiationImmune {
     private static final int LEGACY_FUSE_TIME = 75;
     private static final double CONTAMINATION_RADIUS = 5.0D;
 

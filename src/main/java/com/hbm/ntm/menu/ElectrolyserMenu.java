@@ -1,6 +1,5 @@
 package com.hbm.ntm.menu;
 
-import com.hbm.ntm.api.fluid.IFluidIdentifierItem;
 import com.hbm.ntm.blockentity.ElectrolyserBlockEntity;
 import com.hbm.ntm.fluid.HbmFluidGuiHelper;
 import com.hbm.ntm.item.ItemMachineUpgrade;
@@ -252,46 +251,8 @@ public class ElectrolyserMenu extends AbstractContainerMenu {
 
     @Override
     public ItemStack quickMoveStack(Player player, int index) {
-        if (index < 0 || index >= slots.size()) {
-            return ItemStack.EMPTY;
-        }
-        Slot slot = slots.get(index);
-        if (slot == null || !slot.hasItem()) {
-            return ItemStack.EMPTY;
-        }
-        ItemStack stack = slot.getItem();
-        ItemStack original = stack.copy();
-        if (index < MACHINE_SLOT_COUNT) {
-            if (!moveItemStackTo(stack, PLAYER_INVENTORY_START, HOTBAR_END, true)) {
-                return ItemStack.EMPTY;
-            }
-        } else if (!movePlayerStackToMachine(stack)) {
-            return ItemStack.EMPTY;
-        }
-        HbmInventoryMenuHelper.finishQuickMove(slot, stack);
-        return original;
-    }
-
-    private boolean movePlayerStackToMachine(ItemStack stack) {
-        if (HbmInventoryMenuHelper.isLegacyBatteryItem(stack)) {
-            return HbmInventoryMenuHelper.moveStackToAnyRange(slots, stack,
-                    ElectrolyserBlockEntity.SLOT_BATTERY, ElectrolyserBlockEntity.SLOT_BATTERY + 1);
-        }
-        if (stack.getItem() instanceof ItemMachineUpgrade) {
-            return HbmInventoryMenuHelper.moveStackToAnyRange(slots, stack,
-                    ElectrolyserBlockEntity.SLOT_UPGRADE_1, ElectrolyserBlockEntity.SLOT_UPGRADE_2 + 1);
-        }
-        if (stack.getItem() instanceof IFluidIdentifierItem) {
-            return HbmInventoryMenuHelper.moveStackToAnyRange(slots, stack,
-                    ElectrolyserBlockEntity.SLOT_FLUID_ID_INPUT,
-                    ElectrolyserBlockEntity.SLOT_FLUID_ID_INPUT + 1);
-        }
-        if (isMetalMode()) {
-            return HbmInventoryMenuHelper.moveStackToAnyRange(slots, stack,
-                    ElectrolyserBlockEntity.SLOT_METAL_INPUT,
-                    ElectrolyserBlockEntity.SLOT_METAL_INPUT + 1);
-        }
-        return false;
+        // ContainerElectrolyser#transferStackInSlot always returns null.
+        return ItemStack.EMPTY;
     }
 
     private static ElectrolyserBlockEntity getBlockEntity(Inventory inventory, BlockPos pos) {

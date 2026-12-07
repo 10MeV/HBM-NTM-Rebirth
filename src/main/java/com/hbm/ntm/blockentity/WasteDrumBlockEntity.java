@@ -196,14 +196,14 @@ public class WasteDrumBlockEntity extends BlockEntity implements MenuProvider {
         @Override public int getSlots() { return SLOT_COUNT; }
         @Override public @NotNull ItemStack getStackInSlot(int slot) { return items.getStackInSlot(slot); }
         @Override public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
-            return items.insertItem(slot, stack, simulate);
+            return !isRemoved() ? items.insertItem(slot, stack, simulate) : stack;
         }
         @Override public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
-            return canExtractFromPool(items.getStackInSlot(slot))
+            return !isRemoved() && canExtractFromPool(items.getStackInSlot(slot))
                     ? items.extractItem(slot, amount, simulate)
                     : ItemStack.EMPTY;
         }
         @Override public int getSlotLimit(int slot) { return items.getSlotLimit(slot); }
-        @Override public boolean isItemValid(int slot, @NotNull ItemStack stack) { return items.isItemValid(slot, stack); }
+        @Override public boolean isItemValid(int slot, @NotNull ItemStack stack) { return !isRemoved() && items.isItemValid(slot, stack); }
     }
 }

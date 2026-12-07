@@ -9,8 +9,6 @@ import net.minecraft.world.level.Level;
 public class TomSaveData extends TomImpactSavedData {
     public static final String key = TomImpactSavedData.DATA_NAME;
 
-    private static TomSaveData lastCachedUnsafe;
-
     public TomSaveData(String tagName) {
         super(tagName);
     }
@@ -20,7 +18,7 @@ public class TomSaveData extends TomImpactSavedData {
     }
 
     public static TomSaveData forWorld(ServerLevel level) {
-        return cache(asTomSaveData(TomImpactSavedData.forWorld(level)));
+        return asTomSaveData(TomImpactSavedData.forWorld(level));
     }
 
     public static TomSaveData forWorldOrNull(Level level) {
@@ -28,7 +26,7 @@ public class TomSaveData extends TomImpactSavedData {
     }
 
     public static TomSaveData forWorld(MinecraftServer server) {
-        return cache(asTomSaveData(TomImpactSavedData.forWorld(server)));
+        return asTomSaveData(TomImpactSavedData.forWorld(server));
     }
 
     public static TomSaveData getData(ServerLevel level) {
@@ -48,21 +46,15 @@ public class TomSaveData extends TomImpactSavedData {
         if (modern instanceof TomSaveData data) {
             return data;
         }
-        return lastCachedUnsafe;
+        return null;
     }
 
     public static void resetLastCached() {
         TomImpactSavedData.resetLastCached();
-        lastCachedUnsafe = null;
     }
 
     public void markDirty() {
         setDirty();
-    }
-
-    private static TomSaveData cache(TomSaveData data) {
-        lastCachedUnsafe = data;
-        return data;
     }
 
     private static TomSaveData asTomSaveData(TomImpactSavedData data) {

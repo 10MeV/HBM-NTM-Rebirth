@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:entity",
+  "pools": [{
+    "name": "bandaid",
+    "rolls": 1,
+    "conditions": [
+      {"condition": "minecraft:killed_by_player"},
+      {"condition": "minecraft:random_chance", "chance": 0.002}
+    ],
+    "entries": [{"type": "minecraft:item", "name": "hbm_ntm_rebirth:bandaid"}]
+  }]
+}

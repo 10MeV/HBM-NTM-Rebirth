@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column_horizontal",
+  "textures": {
+    "side": "hbm_ntm_rebirth:block/block_euphemium_cluster_side",
+    "end": "hbm_ntm_rebirth:block/block_euphemium_cluster_top"
+  }
+}

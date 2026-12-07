@@ -29,10 +29,12 @@ public class BrickFurnaceMenu extends AbstractContainerMenu {
     public BrickFurnaceMenu(int containerId, Inventory playerInventory, BrickFurnaceBlockEntity blockEntity) {
         super(ModMenuTypes.BRICK_FURNACE.get(), containerId);
         this.blockEntity = blockEntity;
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(), 0, 62, 35));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(), 1, 35, 17));
-        addSlot(HbmInventoryMenuHelper.outputSlot(blockEntity.getItems(), 2, 116, 35));
-        addSlot(HbmInventoryMenuHelper.outputSlot(blockEntity.getItems(), 3, 35, 53));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), 0, 62, 35));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), 1, 35, 17));
+        addSlot(HbmInventoryMenuHelper.smeltingOutputSlot(playerInventory.player,
+                blockEntity.getItems(), 2, 116, 35, null));
+        addSlot(HbmInventoryMenuHelper.craftingOutputSlot(playerInventory.player,
+                blockEntity.getItems(), 3, 35, 53));
         HbmInventoryMenuHelper.addPlayerInventoryAndHotbar(this::addSlot, playerInventory, 8, 84, 142);
         HbmMenuDataSlots.addInt(this::addDataSlot, blockEntity::getBurnTime, value -> burnTime = value);
         HbmMenuDataSlots.addInt(this::addDataSlot, blockEntity::getMaxBurnTime, value -> maxBurnTime = value);
@@ -75,7 +77,12 @@ public class BrickFurnaceMenu extends AbstractContainerMenu {
             if (!moveItemStackTo(stack, PLAYER_START, PLAYER_END, true)) {
                 return ItemStack.EMPTY;
             }
-        } else if (!moveItemStackTo(stack, 1, 2, false) && !moveItemStackTo(stack, 0, 1, false)) {
+        } else if (net.minecraftforge.common.ForgeHooks.getBurnTime(stack,
+                net.minecraft.world.item.crafting.RecipeType.SMELTING) > 0) {
+            if (!moveItemStackTo(stack, 1, 2, false) && !moveItemStackTo(stack, 0, 1, false)) {
+                return ItemStack.EMPTY;
+            }
+        } else if (!HbmInventoryMenuHelper.moveStackToAnyRange(slots, stack, 0, 1)) {
             return ItemStack.EMPTY;
         }
         HbmInventoryMenuHelper.finishQuickMove(slot, stack);

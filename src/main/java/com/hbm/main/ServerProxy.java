@@ -148,7 +148,7 @@ public class ServerProxy {
     }
 
     private TomImpactSavedData.Snapshot impactData(Level level) {
-        if (level instanceof ServerLevel serverLevel) {
+        if (level instanceof ServerLevel serverLevel && level.dimension() == Level.OVERWORLD) {
             return TomImpactSavedData.getData(serverLevel).snapshot();
         }
         return new TomImpactSavedData.Snapshot(0.0F, 0.0F, false);

@@ -47,39 +47,46 @@ public final class LegacyLitObjBakedModel extends BakedModelWrapper<BakedModel> 
     private final boolean faceNormals;
     private final boolean reverseBakedFaceNormals;
     private final boolean doubleSided;
+    private final boolean iconLighting;
     private final LegacyLitObjBakedModel itemPassModel;
     private final List<BakedModel> singletonItemPass;
 
     public LegacyLitObjBakedModel(BakedModel originalModel) {
-        this(originalModel, false, false, false, false);
+        this(originalModel, false, false, false, false, false);
     }
 
     LegacyLitObjBakedModel(BakedModel originalModel, boolean faceNormals) {
-        this(originalModel, false, faceNormals, false, false);
+        this(originalModel, false, faceNormals, false, false, false);
     }
 
     LegacyLitObjBakedModel(BakedModel originalModel, boolean faceNormals, boolean reverseBakedFaceNormals) {
-        this(originalModel, false, faceNormals, reverseBakedFaceNormals, false);
+        this(originalModel, false, faceNormals, reverseBakedFaceNormals, false, false);
     }
 
     LegacyLitObjBakedModel(BakedModel originalModel, boolean faceNormals, boolean reverseBakedFaceNormals,
             boolean doubleSided) {
-        this(originalModel, false, faceNormals, reverseBakedFaceNormals, doubleSided);
+        this(originalModel, false, faceNormals, reverseBakedFaceNormals, doubleSided, false);
+    }
+
+    LegacyLitObjBakedModel(BakedModel originalModel, boolean faceNormals, boolean reverseBakedFaceNormals,
+            boolean doubleSided, boolean iconLighting) {
+        this(originalModel, false, faceNormals, reverseBakedFaceNormals, doubleSided, iconLighting);
     }
 
     private LegacyLitObjBakedModel(BakedModel originalModel, boolean itemPass, boolean faceNormals,
-            boolean reverseBakedFaceNormals, boolean doubleSided) {
+            boolean reverseBakedFaceNormals, boolean doubleSided, boolean iconLighting) {
         super(originalModel);
         this.itemPass = itemPass;
         this.faceNormals = faceNormals;
         this.reverseBakedFaceNormals = reverseBakedFaceNormals;
         this.doubleSided = doubleSided;
+        this.iconLighting = iconLighting;
         if (itemPass) {
             this.itemPassModel = this;
             this.singletonItemPass = List.of(this);
         } else {
             this.itemPassModel = new LegacyLitObjBakedModel(originalModel, true, faceNormals,
-                    reverseBakedFaceNormals, doubleSided);
+                    reverseBakedFaceNormals, doubleSided, iconLighting);
             this.singletonItemPass = List.of(itemPassModel);
             this.itemPassModels.put(originalModel, itemPassModel);
         }
@@ -119,7 +126,7 @@ public final class LegacyLitObjBakedModel extends BakedModelWrapper<BakedModel> 
         BakedModel transformed = originalModel.applyTransform(context, poseStack, leftHand);
         return transformed == originalModel ? this
                 : new LegacyLitObjBakedModel(transformed, itemPass, faceNormals, reverseBakedFaceNormals,
-                        doubleSided);
+                        doubleSided, iconLighting);
     }
 
     @Override
@@ -138,7 +145,7 @@ public final class LegacyLitObjBakedModel extends BakedModelWrapper<BakedModel> 
                     synchronized (itemPassModels) {
                         wrapped.add(itemPassModels.computeIfAbsent(pass,
                                 model -> new LegacyLitObjBakedModel(model, true, faceNormals,
-                                        reverseBakedFaceNormals, doubleSided)));
+                                        reverseBakedFaceNormals, doubleSided, iconLighting)));
                     }
                 }
                 return List.copyOf(wrapped);
@@ -161,7 +168,7 @@ public final class LegacyLitObjBakedModel extends BakedModelWrapper<BakedModel> 
             return cache.computeIfAbsent(source, quads -> {
                 List<BakedQuad> transformed = new ArrayList<>(quads.size() * (doubleSided ? 2 : 1));
                 for (BakedQuad quad : quads) {
-                    BakedQuad front = transformQuad(quad, item, faceNormals, reverseBakedFaceNormals);
+                    BakedQuad front = transformQuad(quad, item, faceNormals, reverseBakedFaceNormals, iconLighting);
                     transformed.add(front);
                     if (doubleSided) {
                         transformed.add(reverseWinding(front));
@@ -204,6 +211,11 @@ public final class LegacyLitObjBakedModel extends BakedModelWrapper<BakedModel> 
 
     private static BakedQuad transformQuad(BakedQuad source, boolean item, boolean faceNormals,
             boolean reverseBakedFaceNormals) {
+        return transformQuad(source, item, faceNormals, reverseBakedFaceNormals, false);
+    }
+
+    private static BakedQuad transformQuad(BakedQuad source, boolean item, boolean faceNormals,
+            boolean reverseBakedFaceNormals, boolean iconLighting) {
         int[] vertices = source.getVertices().clone();
         int faceNormal = 0;
         if (faceNormals) {
@@ -219,7 +231,9 @@ public final class LegacyLitObjBakedModel extends BakedModelWrapper<BakedModel> 
                 float nx = (byte) (normal & 0xFF) / 127.0F;
                 float ny = (byte) ((normal >>> 8) & 0xFF) / 127.0F;
                 float nz = (byte) ((normal >>> 16) & 0xFF) / 127.0F;
-                float light = standardLight(nx, ny, nz);
+                // ObjUtil.renderWithIcon uses Tessellator color instead of GL standard lighting.
+                float light = iconLighting ? Math.max(.45F, (ny + .7F) * .9F - Math.abs(nx) * .1F + Math.abs(nz) * .1F)
+                        : standardLight(nx, ny, nz);
                 int colorIndex = base + IQuadTransformer.COLOR;
                 vertices[colorIndex] = multiplyAbgr(vertices[colorIndex], light);
             }

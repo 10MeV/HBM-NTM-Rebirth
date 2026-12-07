@@ -93,7 +93,7 @@ public class CompactLauncherBlockEntity extends CustomMissileLauncherBlockEntity
 
     @Override
     public Component getDisplayName() {
-        return Component.translatable("container.hbm_ntm_rebirth.compact_launcher");
+        return namedDisplayName(Component.translatable("container.hbm_ntm_rebirth.compact_launcher"));
     }
 
     @Nullable

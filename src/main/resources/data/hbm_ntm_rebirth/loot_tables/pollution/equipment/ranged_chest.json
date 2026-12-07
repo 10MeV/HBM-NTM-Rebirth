@@ -1,0 +1,39 @@
+{
+  "type": "minecraft:command",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:empty",
+          "weight": 7000
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:starmetal_plate",
+          "weight": 1
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:cobalt_plate",
+          "weight": 2
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:alloy_plate",
+          "weight": 2
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:steel_plate",
+          "weight": 8
+        },
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:titanium_plate",
+          "weight": 4
+        }
+      ]
+    }
+  ]
+}

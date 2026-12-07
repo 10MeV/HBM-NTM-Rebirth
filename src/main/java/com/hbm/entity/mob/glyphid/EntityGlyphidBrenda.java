@@ -3,16 +3,13 @@ package com.hbm.entity.mob.glyphid;
 import com.hbm.entity.effect.EntityMist;
 import com.hbm.ntm.HbmNtm;
 import com.hbm.ntm.fluid.HbmFluids;
-import com.hbm.ntm.item.HbmFluidContainerItem;
 import com.hbm.ntm.registry.ModEntityTypes;
-import com.hbm.ntm.registry.ModItems;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.Monster;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
 /** Source-backed 1.7.10 Glyphid Brenda pheromone carrier. */
@@ -72,15 +69,7 @@ public class EntityGlyphidBrenda extends EntityGlyphid {
 
     @Override
     protected void dropCustomDeathLoot(DamageSource source, int looting, boolean recentlyHit) {
-        super.dropCustomDeathLoot(source, looting, recentlyHit);
-        if (random.nextInt(3) != 0) {
-            return;
-        }
-        if (ModItems.GLYPHID_GLAND.get() instanceof HbmFluidContainerItem gland) {
-            spawnAtLocation(gland.createFilledStack(HbmFluids.PHEROMONE));
-        } else {
-            spawnAtLocation(new ItemStack(ModItems.GLYPHID_GLAND.get()));
-        }
+        // Declared in this EntityType's datapack table; do not add inherited vanilla drops.
     }
 
     @Override

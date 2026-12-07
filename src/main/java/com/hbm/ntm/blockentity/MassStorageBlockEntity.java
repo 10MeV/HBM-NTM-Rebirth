@@ -4,6 +4,9 @@ import com.hbm.ntm.api.block.LegacyLookOverlay;
 import com.hbm.ntm.api.block.LegacyLookOverlayLines;
 import com.hbm.ntm.api.block.LegacyLookOverlayProvider;
 import com.hbm.ntm.api.common.CopiableSettings;
+import com.hbm.ntm.api.redstoneoverradio.RORDispatcher;
+import com.hbm.ntm.api.redstoneoverradio.RORInteractive;
+import com.hbm.ntm.api.redstoneoverradio.RORValueProvider;
 import com.hbm.ntm.block.MassStorageBlock;
 import com.hbm.ntm.item.KeyPinItem;
 import com.hbm.ntm.item.PadlockItem;
@@ -45,7 +48,8 @@ import java.util.List;
 import java.util.Locale;
 
 public class MassStorageBlockEntity extends BlockEntity
-        implements MenuProvider, HbmLegacyControlReceiver, LegacyLookOverlayProvider, CopiableSettings {
+        implements MenuProvider, HbmLegacyControlReceiver, LegacyLookOverlayProvider, CopiableSettings,
+        RORInteractive, RORValueProvider {
     public static final int SLOT_INPUT = 0;
     public static final int SLOT_FILTER = 1;
     public static final int SLOT_OUTPUT = 2;
@@ -64,11 +68,8 @@ public class MassStorageBlockEntity extends BlockEntity
     private final ItemStackHandler items = new ItemStackHandler(3) {
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
-            if (slot == SLOT_INPUT) {
-                ItemStack type = typeStack();
-                return type.isEmpty() || HbmItemStackUtil.areStacksCompatible(type, stack);
-            }
-            return slot == SLOT_FILTER;
+            // TileEntityCrateBase permits raw contents; sided automation has its own gates.
+            return slot >= 0 && slot < getSlots();
         }
 
         @Override
@@ -87,20 +88,18 @@ public class MassStorageBlockEntity extends BlockEntity
 
         @Override
         public @NotNull ItemStack getStackInSlot(int slot) {
-            return slot == 0 ? items.getStackInSlot(SLOT_INPUT) : items.getStackInSlot(SLOT_OUTPUT);
+            return slot == 0 ? items.getStackInSlot(SLOT_INPUT)
+                    : slot == 1 ? items.getStackInSlot(SLOT_OUTPUT) : ItemStack.EMPTY;
         }
 
         @Override
         public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
-            if (locked) {
-                return stack;
-            }
-            return slot == 0 ? items.insertItem(SLOT_INPUT, stack, simulate) : stack;
+            return isItemValid(slot, stack) ? items.insertItem(SLOT_INPUT, stack, simulate) : stack;
         }
 
         @Override
         public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
-            if (locked) {
+            if (locked || isRemoved()) {
                 return ItemStack.EMPTY;
             }
             return slot == 1 ? items.extractItem(SLOT_OUTPUT, amount, simulate) : ItemStack.EMPTY;
@@ -108,14 +107,36 @@ public class MassStorageBlockEntity extends BlockEntity
 
         @Override
         public int getSlotLimit(int slot) {
-            return 64;
+            return slot >= 0 && slot < getSlots() ? 64 : 0;
         }
 
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
-            return !locked && slot == 0 && items.isItemValid(SLOT_INPUT, stack);
+            ItemStack type = typeStack();
+            return !locked && !isRemoved() && slot == 0 && !stack.isEmpty()
+                    && (type.isEmpty() || HbmItemStackUtil.areStacksCompatible(type, stack));
         }
     });
+
+    private final RORDispatcher ror = RORDispatcher.builder()
+            .value("type", () -> typeStack().isEmpty() ? "None" : typeStack().getHoverName().getString())
+            .value("fill", () -> Integer.toString(stockpile()))
+            .value("fillpercent", () -> Integer.toString(stockpile() * 100 / capacity()))
+            .function("toggleoutput", params -> {
+                this.output = !this.output;
+                setChangedAndUpdate();
+                return null;
+            })
+            .build();
+
+    @Override
+    public String[] getFunctionInfo() { return ror.getFunctionInfo(); }
+
+    @Override
+    public String provideRORValue(String name) { return ror.provideValue(name); }
+
+    @Override
+    public String runRORFunction(String name, String[] params) { return ror.runFunction(name, params); }
 
     private int stockpile;
     private boolean output;

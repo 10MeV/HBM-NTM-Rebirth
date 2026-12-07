@@ -96,18 +96,28 @@ public class SilexMenu extends AbstractContainerMenu {
         ItemStack stack = slot.getItem();
         ItemStack original = stack.copy();
         if (index < MACHINE_SLOT_COUNT) {
-            if (!moveItemStackTo(stack, PLAYER_INVENTORY_START, HOTBAR_END, true)) {
+            if (!HbmInventoryMenuHelper.legacyMergeItemStack(slots, stack, PLAYER_INVENTORY_START, HOTBAR_END, true)) {
                 return ItemStack.EMPTY;
             }
         } else if (stack.getItem() instanceof IFluidIdentifierItem) {
-            if (!moveItemStackTo(stack, SilexBlockEntity.SLOT_IDENTIFIER, SilexBlockEntity.SLOT_IDENTIFIER + 1, false)) {
+            if (!HbmInventoryMenuHelper.legacyMergeItemStack(slots, stack, SilexBlockEntity.SLOT_IDENTIFIER,
+                    SilexBlockEntity.SLOT_IDENTIFIER + 1, false)) {
                 return ItemStack.EMPTY;
             }
-        } else if (!moveItemStackTo(stack, SilexBlockEntity.SLOT_CONTAINER_IN, SilexBlockEntity.SLOT_CONTAINER_IN + 1, false)
-                && !moveItemStackTo(stack, SilexBlockEntity.SLOT_INPUT, SilexBlockEntity.SLOT_INPUT + 1, false)) {
+        } else if (com.hbm.ntm.fluid.HbmFluidContainerRegistry.getFluidContent(stack, blockEntity.getTank().getTankType()) > 0) {
+            if (!HbmInventoryMenuHelper.legacyMergeItemStack(slots, stack, SilexBlockEntity.SLOT_CONTAINER_IN,
+                    SilexBlockEntity.SLOT_CONTAINER_IN + 1, false)) {
+                return ItemStack.EMPTY;
+            }
+        } else if (!HbmInventoryMenuHelper.legacyMergeItemStack(slots, stack, SilexBlockEntity.SLOT_INPUT,
+                SilexBlockEntity.SLOT_INPUT + 1, false)) {
             return ItemStack.EMPTY;
         }
         HbmInventoryMenuHelper.finishQuickMove(slot, stack);
+        // ContainerSILEX invokes onPickupFromSlot without onSlotChange: output
+        // Shift callbacks keep their zero craft buffer. Retain the item identity
+        // which the old zero-sized stack still carried after a full transfer.
+        slot.onTake(player, stack.isEmpty() ? original : stack);
         return original;
     }
 

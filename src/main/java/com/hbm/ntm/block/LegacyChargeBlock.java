@@ -167,8 +167,10 @@ public class LegacyChargeBlock extends BaseEntityBlock implements ChainExplodabl
                 charge.setStarted(false);
                 LegacySoundPlayer.playLegacyFstbmbStart(level, pos, 1.0F, 1.0F);
             } else {
+                var server = (net.minecraft.server.level.ServerLevel) level;
+                var drops = com.hbm.ntm.itempool.HbmItemPoolRegistry.rollDefuseTable(server, pos, level.getBlockState(pos), player);
                 level.removeBlock(pos, false);
-                popResource(level, pos, new ItemStack(this));
+                com.hbm.ntm.util.HbmBlockDropDelivery.dismantled(server, pos, drops);
             }
         }
         return true;

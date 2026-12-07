@@ -83,6 +83,7 @@ public abstract class PABlockEntity extends BlockEntity implements MenuProvider,
         super(type, pos, state);
         this.variant = variant;
         this.energy = new HbmEnergyStorage(maxPower, maxPower, 0L);
+        this.energy.setLoadedCheck(this::isLoaded);
         this.items = new ItemStackHandler(slotCount) {
             @Override
             protected void onContentsChanged(int slot) {
@@ -107,7 +108,7 @@ public abstract class PABlockEntity extends BlockEntity implements MenuProvider,
         this.coreItemHandler = LazyOptional.of(this::createCoreItemHandler);
         this.energyHandler = LazyOptional.of(() -> new ForgeEnergyAdapter(energy, true, false));
         this.fluidHandler = LazyOptional.of(() -> ForgeRecipeFluidHandlerAdapter.create(
-                List.of(coldCoolant), List.of(hotCoolant), 0, this::onFluidChanged));
+                List.of(coldCoolant), List.of(hotCoolant), 0, this::onFluidChanged, this::isLoaded));
     }
 
     @Nullable
@@ -128,6 +129,14 @@ public abstract class PABlockEntity extends BlockEntity implements MenuProvider,
     }
 
     public void serverTick() {
+        tickCooledBase(true);
+    }
+
+    protected void chargeBatteryFromItem() {
+        HbmEnergyUtil.chargeStorageFromItem(items.getStackInSlot(0), this, getReceiverSpeed());
+    }
+
+    protected void tickCooledBase(boolean chargeBattery) {
         if (level == null || level.isClientSide) {
             return;
         }
@@ -135,7 +144,7 @@ public abstract class PABlockEntity extends BlockEntity implements MenuProvider,
         int previousColdFill = coldCoolant.getFill();
         int previousHotFill = hotCoolant.getFill();
         float previousTemperature = temperature;
-        HbmEnergyUtil.chargeStorageFromItem(items.getStackInSlot(0), this, getReceiverSpeed());
+        if (chargeBattery) chargeBatteryFromItem();
         // TileEntityCooledBase refreshes its Energy receiver together with its
         // cold/hot coolant endpoints on every server tick.
         HbmEnergyUtil.subscribeReceiverToPorts(level, worldPosition, energyPorts(), this);
@@ -148,6 +157,7 @@ public abstract class PABlockEntity extends BlockEntity implements MenuProvider,
                 || Float.compare(previousTemperature, temperature) != 0) {
             setChanged();
         }
+        networkPackNT(50);
     }
 
     protected void coolMachine() {
@@ -281,6 +291,11 @@ public abstract class PABlockEntity extends BlockEntity implements MenuProvider,
     }
 
     @Override
+    public boolean canConnectEnergy(@Nullable Direction side) {
+        return variant != ParticleAcceleratorBlock.Variant.BEAMLINE && side != null;
+    }
+
+    @Override
     public long getPower() {
         return energy.getPower();
     }
@@ -307,16 +322,16 @@ public abstract class PABlockEntity extends BlockEntity implements MenuProvider,
 
     @Override
     public List<HbmFluidTank> getReceivingTanks() {
-        return List.of(coldCoolant);
+        return variant == ParticleAcceleratorBlock.Variant.BEAMLINE ? List.of() : List.of(coldCoolant);
     }
 
     @Override
     public List<HbmFluidTank> getSendingTanks() {
-        return List.of(hotCoolant);
+        return variant == ParticleAcceleratorBlock.Variant.BEAMLINE ? List.of() : List.of(hotCoolant);
     }
 
     public List<HbmFluidTank> getAllTanks() {
-        return List.of(coldCoolant, hotCoolant);
+        return variant == ParticleAcceleratorBlock.Variant.BEAMLINE ? List.of() : List.of(coldCoolant, hotCoolant);
     }
 
     @Override
@@ -419,6 +434,29 @@ public abstract class PABlockEntity extends BlockEntity implements MenuProvider,
     }
 
     @Override
+    public void serializeLegacyBufPacket(net.minecraft.network.FriendlyByteBuf data) {
+        writeLegacyLoadedTileBinary(data);
+        com.hbm.ntm.fluid.LegacyFluidTankPacket.write(data, coldCoolant);
+        com.hbm.ntm.fluid.LegacyFluidTankPacket.write(data, hotCoolant);
+        data.writeFloat(temperature);
+        data.writeLong(getPower());
+        writePaBinary(data);
+    }
+
+    @Override
+    public void deserializeLegacyBufPacket(net.minecraft.network.FriendlyByteBuf data) {
+        readLegacyLoadedTileBinary(data);
+        com.hbm.ntm.fluid.LegacyFluidTankPacket.read(data, coldCoolant);
+        com.hbm.ntm.fluid.LegacyFluidTankPacket.read(data, hotCoolant);
+        temperature = data.readFloat();
+        setPower(data.readLong());
+        readPaBinary(data);
+    }
+
+    protected void writePaBinary(net.minecraft.network.FriendlyByteBuf data) {}
+    protected void readPaBinary(net.minecraft.network.FriendlyByteBuf data) {}
+
+    @Override
     public Component getDisplayName() {
         return Component.translatable("container.hbm_ntm_rebirth.pa_" + variant.name().toLowerCase());
     }
@@ -466,6 +504,10 @@ public abstract class PABlockEntity extends BlockEntity implements MenuProvider,
 
     @Override
     public <T> @NotNull LazyOptional<T> getCapability(@NotNull Capability<T> capability, @Nullable Direction side) {
+        if (variant == ParticleAcceleratorBlock.Variant.BEAMLINE
+                && (capability == ForgeCapabilities.ENERGY || capability == ForgeCapabilities.FLUID_HANDLER)) {
+            return LazyOptional.empty();
+        }
         if (capability == ForgeCapabilities.ITEM_HANDLER && hasCoreItemCapability()) {
             return coreItemHandler.cast();
         }
@@ -503,7 +545,7 @@ public abstract class PABlockEntity extends BlockEntity implements MenuProvider,
         return com.hbm.ntm.multiblock.MultiblockHelper.resolveCoreBlockEntity(level, pos);
     }
 
-    private class PaProxyProvider implements ICapabilityProvider {
+    private class PaProxyProvider implements ICapabilityProvider, HbmEnergyReceiver {
         private final LazyOptional<IItemHandler> proxyItemHandler;
 
         private PaProxyProvider(IItemHandler itemHandler) {
@@ -512,6 +554,36 @@ public abstract class PABlockEntity extends BlockEntity implements MenuProvider,
 
         private void invalidate() {
             proxyItemHandler.invalidate();
+        }
+
+        @Override
+        public long getPower() {
+            return PABlockEntity.this.getPower();
+        }
+
+        @Override
+        public void setPower(long power) {
+            PABlockEntity.this.setPower(power);
+        }
+
+        @Override
+        public long getMaxPower() {
+            return PABlockEntity.this.getMaxPower();
+        }
+
+        @Override
+        public long transferPower(long power) {
+            return PABlockEntity.this.transferPower(power);
+        }
+
+        @Override
+        public boolean canConnectEnergy(@Nullable Direction side) {
+            return PABlockEntity.this.canConnectEnergy(side);
+        }
+
+        @Override
+        public boolean allowDirectProvision() {
+            return PABlockEntity.this.allowDirectProvision();
         }
 
         @Override
@@ -544,13 +616,13 @@ public abstract class PABlockEntity extends BlockEntity implements MenuProvider,
         @Override
         public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
             int itemSlot = toItemSlot(slot);
-            return canInsertItem(itemSlot, stack) ? items.insertItem(itemSlot, stack, simulate) : stack;
+            return isLoaded() && canInsertItem(itemSlot, stack) ? items.insertItem(itemSlot, stack, simulate) : stack;
         }
 
         @Override
         public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
             int itemSlot = toItemSlot(slot);
-            return canExtractItem(itemSlot) ? items.extractItem(itemSlot, amount, simulate) : ItemStack.EMPTY;
+            return isLoaded() && canExtractItem(itemSlot) ? items.extractItem(itemSlot, amount, simulate) : ItemStack.EMPTY;
         }
 
         @Override
@@ -561,7 +633,7 @@ public abstract class PABlockEntity extends BlockEntity implements MenuProvider,
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
             int itemSlot = toItemSlot(slot);
-            return canInsertItem(itemSlot, stack);
+            return isLoaded() && canInsertItem(itemSlot, stack);
         }
 
         private int toItemSlot(int slot) {

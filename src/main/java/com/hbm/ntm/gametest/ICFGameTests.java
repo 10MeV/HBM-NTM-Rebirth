@@ -50,7 +50,7 @@ public final class ICFGameTests {
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "icfLinkage", timeoutTicks = 100)
     public static void assembledLaserIgnitesCompleteReactor(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        BlockPos reactorPos = helper.absolutePos(new BlockPos(32, 12, 32));
+        BlockPos reactorPos = helper.absolutePos(new BlockPos(32, 12, 2_200_032));
         BlockPos controllerPos = reactorPos.north(10).above(3);
         forceLoaded(level, controllerPos.offset(-12, -8, -12), reactorPos.offset(12, 10, 12));
         clear(level, controllerPos.offset(-10, -6, -8), reactorPos.offset(10, 9, 10));
@@ -102,7 +102,8 @@ public final class ICFGameTests {
         LegacyMultiblockLayout reactorLayout = ICFStructCoreBlockEntity.icfLayout(Direction.SOUTH);
         boolean reactorFilled = MultiblockHelper.fillLayout(level, reactorPos, reactorLayout);
         assertTrue(reactorFilled, "complete ICF reactor multiblock fixture fills its legacy layout; problems="
-                + MultiblockHelper.findLayoutProblems(level, reactorPos, reactorLayout).stream().limit(12).toList());
+                + MultiblockHelper.findLayoutProblems(level, reactorPos, reactorLayout).stream().limit(12)
+                        .map(problem -> problem + " state=" + level.getBlockState(problem.pos())).toList());
         assertTrue(level.getBlockEntity(reactorPos) instanceof ICFReactorBlockEntity,
                 "ICF reactor fixture creates its block entity");
         ICFReactorBlockEntity reactor = (ICFReactorBlockEntity) level.getBlockEntity(reactorPos);
@@ -188,6 +189,7 @@ public final class ICFGameTests {
 
     private static void clear(ServerLevel level, BlockPos min, BlockPos max) {
         for (BlockPos pos : BlockPos.betweenClosed(min, max)) {
+            level.setBlock(pos, Blocks.STONE.defaultBlockState(), Block.UPDATE_NONE);
             level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_NONE);
         }
     }

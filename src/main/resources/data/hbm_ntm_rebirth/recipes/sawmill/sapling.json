@@ -1,0 +1,15 @@
+{
+  "type": "hbm_ntm_rebirth:sawmill",
+  "input": {
+    "ingredient": {
+      "tag": "minecraft:saplings"
+    },
+    "count": 1
+  },
+  "source_order": 3,
+  "byproduct_table": "hbm_ntm_rebirth:blocks/actions/sawmill_byproduct",
+  "output": {
+    "item": "minecraft:stick",
+    "count": 1
+  }
+}

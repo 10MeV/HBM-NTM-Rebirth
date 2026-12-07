@@ -35,6 +35,13 @@ public class WatzEndBlock extends Block implements Toolable, LegacyLookOverlayBl
     }
 
     @Override
+    public ItemStack getCloneItemStack(net.minecraft.world.level.BlockGetter level, BlockPos pos, BlockState state) {
+        return asItem() instanceof com.hbm.ntm.item.LegacyStateBlockItem item
+                ? com.hbm.ntm.item.LegacyStateBlockItem.createStack(item, state.getValue(RIVETED) ? 1 : 0)
+                : super.getCloneItemStack(level, pos, state);
+    }
+
+    @Override
     public boolean onToolUse(Level level, Player player, BlockPos pos, Direction side, Vec3 hit, ToolType tool) {
         BlockState state = level.getBlockState(pos);
         if (tool != ToolType.BOLT || !state.is(this) || state.getValue(RIVETED)) {

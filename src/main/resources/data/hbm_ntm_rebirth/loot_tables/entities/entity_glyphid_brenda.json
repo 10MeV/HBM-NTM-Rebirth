@@ -1,0 +1,38 @@
+{
+  "type": "minecraft:entity",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:loot_table",
+          "name": "hbm_ntm_rebirth:entities/entity_glyphid"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:glyphid_gland",
+          "functions": [
+            {
+              "function": "hbm_ntm_rebirth:fill_fluid",
+              "fluid": "PHEROMONE",
+              "amount": 4000
+            }
+          ]
+        }
+      ],
+      "conditions": [
+        {
+          "condition": "hbm_ntm_rebirth:context_state",
+          "state": "random_int_zero",
+          "expected": true,
+          "bound": 3
+        }
+      ]
+    }
+  ]
+}

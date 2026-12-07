@@ -35,12 +35,16 @@ public final class SednaGunMobAttackGoal extends Goal {
     }
 
     public static void ensureAttached(Mob mob) {
-        if (mob == null || mob.goalSelector.getAvailableGoals().stream()
+        if (mob == null) {
+            return;
+        }
+        // Source MobUtil disables held-item drops even when the task already exists.
+        mob.setDropChance(EquipmentSlot.MAINHAND, 0.0F);
+        if (mob.goalSelector.getAvailableGoals().stream()
                 .anyMatch(goal -> goal.getGoal() instanceof SednaGunMobAttackGoal)) {
             return;
         }
         mob.goalSelector.addGoal(3, new SednaGunMobAttackGoal(mob));
-        mob.setDropChance(EquipmentSlot.MAINHAND, 0.0F);
     }
 
     @Override

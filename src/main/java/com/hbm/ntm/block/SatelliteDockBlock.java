@@ -34,6 +34,11 @@ public class SatelliteDockBlock extends LegacyVisibleMultiblockMachineBlock {
     }
 
     @Override
+    protected BlockState getLegacyDummyState(BlockState coreState, BlockPos offset) {
+        return com.hbm.ntm.registry.ModBlocks.DUMMY_PLATE_CARGO.get().defaultBlockState();
+    }
+
+    @Override
     public RenderShape getRenderShape(BlockState state) {
         return LegacyMachineRenderShapes.chunkBakedStaticOrEntity();
     }

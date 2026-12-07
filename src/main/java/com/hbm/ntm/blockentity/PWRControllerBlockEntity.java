@@ -351,11 +351,6 @@ public class PWRControllerBlockEntity extends HbmFluidNetworkBlockEntity
     }
 
     @Override
-    public long getProviderSpeed(FluidType type, int pressure) {
-        return type == hotCoolantTank.getTankType() ? Math.max(1L, hotCoolantTank.getFill()) : 1L;
-    }
-
-    @Override
     protected Iterable<FluidPort> getFluidPorts() {
         List<FluidPort> result = new ArrayList<>();
         for (BlockPos port : ports) {
@@ -1150,7 +1145,7 @@ public class PWRControllerBlockEntity extends HbmFluidNetworkBlockEntity
         @Override
         public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
             int mapped = map(slot);
-            return mapped == SLOT_FUEL_INPUT && PWRFuelRuntime.isFuel(stack)
+            return isLoaded() && mapped == SLOT_FUEL_INPUT && PWRFuelRuntime.isFuel(stack)
                     ? items.insertItem(mapped, stack, simulate)
                     : stack;
         }
@@ -1158,7 +1153,7 @@ public class PWRControllerBlockEntity extends HbmFluidNetworkBlockEntity
         @Override
         public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
             int mapped = map(slot);
-            return mapped == SLOT_HOT_OUTPUT ? items.extractItem(mapped, amount, simulate) : ItemStack.EMPTY;
+            return isLoaded() && mapped == SLOT_HOT_OUTPUT ? items.extractItem(mapped, amount, simulate) : ItemStack.EMPTY;
         }
 
         @Override
@@ -1170,7 +1165,7 @@ public class PWRControllerBlockEntity extends HbmFluidNetworkBlockEntity
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
             int mapped = map(slot);
-            return mapped == SLOT_FUEL_INPUT && PWRFuelRuntime.isFuel(stack);
+            return isLoaded() && mapped == SLOT_FUEL_INPUT && PWRFuelRuntime.isFuel(stack);
         }
 
         private int map(int slot) {

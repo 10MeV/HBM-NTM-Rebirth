@@ -4,10 +4,11 @@ import com.hbm.config.VersatileConfig;
 import com.hbm.items.ItemCustomLore;
 import com.hbm.lib.ModDamageSource;
 import com.hbm.ntm.registry.ModEffects;
-import com.hbm.ntm.registry.ModItems;
+import com.hbm.ntm.itempool.HbmItemPoolRegistry;
 import com.hbm.ntm.sound.LegacySoundPlayer;
 import com.hbm.ntm.util.EnchantmentUtil;
 import com.hbm.ntm.util.InventoryUtil;
+import com.hbm.ntm.util.HbmItemStackUtil;
 import com.hbm.potion.HbmPotion;
 import com.hbm.util.Tuple.Pair;
 import net.minecraft.world.InteractionHand;
@@ -20,6 +21,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.server.level.ServerLevel;
 
 import java.util.function.BiConsumer;
 
@@ -117,7 +119,7 @@ public class ItemSimpleConsumable extends ItemCustomLore {
 
     public static ItemSimpleConsumable ivEmpty(Item.Properties properties) {
         return new ItemSimpleConsumable(properties).setUseActionServer((stack, user) -> {
-            giveSoundAndDecrement(stack, user, "hbm:item.syringe", new ItemStack(ModItems.IV_BLOOD.get()));
+            giveSoundAndDecrementWithLoot(stack, user, "hbm:item.syringe", "iv_empty_use");
             float health = Math.max(user.getHealth() - 5.0F, 0.0F);
             user.setHealth(health);
             if (health <= 0.0F) {
@@ -128,7 +130,7 @@ public class ItemSimpleConsumable extends ItemCustomLore {
 
     public static ItemSimpleConsumable ivBlood(Item.Properties properties) {
         return new ItemSimpleConsumable(properties).setUseActionServer((stack, user) -> {
-            giveSoundAndDecrement(stack, user, "hbm:item.radaway", new ItemStack(ModItems.IV_EMPTY.get()));
+            giveSoundAndDecrementWithLoot(stack, user, "hbm:item.radaway", "iv_blood_use");
             user.heal(5.0F);
         });
     }
@@ -137,7 +139,7 @@ public class ItemSimpleConsumable extends ItemCustomLore {
         return new ItemSimpleConsumable(properties).setUseActionServer((stack, user) -> {
             int totalXp = EnchantmentUtil.getTotalExperience(user);
             if (totalXp >= XP_BAG_AMOUNT) {
-                giveSoundAndDecrement(stack, user, "hbm:item.syringe", new ItemStack(ModItems.IV_XP.get()));
+                giveSoundAndDecrementWithLoot(stack, user, "hbm:item.syringe", "iv_xp_empty_use");
                 EnchantmentUtil.setExperience(user, totalXp - XP_BAG_AMOUNT);
             }
         });
@@ -145,7 +147,7 @@ public class ItemSimpleConsumable extends ItemCustomLore {
 
     public static ItemSimpleConsumable ivXp(Item.Properties properties) {
         return new ItemSimpleConsumable(properties).setUseActionServer((stack, user) -> {
-            giveSoundAndDecrement(stack, user, "random.orb", new ItemStack(ModItems.IV_XP_EMPTY.get()));
+            giveSoundAndDecrementWithLoot(stack, user, "random.orb", "iv_xp_use");
             EnchantmentUtil.addExperience(user, XP_BAG_AMOUNT, false);
         });
     }
@@ -155,9 +157,22 @@ public class ItemSimpleConsumable extends ItemCustomLore {
     }
 
     public static void giveSoundAndDecrement(ItemStack stack, LivingEntity entity, String sound, ItemStack container) {
+        ItemStack consumed = stack.copy();
         stack.shrink(1);
         LegacySoundPlayer.playSoundAtEntity(entity, sound, 1.0F, 1.0F);
-        tryAddItem(entity, container);
+        if (entity instanceof Player player) {
+            HbmItemStackUtil.giveOrDropAllAfterConsumption(player, stack, consumed, java.util.Collections.singletonList(container));
+        }
+    }
+
+    private static void giveSoundAndDecrementWithLoot(ItemStack stack, LivingEntity entity, String sound, String action) {
+        ItemStack consumed = stack.copy();
+        stack.shrink(1);
+        LegacySoundPlayer.playSoundAtEntity(entity, sound, 1.0F, 1.0F);
+        if (entity instanceof Player player && entity.level() instanceof ServerLevel level) {
+            HbmItemStackUtil.giveOrDropAllAfterConsumption(player, stack, consumed,
+                    HbmItemPoolRegistry.rollConsumptionTable(level, action, consumed, entity));
+        }
     }
 
     public static void addPotionEffect(LivingEntity entity, MobEffect effect, int duration, int level) {
@@ -176,7 +191,7 @@ public class ItemSimpleConsumable extends ItemCustomLore {
     }
 
     public static void doRadaway(ItemStack stack, Player user, int duration) {
-        giveSoundAndDecrement(stack, user, "hbm:item.radaway", new ItemStack(ModItems.IV_EMPTY.get()));
+        giveSoundAndDecrementWithLoot(stack, user, "hbm:item.radaway", "radaway_use");
         addPotionEffect(user, HbmPotion.get(HbmPotion.radaway), duration, 0);
     }
 
@@ -185,7 +200,7 @@ public class ItemSimpleConsumable extends ItemCustomLore {
             return;
         }
         affected.removeAllEffects();
-        giveSoundAndDecrement(stack, source, "hbm:item.syringe", new ItemStack(ModItems.SYRINGE_EMPTY.get()));
+        giveSoundAndDecrementWithLoot(stack, source, "hbm:item.syringe", "syringe_antidote_use");
         VersatileConfig.applyPotionSickness(affected, 5);
     }
 
@@ -197,14 +212,14 @@ public class ItemSimpleConsumable extends ItemCustomLore {
         } else {
             affected.hurt(ModDamageSource.euthanized(source, source), 30.0F);
         }
-        giveSoundAndDecrement(stack, source, "hbm:item.syringe", new ItemStack(ModItems.SYRINGE_EMPTY.get()));
+        giveSoundAndDecrementWithLoot(stack, source, "hbm:item.syringe", "syringe_poison_use");
     }
 
     public static void effectAwesome(ItemStack stack, LivingEntity affected, LivingEntity source) {
         if (VersatileConfig.hasPotionSickness(affected)) {
             return;
         }
-        giveSoundAndDecrement(stack, source, "hbm:item.syringe", new ItemStack(ModItems.SYRINGE_EMPTY.get()));
+        giveSoundAndDecrementWithLoot(stack, source, "hbm:item.syringe", "syringe_awesome_use");
         affected.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 50 * 20, 9));
         affected.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 50 * 20, 9));
         affected.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 50 * 20, 0));

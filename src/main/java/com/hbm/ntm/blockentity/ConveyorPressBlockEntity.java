@@ -39,7 +39,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Comparator;
 import java.util.List;
 
-public class ConveyorPressBlockEntity extends HbmEnergyBlockEntity implements LegacyLookOverlayProvider {
+public class ConveyorPressBlockEntity extends HbmEnergyBlockEntity implements com.hbm.ntm.energy.HbmEnergyReceiver, LegacyLookOverlayProvider {
     public static final long MAX_POWER = 50_000L;
     public static final long USAGE = 100L;
     public static final double SPEED = 0.125D;
@@ -319,7 +319,7 @@ public class ConveyorPressBlockEntity extends HbmEnergyBlockEntity implements Le
 
         @Override
         public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
-            return slot == 0 ? items.insertItem(SLOT_STAMP, stack, simulate) : stack;
+            return !isRemoved() && slot == 0 ? items.insertItem(SLOT_STAMP, stack, simulate) : stack;
         }
 
         @Override
@@ -335,7 +335,7 @@ public class ConveyorPressBlockEntity extends HbmEnergyBlockEntity implements Le
 
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
-            return slot == 0 && items.isItemValid(SLOT_STAMP, stack);
+            return !isRemoved() && slot == 0 && items.isItemValid(SLOT_STAMP, stack);
         }
     }
 

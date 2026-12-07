@@ -97,6 +97,7 @@ public class WaterPumpBlockEntity extends HbmFluidNetworkBlockEntity
         this.water = tanks.water();
         this.steam = tanks.steam();
         this.spentSteam = tanks.spentSteam();
+        this.energy.setLoadedCheck(this::isLoaded);
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, WaterPumpBlockEntity pump) {
@@ -304,6 +305,16 @@ public class WaterPumpBlockEntity extends HbmFluidNetworkBlockEntity
     @Override
     public long getReceiverSpeed() {
         return isElectric() ? ELECTRIC_MAX_POWER : 0L;
+    }
+
+    @Override
+    public boolean canConnectEnergy(@Nullable Direction side) {
+        return isElectric() && side != null;
+    }
+
+    @Override
+    public boolean allowDirectProvision() {
+        return isElectric();
     }
 
     @Override

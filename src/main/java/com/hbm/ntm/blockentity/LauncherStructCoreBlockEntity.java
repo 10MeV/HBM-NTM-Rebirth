@@ -67,17 +67,20 @@ public class LauncherStructCoreBlockEntity extends BlockEntity {
                 }
             }
         }
+        // TileEntityMultiblock returns source metadata 0/1/2/3 for
+        // +X/-X/+Z/-Z columns. The existing launch-table facing bridge maps
+        // those identities to NORTH/SOUTH/EAST/WEST respectively.
         if (isScaffoldColumn(level, pos, 3, 0)) {
-            return Direction.EAST;
+            return Direction.NORTH;
         }
         if (isScaffoldColumn(level, pos, -3, 0)) {
-            return Direction.WEST;
-        }
-        if (isScaffoldColumn(level, pos, 0, 3)) {
             return Direction.SOUTH;
         }
+        if (isScaffoldColumn(level, pos, 0, 3)) {
+            return Direction.EAST;
+        }
         if (isScaffoldColumn(level, pos, 0, -3)) {
-            return Direction.NORTH;
+            return Direction.WEST;
         }
         return null;
     }
@@ -113,7 +116,7 @@ public class LauncherStructCoreBlockEntity extends BlockEntity {
                 }
             }
         }
-        Direction scaffoldDirection = facing;
+        Direction scaffoldDirection = facing.getClockWise();
         for (int y = 1; y < 12; y++) {
             level.removeBlock(corePos.relative(scaffoldDirection, 3).above(y), false);
         }

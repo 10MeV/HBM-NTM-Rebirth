@@ -26,7 +26,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 
 public class DeuteriumTowerBlockEntity extends HbmEnergyAndFluidBlockEntity
-        implements HbmStandardFluidTransceiver {
+        implements com.hbm.ntm.energy.HbmEnergyReceiver, HbmStandardFluidTransceiver {
     private static final long MAX_POWER = 100_000L;
     private static final long POWER_PER_OPERATION = MAX_POWER / 20L;
     private static final int WATER_CAPACITY = 50_000;
@@ -217,7 +217,7 @@ public class DeuteriumTowerBlockEntity extends HbmEnergyAndFluidBlockEntity
 
     @Override
     protected HbmEnergySideMode getEnergySideMode(@Nullable Direction side) {
-        return side == null || side.getAxis().isHorizontal() ? HbmEnergySideMode.INPUT : HbmEnergySideMode.NONE;
+        return HbmEnergySideMode.INPUT;
     }
 
     @Override

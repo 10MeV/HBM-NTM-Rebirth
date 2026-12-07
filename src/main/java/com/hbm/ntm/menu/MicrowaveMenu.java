@@ -34,7 +34,7 @@ public class MicrowaveMenu extends AbstractContainerMenu {
         super(ModMenuTypes.MICROWAVE.get(), containerId);
         this.blockEntity = blockEntity;
         addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getMenuItems(), MicrowaveBlockEntity.SLOT_INPUT, 80, 35));
-        addSlot(HbmInventoryMenuHelper.outputSlot(blockEntity.getMenuItems(), MicrowaveBlockEntity.SLOT_OUTPUT, 140, 35));
+        addSlot(HbmInventoryMenuHelper.craftingOutputSlot(playerInventory.player, blockEntity.getMenuItems(), MicrowaveBlockEntity.SLOT_OUTPUT, 140, 35));
         addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getMenuItems(), MicrowaveBlockEntity.SLOT_BATTERY, 8, 53));
         HbmInventoryMenuHelper.addPlayerInventoryAndHotbar(this::addSlot, playerInventory, 8, 84, 142);
         addDataSlots();

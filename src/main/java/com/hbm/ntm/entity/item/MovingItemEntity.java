@@ -55,9 +55,18 @@ public class MovingItemEntity extends MovingConveyorObjectEntity implements ICon
     public InteractionResult interact(Player player, InteractionHand hand) {
         if (!level().isClientSide && !isRemoved()) {
             ItemStack stack = getItemStack().copy();
-            if (!stack.isEmpty() && player.getInventory().add(stack)) {
-                player.containerMenu.broadcastChanges();
-                discard();
+            if (!stack.isEmpty()) {
+                int originalCount = stack.getCount();
+                // Inventory.add can insert part of a stack and still return false.
+                player.getInventory().add(stack);
+                if (stack.getCount() < originalCount) {
+                    player.containerMenu.broadcastChanges();
+                    if (stack.isEmpty()) {
+                        discard();
+                    } else {
+                        setItemStack(stack);
+                    }
+                }
             }
         }
         return InteractionResult.sidedSuccess(level().isClientSide);

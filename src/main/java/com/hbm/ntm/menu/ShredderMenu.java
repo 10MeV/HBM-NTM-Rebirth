@@ -109,9 +109,9 @@ public class ShredderMenu extends AbstractContainerMenu {
     private void addMachineSlots(Inventory playerInventory, ItemStackHandler items) {
         HbmInventoryMenuHelper.addSlots(this::addSlot, items, 0, 44, 18, 3, 3);
         HbmInventoryMenuHelper.addCraftingOutputSlots(this::addSlot, playerInventory.player, items, 9, 116, 18, 6, 3);
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(items, ShredderBlockEntity.SLOT_BLADE_LEFT, 44, 108));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(items, ShredderBlockEntity.SLOT_BLADE_RIGHT, 80, 108));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(items, ShredderBlockEntity.SLOT_BATTERY, 8, 108));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(items, ShredderBlockEntity.SLOT_BLADE_LEFT, 44, 108));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(items, ShredderBlockEntity.SLOT_BLADE_RIGHT, 80, 108));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(items, ShredderBlockEntity.SLOT_BATTERY, 8, 108));
         HbmInventoryMenuHelper.addPlayerInventoryAndHotbar(this::addSlot, playerInventory, 8, 151, 209);
     }
 

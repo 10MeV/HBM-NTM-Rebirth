@@ -19,7 +19,9 @@ import java.util.EnumSet;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
@@ -33,6 +35,7 @@ public class RebarBlockEntity extends HbmFluidNetworkBlockEntity implements HbmF
     private static final String TAG_PROGRESS = "progress";
     private static final String TAG_HAS_CONNECTION = "hasConnection";
     private static final String TAG_TARGET = "target";
+    private static final String TAG_TARGET_STATE = "target_state";
     private static final String TAG_LEGACY_BLOCK = "block";
     private static final String TAG_LEGACY_META = "meta";
     private static final int MAX_PROGRESS = 1_000;
@@ -45,6 +48,8 @@ public class RebarBlockEntity extends HbmFluidNetworkBlockEntity implements HbmF
     private boolean hasConnection;
     @Nullable
     private ResourceLocation targetBlockId;
+    @Nullable
+    private BlockState configuredConcreteState;
     @Nullable
     private RebarNode node;
 
@@ -73,6 +78,7 @@ public class RebarBlockEntity extends HbmFluidNetworkBlockEntity implements HbmF
     public void setup(BlockState targetState) {
         if (targetState != null && RebarPlacerItem.isValidConcrete(targetState)) {
             targetBlockId = HbmRegistryUtil.blockKey(targetState.getBlock());
+            configuredConcreteState = targetState;
             setChanged();
             sendBlockUpdate();
         }
@@ -163,7 +169,8 @@ public class RebarBlockEntity extends HbmFluidNetworkBlockEntity implements HbmF
 
     @Override
     public long getDemand(FluidType type, int pressure) {
-        return type == HbmFluids.CONCRETE ? 10_000L : 0L;
+        // TileEntityRebar reports a fixed demand; transferFluid owns the type gate.
+        return 10_000L;
     }
 
     @Override
@@ -202,6 +209,9 @@ public class RebarBlockEntity extends HbmFluidNetworkBlockEntity implements HbmF
             tag.putString(TAG_LEGACY_BLOCK, targetBlockId.toString());
             tag.putInt(TAG_LEGACY_META, 0);
         }
+        if (configuredConcreteState != null) {
+            tag.put(TAG_TARGET_STATE, NbtUtils.writeBlockState(configuredConcreteState));
+        }
     }
 
     @Override
@@ -211,6 +221,9 @@ public class RebarBlockEntity extends HbmFluidNetworkBlockEntity implements HbmF
         prevProgress = progress;
         hasConnection = tag.getBoolean(TAG_HAS_CONNECTION);
         targetBlockId = readTargetBlockId(tag);
+        configuredConcreteState = tag.contains(TAG_TARGET_STATE, Tag.TAG_COMPOUND)
+                ? NbtUtils.readBlockState(BuiltInRegistries.BLOCK.asLookup(), tag.getCompound(TAG_TARGET_STATE))
+                : null;
         syncConcreteTank();
     }
 
@@ -295,6 +308,10 @@ public class RebarBlockEntity extends HbmFluidNetworkBlockEntity implements HbmF
     }
 
     private BlockState targetConcreteState() {
+        // The legacy target was block + metadata, including all colored concrete variants.
+        if (configuredConcreteState != null && RebarPlacerItem.isValidConcrete(configuredConcreteState)) {
+            return configuredConcreteState;
+        }
         Block block = targetBlockId == null ? null : HbmRegistryUtil.block(targetBlockId).orElse(null);
         if (block != null && block != Blocks.AIR && RebarPlacerItem.isValidConcrete(block.defaultBlockState())) {
             return block.defaultBlockState();

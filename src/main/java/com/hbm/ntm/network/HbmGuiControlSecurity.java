@@ -6,6 +6,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import org.jetbrains.annotations.Nullable;
 
@@ -40,7 +41,8 @@ public final class HbmGuiControlSecurity {
         if (!level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)) {
             return null;
         }
-        BlockEntity blockEntity = MultiblockHelper.resolveOperationalCoreBlockEntity(level, pos);
+        // Validation must never repair a layout before the receiver grants permission.
+        BlockEntity blockEntity = MultiblockHelper.resolveOperationalCoreBlockEntity((BlockGetter) level, pos);
         BlockPos receiverPos = blockEntity == null ? pos : blockEntity.getBlockPos();
         if (enforceDefaultDistance && player.distanceToSqr(receiverPos.getX() + 0.5D, receiverPos.getY() + 0.5D,
                 receiverPos.getZ() + 0.5D) > DEFAULT_MAX_DISTANCE_SQ) {

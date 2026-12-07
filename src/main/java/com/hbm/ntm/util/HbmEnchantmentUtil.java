@@ -100,9 +100,17 @@ public final class HbmEnchantmentUtil {
         }
         int xp = 0;
         for (int level = 0; level < player.experienceLevel; level++) {
-            xp += xpBarCap(level);
+            // The pure xpBarCap/getLevelForExperience bridge retains legacy arithmetic.
+            // Actual player levels and addExperience use the current Minecraft curve.
+            long total = (long) xp + modernPlayerXpBarCap(level);
+            if (total >= Integer.MAX_VALUE) return Integer.MAX_VALUE;
+            xp = (int) total;
         }
-        xp += Math.round(xpBarCap(player.experienceLevel) * player.experienceProgress);
-        return xp;
+        long total = (long) xp + Math.round(player.getXpNeededForNextLevel() * (double) player.experienceProgress);
+        return (int) Math.max(0L, Math.min(Integer.MAX_VALUE, total));
+    }
+
+    private static int modernPlayerXpBarCap(int level) {
+        return level >= 30 ? 112 + (level - 30) * 9 : level >= 15 ? 37 + (level - 15) * 5 : 7 + level * 2;
     }
 }

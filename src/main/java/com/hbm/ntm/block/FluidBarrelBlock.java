@@ -13,7 +13,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -30,11 +29,8 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.loot.LootParams;
-import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
-import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraftforge.network.NetworkHooks;
 import org.jetbrains.annotations.Nullable;
@@ -52,6 +48,16 @@ public class FluidBarrelBlock extends Block implements EntityBlock {
 
     public Variant variant() {
         return variant;
+    }
+
+    @Override
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState replacement, boolean movedByPiston) {
+        if (!state.is(replacement.getBlock()) && !level.isClientSide
+                && level.getBlockEntity(pos) instanceof FluidBarrelBlockEntity barrel) {
+            // BlockFluidBarrel#breakBlock spills its inventory only on actual removal.
+            barrel.getDrops().forEach(stack -> Block.popResource(level, pos, stack));
+        }
+        super.onRemove(state, level, pos, replacement, movedByPiston);
     }
 
     @Nullable
@@ -132,21 +138,6 @@ public class FluidBarrelBlock extends Block implements EntityBlock {
     @Override
     public VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         return SHAPE;
-    }
-
-    @Override
-    public List<ItemStack> getDrops(BlockState state, LootParams.Builder builder) {
-        if (variant == Variant.CORRODED) {
-            return super.getDrops(state, builder);
-        }
-        if (builder.getLevel() instanceof ServerLevel
-                && builder.getOptionalParameter(LootContextParams.BLOCK_ENTITY) instanceof FluidBarrelBlockEntity barrel) {
-            List<ItemStack> drops = new java.util.ArrayList<>();
-            drops.add(barrel.createPersistentBlockDrop(asItem()));
-            drops.addAll(barrel.getDrops());
-            return drops;
-        }
-        return super.getDrops(state, builder);
     }
 
     @Override

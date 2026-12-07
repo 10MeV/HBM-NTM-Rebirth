@@ -105,10 +105,13 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.animal.Cow;
+import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.animal.MushroomCow;
 import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.monster.Skeleton;
+import net.minecraft.world.entity.monster.Spider;
+import net.minecraft.world.entity.monster.CaveSpider;
 import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.npc.Villager;
@@ -234,7 +237,6 @@ public final class CommonForgeEvents {
     @SubscribeEvent
     public static void onLivingDeath(LivingDeathEvent event) {
         LivingEntity entity = event.getEntity();
-        handleCyberCrabDeathDrop(event, entity);
         if (entity.level() instanceof ServerLevel level && HbmCommonConfig.cataclysmEnabled()) {
             BurningFoeqEntity foeq = new BurningFoeqEntity(level);
             foeq.setPos(entity.getX(), 500.0D, entity.getZ());
@@ -264,60 +266,50 @@ public final class CommonForgeEvents {
                 || !level.getGameRules().getBoolean(GameRules.RULE_DOMOBLOOT)) {
             return;
         }
-        int looting = event.getLootingLevel();
         if (entity instanceof EntityTaintCrab) {
-            int count = entity.getRandom().nextInt(3);
-            if (looting > 0) {
-                count += entity.getRandom().nextInt(looting + 1);
-            }
-            for (int i = 0; i < count; i++) {
-                addCapturedDrop(event, entity, new ItemStack(ModItems.COPPER_COIL.get()));
-            }
+            addArmorModuleLoot(event, level, null, "taint_crab");
+        } else if (entity instanceof EntityTeslaCrab) {
+            addArmorModuleLoot(event, level, null, "tesla_crab");
         }
         if (event.getSource().getEntity() instanceof Player player
-                && !(player instanceof FakePlayer)
-                && entity instanceof Enemy
-                && entity.getRandom().nextInt(250) == 0) {
-            // Legacy ModEventHandler: a real player directly killing any IMob has an
-            // independent 1/250 chance to obtain one launch-code piece. Looting does
-            // not alter this roll, and red-room-only key drops remain excluded.
-            addCapturedDrop(event, entity, new ItemStack(ModItems.LAUNCH_CODE_PIECE.get()));
-        }
-        if (!event.isRecentlyHit()) {
-            return;
-        }
-        if (entity instanceof EntityTeslaCrab) {
-            addRareCrabDrop(event, entity, looting, new ItemStack(ModItems.COPPER_COIL.get()));
-        } else if (entity instanceof EntityTaintCrab) {
-            addRareCrabDrop(event, entity, looting, legacyItemStack("coil_magnetized_tungsten"));
-        }
-    }
-
-    private static void handleCyberCrabDeathDrop(LivingDeathEvent event, LivingEntity entity) {
-        if (!(entity instanceof EntityCyberCrab)
-                || !(entity.level() instanceof ServerLevel level)
-                || !level.getGameRules().getBoolean(GameRules.RULE_DOMOBLOOT)) {
-            return;
-        }
-        Entity sourceEntity = event.getSource().getEntity();
-        if (!(sourceEntity instanceof ServerPlayer) || sourceEntity instanceof FakePlayer) {
-            return;
-        }
-        if (entity.getRandom().nextInt(500) == 0) {
-            entity.spawnAtLocation(new ItemStack(ModItems.WD40.get()), 0.0F);
+                && !(player instanceof FakePlayer)) {
+            // Entity classes select source-backed drop groups; item/chance/conditions
+            // live in reloadable loot tables, with independent pools for CaveSpider.
+            if (entity instanceof Spider) {
+                addArmorModuleLoot(event, level, player, "spider");
+            }
+            if (entity instanceof CaveSpider) {
+                addArmorModuleLoot(event, level, player, "cave_spider");
+            }
+            if (entity instanceof Animal) {
+                addArmorModuleLoot(event, level, player, "animal");
+            }
+            if (entity instanceof Enemy) {
+                addArmorModuleLoot(event, level, player, "hostile");
+            }
+            if (entity instanceof EntityCyberCrab) {
+                addArmorModuleLoot(event, level, player, "cyber_crab");
+            }
         }
     }
 
-    private static void addRareCrabDrop(LivingDropsEvent event, LivingEntity entity, int looting, ItemStack stack) {
-        int chance = entity.getRandom().nextInt(200) - looting;
-        if (chance < 5) {
-            addCapturedDrop(event, entity, stack);
-        }
-    }
-
-    private static ItemStack legacyItemStack(String legacyName) {
-        RegistryObject<Item> item = ModItems.legacyItem(legacyName);
-        return item == null ? ItemStack.EMPTY : new ItemStack(item.get());
+    private static void addArmorModuleLoot(LivingDropsEvent event, ServerLevel level, Player killer, String group) {
+        LivingEntity entity = event.getEntity();
+        var params = new net.minecraft.world.level.storage.loot.LootParams.Builder(level)
+                .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.THIS_ENTITY, entity)
+                .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.ORIGIN, entity.position())
+                .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.DAMAGE_SOURCE, event.getSource())
+                .withOptionalParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.KILLER_ENTITY,
+                        killer == null ? event.getSource().getEntity() : killer)
+                .withOptionalParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.LAST_DAMAGE_PLAYER, killer)
+                .withParameter(com.hbm.ntm.itempool.LegacyLootOperators.RECENTLY_HIT, event.isRecentlyHit())
+                .withParameter(com.hbm.ntm.itempool.LegacyLootOperators.EVENT_LOOTING, event.getLootingLevel())
+                .withOptionalParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.DIRECT_KILLER_ENTITY,
+                        event.getSource().getDirectEntity())
+                .create(net.minecraft.world.level.storage.loot.parameters.LootContextParamSets.ENTITY);
+        var id = new net.minecraft.resources.ResourceLocation(HbmNtm.MOD_ID, "entities/armor_modules/" + group);
+        com.hbm.ntm.itempool.HbmItemPoolRegistry.rollTable(level, id, params)
+                .forEach(stack -> addCapturedDrop(event, entity, stack));
     }
 
     private static void addCapturedDrop(LivingDropsEvent event, LivingEntity entity, ItemStack stack) {
@@ -422,7 +414,6 @@ public final class CommonForgeEvents {
             ChunkRadiationManager.tick(level);
             DroneLogisticsNetwork.tickLeaseExpiry(level);
             meltCraterColdBlocks(level);
-            TomImpactWorldEffects.applyQueuedPostPopulation(level);
         }
         ThreadedPacketDispatcher.flush();
     }
@@ -497,12 +488,15 @@ public final class CommonForgeEvents {
 
         ItemStack smelted = event.getSmelting();
         HbmCraftingAdvancementUtil.fireCraftingAdvancement(player, smelted);
-        if (smelted.is(Items.IRON_INGOT) && player.getRandom().nextInt(64) == 0) {
-            giveSmeltingBonus(player, new ItemStack(ModItems.LODESTONE.get()));
-        }
-        if (smelted.is(ModItems.URANIUM_INGOT.get()) && player.getRandom().nextInt(64) == 0) {
-            giveSmeltingBonus(player, new ItemStack(ModItems.QUARTZ_PLUTONIUM.get()));
-        }
+        var params = new net.minecraft.world.level.storage.loot.LootParams.Builder(player.serverLevel())
+                .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.THIS_ENTITY, player)
+                .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.ORIGIN, player.position())
+                // This vanilla context accepts an arbitrary stack; here it is the taken smelting output.
+                .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.TOOL, smelted)
+                .create(net.minecraft.world.level.storage.loot.parameters.LootContextParamSets.FISHING);
+        com.hbm.ntm.itempool.HbmItemPoolRegistry.rollTable(player.serverLevel(),
+                new net.minecraft.resources.ResourceLocation(HbmNtm.MOD_ID, "gameplay/smelting_bonus"), params)
+                .forEach(stack -> giveSmeltingBonus(player, stack));
     }
 
     private static void giveSmeltingBonus(ServerPlayer player, ItemStack bonus) {
@@ -771,12 +765,18 @@ public final class CommonForgeEvents {
 
     @SubscribeEvent
     public static void onMobPositionCheck(MobSpawnEvent.PositionCheck event) {
+        PollutionManager.decorateMobOnSpawn(event.getEntity(), event.getSpawnType());
         TomImpactWorldEffects.handleExtinction(event);
     }
 
     @SubscribeEvent
     public static void onMobFinalizeSpawn(MobSpawnEvent.FinalizeSpawn event) {
-        PollutionManager.decorateMob(event.getEntity());
+        PollutionManager.decorateMobOnSpawn(event.getEntity(), event.getSpawnType());
+    }
+
+    @SubscribeEvent
+    public static void onMobAllowDespawn(MobSpawnEvent.AllowDespawn event) {
+        PollutionManager.decorateMobOnDespawnCheck(event.getEntity());
     }
 
     @SubscribeEvent
@@ -1023,6 +1023,7 @@ public final class CommonForgeEvents {
             SednaGunItem.clearServerRuntimeState(player.getUUID());
             sendMotd(player);
             syncRadiation(player);
+            syncPollution(player);
         }
     }
 
@@ -1050,6 +1051,7 @@ public final class CommonForgeEvents {
         if (event.getEntity() instanceof ServerPlayer player) {
             HbmServerKeybinds.clearMovement(player);
             syncRadiation(player);
+            syncPollution(player);
         }
     }
 
@@ -1095,13 +1097,6 @@ public final class CommonForgeEvents {
     }
 
     @SubscribeEvent
-    public static void onChunkLoad(ChunkEvent.Load event) {
-        if (event.isNewChunk() && event.getLevel() instanceof ServerLevel level) {
-            TomImpactWorldEffects.queuePostPopulation(level, event.getChunk().getPos());
-        }
-    }
-
-    @SubscribeEvent
     public static void onChunkUnload(ChunkEvent.Unload event) {
         if (!event.getLevel().isClientSide() && event.getLevel() instanceof Level level) {
             ChunkRadiationManager.unloadChunk(level, event.getChunk().getPos());
@@ -1112,6 +1107,9 @@ public final class CommonForgeEvents {
     @SubscribeEvent
     public static void onLevelLoad(LevelEvent.Load event) {
         if (!event.getLevel().isClientSide()) {
+            if (event.getLevel() instanceof ServerLevel serverLevel) {
+                TomImpactSavedData.prepareGenerationData(serverLevel);
+            }
             TomImpactSavedData.resetLastCached();
             if (event.getLevel() instanceof Level level) {
                 ChunkRadiationManager.loadLevel(level);
@@ -1122,9 +1120,6 @@ public final class CommonForgeEvents {
     @SubscribeEvent
     public static void onLevelUnload(LevelEvent.Unload event) {
         if (!event.getLevel().isClientSide() && event.getLevel() instanceof Level level) {
-            if (level instanceof ServerLevel serverLevel) {
-                TomImpactWorldEffects.unloadLevel(serverLevel);
-            }
             ChunkRadiationManager.unloadLevel(level);
             HbmEnergyNodespace.unloadLevel(level);
             HbmFluidNodespace.unloadLevel(level);

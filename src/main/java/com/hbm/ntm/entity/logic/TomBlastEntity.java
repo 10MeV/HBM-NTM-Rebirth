@@ -99,7 +99,7 @@ public class TomBlastEntity extends ExplosionChunkLoadingEntity {
     }
 
     private void markTomImpact() {
-        if (level() instanceof ServerLevel serverLevel) {
+        if (level() instanceof ServerLevel serverLevel && serverLevel.dimension() == Level.OVERWORLD) {
             TomImpactSavedData.forWorld(serverLevel).beginTomImpactFire();
         }
     }

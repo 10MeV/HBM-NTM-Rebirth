@@ -85,6 +85,7 @@ public class ElectricFurnaceMenu extends AbstractContainerMenu {
             if (!moveItemStackTo(stack, PLAYER_INVENTORY_START, HOTBAR_END, true)) {
                 return ItemStack.EMPTY;
             }
+            slot.onQuickCraft(stack, original);
         } else if (ElectricFurnaceBlockEntity.isLegacyBattery(stack)) {
             if (!moveItemStackTo(stack, ElectricFurnaceBlockEntity.SLOT_BATTERY,
                     ElectricFurnaceBlockEntity.SLOT_BATTERY + 1, false)) {
@@ -104,8 +105,8 @@ public class ElectricFurnaceMenu extends AbstractContainerMenu {
     }
 
     private void addMachineSlots(Inventory playerInventory, ItemStackHandler items) {
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(items, ElectricFurnaceBlockEntity.SLOT_BATTERY, 152, 54));
-        addSlot(HbmInventoryMenuHelper.legacyMachineSlot(items, ElectricFurnaceBlockEntity.SLOT_INPUT, 20, 35));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(items, ElectricFurnaceBlockEntity.SLOT_BATTERY, 152, 54));
+        addSlot(HbmInventoryMenuHelper.plainMachineSlot(items, ElectricFurnaceBlockEntity.SLOT_INPUT, 20, 35));
         addSlot(HbmInventoryMenuHelper.smeltingOutputSlot(playerInventory.player, items,
                 ElectricFurnaceBlockEntity.SLOT_OUTPUT, 80, 35, null));
         addSlot(HbmInventoryMenuHelper.upgradeSlot(items, ElectricFurnaceBlockEntity.SLOT_UPGRADE, 111, 34));

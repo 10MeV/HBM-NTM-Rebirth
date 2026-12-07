@@ -3,13 +3,10 @@
   "source_order": 11,
   "input": {
     "count": 1,
-    "exact_stack": {
-      "item": "hbm_ntm_rebirth:waste_plate_mox",
-      "nbt": "{Damage:1}"
-    },
     "ingredient": {
       "item": "hbm_ntm_rebirth:waste_plate_mox"
-    }
+    },
+    "partial_nbt": "{Damage:1}"
   },
   "output": {
     "item": "hbm_ntm_rebirth:waste_plate_mox",

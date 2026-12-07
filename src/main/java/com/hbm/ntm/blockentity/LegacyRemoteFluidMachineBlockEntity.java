@@ -253,7 +253,8 @@ public abstract class LegacyRemoteFluidMachineBlockEntity extends HbmEnergyAndFl
 
     @Override
     protected HbmEnergySideMode getEnergySideMode(@Nullable Direction side) {
-        return getMaxPower() > 0L ? HbmEnergySideMode.INPUT : HbmEnergySideMode.NONE;
+        return getMaxPower() > 0L && (!rejectsDownConnections || side != Direction.DOWN)
+                ? HbmEnergySideMode.INPUT : HbmEnergySideMode.NONE;
     }
 
     @Override

@@ -60,7 +60,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 public class FusionTorusBlockEntity extends HbmEnergyAndFluidBlockEntity
-        implements MenuProvider, HbmStandardFluidTransceiver, HbmLegacyControlReceiver, RORValueProvider {
+        implements com.hbm.ntm.energy.HbmEnergyReceiver, MenuProvider, HbmStandardFluidTransceiver, HbmLegacyControlReceiver, RORValueProvider {
     public static final int SLOT_BATTERY = 0;
     public static final int SLOT_BLUEPRINT = 1;
     public static final int SLOT_OUTPUT = 2;
@@ -298,6 +298,16 @@ public class FusionTorusBlockEntity extends HbmEnergyAndFluidBlockEntity
     @Override
     public List<HbmFluidTank> getSendingTanks() {
         return List.of(hotCoolantTank, recipeTanks[3]);
+    }
+
+    @Override
+    protected List<HbmFluidTank> getInputTanks(@Nullable Direction side) {
+        return getReceivingTanks();
+    }
+
+    @Override
+    protected List<HbmFluidTank> getOutputTanks(@Nullable Direction side) {
+        return getSendingTanks();
     }
 
     @Override
@@ -828,7 +838,7 @@ public class FusionTorusBlockEntity extends HbmEnergyAndFluidBlockEntity
         }
         ItemStack output = recipe.getItemOutputEntries().get(0).representativeStack();
         ItemStack existing = items.getStackInSlot(SLOT_OUTPUT);
-        return existing.isEmpty() || (ItemStack.isSameItem(existing, output)
+        return existing.isEmpty() || (com.hbm.ntm.util.LegacyPatternMatcher.matchesLegacyExact(existing, output)
                 && existing.getCount() + output.getCount() <= existing.getMaxStackSize());
     }
 
@@ -866,7 +876,7 @@ public class FusionTorusBlockEntity extends HbmEnergyAndFluidBlockEntity
             ItemStack existing = items.getStackInSlot(SLOT_OUTPUT);
             if (existing.isEmpty()) {
                 items.setStackInSlot(SLOT_OUTPUT, output.copy());
-            } else if (ItemStack.isSameItem(existing, output)) {
+            } else if (com.hbm.ntm.util.LegacyPatternMatcher.matchesLegacyExact(existing, output)) {
                 existing.grow(output.getCount());
                 items.setStackInSlot(SLOT_OUTPUT, existing);
             }
@@ -972,7 +982,7 @@ public class FusionTorusBlockEntity extends HbmEnergyAndFluidBlockEntity
             return stack;
         }
         @Override public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
-            return slot == 0 ? items.extractItem(SLOT_OUTPUT, amount, simulate) : ItemStack.EMPTY;
+            return isLoaded() && slot == 0 ? items.extractItem(SLOT_OUTPUT, amount, simulate) : ItemStack.EMPTY;
         }
         @Override public int getSlotLimit(int slot) { return slot == 0 ? items.getSlotLimit(SLOT_OUTPUT) : 0; }
         @Override public boolean isItemValid(int slot, @NotNull ItemStack stack) { return false; }

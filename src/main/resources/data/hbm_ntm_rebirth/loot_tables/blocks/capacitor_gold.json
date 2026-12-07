@@ -6,12 +6,12 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "hbm_ntm_rebirth:capacitor_gold_block"
-        }
-      ],
-      "conditions": [
-        {
-          "condition": "minecraft:survives_explosion"
+          "name": "hbm_ntm_rebirth:capacitor_gold_block",
+          "functions": [
+            {
+              "function": "hbm_ntm_rebirth:copy_persistent_block"
+            }
+          ]
         }
       ]
     }

@@ -46,9 +46,7 @@ public class PneumaticSlotMonitor {
         }
         ItemStack stack = new ItemStack(item, 0);
         stack.setDamageValue(damage);
-        if (tag != null) {
-            stack.setTag(tag.copy());
-        }
+        stack.setTag(tag == null ? null : tag.copy());
         return stack;
     }
 
@@ -58,9 +56,9 @@ public class PneumaticSlotMonitor {
         }
         ItemStack stack = new ItemStack(item, 1);
         stack.setDamageValue(damage);
-        if (tag != null) {
-            stack.setTag(tag.copy());
-        }
+        // Legacy metadata did not create NBT. Restore the exact source tag,
+        // including null, after modern setDamageValue may have created one.
+        stack.setTag(tag == null ? null : tag.copy());
         return stack;
     }
 

@@ -1,9 +1,9 @@
 package com.hbm.ntm.blockentity;
 
-import com.hbm.ntm.api.fluid.IFluidIdentifierItem;
 import com.hbm.ntm.api.tile.IInfoProviderEC;
 import com.hbm.ntm.compat.CompatEnergyControl;
 import com.hbm.ntm.fluid.FluidType;
+import com.hbm.ntm.fluid.ForgeFluidHandlerAdapter;
 import com.hbm.ntm.fluid.HbmFluidSideMode;
 import com.hbm.ntm.fluid.HbmFluidTank;
 import com.hbm.ntm.fluid.HbmFluidUtil.FluidPort;
@@ -71,13 +71,10 @@ public class ICFPressBlockEntity extends HbmFluidNetworkBlockEntity
 
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
-            return switch (slot) {
-                case SLOT_EMPTY -> stack.is(ModItems.ICF_PELLET_EMPTY.get());
-                case SLOT_MUON -> stack.is(ModItems.PARTICLE_MUON.get());
-                case SLOT_FUEL_1, SLOT_FUEL_2 -> !stack.isEmpty();
-                case SLOT_FLUID_ID_1, SLOT_FLUID_ID_2 -> stack.getItem() instanceof IFluidIdentifierItem;
-                default -> false;
-            };
+            if (stack.isEmpty()) return false;
+            if (stack.is(ModItems.ICF_PELLET_EMPTY.get())) return slot == SLOT_EMPTY;
+            if (stack.is(ModItems.PARTICLE_MUON.get())) return slot == SLOT_MUON;
+            return slot == SLOT_FUEL_1 || slot == SLOT_FUEL_2;
         }
 
         @Override
@@ -105,6 +102,9 @@ public class ICFPressBlockEntity extends HbmFluidNetworkBlockEntity
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, ICFPressBlockEntity press) {
+        if (level.isClientSide) {
+            return;
+        }
         boolean changed = press.updateIdentifierTankTypes();
         HbmFluidNetworkBlockEntity.serverTick(level, pos, state, press);
         changed |= press.tickServer(level);
@@ -169,7 +169,18 @@ public class ICFPressBlockEntity extends HbmFluidNetworkBlockEntity
     }
 
     @Override
+    public long getDemand(FluidType type, int pressure) {
+        if (isRemoved()) return 0;
+        long space = 0;
+        for (HbmFluidTank tank : getReceivingTanks()) {
+            if (tank.getTankType() == type && tank.getPressure() == pressure) space += tank.getSpace();
+        }
+        return space;
+    }
+
+    @Override
     public long transferFluid(FluidType type, int pressure, long amount) {
+        if (getDemand(type, pressure) <= 0) return amount;
         long leftover = HbmStandardFluidTransceiver.super.transferFluid(type, pressure, amount);
         if (leftover != amount) {
             onFluidContentsChanged();
@@ -194,6 +205,11 @@ public class ICFPressBlockEntity extends HbmFluidNetworkBlockEntity
     }
 
     @Override
+    protected boolean usesLegacyTwentyTickFluidPortSubscriptionCadence() {
+        return true;
+    }
+
+    @Override
     protected boolean shouldSubscribeAsFluidReceiver(FluidType type) {
         return type == deuteriumTank.getTankType() || type == tritiumTank.getTankType();
     }
@@ -206,6 +222,21 @@ public class ICFPressBlockEntity extends HbmFluidNetworkBlockEntity
     @Override
     protected HbmFluidSideMode getFluidSideMode(@Nullable Direction side) {
         return HbmFluidSideMode.INPUT;
+    }
+
+    @Override
+    protected ForgeFluidHandlerAdapter createFluidHandlerAdapter(@Nullable Direction side, HbmFluidSideMode mode) {
+        return new ForgeFluidHandlerAdapter(getReceivingTanks(), List.of(), getInputPressure(side), true, false,
+                this::onFluidContentsChanged) {
+            @Override protected boolean canFillNow() {
+                return !isRemoved();
+            }
+
+            @Override protected boolean canFillTank(HbmFluidTank tank, FluidType type, int pressure) {
+                return tank.getTankType() != HbmFluids.NONE && tank.getTankType() == type
+                        && tank.getPressure() == pressure && super.canFillTank(tank, type, pressure);
+            }
+        };
     }
 
     @Override
@@ -390,13 +421,13 @@ public class ICFPressBlockEntity extends HbmFluidNetworkBlockEntity
         }
         @Override public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
             int mapped = map(slot);
-            return mapped >= 0 && isAutomationItemValid(mapped, stack)
+            return !isRemoved() && mapped >= 0 && items.isItemValid(mapped, stack)
                     ? items.insertItem(mapped, stack, simulate)
                     : stack;
         }
         @Override public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
             int mapped = map(slot);
-            return mapped >= 0 && (mapped == SLOT_OUTPUT || mapped == SLOT_MUON_OUT)
+            return !isRemoved() && mapped >= 0 && (mapped == SLOT_OUTPUT || mapped == SLOT_MUON_OUT)
                     ? items.extractItem(mapped, amount, simulate)
                     : ItemStack.EMPTY;
         }
@@ -406,20 +437,12 @@ public class ICFPressBlockEntity extends HbmFluidNetworkBlockEntity
         }
         @Override public boolean isItemValid(int slot, @NotNull ItemStack stack) {
             int mapped = map(slot);
-            return mapped >= 0 && isAutomationItemValid(mapped, stack);
+            return !isRemoved() && mapped >= 0 && items.isItemValid(mapped, stack);
         }
 
         private int map(int slot) {
             return slot >= 0 && slot < accessibleSlots.length ? accessibleSlots[slot] : -1;
         }
 
-        private boolean isAutomationItemValid(int mapped, ItemStack stack) {
-            return switch (mapped) {
-                case SLOT_EMPTY -> stack.is(ModItems.ICF_PELLET_EMPTY.get());
-                case SLOT_MUON -> stack.is(ModItems.PARTICLE_MUON.get());
-                case SLOT_FUEL_1, SLOT_FUEL_2 -> !stack.isEmpty();
-                default -> false;
-            };
-        }
     }
 }

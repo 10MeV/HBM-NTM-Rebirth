@@ -1,0 +1,1013 @@
+{
+  "title": "cannery.centrifuge",
+  "icon": {
+    "id": "hbm:machine_gascent",
+    "count": 1,
+    "meta": 0
+  },
+  "world": [
+    9,
+    5,
+    5
+  ],
+  "scenes": [
+    [
+      {
+        "kind": "zoom",
+        "args": [
+          2.0,
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          8,
+          0,
+          0,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          8,
+          0,
+          1,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          8,
+          0,
+          2,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          8,
+          0,
+          3,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          8,
+          0,
+          4,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          2
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          7,
+          0,
+          0,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          7,
+          0,
+          1,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          7,
+          0,
+          2,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          7,
+          0,
+          3,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          7,
+          0,
+          4,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          7,
+          1,
+          2,
+          {
+            "kind": "connector",
+            "type": null,
+            "meta": 0,
+            "amount": 0,
+            "closed": false,
+            "slots": [
+              null,
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          7,
+          1,
+          2,
+          "hbm:barrel_tcalloy",
+          0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          2
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          6,
+          0,
+          0,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          6,
+          0,
+          1,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          6,
+          0,
+          2,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          6,
+          0,
+          3,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          6,
+          0,
+          4,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          6,
+          1,
+          2,
+          {
+            "kind": "pipe",
+            "type": "uf6",
+            "meta": 0,
+            "amount": 0,
+            "closed": false,
+            "slots": [
+              null,
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          6,
+          1,
+          2,
+          "hbm:fluid_duct_neo",
+          0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          2
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          5,
+          0,
+          0,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          5,
+          0,
+          1,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          5,
+          0,
+          2,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          5,
+          0,
+          3,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          5,
+          0,
+          4,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          5,
+          1,
+          2,
+          {
+            "kind": "connector",
+            "type": null,
+            "meta": 0,
+            "amount": 0,
+            "closed": false,
+            "slots": [
+              null,
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "create",
+        "args": [
+          0,
+          {
+            "renderer": "gascent",
+            "data": {
+              "x": 5.0,
+              "y": 1.0,
+              "z": 2.0,
+              "rotation": 2
+            }
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          2
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          4,
+          0,
+          0,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          4,
+          0,
+          1,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          4,
+          0,
+          2,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          4,
+          0,
+          3,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          4,
+          0,
+          4,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          2
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          3,
+          0,
+          0,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          3,
+          0,
+          1,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          3,
+          0,
+          2,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          3,
+          0,
+          3,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          3,
+          0,
+          4,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          2
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          2,
+          0,
+          0,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          2,
+          0,
+          1,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          2,
+          0,
+          2,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          2,
+          0,
+          3,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          2,
+          0,
+          4,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          2
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          1,
+          0,
+          0,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          1,
+          0,
+          1,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          1,
+          0,
+          2,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          1,
+          0,
+          3,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          1,
+          0,
+          4,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          2
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          0,
+          0,
+          0,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          0,
+          0,
+          1,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          0,
+          0,
+          2,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          0,
+          0,
+          3,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          0,
+          0,
+          4,
+          "minecraft:brick_block",
+          0
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          2
+        ]
+      },
+      {
+        "kind": "create",
+        "args": [
+          1,
+          {
+            "renderer": "panel",
+            "x": -15,
+            "y": -50,
+            "lines": [
+              [
+                {
+                  "translate": "cannery.centrifuge.0"
+                }
+              ]
+            ],
+            "wrap": 200,
+            "orientation": "BOTTOM",
+            "colors": [
+              -144760,
+              -2786225,
+              -5553629,
+              -15065310
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          60
+        ]
+      },
+      {
+        "kind": "remove",
+        "args": [
+          1
+        ]
+      }
+    ],
+    [
+      {
+        "kind": "create",
+        "args": [
+          1,
+          {
+            "renderer": "panel",
+            "x": -15,
+            "y": 10,
+            "lines": [
+              [
+                {
+                  "translate": "cannery.centrifuge.1"
+                }
+              ]
+            ],
+            "wrap": 200,
+            "orientation": "CENTER",
+            "colors": [
+              -144760,
+              -2786225,
+              -5553629,
+              -15065310
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          60
+        ]
+      },
+      {
+        "kind": "remove",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "zoom",
+        "args": [
+          4.0,
+          20
+        ]
+      },
+      {
+        "kind": "create",
+        "args": [
+          1,
+          {
+            "renderer": "panel",
+            "x": 0,
+            "y": 40,
+            "lines": [
+              [
+                {
+                  "translate": "cannery.centrifuge.2"
+                }
+              ]
+            ],
+            "wrap": 150,
+            "orientation": "LEFT",
+            "colors": [
+              -144760,
+              -2786225,
+              -5553629,
+              -15065310
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          60
+        ]
+      },
+      {
+        "kind": "remove",
+        "args": [
+          1
+        ]
+      },
+      {
+        "kind": "zoom",
+        "args": [
+          -2.0,
+          20
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          20
+        ]
+      },
+      {
+        "kind": "create",
+        "args": [
+          1,
+          {
+            "renderer": "gascent",
+            "data": {
+              "x": 4.0,
+              "y": 1.0,
+              "z": 2.0,
+              "rotation": 2
+            }
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          10
+        ]
+      },
+      {
+        "kind": "create",
+        "args": [
+          2,
+          {
+            "renderer": "panel",
+            "x": 0,
+            "y": 0,
+            "lines": [
+              [
+                {
+                  "translate": "cannery.centrifuge.3"
+                }
+              ]
+            ],
+            "wrap": 200,
+            "orientation": "CENTER",
+            "colors": [
+              -144760,
+              -2786225,
+              -5553629,
+              -15065310
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          100
+        ]
+      },
+      {
+        "kind": "remove",
+        "args": [
+          2
+        ]
+      },
+      {
+        "kind": "zoom",
+        "args": [
+          -2.0,
+          20
+        ]
+      },
+      {
+        "kind": "create",
+        "args": [
+          2,
+          {
+            "renderer": "panel",
+            "x": 0,
+            "y": 0,
+            "lines": [
+              [
+                {
+                  "translate": "cannery.centrifuge.4"
+                }
+              ]
+            ],
+            "wrap": 200,
+            "orientation": "CENTER",
+            "colors": [
+              -144760,
+              -2786225,
+              -5553629,
+              -15065310
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          60
+        ]
+      },
+      {
+        "kind": "remove",
+        "args": [
+          2
+        ]
+      },
+      {
+        "kind": "create",
+        "args": [
+          2,
+          {
+            "renderer": "gascent",
+            "data": {
+              "x": 3.0,
+              "y": 1.0,
+              "z": 2.0,
+              "rotation": 2
+            }
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          10
+        ]
+      },
+      {
+        "kind": "create",
+        "args": [
+          3,
+          {
+            "renderer": "gascent",
+            "data": {
+              "x": 2.0,
+              "y": 1.0,
+              "z": 2.0,
+              "rotation": 2
+            }
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          10
+        ]
+      },
+      {
+        "kind": "create",
+        "args": [
+          4,
+          {
+            "renderer": "panel",
+            "x": 0,
+            "y": 0,
+            "lines": [
+              [
+                {
+                  "translate": "cannery.centrifuge.5"
+                }
+              ]
+            ],
+            "wrap": 200,
+            "orientation": "CENTER",
+            "colors": [
+              -144760,
+              -2786225,
+              -5553629,
+              -15065310
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          60
+        ]
+      },
+      {
+        "kind": "remove",
+        "args": [
+          4
+        ]
+      },
+      {
+        "kind": "create",
+        "args": [
+          4,
+          {
+            "renderer": "panel",
+            "x": 28,
+            "y": -30,
+            "lines": [
+              [
+                {
+                  "id": "hbm:upgrade_gc_speed",
+                  "count": 1,
+                  "meta": 0
+                }
+              ]
+            ],
+            "wrap": 0,
+            "orientation": "BOTTOM",
+            "colors": [
+              -144760,
+              -2786225,
+              -5553629,
+              -15065310
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "create",
+        "args": [
+          5,
+          {
+            "renderer": "panel",
+            "x": 45,
+            "y": 35,
+            "lines": [
+              [
+                " \u003d ",
+                {
+                  "id": "hbm:nugget_u238",
+                  "count": 11,
+                  "meta": 0
+                },
+                {
+                  "id": "hbm:nugget_u235",
+                  "count": 1,
+                  "meta": 0
+                }
+              ]
+            ],
+            "wrap": 0,
+            "orientation": "LEFT",
+            "colors": [
+              -144760,
+              -2786225,
+              -5553629,
+              -15065310
+            ]
+          }
+        ]
+      }
+    ]
+  ],
+  "triggers": [
+    {
+      "id": "hbm:machine_gascent",
+      "count": 1,
+      "meta": 0
+    }
+  ],
+  "see_also": []
+}

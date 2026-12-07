@@ -44,6 +44,7 @@ public class C130Entity extends Entity {
     private int turnProgress;
     private double syncPosX, syncPosY, syncPosZ, syncYaw, syncPitch;
     private double velocityX, velocityY, velocityZ;
+    private com.hbm.ntm.sound.AudioWrapper audio;
 
     public C130Entity(EntityType<? extends C130Entity> type, Level level) {
         super(type, level);
@@ -178,16 +179,8 @@ public class C130Entity extends Entity {
     }
 
     private void startClientLoopSound() {
-        if (health() > 0.0F) {
-            DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () ->
-                com.hbm.ntm.client.sound.LegacyMovingEntitySound.startForEntity(
-                        com.hbm.ntm.sound.LegacySoundIds.resolveLocation("hbm:entity.bomberLoop"), this, "c130",
-                        SoundSource.HOSTILE, 2.0F, 1.0F,
-                        entity -> entity instanceof C130Entity plane && plane.health() > 0.0F));
-        } else {
-            DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () ->
-                    com.hbm.ntm.client.sound.LegacyMovingEntitySound.stop(this, "c130"));
-        }
+        audio = com.hbm.ntm.sound.LegacyEntityAudioBridge.updateDynamicLoop(audio, this,
+                "hbm:entity.bomberLoop", health() > 0.0F, 2.0F, 250.0F, 1.0F, 20);
     }
 
     private void updateRotationFromMotion() {

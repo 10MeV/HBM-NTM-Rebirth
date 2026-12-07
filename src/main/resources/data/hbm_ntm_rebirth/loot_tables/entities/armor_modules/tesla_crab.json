@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:entity",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:coil_copper"
+        }
+      ],
+      "conditions": [
+        {
+          "condition": "hbm_ntm_rebirth:context_state",
+          "state": "recently_hit"
+        },
+        {
+          "condition": "hbm_ntm_rebirth:context_state",
+          "state": "random_int_below_looting",
+          "bound": 200,
+          "threshold": 5
+        }
+      ]
+    }
+  ]
+}

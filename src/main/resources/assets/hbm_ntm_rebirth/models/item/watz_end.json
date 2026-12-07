@@ -1,3 +1,11 @@
 {
-  "parent": "hbm_ntm_rebirth:block/watz_end"
+  "parent": "hbm_ntm_rebirth:block/watz_end",
+  "overrides": [
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:legacy_variant": 1
+      },
+      "model": "hbm_ntm_rebirth:block/watz_end_riveted"
+    }
+  ]
 }

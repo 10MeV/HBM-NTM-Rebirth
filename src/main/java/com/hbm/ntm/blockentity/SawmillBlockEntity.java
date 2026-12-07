@@ -14,7 +14,6 @@ import com.hbm.ntm.network.HbmLegacyLoadedTileState;
 import com.hbm.ntm.particle.ParticleUtil;
 import com.hbm.ntm.radiation.ModDamageSources;
 import com.hbm.ntm.registry.ModBlockEntities;
-import com.hbm.ntm.registry.ModItems;
 import com.hbm.ntm.sound.LegacySoundPlayer;
 import com.hbm.ntm.util.BufferUtil;
 import com.hbm.ntm.util.HbmInventoryMenuHelper;
@@ -30,18 +29,9 @@ import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.tags.ItemTags;
-import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.CraftingContainer;
-import net.minecraft.world.inventory.TransientCraftingContainer;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
-import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -80,8 +70,6 @@ public class SawmillBlockEntity extends BlockEntity
     private static final String TAG_LAST_SPIN = "lastSpin";
     private static final String TAG_MISSING_BLADE = "missingBlade";
     private static final String TAG_SYNC_SLOT_PREFIX = "syncSlot";
-    private static final TagKey<Item> WOODEN_RODS =
-            ItemTags.create(new ResourceLocation("forge", "rods/wooden"));
 
     private final HbmLegacyLoadedTileState legacyLoadedTile = new HbmLegacyLoadedTileState();
     private final ItemStackHandler items = new ItemStackHandler(SLOT_COUNT) {
@@ -135,7 +123,6 @@ public class SawmillBlockEntity extends BlockEntity
         } else {
             sawmill.overspeed = 0;
             sawmill.warnCooldown = 0;
-            sawmill.progress = 0;
         }
 
         sawmill.networkPackNT(150);
@@ -176,9 +163,8 @@ public class SawmillBlockEntity extends BlockEntity
     }
 
     private void processInput(Level level) {
-        ItemStack result = getOutputFor(items.getStackInSlot(SLOT_INPUT));
-        if (result.isEmpty() || !items.getStackInSlot(SLOT_OUTPUT).isEmpty()
-                || !items.getStackInSlot(SLOT_SAWDUST).isEmpty()) {
+        var match = com.hbm.ntm.recipe.SawmillRecipeRuntime.find(level, items.getStackInSlot(SLOT_INPUT));
+        if (match.isEmpty()) {
             progress = 0;
             return;
         }
@@ -187,15 +173,27 @@ public class SawmillBlockEntity extends BlockEntity
             return;
         }
 
+        var selected = match.get();
+        ItemStack result = selected.output();
+        List<ItemStack> byproducts = List.of();
+        if (selected.recipe().byproductTable() != null && level instanceof net.minecraft.server.level.ServerLevel server) {
+            var params = new net.minecraft.world.level.storage.loot.LootParams.Builder(server)
+                    .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.ORIGIN,
+                            net.minecraft.world.phys.Vec3.atCenterOf(worldPosition))
+                    .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.BLOCK_STATE, getBlockState())
+                    .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.BLOCK_ENTITY, this)
+                    .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.TOOL, result)
+                    .create(net.minecraft.world.level.storage.loot.parameters.LootContextParamSets.BLOCK);
+            byproducts = com.hbm.ntm.itempool.HbmItemPoolRegistry.rollTable(server,
+                    selected.recipe().byproductTable(), params, level.random);
+        }
+        // A datapack cannot turn this one-slot endpoint into an item sink or a new ejection port.
+        // Invalid multi-stack results leave the input and both current output slots intact.
+        if (byproducts.size() > 1) return;
         progress = 0;
         items.setStackInSlot(SLOT_INPUT, ItemStack.EMPTY);
         items.setStackInSlot(SLOT_OUTPUT, result.copy());
-        if (!result.is(ModItems.POWDER_SAWDUST.get())) {
-            float chance = result.is(Items.STICK) ? 0.1F : 0.5F;
-            if (level.random.nextFloat() < chance) {
-                items.setStackInSlot(SLOT_SAWDUST, new ItemStack(ModItems.POWDER_SAWDUST.get()));
-            }
-        }
+        if (!byproducts.isEmpty()) items.setStackInSlot(SLOT_SAWDUST, byproducts.get(0));
     }
 
     private void tickOverspeed(Level level, BlockPos pos) {
@@ -234,8 +232,6 @@ public class SawmillBlockEntity extends BlockEntity
             return false;
         }
         hasBlade = true;
-        overspeed = 0;
-        warnCooldown = 0;
         setChangedAndUpdate();
         return true;
     }
@@ -272,54 +268,21 @@ public class SawmillBlockEntity extends BlockEntity
             return false;
         }
         items.setStackInSlot(SLOT_INPUT, held.copyWithCount(1));
-        if (!player.getAbilities().instabuild) {
-            held.shrink(1);
-        }
+        held.shrink(1);
         setChangedAndUpdate();
         return true;
     }
 
     public boolean canAcceptInput(ItemStack stack) {
-        return !stack.isEmpty()
+        return !stack.isEmpty() && stack.getCount() == 1
                 && items.getStackInSlot(SLOT_INPUT).isEmpty()
                 && !hasOutputs()
                 && !getOutputFor(stack).isEmpty();
     }
 
     public ItemStack getOutputFor(ItemStack input) {
-        if (input.isEmpty()) {
-            return ItemStack.EMPTY;
-        }
-        if (input.is(WOODEN_RODS)) {
-            return new ItemStack(ModItems.POWDER_SAWDUST.get());
-        }
-        if (input.is(ItemTags.LOGS)) {
-            return craftLogOutput(input);
-        }
-        if (input.is(ItemTags.PLANKS)) {
-            return new ItemStack(Items.STICK, 6);
-        }
-        if (input.is(ItemTags.SAPLINGS)) {
-            return new ItemStack(Items.STICK);
-        }
-        return ItemStack.EMPTY;
-    }
-
-    private ItemStack craftLogOutput(ItemStack input) {
-        if (level == null) {
-            return ItemStack.EMPTY;
-        }
-        CraftingContainer crafting = new TransientCraftingContainer(new OneSlotCraftingMenu(), 1, 1);
-        crafting.setItem(0, input.copyWithCount(1));
-        return level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, crafting, level)
-                .map(recipe -> recipe.assemble(crafting, level.registryAccess()))
-                .filter(stack -> !stack.isEmpty())
-                .map(stack -> {
-                    ItemStack copy = stack.copy();
-                    copy.setCount(copy.getCount() * 6 / 4);
-                    return copy;
-                })
-                .orElse(ItemStack.EMPTY);
+        return com.hbm.ntm.recipe.SawmillRecipeRuntime.find(level, input)
+                .map(com.hbm.ntm.recipe.SawmillRecipeRuntime.Result::output).orElse(ItemStack.EMPTY);
     }
 
     public ItemStackHandler getItems() {
@@ -611,7 +574,7 @@ public class SawmillBlockEntity extends BlockEntity
 
         @Override
         public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
-            if (slot != SLOT_INPUT || stack.isEmpty() || !canAcceptInput(stack)) {
+            if (!isLoaded() || slot != SLOT_INPUT || stack.isEmpty() || !canAcceptInput(stack)) {
                 return stack;
             }
             ItemStack remainder = stack.copy();
@@ -624,7 +587,7 @@ public class SawmillBlockEntity extends BlockEntity
 
         @Override
         public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
-            if ((slot != SLOT_OUTPUT && slot != SLOT_SAWDUST) || amount <= 0) {
+            if (!isLoaded() || (slot != SLOT_OUTPUT && slot != SLOT_SAWDUST) || amount <= 0) {
                 return ItemStack.EMPTY;
             }
             return items.extractItem(slot, amount, simulate);
@@ -637,23 +600,8 @@ public class SawmillBlockEntity extends BlockEntity
 
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
-            return slot == SLOT_INPUT && canAcceptInput(stack);
+            return isLoaded() && slot == SLOT_INPUT && canAcceptInput(stack);
         }
     }
 
-    private static final class OneSlotCraftingMenu extends AbstractContainerMenu {
-        private OneSlotCraftingMenu() {
-            super(null, -1);
-        }
-
-        @Override
-        public @NotNull ItemStack quickMoveStack(Player player, int index) {
-            return ItemStack.EMPTY;
-        }
-
-        @Override
-        public boolean stillValid(Player player) {
-            return false;
-        }
-    }
 }

@@ -152,6 +152,20 @@
     "#minecraft:redstone_ores",
     "#minecraft:lapis_ores",
     "#minecraft:emerald_ores",
-    "#minecraft:diamond_ores"
+    "#minecraft:diamond_ores",
+    "hbm_ntm_rebirth:stalactite_sulfur",
+    "hbm_ntm_rebirth:stalactite_asbestos",
+    "hbm_ntm_rebirth:stalactite_ice",
+    "hbm_ntm_rebirth:stalactite_snow",
+    "hbm_ntm_rebirth:stalactite_glyphid1",
+    "hbm_ntm_rebirth:stalactite_glyphid2",
+    "hbm_ntm_rebirth:stalactite_glyphid3",
+    "hbm_ntm_rebirth:stalagmite_sulfur",
+    "hbm_ntm_rebirth:stalagmite_asbestos",
+    "hbm_ntm_rebirth:stalagmite_ice",
+    "hbm_ntm_rebirth:stalagmite_snow",
+    "hbm_ntm_rebirth:stalagmite_glyphid1",
+    "hbm_ntm_rebirth:stalagmite_glyphid2",
+    "hbm_ntm_rebirth:stalagmite_glyphid3"
   ]
 }

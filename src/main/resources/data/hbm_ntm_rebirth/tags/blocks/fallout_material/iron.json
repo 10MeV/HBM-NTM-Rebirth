@@ -116,6 +116,11 @@
     "hbm_ntm_rebirth:steel_scaffold",
     "hbm_ntm_rebirth:steel_wall",
     "hbm_ntm_rebirth:tape_recorder",
-    "hbm_ntm_rebirth:trapdoor_steel"
+    "hbm_ntm_rebirth:trapdoor_steel",
+    "hbm_ntm_rebirth:dummy_plate_compact_launcher",
+    "hbm_ntm_rebirth:dummy_port_compact_launcher",
+    "hbm_ntm_rebirth:dummy_plate_launch_table",
+    "hbm_ntm_rebirth:dummy_port_launch_table",
+    "hbm_ntm_rebirth:dummy_plate_cargo"
   ]
 }

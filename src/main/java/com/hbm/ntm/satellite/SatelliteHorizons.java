@@ -52,6 +52,9 @@ public final class SatelliteHorizons extends Satellite {
 
     @Override
     public boolean tryCoordAction(ServerLevel level, ServerPlayer player, int x, int y, int z) {
+        if (level.dimension() != net.minecraft.world.level.Level.OVERWORLD) {
+            return false;
+        }
         if (used) {
             return false;
         }

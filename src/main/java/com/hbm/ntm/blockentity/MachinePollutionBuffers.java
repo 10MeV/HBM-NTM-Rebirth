@@ -6,18 +6,24 @@ import com.hbm.ntm.fluid.FluidReleaseType;
 import com.hbm.ntm.fluid.FluidType;
 import com.hbm.ntm.fluid.HbmFluidTank;
 import com.hbm.ntm.fluid.HbmFluids;
+import com.hbm.ntm.fluid.HbmFluidPortSubscriptionTracker;
+import com.hbm.ntm.fluid.HbmFluidUtil.FluidPort;
+import com.hbm.ntm.api.tile.LoadedTile;
 import com.hbm.ntm.pollution.PollutionType;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import org.jetbrains.annotations.Nullable;
 
 /**
  * 1.7.10 TileEntityMachinePolluting-compatible smoke buffers.
  */
-public final class MachinePollutionBuffers implements IFluidStandardSender {
+public final class MachinePollutionBuffers implements IFluidStandardSender, LoadedTile {
     private static final String TAG_SOOT = "smoke0";
     private static final String TAG_HEAVY_METAL = "smoke1";
     private static final String TAG_POISON = "smoke2";
@@ -26,18 +32,47 @@ public final class MachinePollutionBuffers implements IFluidStandardSender {
     public final FluidTank smoke_leaded;
     public final FluidTank smoke_poison;
     private final List<HbmFluidTank> tanks;
+    @Nullable
+    private final BlockEntity owner;
+    private final Map<FluidPort, List<HbmFluidPortSubscriptionTracker>> portSubscriptions = new HashMap<>();
 
     public MachinePollutionBuffers(int capacity) {
-        this(new FluidTank(HbmFluids.SMOKE, capacity),
+        this(null, capacity);
+    }
+
+    public MachinePollutionBuffers(@Nullable BlockEntity owner, int capacity) {
+        this(owner, new FluidTank(HbmFluids.SMOKE, capacity),
                 new FluidTank(HbmFluids.SMOKE_LEADED, capacity),
                 new FluidTank(HbmFluids.SMOKE_POISON, capacity));
     }
 
     public MachinePollutionBuffers(FluidTank soot, FluidTank heavyMetal, FluidTank poison) {
+        this(null, soot, heavyMetal, poison);
+    }
+
+    private MachinePollutionBuffers(@Nullable BlockEntity owner, FluidTank soot, FluidTank heavyMetal, FluidTank poison) {
+        this.owner = owner;
         this.smoke = soot;
         this.smoke_leaded = heavyMetal;
         this.smoke_poison = poison;
         this.tanks = List.of(soot, heavyMetal, poison);
+    }
+
+    @Override
+    public boolean isLoaded() {
+        return owner == null || owner.getLevel() != null && !owner.isRemoved();
+    }
+
+    /** Only cached ports are read here; unloading must never evaluate a machine's live layout. */
+    public void detachFromNetworks() {
+        if (owner != null && owner.getLevel() != null && !owner.getLevel().isClientSide) {
+            for (var trackers : portSubscriptions.values()) {
+                for (var tracker : trackers) {
+                    tracker.detachAllTracked(owner.getLevel(), owner.getBlockPos(), null, this);
+                }
+            }
+        }
+        portSubscriptions.clear();
     }
 
     public List<HbmFluidTank> tanks() {
@@ -88,11 +123,25 @@ public final class MachinePollutionBuffers implements IFluidStandardSender {
     }
 
     public boolean sendSmoke(Level level, int x, int y, int z, Direction directionFromSender) {
-        if (level == null || directionFromSender == null) {
+        if (level == null || directionFromSender == null || !isLoaded()) {
             return false;
         }
         boolean sent = false;
         BlockPos connectorPos = new BlockPos(x, y, z);
+        if (owner != null && !level.isClientSide) {
+            var origin = owner.getBlockPos();
+            var port = new FluidPort(connectorPos.subtract(origin), directionFromSender);
+            // Preserve the caller's per-port product/smoke order and source retry cadence.
+            var trackers = portSubscriptions.computeIfAbsent(port, ignored -> List.of(
+                    new HbmFluidPortSubscriptionTracker(), new HbmFluidPortSubscriptionTracker(),
+                    new HbmFluidPortSubscriptionTracker()));
+            for (int i = 0; i < tanks.size(); i++) {
+                // refreshProvider already performs the source direct transfer as well as subscription.
+                sent |= trackers.get(i).refreshProvider(level, origin, port, tanks.get(i), this)
+                        .refresh().providerPorts() > 0;
+            }
+            return sent;
+        }
         if (smoke.getFill() > 0) {
             sent |= sendFluid(smoke, level, connectorPos, directionFromSender);
         }

@@ -58,7 +58,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 public class FusionPlasmaForgeBlockEntity extends HbmEnergyAndFluidBlockEntity
-        implements MenuProvider, HbmStandardFluidTransceiver, FusionPowerReceiver, HbmLegacyControlReceiver, RORValueProvider {
+        implements com.hbm.ntm.energy.HbmEnergyReceiver, MenuProvider, HbmStandardFluidTransceiver, FusionPowerReceiver, HbmLegacyControlReceiver, RORValueProvider {
     public static final int SLOT_BATTERY = 0;
     public static final int SLOT_BLUEPRINT = 1;
     public static final int SLOT_BOOSTER = 2;
@@ -403,6 +403,12 @@ public class FusionPlasmaForgeBlockEntity extends HbmEnergyAndFluidBlockEntity
     }
 
     @Override
+    protected boolean shouldRefreshEnergyPortSubscriptionsEveryTick() {
+        // TileEntityFusionPlasmaForge retries Energy and recipe fluid inputs every tick.
+        return true;
+    }
+
+    @Override
     public AABB getRenderBoundingBox() {
         return new AABB(worldPosition.offset(-5, 0, -5), worldPosition.offset(5, 6, 6));
     }
@@ -427,13 +433,13 @@ public class FusionPlasmaForgeBlockEntity extends HbmEnergyAndFluidBlockEntity
         if (hasTankTag(tag, "i")) {
             inputTank.readFromNbt(tag, "i");
         }
-        if (tag.contains(TAG_POWER)) {
-            energy.setPower(tag.getLong(TAG_POWER));
-        }
         if (tag.contains(TAG_MAX_POWER)) {
             long maxPower = tag.getLong(TAG_MAX_POWER);
             energy.setMaxPower(maxPower);
             energy.setTransferRates(maxPower, 0L);
+        }
+        if (tag.contains(TAG_POWER)) {
+            energy.setPower(tag.getLong(TAG_POWER));
         }
         selectedRecipe = GenericMachineRecipeSelector.normalize(
                 tag.contains(TAG_SELECTED_RECIPE) ? tag.getString(TAG_SELECTED_RECIPE)
@@ -447,6 +453,7 @@ public class FusionPlasmaForgeBlockEntity extends HbmEnergyAndFluidBlockEntity
     public CompoundTag getClientSyncTag() {
         CompoundTag tag = super.getClientSyncTag();
         tag.putString(TAG_SELECTED_RECIPE, selectedRecipe);
+        tag.putLong(TAG_MAX_POWER, getMaxPower());
         tag.putBoolean(TAG_DID_PROCESS, didProcess);
         tag.putBoolean(TAG_CONNECTED, connected);
         tag.putLong(TAG_PLASMA_ENERGY_SYNC, plasmaEnergySync);
@@ -461,6 +468,10 @@ public class FusionPlasmaForgeBlockEntity extends HbmEnergyAndFluidBlockEntity
 
     @Override
     public void handleClientSyncTag(CompoundTag tag) {
+        if (tag.contains(TAG_MAX_POWER)) {
+            energy.setMaxPower(tag.getLong(TAG_MAX_POWER));
+            energy.setTransferRates(getMaxPower(), 0L);
+        }
         super.handleClientSyncTag(tag);
         selectedRecipe = GenericMachineRecipeSelector.normalize(tag.getString(TAG_SELECTED_RECIPE));
         didProcess = tag.getBoolean(TAG_DID_PROCESS);
@@ -506,9 +517,10 @@ public class FusionPlasmaForgeBlockEntity extends HbmEnergyAndFluidBlockEntity
         plasmaG = data.readFloat();
         plasmaB = data.readFloat();
         plasmaEnergySync = data.readLong();
-        energy.setPower(data.readLong());
+        long receivedPower = data.readLong();
         energy.setMaxPower(data.readLong());
         energy.setTransferRates(energy.getMaxPower(), 0L);
+        energy.setPower(receivedPower);
         didProcess = data.readBoolean();
         connected = data.readBoolean();
         booster = data.readInt();
@@ -809,11 +821,11 @@ public class FusionPlasmaForgeBlockEntity extends HbmEnergyAndFluidBlockEntity
         }
         @Override public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
             int mapped = map(slot);
-            return mapped >= 0 && mapped != SLOT_OUTPUT ? items.insertItem(mapped, stack, simulate) : stack;
+            return isLoaded() && mapped >= 0 && mapped != SLOT_OUTPUT ? items.insertItem(mapped, stack, simulate) : stack;
         }
         @Override public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
             int mapped = map(slot);
-            return mapped >= 0 && canExtractExternalSlot(mapped) ? items.extractItem(mapped, amount, simulate) : ItemStack.EMPTY;
+            return isLoaded() && mapped >= 0 && canExtractExternalSlot(mapped) ? items.extractItem(mapped, amount, simulate) : ItemStack.EMPTY;
         }
         @Override public int getSlotLimit(int slot) {
             int mapped = map(slot);
@@ -821,7 +833,7 @@ public class FusionPlasmaForgeBlockEntity extends HbmEnergyAndFluidBlockEntity
         }
         @Override public boolean isItemValid(int slot, @NotNull ItemStack stack) {
             int mapped = map(slot);
-            return mapped >= 0 && mapped != SLOT_OUTPUT && items.isItemValid(mapped, stack);
+            return isLoaded() && mapped >= 0 && mapped != SLOT_OUTPUT && items.isItemValid(mapped, stack);
         }
 
         private int map(int slot) {
