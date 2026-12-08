@@ -6,7 +6,7 @@
       "item": "minecraft:milk_bucket"
     },
     "P": {
-      "item": "minecraft:pumpkin_seeds"
+      "tag": "forge:seeds/pumpkin"
     },
     "S": {
       "item": "hbm_ntm_rebirth:syringe_empty"

@@ -6,17 +6,34 @@
   "conditions": [
     {
       "type": "forge:not",
-      "value": { "type": "forge:tag_empty", "tag": "forge:nuggets/polonium210" }
+      "value": {
+        "type": "forge:tag_empty",
+        "tag": "forge:nuggets/polonium210"
+      }
     }
   ],
   "input_items": [
-    { "ingredient": { "tag": "forge:nuggets/polonium210" }, "count": 1, "legacy_ore": "nuggetPolonium210" }
+    {
+      "ingredient": [
+        {
+          "tag": "forge:nuggets/po210"
+        },
+        {
+          "tag": "forge:nuggets/polonium210"
+        }
+      ],
+      "count": 1,
+      "legacy_ore": "nuggetPolonium210"
+    }
   ],
   "input_fluids": [],
   "output_items": [],
   "output_fluids": [],
   "arc_material_outputs": [
-    { "material": "Polonium210", "amount": 8 }
+    {
+      "material": "Polonium210",
+      "amount": 8
+    }
   ],
   "pools": [],
   "source_order": 1618

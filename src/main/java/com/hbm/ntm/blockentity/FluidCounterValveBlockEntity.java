@@ -140,7 +140,10 @@ public class FluidCounterValveBlockEntity extends FluidValveBlockEntity
     private String runRorSetState(String[] params) {
         if (params.length > 0 && level != null && getBlockState().getBlock() instanceof FluidValveBlock valve) {
             int state = RORInteractive.parseInt(params[0], 0, 1);
-            valve.setOpen(level, worldPosition, getBlockState(), state == 1, true);
+            valve.setOpen(level, worldPosition, getBlockState(), state == 1, false);
+            // The legacy ROR setter always clicks at pitch 1, including a repeated state.
+            com.hbm.ntm.sound.LegacySoundPlayer.playSoundEffect(level, worldPosition.getX(),
+                    worldPosition.getY(), worldPosition.getZ(), "hbm:block.reactorStart", 1.0F, 1.0F);
         }
         return null;
     }

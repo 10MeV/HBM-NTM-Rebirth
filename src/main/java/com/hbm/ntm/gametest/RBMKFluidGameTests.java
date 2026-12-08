@@ -2533,12 +2533,127 @@ public final class RBMKFluidGameTests {
         var reactor = actualResearchIoColumn(level, player, pos, Direction.SOUTH);
         var optional = reactor.getCapability(ForgeCapabilities.ITEM_HANDLER, Direction.UP); var handler = optional.orElseThrow(AssertionError::new);
         var fuel = com.hbm.ntm.recipe.ResearchReactorFuelRuntime.displayFuels().get(0).input().copy();
+        var raw = reactor.getItems();
         level.removeBlock(pos, false); check(!optional.isPresent(), "removed research core invalidates optional");
         check(!handler.isItemValid(0, fuel), "retained removed host no longer advertises valid input");
         check(!handler.insertItem(0, fuel.copy(), true).isEmpty(), "retained removed host refuses simulated insertion");
         check(!handler.insertItem(0, fuel.copy(), false).isEmpty(), "retained removed host refuses actual insertion");
         check(reactor.getItems().getStackInSlot(0).isEmpty(), "stale raw handler cannot lose fuel into orphaned inventory");
+        check(!raw.isItemValid(0, fuel), "removed core also rejects input through its raw inventory");
+        check(!raw.insertItem(0, fuel.copy(), true).isEmpty(), "removed raw inventory refuses simulation");
+        check(!raw.insertItem(0, fuel.copy(), false).isEmpty(), "removed raw inventory refuses actual input");
         player.getInventory().clearContent(); helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "researchControlReopen")
+    public static void researchMenuReopenKeepsSnapshotAndWaitsForCompleteControlWords(GameTestHelper helper) {
+        var level = helper.getLevel(); var player = FakePlayerFactory.getMinecraft(level);
+        var pos = helper.absolutePos(new BlockPos(60700, 200, 76000));
+        var reactor = actualResearchIoColumn(level, player, pos, Direction.SOUTH);
+        try {
+            reactor.setTargetLevel(0.73D);
+            for (int tick = 0; tick < 25; tick++)
+                com.hbm.ntm.blockentity.ResearchReactorBlockEntity.tick(level, pos, reactor.getBlockState(), reactor);
+            for (int reopen = 0; reopen < 3; reopen++) {
+                var menu = new com.hbm.ntm.menu.ResearchReactorMenu(reopen + 1, player.getInventory(), reactor);
+                equal(73, menu.getLevelPercent(), "opening uses the current tile snapshot before menu packets arrive");
+                check(!menu.hasSyncedLevel(), "a snapshot is not a completed initial menu sync");
+                menu.setData(6, 4200);
+                check(!menu.hasSyncedLevel(), "low word alone must not initialize the edit box");
+                menu.setData(7, 0);
+                check(menu.hasSyncedLevel(), "both words make the server level available to the edit box");
+                equal(42, menu.getLevelPercent(), "initial server data replaces a stale tile snapshot");
+                menu.setData(6, 0); menu.setData(7, 0);
+                equal(0, menu.getLevelPercent(), "zero is a valid synced level, not a missing-data sentinel");
+                menu.setData(6, 10000); menu.setData(7, 0);
+                equal(100, menu.getLevelPercent(), "fully withdrawn endpoint survives menu sync");
+            }
+        } finally { level.removeBlock(pos, false); player.getInventory().clearContent(); }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "researchColdRodPersistence")
+    public static void researchColdUnfueledRodMovementMarksEveryChangedTickForSaving(GameTestHelper helper) {
+        var level = helper.getLevel(); var player = FakePlayerFactory.getMinecraft(level);
+        var pos = helper.absolutePos(new BlockPos(60800, 200, 76000));
+        var reactor = actualResearchIoColumn(level, player, pos, Direction.SOUTH);
+        var chunk = level.getChunkAt(pos);
+        try {
+            chunk.setUnsaved(false); reactor.setTargetLevel(0.73D);
+            check(chunk.isUnsaved(), "direct control setter persists the target without needing fuel or heat");
+            for (int tick = 0; tick < 19; tick++) {
+                chunk.setUnsaved(false);
+                com.hbm.ntm.blockentity.ResearchReactorBlockEntity.tick(level, pos, reactor.getBlockState(), reactor);
+                check(chunk.isUnsaved(), "cold rod motion after a save dirties the chunk on tick " + tick);
+                equal(0, reactor.getHeat(), "cold test must not be saved incidentally by heat");
+                equal(0, reactor.getTotalFlux(), "cold test must not be saved incidentally by fuel");
+            }
+            check(reactor.getLevelValue() == 0.73D, "source speed reaches the exact requested target");
+            var saved = reactor.saveWithFullMetadata();
+            var fresh = new com.hbm.ntm.blockentity.ResearchReactorBlockEntity(pos, reactor.getBlockState());
+            fresh.load(saved);
+            check(fresh.getLevelValue() == 0.73D && fresh.getTargetLevel() == 0.73D,
+                    "both actual and requested rod levels survive the save codec");
+        } finally { chunk.setUnsaved(true); level.removeBlock(pos, false); player.getInventory().clearContent(); }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "researchControlBounds")
+    public static void researchControlRejectsNonfiniteValuesAndKeepsSourcePercentRange(GameTestHelper helper) {
+        var level = helper.getLevel(); var player = FakePlayerFactory.getMinecraft(level);
+        var pos = helper.absolutePos(new BlockPos(60900, 200, 76000));
+        var reactor = actualResearchIoColumn(level, player, pos, Direction.SOUTH);
+        try {
+            reactor.setTargetLevel(0.5D);
+            for (double invalid : new double[] { Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY }) {
+                var control = new net.minecraft.nbt.CompoundTag(); control.putDouble("level", invalid);
+                reactor.receiveControl(player, control);
+                check(reactor.getTargetLevel() == 0.5D, "nonfinite packet cannot poison the rod target");
+            }
+            reactor.setTargetLevel(-1); check(reactor.getTargetLevel() == 0, "lower source percent endpoint");
+            reactor.setTargetLevel(2); check(reactor.getTargetLevel() == 1, "upper source percent endpoint");
+            for (int tick = 0; tick < 25; tick++)
+                com.hbm.ntm.blockentity.ResearchReactorBlockEntity.tick(level, pos, reactor.getBlockState(), reactor);
+            check(reactor.getLevelValue() == 1, "invalid packets leave the source 0.04 rod speed functional");
+        } finally { level.removeBlock(pos, false); player.getInventory().clearContent(); }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "researchCoolingWaterBlocks")
+    public static void researchWaterloggedSolidsDoNotCoolSubmergeOrGetClearedAsWater(GameTestHelper helper) throws Exception {
+        var level = helper.getLevel(); var player = FakePlayerFactory.getMinecraft(level);
+        var pos = helper.absolutePos(new BlockPos(60960, 200, 76000));
+        var reactor = actualResearchIoColumn(level, player, pos, Direction.SOUTH);
+        var wetSlab = Blocks.OAK_SLAB.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED, true);
+        var contacts = new ArrayList<BlockPos>();
+        contacts.add(pos.below()); contacts.add(pos.above(3));
+        for (var side : Direction.Plane.HORIZONTAL)
+            for (int y = 0; y < 3; y++) contacts.add(pos.relative(side).above(y));
+        try {
+            for (var contact : contacts) level.setBlock(contact, wetSlab, Block.UPDATE_ALL);
+            equal(0, reactor.getWaterContacts(), "water inside fourteen solids is not legacy Material.water");
+            check(!reactor.isSubmerged(), "waterlogged solids do not enable the submerged reactor glow");
+            var snapshot = reactor.getClientSyncTag(); snapshot.putInt("heat", 1001); reactor.handleClientSyncTag(snapshot);
+            com.hbm.ntm.blockentity.ResearchReactorBlockEntity.tick(level, pos, reactor.getBlockState(), reactor);
+            equal(1000, reactor.getHeat(), "waterlogged solids provide only source dry cooling");
+            equal(0, reactor.getWater(), "no waterlogged contact enters the synced cooling count");
+            level.setBlock(pos.west().above(), Blocks.WATER.defaultBlockState(), Block.UPDATE_ALL);
+            equal(1, reactor.getWaterContacts(), "an actual water block still counts");
+            check(reactor.isSubmerged(), "an actual side water block enables the submerged state");
+            var clear = com.hbm.ntm.blockentity.ResearchReactorBlockEntity.class
+                    .getDeclaredMethod("clearWaterContacts", net.minecraft.world.level.Level.class);
+            clear.setAccessible(true); clear.invoke(reactor, level);
+            check(level.isEmptyBlock(pos.west().above()), "meltdown clearing removes actual contact water");
+            for (var contact : contacts) if (!contact.equals(pos.west().above()))
+                check(level.getBlockState(contact).is(Blocks.OAK_SLAB), "water cleanup cannot directly delete a solid at " + contact);
+            for (var contact : contacts) level.setBlock(contact, Blocks.WATER.defaultBlockState(), Block.UPDATE_ALL);
+            equal(14, reactor.getWaterContacts(), "source top/bottom and three-by-four side contact geometry remains exact");
+        } finally {
+            for (var contact : contacts) level.removeBlock(contact, false);
+            level.removeBlock(pos, false); player.getInventory().clearContent();
+        }
+        helper.succeed();
     }
 
     private static List<Block> auditedStorageBlocks() {
@@ -4279,18 +4394,18 @@ public final class RBMKFluidGameTests {
         for(int i=0;i<2;i++){var anchor=helper.absolutePos(new BlockPos(41800+i*64,40,61800));var pos=new BlockPos((anchor.getX()&~15)+8,anchor.getY(),(anchor.getZ()&~15)+8);var chunk=new net.minecraft.world.level.ChunkPos(pos);fixtures.add(pos);level.setChunkForced(chunk.x,chunk.z,true);level.getChunkAt(pos);var block=i==0?ModBlocks.FOUNDRY_CHANNEL.get():ModBlocks.FOUNDRY_TANK.get();level.setBlock(pos,block.defaultBlockState(),Block.UPDATE_ALL);level.setBlock(pos.east(),block.defaultBlockState(),Block.UPDATE_ALL);var first=(com.hbm.ntm.blockentity.FoundryBaseBlockEntity)level.getBlockEntity(pos);var second=(com.hbm.ntm.blockentity.FoundryBaseBlockEntity)level.getBlockEntity(pos.east());olds.add(new com.hbm.ntm.blockentity.FoundryBaseBlockEntity[]{first,second});if(i==0)com.hbm.ntm.uninos.networkproviders.FoundryNodespace.tick(level);check(first.pour(level,pos,net.minecraft.world.phys.Vec3.atCenterOf(pos),Direction.UP,new com.hbm.inventory.material.Mats.MaterialStack(iron,72))==null,"natural source starts with actual native upper pour72");}
         helper.runAfterDelay(1700,()->{for(int i=0;i<2;i++)if(phases[i]!=4){var pos=fixtures.get(i);var chunk=new net.minecraft.world.level.ChunkPos(pos);level.setChunkForced(chunk.x,chunk.z,false);helper.fail("natural foundry fixture="+i+" phase="+phases[i]);}});
         helper.onEachTick(()->{try{for(int i=0;i<2;i++){if(phases[i]==4)continue;var pos=fixtures.get(i);var chunk=new net.minecraft.world.level.ChunkPos(pos);var old=olds.get(i);
-            if(phases[i]==0){if(!level.areEntitiesLoaded(chunk.toLong()))continue;equal(72,old[0].getAmount()+old[1].getAmount(),"normal server ticking equalizes but conserves native72 before unload");level.setChunkForced(chunk.x,chunk.z,false);phases[i]=1;continue;}
+            if(phases[i]==0){if(!level.areEntitiesLoaded(chunk.toLong()))continue;equal(72,(i==0?old[0].getAmount()+old[1].getAmount():old[0].getAmount()),"normal server ticking equalizes but conserves native72 before unload");level.setChunkForced(chunk.x,chunk.z,false);phases[i]=1;continue;}
             if(phases[i]==1){if(level.getChunkSource().hasChunk(chunk.x,chunk.z)||!old[0].isRemoved()||!old[1].isRemoved())continue;if(i==0)for(var p:List.of(pos,pos.east()))check(com.hbm.ntm.uninos.networkproviders.FoundryNodespace.getNode(level,p)==null,"actual unloaded chunk drops foundry native nodes");level.setChunkForced(chunk.x,chunk.z,true);level.getChunkAt(pos);phases[i]=2;continue;}
-            if(phases[i]==2){if(!level.areEntitiesLoaded(chunk.toLong()))continue;var first=(com.hbm.ntm.blockentity.FoundryBaseBlockEntity)level.getBlockEntity(pos);var second=(com.hbm.ntm.blockentity.FoundryBaseBlockEntity)level.getBlockEntity(pos.east());check(first!=null&&second!=null&&first!=old[0]&&second!=old[1],"real natural disk reload restores fresh reservoir instances");equal(72,first.getAmount()+second.getAmount(),"actual disk restores exact material total without duplication/loss");if(i==0){var a=com.hbm.ntm.uninos.networkproviders.FoundryNodespace.getNode(level,pos);var b=com.hbm.ntm.uninos.networkproviders.FoundryNodespace.getNode(level,pos.east());if(a==null||b==null||a.getFoundryNet()==null||a.getFoundryNet()!=b.getFoundryNet())continue; // onLoad publishes nodes; the next normal START tick links them. The original timeout still bounds this wait.
-                check(!((api.hbm.block.ICrucibleAcceptor)second).canAcceptPartialPour(level,pos.east(),net.minecraft.world.phys.Vec3.atCenterOf(pos.east()),Direction.UP,new com.hbm.inventory.material.Mats.MaterialStack(com.hbm.inventory.material.Mats.MAT_GOLD,1)),"restored graph preserves source material filter");}var moldPos=pos.south();level.setBlock(moldPos,ModBlocks.FOUNDRY_MOLD.get().defaultBlockState(),Block.UPDATE_ALL);var cast=(com.hbm.ntm.blockentity.FoundryCastingBlockEntity)level.getBlockEntity(moldPos);check(cast.installMold(com.hbm.ntm.item.FoundryMoldItem.stackForId(2)),"actual post-reload native casting target installed");phases[i]=3;continue;}
-            if(phases[i]==3){var cast=(com.hbm.ntm.blockentity.FoundryCastingBlockEntity)level.getBlockEntity(pos.south());if(cast.getOutputStack().isEmpty())continue;check(ItemStack.matches(new ItemStack(Items.IRON_INGOT),cast.getOutputStack()),"natural server active equalization/output/cooling yields exactly one real ingot");for(var p:List.of(pos,pos.east()))equal(0,((com.hbm.ntm.blockentity.FoundryBaseBlockEntity)level.getBlockEntity(p)).getAmount(),"all original72 reached actual cast before product extraction");var handler=cast.getCapability(ForgeCapabilities.ITEM_HANDLER,Direction.DOWN).orElseThrow(()->new AssertionError("natural real casting extraction"));check(ItemStack.matches(new ItemStack(Items.IRON_INGOT),handler.extractItem(0,64,false))&&handler.extractItem(0,64,false).isEmpty(),"natural finished product extracted exactly once through source output port");cast.removeMold();for(var p:List.of(pos,pos.east(),pos.south())){if(level.getBlockEntity(p)instanceof com.hbm.ntm.blockentity.FoundryBaseBlockEntity be)be.clearMaterial();level.removeBlock(p,false);}level.setChunkForced(chunk.x,chunk.z,false);phases[i]=4;}
+            if(phases[i]==2){if(!level.areEntitiesLoaded(chunk.toLong()))continue;var first=(com.hbm.ntm.blockentity.FoundryBaseBlockEntity)level.getBlockEntity(pos);var second=(com.hbm.ntm.blockentity.FoundryBaseBlockEntity)level.getBlockEntity(pos.east());check(first!=null&&second!=null&&first!=old[0]&&second!=old[1],"real natural disk reload restores fresh reservoir instances");equal(72,(i==0?first.getAmount()+second.getAmount():first.getAmount()),"actual disk restores exact material total without duplication/loss");if(i==0){var a=com.hbm.ntm.uninos.networkproviders.FoundryNodespace.getNode(level,pos);var b=com.hbm.ntm.uninos.networkproviders.FoundryNodespace.getNode(level,pos.east());if(a==null||b==null||a.getFoundryNet()==null||a.getFoundryNet()!=b.getFoundryNet())continue; // onLoad publishes nodes; the next normal START tick links them. The original timeout still bounds this wait.
+                check(!((api.hbm.block.ICrucibleAcceptor)second).canAcceptPartialPour(level,pos.east(),net.minecraft.world.phys.Vec3.atCenterOf(pos.east()),Direction.UP,new com.hbm.inventory.material.Mats.MaterialStack(com.hbm.inventory.material.Mats.MAT_GOLD,1)),"restored graph preserves source material filter");}var moldPos=i==0?pos.south():pos.south().below(2);if(i==1)level.setBlock(pos.south(),ModBlocks.FOUNDRY_OUTLET.get().defaultBlockState().setValue(com.hbm.ntm.block.FoundryOutletBlock.FACING,Direction.SOUTH),Block.UPDATE_ALL);level.setBlock(moldPos,ModBlocks.FOUNDRY_MOLD.get().defaultBlockState(),Block.UPDATE_ALL);var cast=(com.hbm.ntm.blockentity.FoundryCastingBlockEntity)level.getBlockEntity(moldPos);check(cast.installMold(com.hbm.ntm.item.FoundryMoldItem.stackForId(2)),"actual post-reload native casting target installed");phases[i]=3;continue;}
+            if(phases[i]==3){var cast=(com.hbm.ntm.blockentity.FoundryCastingBlockEntity)level.getBlockEntity(i==0?pos.south():pos.south().below(2));if(cast.getOutputStack().isEmpty())continue;check(ItemStack.matches(new ItemStack(Items.IRON_INGOT),cast.getOutputStack()),"natural server active equalization/output/cooling yields exactly one real ingot");for(var p:List.of(pos,pos.east()))equal(0,((com.hbm.ntm.blockentity.FoundryBaseBlockEntity)level.getBlockEntity(p)).getAmount(),"all original72 reached actual cast before product extraction");var handler=cast.getCapability(ForgeCapabilities.ITEM_HANDLER,Direction.DOWN).orElseThrow(()->new AssertionError("natural real casting extraction"));check(ItemStack.matches(new ItemStack(Items.IRON_INGOT),handler.extractItem(0,64,false))&&handler.extractItem(0,64,false).isEmpty(),"natural finished product extracted exactly once through source output port");cast.removeMold();for(var p:List.of(pos,pos.east(),pos.south(),pos.south().below(2))){if(level.getBlockEntity(p)instanceof com.hbm.ntm.blockentity.FoundryBaseBlockEntity be)be.clearMaterial();level.removeBlock(p,false);}level.setChunkForced(chunk.x,chunk.z,false);phases[i]=4;}
         }if(phases[0]==4&&phases[1]==4)helper.succeed();}catch(RuntimeException|AssertionError failure){for(var pos:fixtures){var chunk=new net.minecraft.world.level.ChunkPos(pos);level.setChunkForced(chunk.x,chunk.z,false);}helper.fail(failure.getMessage());}});
     }
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "machineFoundryEqualizeIo", timeoutTicks = 600)
-    public static void foundryChannelsAndTanksKeepDistinctRealEqualizationCadenceAndRandomStream(GameTestHelper helper) {
+    public static void foundryChannelsKeepSourceEqualizationCadenceAndRandomStream(GameTestHelper helper) {
         var level=helper.getLevel();var iron=com.hbm.inventory.material.Mats.MAT_IRON;var gold=com.hbm.inventory.material.Mats.MAT_GOLD;int n=0,cases=0;
-        for(boolean channel:List.of(true,false))for(Direction side:Direction.Plane.HORIZONTAL){
+        for(boolean channel:List.of(true))for(Direction side:Direction.Plane.HORIZONTAL){
             var pos=helper.absolutePos(new BlockPos(41000+n++*16,200,61000));var neighbor=pos.relative(side);var block=channel?ModBlocks.FOUNDRY_CHANNEL.get():ModBlocks.FOUNDRY_TANK.get();int capacity=channel?144:2592;
             for(int offered:new int[]{1,3,capacity-1,capacity})for(int stored:new int[]{0,2,capacity-1,capacity})for(boolean different:List.of(false,true))for(long seed:new long[]{0,1}){
                 level.setBlock(pos,block.defaultBlockState(),Block.UPDATE_ALL);level.setBlock(neighbor,block.defaultBlockState(),Block.UPDATE_ALL);var source=(com.hbm.ntm.blockentity.FoundryBaseBlockEntity)level.getBlockEntity(pos);var target=(com.hbm.ntm.blockentity.FoundryBaseBlockEntity)level.getBlockEntity(neighbor);
@@ -4302,7 +4417,7 @@ public final class RBMKFluidGameTests {
                     cases++;
                 }finally{source.clearMaterial();target.clearMaterial();level.removeBlock(neighbor,false);level.removeBlock(pos,false);}
             }
-        }equal(512,cases,"both source machine policies x4 directions x4 amounts x4 stored x2 materials x2 seeds");helper.succeed();
+        }equal(256,cases,"channel policy x4 directions x4 amounts x4 stored x2 materials x2 seeds");helper.succeed();
     }
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "machineFoundryLastFlowIo", timeoutTicks = 600)
@@ -4377,16 +4492,38 @@ public final class RBMKFluidGameTests {
     }
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "machineFoundryTankIo", timeoutTicks = 600)
-    public static void foundryTankPrioritizesBelowThenOneHorizontalAcceptorAtItsSourceCadence(GameTestHelper helper) {
-        var level=helper.getLevel();int n=0;var iron=com.hbm.inventory.material.Mats.MAT_IRON;
-        for(Direction side:Direction.Plane.HORIZONTAL)for(int supplied:new int[]{1,72,2592}){
-            var pos=helper.absolutePos(new BlockPos(39900+(n++%6)*8,200,59900+(n/6)*8));level.setBlock(pos,ModBlocks.FOUNDRY_TANK.get().defaultBlockState(),Block.UPDATE_ALL);level.setBlock(pos.below(),ModBlocks.FOUNDRY_TANK.get().defaultBlockState(),Block.UPDATE_ALL);level.setBlock(pos.relative(side),ModBlocks.FOUNDRY_MOLD.get().defaultBlockState(),Block.UPDATE_ALL);var tank=(com.hbm.ntm.blockentity.FoundryTankBlockEntity)level.getBlockEntity(pos);var below=(com.hbm.ntm.blockentity.FoundryTankBlockEntity)level.getBlockEntity(pos.below());var mold=(com.hbm.ntm.blockentity.FoundryCastingBlockEntity)level.getBlockEntity(pos.relative(side));
-            try{check(mold.installMold(com.hbm.ntm.item.FoundryMoldItem.stackForId(2)),"source horizontal real ingot casting receiver");int downFree=Math.min(7,supplied);below.pour(level,pos.below(),net.minecraft.world.phys.Vec3.atCenterOf(pos.below()),Direction.UP,new com.hbm.inventory.material.Mats.MaterialStack(iron,2592-downFree));var block=(api.hbm.block.ICrucibleAcceptor)ModBlocks.FOUNDRY_TANK.get();
-                for(Direction face:Direction.values()){var offer=new com.hbm.inventory.material.Mats.MaterialStack(iron,supplied);check(block.canAcceptPartialPour(level,pos,net.minecraft.world.phys.Vec3.atCenterOf(pos),face,offer)==(face==Direction.UP),"source tank accepts only upper pour");check(!block.canAcceptPartialFlow(level,pos,face,offer),"source world tank rejects external sideflow");check(!tank.getCapability(ForgeCapabilities.ITEM_HANDLER,face).isPresent()&&!tank.getCapability(ForgeCapabilities.ENERGY,face).isPresent()&&!tank.getCapability(ForgeCapabilities.FLUID_HANDLER,face).isPresent(),"molten tank has no inventory/HE/ordinary fluid adapter");}
-                check(block.pour(level,pos,net.minecraft.world.phys.Vec3.atCenterOf(pos),Direction.UP,new com.hbm.inventory.material.Mats.MaterialStack(iron,supplied))==null,"source whole initial supply accepted");level.random.setSeed(42);var oracle=net.minecraft.util.RandomSource.create(42);int delay=oracle.nextInt(6)+5;com.hbm.ntm.blockentity.FoundryTankBlockEntity.serverTick(level,pos,tank.getBlockState(),tank);equal(2592,below.getAmount(),"actual downward receiver filled first");equal(supplied-downFree,tank.getAmount(),"downward actual debit only accepted amount");equal(0,mold.getAmount(),"source successful downward transfer skips horizontal acceptor even with remainder");equal(oracle.nextLong(),level.random.nextLong(),"only source cadence draw made by first down-priority pass");
-                for(int tick=1;tick<delay;tick++){com.hbm.ntm.blockentity.FoundryTankBlockEntity.serverTick(level,pos,tank.getBlockState(),tank);equal(0,mold.getAmount(),"source retry waits random5..10 full interval");}com.hbm.ntm.blockentity.FoundryTankBlockEntity.serverTick(level,pos,tank.getBlockState(),tank);int horizontal=Math.min(72,supplied-downFree);equal(horizontal,mold.getAmount(),"next scheduled pass reaches actual horizontal molten acceptor");equal(supplied-downFree-horizontal,tank.getAmount(),"source leftover conserved across priority passes");equal(supplied+2592-downFree,tank.getAmount()+below.getAmount()+mold.getAmount(),"actual three vessel quanta conservation");
-            }finally{tank.clearMaterial();below.clearMaterial();mold.clearMaterial();mold.removeMold();level.removeBlock(pos.relative(side),false);level.removeBlock(pos.below(),false);level.removeBlock(pos,false);}
-        }helper.succeed();
+    public static void foundryTankPoolsShareCapacityAcceptInletsAndNeverActAsAutomaticPipes(GameTestHelper helper) {
+        var level = helper.getLevel(); int n = 0;
+        for (Direction side : Direction.Plane.HORIZONTAL) {
+            var pos = helper.absolutePos(new BlockPos(39900 + n++ * 16, 200, 59900));
+            level.setBlock(pos, ModBlocks.FOUNDRY_TANK.get().defaultBlockState(), Block.UPDATE_ALL);
+            level.setBlock(pos.below(), ModBlocks.FOUNDRY_TANK.get().defaultBlockState(), Block.UPDATE_ALL);
+            level.setBlock(pos.relative(side), ModBlocks.FOUNDRY_MOLD.get().defaultBlockState(), Block.UPDATE_ALL);
+            var pool = (com.hbm.ntm.blockentity.FoundryTankBlockEntity) level.getBlockEntity(pos);
+            var below = (com.hbm.ntm.blockentity.FoundryTankBlockEntity) level.getBlockEntity(pos.below());
+            var mold = (com.hbm.ntm.blockentity.FoundryCastingBlockEntity) level.getBlockEntity(pos.relative(side));
+            try {
+                mold.installMold(com.hbm.ntm.item.FoundryMoldItem.stackForId(2));
+                equal(5184, pool.getCapacity(), "two connected cells share one capacity immediately");
+                var offer = new com.hbm.inventory.material.Mats.MaterialStack(com.hbm.inventory.material.Mats.MAT_IRON, 3000);
+                for (Direction face : Direction.values()) {
+                    check(pool.canAcceptPartialPour(level, pos, net.minecraft.world.phys.Vec3.atCenterOf(pos), face, offer) == (face == Direction.UP), "pour still enters upper face");
+                    check(pool.canAcceptPartialFlow(level, pos, face, offer), "existing foundry flow now injects whole reservoir");
+                    check(!pool.getCapability(ForgeCapabilities.ITEM_HANDLER, face).isPresent() && !pool.getCapability(ForgeCapabilities.FLUID_HANDLER, face).isPresent(), "no fake solid or ordinary fluid capability");
+                }
+                check(pool.pour(level, pos, net.minecraft.world.phys.Vec3.atCenterOf(pos), Direction.UP, offer) == null, "whole pool accepts beyond one cell");
+                equal(3000, below.getAmount(), "both endpoints expose same single aggregate");
+                equal(2592, below.getRenderAmount(), "lower physical layer renders full first");
+                equal(408, pool.getRenderAmount(), "upper liquid level reflects remaining whole volume");
+                for (int tick = 0; tick < 12; tick++) com.hbm.ntm.blockentity.FoundryTankBlockEntity.serverTick(level, pos, pool.getBlockState(), pool);
+                equal(0, mold.getAmount(), "buffer never acts as direct mold pipe; use an outlet");
+                equal(3000, pool.getAmount(), "ticks never randomly swap or redistribute whole ownership");
+            } finally {
+                pool.clearMaterial(); mold.clearMaterial(); mold.removeMold();
+                for (var cell : List.of(pos, pos.below(), pos.relative(side))) level.removeBlock(cell, false);
+            }
+        }
+        helper.succeed();
     }
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "machineFoundryCastingIo", timeoutTicks = 600)

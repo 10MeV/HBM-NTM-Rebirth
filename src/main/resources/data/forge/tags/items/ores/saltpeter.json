@@ -1,0 +1,7 @@
+{
+  "replace": false,
+  "values": [
+    "hbm_ntm_rebirth:ore_niter",
+    "hbm_ntm_rebirth:deepslate_ore_niter"
+  ]
+}

@@ -616,11 +616,15 @@ public class RefineryBlockEntity extends HbmEnergyAndFluidBlockEntity
         if (level == null || !level.isClientSide) {
             return;
         }
-        if (audioTime > 0) {
+        if (isOn) {
+            audioTime = 20;
+        }
+        boolean audible = audioTime > 0;
+        if (audible) {
             audioTime--;
         }
         audioLoop = LegacyMachineAudioBridge.updateLoop(audioLoop, this, "hbm:block.boiler",
-                audioTime > 0, 30.0D, 15.0F, 0.25F, 1.0F);
+                audible, Double.POSITIVE_INFINITY, 15.0F, getVolume(1.0F), 1.0F, 0.0D, 0.0D, 0.0D);
     }
 
     private boolean setInputTypeFromIdentifier() {

@@ -30,7 +30,8 @@
       "ingredient": {
         "tag": "forge:ingots/rubber"
       },
-      "legacy_ore": "ingotRubber"
+      "legacy_ore": "ingotRubber",
+      "count": 4
     }
   ],
   "solder": [

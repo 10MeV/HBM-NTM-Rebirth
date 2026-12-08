@@ -216,7 +216,7 @@ public class AnnihilatorBlockEntity extends HbmFluidNetworkBlockEntity
                 level.random.nextGaussian() * 0.05D);
         if (level.getGameTime() % 3L == 0L) {
             LegacySoundPlayer.playLegacyFlamethrowerShoot(level, pos.x, pos.y, pos.z,
-                    SoundSource.BLOCKS, 1.0F, 0.5F + level.random.nextFloat() * 0.25F);
+                    SoundSource.BLOCKS, getVolume(1.0F), 0.5F + level.random.nextFloat() * 0.25F);
         }
     }
 

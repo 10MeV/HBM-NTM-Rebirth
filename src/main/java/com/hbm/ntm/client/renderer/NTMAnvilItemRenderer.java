@@ -19,14 +19,13 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Replays RenderAnvil#renderInventoryBlock after the modern centered-GUI transform used by the burner press.
+ * Replays RenderAnvil#renderInventoryBlock with the projected GUI silhouette centered in its slot.
  */
 public final class NTMAnvilItemRenderer extends BlockEntityWithoutLevelRenderer {
     // The source OBJ is already in block units. The requested inventory presentation is 80% larger.
     private static final float GUI_FIT_SCALE = 0.576F;
-    // GUI-space Y is inverted after the display rotations; subtract 2 / 16 to move the preview downward by two pixels.
-    private static final double GUI_CENTER_Y = 0.5625D;
-    private static final AABB LEGACY_INVENTORY_BOUNDS = legacyInventoryBounds(ObjBlockModels.ANVIL.boundsAll());
+    private static Vec3 guiCenter;
+    private static int guiGeometryGeneration = -1;
 
     public static final NTMAnvilItemRenderer INSTANCE = new NTMAnvilItemRenderer(
             Minecraft.getInstance().getBlockEntityRenderDispatcher(), Minecraft.getInstance().getEntityModels());
@@ -45,25 +44,22 @@ public final class NTMAnvilItemRenderer extends BlockEntityWithoutLevelRenderer 
 
         poseStack.pushPose();
         applyDisplayTransform(context, poseStack);
-        // Exact local matrix from 1.7.10 RenderAnvil#renderInventoryBlock.
-        poseStack.translate(0.0D, -0.5D, 0.0D);
-        LegacyPoseRotations.rotateYDegrees(poseStack, 180.0F);
+        applyLegacyInventoryTransform(poseStack);
         ObjBlockModels.ANVIL.renderAll(textureFor(anvil), poseStack, buffer, packedLight, packedOverlay);
         poseStack.popPose();
     }
 
     private static void applyDisplayTransform(ItemDisplayContext context, PoseStack poseStack) {
-        Vec3 center = LEGACY_INVENTORY_BOUNDS.getCenter();
         if (context == ItemDisplayContext.GUI) {
-            // Same centered 30°/45° slot anchor used by the burner press item renderer.
-            poseStack.translate(0.5D, GUI_CENTER_Y, 0.0D);
-            LegacyPoseRotations.rotateXDegrees(poseStack, 30.0F);
-            LegacyPoseRotations.rotateYDegrees(poseStack, 45.0F);
+            Vec3 center = guiCenter();
+            poseStack.translate(0.5D, 0.5D, 0.0D);
             poseStack.scale(GUI_FIT_SCALE, GUI_FIT_SCALE, GUI_FIT_SCALE);
             poseStack.translate(-center.x, -center.y, -center.z);
+            applyGuiRotations(poseStack);
             return;
         }
 
+        Vec3 center = legacyInventoryBounds(ObjBlockModels.ANVIL.boundsAll()).getCenter();
         poseStack.translate(0.5D, 0.5D, 0.5D);
         LegacyPoseRotations.rotateYDegrees(poseStack, 180.0F);
         poseStack.scale(GUI_FIT_SCALE * 0.82F, GUI_FIT_SCALE * 0.82F, GUI_FIT_SCALE * 0.82F);
@@ -75,6 +71,30 @@ public final class NTMAnvilItemRenderer extends BlockEntityWithoutLevelRenderer 
             poseStack.translate(0.0D, 0.1D, 0.0D);
             poseStack.scale(0.85F, 0.85F, 0.85F);
         }
+    }
+
+    private static Vec3 guiCenter() {
+        int generation = ObjBlockModels.ANVIL.geometryGeneration();
+        if (guiCenter == null || guiGeometryGeneration != generation) {
+            PoseStack projection = new PoseStack();
+            applyGuiRotations(projection);
+            applyLegacyInventoryTransform(projection);
+            // Use actual face vertices: rotating a 3D AABB would include empty corners.
+            guiCenter = ObjBlockModels.ANVIL.boundsOnlyTransformed(projection.last().pose()).getCenter();
+            guiGeometryGeneration = generation;
+        }
+        return guiCenter;
+    }
+
+    private static void applyGuiRotations(PoseStack poseStack) {
+        LegacyPoseRotations.rotateXDegrees(poseStack, 30.0F);
+        LegacyPoseRotations.rotateYDegrees(poseStack, 45.0F);
+    }
+
+    private static void applyLegacyInventoryTransform(PoseStack poseStack) {
+        // Exact local matrix from 1.7.10 RenderAnvil#renderInventoryBlock.
+        poseStack.translate(0.0D, -0.5D, 0.0D);
+        LegacyPoseRotations.rotateYDegrees(poseStack, 180.0F);
     }
 
     private static AABB legacyInventoryBounds(AABB raw) {

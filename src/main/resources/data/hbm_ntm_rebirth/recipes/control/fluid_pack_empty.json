@@ -6,7 +6,7 @@
       "tag": "forge:ingots/any_plastic"
     },
     "T": {
-      "item": "hbm_ntm_rebirth:plate_titanium"
+      "tag": "forge:plates/titanium"
     }
   },
   "pattern": [

@@ -2,11 +2,28 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "key": {
-    "I": { "item": "hbm_ntm_rebirth:plate_polymer" },
-    "N": { "tag": "forge:nuggets/tantalium" },
-    "W": { "tag": "forge:wires/copper" }
+    "I": {
+      "tag": "forge:plates/polymer"
+    },
+    "N": [
+      {
+        "tag": "forge:nuggets/tantalium"
+      },
+      {
+        "tag": "forge:nuggets/tantalum"
+      }
+    ],
+    "W": {
+      "tag": "forge:wires/copper"
+    }
   },
-  "pattern": ["I", "N", "W"],
-  "result": { "item": "hbm_ntm_rebirth:circuit_capacitor_tantalium" },
+  "pattern": [
+    "I",
+    "N",
+    "W"
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:circuit_capacitor_tantalium"
+  },
   "show_notification": true
 }

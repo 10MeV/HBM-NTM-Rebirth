@@ -223,7 +223,8 @@ public class TurbofanBlockEntity extends HbmEnergyAndFluidBlockEntity
         float volume = turbofan.momentum / 50.0F;
         float pitch = turbofan.momentum / 200.0F + 0.5F + turbofan.afterburner * 0.16F;
         turbofan.audioLoop = LegacyMachineAudioBridge.updateLoop(turbofan.audioLoop, turbofan,
-                "hbm:block.turbofanOperate", turbofan.momentum > 0, 1.0D, 50.0F, volume, pitch);
+                "hbm:block.turbofanOperate", turbofan.momentum > 0, Double.POSITIVE_INFINITY, 50.0F,
+                turbofan.getVolume(volume), pitch, 0.0D, 0.0D, 0.0D);
         if (turbofan.wasOn) {
             turbofan.applyLocalPlayerAirflow(level, pos);
         }
@@ -268,6 +269,11 @@ public class TurbofanBlockEntity extends HbmEnergyAndFluidBlockEntity
         if (afterburner > 0) {
             ParticleUtil.spawnTurbofanAfterburnerFlame(level, pos, dir, 0);
             ParticleUtil.spawnTurbofanAfterburnerFlame(level, pos, dir, 1);
+            if (afterburner > 90 && level.random.nextInt(30) == 0) {
+                LegacySoundPlayer.playSoundEffect(level, pos.getX() + 0.5D, pos.getY() + 1.5D,
+                        pos.getZ() + 0.5D, "TURBOFAN_DAMAGE", SoundSource.BLOCKS,
+                        3.0F, 0.95F + level.random.nextFloat() * 0.2F);
+            }
         }
 
         AABB exhaust = horizontalBox(pos, dir, side, -3.5D, -19.5D, 1.5D, 0.0D, 3.0D);

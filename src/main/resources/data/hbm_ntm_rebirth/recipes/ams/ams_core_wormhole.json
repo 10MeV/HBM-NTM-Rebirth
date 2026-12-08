@@ -3,7 +3,7 @@
   "category": "misc",
   "key": {
     "D": {
-      "item": "hbm_ntm_rebirth:plate_dineutronium"
+      "tag": "forge:plates/dineutronium"
     },
     "P": {
       "item": "hbm_ntm_rebirth:powder_spark_mix"

@@ -5,9 +5,14 @@
     "##"
   ],
   "key": {
-    "#": {
-      "item": "hbm_ntm_rebirth:ingot_co60"
-    }
+    "#": [
+      {
+        "tag": "forge:ingots/co60"
+      },
+      {
+        "tag": "forge:ingots/cobalt60"
+      }
+    ]
   },
   "result": {
     "item": "hbm_ntm_rebirth:billet_co60",

@@ -8,20 +8,26 @@
   "input": [
     null,
     {
-      "ingredient": { "tag": "forge:nuggets/lead" },
+      "ingredient": {
+        "tag": "forge:nuggets/lead"
+      },
       "count": 6,
       "legacy_ore": "nuggetLead"
     },
     null,
     null,
     {
-      "ingredient": { "item": "minecraft:gunpowder" },
+      "ingredient": {
+        "tag": "forge:gunpowder"
+      },
       "count": 1
     },
     null,
     null,
     {
-      "ingredient": { "item": "hbm_ntm_rebirth:casing_shotshell" },
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:casing_shotshell"
+      },
       "count": 1,
       "legacy_id": "hbm:casing",
       "legacy_meta": 4

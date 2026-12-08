@@ -22,7 +22,7 @@ import org.jetbrains.annotations.Nullable;
 
 /** Modern state carrier for BlockDecoModel's single IBM_300PL computer variant. */
 @SuppressWarnings("deprecation")
-public final class DecoComputerBlock extends BaseEntityBlock {
+public final class DecoComputerBlock extends WaterloggedDecorativeEntityBlock {
     public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
     private static final VoxelShape NORTH_SHAPE = Block.box(2, 0, 6, 14, 14, 16);
     private static final VoxelShape SOUTH_SHAPE = Block.box(2, 0, 0, 14, 14, 10);
@@ -31,12 +31,12 @@ public final class DecoComputerBlock extends BaseEntityBlock {
 
     public DecoComputerBlock(Properties properties) {
         super(properties);
-        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH));
+        registerDefaultState(defaultBlockState().setValue(FACING, Direction.NORTH));
     }
 
     @Nullable @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
-        return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
+        return waterloggedPlacement(context, defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite()));
     }
 
     @Override public RenderShape getRenderShape(BlockState state) { return RenderShape.ENTITYBLOCK_ANIMATED; }
@@ -46,7 +46,8 @@ public final class DecoComputerBlock extends BaseEntityBlock {
     @Override public VoxelShape getOcclusionShape(BlockState state, BlockGetter level, BlockPos pos) { return Shapes.empty(); }
     @Override public BlockState rotate(BlockState state, Rotation rotation) { return state.setValue(FACING, rotation.rotate(state.getValue(FACING))); }
     @Override public BlockState mirror(BlockState state, Mirror mirror) { return state.rotate(mirror.getRotation(state.getValue(FACING))); }
-    @Override protected void createBlockStateDefinition(StateDefinition.Builder<net.minecraft.world.level.block.Block, BlockState> builder) { builder.add(FACING); }
+    @Override protected void createBlockStateDefinition(StateDefinition.Builder<net.minecraft.world.level.block.Block, BlockState> builder) {
+        super.createBlockStateDefinition(builder); builder.add(FACING); }
 
     private static VoxelShape shape(BlockState state) {
         return switch (state.getValue(FACING)) {

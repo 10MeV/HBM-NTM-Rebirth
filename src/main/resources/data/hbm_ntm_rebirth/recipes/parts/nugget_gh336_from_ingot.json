@@ -1,13 +1,18 @@
 {
-    "type":  "minecraft:crafting_shapeless",
-    "category":  "misc",
-    "ingredients":  [
-                        {
-                            "item":  "hbm_ntm_rebirth:ingot_gh336"
-                        }
-                    ],
-    "result":  {
-                   "item":  "hbm_ntm_rebirth:nugget_gh336",
-                   "count":  9
-               }
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    [
+      {
+        "tag": "forge:ingots/gh336"
+      },
+      {
+        "tag": "forge:ingots/ghiorsium336"
+      }
+    ]
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:nugget_gh336",
+    "count": 9
+  }
 }

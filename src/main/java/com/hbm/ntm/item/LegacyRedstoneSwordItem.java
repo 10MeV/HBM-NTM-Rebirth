@@ -34,7 +34,7 @@ public final class LegacyRedstoneSwordItem extends SwordItem {
         }
         if (!level.isClientSide && level.isEmptyBlock(target)) {
             RandomSource random = level.getRandom();
-            level.playSound(null, target, SoundEvents.STONE_BREAK, SoundSource.BLOCKS, 1.0F,
+            level.playSound(null, target, SoundEvents.ITEM_BREAK, SoundSource.BLOCKS, 1.0F,
                     random.nextFloat() * 0.4F + 0.8F);
             level.setBlock(target, Blocks.REDSTONE_WIRE.defaultBlockState(), 3);
         }

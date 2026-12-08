@@ -4,7 +4,7 @@
   "cookingtime": 200,
   "experience": 0.0,
   "ingredient": {
-    "item": "hbm_ntm_rebirth:ingot_chainsteel"
+    "tag": "forge:ingots/chainsteel"
   },
   "result": {
     "item": "hbm_ntm_rebirth:ingot_chainsteel"

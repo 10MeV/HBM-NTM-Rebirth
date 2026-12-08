@@ -6,17 +6,34 @@
   "conditions": [
     {
       "type": "forge:not",
-      "value": { "type": "forge:tag_empty", "tag": "forge:ingots/technetium99" }
+      "value": {
+        "type": "forge:tag_empty",
+        "tag": "forge:ingots/technetium99"
+      }
     }
   ],
   "input_items": [
-    { "ingredient": { "tag": "forge:ingots/technetium99" }, "count": 1, "legacy_ore": "ingotTechnetium99" }
+    {
+      "ingredient": [
+        {
+          "tag": "forge:ingots/tc99"
+        },
+        {
+          "tag": "forge:ingots/technetium99"
+        }
+      ],
+      "count": 1,
+      "legacy_ore": "ingotTechnetium99"
+    }
   ],
   "input_fluids": [],
   "output_items": [],
   "output_fluids": [],
   "arc_material_outputs": [
-    { "material": "Tc99", "amount": 72 }
+    {
+      "material": "Tc99",
+      "amount": 72
+    }
   ],
   "pools": [],
   "source_order": 1646

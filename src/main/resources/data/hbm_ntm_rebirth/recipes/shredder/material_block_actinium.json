@@ -1,0 +1,19 @@
+{
+  "type": "hbm_ntm_rebirth:shredder",
+  "input": {
+    "ingredient": [
+      {
+        "tag": "forge:storage_blocks/ac227"
+      },
+      {
+        "tag": "forge:storage_blocks/actinium227"
+      }
+    ],
+    "legacy_ore": "blockActinium227"
+  },
+  "output": {
+    "item": "hbm_ntm_rebirth:powder_actinium",
+    "count": 9
+  },
+  "source_order": 1005
+}

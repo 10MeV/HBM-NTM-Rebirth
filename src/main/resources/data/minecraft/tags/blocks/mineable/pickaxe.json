@@ -1,6 +1,9 @@
 {
   "replace": false,
   "values": [
+    "hbm_ntm_rebirth:pile_brick",
+    "hbm_ntm_rebirth:pile_block",
+    "hbm_ntm_rebirth:pile_device",
     "hbm_ntm_rebirth:stone_cracked",
     "hbm_ntm_rebirth:stone_depth",
     "hbm_ntm_rebirth:ore_depth_cinnebar",

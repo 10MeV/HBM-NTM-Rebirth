@@ -11,9 +11,14 @@
     },
     {
       "count": 32,
-      "ingredient": {
-        "tag": "forge:plates/aluminium"
-      },
+      "ingredient": [
+        {
+          "tag": "forge:plates/aluminium"
+        },
+        {
+          "tag": "forge:plates/aluminum"
+        }
+      ],
       "legacy_ore": "plateAluminum"
     },
     {

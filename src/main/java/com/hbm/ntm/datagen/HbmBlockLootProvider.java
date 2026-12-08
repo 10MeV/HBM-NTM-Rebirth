@@ -102,7 +102,20 @@ public class HbmBlockLootProvider extends BlockLootSubProvider {
                         && block != ModBlocks.FLUID_DUCT_EXHAUST)
                 .filter(block -> block != ModBlocks.WATZ)
                 .filter(block -> block != ModBlocks.WATZ_END)
+                .filter(block -> block != ModBlocks.PILE_BLOCK && block != ModBlocks.PILE_DEVICE)
                 .forEach(block -> dropSelf(block.get()));
+        addNoDrop(ModBlocks.PILE_BLOCK.get());
+        LootPool.Builder pileDevices = LootPool.lootPool().setRolls(ConstantValue.exactly(1));
+        for (com.hbm.ntm.block.Mk2PileDeviceBlock.Kind kind : com.hbm.ntm.block.Mk2PileDeviceBlock.Kind.values()) {
+            CompoundTag tag = new CompoundTag();
+            tag.putString(com.hbm.ntm.item.Mk2PileDeviceBlockItem.TAG_KIND, kind.getSerializedName());
+            pileDevices.add(LootItem.lootTableItem(ModBlocks.PILE_DEVICE.get())
+                    .when(LootItemBlockStatePropertyCondition.hasBlockStateProperties(ModBlocks.PILE_DEVICE.get())
+                            .setProperties(StatePropertiesPredicate.Builder.properties()
+                                    .hasProperty(com.hbm.ntm.block.Mk2PileDeviceBlock.KIND, kind)))
+                    .apply(SetNbtFunction.setTag(tag)));
+        }
+        add(ModBlocks.PILE_DEVICE.get(), LootTable.lootTable().withPool(pileDevices));
         ModBlocks.TURRET_TAB_BLOCKS.stream()
                 .filter(block -> block != ModBlocks.TURRET_HOWARD_DAMAGED
                         && block != ModBlocks.TURRET_SENTRY_DAMAGED)

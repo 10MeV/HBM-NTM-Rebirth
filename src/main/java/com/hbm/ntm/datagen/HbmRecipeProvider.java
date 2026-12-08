@@ -148,14 +148,23 @@ public final class HbmRecipeProvider extends RecipeProvider {
     }
 
     @Override
-    protected void buildRecipes(Consumer<FinishedRecipe> consumer) {
+    protected void buildRecipes(Consumer<FinishedRecipe> output) {
+        Consumer<FinishedRecipe> consumer = CommonRecipeIngredientTags.wrap(output);
         ItemLike polymerPlate = item("plate_polymer");
+
+        X5896NuggetRecipes.addRecipes(consumer);
+        LegacyWeaponMaterialRecipes.generate(consumer);
+        LegacyMachineFamilyRecipes.generate(consumer);
 
         legacyStairRecipes(consumer);
         legacySlabRecipes(consumer);
 
         circuitStarComponentRecipes(consumer);
         bedrockOreFragmentRecipes(consumer);
+        LegacyPowderAndFuelRecipes.generate(consumer);
+        LegacyRecipeChainRepairs.generate(consumer);
+        LegacyWorkbenchAuditRepairs.generate(consumer);
+        LegacyArcFurnaceSourceRepairs.generate(consumer);
 
         ShapedRecipeBuilder.shaped(RecipeCategory.FOOD, ModItems.LEMON.get())
                 .pattern(" D ")
@@ -547,7 +556,9 @@ public final class HbmRecipeProvider extends RecipeProvider {
         JsonObject key = new JsonObject();
         key.add("X", ingredient);
         json.add("key", key);
-        json.add("result", ingredientItem(stairs.get()));
+        JsonObject result = ingredientItem(stairs.get());
+        result.addProperty("count", 4);
+        json.add("result", result);
         json.addProperty("show_notification", true);
         consumer.accept(finishedRecipe(id("blocks/" + stairs.getId().getPath()), json, RecipeSerializer.SHAPED_RECIPE));
     }
@@ -1160,7 +1171,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
         centrifuge(consumer, "fluorite_ore", HbmIngredient.legacyOre("oreFluorite", 1), 19,
                 out("fluorite", 3), out("fluorite", 3), out("gem_sodalite", 1), new ItemStack(Blocks.GRAVEL));
         centrifuge(consumer, "redstone_ore", HbmIngredient.legacyOre("oreRedstone", 1), 20,
-                new ItemStack(Items.REDSTONE, 3), new ItemStack(Items.REDSTONE, 3), out("ingot_mercury", 1),
+                new ItemStack(Items.REDSTONE, 3), new ItemStack(Items.REDSTONE, 3), new ItemStack(ModItems.MERCURY_DROP.get()),
                 new ItemStack(Blocks.GRAVEL));
         centrifuge(consumer, "tikite_ore", HbmIngredient.of(item("ore_tikite"), 1), 21,
                 out("powder_plutonium", 1), out("powder_cobalt", 2), out("powder_niobium", 2),
@@ -1197,11 +1208,11 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 out("powder_iron", 2), out("powder_iron", 2), out("powder_titanium", 1),
                 out("powder_lithium_tiny", 1));
         centrifuge(consumer, "crystal_gold", legacyHbmItem("crystal_gold"), 32,
-                out("powder_gold", 2), out("powder_gold", 2), out("ingot_mercury", 1),
+                out("powder_gold", 2), out("powder_gold", 2), new ItemStack(ModItems.MERCURY_DROP.get()),
                 out("powder_lithium_tiny", 1));
         centrifuge(consumer, "crystal_redstone", legacyHbmItem("crystal_redstone"), 33,
                 new ItemStack(Items.REDSTONE, 3), new ItemStack(Items.REDSTONE, 3),
-                new ItemStack(Items.REDSTONE, 3), out("ingot_mercury", 3));
+                new ItemStack(Items.REDSTONE, 3), new ItemStack(ModItems.MERCURY_DROP.get(), 3));
         centrifuge(consumer, "crystal_lapis", legacyHbmItem("crystal_lapis"), 34,
                 out("powder_lapis", 4), out("powder_lapis", 4), out("powder_cobalt", 1),
                 out("gem_sodalite", 2));
@@ -1221,7 +1232,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 out("powder_titanium", 2), out("powder_titanium", 2), out("powder_iron", 1),
                 out("powder_lithium_tiny", 1));
         centrifuge(consumer, "crystal_sulfur", legacyHbmItem("crystal_sulfur"), 40,
-                out("sulfur", 4), out("sulfur", 4), out("powder_iron", 1), out("ingot_mercury", 1));
+                out("sulfur", 4), out("sulfur", 4), out("powder_iron", 1), new ItemStack(ModItems.MERCURY_DROP.get()));
         centrifuge(consumer, "crystal_niter", legacyHbmItem("crystal_niter"), 41,
                 out("niter", 3), out("niter", 3), out("niter", 3), out("powder_lithium_tiny", 1));
         centrifuge(consumer, "crystal_copper", legacyHbmItem("crystal_copper"), 42,
@@ -1262,7 +1273,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 out("fluorite", 1));
         centrifuge(consumer, "crystal_starmetal", legacyHbmItem("crystal_starmetal"), 54,
                 out("powder_dura_steel", 3), out("powder_cobalt", 3), out("powder_astatine", 2),
-                out("ingot_mercury", 5));
+                new ItemStack(ModItems.MERCURY_DROP.get(), 5));
         centrifuge(consumer, "crystal_cobalt", legacyHbmItem("crystal_cobalt"), 55,
                 out("powder_cobalt", 2), out("powder_iron", 3), out("powder_copper", 3),
                 out("powder_lithium_tiny", 1));
@@ -1530,9 +1541,9 @@ public final class HbmRecipeProvider extends RecipeProvider {
         crystallizer(consumer, "ingot_silicon_quartz", HbmIngredient.legacyOre("ingotSilicon", 1),
                 new ItemStack(Items.QUARTZ, 2), utilityTime, HbmFluids.OXYGEN, 250, 0.1F, 30);
         crystallizer(consumer, "redstone_block", HbmIngredient.legacyOre("blockRedstone", 1),
-                item("ingot_mercury"), baseTime, 0.25F, 31);
+                ModItems.MERCURY_DROP.get(), baseTime, 0.25F, 31);
         crystallizer(consumer, "cinnabar_crystal", HbmIngredient.legacyOre("crystalCinnabar", 1),
-                new ItemStack(item("ingot_mercury"), 3), baseTime, 0.25F, 32);
+                new ItemStack(ModItems.MERCURY_DROP.get(), 3), baseTime, 0.25F, 32);
         crystallizer(consumer, "borax_dust", HbmIngredient.legacyOre("dustBorax", 1),
                 new ItemStack(item("powder_boron_tiny"), 3), baseTime, HbmFluids.SULFURIC_ACID, 500, 0.25F, 33);
         crystallizer(consumer, "coal_storage_block", HbmIngredient.legacyOre("blockCoal", 1),
@@ -1626,6 +1637,13 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 new ItemStack(item("ball_dynamite"), 16), 20, HbmFluids.NITROGLYCERIN, 1_000, 0.0F, 402);
         crystallizer(consumer, "quartz_dust_dynamite", HbmIngredient.legacyOre("dustNetherQuartz", 1),
                 new ItemStack(item("ball_dynamite"), 4), 20, HbmFluids.NITROGLYCERIN, 250, 0.0F, 403);
+
+        // Source CrystallizerRecipes: pure tag compatibility defaults. Empty
+        // input tags naturally disable these until a datapack supplies dusts.
+        crystallizer(consumer, "white_phosphorus_dust", HbmIngredient.legacyOre("dustWhitePhosphorus", 1),
+                item("ingot_phosphorus"), utilityTime, HbmFluids.AROMATICS, 50, 0.0F, 405);
+        crystallizer(consumer, "cinnabar_dust", HbmIngredient.legacyOre("dustCinnabar", 1),
+                item("cinnebar"), utilityTime, HbmFluids.PEROXIDE, 50, 0.0F, 406);
 
         crystallizer(consumer, "moon_turf", HbmIngredient.of(item("moon_turf"), 16),
                 item("chunk_ore_moonstone"), 1200, 0.0F, 407);
@@ -1916,6 +1934,20 @@ public final class HbmRecipeProvider extends RecipeProvider {
             NTMMaterial convert = material.smeltsInto;
             if (convert.smeltable != SmeltingBehavior.SMELTABLE) {
                 continue;
+            }
+            if (material.autogen.contains(MaterialShapes.FRAGMENT)) {
+                // Source autogen includes bedrockorefragment<material>. Its modern
+                // shared item carrier must match the material marker, not a broad tag.
+                ItemStack fragment = new ItemStack(ModItems.BEDROCK_ORE_FRAGMENT.get());
+                fragment.getOrCreateTag().putInt("mat", material.id);
+                int amount = MaterialShapes.FRAGMENT.q(1) * out / in;
+                if (amount > 0) {
+                    GenericMachineRecipeBuilder.arcFurnace("arc.autogen.fragment." + material.id, 400, 1_000)
+                            .inputIngredient(HbmIngredient.partialNbt(fragment))
+                            .arcMaterialOutput(mat(convert, amount))
+                            .sourceOrder(sourceOrder++)
+                            .save(consumer, id("arc_furnace/material/fragment_" + material.id));
+                }
             }
             for (MaterialShapes shape : MaterialShapes.allShapes) {
                 if (shape.noAutogen || shape == MaterialShapes.FRAGMENT
@@ -2286,7 +2318,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
         cyclotron(consumer, "lithium_to_zirconium", "part_lithium", HbmIngredient.of(item("powder_strontium"), 1),
                 "powder_zirconium", 50, 6);
         cyclotron(consumer, "lithium_to_mercury", "part_lithium", HbmIngredient.legacyOre("dustGold", 1),
-                "ingot_mercury", 50, 7);
+                "nugget_mercury", 50, 7);
         cyclotron(consumer, "lithium_to_astatine", "part_lithium", HbmIngredient.legacyOre("dustPolonium", 1),
                 "powder_astatine", 50, 8);
         cyclotron(consumer, "lithium_to_cerium", "part_lithium", HbmIngredient.legacyOre("dustLanthanium", 1),
@@ -2323,7 +2355,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 "powder_lanthanium", 10, 23);
         cyclotron(consumer, "carbon_to_gold", "part_carbon", HbmIngredient.of(item("powder_neodymium"), 1),
                 "powder_gold", 10, 24);
-        cyclotron(consumer, "carbon_to_polonium", "part_carbon", HbmIngredient.of(item("ingot_mercury"), 1),
+        cyclotron(consumer, "carbon_to_polonium", "part_carbon", HbmIngredient.of(ModItems.MERCURY_DROP.get(), 1),
                 "powder_polonium", 10, 25);
         cyclotron(consumer, "carbon_to_ra226", "part_carbon", HbmIngredient.legacyOre("dustLead", 1),
                 "powder_ra226", 10, 26);
@@ -2414,7 +2446,8 @@ public final class HbmRecipeProvider extends RecipeProvider {
         exposureChamber(consumer, "dark_plutonium", "particle_dark", HbmIngredient.legacyOre("ingotPlutonium", 1),
                 "ingot_euphemium", 2);
         exposureChamber(consumer, "sparkticle_schrabidium", "particle_sparkticle",
-                HbmIngredient.legacyOre("ingotSchrabidium", 1), "ingot_dineutronium", 3);
+                // Keep the published ID; legacy SBD is Schrabidate, not Schrabidium.
+                HbmIngredient.legacyOre("ingotSchrabidate", 1), "ingot_dineutronium", 3);
     }
 
     private static void exposureChamber(Consumer<FinishedRecipe> consumer, String name, String particle,
@@ -2891,7 +2924,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .plasmaForgeExtra(1_000_000)
                 .inputLegacyOre("plateWeldedAnyResistantAlloy", 1)
                 .inputLegacyOre("wireDenseNeodymium", 16)
-                .inputLegacyOre("wireDenseSchrabidium", 2)
+                .inputLegacyOre("wireDenseSchrabidate", 2)
                 .outputItem(ModBlocks.ICF_LASER_CAPACITOR.get())
                 .sourceOrder(121)
                 .save(consumer, id("plasma_forge/icf_laser_capacitor"));
@@ -2900,7 +2933,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .plasmaForgeExtra(1_000_000)
                 .inputLegacyOre("plateWeldedAnyResistantAlloy", 2)
                 .inputLegacyOre("wireDenseDineutronium", 4)
-                .inputLegacyOre("wireDenseSchrabidium", 4)
+                .inputLegacyOre("wireDenseSchrabidate", 4)
                 .outputItem(ModBlocks.ICF_LASER_TURBO.get())
                 .sourceOrder(122)
                 .save(consumer, id("plasma_forge/icf_laser_turbo"));
@@ -2964,7 +2997,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .inputLegacyOre("plateWeldedCombineSteel", 16)
                 .inputLegacyOre("plateWeldedAnyResistantAlloy", 16)
                 .inputLegacyOre("plateCastAnyBismoidBronze", 16)
-                .inputLegacyOre("wireDenseSchrabidium", 32)
+                .inputLegacyOre("wireDenseSchrabidate", 32)
                 .inputLegacyMeta(LegacyMetaItemMappings.CIRCUIT, 12, 32)
                 .inputLegacyMeta(LegacyMetaItemMappings.CIRCUIT, 13, 16)
                 .outputItem(ModBlocks.STRUCT_ICF_CORE.get())
@@ -3062,7 +3095,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .plasmaForgeExtra(50_000_000)
                 .inputFluid(HbmFluids.STELLAR_FLUX, 4_000)
                 .inputLegacyOre("plateWeldedOsmiridium", 16)
-                .inputLegacyOre("wireDenseSchrabidium", 16)
+                .inputLegacyOre("wireDenseSchrabidate", 16)
                 .inputLegacyMeta(LegacyMetaItemMappings.CIRCUIT, 13, 8)
                 .outputItem(ModBlocks.DFC_STABILIZER.get())
                 .sourceOrder(142)
@@ -3433,7 +3466,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 HbmFluids.DEUTERIUM, 200, HbmFluids.OXYGEN, 200, 10);
         electrolyzerFluid(consumer, "vitriol", HbmFluids.VITRIOL, 1_000,
                 HbmFluids.SULFURIC_ACID, 500, HbmFluids.CHLORINE, 500, 20,
-                out("powder_iron", 1), out("ingot_mercury", 1));
+                out("powder_iron", 1), new ItemStack(ModItems.MERCURY_DROP.get()));
         electrolyzerFluid(consumer, "slop", HbmFluids.SLOP, 1_000,
                 HbmFluids.MERCURY, 250, HbmFluids.NONE, 0, 20,
                 out("niter", 2), out("powder_limestone", 2), out("sulfur", 1));
@@ -3467,7 +3500,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
         electrolyzerMetal(consumer, "crystal_gold", "crystal_gold",
                 mat(Mats.MAT_GOLD, MaterialShapes.INGOT.q(6)),
                 mat(Mats.MAT_LEAD, MaterialShapes.INGOT.q(2)),
-                out("powder_lithium_tiny", 3), out("ingot_mercury", 2));
+                out("powder_lithium_tiny", 3), new ItemStack(ModItems.MERCURY_DROP.get(), 2));
         electrolyzerMetal(consumer, "crystal_uranium", "crystal_uranium",
                 mat(Mats.MAT_URANIUM, MaterialShapes.INGOT.q(6)),
                 mat(Mats.MAT_RADIUM, MaterialShapes.NUGGET.q(4)),
@@ -3527,7 +3560,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
         electrolyzerMetal(consumer, "crystal_starmetal", "crystal_starmetal",
                 mat(Mats.MAT_DURA, MaterialShapes.INGOT.q(4)),
                 mat(Mats.MAT_COBALT, MaterialShapes.INGOT.q(4)),
-                out("powder_astatine", 3), out("ingot_mercury", 8));
+                out("powder_astatine", 3), new ItemStack(ModItems.MERCURY_DROP.get(), 8));
         electrolyzerMetal(consumer, "crystal_cobalt", "crystal_cobalt",
                 mat(Mats.MAT_COBALT, MaterialShapes.INGOT.q(3)),
                 mat(Mats.MAT_IRON, MaterialShapes.INGOT.q(4)),
@@ -3564,7 +3597,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
             BedrockOreGrade inputGrade, BedrockOreType type, List<BedrockOreProductEntry> entries) {
         BedrockOreElectrolyzerProduct product = bedrockOreElectrolyzerProduct(entries);
         JsonObject json = CompatRecipeRegistry.createElectrolyzerMetal(bedrockOreInput(inputGrade, type),
-                product.output1(), product.output2(), product.byproducts().toArray(ItemStack[]::new), 600);
+                product.output1(), product.output2(), product.byproducts().toArray(ItemStack[]::new), 20);
         consumer.accept(finishedCompatRecipe(id("electrolyzer_metal/bedrock_ore_" + name), json));
     }
 
@@ -4072,6 +4105,11 @@ public final class HbmRecipeProvider extends RecipeProvider {
         anvilUpgradeRecipes(consumer, "iron", ModBlocks.ANVIL_IRON.get(), 0);
         anvilUpgradeRecipes(consumer, "lead", ModBlocks.ANVIL_LEAD.get(), 9);
         foundryMoldConstructionRecipes(consumer);
+        // Original Mats.MAT_CARBON has WIRE autogen and ingotCarbon is
+        // registered to graphite, so AnvilRecipes' WIRE loop includes it.
+        anvilConstructionRecipe(consumer, id("anvil_construction/materials/wire_fine_carbon"), 4,
+                List.of(HbmItemOutput.of(new ItemStack(item("wire_fine_carbon"), 8))), "smithing",
+                HbmIngredient.legacyOre("ingotCarbon", 1));
         // AnvilRecipes.registerConstruction: the base wings precede murky smithing.
         anvilConstructionRecipe(consumer, id("anvil_construction/wings_limp"), 2,
                 new ItemStack(ModItems.WINGS_LIMP.get()), HbmIngredient.of(Items.BONE, 16),
@@ -4201,25 +4239,25 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 new ItemStack(ModItems.METEORITE_SWORD_REFORGED.get()), 3, AnvilSmithingRecipe.Kind.HOT, null,
                 false);
         anvilSmithingRecipe(consumer, id("anvil_smithing/cobalt_sword_to_decorated"), 31,
-                HbmIngredient.of(ModItems.COBALT_SWORD.get(), 1),
+                anvilUndamagedInput(ModItems.COBALT_SWORD.get()),
                 HbmIngredient.of(ModItems.INGOT_METEORITE.get(), 1),
                 new ItemStack(ModItems.COBALT_DECORATED_SWORD.get()), 3, AnvilSmithingRecipe.Kind.HOT, null, false);
         anvilSmithingRecipe(consumer, id("anvil_smithing/cobalt_pickaxe_to_decorated"), 32,
-                HbmIngredient.of(ModItems.COBALT_PICKAXE.get(), 1),
+                anvilUndamagedInput(ModItems.COBALT_PICKAXE.get()),
                 HbmIngredient.of(ModItems.INGOT_METEORITE.get(), 1),
                 new ItemStack(ModItems.COBALT_DECORATED_PICKAXE.get()), 3, AnvilSmithingRecipe.Kind.HOT, null,
                 false);
         anvilSmithingRecipe(consumer, id("anvil_smithing/cobalt_axe_to_decorated"), 33,
-                HbmIngredient.of(ModItems.COBALT_AXE.get(), 1),
+                anvilUndamagedInput(ModItems.COBALT_AXE.get()),
                 HbmIngredient.of(ModItems.INGOT_METEORITE.get(), 1),
                 new ItemStack(ModItems.COBALT_DECORATED_AXE.get()), 3, AnvilSmithingRecipe.Kind.HOT, null, false);
         anvilSmithingRecipe(consumer, id("anvil_smithing/cobalt_shovel_to_decorated"), 34,
-                HbmIngredient.of(ModItems.COBALT_SHOVEL.get(), 1),
+                anvilUndamagedInput(ModItems.COBALT_SHOVEL.get()),
                 HbmIngredient.of(ModItems.INGOT_METEORITE.get(), 1),
                 new ItemStack(ModItems.COBALT_DECORATED_SHOVEL.get()), 3, AnvilSmithingRecipe.Kind.HOT, null,
                 false);
         anvilSmithingRecipe(consumer, id("anvil_smithing/cobalt_hoe_to_decorated"), 35,
-                HbmIngredient.of(ModItems.COBALT_HOE.get(), 1),
+                anvilUndamagedInput(ModItems.COBALT_HOE.get()),
                 HbmIngredient.of(ModItems.INGOT_METEORITE.get(), 1),
                 new ItemStack(ModItems.COBALT_DECORATED_HOE.get()), 3, AnvilSmithingRecipe.Kind.HOT, null, false);
         anvilSmithingRecipe(consumer, id("anvil_smithing/wings_limp_to_murk"), 36,
@@ -4279,9 +4317,17 @@ public final class HbmRecipeProvider extends RecipeProvider {
 
     private static void anvilMoldExactRecipe(Consumer<FinishedRecipe> consumer, String name, int sourceOrder,
             int moldId, int count, ItemLike... matches) {
+        JsonArray alternatives = new JsonArray();
+        for (ItemLike match : matches) {
+            alternatives.add(com.hbm.ntm.recipe.LegacyItemDamageIngredient.of(match.asItem(), 0).toJson());
+        }
         anvilSmithingRecipe(consumer, id("anvil_smithing/" + name), sourceOrder,
-                HbmIngredient.of(Ingredient.of(matches), count), HbmIngredient.of(ModItems.MOLD_BASE.get(), 1),
+                HbmIngredient.of(Ingredient.fromJson(alternatives), count), HbmIngredient.of(ModItems.MOLD_BASE.get(), 1),
                 FoundryMoldItem.stackForId(moldId), 1, AnvilSmithingRecipe.Kind.MOLD_EXACT, null, false);
+    }
+
+    private static HbmIngredient anvilUndamagedInput(ItemLike item) {
+        return HbmIngredient.of(com.hbm.ntm.recipe.LegacyItemDamageIngredient.of(item.asItem(), 0), 1);
     }
 
     private static void anvilUpgradeRecipes(Consumer<FinishedRecipe> consumer, String baseName, ItemLike baseAnvil,
@@ -4500,11 +4546,11 @@ public final class HbmRecipeProvider extends RecipeProvider {
         ShapedRecipeBuilder.shaped(RecipeCategory.REDSTONE, ModBlocks.RED_PYLON.get(), 4)
                 .pattern("CWC")
                 .pattern("PWP")
-                .pattern(" T ")
+                .pattern(" S ")
                 .define('C', ModItems.COPPER_COIL.get())
                 .define('W', vanillaTag("planks"))
                 .define('P', item("plate_polymer"))
-                .define('T', ModBlocks.RED_WIRE_COATED.get())
+                .define('S', forgeTag("cobblestone"))
                 .unlockedBy("has_red_wire_coated", has(ModBlocks.RED_WIRE_COATED.get()))
                 .save(consumer, id("energy/red_pylon"));
 
@@ -4515,7 +4561,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .define('C', ModItems.COPPER_COIL.get())
                 .define('W', forgeTag("pipes/steel"))
                 .define('P', item("plate_polymer"))
-                .define('S', Blocks.COBBLESTONE)
+                .define('S', forgeTag("cobblestone"))
                 .unlockedBy("has_copper_coil", has(ModItems.COPPER_COIL.get()))
                 .save(consumer, id("energy/red_pylon_steel"));
 
@@ -4526,7 +4572,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .define('C', ModItems.COPPER_COIL.get())
                 .define('W', vanillaTag("planks"))
                 .define('I', item("plate_polymer"))
-                .define('S', forgeTag("any/concrete"))
+                .define('S', forgeTag("cobblestone"))
                 .unlockedBy("has_copper_coil", has(ModItems.COPPER_COIL.get()))
                 .save(consumer, id("energy/red_pylon_medium_wood"));
 
@@ -4545,7 +4591,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .define('C', ModItems.COPPER_COIL.get())
                 .define('W', forgeTag("pipes/steel"))
                 .define('I', item("plate_polymer"))
-                .define('S', forgeTag("any/concrete"))
+                .define('S', forgeTag("cobblestone"))
                 .unlockedBy("has_copper_coil", has(ModItems.COPPER_COIL.get()))
                 .save(consumer, id("energy/red_pylon_medium_steel"));
 
@@ -4651,7 +4697,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
         ShapedRecipeBuilder.shaped(RecipeCategory.REDSTONE, ModBlocks.RBMK_DISPLAY_BLANK.get(), 8)
                 .pattern("B")
                 .pattern("D")
-                .define('B', forgeTag("ingots/bismuth"))
+                .define('B', forgeTag("ingots/boron"))
                 .define('D', block("concrete_asbestos"))
                 .unlockedBy("has_concrete_asbestos", has(block("concrete_asbestos")))
                 .save(consumer, id("redstone_over_radio/rbmk_display_blank"));
@@ -5339,7 +5385,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .toppingItem("circuit_capacitor", 32)
                 .toppingItem("circuit_capacitor_tantalium", 16)
                 .pcbItem("circuit_controller_chassis", 1)
-                .pcbLegacyOre("ingotRubber", 1)
+                .pcbLegacyOre("ingotRubber", 4)
                 .solderLegacyOre("wireFineLead", 16)
                 .save(consumer, id("soldering_station/circuit_controller"), 6);
         SolderingStationRecipeBuilder.soldering(item("circuit_controller_advanced"), 600, 25_000)
@@ -5348,7 +5394,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .toppingItem("circuit_capacitor_tantalium", 48)
                 .toppingItem("circuit_atomic_clock", 1)
                 .pcbItem("circuit_controller_chassis", 1)
-                .pcbLegacyOre("ingotAnyHardPlastic", 1)
+                .pcbLegacyOre("ingotAnyHardPlastic", 4)
                 .solderLegacyOre("wireFineLead", 24)
                 .save(consumer, id("soldering_station/circuit_controller_advanced"), 7);
         SolderingStationRecipeBuilder.soldering(item("circuit_controller_quantum"), 600, 250_000)
@@ -5360,6 +5406,13 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .pcbItem("upgrade_speed_3", 1)
                 .solderLegacyOre("wireFineLead", 32)
                 .save(consumer, id("soldering_station/circuit_controller_quantum"), 8);
+
+        SolderingStationRecipeBuilder.soldering(ModItems.SAT_CHIP.get(), 100, 100)
+                .toppingItem("circuit_chip", 8)
+                .toppingItem("circuit_capacitor", 2)
+                .pcbItem("circuit_pcb", 2)
+                .solderLegacyOre("wireFineLead", 4)
+                .save(consumer, id("soldering_station/sat_chip"), 9);
 
         SolderingStationRecipeBuilder.soldering(item("upgrade_speed_1"), 200, 1_000)
                 .toppingItem("circuit_vacuum_tube", 4)
@@ -7606,7 +7659,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
 
         ShapelessRecipeBuilder.shapeless(RecipeCategory.MISC, ModItems.CHOCOLATE_MILK.get())
                 .requires(forgeTag("glass_panes"))
-                .requires(forgeTag("dyes/brown"))
+                .requires(forgeTag("cocoa_beans"))
                 .requires(Items.MILK_BUCKET)
                 .requires(HbmFluidContainerIngredient.of(HbmFluids.NITROGLYCERIN, 1_000))
                 .unlockedBy("has_milk_bucket", has(Items.MILK_BUCKET))
@@ -8474,6 +8527,13 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .unlockedBy("has_iron_dust", has(forgeTag("dusts/iron")))
                 .save(consumer, id("parts/powder_thermite"));
 
+        ShapelessRecipeBuilder.shapeless(RecipeCategory.MISC, item("powder_desh_ready"))
+                .requires(item("powder_desh_mix"))
+                .requires(item("ingot_mercury"), 2)
+                .requires(forgeTag("dusts/coal"))
+                .unlockedBy("has_desh_mix", has(item("powder_desh_mix")))
+                .save(consumer, id("parts/powder_desh_ready"));
+
         ShapelessRecipeBuilder.shapeless(RecipeCategory.MISC, ModItems.PELLET_GAS.get(), 2)
                 .requires(Items.WATER_BUCKET)
                 .requires(forgeTag("dusts/glowstone"))
@@ -8644,7 +8704,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .unlockedBy("has_broken_meteor_block", has(block("block_meteor_broken")))
                 .save(consumer, id("blocks/meteor_polished"));
         ShapedRecipeBuilder.shaped(RecipeCategory.BUILDING_BLOCKS, block("meteor_pillar"), 2)
-                .pattern("#").pattern("#").pattern("#").define('#', block("meteor_polished"))
+                .pattern("#").pattern("#").define('#', block("meteor_polished"))
                 .unlockedBy("has_polished_meteor_block", has(block("meteor_polished")))
                 .save(consumer, id("blocks/meteor_pillar"));
         ShapedRecipeBuilder.shaped(RecipeCategory.BUILDING_BLOCKS, block("meteor_brick"), 4)
@@ -9909,11 +9969,11 @@ public final class HbmRecipeProvider extends RecipeProvider {
 
         ShapelessRecipeBuilder.shapeless(RecipeCategory.MISC, ModItems.CRYSTAL_HORN.get())
                 .requires(item("powder_neptunium"))
-                .requires(item("powder_iron"))
+                .requires(item("powder_iodine"))
                 .requires(item("powder_thorium"))
                 .requires(item("powder_astatine"))
                 .requires(item("powder_neodymium"))
-                .requires(item("powder_cs137"))
+                .requires(item("powder_caesium"))
                 .requires(block("block_meteor"))
                 .requires(block("gravel_obsidian"))
                 .requires(Items.WATER_BUCKET)
@@ -9921,7 +9981,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .save(consumer, id("parts/crystal_horn"));
 
         ShapelessRecipeBuilder.shapeless(RecipeCategory.MISC, ModItems.CRYSTAL_CHARRED.get())
-                .requires(item("powder_steel"))
+                .requires(item("powder_strontium"))
                 .requires(item("powder_cobalt"))
                 .requires(item("powder_bromine"))
                 .requires(item("powder_niobium"))
@@ -10149,7 +10209,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .pattern("BFB")
                 .pattern("FBF")
                 .define('F', Blocks.OAK_FENCE)
-                .define('B', Items.BRICK)
+                .define('B', Blocks.BRICKS)
                 .unlockedBy("has_brick", has(Items.BRICK))
                 .save(consumer, id("blocks/brick_light"));
 
@@ -11937,7 +11997,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .inputLegacyOre("plateWeldedAnyResistantAlloy", 16)
                 .inputLegacyOre("plateWeldedCopper", 64)
                 .inputLegacyOre("plateCastAnyBismoidBronze", 16)
-                .inputLegacyOre("wireDenseSchrabidium", 64)
+                .inputLegacyOre("wireDenseSchrabidate", 64)
                 .inputLegacyMeta(LegacyMetaItemMappings.CIRCUIT, 13, 4)
                 .outputItem(ModBlocks.FUSION_MHDT.get())
                 .sourceOrder(183)
@@ -12013,6 +12073,14 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .autoSwitchGroup("autoswitch.pilerod")
                 .sourceOrder(48)
                 .save(consumer, id("assembly_machine/pile_rod_uranium"));
+
+        // x5896 addition, limited to the Chicago Pile source override.
+        GenericMachineRecipeBuilder.assembly("ass.pilethorium", 40, 200)
+                .inputLegacyOre("billetThorium232", 3)
+                .outputLegacyMeta(LegacyMetaItemMappings.PILE_ROD, 7)
+                .autoSwitchGroup("autoswitch.pilerod")
+                .sourceOrder(49)
+                .save(consumer, id("assembly_machine/pile_rod_thorium"));
     }
 
     private static void pwrAssemblyRecipes(Consumer<FinishedRecipe> consumer) {
@@ -12047,7 +12115,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .save(consumer, id("assembly_machine/pwr_heatex"));
 
         GenericMachineRecipeBuilder.assembly("ass.pwrheatsink", 200, 500)
-                .inputLegacyOre("plateCastAnyBismoidBronze", 4)
+                .inputLegacyOre("plateCastSaturnite", 4)
                 .inputLegacyOre("plateCastCopper", 4)
                 .outputItem(new ItemStack(ModBlocks.PWR_HEATSINK.get(), 4))
                 .sourceOrder(168)
@@ -12907,8 +12975,8 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .pattern("PSP")
                 .pattern("SCS")
                 .pattern("PSP")
-                .define('P', forgeTag("plates/steel"))
-                .define('S', forgeTag("ingots/saturnite"))
+                .define('P', forgeTag("ingots/any_resistant_alloy"))
+                .define('S', forgeTag("ingots/any_plastic"))
                 .define('C', ModItems.SAT_CHIP.get())
                 .unlockedBy("has_sat_chip", has(ModItems.SAT_CHIP.get()))
                 .save(consumer, id("satellite/machine_satlinker"));
@@ -12940,7 +13008,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .pattern("SCA")
                 .pattern("SPP")
                 .define('I', forgeTag("ingots/steel"))
-                .define('S', forgeTag("ingots/saturnite"))
+                .define('S', forgeTag("ingots/starmetal"))
                 .define('P', item("plate_polymer"))
                 .define('C', ModItems.SAT_CHIP.get())
                 .define('A', advancedCircuit)
@@ -13011,7 +13079,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .unlockedBy("has_struct_launcher", has(ModBlocks.STRUCT_LAUNCHER.get()))
                 .save(consumer, id("satellite/struct_launcher_core_large"));
 
-        GenericMachineRecipeBuilder.assembly("ass.soyuzcore", 1_200, 100)
+        GenericMachineRecipeBuilder.assembly("ass.soyuzcore", 1_200, 25_000)
                 .inputLegacyOre("plateSextupleSteel", 16)
                 .inputItem(item("upgrade_speed_3"), 1)
                 .inputItem(item("upgrade_power_3"), 1)
@@ -13022,7 +13090,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .sourceOrder(320)
                 .save(consumer, id("assembly_machine/soyuz_core"));
 
-        GenericMachineRecipeBuilder.assembly("ass.soyuz", 6_000, 100)
+        GenericMachineRecipeBuilder.assembly("ass.soyuz", 6_000, 25_000)
                 .inputLegacyOre("shellTitanium", 32)
                 .inputLegacyOre("ingotRubber", 64)
                 .inputItem(item("rocket_fuel"), 64)
@@ -13035,7 +13103,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .sourceOrder(321)
                 .save(consumer, id("assembly_machine/soyuz"));
 
-        GenericMachineRecipeBuilder.assembly("ass.lander", 2_400, 100)
+        GenericMachineRecipeBuilder.assembly("ass.lander", 2_400, 25_000)
                 .inputLegacyOre("shellAluminum", 4)
                 .inputLegacyOre("ingotRubber", 16)
                 .inputItem(item("rocket_fuel"), 16)
@@ -13047,11 +13115,10 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .sourceOrder(322)
                 .save(consumer, id("assembly_machine/soyuz_lander"));
 
-        // 1.7.10 AssemblyMachineRecipes: ass.satlink.  The power value follows
-        // the existing clean-port datapack normalization captured in satlink.json.
-        GenericMachineRecipeBuilder.assembly("ass.satlink", 100, 100)
+        // AssemblyMachineRecipes: AL.plate() and setup(100, 1_000).
+        GenericMachineRecipeBuilder.assembly("ass.satlink", 100, 1_000)
                 .inputItem(block("steel_scaffold"), 16)
-                .inputLegacyOre("plateSteel", 16)
+                .inputLegacyOre("plateAluminum", 16)
                 .inputItem(item("magnetron"), 3)
                 .inputLegacyMeta(LegacyMetaItemMappings.CIRCUIT, 13, 1)
                 .outputItem(ModBlocks.MACHINE_SATLINK.get())
@@ -13108,7 +13175,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
                         .inputLegacyMeta(LegacyMetaItemMappings.CIRCUIT, 14, 1));
         xSatelliteRecipe(consumer, "ray_scan", "ass.rayscansat", SatelliteItem.Variant.RAY_SCAN, 341,
                 builder -> builder.inputLegacyOre("shellSaturnite", 16).inputItem(item("photo_panel"), 32)
-                        .inputLegacyOre("wireDenseSchrabidium", 16).inputLegacyMeta(LegacyMetaItemMappings.CIRCUIT, 15, 16)
+                        .inputLegacyOre("wireDenseSchrabidate", 16).inputLegacyMeta(LegacyMetaItemMappings.CIRCUIT, 15, 16)
                         .inputLegacyMeta(LegacyMetaItemMappings.PART_GENERIC, 3, 16)
                         .inputLegacyMeta(LegacyMetaItemMappings.CIRCUIT, 14, 3));
 
@@ -13129,7 +13196,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .pattern("BIB")
                 .pattern("BBB")
                 .define('B', ModBlocks.BARBED_WIRE.get())
-                .define('I', Items.REDSTONE)
+                .define('I', forgeTag("dusts/red_phosphorus"))
                 .unlockedBy("has_barbed_wire", has(ModBlocks.BARBED_WIRE.get()))
                 .save(consumer, id("blocks/barbed_wire_fire"));
         ShapedRecipeBuilder.shaped(RecipeCategory.BUILDING_BLOCKS, ModBlocks.BARBED_WIRE_POISON.get(), 8)
@@ -13207,8 +13274,8 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .pattern("S ")
                 .pattern("AA")
                 .pattern("AA")
-                .define('S', ModItems.STEEL_PLATE.get())
-                .define('A', ModItems.COPPER_PLATE.get())
+                .define('S', forgeTag("plates/copper"))
+                .define('A', forgeTag("plates/steel"))
                 .unlockedBy("has_copper_plate", has(ModItems.COPPER_PLATE.get()))
                 .save(consumer, id("control/gas_empty"));
 
@@ -13218,7 +13285,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .pattern("AIA")
                 .define('A', ModItems.ALUMINIUM_PLATE.get())
                 .define('I', ModItems.IRON_PLATE.get())
-                .define('G', forgeTag("glass"))
+                .define('G', forgeTag("glass_panes"))
                 .unlockedBy("has_aluminium_plate", has(ModItems.ALUMINIUM_PLATE.get()))
                 .save(consumer, id("control/fluid_tank_empty"));
 
@@ -13238,7 +13305,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .pattern("SAS")
                 .define('S', ModItems.STEEL_PLATE.get())
                 .define('A', ModItems.ALUMINIUM_PLATE.get())
-                .define('G', forgeTag("glass"))
+                .define('G', forgeTag("glass_panes"))
                 .unlockedBy("has_steel_plate", has(ModItems.STEEL_PLATE.get()))
                 .save(consumer, id("control/fluid_barrel_empty"));
 
@@ -13325,8 +13392,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
 
         GenericMachineRecipeBuilder.assembly("ass.emptypackage", 40, 100)
                 .inputItem(ModItems.TITANIUM_PLATE.get(), 4)
-                .inputItem(ModItems.PLASTIC_BAG.get(), 1)
-                .inputItem(ModItems.PLASTIC_BAG.get(), 1)
+                .inputLegacyOre("ingotAnyPlastic", 2)
                 .outputItem(ModItems.FLUID_PACK_EMPTY.get())
                 .sourceOrder(333)
                 .save(consumer, id("assembly_machine/emptypackage"));
@@ -13439,7 +13505,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .pattern(" S ")
                 .pattern("PGP")
                 .pattern("IMI")
-                .define('S', ModItems.STEEL_PLATE.get())
+                .define('S', forgeTag("shells/steel"))
                 .define('P', item("pipes_steel"))
                 .define('G', item("ingot_graphite"))
                 .define('I', ModItems.STEEL_INGOT.get())
@@ -13627,7 +13693,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .save(consumer, id("precass/beigeprints"));
 
         int sourceOrder = 2;
-        precassPair(consumer, "chip", "precass.chip", 100, 200L, 90, 75, sourceOrder++,
+        precassPair(consumer, "chip", "precass.chip", 100, 200L, 90, 90, sourceOrder++,
                 LegacyMetaItemMappings.stack(LegacyMetaItemMappings.CIRCUIT, 5, 1).orElseThrow(),
                 builder -> builder
                         .inputLegacyMeta(LegacyMetaItemMappings.CIRCUIT, 4, 1)
@@ -13661,7 +13727,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
                         .inputLegacyOre("wireFineZirconium", 8)
                         .inputLegacyOre("dustStrontium", 1)
                         .pool("528.strontium"));
-        precassPair(consumer, "controller", "precass.controller", 400, 15_000L, 75, 75, sourceOrder++,
+        precassPair(consumer, "controller", "precass.controller", 400, 15_000L, 75, 90, sourceOrder++,
                 LegacyMetaItemMappings.stack(LegacyMetaItemMappings.CIRCUIT, 13, 1).orElseThrow(),
                 builder -> builder
                         .inputLegacyMeta(LegacyMetaItemMappings.CIRCUIT, 5, 32)
@@ -14442,13 +14508,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .sourceOrder(39)
                 .save(consumer, id("press/circuit_silicon"));
 
-        for (int i = 0; i < 8; i++) {
-            ItemPressStamp.StampType stamp = ItemPressStamp.StampType.byName("printing" + (i + 1));
-            PressRecipeBuilder.press(stamp, legacyItem("minecraft", "paper", Items.PAPER),
-                            new ItemStack(LegacyMetaItemMappings.requireItem(LegacyMetaItemMappings.PAGE_OF, i).get()))
-                    .sourceOrder(40 + i)
-                    .save(consumer, id("press/page_of_page" + (i + 1)));
-        }
+        // PRINTING1..8 only create pages for book_of_ (CraftingManager:943), an excluded paper manual chain.
     }
 
     private static void flatPressRecipes(Consumer<FinishedRecipe> consumer) {
@@ -14723,7 +14783,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
         ShapedRecipeBuilder.shaped(RecipeCategory.MISC, item("ams_core_eyeofharmony"))
                 .pattern("ALA").pattern("LSL").pattern("ALA")
                 .define('A', item("plate_dalekanium"))
-                .define('L', HbmFluidContainerIngredient.of(HbmFluids.LAVA, 1_000))
+                .define('L', HbmFluidContainerIngredient.of(HbmFluids.LAVA, 16_000))
                 .define('S', item("black_hole"))
                 .unlockedBy("has_black_hole", has(item("black_hole")))
                 .save(consumer, id("ams/ams_core_eyeofharmony"));
@@ -14784,7 +14844,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 new Object[][] {{'C', forgeTag("plates/copper")}, {'L', forgeTag("plates/lead")},
                         {'U', forgeTag("ingots/schrabidium")} });
         shapedCustomNukeRecipe(consumer, "custom_fall", new String[] {"IIP", "CHW", "IIP"},
-                new Object[][] {{'I', forgeTag("ingots/any_rubber")}, {'P', forgeTag("plates/dineutronium")},
+                new Object[][] {{'I', forgeTag("ingots/any_rubber")}, {'P', forgeTag("plates/saturnite")},
                         {'C', forgeTag("circuits/advanced")}, {'H', forgeTag("shells/steel")},
                         {'W', item("coil_copper")} });
 
@@ -15212,7 +15272,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .pattern("TST")
                 .define('C', forgeTag("plates/copper"))
                 .define('S', Blocks.STONE)
-                .define('L', Items.LAVA_BUCKET)
+                .define('L', HbmFluidContainerIngredient.of(HbmFluids.LAVA, 1000))
                 .define('T', forgeTag("ingots/tungsten"))
                 .unlockedBy("has_lava_bucket", has(Items.LAVA_BUCKET))
                 .save(consumer, id("machines/press_preheater"));
@@ -15223,7 +15283,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .pattern("CCC")
                 .define('C', forgeTag("plates/copper"))
                 .define('P', ModBlocks.MACHINE_EPRESS.get())
-                .define('B', ModItems.CONVEYOR_WAND.get())
+                .define('B', com.hbm.ntm.recipe.ConveyorVariantIngredient.of(com.hbm.ntm.api.conveyor.ConveyorRoutePlanner.ConveyorWandType.REGULAR))
                 .unlockedBy("has_electric_press", has(ModBlocks.MACHINE_EPRESS.get()))
                 .save(consumer, id("machines/conveyor_press"));
 
@@ -15539,7 +15599,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .inputItem(item("sphere_steel"), 1)
                 .inputItem(item("fins_flat"), 2)
                 .inputItem(item("pedestal_steel"), 1)
-                .inputLegacyMeta(LegacyMetaItemMappings.CIRCUIT, 13, 1)
+                .inputLegacyMeta(LegacyMetaItemMappings.CIRCUIT, 13, 3)
                 .inputLegacyOre("dyeGray", 8)
                 .outputItem(ModBlocks.NUKE_GADGET.get())
                 .sourceOrder(197)
@@ -17158,15 +17218,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .sourceOrder(315)
                 .save(consumer, id("assembly_machine/50bmgsm"));
 
-        GenericMachineRecipeBuilder.assembly("ass.50bmgbypass", 100, 100)
-                .inputLegacyMeta(LegacyMetaItemMappings.CASING, 3, 2)
-                .inputLegacyOre("dustAnySmokeless", 24)
-                .inputItem(ModItems.ITEM_SECRET_SELENIUM_STEEL.get(), 1)
-                .inputItem(ModItems.BLACK_DIAMOND.get(), 1)
-                .outputItem(new ItemStack(ModItems.AMMO_SECRET_BMG50_BLACK.get(), 12))
-                .pool(LegacyBlueprintPools.PREFIX_SECRET + "psalm")
-                .sourceOrder(316)
-                .save(consumer, id("assembly_machine/50bmgbypass"));
+        // ass.50bmgbypass depends on SELENIUM_STEEL's excluded red-room reward chain.
 
         ShapedRecipeBuilder.shaped(RecipeCategory.COMBAT, item("stick_dynamite"), 4)
                 .pattern(" S ")
@@ -17910,10 +17962,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
     }
 
     private static Path projectRoot() {
-        Path current = Path.of(System.getProperty("user.dir")).toAbsolutePath().normalize();
-        return "run-data".equals(current.getFileName().toString()) && current.getParent() != null
-                ? current.getParent()
-                : current;
+        return CommonRecipeIngredientTags.projectRoot();
     }
 
     private static JsonObject fluidStackJson(FluidType fluid, int amount) {

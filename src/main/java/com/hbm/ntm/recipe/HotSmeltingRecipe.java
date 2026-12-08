@@ -53,7 +53,7 @@ public class HotSmeltingRecipe extends SmeltingRecipe {
         @Override
         public HotSmeltingRecipe fromJson(ResourceLocation id, JsonObject json) {
             String group = GsonHelper.getAsString(json, "group", "");
-            Ingredient ingredient = Ingredient.fromJson(GsonHelper.getAsJsonObject(json, "ingredient"));
+            Ingredient ingredient = Ingredient.fromJson(json.get("ingredient"));
             ItemStack result = readResult(json);
             float experience = GsonHelper.getAsFloat(json, "experience", 0.0F);
             int cookingTime = GsonHelper.getAsInt(json, "cookingtime", 200);

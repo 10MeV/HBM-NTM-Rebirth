@@ -373,7 +373,8 @@ public final class HbmFluidContainerRegistry {
         addLegacyDirect(entries, Items.BUCKET, "bucket_schrabidic_acid", HbmFluids.SCHRABIDIC, 1000);
         addLegacyDirect(entries, Items.BUCKET, "bucket_sulfuric_acid", HbmFluids.SULFURIC_ACID, 1000);
         addLegacyDirect(entries, Items.GLASS_BOTTLE, "bottle_mercury", HbmFluids.MERCURY, 1000);
-        addLegacyConsumable(entries, "ingot_mercury", HbmFluids.MERCURY, 125);
+        // Legacy ModItems.ingot_mercury is registered as nugget_mercury (the full drop).
+        addLegacyConsumable(entries, "nugget_mercury", HbmFluids.MERCURY, 125);
         addLegacyConsumableBlock(entries, "ore_oil", HbmFluids.OIL, 250);
         addLegacyConsumableBlock(entries, "ore_gneiss_gas", HbmFluids.PETROLEUM, 250);
         return entries;

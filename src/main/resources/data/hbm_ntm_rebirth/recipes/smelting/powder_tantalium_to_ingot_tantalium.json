@@ -3,8 +3,13 @@
   "category": "misc",
   "cookingtime": 200,
   "experience": 1.0,
-  "ingredient": {
-    "item": "hbm_ntm_rebirth:powder_tantalium"
-  },
+  "ingredient": [
+    {
+      "tag": "forge:dusts/tantalium"
+    },
+    {
+      "tag": "forge:dusts/tantalum"
+    }
+  ],
   "result": "hbm_ntm_rebirth:ingot_tantalium"
 }

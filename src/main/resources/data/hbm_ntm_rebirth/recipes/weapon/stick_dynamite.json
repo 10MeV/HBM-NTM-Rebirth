@@ -6,7 +6,7 @@
       "item": "hbm_ntm_rebirth:ball_dynamite"
     },
     "P": {
-      "item": "minecraft:paper"
+      "tag": "forge:paper"
     },
     "S": {
       "item": "hbm_ntm_rebirth:safety_fuse"

@@ -2,7 +2,7 @@
   "type": "hbm_ntm_rebirth:pyro_oven",
   "input_fluid": {
     "fluid": "DIESEL_CRACK_REFORM",
-    "amount": 2200
+    "amount": 560
   },
   "output_item": {
     "item": "hbm_ntm_rebirth:solid_fuel"

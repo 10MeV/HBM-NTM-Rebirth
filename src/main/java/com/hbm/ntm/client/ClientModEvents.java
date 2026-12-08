@@ -561,6 +561,7 @@ public final class ClientModEvents {
             MenuScreens.register(ModMenuTypes.ROTARY_FURNACE.get(), RotaryFurnaceScreen::new);
             MenuScreens.register(ModMenuTypes.STRAND_CASTER.get(), StrandCasterScreen::new);
             MenuScreens.register(ModMenuTypes.CRUCIBLE.get(), CrucibleScreen::new);
+            MenuScreens.register(ModMenuTypes.FOUNDRY_TANK.get(), com.hbm.ntm.client.screen.FoundryTankScreen::new);
             MenuScreens.register(ModMenuTypes.EXPOSURE_CHAMBER.get(), ExposureChamberScreen::new);
             MenuScreens.register(ModMenuTypes.SOLDERING_STATION.get(), SolderingStationScreen::new);
             MenuScreens.register(ModMenuTypes.GAS_CENT.get(), GasCentScreen::new);
@@ -652,6 +653,8 @@ public final class ClientModEvents {
                     (stack, level, entity, seed) -> SoyuzRocketItem.getSkin(stack));
             ItemProperties.register(ModItems.SATELLITE.get(), new ResourceLocation(HbmNtm.MOD_ID, "variant"),
                     (stack, level, entity, seed) -> SatelliteItem.modelVariant(stack));
+            ItemProperties.register(ModItems.PILE_ROD.get(), new ResourceLocation(HbmNtm.MOD_ID, "rod_type"),
+                    (stack, level, entity, seed) -> com.hbm.ntm.item.Mk2PileRodItem.type(stack).ordinal());
             ItemProperties.register(ModItems.MOLD.get(), new ResourceLocation(HbmNtm.MOD_ID, "mold"),
                     (stack, level, entity, seed) -> FoundryMoldItem.modelVariant(stack));
             ItemProperties.register(ModItems.FOUNDRY_SCRAPS.get(), new ResourceLocation(HbmNtm.MOD_ID, "scraps"),

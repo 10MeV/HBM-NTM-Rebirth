@@ -1,0 +1,17 @@
+{
+  "type": "hbm_ntm_rebirth:soldering_station",
+  "toppings": [
+    { "ingredient": { "item": "hbm_ntm_rebirth:circuit_chip" }, "count": 8 },
+    { "ingredient": { "item": "hbm_ntm_rebirth:circuit_capacitor" }, "count": 2 }
+  ],
+  "pcb": [
+    { "ingredient": { "item": "hbm_ntm_rebirth:circuit_pcb" }, "count": 2 }
+  ],
+  "solder": [
+    { "ingredient": { "tag": "forge:wires/lead" }, "count": 4, "legacy_ore": "wireFineLead" }
+  ],
+  "output": { "item": "hbm_ntm_rebirth:sat_chip" },
+  "duration": 100,
+  "consumption": 100,
+  "source_order": 9
+}

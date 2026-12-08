@@ -165,7 +165,7 @@ public class FoundryRenderer<T extends BlockEntity> implements BlockEntityRender
                 isOutletFacing(level, pos.relative(Direction.WEST), Direction.WEST),
                 isOutletFacing(level, pos.relative(Direction.SOUTH), Direction.SOUTH),
                 isOutletFacing(level, pos.relative(Direction.NORTH), Direction.NORTH),
-                tank.getAmount(), tank.getCapacity(), tank.getMoltenColor());
+                tank.getRenderAmount(), FoundryTankBlockEntity.CELL_CAPACITY, tank.getMoltenColor());
         TextureSet textures = textureSet("tank");
         if (LegacyMachineRenderShapes.renderChunkBakedStaticsInBer()) {
             renderFaces(plan.shellFaces(), plan.colorPlan(), textures, poseStack, buffer, packedLight, packedOverlay);
@@ -522,7 +522,7 @@ public class FoundryRenderer<T extends BlockEntity> implements BlockEntityRender
             return false;
         }
         BlockState state = level.getBlockState(pos);
-        return state.is(ModBlocks.FOUNDRY_OUTLET.get())
+        return (state.is(ModBlocks.FOUNDRY_OUTLET.get()) || state.is(ModBlocks.FOUNDRY_SLAGTAP.get()))
                 && state.hasProperty(FoundryOutletBlock.FACING)
                 && state.getValue(FoundryOutletBlock.FACING) == direction;
     }

@@ -41,7 +41,7 @@ public class LegacyChargeBlockEntity extends BlockEntity implements HbmLegacyLoa
 
         blockEntity.timer--;
         if (blockEntity.timer > 0 && blockEntity.timer % 20 == 0) {
-            LegacySoundPlayer.playLegacyFstbmbPing(level, pos, 1.0F, 1.0F);
+            LegacySoundPlayer.playSoundEffect(level, pos.getX(), pos.getY(), pos.getZ(), "hbm:weapon.fstbmbPing", 1.0F, 1.0F);
         }
         if (blockEntity.timer <= 0) {
             if (state.getBlock() instanceof LegacyChargeBlock charge) {

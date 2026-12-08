@@ -1,8 +1,28 @@
 {
-  "type": "minecraft:crafting_shaped", "category": "equipment",
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
   "key": {
-    "B": { "item": "hbm_ntm_rebirth:starmetal_boots" }, "D": { "item": "hbm_ntm_rebirth:billet_polonium" },
-    "P": { "item": "hbm_ntm_rebirth:plate_armor_fau" }
+    "B": {
+      "item": "hbm_ntm_rebirth:starmetal_boots"
+    },
+    "D": [
+      {
+        "tag": "forge:billets/po210"
+      },
+      {
+        "tag": "forge:billets/polonium210"
+      }
+    ],
+    "P": {
+      "item": "hbm_ntm_rebirth:plate_armor_fau"
+    }
   },
-  "pattern": ["PDP", "PBP"], "result": { "item": "hbm_ntm_rebirth:fau_boots" }, "show_notification": true
+  "pattern": [
+    "PDP",
+    "PBP"
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:fau_boots"
+  },
+  "show_notification": true
 }

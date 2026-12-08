@@ -3,13 +3,13 @@
   "category": "misc",
   "ingredients": [
     {
-      "item": "hbm_ntm_rebirth:billet_pu_mix"
+      "tag": "forge:billets/plutonium_rg"
     },
     {
-      "item": "hbm_ntm_rebirth:billet_pu_mix"
+      "tag": "forge:billets/plutonium_rg"
     },
     {
-      "item": "hbm_ntm_rebirth:billet_pu_mix"
+      "tag": "forge:billets/plutonium_rg"
     }
   ],
   "result": {

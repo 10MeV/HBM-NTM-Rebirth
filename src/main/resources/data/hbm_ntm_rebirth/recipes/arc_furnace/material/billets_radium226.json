@@ -6,17 +6,34 @@
   "conditions": [
     {
       "type": "forge:not",
-      "value": { "type": "forge:tag_empty", "tag": "forge:billets/radium226" }
+      "value": {
+        "type": "forge:tag_empty",
+        "tag": "forge:billets/radium226"
+      }
     }
   ],
   "input_items": [
-    { "ingredient": { "tag": "forge:billets/radium226" }, "count": 1, "legacy_ore": "billetRadium226" }
+    {
+      "ingredient": [
+        {
+          "tag": "forge:billets/ra226"
+        },
+        {
+          "tag": "forge:billets/radium226"
+        }
+      ],
+      "count": 1,
+      "legacy_ore": "billetRadium226"
+    }
   ],
   "input_fluids": [],
   "output_items": [],
   "output_fluids": [],
   "arc_material_outputs": [
-    { "material": "Radium226", "amount": 48 }
+    {
+      "material": "Radium226",
+      "amount": 48
+    }
   ],
   "pools": [],
   "source_order": 1668

@@ -1,0 +1,19 @@
+{
+  "type": "hbm_ntm_rebirth:shredder",
+  "input": {
+    "ingredient": [
+      {
+        "tag": "forge:ingots/ac227"
+      },
+      {
+        "tag": "forge:ingots/actinium227"
+      }
+    ],
+    "legacy_ore": "ingotActinium227"
+  },
+  "output": {
+    "item": "hbm_ntm_rebirth:powder_actinium",
+    "count": 1
+  },
+  "source_order": 1000
+}

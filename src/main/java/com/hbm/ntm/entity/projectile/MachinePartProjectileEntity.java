@@ -97,8 +97,7 @@ public abstract class MachinePartProjectileEntity extends LegacyThrowableEntity 
             return;
         }
         BlockState state = serverLevel.getBlockState(pos);
-        float resistance = state.getBlock().getExplosionResistance(state, serverLevel, pos,
-                (Explosion) null);
+        float resistance = com.hbm.ntm.util.HbmBlockStateUtil.rawExplosionResistance(state, serverLevel, pos);
         if (resistance < 50.0F) {
             serverLevel.destroyBlock(pos, false, this);
         }

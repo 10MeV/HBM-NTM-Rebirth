@@ -3,13 +3,13 @@
   "category": "misc",
   "ingredients": [
     {
-      "item": "hbm_ntm_rebirth:billet_beryllium"
+      "tag": "forge:billets/beryllium"
     },
     {
-      "item": "hbm_ntm_rebirth:billet_beryllium"
+      "tag": "forge:billets/beryllium"
     },
     {
-      "item": "hbm_ntm_rebirth:billet_beryllium"
+      "tag": "forge:billets/beryllium"
     }
   ],
   "result": {

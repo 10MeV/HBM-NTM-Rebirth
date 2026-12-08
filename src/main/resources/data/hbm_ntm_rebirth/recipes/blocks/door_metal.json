@@ -1,1 +1,21 @@
-{"type":"minecraft:crafting_shaped","category":"building","pattern":["II","SS","II"],"key":{"I":{"item":"hbm_ntm_rebirth:plate_iron"},"S":{"item":"hbm_ntm_rebirth:plate_steel"}},"result":{"item":"hbm_ntm_rebirth:door_metal"},"show_notification":true}
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "II",
+    "SS",
+    "II"
+  ],
+  "key": {
+    "I": {
+      "tag": "forge:plates/iron"
+    },
+    "S": {
+      "tag": "forge:plates/steel"
+    }
+  },
+  "result": {
+    "item": "hbm_ntm_rebirth:door_metal"
+  },
+  "show_notification": true
+}

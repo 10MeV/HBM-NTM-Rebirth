@@ -7,9 +7,20 @@
     "IPI"
   ],
   "key": {
-    "I": { "item": "hbm_ntm_rebirth:plate_polymer" },
-    "P": { "tag": "forge:plates/aluminium" }
+    "I": {
+      "tag": "forge:plates/polymer"
+    },
+    "P": [
+      {
+        "tag": "forge:plates/aluminium"
+      },
+      {
+        "tag": "forge:plates/aluminum"
+      }
+    ]
   },
-  "result": { "item": "hbm_ntm_rebirth:barrel_plastic" },
+  "result": {
+    "item": "hbm_ntm_rebirth:barrel_plastic"
+  },
   "show_notification": true
 }

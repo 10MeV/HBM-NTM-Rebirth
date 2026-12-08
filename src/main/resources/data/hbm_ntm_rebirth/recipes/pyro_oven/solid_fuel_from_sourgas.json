@@ -2,7 +2,7 @@
   "type": "hbm_ntm_rebirth:pyro_oven",
   "input_fluid": {
     "fluid": "SOURGAS",
-    "amount": 11000
+    "amount": 2800
   },
   "output_item": {
     "item": "hbm_ntm_rebirth:solid_fuel"

@@ -12,7 +12,7 @@
       "item": "hbm_ntm_rebirth:stick_dynamite"
     },
     {
-      "item": "minecraft:paper"
+      "tag": "forge:paper"
     },
     {
       "tag": "forge:any/tar"

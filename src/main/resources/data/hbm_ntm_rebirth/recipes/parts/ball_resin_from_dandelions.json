@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "AA",
+    "AA"
+  ],
+  "key": {
+    "A": {
+      "tag": "forge:flowers/dandelion"
+    }
+  },
+  "result": {
+    "item": "hbm_ntm_rebirth:ball_resin",
+    "count": 1
+  }
+}

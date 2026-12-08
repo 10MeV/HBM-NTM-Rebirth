@@ -1,9 +1,14 @@
 {
   "type": "hbm_ntm_rebirth:lemegeton",
   "input": {
-    "ingredient": {
-      "tag": "forge:ingots/radium226"
-    },
+    "ingredient": [
+      {
+        "tag": "forge:ingots/ra226"
+      },
+      {
+        "tag": "forge:ingots/radium226"
+      }
+    ],
     "count": 1,
     "legacy_ore": "ingotRadium226"
   },

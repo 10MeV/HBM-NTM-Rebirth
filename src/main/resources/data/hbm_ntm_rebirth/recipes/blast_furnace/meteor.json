@@ -12,7 +12,7 @@
     {
       "count": 1,
       "ingredient": {
-        "item": "hbm_ntm_rebirth:powder_meteorite"
+        "tag": "forge:dusts/meteorite"
       },
       "legacy_item": "powder_meteorite"
     }

@@ -12,7 +12,7 @@
       "nbt": "{mat:1600,name:\"Sulfur\"}"
     }
   ],
-  "duration": 600,
+  "duration": 20,
   "input": {
     "count": 1,
     "ingredient": {

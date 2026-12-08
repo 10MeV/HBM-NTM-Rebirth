@@ -1,11 +1,26 @@
 {
   "type": "minecraft:crafting_shaped",
   "category": "misc",
-  "pattern": [ " I ", "IGI", " I " ],
+  "pattern": [
+    " I ",
+    "IGI",
+    " I "
+  ],
   "key": {
-    "G": { "tag": "forge:ingots/graphite" },
-    "I": { "tag": "forge:ingots/schrabidium" }
+    "G": [
+      {
+        "tag": "forge:ingots/carbon"
+      },
+      {
+        "tag": "forge:ingots/graphite"
+      }
+    ],
+    "I": {
+      "tag": "forge:ingots/schrabidium"
+    }
   },
-  "result": { "item": "hbm_ntm_rebirth:watz_pellet_schrabidium" },
+  "result": {
+    "item": "hbm_ntm_rebirth:watz_pellet_schrabidium"
+  },
   "show_notification": true
 }

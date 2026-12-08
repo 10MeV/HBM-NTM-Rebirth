@@ -2,8 +2,12 @@
   "type": "minecraft:crafting_shaped",
   "category": "redstone",
   "key": {
-    "S": { "item": "minecraft:redstone" },
-    "W": { "item": "hbm_ntm_rebirth:red_wire_coated" }
+    "S": {
+      "tag": "forge:dusts/redstone"
+    },
+    "W": {
+      "item": "hbm_ntm_rebirth:red_wire_coated"
+    }
   },
   "pattern": [
     "S",

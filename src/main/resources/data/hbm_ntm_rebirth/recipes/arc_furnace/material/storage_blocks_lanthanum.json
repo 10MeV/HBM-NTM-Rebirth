@@ -20,9 +20,14 @@
   "input_items": [
     {
       "count": 1,
-      "ingredient": {
-        "tag": "forge:storage_blocks/lanthanum"
-      },
+      "ingredient": [
+        {
+          "tag": "forge:storage_blocks/lanthanium"
+        },
+        {
+          "tag": "forge:storage_blocks/lanthanum"
+        }
+      ],
       "legacy_ore": "blockLanthanum"
     }
   ],

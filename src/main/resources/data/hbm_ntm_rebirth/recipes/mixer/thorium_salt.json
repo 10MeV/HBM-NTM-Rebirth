@@ -1,9 +1,25 @@
 {
   "type": "hbm_ntm_rebirth:mixer",
-  "output": { "fluid": "hbm_ntm_rebirth:thorium_salt", "amount": 1000 },
-  "input1": { "fluid": "hbm_ntm_rebirth:chlorine", "amount": 1000 },
+  "output": {
+    "fluid": "hbm_ntm_rebirth:thorium_salt",
+    "amount": 1000
+  },
+  "input1": {
+    "fluid": "hbm_ntm_rebirth:chlorine",
+    "amount": 1000
+  },
   "solid_input": {
-    "ingredient": { "tag": "forge:dusts/thorium" },
+    "ingredient": [
+      {
+        "tag": "forge:dusts/th232"
+      },
+      {
+        "tag": "forge:dusts/thorium"
+      },
+      {
+        "tag": "forge:dusts/thorium232"
+      }
+    ],
     "legacy_ore": "dustTh232"
   },
   "duration": 30

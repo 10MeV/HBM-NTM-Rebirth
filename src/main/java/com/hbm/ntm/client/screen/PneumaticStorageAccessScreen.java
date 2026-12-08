@@ -103,7 +103,6 @@ public class PneumaticStorageAccessScreen extends AbstractContainerScreen<Pneuma
                     : PneumaticStorageAccessMenu.ACTION_CACHE_RIGHT;
             ModMessages.sendMenuAction(action, cacheSlot,
                     PneumaticStorageAccessMenu.cacheClickData(menu.getSlot(cacheSlot).getItem()));
-            playClick();
             return true;
         }
         if (button == 0 && legacyHover(mouseX, mouseY, 7, 7, 18, 18)) return setSort(0);
@@ -126,7 +125,6 @@ public class PneumaticStorageAccessScreen extends AbstractContainerScreen<Pneuma
             int limit = Math.max(1, menu.getPageLimit());
             page = Math.max(0, Math.min(limit, (int) Math.round((mouseY - topPos - 24.0D) / 92.0D * limit)));
             ModMessages.sendMenuAction(PneumaticStorageAccessMenu.ACTION_SET_PAGE, page);
-            playClick();
             return true;
         }
         return super.mouseClicked(mouseX, mouseY, button);
@@ -139,7 +137,6 @@ public class PneumaticStorageAccessScreen extends AbstractContainerScreen<Pneuma
             if (next != page) {
                 page = next;
                 ModMessages.sendMenuAction(PneumaticStorageAccessMenu.ACTION_SET_PAGE, page);
-                playClick();
             }
             return true;
         }

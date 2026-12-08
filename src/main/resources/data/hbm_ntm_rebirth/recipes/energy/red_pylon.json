@@ -2,10 +2,18 @@
   "type": "minecraft:crafting_shaped",
   "category": "redstone",
   "key": {
-    "C": { "item": "hbm_ntm_rebirth:coil_copper" },
-    "P": { "item": "hbm_ntm_rebirth:plate_polymer" },
-    "S": { "item": "minecraft:cobblestone" },
-    "W": { "tag": "minecraft:planks" }
+    "C": {
+      "item": "hbm_ntm_rebirth:coil_copper"
+    },
+    "P": {
+      "tag": "forge:plates/polymer"
+    },
+    "S": {
+      "tag": "forge:cobblestone"
+    },
+    "W": {
+      "tag": "minecraft:planks"
+    }
   },
   "pattern": [
     "CWC",

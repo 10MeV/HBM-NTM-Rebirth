@@ -13,7 +13,6 @@ import com.hbm.ntm.explosion.ExplosionRay;
 import com.hbm.ntm.radiation.HazardType;
 import com.hbm.ntm.radiation.RadiationUtil;
 import com.hbm.ntm.registry.ModEntityTypes;
-import com.hbm.ntm.util.HbmBlockStateUtil;
 import com.hbm.ntm.util.AchievementHandler;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -164,7 +163,8 @@ public class NukeExplosionMk5Entity extends ExplosionChunkLoadingEntity {
                 if (level.isOutsideBuildHeight(sample)) {
                     continue;
                 }
-                resistance += HbmBlockStateUtil.explosionResistance(level.getBlockState(sample));
+                // Legacy rays use Block#getExplosionResistance(Entity), not the coordinate-aware slab override.
+                resistance += com.hbm.ntm.util.HbmBlockStateUtil.rawExplosionResistance(level.getBlockState(sample), level, sample);
             }
             if (resistance < 1.0F) {
                 resistance = 1.0F;

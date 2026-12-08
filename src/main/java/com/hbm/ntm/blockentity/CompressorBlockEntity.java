@@ -198,7 +198,7 @@ public class CompressorBlockEntity extends HbmEnergyAndFluidBlockEntity
         if (compressor.pistonDir) {
             compressor.piston -= compressor.pistonReturnSpeed;
             if (compressor.piston <= 0.0F) {
-                LegacySoundPlayer.playSoundClient(pos, "hbm:item.boltgun", compressor.getVolume(0.5F), 0.75F);
+                LegacySoundPlayer.playSoundClient(pos.getX(), pos.getY(), pos.getZ(), "hbm:item.boltgun", compressor.getVolume(0.5F), 0.75F);
                 compressor.pistonDir = false;
             }
         } else {
@@ -729,11 +729,6 @@ public class CompressorBlockEntity extends HbmEnergyAndFluidBlockEntity
 
     private boolean isCompact() {
         return getBlockState().is(ModBlocks.MACHINE_COMPRESSOR_COMPACT.get());
-    }
-
-    @Override
-    public float getVolume(float baseVolume) {
-        return baseVolume;
     }
 
     @Override

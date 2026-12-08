@@ -5,9 +5,14 @@
     "##"
   ],
   "key": {
-    "#": {
-      "item": "hbm_ntm_rebirth:ingot_technetium"
-    }
+    "#": [
+      {
+        "tag": "forge:ingots/tc99"
+      },
+      {
+        "tag": "forge:ingots/technetium99"
+      }
+    ]
   },
   "result": {
     "item": "hbm_ntm_rebirth:billet_technetium",

@@ -41,6 +41,14 @@ public class SoundLoopSiren extends SoundLoopMachine {
         }
 
         setLooping(track.type() == LegacySirenTrack.SoundType.LOOP);
+        if (track.type() != LegacySirenTrack.SoundType.LOOP && age > 2 && !isPlaying()) {
+            requestStop();
+            ACTIVE_BY_POS.remove(blockEntity.getBlockPos(), this);
+        }
+    }
+
+    @Override
+    protected void updateVolumeFromListener() {
         LocalPlayer player = Minecraft.getInstance().player;
         if (player != null) {
             double dx = x - player.getX();
@@ -49,11 +57,6 @@ public class SoundLoopSiren extends SoundLoopMachine {
             this.volume = volumeForDistance((float) Math.sqrt(dx * dx + dy * dy + dz * dz));
         } else {
             this.volume = intendedVolume;
-        }
-
-        if (track.type() != LegacySirenTrack.SoundType.LOOP && age > 2 && !isPlaying()) {
-            requestStop();
-            ACTIVE_BY_POS.remove(blockEntity.getBlockPos(), this);
         }
     }
 

@@ -3,10 +3,10 @@
   "category": "equipment",
   "key": {
     "B": {
-      "item": "hbm_ntm_rebirth:gem_volcanic"
+      "tag": "forge:gems/volcanic"
     },
     "M": {
-      "item": "hbm_ntm_rebirth:ingot_meteorite"
+      "tag": "forge:ingots/meteorite"
     },
     "P": {
       "item": "hbm_ntm_rebirth:starmetal_axe"

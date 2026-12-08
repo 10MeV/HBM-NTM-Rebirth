@@ -9,7 +9,7 @@
       "item": "hbm_ntm_rebirth:pads_rubber"
     },
     "S": {
-      "item": "minecraft:slime_ball"
+      "tag": "forge:slimeballs"
     }
   },
   "pattern": [

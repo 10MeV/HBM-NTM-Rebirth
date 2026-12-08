@@ -1,7 +1,14 @@
 {
   "type": "hbm_ntm_rebirth:anvil_construction",
   "input": {
-    "ingredient": { "tag": "forge:plates/aluminium" },
+    "ingredient": [
+      {
+        "tag": "forge:plates/aluminium"
+      },
+      {
+        "tag": "forge:plates/aluminum"
+      }
+    ],
     "count": 1,
     "legacy_ore": "plateAluminum"
   },

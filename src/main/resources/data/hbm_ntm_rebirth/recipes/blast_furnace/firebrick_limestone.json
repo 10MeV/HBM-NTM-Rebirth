@@ -12,7 +12,7 @@
     {
       "count": 6,
       "ingredient": {
-        "item": "minecraft:clay_ball"
+        "tag": "forge:clay_balls"
       },
       "legacy_item": "minecraft:clay_ball"
     }

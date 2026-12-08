@@ -1,17 +1,22 @@
 {
-    "type":  "minecraft:crafting_shaped",
-    "category":  "misc",
-    "pattern":  [
-                    "###",
-                    "###",
-                    "###"
-                ],
-    "key":  {
-                "#":  {
-                          "item":  "hbm_ntm_rebirth:nugget_u238"
-                      }
-            },
-    "result":  {
-                   "item":  "hbm_ntm_rebirth:ingot_u238"
-               }
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "###",
+    "###",
+    "###"
+  ],
+  "key": {
+    "#": [
+      {
+        "tag": "forge:nuggets/u238"
+      },
+      {
+        "tag": "forge:nuggets/uranium238"
+      }
+    ]
+  },
+  "result": {
+    "item": "hbm_ntm_rebirth:ingot_u238"
+  }
 }

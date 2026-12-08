@@ -2,15 +2,30 @@
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
   "ingredients": [
-    {
-      "item": "hbm_ntm_rebirth:billet_u238"
-    },
-    {
-      "item": "hbm_ntm_rebirth:billet_u238"
-    },
-    {
-      "item": "hbm_ntm_rebirth:billet_u238"
-    }
+    [
+      {
+        "tag": "forge:billets/u238"
+      },
+      {
+        "tag": "forge:billets/uranium238"
+      }
+    ],
+    [
+      {
+        "tag": "forge:billets/u238"
+      },
+      {
+        "tag": "forge:billets/uranium238"
+      }
+    ],
+    [
+      {
+        "tag": "forge:billets/u238"
+      },
+      {
+        "tag": "forge:billets/uranium238"
+      }
+    ]
   ],
   "result": {
     "item": "hbm_ntm_rebirth:ingot_u238",

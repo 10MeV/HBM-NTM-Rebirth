@@ -20,9 +20,14 @@
   "input_items": [
     {
       "count": 1,
-      "ingredient": {
-        "tag": "forge:billets/gold198"
-      },
+      "ingredient": [
+        {
+          "tag": "forge:billets/au198"
+        },
+        {
+          "tag": "forge:billets/gold198"
+        }
+      ],
       "legacy_ore": "billetGold198"
     }
   ],

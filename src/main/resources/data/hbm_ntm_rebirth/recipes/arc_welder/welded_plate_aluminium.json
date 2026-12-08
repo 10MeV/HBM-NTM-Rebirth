@@ -4,11 +4,24 @@
   "duration": 300,
   "power": 10000,
   "input_items": [
-    { "ingredient": { "tag": "forge:cast_plates/aluminium" }, "count": 2, "legacy_ore": "plateTripleAluminum" }
+    {
+      "ingredient": [
+        {
+          "tag": "forge:cast_plates/aluminium"
+        },
+        {
+          "tag": "forge:cast_plates/aluminum"
+        }
+      ],
+      "count": 2,
+      "legacy_ore": "plateTripleAluminum"
+    }
   ],
   "input_fluids": [],
   "output_items": [
-    { "item": "hbm_ntm_rebirth:plate_welded_aluminium" }
+    {
+      "item": "hbm_ntm_rebirth:plate_welded_aluminium"
+    }
   ],
   "output_fluids": [],
   "pools": [],

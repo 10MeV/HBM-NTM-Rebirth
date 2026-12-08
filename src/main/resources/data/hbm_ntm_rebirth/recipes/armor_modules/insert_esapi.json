@@ -11,9 +11,14 @@
     "P": {
       "tag": "forge:ingots/any_plastic"
     },
-    "S": {
-      "tag": "forge:plates/weapon_steel"
-    }
+    "S": [
+      {
+        "tag": "forge:plates/weapon_steel"
+      },
+      {
+        "tag": "forge:plates/weaponsteel"
+      }
+    ]
   },
   "pattern": [
     "PKP",

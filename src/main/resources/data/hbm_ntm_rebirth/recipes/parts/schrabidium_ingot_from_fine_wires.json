@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "AAA",
+    "AAA",
+    "AAA"
+  ],
+  "key": {
+    "A": {
+      "tag": "forge:wires/schrabidium"
+    }
+  },
+  "result": {
+    "item": "hbm_ntm_rebirth:ingot_schrabidium",
+    "count": 1
+  }
+}

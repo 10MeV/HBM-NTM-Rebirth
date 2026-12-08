@@ -17,9 +17,14 @@
     },
     {
       "count": 2,
-      "ingredient": {
-        "tag": "forge:dusts/sulfur"
-      },
+      "ingredient": [
+        {
+          "tag": "forge:dusts/sulfur"
+        },
+        {
+          "tag": "forge:dusts/sulphur"
+        }
+      ],
       "legacy_ore": "dustSulfur"
     }
   ],

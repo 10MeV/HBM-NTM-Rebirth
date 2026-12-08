@@ -2,9 +2,17 @@
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
   "ingredients": [
-    { "item": "hbm_ntm_rebirth:rod_zirnox_empty" },
-    { "item": "hbm_ntm_rebirth:billet_uranium" },
-    { "item": "hbm_ntm_rebirth:billet_uranium" }
+    {
+      "item": "hbm_ntm_rebirth:rod_zirnox_empty"
+    },
+    {
+      "tag": "forge:billets/uranium"
+    },
+    {
+      "tag": "forge:billets/uranium"
+    }
   ],
-  "result": { "item": "hbm_ntm_rebirth:rod_zirnox_natural_uranium_fuel" }
+  "result": {
+    "item": "hbm_ntm_rebirth:rod_zirnox_natural_uranium_fuel"
+  }
 }

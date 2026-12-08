@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    [
+      {
+        "tag": "forge:storage_blocks/ac227"
+      },
+      {
+        "tag": "forge:storage_blocks/actinium227"
+      }
+    ]
+  ],
+  "result": {
+    "count": 9,
+    "item": "hbm_ntm_rebirth:ingot_actinium"
+  }
+}

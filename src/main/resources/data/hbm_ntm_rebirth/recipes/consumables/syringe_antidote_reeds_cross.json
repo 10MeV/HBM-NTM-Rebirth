@@ -3,10 +3,10 @@
   "category": "misc",
   "key": {
     "M": {
-      "item": "minecraft:sugar_cane"
+      "tag": "forge:sugar_cane"
     },
     "P": {
-      "item": "minecraft:pumpkin_seeds"
+      "tag": "forge:seeds/pumpkin"
     },
     "S": {
       "item": "hbm_ntm_rebirth:syringe_empty"

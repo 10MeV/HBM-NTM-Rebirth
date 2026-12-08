@@ -1,0 +1,38 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    [
+      {
+        "tag": "forge:nuggets/plutonium239"
+      },
+      {
+        "tag": "forge:nuggets/pu239"
+      }
+    ],
+    [
+      {
+        "tag": "forge:nuggets/plutonium239"
+      },
+      {
+        "tag": "forge:nuggets/pu239"
+      }
+    ],
+    {
+      "item": "hbm_ntm_rebirth:nugget_uranium_fuel"
+    },
+    {
+      "item": "hbm_ntm_rebirth:nugget_uranium_fuel"
+    },
+    {
+      "item": "hbm_ntm_rebirth:nugget_uranium_fuel"
+    },
+    {
+      "item": "hbm_ntm_rebirth:nugget_uranium_fuel"
+    }
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:billet_mox_fuel",
+    "count": 1
+  }
+}

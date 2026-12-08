@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "result": {
+    "item": "hbm_ntm_rebirth:parts_legendary_tier2",
+    "count": 1
+  },
+  "ingredients": [
+    {
+      "tag": "forge:gems/alexandrite"
+    },
+    {
+      "tag": "forge:gems/alexandrite"
+    },
+    {
+      "tag": "forge:ingots/bismuth"
+    },
+    {
+      "tag": "forge:ingots/chainsteel"
+    }
+  ]
+}

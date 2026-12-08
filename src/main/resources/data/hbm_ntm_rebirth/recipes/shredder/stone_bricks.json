@@ -1,6 +1,12 @@
 {
   "type": "hbm_ntm_rebirth:shredder",
-  "input": { "ingredient": { "item": "minecraft:stone_bricks" } },
-  "output": { "item": "minecraft:gravel" },
+  "input": {
+    "ingredient": {
+      "tag": "forge:stone_bricks/normal"
+    }
+  },
+  "output": {
+    "item": "minecraft:gravel"
+  },
   "source_order": 25
 }

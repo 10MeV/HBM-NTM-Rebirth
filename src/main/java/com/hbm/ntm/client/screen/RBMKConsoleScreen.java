@@ -114,7 +114,7 @@ public class RBMKConsoleScreen extends AbstractContainerScreen<RBMKConsoleMenu> 
             RBMKConsolePlanner.ColumnSnapshot column = columnAt(console().columns(), index);
             if (column != null) {
                 selected[index] = !selected[index];
-                LegacyGuiElements.playClickSound();
+                LegacyGuiElements.playClickSound(selected[index] ? 1.0F : 0.75F);
                 return true;
             }
         }
@@ -122,16 +122,17 @@ public class RBMKConsoleScreen extends AbstractContainerScreen<RBMKConsoleMenu> 
             for (int i = 0; i < selected.length; i++) {
                 selected[i] = false;
             }
-            LegacyGuiElements.playClickSound();
+            LegacyGuiElements.playClickSound(0.5F);
             return true;
         }
         if (isHovering(61, 70, 10, 10, mouseX, mouseY)) {
             selectAllManualControlRods();
-            LegacyGuiElements.playClickSound();
+            LegacyGuiElements.playClickSound(1.5F);
             return true;
         }
         if (isHovering(70, 82, 12, 12, mouseX, mouseY)) {
             cycleCompressor();
+            LegacyGuiElements.playClickSound();
             return true;
         }
         for (int color = 0; color < 5; color++) {
@@ -141,7 +142,7 @@ public class RBMKConsoleScreen extends AbstractContainerScreen<RBMKConsoleMenu> 
                 } else if (button == 1) {
                     assignColor(color);
                 }
-                LegacyGuiElements.playClickSound();
+                LegacyGuiElements.playClickSound(0.8F + color * 0.1F);
                 return true;
             }
         }
@@ -229,7 +230,7 @@ public class RBMKConsoleScreen extends AbstractContainerScreen<RBMKConsoleMenu> 
         CompoundTag tag = new CompoundTag();
         tag.putByte("toggle", (byte) slot);
         send(tag);
-        LegacyGuiElements.playClickSound();
+        LegacyGuiElements.playClickSound(0.5F);
     }
 
     private void bindSelection(int slot) {
@@ -239,13 +240,13 @@ public class RBMKConsoleScreen extends AbstractContainerScreen<RBMKConsoleMenu> 
             tag.putBoolean("s" + i, selected[i]);
         }
         send(tag);
-        LegacyGuiElements.playClickSound();
+        LegacyGuiElements.playClickSound(0.75F);
     }
 
     private void pressAz5() {
         if (az5Lid) {
             az5Lid = false;
-            LegacySoundPlayer.playSoundClient(console().getBlockPos(), "hbm:block.rbmk_az5_cover", 0.5F, 1.0F);
+            LegacySoundPlayer.playUiClient("hbm:block.rbmk_az5_cover", 0.5F);
             return;
         }
         long now = System.currentTimeMillis();
@@ -253,7 +254,7 @@ public class RBMKConsoleScreen extends AbstractContainerScreen<RBMKConsoleMenu> 
             return;
         }
         lastAz5Press = now;
-        LegacySoundPlayer.playSoundClient(console().getBlockPos(), "hbm:block.shutdown", 1.0F, 1.0F);
+        LegacySoundPlayer.playUiClient("hbm:block.shutdown", 1.0F);
         CompoundTag tag = new CompoundTag();
         tag.putDouble("level", 0.0D);
         RBMKConsolePlanner.ColumnSnapshot[] columns = console().columns();

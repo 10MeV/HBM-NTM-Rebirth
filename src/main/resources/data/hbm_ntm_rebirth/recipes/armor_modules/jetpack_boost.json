@@ -8,9 +8,14 @@
     "C": {
       "item": "hbm_ntm_rebirth:circuit_advanced"
     },
-    "D": {
-      "tag": "forge:ingots/desh"
-    },
+    "D": [
+      {
+        "tag": "forge:ingots/desh"
+      },
+      {
+        "tag": "forge:ingots/workers_alloy"
+      }
+    ],
     "J": {
       "item": "hbm_ntm_rebirth:jetpack_vector"
     },

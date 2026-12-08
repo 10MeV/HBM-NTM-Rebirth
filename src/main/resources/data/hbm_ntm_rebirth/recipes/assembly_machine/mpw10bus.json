@@ -11,9 +11,14 @@
     },
     {
       "count": 6,
-      "ingredient": {
-        "tag": "forge:plates/weapon_steel"
-      },
+      "ingredient": [
+        {
+          "tag": "forge:plates/weapon_steel"
+        },
+        {
+          "tag": "forge:plates/weaponsteel"
+        }
+      ],
       "legacy_ore": "plateWeaponSteel"
     },
     {

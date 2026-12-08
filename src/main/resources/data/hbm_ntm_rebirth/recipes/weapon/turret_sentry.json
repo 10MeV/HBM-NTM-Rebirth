@@ -7,12 +7,31 @@
     " SC"
   ],
   "key": {
-    "P": { "tag": "forge:plates/steel" },
-    "M": { "item": "hbm_ntm_rebirth:motor" },
-    "L": { "tag": "forge:gun_mechanisms/gun_metal" },
-    "S": { "item": "hbm_ntm_rebirth:steel_scaffold" },
-    "C": { "tag": "forge:circuits/basic" },
-    "D": { "item": "hbm_ntm_rebirth:crt_display" }
+    "P": {
+      "tag": "forge:plates/steel"
+    },
+    "M": {
+      "item": "hbm_ntm_rebirth:motor"
+    },
+    "L": [
+      {
+        "tag": "forge:gun_mechanisms/gun_metal"
+      },
+      {
+        "tag": "forge:gun_mechanisms/gunmetal"
+      }
+    ],
+    "S": {
+      "item": "hbm_ntm_rebirth:steel_scaffold"
+    },
+    "C": {
+      "tag": "forge:circuits/basic"
+    },
+    "D": {
+      "item": "hbm_ntm_rebirth:crt_display"
+    }
   },
-  "result": { "item": "hbm_ntm_rebirth:turret_sentry" }
+  "result": {
+    "item": "hbm_ntm_rebirth:turret_sentry"
+  }
 }

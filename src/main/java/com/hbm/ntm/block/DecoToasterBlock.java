@@ -19,7 +19,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
 @SuppressWarnings("deprecation")
-public class DecoToasterBlock extends Block {
+public class DecoToasterBlock extends WaterloggedDecorativeBlock {
     public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
     public static final IntegerProperty VARIANT = IntegerProperty.create("variant", 0, 2);
 
@@ -30,7 +30,7 @@ public class DecoToasterBlock extends Block {
 
     public DecoToasterBlock(Properties properties) {
         super(properties);
-        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(VARIANT, 0));
+        registerDefaultState(defaultBlockState().setValue(FACING, Direction.NORTH).setValue(VARIANT, 0));
     }
 
     @Override
@@ -43,7 +43,7 @@ public class DecoToasterBlock extends Block {
     @Nullable
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
-        return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
+        return waterloggedPlacement(context, defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite()));
     }
 
     @Override
@@ -83,6 +83,7 @@ public class DecoToasterBlock extends Block {
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        super.createBlockStateDefinition(builder);
         builder.add(FACING, VARIANT);
     }
 

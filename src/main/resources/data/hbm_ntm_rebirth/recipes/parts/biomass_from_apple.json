@@ -1,0 +1,53 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    [
+      {
+        "tag": "forge:dusts/wood"
+      },
+      {
+        "tag": "forge:sawdust"
+      }
+    ],
+    [
+      {
+        "tag": "forge:dusts/wood"
+      },
+      {
+        "tag": "forge:sawdust"
+      }
+    ],
+    [
+      {
+        "tag": "forge:fruits/apple"
+      },
+      {
+        "tag": "forge:fruits/apples"
+      }
+    ],
+    [
+      {
+        "tag": "forge:fruits/apple"
+      },
+      {
+        "tag": "forge:fruits/apples"
+      }
+    ],
+    [
+      {
+        "tag": "forge:fruits/apple"
+      },
+      {
+        "tag": "forge:fruits/apples"
+      }
+    ],
+    {
+      "tag": "forge:sugar"
+    }
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:biomass",
+    "count": 4
+  }
+}

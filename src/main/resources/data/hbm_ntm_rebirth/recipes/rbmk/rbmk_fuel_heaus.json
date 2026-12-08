@@ -2,15 +2,35 @@
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
   "ingredients": [
-    { "item": "hbm_ntm_rebirth:rbmk_fuel_empty" },
-    { "item": "hbm_ntm_rebirth:billet_australium_greater" },
-    { "item": "hbm_ntm_rebirth:billet_australium_greater" },
-    { "item": "hbm_ntm_rebirth:billet_australium_greater" },
-    { "item": "hbm_ntm_rebirth:billet_australium_greater" },
-    { "item": "hbm_ntm_rebirth:billet_australium_greater" },
-    { "item": "hbm_ntm_rebirth:billet_australium_greater" },
-    { "item": "hbm_ntm_rebirth:billet_australium_greater" },
-    { "item": "hbm_ntm_rebirth:billet_australium_greater" }
+    {
+      "item": "hbm_ntm_rebirth:rbmk_fuel_empty"
+    },
+    {
+      "tag": "forge:billets/australium_greater"
+    },
+    {
+      "tag": "forge:billets/australium_greater"
+    },
+    {
+      "tag": "forge:billets/australium_greater"
+    },
+    {
+      "tag": "forge:billets/australium_greater"
+    },
+    {
+      "tag": "forge:billets/australium_greater"
+    },
+    {
+      "tag": "forge:billets/australium_greater"
+    },
+    {
+      "tag": "forge:billets/australium_greater"
+    },
+    {
+      "tag": "forge:billets/australium_greater"
+    }
   ],
-  "result": { "item": "hbm_ntm_rebirth:rbmk_fuel_heaus" }
+  "result": {
+    "item": "hbm_ntm_rebirth:rbmk_fuel_heaus"
+  }
 }

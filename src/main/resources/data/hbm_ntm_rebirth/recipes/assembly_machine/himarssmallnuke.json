@@ -31,9 +31,14 @@
     },
     {
       "count": 12,
-      "ingredient": {
-        "item": "hbm_ntm_rebirth:nugget_pu239"
-      }
+      "ingredient": [
+        {
+          "tag": "forge:nuggets/plutonium239"
+        },
+        {
+          "tag": "forge:nuggets/pu239"
+        }
+      ]
     },
     {
       "count": 12,

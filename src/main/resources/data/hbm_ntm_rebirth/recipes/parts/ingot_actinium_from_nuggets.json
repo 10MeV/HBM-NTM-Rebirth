@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "#": [
+      {
+        "tag": "forge:nuggets/ac227"
+      },
+      {
+        "tag": "forge:nuggets/actinium227"
+      }
+    ]
+  },
+  "pattern": [
+    "###",
+    "###",
+    "###"
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:ingot_actinium"
+  },
+  "show_notification": true
+}

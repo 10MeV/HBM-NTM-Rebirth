@@ -56,7 +56,7 @@ public class DrillGunItem extends SednaGunItem implements IFillableItem, IBatter
     @Override
     public void inventoryTick(ItemStack stack, Level level, Entity entity, int slot, boolean selected) {
         super.inventoryTick(stack, level, entity, slot, selected);
-        if (level.isClientSide) {
+        if (level.isClientSide && entity instanceof Player player && player.isLocalPlayer()) {
             int animation = legacyAnimation(stack, 0);
             DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
                     () -> () -> com.hbm.ntm.client.DrillGunItemClient.tick(stack, level, entity, selected, animation));

@@ -29,7 +29,8 @@
       "ingredient": {
         "tag": "forge:ingots/any_hardplastic"
       },
-      "legacy_ore": "ingotAnyHardPlastic"
+      "legacy_ore": "ingotAnyHardPlastic",
+      "count": 4
     }
   ],
   "solder": [

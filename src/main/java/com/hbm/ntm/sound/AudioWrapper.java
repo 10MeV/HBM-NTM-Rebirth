@@ -7,6 +7,10 @@ import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.fml.DistExecutor;
 
 public class AudioWrapper {
+    public boolean matchesSound(ResourceLocation source) {
+        return false;
+    }
+
     public static AudioWrapper create(Level level, ResourceLocation sound) {
         if (level != null && level.isClientSide()) {
             return DistExecutor.unsafeRunForDist(

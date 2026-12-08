@@ -20,9 +20,14 @@
   "input_items": [
     {
       "count": 1,
-      "ingredient": {
-        "tag": "forge:nuggets/actinium227"
-      },
+      "ingredient": [
+        {
+          "tag": "forge:nuggets/ac227"
+        },
+        {
+          "tag": "forge:nuggets/actinium227"
+        }
+      ],
       "legacy_ore": "nuggetActinium227"
     }
   ],

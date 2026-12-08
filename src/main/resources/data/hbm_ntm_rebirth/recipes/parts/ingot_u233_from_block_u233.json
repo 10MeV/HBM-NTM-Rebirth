@@ -2,9 +2,14 @@
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
   "ingredients": [
-    {
-      "item": "hbm_ntm_rebirth:block_u233"
-    }
+    [
+      {
+        "tag": "forge:storage_blocks/u233"
+      },
+      {
+        "tag": "forge:storage_blocks/uranium233"
+      }
+    ]
   ],
   "result": {
     "item": "hbm_ntm_rebirth:ingot_u233",

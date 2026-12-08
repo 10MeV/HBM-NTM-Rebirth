@@ -2,15 +2,30 @@
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
   "ingredients": [
-    {
-      "item": "hbm_ntm_rebirth:billet_am241"
-    },
-    {
-      "item": "hbm_ntm_rebirth:billet_am241"
-    },
-    {
-      "item": "hbm_ntm_rebirth:billet_am241"
-    },
+    [
+      {
+        "tag": "forge:billets/am241"
+      },
+      {
+        "tag": "forge:billets/americium241"
+      }
+    ],
+    [
+      {
+        "tag": "forge:billets/am241"
+      },
+      {
+        "tag": "forge:billets/americium241"
+      }
+    ],
+    [
+      {
+        "tag": "forge:billets/am241"
+      },
+      {
+        "tag": "forge:billets/americium241"
+      }
+    ],
     {
       "tag": "forge:plates/iron"
     }

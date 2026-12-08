@@ -7,7 +7,7 @@
     {
       "count": 16,
       "ingredient": {
-        "item": "minecraft:cobblestone"
+        "tag": "forge:cobblestone/normal"
       }
     }
   ],

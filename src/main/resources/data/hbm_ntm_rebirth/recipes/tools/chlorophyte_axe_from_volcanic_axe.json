@@ -6,7 +6,7 @@
       "tag": "forge:ingots/fiberglass"
     },
     "D": {
-      "item": "hbm_ntm_rebirth:powder_chlorophyte"
+      "tag": "forge:dusts/chlorophyte"
     },
     "F": {
       "tag": "forge:bolts/dura_steel"

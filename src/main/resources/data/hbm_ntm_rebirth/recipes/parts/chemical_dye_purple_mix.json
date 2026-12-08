@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "hbm_ntm_rebirth:chemical_dye_red"
+    },
+    {
+      "item": "hbm_ntm_rebirth:chemical_dye_blue"
+    }
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:chemical_dye_purple",
+    "count": 2
+  }
+}

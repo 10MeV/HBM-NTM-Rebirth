@@ -6,7 +6,7 @@
   ],
   "key": {
     "#": {
-      "item": "hbm_ntm_rebirth:ingot_schrabidium"
+      "tag": "forge:ingots/schrabidium"
     }
   },
   "result": {

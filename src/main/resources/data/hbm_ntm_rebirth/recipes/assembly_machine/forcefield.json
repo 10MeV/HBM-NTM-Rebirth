@@ -12,9 +12,14 @@
     },
     {
       "count": 4,
-      "ingredient": {
-        "item": "hbm_ntm_rebirth:plate_desh"
-      }
+      "ingredient": [
+        {
+          "tag": "forge:plates/desh"
+        },
+        {
+          "tag": "forge:plates/workers_alloy"
+        }
+      ]
     },
     {
       "count": 6,

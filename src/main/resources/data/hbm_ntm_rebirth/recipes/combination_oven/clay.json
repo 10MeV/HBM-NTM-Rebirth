@@ -1,5 +1,11 @@
 {
   "type": "hbm_ntm_rebirth:combination_oven",
-  "input": { "ingredient": { "item": "minecraft:clay" } },
-  "output_item": { "item": "minecraft:bricks" }
+  "input": {
+    "ingredient": {
+      "tag": "forge:storage_blocks/clay"
+    }
+  },
+  "output_item": {
+    "item": "minecraft:bricks"
+  }
 }

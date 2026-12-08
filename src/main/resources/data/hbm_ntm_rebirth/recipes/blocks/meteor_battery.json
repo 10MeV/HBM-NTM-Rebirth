@@ -1,1 +1,24 @@
-{"type":"minecraft:crafting_shaped","category":"building","key":{"M":{"item":"hbm_ntm_rebirth:meteor_polished"},"S":{"item":"hbm_ntm_rebirth:block_starmetal"},"W":{"item":"hbm_ntm_rebirth:wire_fine_schrabidium"}},"pattern":["MSM","MWM","MSM"],"result":{"item":"hbm_ntm_rebirth:meteor_battery"},"show_notification":true}
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "M": {
+      "item": "hbm_ntm_rebirth:meteor_polished"
+    },
+    "S": {
+      "tag": "forge:storage_blocks/starmetal"
+    },
+    "W": {
+      "tag": "forge:wires/schrabidium"
+    }
+  },
+  "pattern": [
+    "MSM",
+    "MWM",
+    "MSM"
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:meteor_battery"
+  },
+  "show_notification": true
+}

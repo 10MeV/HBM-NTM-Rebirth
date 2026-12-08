@@ -2328,10 +2328,10 @@ public final class EnergyMk2GameTests {
                 runtimeFamily("purex", ModRecipes.PUREX, 53),
                 runtimeFamily("fusion_reactor", ModRecipes.FUSION_REACTOR, 10),
                 runtimeFamily("plasma_forge", ModRecipes.PLASMA_FORGE, 32),
-                runtimeFamily("press", ModRecipes.PRESS, 48),
+                runtimeFamily("press", ModRecipes.PRESS, 40),
                 runtimeFamily("blast_furnace", ModRecipes.BLAST_FURNACE, 14),
                 runtimeFamily("shredder", ModRecipes.SHREDDER, 302),
-                runtimeFamily("soldering_station", ModRecipes.SOLDERING_STATION, 26),
+                runtimeFamily("soldering_station", ModRecipes.SOLDERING_STATION, 27),
                 runtimeFamily("combination_oven", ModRecipes.COMBINATION_OVEN, 23),
                 runtimeFamily("centrifuge", ModRecipes.CENTRIFUGE, 56),
                 runtimeFamily("crystallizer", ModRecipes.CRYSTALLIZER, 107),
@@ -2364,7 +2364,8 @@ public final class EnergyMk2GameTests {
                 // The duplicate machines/machine_industrial_boiler recipe was removed in 81e05ca95.
                 runtimeFamily("anvil_construction", ModRecipes.ANVIL_CONSTRUCTION, 230),
                 runtimeFamily("anvil_smithing", ModRecipes.ANVIL_SMITHING, 58),
-                runtimeFamily("pedestal", ModRecipes.PEDESTAL, 12),
+                // Two red-room-only Selenium Steel firearm paths remain excluded.
+                runtimeFamily("pedestal", ModRecipes.PEDESTAL, 10),
                 runtimeFamily("crucible", ModRecipes.CRUCIBLE, 13),
                 runtimeFamily("crucible_smelting", ModRecipes.CRUCIBLE_SMELTING, 45),
                 runtimeFamily("arc_furnace", ModRecipes.ARC_FURNACE, 12),
@@ -13702,6 +13703,156 @@ public final class EnergyMk2GameTests {
                 "the following copper-recipe tick consumes its source-backed 100 HE");
         assertTrue(assembler.getProgress() > 0.0D && assembler.isProcessing(),
                 "the following tick begins processing only after auto-switch selection settles");
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty")
+    public static void commonMaterialTagAlternativesStayLiveAndKeepConstraints(GameTestHelper helper) {
+        var json = com.google.gson.JsonParser.parseString("""
+                {"count":2,"ingredient":[
+                  {"tag":"forge:ingots/gold"},
+                  {"tag":"forge:ingots/copper"},
+                  {"tag":"forge:ingots/gold"},
+                  {"tag":"hbm_ntm_rebirth:missing_regression_material"},
+                  {"item":"minecraft:feather"}
+                ]}
+                """).getAsJsonObject();
+        HbmIngredient input = HbmIngredient.fromJson(json);
+        // Prime vanilla's union cache, including Forge's synthetic empty-tag barrier.
+        input.ingredient().getItems();
+        assertTrue(input.isTagIngredient(), "ordinary tag alternatives keep tag matching priority");
+        assertTrue(input.test(new ItemStack(Items.GOLD_INGOT, 2)), "first tag is accepted");
+        assertTrue(input.test(new ItemStack(Items.COPPER_INGOT, 2)), "second tag is accepted");
+        assertTrue(input.test(new ItemStack(Items.FEATHER, 2)), "explicit ordinary OR branch is accepted");
+        assertTrue(!input.test(new ItemStack(Items.IRON_INGOT, 2)), "unlisted material is rejected");
+        assertTrue(!input.test(new ItemStack(Items.BARRIER, 2)), "missing tag never becomes a barrier input");
+        assertTrue(!input.test(new ItemStack(Items.GOLD_INGOT)), "count constraint still applies");
+        assertEquals(1L, input.displayStacks().stream().filter(stack -> stack.is(Items.GOLD_INGOT)).count(),
+                "overlapping tag branches display one stack per item");
+        assertTrue(input.displayStacks().stream().noneMatch(stack -> stack.is(Items.BARRIER)),
+                "display only enumerates real tag members");
+
+        var requiredNbt = json.deepCopy();
+        requiredNbt.addProperty("partial_nbt", "{grade:2}");
+        HbmIngredient constrained = HbmIngredient.fromJson(requiredNbt);
+        ItemStack copper = new ItemStack(Items.COPPER_INGOT, 2);
+        assertTrue(!constrained.test(copper), "tag alternative cannot bypass partial NBT");
+        copper.getOrCreateTag().putInt("grade", 2);
+        copper.getOrCreateTag().putBoolean("extra", true);
+        assertTrue(constrained.test(copper), "partial NBT accepts matching required subset");
+
+        FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
+        try {
+            constrained.toNetwork(buffer);
+            HbmIngredient copy = HbmIngredient.fromNetwork(buffer);
+            assertTrue(copy.test(copper), "network round trip keeps union and NBT constraints");
+            assertTrue(!copy.test(new ItemStack(Items.GOLD_INGOT, 2)), "network keeps required NBT");
+        } finally {
+            buffer.release();
+        }
+        var intersection = net.minecraftforge.common.crafting.IntersectionIngredient.of(
+                Ingredient.of(Items.GOLD_INGOT), Ingredient.of(Items.IRON_INGOT));
+        assertTrue(!HbmIngredient.of(intersection, 1).test(new ItemStack(Items.GOLD_INGOT)),
+                "custom intersection must not be rewritten into OR");
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty")
+    public static void commonMaterialTagAlternativesReadCurrentRegistryAfterBinding(GameTestHelper helper) {
+        var registry = BuiltInRegistries.ITEM;
+        Map<TagKey<Item>, List<Holder<Item>>> original = registry.getTags().collect(
+                java.util.stream.Collectors.toMap(pair -> pair.getFirst(),
+                        pair -> pair.getSecond().stream().toList()));
+        TagKey<Item> gold = TagKey.create(Registries.ITEM, new ResourceLocation("forge", "ingots/gold"));
+        HbmIngredient input = HbmIngredient.of(Ingredient.fromJson(com.google.gson.JsonParser.parseString("""
+                [{"tag":"forge:ingots/gold"},{"tag":"forge:ingots/copper"}]
+                """)), 2);
+        input.ingredient().getItems();
+        try {
+            var replacement = new HashMap<>(original);
+            replacement.put(gold, List.of(registry.wrapAsHolder(Items.CLAY_BALL)));
+            registry.bindTags(replacement);
+            assertTrue(input.test(new ItemStack(Items.CLAY_BALL, 2)),
+                    "a newly bound third-party-equivalent member is accepted despite the old union cache");
+            assertTrue(!input.test(new ItemStack(Items.GOLD_INGOT, 2)),
+                    "a removed member is rejected despite the old union cache");
+            assertTrue(input.displayStacks().stream().anyMatch(stack -> stack.is(Items.CLAY_BALL)),
+                    "display sees new members after tag binding");
+            assertTrue(input.displayStacks().stream().noneMatch(stack -> stack.is(Items.GOLD_INGOT)),
+                    "display drops removed members after tag binding");
+        } finally {
+            registry.bindTags(original);
+            Ingredient.invalidateAll();
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty")
+    public static void commonMaterialDefaultMachineConsumesCompatibleTagMember(GameTestHelper helper) {
+        var registry = BuiltInRegistries.ITEM;
+        Map<TagKey<Item>, List<Holder<Item>>> original = registry.getTags().collect(
+                java.util.stream.Collectors.toMap(pair -> pair.getFirst(),
+                        pair -> pair.getSecond().stream().toList()));
+        var level = helper.getLevel();
+        GenericMachineRecipe recipe = GenericMachineRecipeRuntime.findByInternalName(level,
+                GenericMachineRecipe.Machine.ASSEMBLY_MACHINE, "ass.plateiron");
+        assertTrue(recipe != null && recipe.getItemInputs().size() == 1,
+                "shipped assembly plate recipe is actually loaded");
+        var input = recipe.getItemInputs().get(0);
+        assertTrue(input.isTagIngredient(), "shipped default uses a tag input");
+        try {
+            var replacement = new HashMap<>(original);
+            TagKey<Item> tag = TagKey.create(Registries.ITEM, new ResourceLocation("forge", "ingots/iron"));
+            var members = new ArrayList<>(original.get(tag));
+            members.add(registry.wrapAsHolder(Items.CLAY_BALL));
+            replacement.put(tag, members);
+            registry.bindTags(replacement);
+            var inventory = new net.minecraftforge.items.ItemStackHandler(2);
+            inventory.setStackInSlot(0, new ItemStack(Items.CLAY_BALL, input.count() + 2));
+            assertTrue(GenericMachineRecipeRuntime.canProcess(recipe, inventory, new int[]{0}, new int[]{1},
+                    List.of(), List.of()), "real runtime accepts a different item supplied by the material tag");
+            GenericMachineRecipeRuntime.consumeInputs(recipe, inventory, new int[]{0}, List.of());
+            GenericMachineRecipeRuntime.produceOutputs(recipe, inventory, new int[]{1}, List.of());
+            assertEquals(2, inventory.getStackInSlot(0).getCount(), "runtime consumes the exact default count");
+            assertTrue(inventory.getStackInSlot(1).is(ModItems.IRON_PLATE.get()),
+                    "runtime delivers the unchanged HBM result");
+        } finally {
+            registry.bindTags(original);
+            Ingredient.invalidateAll();
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty")
+    public static void recoveredDynamicWorkbenchHelpersPreserveCountsAndFluidUnits(GameTestHelper helper) {
+        var level = helper.getLevel();
+        for (int variant = 1; variant <= 2; variant++) {
+            String path = variant == 1 ? "lightstone_tile_stairs" : "lightstone_bricks_stairs";
+            var recipe = level.getRecipeManager().byKey(new ResourceLocation(HbmNtm.MOD_ID, "blocks/" + path))
+                    .orElseThrow();
+            assertEquals(4, recipe.getResultItem(level.registryAccess()).getCount(),
+                    "six source lightstone blocks produce four stairs");
+        }
+        var eye = level.getRecipeManager().byKey(new ResourceLocation(HbmNtm.MOD_ID, "ams/ams_core_eyeofharmony"))
+                .orElseThrow();
+        int barrels = 0;
+        for (Ingredient ingredient : eye.getIngredients()) {
+            var json = ingredient.toJson();
+            if (json.isJsonObject() && json.getAsJsonObject().has("fluid")) {
+                assertEquals(16_000, json.getAsJsonObject().get("amount").getAsInt(),
+                        "old full barrel is sixteen buckets per occupied slot");
+                barrels++;
+            }
+        }
+        assertEquals(4, barrels, "Eye of Harmony keeps all four source lava barrels");
+        var preheater = level.getRecipeManager().byKey(new ResourceLocation(HbmNtm.MOD_ID, "machines/press_preheater"))
+                .orElseThrow();
+        var fluid = preheater.getIngredients().get(4);
+        assertTrue(fluid.test(new ItemStack(Items.LAVA_BUCKET)), "source lava-dict input accepts a bucket");
+        var barrel = com.hbm.ntm.fluid.HbmFluidContainerRegistry.getContainers(com.hbm.ntm.fluid.HbmFluids.LAVA)
+                .stream().filter(entry -> entry.content() == 16_000).findFirst().orElseThrow().copyFullContainer();
+        assertFalse(fluid.test(barrel), "a sixteen-bucket barrel cannot replace a one-bucket input");
+        assertFalse(fluid.test(new ItemStack(Items.WATER_BUCKET)), "wrong fluid is rejected");
         helper.succeed();
     }
 

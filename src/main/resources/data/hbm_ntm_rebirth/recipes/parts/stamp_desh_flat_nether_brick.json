@@ -1,11 +1,28 @@
 {
   "type": "minecraft:crafting_shaped",
   "category": "misc",
-  "pattern": ["BDB", "DSD", "BDB"],
+  "pattern": [
+    "BDB",
+    "DSD",
+    "BDB"
+  ],
   "key": {
-    "B": { "item": "minecraft:nether_brick" },
-    "D": { "tag": "forge:ingots/desh" },
-    "S": { "tag": "forge:ingots/ferrouranium" }
+    "B": {
+      "tag": "forge:ingots/nether_brick"
+    },
+    "D": [
+      {
+        "tag": "forge:ingots/desh"
+      },
+      {
+        "tag": "forge:ingots/workers_alloy"
+      }
+    ],
+    "S": {
+      "tag": "forge:ingots/ferrouranium"
+    }
   },
-  "result": { "item": "hbm_ntm_rebirth:stamp_desh_flat" }
+  "result": {
+    "item": "hbm_ntm_rebirth:stamp_desh_flat"
+  }
 }

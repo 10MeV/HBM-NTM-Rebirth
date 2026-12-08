@@ -1,0 +1,22 @@
+{
+  "type": "hbm_ntm_rebirth:shaped_nbt",
+  "category": "misc",
+  "pattern": [
+    "PPP",
+    "PIP",
+    "PPP"
+  ],
+  "key": {
+    "P": {
+      "tag": "minecraft:planks"
+    },
+    "I": {
+      "tag": "forge:plates/iron"
+    }
+  },
+  "result": {
+    "item": "hbm_ntm_rebirth:mass_storage",
+    "nbt": "{hbmLegacyVariant:3}"
+  },
+  "show_notification": true
+}

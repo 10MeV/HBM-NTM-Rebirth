@@ -68,7 +68,7 @@ public final class LegacyToolAnimationClient {
                 : Minecraft.getInstance().player.getRandom().nextInt(80) - 20;
         float pitch = Minecraft.getInstance().player == null ? 0.8F
                 : 0.8F + Minecraft.getInstance().player.getRandom().nextFloat() * 0.2F;
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(ModSounds.WEAPON_C_SWING.get(), pitch));
+        com.hbm.ntm.sound.LegacySoundPlayer.playUiClient("hbm:weapon.cSwing", pitch);
         LegacyHbmAnimations.start(selectedSlot, itemIndex, stack.getItem().getDescriptionId(),
                 new LegacyBusAnimation()
                         .addBus("SWING_ROT", new LegacyBusAnimationSequence()

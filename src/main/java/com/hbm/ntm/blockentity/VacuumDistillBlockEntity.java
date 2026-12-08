@@ -200,7 +200,7 @@ public class VacuumDistillBlockEntity extends LegacyRemoteFluidMachineBlockEntit
             audioTime--;
         }
         audioLoop = LegacyMachineAudioBridge.updateLoop(audioLoop, this, "hbm:block.boiler",
-                active, 30.0D, 15.0F, 0.25F, 1.0F);
+                active, Double.POSITIVE_INFINITY, 15.0F, getVolume(1.0F), 1.0F, 0.0D, 0.0D, 0.0D);
     }
 
     @Override

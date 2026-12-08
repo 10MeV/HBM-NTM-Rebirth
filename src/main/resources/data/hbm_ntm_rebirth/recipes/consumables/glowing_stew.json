@@ -3,7 +3,7 @@
   "category": "food",
   "ingredients": [
     {
-      "item": "minecraft:bowl"
+      "tag": "forge:bowls/wooden"
     },
     {
       "item": "hbm_ntm_rebirth:mush"

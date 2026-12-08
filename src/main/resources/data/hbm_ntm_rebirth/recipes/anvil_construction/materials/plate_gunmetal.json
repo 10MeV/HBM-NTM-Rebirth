@@ -1,6 +1,18 @@
 {
   "type": "hbm_ntm_rebirth:anvil_construction",
-  "input": { "ingredient": { "tag": "forge:ingots/gun_metal" }, "legacy_ore": "ingotGunMetal" },
-  "output": { "item": "hbm_ntm_rebirth:plate_gunmetal" },
+  "input": {
+    "ingredient": [
+      {
+        "tag": "forge:ingots/gun_metal"
+      },
+      {
+        "tag": "forge:ingots/gunmetal"
+      }
+    ],
+    "legacy_ore": "ingotGunMetal"
+  },
+  "output": {
+    "item": "hbm_ntm_rebirth:plate_gunmetal"
+  },
   "tier_lower": 3
 }

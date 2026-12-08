@@ -1,14 +1,25 @@
 {
   "type": "hbm_ntm_rebirth:silex",
   "source": {
-    "item": { "ingredient": { "item": "hbm_ntm_rebirth:ingot_pu_mix" }, "count": 1 }
+    "item": {
+      "ingredient": {
+        "tag": "forge:ingots/plutonium_rg"
+      },
+      "count": 1
+    }
   },
   "fluid_produced": 900,
   "fluid_consumed": 100,
   "laser_strength": "visible",
   "outputs": [
-    { "item": "hbm_ntm_rebirth:nugget_pu239", "weight": 6 },
-    { "item": "hbm_ntm_rebirth:nugget_pu240", "weight": 3 }
+    {
+      "item": "hbm_ntm_rebirth:nugget_pu239",
+      "weight": 6
+    },
+    {
+      "item": "hbm_ntm_rebirth:nugget_pu240",
+      "weight": 3
+    }
   ],
   "source_order": 3
 }

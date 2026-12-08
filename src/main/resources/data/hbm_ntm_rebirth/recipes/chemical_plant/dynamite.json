@@ -6,14 +6,19 @@
     {
       "count": 1,
       "ingredient": {
-        "item": "minecraft:sugar"
+        "tag": "forge:sugar"
       }
     },
     {
       "count": 1,
-      "ingredient": {
-        "tag": "forge:dusts/saltpeter"
-      },
+      "ingredient": [
+        {
+          "tag": "forge:dusts/niter"
+        },
+        {
+          "tag": "forge:dusts/saltpeter"
+        }
+      ],
       "legacy_ore": "dustSaltpeter"
     },
     {

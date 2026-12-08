@@ -8,7 +8,7 @@
   ],
   "key": {
     "W": {
-      "item": "hbm_ntm_rebirth:wire_fine_copper"
+      "tag": "forge:wires/copper"
     },
     "P": {
       "tag": "forge:plates/steel"

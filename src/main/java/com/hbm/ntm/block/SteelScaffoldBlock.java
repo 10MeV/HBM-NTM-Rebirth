@@ -18,7 +18,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
 @SuppressWarnings("deprecation")
-public class SteelScaffoldBlock extends Block {
+public class SteelScaffoldBlock extends WaterloggedDecorativeBlock {
     public static final EnumProperty<Direction.Axis> AXIS = BlockStateProperties.AXIS;
     public static final IntegerProperty VARIANT = IntegerProperty.create("variant", 0, 3);
     // Distinguishes the two source Y-thin orientations without changing existing AXIS saves.
@@ -30,7 +30,7 @@ public class SteelScaffoldBlock extends Block {
 
     public SteelScaffoldBlock(Properties properties) {
         super(properties);
-        registerDefaultState(stateDefinition.any().setValue(AXIS, Direction.Axis.Z)
+        registerDefaultState(defaultBlockState().setValue(AXIS, Direction.Axis.Z)
                 .setValue(VARIANT, 0).setValue(CROSSWISE, false));
     }
 
@@ -41,7 +41,7 @@ public class SteelScaffoldBlock extends Block {
         Direction.Axis axis = face.getAxis().isVertical()
                 ? context.getHorizontalDirection().getAxis()
                 : Direction.Axis.Y;
-        return defaultBlockState().setValue(AXIS, axis).setValue(CROSSWISE, face.getAxis() == Direction.Axis.Z);
+        return waterloggedPlacement(context, defaultBlockState().setValue(AXIS, axis).setValue(CROSSWISE, face.getAxis() == Direction.Axis.Z));
     }
 
     /** Source BlockScaffold / RenderScaffoldBlock metadata group, excluding color. */
@@ -78,6 +78,7 @@ public class SteelScaffoldBlock extends Block {
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        super.createBlockStateDefinition(builder);
         builder.add(AXIS, VARIANT, CROSSWISE);
     }
 }

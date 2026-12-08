@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "tag": "forge:billets/americium_fuel"
+    },
+    {
+      "tag": "forge:billets/americium_fuel"
+    },
+    {
+      "tag": "forge:billets/americium_fuel"
+    }
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:ingot_americium_fuel",
+    "count": 2
+  }
+}

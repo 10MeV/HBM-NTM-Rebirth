@@ -4,13 +4,37 @@
   "duration": 60,
   "power": 1000,
   "input_items": [
-    { "ingredient": { "tag": "forge:plates/aluminium" }, "count": 6, "legacy_ore": "plateAluminum" },
-    { "ingredient": { "tag": "forge:plates/copper" }, "count": 4, "legacy_ore": "plateCopper" },
-    { "ingredient": { "item": "hbm_ntm_rebirth:steel_scaffold" }, "count": 4 }
+    {
+      "ingredient": [
+        {
+          "tag": "forge:plates/aluminium"
+        },
+        {
+          "tag": "forge:plates/aluminum"
+        }
+      ],
+      "count": 6,
+      "legacy_ore": "plateAluminum"
+    },
+    {
+      "ingredient": {
+        "tag": "forge:plates/copper"
+      },
+      "count": 4,
+      "legacy_ore": "plateCopper"
+    },
+    {
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:steel_scaffold"
+      },
+      "count": 4
+    }
   ],
   "input_fluids": [],
   "output_items": [
-    { "item": "hbm_ntm_rebirth:fuel_tank_small" }
+    {
+      "item": "hbm_ntm_rebirth:fuel_tank_small"
+    }
   ],
   "output_fluids": [],
   "pools": [],

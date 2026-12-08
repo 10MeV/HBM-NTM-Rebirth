@@ -14,7 +14,8 @@
       "item": "hbm_ntm_rebirth:machine_epress"
     },
     "B": {
-      "item": "hbm_ntm_rebirth:conveyor_wand"
+      "type": "hbm_ntm_rebirth:conveyor_variant",
+      "variant": "REGULAR"
     }
   },
   "result": {

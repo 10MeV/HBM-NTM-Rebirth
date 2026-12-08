@@ -6,9 +6,14 @@
   "input_items": [
     {
       "count": 1,
-      "ingredient": {
-        "tag": "forge:ingots/combine_steel"
-      },
+      "ingredient": [
+        {
+          "tag": "forge:ingots/cmb_steel"
+        },
+        {
+          "tag": "forge:ingots/combine_steel"
+        }
+      ],
       "legacy_ore": "ingotCMBSteel"
     }
   ],

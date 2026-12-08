@@ -1,6 +1,13 @@
 {
   "type": "hbm_ntm_rebirth:shredder",
-  "input": { "ingredient": { "item": "minecraft:clay" } },
-  "output": { "item": "minecraft:clay_ball", "count": 4 },
+  "input": {
+    "ingredient": {
+      "tag": "forge:storage_blocks/clay"
+    }
+  },
+  "output": {
+    "item": "minecraft:clay_ball",
+    "count": 4
+  },
   "source_order": 33
 }

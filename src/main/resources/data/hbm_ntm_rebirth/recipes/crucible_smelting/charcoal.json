@@ -3,7 +3,7 @@
   "input": {
     "count": 1,
     "ingredient": {
-      "item": "minecraft:charcoal"
+      "tag": "forge:gems/charcoal"
     }
   },
   "output": [

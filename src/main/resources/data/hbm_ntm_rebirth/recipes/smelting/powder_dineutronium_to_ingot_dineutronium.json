@@ -4,7 +4,7 @@
   "cookingtime": 200,
   "experience": 5.0,
   "ingredient": {
-    "item": "hbm_ntm_rebirth:powder_dineutronium"
+    "tag": "forge:dusts/dineutronium"
   },
   "result": "hbm_ntm_rebirth:ingot_dineutronium"
 }

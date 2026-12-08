@@ -6,7 +6,7 @@
       "item": "minecraft:redstone_lamp"
     },
     "F": {
-      "item": "minecraft:iron_bars"
+      "tag": "forge:bars/iron"
     }
   },
   "pattern": [

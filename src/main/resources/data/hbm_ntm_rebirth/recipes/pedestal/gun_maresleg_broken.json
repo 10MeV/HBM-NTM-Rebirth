@@ -8,9 +8,14 @@
       "count": 1
     },
     {
-      "ingredient": {
-        "tag": "forge:plates/weapon_steel"
-      },
+      "ingredient": [
+        {
+          "tag": "forge:plates/weapon_steel"
+        },
+        {
+          "tag": "forge:plates/weaponsteel"
+        }
+      ],
       "count": 1,
       "legacy_ore": "plateWeaponSteel"
     },
@@ -21,9 +26,14 @@
       "count": 1
     },
     {
-      "ingredient": {
-        "tag": "forge:plates/weapon_steel"
-      },
+      "ingredient": [
+        {
+          "tag": "forge:plates/weapon_steel"
+        },
+        {
+          "tag": "forge:plates/weaponsteel"
+        }
+      ],
       "count": 1,
       "legacy_ore": "plateWeaponSteel"
     },
@@ -34,9 +44,14 @@
       "count": 1
     },
     {
-      "ingredient": {
-        "tag": "forge:plates/weapon_steel"
-      },
+      "ingredient": [
+        {
+          "tag": "forge:plates/weapon_steel"
+        },
+        {
+          "tag": "forge:plates/weaponsteel"
+        }
+      ],
       "count": 1,
       "legacy_ore": "plateWeaponSteel"
     },
@@ -47,9 +62,14 @@
       "count": 1
     },
     {
-      "ingredient": {
-        "tag": "forge:plates/weapon_steel"
-      },
+      "ingredient": [
+        {
+          "tag": "forge:plates/weapon_steel"
+        },
+        {
+          "tag": "forge:plates/weaponsteel"
+        }
+      ],
       "count": 1,
       "legacy_ore": "plateWeaponSteel"
     },

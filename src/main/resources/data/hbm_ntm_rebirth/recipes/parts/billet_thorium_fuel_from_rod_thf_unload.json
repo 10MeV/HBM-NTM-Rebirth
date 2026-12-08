@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "hbm_ntm_rebirth:rod_thf"
+    }
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:billet_thorium_fuel",
+    "count": 1
+  }
+}

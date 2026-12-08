@@ -6,9 +6,14 @@
     "###"
   ],
   "key": {
-    "#": {
-      "item": "hbm_ntm_rebirth:nugget_polonium"
-    }
+    "#": [
+      {
+        "tag": "forge:nuggets/po210"
+      },
+      {
+        "tag": "forge:nuggets/polonium210"
+      }
+    ]
   },
   "result": {
     "item": "hbm_ntm_rebirth:billet_polonium",

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "###",
+    "###",
+    "###"
+  ],
+  "key": {
+    "#": {
+      "tag": "forge:nuggets/americium_rg"
+    }
+  },
+  "result": {
+    "item": "hbm_ntm_rebirth:ingot_am_mix"
+  }
+}

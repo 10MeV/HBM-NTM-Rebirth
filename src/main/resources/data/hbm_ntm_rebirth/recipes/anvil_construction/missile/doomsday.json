@@ -2,19 +2,37 @@
   "type": "hbm_ntm_rebirth:anvil_construction",
   "inputs": [
     {
-      "ingredient": { "item": "hbm_ntm_rebirth:missile_doomsday_rusted" },
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:missile_doomsday_rusted"
+      },
       "count": 1
     },
     {
-      "ingredient": { "tag": "forge:ingots/any_hardplastic" },
+      "ingredient": {
+        "tag": "forge:ingots/any_hardplastic"
+      },
       "count": 8
     },
     {
-      "ingredient": { "tag": "forge:welded_plates/aluminium" },
+      "ingredient": [
+        {
+          "tag": "forge:welded_plates/aluminium"
+        },
+        {
+          "tag": "forge:welded_plates/aluminum"
+        }
+      ],
       "count": 2
     },
     {
-      "ingredient": { "tag": "forge:billets/pu239" },
+      "ingredient": [
+        {
+          "tag": "forge:billets/plutonium239"
+        },
+        {
+          "tag": "forge:billets/pu239"
+        }
+      ],
       "count": 3
     }
   ],

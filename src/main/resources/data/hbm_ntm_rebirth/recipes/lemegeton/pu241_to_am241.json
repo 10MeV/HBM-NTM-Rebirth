@@ -1,9 +1,14 @@
 {
   "type": "hbm_ntm_rebirth:lemegeton",
   "input": {
-    "ingredient": {
-      "tag": "forge:ingots/plutonium241"
-    },
+    "ingredient": [
+      {
+        "tag": "forge:ingots/plutonium241"
+      },
+      {
+        "tag": "forge:ingots/pu241"
+      }
+    ],
     "count": 1,
     "legacy_ore": "ingotPlutonium241"
   },

@@ -1,6 +1,9 @@
 package com.hbm.ntm.recipe;
 
 import com.hbm.ntm.item.DepletedFuelItem;
+import com.hbm.ntm.item.RBMKFuelRodItem;
+import com.hbm.ntm.neutron.RBMKFuelRodRegistry;
+import com.hbm.ntm.neutron.RBMKFuelRodState;
 import com.hbm.ntm.registry.ModItems;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -98,6 +101,7 @@ public final class FuelPoolRecipes {
             }
         }
         recipes().forEach((input, output) -> display.add(new DisplayRecipe(new ItemStack(input), new ItemStack(output))));
+        appendRodCoolingDisplays(display);
         return List.copyOf(display);
     }
 
@@ -115,7 +119,31 @@ public final class FuelPoolRecipes {
                 display.add(new DisplayRecipe(input, recipe.cool()));
             }
         }
+        appendRodCoolingDisplays(display);
         return List.copyOf(display);
+    }
+
+    private static void appendRodCoolingDisplays(List<DisplayRecipe> display) {
+        // FuelPoolRecipes' old ComparableStackHeat entries describe WasteDrum's
+        // continuous RBMK cooling branch; they are not inventory replacements.
+        for (RBMKFuelRodRegistry.Entry entry : RBMKFuelRodRegistry.craftable()) {
+            RegistryObject<Item> registered = ModItems.legacyItem(entry.legacyRodId());
+            if (registered == null || !registered.isPresent()
+                    || !(registered.get() instanceof RBMKFuelRodItem rod)) {
+                continue;
+            }
+            ItemStack input = new ItemStack(rod);
+            RBMKFuelRodState hot = RBMKFuelRodState.fresh(entry.spec());
+            hot.setRemainingYield(0.2D * entry.spec().totalYield());
+            hot.setCoreHeat(100.0D);
+            hot.setHullHeat(50.0D);
+            rod.setState(input, hot);
+            ItemStack output = new ItemStack(rod);
+            RBMKFuelRodState cold = RBMKFuelRodState.fresh(entry.spec());
+            cold.setRemainingYield(hot.remainingYield());
+            rod.setState(output, cold);
+            display.add(new DisplayRecipe(input, output));
+        }
     }
 
     private static FuelPoolRecipe findRecipe(Level level, ItemStack stack) {

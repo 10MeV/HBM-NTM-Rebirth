@@ -3,7 +3,7 @@
   "category": "equipment",
   "key": {
     "B": {
-      "item": "hbm_ntm_rebirth:block_starmetal"
+      "tag": "forge:storage_blocks/starmetal"
     },
     "N": {
       "item": "hbm_ntm_rebirth:plate_armor_lunar"

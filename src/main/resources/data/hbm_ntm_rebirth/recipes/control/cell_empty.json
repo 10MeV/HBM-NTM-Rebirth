@@ -8,7 +8,7 @@
   ],
   "key": {
     "S": {
-      "item": "hbm_ntm_rebirth:plate_steel"
+      "tag": "forge:plates/steel"
     },
     "G": {
       "tag": "forge:glass_panes"

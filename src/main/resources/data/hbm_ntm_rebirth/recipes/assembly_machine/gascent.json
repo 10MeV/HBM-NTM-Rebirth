@@ -18,9 +18,14 @@
     },
     {
       "count": 2,
-      "ingredient": {
-        "tag": "forge:ingots/workers_alloy"
-      },
+      "ingredient": [
+        {
+          "tag": "forge:ingots/desh"
+        },
+        {
+          "tag": "forge:ingots/workers_alloy"
+        }
+      ],
       "legacy_ore": "ingotWorkersAlloy"
     },
     {

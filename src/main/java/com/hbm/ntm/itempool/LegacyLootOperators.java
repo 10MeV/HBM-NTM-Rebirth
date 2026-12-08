@@ -34,6 +34,8 @@ public final class LegacyLootOperators {
             new net.minecraft.resources.ResourceLocation(HbmNtm.MOD_ID, "event_looting"));
     public static final LootContextParam<String[]> PRINTED_LINES = new LootContextParam<>(
             new net.minecraft.resources.ResourceLocation(HbmNtm.MOD_ID, "printed_lines"));
+    public static final LootContextParam<com.hbm.inventory.material.Mats.MaterialStack> FOUNDRY_MATERIAL =
+            new LootContextParam<>(new net.minecraft.resources.ResourceLocation(HbmNtm.MOD_ID, "foundry_material"));
     private static final DeferredRegister<LootNumberProviderType> NUMBERS =
             DeferredRegister.create(Registries.LOOT_NUMBER_PROVIDER_TYPE, HbmNtm.MOD_ID);
     private static final DeferredRegister<LootItemConditionType> CONDITIONS =
@@ -351,17 +353,17 @@ public final class LegacyLootOperators {
                 }
                 case "foundry_scrap" -> {
                     var blockEntity = context.getParamOrNull(LootContextParams.BLOCK_ENTITY);
-                    com.hbm.inventory.material.Mats.MaterialStack material = null;
-                    if (blockEntity instanceof FoundryBaseBlockEntity foundry
+                    com.hbm.inventory.material.Mats.MaterialStack material = context.getParamOrNull(FOUNDRY_MATERIAL);
+                    if (material == null && blockEntity instanceof FoundryBaseBlockEntity foundry
                             && foundry.getMaterialType() != null && foundry.getAmount() > 0) {
                         material = new com.hbm.inventory.material.Mats.MaterialStack(
                                 foundry.getMaterialType(), foundry.getAmount());
-                    } else if (blockEntity instanceof FoundrySlagBlockEntity slag
+                    } else if (material == null && blockEntity instanceof FoundrySlagBlockEntity slag
                             && slag.getMaterialType() != null && slag.getAmount() > 0) {
                         material = new com.hbm.inventory.material.Mats.MaterialStack(
                                 slag.getMaterialType(), slag.getAmount());
                     }
-                    if (material == null) {
+                    if (material == null || material.isEmpty()) {
                         stack.setCount(0);
                     } else {
                         stack.getOrCreateTag().putInt("mat", material.material.id);

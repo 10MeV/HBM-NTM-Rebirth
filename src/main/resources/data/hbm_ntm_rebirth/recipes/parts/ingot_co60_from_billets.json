@@ -2,15 +2,30 @@
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
   "ingredients": [
-    {
-      "item": "hbm_ntm_rebirth:billet_co60"
-    },
-    {
-      "item": "hbm_ntm_rebirth:billet_co60"
-    },
-    {
-      "item": "hbm_ntm_rebirth:billet_co60"
-    }
+    [
+      {
+        "tag": "forge:billets/co60"
+      },
+      {
+        "tag": "forge:billets/cobalt60"
+      }
+    ],
+    [
+      {
+        "tag": "forge:billets/co60"
+      },
+      {
+        "tag": "forge:billets/cobalt60"
+      }
+    ],
+    [
+      {
+        "tag": "forge:billets/co60"
+      },
+      {
+        "tag": "forge:billets/cobalt60"
+      }
+    ]
   ],
   "result": {
     "item": "hbm_ntm_rebirth:ingot_co60",

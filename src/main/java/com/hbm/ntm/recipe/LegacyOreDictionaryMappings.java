@@ -139,6 +139,7 @@ public final class LegacyOreDictionaryMappings {
 
         registerReverseShapeAliases("dust", "NetherQuartz", "Quartz");
         registerReverseShapeAliases("dust", "RedPhosphorus");
+        registerReverseShapeAliases("gem", "CoalCoke");
         registerReverseShapeAliases("ntmpipe", "Steel");
         registerReverseShapeAliases("shell", "Aluminum", "Aluminium");
         registerReverseShapeAliases("wireFine", "Aluminum", "Aluminium");

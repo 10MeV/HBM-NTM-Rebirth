@@ -1,10 +1,21 @@
 {
   "type": "minecraft:crafting_shaped",
   "category": "misc",
-  "pattern": ["SSS", "SGS", "SSS"],
+  "pattern": [
+    "SSS",
+    "SGS",
+    "SSS"
+  ],
   "key": {
-    "S": { "item": "minecraft:string" },
-    "G": { "item": "minecraft:gunpowder" }
+    "S": {
+      "tag": "forge:string"
+    },
+    "G": {
+      "tag": "forge:gunpowder"
+    }
   },
-  "result": { "item": "hbm_ntm_rebirth:safety_fuse", "count": 8 }
+  "result": {
+    "item": "hbm_ntm_rebirth:safety_fuse",
+    "count": 8
+  }
 }

@@ -20,9 +20,14 @@
   "input_items": [
     {
       "count": 1,
-      "ingredient": {
-        "tag": "forge:nuggets/cobalt60"
-      },
+      "ingredient": [
+        {
+          "tag": "forge:nuggets/co60"
+        },
+        {
+          "tag": "forge:nuggets/cobalt60"
+        }
+      ],
       "legacy_ore": "nuggetCobalt60"
     }
   ],

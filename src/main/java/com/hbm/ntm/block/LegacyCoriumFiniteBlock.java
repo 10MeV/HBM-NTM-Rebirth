@@ -171,16 +171,20 @@ public class LegacyCoriumFiniteBlock extends Block {
         if (state.isAir()) {
             return true;
         }
-        FluidState fluid = state.getFluidState();
-        if (!fluid.isEmpty()) {
+        if (isLegacyLiquid(state)) {
             return true;
         }
-        float resistance = (float) (Math.sqrt(Math.max(0.0F, state.getExplosionResistance(level, pos, null))) * 3.0D);
+        float resistance = (float) (Math.sqrt(Math.max(0.0F, com.hbm.ntm.util.HbmBlockStateUtil.rawExplosionResistance(state, level, pos))) * 3.0D);
         return resistance < 1.0F || RandomSource.create().nextInt((int) resistance) == 0;
     }
 
     public boolean displaceIfPossible(BlockGetter level, BlockPos pos, BlockState state) {
-        return state.getFluidState().isEmpty() && canDisplace(level, pos, state);
+        return !isLegacyLiquid(state) && canDisplace(level, pos, state);
+    }
+
+    private static boolean isLegacyLiquid(BlockState state) {
+        return state.getBlock() instanceof net.minecraft.world.level.block.LiquidBlock
+                || state.getBlock() instanceof LegacyCoriumFiniteBlock || state.getBlock() instanceof LegacyMudBlock;
     }
 
     private static int quanta(BlockState state) {

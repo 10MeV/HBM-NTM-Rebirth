@@ -22,7 +22,7 @@ import net.minecraft.world.phys.shapes.EntityCollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-public class LegacyGrateBlock extends Block {
+public class LegacyGrateBlock extends WaterloggedDecorativeBlock {
     public static final IntegerProperty HEIGHT = IntegerProperty.create("height", 0, 9);
 
     private static final VoxelShape[] SHAPES = new VoxelShape[10];
@@ -39,7 +39,7 @@ public class LegacyGrateBlock extends Block {
     public LegacyGrateBlock(BlockBehaviour.Properties properties, boolean wide) {
         super(properties);
         this.wide = wide;
-        registerDefaultState(stateDefinition.any().setValue(HEIGHT, 0));
+        registerDefaultState(defaultBlockState().setValue(HEIGHT, 0));
     }
 
     public boolean wide() {
@@ -67,7 +67,7 @@ public class LegacyGrateBlock extends Block {
                 height = 8;
             }
         }
-        return defaultBlockState().setValue(HEIGHT, height);
+        return waterloggedPlacement(context, defaultBlockState().setValue(HEIGHT, height));
     }
 
     @Override
@@ -121,6 +121,7 @@ public class LegacyGrateBlock extends Block {
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        super.createBlockStateDefinition(builder);
         builder.add(HEIGHT);
     }
 

@@ -4,7 +4,7 @@
   "cookingtime": 200,
   "experience": 1.0,
   "ingredient": {
-    "item": "hbm_ntm_rebirth:powder_tungsten"
+    "tag": "forge:dusts/tungsten"
   },
   "result": "hbm_ntm_rebirth:ingot_tungsten"
 }

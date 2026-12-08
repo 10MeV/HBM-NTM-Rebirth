@@ -3,13 +3,13 @@
   "category": "misc",
   "ingredients": [
     {
-      "item": "hbm_ntm_rebirth:billet_uranium"
+      "tag": "forge:billets/uranium"
     },
     {
-      "item": "hbm_ntm_rebirth:billet_uranium"
+      "tag": "forge:billets/uranium"
     },
     {
-      "item": "hbm_ntm_rebirth:billet_uranium"
+      "tag": "forge:billets/uranium"
     }
   ],
   "result": {

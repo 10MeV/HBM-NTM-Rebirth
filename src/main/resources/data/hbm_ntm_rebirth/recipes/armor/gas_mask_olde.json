@@ -3,13 +3,13 @@
   "category": "combat",
   "key": {
     "F": {
-      "item": "minecraft:iron_ingot"
+      "tag": "forge:ingots/iron"
     },
     "G": {
       "tag": "forge:glass_panes"
     },
     "P": {
-      "item": "minecraft:leather"
+      "tag": "forge:leather"
     }
   },
   "pattern": [

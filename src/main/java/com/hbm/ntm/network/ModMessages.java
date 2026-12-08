@@ -2455,7 +2455,7 @@ public final class ModMessages {
     }
 
     public static void sendSirenEvent(BlockEntity blockEntity, int trackId, boolean active) {
-        sendToTrackingChunk(sirenPacket(blockEntity.getBlockPos(), trackId, active), blockEntity);
+        sendSirenEvent(blockEntity.getLevel(), blockEntity.getBlockPos(), trackId, active);
     }
 
     public static ClientTileEventPacket sirenPacket(BlockPos pos, int trackId, boolean active) {
@@ -2478,7 +2478,12 @@ public final class ModMessages {
     }
 
     public static void sendSirenEvent(Level level, BlockPos pos, int trackId, boolean active) {
-        sendToTrackingChunk(sirenPacket(pos, trackId, active), level, pos);
+        if (level instanceof ServerLevel serverLevel) {
+            // TileEntityMachineSiren sent TESirenPacket in a 1500-block radius,
+            // independently of whether the source chunk is tracked by a player.
+            sendToAllAround(sirenPacket(pos, trackId, active), serverLevel,
+                    pos.getX(), pos.getY(), pos.getZ(), 1500.0D);
+        }
     }
 
     public static void sendSirenEvent(Level level, int x, int y, int z, int trackId, boolean active) {

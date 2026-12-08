@@ -6,17 +6,34 @@
   "conditions": [
     {
       "type": "forge:not",
-      "value": { "type": "forge:tag_empty", "tag": "forge:light_barrels/gun_metal" }
+      "value": {
+        "type": "forge:tag_empty",
+        "tag": "forge:light_barrels/gun_metal"
+      }
     }
   ],
   "input_items": [
-    { "ingredient": { "tag": "forge:light_barrels/gun_metal" }, "count": 1, "legacy_ore": "barrelLightGunMetal" }
+    {
+      "ingredient": [
+        {
+          "tag": "forge:light_barrels/gun_metal"
+        },
+        {
+          "tag": "forge:light_barrels/gunmetal"
+        }
+      ],
+      "count": 1,
+      "legacy_ore": "barrelLightGunMetal"
+    }
   ],
   "input_fluids": [],
   "output_items": [],
   "output_fluids": [],
   "arc_material_outputs": [
-    { "material": "Gunmetal", "amount": 216 }
+    {
+      "material": "Gunmetal",
+      "amount": 216
+    }
   ],
   "pools": [],
   "source_order": 2209

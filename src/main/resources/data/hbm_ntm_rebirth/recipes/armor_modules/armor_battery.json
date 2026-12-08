@@ -9,7 +9,7 @@
       "tag": "forge:plates/steel"
     },
     "W": {
-      "item": "hbm_ntm_rebirth:wire_dense_mingrade"
+      "tag": "forge:dense_wires/mingrade"
     }
   },
   "pattern": [

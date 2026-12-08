@@ -5,12 +5,22 @@
     "C": {
       "item": "hbm_ntm_rebirth:circuit_advanced"
     },
-    "M": {
-      "tag": "forge:gun_mechanisms/weapon_steel"
-    },
-    "S": {
-      "tag": "forge:shells/weapon_steel"
-    }
+    "M": [
+      {
+        "tag": "forge:gun_mechanisms/weapon_steel"
+      },
+      {
+        "tag": "forge:gun_mechanisms/weaponsteel"
+      }
+    ],
+    "S": [
+      {
+        "tag": "forge:shells/weapon_steel"
+      },
+      {
+        "tag": "forge:shells/weaponsteel"
+      }
+    ]
   },
   "pattern": [
     " S ",

@@ -8,7 +8,7 @@
   ],
   "key": {
     "R": {
-      "item": "minecraft:redstone"
+      "tag": "forge:dusts/redstone"
     },
     "D": {
       "item": "hbm_ntm_rebirth:sat_chip"

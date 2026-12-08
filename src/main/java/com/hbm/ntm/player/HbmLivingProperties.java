@@ -3,6 +3,7 @@ package com.hbm.ntm.player;
 import com.hbm.ntm.config.ServerConfig;
 import com.hbm.ntm.network.ModMessages;
 import com.hbm.ntm.radiation.RadiationData;
+import com.hbm.ntm.radiation.RadiationUtil;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
@@ -162,7 +163,7 @@ public final class HbmLivingProperties {
     public static SyncData writeSyncedData(LivingEntity entity, float chunkRadiation, float resistance) {
         ContaminationSync contamination = contaminationForSync(entity);
         return new SyncData(
-                RadiationData.getStoredRadiation(entity),
+                RadiationUtil.isPlayerRadiationImmune(entity) ? 0.0F : RadiationData.getStoredRadiation(entity),
                 getDigamma(entity),
                 getRadBuf(entity),
                 chunkRadiation,
@@ -199,7 +200,7 @@ public final class HbmLivingProperties {
 
     public static LegacySyncData writeLegacySyncedData(LivingEntity entity) {
         return new LegacySyncData(
-                RadiationData.getStoredRadiation(entity),
+                RadiationUtil.isPlayerRadiationImmune(entity) ? 0.0F : RadiationData.getStoredRadiation(entity),
                 getDigamma(entity),
                 RadiationData.getStoredAsbestos(entity),
                 getBombTimer(entity),

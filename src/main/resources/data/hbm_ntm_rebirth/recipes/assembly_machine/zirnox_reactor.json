@@ -26,9 +26,14 @@
     },
     {
       "count": 16,
-      "ingredient": {
-        "tag": "forge:ingots/graphite"
-      },
+      "ingredient": [
+        {
+          "tag": "forge:ingots/carbon"
+        },
+        {
+          "tag": "forge:ingots/graphite"
+        }
+      ],
       "legacy_ore": "ingotGraphite"
     },
     {

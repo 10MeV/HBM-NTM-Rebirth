@@ -7,9 +7,20 @@
     " H "
   ],
   "key": {
-    "S": { "item": "minecraft:sugar" },
-    "P": { "tag": "forge:nuggets/pu239" },
-    "H": { "item": "minecraft:stick" }
+    "S": {
+      "tag": "forge:sugar"
+    },
+    "P": [
+      {
+        "tag": "forge:nuggets/plutonium239"
+      },
+      {
+        "tag": "forge:nuggets/pu239"
+      }
+    ],
+    "H": {
+      "tag": "forge:rods/wooden"
+    }
   },
   "result": {
     "item": "hbm_ntm_rebirth:cotton_candy",

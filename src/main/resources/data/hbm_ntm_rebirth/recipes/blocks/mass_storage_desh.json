@@ -8,9 +8,14 @@
     "M": {
       "item": "hbm_ntm_rebirth:mass_storage"
     },
-    "P": {
-      "tag": "forge:ingots/desh"
-    }
+    "P": [
+      {
+        "tag": "forge:ingots/desh"
+      },
+      {
+        "tag": "forge:ingots/workers_alloy"
+      }
+    ]
   },
   "pattern": [
     " C ",

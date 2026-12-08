@@ -6,17 +6,34 @@
   "conditions": [
     {
       "type": "forge:not",
-      "value": { "type": "forge:tag_empty", "tag": "forge:nuggets/workers_alloy" }
+      "value": {
+        "type": "forge:tag_empty",
+        "tag": "forge:nuggets/workers_alloy"
+      }
     }
   ],
   "input_items": [
-    { "ingredient": { "tag": "forge:nuggets/workers_alloy" }, "count": 1, "legacy_ore": "nuggetWorkersAlloy" }
+    {
+      "ingredient": [
+        {
+          "tag": "forge:nuggets/desh"
+        },
+        {
+          "tag": "forge:nuggets/workers_alloy"
+        }
+      ],
+      "count": 1,
+      "legacy_ore": "nuggetWorkersAlloy"
+    }
   ],
   "input_fluids": [],
   "output_items": [],
   "output_fluids": [],
   "arc_material_outputs": [
-    { "material": "Desh", "amount": 8 }
+    {
+      "material": "Desh",
+      "amount": 8
+    }
   ],
   "pools": [],
   "source_order": 1894

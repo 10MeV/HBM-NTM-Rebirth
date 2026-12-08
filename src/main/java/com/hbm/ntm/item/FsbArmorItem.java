@@ -463,7 +463,13 @@ public class FsbArmorItem extends ArmorItem implements ArmorDashProvider {
             if (player == null || sound == null || sound.isBlank()) {
                 return;
             }
-            LegacySoundPlayer.playSoundAtPlayer(player, sound, SoundSource.PLAYERS, volume, 1.0F);
+            if (player.level().isClientSide) {
+                // ArmorFSB.steppy is local-only; ClientLevel.playSound(null, ...) discards it.
+                LegacySoundPlayer.playSoundClient(player.getX(), player.getY(), player.getZ(),
+                        sound, SoundSource.PLAYERS, volume, 1.0F);
+            } else {
+                LegacySoundPlayer.playSoundAtPlayer(player, sound, SoundSource.PLAYERS, volume, 1.0F);
+            }
         }
 
         public static Builder builder() {

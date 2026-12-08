@@ -5,12 +5,22 @@
     {
       "item": "hbm_ntm_rebirth:battery_sc.empty"
     },
-    {
-      "item": "hbm_ntm_rebirth:billet_au198"
-    },
-    {
-      "item": "hbm_ntm_rebirth:billet_au198"
-    }
+    [
+      {
+        "tag": "forge:billets/au198"
+      },
+      {
+        "tag": "forge:billets/gold198"
+      }
+    ],
+    [
+      {
+        "tag": "forge:billets/au198"
+      },
+      {
+        "tag": "forge:billets/gold198"
+      }
+    ]
   ],
   "result": {
     "item": "hbm_ntm_rebirth:battery_sc.au198"

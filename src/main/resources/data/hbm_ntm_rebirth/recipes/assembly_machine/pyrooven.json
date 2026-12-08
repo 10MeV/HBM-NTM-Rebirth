@@ -20,7 +20,7 @@
     {
       "count": 4,
       "ingredient": {
-        "item": "hbm_ntm_rebirth:ingot_cft"
+        "tag": "forge:ingots/cft"
       }
     },
     {

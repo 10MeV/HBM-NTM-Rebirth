@@ -6,17 +6,34 @@
   "conditions": [
     {
       "type": "forge:not",
-      "value": { "type": "forge:tag_empty", "tag": "forge:grips/workers_alloy" }
+      "value": {
+        "type": "forge:tag_empty",
+        "tag": "forge:grips/workers_alloy"
+      }
     }
   ],
   "input_items": [
-    { "ingredient": { "tag": "forge:grips/workers_alloy" }, "count": 1, "legacy_ore": "gripWorkersAlloy" }
+    {
+      "ingredient": [
+        {
+          "tag": "forge:grips/desh"
+        },
+        {
+          "tag": "forge:grips/workers_alloy"
+        }
+      ],
+      "count": 1,
+      "legacy_ore": "gripWorkersAlloy"
+    }
   ],
   "input_fluids": [],
   "output_items": [],
   "output_fluids": [],
   "arc_material_outputs": [
-    { "material": "Desh", "amount": 144 }
+    {
+      "material": "Desh",
+      "amount": 144
+    }
   ],
   "pools": [],
   "source_order": 1916

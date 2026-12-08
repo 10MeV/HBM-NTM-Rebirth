@@ -2,20 +2,28 @@
   "type": "hbm_ntm_rebirth:anvil_construction",
   "inputs": [
     {
-      "ingredient": { "tag": "forge:any/concrete" },
+      "ingredient": {
+        "tag": "forge:any/concrete"
+      },
       "count": 2,
       "legacy_ore": "anyConcrete"
     },
     {
-      "ingredient": { "item": "hbm_ntm_rebirth:steel_scaffold" },
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:steel_scaffold"
+      },
       "count": 8
     },
     {
-      "ingredient": { "item": "hbm_ntm_rebirth:plate_polymer" },
+      "ingredient": {
+        "tag": "forge:plates/polymer"
+      },
       "count": 8
     },
     {
-      "ingredient": { "item": "hbm_ntm_rebirth:coil_copper" },
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:coil_copper"
+      },
       "count": 4
     }
   ],

@@ -24,9 +24,14 @@
     },
     {
       "count": 8,
-      "ingredient": {
-        "tag": "forge:billets/pu239"
-      },
+      "ingredient": [
+        {
+          "tag": "forge:billets/plutonium239"
+        },
+        {
+          "tag": "forge:billets/pu239"
+        }
+      ],
       "legacy_ore": "billetPu239"
     },
     {

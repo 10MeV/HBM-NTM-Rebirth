@@ -3,7 +3,7 @@
   "category": "misc",
   "key": {
     "B": {
-      "item": "hbm_ntm_rebirth:ingot_firebrick"
+      "tag": "forge:ingots/firebrick"
     },
     "I": {
       "tag": "forge:ingots/iron"

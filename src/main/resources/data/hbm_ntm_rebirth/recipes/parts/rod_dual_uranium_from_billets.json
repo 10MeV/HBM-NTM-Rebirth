@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "hbm_ntm_rebirth:rod_dual_empty"
+    },
+    {
+      "tag": "forge:billets/uranium"
+    },
+    {
+      "tag": "forge:billets/uranium"
+    }
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:rod_dual_uranium",
+    "count": 1
+  }
+}

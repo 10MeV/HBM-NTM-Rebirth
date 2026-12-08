@@ -3,13 +3,13 @@
   "category": "misc",
   "ingredients": [
     {
-      "item": "hbm_ntm_rebirth:billet_solinium"
+      "tag": "forge:billets/solinium"
     },
     {
-      "item": "hbm_ntm_rebirth:billet_solinium"
+      "tag": "forge:billets/solinium"
     },
     {
-      "item": "hbm_ntm_rebirth:billet_solinium"
+      "tag": "forge:billets/solinium"
     }
   ],
   "result": {

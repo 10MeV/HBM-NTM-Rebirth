@@ -3,7 +3,7 @@
   "category": "equipment",
   "key": {
     "B": {
-      "item": "hbm_ntm_rebirth:block_starmetal"
+      "tag": "forge:storage_blocks/starmetal"
     },
     "M": {
       "item": "hbm_ntm_rebirth:motor_desh"

@@ -1,0 +1,43 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    [
+      {
+        "tag": "forge:billets/plutonium238"
+      },
+      {
+        "tag": "forge:billets/pu238"
+      }
+    ],
+    [
+      {
+        "tag": "forge:billets/plutonium238"
+      },
+      {
+        "tag": "forge:billets/pu238"
+      }
+    ],
+    [
+      {
+        "tag": "forge:billets/plutonium238"
+      },
+      {
+        "tag": "forge:billets/pu238"
+      }
+    ],
+    {
+      "tag": "forge:billets/beryllium"
+    },
+    {
+      "tag": "forge:billets/beryllium"
+    },
+    {
+      "tag": "forge:billets/beryllium"
+    }
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:billet_pu238be",
+    "count": 6
+  }
+}

@@ -133,7 +133,8 @@ public class PoweredRedCableBlock extends HbmEnergyNodeBlock {
         BlockState updated = state.setValue(ACTIVE, active);
         level.setBlock(pos, updated, Block.UPDATE_CLIENTS | Block.UPDATE_NEIGHBORS);
         if (playSound) {
-            LegacySoundPlayer.playLegacyReactorStart(level, pos, 1.0F, active ? 1.0F : 0.85F);
+            LegacySoundPlayer.playSoundEffect(level, pos.getX(), pos.getY(), pos.getZ(),
+                    "hbm:block.reactorStart", 1.0F, active ? 1.0F : 0.85F);
         }
         updateEnergyConnectionGraph(level, pos);
     }

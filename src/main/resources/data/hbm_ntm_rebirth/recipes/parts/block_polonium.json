@@ -7,9 +7,14 @@
     "###"
   ],
   "key": {
-    "#": {
-      "item": "hbm_ntm_rebirth:ingot_polonium"
-    }
+    "#": [
+      {
+        "tag": "forge:ingots/po210"
+      },
+      {
+        "tag": "forge:ingots/polonium210"
+      }
+    ]
   },
   "result": {
     "item": "hbm_ntm_rebirth:block_polonium"

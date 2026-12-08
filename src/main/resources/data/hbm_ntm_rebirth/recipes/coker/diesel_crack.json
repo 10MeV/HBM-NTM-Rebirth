@@ -1,15 +1,15 @@
-﻿{
-    "type":  "hbm_ntm_rebirth:coker",
-    "output":  {
-                   "item":  "hbm_ntm_rebirth:coke_petroleum"
-               },
-    "byproduct":  {
-                      "fluid":  "hbm_ntm_rebirth:gas_coker",
-                      "amount":  250
-                  },
-    "input":  {
-                  "fluid":  "hbm_ntm_rebirth:diesel_crack",
-                  "amount":  2500
-              },
-    "source_order":  12
+{
+  "type": "hbm_ntm_rebirth:coker",
+  "output": {
+    "item": "hbm_ntm_rebirth:coke_petroleum"
+  },
+  "byproduct": {
+    "fluid": "hbm_ntm_rebirth:gas_coker",
+    "amount": 64
+  },
+  "input": {
+    "fluid": "hbm_ntm_rebirth:diesel_crack",
+    "amount": 640
+  },
+  "source_order": 12
 }

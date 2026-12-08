@@ -3,7 +3,7 @@
   "category": "misc",
   "key": {
     "N": {
-      "item": "minecraft:nether_wart"
+      "tag": "forge:crops/nether_wart"
     },
     "S": {
       "item": "hbm_ntm_rebirth:syringe_metal_empty"

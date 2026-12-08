@@ -6,7 +6,7 @@
       "tag": "forge:bolts/dura_steel"
     },
     "D": {
-      "item": "minecraft:diamond"
+      "tag": "forge:gems/diamond"
     },
     "P": {
       "tag": "forge:plates/saturnite"

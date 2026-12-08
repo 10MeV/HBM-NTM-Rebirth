@@ -152,7 +152,7 @@ public class BalefireBombBlockEntity extends BlockEntity implements MenuProvider
         if (blockEntity.started) {
             blockEntity.timer--;
             if (blockEntity.timer % 20 == 0) {
-                LegacySoundPlayer.playLegacyFstbmbPing(level, pos, 5.0F, 1.0F);
+                LegacySoundPlayer.playSoundEffect(level, pos.getX(), pos.getY(), pos.getZ(), "hbm:weapon.fstbmbPing", 5.0F, 1.0F);
             }
         }
         if (blockEntity.timer <= 0) {
@@ -176,7 +176,8 @@ public class BalefireBombBlockEntity extends BlockEntity implements MenuProvider
         if (id == CONTROL_START && isLoaded()) {
             Level level = getLevel();
             if (level != null) {
-                LegacySoundPlayer.playLegacyFstbmbStart(level, getBlockPos(), 5.0F, 1.0F);
+                LegacySoundPlayer.playSoundEffect(level, worldPosition.getX(), worldPosition.getY(), worldPosition.getZ(),
+                        "hbm:weapon.fstbmbStart", 5.0F, 1.0F);
             }
             started = true;
             syncChanged();

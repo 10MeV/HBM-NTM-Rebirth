@@ -7,7 +7,7 @@ import com.hbm.inventory.material.Mats.MaterialStack;
 import com.hbm.inventory.material.NTMMaterial;
 import com.hbm.ntm.api.tile.HeatSource;
 import com.hbm.ntm.block.HorizontalMachineBlock;
-import com.hbm.ntm.item.FoundryScrapsItem;
+import com.hbm.ntm.itempool.HbmItemPoolRegistry;
 import com.hbm.ntm.menu.CrucibleMenu;
 import com.hbm.ntm.network.HbmLegacyLoadedTile;
 import com.hbm.ntm.network.HbmLegacyLoadedTileState;
@@ -31,6 +31,7 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -425,11 +426,11 @@ public class CrucibleBlockEntity extends BlockEntity
         int count = data.readShort();
         for (int i = 0; i < count; i++) {
             int materialId = data.readInt();
-            if (materialId == -1) {
-                // TileEntityCrucible's legacy reader does not consume the paired amount here.
-                continue;
+            int amount = data.readInt();
+            MaterialStack material = new MaterialStack(Mats.matById.get(materialId), amount);
+            if (!material.isEmpty()) {
+                target.add(material);
             }
-            target.add(new MaterialStack(Mats.matById.get(materialId), data.readInt()));
         }
     }
 
@@ -668,23 +669,29 @@ public class CrucibleBlockEntity extends BlockEntity
         return recipeAmount <= RECIPE_CAPACITY && wasteAmount <= WASTE_CAPACITY && matchesRecipe;
     }
 
-    private List<ItemStack> drainMaterialStacks() {
+    public List<ItemStack> getScrapDrops() {
         List<ItemStack> drops = new ArrayList<>();
-        for (MaterialStack stack : recipeStack) {
-            ItemStack scrap = FoundryScrapsItem.create(stack.copy());
-            if (!scrap.isEmpty()) {
-                drops.add(scrap);
+        if (!(level instanceof ServerLevel server)) {
+            return drops;
+        }
+        for (List<MaterialStack> stacks : List.of(recipeStack, wasteStack)) {
+            for (MaterialStack stack : stacks) {
+                if (stack != null && !stack.isEmpty()) {
+                    drops.addAll(HbmItemPoolRegistry.rollFoundryScrapTable(server, this, stack));
+                }
             }
         }
-        for (MaterialStack stack : wasteStack) {
-            ItemStack scrap = FoundryScrapsItem.create(stack.copy());
-            if (!scrap.isEmpty()) {
-                drops.add(scrap);
-            }
-        }
+        return drops;
+    }
+
+    private List<ItemStack> drainMaterialStacks() {
+        List<ItemStack> drops = getScrapDrops();
         recipeStack.clear();
         wasteStack.clear();
         setChanged();
+        if (level != null && !level.isClientSide) {
+            networkPackNT(25);
+        }
         return drops;
     }
 

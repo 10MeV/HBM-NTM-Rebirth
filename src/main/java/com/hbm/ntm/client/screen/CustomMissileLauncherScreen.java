@@ -114,14 +114,17 @@ public abstract class CustomMissileLauncherScreen<T extends CustomMissileLaunche
         if (hasPadSizeButtons) {
             if (isHovering(7, 98, 18, 18, mouseX, mouseY)) {
                 ModMessages.sendLegacyButton(menu.getBlockEntity().getBlockPos(), PartSize.SIZE_10.ordinal(), 0);
+                LegacyGuiElements.playClickSound();
                 return true;
             }
             if (isHovering(25, 98, 18, 18, mouseX, mouseY)) {
                 ModMessages.sendLegacyButton(menu.getBlockEntity().getBlockPos(), PartSize.SIZE_15.ordinal(), 0);
+                LegacyGuiElements.playClickSound();
                 return true;
             }
             if (isHovering(43, 98, 18, 18, mouseX, mouseY)) {
                 ModMessages.sendLegacyButton(menu.getBlockEntity().getBlockPos(), PartSize.SIZE_20.ordinal(), 0);
+                LegacyGuiElements.playClickSound();
                 return true;
             }
         }

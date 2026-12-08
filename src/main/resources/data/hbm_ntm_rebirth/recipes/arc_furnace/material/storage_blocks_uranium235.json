@@ -20,9 +20,14 @@
   "input_items": [
     {
       "count": 1,
-      "ingredient": {
-        "tag": "forge:storage_blocks/uranium235"
-      },
+      "ingredient": [
+        {
+          "tag": "forge:storage_blocks/u235"
+        },
+        {
+          "tag": "forge:storage_blocks/uranium235"
+        }
+      ],
       "legacy_ore": "blockUranium235"
     }
   ],

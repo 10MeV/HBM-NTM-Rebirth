@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    [
+      {
+        "tag": "forge:ingots/tc99"
+      },
+      {
+        "tag": "forge:ingots/technetium99"
+      }
+    ]
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:nugget_technetium",
+    "count": 9
+  }
+}

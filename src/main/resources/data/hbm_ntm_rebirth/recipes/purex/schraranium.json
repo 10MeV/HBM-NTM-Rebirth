@@ -15,7 +15,7 @@
     {
       "count": 1,
       "ingredient": {
-        "item": "hbm_ntm_rebirth:ingot_schraranium"
+        "tag": "forge:ingots/schraranium"
       }
     }
   ],

@@ -84,6 +84,7 @@ public class MachineBatteryScreen extends AbstractContainerScreen<MachineBattery
     }
 
     private void sendButton(int button) {
+        LegacyGuiElements.playClickSound();
         ModMessages.sendToServer(new TileControlPacket(menu.getBlockEntity().getBlockPos(), MachineBatteryBlockEntity.controlTag(button)));
     }
 

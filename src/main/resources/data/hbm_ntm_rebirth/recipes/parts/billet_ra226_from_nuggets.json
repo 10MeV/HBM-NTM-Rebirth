@@ -6,9 +6,14 @@
     "###"
   ],
   "key": {
-    "#": {
-      "item": "hbm_ntm_rebirth:nugget_ra226"
-    }
+    "#": [
+      {
+        "tag": "forge:nuggets/ra226"
+      },
+      {
+        "tag": "forge:nuggets/radium226"
+      }
+    ]
   },
   "result": {
     "item": "hbm_ntm_rebirth:billet_ra226",

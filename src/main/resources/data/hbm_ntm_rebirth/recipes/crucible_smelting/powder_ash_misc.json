@@ -3,7 +3,7 @@
   "input": {
     "count": 1,
     "ingredient": {
-      "item": "hbm_ntm_rebirth:powder_ash_misc"
+      "tag": "forge:dusts/misc_ash"
     }
   },
   "output": [

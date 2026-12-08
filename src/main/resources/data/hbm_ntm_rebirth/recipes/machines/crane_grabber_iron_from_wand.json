@@ -1,0 +1,26 @@
+{
+  "type": "hbm_ntm_rebirth:shaped_nbt",
+  "category": "misc",
+  "pattern": [
+    "C C",
+    "P P",
+    "CBC"
+  ],
+  "key": {
+    "C": {
+      "tag": "forge:ingots/iron"
+    },
+    "B": {
+      "type": "hbm_ntm_rebirth:conveyor_variant",
+      "variant": "REGULAR"
+    },
+    "P": {
+      "item": "hbm_ntm_rebirth:part_generic_piston_pneumatic"
+    }
+  },
+  "result": {
+    "item": "hbm_ntm_rebirth:crane_grabber",
+    "count": 2
+  },
+  "show_notification": true
+}

@@ -23,7 +23,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 
 /** The 1.7.10 wood roof, scaffold, and ceiling metadata block. */
 @SuppressWarnings("deprecation")
-public class LegacyWoodStructureBlock extends Block {
+public class LegacyWoodStructureBlock extends WaterloggedDecorativeBlock {
     public static final IntegerProperty VARIANT = IntegerProperty.create("variant", 0, 2);
     public static final BooleanProperty NORTH = BooleanProperty.create("north");
     public static final BooleanProperty EAST = BooleanProperty.create("east");
@@ -38,7 +38,7 @@ public class LegacyWoodStructureBlock extends Block {
 
     public LegacyWoodStructureBlock(BlockBehaviour.Properties properties) {
         super(properties);
-        registerDefaultState(stateDefinition.any()
+        registerDefaultState(defaultBlockState()
                 .setValue(VARIANT, Variant.ROOF.legacyMeta())
                 .setValue(NORTH, false)
                 .setValue(EAST, false)
@@ -49,6 +49,7 @@ public class LegacyWoodStructureBlock extends Block {
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        super.createBlockStateDefinition(builder);
         builder.add(VARIANT, NORTH, EAST, SOUTH, WEST, UP);
     }
 
@@ -57,13 +58,14 @@ public class LegacyWoodStructureBlock extends Block {
         int variant = context.getItemInHand().getItem() instanceof LegacyStateBlockItem item
                 ? item.getVariant(context.getItemInHand())
                 : Variant.ROOF.legacyMeta();
-        return connectedScaffoldState(defaultBlockState().setValue(VARIANT, variant), context.getLevel(),
-                context.getClickedPos());
+        return waterloggedPlacement(context, connectedScaffoldState(defaultBlockState().setValue(VARIANT, variant), context.getLevel(),
+                context.getClickedPos()));
     }
 
     @Override
     public BlockState updateShape(BlockState state, Direction direction, BlockState neighborState, LevelAccessor level,
             BlockPos pos, BlockPos neighborPos) {
+        super.updateShape(state, direction, neighborState, level, pos, neighborPos);
         BooleanProperty property = connectionProperty(direction);
         if (state.getValue(VARIANT) == Variant.SCAFFOLD.legacyMeta() && property != null) {
             return state.setValue(property, isScaffold(neighborState));

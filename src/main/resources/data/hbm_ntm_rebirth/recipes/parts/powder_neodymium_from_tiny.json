@@ -1,17 +1,17 @@
 {
-    "type":  "minecraft:crafting_shaped",
-    "category":  "misc",
-    "pattern":  [
-                    "###",
-                    "###",
-                    "###"
-                ],
-    "key":  {
-                "#":  {
-                          "item":  "hbm_ntm_rebirth:powder_neodymium_tiny"
-                      }
-            },
-    "result":  {
-                   "item":  "hbm_ntm_rebirth:powder_neodymium"
-               }
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "###",
+    "###",
+    "###"
+  ],
+  "key": {
+    "#": {
+      "tag": "forge:tiny_dusts/neodymium"
+    }
+  },
+  "result": {
+    "item": "hbm_ntm_rebirth:powder_neodymium"
+  }
 }

@@ -1,0 +1,32 @@
+{
+  "type": "hbm_ntm_rebirth:anvil_construction",
+  "inputs": [
+    {
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:tank_steel"
+      },
+      "count": 1
+    },
+    {
+      "ingredient": {
+        "tag": "forge:plates/lead"
+      },
+      "count": 2
+    },
+    {
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:nuclear_waste"
+      },
+      "count": 10
+    }
+  ],
+  "outputs": [
+    {
+      "item": "hbm_ntm_rebirth:yellow_barrel",
+      "count": 1,
+      "chance": 1
+    }
+  ],
+  "tier_lower": 3,
+  "overlay": "construction"
+}

@@ -1,11 +1,11 @@
-﻿{
-    "type":  "hbm_ntm_rebirth:solidifier",
-    "output":  {
-                   "item":  "hbm_ntm_rebirth:ingot_mercury"
-               },
-    "input":  {
-                  "fluid":  "hbm_ntm_rebirth:mercury",
-                  "amount":  125
-              },
-    "source_order":  2
+{
+  "type": "hbm_ntm_rebirth:solidifier",
+  "output": {
+    "item": "hbm_ntm_rebirth:nugget_mercury"
+  },
+  "input": {
+    "fluid": "hbm_ntm_rebirth:mercury",
+    "amount": 125
+  },
+  "source_order": 2
 }

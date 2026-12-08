@@ -67,7 +67,7 @@ public class LegacyModDoorBlock extends DoorBlock {
         if (changedOpen) {
             // BlockModDoor used this event on both transitions. The server must include the clicker.
             SoundEvent sound = ModSounds.BLOCK_OPEN_DOOR.get();
-            level.playSound(null, pos, sound, SoundSource.BLOCKS, 1.0F,
+            level.playSound(null, pos.getX(), pos.getY(), pos.getZ(), sound, SoundSource.BLOCKS, 1.0F,
                     level.random.nextFloat() * 0.1F + 0.9F);
         }
     }

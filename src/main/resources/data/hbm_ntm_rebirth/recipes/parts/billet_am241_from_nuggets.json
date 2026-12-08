@@ -6,9 +6,14 @@
     "###"
   ],
   "key": {
-    "#": {
-      "item": "hbm_ntm_rebirth:nugget_am241"
-    }
+    "#": [
+      {
+        "tag": "forge:nuggets/am241"
+      },
+      {
+        "tag": "forge:nuggets/americium241"
+      }
+    ]
   },
   "result": {
     "item": "hbm_ntm_rebirth:billet_am241",

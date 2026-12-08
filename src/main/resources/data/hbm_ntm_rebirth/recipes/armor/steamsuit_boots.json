@@ -5,9 +5,14 @@
     "C": {
       "tag": "forge:plates/copper"
     },
-    "D": {
-      "item": "hbm_ntm_rebirth:ingot_desh"
-    },
+    "D": [
+      {
+        "tag": "forge:ingots/desh"
+      },
+      {
+        "tag": "forge:ingots/workers_alloy"
+      }
+    ],
     "X": {
       "item": "hbm_ntm_rebirth:steel_boots"
     }

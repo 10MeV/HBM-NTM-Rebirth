@@ -6,10 +6,7 @@
       "count": 1,
       "ingredient": [
         {
-          "item": "minecraft:copper_ore"
-        },
-        {
-          "item": "minecraft:deepslate_copper_ore"
+          "tag": "forge:ores/copper"
         }
       ],
       "legacy_ore": "oreCopper"
@@ -17,7 +14,7 @@
     {
       "count": 6,
       "ingredient": {
-        "item": "minecraft:redstone"
+        "tag": "forge:dusts/redstone"
       },
       "legacy_ore": "dustRedstone"
     }

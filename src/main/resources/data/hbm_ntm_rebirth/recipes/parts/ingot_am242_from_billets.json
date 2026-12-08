@@ -2,15 +2,30 @@
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
   "ingredients": [
-    {
-      "item": "hbm_ntm_rebirth:billet_am242"
-    },
-    {
-      "item": "hbm_ntm_rebirth:billet_am242"
-    },
-    {
-      "item": "hbm_ntm_rebirth:billet_am242"
-    }
+    [
+      {
+        "tag": "forge:billets/am242"
+      },
+      {
+        "tag": "forge:billets/americium242"
+      }
+    ],
+    [
+      {
+        "tag": "forge:billets/am242"
+      },
+      {
+        "tag": "forge:billets/americium242"
+      }
+    ],
+    [
+      {
+        "tag": "forge:billets/am242"
+      },
+      {
+        "tag": "forge:billets/americium242"
+      }
+    ]
   ],
   "result": {
     "item": "hbm_ntm_rebirth:ingot_am242",

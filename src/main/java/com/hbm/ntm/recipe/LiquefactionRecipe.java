@@ -123,7 +123,7 @@ public class LiquefactionRecipe implements Recipe<Container> {
         public LiquefactionRecipe fromJson(ResourceLocation id, JsonObject json) {
             HbmIngredient input = json.has("input")
                     ? HbmIngredient.fromJson(GsonHelper.getAsJsonObject(json, "input"))
-                    : new HbmIngredient(Ingredient.fromJson(GsonHelper.getAsJsonObject(json, "ingredient")),
+                    : new HbmIngredient(Ingredient.fromJson(json.get("ingredient")),
                             1, ItemStack.EMPTY, new CompoundTag(), null, -1, false, null, null, 0);
             JsonObject output = GsonHelper.getAsJsonObject(json, "output");
             int sourceOrder = GsonHelper.getAsInt(json, "source_order", Integer.MAX_VALUE);

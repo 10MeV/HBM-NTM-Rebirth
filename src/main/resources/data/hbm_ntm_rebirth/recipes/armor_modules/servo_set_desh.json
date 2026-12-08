@@ -8,9 +8,14 @@
     "M": {
       "item": "hbm_ntm_rebirth:motor_desh"
     },
-    "P": {
-      "item": "hbm_ntm_rebirth:plate_desh"
-    },
+    "P": [
+      {
+        "tag": "forge:plates/desh"
+      },
+      {
+        "tag": "forge:plates/workers_alloy"
+      }
+    ],
     "S": {
       "item": "hbm_ntm_rebirth:servo_set"
     }

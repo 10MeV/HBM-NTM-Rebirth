@@ -6,7 +6,7 @@
       "tag": "forge:dusts/iron"
     },
     {
-      "item": "minecraft:clay_ball"
+      "tag": "forge:clay_balls"
     }
   ],
   "result": {

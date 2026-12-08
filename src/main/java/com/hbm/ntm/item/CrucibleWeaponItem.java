@@ -104,7 +104,7 @@ public final class CrucibleWeaponItem extends HbmAbilitySwordItem implements Hbm
             }
             return false;
         }
-        LegacySoundPlayer.playSoundAtEntity(attacker, "mob.zombie.woodbreak", 1.0F,
+        LegacySoundPlayer.playSoundAtEntity(victim, "mob.zombie.woodbreak", 1.0F,
                 0.75F + victim.getRandom().nextFloat() * 0.2F);
         boolean result = super.hurtEnemy(stack, victim, attacker);
         if (!attacker.level().isClientSide && !victim.isAlive()) {

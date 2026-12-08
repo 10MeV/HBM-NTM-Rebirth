@@ -22,7 +22,6 @@ import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.player.Inventory;
 
 import java.util.ArrayList;
@@ -321,9 +320,7 @@ public class ParticleAcceleratorScreen extends AbstractContainerScreen<ParticleA
     }
 
     private void playClick() {
-        if (minecraft != null && minecraft.player != null) {
-            minecraft.player.playSound(SoundEvents.UI_BUTTON_CLICK.get(), 0.5F, 1.0F);
-        }
+        LegacyGuiElements.playClickSound();
     }
 
     private List<Component> sourceStateTooltip(PASourceBlockEntity.PAState state) {

@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "tag": "forge:dusts/lead"
+    },
+    [
+      {
+        "tag": "forge:dusts/sulfur"
+      },
+      {
+        "tag": "forge:dusts/sulphur"
+      }
+    ],
+    {
+      "tag": "forge:sand"
+    }
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:powder_flux",
+    "count": 8
+  }
+}

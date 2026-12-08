@@ -1,1 +1,21 @@
-{"type":"minecraft:crafting_shaped","category":"building","pattern":["LLL","LGL","LLL"],"key":{"L":{"item":"minecraft:ladder"},"G":{"tag":"forge:ingots/gold"}},"result":{"item":"hbm_ntm_rebirth:ladder_gold","count":8}}
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "LLL",
+    "LGL",
+    "LLL"
+  ],
+  "key": {
+    "L": {
+      "tag": "forge:ladders/wooden"
+    },
+    "G": {
+      "tag": "forge:ingots/gold"
+    }
+  },
+  "result": {
+    "item": "hbm_ntm_rebirth:ladder_gold",
+    "count": 8
+  }
+}

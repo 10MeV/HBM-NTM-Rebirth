@@ -7,8 +7,19 @@
     "D"
   ],
   "key": {
-    "D": { "item": "hbm_ntm_rebirth:ingot_phosphorus" },
-    "S": { "item": "hbm_ntm_rebirth:ammo_arty" }
+    "D": [
+      {
+        "tag": "forge:ingots/white_phosphorus"
+      },
+      {
+        "tag": "forge:ingots/whitephosphorus"
+      }
+    ],
+    "S": {
+      "item": "hbm_ntm_rebirth:ammo_arty"
+    }
   },
-  "result": { "item": "hbm_ntm_rebirth:ammo_arty_phosphorus" }
+  "result": {
+    "item": "hbm_ntm_rebirth:ammo_arty_phosphorus"
+  }
 }

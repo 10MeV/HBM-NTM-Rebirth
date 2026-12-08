@@ -6,7 +6,7 @@
   "input_items": [
     {
       "ingredient": {
-        "item": "minecraft:paper"
+        "tag": "forge:paper"
       },
       "count": 16
     },
@@ -19,7 +19,7 @@
     },
     {
       "ingredient": {
-        "item": "minecraft:pufferfish"
+        "tag": "forge:raw_fishes/pufferfish"
       },
       "count": 4
     }

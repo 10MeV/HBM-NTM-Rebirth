@@ -2,15 +2,25 @@
   "type": "minecraft:crafting_shaped",
   "category": "equipment",
   "key": {
-    "G": {
-      "tag": "forge:plates/weapon_steel"
-    },
+    "G": [
+      {
+        "tag": "forge:plates/weapon_steel"
+      },
+      {
+        "tag": "forge:plates/weaponsteel"
+      }
+    ],
     "L": {
       "tag": "forge:ingots/any_rubber"
     },
-    "M": {
-      "tag": "forge:gun_mechanisms/weapon_steel"
-    }
+    "M": [
+      {
+        "tag": "forge:gun_mechanisms/weapon_steel"
+      },
+      {
+        "tag": "forge:gun_mechanisms/weaponsteel"
+      }
+    ]
   },
   "pattern": [
     "LLL",

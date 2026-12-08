@@ -1,0 +1,37 @@
+{
+  "type": "hbm_ntm_rebirth:anvil_construction",
+  "inputs": [
+    {
+      "ingredient": [
+        {
+          "tag": "forge:plates/weapon_steel"
+        },
+        {
+          "tag": "forge:plates/weaponsteel"
+        }
+      ],
+      "count": 4
+    },
+    {
+      "ingredient": {
+        "tag": "forge:ingots/starmetal"
+      },
+      "count": 1
+    },
+    {
+      "ingredient": {
+        "tag": "forge:wires/magnetized_tungsten"
+      },
+      "count": 8
+    }
+  ],
+  "outputs": [
+    {
+      "item": "hbm_ntm_rebirth:plate_armor_lunar",
+      "count": 1,
+      "chance": 1
+    }
+  ],
+  "tier_lower": 4,
+  "overlay": "construction"
+}

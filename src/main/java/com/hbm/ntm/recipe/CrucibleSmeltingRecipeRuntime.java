@@ -96,13 +96,27 @@ public final class CrucibleSmeltingRecipeRuntime {
                     continue;
                 }
                 HbmIngredient ingredient = HbmIngredient.legacyOre(shape.make(material), 1);
-                List<ItemStack> inputs = ingredient.displayStacks();
+                List<ItemStack> inputs = ingredient.displayStacks().stream()
+                        // Coke's item-level tag cannot carry its NBT variant; add all three below.
+                        .filter(stack -> !stack.is(com.hbm.ntm.registry.ModBlocks.BLOCK_COKE.get().asItem()))
+                        .toList();
                 if (inputs.isEmpty()) {
                     continue;
                 }
                 int amount = shape.q(1) * material.convOut / material.convIn;
                 addDisplayRecipe(recipes, ingredient, inputs, List.of(new MaterialStack(smeltsInto, amount)),
                         Integer.MAX_VALUE);
+            }
+        }
+        // These source block<type> ore entries share one modern item with NBT variants,
+        // so a Forge item tag cannot supply their three distinct display stacks.
+        if (com.hbm.ntm.registry.ModBlocks.BLOCK_COKE.get().asItem()
+                instanceof com.hbm.ntm.item.LegacyStateBlockItem coke) {
+            for (int variant = 0; variant < coke.getVariants(); variant++) {
+                ItemStack input = com.hbm.ntm.item.LegacyStateBlockItem.createStack(coke, variant);
+                addDisplayRecipe(recipes, HbmIngredient.legacyItem(
+                                new net.minecraft.resources.ResourceLocation("hbm", "block_coke"), variant, input), List.of(input),
+                        Mats.getSmeltingMaterialsFromItem(input), Integer.MAX_VALUE);
             }
         }
     }

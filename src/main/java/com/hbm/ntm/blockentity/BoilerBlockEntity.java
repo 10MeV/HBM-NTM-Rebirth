@@ -65,6 +65,7 @@ public class BoilerBlockEntity extends HbmFluidNetworkBlockEntity implements Hbm
     private HbmFluidTank legacyPacketFeedTank;
     private HbmFluidTank legacyPacketSteamTank;
     private Object audioLoop;
+    private int audioTime;
 
     public BoilerBlockEntity(BlockPos pos, BlockState state) {
         this(
@@ -281,9 +282,16 @@ public class BoilerBlockEntity extends HbmFluidNetworkBlockEntity implements Hbm
         if (!level.isClientSide) {
             return;
         }
+        if (blockEntity.active && !blockEntity.hasExploded) {
+            blockEntity.audioTime = 20;
+        }
+        boolean audible = blockEntity.audioTime > 0 && !blockEntity.hasExploded;
+        if (blockEntity.audioTime > 0) {
+            blockEntity.audioTime--;
+        }
         blockEntity.audioLoop = LegacyMachineAudioBridge.updateLoop(blockEntity.audioLoop, blockEntity,
-                "hbm:block.boiler", blockEntity.active && !blockEntity.hasExploded, 10.0D, 20.0F,
-                0.125F, 1.0F);
+                "hbm:block.boiler", audible, Double.POSITIVE_INFINITY, 10.0F,
+                blockEntity.getVolume(1.0F), 1.0F, 0.0D, 0.0D, 0.0D);
     }
 
     private void normalizeConfigState() {

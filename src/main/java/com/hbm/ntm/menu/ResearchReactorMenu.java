@@ -19,6 +19,7 @@ public class ResearchReactorMenu extends AbstractContainerMenu {
     private static final int MACHINE_SLOT_COUNT = 12;
     private static final int PLAYER_INVENTORY_START = MACHINE_SLOT_COUNT;
     private static final int PLAYER_SLOT_END = PLAYER_INVENTORY_START + 36;
+    private static final int LEVEL_HIGH_DATA_SLOT = 7;
     private static final int[][] ROD_SLOTS = {
             {95, 22}, {131, 22}, {77, 40}, {113, 40}, {149, 40}, {95, 58},
             {131, 58}, {77, 76}, {113, 76}, {149, 76}, {95, 94}, {131, 94}
@@ -30,6 +31,7 @@ public class ResearchReactorMenu extends AbstractContainerMenu {
     private int totalFlux;
     private int levelScaled;
     private int targetLevelScaled;
+    private boolean levelSynced;
 
     public ResearchReactorMenu(int containerId, Inventory playerInventory, FriendlyByteBuf data) {
         this(containerId, playerInventory, getBlockEntity(playerInventory, data.readBlockPos()));
@@ -38,6 +40,11 @@ public class ResearchReactorMenu extends AbstractContainerMenu {
     public ResearchReactorMenu(int containerId, Inventory playerInventory, ResearchReactorBlockEntity blockEntity) {
         super(ModMenuTypes.RESEARCH_REACTOR.get(), containerId);
         this.blockEntity = blockEntity;
+        heat = blockEntity.getHeat();
+        water = blockEntity.getWater();
+        totalFlux = blockEntity.getTotalFlux();
+        levelScaled = blockEntity.getLevelScaled();
+        targetLevelScaled = blockEntity.getTargetLevelScaled();
         for (int slot = 0; slot < ROD_SLOTS.length; slot++) {
             addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(), slot,
                     ROD_SLOTS[slot][0], ROD_SLOTS[slot][1]));
@@ -76,6 +83,19 @@ public class ResearchReactorMenu extends AbstractContainerMenu {
 
     public int getTargetLevelPercent() {
         return (int) (targetLevelScaled / 100.0D);
+    }
+
+    public boolean hasSyncedLevel() {
+        return levelSynced;
+    }
+
+    @Override
+    public void setData(int id, int value) {
+        super.setData(id, value);
+        // HbmMenuDataSlots sends each int as low/high words. Wait for both.
+        if (id == LEVEL_HIGH_DATA_SLOT) {
+            levelSynced = true;
+        }
     }
 
     @Override

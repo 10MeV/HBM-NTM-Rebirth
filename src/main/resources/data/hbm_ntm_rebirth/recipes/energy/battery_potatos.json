@@ -11,7 +11,7 @@
       "item": "hbm_ntm_rebirth:turret_chip"
     },
     {
-      "item": "minecraft:redstone"
+      "tag": "forge:dusts/redstone"
     }
   ],
   "result": {

@@ -8,9 +8,14 @@
     "P": {
       "tag": "forge:plates/iron"
     },
-    "S": {
-      "item": "hbm_ntm_rebirth:block_u238"
-    }
+    "S": [
+      {
+        "tag": "forge:storage_blocks/u238"
+      },
+      {
+        "tag": "forge:storage_blocks/uranium238"
+      }
+    ]
   },
   "pattern": [
     "DPD",

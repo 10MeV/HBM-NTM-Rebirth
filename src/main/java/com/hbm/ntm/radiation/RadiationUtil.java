@@ -85,7 +85,7 @@ public final class RadiationUtil {
             return false;
         }
 
-        if (player.isCreative() && contamination != ContaminationType.NONE && contamination != ContaminationType.DIGAMMA2) {
+        if (isPlayerRadiationImmune(player)) {
             return false;
         }
 
@@ -115,7 +115,7 @@ public final class RadiationUtil {
             return;
         }
         if (entity instanceof Player player) {
-            if (player.isCreative() || player.tickCount < 200) {
+            if (isPlayerRadiationImmune(player) || player.tickCount < 200) {
                 return;
             }
             if (ArmorUtil.checkForDigamma(player)) {
@@ -136,10 +136,14 @@ public final class RadiationUtil {
         if (isRadiationImmuneMarker(entity)) {
             return;
         }
-        if (entity instanceof Player player && player.isCreative()) {
+        if (isPlayerRadiationImmune(entity)) {
             return;
         }
         RadiationData.incrementDigamma(entity, amount);
+    }
+
+    public static boolean isPlayerRadiationImmune(Entity entity) {
+        return entity instanceof Player player && (player.isCreative() || player.isSpectator());
     }
 
     public static boolean isRadiationImmuneMarker(Entity entity) {
@@ -183,6 +187,9 @@ public final class RadiationUtil {
 
     @SuppressWarnings({"rawtypes", "unchecked"})
     public static boolean isRadImmune(Entity entity, HashSet<Class> immuneEntities) {
+        if (isPlayerRadiationImmune(entity)) {
+            return true;
+        }
         if (immuneEntities == LEGACY_IMMUNE_ENTITIES) {
             return isRadImmune(entity);
         }
@@ -208,7 +215,7 @@ public final class RadiationUtil {
     }
 
     public static boolean isRadImmune(LivingEntity entity) {
-        if (entity.hasEffect(ModEffects.MUTATION.get())) {
+        if (isPlayerRadiationImmune(entity) || entity.hasEffect(ModEffects.MUTATION.get())) {
             return true;
         }
         return isRegisteredRadImmune(entity)

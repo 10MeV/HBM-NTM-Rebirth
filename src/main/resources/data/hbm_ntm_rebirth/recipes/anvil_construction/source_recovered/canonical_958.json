@@ -1,0 +1,30 @@
+{
+  "type": "hbm_ntm_rebirth:anvil_construction",
+  "inputs": [
+    {
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:machine_turbine"
+      },
+      "count": 1
+    }
+  ],
+  "outputs": [
+    {
+      "item": "hbm_ntm_rebirth:turbine_titanium",
+      "count": 1,
+      "chance": 1
+    },
+    {
+      "item": "hbm_ntm_rebirth:coil_copper",
+      "count": 2,
+      "chance": 1
+    },
+    {
+      "item": "hbm_ntm_rebirth:ingot_steel",
+      "count": 4,
+      "chance": 1
+    }
+  ],
+  "tier_lower": 3,
+  "overlay": "recycling"
+}

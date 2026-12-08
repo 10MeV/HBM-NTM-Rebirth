@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "result": {
+    "item": "minecraft:paper",
+    "count": 3
+  },
+  "pattern": [
+    "SSS"
+  ],
+  "key": {
+    "S": [
+      {
+        "tag": "forge:dusts/wood"
+      },
+      {
+        "tag": "forge:sawdust"
+      }
+    ]
+  }
+}

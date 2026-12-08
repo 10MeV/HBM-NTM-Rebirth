@@ -7,9 +7,14 @@
     " M "
   ],
   "key": {
-    "M": {
-      "tag": "forge:gun_mechanisms/weapon_steel"
-    },
+    "M": [
+      {
+        "tag": "forge:gun_mechanisms/weapon_steel"
+      },
+      {
+        "tag": "forge:gun_mechanisms/weaponsteel"
+      }
+    ],
     "P": {
       "tag": "forge:cast_plates/gold"
     },

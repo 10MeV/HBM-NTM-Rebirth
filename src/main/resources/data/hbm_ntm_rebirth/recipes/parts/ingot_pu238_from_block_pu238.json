@@ -2,9 +2,14 @@
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
   "ingredients": [
-    {
-      "item": "hbm_ntm_rebirth:block_pu238"
-    }
+    [
+      {
+        "tag": "forge:storage_blocks/plutonium238"
+      },
+      {
+        "tag": "forge:storage_blocks/pu238"
+      }
+    ]
   ],
   "result": {
     "item": "hbm_ntm_rebirth:ingot_pu238",

@@ -4,7 +4,7 @@
   "left": {
     "count": 9,
     "ingredient": {
-      "item": "hbm_ntm_rebirth:wire_dense_mingrade"
+      "tag": "forge:dense_wires/mingrade"
     }
   },
   "mold_prefix": "wireDense",

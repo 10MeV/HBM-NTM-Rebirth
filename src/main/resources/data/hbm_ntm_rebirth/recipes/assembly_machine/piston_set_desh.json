@@ -5,9 +5,14 @@
   "input_items": [
     {
       "count": 24,
-      "ingredient": {
-        "tag": "forge:ingots/desh"
-      },
+      "ingredient": [
+        {
+          "tag": "forge:ingots/desh"
+        },
+        {
+          "tag": "forge:ingots/workers_alloy"
+        }
+      ],
       "legacy_ore": "ingotDesh"
     },
     {

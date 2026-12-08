@@ -74,6 +74,8 @@ public class MultiblockDummyBlockEntity extends BlockEntity implements HbmEnergy
 
     @Nullable
     private BlockPos corePos;
+    @Nullable
+    private Block resistanceSourceBlock;
     private LegacyProxyMode proxyMode = LegacyProxyMode.none();
     private boolean legacyExtra;
     private boolean dropCoreOnRemoval;
@@ -145,8 +147,10 @@ public class MultiblockDummyBlockEntity extends BlockEntity implements HbmEnergy
         BlockPos newCorePos = corePos.immutable();
         if (!newCorePos.equals(this.corePos)) {
             invalidateForwardedCapabilities();
+            resistanceSourceBlock = null;
         }
         this.corePos = newCorePos;
+        captureResistanceSource();
         setChanged();
         if (level != null) {
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
@@ -161,7 +165,9 @@ public class MultiblockDummyBlockEntity extends BlockEntity implements HbmEnergy
                 || this.legacyExtra != legacyExtra) {
             invalidateForwardedCapabilities();
         }
+        if (!newCorePos.equals(this.corePos)) resistanceSourceBlock = null;
         this.corePos = newCorePos;
+        captureResistanceSource();
         this.proxyMode = newProxyMode;
         this.legacyExtra = legacyExtra;
         setChanged();
@@ -169,6 +175,25 @@ public class MultiblockDummyBlockEntity extends BlockEntity implements HbmEnergy
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
             refreshAdjacentEnergyConnections(previousProxyMode);
             refreshAdjacentFluidConnections(previousProxyMode);
+        }
+    }
+
+    /** The old BlockDummyable placed the owning block itself at every ordinary proxy position. */
+    @Nullable
+    public Block resistanceSourceBlock() {
+        if (resistanceSourceBlock == null) captureResistanceSource();
+        return resistanceSourceBlock;
+    }
+
+    private void captureResistanceSource() {
+        if (level == null || corePos == null || corePos.equals(worldPosition)
+                || !HbmRegistryUtil.hasChunkAt(level, corePos)) return;
+        Block candidate = level.getBlockState(corePos).getBlock();
+        if (candidate instanceof MultiblockCoreBlock && !(candidate instanceof com.hbm.ntm.multiblock.DummyBlock)) {
+            if (resistanceSourceBlock != candidate) {
+                resistanceSourceBlock = candidate;
+                setChanged();
+            }
         }
     }
 
@@ -699,6 +724,7 @@ public class MultiblockDummyBlockEntity extends BlockEntity implements HbmEnergy
     @Override
     protected void saveAdditional(CompoundTag tag) {
         super.saveAdditional(tag);
+        writeResistanceSource(tag);
         tag.putBoolean(TAG_PROXY, proxyMode.isProxy());
         tag.putBoolean(TAG_PROXY_INVENTORY, proxyMode.inventory());
         tag.putBoolean(TAG_PROXY_POWER, proxyMode.power());
@@ -720,6 +746,10 @@ public class MultiblockDummyBlockEntity extends BlockEntity implements HbmEnergy
     public void load(CompoundTag tag) {
         invalidateForwardedCapabilities();
         super.load(tag);
+        var sourceId = net.minecraft.resources.ResourceLocation.tryParse(tag.getString("ResistanceSourceBlock"));
+        Block sourceBlock = sourceId == null ? null : net.minecraftforge.registries.ForgeRegistries.BLOCKS.getValue(sourceId);
+        resistanceSourceBlock = sourceBlock instanceof MultiblockCoreBlock
+                && !(sourceBlock instanceof com.hbm.ntm.multiblock.DummyBlock) ? sourceBlock : null;
         proxyMode = readProxyMode(tag);
         legacyExtra = tag.getBoolean(TAG_LEGACY_EXTRA);
         if (tag.contains(TAG_CORE_POS)) {
@@ -760,6 +790,7 @@ public class MultiblockDummyBlockEntity extends BlockEntity implements HbmEnergy
     @Override
     public CompoundTag getUpdateTag() {
         CompoundTag tag = new CompoundTag();
+        writeResistanceSource(tag);
         if (corePos != null) {
             tag.put(TAG_CORE_POS, NbtUtils.writeBlockPos(corePos));
         }
@@ -773,6 +804,12 @@ public class MultiblockDummyBlockEntity extends BlockEntity implements HbmEnergy
         tag.putBoolean(TAG_PROXY_ALL, proxyMode.allCapabilities());
         tag.putBoolean(TAG_LEGACY_EXTRA, legacyExtra);
         return tag;
+    }
+
+    private void writeResistanceSource(CompoundTag tag) {
+        Block source = resistanceSourceBlock();
+        if (source != null) tag.putString("ResistanceSourceBlock",
+                net.minecraftforge.registries.ForgeRegistries.BLOCKS.getKey(source).toString());
     }
 
     @Override

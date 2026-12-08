@@ -6,9 +6,14 @@
     "###"
   ],
   "key": {
-    "#": {
-      "item": "hbm_ntm_rebirth:nugget_actinium"
-    }
+    "#": [
+      {
+        "tag": "forge:nuggets/ac227"
+      },
+      {
+        "tag": "forge:nuggets/actinium227"
+      }
+    ]
   },
   "result": {
     "item": "hbm_ntm_rebirth:billet_actinium",

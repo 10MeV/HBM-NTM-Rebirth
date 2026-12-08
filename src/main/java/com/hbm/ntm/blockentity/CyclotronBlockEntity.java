@@ -388,7 +388,8 @@ public class CyclotronBlockEntity extends HbmFluidNetworkBlockEntity implements 
                 stack.shrink(1);
                 setPlug(i);
                 if (level != null) {
-                    LegacySoundPlayer.playSoundEffect(level, worldPosition, "hbm:item.upgradePlug",
+                    LegacySoundPlayer.playSoundEffect(level, worldPosition.getX() + 0.5D, worldPosition.getY() + 1.5D,
+                            worldPosition.getZ() + 0.5D, "hbm:item.upgradePlug",
                             net.minecraft.sounds.SoundSource.BLOCKS, 1.5F, 1.0F);
                 }
                 return true;

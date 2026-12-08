@@ -7,9 +7,9 @@
   },
   "ingredient": {
     "ingredient": {
-      "tag": "forge:ingots/schrabidium"
+      "tag": "forge:ingots/schrabidate"
     },
-    "legacy_ore": "ingotSchrabidium"
+    "legacy_ore": "ingotSchrabidate"
   },
   "output": {
     "item": "hbm_ntm_rebirth:ingot_dineutronium"

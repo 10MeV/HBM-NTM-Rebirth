@@ -372,7 +372,8 @@ public class ConveyorPressBlockEntity extends HbmEnergyBlockEntity implements co
                 level.addFreshEntity(out);
             }
         }
-        LegacySoundPlayer.playLegacyPressOperate(level, worldPosition, 1.5F, 1.0F);
+        LegacySoundPlayer.playSoundEffect(level, worldPosition.getX(), worldPosition.getY(), worldPosition.getZ(),
+                "hbm:block.pressOperate", getVolume(1.5F), 1.0F);
         damageStamp();
     }
 

@@ -41,9 +41,14 @@
     },
     {
       "count": 3,
-      "ingredient": {
-        "tag": "forge:gun_mechanisms/gun_metal"
-      },
+      "ingredient": [
+        {
+          "tag": "forge:gun_mechanisms/gun_metal"
+        },
+        {
+          "tag": "forge:gun_mechanisms/gunmetal"
+        }
+      ],
       "legacy_ore": "gunMechanismGunMetal"
     },
     {

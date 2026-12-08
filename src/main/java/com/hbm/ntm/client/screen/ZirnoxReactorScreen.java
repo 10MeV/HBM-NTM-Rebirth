@@ -5,11 +5,9 @@ import com.hbm.ntm.fluid.HbmFluidGuiHelper;
 import com.hbm.ntm.menu.ZirnoxReactorMenu;
 import com.hbm.ntm.network.ModMessages;
 import com.hbm.ntm.network.packet.TileControlPacket;
-import com.hbm.ntm.registry.ModSounds;
 import java.util.Arrays;
 import java.util.List;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -139,7 +137,7 @@ public class ZirnoxReactorScreen extends AbstractContainerScreen<ZirnoxReactorMe
 
     private void playClick() {
         if (minecraft != null) {
-            minecraft.getSoundManager().play(SimpleSoundInstance.forUI(ModSounds.BLOCK_RBMK_AZ5_COVER.get(), 0.5F));
+            com.hbm.ntm.sound.LegacySoundPlayer.playUiClient("hbm:block.rbmk_az5_cover", 0.5F);
         }
     }
 

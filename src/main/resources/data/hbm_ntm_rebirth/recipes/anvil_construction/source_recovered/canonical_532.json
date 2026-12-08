@@ -1,0 +1,32 @@
+{
+  "type": "hbm_ntm_rebirth:anvil_construction",
+  "inputs": [
+    {
+      "ingredient": {
+        "tag": "forge:plates/iron"
+      },
+      "count": 6
+    },
+    {
+      "ingredient": {
+        "tag": "forge:ingots/niobium"
+      },
+      "count": 1
+    },
+    {
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:plate_armor_titanium"
+      },
+      "count": 1
+    }
+  ],
+  "outputs": [
+    {
+      "item": "hbm_ntm_rebirth:plate_armor_ajr",
+      "count": 2,
+      "chance": 1
+    }
+  ],
+  "tier_lower": 3,
+  "overlay": "construction"
+}

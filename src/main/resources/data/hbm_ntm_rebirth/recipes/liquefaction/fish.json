@@ -4,22 +4,19 @@
   "input": {
     "ingredient": [
       {
-        "item": "minecraft:cod"
+        "tag": "forge:raw_fishes/cod"
       },
       {
-        "item": "minecraft:salmon"
+        "tag": "forge:raw_fishes/salmon"
       },
       {
-        "item": "minecraft:tropical_fish"
+        "tag": "forge:raw_fishes/tropical"
       },
       {
-        "item": "minecraft:pufferfish"
+        "tag": "forge:raw_fishes/pufferfish"
       }
     ],
-    "count": 1,
-    "legacy_id": "minecraft:fish",
-    "legacy_meta": 32767,
-    "legacy_wildcard": true
+    "count": 1
   },
   "output": {
     "amount": 100,

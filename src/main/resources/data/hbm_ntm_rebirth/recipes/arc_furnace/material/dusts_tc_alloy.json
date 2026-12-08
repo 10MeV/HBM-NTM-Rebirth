@@ -6,17 +6,34 @@
   "conditions": [
     {
       "type": "forge:not",
-      "value": { "type": "forge:tag_empty", "tag": "forge:dusts/tc_alloy" }
+      "value": {
+        "type": "forge:tag_empty",
+        "tag": "forge:dusts/tc_alloy"
+      }
     }
   ],
   "input_items": [
-    { "ingredient": { "tag": "forge:dusts/tc_alloy" }, "count": 1, "legacy_ore": "dustTcAlloy" }
+    {
+      "ingredient": [
+        {
+          "tag": "forge:dusts/tc_alloy"
+        },
+        {
+          "tag": "forge:dusts/tcalloy"
+        }
+      ],
+      "count": 1,
+      "legacy_ore": "dustTcAlloy"
+    }
   ],
   "input_fluids": [],
   "output_items": [],
   "output_fluids": [],
   "arc_material_outputs": [
-    { "material": "TcAlloy", "amount": 72 }
+    {
+      "material": "TcAlloy",
+      "amount": 72
+    }
   ],
   "pools": [],
   "source_order": 1971

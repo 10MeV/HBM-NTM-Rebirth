@@ -1,9 +1,23 @@
 {
   "type": "hbm_ntm_rebirth:crystallizer",
   "duration": 20,
-  "fluid": { "fluid": "NITROGLYCERIN", "amount": 250 },
-  "input": { "ingredient": { "item": "hbm_ntm_rebirth:powder_sawdust" } },
-  "output": { "item": "hbm_ntm_rebirth:cordite" },
+  "fluid": {
+    "fluid": "NITROGLYCERIN",
+    "amount": 250
+  },
+  "input": {
+    "ingredient": [
+      {
+        "tag": "forge:dusts/wood"
+      },
+      {
+        "tag": "forge:sawdust"
+      }
+    ]
+  },
+  "output": {
+    "item": "hbm_ntm_rebirth:cordite"
+  },
   "productivity": 0.25,
   "source_order": 53
 }

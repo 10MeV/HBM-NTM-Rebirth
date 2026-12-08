@@ -39,7 +39,8 @@ public class CargoElevatorBlock extends LegacyXrMultiblockBlock implements Entit
     private static final int LEGACY_OFFSET = 1;
 
     public CargoElevatorBlock(Properties properties) {
-        super(properties);
+        // Both the core and its dummies must query the current platform position.
+        super(properties.dynamicShape());
         registerDefaultState(defaultBlockState().setValue(PLATFORM, false));
     }
 
@@ -118,27 +119,33 @@ public class CargoElevatorBlock extends LegacyXrMultiblockBlock implements Entit
     public static boolean addLayer(ServerLevel level, BlockPos corePos, CargoElevatorBlockEntity elevator) {
         int y = corePos.getY() + elevator.getHeight() + 1;
         for (BlockPos pos : layerPositions(corePos, y)) {
-            if (!level.getBlockState(pos).canBeReplaced()) {
+            if (!level.isInWorldBounds(pos) || !level.getBlockState(pos).canBeReplaced()) {
                 return false;
             }
         }
+        // Neighbour notifications validate ownership while the layer is filled.
+        // Publish its height first so already configured cells are not orphaned.
+        elevator.setHeight(elevator.getHeight() + 1);
         for (BlockPos pos : layerPositions(corePos, y)) {
             setOwnedDummy(level, corePos, pos);
         }
-        elevator.setHeight(elevator.getHeight() + 1);
         elevator.syncChanged();
         return true;
     }
 
     public static void convertTowerToDummies(ServerLevel level, BlockPos newCorePos, BlockPos lowerCorePos,
             int height) {
-        level.removeBlock(newCorePos, false);
         int maxY = newCorePos.getY() + height;
         for (int y = newCorePos.getY(); y <= maxY; y++) {
             for (BlockPos pos : layerPositions(newCorePos, y)) {
-                setOwnedDummy(level, lowerCorePos, pos);
+                if (!pos.equals(newCorePos)) {
+                    setOwnedDummy(level, lowerCorePos, pos);
+                }
             }
         }
+        // Transfer ownership before retiring the upper core: its ordinary
+        // removal hook must not tear down and recreate the transferred tower.
+        setOwnedDummy(level, lowerCorePos, newCorePos);
     }
 
     private static List<BlockPos> layerPositions(BlockPos corePos, int y) {

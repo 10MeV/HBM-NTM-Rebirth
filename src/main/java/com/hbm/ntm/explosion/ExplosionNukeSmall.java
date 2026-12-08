@@ -55,7 +55,8 @@ public final class ExplosionNukeSmall {
             for (int j = -2; j <= 2; j++) {
                 int distance = Math.abs(i) + Math.abs(j);
                 if (distance < 4) {
-                    float amount = 50.0F / (distance + 1.0F) * radMod;
+                    // Legacy divides integers before applying the radiation-level multiplier.
+                    float amount = (50 / (distance + 1)) * radMod;
                     com.hbm.handler.radiation.ChunkRadiationManager.proxy.incrementRad(level,
                             (int) Math.floor(x + i * 16.0D),
                             (int) Math.floor(y),

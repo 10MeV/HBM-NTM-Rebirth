@@ -24,7 +24,7 @@ public final class Mk2PileDeviceRenderer implements BlockEntityRenderer<Mk2PileD
             ObjPileModels.LOADER.prepareRenderOnlyInCallOrder("Lever");
     private static final LegacyWavefrontModel.SelectionHandle SLIDER =
             ObjPileModels.LOADER.prepareRenderOnlyInCallOrder("Slider");
-    // The shipped 1.7.10 OBJ has no Rod object, but the old renderer still invokes it conditionally.
+    // x5896 ResourceManager uses models/pile, whose loader has a separate animated Rod group.
     private static final LegacyWavefrontModel.SelectionHandle LOADER_ROD =
             ObjPileModels.LOADER.prepareRenderOnlyInCallOrder("Rod");
     private static final LegacyWavefrontModel.SelectionHandle PIPE =

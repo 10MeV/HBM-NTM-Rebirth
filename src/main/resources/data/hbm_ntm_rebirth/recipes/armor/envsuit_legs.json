@@ -2,11 +2,23 @@
   "type": "minecraft:crafting_shaped",
   "category": "equipment",
   "key": {
-    "C": { "item": "hbm_ntm_rebirth:plate_cast_titanium" },
-    "R": { "tag": "forge:ingots/rubber" },
-    "T": { "tag": "forge:plates/titanium" }
+    "C": {
+      "tag": "forge:cast_plates/titanium"
+    },
+    "R": {
+      "tag": "forge:ingots/rubber"
+    },
+    "T": {
+      "tag": "forge:plates/titanium"
+    }
   },
-  "pattern": ["TCT", "R R", "T T"],
-  "result": { "item": "hbm_ntm_rebirth:envsuit_legs" },
+  "pattern": [
+    "TCT",
+    "R R",
+    "T T"
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:envsuit_legs"
+  },
   "show_notification": true
 }

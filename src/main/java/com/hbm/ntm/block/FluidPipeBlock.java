@@ -113,7 +113,7 @@ public class FluidPipeBlock extends HbmFluidNodeBlock {
 
         if (toolAlt && target != pipe.getFluidType()
                 && identifier.setIdentifiedFluid(held, pipe.getFluidType(), true)) {
-            level.playSound(null, player.blockPosition(), SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS,
+            level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS,
                     0.25F, 0.75F);
             return InteractionResult.CONSUME;
         }

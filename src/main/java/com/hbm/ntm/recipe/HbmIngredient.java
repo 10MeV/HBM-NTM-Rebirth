@@ -27,6 +27,8 @@ import net.minecraft.world.level.ItemLike;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Arrays;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Optional;
 
@@ -201,9 +203,21 @@ public record HbmIngredient(Ingredient ingredient, int count, ItemStack exactSta
         if (fluidContainerType != null) {
             return fluidContainerStacks(fluidContainerType, fluidContainerAmount, count);
         }
-        String tagId = ingredientTagId();
-        if (tagId != null) {
-            return currentTagStacks(tagId);
+        List<JsonObject> alternatives = liveTagAlternatives();
+        if (alternatives != null) {
+            var stacks = new LinkedHashMap<Item, ItemStack>();
+            for (JsonObject alternative : alternatives) {
+                if (alternative.has("tag")) {
+                    for (ItemStack stack : currentTagStacks(alternative.get("tag").getAsString())) {
+                        stacks.putIfAbsent(stack.getItem(), stack);
+                    }
+                } else {
+                    HbmRegistryUtil.item(new ResourceLocation(alternative.get("item").getAsString()))
+                            .filter(item -> item != net.minecraft.world.item.Items.AIR)
+                            .ifPresent(item -> stacks.putIfAbsent(item, displayStack(new ItemStack(item))));
+                }
+            }
+            return List.copyOf(stacks.values());
         }
         return Arrays.stream(ingredient.getItems())
                 .map(this::displayStack)
@@ -279,7 +293,7 @@ public record HbmIngredient(Ingredient ingredient, int count, ItemStack exactSta
     }
 
     public boolean isTagIngredient() {
-        return ingredientTagId() != null;
+        return liveTagAlternatives() != null;
     }
 
     public boolean exceedsStackLimit() {
@@ -466,16 +480,58 @@ public record HbmIngredient(Ingredient ingredient, int count, ItemStack exactSta
      * Forge refreshes registry tags after datapack recipes have been decoded.
      * {@link Ingredient#getItems()} may already hold the pre-refresh placeholder
      * cache at that point, whereas the legacy OreDictionary contract always
-     * consulted the currently registered ore entries.  Keep a single-tag
-     * ingredient live so old ore-dictionary recipes cannot become a stale
+     * consulted the currently registered ore entries. Keep tag alternatives
+     * live so old ore-dictionary recipes cannot become a stale
      * barrier-item recipe after a reload.
      */
     private boolean matchesCurrentIngredient(ItemStack stack) {
-        String tagId = ingredientTagId();
-        if (tagId == null) {
+        List<JsonObject> alternatives = liveTagAlternatives();
+        if (alternatives == null) {
             return ingredient.test(stack);
         }
-        return stack.is(TagKey.create(Registries.ITEM, new ResourceLocation(tagId)));
+        for (JsonObject alternative : alternatives) {
+            if (alternative.has("tag")) {
+                if (stack.is(TagKey.create(Registries.ITEM,
+                        new ResourceLocation(alternative.get("tag").getAsString())))) {
+                    return true;
+                }
+            } else if (HbmRegistryUtil.item(new ResourceLocation(alternative.get("item").getAsString()))
+                    .filter(stack::is).isPresent()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Only ordinary tag/item alternatives are OR; custom ingredients own their predicate. */
+    @Nullable
+    private List<JsonObject> liveTagAlternatives() {
+        List<JsonObject> alternatives = new ArrayList<>();
+        if (!collectSimpleAlternatives(ingredient.toJson(), alternatives)
+                || alternatives.stream().noneMatch(value -> value.has("tag"))) {
+            return null;
+        }
+        return alternatives;
+    }
+
+    private static boolean collectSimpleAlternatives(JsonElement json, List<JsonObject> alternatives) {
+        if (json.isJsonArray()) {
+            for (JsonElement child : json.getAsJsonArray()) {
+                if (!collectSimpleAlternatives(child, alternatives)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+        if (!json.isJsonObject()) {
+            return false;
+        }
+        JsonObject object = json.getAsJsonObject();
+        if (object.size() != 1 || !object.has("tag") && !object.has("item")) {
+            return false;
+        }
+        alternatives.add(object);
+        return true;
     }
 
     private List<ItemStack> currentTagStacks(String tagId) {

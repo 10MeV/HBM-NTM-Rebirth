@@ -493,6 +493,41 @@ public final class BulletRuntimeGameTests {
     }
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "bulletRuntime")
+    public static void carriedTauDoesNotStopHeldTauChargeLoop(GameTestHelper helper) throws Exception {
+        var player = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(helper.getLevel());
+        var field = com.hbm.ntm.item.TauCannonItem.class.getDeclaredField("TAU_CHARGE_SOUNDS");
+        field.setAccessible(true);
+        @SuppressWarnings("unchecked")
+        var sounds = (java.util.Map<Integer, com.hbm.ntm.sound.AudioWrapper>) field.get(null);
+        class ProbeAudio extends com.hbm.ntm.sound.AudioWrapper {
+            int stops;
+            @Override public void stopSound() { stops++; }
+        }
+        var probe = new ProbeAudio();
+        var previous = sounds.put(player.getId(), probe);
+        try {
+            var tau = (com.hbm.ntm.item.TauCannonItem) com.hbm.ntm.registry.ModItems.GUN_TAU.get();
+            var tick = com.hbm.ntm.item.TauCannonItem.class.getDeclaredMethod("tickTauChargeSound",
+                    net.minecraft.world.item.ItemStack.class, net.minecraft.world.level.Level.class,
+                    net.minecraft.world.entity.Entity.class, boolean.class);
+            tick.setAccessible(true);
+            var carried = new net.minecraft.world.item.ItemStack(tau);
+            tick.invoke(tau, carried, helper.getLevel(), player, false);
+            if (probe.stops != 0 || sounds.get(player.getId()) != probe) {
+                throw new AssertionError("Carried Tau interrupted the selected Tau charge loop");
+            }
+            tick.invoke(tau, carried, helper.getLevel(), player, true);
+            if (probe.stops != 1 || sounds.containsKey(player.getId())) {
+                throw new AssertionError("Selected idle Tau did not stop the previous charge loop");
+            }
+        } finally {
+            sounds.remove(player.getId());
+            if (previous != null) sounds.put(player.getId(), previous);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "bulletRuntime")
     public static void durabilityHudUsesSourceModMultipliersPerConfig(GameTestHelper helper) {
         var player = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(helper.getLevel());
         Object[][] cases = {

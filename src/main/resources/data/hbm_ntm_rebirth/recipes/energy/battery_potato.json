@@ -3,13 +3,18 @@
   "category": "redstone",
   "ingredients": [
     {
-      "item": "minecraft:potato"
+      "tag": "forge:crops/potato"
     },
+    [
+      {
+        "tag": "forge:wires/aluminium"
+      },
+      {
+        "tag": "forge:wires/aluminum"
+      }
+    ],
     {
-      "item": "hbm_ntm_rebirth:wire_fine_aluminium"
-    },
-    {
-      "item": "hbm_ntm_rebirth:wire_fine_copper"
+      "tag": "forge:wires/copper"
     }
   ],
   "result": {

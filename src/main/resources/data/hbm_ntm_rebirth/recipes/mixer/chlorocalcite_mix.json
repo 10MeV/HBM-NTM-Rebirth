@@ -14,7 +14,7 @@
   },
   "solid_input": {
     "ingredient": {
-      "item": "hbm_ntm_rebirth:powder_flux"
+      "tag": "forge:dusts/flux"
     }
   },
   "duration": 50

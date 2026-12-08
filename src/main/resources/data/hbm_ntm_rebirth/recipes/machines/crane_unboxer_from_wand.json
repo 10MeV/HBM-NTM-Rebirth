@@ -1,0 +1,25 @@
+{
+  "type": "hbm_ntm_rebirth:shaped_nbt",
+  "category": "misc",
+  "pattern": [
+    "WWW",
+    "WPW",
+    "CCC"
+  ],
+  "key": {
+    "C": {
+      "type": "hbm_ntm_rebirth:conveyor_variant",
+      "variant": "REGULAR"
+    },
+    "W": {
+      "tag": "forge:rods/wooden"
+    },
+    "P": {
+      "item": "minecraft:shears"
+    }
+  },
+  "result": {
+    "item": "hbm_ntm_rebirth:crane_unboxer"
+  },
+  "show_notification": true
+}

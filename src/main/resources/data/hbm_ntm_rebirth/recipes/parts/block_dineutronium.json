@@ -1,7 +1,17 @@
 {
   "type": "minecraft:crafting_shaped",
   "category": "building",
-  "pattern": ["###", "###", "###"],
-  "key": { "#": { "item": "hbm_ntm_rebirth:ingot_dineutronium" } },
-  "result": { "item": "hbm_ntm_rebirth:block_dineutronium" }
+  "pattern": [
+    "###",
+    "###",
+    "###"
+  ],
+  "key": {
+    "#": {
+      "tag": "forge:ingots/dineutronium"
+    }
+  },
+  "result": {
+    "item": "hbm_ntm_rebirth:block_dineutronium"
+  }
 }

@@ -5,9 +5,14 @@
     "##"
   ],
   "key": {
-    "#": {
-      "item": "hbm_ntm_rebirth:ingot_actinium"
-    }
+    "#": [
+      {
+        "tag": "forge:ingots/ac227"
+      },
+      {
+        "tag": "forge:ingots/actinium227"
+      }
+    ]
   },
   "result": {
     "item": "hbm_ntm_rebirth:billet_actinium",

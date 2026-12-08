@@ -3,9 +3,14 @@
   "kind": "cyanide",
   "left": {
     "count": 1,
-    "ingredient": {
-      "item": "minecraft:apple"
-    }
+    "ingredient": [
+      {
+        "tag": "forge:fruits/apple"
+      },
+      {
+        "tag": "forge:fruits/apples"
+      }
+    ]
   },
   "output": {
     "item": "minecraft:apple"

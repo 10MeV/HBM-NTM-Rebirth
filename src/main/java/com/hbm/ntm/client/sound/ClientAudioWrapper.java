@@ -19,6 +19,11 @@ public class ClientAudioWrapper extends AudioWrapper {
     }
 
     @Override
+    public boolean matchesSound(ResourceLocation source) {
+        return sound.getLocation().equals(source);
+    }
+
+    @Override
     public void setKeepAlive(int keepAlive) {
         sound.setKeepAlive(keepAlive);
     }

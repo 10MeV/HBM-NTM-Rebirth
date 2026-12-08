@@ -2,7 +2,7 @@
   "type": "hbm_ntm_rebirth:rotary_furnace",
   "output": {
     "material": "Saturnite",
-    "amount": 576
+    "amount": 288
   },
   "duration": 200,
   "steam": 300,

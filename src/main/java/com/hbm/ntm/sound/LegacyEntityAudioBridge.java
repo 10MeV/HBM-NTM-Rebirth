@@ -16,7 +16,7 @@ public final class LegacyEntityAudioBridge {
             if (current != null) current.stopSound();
             return null;
         }
-        if (current == null || !current.isPlaying()) {
+        if (current == null || !current.matchesSound(LegacySoundIds.resolveLocation(sound)) || !current.isPlaying()) {
             if (current != null) current.stopSound();
             current = AudioWrapper.getLoopedSound(entity.level(), sound, entity.getX(), entity.getY(), entity.getZ(),
                     volume, range, pitch, keepAlive);

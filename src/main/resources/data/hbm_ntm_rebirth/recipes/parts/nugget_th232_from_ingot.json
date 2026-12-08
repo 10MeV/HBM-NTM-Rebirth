@@ -1,13 +1,21 @@
 {
-    "type":  "minecraft:crafting_shapeless",
-    "category":  "misc",
-    "ingredients":  [
-                        {
-                            "item":  "hbm_ntm_rebirth:ingot_th232"
-                        }
-                    ],
-    "result":  {
-                   "item":  "hbm_ntm_rebirth:nugget_th232",
-                   "count":  9
-               }
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    [
+      {
+        "tag": "forge:ingots/th232"
+      },
+      {
+        "tag": "forge:ingots/thorium"
+      },
+      {
+        "tag": "forge:ingots/thorium232"
+      }
+    ]
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:nugget_th232",
+    "count": 9
+  }
 }

@@ -1,0 +1,37 @@
+{
+  "type": "hbm_ntm_rebirth:anvil_construction",
+  "inputs": [
+    {
+      "ingredient": [
+        {
+          "tag": "forge:ingots/desh"
+        },
+        {
+          "tag": "forge:ingots/workers_alloy"
+        }
+      ],
+      "count": 4
+    },
+    {
+      "ingredient": {
+        "tag": "forge:dusts/any_plastic"
+      },
+      "count": 2
+    },
+    {
+      "ingredient": {
+        "tag": "forge:ingots/dura_steel"
+      },
+      "count": 1
+    }
+  ],
+  "outputs": [
+    {
+      "item": "hbm_ntm_rebirth:plate_desh",
+      "count": 4,
+      "chance": 1
+    }
+  ],
+  "tier_lower": 3,
+  "overlay": "construction"
+}

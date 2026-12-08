@@ -1,0 +1,14 @@
+{
+  "type": "hbm_ntm_rebirth:shredder",
+  "input": {
+    "ingredient": {
+      "tag": "forge:ingots/zirconium"
+    },
+    "legacy_ore": "ingotZirconium"
+  },
+  "output": {
+    "item": "hbm_ntm_rebirth:powder_zirconium",
+    "count": 1
+  },
+  "source_order": 1000
+}

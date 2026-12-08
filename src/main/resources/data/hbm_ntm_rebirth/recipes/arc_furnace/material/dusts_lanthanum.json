@@ -20,9 +20,14 @@
   "input_items": [
     {
       "count": 1,
-      "ingredient": {
-        "tag": "forge:dusts/lanthanum"
-      },
+      "ingredient": [
+        {
+          "tag": "forge:dusts/lanthanium"
+        },
+        {
+          "tag": "forge:dusts/lanthanum"
+        }
+      ],
       "legacy_ore": "dustLanthanum"
     }
   ],

@@ -1,16 +1,21 @@
 {
-    "type":  "minecraft:crafting_shaped",
-    "pattern":  [
-                    "W ",
-                    " W",
-                    " W"
-                ],
-    "key":  {
-                "W":  {
-                          "tag":  "forge:ingots/pc"
-                      }
-            },
-    "result":  {
-                   "item":  "hbm_ntm_rebirth:grip_pc"
-               }
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "W ",
+    " W",
+    " W"
+  ],
+  "key": {
+    "W": [
+      {
+        "tag": "forge:ingots/pc"
+      },
+      {
+        "tag": "forge:ingots/polycarbonate"
+      }
+    ]
+  },
+  "result": {
+    "item": "hbm_ntm_rebirth:grip_pc"
+  }
 }

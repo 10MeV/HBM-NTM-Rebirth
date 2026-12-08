@@ -296,6 +296,7 @@ public final class NuclearProductionIoGameTests {
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "pileMemberOrphanLogic")
     public static void pileMemberLoadedMissingCoreRestoresBrickThroughItsActualTicker(GameTestHelper helper) {
         var level=helper.getLevel();var pos=helper.absolutePos(new BlockPos(95400,180,98000));level.getChunkAt(pos);var state=ModBlocks.PILE_BLOCK.get().defaultBlockState();level.setBlock(pos,state,Block.UPDATE_ALL);
+        level.getChunkAt(pos.east(3)); // The source contract under test requires the referenced core chunk to be loaded.
         var host=(com.hbm.ntm.blockentity.Mk2PileMemberBlockEntity)level.getBlockEntity(pos);host.setCorePos(pos.east(3));var saved=host.saveWithoutMetadata();var fresh=new com.hbm.ntm.blockentity.Mk2PileMemberBlockEntity(pos,state);fresh.load(saved);check(fresh.corePos().equals(pos.east(3)),"source member pointer persists exactly");
         var ticker=((net.minecraft.world.level.block.EntityBlock)state.getBlock()).getTicker(level,state,host.getType());check(ticker!=null,"source non-core pile member has server validation ticker");
         ((net.minecraft.world.level.block.entity.BlockEntityTicker)ticker).tick(level,pos,state,host);check(level.getBlockState(pos).is(ModBlocks.PILE_BRICK.get())&&host.isRemoved(),"source loaded missing core restores member brick");level.removeBlock(pos,false);helper.succeed();

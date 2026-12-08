@@ -1,0 +1,18 @@
+{
+  "replace": false,
+  "values": [
+    "hbm_ntm_rebirth:wire_dense_bscco",
+    "hbm_ntm_rebirth:wire_dense_copper",
+    "hbm_ntm_rebirth:wire_dense_dineutronium",
+    "hbm_ntm_rebirth:wire_dense_gold",
+    "hbm_ntm_rebirth:wire_dense_magnetized_tungsten",
+    "hbm_ntm_rebirth:wire_dense_neodymium",
+    "hbm_ntm_rebirth:wire_dense_niobium",
+    "hbm_ntm_rebirth:wire_dense_schrabidate",
+    "hbm_ntm_rebirth:wire_dense_schrabidium",
+    "hbm_ntm_rebirth:wire_dense_starmetal",
+    "hbm_ntm_rebirth:wire_dense_titanium",
+    "hbm_ntm_rebirth:wire_dense_tungsten",
+    "hbm_ntm_rebirth:wire_dense_mingrade"
+  ]
+}

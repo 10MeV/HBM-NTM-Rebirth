@@ -6,17 +6,34 @@
   "conditions": [
     {
       "type": "forge:not",
-      "value": { "type": "forge:tag_empty", "tag": "forge:gun_mechanisms/weapon_steel" }
+      "value": {
+        "type": "forge:tag_empty",
+        "tag": "forge:gun_mechanisms/weapon_steel"
+      }
     }
   ],
   "input_items": [
-    { "ingredient": { "tag": "forge:gun_mechanisms/weapon_steel" }, "count": 1, "legacy_ore": "gunMechanismWeaponSteel" }
+    {
+      "ingredient": [
+        {
+          "tag": "forge:gun_mechanisms/weapon_steel"
+        },
+        {
+          "tag": "forge:gun_mechanisms/weaponsteel"
+        }
+      ],
+      "count": 1,
+      "legacy_ore": "gunMechanismWeaponSteel"
+    }
   ],
   "input_fluids": [],
   "output_items": [],
   "output_fluids": [],
   "arc_material_outputs": [
-    { "material": "WeaponSteel", "amount": 288 }
+    {
+      "material": "WeaponSteel",
+      "amount": 288
+    }
   ],
   "pools": [],
   "source_order": 2236

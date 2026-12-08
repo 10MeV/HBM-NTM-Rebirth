@@ -147,7 +147,7 @@ public class ZirnoxDestroyedBlockEntity extends BlockEntity {
                         Mth.floor(centerX + normalX * i),
                         Mth.floor(centerY + normalY * i),
                         Mth.floor(centerZ + normalZ * i));
-                resistance += HbmBlockStateUtil.explosionResistance(level.getBlockState(sample), level, sample);
+                resistance += com.hbm.ntm.util.HbmBlockStateUtil.rawExplosionResistance(level.getBlockState(sample), level, sample);
             }
             if (resistance < 1.0F) {
                 resistance = 1.0F;

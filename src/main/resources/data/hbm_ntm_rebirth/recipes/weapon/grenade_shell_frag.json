@@ -5,9 +5,14 @@
     "B": {
       "tag": "forge:bolts/steel"
     },
-    "P": {
-      "tag": "forge:plates/aluminium"
-    },
+    "P": [
+      {
+        "tag": "forge:plates/aluminium"
+      },
+      {
+        "tag": "forge:plates/aluminum"
+      }
+    ],
     "S": {
       "tag": "forge:shells/steel"
     }

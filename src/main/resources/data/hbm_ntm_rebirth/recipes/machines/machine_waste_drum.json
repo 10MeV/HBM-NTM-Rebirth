@@ -3,7 +3,7 @@
   "category": "redstone",
   "key": {
     "B": {
-      "item": "minecraft:iron_bars"
+      "tag": "forge:bars/iron"
     },
     "L": {
       "tag": "forge:ingots/lead"

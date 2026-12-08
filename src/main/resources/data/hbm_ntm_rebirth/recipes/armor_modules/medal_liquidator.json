@@ -8,9 +8,14 @@
     "F": {
       "item": "hbm_ntm_rebirth:debris_fuel"
     },
-    "G": {
-      "tag": "forge:nuggets/au198"
-    }
+    "G": [
+      {
+        "tag": "forge:nuggets/au198"
+      },
+      {
+        "tag": "forge:nuggets/gold198"
+      }
+    ]
   },
   "pattern": [
     "GBG",

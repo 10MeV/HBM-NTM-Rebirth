@@ -27,9 +27,9 @@
     {
       "count": 64,
       "ingredient": {
-        "tag": "forge:dense_wires/schrabidium"
+        "tag": "forge:dense_wires/schrabidate"
       },
-      "legacy_ore": "wireDenseSchrabidium"
+      "legacy_ore": "wireDenseSchrabidate"
     },
     {
       "count": 4,

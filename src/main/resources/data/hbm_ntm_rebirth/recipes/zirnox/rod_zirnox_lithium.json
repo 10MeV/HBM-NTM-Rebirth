@@ -2,9 +2,17 @@
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
   "ingredients": [
-    { "item": "hbm_ntm_rebirth:rod_zirnox_empty" },
-    { "item": "hbm_ntm_rebirth:lithium" },
-    { "item": "hbm_ntm_rebirth:lithium" }
+    {
+      "item": "hbm_ntm_rebirth:rod_zirnox_empty"
+    },
+    {
+      "tag": "forge:ingots/lithium"
+    },
+    {
+      "tag": "forge:ingots/lithium"
+    }
   ],
-  "result": { "item": "hbm_ntm_rebirth:rod_zirnox_lithium" }
+  "result": {
+    "item": "hbm_ntm_rebirth:rod_zirnox_lithium"
+  }
 }

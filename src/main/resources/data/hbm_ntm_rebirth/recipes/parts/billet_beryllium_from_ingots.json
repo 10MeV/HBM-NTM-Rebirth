@@ -6,7 +6,7 @@
   ],
   "key": {
     "#": {
-      "item": "hbm_ntm_rebirth:ingot_beryllium"
+      "tag": "forge:ingots/beryllium"
     }
   },
   "result": {

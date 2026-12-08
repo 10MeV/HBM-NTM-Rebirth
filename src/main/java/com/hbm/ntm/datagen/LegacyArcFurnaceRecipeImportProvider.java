@@ -89,7 +89,7 @@ public final class LegacyArcFurnaceRecipeImportProvider implements DataProvider 
                     failure.sourceIndex(), failure.message());
         }
         for (ImportedRecipe recipe : report.imported()) {
-            saves.add(DataProvider.saveStable(output, recipe.json(), recipePathProvider.json(recipe.id())));
+            saves.add(DataProvider.saveStable(output, CommonRecipeIngredientTags.normalize(recipe.json()), recipePathProvider.json(recipe.id())));
         }
         saves.add(DataProvider.saveStable(output, root, reportPath));
         HbmNtm.LOGGER.info("Imported {}/{} legacy arc furnace recipes from {} into {}",

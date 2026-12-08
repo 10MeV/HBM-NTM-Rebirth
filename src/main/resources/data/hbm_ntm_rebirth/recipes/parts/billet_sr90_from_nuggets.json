@@ -6,9 +6,14 @@
     "###"
   ],
   "key": {
-    "#": {
-      "item": "hbm_ntm_rebirth:nugget_sr90"
-    }
+    "#": [
+      {
+        "tag": "forge:nuggets/sr90"
+      },
+      {
+        "tag": "forge:nuggets/strontium90"
+      }
+    ]
   },
   "result": {
     "item": "hbm_ntm_rebirth:billet_sr90",

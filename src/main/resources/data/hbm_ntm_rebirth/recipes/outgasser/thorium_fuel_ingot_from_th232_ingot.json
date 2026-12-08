@@ -2,9 +2,17 @@
   "type": "hbm_ntm_rebirth:outgasser",
   "source_order": 7,
   "input": {
-    "ingredient": {
-      "tag": "forge:ingots/th232"
-    },
+    "ingredient": [
+      {
+        "tag": "forge:ingots/th232"
+      },
+      {
+        "tag": "forge:ingots/thorium"
+      },
+      {
+        "tag": "forge:ingots/thorium232"
+      }
+    ],
     "count": 1,
     "legacy_ore": "ingotTh232"
   },

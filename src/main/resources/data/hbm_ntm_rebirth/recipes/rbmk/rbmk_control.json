@@ -7,9 +7,14 @@
     " B "
   ],
   "key": {
-    "G": {
-      "item": "hbm_ntm_rebirth:ingot_graphite"
-    },
+    "G": [
+      {
+        "tag": "forge:ingots/carbon"
+      },
+      {
+        "tag": "forge:ingots/graphite"
+      }
+    ],
     "B": {
       "item": "hbm_ntm_rebirth:motor"
     },

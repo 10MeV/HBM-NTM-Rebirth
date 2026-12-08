@@ -51,7 +51,7 @@ public final class RadiationData {
     private static final String TAG_CONTAMINATION_IGNORE_ARMOR = "ignoreArmor";
 
     public static float getRadiation(LivingEntity entity) {
-        if (!RadiationConfig.contaminationEnabled()) {
+        if (RadiationUtil.isPlayerRadiationImmune(entity) || !RadiationConfig.contaminationEnabled()) {
             return 0.0F;
         }
         return finiteOrZero(getTag(entity).getFloat(TAG_RADIATION));
@@ -68,13 +68,17 @@ public final class RadiationData {
     }
 
     public static void incrementRadiation(LivingEntity entity, float amount) {
-        if (!RadiationConfig.contaminationEnabled() || !Float.isFinite(amount)) {
+        if (RadiationUtil.isPlayerRadiationImmune(entity)
+                || !RadiationConfig.contaminationEnabled() || !Float.isFinite(amount)) {
             return;
         }
         setRadiation(entity, clampPlayerRadiation(getRadiation(entity) + amount));
     }
 
     public static float getDigamma(LivingEntity entity) {
+        if (RadiationUtil.isPlayerRadiationImmune(entity)) {
+            return 0.0F;
+        }
         return finiteOrZero(getTag(entity).getFloat(TAG_DIGAMMA));
     }
 
@@ -90,7 +94,7 @@ public final class RadiationData {
     }
 
     public static void incrementDigamma(LivingEntity entity, float amount) {
-        if (!Float.isFinite(amount)) {
+        if (RadiationUtil.isPlayerRadiationImmune(entity) || !Float.isFinite(amount)) {
             return;
         }
         setDigamma(entity, clampDigamma(getDigamma(entity) + amount));
@@ -116,7 +120,7 @@ public final class RadiationData {
     }
 
     public static void handleFatalDigamma(LivingEntity entity) {
-        if (entity.level().isClientSide || !entity.isAlive()) {
+        if (RadiationUtil.isPlayerRadiationImmune(entity) || entity.level().isClientSide || !entity.isAlive()) {
             return;
         }
         float digamma = getDigamma(entity);
@@ -135,7 +139,7 @@ public final class RadiationData {
     }
 
     private static void awardDigammaAchievements(LivingEntity entity, float digamma) {
-        if (!(entity instanceof ServerPlayer player)) {
+        if (!(entity instanceof ServerPlayer player) || RadiationUtil.isPlayerRadiationImmune(player)) {
             return;
         }
         if (digamma > 0.0F) {

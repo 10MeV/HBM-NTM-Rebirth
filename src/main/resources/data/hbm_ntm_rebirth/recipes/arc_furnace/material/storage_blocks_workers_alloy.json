@@ -6,17 +6,34 @@
   "conditions": [
     {
       "type": "forge:not",
-      "value": { "type": "forge:tag_empty", "tag": "forge:storage_blocks/workers_alloy" }
+      "value": {
+        "type": "forge:tag_empty",
+        "tag": "forge:storage_blocks/workers_alloy"
+      }
     }
   ],
   "input_items": [
-    { "ingredient": { "tag": "forge:storage_blocks/workers_alloy" }, "count": 1, "legacy_ore": "blockWorkersAlloy" }
+    {
+      "ingredient": [
+        {
+          "tag": "forge:storage_blocks/desh"
+        },
+        {
+          "tag": "forge:storage_blocks/workers_alloy"
+        }
+      ],
+      "count": 1,
+      "legacy_ore": "blockWorkersAlloy"
+    }
   ],
   "input_fluids": [],
   "output_items": [],
   "output_fluids": [],
   "arc_material_outputs": [
-    { "material": "Desh", "amount": 648 }
+    {
+      "material": "Desh",
+      "amount": 648
+    }
   ],
   "pools": [],
   "source_order": 1909

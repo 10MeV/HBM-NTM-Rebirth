@@ -2,10 +2,27 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "key": {
-    "T": { "tag": "forge:ingots/any_resistant_alloy" },
-    "S": { "tag": "forge:dusts/sulfur" },
-    "C": { "item": "hbm_ntm_rebirth:catalyst_clay" }
+    "T": {
+      "tag": "forge:ingots/any_resistant_alloy"
+    },
+    "S": [
+      {
+        "tag": "forge:dusts/sulfur"
+      },
+      {
+        "tag": "forge:dusts/sulphur"
+      }
+    ],
+    "C": {
+      "item": "hbm_ntm_rebirth:catalyst_clay"
+    }
   },
-  "pattern": ["TST", "SCS", "TST"],
-  "result": { "item": "hbm_ntm_rebirth:deuterium_filter" }
+  "pattern": [
+    "TST",
+    "SCS",
+    "TST"
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:deuterium_filter"
+  }
 }

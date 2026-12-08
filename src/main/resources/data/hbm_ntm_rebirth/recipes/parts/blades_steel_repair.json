@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "PIP"
+  ],
+  "key": {
+    "P": {
+      "tag": "forge:plates/steel"
+    },
+    "I": {
+      "item": "hbm_ntm_rebirth:blades_steel"
+    }
+  },
+  "result": {
+    "item": "hbm_ntm_rebirth:blades_steel"
+  }
+}

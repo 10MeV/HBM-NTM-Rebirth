@@ -9,7 +9,7 @@
       "tag": "forge:dusts/lead"
     },
     "S": {
-      "item": "minecraft:spider_eye"
+      "tag": "forge:spider_eyes"
     }
   },
   "pattern": [

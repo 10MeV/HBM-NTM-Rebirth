@@ -2,10 +2,18 @@
   "type": "minecraft:crafting_shapeless",
   "category": "building",
   "ingredients": [
-    { "item": "minecraft:stone" },
-    { "item": "minecraft:stone" },
-    { "item": "minecraft:stone" },
-    { "item": "hbm_ntm_rebirth:powder_limestone" }
+    {
+      "tag": "forge:stone"
+    },
+    {
+      "tag": "forge:stone"
+    },
+    {
+      "tag": "forge:stone"
+    },
+    {
+      "tag": "forge:dusts/limestone"
+    }
   ],
   "result": {
     "item": "hbm_ntm_rebirth:lightstone",

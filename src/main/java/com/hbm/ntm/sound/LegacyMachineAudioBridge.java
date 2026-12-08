@@ -56,6 +56,24 @@ public final class LegacyMachineAudioBridge {
                         blockEntity, sound, volume, pitch, maxDistance));
     }
 
+    public static Object updateLoop(Object current, BlockEntity blockEntity, ResourceLocation sound,
+            boolean active, double maxDistance, float range, float volume, float pitch,
+            double offsetX, double offsetY, double offsetZ,
+            double gateOffsetX, double gateOffsetY, double gateOffsetZ) {
+        return DistExecutor.unsafeCallWhenOn(Dist.CLIENT,
+                () -> () -> com.hbm.ntm.client.sound.LegacyMachineAudio.updateLoop(current, blockEntity,
+                        sound, active, maxDistance, range, volume, pitch, offsetX, offsetY, offsetZ,
+                        gateOffsetX, gateOffsetY, gateOffsetZ));
+    }
+
+    public static Object updateLoop(Object current, BlockEntity blockEntity, String sound,
+            boolean active, double maxDistance, float range, float volume, float pitch,
+            double offsetX, double offsetY, double offsetZ,
+            double gateOffsetX, double gateOffsetY, double gateOffsetZ) {
+        return updateLoop(current, blockEntity, LegacySoundIds.resolveLocation(sound), active, maxDistance,
+                range, volume, pitch, offsetX, offsetY, offsetZ, gateOffsetX, gateOffsetY, gateOffsetZ);
+    }
+
     public static void playLocal(BlockEntity blockEntity, String sound, float volume, float pitch,
             double maxDistance) {
         playLocal(blockEntity, LegacySoundIds.resolveLocation(sound), volume, pitch, maxDistance);

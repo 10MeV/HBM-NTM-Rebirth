@@ -3,8 +3,13 @@
   "category": "misc",
   "cookingtime": 200,
   "experience": 1.0,
-  "ingredient": {
-    "item": "hbm_ntm_rebirth:powder_desh"
-  },
+  "ingredient": [
+    {
+      "tag": "forge:dusts/desh"
+    },
+    {
+      "tag": "forge:dusts/workers_alloy"
+    }
+  ],
   "result": "hbm_ntm_rebirth:ingot_desh"
 }

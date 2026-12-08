@@ -1,0 +1,14 @@
+{
+  "type": "hbm_ntm_rebirth:shredder",
+  "input": {
+    "ingredient": {
+      "tag": "forge:storage_blocks/mingrade"
+    },
+    "legacy_ore": "blockMingrade"
+  },
+  "output": {
+    "item": "hbm_ntm_rebirth:powder_red_copper",
+    "count": 9
+  },
+  "source_order": 1005
+}

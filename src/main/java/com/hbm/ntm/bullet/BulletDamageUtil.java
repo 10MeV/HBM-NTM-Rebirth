@@ -391,7 +391,7 @@ public final class BulletDamageUtil {
         double y = living.getY() + living.getBbHeight() - head;
         double z = living.getZ();
         ParticleUtil.spawnVanillaBlockDustBurst(level, x, y, z, 15, 0.1D, Blocks.REDSTONE_BLOCK);
-        level.playSound(null, x, living.getY(), z, SoundEvents.ZOMBIE_ATTACK_WOODEN_DOOR,
+        level.playSound(null, x, living.getY(), z, SoundEvents.ZOMBIE_BREAK_WOODEN_DOOR,
                 SoundSource.HOSTILE, 1.0F, 0.95F + roll.nextFloat() * 0.2F);
     }
 

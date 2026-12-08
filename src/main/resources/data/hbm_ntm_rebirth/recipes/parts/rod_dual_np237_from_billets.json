@@ -1,0 +1,29 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "hbm_ntm_rebirth:rod_dual_empty"
+    },
+    [
+      {
+        "tag": "forge:billets/neptunium237"
+      },
+      {
+        "tag": "forge:billets/np237"
+      }
+    ],
+    [
+      {
+        "tag": "forge:billets/neptunium237"
+      },
+      {
+        "tag": "forge:billets/np237"
+      }
+    ]
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:rod_dual_np237",
+    "count": 1
+  }
+}

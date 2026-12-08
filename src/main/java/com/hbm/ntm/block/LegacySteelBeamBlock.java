@@ -9,7 +9,7 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 /** DecoBlock's narrow steel beam selection and explicit no-collision contract. */
-public final class LegacySteelBeamBlock extends Block {
+public final class LegacySteelBeamBlock extends WaterloggedDecorativeBlock {
     public static final net.minecraft.world.level.block.state.properties.DirectionProperty FACING =
             net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING;
     private static final VoxelShape OUTLINE = box(7, 0, 7, 9, 16, 9);
@@ -31,7 +31,7 @@ public final class LegacySteelBeamBlock extends Block {
 
     @Override
     public BlockState getStateForPlacement(net.minecraft.world.item.context.BlockPlaceContext context) {
-        return defaultBlockState().setValue(FACING, context.getHorizontalDirection());
+        return waterloggedPlacement(context, defaultBlockState().setValue(FACING, context.getHorizontalDirection()));
     }
 
     @Override
@@ -43,6 +43,7 @@ public final class LegacySteelBeamBlock extends Block {
 
     @Override
     protected void createBlockStateDefinition(net.minecraft.world.level.block.state.StateDefinition.Builder<Block, BlockState> builder) {
+        super.createBlockStateDefinition(builder);
         builder.add(FACING);
     }
 }

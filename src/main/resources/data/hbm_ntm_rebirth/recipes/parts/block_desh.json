@@ -7,9 +7,14 @@
     "###"
   ],
   "key": {
-    "#": {
-      "item": "hbm_ntm_rebirth:ingot_desh"
-    }
+    "#": [
+      {
+        "tag": "forge:ingots/desh"
+      },
+      {
+        "tag": "forge:ingots/workers_alloy"
+      }
+    ]
   },
   "result": {
     "item": "hbm_ntm_rebirth:block_desh"

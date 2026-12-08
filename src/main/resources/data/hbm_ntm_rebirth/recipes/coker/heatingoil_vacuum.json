@@ -1,15 +1,15 @@
-﻿{
-    "type":  "hbm_ntm_rebirth:coker",
-    "output":  {
-                   "item":  "hbm_ntm_rebirth:coke_petroleum"
-               },
-    "byproduct":  {
-                      "fluid":  "hbm_ntm_rebirth:oil_coker",
-                      "amount":  200
-                  },
-    "input":  {
-                  "fluid":  "hbm_ntm_rebirth:heatingoil_vacuum",
-                  "amount":  2000
-              },
-    "source_order":  5
+{
+  "type": "hbm_ntm_rebirth:coker",
+  "output": {
+    "item": "hbm_ntm_rebirth:coke_petroleum"
+  },
+  "byproduct": {
+    "fluid": "hbm_ntm_rebirth:oil_coker",
+    "amount": 50
+  },
+  "input": {
+    "fluid": "hbm_ntm_rebirth:heatingoil_vacuum",
+    "amount": 500
+  },
+  "source_order": 5
 }

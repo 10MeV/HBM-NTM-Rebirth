@@ -86,7 +86,8 @@ public class IntakeBlockEntity extends HbmEnergyAndFluidBlockEntity implements c
             }
         }
         intake.audioLoop = LegacyMachineAudioBridge.updateLoop(intake.audioLoop, intake,
-                "hbm:block.motor", active, 10.0D, 20.0F, 0.25F, 1.0F);
+                "hbm:block.motor", active, Double.POSITIVE_INFINITY, 10.0F, intake.getVolume(0.25F), 1.0F,
+                0.0D, 0.0D, 0.0D);
     }
 
     public HbmFluidTank getCompressedAirTank() {

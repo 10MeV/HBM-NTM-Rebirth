@@ -15,6 +15,7 @@ import net.minecraft.world.item.ItemStack;
 /** Preserves the visibility gates applied by the legacy NEIConfig and NEIGenericRecipeHandler. */
 final class LegacyJeiVisibility {
     private static final Set<String> ALWAYS_HIDDEN_ITEM_PATHS = Set.of(
+            "pile_block",
             "ingot_metal",
             "ingot_metal_scrap",
             "ingot_metal_ingot",

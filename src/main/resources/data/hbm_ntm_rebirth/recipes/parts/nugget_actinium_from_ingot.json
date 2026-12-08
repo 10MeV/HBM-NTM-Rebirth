@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    [
+      {
+        "tag": "forge:ingots/ac227"
+      },
+      {
+        "tag": "forge:ingots/actinium227"
+      }
+    ]
+  ],
+  "result": {
+    "count": 9,
+    "item": "hbm_ntm_rebirth:nugget_actinium"
+  }
+}

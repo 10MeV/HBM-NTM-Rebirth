@@ -1,19 +1,34 @@
 {
-    "type":  "minecraft:crafting_shapeless",
-    "category":  "misc",
-    "ingredients":  [
-                        {
-                            "item":  "hbm_ntm_rebirth:billet_gh336"
-                        },
-                        {
-                            "item":  "hbm_ntm_rebirth:billet_gh336"
-                        },
-                        {
-                            "item":  "hbm_ntm_rebirth:billet_gh336"
-                        }
-                    ],
-    "result":  {
-                   "item":  "hbm_ntm_rebirth:ingot_gh336",
-                   "count":  2
-               }
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    [
+      {
+        "tag": "forge:billets/gh336"
+      },
+      {
+        "tag": "forge:billets/ghiorsium336"
+      }
+    ],
+    [
+      {
+        "tag": "forge:billets/gh336"
+      },
+      {
+        "tag": "forge:billets/ghiorsium336"
+      }
+    ],
+    [
+      {
+        "tag": "forge:billets/gh336"
+      },
+      {
+        "tag": "forge:billets/ghiorsium336"
+      }
+    ]
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:ingot_gh336",
+    "count": 2
+  }
 }

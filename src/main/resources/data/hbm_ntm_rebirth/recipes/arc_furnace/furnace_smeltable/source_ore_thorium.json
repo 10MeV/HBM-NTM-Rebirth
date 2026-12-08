@@ -1,0 +1,32 @@
+{
+  "type": "hbm_ntm_rebirth:arc_furnace",
+  "internal_name": "arc.furnace.source_ore_thorium",
+  "duration": 400,
+  "power": 1000,
+  "input_items": [
+    {
+      "ingredient": [
+        {
+          "tag": "forge:ores/th232"
+        },
+        {
+          "tag": "forge:ores/thorium"
+        },
+        {
+          "tag": "forge:ores/thorium232"
+        }
+      ],
+      "count": 1
+    }
+  ],
+  "input_fluids": [],
+  "output_items": [
+    {
+      "item": "hbm_ntm_rebirth:ingot_th232",
+      "count": 1
+    }
+  ],
+  "output_fluids": [],
+  "pools": [],
+  "source_order": 4000
+}

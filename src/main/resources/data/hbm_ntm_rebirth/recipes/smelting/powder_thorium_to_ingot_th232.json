@@ -3,8 +3,16 @@
   "category": "misc",
   "cookingtime": 200,
   "experience": 1.0,
-  "ingredient": {
-    "item": "hbm_ntm_rebirth:powder_thorium"
-  },
+  "ingredient": [
+    {
+      "tag": "forge:dusts/th232"
+    },
+    {
+      "tag": "forge:dusts/thorium"
+    },
+    {
+      "tag": "forge:dusts/thorium232"
+    }
+  ],
   "result": "hbm_ntm_rebirth:ingot_th232"
 }

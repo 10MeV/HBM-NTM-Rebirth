@@ -1,6 +1,21 @@
 {
   "type": "hbm_ntm_rebirth:shredder",
-  "input": { "ingredient": { "tag": "forge:storage_blocks/thorium" } },
-  "output": { "item": "hbm_ntm_rebirth:powder_thorium", "count": 9 },
+  "input": {
+    "ingredient": [
+      {
+        "tag": "forge:storage_blocks/th232"
+      },
+      {
+        "tag": "forge:storage_blocks/thorium"
+      },
+      {
+        "tag": "forge:storage_blocks/thorium232"
+      }
+    ]
+  },
+  "output": {
+    "item": "hbm_ntm_rebirth:powder_thorium",
+    "count": 9
+  },
   "source_order": 1005
 }

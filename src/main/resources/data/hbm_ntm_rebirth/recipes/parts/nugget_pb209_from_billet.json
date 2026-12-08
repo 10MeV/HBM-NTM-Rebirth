@@ -2,9 +2,14 @@
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
   "ingredients": [
-    {
-      "item": "hbm_ntm_rebirth:billet_pb209"
-    }
+    [
+      {
+        "tag": "forge:billets/lead209"
+      },
+      {
+        "tag": "forge:billets/pb209"
+      }
+    ]
   ],
   "result": {
     "item": "hbm_ntm_rebirth:nugget_pb209",

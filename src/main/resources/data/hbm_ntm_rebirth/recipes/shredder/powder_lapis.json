@@ -1,6 +1,12 @@
 {
   "type": "hbm_ntm_rebirth:shredder",
-  "input": { "ingredient": { "item": "hbm_ntm_rebirth:powder_lapis" } },
-  "output": { "item": "hbm_ntm_rebirth:powder_cobalt_tiny" },
+  "input": {
+    "ingredient": {
+      "tag": "forge:dusts/lapis"
+    }
+  },
+  "output": {
+    "item": "hbm_ntm_rebirth:powder_cobalt_tiny"
+  },
   "source_order": 38
 }

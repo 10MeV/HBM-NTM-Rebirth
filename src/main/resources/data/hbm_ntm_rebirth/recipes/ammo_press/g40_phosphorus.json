@@ -7,9 +7,14 @@
   },
   "input": [
     {
-      "ingredient": {
-        "tag": "forge:ingots/white_phosphorus"
-      },
+      "ingredient": [
+        {
+          "tag": "forge:ingots/white_phosphorus"
+        },
+        {
+          "tag": "forge:ingots/whitephosphorus"
+        }
+      ],
       "count": 1,
       "legacy_ore": "ingotWhitePhosphorus"
     },

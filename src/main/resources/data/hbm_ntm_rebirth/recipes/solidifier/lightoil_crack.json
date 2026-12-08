@@ -1,11 +1,11 @@
-﻿{
-    "type":  "hbm_ntm_rebirth:solidifier",
-    "output":  {
-                   "item":  "hbm_ntm_rebirth:solid_fuel"
-               },
-    "input":  {
-                  "fluid":  "hbm_ntm_rebirth:lightoil_crack",
-                  "amount":  3900
-              },
-    "source_order":  33
+{
+  "type": "hbm_ntm_rebirth:solidifier",
+  "output": {
+    "item": "hbm_ntm_rebirth:solid_fuel"
+  },
+  "input": {
+    "fluid": "hbm_ntm_rebirth:lightoil_crack",
+    "amount": 1900
+  },
+  "source_order": 33
 }

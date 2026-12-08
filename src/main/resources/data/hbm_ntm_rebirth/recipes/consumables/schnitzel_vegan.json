@@ -7,9 +7,15 @@
     "RWR"
   ],
   "key": {
-    "R": { "item": "minecraft:sugar_cane" },
-    "W": { "item": "hbm_ntm_rebirth:nuclear_waste" },
-    "P": { "item": "minecraft:pumpkin_seeds" }
+    "R": {
+      "tag": "forge:sugar_cane"
+    },
+    "W": {
+      "item": "hbm_ntm_rebirth:nuclear_waste"
+    },
+    "P": {
+      "tag": "forge:seeds/pumpkin"
+    }
   },
   "result": {
     "item": "hbm_ntm_rebirth:schnitzel_vegan",

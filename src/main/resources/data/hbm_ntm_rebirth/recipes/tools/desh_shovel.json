@@ -3,11 +3,16 @@
   "category": "equipment",
   "key": {
     "#": {
-      "item": "minecraft:stick"
+      "tag": "forge:rods/wooden"
     },
-    "X": {
-      "tag": "forge:ingots/desh"
-    }
+    "X": [
+      {
+        "tag": "forge:ingots/desh"
+      },
+      {
+        "tag": "forge:ingots/workers_alloy"
+      }
+    ]
   },
   "pattern": [
     "X",

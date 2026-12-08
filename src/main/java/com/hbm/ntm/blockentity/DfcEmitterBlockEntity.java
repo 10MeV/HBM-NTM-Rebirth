@@ -132,7 +132,7 @@ public class DfcEmitterBlockEntity extends HbmEnergyAndFluidBlockEntity
                 if (targetState.getBlock() instanceof LiquidBlock) {
                     LegacySoundPlayer.playSoundEffect(level, target, "random.fizz", 1.0F, 1.0F);
                     level.setBlock(target, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
-                } else if (targetState.getExplosionResistance(level, target, null) < 6000.0F
+                } else if (com.hbm.ntm.util.HbmBlockStateUtil.rawExplosionResistance(targetState, level, target) < 6000.0F
                         && level.random.nextInt(20) == 0) {
                     level.destroyBlock(target, false);
                 }

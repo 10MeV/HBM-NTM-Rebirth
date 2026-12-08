@@ -3,7 +3,7 @@
   "input": {
     "count": 1,
     "ingredient": {
-      "item": "hbm_ntm_rebirth:block_slag"
+      "tag": "forge:storage_blocks/slag"
     }
   },
   "outputs": [

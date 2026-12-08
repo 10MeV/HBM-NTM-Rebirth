@@ -117,7 +117,8 @@ public class FluidValveBlock extends HbmFluidNodeBlock {
         BlockState updated = state.setValue(OPEN, open);
         level.setBlock(pos, updated, Block.UPDATE_CLIENTS | Block.UPDATE_NEIGHBORS);
         if (playSound) {
-            LegacySoundPlayer.playLegacyReactorStart(level, pos, 1.0F, open ? 1.0F : 0.85F);
+            LegacySoundPlayer.playSoundEffect(level, pos.getX(), pos.getY(), pos.getZ(),
+                    "hbm:block.reactorStart", 1.0F, open ? 1.0F : 0.85F);
         }
         if (level.getBlockEntity(pos) instanceof FluidValveBlockEntity valve) {
             valve.onValveStateChanged();
@@ -177,7 +178,7 @@ public class FluidValveBlock extends HbmFluidNodeBlock {
 
         if (toolAlt && target != pipe.getFluidType()
                 && identifier.setIdentifiedFluid(held, pipe.getFluidType(), true)) {
-            level.playSound(null, player.blockPosition(), SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS,
+            level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS,
                     0.25F, 0.75F);
             return InteractionResult.CONSUME;
         }

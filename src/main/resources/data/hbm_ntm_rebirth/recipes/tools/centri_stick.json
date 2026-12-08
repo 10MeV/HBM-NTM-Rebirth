@@ -9,7 +9,7 @@
       "item": "hbm_ntm_rebirth:energy_core"
     },
     {
-      "item": "minecraft:stick"
+      "tag": "forge:rods/wooden"
     }
   ],
   "result": {

@@ -27,7 +27,7 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 @SuppressWarnings("deprecation")
-public class LegacyBarbedWireBlock extends Block {
+public class LegacyBarbedWireBlock extends WaterloggedDecorativeBlock {
     public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
 
     private static final VoxelShape NORTH_SOUTH_SHAPE = box(0.0D, 0.0D, 5.0D, 16.0D, 16.0D, 11.0D);
@@ -42,7 +42,7 @@ public class LegacyBarbedWireBlock extends Block {
     public LegacyBarbedWireBlock(BlockBehaviour.Properties properties, Variant variant) {
         super(properties);
         this.variant = variant;
-        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.SOUTH));
+        registerDefaultState(defaultBlockState().setValue(FACING, Direction.SOUTH));
     }
 
     @Override
@@ -54,7 +54,7 @@ public class LegacyBarbedWireBlock extends Block {
             case 3 -> Direction.EAST;
             default -> Direction.SOUTH;
         };
-        return defaultBlockState().setValue(FACING, facing);
+        return waterloggedPlacement(context, defaultBlockState().setValue(FACING, facing));
     }
 
     @Override
@@ -124,6 +124,7 @@ public class LegacyBarbedWireBlock extends Block {
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        super.createBlockStateDefinition(builder);
         builder.add(FACING);
     }
 

@@ -1,6 +1,13 @@
 {
   "type": "hbm_ntm_rebirth:shredder",
-  "input": { "ingredient": { "item": "minecraft:sugar_cane" } },
-  "output": { "item": "minecraft:sugar", "count": 3 },
+  "input": {
+    "ingredient": {
+      "tag": "forge:sugar_cane"
+    }
+  },
+  "output": {
+    "item": "minecraft:sugar",
+    "count": 3
+  },
   "source_order": 59
 }

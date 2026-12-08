@@ -14,7 +14,7 @@
       "item": "hbm_ntm_rebirth:circuit_basic"
     },
     "I": {
-      "item": "minecraft:iron_bars"
+      "tag": "forge:bars/iron"
     },
     "B": {
       "item": "hbm_ntm_rebirth:struct_launcher"

@@ -3,10 +3,10 @@
   "category": "building",
   "key": {
     "B": {
-      "item": "minecraft:glass"
+      "tag": "forge:glass/colorless"
     },
     "F": {
-      "item": "minecraft:iron_bars"
+      "tag": "forge:bars/iron"
     }
   },
   "pattern": [

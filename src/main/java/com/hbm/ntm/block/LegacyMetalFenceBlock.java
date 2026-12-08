@@ -37,8 +37,7 @@ public final class LegacyMetalFenceBlock extends FenceBlock {
     @Nullable
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         BlockState state = super.getStateForPlacement(context);
-        return state == null ? null : state.setValue(FORCE_POST, false)
-                .setValue(BlockStateProperties.WATERLOGGED, false);
+        return state == null ? null : state.setValue(FORCE_POST, false);
     }
 
     @Override
@@ -86,9 +85,7 @@ public final class LegacyMetalFenceBlock extends FenceBlock {
     @Override
     public BlockState updateShape(BlockState state, net.minecraft.core.Direction direction, BlockState neighbourState,
                                   LevelAccessor level, BlockPos pos, BlockPos neighbourPos) {
-        // FenceBlock only schedules fluid ticks when WATERLOGGED is true; the placement override
-        // above intentionally preserves the legacy non-waterloggable contract.
-        return super.updateShape(state.setValue(BlockStateProperties.WATERLOGGED, false), direction, neighbourState,
+        return super.updateShape(state, direction, neighbourState,
                 level, pos, neighbourPos);
     }
 

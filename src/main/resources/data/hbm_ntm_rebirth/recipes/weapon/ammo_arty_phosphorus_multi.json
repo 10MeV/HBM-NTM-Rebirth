@@ -7,9 +7,22 @@
     "DSD"
   ],
   "key": {
-    "D": { "item": "hbm_ntm_rebirth:ingot_phosphorus" },
-    "S": { "item": "hbm_ntm_rebirth:ammo_arty_phosphorus" },
-    "C": { "item": "hbm_ntm_rebirth:det_cord" }
+    "D": [
+      {
+        "tag": "forge:ingots/white_phosphorus"
+      },
+      {
+        "tag": "forge:ingots/whitephosphorus"
+      }
+    ],
+    "S": {
+      "item": "hbm_ntm_rebirth:ammo_arty_phosphorus"
+    },
+    "C": {
+      "item": "hbm_ntm_rebirth:det_cord"
+    }
   },
-  "result": { "item": "hbm_ntm_rebirth:ammo_arty_phosphorus_multi" }
+  "result": {
+    "item": "hbm_ntm_rebirth:ammo_arty_phosphorus_multi"
+  }
 }

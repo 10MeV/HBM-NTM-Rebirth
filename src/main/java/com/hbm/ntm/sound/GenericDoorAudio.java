@@ -38,9 +38,14 @@ public final class GenericDoorAudio {
             default -> null;
         } : null;
         state.primary = LegacyMachineAudioBridge.updateLoop(state.primary, door, primary, transitioning,
-                AUDIO_DISTANCE, 10.0F, volume(id), 1.0F);
+                AUDIO_DISTANCE, 10.0F, door.getVolume(volume(id)), 1.0F, 0.0D, 0.0D, 0.0D);
         state.secondary = LegacyMachineAudioBridge.updateLoop(state.secondary, door, secondary, transitioning,
-                AUDIO_DISTANCE, 10.0F, volume(id), 1.0F);
+                AUDIO_DISTANCE, 10.0F, door.getVolume(volume(id)), 1.0F, 0.0D, 0.0D, 0.0D);
+    }
+
+    public void stop(GenericDoorBlockEntity door) {
+        state.primary = LegacyMachineAudioBridge.updateLoop(state.primary, door, (ResourceLocation) null, false, AUDIO_DISTANCE, 10.0F);
+        state.secondary = LegacyMachineAudioBridge.updateLoop(state.secondary, door, (ResourceLocation) null, false, AUDIO_DISTANCE, 10.0F);
     }
 
     private static ResourceLocation loopSound(String id, boolean opening) {
@@ -81,7 +86,7 @@ public final class GenericDoorAudio {
     }
 
     private static void play(GenericDoorBlockEntity door, ResourceLocation sound, float volume) {
-        LegacyMachineAudioBridge.playLocal(door, sound, volume, 1.0F, AUDIO_DISTANCE);
+        LegacyMachineAudioBridge.playLocal(door, sound, door.getVolume(volume), 1.0F, AUDIO_DISTANCE);
     }
 
     private static float volume(String id) {

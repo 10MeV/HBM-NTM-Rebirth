@@ -1,1 +1,15 @@
-{"type":"minecraft:crafting_shapeless","category":"redstone","ingredients":[{"item":"hbm_ntm_rebirth:foundry_channel"},{"item":"minecraft:stone_bricks"}],"result":{"item":"hbm_ntm_rebirth:foundry_slagtap"}}
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "redstone",
+  "ingredients": [
+    {
+      "item": "hbm_ntm_rebirth:foundry_channel"
+    },
+    {
+      "tag": "forge:stone_bricks/normal"
+    }
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:foundry_slagtap"
+  }
+}

@@ -6,17 +6,34 @@
   "conditions": [
     {
       "type": "forge:not",
-      "value": { "type": "forge:tag_empty", "tag": "forge:ingots/tc_alloy" }
+      "value": {
+        "type": "forge:tag_empty",
+        "tag": "forge:ingots/tc_alloy"
+      }
     }
   ],
   "input_items": [
-    { "ingredient": { "tag": "forge:ingots/tc_alloy" }, "count": 1, "legacy_ore": "ingotTcAlloy" }
+    {
+      "ingredient": [
+        {
+          "tag": "forge:ingots/tc_alloy"
+        },
+        {
+          "tag": "forge:ingots/tcalloy"
+        }
+      ],
+      "count": 1,
+      "legacy_ore": "ingotTcAlloy"
+    }
   ],
   "input_fluids": [],
   "output_items": [],
   "output_fluids": [],
   "arc_material_outputs": [
-    { "material": "TcAlloy", "amount": 72 }
+    {
+      "material": "TcAlloy",
+      "amount": 72
+    }
   ],
   "pools": [],
   "source_order": 1968

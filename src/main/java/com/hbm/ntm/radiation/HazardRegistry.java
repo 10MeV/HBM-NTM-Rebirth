@@ -119,6 +119,11 @@ public final class HazardRegistry {
                 new HazardEntry(HazardType.HYDROACTIVE, RadiationConstants.INGOT)));
         registerForgeTag("ingots/lithium", legacyOreDictData(
                 new HazardEntry(HazardType.HYDROACTIVE, RadiationConstants.INGOT)));
+        // x5896 OreDictManager LI/NA.hydro(1F).hazNugget(): preserve the 1/9 ingot amount.
+        registerForgeTag("nuggets/lithium", legacyOreDictData(
+                new HazardEntry(HazardType.HYDROACTIVE, RadiationConstants.NUGGET)));
+        registerForgeTag("nuggets/sodium", legacyOreDictData(
+                new HazardEntry(HazardType.HYDROACTIVE, RadiationConstants.NUGGET)));
         registerForgeTag("dusts/lithium", legacyOreDictData(
                 new HazardEntry(HazardType.HYDROACTIVE, RadiationConstants.POWDER_MULTIPLIER)));
         registerForgeTag("tiny_dusts/lithium", legacyOreDictData(
@@ -750,6 +755,10 @@ public final class HazardRegistry {
                 RadiationConstants.PU_REACTOR_GRADE * RadiationConstants.BILLET * 3.0F);
         registerMk2PileRodRadiation(Mk2PileRodItem.RodType.WASTE,
                 RadiationConstants.WASTE * RadiationConstants.BILLET * 3.0F);
+        registerMk2PileRodRadiation(Mk2PileRodItem.RodType.THORIUM,
+                RadiationConstants.TH232 * RadiationConstants.BILLET * 3.0F);
+        registerMk2PileRodRadiation(Mk2PileRodItem.RodType.THORIUM_FUEL,
+                RadiationConstants.TH_FUEL * RadiationConstants.BILLET * 3.0F);
 
         registerLegacyZirnoxFuelHazards();
 

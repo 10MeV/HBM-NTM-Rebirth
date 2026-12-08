@@ -238,7 +238,7 @@ public class ForceFieldBlockEntity extends HbmEnergyBlockEntity
         entity.setDeltaMovement(reflected);
         entity.setPos(entity.getX() - reflected.x, entity.getY() - reflected.y, entity.getZ() - reflected.z);
         if (!isMuffled()) {
-            level.playSound(null, entity.blockPosition(), ModSounds.WEAPON_SPARK_SHOOT.get(), SoundSource.BLOCKS,
+            level.playSound(null, entity.getX(), entity.getY(), entity.getZ(), ModSounds.WEAPON_SPARK_SHOOT.get(), SoundSource.BLOCKS,
                     2.5F, 1.0F);
         }
         damage(impact(entity));

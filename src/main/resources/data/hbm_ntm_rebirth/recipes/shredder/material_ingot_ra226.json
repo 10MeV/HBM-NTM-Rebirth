@@ -1,0 +1,19 @@
+{
+  "type": "hbm_ntm_rebirth:shredder",
+  "input": {
+    "ingredient": [
+      {
+        "tag": "forge:ingots/ra226"
+      },
+      {
+        "tag": "forge:ingots/radium226"
+      }
+    ],
+    "legacy_ore": "ingotRadium226"
+  },
+  "output": {
+    "item": "hbm_ntm_rebirth:powder_ra226",
+    "count": 1
+  },
+  "source_order": 1000
+}

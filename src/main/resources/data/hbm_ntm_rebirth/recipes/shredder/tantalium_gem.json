@@ -1,6 +1,17 @@
 {
   "type": "hbm_ntm_rebirth:shredder",
-  "input": { "ingredient": { "tag": "forge:gems/tantalium" } },
-  "output": { "item": "hbm_ntm_rebirth:powder_tantalium" },
+  "input": {
+    "ingredient": [
+      {
+        "tag": "forge:gems/tantalium"
+      },
+      {
+        "tag": "forge:gems/tantalum"
+      }
+    ]
+  },
+  "output": {
+    "item": "hbm_ntm_rebirth:powder_tantalium"
+  },
   "source_order": 1002
 }

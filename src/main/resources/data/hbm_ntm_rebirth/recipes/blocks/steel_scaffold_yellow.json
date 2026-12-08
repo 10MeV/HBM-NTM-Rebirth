@@ -1,0 +1,25 @@
+{
+  "type": "hbm_ntm_rebirth:shaped_nbt",
+  "category": "misc",
+  "pattern": [
+    "SSS",
+    "SDS",
+    "SSS"
+  ],
+  "key": {
+    "S": {
+      "type": "hbm_ntm_rebirth:legacy_block_variant",
+      "item": "hbm_ntm_rebirth:steel_scaffold",
+      "variant": 0
+    },
+    "D": {
+      "tag": "forge:dyes/yellow"
+    }
+  },
+  "result": {
+    "item": "hbm_ntm_rebirth:steel_scaffold",
+    "count": 8,
+    "nbt": "{hbmLegacyVariant:3}"
+  },
+  "show_notification": true
+}

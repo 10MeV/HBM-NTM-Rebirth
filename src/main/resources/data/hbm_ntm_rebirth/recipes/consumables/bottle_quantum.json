@@ -9,7 +9,7 @@
       "item": "minecraft:potion"
     },
     {
-      "item": "minecraft:sugar"
+      "tag": "forge:sugar"
     },
     {
       "item": "hbm_ntm_rebirth:trinitite"

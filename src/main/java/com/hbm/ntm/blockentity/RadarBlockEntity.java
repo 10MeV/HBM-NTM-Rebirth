@@ -205,7 +205,8 @@ public class RadarBlockEntity extends HbmEnergyBlockEntity
         RadarHostTickProfile.SonarPing ping = RadarHostTickProfile.sonarPing(pingTimer, energy.getPower());
         pingTimer = ping.timer();
         if (ping.playSound()) {
-            LegacySoundPlayer.playLegacySonarPing(serverLevel, worldPosition, 5.0F, 1.0F);
+            LegacySoundPlayer.playSoundEffect(serverLevel, worldPosition.getX(), worldPosition.getY(), worldPosition.getZ(),
+                    "hbm:block.sonarPing", 5.0F, 1.0F);
         }
     }
 

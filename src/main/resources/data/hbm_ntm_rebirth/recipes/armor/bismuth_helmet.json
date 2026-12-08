@@ -9,7 +9,7 @@
       "tag": "forge:ingots/gold"
     },
     "P": {
-      "item": "hbm_ntm_rebirth:plate_bismuth"
+      "tag": "forge:plates/bismuth"
     }
   },
   "pattern": [

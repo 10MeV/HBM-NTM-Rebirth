@@ -1,0 +1,58 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    [
+      {
+        "tag": "forge:nuggets/plutonium239"
+      },
+      {
+        "tag": "forge:nuggets/pu239"
+      }
+    ],
+    [
+      {
+        "tag": "forge:nuggets/plutonium239"
+      },
+      {
+        "tag": "forge:nuggets/pu239"
+      }
+    ],
+    [
+      {
+        "tag": "forge:nuggets/plutonium239"
+      },
+      {
+        "tag": "forge:nuggets/pu239"
+      }
+    ],
+    [
+      {
+        "tag": "forge:nuggets/plutonium239"
+      },
+      {
+        "tag": "forge:nuggets/pu239"
+      }
+    ],
+    [
+      {
+        "tag": "forge:nuggets/plutonium240"
+      },
+      {
+        "tag": "forge:nuggets/pu240"
+      }
+    ],
+    [
+      {
+        "tag": "forge:nuggets/plutonium240"
+      },
+      {
+        "tag": "forge:nuggets/pu240"
+      }
+    ]
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:billet_pu_mix",
+    "count": 1
+  }
+}

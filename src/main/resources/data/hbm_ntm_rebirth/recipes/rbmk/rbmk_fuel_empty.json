@@ -6,7 +6,7 @@
       "item": "hbm_ntm_rebirth:rod_quad_empty"
     },
     "Z": {
-      "item": "hbm_ntm_rebirth:ingot_zirconium"
+      "tag": "forge:ingots/zirconium"
     }
   },
   "pattern": [

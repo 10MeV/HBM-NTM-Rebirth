@@ -1,0 +1,19 @@
+{
+  "type": "hbm_ntm_rebirth:shredder",
+  "input": {
+    "ingredient": [
+      {
+        "tag": "forge:storage_blocks/aluminium"
+      },
+      {
+        "tag": "forge:storage_blocks/aluminum"
+      }
+    ],
+    "legacy_ore": "blockAluminum"
+  },
+  "output": {
+    "item": "hbm_ntm_rebirth:powder_aluminium",
+    "count": 9
+  },
+  "source_order": 1005
+}

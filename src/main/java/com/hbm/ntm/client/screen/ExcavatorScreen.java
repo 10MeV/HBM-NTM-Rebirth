@@ -66,7 +66,7 @@ public class ExcavatorScreen extends AbstractContainerScreen<ExcavatorMenu> {
             if (isLegacyHovering(6 + i * 24, 42, 20, 40, mouseX, mouseY)) {
                 CompoundTag tag = new CompoundTag();
                 tag.putBoolean(TOGGLES[i], true);
-                minecraft.player.playSound(SoundEvents.LEVER_CLICK, 1.0F, 1.0F);
+                com.hbm.ntm.sound.LegacySoundPlayer.playUiClient("hbm:block.leverLarge", 1.0F);
                 ModMessages.sendTileControl(menu.getBlockEntity().getBlockPos(), tag);
                 return true;
             }

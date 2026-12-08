@@ -7,9 +7,14 @@
     "###"
   ],
   "key": {
-    "#": {
-      "item": "hbm_ntm_rebirth:ingot_combine_steel"
-    }
+    "#": [
+      {
+        "tag": "forge:ingots/cmb_steel"
+      },
+      {
+        "tag": "forge:ingots/combine_steel"
+      }
+    ]
   },
   "result": {
     "item": "hbm_ntm_rebirth:block_combine_steel"

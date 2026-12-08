@@ -1,17 +1,25 @@
 {
-    "type":  "minecraft:crafting_shaped",
-    "category":  "misc",
-    "pattern":  [
-                    "###",
-                    "###",
-                    "###"
-                ],
-    "key":  {
-                "#":  {
-                          "item":  "hbm_ntm_rebirth:nugget_th232"
-                      }
-            },
-    "result":  {
-                   "item":  "hbm_ntm_rebirth:ingot_th232"
-               }
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "###",
+    "###",
+    "###"
+  ],
+  "key": {
+    "#": [
+      {
+        "tag": "forge:nuggets/th232"
+      },
+      {
+        "tag": "forge:nuggets/thorium"
+      },
+      {
+        "tag": "forge:nuggets/thorium232"
+      }
+    ]
+  },
+  "result": {
+    "item": "hbm_ntm_rebirth:ingot_th232"
+  }
 }

@@ -15,10 +15,10 @@
       "tag": "forge:nuggets/lead"
     },
     {
-      "item": "minecraft:clay_ball"
+      "tag": "forge:clay_balls"
     },
     {
-      "item": "minecraft:glass_bottle"
+      "tag": "forge:bottles/glass"
     }
   ],
   "result": {

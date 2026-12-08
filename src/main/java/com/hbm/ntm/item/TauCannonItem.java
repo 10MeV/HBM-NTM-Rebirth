@@ -120,7 +120,7 @@ public class TauCannonItem extends SednaGunItem {
     @Override
     public void inventoryTick(ItemStack stack, Level level, Entity entity, int slot, boolean selected) {
         super.inventoryTick(stack, level, entity, slot, selected);
-        if (level.isClientSide) {
+        if (level.isClientSide && entity instanceof Player player && player.isLocalPlayer()) {
             tickTauChargeSound(stack, level, entity, selected);
         }
     }
@@ -166,6 +166,9 @@ public class TauCannonItem extends SednaGunItem {
     }
 
     private void tickTauChargeSound(ItemStack stack, Level level, Entity entity, boolean selected) {
+        if (!selected) {
+            return;
+        }
         int entityId = entity.getId();
         AudioWrapper running = TAU_CHARGE_SOUNDS.get(entityId);
         int animation = legacyAnimation(stack, CONFIG_INDEX);

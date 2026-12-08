@@ -801,8 +801,8 @@ public class AssemblyFactoryBlockEntity extends BlockEntity implements MenuProvi
         for (boolean processing : didProcess) {
             active |= processing;
         }
-        audioLoop = LegacyMachineAudioBridge.updateLoop(audioLoop, this, "hbm:block.assemblerOperate",
-                active, 50.0D, 15.0F, 0.5F, 0.75F);
+        audioLoop = LegacyMachineAudioBridge.updateLoop(audioLoop, this, "hbm:block.motor",
+                active, 50.0D, 15.0F, getVolume(0.5F), 0.75F, 0.0D, 0.0D, 0.0D);
     }
 
     private boolean canExtractExternalSlot(int slot) {
@@ -970,8 +970,10 @@ public class AssemblyFactoryBlockEntity extends BlockEntity implements MenuProvi
                         if (striker.state == ArmState.WAIT && saw.state == ArmState.WAIT) {
                             state = YuriState.SLIDING;
                             direction = !direction;
-                            LegacyMachineAudioBridge.playLocal(factory, "hbm:block.assemblerStart",
-                                    0.25F, 1.25F + factory.level.random.nextFloat() * 0.25F, 50.0D);
+                            if (!factory.isMuffled()) {
+                                LegacyMachineAudioBridge.playLocal(factory, "hbm:block.assemblerStart",
+                                        factory.getVolume(0.25F), 1.25F + factory.level.random.nextFloat() * 0.25F, 50.0D);
+                            }
                         }
                     }
                     case SLIDING -> {
@@ -1073,13 +1075,17 @@ public class AssemblyFactoryBlockEntity extends BlockEntity implements MenuProvi
                             if (saw) {
                                 state = ArmState.CUT;
                                 targetAngles[2] = -targetAngles[2];
-                                LegacyMachineAudioBridge.playLocal(factory, "hbm:block.assemblerCut",
-                                        0.5F, 1.0F + factory.level.random.nextFloat() * 0.25F, 50.0D);
+                                if (!factory.isMuffled()) {
+                                    LegacyMachineAudioBridge.playLocal(factory, "hbm:block.assemblerCut",
+                                            factory.getVolume(0.5F), 1.0F + factory.level.random.nextFloat() * 0.25F, 50.0D);
+                                }
                             } else {
                                 state = ArmState.RETRACT;
                                 targetAngles[3] = 0.0D;
-                                LegacyMachineAudioBridge.playLocal(factory, "hbm:block.assemblerStrike",
-                                        0.5F, 1.0F, 50.0D);
+                                if (!factory.isMuffled()) {
+                                    LegacyMachineAudioBridge.playLocal(factory, "hbm:block.assemblerStrike",
+                                            factory.getVolume(0.5F), 1.0F, 50.0D);
+                                }
                             }
                         }
                     }

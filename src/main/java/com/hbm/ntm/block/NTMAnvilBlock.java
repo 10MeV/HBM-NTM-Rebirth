@@ -84,10 +84,6 @@ public class NTMAnvilBlock extends FallingBlock {
             return InteractionResult.PASS;
         }
         if (level.isClientSide) {
-            // GUIAnvil uses gui.button.press.  Play the registered modern equivalent through the
-            // client level rather than the legacy string bridge: this path remains valid while
-            // the server opens the menu on the following packet.
-            level.playLocalSound(pos, SoundEvents.UI_BUTTON_CLICK.get(), SoundSource.MASTER, 1.0F, 1.0F, false);
             return InteractionResult.SUCCESS;
         }
         if (player instanceof ServerPlayer serverPlayer) {

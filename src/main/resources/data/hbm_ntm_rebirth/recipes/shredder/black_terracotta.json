@@ -1,6 +1,13 @@
 {
   "type": "hbm_ntm_rebirth:shredder",
-  "input": { "ingredient": { "item": "minecraft:black_terracotta" } },
-  "output": { "item": "minecraft:clay_ball", "count": 4 },
+  "input": {
+    "ingredient": {
+      "tag": "forge:terracotta/black"
+    }
+  },
+  "output": {
+    "item": "minecraft:clay_ball",
+    "count": 4
+  },
   "source_order": 145
 }

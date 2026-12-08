@@ -8,7 +8,7 @@
   },
   "right": {
     "ingredient": {
-      "item": "hbm_ntm_rebirth:ingot_ferrouranium"
+      "tag": "forge:ingots/ferrouranium"
     },
     "count": 10
   },

@@ -235,6 +235,10 @@ public class LegacyVisibleMachineItemRenderer extends BlockEntityWithoutLevelRen
     @Override
     public void renderByItem(ItemStack stack, ItemDisplayContext displayContext, PoseStack poseStack,
             MultiBufferSource buffer, int packedLight, int packedOverlay) {
+        if (stack.getItem() instanceof com.hbm.ntm.item.Mk2PileDeviceBlockItem) {
+            renderPileDeviceItem(stack, displayContext, poseStack, buffer, packedLight, packedOverlay);
+            return;
+        }
         if (!(stack.getItem() instanceof BlockItem blockItem)
                 || !(blockItem.getBlock() instanceof LegacyVisibleMultiblockMachineBlock
                 || blockItem.getBlock() instanceof LegacyVisibleMachineBlock
@@ -1328,6 +1332,32 @@ public class LegacyVisibleMachineItemRenderer extends BlockEntityWithoutLevelRen
                     LegacyTexturedRenderMode.CUTOUT_CULL);
         }
         poseStack.popPose();
+    }
+
+    /** x5896 RenderPileLoader#getRenderer: shared ItemRenderBase, then T(0,-3.5,0)/S5 in GUI, S2 common. */
+    private static void renderPileDeviceItem(ItemStack stack, ItemDisplayContext context, PoseStack pose,
+            MultiBufferSource buffer, int light, int overlay) {
+        pose.pushPose();
+        try {
+            if (context == ItemDisplayContext.GUI) {
+                LegacyDecoItemRenderer.applyLegacyItemGuiBase(pose);
+                pose.translate(0.0D, -3.5D, 0.0D);
+                pose.scale(5.0F, 5.0F, 5.0F);
+            } else {
+                applyLegacyItemBaseNonInventoryTransform(context, pose);
+            }
+            pose.scale(2.0F, 2.0F, 2.0F);
+            switch (com.hbm.ntm.item.Mk2PileDeviceBlockItem.kind(stack)) {
+                case LOADER -> com.hbm.ntm.client.obj.ObjPileModels.LOADER.renderAll(
+                        com.hbm.ntm.client.obj.ObjPileModels.LOADER_TEXTURE, pose, buffer, light, overlay);
+                case VENT -> com.hbm.ntm.client.obj.ObjPileModels.VENT.renderAll(
+                        com.hbm.ntm.client.obj.ObjPileModels.VENT_TEXTURE, pose, buffer, light, overlay);
+                case CONTROL -> com.hbm.ntm.client.obj.ObjPileModels.CONTROL.renderAll(
+                        com.hbm.ntm.client.obj.ObjPileModels.CONTROL_TEXTURE, pose, buffer, light, overlay);
+            }
+        } finally {
+            pose.popPose();
+        }
     }
 
     private static void applyLegacyItemBaseNonInventoryTransform(ItemDisplayContext displayContext,

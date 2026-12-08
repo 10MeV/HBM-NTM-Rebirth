@@ -147,11 +147,12 @@ public class LegacyChargeBlock extends BaseEntityBlock implements ChainExplodabl
             if (player.isShiftKeyDown()) {
                 if (charge.getTimer() > 0) {
                     charge.setStarted(true);
-                    LegacySoundPlayer.playLegacyFstbmbStart(level, pos, 1.0F, 1.0F);
+                    LegacySoundPlayer.playSoundEffect(level, pos.getX(), pos.getY(), pos.getZ(), "hbm:weapon.fstbmbStart", 1.0F, 1.0F);
                 }
             } else {
                 charge.cycleTimer();
-                LegacySoundPlayer.playLegacyTechBoop(level, pos, SoundSource.BLOCKS, 1.0F, 1.0F);
+                LegacySoundPlayer.playSoundEffect(level, pos.getX(), pos.getY(), pos.getZ(), "hbm:item.techBoop",
+                        SoundSource.BLOCKS, 1.0F, 1.0F);
             }
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
@@ -165,7 +166,7 @@ public class LegacyChargeBlock extends BaseEntityBlock implements ChainExplodabl
         if (!level.isClientSide) {
             if (charge.isStarted()) {
                 charge.setStarted(false);
-                LegacySoundPlayer.playLegacyFstbmbStart(level, pos, 1.0F, 1.0F);
+                LegacySoundPlayer.playSoundEffect(level, pos.getX(), pos.getY(), pos.getZ(), "hbm:weapon.fstbmbStart", 1.0F, 1.0F);
             } else {
                 var server = (net.minecraft.server.level.ServerLevel) level;
                 var drops = com.hbm.ntm.itempool.HbmItemPoolRegistry.rollDefuseTable(server, pos, level.getBlockState(pos), player);

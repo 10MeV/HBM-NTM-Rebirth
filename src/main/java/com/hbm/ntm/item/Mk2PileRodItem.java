@@ -1,7 +1,6 @@
 package com.hbm.ntm.item;
 
 import net.minecraft.ChatFormatting;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -17,14 +16,22 @@ public final class Mk2PileRodItem extends Item {
     public static final String DEPLETION_KEY = "depletion";
 
     public Mk2PileRodItem(Properties properties) {
-        // Damage value remains the seven legacy metadata variants; no vanilla use action mutates it.
-        super(properties.stacksTo(1).durability(6));
+        // ItemEnumMulti rods stack to 64. Metadata and depletion are not tool durability.
+        super(properties);
     }
 
     public static RodType type(ItemStack stack) {
         int index = stack == null ? 0 : stack.getDamageValue();
         RodType[] values = RodType.values();
         return index >= 0 && index < values.length ? values[index] : RodType.RA226BE;
+    }
+
+    public void addCreativeStacks(net.minecraft.world.item.CreativeModeTab.Output output) {
+        for (RodType type : RodType.values()) {
+            ItemStack stack = new ItemStack(this);
+            stack.setDamageValue(type.ordinal());
+            output.accept(stack);
+        }
     }
 
     public static double depletion(ItemStack stack) {
@@ -67,16 +74,9 @@ public final class Mk2PileRodItem extends Item {
             setDepletion(stack, total);
             return stack;
         }
-        ItemStack output = stack.copy();
-        output.setCount(1);
+        // Source react creates a new product; input-only NBT is not inherited by bred fuel.
+        ItemStack output = new ItemStack(stack.getItem());
         output.setDamageValue(type.turnsInto);
-        CompoundTag tag = output.getTag();
-        if (tag != null) {
-            tag.remove(DEPLETION_KEY);
-            if (tag.isEmpty()) {
-                output.setTag(null);
-            }
-        }
         return output;
     }
 
@@ -102,6 +102,13 @@ public final class Mk2PileRodItem extends Item {
     }
 
     @Override
+    public int getBarColor(ItemStack stack) {
+        // The source durability display measures depletion, never the variant metadata.
+        float remaining = (float) Math.max(0.0D, 1.0D - depletionPercent(stack) / 100.0D);
+        return net.minecraft.util.Mth.hsvToRgb(remaining / 3.0F, 1.0F, 1.0F);
+    }
+
+    @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip,
             TooltipFlag flag) {
         RodType type = type(stack);
@@ -119,7 +126,8 @@ public final class Mk2PileRodItem extends Item {
     public enum RodType {
         RA226BE(1.0D), PO210BE(1.0D), ZR(0.0D, 0.0D, 0.0D, 2),
         NU(1.0D, 25_000.0D, 0.25D, 4), PU239(1.0D, 500.0D, 0.5D, 5),
-        RGP(1.0D, 1_000.0D, 0.5D, 6), WASTE(1.0D, 0.0D, 1.5D, 6);
+        RGP(1.0D, 1_000.0D, 0.5D, 6), WASTE(1.0D, 0.0D, 1.5D, 6),
+        THORIUM(1.0D, 35_000.0D, 0.25D, 8), THORIUM_FUEL(1.0D, 2_000.0D, 0.5D, 6);
 
         private final double reactionMultiplier;
         private final double life;

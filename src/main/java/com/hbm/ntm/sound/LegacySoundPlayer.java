@@ -46,7 +46,8 @@ public final class LegacySoundPlayer {
         if (level == null || event == null) {
             return;
         }
-        level.playSound(null, x, y, z, event, source == null ? SoundSource.BLOCKS : source, volume, pitch);
+        level.playSound(null, x, y, z, event,
+                LegacySoundIds.sourceFor(event.getLocation(), source == null ? SoundSource.BLOCKS : source), volume, pitch);
     }
 
     public static void playSoundEffectRandomPitch(Level level, double x, double y, double z, String sound,
@@ -288,7 +289,9 @@ public final class LegacySoundPlayer {
         if (level == null || event == null || !level.isClientSide()) {
             return;
         }
-        level.playLocalSound(x, y, z, event, source == null ? SoundSource.BLOCKS : source, volume, pitch, distanceDelay);
+        level.playLocalSound(x, y, z, event,
+                LegacySoundIds.sourceFor(event.getLocation(), source == null ? SoundSource.BLOCKS : source),
+                volume, pitch, distanceDelay);
     }
 
     public static void playLegacyExplosion(Level level, Vec3 position) {
@@ -423,6 +426,13 @@ public final class LegacySoundPlayer {
         ResourceLocation location = LegacySoundIds.resolveLocation(sound);
         if (location == null) {
             return null;
+        }
+        // Old World#playSoundEffect selected recipients using max(16, volume * 16).
+        // Modern vanilla events (notably thunder) can carry a fixed broadcast range.
+        // Keep the old radius only for IDs explicitly mapped from the legacy API;
+        // callers using a modern registry ID retain that event's own contract.
+        if (LegacySoundIds.VANILLA_SOUND_ALIASES.containsKey(LegacySoundIds.expandAlias(sound))) {
+            return SoundEvent.createVariableRangeEvent(location);
         }
         SoundEvent registered = ForgeRegistries.SOUND_EVENTS.getValue(location);
         return registered == null ? SoundEvent.createVariableRangeEvent(location) : registered;

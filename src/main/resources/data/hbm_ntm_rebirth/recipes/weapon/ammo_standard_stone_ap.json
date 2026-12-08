@@ -8,13 +8,13 @@
   ],
   "key": {
     "C": {
-      "item": "minecraft:flint"
+      "tag": "forge:gems/flint"
     },
     "P": {
-      "item": "minecraft:paper"
+      "tag": "forge:paper"
     },
     "G": {
-      "item": "minecraft:gunpowder"
+      "tag": "forge:gunpowder"
     }
   },
   "result": {

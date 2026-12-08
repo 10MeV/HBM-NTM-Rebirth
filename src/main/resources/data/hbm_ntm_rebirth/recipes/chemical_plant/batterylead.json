@@ -11,13 +11,13 @@
     {
       "count": 4,
       "ingredient": {
-        "item": "hbm_ntm_rebirth:plate_steel"
+        "tag": "forge:plates/steel"
       }
     },
     {
       "count": 4,
       "ingredient": {
-        "item": "hbm_ntm_rebirth:ingot_lead"
+        "tag": "forge:ingots/lead"
       }
     }
   ],

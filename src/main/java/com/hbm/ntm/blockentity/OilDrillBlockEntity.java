@@ -654,7 +654,7 @@ public class OilDrillBlockEntity extends HbmEnergyAndFluidBlockEntity
 
     private void tryDrill(Level level, BlockPos sample) {
         BlockState state = level.getBlockState(sample);
-        if (HbmBlockStateUtil.explosionResistance(state, level, sample) < 1000.0F) {
+        if (HbmBlockStateUtil.rawExplosionResistance(state, level, sample) < 1000.0F) {
             onDrill(level, state);
             level.setBlock(sample, ModBlocks.OIL_PIPE.get().defaultBlockState(), Block.UPDATE_ALL);
         } else {
@@ -786,7 +786,7 @@ public class OilDrillBlockEntity extends HbmEnergyAndFluidBlockEntity
 
     private void playSuckEffects(Level level, BlockPos pos) {
         if (kind == Kind.WELL) {
-            level.playSound(null, pos, net.minecraft.sounds.SoundEvents.GENERIC_SPLASH,
+            level.playSound(null, pos.getX(), pos.getY(), pos.getZ(), net.minecraft.sounds.SoundEvents.GENERIC_SPLASH,
                     net.minecraft.sounds.SoundSource.BLOCKS, 2.0F, 0.5F);
         }
     }

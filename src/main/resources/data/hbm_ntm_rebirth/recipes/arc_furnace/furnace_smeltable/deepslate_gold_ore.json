@@ -6,7 +6,7 @@
     {
       "count": 1,
       "ingredient": {
-        "item": "minecraft:deepslate_gold_ore"
+        "tag": "forge:ores/gold"
       }
     }
   ],

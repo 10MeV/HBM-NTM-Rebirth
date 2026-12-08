@@ -1,0 +1,19 @@
+{
+  "type": "hbm_ntm_rebirth:shredder",
+  "input": {
+    "ingredient": [
+      {
+        "tag": "forge:ingots/tc_alloy"
+      },
+      {
+        "tag": "forge:ingots/tcalloy"
+      }
+    ],
+    "legacy_ore": "ingotTcAlloy"
+  },
+  "output": {
+    "item": "hbm_ntm_rebirth:powder_tcalloy",
+    "count": 1
+  },
+  "source_order": 1000
+}

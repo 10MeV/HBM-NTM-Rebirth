@@ -3,6 +3,8 @@ package com.hbm.ntm.item;
 import com.hbm.ntm.config.PotionConfig;
 import com.hbm.ntm.player.HbmLivingProperties;
 import com.hbm.ntm.registry.ModEffects;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -38,6 +40,9 @@ public class FiveHtpItem extends Item {
     @Override
     public ItemStack finishUsingItem(ItemStack stack, Level level, LivingEntity entity) {
         if (!level.isClientSide && entity instanceof Player player) {
+            // ItemPill inherited this completion sound from vanilla ItemFood.onEaten.
+            level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.PLAYER_BURP,
+                    SoundSource.PLAYERS, 0.5F, level.random.nextFloat() * 0.1F + 0.9F);
             PotionConfig.applyPotionSickness(player, 5);
             HbmLivingProperties.clearDigamma(player);
             player.addEffect(new MobEffectInstance(ModEffects.STABILITY.get(), 10 * 60 * 20, 0));

@@ -1,10 +1,21 @@
 {
   "type": "minecraft:crafting_shaped",
   "category": "building",
-  "pattern": [" C ", "CBC", " C "],
+  "pattern": [
+    " C ",
+    "CBC",
+    " C "
+  ],
   "key": {
-    "C": { "item": "hbm_ntm_rebirth:concrete_smooth" },
-    "B": { "item": "minecraft:clay_ball" }
+    "C": {
+      "item": "hbm_ntm_rebirth:concrete_smooth"
+    },
+    "B": {
+      "tag": "forge:clay_balls"
+    }
   },
-  "result": { "item": "hbm_ntm_rebirth:brick_concrete", "count": 4 }
+  "result": {
+    "item": "hbm_ntm_rebirth:brick_concrete",
+    "count": 4
+  }
 }

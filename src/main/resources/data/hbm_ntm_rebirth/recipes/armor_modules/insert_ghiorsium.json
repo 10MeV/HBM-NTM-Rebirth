@@ -5,12 +5,22 @@
     "D": {
       "item": "hbm_ntm_rebirth:ducttape"
     },
-    "P": {
-      "tag": "forge:ingots/gh336"
-    },
-    "S": {
-      "tag": "forge:ingots/u238"
-    }
+    "P": [
+      {
+        "tag": "forge:ingots/gh336"
+      },
+      {
+        "tag": "forge:ingots/ghiorsium336"
+      }
+    ],
+    "S": [
+      {
+        "tag": "forge:ingots/u238"
+      },
+      {
+        "tag": "forge:ingots/uranium238"
+      }
+    ]
   },
   "pattern": [
     "DPD",

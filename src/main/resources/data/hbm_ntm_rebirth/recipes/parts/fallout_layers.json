@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "##"
+  ],
+  "key": {
+    "#": {
+      "item": "hbm_ntm_rebirth:fallout"
+    }
+  },
+  "result": {
+    "item": "hbm_ntm_rebirth:fallout_layer",
+    "count": 2
+  }
+}

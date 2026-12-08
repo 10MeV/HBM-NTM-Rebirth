@@ -2,9 +2,14 @@
   "type": "minecraft:crafting_shaped",
   "category": "tools",
   "key": {
-    "A": {
-      "tag": "forge:ingots/aluminium"
-    },
+    "A": [
+      {
+        "tag": "forge:ingots/aluminium"
+      },
+      {
+        "tag": "forge:ingots/aluminum"
+      }
+    ],
     "I": {
       "tag": "forge:ingots/iron"
     }

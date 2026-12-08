@@ -6,17 +6,34 @@
   "conditions": [
     {
       "type": "forge:not",
-      "value": { "type": "forge:tag_empty", "tag": "forge:storage_blocks/uranium238" }
+      "value": {
+        "type": "forge:tag_empty",
+        "tag": "forge:storage_blocks/uranium238"
+      }
     }
   ],
   "input_items": [
-    { "ingredient": { "tag": "forge:storage_blocks/uranium238" }, "count": 1, "legacy_ore": "blockUranium238" }
+    {
+      "ingredient": [
+        {
+          "tag": "forge:storage_blocks/u238"
+        },
+        {
+          "tag": "forge:storage_blocks/uranium238"
+        }
+      ],
+      "count": 1,
+      "legacy_ore": "blockUranium238"
+    }
   ],
   "input_fluids": [],
   "output_items": [],
   "output_fluids": [],
   "arc_material_outputs": [
-    { "material": "Uranium238", "amount": 648 }
+    {
+      "material": "Uranium238",
+      "amount": 648
+    }
   ],
   "pools": [],
   "source_order": 1564

@@ -1,10 +1,25 @@
 {
   "type": "minecraft:crafting_shaped",
   "category": "misc",
-  "pattern": [" S ", "SDS", " S "],
+  "pattern": [
+    " S ",
+    "SDS",
+    " S "
+  ],
   "key": {
-    "S": { "tag": "forge:ingots/any_plastic" },
-    "D": { "tag": "forge:dusts/combine_steel" }
+    "S": {
+      "tag": "forge:ingots/any_plastic"
+    },
+    "D": [
+      {
+        "tag": "forge:dusts/cmb_steel"
+      },
+      {
+        "tag": "forge:dusts/combine_steel"
+      }
+    ]
   },
-  "result": { "item": "hbm_ntm_rebirth:record_vc" }
+  "result": {
+    "item": "hbm_ntm_rebirth:record_vc"
+  }
 }

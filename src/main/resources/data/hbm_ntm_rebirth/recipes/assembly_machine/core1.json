@@ -5,16 +5,26 @@
   "input_items": [
     {
       "count": 7,
-      "ingredient": {
-        "tag": "forge:nuggets/pu239"
-      },
+      "ingredient": [
+        {
+          "tag": "forge:nuggets/plutonium239"
+        },
+        {
+          "tag": "forge:nuggets/pu239"
+        }
+      ],
       "legacy_ore": "nuggetPu239"
     },
     {
       "count": 3,
-      "ingredient": {
-        "tag": "forge:nuggets/u238"
-      },
+      "ingredient": [
+        {
+          "tag": "forge:nuggets/u238"
+        },
+        {
+          "tag": "forge:nuggets/uranium238"
+        }
+      ],
       "legacy_ore": "nuggetU238"
     }
   ],

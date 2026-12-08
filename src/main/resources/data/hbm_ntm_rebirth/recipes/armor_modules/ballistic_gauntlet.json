@@ -9,7 +9,7 @@
       "tag": "forge:plates/steel"
     },
     "W": {
-      "item": "hbm_ntm_rebirth:wire_fine_copper"
+      "tag": "forge:wires/copper"
     }
   },
   "pattern": [

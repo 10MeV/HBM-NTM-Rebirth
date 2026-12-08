@@ -25,9 +25,14 @@
     },
     {
       "count": 24,
-      "ingredient": {
-        "tag": "forge:storage_blocks/u238"
-      },
+      "ingredient": [
+        {
+          "tag": "forge:storage_blocks/u238"
+        },
+        {
+          "tag": "forge:storage_blocks/uranium238"
+        }
+      ],
       "legacy_ore": "blockU238"
     },
     {

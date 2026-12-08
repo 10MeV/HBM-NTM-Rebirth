@@ -20,9 +20,14 @@
   "input_items": [
     {
       "count": 1,
-      "ingredient": {
-        "tag": "forge:ingots/plutonium239"
-      },
+      "ingredient": [
+        {
+          "tag": "forge:ingots/plutonium239"
+        },
+        {
+          "tag": "forge:ingots/pu239"
+        }
+      ],
       "legacy_ore": "ingotPlutonium239"
     }
   ],

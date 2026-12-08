@@ -246,10 +246,6 @@ public class AnvilScreen extends AbstractContainerScreen<AnvilMenu> {
                 return true;
             }
         }
-        if (button == 0 && hoveredSlot != null && hoveredSlot.index == 2 && hoveredSlot.hasItem()) {
-            // The two-input smithing result is taken by the vanilla slot path below.
-            playClick();
-        }
         return super.mouseClicked(mouseX, mouseY, button);
     }
 
@@ -258,12 +254,10 @@ public class AnvilScreen extends AbstractContainerScreen<AnvilMenu> {
         if (isMouseInsideGui(mouseX, mouseY) && hoveredSlot == null) {
             if (delta > 0.0D && pageIndex > 0) {
                 pageIndex--;
-                playClick();
                 return true;
             }
             if (delta < 0.0D && pageIndex < maxPageIndex) {
                 pageIndex++;
-                playClick();
                 return true;
             }
         }

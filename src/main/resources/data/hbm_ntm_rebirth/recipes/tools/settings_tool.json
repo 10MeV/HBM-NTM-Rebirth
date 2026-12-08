@@ -6,7 +6,7 @@
       "tag": "forge:circuits/analog"
     },
     "I": {
-      "item": "hbm_ntm_rebirth:plate_polymer"
+      "tag": "forge:plates/polymer"
     },
     "P": {
       "tag": "forge:plates/iron"

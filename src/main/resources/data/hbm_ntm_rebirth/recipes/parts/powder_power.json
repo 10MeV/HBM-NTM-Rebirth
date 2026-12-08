@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "tag": "forge:dusts/glowstone"
+    },
+    {
+      "tag": "forge:dusts/diamond"
+    },
+    {
+      "tag": "forge:dusts/magnetized_tungsten"
+    }
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:powder_power",
+    "count": 3
+  }
+}

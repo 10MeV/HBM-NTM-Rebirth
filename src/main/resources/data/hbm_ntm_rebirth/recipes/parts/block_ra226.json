@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "#": [
+      {
+        "tag": "forge:ingots/ra226"
+      },
+      {
+        "tag": "forge:ingots/radium226"
+      }
+    ]
+  },
+  "pattern": [
+    "###",
+    "###",
+    "###"
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:block_ra226"
+  },
+  "show_notification": true
+}

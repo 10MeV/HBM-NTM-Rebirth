@@ -631,7 +631,7 @@ public class ZirnoxReactorBlockEntity extends HbmFluidNetworkBlockEntity
                 || isLooseHeavyFoundationMaterial(state)) {
             return false;
         }
-        return state.getExplosionResistance(level, pos, null) >= Blocks.STONE.getExplosionResistance();
+        return com.hbm.ntm.util.HbmBlockStateUtil.rawExplosionResistance(state, level, pos) >= Blocks.STONE.getExplosionResistance();
     }
 
     private static boolean isLooseHeavyFoundationMaterial(BlockState state) {

@@ -5,6 +5,7 @@
     "hbm_ntm_rebirth:powder_lignite",
     "hbm_ntm_rebirth:powder_ash_fly",
     "hbm_ntm_rebirth:chemical_dye_brown",
-    "hbm_ntm_rebirth:crayon_brown"
+    "hbm_ntm_rebirth:crayon_brown",
+    "minecraft:brown_dye"
   ]
 }

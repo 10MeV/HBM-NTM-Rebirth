@@ -184,7 +184,7 @@ public class LegacyReactiveLiquidBlock extends LiquidBlock {
         } else if (state.ignitedByLava() || state.is(Blocks.CACTUS) || state.is(Blocks.CAKE)
                 || state.is(Blocks.SNOW) || state.is(Blocks.SNOW_BLOCK) || state.is(Blocks.ICE)
                 || state.is(Blocks.PACKED_ICE) || state.is(Blocks.GLASS) || state.is(Blocks.GLASS_PANE)
-                || state.is(Blocks.COBWEB) || state.getExplosionResistance(level, pos, null) < 1.2F) {
+                || state.is(Blocks.COBWEB) || com.hbm.ntm.util.HbmBlockStateUtil.rawExplosionResistance(state, level, pos) < 1.2F) {
             level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
         }
     }

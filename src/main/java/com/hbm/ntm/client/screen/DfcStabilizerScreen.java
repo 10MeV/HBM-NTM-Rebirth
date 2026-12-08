@@ -62,7 +62,10 @@ public class DfcStabilizerScreen extends AbstractContainerScreen<DfcStabilizerMe
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         boolean handled = super.mouseClicked(mouseX, mouseY, button);
         if (leftPos + 124 <= mouseX && mouseX < leftPos + 142 && topPos + 52 < mouseY && mouseY <= topPos + 70) {
+            boolean validInput = wattsField != null
+                    && org.apache.commons.lang3.math.NumberUtils.isNumber(wattsField.getValue());
             sendWatts();
+            if (validInput) LegacyGuiElements.playClickSound();
             return true;
         }
         return handled;

@@ -969,6 +969,9 @@ public final class HbmJeiPlugin implements IModPlugin {
         } else if (item instanceof HbmBatteryItem battery) {
             registration.registerSubtypeInterpreter(item, (stack, context) -> context == UidContext.Recipe
                     ? IIngredientSubtypeInterpreter.NONE : batterySubtype(battery, stack));
+        } else if (item instanceof com.hbm.ntm.item.Mk2PileRodItem) {
+            registration.registerSubtypeInterpreter(item, (stack, context) -> "rod="
+                    + com.hbm.ntm.item.Mk2PileRodItem.type(stack).name());
         } else if (item instanceof DepletedFuelItem) {
             registration.registerSubtypeInterpreter(item, (stack, context) -> "damage=" + stack.getDamageValue());
         } else if (item instanceof NuclearWasteItem) {

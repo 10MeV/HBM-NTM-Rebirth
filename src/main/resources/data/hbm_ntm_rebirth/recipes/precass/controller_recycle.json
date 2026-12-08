@@ -19,36 +19,36 @@
   "name_wrapper": "precass.recycle",
   "output_fluids": [
     {
-      "amount": 750,
+      "amount": 900,
       "fluid": "hbm_ntm_rebirth:perfluoromethyl"
     }
   ],
   "output_items": [
     {
-      "chance": 0.75,
+      "chance": 0.9,
       "count": 32,
       "item": "hbm_ntm_rebirth:circuit_chip"
     },
     {
-      "chance": 0.75,
+      "chance": 0.9,
       "count": 32,
       "item": "hbm_ntm_rebirth:circuit_capacitor"
     },
     {
-      "chance": 0.75,
+      "chance": 0.9,
       "count": 16,
       "item": "hbm_ntm_rebirth:circuit_capacitor_tantalium"
     },
     {
-      "chance": 0.75,
+      "chance": 0.9,
       "item": "hbm_ntm_rebirth:circuit_controller_chassis"
     },
     {
-      "chance": 0.75,
+      "chance": 0.9,
       "item": "hbm_ntm_rebirth:upgrade_speed_1"
     },
     {
-      "chance": 0.75,
+      "chance": 0.9,
       "count": 16,
       "item": "hbm_ntm_rebirth:wire_fine_lead"
     }

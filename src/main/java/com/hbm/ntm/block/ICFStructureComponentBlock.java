@@ -52,7 +52,6 @@ public class ICFStructureComponentBlock extends Block implements Toolable, Legac
             return false;
         }
         level.setBlock(pos, conversion.result().get().defaultBlockState(), Block.UPDATE_ALL);
-        level.playSound(null, pos, conversion.sound(), SoundSource.BLOCKS, 0.8F, conversion.pitch());
         return true;
     }
 

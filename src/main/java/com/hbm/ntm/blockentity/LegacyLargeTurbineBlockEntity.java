@@ -83,6 +83,7 @@ public class LegacyLargeTurbineBlockEntity extends LegacySteamTurbineBlockEntity
     private float fanAcceleration;
     private final float audioDesync;
     private Object audioLoop;
+    private int audioTailTicks;
 
     public LegacyLargeTurbineBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.LEGACY_LARGE_TURBINE.get(), pos, state,
@@ -211,9 +212,18 @@ public class LegacyLargeTurbineBlockEntity extends LegacySteamTurbineBlockEntity
 
     private void updateAudioLoop() {
         float turbineSpeed = fanAcceleration / 15.0F;
+        boolean driven = isOperational();
+        if (driven) {
+            // Legacy refreshes its 20-tick keepalive only in the driven branch.
+            // AudioDynamic stops after timeSinceKA > 20, i.e. the 22nd unrefreshed sound tick.
+            audioTailTicks = 22;
+        } else if (audioTailTicks > 0) {
+            audioTailTicks--;
+        }
+        boolean active = driven || fanAcceleration > 0.0F && audioTailTicks > 0;
         audioLoop = LegacyMachineAudioBridge.updateLoop(audioLoop, this, "hbm:block.largeTurbineRunning",
-                fanAcceleration > 0.0F, 10.0D, 20.0F,
-                0.4F * turbineSpeed, 0.25F + 0.75F * turbineSpeed);
+                active, Double.POSITIVE_INFINITY, 10.0F,
+                getVolume(0.4F * turbineSpeed), 0.25F + 0.75F * turbineSpeed, 0.0D, 0.0D, 0.0D);
     }
 
     @Override

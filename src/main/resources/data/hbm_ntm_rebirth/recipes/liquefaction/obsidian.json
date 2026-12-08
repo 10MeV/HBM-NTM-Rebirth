@@ -2,7 +2,7 @@
   "type": "hbm_ntm_rebirth:liquefaction",
   "source_order": 15,
   "ingredient": {
-    "item": "minecraft:obsidian"
+    "tag": "forge:obsidian"
   },
   "output": {
     "amount": 500,

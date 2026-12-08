@@ -5,9 +5,14 @@
   "input_items": [
     {
       "count": 4,
-      "ingredient": {
-        "tag": "forge:shells/aluminium"
-      },
+      "ingredient": [
+        {
+          "tag": "forge:shells/aluminium"
+        },
+        {
+          "tag": "forge:shells/aluminum"
+        }
+      ],
       "legacy_ore": "shellAluminum"
     },
     {
@@ -56,6 +61,6 @@
   "pools": [
     "discover.soyuz"
   ],
-  "power": 100,
+  "power": 25000,
   "source_order": 322
 }

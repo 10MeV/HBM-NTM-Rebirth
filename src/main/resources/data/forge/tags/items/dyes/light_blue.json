@@ -2,6 +2,7 @@
   "replace": false,
   "values": [
     "hbm_ntm_rebirth:chemical_dye_lightblue",
-    "hbm_ntm_rebirth:crayon_lightblue"
+    "hbm_ntm_rebirth:crayon_lightblue",
+    "minecraft:light_blue_dye"
   ]
 }

@@ -4,9 +4,7 @@ import api.hbm.block.ICrucibleAcceptor;
 import com.hbm.inventory.material.Mats.MaterialStack;
 import com.hbm.ntm.api.block.Toolable;
 import com.hbm.ntm.blockentity.FoundryOutletBlockEntity;
-import com.hbm.ntm.item.FoundryScrapsItem;
 import com.hbm.ntm.registry.ModBlockEntities;
-import com.hbm.ntm.registry.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.InteractionHand;
@@ -86,14 +84,14 @@ public class FoundryOutletBlock extends Block implements EntityBlock, ICrucibleA
         if (!(level.getBlockEntity(pos) instanceof FoundryOutletBlockEntity outlet)) {
             return InteractionResult.PASS;
         }
-        // Legacy FoundryOutlet consumed activation even while sneaking, but
-        // deliberately left its redstone/filter state unchanged in that case.
-        if (!level.isClientSide && !player.isShiftKeyDown()) {
+        if (!level.isClientSide) {
             ItemStack held = player.getItemInHand(hand);
-            MaterialStack material = FoundryScrapsItem.getMaterial(held);
-            if (held.is(ModItems.FOUNDRY_SCRAPS.get()) && material != null) {
-                outlet.setFilter(material.material);
-            } else {
+            var materials = com.hbm.ntm.recipe.CrucibleSmeltingRecipeRuntime.getSmeltingMaterialsFromItem(level, held);
+            var types = materials.stream().filter(material -> !material.isEmpty()).map(material -> material.material).distinct().toList();
+            if (types.size() == 1) {
+                // Ordinary click marks an allowed material; sneak-click marks a rejected one.
+                outlet.markFilter(types.get(0), player.isShiftKeyDown());
+            } else if (types.isEmpty() && !player.isShiftKeyDown()) {
                 outlet.toggleInvertRedstone();
             }
         }

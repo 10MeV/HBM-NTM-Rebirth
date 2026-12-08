@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "###",
+    "###",
+    "###"
+  ],
+  "key": {
+    "#": {
+      "tag": "forge:tiny_dusts/boron"
+    }
+  },
+  "result": {
+    "item": "hbm_ntm_rebirth:powder_boron"
+  }
+}

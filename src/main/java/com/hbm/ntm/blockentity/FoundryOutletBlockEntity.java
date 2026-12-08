@@ -77,6 +77,12 @@ public class FoundryOutletBlockEntity extends FoundryBaseBlockEntity implements 
         setChangedAndUpdate();
     }
 
+    public void markFilter(NTMMaterial material, boolean reject) {
+        filter = material;
+        invertFilter = reject;
+        setChangedAndUpdate();
+    }
+
     public void clearFilter() {
         filter = null;
         invertFilter = false;
@@ -144,8 +150,8 @@ public class FoundryOutletBlockEntity extends FoundryBaseBlockEntity implements 
 
     @Override
     public MaterialStack flow(Level level, BlockPos pos, Direction side, MaterialStack stack) {
-        if (stack == null || stack.material == null || stack.amount <= 0) {
-            return null;
+        if (stack == null || stack.isEmpty() || !canAcceptPartialFlow(level, pos, side, stack)) {
+            return stack;
         }
         if (slagTap) {
             return flowSlag(level, side, stack);

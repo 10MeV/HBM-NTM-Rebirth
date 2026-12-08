@@ -5,9 +5,14 @@
   "input_items": [
     {
       "count": 24,
-      "ingredient": {
-        "tag": "forge:nuggets/u238"
-      },
+      "ingredient": [
+        {
+          "tag": "forge:nuggets/u238"
+        },
+        {
+          "tag": "forge:nuggets/uranium238"
+        }
+      ],
       "legacy_ore": "nuggetU238"
     },
     {

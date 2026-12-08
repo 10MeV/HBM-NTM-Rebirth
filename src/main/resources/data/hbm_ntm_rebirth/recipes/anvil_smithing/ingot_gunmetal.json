@@ -11,9 +11,14 @@
   },
   "right": {
     "count": 1,
-    "ingredient": {
-      "tag": "forge:ingots/aluminium"
-    }
+    "ingredient": [
+      {
+        "tag": "forge:ingots/aluminium"
+      },
+      {
+        "tag": "forge:ingots/aluminum"
+      }
+    ]
   },
   "source_order": 38,
   "tier": 1

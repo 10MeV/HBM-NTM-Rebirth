@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "#": [
+      {
+        "tag": "forge:ingots/cd_alloy"
+      },
+      {
+        "tag": "forge:ingots/cdalloy"
+      }
+    ]
+  },
+  "pattern": [
+    "###",
+    "###",
+    "###"
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:block_cdalloy"
+  },
+  "show_notification": true
+}

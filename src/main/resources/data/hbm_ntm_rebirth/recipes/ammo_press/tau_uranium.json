@@ -17,9 +17,14 @@
     null,
     null,
     {
-      "ingredient": {
-        "tag": "forge:ingots/u238"
-      },
+      "ingredient": [
+        {
+          "tag": "forge:ingots/u238"
+        },
+        {
+          "tag": "forge:ingots/uranium238"
+        }
+      ],
       "count": 1,
       "legacy_ore": "ingotU238"
     },

@@ -2,9 +2,15 @@
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
   "ingredients": [
-    { "tag": "forge:glass_panes" },
-    { "tag": "forge:dyes/brown" },
-    { "item": "minecraft:milk_bucket" },
+    {
+      "tag": "forge:glass_panes"
+    },
+    {
+      "tag": "forge:cocoa_beans"
+    },
+    {
+      "item": "minecraft:milk_bucket"
+    },
     {
       "type": "hbm_ntm_rebirth:fluid_container",
       "fluid": "hbm_ntm_rebirth:nitroglycerin",

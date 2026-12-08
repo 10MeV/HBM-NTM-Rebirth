@@ -6,9 +6,14 @@
   "input_items": [
     {
       "count": 1,
-      "ingredient": {
-        "tag": "forge:ingots/aluminium"
-      },
+      "ingredient": [
+        {
+          "tag": "forge:ingots/aluminium"
+        },
+        {
+          "tag": "forge:ingots/aluminum"
+        }
+      ],
       "legacy_ore": "ingotAluminum"
     }
   ],

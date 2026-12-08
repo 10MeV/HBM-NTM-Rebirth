@@ -13,7 +13,7 @@
     {
       "count": 8,
       "ingredient": {
-        "item": "minecraft:string"
+        "tag": "forge:string"
       }
     }
   ],

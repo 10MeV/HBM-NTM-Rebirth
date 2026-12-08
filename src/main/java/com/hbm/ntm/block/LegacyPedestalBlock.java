@@ -26,7 +26,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
 @SuppressWarnings("deprecation")
-public class LegacyPedestalBlock extends BaseEntityBlock {
+public class LegacyPedestalBlock extends WaterloggedDecorativeEntityBlock {
     private static final VoxelShape BASE = Block.box(0.0D, 0.0D, 0.0D, 16.0D, 4.0D, 16.0D);
     private static final VoxelShape TOP = Block.box(0.0D, 12.0D, 0.0D, 16.0D, 16.0D, 16.0D);
     private static final VoxelShape MIDDLE = Block.box(2.0D, 4.0D, 2.0D, 14.0D, 12.0D, 14.0D);

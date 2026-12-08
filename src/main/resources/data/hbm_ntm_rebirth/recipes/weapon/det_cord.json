@@ -1,10 +1,21 @@
 {
   "type": "minecraft:crafting_shaped",
   "category": "equipment",
-  "pattern": [" P ", "PGP", " P "],
+  "pattern": [
+    " P ",
+    "PGP",
+    " P "
+  ],
   "key": {
-    "P": { "item": "minecraft:paper" },
-    "G": { "item": "minecraft:gunpowder" }
+    "P": {
+      "tag": "forge:paper"
+    },
+    "G": {
+      "tag": "forge:gunpowder"
+    }
   },
-  "result": { "item": "hbm_ntm_rebirth:det_cord", "count": 4 }
+  "result": {
+    "item": "hbm_ntm_rebirth:det_cord",
+    "count": 4
+  }
 }

@@ -2,8 +2,12 @@
   "type": "minecraft:crafting_shaped",
   "category": "redstone",
   "key": {
-    "W": { "item": "hbm_ntm_rebirth:plate_polymer" },
-    "R": { "item": "hbm_ntm_rebirth:wire_fine_mingrade" }
+    "W": {
+      "tag": "forge:plates/polymer"
+    },
+    "R": {
+      "tag": "forge:wires/mingrade"
+    }
   },
   "pattern": [
     " W ",

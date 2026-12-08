@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "tag": "forge:dusts/limestone"
+    },
+    {
+      "tag": "forge:clay_balls"
+    },
+    {
+      "tag": "forge:clay_balls"
+    },
+    {
+      "tag": "forge:clay_balls"
+    }
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:powder_cement",
+    "count": 4
+  }
+}

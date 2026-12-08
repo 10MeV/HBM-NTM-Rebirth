@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "tag": "forge:dusts/iron"
+    },
+    {
+      "tag": "forge:dusts/copper"
+    },
+    {
+      "tag": "forge:dusts/lithium"
+    },
+    {
+      "tag": "forge:dusts/quartz"
+    }
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:powder_meteorite",
+    "count": 4
+  }
+}

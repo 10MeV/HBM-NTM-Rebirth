@@ -189,7 +189,8 @@ public class GasCentBlockEntity extends HbmEnergyAndFluidBlockEntity
         gasCent.audioDuration = Math.max(0, Math.min(60, gasCent.audioDuration));
         float pitch = (gasCent.audioDuration - 10) / 100.0F + 0.5F;
         gasCent.audioLoop = LegacyMachineAudioBridge.updateLoop(gasCent.audioLoop, gasCent,
-                "hbm:block.centrifugeOperate", gasCent.audioDuration > 10, 25.0D, 20.0F, 1.0F, pitch);
+                "hbm:block.centrifugeOperate", gasCent.audioDuration > 10, 25.0D, 10.0F, gasCent.getVolume(1.0F), pitch,
+                0.0D, 0.0D, 0.0D, 0.5D, 0.5D, 0.5D);
     }
 
     @Override

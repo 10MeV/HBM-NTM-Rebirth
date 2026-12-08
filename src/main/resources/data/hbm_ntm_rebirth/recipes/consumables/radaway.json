@@ -9,7 +9,7 @@
       "tag": "forge:dusts/coal"
     },
     {
-      "item": "minecraft:pumpkin_seeds"
+      "tag": "forge:seeds/pumpkin"
     }
   ],
   "result": {

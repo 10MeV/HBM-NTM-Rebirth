@@ -3,7 +3,7 @@
   "category": "misc",
   "ingredients": [
     {
-      "item": "hbm_ntm_rebirth:block_fiberglass"
+      "tag": "forge:storage_blocks/fiberglass"
     }
   ],
   "result": {

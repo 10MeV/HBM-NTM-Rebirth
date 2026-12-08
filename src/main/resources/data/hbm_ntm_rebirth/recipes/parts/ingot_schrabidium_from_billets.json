@@ -3,13 +3,13 @@
   "category": "misc",
   "ingredients": [
     {
-      "item": "hbm_ntm_rebirth:billet_schrabidium"
+      "tag": "forge:billets/schrabidium"
     },
     {
-      "item": "hbm_ntm_rebirth:billet_schrabidium"
+      "tag": "forge:billets/schrabidium"
     },
     {
-      "item": "hbm_ntm_rebirth:billet_schrabidium"
+      "tag": "forge:billets/schrabidium"
     }
   ],
   "result": {

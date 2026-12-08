@@ -1,0 +1,48 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "tag": "forge:nuggets/plutonium_rg"
+    },
+    {
+      "tag": "forge:nuggets/plutonium_rg"
+    },
+    [
+      {
+        "tag": "forge:nuggets/u238"
+      },
+      {
+        "tag": "forge:nuggets/uranium238"
+      }
+    ],
+    [
+      {
+        "tag": "forge:nuggets/u238"
+      },
+      {
+        "tag": "forge:nuggets/uranium238"
+      }
+    ],
+    [
+      {
+        "tag": "forge:nuggets/u238"
+      },
+      {
+        "tag": "forge:nuggets/uranium238"
+      }
+    ],
+    [
+      {
+        "tag": "forge:nuggets/u238"
+      },
+      {
+        "tag": "forge:nuggets/uranium238"
+      }
+    ]
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:billet_plutonium_fuel",
+    "count": 1
+  }
+}

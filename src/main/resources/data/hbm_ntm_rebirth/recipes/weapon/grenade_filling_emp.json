@@ -8,9 +8,14 @@
     "K": {
       "item": "hbm_ntm_rebirth:coil_gold"
     },
-    "W": {
-      "tag": "forge:plates/weapon_steel"
-    }
+    "W": [
+      {
+        "tag": "forge:plates/weapon_steel"
+      },
+      {
+        "tag": "forge:plates/weaponsteel"
+      }
+    ]
   },
   "pattern": [
     " C ",

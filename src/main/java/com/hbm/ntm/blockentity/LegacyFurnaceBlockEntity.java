@@ -207,7 +207,7 @@ public class LegacyFurnaceBlockEntity extends BlockEntity implements MenuProvide
             ironProgress++;
             burnTime--;
             if (ironProgress % 15 == 0 && !isMuffled()) {
-                LegacySoundPlayer.playSoundEffect(level, worldPosition, "fire.fire", SoundSource.BLOCKS,
+                LegacySoundPlayer.playSoundEffect(level, worldPosition.getX(), worldPosition.getY(), worldPosition.getZ(), "fire.fire", SoundSource.BLOCKS,
                         1.0F, 0.5F + level.random.nextFloat() * 0.5F);
             }
             if (ironProgress >= ironProcessingTime) {

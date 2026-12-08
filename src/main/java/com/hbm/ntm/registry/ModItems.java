@@ -3568,6 +3568,14 @@ public final class ModItems {
             "nugget_pb209",
             "nugget_ra226",
             "nugget_actinium",
+            "nugget_titanium",
+            "nugget_copper",
+            "nugget_tungsten",
+            "nugget_aluminium",
+            "nugget_boron",
+            "nugget_sodium",
+            "nugget_strontium",
+            "nugget_lithium",
             "nugget_zirconium"
     ).stream()), Stream.of(INGOT_C4))).toList();
 

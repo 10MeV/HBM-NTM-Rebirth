@@ -2,9 +2,14 @@
   "type": "minecraft:crafting_shaped",
   "category": "equipment",
   "key": {
-    "A": {
-      "tag": "forge:wires/aluminium"
-    },
+    "A": [
+      {
+        "tag": "forge:wires/aluminium"
+      },
+      {
+        "tag": "forge:wires/aluminum"
+      }
+    ],
     "C": {
       "tag": "forge:circuits/basic"
     },
@@ -14,9 +19,14 @@
     "F": {
       "item": "hbm_ntm_rebirth:fins_quad_titanium"
     },
-    "H": {
-      "tag": "forge:shells/aluminium"
-    }
+    "H": [
+      {
+        "tag": "forge:shells/aluminium"
+      },
+      {
+        "tag": "forge:shells/aluminum"
+      }
+    ]
   },
   "pattern": [
     "AAD",

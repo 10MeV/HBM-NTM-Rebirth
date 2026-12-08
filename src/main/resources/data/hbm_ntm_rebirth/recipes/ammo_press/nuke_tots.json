@@ -8,9 +8,14 @@
   "input": [
     null,
     {
-      "ingredient": {
-        "tag": "forge:nuggets/pu239"
-      },
+      "ingredient": [
+        {
+          "tag": "forge:nuggets/plutonium239"
+        },
+        {
+          "tag": "forge:nuggets/pu239"
+        }
+      ],
       "count": 2,
       "legacy_ore": "nuggetPu239"
     },

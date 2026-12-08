@@ -1,12 +1,26 @@
 {
   "type": "minecraft:crafting_shaped",
   "category": "misc",
-  "pattern": [" G ", "IPI", " C "],
+  "pattern": [
+    " G ",
+    "IPI",
+    " C "
+  ],
   "key": {
-    "G": { "tag": "forge:glass_panes" },
-    "I": { "item": "hbm_ntm_rebirth:plate_polymer" },
-    "P": { "tag": "forge:billets/silicon" },
-    "C": { "tag": "forge:circuits/pcb" }
+    "G": {
+      "tag": "forge:glass_panes"
+    },
+    "I": {
+      "tag": "forge:plates/polymer"
+    },
+    "P": {
+      "tag": "forge:billets/silicon"
+    },
+    "C": {
+      "tag": "forge:circuits/pcb"
+    }
   },
-  "result": { "item": "hbm_ntm_rebirth:photo_panel" }
+  "result": {
+    "item": "hbm_ntm_rebirth:photo_panel"
+  }
 }

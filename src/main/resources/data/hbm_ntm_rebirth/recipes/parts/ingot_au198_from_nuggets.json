@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "#": [
+      {
+        "tag": "forge:nuggets/au198"
+      },
+      {
+        "tag": "forge:nuggets/gold198"
+      }
+    ]
+  },
+  "pattern": [
+    "###",
+    "###",
+    "###"
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:ingot_au198"
+  },
+  "show_notification": true
+}

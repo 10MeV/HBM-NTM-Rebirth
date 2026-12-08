@@ -3,16 +3,16 @@
   "category": "redstone",
   "key": {
     "A": {
-      "item": "hbm_ntm_rebirth:gem_alexandrite"
+      "tag": "forge:gems/alexandrite"
     },
     "D": {
-      "item": "minecraft:diamond"
+      "tag": "forge:gems/diamond"
     },
     "E": {
       "item": "hbm_ntm_rebirth:powder_magic"
     },
     "O": {
-      "item": "minecraft:obsidian"
+      "tag": "forge:obsidian"
     }
   },
   "pattern": [

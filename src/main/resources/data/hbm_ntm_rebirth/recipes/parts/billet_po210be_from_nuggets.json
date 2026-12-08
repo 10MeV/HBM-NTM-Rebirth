@@ -1,0 +1,43 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    [
+      {
+        "tag": "forge:nuggets/po210"
+      },
+      {
+        "tag": "forge:nuggets/polonium210"
+      }
+    ],
+    [
+      {
+        "tag": "forge:nuggets/po210"
+      },
+      {
+        "tag": "forge:nuggets/polonium210"
+      }
+    ],
+    [
+      {
+        "tag": "forge:nuggets/po210"
+      },
+      {
+        "tag": "forge:nuggets/polonium210"
+      }
+    ],
+    {
+      "tag": "forge:nuggets/beryllium"
+    },
+    {
+      "tag": "forge:nuggets/beryllium"
+    },
+    {
+      "tag": "forge:nuggets/beryllium"
+    }
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:billet_po210be",
+    "count": 1
+  }
+}

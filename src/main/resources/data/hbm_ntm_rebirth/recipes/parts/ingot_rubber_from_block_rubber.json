@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "tag": "forge:storage_blocks/rubber"
+    }
+  ],
+  "result": {
+    "count": 9,
+    "item": "hbm_ntm_rebirth:ingot_rubber"
+  }
+}

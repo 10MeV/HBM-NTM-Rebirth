@@ -3,6 +3,7 @@ package com.hbm.ntm.sound;
 import com.hbm.ntm.HbmNtm;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundSource;
 import net.minecraftforge.registries.ForgeRegistries;
 import org.jetbrains.annotations.Nullable;
 
@@ -107,6 +108,33 @@ public final class LegacySoundIds {
 
     public static ResourceLocation geigerLocation(int level) {
         return hbmLocation("item.geiger" + Math.max(1, Math.min(6, level)));
+    }
+
+    /** In 1.7.10 the sound resource, rather than its caller, selected the mixer category. */
+    public static SoundSource sourceFor(ResourceLocation location, SoundSource fallback) {
+        if (location == null || !HbmNtm.MOD_ID.equals(location.getNamespace())) return fallback;
+        String path = location.getPath();
+        return switch (path) {
+            case "entity.old_explosion" -> SoundSource.AMBIENT;
+            case "entity.ducc", "entity.slicer" -> SoundSource.NEUTRAL;
+            case "entity.rocket_takeoff", "entity.soyuz_takeoff", "entity.bomb_det", "entity.bomb_whistle",
+                    "entity.bomber_loop", "entity.bomber_small_loop", "alarm.singer" -> SoundSource.PLAYERS;
+            case "weapon.balls_laser" -> SoundSource.HOSTILE;
+            case "weapon.tesla", "weapon.rocket_flame", "weapon.muke_explosion", "weapon.explosion_medium",
+                    "weapon.nuclear_explosion", "weapon.explosion_large_near", "weapon.explosion_large_far",
+                    "weapon.explosion_small_near", "weapon.explosion_small_far", "weapon.explosion_tiny",
+                    "weapon.grenade_bounce", "weapon.gbounce", "step.metal_block", "step.platemetal" -> SoundSource.BLOCKS;
+            default -> {
+                int dot = path.indexOf('.');
+                yield switch (dot < 0 ? path : path.substring(0, dot)) {
+                    case "block", "door", "turret" -> SoundSource.BLOCKS;
+                    case "alarm", "music" -> SoundSource.RECORDS;
+                    case "entity" -> SoundSource.HOSTILE;
+                    case "item", "tool", "misc", "player", "potatos", "step", "weapon" -> SoundSource.PLAYERS;
+                    default -> fallback;
+                };
+            }
+        };
     }
 
     public static String expandAlias(@Nullable String soundId) {

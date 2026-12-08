@@ -1,9 +1,24 @@
 {
   "type": "hbm_ntm_rebirth:crystallizer",
   "duration": 600,
-  "fluid": { "fluid": "PEROXIDE", "amount": 500 },
-  "input": { "ingredient": { "tag": "forge:ores/niter" }, "legacy_ore": "oreSaltpeter" },
-  "output": { "item": "hbm_ntm_rebirth:crystal_niter" },
+  "fluid": {
+    "fluid": "PEROXIDE",
+    "amount": 500
+  },
+  "input": {
+    "ingredient": [
+      {
+        "tag": "forge:ores/niter"
+      },
+      {
+        "tag": "forge:ores/saltpeter"
+      }
+    ],
+    "legacy_ore": "oreSaltpeter"
+  },
+  "output": {
+    "item": "hbm_ntm_rebirth:crystal_niter"
+  },
   "productivity": 0.05,
   "source_order": 11
 }

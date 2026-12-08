@@ -13,7 +13,7 @@
     {
       "count": 32,
       "ingredient": {
-        "item": "hbm_ntm_rebirth:powder_ice"
+        "tag": "forge:dusts/ice"
       }
     },
     {

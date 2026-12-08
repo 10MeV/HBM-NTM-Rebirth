@@ -6,7 +6,7 @@
       "item": "hbm_ntm_rebirth:rag_damp"
     },
     "I": {
-      "item": "minecraft:iron_ingot"
+      "tag": "forge:ingots/iron"
     }
   },
   "pattern": [

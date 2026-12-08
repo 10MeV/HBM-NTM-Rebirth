@@ -6,9 +6,14 @@
     "###"
   ],
   "key": {
-    "#": {
-      "item": "hbm_ntm_rebirth:nugget_technetium"
-    }
+    "#": [
+      {
+        "tag": "forge:nuggets/tc99"
+      },
+      {
+        "tag": "forge:nuggets/technetium99"
+      }
+    ]
   },
   "result": {
     "item": "hbm_ntm_rebirth:billet_technetium",

@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "#": [
+      {
+        "tag": "forge:nuggets/desh"
+      },
+      {
+        "tag": "forge:nuggets/workers_alloy"
+      }
+    ]
+  },
+  "pattern": [
+    "###",
+    "###",
+    "###"
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:ingot_desh"
+  },
+  "show_notification": true
+}

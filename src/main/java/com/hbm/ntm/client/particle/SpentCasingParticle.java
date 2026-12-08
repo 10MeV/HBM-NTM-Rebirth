@@ -261,7 +261,8 @@ public class SpentCasingParticle extends Particle {
         }
         float volume = this.definition.largeBounceSound() ? 1.0F : 0.5F;
         float pitch = 1.0F + this.random.nextFloat() * 0.2F;
-        this.level.playLocalSound(this.x, this.y, this.z, sound, SoundSource.BLOCKS, volume, pitch, false);
+        this.level.playLocalSound(this.x, this.y, this.z, sound,
+                com.hbm.ntm.sound.LegacySoundIds.sourceFor(sound.getLocation(), SoundSource.BLOCKS), volume, pitch, false);
     }
 
     @Override

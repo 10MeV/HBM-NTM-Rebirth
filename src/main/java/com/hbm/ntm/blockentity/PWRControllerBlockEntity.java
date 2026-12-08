@@ -157,7 +157,7 @@ public class PWRControllerBlockEntity extends HbmFluidNetworkBlockEntity
 
     public static void clientTick(Level level, BlockPos pos, BlockState state, PWRControllerBlockEntity pwr) {
         pwr.audioLoop = LegacyMachineAudioBridge.updateLoop(pwr.audioLoop, pwr,
-                "hbm:block.reactorLoop", pwr.amountLoaded > 0, 10.0D, 10.0F, pwr.getVolume(1.0F), 1.0F,
+                "hbm:block.reactorLoop", pwr.amountLoaded > 0, Double.POSITIVE_INFINITY, 10.0F, pwr.getVolume(1.0F), 1.0F,
                 0.0D, 0.0D, 0.0D);
     }
 

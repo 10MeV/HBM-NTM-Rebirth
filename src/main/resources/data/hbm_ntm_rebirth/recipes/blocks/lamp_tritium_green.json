@@ -6,16 +6,21 @@
       "tag": "forge:glass"
     },
     {
-      "tag": "forge:dusts/redstone"
+      "tag": "forge:dusts/red_phosphorus"
     },
     {
       "type": "hbm_ntm_rebirth:fluid_container",
       "fluid": "hbm_ntm_rebirth:tritium",
       "amount": 1000
     },
-    {
-      "tag": "forge:dusts/sulfur"
-    }
+    [
+      {
+        "tag": "forge:dusts/sulfur"
+      },
+      {
+        "tag": "forge:dusts/sulphur"
+      }
+    ]
   ],
   "result": {
     "item": "hbm_ntm_rebirth:lamp_tritium_green_off"

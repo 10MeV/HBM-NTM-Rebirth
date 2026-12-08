@@ -1,17 +1,22 @@
 {
-    "type":  "minecraft:crafting_shaped",
-    "category":  "misc",
-    "pattern":  [
-                    "###",
-                    "###",
-                    "###"
-                ],
-    "key":  {
-                "#":  {
-                          "item":  "hbm_ntm_rebirth:powder_lanthanium_tiny"
-                      }
-            },
-    "result":  {
-                   "item":  "hbm_ntm_rebirth:powder_lanthanium"
-               }
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "###",
+    "###",
+    "###"
+  ],
+  "key": {
+    "#": [
+      {
+        "tag": "forge:tiny_dusts/lanthanium"
+      },
+      {
+        "tag": "forge:tiny_dusts/lanthanum"
+      }
+    ]
+  },
+  "result": {
+    "item": "hbm_ntm_rebirth:powder_lanthanium"
+  }
 }

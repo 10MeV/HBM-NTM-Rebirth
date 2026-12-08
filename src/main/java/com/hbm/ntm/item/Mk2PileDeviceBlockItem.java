@@ -15,6 +15,11 @@ public final class Mk2PileDeviceBlockItem extends BlockItem {
     public static final String TAG_KIND = "hbmPileDeviceKind";
     public Mk2PileDeviceBlockItem(Block block, Properties properties) { super(block, properties); }
 
+    @Override
+    public void initializeClient(java.util.function.Consumer<net.minecraftforge.client.extensions.common.IClientItemExtensions> consumer) {
+        ClientItemRendererBridge.accept("acceptVisibleMachine", consumer);
+    }
+
     @Override protected boolean placeBlock(BlockPlaceContext context, BlockState state) {
         return super.placeBlock(context, state.setValue(Mk2PileDeviceBlock.KIND, kind(context.getItemInHand())));
     }

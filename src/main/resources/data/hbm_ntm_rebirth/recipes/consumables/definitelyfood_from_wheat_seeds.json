@@ -2,12 +2,27 @@
   "type": "minecraft:crafting_shapeless",
   "category": "food",
   "ingredients": [
-    { "tag": "forge:ingots/any_rubber" },
-    { "item": "minecraft:wheat" },
-    { "item": "minecraft:rotten_flesh" },
-    { "item": "minecraft:wheat_seeds" },
-    { "item": "minecraft:wheat_seeds" },
-    { "item": "minecraft:wheat_seeds" }
+    {
+      "tag": "forge:ingots/any_rubber"
+    },
+    {
+      "tag": "forge:crops/wheat"
+    },
+    {
+      "tag": "forge:rotten_flesh"
+    },
+    {
+      "tag": "forge:seeds/wheat"
+    },
+    {
+      "tag": "forge:seeds/wheat"
+    },
+    {
+      "tag": "forge:seeds/wheat"
+    }
   ],
-  "result": { "item": "hbm_ntm_rebirth:definitelyfood", "count": 4 }
+  "result": {
+    "item": "hbm_ntm_rebirth:definitelyfood",
+    "count": 4
+  }
 }

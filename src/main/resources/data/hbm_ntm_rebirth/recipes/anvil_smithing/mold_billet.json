@@ -3,9 +3,14 @@
   "kind": "mold_prefix",
   "left": {
     "count": 1,
-    "ingredient": {
-      "item": "hbm_ntm_rebirth:billet_u238"
-    }
+    "ingredient": [
+      {
+        "tag": "forge:billets/u238"
+      },
+      {
+        "tag": "forge:billets/uranium238"
+      }
+    ]
   },
   "mold_prefix": "billet",
   "output": {

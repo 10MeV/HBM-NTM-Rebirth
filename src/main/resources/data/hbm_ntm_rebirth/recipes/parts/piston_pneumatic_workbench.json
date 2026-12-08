@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "result": {
+    "item": "hbm_ntm_rebirth:part_generic_piston_pneumatic",
+    "count": 4
+  },
+  "key": {
+    "A": {
+      "tag": "forge:ingots/iron"
+    },
+    "B": {
+      "tag": "forge:ingots/copper"
+    },
+    "C": {
+      "tag": "forge:plates/iron"
+    }
+  },
+  "pattern": [
+    " A ",
+    "BCB",
+    " A "
+  ]
+}

@@ -1,1 +1,22 @@
-{"type":"minecraft:crafting_shaped","category":"building","key":{"#":{"item":"hbm_ntm_rebirth:meteor_brick"},"V":{"item":"minecraft:vine"}},"pattern":["###","#V#","###"],"result":{"item":"hbm_ntm_rebirth:meteor_brick_mossy","count":8},"show_notification":true}
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "#": {
+      "item": "hbm_ntm_rebirth:meteor_brick"
+    },
+    "V": {
+      "tag": "forge:vines"
+    }
+  },
+  "pattern": [
+    "###",
+    "#V#",
+    "###"
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:meteor_brick_mossy",
+    "count": 8
+  },
+  "show_notification": true
+}

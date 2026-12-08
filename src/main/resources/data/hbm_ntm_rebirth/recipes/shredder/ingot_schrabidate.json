@@ -1,6 +1,12 @@
 {
   "type": "hbm_ntm_rebirth:shredder",
-  "input": { "ingredient": { "item": "hbm_ntm_rebirth:ingot_schrabidate" } },
-  "output": { "item": "hbm_ntm_rebirth:powder_schrabidate" },
+  "input": {
+    "ingredient": {
+      "tag": "forge:ingots/schrabidate"
+    }
+  },
+  "output": {
+    "item": "hbm_ntm_rebirth:powder_schrabidate"
+  },
   "source_order": 52
 }

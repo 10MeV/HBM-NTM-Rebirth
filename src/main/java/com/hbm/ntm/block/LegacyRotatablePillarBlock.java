@@ -21,8 +21,6 @@ public final class LegacyRotatablePillarBlock extends RotatedPillarBlock {
     @Override
     public void appendHoverText(ItemStack stack, @Nullable BlockGetter level, List<Component> tooltip, TooltipFlag flag) {
         super.appendHoverText(stack, level, tooltip, flag);
-        if (blastInfo) {
-            tooltip.add(Component.literal("Blast Resistance: " + getExplosionResistance()).withStyle(ChatFormatting.GOLD));
-        }
+        // Block-item resistance is now displayed once by the shared tooltip event.
     }
 }

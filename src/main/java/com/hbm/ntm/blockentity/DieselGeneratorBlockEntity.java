@@ -201,7 +201,8 @@ public class DieselGeneratorBlockEntity extends HbmEnergyAndFluidBlockEntity
             return;
         }
         diesel.audioLoop = LegacyMachineAudioBridge.updateLoop(diesel.audioLoop, diesel,
-                "hbm:block.engine", diesel.wasOn, 10.0D, 10.0F);
+                "hbm:block.engine", diesel.wasOn, Double.POSITIVE_INFINITY, 10.0F,
+                diesel.getVolume(1.0F), 1.0F, 0.0D, 0.0D, 0.0D);
     }
 
     private void generate(Level level, BlockPos pos) {

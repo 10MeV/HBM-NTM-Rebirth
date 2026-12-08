@@ -20,7 +20,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
 /** Exact shape and screwdriver-rotation carrier for the legacy DecoBlock steel structures. */
-public class LegacySteelStructureBlock extends Block {
+public class LegacySteelStructureBlock extends WaterloggedDecorativeBlock {
     public enum Kind { WALL, CORNER, ROOF }
 
     public static final DirectionProperty FACING = DirectionProperty.create("facing", Direction.Plane.HORIZONTAL);
@@ -34,13 +34,13 @@ public class LegacySteelStructureBlock extends Block {
     public LegacySteelStructureBlock(Properties properties, Kind kind) {
         super(properties);
         this.kind = kind;
-        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH));
+        registerDefaultState(defaultBlockState().setValue(FACING, Direction.NORTH));
     }
 
     @Nullable
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
-        return defaultBlockState().setValue(FACING, context.getHorizontalDirection());
+        return waterloggedPlacement(context, defaultBlockState().setValue(FACING, context.getHorizontalDirection()));
     }
 
     @Override
@@ -89,6 +89,7 @@ public class LegacySteelStructureBlock extends Block {
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        super.createBlockStateDefinition(builder);
         builder.add(FACING);
     }
 }

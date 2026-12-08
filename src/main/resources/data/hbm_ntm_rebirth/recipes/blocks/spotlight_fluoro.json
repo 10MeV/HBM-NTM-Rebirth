@@ -2,9 +2,14 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "key": {
-    "A": {
-      "tag": "forge:plates/aluminium"
-    },
+    "A": [
+      {
+        "tag": "forge:plates/aluminium"
+      },
+      {
+        "tag": "forge:plates/aluminum"
+      }
+    ],
     "G": {
       "tag": "forge:glass_panes"
     },

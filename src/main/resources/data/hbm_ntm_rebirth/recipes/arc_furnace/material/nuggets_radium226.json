@@ -6,17 +6,34 @@
   "conditions": [
     {
       "type": "forge:not",
-      "value": { "type": "forge:tag_empty", "tag": "forge:nuggets/radium226" }
+      "value": {
+        "type": "forge:tag_empty",
+        "tag": "forge:nuggets/radium226"
+      }
     }
   ],
   "input_items": [
-    { "ingredient": { "tag": "forge:nuggets/radium226" }, "count": 1, "legacy_ore": "nuggetRadium226" }
+    {
+      "ingredient": [
+        {
+          "tag": "forge:nuggets/ra226"
+        },
+        {
+          "tag": "forge:nuggets/radium226"
+        }
+      ],
+      "count": 1,
+      "legacy_ore": "nuggetRadium226"
+    }
   ],
   "input_fluids": [],
   "output_items": [],
   "output_fluids": [],
   "arc_material_outputs": [
-    { "material": "Radium226", "amount": 8 }
+    {
+      "material": "Radium226",
+      "amount": 8
+    }
   ],
   "pools": [],
   "source_order": 1664

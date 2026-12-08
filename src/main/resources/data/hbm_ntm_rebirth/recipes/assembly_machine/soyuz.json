@@ -62,6 +62,6 @@
   "pools": [
     "discover.soyuz"
   ],
-  "power": 100,
+  "power": 25000,
   "source_order": 321
 }

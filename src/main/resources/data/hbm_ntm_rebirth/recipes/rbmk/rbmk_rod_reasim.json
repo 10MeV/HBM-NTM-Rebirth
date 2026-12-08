@@ -8,7 +8,7 @@
   ],
   "key": {
     "Z": {
-      "item": "hbm_ntm_rebirth:ingot_zirconium"
+      "tag": "forge:ingots/zirconium"
     },
     "C": {
       "tag": "forge:shells/steel"

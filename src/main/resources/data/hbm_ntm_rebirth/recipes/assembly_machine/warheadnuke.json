@@ -19,9 +19,14 @@
     },
     {
       "count": 6,
-      "ingredient": {
-        "tag": "forge:billets/u235"
-      },
+      "ingredient": [
+        {
+          "tag": "forge:billets/u235"
+        },
+        {
+          "tag": "forge:billets/uranium235"
+        }
+      ],
       "legacy_ore": "billetU235"
     },
     {

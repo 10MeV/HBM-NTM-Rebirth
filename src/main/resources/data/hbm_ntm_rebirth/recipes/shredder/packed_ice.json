@@ -1,6 +1,12 @@
 {
   "type": "hbm_ntm_rebirth:shredder",
-  "input": { "ingredient": { "item": "minecraft:packed_ice" } },
-  "output": { "item": "hbm_ntm_rebirth:powder_ice" },
+  "input": {
+    "ingredient": {
+      "tag": "forge:ices/packed"
+    }
+  },
+  "output": {
+    "item": "hbm_ntm_rebirth:powder_ice"
+  },
   "source_order": 12
 }

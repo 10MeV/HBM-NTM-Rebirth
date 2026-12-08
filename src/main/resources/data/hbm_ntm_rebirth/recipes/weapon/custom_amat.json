@@ -2,9 +2,14 @@
   "type": "minecraft:crafting_shaped",
   "category": "equipment",
   "key": {
-    "A": {
-      "tag": "forge:plates/aluminium"
-    },
+    "A": [
+      {
+        "tag": "forge:plates/aluminium"
+      },
+      {
+        "tag": "forge:plates/aluminum"
+      }
+    ],
     "C": {
       "tag": "forge:plates/copper"
     },

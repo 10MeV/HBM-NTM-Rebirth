@@ -106,6 +106,9 @@ public class HbmNtm {
         RBMKDialRuntime.bootstrap();
         HbmFluidContainerIngredient.register();
         DroneVariantIngredient.register();
+        com.hbm.ntm.recipe.LegacyBlockVariantIngredient.register();
+        com.hbm.ntm.recipe.LegacyItemDamageIngredient.register();
+        com.hbm.ntm.recipe.ConveyorVariantIngredient.register();
 
         modBus.addListener(this::commonSetup);
         modBus.addListener(this::registerEntityAttributes);

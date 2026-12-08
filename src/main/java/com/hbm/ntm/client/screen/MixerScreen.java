@@ -82,6 +82,7 @@ public class MixerScreen extends AbstractContainerScreen<MixerMenu> {
         boolean handled = super.mouseClicked(mouseX, mouseY, button);
         if (hasMultipleRecipes() && isLegacyRecipeButton(mouseX, mouseY)) {
             ModMessages.sendLegacyButton(menu.getBlockEntity(), 0, com.hbm.ntm.blockentity.MixerBlockEntity.CONTROL_NEXT_RECIPE);
+            LegacyGuiElements.playClickSound();
             return true;
         }
         return handled;

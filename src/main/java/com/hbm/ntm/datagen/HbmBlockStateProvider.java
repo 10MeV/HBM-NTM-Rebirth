@@ -1821,9 +1821,9 @@ public class HbmBlockStateProvider extends BlockStateProvider {
                 .forAllStates(state -> ConfiguredModel.builder()
                         .modelFile(model)
                         .rotationY(switch (state.getValue(RBMKCraneConsoleBlock.FACING)) {
-                            case NORTH -> 90;
+                            case NORTH -> 270;
                             case WEST -> 180;
-                            case SOUTH -> 270;
+                            case SOUTH -> 90;
                             default -> 0;
                         })
                         .build());

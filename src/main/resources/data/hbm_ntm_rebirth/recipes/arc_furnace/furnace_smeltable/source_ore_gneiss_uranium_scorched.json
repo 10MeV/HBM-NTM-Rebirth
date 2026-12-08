@@ -1,0 +1,24 @@
+{
+  "type": "hbm_ntm_rebirth:arc_furnace",
+  "internal_name": "arc.furnace.source_ore_gneiss_uranium_scorched",
+  "duration": 400,
+  "power": 1000,
+  "input_items": [
+    {
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:ore_gneiss_uranium_scorched"
+      },
+      "count": 1
+    }
+  ],
+  "input_fluids": [],
+  "output_items": [
+    {
+      "item": "hbm_ntm_rebirth:ingot_uranium",
+      "count": 1
+    }
+  ],
+  "output_fluids": [],
+  "pools": [],
+  "source_order": 4022
+}

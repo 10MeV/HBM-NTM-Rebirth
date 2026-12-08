@@ -271,21 +271,9 @@ public class RBMKConsoleBlockEntity extends BlockEntity implements HbmLegacyLoad
     }
 
     private void rescan(Level level) {
-        BlockPos normalizedTarget = normalizeColumnTarget(target);
-        if (normalizedTarget == null) {
-            if (!target.equals(BlockPos.ZERO)) {
-                target = BlockPos.ZERO;
-                setChanged();
-            }
-            clearColumns();
-            fluxBuffer = RBMKConsolePlanner.shiftFluxBuffer(fluxBuffer, 0.0D);
-            setChanged();
-            return;
-        }
-        if (!normalizedTarget.equals(target)) {
-            target = normalizedTarget;
-            setChanged();
-        }
+        // The source stores the scan origin independently of the center column.
+        // A missing/unloaded center must neither erase the binding nor hide the
+        // remaining columns in the 15x15 area. setTarget normalizes new links.
         double flux = 0.0D;
         int index = 0;
         for (BlockPos scanPos : RBMKConsolePlanner.scanPositions(target, RBMKConsolePlanner.CONSOLE_GRID_SIZE, rotation)) {

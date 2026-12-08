@@ -4,7 +4,7 @@
   "cookingtime": 200,
   "experience": 1.0,
   "ingredient": {
-    "item": "hbm_ntm_rebirth:powder_lead"
+    "tag": "forge:dusts/lead"
   },
   "result": "hbm_ntm_rebirth:ingot_lead"
 }

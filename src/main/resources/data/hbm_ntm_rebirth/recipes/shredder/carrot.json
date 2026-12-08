@@ -1,6 +1,12 @@
 {
   "type": "hbm_ntm_rebirth:shredder",
-  "input": { "ingredient": { "item": "minecraft:carrot" } },
-  "output": { "item": "minecraft:sugar" },
+  "input": {
+    "ingredient": {
+      "tag": "forge:crops/carrot"
+    }
+  },
+  "output": {
+    "item": "minecraft:sugar"
+  },
   "source_order": 61
 }

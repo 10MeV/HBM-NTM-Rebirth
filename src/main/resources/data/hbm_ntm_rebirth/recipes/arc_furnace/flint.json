@@ -4,15 +4,26 @@
   "duration": 400,
   "power": 1000,
   "input_items": [
-    { "ingredient": { "item": "minecraft:flint" }, "count": 1 }
+    {
+      "ingredient": {
+        "tag": "forge:gems/flint"
+      },
+      "count": 1
+    }
   ],
   "input_fluids": [],
   "output_items": [
-    { "item": "hbm_ntm_rebirth:nugget_silicon", "count": 4 }
+    {
+      "item": "hbm_ntm_rebirth:nugget_silicon",
+      "count": 4
+    }
   ],
   "output_fluids": [],
   "arc_material_outputs": [
-    { "material": "Silicon", "amount": 36 }
+    {
+      "material": "Silicon",
+      "amount": 36
+    }
   ],
   "pools": [],
   "source_order": 1

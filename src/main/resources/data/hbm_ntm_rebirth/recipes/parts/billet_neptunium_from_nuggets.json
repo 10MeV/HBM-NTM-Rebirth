@@ -6,9 +6,14 @@
     "###"
   ],
   "key": {
-    "#": {
-      "item": "hbm_ntm_rebirth:nugget_neptunium"
-    }
+    "#": [
+      {
+        "tag": "forge:nuggets/neptunium237"
+      },
+      {
+        "tag": "forge:nuggets/np237"
+      }
+    ]
   },
   "result": {
     "item": "hbm_ntm_rebirth:billet_neptunium",

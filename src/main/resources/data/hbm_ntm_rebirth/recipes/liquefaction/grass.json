@@ -2,7 +2,7 @@
   "type": "hbm_ntm_rebirth:liquefaction",
   "source_order": 30,
   "ingredient": {
-    "item": "minecraft:grass"
+    "tag": "forge:plants/grass"
   },
   "output": {
     "amount": 100,

@@ -18,15 +18,9 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResult;
-import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraft.world.level.storage.loot.LootParams;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.Collections;
-import java.util.List;
 
 /** Converted block states of one dynamic MK2 Pile cube. */
 public final class Mk2PileStructureBlock extends BaseEntityBlock implements Toolable {
@@ -50,20 +44,19 @@ public final class Mk2PileStructureBlock extends BaseEntityBlock implements Tool
     }
 
     @Override
-    public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand,
-            BlockHitResult hit) {
-        ToolType tool = ToolType.getType(player.getItemInHand(hand));
-        return tool == ToolType.HAND_DRILL && onToolUse(level, player, pos, hit.getDirection(), hit.getLocation(), tool)
-                ? InteractionResult.sidedSuccess(level.isClientSide) : InteractionResult.PASS;
-    }
-
-    @Override
     public boolean onToolUse(Level level, Player player, BlockPos pos, net.minecraft.core.Direction side, Vec3 hit,
             ToolType tool) {
         if (tool != ToolType.HAND_DRILL || level.isClientSide) return tool == ToolType.HAND_DRILL;
+        if (level.getBlockState(pos).getValue(ROLE) == Role.CORE) {
+            Mk2PileBrickBlock.sendError(player, pos, "Cannot intersect core");
+            return false;
+        }
         BlockPos core = level.getBlockEntity(pos) instanceof Mk2PileMemberBlockEntity member ? member.corePos() : pos;
-        return level.getBlockEntity(core) instanceof Mk2PileCoreBlockEntity entity
-                && entity.drillChannel(pos, side.getOpposite());
+        if (level.hasChunkAt(core) && level.getBlockEntity(core) instanceof Mk2PileCoreBlockEntity entity) {
+            return entity.drillChannel(pos, side.getOpposite(), player);
+        }
+        Mk2PileBrickBlock.sendError(player, pos, "No core found");
+        return false;
     }
 
     @Nullable
@@ -78,20 +71,16 @@ public final class Mk2PileStructureBlock extends BaseEntityBlock implements Tool
     }
 
     @Override
-    public List<net.minecraft.world.item.ItemStack> getDrops(BlockState state, LootParams.Builder builder) {
-        // BlockPile#getItemDropped returned null: the converted state is never a recoverable item drop.
-        return Collections.emptyList();
-    }
-
-    @Override
     public void onRemove(BlockState state, Level level, BlockPos pos, BlockState replacement, boolean movedByPiston) {
         if (level.isClientSide && !state.is(replacement.getBlock())) refreshConnectedTextureNeighborhood(level, pos);
         if (!level.isClientSide && !state.is(replacement.getBlock())) {
             if (state.getValue(ROLE) == Role.CORE) {
-                if (level.getBlockEntity(pos) instanceof Mk2PileCoreBlockEntity core && !core.isRestoring()) {
-                    core.restoreBricks();
+                if (level.getBlockEntity(pos) instanceof Mk2PileCoreBlockEntity core) {
+                    if (!core.isRestoring() && !Mk2PileCoreBlockEntity.isMeltdownInProgress()) core.restoreBricks();
+                    else core.ejectFuel();
                 }
-            } else if (level.getBlockEntity(pos) instanceof Mk2PileMemberBlockEntity member) {
+            } else if (!Mk2PileCoreBlockEntity.isMeltdownInProgress()
+                    && level.getBlockEntity(pos) instanceof Mk2PileMemberBlockEntity member) {
                 Mk2PileCoreBlockEntity.restoreFrom(level, member.corePos());
             }
         }

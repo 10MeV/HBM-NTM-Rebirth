@@ -1,0 +1,32 @@
+{
+  "type": "hbm_ntm_rebirth:anvil_construction",
+  "inputs": [
+    {
+      "ingredient": {
+        "tag": "forge:plates/dineutronium"
+      },
+      "count": 4
+    },
+    {
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:particle_sparkticle"
+      },
+      "count": 1
+    },
+    {
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:plate_armor_fau"
+      },
+      "count": 6
+    }
+  ],
+  "outputs": [
+    {
+      "item": "hbm_ntm_rebirth:plate_armor_dnt",
+      "count": 1,
+      "chance": 1
+    }
+  ],
+  "tier_lower": 7,
+  "overlay": "construction"
+}

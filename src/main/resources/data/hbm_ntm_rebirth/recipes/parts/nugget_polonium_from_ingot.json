@@ -1,13 +1,18 @@
 {
-    "type":  "minecraft:crafting_shapeless",
-    "category":  "misc",
-    "ingredients":  [
-                        {
-                            "item":  "hbm_ntm_rebirth:ingot_polonium"
-                        }
-                    ],
-    "result":  {
-                   "item":  "hbm_ntm_rebirth:nugget_polonium",
-                   "count":  9
-               }
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    [
+      {
+        "tag": "forge:ingots/po210"
+      },
+      {
+        "tag": "forge:ingots/polonium210"
+      }
+    ]
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:nugget_polonium",
+    "count": 9
+  }
 }

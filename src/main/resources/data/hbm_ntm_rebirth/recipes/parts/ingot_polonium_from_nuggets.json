@@ -1,17 +1,22 @@
 {
-    "type":  "minecraft:crafting_shaped",
-    "category":  "misc",
-    "pattern":  [
-                    "###",
-                    "###",
-                    "###"
-                ],
-    "key":  {
-                "#":  {
-                          "item":  "hbm_ntm_rebirth:nugget_polonium"
-                      }
-            },
-    "result":  {
-                   "item":  "hbm_ntm_rebirth:ingot_polonium"
-               }
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "###",
+    "###",
+    "###"
+  ],
+  "key": {
+    "#": [
+      {
+        "tag": "forge:nuggets/po210"
+      },
+      {
+        "tag": "forge:nuggets/polonium210"
+      }
+    ]
+  },
+  "result": {
+    "item": "hbm_ntm_rebirth:ingot_polonium"
+  }
 }

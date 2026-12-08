@@ -38,6 +38,7 @@ replay_pid*
 /usernamecache.json
 /session.lock
 /.hbm-client-output.lock
+/.hbm-release-build.lock
 
 # IDE metadata
 /.idea/
@@ -86,7 +87,14 @@ __pycache__/
 /*-scan.txt
 
 # Local/generated audit tooling and output
-/scripts/
+/scripts/*
+!/scripts/build-release.ps1
+# Reviewed material data is a required datagen input, not generated audit output.
+!/scripts/build_common_material_tag_catalog.py
+!/scripts/normalize_common_recipe_tags.py
+!/scripts/data/
+/scripts/data/*
+!/scripts/data/common_recipe_material_tags.json
 /reports/
 /src/main/java/com/hbm/ntm/client/audit/
 /run-*.ps1
@@ -125,6 +133,7 @@ local.properties
 *迁移开发文档*.md
 *双版本迁移总览*.md
 /build.bat
+!/build.bat
 /run-client.bat
 /run-client.ps1
 /run-client.pt

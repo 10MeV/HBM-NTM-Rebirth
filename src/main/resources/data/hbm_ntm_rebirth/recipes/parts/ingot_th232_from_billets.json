@@ -2,15 +2,39 @@
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
   "ingredients": [
-    {
-      "item": "hbm_ntm_rebirth:billet_th232"
-    },
-    {
-      "item": "hbm_ntm_rebirth:billet_th232"
-    },
-    {
-      "item": "hbm_ntm_rebirth:billet_th232"
-    }
+    [
+      {
+        "tag": "forge:billets/th232"
+      },
+      {
+        "tag": "forge:billets/thorium"
+      },
+      {
+        "tag": "forge:billets/thorium232"
+      }
+    ],
+    [
+      {
+        "tag": "forge:billets/th232"
+      },
+      {
+        "tag": "forge:billets/thorium"
+      },
+      {
+        "tag": "forge:billets/thorium232"
+      }
+    ],
+    [
+      {
+        "tag": "forge:billets/th232"
+      },
+      {
+        "tag": "forge:billets/thorium"
+      },
+      {
+        "tag": "forge:billets/thorium232"
+      }
+    ]
   ],
   "result": {
     "item": "hbm_ntm_rebirth:ingot_th232",

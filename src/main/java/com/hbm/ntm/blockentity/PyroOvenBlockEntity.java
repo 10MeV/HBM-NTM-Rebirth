@@ -517,10 +517,10 @@ public class PyroOvenBlockEntity extends HbmEnergyAndFluidBlockEntity
                 spawnOperatingClouds(level, pos, dir, rot);
             }
             audioLoop = LegacyMachineAudioBridge.updateLoop(audioLoop, this, "hbm:block.pyroOperate",
-                    true, 50.0D, 15.0F, 1.0F, 1.0F);
+                    true, Double.POSITIVE_INFINITY, 15.0F, getVolume(1.0F), 1.0F, 0.0D, 0.0D, 0.0D);
         } else {
             audioLoop = LegacyMachineAudioBridge.updateLoop(audioLoop, this, "hbm:block.pyroOperate",
-                    false, 50.0D, 15.0F, 1.0F, 1.0F);
+                    false, Double.POSITIVE_INFINITY, 15.0F, getVolume(1.0F), 1.0F, 0.0D, 0.0D, 0.0D);
         }
         if (venting && !skipAnimation && level.getGameTime() % 2L == 0L) {
             ParticleUtil.spawnPyroOvenVentSmoke(level, pos, rot);

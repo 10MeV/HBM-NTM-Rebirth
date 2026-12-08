@@ -223,6 +223,11 @@ public class DummyBlock extends Block implements EntityBlock, DummyPart, IConvey
     }
 
     @Override
+    public float getExplosionResistance(BlockState state, BlockGetter level, BlockPos pos, Explosion explosion) {
+        return com.hbm.ntm.util.HbmBlockStateUtil.rawExplosionResistance(state, level, pos);
+    }
+
+    @Override
     public ItemStack getCloneItemStack(BlockGetter level, BlockPos pos, BlockState state) {
         MultiblockHelper.CoreLookup core = MultiblockHelper.findCore(level, pos);
         return core == null ? ItemStack.EMPTY

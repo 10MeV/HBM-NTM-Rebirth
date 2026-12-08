@@ -35,7 +35,7 @@ import net.minecraftforge.network.NetworkHooks;
 import org.jetbrains.annotations.Nullable;
 
 @SuppressWarnings("deprecation")
-public class LegacyFileCabinetBlock extends BaseEntityBlock {
+public class LegacyFileCabinetBlock extends WaterloggedDecorativeEntityBlock {
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
     public static final IntegerProperty VARIANT = IntegerProperty.create("variant", 0, 1);
 
@@ -46,7 +46,7 @@ public class LegacyFileCabinetBlock extends BaseEntityBlock {
 
     public LegacyFileCabinetBlock(BlockBehaviour.Properties properties) {
         super(properties);
-        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(VARIANT, 0));
+        registerDefaultState(defaultBlockState().setValue(FACING, Direction.NORTH).setValue(VARIANT, 0));
     }
 
     @Override
@@ -68,9 +68,9 @@ public class LegacyFileCabinetBlock extends BaseEntityBlock {
         if (context.getItemInHand().getItem() instanceof LegacyFileCabinetBlockItem item) {
             variant = item.getVariant(context.getItemInHand());
         }
-        return defaultBlockState()
+        return waterloggedPlacement(context, defaultBlockState()
                 .setValue(FACING, context.getHorizontalDirection().getOpposite())
-                .setValue(VARIANT, Math.max(0, Math.min(1, variant)));
+                .setValue(VARIANT, Math.max(0, Math.min(1, variant))));
     }
 
     @Override
@@ -143,6 +143,7 @@ public class LegacyFileCabinetBlock extends BaseEntityBlock {
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        super.createBlockStateDefinition(builder);
         builder.add(FACING, VARIANT);
     }
 

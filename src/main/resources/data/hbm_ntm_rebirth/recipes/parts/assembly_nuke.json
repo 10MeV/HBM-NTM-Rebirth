@@ -1,0 +1,36 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " WP",
+    "SEP",
+    " WP"
+  ],
+  "key": {
+    "W": {
+      "tag": "forge:wires/gold"
+    },
+    "P": [
+      {
+        "tag": "forge:plates/weapon_steel"
+      },
+      {
+        "tag": "forge:plates/weaponsteel"
+      }
+    ],
+    "S": [
+      {
+        "tag": "forge:shells/weapon_steel"
+      },
+      {
+        "tag": "forge:shells/weaponsteel"
+      }
+    ],
+    "E": {
+      "item": "hbm_ntm_rebirth:ball_tatb"
+    }
+  },
+  "result": {
+    "item": "hbm_ntm_rebirth:assembly_nuke"
+  }
+}

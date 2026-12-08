@@ -25,5 +25,8 @@
   "textures": {
     "particle": "hbm_ntm_rebirth:block/rbmk/rbmk_crane_console",
     "default": "hbm_ntm_rebirth:models/machines/crane_console"
-  }
+  },
+  "mtl_override": "hbm_ntm_rebirth:models/hbm_default.mtl",
+  "legacy_default_material": "default",
+  "legacy_double_sided": true
 }

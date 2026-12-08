@@ -1,10 +1,22 @@
 {
   "type": "minecraft:crafting_shaped",
-  "pattern": ["PIP", "ICI", "PIP"],
+  "pattern": [
+    "PIP",
+    "ICI",
+    "PIP"
+  ],
   "key": {
-    "P": { "item": "hbm_ntm_rebirth:part_generic_piston_pneumatic" },
-    "I": { "item": "hbm_ntm_rebirth:plate_polymer" },
-    "C": { "item": "hbm_ntm_rebirth:circuit_basic" }
+    "P": {
+      "item": "hbm_ntm_rebirth:part_generic_piston_pneumatic"
+    },
+    "I": {
+      "tag": "forge:plates/polymer"
+    },
+    "C": {
+      "item": "hbm_ntm_rebirth:circuit_basic"
+    }
   },
-  "result": { "item": "hbm_ntm_rebirth:crane_router" }
+  "result": {
+    "item": "hbm_ntm_rebirth:crane_router"
+  }
 }

@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "hbm_ntm_rebirth:powder_desh_mix"
+    },
+    {
+      "tag": "forge:ingots/mercury"
+    },
+    {
+      "tag": "forge:ingots/mercury"
+    },
+    {
+      "tag": "forge:dusts/coal"
+    }
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:powder_desh_ready",
+    "count": 1
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "tag": "forge:nuggets/zirconium"
+    },
+    {
+      "tag": "forge:nuggets/zirconium"
+    },
+    {
+      "tag": "forge:nuggets/zirconium"
+    },
+    [
+      {
+        "tag": "forge:nuggets/u235"
+      },
+      {
+        "tag": "forge:nuggets/uranium235"
+      }
+    ],
+    [
+      {
+        "tag": "forge:nuggets/plutonium240"
+      },
+      {
+        "tag": "forge:nuggets/pu240"
+      }
+    ],
+    [
+      {
+        "tag": "forge:nuggets/plutonium241"
+      },
+      {
+        "tag": "forge:nuggets/pu241"
+      }
+    ]
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:billet_zfb_pu241",
+    "count": 1
+  }
+}

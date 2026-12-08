@@ -3,10 +3,10 @@
   "category": "equipment",
   "key": {
     "P": {
-      "item": "minecraft:paper"
+      "tag": "forge:paper"
     },
     "S": {
-      "item": "minecraft:slime_ball"
+      "tag": "forge:slimeballs"
     }
   },
   "pattern": [

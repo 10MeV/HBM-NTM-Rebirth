@@ -2,8 +2,14 @@
   "type": "minecraft:crafting_shapeless",
   "category": "building",
   "ingredients": [
-    { "item": "hbm_ntm_rebirth:asphalt" },
-    { "item": "minecraft:glowstone_dust" }
+    {
+      "item": "hbm_ntm_rebirth:asphalt"
+    },
+    {
+      "tag": "forge:dusts/glowstone"
+    }
   ],
-  "result": { "item": "hbm_ntm_rebirth:asphalt_light" }
+  "result": {
+    "item": "hbm_ntm_rebirth:asphalt_light"
+  }
 }

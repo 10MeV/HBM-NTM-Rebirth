@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "hbm_ntm_rebirth:rod_empty"
+    },
+    [
+      {
+        "tag": "forge:billets/co60"
+      },
+      {
+        "tag": "forge:billets/cobalt60"
+      }
+    ]
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:rod_co60",
+    "count": 1
+  }
+}

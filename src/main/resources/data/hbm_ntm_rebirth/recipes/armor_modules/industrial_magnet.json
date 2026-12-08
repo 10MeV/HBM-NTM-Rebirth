@@ -3,7 +3,7 @@
   "category": "equipment",
   "key": {
     "B": {
-      "item": "hbm_ntm_rebirth:wire_dense_mingrade"
+      "tag": "forge:dense_wires/mingrade"
     },
     "M": {
       "item": "hbm_ntm_rebirth:horseshoe_magnet"

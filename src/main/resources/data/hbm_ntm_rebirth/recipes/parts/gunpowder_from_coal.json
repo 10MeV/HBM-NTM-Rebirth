@@ -1,0 +1,29 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    [
+      {
+        "tag": "forge:dusts/sulfur"
+      },
+      {
+        "tag": "forge:dusts/sulphur"
+      }
+    ],
+    [
+      {
+        "tag": "forge:dusts/niter"
+      },
+      {
+        "tag": "forge:dusts/saltpeter"
+      }
+    ],
+    {
+      "tag": "forge:gems/coal"
+    }
+  ],
+  "result": {
+    "item": "minecraft:gunpowder",
+    "count": 3
+  }
+}

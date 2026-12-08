@@ -32,6 +32,22 @@
     "hbm_ntm_rebirth:crayon_lightblue",
     "hbm_ntm_rebirth:crayon_magenta",
     "hbm_ntm_rebirth:crayon_orange",
-    "hbm_ntm_rebirth:crayon_white"
+    "hbm_ntm_rebirth:crayon_white",
+    "minecraft:white_dye",
+    "minecraft:orange_dye",
+    "minecraft:magenta_dye",
+    "minecraft:light_blue_dye",
+    "minecraft:yellow_dye",
+    "minecraft:lime_dye",
+    "minecraft:pink_dye",
+    "minecraft:gray_dye",
+    "minecraft:light_gray_dye",
+    "minecraft:cyan_dye",
+    "minecraft:purple_dye",
+    "minecraft:blue_dye",
+    "minecraft:brown_dye",
+    "minecraft:green_dye",
+    "minecraft:red_dye",
+    "minecraft:black_dye"
   ]
 }

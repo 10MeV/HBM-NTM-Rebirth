@@ -6,7 +6,7 @@
       "item": "hbm_ntm_rebirth:ingot_semtex"
     },
     "P": {
-      "item": "minecraft:paper"
+      "tag": "forge:paper"
     },
     "S": {
       "item": "hbm_ntm_rebirth:det_cord"

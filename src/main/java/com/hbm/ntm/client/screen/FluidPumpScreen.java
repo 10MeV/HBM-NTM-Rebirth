@@ -9,10 +9,8 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.player.Inventory;
 
 public class FluidPumpScreen extends AbstractContainerScreen<FluidPumpMenu> {
@@ -86,7 +84,6 @@ public class FluidPumpScreen extends AbstractContainerScreen<FluidPumpMenu> {
             pressure = 0;
         }
         pressureButton.setMessage(pressureLabel());
-        playClickSound();
     }
 
     private void cyclePriority() {
@@ -95,7 +92,6 @@ public class FluidPumpScreen extends AbstractContainerScreen<FluidPumpMenu> {
             priorityOrdinal = 0;
         }
         priorityButton.setMessage(priorityLabel());
-        playClickSound();
     }
 
     private Component pressureLabel() {
@@ -121,8 +117,4 @@ public class FluidPumpScreen extends AbstractContainerScreen<FluidPumpMenu> {
         ModMessages.sendToServer(new TileControlPacket(menu.getBlockEntity().getBlockPos(), tag));
     }
 
-    private static void playClickSound() {
-        Minecraft.getInstance().getSoundManager()
-                .play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
-    }
 }

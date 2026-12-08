@@ -1,0 +1,13 @@
+{
+  "type": "hbm_ntm_rebirth:shredder",
+  "input": {
+    "ingredient": {
+      "tag": "forge:gems/diamond"
+    }
+  },
+  "output": {
+    "item": "hbm_ntm_rebirth:powder_diamond",
+    "count": 1
+  },
+  "source_order": 2025
+}

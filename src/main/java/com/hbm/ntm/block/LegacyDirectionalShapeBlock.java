@@ -34,7 +34,7 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 @SuppressWarnings("deprecation")
-public class LegacyDirectionalShapeBlock extends BaseEntityBlock implements Toolable {
+public class LegacyDirectionalShapeBlock extends WaterloggedDecorativeEntityBlock implements Toolable {
     public static final DirectionProperty FACE = DirectionProperty.create("face");
     public static final BooleanProperty TOP_BOTTOM_ROTATED = BooleanProperty.create("top_bottom_rotated");
 
@@ -53,12 +53,14 @@ public class LegacyDirectionalShapeBlock extends BaseEntityBlock implements Tool
         for (Direction direction : Direction.values()) {
             shapes.put(direction, kind == Kind.FLOODLIGHT ? Shapes.block() : shapeFor(direction, kind.halfX, kind.halfY, kind.halfZ));
         }
-        registerDefaultState(stateDefinition.any().setValue(FACE, Direction.UP).setValue(TOP_BOTTOM_ROTATED, false));
+        registerDefaultState(defaultBlockState().setValue(FACE, Direction.UP).setValue(TOP_BOTTOM_ROTATED, false));
     }
 
     public Kind kind() {
         return kind;
     }
+
+    @Override protected boolean allowsWaterlogging() { return kind != Kind.FLOODLIGHT; }
 
     @Override
     public RenderShape getRenderShape(BlockState state) {
@@ -67,7 +69,7 @@ public class LegacyDirectionalShapeBlock extends BaseEntityBlock implements Tool
 
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
-        return defaultBlockState().setValue(FACE, context.getClickedFace());
+        return waterloggedPlacement(context, defaultBlockState().setValue(FACE, context.getClickedFace()));
     }
 
     @Override
@@ -104,6 +106,7 @@ public class LegacyDirectionalShapeBlock extends BaseEntityBlock implements Tool
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        super.createBlockStateDefinition(builder);
         builder.add(FACE, TOP_BOTTOM_ROTATED);
     }
 

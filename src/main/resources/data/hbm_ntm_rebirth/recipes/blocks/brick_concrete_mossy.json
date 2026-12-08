@@ -1,10 +1,21 @@
 {
   "type": "minecraft:crafting_shaped",
   "category": "building",
-  "pattern": ["CCC", "CVC", "CCC"],
+  "pattern": [
+    "CCC",
+    "CVC",
+    "CCC"
+  ],
   "key": {
-    "C": { "item": "hbm_ntm_rebirth:brick_concrete" },
-    "V": { "item": "minecraft:vine" }
+    "C": {
+      "item": "hbm_ntm_rebirth:brick_concrete"
+    },
+    "V": {
+      "tag": "forge:vines"
+    }
   },
-  "result": { "item": "hbm_ntm_rebirth:brick_concrete_mossy", "count": 8 }
+  "result": {
+    "item": "hbm_ntm_rebirth:brick_concrete_mossy",
+    "count": 8
+  }
 }

@@ -2,7 +2,7 @@
   "type": "hbm_ntm_rebirth:rotary_furnace",
   "output": {
     "material": "Aluminium",
-    "amount": 432
+    "amount": 216
   },
   "duration": 40,
   "steam": 200,
@@ -13,7 +13,7 @@
   "inputs": [
     {
       "ingredient": {
-        "item": "hbm_ntm_rebirth:powder_flux"
+        "tag": "forge:dusts/flux"
       },
       "count": 2
     }

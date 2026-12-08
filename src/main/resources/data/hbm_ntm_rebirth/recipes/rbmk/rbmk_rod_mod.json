@@ -7,14 +7,19 @@
     "BGB"
   ],
   "key": {
-    "G": {
-      "item": "hbm_ntm_rebirth:block_graphite"
-    },
+    "G": [
+      {
+        "tag": "forge:storage_blocks/carbon"
+      },
+      {
+        "tag": "forge:storage_blocks/graphite"
+      }
+    ],
     "R": {
       "item": "hbm_ntm_rebirth:rbmk_rod"
     },
     "B": {
-      "item": "hbm_ntm_rebirth:nugget_bismuth"
+      "tag": "forge:nuggets/bismuth"
     }
   },
   "result": {

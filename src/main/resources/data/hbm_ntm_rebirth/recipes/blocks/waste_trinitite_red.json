@@ -2,8 +2,14 @@
   "type": "minecraft:crafting_shapeless",
   "category": "building",
   "ingredients": [
-    { "item": "minecraft:red_sand" },
-    { "item": "hbm_ntm_rebirth:trinitite" }
+    {
+      "tag": "forge:sand/red"
+    },
+    {
+      "item": "hbm_ntm_rebirth:trinitite"
+    }
   ],
-  "result": { "item": "hbm_ntm_rebirth:waste_trinitite_red" }
+  "result": {
+    "item": "hbm_ntm_rebirth:waste_trinitite_red"
+  }
 }

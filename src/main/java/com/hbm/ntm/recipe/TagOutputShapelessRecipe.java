@@ -93,7 +93,7 @@ public final class TagOutputShapelessRecipe extends CustomRecipe {
     public static final class Serializer implements RecipeSerializer<TagOutputShapelessRecipe> {
         @Override
         public TagOutputShapelessRecipe fromJson(ResourceLocation id, JsonObject json) {
-            Ingredient ingredient = Ingredient.fromJson(GsonHelper.getAsJsonObject(json, "ingredient"));
+            Ingredient ingredient = Ingredient.fromJson(json.get("ingredient"));
             ResourceLocation outputTag = new ResourceLocation(GsonHelper.getAsString(json, "output_tag"));
             int count = GsonHelper.getAsInt(json, "count");
             CraftingBookCategory category = json.has("category")

@@ -27,7 +27,19 @@ public final class LegacyMachineAudio {
     public static Object updateLoop(Object current, BlockEntity blockEntity, ResourceLocation sound,
             boolean active, double maxDistance, float range, float volume, float pitch,
             double offsetX, double offsetY, double offsetZ) {
+        return updateLoop(current, blockEntity, sound, active, maxDistance, range, volume, pitch,
+                offsetX, offsetY, offsetZ, offsetX, offsetY, offsetZ);
+    }
+
+    public static Object updateLoop(Object current, BlockEntity blockEntity, ResourceLocation sound,
+            boolean active, double maxDistance, float range, float volume, float pitch,
+            double offsetX, double offsetY, double offsetZ,
+            double gateOffsetX, double gateOffsetY, double gateOffsetZ) {
         SoundLoopMachine loop = current instanceof SoundLoopMachine machine ? machine : null;
+        if (loop != null && !loop.getLocation().equals(sound)) {
+            loop.requestStop();
+            loop = null;
+        }
         if (sound == null) {
             if (loop != null) {
                 loop.requestStop();
@@ -40,15 +52,20 @@ public final class LegacyMachineAudio {
         double soundZ = blockEntity.getBlockPos().getZ() + offsetZ;
         boolean audible = active
                 && minecraft.player != null
-                && minecraft.player.distanceToSqr(soundX, soundY, soundZ) < maxDistance * maxDistance;
+                && minecraft.player.distanceToSqr(blockEntity.getBlockPos().getX() + gateOffsetX,
+                        blockEntity.getBlockPos().getY() + gateOffsetY,
+                        blockEntity.getBlockPos().getZ() + gateOffsetZ) < maxDistance * maxDistance;
         if (audible) {
-            if (loop == null || !loop.isPlaying()) {
+            if (loop == null || loop.isStopped() || !loop.isPlaying()) {
                 loop = new SoundLoopMachine(sound, blockEntity, SoundSource.BLOCKS, offsetX, offsetY, offsetZ);
                 loop.setRange(range);
+                loop.setVolume(volume);
+                loop.setPitch(pitch);
                 loop.setKeepAlive(20);
                 loop.start();
             }
             loop.setPosition(soundX, soundY, soundZ);
+            loop.setRange(range);
             loop.setVolume(volume);
             loop.setPitch(pitch);
             loop.keepAlive();
@@ -74,9 +91,9 @@ public final class LegacyMachineAudio {
             return;
         }
         minecraft.level.playLocalSound(
-                blockEntity.getBlockPos().getX() + 0.5D,
-                blockEntity.getBlockPos().getY() + 0.5D,
-                blockEntity.getBlockPos().getZ() + 0.5D,
+                blockEntity.getBlockPos().getX(),
+                blockEntity.getBlockPos().getY(),
+                blockEntity.getBlockPos().getZ(),
                 SoundEvent.createVariableRangeEvent(sound),
                 SoundSource.BLOCKS,
                 volume,

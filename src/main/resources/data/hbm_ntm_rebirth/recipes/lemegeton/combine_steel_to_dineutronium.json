@@ -1,9 +1,14 @@
 {
   "type": "hbm_ntm_rebirth:lemegeton",
   "input": {
-    "ingredient": {
-      "tag": "forge:ingots/combine_steel"
-    },
+    "ingredient": [
+      {
+        "tag": "forge:ingots/cmb_steel"
+      },
+      {
+        "tag": "forge:ingots/combine_steel"
+      }
+    ],
     "count": 1,
     "legacy_ore": "ingotCMBSteel"
   },

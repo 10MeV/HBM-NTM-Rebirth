@@ -120,7 +120,7 @@ public final class ExplosionNukeGeneric {
             return 0;
         }
 
-        float resistance = explosionResistance(state);
+        float resistance = explosionResistance(state, level, pos);
         if (resistance >= 200.0F) {
             int protection = (int) (resistance / 300.0F);
             if (state.is(BRICK_CONCRETE.get())) {
@@ -176,7 +176,7 @@ public final class ExplosionNukeGeneric {
             return 0;
         }
 
-        float resistance = explosionResistance(state);
+        float resistance = explosionResistance(state, level, pos);
         if (resistance < 0.5F || state.is(Blocks.COBWEB) || state.is(ModBlocks.RED_CABLE.get())
                 || LegacyExplosionFluidCleanup.isLegacyLiquidBlock(state)) {
             LegacyExplosionFluidCleanup.clearBlockOrLegacyLiquidNeighborhood(level, pos, 2);
@@ -198,10 +198,14 @@ public final class ExplosionNukeGeneric {
     }
 
     private static float explosionResistance(BlockState state) {
+        return explosionResistance(state, null, null);
+    }
+
+    private static float explosionResistance(BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos) {
         if (LegacyExplosionFluidCleanup.isLegacyLiquidBlock(state)) {
             return 500.0F;
         }
-        return HbmBlockStateUtil.explosionResistance(state);
+        return HbmBlockStateUtil.rawExplosionResistance(state, level, pos);
     }
 
     private static boolean isLegacyEmpty(BlockState state) {

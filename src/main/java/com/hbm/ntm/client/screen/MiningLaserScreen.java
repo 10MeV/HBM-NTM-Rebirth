@@ -79,6 +79,7 @@ public class MiningLaserScreen extends AbstractContainerScreen<MiningLaserMenu> 
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (button == 0 && isLegacyHovering(61, 17, 18, 18, mouseX, mouseY)) {
             ModMessages.sendLegacyButton(menu.getBlockEntity().getBlockPos(), 0, 0);
+            LegacyGuiElements.playClickSound();
             return true;
         }
         return super.mouseClicked(mouseX, mouseY, button);

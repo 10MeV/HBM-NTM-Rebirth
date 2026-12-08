@@ -2,9 +2,15 @@
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
   "ingredients": [
-    { "item": "hbm_ntm_rebirth:can_empty" },
-    { "item": "minecraft:potion" },
-    { "item": "minecraft:sugar" },
+    {
+      "item": "hbm_ntm_rebirth:can_empty"
+    },
+    {
+      "item": "minecraft:potion"
+    },
+    {
+      "tag": "forge:sugar"
+    },
     {
       "type": "hbm_ntm_rebirth:fluid_container",
       "fluid": "hbm_ntm_rebirth:diesel",

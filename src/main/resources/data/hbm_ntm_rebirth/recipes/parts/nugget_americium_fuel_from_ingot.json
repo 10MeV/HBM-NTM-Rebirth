@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "tag": "forge:ingots/americium_fuel"
+    }
+  ],
+  "result": {
+    "count": 9,
+    "item": "hbm_ntm_rebirth:nugget_americium_fuel"
+  }
+}

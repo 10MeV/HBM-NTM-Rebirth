@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "#": [
+      {
+        "tag": "forge:ingots/aluminium"
+      },
+      {
+        "tag": "forge:ingots/aluminum"
+      }
+    ]
+  },
+  "pattern": [
+    "###",
+    "###",
+    "###"
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:block_aluminium"
+  },
+  "show_notification": true
+}

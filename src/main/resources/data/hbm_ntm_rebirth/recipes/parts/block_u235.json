@@ -7,9 +7,14 @@
     "###"
   ],
   "key": {
-    "#": {
-      "item": "hbm_ntm_rebirth:ingot_u235"
-    }
+    "#": [
+      {
+        "tag": "forge:ingots/u235"
+      },
+      {
+        "tag": "forge:ingots/uranium235"
+      }
+    ]
   },
   "result": {
     "item": "hbm_ntm_rebirth:block_u235"

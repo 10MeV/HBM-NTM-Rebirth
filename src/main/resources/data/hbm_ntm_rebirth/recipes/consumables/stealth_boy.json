@@ -12,7 +12,7 @@
       "tag": "forge:ingots/steel"
     },
     "L": {
-      "item": "minecraft:leather"
+      "tag": "forge:leather"
     }
   },
   "pattern": [

@@ -7,7 +7,7 @@
   ],
   "key": {
     "S": {
-      "item": "hbm_ntm_rebirth:plate_steel"
+      "tag": "forge:plates/steel"
     },
     "C": {
       "tag": "forge:ingots/copper"

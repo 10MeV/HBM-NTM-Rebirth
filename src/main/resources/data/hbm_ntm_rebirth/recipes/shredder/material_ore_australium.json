@@ -1,0 +1,14 @@
+{
+  "type": "hbm_ntm_rebirth:shredder",
+  "input": {
+    "ingredient": {
+      "tag": "forge:ores/australium"
+    },
+    "legacy_ore": "oreAustralium"
+  },
+  "output": {
+    "item": "hbm_ntm_rebirth:powder_australium",
+    "count": 2
+  },
+  "source_order": 1004
+}

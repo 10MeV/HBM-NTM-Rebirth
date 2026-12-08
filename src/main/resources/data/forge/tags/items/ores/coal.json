@@ -1,5 +1,7 @@
 {
   "values": [
-    "hbm_ntm_rebirth:ore_nether_coal"
+    "hbm_ntm_rebirth:ore_nether_coal",
+    "minecraft:coal_ore",
+    "minecraft:deepslate_coal_ore"
   ]
 }

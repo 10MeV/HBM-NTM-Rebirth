@@ -6,13 +6,10 @@ import com.hbm.ntm.blockentity.Mk2PileMemberBlockEntity;
 import com.hbm.ntm.registry.ModBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
 /** 1.7.10 BlockPileBrick direct, source-built dynamic-cube formation entry. */
@@ -25,28 +22,18 @@ public final class Mk2PileBrickBlock extends Block implements Toolable {
     }
 
     @Override
-    public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand,
-            BlockHitResult hit) {
-        ToolType tool = ToolType.getType(player.getItemInHand(hand));
-        if (tool == ToolType.HAND_DRILL && onToolUse(level, player, pos, hit.getDirection(), hit.getLocation(), tool)) {
-            return InteractionResult.sidedSuccess(level.isClientSide);
-        }
-        return super.use(state, level, pos, player, hand, hit);
-    }
-
-    @Override
     public boolean onToolUse(Level level, Player player, BlockPos corePos, Direction clickedSide, Vec3 hit,
             ToolType tool) {
         if (tool != ToolType.HAND_DRILL || !clickedSide.getAxis().isHorizontal()) {
             return false;
         }
         if (!level.isClientSide) {
-            form(level, corePos, clickedSide.getOpposite());
+            form(level, corePos, clickedSide.getOpposite(), player);
         }
         return true;
     }
 
-    private static void form(Level level, BlockPos corePos, Direction facing) {
+    private static void form(Level level, BlockPos corePos, Direction facing, Player player) {
         Direction sideAxis = facing.getCounterClockWise();
         int up = scan(level, corePos, Direction.UP, MAX_SIZE - 1);
         int down = scan(level, corePos, Direction.DOWN, MAX_SIZE - up - 1);
@@ -56,27 +43,42 @@ public final class Mk2PileBrickBlock extends Block implements Toolable {
         int height = up + down + 1;
         int width = left + right + 1;
         int depth = forward + 1;
-        if (height < MIN_SIZE || width < MIN_SIZE || depth < MIN_SIZE
-                || up == 0 || down == 0 || left == 0 || right == 0) {
+        if (height < MIN_SIZE) {
+            sendError(player, corePos.above(up), "Height too low (<5)");
+            sendError(player, corePos.below(down), "Height too low (<5)");
+            return;
+        }
+        if (width < MIN_SIZE) {
+            sendError(player, corePos.relative(sideAxis, left), "Width too low (<5)");
+            sendError(player, corePos.relative(sideAxis.getOpposite(), right), "Width too low (<5)");
+            return;
+        }
+        if (depth < MIN_SIZE) {
+            sendError(player, corePos.relative(facing, forward), "Depth too low (<5)");
+            return;
+        }
+        if (up == 0 || down == 0 || left == 0 || right == 0) {
+            sendError(player, corePos, "Core cannot be on an edge");
             return;
         }
         for (int vertical = -down; vertical <= up; vertical++) {
-            for (int lateral = -left; lateral <= right; lateral++) {
+            for (int lateral = -right; lateral <= left; lateral++) {
                 for (int front = 0; front <= forward; front++) {
                     BlockPos target = corePos.above(vertical).relative(sideAxis, lateral).relative(facing, front);
                     if (!level.getBlockState(target).is(ModBlocks.PILE_BRICK.get())) {
+                        sendError(player, target, "Graphite block missing");
                         return;
                     }
                 }
             }
         }
         for (int vertical = -down; vertical <= up; vertical++) {
-            for (int lateral = -left; lateral <= right; lateral++) {
+            for (int lateral = -right; lateral <= left; lateral++) {
                 for (int front = 0; front <= forward; front++) {
                     BlockPos target = corePos.above(vertical).relative(sideAxis, lateral).relative(facing, front);
                     boolean core = target.equals(corePos);
                     int boundary = (vertical == -down || vertical == up ? 1 : 0)
-                            + (lateral == -left || lateral == right ? 1 : 0)
+                            + (lateral == -right || lateral == left ? 1 : 0)
                             + (front == 0 || front == forward ? 1 : 0);
                     Mk2PileStructureBlock.Role role = core ? Mk2PileStructureBlock.Role.CORE
                             : boundary > 1 ? Mk2PileStructureBlock.Role.EDGE : Mk2PileStructureBlock.Role.DUMMY;
@@ -103,5 +105,27 @@ public final class Mk2PileBrickBlock extends Block implements Toolable {
             found = distance;
         }
         return found;
+    }
+
+    /** MachinePWRController#sendError, using the shared player-targeted marker packet. */
+    public static void sendError(Player player, BlockPos pos, String message) {
+        if (!(player instanceof net.minecraft.server.level.ServerPlayer serverPlayer)) return;
+        net.minecraft.nbt.CompoundTag data = new net.minecraft.nbt.CompoundTag();
+        data.putString("type", com.hbm.ntm.particle.ParticleUtil.TYPE_MARKER);
+        data.putInt("color", 0xff0000);
+        data.putInt("expires", 5_000);
+        data.putDouble("dist", 128D);
+        data.putString("label", message);
+        com.hbm.ntm.network.ModMessages.sendAuxParticle(serverPlayer, pos.getX(), pos.getY(), pos.getZ(), data);
+    }
+
+    @Override
+    public int getFlammability(BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos, Direction face) {
+        return 5;
+    }
+
+    @Override
+    public int getFireSpreadSpeed(BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos, Direction face) {
+        return 30;
     }
 }

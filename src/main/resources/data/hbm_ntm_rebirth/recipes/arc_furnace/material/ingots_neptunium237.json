@@ -20,9 +20,14 @@
   "input_items": [
     {
       "count": 1,
-      "ingredient": {
-        "tag": "forge:ingots/neptunium237"
-      },
+      "ingredient": [
+        {
+          "tag": "forge:ingots/neptunium237"
+        },
+        {
+          "tag": "forge:ingots/np237"
+        }
+      ],
       "legacy_ore": "ingotNeptunium237"
     }
   ],

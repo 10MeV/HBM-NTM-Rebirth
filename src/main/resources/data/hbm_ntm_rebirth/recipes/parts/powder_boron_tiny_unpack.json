@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "tag": "forge:dusts/boron"
+    }
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:powder_boron_tiny",
+    "count": 9
+  }
+}

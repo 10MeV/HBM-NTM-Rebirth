@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "result": {
+    "item": "hbm_ntm_rebirth:plant_item_rope",
+    "count": 4
+  },
+  "pattern": [
+    "W",
+    "W",
+    "W"
+  ],
+  "key": {
+    "W": {
+      "item": "hbm_ntm_rebirth:plant_flower_weed"
+    }
+  }
+}

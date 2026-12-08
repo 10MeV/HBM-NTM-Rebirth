@@ -7,9 +7,14 @@
     "###"
   ],
   "key": {
-    "#": {
-      "item": "hbm_ntm_rebirth:sulfur"
-    }
+    "#": [
+      {
+        "tag": "forge:dusts/sulfur"
+      },
+      {
+        "tag": "forge:dusts/sulphur"
+      }
+    ]
   },
   "result": {
     "item": "hbm_ntm_rebirth:block_sulfur"

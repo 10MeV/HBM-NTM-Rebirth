@@ -1,0 +1,18 @@
+{
+  "replace": false,
+  "values": [
+    "hbm_ntm_rebirth:grip_bakelite",
+    "hbm_ntm_rebirth:grip_desh",
+    "hbm_ntm_rebirth:grip_dura_steel",
+    "hbm_ntm_rebirth:grip_gunmetal",
+    "hbm_ntm_rebirth:grip_ivory",
+    "hbm_ntm_rebirth:grip_pc",
+    "hbm_ntm_rebirth:grip_polymer",
+    "hbm_ntm_rebirth:grip_pvc",
+    "hbm_ntm_rebirth:grip_rubber",
+    "hbm_ntm_rebirth:grip_saturnite",
+    "hbm_ntm_rebirth:grip_steel",
+    "hbm_ntm_rebirth:grip_weaponsteel",
+    "hbm_ntm_rebirth:grip_wood"
+  ]
+}

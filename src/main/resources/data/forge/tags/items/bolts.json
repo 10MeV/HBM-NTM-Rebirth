@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "hbm_ntm_rebirth:bolt_dura_steel",
+    "hbm_ntm_rebirth:bolt_lead",
+    "hbm_ntm_rebirth:bolt_steel",
+    "hbm_ntm_rebirth:bolt_tungsten"
+  ]
+}

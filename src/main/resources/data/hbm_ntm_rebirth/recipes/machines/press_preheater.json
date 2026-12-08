@@ -6,10 +6,12 @@
       "tag": "forge:plates/copper"
     },
     "L": {
-      "item": "minecraft:lava_bucket"
+      "type": "hbm_ntm_rebirth:fluid_container",
+      "fluid": "hbm_ntm_rebirth:lava",
+      "amount": 1000
     },
     "S": {
-      "item": "minecraft:stone"
+      "tag": "forge:stone"
     },
     "T": {
       "tag": "forge:ingots/tungsten"

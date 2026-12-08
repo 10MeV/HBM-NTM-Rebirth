@@ -52,7 +52,7 @@ public class LandmineBlockEntity extends BlockEntity {
             }
         }
         if (!mine.primed && !mine.waitingForPlayer) {
-            LegacySoundPlayer.playLegacyFstbmbStart(level, pos, 3.0F, 1.0F);
+            LegacySoundPlayer.playSoundEffect(level, pos.getX(), pos.getY(), pos.getZ(), "hbm:weapon.fstbmbStart", 3.0F, 1.0F);
             mine.primed = true;
             mine.setChanged();
         }

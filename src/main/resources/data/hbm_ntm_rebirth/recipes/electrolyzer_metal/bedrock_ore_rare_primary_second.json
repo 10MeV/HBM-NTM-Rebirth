@@ -11,7 +11,7 @@
       "nbt": "{grade:\"crumbs\",type:\"rare\"}"
     }
   ],
-  "duration": 600,
+  "duration": 20,
   "input": {
     "count": 1,
     "ingredient": {

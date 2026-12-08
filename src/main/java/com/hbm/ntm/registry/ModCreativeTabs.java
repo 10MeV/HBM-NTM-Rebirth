@@ -1,6 +1,8 @@
 package com.hbm.ntm.registry;
 
 import com.hbm.ntm.HbmNtm;
+import com.hbm.ntm.block.LegacySellafieldBlock;
+import com.hbm.ntm.block.LegacySellafieldSlakedBlock;
 import com.hbm.ntm.energy.HbmBatteryItem;
 import com.hbm.ntm.item.ConveyorWandItem;
 import com.hbm.ntm.item.BedrockOreFragmentItem;
@@ -185,7 +187,7 @@ public final class ModCreativeTabs {
     }
 
     private static void acceptBlockItem(CreativeModeTab.Output output, Item item) {
-        if (item == Items.AIR) {
+        if (item == Items.AIR || item == ModBlocks.PILE_BLOCK.get().asItem()) {
             return;
         }
         if (item instanceof TrinketBlockItem trinket) {
@@ -195,7 +197,13 @@ public final class ModCreativeTabs {
         } else if (item instanceof LegacyStateMultiblockBlockItem stateItem) {
             stateItem.addCreativeStacks(output);
         } else if (item instanceof LegacyStateBlockItem stateItem) {
-            stateItem.addCreativeStacks(output);
+            if (stateItem.getBlock() instanceof LegacySellafieldBlock
+                    || stateItem.getBlock() instanceof LegacySellafieldSlakedBlock) {
+                // Show one entry per Sellafield block; retain all world/NBT levels.
+                output.accept(stateItem.getDefaultInstance());
+            } else {
+                stateItem.addCreativeStacks(output);
+            }
         } else if (item instanceof Mk2PileDeviceBlockItem pileDevice) {
             pileDevice.addCreativeStacks(output);
         } else if (item instanceof FluidDuctVariantBlockItem duct) {
@@ -206,7 +214,9 @@ public final class ModCreativeTabs {
     }
 
     private static void acceptItem(CreativeModeTab.Output output, RegistryObject<? extends Item> item) {
-        if (item.get() instanceof HbmBatteryItem battery) {
+        if (item.get() instanceof com.hbm.ntm.item.Mk2PileRodItem pileRod) {
+            pileRod.addCreativeStacks(output);
+        } else if (item.get() instanceof HbmBatteryItem battery) {
             battery.addCreativeStacks(output, item.get().getDefaultInstance());
         } else if (item.get() instanceof FluidIdentifierItem identifier) {
             identifier.addCreativeStacks(output);

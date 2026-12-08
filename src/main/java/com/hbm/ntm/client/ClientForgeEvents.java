@@ -143,6 +143,7 @@ public final class ClientForgeEvents {
 
     @SubscribeEvent
     public static void onTooltip(ItemTooltipEvent event) {
+        com.hbm.ntm.util.BlockBlastInformation.appendTooltip(event.getItemStack(), event.getToolTip());
         HazardTooltipUtil.addHazardInformation(event.getItemStack(), event.getToolTip(), event.getEntity());
         DamageResistanceTooltipUtil.addResistanceInformation(event.getItemStack(), event.getToolTip());
         addHazmatProtectionInformation(event.getItemStack(), event.getToolTip());

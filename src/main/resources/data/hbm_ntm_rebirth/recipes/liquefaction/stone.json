@@ -2,7 +2,7 @@
   "type": "hbm_ntm_rebirth:liquefaction",
   "source_order": 14,
   "ingredient": {
-    "item": "minecraft:stone"
+    "tag": "forge:stone"
   },
   "output": {
     "amount": 250,

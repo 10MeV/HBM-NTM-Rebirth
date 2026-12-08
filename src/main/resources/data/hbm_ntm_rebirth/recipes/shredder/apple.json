@@ -1,6 +1,17 @@
 {
   "type": "hbm_ntm_rebirth:shredder",
-  "input": { "ingredient": { "item": "minecraft:apple" } },
-  "output": { "item": "minecraft:sugar" },
+  "input": {
+    "ingredient": [
+      {
+        "tag": "forge:fruits/apple"
+      },
+      {
+        "tag": "forge:fruits/apples"
+      }
+    ]
+  },
+  "output": {
+    "item": "minecraft:sugar"
+  },
   "source_order": 60
 }

@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "ABA"
+  ],
+  "key": {
+    "A": {
+      "item": "hbm_ntm_rebirth:plant_item_rope"
+    },
+    "B": {
+      "tag": "forge:slimeballs"
+    }
+  },
+  "result": {
+    "item": "minecraft:lead",
+    "count": 4
+  }
+}

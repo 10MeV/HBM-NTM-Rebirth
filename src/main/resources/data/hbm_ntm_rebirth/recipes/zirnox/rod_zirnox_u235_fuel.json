@@ -2,9 +2,27 @@
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
   "ingredients": [
-    { "item": "hbm_ntm_rebirth:rod_zirnox_empty" },
-    { "item": "hbm_ntm_rebirth:billet_u235" },
-    { "item": "hbm_ntm_rebirth:billet_u235" }
+    {
+      "item": "hbm_ntm_rebirth:rod_zirnox_empty"
+    },
+    [
+      {
+        "tag": "forge:billets/u235"
+      },
+      {
+        "tag": "forge:billets/uranium235"
+      }
+    ],
+    [
+      {
+        "tag": "forge:billets/u235"
+      },
+      {
+        "tag": "forge:billets/uranium235"
+      }
+    ]
   ],
-  "result": { "item": "hbm_ntm_rebirth:rod_zirnox_u235_fuel" }
+  "result": {
+    "item": "hbm_ntm_rebirth:rod_zirnox_u235_fuel"
+  }
 }

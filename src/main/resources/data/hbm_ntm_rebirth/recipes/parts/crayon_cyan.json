@@ -1,1 +1,19 @@
-{"type":"minecraft:crafting_shapeless","category":"food","ingredients":[{"item":"hbm_ntm_rebirth:chemical_dye_cyan"},{"tag":"forge:any/tar"},{"item":"minecraft:paper"}],"result":{"item":"hbm_ntm_rebirth:crayon_cyan","count":4}}
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "food",
+  "ingredients": [
+    {
+      "item": "hbm_ntm_rebirth:chemical_dye_cyan"
+    },
+    {
+      "tag": "forge:any/tar"
+    },
+    {
+      "tag": "forge:paper"
+    }
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:crayon_cyan",
+    "count": 4
+  }
+}

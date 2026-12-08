@@ -3,14 +3,12 @@ package com.hbm.ntm.block;
 import com.hbm.ntm.blockentity.CrucibleBlockEntity;
 import com.hbm.ntm.multiblock.MultiblockHelper;
 import com.hbm.ntm.registry.ModBlockEntities;
-import com.hbm.ntm.util.HbmInventoryMenuHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.ShovelItem;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.RenderShape;
@@ -45,10 +43,9 @@ public class CrucibleBlock extends LegacyVisibleMultiblockMachineBlock {
         if (!level.isClientSide && !player.isShiftKeyDown()
                 && MultiblockHelper.resolveCoreBlockEntity(level, pos) instanceof CrucibleBlockEntity crucible) {
             ItemStack held = player.getItemInHand(hand);
-            if (held.getItem() instanceof ShovelItem && crucible.getTotalMaterialAmount() > 0) {
-                for (ItemStack stack : crucible.drainAllAsScraps()) {
-                    HbmInventoryMenuHelper.giveOrDrop(player, stack);
-                }
+            if (held.canPerformAction(net.minecraftforge.common.ToolActions.SHOVEL_DIG)) {
+                com.hbm.ntm.util.HbmItemStackUtil.giveOrDropAll(player, crucible.drainAllAsScraps(), level,
+                        hit.getLocation().x, hit.getLocation().y, hit.getLocation().z);
                 return InteractionResult.CONSUME;
             }
             if (player instanceof ServerPlayer serverPlayer) {
@@ -76,7 +73,8 @@ public class CrucibleBlock extends LegacyVisibleMultiblockMachineBlock {
     protected void onCoreRemoved(Level level, BlockPos pos, BlockState state) {
         if (level.getBlockEntity(pos) instanceof CrucibleBlockEntity crucible) {
             for (ItemStack stack : crucible.getDrops()) {
-                Block.popResource(level, pos, stack);
+                com.hbm.ntm.util.HbmItemStackUtil.dropStack(level,
+                        pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D, stack);
             }
         }
     }

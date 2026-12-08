@@ -1,6 +1,17 @@
 {
   "type": "hbm_ntm_rebirth:shredder",
-  "input": { "ingredient": { "tag": "forge:ingots/co60" } },
-  "output": { "item": "hbm_ntm_rebirth:powder_co60" },
+  "input": {
+    "ingredient": [
+      {
+        "tag": "forge:ingots/co60"
+      },
+      {
+        "tag": "forge:ingots/cobalt60"
+      }
+    ]
+  },
+  "output": {
+    "item": "hbm_ntm_rebirth:powder_co60"
+  },
   "source_order": 1000
 }

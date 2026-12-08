@@ -256,7 +256,8 @@ public class ProcessingMachineBlockEntity extends BlockEntity implements MenuPro
             machine.audioDuration = Math.max(0, Math.min(60, machine.audioDuration));
             float pitch = (machine.audioDuration - 10) / 100.0F + 0.5F;
             machine.audioLoop = LegacyMachineAudioBridge.updateLoop(machine.audioLoop, machine,
-                    "hbm:block.centrifugeOperate", machine.audioDuration > 10, 25.0D, 20.0F, 1.0F, pitch);
+                    "hbm:block.centrifugeOperate", machine.audioDuration > 10, 25.0D, 10.0F, machine.getVolume(1.0F), pitch,
+                    0.0D, 0.0D, 0.0D, 0.5D, 0.5D, 0.5D);
             return;
         }
 
@@ -275,7 +276,7 @@ public class ProcessingMachineBlockEntity extends BlockEntity implements MenuPro
             }
         }
         machine.audioLoop = LegacyMachineAudioBridge.updateLoop(machine.audioLoop, machine,
-                "hbm:block.chemplantOperate", machine.isOn, 25.0D, 15.0F, 1.0F, 0.75F);
+                "hbm:block.chemicalPlant", machine.isOn, 25.0D, 15.0F, machine.getVolume(1.0F), 0.75F, 0.0D, 0.0D, 0.0D);
     }
 
     private boolean tickCentrifuge(Level level) {

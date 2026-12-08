@@ -1,1 +1,21 @@
-{"type":"minecraft:crafting_shaped","category":"building","pattern":["LLL","LTL","LLL"],"key":{"L":{"item":"minecraft:ladder"},"T":{"tag":"forge:ingots/titanium"}},"result":{"item":"hbm_ntm_rebirth:ladder_titanium","count":8}}
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "LLL",
+    "LTL",
+    "LLL"
+  ],
+  "key": {
+    "L": {
+      "tag": "forge:ladders/wooden"
+    },
+    "T": {
+      "tag": "forge:ingots/titanium"
+    }
+  },
+  "result": {
+    "item": "hbm_ntm_rebirth:ladder_titanium",
+    "count": 8
+  }
+}

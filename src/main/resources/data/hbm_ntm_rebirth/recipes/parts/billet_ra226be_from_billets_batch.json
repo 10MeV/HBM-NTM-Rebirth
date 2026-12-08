@@ -1,0 +1,43 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    [
+      {
+        "tag": "forge:billets/ra226"
+      },
+      {
+        "tag": "forge:billets/radium226"
+      }
+    ],
+    [
+      {
+        "tag": "forge:billets/ra226"
+      },
+      {
+        "tag": "forge:billets/radium226"
+      }
+    ],
+    [
+      {
+        "tag": "forge:billets/ra226"
+      },
+      {
+        "tag": "forge:billets/radium226"
+      }
+    ],
+    {
+      "tag": "forge:billets/beryllium"
+    },
+    {
+      "tag": "forge:billets/beryllium"
+    },
+    {
+      "tag": "forge:billets/beryllium"
+    }
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:billet_ra226be",
+    "count": 6
+  }
+}

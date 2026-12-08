@@ -5,9 +5,14 @@
     "D": {
       "item": "hbm_ntm_rebirth:ducttape"
     },
-    "P": {
-      "item": "hbm_ntm_rebirth:ingot_gh336"
-    },
+    "P": [
+      {
+        "tag": "forge:ingots/gh336"
+      },
+      {
+        "tag": "forge:ingots/ghiorsium336"
+      }
+    ],
     "R": {
       "item": "hbm_ntm_rebirth:cladding_desh"
     }

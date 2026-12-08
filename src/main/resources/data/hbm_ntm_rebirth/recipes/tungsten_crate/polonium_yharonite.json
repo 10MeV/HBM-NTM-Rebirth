@@ -2,6 +2,17 @@
   "type": "hbm_ntm_rebirth:tungsten_crate",
   "source_order": 0,
   "minimum_energy": 10000001,
-  "input": { "ingredient": { "item": "hbm_ntm_rebirth:billet_polonium" } },
-  "output": { "item": "hbm_ntm_rebirth:billet_yharonite" }
+  "input": {
+    "ingredient": [
+      {
+        "tag": "forge:billets/po210"
+      },
+      {
+        "tag": "forge:billets/polonium210"
+      }
+    ]
+  },
+  "output": {
+    "item": "hbm_ntm_rebirth:billet_yharonite"
+  }
 }

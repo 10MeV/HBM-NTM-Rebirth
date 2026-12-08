@@ -59,8 +59,9 @@ public class AirstrikeBombletEntity extends Entity {
             ExplosionLarge.explodeFire(level(), getX() + 0.5D, getY() + 1.5D, getZ() + 0.5D,
                     4.0F, true, false, false, this);
         } else if (type == AirstrikeBomberEntity.TYPE_CHLORINE) {
-            LegacySoundPlayer.playSoundEffectRandomPitch(level(), getX() + 0.5D, getY() + 0.5D, getZ() + 0.5D,
-                    "random.fizz", SoundSource.BLOCKS, 5.0F, 2.6F, 0.8F);
+            LegacySoundPlayer.playSoundEffect(level(), getX() + 0.5D, getY() + 0.5D, getZ() + 0.5D,
+                    "random.fizz", SoundSource.BLOCKS, 5.0F,
+                    2.6F + (random.nextFloat() - random.nextFloat()) * 0.8F);
             MistEntity mist = MistEntity.create(level(), getX() - getDeltaMovement().x, getY() - getDeltaMovement().y,
                     getZ() - getDeltaMovement().z, HbmFluids.CHLORINE, 15.0F, 7.5F, 150);
             level().addFreshEntity(mist);

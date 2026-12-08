@@ -3,7 +3,7 @@
   "category": "equipment",
   "key": {
     "K": {
-      "item": "hbm_ntm_rebirth:plate_kevlar"
+      "tag": "forge:plates/kevlar"
     },
     "L": {
       "item": "hbm_ntm_rebirth:parts_legendary_tier2"

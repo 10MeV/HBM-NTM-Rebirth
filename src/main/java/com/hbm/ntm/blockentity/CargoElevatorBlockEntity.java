@@ -37,6 +37,7 @@ public class CargoElevatorBlockEntity extends BlockEntity implements HbmLegacyLo
     private double prevExtension;
     private double syncExtension;
     private int syncTicks;
+    private boolean clientStateInitialized;
     private boolean extending;
     private boolean renderPlatform;
 
@@ -160,10 +161,13 @@ public class CargoElevatorBlockEntity extends BlockEntity implements HbmLegacyLo
         double liftLower = worldPosition.getY() + 1.0D + Math.min(extension, prevExtension);
         AABB liftBounds = new AABB(
                 worldPosition.getX() - 0.99D,
-                liftLower,
+                Math.nextDown(liftLower),
                 worldPosition.getZ() - 0.99D,
                 worldPosition.getX() + 1.99D,
-                liftUpper,
+                // Entity queries use strict overlap. Include feet exactly on
+                // the old top so the inclusive passenger check below also
+                // works while descending; do not change the collision shape.
+                Math.nextUp(liftUpper),
                 worldPosition.getZ() + 1.99D);
         List<Entity> entities = level.getEntitiesOfClass(Entity.class, liftBounds);
         for (Entity entity : entities) {
@@ -257,10 +261,7 @@ public class CargoElevatorBlockEntity extends BlockEntity implements HbmLegacyLo
         readLegacyLoadedTileBinary(data);
         renderPlatform = data.readBoolean();
         height = data.readShort();
-        syncExtension = data.readDouble();
-        if (syncExtension > 0.0D && syncExtension < height) {
-            syncTicks = 3;
-        }
+        receiveClientExtension(data.readDouble());
     }
 
     @Nullable
@@ -297,12 +298,21 @@ public class CargoElevatorBlockEntity extends BlockEntity implements HbmLegacyLo
         renderPlatform = tag.getBoolean(TAG_RENDER_PLATFORM);
         extending = tag.getBoolean(TAG_IS_EXTENDING);
         height = Math.max(0, tag.getInt(TAG_HEIGHT));
-        syncExtension = clamp(tag.getDouble(TAG_EXTENSION), 0.0D, height);
-        if (syncExtension > 0.0D && syncExtension < height) {
-            syncTicks = 3;
-        } else {
+        receiveClientExtension(tag.getDouble(TAG_EXTENSION));
+    }
+
+    private void receiveClientExtension(double target) {
+        syncExtension = clamp(target, 0.0D, height);
+        if (!clientStateInitialized) {
+            // A newly tracked tower must start at its actual position. Later
+            // packets, including endpoints, must move during clientTick so its
+            // previous position and final passenger movement are preserved.
             extension = syncExtension;
+            prevExtension = extension;
             syncTicks = 0;
+            clientStateInitialized = true;
+        } else {
+            syncTicks = extension == syncExtension ? 0 : 3;
         }
     }
 

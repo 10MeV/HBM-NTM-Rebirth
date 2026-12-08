@@ -1,6 +1,13 @@
 {
   "type": "hbm_ntm_rebirth:shredder",
-  "input": { "ingredient": { "item": "minecraft:fermented_spider_eye" } },
-  "output": { "item": "hbm_ntm_rebirth:powder_poison", "count": 3 },
+  "input": {
+    "ingredient": {
+      "tag": "forge:fermented_spider_eyes"
+    }
+  },
+  "output": {
+    "item": "hbm_ntm_rebirth:powder_poison",
+    "count": 3
+  },
   "source_order": 55
 }

@@ -20,9 +20,14 @@
   "input_items": [
     {
       "count": 1,
-      "ingredient": {
-        "tag": "forge:nuggets/lead209"
-      },
+      "ingredient": [
+        {
+          "tag": "forge:nuggets/lead209"
+        },
+        {
+          "tag": "forge:nuggets/pb209"
+        }
+      ],
       "legacy_ore": "nuggetLead209"
     }
   ],

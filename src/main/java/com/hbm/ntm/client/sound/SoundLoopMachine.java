@@ -28,7 +28,10 @@ public class SoundLoopMachine extends HbmDynamicSound {
 
     @Override
     public void tick() {
-        if (blockEntity.isRemoved()) {
+        if (blockEntity.isRemoved() || blockEntity.getLevel() != net.minecraft.client.Minecraft.getInstance().level
+                || blockEntity.getLevel() == null
+                || !blockEntity.getLevel().hasChunkAt(blockEntity.getBlockPos())
+                || blockEntity.getLevel().getBlockEntity(blockEntity.getBlockPos()) != blockEntity) {
             requestStop();
             return;
         }

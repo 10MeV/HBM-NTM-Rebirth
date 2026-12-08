@@ -7,10 +7,10 @@
   ],
   "key": {
     "S": {
-      "item": "hbm_ntm_rebirth:ingot_steel"
+      "tag": "forge:ingots/steel"
     },
     "C": {
-      "item": "hbm_ntm_rebirth:plate_iron"
+      "tag": "forge:plates/iron"
     },
     "B": {
       "item": "hbm_ntm_rebirth:tank_steel"

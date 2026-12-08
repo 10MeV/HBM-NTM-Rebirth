@@ -1,0 +1,32 @@
+{
+  "type": "hbm_ntm_rebirth:anvil_construction",
+  "inputs": [
+    {
+      "ingredient": {
+        "tag": "forge:plates/dura_steel"
+      },
+      "count": 4
+    },
+    {
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:plate_armor_titanium"
+      },
+      "count": 1
+    },
+    {
+      "ingredient": {
+        "tag": "forge:wires/tungsten"
+      },
+      "count": 8
+    }
+  ],
+  "outputs": [
+    {
+      "item": "hbm_ntm_rebirth:plate_armor_hev",
+      "count": 1,
+      "chance": 1
+    }
+  ],
+  "tier_lower": 4,
+  "overlay": "construction"
+}

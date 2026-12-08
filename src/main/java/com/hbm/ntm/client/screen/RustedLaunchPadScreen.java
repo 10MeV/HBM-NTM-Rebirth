@@ -68,6 +68,7 @@ public class RustedLaunchPadScreen extends AbstractContainerScreen<RustedLaunchP
         if (isHovering(26, 36, 16, 16, mouseX, mouseY)) {
             ModMessages.sendLegacyButton(menu.getBlockEntity().getBlockPos(), 0,
                     RustedLaunchPadBlockEntity.BUTTON_RELEASE);
+            LegacyGuiElements.playClickSound();
             return true;
         }
         return super.mouseClicked(mouseX, mouseY, button);

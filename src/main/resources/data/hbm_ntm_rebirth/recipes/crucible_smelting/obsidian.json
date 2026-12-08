@@ -3,7 +3,7 @@
   "input": {
     "count": 1,
     "ingredient": {
-      "item": "minecraft:obsidian"
+      "tag": "forge:obsidian"
     }
   },
   "output": [

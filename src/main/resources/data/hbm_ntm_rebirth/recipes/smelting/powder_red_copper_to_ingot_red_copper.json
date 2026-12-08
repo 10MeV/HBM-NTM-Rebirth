@@ -4,7 +4,7 @@
   "cookingtime": 200,
   "experience": 1.0,
   "ingredient": {
-    "item": "hbm_ntm_rebirth:powder_red_copper"
+    "tag": "forge:dusts/mingrade"
   },
   "result": "hbm_ntm_rebirth:ingot_red_copper"
 }

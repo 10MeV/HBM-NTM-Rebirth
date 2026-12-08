@@ -16,7 +16,6 @@ import com.hbm.ntm.radiation.RadiationUtil.ContaminationType;
 import com.hbm.ntm.registry.ModBlocks;
 import com.hbm.ntm.registry.ModItems;
 import com.hbm.ntm.item.MarshmallowItem;
-import com.hbm.ntm.util.HbmBlockStateUtil;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
@@ -150,7 +149,8 @@ public class RBMKDebrisBlock extends Block {
             float resistance = 0.0F;
             for (int i = 1; i < length; i++) {
                 BlockPos sample = BlockPos.containing(center.add(normal.scale(i)));
-                resistance += HbmBlockStateUtil.explosionResistance(level.getBlockState(sample), level, sample);
+                // Keep the same no-coordinate resistance contract as the legacy debris ray.
+                resistance += com.hbm.ntm.util.HbmBlockStateUtil.rawExplosionResistance(level.getBlockState(sample), level, sample);
             }
             if (resistance < 1.0F) {
                 resistance = 1.0F;

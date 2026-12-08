@@ -20,9 +20,14 @@
   "input_items": [
     {
       "count": 1,
-      "ingredient": {
-        "tag": "forge:storage_blocks/neptunium237"
-      },
+      "ingredient": [
+        {
+          "tag": "forge:storage_blocks/neptunium237"
+        },
+        {
+          "tag": "forge:storage_blocks/np237"
+        }
+      ],
       "legacy_ore": "blockNeptunium237"
     }
   ],

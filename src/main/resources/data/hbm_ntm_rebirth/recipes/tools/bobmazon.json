@@ -6,10 +6,10 @@
       "item": "minecraft:book"
     },
     {
-      "item": "minecraft:gold_nugget"
+      "tag": "forge:nuggets/gold"
     },
     {
-      "item": "minecraft:string"
+      "tag": "forge:string"
     },
     {
       "tag": "forge:dyes/blue"

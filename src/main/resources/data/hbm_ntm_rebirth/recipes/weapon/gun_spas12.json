@@ -1,28 +1,48 @@
-﻿{
-    "type":  "minecraft:crafting_shaped",
-    "category":  "combat",
-    "pattern":  [
-                    "BRM",
-                    "BGS"
-                ],
-    "key":  {
-                "G":  {
-                          "tag":  "forge:grips/any_plastic"
-                      },
-                "S":  {
-                          "tag":  "forge:stocks/desh"
-                      },
-                "R":  {
-                          "tag":  "forge:light_receivers/desh"
-                      },
-                "M":  {
-                          "tag":  "forge:gun_mechanisms/gun_metal"
-                      },
-                "B":  {
-                          "tag":  "forge:light_barrels/desh"
-                      }
-            },
-    "result":  {
-                   "item":  "hbm_ntm_rebirth:gun_spas12"
-               }
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "combat",
+  "pattern": [
+    "BRM",
+    "BGS"
+  ],
+  "key": {
+    "G": {
+      "tag": "forge:grips/any_plastic"
+    },
+    "S": [
+      {
+        "tag": "forge:stocks/desh"
+      },
+      {
+        "tag": "forge:stocks/workers_alloy"
+      }
+    ],
+    "R": [
+      {
+        "tag": "forge:light_receivers/desh"
+      },
+      {
+        "tag": "forge:light_receivers/workers_alloy"
+      }
+    ],
+    "M": [
+      {
+        "tag": "forge:gun_mechanisms/gun_metal"
+      },
+      {
+        "tag": "forge:gun_mechanisms/gunmetal"
+      }
+    ],
+    "B": [
+      {
+        "tag": "forge:light_barrels/desh"
+      },
+      {
+        "tag": "forge:light_barrels/workers_alloy"
+      }
+    ]
+  },
+  "result": {
+    "item": "hbm_ntm_rebirth:gun_spas12"
+  }
 }

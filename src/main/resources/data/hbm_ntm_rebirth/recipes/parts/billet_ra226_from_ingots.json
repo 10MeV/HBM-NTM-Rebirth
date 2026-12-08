@@ -5,9 +5,14 @@
     "##"
   ],
   "key": {
-    "#": {
-      "item": "hbm_ntm_rebirth:ingot_ra226"
-    }
+    "#": [
+      {
+        "tag": "forge:ingots/ra226"
+      },
+      {
+        "tag": "forge:ingots/radium226"
+      }
+    ]
   },
   "result": {
     "item": "hbm_ntm_rebirth:billet_ra226",

@@ -9,7 +9,7 @@
       "tag": "forge:plates/iron"
     },
     "S": {
-      "item": "hbm_ntm_rebirth:block_steel"
+      "tag": "forge:storage_blocks/steel"
     }
   },
   "pattern": [

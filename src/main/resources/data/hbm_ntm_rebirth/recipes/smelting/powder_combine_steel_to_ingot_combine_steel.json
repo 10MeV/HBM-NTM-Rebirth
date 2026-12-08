@@ -3,8 +3,13 @@
   "category": "misc",
   "cookingtime": 200,
   "experience": 1.0,
-  "ingredient": {
-    "item": "hbm_ntm_rebirth:powder_combine_steel"
-  },
+  "ingredient": [
+    {
+      "tag": "forge:dusts/cmb_steel"
+    },
+    {
+      "tag": "forge:dusts/combine_steel"
+    }
+  ],
   "result": "hbm_ntm_rebirth:ingot_combine_steel"
 }

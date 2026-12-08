@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "#": [
+      {
+        "tag": "forge:nuggets/sr90"
+      },
+      {
+        "tag": "forge:nuggets/strontium90"
+      }
+    ]
+  },
+  "pattern": [
+    "###",
+    "###",
+    "###"
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:ingot_sr90"
+  },
+  "show_notification": true
+}

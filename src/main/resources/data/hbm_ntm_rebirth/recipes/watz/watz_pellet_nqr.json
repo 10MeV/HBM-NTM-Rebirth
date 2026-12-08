@@ -10,11 +10,26 @@
       }
     }
   ],
-  "pattern": [ " I ", "IGI", " I " ],
+  "pattern": [
+    " I ",
+    "IGI",
+    " I "
+  ],
   "key": {
-    "G": { "tag": "forge:ingots/graphite" },
-    "I": { "tag": "forge:ingots/naquadria" }
+    "G": [
+      {
+        "tag": "forge:ingots/carbon"
+      },
+      {
+        "tag": "forge:ingots/graphite"
+      }
+    ],
+    "I": {
+      "tag": "forge:ingots/naquadria"
+    }
   },
-  "result": { "item": "hbm_ntm_rebirth:watz_pellet_nqr" },
+  "result": {
+    "item": "hbm_ntm_rebirth:watz_pellet_nqr"
+  },
   "show_notification": true
 }

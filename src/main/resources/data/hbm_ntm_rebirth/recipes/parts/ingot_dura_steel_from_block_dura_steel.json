@@ -3,7 +3,7 @@
   "category": "misc",
   "ingredients": [
     {
-      "item": "hbm_ntm_rebirth:block_dura_steel"
+      "tag": "forge:storage_blocks/dura_steel"
     }
   ],
   "result": {

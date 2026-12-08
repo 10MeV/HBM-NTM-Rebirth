@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "tag": "forge:dusts/coal"
+    },
+    [
+      {
+        "tag": "forge:dusts/niter"
+      },
+      {
+        "tag": "forge:dusts/saltpeter"
+      }
+    ],
+    {
+      "tag": "forge:dusts/quartz"
+    }
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:xanax"
+  }
+}

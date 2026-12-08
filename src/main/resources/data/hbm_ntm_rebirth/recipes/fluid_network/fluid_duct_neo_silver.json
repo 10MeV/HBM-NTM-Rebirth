@@ -2,8 +2,17 @@
   "type": "hbm_ntm_rebirth:shaped_nbt",
   "category": "redstone",
   "key": {
-    "A": { "item": "hbm_ntm_rebirth:plate_aluminium" },
-    "I": { "item": "hbm_ntm_rebirth:plate_iron" }
+    "A": [
+      {
+        "tag": "forge:plates/aluminium"
+      },
+      {
+        "tag": "forge:plates/aluminum"
+      }
+    ],
+    "I": {
+      "tag": "forge:plates/iron"
+    }
   },
   "pattern": [
     "IAI",

@@ -3,7 +3,7 @@
   "category": "misc",
   "ingredients": [
     {
-      "item": "hbm_ntm_rebirth:block_niter"
+      "tag": "forge:storage_blocks/niter"
     }
   ],
   "result": {

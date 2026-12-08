@@ -1,0 +1,55 @@
+{
+  "type": "hbm_ntm_rebirth:anvil_construction",
+  "inputs": [
+    {
+      "ingredient": {
+        "tag": "forge:ingots/rare_earth"
+      },
+      "count": 1
+    }
+  ],
+  "outputs": [
+    {
+      "item": "hbm_ntm_rebirth:fragment_boron",
+      "count": 1,
+      "chance": 1
+    },
+    {
+      "item": "hbm_ntm_rebirth:fragment_boron",
+      "count": 1,
+      "chance": 0.5
+    },
+    {
+      "item": "hbm_ntm_rebirth:fragment_lanthanium",
+      "count": 1,
+      "chance": 0.1
+    },
+    {
+      "item": "hbm_ntm_rebirth:fragment_cobalt",
+      "count": 1,
+      "chance": 1
+    },
+    {
+      "item": "hbm_ntm_rebirth:fragment_cobalt",
+      "count": 1,
+      "chance": 0.5
+    },
+    {
+      "item": "hbm_ntm_rebirth:fragment_cerium",
+      "count": 1,
+      "chance": 0.1
+    },
+    {
+      "item": "hbm_ntm_rebirth:fragment_neodymium",
+      "count": 1,
+      "chance": 0.5
+    },
+    {
+      "item": "hbm_ntm_rebirth:fragment_niobium",
+      "count": 1,
+      "chance": 0.5
+    }
+  ],
+  "tier_lower": 2,
+  "overlay": "recycling"
+}

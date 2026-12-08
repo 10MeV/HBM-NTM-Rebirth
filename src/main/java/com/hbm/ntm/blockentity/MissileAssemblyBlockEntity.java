@@ -214,7 +214,7 @@ public class MissileAssemblyBlockEntity extends BlockEntity implements MenuProvi
         }
         items.setStackInSlot(SLOT_THRUSTER, ItemStack.EMPTY);
         if (level != null) {
-            LegacySoundPlayer.playSoundEffect(level, worldPosition, "hbm:block.missileAssembly2", 1.0F, 1.0F);
+            LegacySoundPlayer.playSoundEffect(level, worldPosition.getX(), worldPosition.getY(), worldPosition.getZ(), "hbm:block.missileAssembly2", 1.0F, 1.0F);
         }
         setChanged();
         syncToClient();

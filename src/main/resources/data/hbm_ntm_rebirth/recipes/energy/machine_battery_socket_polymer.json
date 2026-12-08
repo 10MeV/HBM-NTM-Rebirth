@@ -3,7 +3,7 @@
   "category": "redstone",
   "key": {
     "I": {
-      "item": "hbm_ntm_rebirth:plate_polymer"
+      "tag": "forge:plates/polymer"
     },
     "R": {
       "item": "hbm_ntm_rebirth:coil_copper"

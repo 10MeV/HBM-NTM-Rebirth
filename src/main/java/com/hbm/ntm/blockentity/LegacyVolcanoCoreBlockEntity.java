@@ -120,7 +120,7 @@ public class LegacyVolcanoCoreBlockEntity extends BlockEntity {
             BlockPos target = new BlockPos(x, y, z);
             BlockState targetState = level.getBlockState(target);
 
-            if (!targetState.isAir() && targetState.getExplosionResistance(level, target, null) < Blocks.OBSIDIAN.getExplosionResistance()) {
+            if (!targetState.isAir() && com.hbm.ntm.util.HbmBlockStateUtil.rawExplosionResistance(targetState, level, target) < Blocks.OBSIDIAN.getExplosionResistance()) {
                 level.setBlock(target, targetState.isSolidRender(level, target) ? lavaState(state) : Blocks.AIR.defaultBlockState(), 3);
             }
         }

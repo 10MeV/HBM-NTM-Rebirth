@@ -289,9 +289,10 @@ public class LegacyGenericSelectorMachineBlockEntity extends BlockEntity impleme
 
     private void updatePrecassAudio() {
         audioLoop = LegacyMachineAudioBridge.updateLoop(audioLoop, this, "hbm:block.motor",
-                didProcess, 50.0D, 15.0F, 0.5F, 0.75F);
-        if (wasClientProcessing && !didProcess) {
-            LegacyMachineAudioBridge.playLocal(this, "hbm:block.assemblerStop", 0.25F, 1.25F, 50.0D);
+                didProcess, 50.0D, 15.0F, getVolume(0.5F), 0.75F, 0.0D, 0.0D, 0.0D);
+        if (wasClientProcessing && !didProcess && !isMuffled()) {
+            LegacyMachineAudioBridge.playLocal(this, "hbm:block.assemblerStop", getVolume(0.25F),
+                    1.25F + level.random.nextFloat() * 0.25F, 50.0D);
         }
         wasClientProcessing = didProcess;
     }
@@ -301,7 +302,9 @@ public class LegacyGenericSelectorMachineBlockEntity extends BlockEntity impleme
             if (strikerDir[i]) {
                 strikers[i] = -0.75D;
                 strikerDir[i] = false;
-                LegacyMachineAudioBridge.playLocal(this, "hbm:block.assemblerStrike", 0.5F, 1.25F, 50.0D);
+                if (!isMuffled()) {
+                    LegacyMachineAudioBridge.playLocal(this, "hbm:block.assemblerStrike", getVolume(0.5F), 1.25F, 50.0D);
+                }
             } else {
                 strikers[i] = Mth.clamp(strikers[i] + 0.5D, -0.75D, 0.0D);
             }
@@ -335,8 +338,10 @@ public class LegacyGenericSelectorMachineBlockEntity extends BlockEntity impleme
             if (ringDelay <= 0) {
                 ringTarget += 45.0D * (level.random.nextBoolean() ? -1.0D : 1.0D);
                 ringSpeed = 10.0D + level.random.nextDouble() * 5.0D;
-                LegacyMachineAudioBridge.playLocal(this, "hbm:block.assemblerStart",
-                        0.25F, 1.25F + level.random.nextFloat() * 0.25F, 50.0D);
+                if (!isMuffled()) {
+                    LegacyMachineAudioBridge.playLocal(this, "hbm:block.assemblerStart",
+                            getVolume(0.25F), 1.25F + level.random.nextFloat() * 0.25F, 50.0D);
+                }
             }
         }
     }

@@ -1,6 +1,13 @@
 {
   "type": "hbm_ntm_rebirth:shredder",
-  "input": { "ingredient": { "item": "minecraft:light_blue_terracotta" } },
-  "output": { "item": "minecraft:clay_ball", "count": 4 },
+  "input": {
+    "ingredient": {
+      "tag": "forge:terracotta/light_blue"
+    }
+  },
+  "output": {
+    "item": "minecraft:clay_ball",
+    "count": 4
+  },
   "source_order": 133
 }

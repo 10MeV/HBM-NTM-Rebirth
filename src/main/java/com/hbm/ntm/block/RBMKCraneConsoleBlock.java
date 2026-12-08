@@ -3,7 +3,6 @@ package com.hbm.ntm.block;
 import com.hbm.ntm.api.block.Toolable;
 import com.hbm.ntm.blockentity.RBMKCraneConsoleBlockEntity;
 import com.hbm.ntm.multiblock.LegacyMultiblockLayout;
-import com.hbm.ntm.multiblock.LegacyProxyMode;
 import com.hbm.ntm.multiblock.MultiblockHelper;
 import com.hbm.ntm.registry.ModBlockEntities;
 import net.minecraft.core.BlockPos;
@@ -49,12 +48,9 @@ public class RBMKCraneConsoleBlock extends LegacyXrMultiblockBlock implements En
     @Override
     protected LegacyMultiblockLayout getLayout(BlockState state) {
         Direction facing = state.hasProperty(FACING) ? state.getValue(FACING) : Direction.SOUTH;
-        BlockPos extraOrigin = LegacyMultiblockLayout.relative(facing);
+        // Both legacy fillSpace calls are relative to the final core.
         return super.getLayout(state)
-                .withLegacyXrProxyFill(LEGACY_EXTRA_DIMENSIONS, facing, extraOrigin, LegacyProxyMode.passive())
-                .withLegacyXrCheckOnly(LEGACY_EXTRA_DIMENSIONS, facing, extraOrigin)
-                .withLegacyExtraOffsets(LegacyMultiblockLayout.legacyXrFillOffsets(
-                        LEGACY_EXTRA_DIMENSIONS, facing, extraOrigin));
+                .withLegacyXrCheckedFill(LEGACY_EXTRA_DIMENSIONS, facing, BlockPos.ZERO);
     }
 
     @Override

@@ -142,7 +142,7 @@ public final class LegacyReactorRecipeImportProvider implements DataProvider {
                     entry.addProperty("source_index", i);
                     entry.addProperty("id", recipe.id().toString());
                     imported.add(entry);
-                    saves.add(DataProvider.saveStable(output, recipe.json(), recipePathProvider.json(recipe.id())));
+                    saves.add(DataProvider.saveStable(output, CommonRecipeIngredientTags.normalize(recipe.json()), recipePathProvider.json(recipe.id())));
                 } catch (RuntimeException exception) {
                     JsonObject failure = new JsonObject();
                     failure.addProperty("source_index", i);

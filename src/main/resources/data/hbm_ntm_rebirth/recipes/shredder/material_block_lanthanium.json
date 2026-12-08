@@ -1,0 +1,19 @@
+{
+  "type": "hbm_ntm_rebirth:shredder",
+  "input": {
+    "ingredient": [
+      {
+        "tag": "forge:storage_blocks/lanthanium"
+      },
+      {
+        "tag": "forge:storage_blocks/lanthanum"
+      }
+    ],
+    "legacy_ore": "blockLanthanum"
+  },
+  "output": {
+    "item": "hbm_ntm_rebirth:powder_lanthanium",
+    "count": 9
+  },
+  "source_order": 1005
+}

@@ -2,11 +2,16 @@
   "type": "minecraft:crafting_shaped",
   "category": "equipment",
   "key": {
-    "F": {
-      "tag": "forge:ingots/white_phosphorus"
-    },
+    "F": [
+      {
+        "tag": "forge:ingots/white_phosphorus"
+      },
+      {
+        "tag": "forge:ingots/whitephosphorus"
+      }
+    ],
     "I": {
-      "item": "hbm_ntm_rebirth:plate_polymer"
+      "tag": "forge:plates/polymer"
     }
   },
   "pattern": [

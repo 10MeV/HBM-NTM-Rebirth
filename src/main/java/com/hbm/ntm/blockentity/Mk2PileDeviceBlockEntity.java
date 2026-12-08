@@ -137,6 +137,7 @@ public final class Mk2PileDeviceBlockEntity extends HbmFluidBlockEntity
         if (!held.isEmpty() && loaderItems.getStackInSlot(0).isEmpty() && held.getItem() instanceof Mk2PileRodItem) {
             loaderItems.setStackInSlot(0, held.copyWithCount(1));
             if (!player.getAbilities().instabuild) held.shrink(1);
+            playLoaderSound(com.hbm.ntm.registry.ModSounds.ITEM_UPGRADE_PLUG.get(), 1.0F);
             changed();
             return true;
         }
@@ -235,7 +236,12 @@ public final class Mk2PileDeviceBlockEntity extends HbmFluidBlockEntity
             renderLevel = renderTargetLevel;
         }
         previousFanAngle = fanAngle;
-        if (renderVentActive) fanAngle += 45.0F;
+        if (renderVentActive) {
+            fanAngle += 45.0F;
+            if (level.random.nextInt(20) == 0) level.addParticle(net.minecraft.core.particles.ParticleTypes.CLOUD,
+                    worldPosition.getX() + 0.5D, worldPosition.getY() + 1.0D, worldPosition.getZ() + 0.5D,
+                    0.0D, 0.05D, 0.0D);
+        }
         if (fanAngle >= 360.0F) {
             previousFanAngle -= 360.0F;
             fanAngle -= 360.0F;
@@ -249,15 +255,19 @@ public final class Mk2PileDeviceBlockEntity extends HbmFluidBlockEntity
         wasRedstone = redstone;
         if (delay > 0) { delay--; changed(); return; }
         if (loading) {
+            if (actuatorLevel == 0.0D) playLoaderSound(com.hbm.ntm.registry.ModSounds.WEAPON_RELOAD_BOLT_OPEN.get(), 1.0F);
             actuatorLevel = Math.min(1.0D, actuatorLevel + LOADER_SPEED);
             if (actuatorLevel >= 1.0D) { loading = false; delay = 5; }
         } else if (actuatorLevel > 0.0D) {
-            if (actuatorLevel >= 1.0D && !loaderItems.getStackInSlot(0).isEmpty()) {
-                coreAt(channelPos, Mk2PileStructureBlock.Role.FUEL_IN).ifPresent(core -> {
-                    if (core.loadFuelRod(channelPos, loaderItems.getStackInSlot(0))) {
-                        loaderItems.setStackInSlot(0, ItemStack.EMPTY);
-                    }
-                });
+            if (actuatorLevel >= 1.0D) {
+                playLoaderSound(com.hbm.ntm.registry.ModSounds.WEAPON_RELOAD_BOLT_OPEN.get(), 0.75F);
+                if (!loaderItems.getStackInSlot(0).isEmpty()) {
+                    coreAt(channelPos, Mk2PileStructureBlock.Role.FUEL_IN).ifPresent(core -> {
+                        if (core.loadFuelRod(channelPos, loaderItems.getStackInSlot(0))) {
+                            loaderItems.setStackInSlot(0, ItemStack.EMPTY);
+                        }
+                    });
+                }
             }
             actuatorLevel = Math.max(0.0D, actuatorLevel - LOADER_SPEED);
         }
@@ -273,6 +283,10 @@ public final class Mk2PileDeviceBlockEntity extends HbmFluidBlockEntity
         }).orElse(false);
         if (ventActive) onFluidContentsChanged();
         changed();
+    }
+
+    private void playLoaderSound(net.minecraft.sounds.SoundEvent sound, float pitch) {
+        level.playSound(null, worldPosition, sound, net.minecraft.sounds.SoundSource.BLOCKS, getVolume(1.0F), pitch);
     }
 
     private void refreshVentSubscription() {
@@ -332,7 +346,9 @@ public final class Mk2PileDeviceBlockEntity extends HbmFluidBlockEntity
         if (!state.is(ModBlocks.PILE_BLOCK.get()) || state.getValue(Mk2PileStructureBlock.ROLE) != role) return java.util.Optional.empty();
         if (level.getBlockEntity(entry) instanceof Mk2PileCoreBlockEntity core) return java.util.Optional.of(core);
         if (level.getBlockEntity(entry) instanceof Mk2PileMemberBlockEntity member
-                && level.getBlockEntity(member.corePos()) instanceof Mk2PileCoreBlockEntity core) return java.util.Optional.of(core);
+                && level.hasChunkAt(member.corePos())
+                && level.getBlockEntity(member.corePos()) instanceof Mk2PileCoreBlockEntity core
+                && !core.isRemoved()) return java.util.Optional.of(core);
         return java.util.Optional.empty();
     }
 
@@ -470,18 +486,23 @@ public final class Mk2PileDeviceBlockEntity extends HbmFluidBlockEntity
     }
 
     @Override public void handleClientSyncTag(CompoundTag tag) {
-        double previousTarget = renderTargetLevel;
-        double previousLevel = renderLevel;
         super.handleClientSyncTag(tag);
         channelNumber = tag.getInt("channelNumber");
-        if (tag.contains("level")) actuatorLevel = tag.getDouble("level");
+        if (tag.contains("level")) receiveActuatorLevel(tag.getDouble("level"));
         renderVentActive = tag.getBoolean("active");
         displayLoadingStack = ItemStack.of(tag.getCompound("displayLoading"));
         displayChannelStack = ItemStack.of(tag.getCompound("displayChannel"));
         displayChannelDepletion = tag.getDouble("channelDepletion");
         displayChannelHeat = tag.getDouble("channelHeat");
-        renderTargetLevel = actuatorLevel;
-        if (renderTargetLevel != previousTarget) { renderLevel = previousLevel; renderInterpolationTicks = 2; }
+    }
+
+    private void receiveActuatorLevel(double value) {
+        actuatorLevel = value;
+        // TileEntityPileLoader/Control#deserialize restarts the two-tick interpolation only on change.
+        if (renderTargetLevel != value) {
+            renderTargetLevel = value;
+            renderInterpolationTicks = 2;
+        }
     }
 
     @Override public void serializeLegacyBufPacket(net.minecraft.network.FriendlyByteBuf data) {
@@ -501,7 +522,7 @@ public final class Mk2PileDeviceBlockEntity extends HbmFluidBlockEntity
         readLegacyLoadedTileBinary(data);
         channelNumber = data.readInt();
         if (kind() == Mk2PileDeviceBlock.Kind.VENT) { renderVentActive = data.readBoolean(); return; }
-        actuatorLevel = data.readDouble(); renderTargetLevel = actuatorLevel; renderInterpolationTicks = 2;
+        receiveActuatorLevel(data.readDouble());
         if (kind() == Mk2PileDeviceBlock.Kind.LOADER) {
             displayLoadingStack = readDisplayItem(data);
             displayChannelStack = readDisplayItem(data);

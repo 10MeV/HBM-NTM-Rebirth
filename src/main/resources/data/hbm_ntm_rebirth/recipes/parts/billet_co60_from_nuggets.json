@@ -6,9 +6,14 @@
     "###"
   ],
   "key": {
-    "#": {
-      "item": "hbm_ntm_rebirth:nugget_co60"
-    }
+    "#": [
+      {
+        "tag": "forge:nuggets/co60"
+      },
+      {
+        "tag": "forge:nuggets/cobalt60"
+      }
+    ]
   },
   "result": {
     "item": "hbm_ntm_rebirth:billet_co60",

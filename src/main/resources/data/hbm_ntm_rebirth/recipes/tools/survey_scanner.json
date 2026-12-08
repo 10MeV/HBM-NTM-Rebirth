@@ -6,7 +6,7 @@
       "tag": "forge:circuits/advanced"
     },
     "G": {
-      "item": "minecraft:gold_ingot"
+      "tag": "forge:ingots/gold"
     },
     "P": {
       "tag": "forge:ingots/any_plastic"

@@ -48,9 +48,14 @@
     },
     {
       "count": 16,
-      "ingredient": {
-        "tag": "forge:gun_mechanisms/weapon_steel"
-      },
+      "ingredient": [
+        {
+          "tag": "forge:gun_mechanisms/weapon_steel"
+        },
+        {
+          "tag": "forge:gun_mechanisms/weaponsteel"
+        }
+      ],
       "legacy_ore": "gunMechanismWeaponSteel"
     },
     {

@@ -1,7 +1,16 @@
 {
   "type": "minecraft:crafting_shaped",
   "category": "misc",
-  "pattern": ["NNN", "NNN"],
-  "key": { "N": { "item": "hbm_ntm_rebirth:nugget_australium" } },
-  "result": { "item": "hbm_ntm_rebirth:billet_australium" }
+  "pattern": [
+    "NNN",
+    "NNN"
+  ],
+  "key": {
+    "N": {
+      "tag": "forge:nuggets/australium"
+    }
+  },
+  "result": {
+    "item": "hbm_ntm_rebirth:billet_australium"
+  }
 }

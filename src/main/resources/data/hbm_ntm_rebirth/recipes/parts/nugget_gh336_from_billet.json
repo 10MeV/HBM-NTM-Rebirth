@@ -1,13 +1,18 @@
 {
-    "type":  "minecraft:crafting_shapeless",
-    "category":  "misc",
-    "ingredients":  [
-                        {
-                            "item":  "hbm_ntm_rebirth:billet_gh336"
-                        }
-                    ],
-    "result":  {
-                   "item":  "hbm_ntm_rebirth:nugget_gh336",
-                   "count":  6
-               }
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    [
+      {
+        "tag": "forge:billets/gh336"
+      },
+      {
+        "tag": "forge:billets/ghiorsium336"
+      }
+    ]
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:nugget_gh336",
+    "count": 6
+  }
 }

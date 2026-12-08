@@ -20,9 +20,14 @@
   "input_items": [
     {
       "count": 1,
-      "ingredient": {
-        "tag": "forge:storage_blocks/plutonium238"
-      },
+      "ingredient": [
+        {
+          "tag": "forge:storage_blocks/plutonium238"
+        },
+        {
+          "tag": "forge:storage_blocks/pu238"
+        }
+      ],
       "legacy_ore": "blockPlutonium238"
     }
   ],

@@ -99,7 +99,8 @@ public class FusionBoilerBlockEntity extends HbmFluidNetworkBlockEntity
             waterTank.setFill(waterTank.getFill() - steamCycles);
             steamTank.setFill(steamTank.getFill() + steamCycles);
             if (level != null && level.random.nextInt(200) == 0) {
-                level.playSound(null, worldPosition.above(2), ModSounds.BLOCK_BOILER_GROAN.get(), SoundSource.BLOCKS,
+                level.playSound(null, worldPosition.getX() + 0.5D, worldPosition.getY() + 2.0D,
+                        worldPosition.getZ() + 0.5D, ModSounds.BLOCK_BOILER_GROAN.get(), SoundSource.BLOCKS,
                         2.5F, 1.0F);
             }
             setChanged();

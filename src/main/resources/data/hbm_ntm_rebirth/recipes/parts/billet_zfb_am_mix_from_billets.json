@@ -1,0 +1,38 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "tag": "forge:billets/zirconium"
+    },
+    {
+      "tag": "forge:billets/zirconium"
+    },
+    {
+      "tag": "forge:billets/zirconium"
+    },
+    [
+      {
+        "tag": "forge:billets/plutonium241"
+      },
+      {
+        "tag": "forge:billets/pu241"
+      }
+    ],
+    [
+      {
+        "tag": "forge:billets/plutonium241"
+      },
+      {
+        "tag": "forge:billets/pu241"
+      }
+    ],
+    {
+      "tag": "forge:billets/americium_rg"
+    }
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:billet_zfb_am_mix",
+    "count": 6
+  }
+}

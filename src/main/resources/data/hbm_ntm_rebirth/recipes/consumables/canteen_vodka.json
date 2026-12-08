@@ -3,7 +3,7 @@
   "category": "misc",
   "key": {
     "O": {
-      "item": "minecraft:potato"
+      "tag": "forge:crops/potato"
     },
     "P": {
       "tag": "forge:plates/steel"

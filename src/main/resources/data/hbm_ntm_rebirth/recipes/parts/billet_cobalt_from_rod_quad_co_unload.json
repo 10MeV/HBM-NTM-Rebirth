@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "hbm_ntm_rebirth:rod_quad_co"
+    }
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:billet_cobalt",
+    "count": 4
+  }
+}

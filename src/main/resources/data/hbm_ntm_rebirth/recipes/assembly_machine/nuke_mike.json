@@ -11,9 +11,14 @@
     },
     {
       "count": 4,
-      "ingredient": {
-        "tag": "forge:shells/aluminium"
-      },
+      "ingredient": [
+        {
+          "tag": "forge:shells/aluminium"
+        },
+        {
+          "tag": "forge:shells/aluminum"
+        }
+      ],
       "legacy_ore": "shellAluminium"
     },
     {

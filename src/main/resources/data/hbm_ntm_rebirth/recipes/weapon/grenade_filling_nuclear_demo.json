@@ -5,9 +5,14 @@
     "C": {
       "item": "hbm_ntm_rebirth:neutron_reflector"
     },
-    "P": {
-      "tag": "forge:nuggets/pu239"
-    },
+    "P": [
+      {
+        "tag": "forge:nuggets/plutonium239"
+      },
+      {
+        "tag": "forge:nuggets/pu239"
+      }
+    ],
     "T": {
       "item": "hbm_ntm_rebirth:ball_tatb"
     }

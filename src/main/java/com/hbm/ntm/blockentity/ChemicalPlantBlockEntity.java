@@ -382,7 +382,7 @@ public class ChemicalPlantBlockEntity extends BlockEntity implements MenuProvide
             return;
         }
         audioLoop = LegacyMachineAudioBridge.updateLoop(audioLoop, this, "hbm:block.chemicalPlant",
-                didProcess, 30.0D, 15.0F, 1.0F, 1.0F);
+                didProcess, 30.0D, 15.0F, getVolume(1.0F), 1.0F, 0.0D, 0.0D, 0.0D);
     }
 
     @Override

@@ -3,7 +3,7 @@
   "category": "misc",
   "key": {
     "B": {
-      "item": "minecraft:iron_bars"
+      "tag": "forge:bars/iron"
     },
     "C": {
       "item": "hbm_ntm_rebirth:cell_empty"

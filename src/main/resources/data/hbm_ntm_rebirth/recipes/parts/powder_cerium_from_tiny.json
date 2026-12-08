@@ -1,17 +1,17 @@
 {
-    "type":  "minecraft:crafting_shaped",
-    "category":  "misc",
-    "pattern":  [
-                    "###",
-                    "###",
-                    "###"
-                ],
-    "key":  {
-                "#":  {
-                          "item":  "hbm_ntm_rebirth:powder_cerium_tiny"
-                      }
-            },
-    "result":  {
-                   "item":  "hbm_ntm_rebirth:powder_cerium"
-               }
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "###",
+    "###",
+    "###"
+  ],
+  "key": {
+    "#": {
+      "tag": "forge:tiny_dusts/cerium"
+    }
+  },
+  "result": {
+    "item": "hbm_ntm_rebirth:powder_cerium"
+  }
 }

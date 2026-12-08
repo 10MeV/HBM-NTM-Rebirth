@@ -4,7 +4,7 @@
   "left": {
     "count": 1,
     "ingredient": {
-      "item": "hbm_ntm_rebirth:ingot_meteorite"
+      "tag": "forge:ingots/meteorite"
     }
   },
   "output": {
@@ -13,7 +13,7 @@
   "right": {
     "count": 1,
     "ingredient": {
-      "item": "hbm_ntm_rebirth:ingot_meteorite"
+      "tag": "forge:ingots/meteorite"
     }
   },
   "source_order": 28,

@@ -2,9 +2,14 @@
   "type": "hbm_ntm_rebirth:container_upgrade_crafting",
   "category": "building",
   "key": {
-    "D": {
-      "tag": "forge:plates/desh"
-    },
+    "D": [
+      {
+        "tag": "forge:plates/desh"
+      },
+      {
+        "tag": "forge:plates/workers_alloy"
+      }
+    ],
     "S": {
       "item": "hbm_ntm_rebirth:crate_steel"
     }

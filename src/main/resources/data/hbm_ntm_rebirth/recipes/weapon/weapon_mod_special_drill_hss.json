@@ -1,22 +1,27 @@
 {
-    "type":  "minecraft:crafting_shaped",
-    "pattern":  [
-                    " IP",
-                    "IIM",
-                    " IP"
-                ],
-    "key":  {
-                "I":  {
-                          "tag":  "forge:ingots/dura_steel"
-                      },
-                "P":  {
-                          "tag":  "forge:ingots/any_plastic"
-                      },
-                "M":  {
-                          "tag":  "forge:gun_mechanisms/gun_metal"
-                      }
-            },
-    "result":  {
-                   "item":  "hbm_ntm_rebirth:weapon_mod_special_drill_hss"
-               }
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " IP",
+    "IIM",
+    " IP"
+  ],
+  "key": {
+    "I": {
+      "tag": "forge:ingots/dura_steel"
+    },
+    "P": {
+      "tag": "forge:ingots/any_plastic"
+    },
+    "M": [
+      {
+        "tag": "forge:gun_mechanisms/gun_metal"
+      },
+      {
+        "tag": "forge:gun_mechanisms/gunmetal"
+      }
+    ]
+  },
+  "result": {
+    "item": "hbm_ntm_rebirth:weapon_mod_special_drill_hss"
+  }
 }

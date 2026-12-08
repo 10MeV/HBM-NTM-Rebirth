@@ -1,0 +1,25 @@
+{
+  "type": "hbm_ntm_rebirth:shaped_nbt",
+  "category": "misc",
+  "pattern": [
+    "WWW",
+    "WPW",
+    "CCC"
+  ],
+  "key": {
+    "C": {
+      "type": "hbm_ntm_rebirth:conveyor_variant",
+      "variant": "REGULAR"
+    },
+    "W": {
+      "tag": "minecraft:planks"
+    },
+    "P": {
+      "item": "hbm_ntm_rebirth:part_generic_piston_pneumatic"
+    }
+  },
+  "result": {
+    "item": "hbm_ntm_rebirth:crane_boxer"
+  },
+  "show_notification": true
+}

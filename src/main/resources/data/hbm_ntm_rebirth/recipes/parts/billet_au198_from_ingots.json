@@ -5,9 +5,14 @@
     "##"
   ],
   "key": {
-    "#": {
-      "item": "hbm_ntm_rebirth:ingot_au198"
-    }
+    "#": [
+      {
+        "tag": "forge:ingots/au198"
+      },
+      {
+        "tag": "forge:ingots/gold198"
+      }
+    ]
   },
   "result": {
     "item": "hbm_ntm_rebirth:billet_au198",

@@ -78,10 +78,12 @@ public class GasFlareScreen extends AbstractContainerScreen<GasFlareMenu> {
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (isLegacyHovering(89, 16, 16, 10, mouseX, mouseY)) {
             ModMessages.sendLegacyButton(menu.getBlockEntity().getBlockPos(), 0, GasFlareBlockEntity.CONTROL_VALVE);
+            LegacyGuiElements.playClickSound();
             return true;
         }
         if (isLegacyHovering(89, 50, 16, 14, mouseX, mouseY)) {
             ModMessages.sendLegacyButton(menu.getBlockEntity().getBlockPos(), 0, GasFlareBlockEntity.CONTROL_BURN);
+            LegacyGuiElements.playClickSound();
             return true;
         }
         return super.mouseClicked(mouseX, mouseY, button);

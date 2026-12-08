@@ -134,6 +134,17 @@ public class RBMKCraneConsoleBlockEntity extends BlockEntity implements HbmLegac
         console.syncLeft = next.syncLeft();
         console.syncProgress = next.syncProgress();
         console.turnProgress = next.turnProgress();
+
+        // The source packet does not contain tilt: the client evaluates the
+        // operator's synchronized key state locally, independently of movement.
+        Player operator = console.operator(level);
+        RBMKCranePlanner.MovePlan move = RBMKCranePlanner.planMove(
+                new RBMKCranePlanner.CranePosition(console.posFront, console.posLeft),
+                operator == null ? RBMKCranePlanner.MovementInput.NONE : console.movementInput(operator),
+                new RBMKCranePlanner.CraneBounds(console.spanF, console.spanB, console.spanL, console.spanR),
+                console.isCraneLoading());
+        console.tiltFront = move.tiltFront();
+        console.tiltLeft = move.tiltLeft();
     }
 
     public boolean setTarget(BlockPos targetColumnCore) {
@@ -398,25 +409,20 @@ public class RBMKCraneConsoleBlockEntity extends BlockEntity implements HbmLegac
         goesDown = loadPlan.goesDown();
         executeInteraction(target, loadPlan.interaction());
 
-        Direction facing = facing();
-        Direction operationSide = facing.getClockWise();
-        RBMKCranePlanner.CraneOperationBox box =
-                RBMKCranePlanner.operationBox(worldPosition, facing, operationSide);
-        List<Player> players = level.getEntitiesOfClass(Player.class,
-                new AABB(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ()));
+        Player operator = operator(level);
         tiltFront = 0.0D;
         tiltLeft = 0.0D;
-        if (!players.isEmpty() && !isCraneLoading()) {
+        if (operator != null && !isCraneLoading()) {
             RBMKCranePlanner.MovePlan move = RBMKCranePlanner.planMove(
                     new RBMKCranePlanner.CranePosition(posFront, posLeft),
-                    movementInput(players.get(0)),
+                    movementInput(operator),
                     new RBMKCranePlanner.CraneBounds(spanF, spanB, spanL, spanR),
                     isCraneLoading());
             posFront = move.position().posFront();
             posLeft = move.position().posLeft();
             tiltFront = move.tiltFront();
             tiltLeft = move.tiltLeft();
-            if (HbmPlayerProperties.isCraneLoadPressed(players.get(0))) {
+            if (HbmPlayerProperties.isCraneLoadPressed(operator)) {
                 goesDown = true;
             }
         }
@@ -478,6 +484,16 @@ public class RBMKCraneConsoleBlockEntity extends BlockEntity implements HbmLegac
         return state.hasProperty(RBMKCraneConsoleBlock.FACING)
                 ? state.getValue(RBMKCraneConsoleBlock.FACING)
                 : Direction.SOUTH;
+    }
+
+    @Nullable
+    private Player operator(Level level) {
+        Direction facing = facing();
+        RBMKCranePlanner.CraneOperationBox box =
+                RBMKCranePlanner.operationBox(worldPosition, facing, facing.getClockWise());
+        List<Player> players = level.getEntitiesOfClass(Player.class,
+                new AABB(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ()));
+        return players.isEmpty() ? null : players.get(0);
     }
 
     private RBMKCranePlanner.MovementInput movementInput(Player player) {

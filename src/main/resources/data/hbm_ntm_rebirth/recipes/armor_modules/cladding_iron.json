@@ -9,7 +9,7 @@
       "tag": "forge:plates/iron"
     },
     "P": {
-      "item": "hbm_ntm_rebirth:plate_polymer"
+      "tag": "forge:plates/polymer"
     }
   },
   "pattern": [

@@ -12,7 +12,7 @@
       "item": "hbm_ntm_rebirth:crt_display"
     },
     {
-      "item": "hbm_ntm_rebirth:gem_alexandrite"
+      "tag": "forge:gems/alexandrite"
     }
   ],
   "result": {

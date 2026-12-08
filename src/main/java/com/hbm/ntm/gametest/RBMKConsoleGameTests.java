@@ -5,8 +5,18 @@ import com.hbm.ntm.api.redstoneoverradio.RORInfo;
 import com.hbm.ntm.api.redstoneoverradio.RTTYControllerState;
 import com.hbm.ntm.api.redstoneoverradio.RTTYSystem;
 import com.hbm.ntm.block.RBMKConsoleBlock;
+import com.hbm.ntm.block.RBMKCraneConsoleBlock;
+import com.hbm.ntm.block.LegacyXrMultiblockBlock;
+import com.hbm.ntm.blockentity.RBMKConsoleBlockEntity;
+import com.hbm.ntm.blockentity.RBMKCraneConsoleBlockEntity;
 import com.hbm.ntm.blockentity.RBMKPanelBlockEntity;
 import com.hbm.ntm.multiblock.LegacyMultiblockLayout;
+import com.hbm.ntm.multiblock.MultiblockHelper;
+import com.hbm.ntm.neutron.RBMKStructureDimensions;
+import com.hbm.ntm.neutron.RBMKCranePlanner;
+import com.hbm.ntm.player.HbmPlayerProperties;
+import com.hbm.ntm.network.HbmKeybind;
+import com.hbm.ntm.registry.ModItems;
 import com.hbm.ntm.neutron.RBMKConsolePlanner;
 import com.hbm.ntm.neutron.RBMKWorldRenderPlanner;
 import com.hbm.ntm.registry.ModBlocks;
@@ -15,6 +25,16 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.common.util.FakePlayerFactory;
 import net.minecraftforge.event.RegisterGameTestsEvent;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
@@ -95,6 +115,183 @@ public final class RBMKConsoleGameTests {
                 require(!layout.containsOffset(consoleOffset(facing, lateral, 2, side, 0)),
                         "RBMK console must not gain a spurious third footprint row for " + facing);
             }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "rbmkConsole")
+    public static void bothConsolesPlaceBindAndForwardEveryDummyInAllDirections(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = FakePlayerFactory.get(level, new com.mojang.authlib.GameProfile(
+                java.util.UUID.randomUUID(), "console_place"));
+        int index = 0;
+        for (var registry : List.of(ModBlocks.RBMK_CONSOLE, ModBlocks.RBMK_CRANE_CONSOLE)) {
+            var block = (LegacyXrMultiblockBlock) registry.get();
+            for (Direction facing : Direction.Plane.HORIZONTAL) {
+                BlockPos click = helper.absolutePos(new BlockPos(640 + index++ * 32, 180, 640));
+                BlockPos core = click.relative(facing.getOpposite());
+                for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) {
+                    level.getChunkAt(core.offset(x * 16, 0, z * 16));
+                }
+                for (int x = -3; x <= 3; x++) for (int z = -3; z <= 3; z++) for (int y = 0; y <= 4; y++) {
+                    level.setBlock(core.offset(x, y, z), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(),
+                            Block.UPDATE_ALL);
+                }
+                player.moveTo(click.getX() + 8, click.getY(), click.getZ() + 8,
+                        facing.getOpposite().toYRot(), 0);
+                ItemStack stack = new ItemStack(block);
+                player.setItemInHand(InteractionHand.MAIN_HAND, stack);
+                var hit = new BlockHitResult(Vec3.atCenterOf(click), Direction.UP, click, false);
+                var context = new BlockPlaceContext(level, player, InteractionHand.MAIN_HAND, stack, hit);
+                require(((BlockItem) stack.getItem()).place(context).consumesAction(),
+                        "normal item placement must succeed for " + registry.getId() + " " + facing);
+                var state = level.getBlockState(core);
+                var layout = block.getMultiblockLayout(state, level, core);
+                boolean crane = block instanceof RBMKCraneConsoleBlock;
+                BlockPos columnPos = core.east(10);
+                try {
+                    require(state.is(block) && state.getValue(LegacyXrMultiblockBlock.FACING) == facing,
+                            "item placement must retain facing and source core offset");
+                    require(stack.isEmpty(), "normal placement consumes exactly one console");
+                    require(layout.offsets().size() == (crane ? 9 : 25), "source filled footprint size");
+                    require(layout.checkOffsets().size() == layout.offsets().size(), "preflight equals actual footprint");
+                    require(MultiblockHelper.isOperationalCoreLayoutComplete(level, core), "placed structure is operational");
+                    var host = level.getBlockEntity(core);
+                    for (BlockPos offset : layout.offsets()) {
+                        require(!layout.proxyMode(offset).isProxy() && !layout.isLegacyExtraOffset(offset),
+                                "source console cells are ordinary dummies");
+                        require(MultiblockHelper.resolveOperationalCoreBlockEntity(level, core.offset(offset)) == host,
+                                "every actual placed cell forwards to the same operational core");
+                        var cell = core.offset(offset);
+                        require(((com.hbm.ntm.api.block.Toolable) level.getBlockState(cell).getBlock())
+                                .onToolUse(level, player, cell, Direction.UP, Vec3.atCenterOf(cell),
+                                        com.hbm.ntm.api.block.Toolable.ToolType.SCREWDRIVER),
+                                "source screwdriver interaction forwards from every console cell");
+                    }
+                    var column = RBMKFluidGameTests.placeColumn(level, columnPos,
+                            crane ? ModBlocks.RBMK_ROD : ModBlocks.RBMK_CONTROL);
+                    BlockPos top = columnPos.above(RBMKStructureDimensions.columnHeightAboveCore());
+                    ItemStack linker = new ItemStack(ModItems.RBMK_TOOL.get());
+                    player.setItemInHand(InteractionHand.MAIN_HAND, linker);
+                    player.setShiftKeyDown(true);
+                    try {
+                        var selectHit = new BlockHitResult(Vec3.atCenterOf(top), Direction.UP, top, false);
+                        require(player.gameMode.useItemOn(player, level, linker, InteractionHand.MAIN_HAND, selectHit)
+                                .consumesAction(), "source sneak-right-click selects column through actual item dispatcher");
+                        BlockPos front = core.relative(facing);
+                        var linkHit = new BlockHitResult(Vec3.atCenterOf(front), Direction.UP, front, false);
+                        require(player.gameMode.useItemOn(player, level, linker, InteractionHand.MAIN_HAND, linkHit)
+                                .consumesAction(), "source sneak-right-click binds console front dummy through dispatcher");
+                    } finally { player.setShiftKeyDown(false); }
+                    if (host instanceof RBMKConsoleBlockEntity console) {
+                        require(console.target().equals(columnPos), "binding top dummy normalizes core");
+                        CompoundTag control = new CompoundTag();
+                        control.putDouble("level", .375D);
+                        control.putInt("sel_0", 112);
+                        console.handleClientControl(player, control);
+                        requireClose(.375D, column.controlState().targetLevel(), "selected center controls actual rod");
+                        var fresh = new RBMKConsoleBlockEntity(core, state);
+                        fresh.load(console.saveWithoutMetadata());
+                        require(fresh.target().equals(columnPos), "save preserves target");
+                        level.removeBlock(columnPos, false);
+                        console.rotateConsole();
+                        require(console.target().equals(columnPos), "missing center must preserve saved scan origin");
+                        var neighbor = RBMKFluidGameTests.placeColumn(level, columnPos.north(), ModBlocks.RBMK_CONTROL);
+                        try {
+                            console.rotateConsole();
+                            require(java.util.Arrays.stream(console.columns()).anyMatch(java.util.Objects::nonNull),
+                                    "source scan still displays remaining columns when the center is absent");
+                        } finally { level.removeBlock(neighbor.getBlockPos(), false); }
+                    } else if (host instanceof RBMKCraneConsoleBlockEntity console) {
+                        require(console.craneCenter().equals(top.above()), "crane aligns over bound top");
+                        require(console.cranePlannerState().setUpCrane(), "bound crane is active");
+                        console.cycleCraneRotation();
+                        var fresh = new RBMKCraneConsoleBlockEntity(core, state);
+                        fresh.load(console.saveWithoutMetadata());
+                        require(fresh.craneCenter().equals(console.craneCenter()), "save preserves crane origin");
+                    }
+                } finally {
+                    level.removeBlock(core, false);
+                    level.removeBlock(columnPos, false);
+                }
+                for (BlockPos offset : layout.offsets()) {
+                    require(level.getBlockState(core.offset(offset)).isAir(), "teardown removes every console cell");
+                }
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "rbmkConsole")
+    public static void craneControlsAnimateLocallyAndMoveLoadSaveAndUnloadOnServer(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos core = helper.absolutePos(new BlockPos(1024, 180, 768));
+        for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) {
+            level.getChunkAt(core.offset(x * 16, 0, z * 16));
+        }
+        for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) for (int y = 0; y <= 2; y++) {
+            level.setBlock(core.offset(x, y, z), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(),
+                    Block.UPDATE_ALL);
+        }
+        var block = (RBMKCraneConsoleBlock) ModBlocks.RBMK_CRANE_CONSOLE.get();
+        var state = block.defaultBlockState().setValue(RBMKCraneConsoleBlock.FACING, Direction.EAST);
+        level.setBlock(core, state, Block.UPDATE_ALL);
+        var console = (RBMKCraneConsoleBlockEntity) level.getBlockEntity(core);
+        BlockPos columnPos = core.east(10);
+        var column = RBMKFluidGameTests.placeColumn(level, columnPos, ModBlocks.RBMK_ROD);
+        var player = FakePlayerFactory.get(level, new com.mojang.authlib.GameProfile(
+                java.util.UUID.randomUUID(), "crane_operator"));
+        player.moveTo(core.getX() + 1.5D, core.getY(), core.getZ() + .5D, 0, 0);
+        level.addNewPlayer(player);
+        try {
+            require(console.setTarget(columnPos), "crane setup succeeds");
+            HbmPlayerProperties.setKeyPressed(player, HbmKeybind.CRANE_UP, true);
+            RBMKCraneConsoleBlockEntity.clientTick(level, core, state, console);
+            requireClose(30, console.consoleRenderState().tiltFront(), "client computes source joystick tilt");
+            HbmPlayerProperties.setKeyPressed(player, HbmKeybind.CRANE_DOWN, true);
+            RBMKCraneConsoleBlockEntity.clientTick(level, core, state, console);
+            requireClose(0, console.consoleRenderState().tiltFront(), "opposed keys cancel tilt");
+            HbmPlayerProperties.setKeyPressed(player, HbmKeybind.CRANE_DOWN, false);
+            RBMKCraneConsoleBlockEntity.serverTick(level, core, state, console);
+            requireClose(RBMKCranePlanner.MOVE_SPEED, console.cranePlannerState().position().posFront(), "server advances crane");
+            HbmPlayerProperties.setKeyPressed(player, HbmKeybind.CRANE_UP, false);
+            // Return exactly to the bound column before starting the load cycle.
+            HbmPlayerProperties.setKeyPressed(player, HbmKeybind.CRANE_DOWN, true);
+            RBMKCraneConsoleBlockEntity.serverTick(level, core, state, console);
+            HbmPlayerProperties.setKeyPressed(player, HbmKeybind.CRANE_DOWN, false);
+            ItemStack rod = new ItemStack(ModItems.RBMK_FUEL_ROD_ITEMS.get(0).get());
+            ((com.hbm.ntm.item.RBMKFuelRodItem) rod.getItem()).getState(rod);
+            rod.getOrCreateTag().putString("consoleAudit", "held-rod");
+            require(column.craneLoad(rod.copy()), "actual fuel column accepts source rod");
+            HbmPlayerProperties.setKeyPressed(player, HbmKeybind.CRANE_LOAD, true);
+            RBMKCraneConsoleBlockEntity.serverTick(level, core, state, console);
+            HbmPlayerProperties.setKeyPressed(player, HbmKeybind.CRANE_LOAD, false);
+            for (int i = 0; i < 55; i++) RBMKCraneConsoleBlockEntity.serverTick(level, core, state, console);
+            require(console.hasItemLoaded() && !column.canCraneUnload(), "completed crane cycle removes rod from column");
+            var saved = console.saveWithoutMetadata();
+            require("held-rod".equals(saved.getCompound(RBMKCranePlanner.HELD_ITEM_NBT_KEY)
+                    .getCompound("tag").getString("consoleAudit")), "saved held rod preserves source NBT");
+            console.load(saved);
+            FriendlyByteBuf packet = new FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+            try {
+                console.serializeLegacyBufPacket(packet);
+                var copy = new RBMKCraneConsoleBlockEntity(core, state);
+                copy.deserializeLegacyBufPacket(packet);
+                require(packet.readableBytes() == 0, "source binary packet is read exactly");
+            } finally { packet.release(); }
+            HbmPlayerProperties.setKeyPressed(player, HbmKeybind.CRANE_LOAD, true);
+            RBMKCraneConsoleBlockEntity.serverTick(level, core, state, console);
+            HbmPlayerProperties.setKeyPressed(player, HbmKeybind.CRANE_LOAD, false);
+            for (int i = 0; i < 55; i++) RBMKCraneConsoleBlockEntity.serverTick(level, core, state, console);
+            require(!console.hasItemLoaded() && column.canCraneUnload(), "reload then cycle returns held rod to column");
+            require(ItemStack.isSameItemSameTags(rod, column.craneUnload()), "round trip preserves actual fuel stack NBT");
+        } finally {
+            for (HbmKeybind key : List.of(HbmKeybind.CRANE_UP, HbmKeybind.CRANE_DOWN, HbmKeybind.CRANE_LOAD)) {
+                HbmPlayerProperties.setKeyPressed(player, key, false);
+            }
+            level.removePlayerImmediately(player, net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
+            level.removeBlock(core, false);
+            level.removeBlock(columnPos, false);
         }
         helper.succeed();
     }

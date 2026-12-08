@@ -119,7 +119,7 @@ public class LegacyShimmerWeaponItem extends HbmAbilitySwordItem {
     }
 
     private static boolean canBreak(Level level, BlockPos pos, BlockState state) {
-        return state.getExplosionResistance(level, pos, null) < MAX_BREAKABLE_RESISTANCE;
+        return com.hbm.ntm.util.HbmBlockStateUtil.rawExplosionResistance(state, level, pos) < MAX_BREAKABLE_RESISTANCE;
     }
 
     private static void play(Level level, BlockPos pos, SoundEvent sound) {

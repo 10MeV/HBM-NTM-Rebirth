@@ -1,6 +1,18 @@
 {
   "type": "hbm_ntm_rebirth:shredder",
-  "input": { "ingredient": { "tag": "forge:storage_blocks/combine_steel" } },
-  "output": { "item": "hbm_ntm_rebirth:powder_combine_steel", "count": 9 },
+  "input": {
+    "ingredient": [
+      {
+        "tag": "forge:storage_blocks/cmb_steel"
+      },
+      {
+        "tag": "forge:storage_blocks/combine_steel"
+      }
+    ]
+  },
+  "output": {
+    "item": "hbm_ntm_rebirth:powder_combine_steel",
+    "count": 9
+  },
   "source_order": 1005
 }

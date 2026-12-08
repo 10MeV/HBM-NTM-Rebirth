@@ -3,8 +3,13 @@
   "category": "misc",
   "cookingtime": 200,
   "experience": 1.0,
-  "ingredient": {
-    "item": "hbm_ntm_rebirth:powder_tcalloy"
-  },
+  "ingredient": [
+    {
+      "tag": "forge:dusts/tc_alloy"
+    },
+    {
+      "tag": "forge:dusts/tcalloy"
+    }
+  ],
   "result": "hbm_ntm_rebirth:ingot_tcalloy"
 }

@@ -2,10 +2,23 @@
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
   "ingredients": [
-    { "item": "hbm_ntm_rebirth:can_empty" },
-    { "item": "minecraft:potion" },
-    { "item": "minecraft:sugar" },
-    { "tag": "forge:dusts/sulfur" }
+    {
+      "item": "hbm_ntm_rebirth:can_empty"
+    },
+    {
+      "item": "minecraft:potion"
+    },
+    {
+      "tag": "forge:sugar"
+    },
+    [
+      {
+        "tag": "forge:dusts/sulfur"
+      },
+      {
+        "tag": "forge:dusts/sulphur"
+      }
+    ]
   ],
   "result": {
     "item": "hbm_ntm_rebirth:can_overcharge"

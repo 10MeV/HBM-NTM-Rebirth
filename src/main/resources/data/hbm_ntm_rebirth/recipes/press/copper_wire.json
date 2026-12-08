@@ -3,7 +3,7 @@
   "input": {
     "count": 1,
     "ingredient": {
-      "item": "minecraft:copper_ingot"
+      "tag": "forge:ingots/copper"
     },
     "legacy_ore": "ingotCopper"
   },

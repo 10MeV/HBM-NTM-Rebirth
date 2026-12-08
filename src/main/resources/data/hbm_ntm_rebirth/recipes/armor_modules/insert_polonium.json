@@ -8,9 +8,14 @@
     "P": {
       "tag": "forge:plates/iron"
     },
-    "S": {
-      "item": "hbm_ntm_rebirth:block_polonium"
-    }
+    "S": [
+      {
+        "tag": "forge:storage_blocks/po210"
+      },
+      {
+        "tag": "forge:storage_blocks/polonium210"
+      }
+    ]
   },
   "pattern": [
     "DPD",

@@ -27,6 +27,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.FluidTags;
+import net.minecraft.util.Mth;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -36,6 +37,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -77,7 +79,7 @@ public class ResearchReactorBlockEntity extends BlockEntity
 
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
-            return slot == 0 && ResearchReactorFuelRuntime.isFuel(stack);
+            return !isRemoved() && slot == 0 && ResearchReactorFuelRuntime.isFuel(stack);
         }
 
         @Override
@@ -108,9 +110,10 @@ public class ResearchReactorBlockEntity extends BlockEntity
             reactor.lastLevel = reactor.rodLevel;
             return;
         }
+        double oldLevel = reactor.rodLevel;
         reactor.rodControl();
         reactor.totalFlux = 0;
-        boolean changed = false;
+        boolean changed = oldLevel != reactor.rodLevel;
         if (reactor.rodLevel > 0.0D) {
             changed |= reactor.reaction();
         }
@@ -234,7 +237,7 @@ public class ResearchReactorBlockEntity extends BlockEntity
     }
 
     private static void clearIfWater(Level level, BlockPos pos) {
-        if (level.getFluidState(pos).is(FluidTags.WATER)) {
+        if (isCoolingWater(level.getBlockState(pos))) {
             level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
         }
     }
@@ -275,7 +278,12 @@ public class ResearchReactorBlockEntity extends BlockEntity
     }
 
     private boolean isWater(BlockPos pos) {
-        return level != null && level.getFluidState(pos).is(FluidTags.WATER);
+        return level != null && isCoolingWater(level.getBlockState(pos));
+    }
+
+    public static boolean isCoolingWater(BlockState state) {
+        // Legacy Material.water describes the block itself, not water inside a solid.
+        return state.getBlock() instanceof LiquidBlock && state.getFluidState().is(FluidTags.WATER);
     }
 
     private boolean blocksRadiation(BlockPos pos) {
@@ -284,8 +292,7 @@ public class ResearchReactorBlockEntity extends BlockEntity
         }
         BlockState state = level.getBlockState(pos);
         BlockState coreState = MultiblockHelper.resolveCoreState(level, pos);
-        if ((state.is(Blocks.WATER) || state.getFluidState().is(FluidTags.WATER))
-                && state.getFluidState().isSource()) {
+        if (state.is(Blocks.WATER) && state.getFluidState().isSource()) {
             return true;
         }
         Block block = state.getBlock();
@@ -293,7 +300,7 @@ public class ResearchReactorBlockEntity extends BlockEntity
                 || block == ModBlocks.legacyBlock("block_desh").get()
                 || coreState.is(ModBlocks.REACTOR_RESEARCH.get())
                 || coreState.is(ModBlocks.MACHINE_REACTOR_BREEDING.get())
-                || state.getBlock().getExplosionResistance() >= 100.0F;
+                || com.hbm.ntm.util.HbmBlockStateUtil.rawExplosionResistance(state, level, pos) >= 100.0F;
     }
 
     public ItemStackHandler getItems() {
@@ -353,7 +360,14 @@ public class ResearchReactorBlockEntity extends BlockEntity
     }
 
     public void setTargetLevel(double targetLevel) {
-        this.targetLevel = targetLevel;
+        if (!Double.isFinite(targetLevel)) {
+            return;
+        }
+        double clampedLevel = Mth.clamp(targetLevel, 0.0D, 1.0D);
+        if (this.targetLevel != clampedLevel) {
+            this.targetLevel = clampedLevel;
+            setChanged();
+        }
     }
 
     public List<ItemStack> getDrops() {

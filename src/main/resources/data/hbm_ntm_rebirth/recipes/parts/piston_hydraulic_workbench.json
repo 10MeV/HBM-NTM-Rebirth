@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " I ",
+    "CPC",
+    " I "
+  ],
+  "key": {
+    "I": {
+      "tag": "forge:ingots/steel"
+    },
+    "C": {
+      "tag": "forge:ingots/titanium"
+    },
+    "P": {
+      "type": "hbm_ntm_rebirth:fluid_container",
+      "fluid": "hbm_ntm_rebirth:lubricant",
+      "amount": 1000
+    }
+  },
+  "result": {
+    "item": "hbm_ntm_rebirth:part_generic_piston_hydraulic",
+    "count": 4
+  }
+}

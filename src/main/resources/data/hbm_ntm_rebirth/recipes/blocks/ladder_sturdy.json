@@ -1,1 +1,21 @@
-{"type":"minecraft:crafting_shaped","category":"building","pattern":["LLL","LPL","LLL"],"key":{"L":{"item":"minecraft:ladder"},"P":{"tag":"minecraft:planks"}},"result":{"item":"hbm_ntm_rebirth:ladder_sturdy","count":8}}
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "LLL",
+    "LPL",
+    "LLL"
+  ],
+  "key": {
+    "L": {
+      "tag": "forge:ladders/wooden"
+    },
+    "P": {
+      "tag": "minecraft:planks"
+    }
+  },
+  "result": {
+    "item": "hbm_ntm_rebirth:ladder_sturdy",
+    "count": 8
+  }
+}

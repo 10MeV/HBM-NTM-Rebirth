@@ -1082,7 +1082,7 @@ public abstract class Satellite {
 
     protected void playTeleportSound(ServerLevel level, ServerPlayer player) {
         level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.ENDERMAN_TELEPORT,
-                SoundSource.PLAYERS, 1.0F, 1.0F);
+                SoundSource.HOSTILE, 1.0F, 1.0F);
     }
 
     public enum InterfaceAction {

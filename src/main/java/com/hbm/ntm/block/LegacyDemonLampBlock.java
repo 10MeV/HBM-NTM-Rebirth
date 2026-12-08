@@ -25,13 +25,13 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
 @SuppressWarnings("deprecation")
-public class LegacyDemonLampBlock extends BaseEntityBlock {
+public class LegacyDemonLampBlock extends WaterloggedDecorativeEntityBlock {
     public static final DirectionProperty FACE = DirectionProperty.create("face");
     private static final VoxelShape SHAPE = box(2.0D, 0.0D, 2.0D, 14.0D, 16.0D, 14.0D);
 
     public LegacyDemonLampBlock(BlockBehaviour.Properties properties) {
         super(properties);
-        registerDefaultState(stateDefinition.any().setValue(FACE, Direction.UP));
+        registerDefaultState(defaultBlockState().setValue(FACE, Direction.UP));
     }
 
     @Override
@@ -41,7 +41,7 @@ public class LegacyDemonLampBlock extends BaseEntityBlock {
 
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
-        return defaultBlockState().setValue(FACE, context.getClickedFace());
+        return waterloggedPlacement(context, defaultBlockState().setValue(FACE, context.getClickedFace()));
     }
 
     @Override
@@ -56,6 +56,7 @@ public class LegacyDemonLampBlock extends BaseEntityBlock {
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        super.createBlockStateDefinition(builder);
         builder.add(FACE);
     }
 

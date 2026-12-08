@@ -3,6 +3,7 @@ package com.hbm.inventory.material;
 import com.hbm.inventory.material.NTMMaterial.SmeltingBehavior;
 import com.hbm.ntm.item.BedrockOreFragmentItem;
 import com.hbm.ntm.item.FoundryScrapsItem;
+import com.hbm.ntm.recipe.LegacyOreDictionaryMappings;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
@@ -386,15 +387,50 @@ public class Mats {
             materials.add(bedrockFragment);
             return materials;
         }
+        // Item tags cannot distinguish the three metadata-backed coke block stacks.
+        // OreDictManager registers each variant as block<its own coke material>.
+        if (stack.getItem() instanceof com.hbm.ntm.item.LegacyStateBlockItem item
+                && item.getBlock() instanceof com.hbm.ntm.block.LegacyCokeBlock) {
+            NTMMaterial coke = switch (item.getVariant(stack)) {
+                case 1 -> MAT_LIGCOKE;
+                case 2 -> MAT_PETCOKE;
+                default -> MAT_COALCOKE;
+            };
+            materials.add(new MaterialStack(coke, BLOCK.q(1)));
+            return materials;
+        }
         ResourceLocation key = ForgeRegistries.ITEMS.getKey(stack.getItem());
         if (key == null) {
             return materials;
         }
         MaterialStack direct = materialFromPath(key);
+        if (direct == null) {
+            direct = materialFromTags(stack);
+        }
         if (direct != null && !direct.isEmpty()) {
             materials.add(direct);
         }
         return materials;
+    }
+
+    private static MaterialStack materialFromTags(ItemStack stack) {
+        // Legacy Mats takes the first recognized ore name, never one copy per alias.
+        // Resolve current tags on every query so datapack reloads are visible here too.
+        for (ResourceLocation tag : stack.getTags().map(net.minecraft.tags.TagKey::location).sorted().toList()) {
+            for (String name : LegacyOreDictionaryMappings.legacyNamesForTag(tag)) {
+                for (Map.Entry<String, MaterialShapes> prefix : prefixByName.entrySet()) {
+                    if (!name.startsWith(prefix.getKey()) || prefix.getValue().q(1) <= 0) {
+                        continue;
+                    }
+                    NTMMaterial material = matByName.get(name.substring(prefix.getKey().length()));
+                    if (material != null && (material.smeltsInto.smeltable == SmeltingBehavior.SMELTABLE
+                            || material.smeltsInto.smeltable == SmeltingBehavior.ADDITIVE)) {
+                        return new MaterialStack(material, prefix.getValue().q(1));
+                    }
+                }
+            }
+        }
+        return null;
     }
 
     public static List<MaterialStack> getSmeltingMaterialsFromItem(ItemStack stack) {

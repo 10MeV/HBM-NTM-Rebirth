@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    [
+      {
+        "tag": "forge:ingots/co60"
+      },
+      {
+        "tag": "forge:ingots/cobalt60"
+      }
+    ]
+  ],
+  "result": {
+    "count": 9,
+    "item": "hbm_ntm_rebirth:nugget_co60"
+  }
+}

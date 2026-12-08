@@ -3,13 +3,13 @@
   "category": "misc",
   "ingredients": [
     {
-      "item": "hbm_ntm_rebirth:billet_zirconium"
+      "tag": "forge:billets/zirconium"
     },
     {
-      "item": "hbm_ntm_rebirth:billet_zirconium"
+      "tag": "forge:billets/zirconium"
     },
     {
-      "item": "hbm_ntm_rebirth:billet_zirconium"
+      "tag": "forge:billets/zirconium"
     }
   ],
   "result": {

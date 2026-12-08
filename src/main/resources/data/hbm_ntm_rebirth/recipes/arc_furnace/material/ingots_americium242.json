@@ -20,9 +20,14 @@
   "input_items": [
     {
       "count": 1,
-      "ingredient": {
-        "tag": "forge:ingots/americium242"
-      },
+      "ingredient": [
+        {
+          "tag": "forge:ingots/am242"
+        },
+        {
+          "tag": "forge:ingots/americium242"
+        }
+      ],
       "legacy_ore": "ingotAmericium242"
     }
   ],

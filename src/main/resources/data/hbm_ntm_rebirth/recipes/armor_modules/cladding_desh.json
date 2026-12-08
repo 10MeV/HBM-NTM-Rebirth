@@ -5,9 +5,14 @@
     "D": {
       "item": "hbm_ntm_rebirth:ducttape"
     },
-    "P": {
-      "item": "hbm_ntm_rebirth:plate_desh"
-    },
+    "P": [
+      {
+        "tag": "forge:plates/desh"
+      },
+      {
+        "tag": "forge:plates/workers_alloy"
+      }
+    ],
     "R": {
       "item": "hbm_ntm_rebirth:cladding_lead"
     }

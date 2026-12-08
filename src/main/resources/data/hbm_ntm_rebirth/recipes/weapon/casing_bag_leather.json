@@ -2,11 +2,16 @@
   "type": "minecraft:crafting_shaped",
   "category": "equipment",
   "key": {
-    "G": {
-      "tag": "forge:plates/gun_metal"
-    },
+    "G": [
+      {
+        "tag": "forge:plates/gun_metal"
+      },
+      {
+        "tag": "forge:plates/gunmetal"
+      }
+    ],
     "L": {
-      "item": "minecraft:leather"
+      "tag": "forge:leather"
     }
   },
   "pattern": [

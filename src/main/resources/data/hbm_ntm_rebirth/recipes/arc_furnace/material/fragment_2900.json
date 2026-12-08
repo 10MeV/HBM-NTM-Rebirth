@@ -1,0 +1,26 @@
+{
+  "type": "hbm_ntm_rebirth:arc_furnace",
+  "internal_name": "arc.autogen.fragment.2900",
+  "duration": 400,
+  "power": 1000,
+  "input_items": [
+    {
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:bedrock_ore_fragment"
+      },
+      "count": 1,
+      "partial_nbt": "{mat:2900}"
+    }
+  ],
+  "input_fluids": [],
+  "output_items": [],
+  "output_fluids": [],
+  "arc_material_outputs": [
+    {
+      "material": "Copper",
+      "amount": 8
+    }
+  ],
+  "pools": [],
+  "source_order": 3010
+}

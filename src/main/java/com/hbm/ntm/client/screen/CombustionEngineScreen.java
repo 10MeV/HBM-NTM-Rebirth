@@ -87,9 +87,11 @@ public class CombustionEngineScreen extends AbstractContainerScreen<CombustionEn
         if (isLegacyHovering(89, 13, 16, 14, mouseX, mouseY)) {
             ModMessages.sendLegacyButton(menu.getBlockEntity().getBlockPos(), 0,
                     CombustionEngineBlockEntity.CONTROL_TOGGLE);
+            LegacyGuiElements.playClickSound();
             return true;
         }
         if (isLegacyHovering(79, 38, 36, 8, mouseX, mouseY)) {
+            LegacyGuiElements.playClickSound();
             draggingThrottle = true;
             updateThrottle(mouseX);
             return true;

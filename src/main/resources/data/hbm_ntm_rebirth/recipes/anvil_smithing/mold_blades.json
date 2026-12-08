@@ -5,10 +5,14 @@
     "count": 1,
     "ingredient": [
       {
-        "item": "hbm_ntm_rebirth:blades_steel"
+        "type": "hbm_ntm_rebirth:legacy_item_damage",
+        "item": "hbm_ntm_rebirth:blades_steel",
+        "damage": 0
       },
       {
-        "item": "hbm_ntm_rebirth:blades_titanium"
+        "type": "hbm_ntm_rebirth:legacy_item_damage",
+        "item": "hbm_ntm_rebirth:blades_titanium",
+        "damage": 0
       }
     ]
   },

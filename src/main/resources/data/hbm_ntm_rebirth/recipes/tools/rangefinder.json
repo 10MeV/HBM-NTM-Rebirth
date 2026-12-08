@@ -2,10 +2,18 @@
   "type": "minecraft:crafting_shaped",
   "category": "tools",
   "key": {
-    "G": { "tag": "forge:glass_panes" },
-    "R": { "item": "minecraft:redstone" },
-    "C": { "tag": "forge:circuits/basic" },
-    "S": { "tag": "forge:plates/steel" }
+    "G": {
+      "tag": "forge:glass_panes"
+    },
+    "R": {
+      "tag": "forge:dusts/redstone"
+    },
+    "C": {
+      "tag": "forge:circuits/basic"
+    },
+    "S": {
+      "tag": "forge:plates/steel"
+    }
   },
   "pattern": [
     "GRC",

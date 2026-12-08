@@ -10,16 +10,26 @@
   "input_items": [
     {
       "count": 2,
-      "ingredient": {
-        "tag": "forge:dusts/saltpeter"
-      },
+      "ingredient": [
+        {
+          "tag": "forge:dusts/niter"
+        },
+        {
+          "tag": "forge:dusts/saltpeter"
+        }
+      ],
       "legacy_ore": "dustSaltpeter"
     },
     {
       "count": 2,
-      "ingredient": {
-        "item": "hbm_ntm_rebirth:powder_sawdust"
-      }
+      "ingredient": [
+        {
+          "tag": "forge:dusts/wood"
+        },
+        {
+          "tag": "forge:sawdust"
+        }
+      ]
     }
   ],
   "internal_name": "chem.cordite",

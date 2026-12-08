@@ -47,6 +47,9 @@ public class ChocolateItem extends Item {
     @Override
     public ItemStack finishUsingItem(ItemStack stack, Level level, LivingEntity entity) {
         if (!level.isClientSide && entity instanceof Player player) {
+            // ItemPill inherited this completion sound from vanilla ItemFood.onEaten.
+            level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.PLAYER_BURP,
+                    SoundSource.PLAYERS, 0.5F, level.random.nextFloat() * 0.1F + 0.9F);
             PotionConfig.applyPotionSickness(player, 5);
             if (level.random.nextInt(25) == 0) {
                 player.hurt(ModDamageSources.source(level, ModDamageSources.OVERDOSE), 1_000.0F);
@@ -54,7 +57,7 @@ public class ChocolateItem extends Item {
             player.addEffect(new MobEffectInstance(MobEffects.DIG_SPEED, 60 * 20, 3));
             player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 60 * 20, 3));
             player.addEffect(new MobEffectInstance(MobEffects.JUMP, 60 * 20, 3));
-            level.playSound(null, player.blockPosition(), SoundEvents.GENERIC_EAT, SoundSource.PLAYERS, 1.0F, 1.0F);
+
             if (!player.getAbilities().instabuild) {
                 stack.shrink(1);
             }

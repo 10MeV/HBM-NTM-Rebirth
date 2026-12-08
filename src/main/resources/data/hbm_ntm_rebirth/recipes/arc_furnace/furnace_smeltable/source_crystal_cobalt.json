@@ -1,0 +1,24 @@
+{
+  "type": "hbm_ntm_rebirth:arc_furnace",
+  "internal_name": "arc.furnace.source_crystal_cobalt",
+  "duration": 400,
+  "power": 1000,
+  "input_items": [
+    {
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:crystal_cobalt"
+      },
+      "count": 1
+    }
+  ],
+  "input_fluids": [],
+  "output_items": [
+    {
+      "item": "hbm_ntm_rebirth:ingot_cobalt",
+      "count": 2
+    }
+  ],
+  "output_fluids": [],
+  "pools": [],
+  "source_order": 4083
+}

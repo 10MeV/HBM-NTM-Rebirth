@@ -3,6 +3,7 @@
   "values": [
     "hbm_ntm_rebirth:cinnebar",
     "hbm_ntm_rebirth:chemical_dye_red",
-    "hbm_ntm_rebirth:crayon_red"
+    "hbm_ntm_rebirth:crayon_red",
+    "minecraft:red_dye"
   ]
 }

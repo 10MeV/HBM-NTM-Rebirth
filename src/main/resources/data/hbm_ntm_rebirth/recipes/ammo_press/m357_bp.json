@@ -8,20 +8,26 @@
   "input": [
     null,
     {
-      "ingredient": { "tag": "forge:ingots/lead" },
+      "ingredient": {
+        "tag": "forge:ingots/lead"
+      },
       "count": 2,
       "legacy_ore": "ingotLead"
     },
     null,
     null,
     {
-      "ingredient": { "item": "minecraft:gunpowder" },
+      "ingredient": {
+        "tag": "forge:gunpowder"
+      },
       "count": 1
     },
     null,
     null,
     {
-      "ingredient": { "item": "hbm_ntm_rebirth:casing_small" },
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:casing_small"
+      },
       "count": 1,
       "legacy_id": "hbm:casing",
       "legacy_meta": 0

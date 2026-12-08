@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    [
+      {
+        "tag": "forge:dusts/i131"
+      },
+      {
+        "tag": "forge:dusts/iodine131"
+      }
+    ]
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:powder_i131_tiny",
+    "count": 9
+  }
+}

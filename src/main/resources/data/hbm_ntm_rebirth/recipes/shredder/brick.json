@@ -1,6 +1,12 @@
 {
   "type": "hbm_ntm_rebirth:shredder",
-  "input": { "ingredient": { "item": "minecraft:brick" } },
-  "output": { "item": "minecraft:clay_ball" },
+  "input": {
+    "ingredient": {
+      "tag": "forge:ingots/brick"
+    }
+  },
+  "output": {
+    "item": "minecraft:clay_ball"
+  },
   "source_order": 30
 }

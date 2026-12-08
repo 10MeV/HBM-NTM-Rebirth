@@ -1,9 +1,10 @@
 package com.hbm.ntm.block;
 
 import com.hbm.ntm.player.HbmLivingProperties;
-import com.hbm.ntm.radiation.RadiationUtil;
 import com.hbm.ntm.registry.ModItems;
+import com.hbm.ntm.registry.ModEffects;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -72,14 +73,16 @@ public class FalloutLayerBlock extends Block {
     public void stepOn(Level level, BlockPos pos, BlockState state, Entity entity) {
         super.stepOn(level, pos, state, entity);
         if (!level.isClientSide && entity instanceof LivingEntity living && !(living instanceof Player player && player.isCreative())) {
-            RadiationUtil.addRadiationPoisoning(living, 10 * 60 * 20, 0);
+            MobEffectInstance effect = new MobEffectInstance(ModEffects.RADIATION.get(), 10 * 60 * 20, 0);
+            effect.setCurativeItems(new java.util.ArrayList<>());
+            living.addEffect(effect);
         }
     }
 
     @Override
     public void attack(BlockState state, Level level, BlockPos pos, Player player) {
         super.attack(state, level, pos, player);
-        if (!level.isClientSide && !player.isCreative()) {
+        if (!level.isClientSide) {
             HbmLivingProperties.addCont(player, 1.0F, 200, false);
         }
     }

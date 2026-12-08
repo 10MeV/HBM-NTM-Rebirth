@@ -12,7 +12,7 @@
       "item": "minecraft:piston"
     },
     "S": {
-      "item": "minecraft:stone"
+      "tag": "forge:stone"
     }
   },
   "pattern": [

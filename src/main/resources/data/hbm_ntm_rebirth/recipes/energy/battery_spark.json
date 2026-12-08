@@ -6,7 +6,7 @@
       "tag": "forge:dense_wires/magnetized_tungsten"
     },
     "D": {
-      "item": "hbm_ntm_rebirth:plate_dineutronium"
+      "tag": "forge:plates/dineutronium"
     },
     "S": {
       "item": "hbm_ntm_rebirth:powder_spark_mix"

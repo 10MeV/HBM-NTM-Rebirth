@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    [
+      {
+        "tag": "forge:dusts/sr90"
+      },
+      {
+        "tag": "forge:dusts/strontium90"
+      }
+    ]
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:powder_sr90_tiny",
+    "count": 9
+  }
+}

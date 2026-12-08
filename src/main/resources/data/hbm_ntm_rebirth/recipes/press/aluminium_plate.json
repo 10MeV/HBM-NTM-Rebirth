@@ -2,9 +2,14 @@
   "type": "hbm_ntm_rebirth:press",
   "input": {
     "count": 1,
-    "ingredient": {
-      "tag": "forge:ingots/aluminium"
-    },
+    "ingredient": [
+      {
+        "tag": "forge:ingots/aluminium"
+      },
+      {
+        "tag": "forge:ingots/aluminum"
+      }
+    ],
     "legacy_ore": "ingotAluminum"
   },
   "result": {

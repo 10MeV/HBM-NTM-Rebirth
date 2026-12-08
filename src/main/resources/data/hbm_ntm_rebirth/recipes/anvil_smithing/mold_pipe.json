@@ -4,7 +4,7 @@
   "left": {
     "count": 1,
     "ingredient": {
-      "item": "hbm_ntm_rebirth:pipes_steel"
+      "tag": "forge:pipes/steel"
     }
   },
   "mold_prefix": "pipe",

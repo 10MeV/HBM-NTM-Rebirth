@@ -8,9 +8,14 @@
     {
       "tag": "forge:any/tar"
     },
-    {
-      "tag": "forge:nuggets/polonium210"
-    },
+    [
+      {
+        "tag": "forge:nuggets/po210"
+      },
+      {
+        "tag": "forge:nuggets/polonium210"
+      }
+    ],
     {
       "item": "hbm_ntm_rebirth:plant_item_tobacco"
     }

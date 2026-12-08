@@ -1,0 +1,17 @@
+{
+  "type": "hbm_ntm_rebirth:shapeless_nbt",
+  "category": "misc",
+  "ingredients": [
+    {
+      "tag": "forge:dusts/tungsten"
+    },
+    {
+      "tag": "forge:nuggets/schrabidium"
+    }
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:scraps",
+    "count": 1,
+    "nbt": "{mat:38,amount:72}"
+  }
+}

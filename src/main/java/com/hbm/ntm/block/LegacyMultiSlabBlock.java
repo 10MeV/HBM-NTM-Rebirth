@@ -78,14 +78,14 @@ public final class LegacyMultiSlabBlock extends SlabBlock {
         BlockState existing = context.getLevel().getBlockState(context.getClickedPos());
         if (existing.is(this) && existing.getValue(TYPE) != SlabType.DOUBLE
                 && normalizeVariant(existing.getValue(VARIANT)) == variant) {
-            return existing.setValue(TYPE, SlabType.DOUBLE);
+            return existing.setValue(TYPE, SlabType.DOUBLE).setValue(WATERLOGGED, false);
         }
 
         boolean bottom = context.getClickedFace() != Direction.DOWN
                 && (context.getClickedFace() == Direction.UP || context.getClickLocation().y - context.getClickedPos().getY() <= 0.5D);
         return defaultBlockState().setValue(VARIANT, variant)
-                .setValue(WATERLOGGED, context.getLevel().getFluidState(context.getClickedPos()).getType() == Fluids.WATER)
-                .setValue(TYPE, bottom ? SlabType.BOTTOM : SlabType.TOP);
+                .setValue(WATERLOGGED, singleSlab == null && context.getLevel().getFluidState(context.getClickedPos()).getType() == Fluids.WATER)
+                .setValue(TYPE, singleSlab != null ? SlabType.DOUBLE : bottom ? SlabType.BOTTOM : SlabType.TOP);
     }
 
     @Override

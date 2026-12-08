@@ -12,9 +12,14 @@
     },
     {
       "count": 24,
-      "ingredient": {
-        "tag": "forge:ingots/tantalum"
-      },
+      "ingredient": [
+        {
+          "tag": "forge:ingots/tantalium"
+        },
+        {
+          "tag": "forge:ingots/tantalum"
+        }
+      ],
       "legacy_ore": "ingotTantalum"
     }
   ],

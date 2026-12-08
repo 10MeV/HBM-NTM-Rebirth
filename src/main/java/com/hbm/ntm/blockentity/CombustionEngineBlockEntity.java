@@ -181,14 +181,16 @@ public class CombustionEngineBlockEntity extends HbmEnergyAndFluidBlockEntity
         engine.prevDoorAngle = engine.doorAngle;
         if (LegacyClientAnimationLod.shouldSkipAnimationUpdate(level, pos)) {
             engine.audioLoop = LegacyMachineAudioBridge.updateLoop(engine.audioLoop, engine,
-                    "hbm:block.igeneratorOperate", engine.wasOn, 10.0D, 20.0F);
+                    "hbm:block.igeneratorOperate", engine.wasOn, Double.POSITIVE_INFINITY, 10.0F,
+                    engine.getVolume(1.0F), 1.0F, 0.0D, 0.0D, 0.0D);
             return;
         }
         float swingSpeed = engine.doorAngle / 10.0F + 3.0F;
         engine.doorAngle += engine.playersUsing > 0 ? swingSpeed : -swingSpeed;
         engine.doorAngle = Mth.clamp(engine.doorAngle, 0.0F, 135.0F);
         engine.audioLoop = LegacyMachineAudioBridge.updateLoop(engine.audioLoop, engine,
-                "hbm:block.igeneratorOperate", engine.wasOn, 10.0D, 20.0F);
+                "hbm:block.igeneratorOperate", engine.wasOn, Double.POSITIVE_INFINITY, 10.0F,
+                    engine.getVolume(1.0F), 1.0F, 0.0D, 0.0D, 0.0D);
     }
 
     private boolean burnFuel(Level level, BlockPos pos) {

@@ -5,15 +5,30 @@
     "C": {
       "item": "hbm_ntm_rebirth:syringe_empty"
     },
-    "N": {
-      "tag": "forge:nuggets/pu238"
-    },
-    "P": {
-      "tag": "forge:nuggets/pu239"
-    },
-    "S": {
-      "tag": "forge:dusts/sulfur"
-    }
+    "N": [
+      {
+        "tag": "forge:nuggets/plutonium238"
+      },
+      {
+        "tag": "forge:nuggets/pu238"
+      }
+    ],
+    "P": [
+      {
+        "tag": "forge:nuggets/plutonium239"
+      },
+      {
+        "tag": "forge:nuggets/pu239"
+      }
+    ],
+    "S": [
+      {
+        "tag": "forge:dusts/sulfur"
+      },
+      {
+        "tag": "forge:dusts/sulphur"
+      }
+    ]
   },
   "pattern": [
     "SNS",

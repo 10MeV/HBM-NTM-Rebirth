@@ -27,7 +27,7 @@ public class HbmDynamicSound extends AbstractSoundInstance implements TickableSo
     }
 
     public HbmDynamicSound(ResourceLocation location, SoundSource source) {
-        super(location, source, RandomSource.create());
+        super(location, com.hbm.ntm.sound.LegacySoundIds.sourceFor(location, source), RandomSource.create());
         this.looping = true;
         this.attenuation = SoundInstance.Attenuation.NONE;
         this.volume = 1.0F;
@@ -36,6 +36,14 @@ public class HbmDynamicSound extends AbstractSoundInstance implements TickableSo
 
     @Override
     public void tick() {
+        updateVolumeFromListener();
+
+        if (shouldExpire && timeSinceKeepAlive++ > keepAlive) {
+            requestStop();
+        }
+    }
+
+    protected void updateVolumeFromListener() {
         LocalPlayer player = Minecraft.getInstance().player;
         if (parentEntity != null && player != parentEntity) {
             setPosition(parentEntity.getX(), parentEntity.getY(), parentEntity.getZ());
@@ -50,10 +58,6 @@ public class HbmDynamicSound extends AbstractSoundInstance implements TickableSo
             }
             this.volume = maxVolume;
         }
-
-        if (shouldExpire && timeSinceKeepAlive++ > keepAlive) {
-            requestStop();
-        }
     }
 
     @Override
@@ -62,7 +66,17 @@ public class HbmDynamicSound extends AbstractSoundInstance implements TickableSo
     }
 
     public void start() {
+        // SoundEngine samples gain before the first tick. Initialize the legacy
+        // distance curve now, rather than briefly playing at the default volume.
+        updateVolumeFromListener();
         Minecraft.getInstance().getSoundManager().play(this);
+    }
+
+    @Override
+    public boolean canStartSilent() {
+        // An active machine/entity can begin beyond its custom radius, then move
+        // into hearing range without losing the ticking sound/channel identity.
+        return true;
     }
 
     HbmDynamicSound copyForReplay() {

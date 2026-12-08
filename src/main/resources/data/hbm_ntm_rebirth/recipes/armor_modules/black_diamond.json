@@ -8,9 +8,14 @@
     "I": {
       "item": "hbm_ntm_rebirth:ink"
     },
-    "N": {
-      "tag": "forge:nuggets/au198"
-    }
+    "N": [
+      {
+        "tag": "forge:nuggets/au198"
+      },
+      {
+        "tag": "forge:nuggets/gold198"
+      }
+    ]
   },
   "pattern": [
     "NIN",

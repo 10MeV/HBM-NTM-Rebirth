@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    [
+      {
+        "tag": "forge:storage_blocks/cd_alloy"
+      },
+      {
+        "tag": "forge:storage_blocks/cdalloy"
+      }
+    ]
+  ],
+  "result": {
+    "count": 9,
+    "item": "hbm_ntm_rebirth:ingot_cdalloy"
+  }
+}

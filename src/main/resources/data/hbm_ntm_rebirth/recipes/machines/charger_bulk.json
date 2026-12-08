@@ -2,9 +2,15 @@
   "type": "minecraft:crafting_shaped",
   "category": "redstone",
   "key": {
-    "G": { "item": "minecraft:glowstone" },
-    "S": { "item": "hbm_ntm_rebirth:block_steel" },
-    "C": { "item": "hbm_ntm_rebirth:coil_copper_torus" }
+    "G": {
+      "tag": "forge:storage_blocks/glowstone"
+    },
+    "S": {
+      "tag": "forge:storage_blocks/steel"
+    },
+    "C": {
+      "item": "hbm_ntm_rebirth:coil_copper_torus"
+    }
   },
   "pattern": [
     "G",

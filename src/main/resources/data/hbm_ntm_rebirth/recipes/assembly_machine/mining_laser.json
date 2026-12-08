@@ -33,7 +33,7 @@
     {
       "count": 3,
       "ingredient": {
-        "item": "minecraft:diamond"
+        "tag": "forge:gems/diamond"
       }
     },
     {

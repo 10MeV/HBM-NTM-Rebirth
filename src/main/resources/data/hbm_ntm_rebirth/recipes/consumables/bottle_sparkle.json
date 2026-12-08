@@ -6,7 +6,7 @@
       "item": "hbm_ntm_rebirth:bottle_nuka"
     },
     {
-      "item": "minecraft:carrot"
+      "tag": "forge:crops/carrot"
     },
     {
       "tag": "forge:nuggets/gold"

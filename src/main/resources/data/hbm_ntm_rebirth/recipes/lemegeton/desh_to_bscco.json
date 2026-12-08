@@ -1,9 +1,14 @@
 {
   "type": "hbm_ntm_rebirth:lemegeton",
   "input": {
-    "ingredient": {
-      "tag": "forge:ingots/workers_alloy"
-    },
+    "ingredient": [
+      {
+        "tag": "forge:ingots/desh"
+      },
+      {
+        "tag": "forge:ingots/workers_alloy"
+      }
+    ],
     "count": 1,
     "legacy_ore": "ingotWorkersAlloy"
   },

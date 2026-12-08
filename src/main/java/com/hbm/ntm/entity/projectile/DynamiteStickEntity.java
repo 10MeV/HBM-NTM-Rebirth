@@ -114,7 +114,8 @@ public class DynamiteStickEntity extends ThrowableItemProjectile {
             double y = face.getAxis() == Direction.Axis.Y ? -motion.y : motion.y;
             double z = face.getAxis() == Direction.Axis.Z ? -motion.z : motion.z;
             bounced = new Vec3(x, y, z).scale(getBounceMod(stack));
-            if (bounced.lengthSqr() > 0.05D * 0.05D) {
+            // EntityGrenadeBouncyBase tests the reflected speed before bounce damping.
+            if (motion.length() > 0.05D) {
                 LegacySoundPlayer.playSoundAtEntity(this, "hbm:weapon.gBounce", SoundSource.PLAYERS, 2.0F, 1.0F);
             }
         }

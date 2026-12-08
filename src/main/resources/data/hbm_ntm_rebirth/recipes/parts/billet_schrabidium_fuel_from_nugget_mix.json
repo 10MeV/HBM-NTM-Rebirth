@@ -1,0 +1,38 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "tag": "forge:nuggets/beryllium"
+    },
+    {
+      "tag": "forge:nuggets/beryllium"
+    },
+    [
+      {
+        "tag": "forge:nuggets/neptunium237"
+      },
+      {
+        "tag": "forge:nuggets/np237"
+      }
+    ],
+    [
+      {
+        "tag": "forge:nuggets/neptunium237"
+      },
+      {
+        "tag": "forge:nuggets/np237"
+      }
+    ],
+    {
+      "tag": "forge:nuggets/schrabidium"
+    },
+    {
+      "tag": "forge:nuggets/schrabidium"
+    }
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:billet_schrabidium_fuel",
+    "count": 1
+  }
+}

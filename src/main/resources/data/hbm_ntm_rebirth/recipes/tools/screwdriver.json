@@ -3,10 +3,10 @@
   "category": "equipment",
   "key": {
     "I": {
-      "item": "minecraft:iron_ingot"
+      "tag": "forge:ingots/iron"
     },
     "S": {
-      "item": "hbm_ntm_rebirth:ingot_steel"
+      "tag": "forge:ingots/steel"
     }
   },
   "pattern": [

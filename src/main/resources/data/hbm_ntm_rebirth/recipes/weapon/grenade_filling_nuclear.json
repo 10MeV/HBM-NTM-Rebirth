@@ -2,12 +2,22 @@
   "type": "minecraft:crafting_shaped",
   "category": "equipment",
   "key": {
-    "C": {
-      "tag": "forge:plates/weapon_steel"
-    },
-    "P": {
-      "tag": "forge:nuggets/pu239"
-    },
+    "C": [
+      {
+        "tag": "forge:plates/weapon_steel"
+      },
+      {
+        "tag": "forge:plates/weaponsteel"
+      }
+    ],
+    "P": [
+      {
+        "tag": "forge:nuggets/plutonium239"
+      },
+      {
+        "tag": "forge:nuggets/pu239"
+      }
+    ],
     "T": {
       "item": "hbm_ntm_rebirth:ball_tatb"
     }

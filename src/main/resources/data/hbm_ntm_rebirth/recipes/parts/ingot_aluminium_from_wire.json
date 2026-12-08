@@ -1,7 +1,22 @@
 {
   "type": "minecraft:crafting_shaped",
   "category": "misc",
-  "pattern": ["###", "###", "###"],
-  "key": { "#": { "tag": "forge:wires/aluminium" } },
-  "result": { "item": "hbm_ntm_rebirth:ingot_aluminium" }
+  "pattern": [
+    "###",
+    "###",
+    "###"
+  ],
+  "key": {
+    "#": [
+      {
+        "tag": "forge:wires/aluminium"
+      },
+      {
+        "tag": "forge:wires/aluminum"
+      }
+    ]
+  },
+  "result": {
+    "item": "hbm_ntm_rebirth:ingot_aluminium"
+  }
 }

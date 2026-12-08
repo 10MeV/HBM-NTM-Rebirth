@@ -1,9 +1,14 @@
 {
   "type": "hbm_ntm_rebirth:lemegeton",
   "input": {
-    "ingredient": {
-      "tag": "forge:ingots/americium241"
-    },
+    "ingredient": [
+      {
+        "tag": "forge:ingots/am241"
+      },
+      {
+        "tag": "forge:ingots/americium241"
+      }
+    ],
     "count": 1,
     "legacy_ore": "ingotAmericium241"
   },

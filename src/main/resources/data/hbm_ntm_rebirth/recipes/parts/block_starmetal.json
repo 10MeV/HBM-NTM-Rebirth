@@ -8,7 +8,7 @@
   ],
   "key": {
     "S": {
-      "item": "hbm_ntm_rebirth:ingot_starmetal"
+      "tag": "forge:ingots/starmetal"
     }
   },
   "result": {

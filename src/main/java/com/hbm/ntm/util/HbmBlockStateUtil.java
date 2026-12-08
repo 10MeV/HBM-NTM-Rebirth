@@ -7,6 +7,7 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.RotatedPillarBlock;
+import net.minecraft.world.level.block.Block;
 
 public final class HbmBlockStateUtil {
     private static final net.minecraft.tags.TagKey<net.minecraft.world.level.block.Block> LEGACY_FULL_BLOCK_DOMAIN = legacyFullBlockTag("source_domain");
@@ -103,6 +104,17 @@ public final class HbmBlockStateUtil {
 
     public static float explosionResistance(BlockState state) {
         return state.getExplosionResistance(null, null, null);
+    }
+
+    /** Old no-coordinate getter, including the block identity hidden by modern shared proxies. */
+    public static float rawExplosionResistance(BlockState state, @Nullable BlockGetter level, @Nullable BlockPos pos) {
+        if (level != null && pos != null && state.getBlock() instanceof com.hbm.ntm.multiblock.DummyBlock
+                && !(state.getBlock() instanceof com.hbm.ntm.multiblock.LegacyIndependentDummyBlock)
+                && level.getBlockEntity(pos) instanceof com.hbm.ntm.blockentity.MultiblockDummyBlockEntity dummy) {
+            Block source = dummy.resistanceSourceBlock();
+            if (source != null) return source.getExplosionResistance();
+        }
+        return state.getBlock().getExplosionResistance();
     }
 
     public static float explosionResistance(BlockState state, BlockGetter level, BlockPos pos) {

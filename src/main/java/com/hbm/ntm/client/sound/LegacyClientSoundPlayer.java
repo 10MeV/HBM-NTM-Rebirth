@@ -17,8 +17,10 @@ public final class LegacyClientSoundPlayer {
         if (location == null) {
             return;
         }
-        Minecraft.getInstance().getSoundManager().play(
-                SimpleSoundInstance.forUI(SoundEvent.createVariableRangeEvent(location), pitch));
+        Minecraft.getInstance().getSoundManager().play(new SimpleSoundInstance(location,
+                LegacySoundIds.sourceFor(location, SoundSource.MASTER), 0.25F, pitch,
+                SoundInstance.createUnseededRandom(), false, 0, SoundInstance.Attenuation.NONE,
+                0.0D, 0.0D, 0.0D, true));
     }
 
     public static void playSoundClient(double x, double y, double z, String sound, SoundSource source,
@@ -28,7 +30,7 @@ public final class LegacyClientSoundPlayer {
             return;
         }
         SimpleSoundInstance instance = new SimpleSoundInstance(location,
-                source == null ? SoundSource.BLOCKS : source, volume, pitch,
+                LegacySoundIds.sourceFor(location, source == null ? SoundSource.BLOCKS : source), volume, pitch,
                 SoundInstance.createUnseededRandom(), false, 0, SoundInstance.Attenuation.LINEAR,
                 x, y, z, false);
         Minecraft.getInstance().getSoundManager().play(instance);

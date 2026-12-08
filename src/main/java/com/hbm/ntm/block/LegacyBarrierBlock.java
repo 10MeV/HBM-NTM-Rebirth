@@ -17,7 +17,7 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 @SuppressWarnings("deprecation")
-public class LegacyBarrierBlock extends Block {
+public class LegacyBarrierBlock extends WaterloggedDecorativeBlock {
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
 
     private static final VoxelShape WEST_PANEL = box(0.0D, 0.0D, 0.0D, 2.0D, 16.0D, 16.0D);
@@ -27,22 +27,22 @@ public class LegacyBarrierBlock extends Block {
 
     public LegacyBarrierBlock(BlockBehaviour.Properties properties) {
         super(properties);
-        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH));
+        registerDefaultState(defaultBlockState().setValue(FACING, Direction.NORTH));
     }
 
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         Direction clickedFace = context.getClickedFace();
         if (clickedFace.getAxis().isHorizontal()) {
-            return defaultBlockState().setValue(FACING, clickedFace);
+            return waterloggedPlacement(context, defaultBlockState().setValue(FACING, clickedFace));
         }
 
-        return defaultBlockState().setValue(FACING, switch (LegacyDirectionalShapeBlock.legacyYawQuadrant(context.getRotation())) {
+        return waterloggedPlacement(context, defaultBlockState().setValue(FACING, switch (LegacyDirectionalShapeBlock.legacyYawQuadrant(context.getRotation())) {
             case 1 -> Direction.EAST;
             case 2 -> Direction.SOUTH;
             case 3 -> Direction.WEST;
             default -> Direction.NORTH;
-        });
+        }));
     }
 
     @Override
@@ -57,6 +57,7 @@ public class LegacyBarrierBlock extends Block {
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        super.createBlockStateDefinition(builder);
         builder.add(FACING);
     }
 

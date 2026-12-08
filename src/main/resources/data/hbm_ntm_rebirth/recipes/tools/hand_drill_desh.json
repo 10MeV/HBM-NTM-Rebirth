@@ -2,9 +2,14 @@
   "type": "minecraft:crafting_shaped",
   "category": "equipment",
   "key": {
-    "D": {
-      "tag": "forge:ingots/desh"
-    },
+    "D": [
+      {
+        "tag": "forge:ingots/desh"
+      },
+      {
+        "tag": "forge:ingots/workers_alloy"
+      }
+    ],
     "S": {
       "tag": "forge:ingots/any_plastic"
     }

@@ -1,0 +1,20 @@
+{
+  "type": "hbm_ntm_rebirth:anvil_construction",
+  "inputs": [
+    {
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:deco_lead"
+      },
+      "count": 4
+    }
+  ],
+  "outputs": [
+    {
+      "item": "hbm_ntm_rebirth:ingot_lead",
+      "count": 1,
+      "chance": 1
+    }
+  ],
+  "tier_lower": 1,
+  "overlay": "recycling"
+}

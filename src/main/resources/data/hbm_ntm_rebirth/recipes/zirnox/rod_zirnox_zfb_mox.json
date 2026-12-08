@@ -2,9 +2,17 @@
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
   "ingredients": [
-    { "item": "hbm_ntm_rebirth:rod_zirnox_empty" },
-    { "item": "hbm_ntm_rebirth:billet_mox_fuel" },
-    { "item": "hbm_ntm_rebirth:billet_zirconium" }
+    {
+      "item": "hbm_ntm_rebirth:rod_zirnox_empty"
+    },
+    {
+      "item": "hbm_ntm_rebirth:billet_mox_fuel"
+    },
+    {
+      "tag": "forge:billets/zirconium"
+    }
   ],
-  "result": { "item": "hbm_ntm_rebirth:rod_zirnox_zfb_mox" }
+  "result": {
+    "item": "hbm_ntm_rebirth:rod_zirnox_zfb_mox"
+  }
 }

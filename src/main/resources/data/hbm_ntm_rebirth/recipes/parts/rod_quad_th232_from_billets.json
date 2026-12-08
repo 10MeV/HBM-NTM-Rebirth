@@ -1,0 +1,57 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "hbm_ntm_rebirth:rod_quad_empty"
+    },
+    [
+      {
+        "tag": "forge:billets/th232"
+      },
+      {
+        "tag": "forge:billets/thorium"
+      },
+      {
+        "tag": "forge:billets/thorium232"
+      }
+    ],
+    [
+      {
+        "tag": "forge:billets/th232"
+      },
+      {
+        "tag": "forge:billets/thorium"
+      },
+      {
+        "tag": "forge:billets/thorium232"
+      }
+    ],
+    [
+      {
+        "tag": "forge:billets/th232"
+      },
+      {
+        "tag": "forge:billets/thorium"
+      },
+      {
+        "tag": "forge:billets/thorium232"
+      }
+    ],
+    [
+      {
+        "tag": "forge:billets/th232"
+      },
+      {
+        "tag": "forge:billets/thorium"
+      },
+      {
+        "tag": "forge:billets/thorium232"
+      }
+    ]
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:rod_quad_th232",
+    "count": 1
+  }
+}

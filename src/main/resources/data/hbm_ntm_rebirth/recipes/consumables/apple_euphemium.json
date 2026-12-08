@@ -7,8 +7,17 @@
     "EEE"
   ],
   "key": {
-    "E": { "tag": "forge:nuggets/euphemium" },
-    "A": { "item": "minecraft:apple" }
+    "E": {
+      "tag": "forge:nuggets/euphemium"
+    },
+    "A": [
+      {
+        "tag": "forge:fruits/apple"
+      },
+      {
+        "tag": "forge:fruits/apples"
+      }
+    ]
   },
   "result": {
     "item": "hbm_ntm_rebirth:apple_euphemium"

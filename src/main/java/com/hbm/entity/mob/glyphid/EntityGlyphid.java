@@ -541,7 +541,7 @@ public class EntityGlyphid extends Monster implements IResistanceProvider {
             return null;
         }
         BlockState state = level().getBlockState(hit.getBlockPos());
-        return state.getBlock().getExplosionResistance() <= getBlastResistanceToDig() ? hit : null;
+        return com.hbm.ntm.util.HbmBlockStateUtil.rawExplosionResistance(state, level(), hit.getBlockPos()) <= getBlastResistanceToDig() ? hit : null;
     }
 
     /** 1.20.1 carrier for legacy {@code digToWaypoint(MovingObjectPosition)}. */

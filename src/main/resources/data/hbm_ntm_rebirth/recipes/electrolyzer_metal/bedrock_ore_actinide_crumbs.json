@@ -1,6 +1,6 @@
 {
   "type": "hbm_ntm_rebirth:electrolyzer_metal",
-  "duration": 600,
+  "duration": 20,
   "input": {
     "count": 1,
     "ingredient": {

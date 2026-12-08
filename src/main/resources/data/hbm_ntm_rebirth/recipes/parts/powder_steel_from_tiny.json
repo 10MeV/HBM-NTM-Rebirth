@@ -1,17 +1,17 @@
 {
-    "type":  "minecraft:crafting_shaped",
-    "category":  "misc",
-    "pattern":  [
-                    "###",
-                    "###",
-                    "###"
-                ],
-    "key":  {
-                "#":  {
-                          "item":  "hbm_ntm_rebirth:powder_steel_tiny"
-                      }
-            },
-    "result":  {
-                   "item":  "hbm_ntm_rebirth:powder_steel"
-               }
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "###",
+    "###",
+    "###"
+  ],
+  "key": {
+    "#": {
+      "tag": "forge:tiny_dusts/steel"
+    }
+  },
+  "result": {
+    "item": "hbm_ntm_rebirth:powder_steel"
+  }
 }

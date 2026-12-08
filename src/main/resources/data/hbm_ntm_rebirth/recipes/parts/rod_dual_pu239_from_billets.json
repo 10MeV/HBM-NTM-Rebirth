@@ -1,0 +1,29 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "hbm_ntm_rebirth:rod_dual_empty"
+    },
+    [
+      {
+        "tag": "forge:billets/plutonium239"
+      },
+      {
+        "tag": "forge:billets/pu239"
+      }
+    ],
+    [
+      {
+        "tag": "forge:billets/plutonium239"
+      },
+      {
+        "tag": "forge:billets/pu239"
+      }
+    ]
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:rod_dual_pu239",
+    "count": 1
+  }
+}

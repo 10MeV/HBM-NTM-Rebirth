@@ -1,10 +1,25 @@
 {
   "type": "minecraft:crafting_shaped",
   "category": "misc",
-  "pattern": [" P ", "PBP", " P "],
+  "pattern": [
+    " P ",
+    "PBP",
+    " P "
+  ],
   "key": {
-    "P": { "item": "hbm_ntm_rebirth:plate_desh" },
-    "B": { "item": "hbm_ntm_rebirth:blades_titanium" }
+    "P": [
+      {
+        "tag": "forge:plates/desh"
+      },
+      {
+        "tag": "forge:plates/workers_alloy"
+      }
+    ],
+    "B": {
+      "item": "hbm_ntm_rebirth:blades_titanium"
+    }
   },
-  "result": { "item": "hbm_ntm_rebirth:blades_desh" }
+  "result": {
+    "item": "hbm_ntm_rebirth:blades_desh"
+  }
 }

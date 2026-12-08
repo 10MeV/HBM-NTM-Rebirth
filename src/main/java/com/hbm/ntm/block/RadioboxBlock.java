@@ -78,7 +78,7 @@ public class RadioboxBlock extends BaseEntityBlock {
 
             boolean active = !state.getValue(ACTIVE);
             level.setBlock(pos, state.setValue(ACTIVE, active), Block.UPDATE_CLIENTS);
-            LegacySoundPlayer.playSoundEffect(level, pos, "hbm:block.reactorStart", 1.0F, active ? 1.0F : 0.85F);
+            LegacySoundPlayer.playSoundEffect(level, pos.getX(), pos.getY(), pos.getZ(), "hbm:block.reactorStart", 1.0F, active ? 1.0F : 0.85F);
         }
         return InteractionResult.SUCCESS;
     }

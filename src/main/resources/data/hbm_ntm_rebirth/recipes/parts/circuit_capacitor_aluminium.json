@@ -2,11 +2,28 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "key": {
-    "I": { "item": "hbm_ntm_rebirth:plate_polymer" },
-    "N": { "tag": "forge:nuggets/niobium" },
-    "W": { "tag": "forge:wires/aluminium" }
+    "I": {
+      "tag": "forge:plates/polymer"
+    },
+    "N": {
+      "tag": "forge:nuggets/niobium"
+    },
+    "W": [
+      {
+        "tag": "forge:wires/aluminium"
+      },
+      {
+        "tag": "forge:wires/aluminum"
+      }
+    ]
   },
-  "pattern": ["I", "N", "W"],
-  "result": { "item": "hbm_ntm_rebirth:circuit_capacitor" },
+  "pattern": [
+    "I",
+    "N",
+    "W"
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:circuit_capacitor"
+  },
   "show_notification": true
 }

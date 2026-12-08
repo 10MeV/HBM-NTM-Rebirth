@@ -5,9 +5,14 @@
     {
       "item": "hbm_ntm_rebirth:billet_balefire_gold"
     },
-    {
-      "item": "hbm_ntm_rebirth:billet_pb209"
-    },
+    [
+      {
+        "tag": "forge:billets/lead209"
+      },
+      {
+        "tag": "forge:billets/pb209"
+      }
+    ],
     {
       "item": "hbm_ntm_rebirth:cell_antimatter"
     }

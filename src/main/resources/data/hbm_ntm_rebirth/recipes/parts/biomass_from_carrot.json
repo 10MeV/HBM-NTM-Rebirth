@@ -1,0 +1,47 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "tag": "forge:crops/carrot"
+    },
+    {
+      "tag": "forge:crops/carrot"
+    },
+    {
+      "tag": "forge:crops/carrot"
+    },
+    {
+      "tag": "forge:crops/carrot"
+    },
+    {
+      "tag": "forge:crops/carrot"
+    },
+    {
+      "tag": "forge:crops/carrot"
+    },
+    [
+      {
+        "tag": "forge:dusts/wood"
+      },
+      {
+        "tag": "forge:sawdust"
+      }
+    ],
+    [
+      {
+        "tag": "forge:dusts/wood"
+      },
+      {
+        "tag": "forge:sawdust"
+      }
+    ],
+    {
+      "tag": "forge:sugar"
+    }
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:biomass",
+    "count": 4
+  }
+}

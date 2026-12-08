@@ -4,6 +4,13 @@
                         "type": "filter",
                         "pattern": {
                             "namespace": "hbm_ntm_rebirth",
+                            "path": "^(?:block/rbmk/console|block/rbmk/crane_console)$"
+                        }
+                    },
+                    {
+                        "type": "filter",
+                        "pattern": {
+                            "namespace": "hbm_ntm_rebirth",
                             "path": "^(?:block/weapons/huntsman)$"
                         }
                     },
@@ -202,7 +209,8 @@
                     },
                     {
                         "type": "single",
-                        "resource": "hbm_ntm_rebirth:models/machines/rbmk_control"
+                        "resource": "hbm_ntm_rebirth:legacy_atlas/rbmk/rbmk_control",
+                        "sprite": "hbm_ntm_rebirth:models/machines/rbmk_control"
                     },
                     {
                         "type": "single",
@@ -402,7 +410,8 @@
                     },
                     {
                         "type": "single",
-                        "resource": "hbm_ntm_rebirth:models/machines/crane_console"
+                        "resource": "hbm_ntm_rebirth:legacy_atlas/rbmk/crane_console",
+                        "sprite": "hbm_ntm_rebirth:models/machines/crane_console"
                     },
                     {
                         "type": "single",

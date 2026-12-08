@@ -132,7 +132,7 @@ final class SmokeExhaustPollution {
 
     private static void playOverflowHiss(Level level, BlockPos pos) {
         if (level.random.nextInt(3) == 0) {
-            level.playSound(null, pos, SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 0.1F, 1.5F);
+            level.playSound(null, pos.getX(), pos.getY(), pos.getZ(), SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 0.1F, 1.5F);
         }
     }
 

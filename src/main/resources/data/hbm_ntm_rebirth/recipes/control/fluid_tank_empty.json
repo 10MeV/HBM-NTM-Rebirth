@@ -2,14 +2,19 @@
   "type": "minecraft:crafting_shaped",
   "category": "redstone",
   "key": {
-    "A": {
-      "item": "hbm_ntm_rebirth:plate_aluminium"
-    },
+    "A": [
+      {
+        "tag": "forge:plates/aluminium"
+      },
+      {
+        "tag": "forge:plates/aluminum"
+      }
+    ],
     "G": {
-      "tag": "forge:glass"
+      "tag": "forge:glass_panes"
     },
     "I": {
-      "item": "hbm_ntm_rebirth:plate_iron"
+      "tag": "forge:plates/iron"
     }
   },
   "pattern": [

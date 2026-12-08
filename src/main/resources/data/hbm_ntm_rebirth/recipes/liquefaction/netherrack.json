@@ -2,7 +2,7 @@
   "type": "hbm_ntm_rebirth:liquefaction",
   "source_order": 12,
   "ingredient": {
-    "item": "minecraft:netherrack"
+    "tag": "forge:netherrack"
   },
   "output": {
     "amount": 250,

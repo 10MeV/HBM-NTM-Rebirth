@@ -1,9 +1,14 @@
 {
   "type": "hbm_ntm_rebirth:lemegeton",
   "input": {
-    "ingredient": {
-      "tag": "forge:ingots/tc_alloy"
-    },
+    "ingredient": [
+      {
+        "tag": "forge:ingots/tc_alloy"
+      },
+      {
+        "tag": "forge:ingots/tcalloy"
+      }
+    ],
     "count": 1,
     "legacy_ore": "ingotTcAlloy"
   },

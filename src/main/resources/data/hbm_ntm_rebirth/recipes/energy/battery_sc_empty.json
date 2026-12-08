@@ -6,7 +6,7 @@
       "tag": "forge:wires/gold"
     },
     "L": {
-      "item": "hbm_ntm_rebirth:plate_lead"
+      "tag": "forge:plates/lead"
     },
     "P": {
       "tag": "forge:ingots/any_plastic"

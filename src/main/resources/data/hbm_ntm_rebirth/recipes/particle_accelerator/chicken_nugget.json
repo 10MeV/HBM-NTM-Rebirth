@@ -3,13 +3,13 @@
   "inputs": [
     {
       "ingredient": {
-        "item": "minecraft:chicken"
+        "tag": "forge:raw_chicken"
       },
       "count": 1
     },
     {
       "ingredient": {
-        "item": "minecraft:chicken"
+        "tag": "forge:raw_chicken"
       },
       "count": 1
     }

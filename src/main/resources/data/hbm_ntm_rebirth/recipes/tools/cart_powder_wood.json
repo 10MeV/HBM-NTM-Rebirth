@@ -6,7 +6,7 @@
       "item": "hbm_ntm_rebirth:cart_empty_wood"
     },
     "P": {
-      "item": "minecraft:gunpowder"
+      "tag": "forge:gunpowder"
     }
   },
   "pattern": [

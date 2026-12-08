@@ -14,7 +14,8 @@
     "XXX"
   ],
   "result": {
-    "item": "hbm_ntm_rebirth:lightstone_tile_stairs"
+    "item": "hbm_ntm_rebirth:lightstone_tile_stairs",
+    "count": 4
   },
   "show_notification": true
 }

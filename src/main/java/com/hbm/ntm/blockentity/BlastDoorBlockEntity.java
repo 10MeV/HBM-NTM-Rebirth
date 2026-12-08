@@ -192,7 +192,8 @@ public class BlastDoorBlockEntity extends BlockEntity implements HbmClientTileEv
         opening = true;
         state = STATE_MOVING;
         sysTime = System.currentTimeMillis();
-        LegacySoundPlayer.playLegacyReactorStart(level, worldPosition, 0.5F, 0.75F);
+        LegacySoundPlayer.playSoundEffect(level, worldPosition.getX(), worldPosition.getY(), worldPosition.getZ(),
+                "hbm:block.reactorStart", 0.5F, 0.75F);
         runtimeChanged(true);
     }
 
@@ -203,18 +204,19 @@ public class BlastDoorBlockEntity extends BlockEntity implements HbmClientTileEv
         opening = false;
         state = STATE_MOVING;
         sysTime = System.currentTimeMillis();
-        LegacySoundPlayer.playLegacyReactorStart(level, worldPosition, 0.5F, 0.75F);
+        LegacySoundPlayer.playSoundEffect(level, worldPosition.getX(), worldPosition.getY(), worldPosition.getZ(),
+                "hbm:block.reactorStart", 0.5F, 0.75F);
         runtimeChanged(true);
     }
 
     private void finishOpen() {
         state = STATE_OPEN;
-        LegacySoundPlayer.playSoundEffect(level, worldPosition, "hbm:block.reactorStop", 0.5F, 1.0F);
+        LegacySoundPlayer.playSoundEffect(level, worldPosition.getX(), worldPosition.getY(), worldPosition.getZ(), "hbm:block.reactorStop", 0.5F, 1.0F);
     }
 
     private void finishClose() {
         state = STATE_CLOSED;
-        LegacySoundPlayer.playSoundEffect(level, worldPosition, "hbm:block.reactorStop", 0.5F, 1.0F);
+        LegacySoundPlayer.playSoundEffect(level, worldPosition.getX(), worldPosition.getY(), worldPosition.getZ(), "hbm:block.reactorStop", 0.5F, 1.0F);
     }
 
     private boolean canAccess(@Nullable Player player) {

@@ -1,1 +1,24 @@
-{"type":"minecraft:crafting_shaped","category":"redstone","pattern":["B B","I I","BSB"],"key":{"B":{"item":"hbm_ntm_rebirth:ingot_firebrick"},"I":{"tag":"forge:ingots/steel"},"S":{"item":"minecraft:stone_slab"}},"result":{"item":"hbm_ntm_rebirth:foundry_tank"},"show_notification":true}
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "B B",
+    "I I",
+    "BSB"
+  ],
+  "key": {
+    "B": {
+      "tag": "forge:ingots/firebrick"
+    },
+    "I": {
+      "tag": "forge:ingots/steel"
+    },
+    "S": {
+      "tag": "forge:slabs/smooth_stone"
+    }
+  },
+  "result": {
+    "item": "hbm_ntm_rebirth:foundry_tank"
+  },
+  "show_notification": true
+}

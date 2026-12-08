@@ -118,6 +118,7 @@ public class ElectrolyserScreen extends AbstractContainerScreen<ElectrolyserMenu
             // otherwise expose a pending world-input centre warp here.
             RemoteDesktopMouseCapture.suspendForScreen(minecraft);
             ModMessages.sendLegacyButton(menu.getBlockEntity(), 0, control);
+            LegacyGuiElements.playClickSound();
             return true;
         }
         return super.mouseClicked(mouseX, mouseY, button);

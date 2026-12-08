@@ -1,17 +1,17 @@
 {
-    "type":  "minecraft:crafting_shaped",
-    "category":  "misc",
-    "pattern":  [
-                    "###",
-                    "###",
-                    "###"
-                ],
-    "key":  {
-                "#":  {
-                          "item":  "hbm_ntm_rebirth:powder_paleogenite_tiny"
-                      }
-            },
-    "result":  {
-                   "item":  "hbm_ntm_rebirth:powder_paleogenite"
-               }
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "###",
+    "###",
+    "###"
+  ],
+  "key": {
+    "#": {
+      "tag": "forge:tiny_dusts/paleogenite"
+    }
+  },
+  "result": {
+    "item": "hbm_ntm_rebirth:powder_paleogenite"
+  }
 }

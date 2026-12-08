@@ -1,0 +1,28 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "hbm_ntm_rebirth:plant_flower_weed"
+    },
+    {
+      "item": "hbm_ntm_rebirth:plant_flower_weed"
+    },
+    {
+      "item": "hbm_ntm_rebirth:plant_flower_weed"
+    },
+    {
+      "item": "hbm_ntm_rebirth:plant_flower_weed"
+    },
+    {
+      "item": "hbm_ntm_rebirth:plant_flower_weed"
+    },
+    {
+      "item": "hbm_ntm_rebirth:plant_flower_weed"
+    }
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:biomass",
+    "count": 4
+  }
+}

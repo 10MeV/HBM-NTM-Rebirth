@@ -20,9 +20,14 @@
   "input_items": [
     {
       "count": 1,
-      "ingredient": {
-        "tag": "forge:billets/cobalt60"
-      },
+      "ingredient": [
+        {
+          "tag": "forge:billets/co60"
+        },
+        {
+          "tag": "forge:billets/cobalt60"
+        }
+      ],
       "legacy_ore": "billetCobalt60"
     }
   ],

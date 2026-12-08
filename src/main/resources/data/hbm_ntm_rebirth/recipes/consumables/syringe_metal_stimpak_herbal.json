@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "hbm_ntm_rebirth:syringe_metal_empty"
+    },
+    {
+      "tag": "forge:crops/carrot"
+    },
+    {
+      "item": "hbm_ntm_rebirth:plant_flower_foxglove"
+    }
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:syringe_metal_stimpak"
+  }
+}

@@ -15,7 +15,7 @@
     {
       "count": 1,
       "ingredient": {
-        "item": "hbm_ntm_rebirth:powder_coltan"
+        "tag": "forge:dusts/cleaned_coltan"
       }
     },
     {

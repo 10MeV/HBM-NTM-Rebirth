@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "###",
+    "###",
+    "###"
+  ],
+  "key": {
+    "#": [
+      {
+        "tag": "forge:tiny_dusts/sr90"
+      },
+      {
+        "tag": "forge:tiny_dusts/strontium90"
+      }
+    ]
+  },
+  "result": {
+    "item": "hbm_ntm_rebirth:powder_sr90"
+  }
+}

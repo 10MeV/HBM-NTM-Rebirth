@@ -25,9 +25,14 @@
     },
     {
       "count": 18,
-      "ingredient": {
-        "item": "hbm_ntm_rebirth:ingot_phosphorus"
-      }
+      "ingredient": [
+        {
+          "tag": "forge:ingots/white_phosphorus"
+        },
+        {
+          "tag": "forge:ingots/whitephosphorus"
+        }
+      ]
     },
     {
       "count": 48,

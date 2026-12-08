@@ -7,9 +7,17 @@
     "###"
   ],
   "key": {
-    "#": {
-      "item": "hbm_ntm_rebirth:ingot_th232"
-    }
+    "#": [
+      {
+        "tag": "forge:ingots/th232"
+      },
+      {
+        "tag": "forge:ingots/thorium"
+      },
+      {
+        "tag": "forge:ingots/thorium232"
+      }
+    ]
   },
   "result": {
     "item": "hbm_ntm_rebirth:block_thorium"

@@ -80,6 +80,18 @@ public class HbmItemTagsProvider extends ItemTagsProvider {
         copy(HbmBlockTagsProvider.forgeBlockTag("ores/limestone"), forgeItemTag("ores/limestone"));
         copy(HbmBlockTagsProvider.forgeBlockTag("glass"), forgeItemTag("glass"));
 
+        // Exact source ore-shape aliases; metadata carriers such as ore_basalt
+        // and block_coke stay out of material tags shared by several variants.
+        addLegacyForgeTag("gems/bauxite", ModBlocks.legacyBlock("stone_resource_bauxite").get().asItem());
+        addLegacyForgeTag("crystals/cryolite", "chunk_ore_cryolite");
+        addLegacyForgeTag("storage_blocks/saltpeter", ModBlocks.legacyBlock("block_niter").get().asItem());
+        addLegacyForgeTag("gems/latex", "ball_resin");
+        addLegacyForgeTag("ingots/watz_mud", "ingot_mud");
+        addLegacyForgeTag("ores/nether/sulfur", ModBlocks.legacyBlock("ore_nether_sulfur").get().asItem());
+        addLegacyForgeTag("ores/nether/uranium", ModBlocks.legacyBlock("ore_nether_uranium").get().asItem(),
+                ModBlocks.legacyBlock("ore_nether_uranium_scorched").get().asItem());
+        addLegacyForgeTag("ores/nether/tungsten", ModBlocks.legacyBlock("ore_nether_tungsten").get().asItem());
+
         addLegacyForgeTag("dusts/spark_mix", "powder_spark_mix");
         addLegacyForgeTag("dusts", "powder_spark_mix");
         addLegacyForgeTag("ingots/tantalium", "ingot_tantalium");
@@ -91,6 +103,23 @@ public class HbmItemTagsProvider extends ItemTagsProvider {
         addLegacyForgeTag("nuggets/gold", net.minecraft.world.item.Items.GOLD_NUGGET);
         addLegacyForgeTag("ingots/iron", net.minecraft.world.item.Items.IRON_INGOT);
         addLegacyForgeTag("dusts/redstone", net.minecraft.world.item.Items.REDSTONE);
+        addLegacyForgeTag("dusts/glowstone", net.minecraft.world.item.Items.GLOWSTONE_DUST);
+        addLegacyForgeTag("dusts/magnetized_tungsten", "powder_magnetized_tungsten");
+        addLegacyForgeTag("dusts/workers_alloy", "powder_desh");
+        addLegacyForgeTag("dusts/limestone", "powder_limestone");
+        addLegacyForgeTag("billets/bismuth", "billet_bismuth");
+        addLegacyForgeTag("storage_blocks/mingrade", "block_red_copper");
+        addLegacyForgeTag("storage_blocks/aluminium", "block_aluminium");
+        addLegacyForgeTag("storage_blocks/tc_alloy", "block_tcalloy");
+        addLegacyForgeTag("storage_blocks/boron", "block_boron");
+        addLegacyForgeTag("storage_blocks/magnetized_tungsten", "block_magnetized_tungsten");
+        addLegacyForgeTag("storage_blocks/workers_alloy", "block_desh");
+        addLegacyForgeTag("storage_blocks/euphemium", "block_euphemium");
+        addLegacyForgeTag("storage_blocks/dineutronium", "block_dineutronium");
+        addLegacyForgeTag("storage_blocks/red_phosphorus", "block_red_phosphorus");
+        addLegacyForgeTag("storage_blocks/australium", "block_australium");
+        addLegacyForgeTag("storage_blocks/lanthanum", "block_lanthanium");
+        addLegacyForgeTag("storage_blocks/zirconium", "block_zirconium");
         addLegacyForgeTag("dusts/any_plastic", "powder_polymer", "powder_bakelite");
         addLegacyForgeTag("dusts/any_smokeless", "ballistite", "cordite");
         addLegacyForgeTag("ingots/any_plastic", "ingot_polymer", "ingot_bakelite");
@@ -137,7 +166,8 @@ public class HbmItemTagsProvider extends ItemTagsProvider {
         tag(forgeItemTag("circuits")).add(ModItems.CIRCUIT_ITEMS.stream()
                 .map(RegistryObject::get)
                 .toArray(Item[]::new));
-        addLegacyForgeTag("gems/coal", net.minecraft.world.item.Items.COAL, net.minecraft.world.item.Items.CHARCOAL);
+        // OreDictManager.COAL.gem(Items.coal) registers metadata zero only.
+        addLegacyForgeTag("gems/coal", net.minecraft.world.item.Items.COAL);
         addLegacyForgeTag("gems/diamond", net.minecraft.world.item.Items.DIAMOND);
         addLegacyForgeTag("gems/emerald", net.minecraft.world.item.Items.EMERALD);
         addLegacyForgeTag("gems/lignite", "lignite", "coal_infernal");
@@ -149,6 +179,27 @@ public class HbmItemTagsProvider extends ItemTagsProvider {
         addLegacyCokeBriquetteAshTags();
         addLegacyEnumMultiBridgeTags();
         addLegacyFluidContainerTags();
+        addReviewedCommonMaterialTags();
+    }
+
+    private void addReviewedCommonMaterialTags() {
+        CommonMaterialTagEntries.forEach((tagId, itemId) -> {
+            if (!ForgeRegistries.ITEMS.containsKey(itemId)) {
+                throw new IllegalStateException("Common material tag references unregistered item: " + itemId);
+            }
+            TagKey<Item> key = ItemTags.create(tagId);
+            if (markLegacyTagItem(key, itemId)) {
+                tag(key).add(ForgeRegistries.ITEMS.getValue(itemId));
+            }
+            int separator = tagId.getPath().indexOf('/');
+            if (separator > 0) {
+                TagKey<Item> aggregate = ItemTags.create(new ResourceLocation(tagId.getNamespace(),
+                        tagId.getPath().substring(0, separator)));
+                if (markLegacyTagItem(aggregate, itemId)) {
+                    tag(aggregate).add(ForgeRegistries.ITEMS.getValue(itemId));
+                }
+            }
+        });
     }
 
     private void addLegacyTarTags() {
@@ -546,6 +597,11 @@ public class HbmItemTagsProvider extends ItemTagsProvider {
         addLegacyMaterialAliases("nugget", "nuggets", "nugget_solinium", "Solinium");
         addLegacyMaterialAliases("nugget", "nuggets", "nugget_bismuth", "Bismuth", "AnyBismoid");
         addLegacyMaterialAliases("nugget", "nuggets", "nugget_arsenic", "Arsenic", "AnyBismoid");
+        addLegacyMaterialAliases("nugget", "nuggets", "fragment_niobium", "Niobium");
+        addLegacyMaterialAliases("nugget", "nuggets", "fragment_cobalt", "Cobalt");
+        addLegacyMaterialAliases("nugget", "nuggets", "fragment_boron", "Boron");
+        addLegacyMaterialAliases("nugget", "nuggets", "fragment_lanthanium", "Lanthanium", "Lanthanum");
+        addLegacyMaterialAliases("nugget", "nuggets", "fragment_neodymium", "Neodymium");
 
         addLegacyMaterialAliases("billet", "billets", "billet_uranium", "Uranium");
         addLegacyMaterialAliases("billet", "billets", "billet_u233", "Uranium233", "U233");

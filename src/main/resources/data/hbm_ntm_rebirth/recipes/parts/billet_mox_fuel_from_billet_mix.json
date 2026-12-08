@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    [
+      {
+        "tag": "forge:billets/plutonium239"
+      },
+      {
+        "tag": "forge:billets/pu239"
+      }
+    ],
+    {
+      "item": "hbm_ntm_rebirth:billet_uranium_fuel"
+    },
+    {
+      "item": "hbm_ntm_rebirth:billet_uranium_fuel"
+    }
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:billet_mox_fuel",
+    "count": 3
+  }
+}

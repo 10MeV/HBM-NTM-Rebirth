@@ -3,7 +3,7 @@
   "category": "redstone",
   "key": {
     "P": {
-      "item": "hbm_ntm_rebirth:plate_steel"
+      "tag": "forge:plates/steel"
     },
     "R": {
       "tag": "forge:ingots/mingrade"

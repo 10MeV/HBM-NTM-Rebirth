@@ -2,15 +2,75 @@
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
   "ingredients": [
-    { "item": "hbm_ntm_rebirth:rbmk_fuel_empty" },
-    { "item": "hbm_ntm_rebirth:billet_u233" },
-    { "item": "hbm_ntm_rebirth:billet_u233" },
-    { "item": "hbm_ntm_rebirth:billet_u233" },
-    { "item": "hbm_ntm_rebirth:billet_u233" },
-    { "item": "hbm_ntm_rebirth:billet_u233" },
-    { "item": "hbm_ntm_rebirth:billet_u233" },
-    { "item": "hbm_ntm_rebirth:billet_u233" },
-    { "item": "hbm_ntm_rebirth:billet_u233" }
+    {
+      "item": "hbm_ntm_rebirth:rbmk_fuel_empty"
+    },
+    [
+      {
+        "tag": "forge:billets/u233"
+      },
+      {
+        "tag": "forge:billets/uranium233"
+      }
+    ],
+    [
+      {
+        "tag": "forge:billets/u233"
+      },
+      {
+        "tag": "forge:billets/uranium233"
+      }
+    ],
+    [
+      {
+        "tag": "forge:billets/u233"
+      },
+      {
+        "tag": "forge:billets/uranium233"
+      }
+    ],
+    [
+      {
+        "tag": "forge:billets/u233"
+      },
+      {
+        "tag": "forge:billets/uranium233"
+      }
+    ],
+    [
+      {
+        "tag": "forge:billets/u233"
+      },
+      {
+        "tag": "forge:billets/uranium233"
+      }
+    ],
+    [
+      {
+        "tag": "forge:billets/u233"
+      },
+      {
+        "tag": "forge:billets/uranium233"
+      }
+    ],
+    [
+      {
+        "tag": "forge:billets/u233"
+      },
+      {
+        "tag": "forge:billets/uranium233"
+      }
+    ],
+    [
+      {
+        "tag": "forge:billets/u233"
+      },
+      {
+        "tag": "forge:billets/uranium233"
+      }
+    ]
   ],
-  "result": { "item": "hbm_ntm_rebirth:rbmk_fuel_heu233" }
+  "result": {
+    "item": "hbm_ntm_rebirth:rbmk_fuel_heu233"
+  }
 }

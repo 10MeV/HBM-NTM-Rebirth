@@ -92,6 +92,7 @@ public class AutosawBlockEntity extends HbmFluidNetworkBlockEntity
     private float targetPitch;
     private int turnProgress;
     private Object audioLoop;
+    private float audioPitch = 1.0F;
 
     public AutosawBlockEntity(BlockPos pos, BlockState state) {
         this(pos, state, new HbmFluidTank(HbmFluids.WOODOIL, TANK_CAPACITY));
@@ -165,8 +166,15 @@ public class AutosawBlockEntity extends HbmFluidNetworkBlockEntity
                 }
             }
         }
+        boolean audible = autosaw.on && !autosaw.suspended;
+        if (autosaw.audioLoop == null && audible && level.getNearestPlayer(
+                pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D, 15.0D, false) != null) {
+            // The source chooses the small engine pitch variation once per new loop.
+            autosaw.audioPitch = 1.0F + level.random.nextFloat() * 0.1F;
+        }
         autosaw.audioLoop = LegacyMachineAudioBridge.updateLoop(autosaw.audioLoop, autosaw,
-                "hbm:block.engine", autosaw.on, 32.0D, 10.0F, 1.0F, 1.0F);
+                "hbm:block.engine", audible, 15.0D, 10.0F, autosaw.getVolume(1.0F), autosaw.audioPitch,
+                0.0D, 0.0D, 0.0D, 0.5D, 0.5D, 0.5D);
     }
 
     @Override

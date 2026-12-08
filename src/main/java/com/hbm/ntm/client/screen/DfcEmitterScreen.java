@@ -62,12 +62,16 @@ public class DfcEmitterScreen extends AbstractContainerScreen<DfcEmitterMenu> {
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         boolean handled = super.mouseClicked(mouseX, mouseY, button);
         if (leftPos + 97 <= mouseX && mouseX < leftPos + 115 && topPos + 52 < mouseY && mouseY <= topPos + 70) {
+            boolean validInput = wattsField != null
+                    && org.apache.commons.lang3.math.NumberUtils.isNumber(wattsField.getValue());
             sendWatts();
+            if (validInput) LegacyGuiElements.playClickSound();
             return true;
         }
         if (leftPos + 133 <= mouseX && mouseX < leftPos + 151 && topPos + 52 < mouseY && mouseY <= topPos + 70) {
             ModMessages.sendToServer(ModMessages.auxButtonPacket(menu.getBlockEntity().getBlockPos(), 0,
                     DfcEmitterBlockEntity.CONTROL_TOGGLE));
+            LegacyGuiElements.playClickSound();
             return true;
         }
         return handled;

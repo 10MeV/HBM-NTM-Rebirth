@@ -1,17 +1,22 @@
 {
-    "type":  "minecraft:crafting_shaped",
-    "category":  "misc",
-    "pattern":  [
-                    "###",
-                    "###",
-                    "###"
-                ],
-    "key":  {
-                "#":  {
-                          "item":  "hbm_ntm_rebirth:nugget_pu240"
-                      }
-            },
-    "result":  {
-                   "item":  "hbm_ntm_rebirth:ingot_pu240"
-               }
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "###",
+    "###",
+    "###"
+  ],
+  "key": {
+    "#": [
+      {
+        "tag": "forge:nuggets/plutonium240"
+      },
+      {
+        "tag": "forge:nuggets/pu240"
+      }
+    ]
+  },
+  "result": {
+    "item": "hbm_ntm_rebirth:ingot_pu240"
+  }
 }

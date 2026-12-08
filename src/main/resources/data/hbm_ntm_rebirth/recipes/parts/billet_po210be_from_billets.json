@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    [
+      {
+        "tag": "forge:billets/po210"
+      },
+      {
+        "tag": "forge:billets/polonium210"
+      }
+    ],
+    {
+      "tag": "forge:billets/beryllium"
+    }
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:billet_po210be",
+    "count": 2
+  }
+}

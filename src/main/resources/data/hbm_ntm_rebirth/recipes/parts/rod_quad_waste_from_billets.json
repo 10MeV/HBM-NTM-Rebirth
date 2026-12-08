@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "hbm_ntm_rebirth:rod_quad_empty"
+    },
+    {
+      "item": "hbm_ntm_rebirth:billet_nuclear_waste"
+    },
+    {
+      "item": "hbm_ntm_rebirth:billet_nuclear_waste"
+    },
+    {
+      "item": "hbm_ntm_rebirth:billet_nuclear_waste"
+    },
+    {
+      "item": "hbm_ntm_rebirth:billet_nuclear_waste"
+    }
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:rod_quad_waste",
+    "count": 1
+  }
+}

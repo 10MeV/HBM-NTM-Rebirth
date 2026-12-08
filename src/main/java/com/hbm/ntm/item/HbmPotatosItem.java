@@ -19,13 +19,17 @@ public class HbmPotatosItem extends HbmBatteryItem {
     @Override
     public void inventoryTick(ItemStack stack, Level level, Entity entity, int slot, boolean selected) {
         super.inventoryTick(stack, level, entity, slot, selected);
-        if (level.isClientSide || getCharge(stack) == 0L || !selected || !(entity instanceof Player player)) {
+        if (level.isClientSide || getCharge(stack) == 0L) {
             return;
         }
 
         int timer = getTimer(stack);
         if (timer > 0) {
             setTimer(stack, timer - 1);
+            return;
+        }
+
+        if (!selected || !(entity instanceof Player player)) {
             return;
         }
 

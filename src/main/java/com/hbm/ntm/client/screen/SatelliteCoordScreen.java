@@ -2,7 +2,6 @@ package com.hbm.ntm.client.screen;
 
 import com.hbm.ntm.HbmNtm;
 import com.hbm.ntm.client.ClientSatelliteData;
-import com.hbm.ntm.client.sound.LegacyClientSoundPlayer;
 import com.hbm.ntm.network.ModMessages;
 import com.hbm.ntm.satellite.ISatelliteChip;
 import com.hbm.ntm.satellite.Satellite;
@@ -141,7 +140,7 @@ public class SatelliteCoordScreen extends Screen {
             y = parsedY;
         }
         ModMessages.sendSatCoord(hand, x, y, z, currentFrequency());
-        LegacyClientSoundPlayer.playUi("hbm:item.techBleep", 1.0F);
+        LegacyGuiElements.playClickSound();
         onClose();
         return true;
     }

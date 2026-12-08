@@ -3,7 +3,7 @@
   "category": "building",
   "key": {
     "#": {
-      "item": "hbm_ntm_rebirth:ingot_red_copper"
+      "tag": "forge:ingots/mingrade"
     }
   },
   "pattern": [

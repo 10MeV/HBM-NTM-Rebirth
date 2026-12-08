@@ -2,9 +2,17 @@
   "type": "hbm_ntm_rebirth:crucible_smelting",
   "input": {
     "count": 1,
-    "ingredient": {
-      "tag": "forge:ores/th232"
-    },
+    "ingredient": [
+      {
+        "tag": "forge:ores/th232"
+      },
+      {
+        "tag": "forge:ores/thorium"
+      },
+      {
+        "tag": "forge:ores/thorium232"
+      }
+    ],
     "legacy_ore": "oreTh232"
   },
   "output": [

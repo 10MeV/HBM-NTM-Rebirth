@@ -1,10 +1,21 @@
 {
   "type": "minecraft:crafting_shaped",
   "category": "building",
-  "pattern": ["FBF", "BFB", "FBF"],
+  "pattern": [
+    "FBF",
+    "BFB",
+    "FBF"
+  ],
   "key": {
-    "F": { "item": "minecraft:oak_fence" },
-    "B": { "item": "minecraft:brick" }
+    "F": {
+      "tag": "forge:fences/wooden/oak"
+    },
+    "B": {
+      "tag": "forge:storage_blocks/brick"
+    }
   },
-  "result": { "item": "hbm_ntm_rebirth:brick_light", "count": 4 }
+  "result": {
+    "item": "hbm_ntm_rebirth:brick_light",
+    "count": 4
+  }
 }

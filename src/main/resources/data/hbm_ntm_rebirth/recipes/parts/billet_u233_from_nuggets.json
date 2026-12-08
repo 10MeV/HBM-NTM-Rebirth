@@ -6,9 +6,14 @@
     "###"
   ],
   "key": {
-    "#": {
-      "item": "hbm_ntm_rebirth:nugget_u233"
-    }
+    "#": [
+      {
+        "tag": "forge:nuggets/u233"
+      },
+      {
+        "tag": "forge:nuggets/uranium233"
+      }
+    ]
   },
   "result": {
     "item": "hbm_ntm_rebirth:billet_u233",

@@ -1,0 +1,38 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    [
+      {
+        "tag": "forge:dusts/wood"
+      },
+      {
+        "tag": "forge:sawdust"
+      }
+    ],
+    [
+      {
+        "tag": "forge:dusts/wood"
+      },
+      {
+        "tag": "forge:sawdust"
+      }
+    ],
+    {
+      "tag": "forge:rotten_flesh"
+    },
+    {
+      "tag": "forge:rotten_flesh"
+    },
+    {
+      "tag": "forge:rotten_flesh"
+    },
+    {
+      "tag": "forge:sugar"
+    }
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:biomass",
+    "count": 4
+  }
+}

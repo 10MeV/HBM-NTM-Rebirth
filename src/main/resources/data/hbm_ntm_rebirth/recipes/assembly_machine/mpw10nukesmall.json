@@ -11,16 +11,26 @@
     },
     {
       "count": 16,
-      "ingredient": {
-        "tag": "forge:plates/weapon_steel"
-      },
+      "ingredient": [
+        {
+          "tag": "forge:plates/weapon_steel"
+        },
+        {
+          "tag": "forge:plates/weaponsteel"
+        }
+      ],
       "legacy_ore": "plateWeaponSteel"
     },
     {
       "count": 2,
-      "ingredient": {
-        "tag": "forge:billets/pu239"
-      },
+      "ingredient": [
+        {
+          "tag": "forge:billets/plutonium239"
+        },
+        {
+          "tag": "forge:billets/pu239"
+        }
+      ],
       "legacy_ore": "billetPu239"
     },
     {

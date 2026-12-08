@@ -6,17 +6,34 @@
   "conditions": [
     {
       "type": "forge:not",
-      "value": { "type": "forge:tag_empty", "tag": "forge:plates/combine_steel" }
+      "value": {
+        "type": "forge:tag_empty",
+        "tag": "forge:plates/combine_steel"
+      }
     }
   ],
   "input_items": [
-    { "ingredient": { "tag": "forge:plates/combine_steel" }, "count": 1, "legacy_ore": "plateCMBSteel" }
+    {
+      "ingredient": [
+        {
+          "tag": "forge:plates/cmb_steel"
+        },
+        {
+          "tag": "forge:plates/combine_steel"
+        }
+      ],
+      "count": 1,
+      "legacy_ore": "plateCMBSteel"
+    }
   ],
   "input_fluids": [],
   "output_items": [],
   "output_fluids": [],
   "arc_material_outputs": [
-    { "material": "CMBSteel", "amount": 72 }
+    {
+      "material": "CMBSteel",
+      "amount": 72
+    }
   ],
   "pools": [],
   "source_order": 2088

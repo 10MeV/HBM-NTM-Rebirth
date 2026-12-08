@@ -1,6 +1,13 @@
 {
   "type": "hbm_ntm_rebirth:shredder",
-  "input": { "ingredient": { "item": "minecraft:glowstone" } },
-  "output": { "item": "minecraft:glowstone_dust", "count": 4 },
+  "input": {
+    "ingredient": {
+      "tag": "forge:storage_blocks/glowstone"
+    }
+  },
+  "output": {
+    "item": "minecraft:glowstone_dust",
+    "count": 4
+  },
   "source_order": 3
 }

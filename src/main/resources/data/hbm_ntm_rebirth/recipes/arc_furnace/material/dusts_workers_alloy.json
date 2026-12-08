@@ -6,17 +6,34 @@
   "conditions": [
     {
       "type": "forge:not",
-      "value": { "type": "forge:tag_empty", "tag": "forge:dusts/workers_alloy" }
+      "value": {
+        "type": "forge:tag_empty",
+        "tag": "forge:dusts/workers_alloy"
+      }
     }
   ],
   "input_items": [
-    { "ingredient": { "tag": "forge:dusts/workers_alloy" }, "count": 1, "legacy_ore": "dustWorkersAlloy" }
+    {
+      "ingredient": [
+        {
+          "tag": "forge:dusts/desh"
+        },
+        {
+          "tag": "forge:dusts/workers_alloy"
+        }
+      ],
+      "count": 1,
+      "legacy_ore": "dustWorkersAlloy"
+    }
   ],
   "input_fluids": [],
   "output_items": [],
   "output_fluids": [],
   "arc_material_outputs": [
-    { "material": "Desh", "amount": 72 }
+    {
+      "material": "Desh",
+      "amount": 72
+    }
   ],
   "pools": [],
   "source_order": 1902

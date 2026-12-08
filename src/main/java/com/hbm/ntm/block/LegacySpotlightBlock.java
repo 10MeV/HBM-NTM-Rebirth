@@ -159,7 +159,8 @@ public class LegacySpotlightBlock extends LegacyDirectionalShapeBlock {
 
     private static BlockState copyDirectionalState(BlockState source, BlockState target) {
         BlockState result = target.setValue(FACE, source.getValue(FACE))
-                .setValue(TOP_BOTTOM_ROTATED, source.getValue(TOP_BOTTOM_ROTATED));
+                .setValue(TOP_BOTTOM_ROTATED, source.getValue(TOP_BOTTOM_ROTATED))
+                .setValue(WATERLOGGED, source.getValue(WATERLOGGED));
         return result.setValue(BROKEN, isBroken(source));
     }
 

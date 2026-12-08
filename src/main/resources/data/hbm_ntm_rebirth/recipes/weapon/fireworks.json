@@ -7,10 +7,18 @@
     "WIW"
   ],
   "key": {
-    "P": { "item": "minecraft:paper" },
-    "W": { "tag": "minecraft:planks" },
-    "I": { "item": "minecraft:iron_ingot" }
+    "P": {
+      "tag": "forge:paper"
+    },
+    "W": {
+      "tag": "minecraft:planks"
+    },
+    "I": {
+      "tag": "forge:ingots/iron"
+    }
   },
-  "result": { "item": "hbm_ntm_rebirth:fireworks" },
+  "result": {
+    "item": "hbm_ntm_rebirth:fireworks"
+  },
   "show_notification": true
 }

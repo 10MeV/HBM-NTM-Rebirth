@@ -2,14 +2,19 @@
   "type": "minecraft:crafting_shaped",
   "category": "redstone",
   "key": {
-    "A": {
-      "item": "hbm_ntm_rebirth:ingot_aluminium"
-    },
+    "A": [
+      {
+        "tag": "forge:ingots/aluminium"
+      },
+      {
+        "tag": "forge:ingots/aluminum"
+      }
+    ],
     "C": {
       "item": "hbm_ntm_rebirth:red_cable"
     },
     "Q": {
-      "item": "hbm_ntm_rebirth:nugget_silicon"
+      "tag": "forge:nuggets/silicon"
     }
   },
   "pattern": [

@@ -1,0 +1,33 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "tag": "forge:billets/zirconium"
+    },
+    {
+      "tag": "forge:billets/zirconium"
+    },
+    {
+      "tag": "forge:billets/zirconium"
+    },
+    {
+      "tag": "forge:billets/uranium"
+    },
+    [
+      {
+        "tag": "forge:billets/plutonium241"
+      },
+      {
+        "tag": "forge:billets/pu241"
+      }
+    ],
+    {
+      "tag": "forge:billets/bismuth"
+    }
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:billet_zfb_bismuth",
+    "count": 6
+  }
+}

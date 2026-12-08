@@ -171,7 +171,7 @@ public class SoyuzLauncherBlockEntity extends HbmEnergyAndFluidBlockEntity
 
     private void updateAudioLoop(boolean active) {
         audioLoop = LegacyMachineAudioBridge.updateLoop(audioLoop, this, "hbm:block.soyuzReady",
-                active, 100.0D, 100.0F, 2.0F, 1.0F);
+                active, Double.POSITIVE_INFINITY, 100.0F, 100.0F, 1.0F, 0.0D, 0.0D, 0.0D);
     }
 
     private boolean tickMachine(Level level, BlockPos pos, BlockState state) {

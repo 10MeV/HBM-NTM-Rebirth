@@ -7,9 +7,22 @@
     " P "
   ],
   "key": {
-    "P": { "item": "hbm_ntm_rebirth:nugget_pu239" },
-    "N": { "item": "hbm_ntm_rebirth:neutron_reflector" },
-    "S": { "item": "hbm_ntm_rebirth:ammo_arty" }
+    "P": [
+      {
+        "tag": "forge:nuggets/plutonium239"
+      },
+      {
+        "tag": "forge:nuggets/pu239"
+      }
+    ],
+    "N": {
+      "item": "hbm_ntm_rebirth:neutron_reflector"
+    },
+    "S": {
+      "item": "hbm_ntm_rebirth:ammo_arty"
+    }
   },
-  "result": { "item": "hbm_ntm_rebirth:ammo_arty_mini_nuke" }
+  "result": {
+    "item": "hbm_ntm_rebirth:ammo_arty_mini_nuke"
+  }
 }

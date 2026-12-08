@@ -544,7 +544,7 @@ public class ICFControllerBlockEntity extends HbmEnergyBlockEntity
                 break;
             }
             if (!scanState.isAir()) {
-                if (scanState.getBlock().getExplosionResistance() < LASER_BLOCK_RESISTANCE_LIMIT) {
+                if (com.hbm.ntm.util.HbmBlockStateUtil.rawExplosionResistance(scanState, level, scan) < LASER_BLOCK_RESISTANCE_LIMIT) {
                     level.destroyBlock(scan, false);
                 }
                 break;

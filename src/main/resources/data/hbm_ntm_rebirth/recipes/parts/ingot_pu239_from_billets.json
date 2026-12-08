@@ -2,15 +2,30 @@
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
   "ingredients": [
-    {
-      "item": "hbm_ntm_rebirth:billet_pu239"
-    },
-    {
-      "item": "hbm_ntm_rebirth:billet_pu239"
-    },
-    {
-      "item": "hbm_ntm_rebirth:billet_pu239"
-    }
+    [
+      {
+        "tag": "forge:billets/plutonium239"
+      },
+      {
+        "tag": "forge:billets/pu239"
+      }
+    ],
+    [
+      {
+        "tag": "forge:billets/plutonium239"
+      },
+      {
+        "tag": "forge:billets/pu239"
+      }
+    ],
+    [
+      {
+        "tag": "forge:billets/plutonium239"
+      },
+      {
+        "tag": "forge:billets/pu239"
+      }
+    ]
   ],
   "result": {
     "item": "hbm_ntm_rebirth:ingot_pu239",

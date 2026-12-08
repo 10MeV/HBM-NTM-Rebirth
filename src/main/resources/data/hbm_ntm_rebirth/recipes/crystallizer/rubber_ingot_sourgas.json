@@ -1,12 +1,24 @@
 {
   "type": "hbm_ntm_rebirth:crystallizer",
   "duration": 20,
-  "fluid": { "fluid": "SOURGAS", "amount": 25 },
+  "fluid": {
+    "fluid": "SOURGAS",
+    "amount": 25
+  },
   "input": {
-    "ingredient": { "tag": "forge:ingots/latex" },
+    "ingredient": [
+      {
+        "tag": "forge:ingots/biorubber"
+      },
+      {
+        "tag": "forge:ingots/latex"
+      }
+    ],
     "legacy_ore": "ingotLatex"
   },
-  "output": { "item": "hbm_ntm_rebirth:ingot_rubber" },
+  "output": {
+    "item": "hbm_ntm_rebirth:ingot_rubber"
+  },
   "productivity": 0.15,
   "source_order": 52
 }

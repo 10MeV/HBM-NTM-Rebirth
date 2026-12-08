@@ -37,6 +37,7 @@ public class ChungusBlockEntity extends LegacySteamTurbineBlockEntity implements
     private float lastRotor;
     private float fanAcceleration;
     private Object audioLoop;
+    private int audioTailTicks;
     private final float audioDesync;
     private final RORDispatcher ror;
 
@@ -286,9 +287,18 @@ public class ChungusBlockEntity extends LegacySteamTurbineBlockEntity implements
 
     private void updateAudioLoop() {
         float turbineSpeed = fanAcceleration / 25.0F;
-        boolean active = turnTimer > 0 || fanAcceleration > 0.0F;
+        boolean driven = turnTimer > 0;
+        if (driven) {
+            // Legacy refreshes its 20-tick keepalive only in the driven branch.
+            // AudioDynamic stops after timeSinceKA > 20, i.e. the 22nd unrefreshed sound tick.
+            audioTailTicks = 22;
+        } else if (audioTailTicks > 0) {
+            audioTailTicks--;
+        }
+        boolean active = driven || fanAcceleration > 0.0F && audioTailTicks > 0;
         audioLoop = LegacyMachineAudioBridge.updateLoop(audioLoop, this, "hbm:block.chungusTurbineRunning",
-                active, 20.0D, 20.0F, 0.5F * turbineSpeed, 0.25F + 0.75F * turbineSpeed);
+                active, Double.POSITIVE_INFINITY, 20.0F, getVolume(0.5F * turbineSpeed),
+                0.25F + 0.75F * turbineSpeed, 0.0D, 0.0D, 0.0D);
     }
 
     private static int legacySteamOrdinal(FluidType type) {

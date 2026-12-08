@@ -20,16 +20,16 @@
   "output_fluids": [],
   "output_items": [
     {
-      "chance": 0.75,
+      "chance": 0.9,
       "item": "hbm_ntm_rebirth:circuit_silicon"
     },
     {
-      "chance": 0.75,
+      "chance": 0.9,
       "count": 3,
       "item": "hbm_ntm_rebirth:plate_polymer"
     },
     {
-      "chance": 0.75,
+      "chance": 0.9,
       "count": 4,
       "item": "hbm_ntm_rebirth:wire_gold"
     }

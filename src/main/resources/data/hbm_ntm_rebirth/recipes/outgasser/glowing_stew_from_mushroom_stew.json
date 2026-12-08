@@ -3,7 +3,7 @@
   "source_order": 12,
   "input": {
     "ingredient": {
-      "item": "minecraft:mushroom_stew"
+      "tag": "forge:stews/mushroom"
     },
     "count": 1
   },

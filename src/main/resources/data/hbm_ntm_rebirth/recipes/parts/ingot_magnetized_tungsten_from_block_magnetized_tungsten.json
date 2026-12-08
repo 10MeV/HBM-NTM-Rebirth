@@ -3,7 +3,7 @@
   "category": "misc",
   "ingredients": [
     {
-      "item": "hbm_ntm_rebirth:block_magnetized_tungsten"
+      "tag": "forge:storage_blocks/magnetized_tungsten"
     }
   ],
   "result": {

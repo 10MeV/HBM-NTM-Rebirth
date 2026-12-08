@@ -1,0 +1,17 @@
+{
+  "type": "hbm_ntm_rebirth:shapeless_nbt",
+  "category": "misc",
+  "ingredients": [
+    {
+      "tag": "forge:dusts/copper"
+    },
+    {
+      "tag": "forge:dusts/redstone"
+    }
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:scraps",
+    "count": 1,
+    "nbt": "{mat:31,amount:144}"
+  }
+}

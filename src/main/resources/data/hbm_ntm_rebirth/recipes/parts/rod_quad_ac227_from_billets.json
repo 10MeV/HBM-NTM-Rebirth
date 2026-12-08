@@ -1,0 +1,45 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "hbm_ntm_rebirth:rod_quad_empty"
+    },
+    [
+      {
+        "tag": "forge:billets/ac227"
+      },
+      {
+        "tag": "forge:billets/actinium227"
+      }
+    ],
+    [
+      {
+        "tag": "forge:billets/ac227"
+      },
+      {
+        "tag": "forge:billets/actinium227"
+      }
+    ],
+    [
+      {
+        "tag": "forge:billets/ac227"
+      },
+      {
+        "tag": "forge:billets/actinium227"
+      }
+    ],
+    [
+      {
+        "tag": "forge:billets/ac227"
+      },
+      {
+        "tag": "forge:billets/actinium227"
+      }
+    ]
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:rod_quad_ac227",
+    "count": 1
+  }
+}

@@ -11,7 +11,8 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.ShovelItem;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraftforge.network.NetworkHooks;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
@@ -93,6 +94,7 @@ public class FoundryTankBlock extends Block implements EntityBlock, ICrucibleAcc
         if (!next.equals(state)) {
             level.setBlock(pos, next, Block.UPDATE_CLIENTS);
         }
+        if (level.getBlockEntity(pos) instanceof FoundryTankBlockEntity tank) tank.invalidateReservoir();
         super.neighborChanged(state, level, pos, block, fromPos, movedByPiston);
     }
 
@@ -105,13 +107,16 @@ public class FoundryTankBlock extends Block implements EntityBlock, ICrucibleAcc
     @Override
     public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player,
             InteractionHand hand, BlockHitResult hit) {
-        if (!(level.getBlockEntity(pos) instanceof FoundryTankBlockEntity tank)
-                || !player.getItemInHand(hand).canPerformAction(net.minecraftforge.common.ToolActions.SHOVEL_DIG)) {
+        if (!(level.getBlockEntity(pos) instanceof FoundryTankBlockEntity tank)) {
             return InteractionResult.PASS;
         }
         if (!level.isClientSide) {
-            com.hbm.ntm.util.HbmItemStackUtil.giveOrDropAll(player, tank.drainScrapDrops(), level,
-                    pos.getX() + 0.5D, pos.getY() + 1.0D, pos.getZ() + 0.5D);
+            if (player.getItemInHand(hand).canPerformAction(net.minecraftforge.common.ToolActions.SHOVEL_DIG)) {
+                com.hbm.ntm.util.HbmItemStackUtil.giveOrDropAll(player, tank.drainScrapDrops(), level,
+                        hit.getLocation().x, hit.getLocation().y, hit.getLocation().z);
+            } else if (player instanceof ServerPlayer serverPlayer) {
+                NetworkHooks.openScreen(serverPlayer, tank, pos);
+            }
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
@@ -153,7 +158,7 @@ public class FoundryTankBlock extends Block implements EntityBlock, ICrucibleAcc
 
     private static boolean isOutletFacing(BlockGetter level, BlockPos pos, Direction direction) {
         BlockState state = level.getBlockState(pos);
-        return state.is(ModBlocks.FOUNDRY_OUTLET.get())
+        return (state.is(ModBlocks.FOUNDRY_OUTLET.get()) || state.is(ModBlocks.FOUNDRY_SLAGTAP.get()))
                 && state.hasProperty(FoundryOutletBlock.FACING)
                 && state.getValue(FoundryOutletBlock.FACING) == direction;
     }
@@ -162,8 +167,9 @@ public class FoundryTankBlock extends Block implements EntityBlock, ICrucibleAcc
     public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
         if (!state.is(newState.getBlock()) && !level.isClientSide
                 && level.getBlockEntity(pos) instanceof FoundryTankBlockEntity tank) {
-            tank.drainScrapDrops().forEach(stack -> com.hbm.ntm.util.HbmItemStackUtil.dropStack(level,
+            tank.drainLocalScrapDrops().forEach(stack -> com.hbm.ntm.util.HbmItemStackUtil.dropStack(level,
                     pos.getX() + 0.5D, pos.getY() + 1.0D, pos.getZ() + 0.5D, stack));
+            tank.invalidateReservoir();
         }
         super.onRemove(state, level, pos, newState, movedByPiston);
     }

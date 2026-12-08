@@ -17,7 +17,6 @@ import com.hbm.ntm.sound.LegacySoundPlayer;
 import com.hbm.ntm.util.AchievementHandler;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Level;
@@ -198,7 +197,7 @@ public class NukeExplosionMk3Entity extends ExplosionChunkLoadingEntity {
         }
 
         if (!destructionComplete) {
-            level().playSound(null, getX(), getY(), getZ(), SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.WEATHER,
+            LegacySoundPlayer.playSoundEffect(level(), getX(), getY(), getZ(), "ambient.weather.thunder", SoundSource.WEATHER,
                     10000.0F, 0.8F + random.nextFloat() * 0.2F);
             if (waste || extType != EXT_SOLINIUM) {
                 ExplosionNukeGeneric.dealDamage(level(), getX(), getY(), getZ(), destructionRange * 2.0D);

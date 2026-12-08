@@ -2,15 +2,40 @@
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
   "ingredients": [
-    { "item": "hbm_ntm_rebirth:powder_steel" },
-    { "item": "hbm_ntm_rebirth:powder_cobalt" },
-    { "item": "hbm_ntm_rebirth:powder_bromine" },
-    { "item": "hbm_ntm_rebirth:powder_niobium" },
-    { "item": "hbm_ntm_rebirth:powder_tennessine" },
-    { "item": "hbm_ntm_rebirth:powder_cerium" },
-    { "item": "hbm_ntm_rebirth:block_meteor" },
-    { "item": "hbm_ntm_rebirth:block_aluminium" },
-    { "item": "minecraft:water_bucket" }
+    {
+      "tag": "forge:dusts/strontium"
+    },
+    {
+      "tag": "forge:dusts/cobalt"
+    },
+    {
+      "tag": "forge:dusts/bromine"
+    },
+    {
+      "tag": "forge:dusts/niobium"
+    },
+    {
+      "tag": "forge:dusts/tennessine"
+    },
+    {
+      "tag": "forge:dusts/cerium"
+    },
+    {
+      "item": "hbm_ntm_rebirth:block_meteor"
+    },
+    [
+      {
+        "tag": "forge:storage_blocks/aluminium"
+      },
+      {
+        "tag": "forge:storage_blocks/aluminum"
+      }
+    ],
+    {
+      "item": "minecraft:water_bucket"
+    }
   ],
-  "result": { "item": "hbm_ntm_rebirth:crystal_charred" }
+  "result": {
+    "item": "hbm_ntm_rebirth:crystal_charred"
+  }
 }

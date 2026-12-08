@@ -46,12 +46,27 @@ public final class Mk2PileDeviceBlock extends BaseEntityBlock implements Toolabl
     @Override
     public RenderShape getRenderShape(BlockState state) { return RenderShape.MODEL; }
 
+    /** BlockPileDevice#isSideSolid: only the outward face supports attachments; the vent supports none. */
+    @Override
+    public net.minecraft.world.phys.shapes.VoxelShape getBlockSupportShape(BlockState state,
+            net.minecraft.world.level.BlockGetter level, BlockPos pos) {
+        if (state.getValue(KIND) == Kind.VENT) return net.minecraft.world.phys.shapes.Shapes.empty();
+        return switch (state.getValue(FACING)) {
+            case NORTH -> box(0, 0, 0, 16, 16, 1);
+            case SOUTH -> box(0, 0, 15, 16, 16, 16);
+            case WEST -> box(0, 0, 0, 1, 16, 16);
+            case EAST -> box(15, 0, 0, 16, 16, 16);
+            default -> net.minecraft.world.phys.shapes.Shapes.empty();
+        };
+    }
+
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         Kind kind = Mk2PileDeviceBlockItem.kind(context.getItemInHand());
-        Direction facing = kind == Kind.CONTROL
-                ? context.getHorizontalDirection().getOpposite()
-                : context.getClickedFace().getAxis().isHorizontal() ? context.getClickedFace() : Direction.NORTH;
+        Direction clickedFacing = context.getClickedFace().getAxis().isHorizontal() ? context.getClickedFace() : Direction.NORTH;
+        // Source onBlockPlacedBy changes yaw only for metadata exactly 8, not the whole 8..11 family.
+        Direction facing = kind == Kind.CONTROL && clickedFacing == Direction.NORTH
+                ? context.getHorizontalDirection().getOpposite() : clickedFacing;
         return defaultBlockState().setValue(FACING, facing).setValue(KIND, kind);
     }
 
@@ -77,6 +92,7 @@ public final class Mk2PileDeviceBlock extends BaseEntityBlock implements Toolabl
     /** Old BlockPileDevice#onScrew delegated the tool to the actual channel entry. */
     @Override
     public boolean onToolUse(Level level, Player player, BlockPos pos, Direction side, Vec3 hit, ToolType tool) {
+        if (tool != ToolType.HAND_DRILL) return false;
         if (level.isClientSide) return true;
         BlockState state = level.getBlockState(pos);
         if (!state.is(this)) return false;

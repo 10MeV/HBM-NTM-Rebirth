@@ -3,7 +3,7 @@
   "category": "equipment",
   "key": {
     "E": {
-      "item": "hbm_ntm_rebirth:ingot_dineutronium"
+      "tag": "forge:ingots/dineutronium"
     }
   },
   "pattern": [

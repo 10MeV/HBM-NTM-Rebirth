@@ -1,5 +1,5 @@
 {
   "multipart": [
-    { "apply": { "model": "hbm_ntm_rebirth:block/pile_device" } }
+    { "apply": { "model": "hbm_ntm_rebirth:block/pile_device_world" } }
   ]
 }

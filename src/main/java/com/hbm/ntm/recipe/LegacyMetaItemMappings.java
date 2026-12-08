@@ -25,6 +25,7 @@ public final class LegacyMetaItemMappings {
     public static final ResourceLocation CIRCUIT_STAR_PIECE = hbm("circuit_star_piece");
     public static final ResourceLocation CIRCUIT_STAR_COMPONENT = hbm("circuit_star_component");
     public static final ResourceLocation INGOT_METAL = hbm("ingot_metal");
+    public static final ResourceLocation NUGGET_RAW = hbm("nugget_raw");
     public static final ResourceLocation CHEMICAL_DYE = hbm("chemical_dye");
     public static final ResourceLocation BLUEPRINT_FOLDER = hbm("blueprint_folder");
     public static final ResourceLocation PLATE_CAST = hbm("plate_cast");
@@ -138,6 +139,16 @@ public final class LegacyMetaItemMappings {
         registerList(CIRCUIT_STAR_PIECE, ModItems.CIRCUIT_STAR_PIECE_ITEMS);
         registerList(CIRCUIT_STAR_COMPONENT, ModItems.CIRCUIT_STAR_COMPONENT_ITEMS);
         registerList(INGOT_METAL, ModItems.INGOT_METAL_ITEMS);
+        // x5896 ItemAutogen NUGGET variants; modern saves still use individual item IDs.
+        registerSparse(NUGGET_RAW, Map.of(
+                2200, requireLegacyItem("nugget_titanium"),
+                2900, requireLegacyItem("nugget_copper"),
+                7400, requireLegacyItem("nugget_tungsten"),
+                1300, requireLegacyItem("nugget_aluminium"),
+                500, requireLegacyItem("nugget_boron"),
+                1100, requireLegacyItem("nugget_sodium"),
+                3800, requireLegacyItem("nugget_strontium"),
+                300, requireLegacyItem("nugget_lithium")));
         registerList(CHEMICAL_DYE, ModItems.CHEMICAL_DYE_ITEMS);
         register(BLUEPRINT_FOLDER,
                 ModItems.BLUEPRINT_FOLDER,
@@ -380,7 +391,7 @@ public final class LegacyMetaItemMappings {
         registerSparse(WEAPON_MOD_SPECIAL, Map.of(
                 0, requireLegacyItem("weapon_mod_special_silencer"),
                 1, requireLegacyItem("weapon_mod_special_scope"),
-                7, requireLegacyItem("weapon_mod_special_furniture_black")));
+                9, requireLegacyItem("weapon_mod_special_furniture_black")));
         registerSparse(CANNED_CONSERVE, Map.ofEntries(
                 Map.entry(0, requireLegacyItem("canned_beef")),
                 Map.entry(1, requireLegacyItem("canned_tuna")),
@@ -507,6 +518,8 @@ public final class LegacyMetaItemMappings {
         registerList(WATZ_PELLET, ModItems.WATZ_PELLET_ITEMS);
         registerList(INGOT_STEEL_DUSTED, ModItems.INGOT_STEEL_DUSTED_ITEMS);
         register(PILE_ROD,
+                ModItems.PILE_ROD,
+                ModItems.PILE_ROD,
                 ModItems.PILE_ROD,
                 ModItems.PILE_ROD,
                 ModItems.PILE_ROD,

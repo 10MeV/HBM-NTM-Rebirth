@@ -84,7 +84,7 @@ public final class LegacyConfettiUtil {
 
         ParticleUtil.spawnGiblets(entity, gibType(entity));
         Level level = entity.level();
-        level.playSound(null, entity.getX(), entity.getY(), entity.getZ(), SoundEvents.ZOMBIE_ATTACK_WOODEN_DOOR,
+        level.playSound(null, entity.getX(), entity.getY(), entity.getZ(), SoundEvents.ZOMBIE_BREAK_WOODEN_DOOR,
                 SoundSource.HOSTILE, 2.0F, 0.95F + entity.getRandom().nextFloat() * 0.2F);
     }
 

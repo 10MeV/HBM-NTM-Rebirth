@@ -4,31 +4,31 @@
   "key": {
     "F": [
       {
-        "item": "minecraft:poppy"
+        "tag": "forge:flowers/poppy"
       },
       {
-        "item": "minecraft:blue_orchid"
+        "tag": "forge:flowers/blue_orchid"
       },
       {
-        "item": "minecraft:allium"
+        "tag": "forge:flowers/allium"
       },
       {
-        "item": "minecraft:azure_bluet"
+        "tag": "forge:flowers/azure_bluet"
       },
       {
-        "item": "minecraft:red_tulip"
+        "tag": "forge:flowers/red_tulip"
       },
       {
-        "item": "minecraft:orange_tulip"
+        "tag": "forge:flowers/orange_tulip"
       },
       {
-        "item": "minecraft:white_tulip"
+        "tag": "forge:flowers/white_tulip"
       },
       {
-        "item": "minecraft:pink_tulip"
+        "tag": "forge:flowers/pink_tulip"
       },
       {
-        "item": "minecraft:oxeye_daisy"
+        "tag": "forge:flowers/oxeye_daisy"
       }
     ],
     "I": {

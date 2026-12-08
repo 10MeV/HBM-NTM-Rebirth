@@ -5,7 +5,7 @@
     1,
     0
   ],
-  "trigger": [],
+  "trigger": [["hbm:item.pile_rod", 1, 32767]],
   "title": {
     "en_us": "Chicago Pile Operation",
     "zh_cn": "芝加哥反应堆运行"

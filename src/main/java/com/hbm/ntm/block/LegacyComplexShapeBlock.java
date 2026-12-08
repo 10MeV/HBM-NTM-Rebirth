@@ -10,7 +10,7 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 @SuppressWarnings("deprecation")
-public class LegacyComplexShapeBlock extends Block {
+public class LegacyComplexShapeBlock extends WaterloggedDecorativeBlock {
     private static final VoxelShape BOBBLEHEAD = box(5.5D, 0.0D, 5.5D, 10.5D, 10.0D, 10.5D);
     private static final VoxelShape SNOWGLOBE = box(4.0D, 0.0D, 4.0D, 12.0D, 5.0D, 12.0D);
     private static final VoxelShape PLUSHIE = box(3.0D, 0.0D, 3.0D, 13.0D, 12.0D, 13.0D);

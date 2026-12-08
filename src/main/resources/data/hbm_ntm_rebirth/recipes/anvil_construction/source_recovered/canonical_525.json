@@ -1,0 +1,37 @@
+{
+  "type": "hbm_ntm_rebirth:anvil_construction",
+  "inputs": [
+    {
+      "ingredient": {
+        "tag": "forge:nuggets/bismuth"
+      },
+      "count": 2
+    },
+    {
+      "ingredient": [
+        {
+          "tag": "forge:billets/u238"
+        },
+        {
+          "tag": "forge:billets/uranium238"
+        }
+      ],
+      "count": 2
+    },
+    {
+      "ingredient": {
+        "tag": "forge:dusts/niobium"
+      },
+      "count": 1
+    }
+  ],
+  "outputs": [
+    {
+      "item": "hbm_ntm_rebirth:plate_bismuth",
+      "count": 1,
+      "chance": 1
+    }
+  ],
+  "tier_lower": 4,
+  "overlay": "construction"
+}

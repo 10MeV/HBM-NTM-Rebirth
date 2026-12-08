@@ -5,9 +5,14 @@
     "##"
   ],
   "key": {
-    "#": {
-      "item": "hbm_ntm_rebirth:ingot_u233"
-    }
+    "#": [
+      {
+        "tag": "forge:ingots/u233"
+      },
+      {
+        "tag": "forge:ingots/uranium233"
+      }
+    ]
   },
   "result": {
     "item": "hbm_ntm_rebirth:billet_u233",

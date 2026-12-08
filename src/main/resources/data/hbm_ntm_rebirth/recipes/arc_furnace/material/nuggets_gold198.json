@@ -20,9 +20,14 @@
   "input_items": [
     {
       "count": 1,
-      "ingredient": {
-        "tag": "forge:nuggets/gold198"
-      },
+      "ingredient": [
+        {
+          "tag": "forge:nuggets/au198"
+        },
+        {
+          "tag": "forge:nuggets/gold198"
+        }
+      ],
       "legacy_ore": "nuggetGold198"
     }
   ],

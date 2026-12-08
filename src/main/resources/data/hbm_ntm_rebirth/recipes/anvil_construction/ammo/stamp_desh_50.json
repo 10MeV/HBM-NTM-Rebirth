@@ -7,9 +7,14 @@
       }
     },
     {
-      "ingredient": {
-        "tag": "forge:ingots/weapon_steel"
-      },
+      "ingredient": [
+        {
+          "tag": "forge:ingots/weapon_steel"
+        },
+        {
+          "tag": "forge:ingots/weaponsteel"
+        }
+      ],
       "count": 4,
       "legacy_ore": "ingotWeaponSteel"
     }

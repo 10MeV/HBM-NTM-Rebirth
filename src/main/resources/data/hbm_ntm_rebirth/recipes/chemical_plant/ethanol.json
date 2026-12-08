@@ -7,7 +7,7 @@
     {
       "count": 10,
       "ingredient": {
-        "item": "minecraft:sugar"
+        "tag": "forge:sugar"
       }
     }
   ],

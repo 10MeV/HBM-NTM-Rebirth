@@ -1,0 +1,34 @@
+{
+  "type": "hbm_ntm_rebirth:assembly_machine",
+  "duration": 40,
+  "power": 200,
+  "input_items": [
+    {
+      "count": 3,
+      "ingredient": [
+        {
+          "tag": "forge:billets/th232"
+        },
+        {
+          "tag": "forge:billets/thorium"
+        },
+        {
+          "tag": "forge:billets/thorium232"
+        }
+      ],
+      "legacy_ore": "billetThorium232"
+    }
+  ],
+  "input_fluids": [],
+  "output_items": [
+    {
+      "item": "hbm_ntm_rebirth:pile_rod",
+      "damage": 7
+    }
+  ],
+  "output_fluids": [],
+  "pools": [],
+  "auto_switch_group": "autoswitch.pilerod",
+  "internal_name": "ass.pilethorium",
+  "source_order": 49
+}

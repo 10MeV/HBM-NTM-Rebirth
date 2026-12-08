@@ -1,10 +1,19 @@
 {
   "type": "minecraft:crafting_shaped",
   "category": "misc",
-  "pattern": ["III", "SSS"],
+  "pattern": [
+    "III",
+    "SSS"
+  ],
   "key": {
-    "I": { "item": "minecraft:nether_brick" },
-    "S": { "tag": "forge:stone" }
+    "I": {
+      "tag": "forge:ingots/nether_brick"
+    },
+    "S": {
+      "tag": "forge:stone"
+    }
   },
-  "result": { "item": "hbm_ntm_rebirth:stamp_stone_flat" }
+  "result": {
+    "item": "hbm_ntm_rebirth:stamp_stone_flat"
+  }
 }

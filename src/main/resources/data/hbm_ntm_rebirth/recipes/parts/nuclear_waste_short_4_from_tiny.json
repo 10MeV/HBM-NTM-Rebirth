@@ -1,0 +1,20 @@
+{
+  "type": "hbm_ntm_rebirth:shaped_nbt",
+  "category": "misc",
+  "pattern": [
+    "###",
+    "###",
+    "###"
+  ],
+  "key": {
+    "#": {
+      "type": "hbm_ntm_rebirth:legacy_item_damage",
+      "item": "hbm_ntm_rebirth:nuclear_waste_short_tiny",
+      "damage": 4
+    }
+  },
+  "result": {
+    "item": "hbm_ntm_rebirth:nuclear_waste_short",
+    "nbt": "{Damage:4}"
+  }
+}

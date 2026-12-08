@@ -6,9 +6,14 @@
     "###"
   ],
   "key": {
-    "#": {
-      "item": "hbm_ntm_rebirth:nugget_pu241"
-    }
+    "#": [
+      {
+        "tag": "forge:nuggets/plutonium241"
+      },
+      {
+        "tag": "forge:nuggets/pu241"
+      }
+    ]
   },
   "result": {
     "item": "hbm_ntm_rebirth:billet_pu241",

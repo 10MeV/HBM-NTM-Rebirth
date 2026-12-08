@@ -3,7 +3,7 @@
   "category": "misc",
   "key": {
     "N": {
-      "item": "minecraft:quartz"
+      "tag": "forge:gems/quartz"
     },
     "S": {
       "item": "hbm_ntm_rebirth:syringe_metal_empty"

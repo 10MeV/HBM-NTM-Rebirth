@@ -109,6 +109,15 @@ public class CraneLogisticsBlockEntity extends BlockEntity implements MenuProvid
             @Override
             protected void onContentsChanged(int slot) {
                 setChangedAndUpdate();
+                if (kind == Kind.EXTRACTOR && level != null && !level.isClientSide) {
+                    ItemStack stack = getStackInSlot(slot);
+                    if ((slot == 18 && isUpgrade(stack, UpgradeType.STACK))
+                            || (slot == 19 && isUpgrade(stack, UpgradeType.EJECTOR))) {
+                        com.hbm.ntm.sound.LegacySoundPlayer.playSoundEffect(level,
+                                worldPosition.getX() + 0.5D, worldPosition.getY() + 0.5D,
+                                worldPosition.getZ() + 0.5D, "hbm:item.upgradePlug", 1.0F, 1.0F);
+                    }
+                }
             }
 
             @Override

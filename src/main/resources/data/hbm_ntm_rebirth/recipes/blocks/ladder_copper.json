@@ -1,1 +1,21 @@
-{"type":"minecraft:crafting_shaped","category":"building","pattern":["LLL","LCL","LLL"],"key":{"L":{"item":"minecraft:ladder"},"C":{"item":"minecraft:copper_ingot"}},"result":{"item":"hbm_ntm_rebirth:ladder_copper","count":8}}
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "LLL",
+    "LCL",
+    "LLL"
+  ],
+  "key": {
+    "L": {
+      "tag": "forge:ladders/wooden"
+    },
+    "C": {
+      "tag": "forge:ingots/copper"
+    }
+  },
+  "result": {
+    "item": "hbm_ntm_rebirth:ladder_copper",
+    "count": 8
+  }
+}

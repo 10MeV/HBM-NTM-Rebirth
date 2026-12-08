@@ -21,9 +21,14 @@
     },
     {
       "count": 1,
-      "ingredient": {
-        "tag": "forge:dusts/cs137"
-      },
+      "ingredient": [
+        {
+          "tag": "forge:dusts/caesium137"
+        },
+        {
+          "tag": "forge:dusts/cs137"
+        }
+      ],
       "legacy_ore": "dustCs137"
     }
   ],

@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "result": {
+    "item": "hbm_ntm_rebirth:arc_electrode_desh",
+    "count": 1
+  },
+  "key": {
+    "A": [
+      {
+        "tag": "forge:ingots/desh"
+      },
+      {
+        "tag": "forge:ingots/workers_alloy"
+      }
+    ],
+    "B": {
+      "tag": "forge:ingots/tungsten"
+    }
+  },
+  "pattern": [
+    "A",
+    "B",
+    "A"
+  ]
+}

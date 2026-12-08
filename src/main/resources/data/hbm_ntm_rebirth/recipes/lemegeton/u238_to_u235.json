@@ -1,9 +1,14 @@
 {
   "type": "hbm_ntm_rebirth:lemegeton",
   "input": {
-    "ingredient": {
-      "tag": "forge:ingots/uranium238"
-    },
+    "ingredient": [
+      {
+        "tag": "forge:ingots/u238"
+      },
+      {
+        "tag": "forge:ingots/uranium238"
+      }
+    ],
     "count": 1,
     "legacy_ore": "ingotUranium238"
   },

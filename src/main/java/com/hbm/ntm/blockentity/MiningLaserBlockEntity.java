@@ -118,6 +118,8 @@ public class MiningLaserBlockEntity extends HbmEnergyAndFluidBlockEntity
             if (slot >= SLOT_UPGRADE_START && slot <= SLOT_UPGRADE_END) {
                 upgradeSlotCache.invalidate();
             }
+            com.hbm.ntm.util.LegacyUpgradeSlotSound.playIfUpgrade(MiningLaserBlockEntity.this, slot,
+                    getStackInSlot(slot), SLOT_UPGRADE_START, SLOT_UPGRADE_END, 1.5D, 1.0F, 1.0F);
         }
 
         @Override

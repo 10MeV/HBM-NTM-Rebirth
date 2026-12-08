@@ -5,19 +5,29 @@
     "count": 1,
     "ingredient": [
       {
-        "item": "hbm_ntm_rebirth:stamp_stone_flat"
+        "type": "hbm_ntm_rebirth:legacy_item_damage",
+        "item": "hbm_ntm_rebirth:stamp_stone_flat",
+        "damage": 0
       },
       {
-        "item": "hbm_ntm_rebirth:stamp_iron_flat"
+        "type": "hbm_ntm_rebirth:legacy_item_damage",
+        "item": "hbm_ntm_rebirth:stamp_iron_flat",
+        "damage": 0
       },
       {
-        "item": "hbm_ntm_rebirth:stamp_steel_flat"
+        "type": "hbm_ntm_rebirth:legacy_item_damage",
+        "item": "hbm_ntm_rebirth:stamp_steel_flat",
+        "damage": 0
       },
       {
-        "item": "hbm_ntm_rebirth:stamp_titanium_flat"
+        "type": "hbm_ntm_rebirth:legacy_item_damage",
+        "item": "hbm_ntm_rebirth:stamp_titanium_flat",
+        "damage": 0
       },
       {
-        "item": "hbm_ntm_rebirth:stamp_obsidian_flat"
+        "type": "hbm_ntm_rebirth:legacy_item_damage",
+        "item": "hbm_ntm_rebirth:stamp_obsidian_flat",
+        "damage": 0
       }
     ]
   },

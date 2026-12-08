@@ -6,17 +6,34 @@
   "conditions": [
     {
       "type": "forge:not",
-      "value": { "type": "forge:tag_empty", "tag": "forge:ingots/gun_metal" }
+      "value": {
+        "type": "forge:tag_empty",
+        "tag": "forge:ingots/gun_metal"
+      }
     }
   ],
   "input_items": [
-    { "ingredient": { "tag": "forge:ingots/gun_metal" }, "count": 1, "legacy_ore": "ingotGunMetal" }
+    {
+      "ingredient": [
+        {
+          "tag": "forge:ingots/gun_metal"
+        },
+        {
+          "tag": "forge:ingots/gunmetal"
+        }
+      ],
+      "count": 1,
+      "legacy_ore": "ingotGunMetal"
+    }
   ],
   "input_fluids": [],
   "output_items": [],
   "output_fluids": [],
   "arc_material_outputs": [
-    { "material": "Gunmetal", "amount": 72 }
+    {
+      "material": "Gunmetal",
+      "amount": 72
+    }
   ],
   "pools": [],
   "source_order": 2198

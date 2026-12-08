@@ -1,0 +1,34 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    [
+      {
+        "tag": "forge:billets/am241"
+      },
+      {
+        "tag": "forge:billets/americium241"
+      }
+    ],
+    [
+      {
+        "tag": "forge:billets/am242"
+      },
+      {
+        "tag": "forge:billets/americium242"
+      }
+    ],
+    [
+      {
+        "tag": "forge:billets/am242"
+      },
+      {
+        "tag": "forge:billets/americium242"
+      }
+    ]
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:billet_am_mix",
+    "count": 3
+  }
+}

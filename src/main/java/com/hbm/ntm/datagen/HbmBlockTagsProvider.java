@@ -23,6 +23,9 @@ public class HbmBlockTagsProvider extends BlockTagsProvider {
 
     @Override
     protected void addTags(HolderLookup.Provider provider) {
+        // Chicago Pile is registered outside the generic machine lists; source rock/iron has no tier override.
+        tag(BlockTags.MINEABLE_WITH_PICKAXE).add(ModBlocks.PILE_BRICK.get(), ModBlocks.PILE_BLOCK.get(),
+                ModBlocks.PILE_DEVICE.get());
         addLegacyMineable(BlockTags.MINEABLE_WITH_PICKAXE, "stone_porous");
         addLegacyMineable(BlockTags.STONE_ORE_REPLACEABLES, "stone_porous");
         addLegacyMineable(BlockTags.MINEABLE_WITH_PICKAXE, "block_schrabidium_cluster", "block_euphemium_cluster",

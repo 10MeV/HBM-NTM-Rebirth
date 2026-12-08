@@ -1,12 +1,19 @@
 {
   "type": "hbm_ntm_rebirth:crystallizer",
   "duration": 600,
-  "fluid": { "fluid": "XYLENE", "amount": 1000 },
+  "fluid": {
+    "fluid": "XYLENE",
+    "amount": 1000
+  },
   "input": {
-    "ingredient": { "item": "hbm_ntm_rebirth:powder_ash_fullerene" },
+    "ingredient": {
+      "tag": "forge:dusts/fullerene"
+    },
     "count": 4
   },
-  "output": { "item": "hbm_ntm_rebirth:ingot_cft" },
+  "output": {
+    "item": "hbm_ntm_rebirth:ingot_cft"
+  },
   "productivity": 0.1,
   "source_order": 44
 }

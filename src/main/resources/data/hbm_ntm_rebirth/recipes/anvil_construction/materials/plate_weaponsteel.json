@@ -1,6 +1,18 @@
 {
   "type": "hbm_ntm_rebirth:anvil_construction",
-  "input": { "ingredient": { "tag": "forge:ingots/weapon_steel" }, "legacy_ore": "ingotWeaponSteel" },
-  "output": { "item": "hbm_ntm_rebirth:plate_weaponsteel" },
+  "input": {
+    "ingredient": [
+      {
+        "tag": "forge:ingots/weapon_steel"
+      },
+      {
+        "tag": "forge:ingots/weaponsteel"
+      }
+    ],
+    "legacy_ore": "ingotWeaponSteel"
+  },
+  "output": {
+    "item": "hbm_ntm_rebirth:plate_weaponsteel"
+  },
   "tier_lower": 3
 }

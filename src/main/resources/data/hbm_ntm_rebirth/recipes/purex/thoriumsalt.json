@@ -5,9 +5,17 @@
   "power": 10000,
   "input_items": [
     {
-      "ingredient": {
-        "item": "hbm_ntm_rebirth:nugget_th232"
-      },
+      "ingredient": [
+        {
+          "tag": "forge:nuggets/th232"
+        },
+        {
+          "tag": "forge:nuggets/thorium"
+        },
+        {
+          "tag": "forge:nuggets/thorium232"
+        }
+      ],
       "count": 2
     }
   ],

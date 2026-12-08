@@ -20,9 +20,14 @@
   "input_items": [
     {
       "count": 1,
-      "ingredient": {
-        "tag": "forge:ingots/lanthanum"
-      },
+      "ingredient": [
+        {
+          "tag": "forge:ingots/lanthanium"
+        },
+        {
+          "tag": "forge:ingots/lanthanum"
+        }
+      ],
       "legacy_ore": "ingotLanthanum"
     }
   ],

@@ -1,17 +1,17 @@
 {
-    "type":  "minecraft:crafting_shaped",
-    "category":  "misc",
-    "pattern":  [
-                    "###",
-                    "###",
-                    "###"
-                ],
-    "key":  {
-                "#":  {
-                          "item":  "hbm_ntm_rebirth:nugget_solinium"
-                      }
-            },
-    "result":  {
-                   "item":  "hbm_ntm_rebirth:ingot_solinium"
-               }
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "###",
+    "###",
+    "###"
+  ],
+  "key": {
+    "#": {
+      "tag": "forge:nuggets/solinium"
+    }
+  },
+  "result": {
+    "item": "hbm_ntm_rebirth:ingot_solinium"
+  }
 }

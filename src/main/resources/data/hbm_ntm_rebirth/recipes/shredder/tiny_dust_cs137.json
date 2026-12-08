@@ -1,6 +1,17 @@
 {
   "type": "hbm_ntm_rebirth:shredder",
-  "input": { "ingredient": { "tag": "forge:tiny_dusts/cs137" } },
-  "output": { "item": "hbm_ntm_rebirth:dust_tiny" },
+  "input": {
+    "ingredient": [
+      {
+        "tag": "forge:tiny_dusts/caesium137"
+      },
+      {
+        "tag": "forge:tiny_dusts/cs137"
+      }
+    ]
+  },
+  "output": {
+    "item": "hbm_ntm_rebirth:dust_tiny"
+  },
   "source_order": 1006
 }

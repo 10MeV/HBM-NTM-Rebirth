@@ -6,7 +6,7 @@
       "item": "hbm_ntm_rebirth:steel_plate"
     },
     "E": {
-      "item": "hbm_ntm_rebirth:billet_cobalt"
+      "tag": "forge:billets/cobalt"
     }
   },
   "pattern": [

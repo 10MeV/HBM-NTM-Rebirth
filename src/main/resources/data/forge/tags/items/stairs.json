@@ -1,0 +1,8 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:brick_stairs",
+    "minecraft:sandstone_stairs",
+    "minecraft:quartz_stairs"
+  ]
+}

@@ -1,6 +1,20 @@
 {
   "type": "hbm_ntm_rebirth:shredder",
-  "input": { "ingredient": { "tag": "forge:ingots/thorium" } },
-  "output": { "item": "hbm_ntm_rebirth:powder_thorium" },
+  "input": {
+    "ingredient": [
+      {
+        "tag": "forge:ingots/th232"
+      },
+      {
+        "tag": "forge:ingots/thorium"
+      },
+      {
+        "tag": "forge:ingots/thorium232"
+      }
+    ]
+  },
+  "output": {
+    "item": "hbm_ntm_rebirth:powder_thorium"
+  },
   "source_order": 1000
 }

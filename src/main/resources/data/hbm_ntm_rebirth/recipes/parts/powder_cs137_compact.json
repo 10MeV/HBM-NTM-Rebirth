@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "###",
+    "###",
+    "###"
+  ],
+  "key": {
+    "#": [
+      {
+        "tag": "forge:tiny_dusts/caesium137"
+      },
+      {
+        "tag": "forge:tiny_dusts/cs137"
+      }
+    ]
+  },
+  "result": {
+    "item": "hbm_ntm_rebirth:powder_cs137"
+  }
+}

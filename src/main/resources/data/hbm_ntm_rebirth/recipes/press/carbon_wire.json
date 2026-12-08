@@ -2,9 +2,14 @@
   "type": "hbm_ntm_rebirth:press",
   "input": {
     "count": 1,
-    "ingredient": {
-      "tag": "forge:ingots/carbon"
-    },
+    "ingredient": [
+      {
+        "tag": "forge:ingots/carbon"
+      },
+      {
+        "tag": "forge:ingots/graphite"
+      }
+    ],
     "legacy_ore": "ingotCarbon"
   },
   "result": {

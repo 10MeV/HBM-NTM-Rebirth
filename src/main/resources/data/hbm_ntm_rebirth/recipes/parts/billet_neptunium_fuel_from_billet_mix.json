@@ -1,0 +1,34 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    [
+      {
+        "tag": "forge:billets/neptunium237"
+      },
+      {
+        "tag": "forge:billets/np237"
+      }
+    ],
+    [
+      {
+        "tag": "forge:billets/u238"
+      },
+      {
+        "tag": "forge:billets/uranium238"
+      }
+    ],
+    [
+      {
+        "tag": "forge:billets/u238"
+      },
+      {
+        "tag": "forge:billets/uranium238"
+      }
+    ]
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:billet_neptunium_fuel",
+    "count": 3
+  }
+}

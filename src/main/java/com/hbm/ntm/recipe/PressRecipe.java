@@ -112,7 +112,7 @@ public class PressRecipe implements Recipe<Container> {
         public PressRecipe fromJson(ResourceLocation id, JsonObject json) {
             HbmIngredient input = json.has("input")
                     ? HbmIngredient.fromJson(GsonHelper.getAsJsonObject(json, "input"))
-                    : HbmIngredient.of(Ingredient.fromJson(GsonHelper.getAsJsonObject(json, "ingredient")), 1);
+                    : HbmIngredient.of(Ingredient.fromJson(json.get("ingredient")), 1);
             ItemPressStamp.StampType stampType = ItemPressStamp.StampType.byName(GsonHelper.getAsString(json, "stamp"));
             ItemStack result = ShapedRecipe.itemStackFromJson(GsonHelper.getAsJsonObject(json, "result"));
             int sourceOrder = GsonHelper.getAsInt(json, "source_order", Integer.MAX_VALUE);

@@ -3,10 +3,10 @@
   "category": "equipment",
   "key": {
     "F": {
-      "item": "minecraft:gunpowder"
+      "tag": "forge:gunpowder"
     },
     "I": {
-      "item": "hbm_ntm_rebirth:plate_polymer"
+      "tag": "forge:plates/polymer"
     }
   },
   "pattern": [

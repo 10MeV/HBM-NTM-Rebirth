@@ -1,0 +1,24 @@
+{
+  "type": "hbm_ntm_rebirth:shaped_nbt",
+  "category": "misc",
+  "pattern": [
+    " M ",
+    "BCB"
+  ],
+  "key": {
+    "B": {
+      "type": "hbm_ntm_rebirth:conveyor_variant",
+      "variant": "REGULAR"
+    },
+    "C": {
+      "item": "hbm_ntm_rebirth:crate_steel"
+    },
+    "M": {
+      "tag": "forge:circuits/chip"
+    }
+  },
+  "result": {
+    "item": "hbm_ntm_rebirth:crane_partitioner"
+  },
+  "show_notification": true
+}

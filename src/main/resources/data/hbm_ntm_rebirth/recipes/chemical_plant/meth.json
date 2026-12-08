@@ -15,13 +15,13 @@
     {
       "count": 1,
       "ingredient": {
-        "item": "minecraft:wheat"
+        "tag": "forge:crops/wheat"
       }
     },
     {
       "count": 2,
       "ingredient": {
-        "item": "minecraft:cocoa_beans"
+        "tag": "forge:cocoa_beans"
       }
     }
   ],

@@ -20,7 +20,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.Containers;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.client.model.data.ModelData;
 import org.jetbrains.annotations.NotNull;
@@ -45,6 +45,7 @@ public final class Mk2PileCoreBlockEntity extends BlockEntity implements LegacyL
     private Direction facing = Direction.NORTH;
     private boolean restoring;
     private boolean meltingDown;
+    private static boolean meltdownInProgress;
     private final List<Channel> fuelChannels = new ArrayList<>();
     private final List<Channel> ventilationChannels = new ArrayList<>();
     private final List<Channel> controlChannels = new ArrayList<>();
@@ -74,6 +75,15 @@ public final class Mk2PileCoreBlockEntity extends BlockEntity implements LegacyL
         return restoring || meltingDown;
     }
 
+    public static boolean isMeltdownInProgress() {
+        return meltdownInProgress;
+    }
+
+    /** Removal of the block releases inventory; chunk retirement must only persist it. */
+    public void ejectFuel() {
+        for (Channel channel : fuelChannels) channel.ejectAll();
+    }
+
     public static void serverTick(Level level, BlockPos pos, BlockState state, Mk2PileCoreBlockEntity core) {
         core.runSimulation();
         core.handleVentilation();
@@ -99,6 +109,8 @@ public final class Mk2PileCoreBlockEntity extends BlockEntity implements LegacyL
         averageZ /= fuelChannels.size();
 
         meltingDown = true;
+        boolean previousMeltdown = meltdownInProgress;
+        meltdownInProgress = true;
         try {
             // Legacy destroy() replaces only the core.  The following explosion removes the remaining structure.
             level.setBlock(worldPosition, ModBlocks.PILE_BRICK.get().defaultBlockState(), Block.UPDATE_ALL);
@@ -118,11 +130,16 @@ public final class Mk2PileCoreBlockEntity extends BlockEntity implements LegacyL
             }
         } finally {
             meltingDown = false;
+            meltdownInProgress = previousMeltdown;
         }
         return true;
     }
 
     public boolean drillChannel(BlockPos entry, Direction direction) {
+        return drillChannel(entry, direction, null);
+    }
+
+    public boolean drillChannel(BlockPos entry, Direction direction, net.minecraft.world.entity.player.Player player) {
         if (level == null || !direction.getAxis().isHorizontal() && direction.getAxis() != Direction.Axis.Y) return false;
         Channel.Type type = Channel.Type.of(direction, facing);
         int length = type == Channel.Type.CONTROL ? height : type == Channel.Type.FUEL ? depth : width;
@@ -133,18 +150,33 @@ public final class Mk2PileCoreBlockEntity extends BlockEntity implements LegacyL
             channels.remove(existing);
             if (existing.type == Channel.Type.FUEL) existing.ejectAll();
             for (int step = 0; step < length; step++) setRole(entry.relative(direction, step), Mk2PileStructureBlock.Role.DUMMY);
+            playDrillSound(entry, 0.75F);
             setChanged();
             return true;
         }
+        boolean error = false;
         for (int step = 0; step < length; step++) {
-            BlockState state = level.getBlockState(entry.relative(direction, step));
-            if (!state.is(ModBlocks.PILE_BLOCK.get()) || state.getValue(Mk2PileStructureBlock.ROLE) != Mk2PileStructureBlock.Role.DUMMY) return false;
+            BlockPos pos = entry.relative(direction, step);
+            BlockState state = level.getBlockState(pos);
+            String message = !state.is(ModBlocks.PILE_BLOCK.get()) ? "Foreign block in reactor" : switch (state.getValue(Mk2PileStructureBlock.ROLE)) {
+                case DUMMY -> null;
+                case EDGE -> "Cannot drill along edge";
+                case CORE -> "Cannot intersect core";
+                case CHANNEL -> "Cannot intersect channel";
+                default -> "Cannot intersect channel IO";
+            };
+            if (message != null) {
+                com.hbm.ntm.block.Mk2PileBrickBlock.sendError(player, pos, message);
+                error = true;
+            }
         }
+        if (error) return false;
         for (int step = 0; step < length; step++) {
             Mk2PileStructureBlock.Role role = step == 0 ? type.inRole : step == length - 1 ? type.outRole : Mk2PileStructureBlock.Role.CHANNEL;
             setRole(entry.relative(direction, step), role);
         }
         channels.add(new Channel(entry, direction, type, length));
+        playDrillSound(entry, 1.25F);
         setChanged();
         return true;
     }
@@ -216,6 +248,11 @@ public final class Mk2PileCoreBlockEntity extends BlockEntity implements LegacyL
         if (level.getBlockEntity(pos) instanceof Mk2PileMemberBlockEntity member) member.setCorePos(worldPosition);
     }
 
+    private void playDrillSound(BlockPos pos, float pitch) {
+        level.playSound(null, pos, net.minecraft.sounds.SoundEvents.ITEM_BREAK,
+                net.minecraft.sounds.SoundSource.BLOCKS, 1.0F, pitch);
+    }
+
     private List<Channel> channels(Channel.Type type) {
         return switch (type) { case FUEL -> fuelChannels; case VENTILATION -> ventilationChannels; case CONTROL -> controlChannels; };
     }
@@ -270,7 +307,10 @@ public final class Mk2PileCoreBlockEntity extends BlockEntity implements LegacyL
         }
         for (Channel channel : controlChannels) {
             int index = segmentIndex(channel);
-            if (index >= 0 && index < segments.size()) segments.get(index).control.add(channel);
+            // Source recalculateSegments installs fuel first; that segment cannot become a control segment.
+            if (index >= 0 && index < segments.size() && segments.get(index).fuel.isEmpty()) {
+                segments.get(index).control.add(channel);
+            }
         }
         return segments;
     }
@@ -289,6 +329,14 @@ public final class Mk2PileCoreBlockEntity extends BlockEntity implements LegacyL
             double air = (double) vent.air / Channel.MAX_AIR;
             for (Channel fuel : fuelChannels) if (Math.abs(fuel.entry.getY() - vent.entry.getY()) <= 1) fuel.heat *= 1.0D - air * 0.05D;
             vent.air -= (int) Math.ceil(air * 5.0D);
+            if (level.getGameTime() % 3 == 0) {
+                com.hbm.ntm.particle.ParticleUtil.spawnCoolingTower(level,
+                        vent.entry.getX() + 0.5D + vent.direction.getStepX() * (width - 0.375D),
+                        vent.entry.getY() + 0.5D,
+                        vent.entry.getZ() + 0.5D + vent.direction.getStepZ() * (width - 0.375D),
+                        1.0F, (0.125F + level.random.nextFloat() * 0.125F) * (float) air,
+                        (float) air, 20 + level.random.nextInt(30), true, 0.0025F, 0.25F, 0xa0a0a0);
+            }
         }
         for (Channel fuel : fuelChannels) fuel.heat = Math.max(20.0D, fuel.heat * 0.999D);
     }
@@ -300,15 +348,18 @@ public final class Mk2PileCoreBlockEntity extends BlockEntity implements LegacyL
         }
         restoring = true;
         // Member replacement suppresses recursive core invalidation; release each rod first.
-        for (Channel channel : fuelChannels) channel.ejectAll();
+        ejectFuel();
         Direction leftDirection = facing.getCounterClockWise();
         try {
             int down = height - up - 1;
             for (int vertical = -down; vertical <= up; vertical++) {
-                for (int lateral = -left; lateral < width - left; lateral++) {
+                for (int lateral = -(width - left - 1); lateral <= left; lateral++) {
                     for (int forward = 0; forward < depth; forward++) {
                         BlockPos target = worldPosition.relative(leftDirection, lateral).relative(facing, forward)
                                 .above(vertical);
+                        // Neighbor shapes read one block away; Forge BE removal also probes comparators
+                        // through a conductor two blocks away. Let normal member ticks handle dormant edges.
+                        if (!level.hasChunksAt(target.offset(-2, 0, -2), target.offset(2, 0, 2))) continue;
                         BlockState state = level.getBlockState(target);
                         if (state.is(ModBlocks.PILE_BLOCK.get())) {
                             level.setBlock(target, ModBlocks.PILE_BRICK.get().defaultBlockState(), Block.UPDATE_ALL);
@@ -319,14 +370,6 @@ public final class Mk2PileCoreBlockEntity extends BlockEntity implements LegacyL
         } finally {
             restoring = false;
         }
-    }
-
-    @Override
-    public void setRemoved() {
-        if (level != null && !level.isClientSide && !restoring) {
-            for (Channel channel : fuelChannels) channel.ejectAll();
-        }
-        super.setRemoved();
     }
 
     @Override
@@ -361,7 +404,8 @@ public final class Mk2PileCoreBlockEntity extends BlockEntity implements LegacyL
     }
 
     public static void restoreFrom(Level level, BlockPos corePos) {
-        if (level.getBlockEntity(corePos) instanceof Mk2PileCoreBlockEntity core) {
+        if (level.hasChunkAt(corePos) && level.getBlockEntity(corePos) instanceof Mk2PileCoreBlockEntity core
+                && !core.isRestoring()) {
             core.restoreBricks();
         }
     }
@@ -466,8 +510,8 @@ public final class Mk2PileCoreBlockEntity extends BlockEntity implements LegacyL
                 if (output.getTag().isEmpty()) output.setTag(null);
             }
             BlockPos outputPos = entry.relative(direction, distance);
-            Containers.dropItemStack(Mk2PileCoreBlockEntity.this.level, outputPos.getX() + 0.5D, outputPos.getY() + 0.5D,
-                    outputPos.getZ() + 0.5D, output);
+            Mk2PileCoreBlockEntity.this.level.addFreshEntity(new ItemEntity(Mk2PileCoreBlockEntity.this.level,
+                    outputPos.getX() + 0.5D, outputPos.getY() + 0.5D, outputPos.getZ() + 0.5D, output));
         }
         enum Type {
             FUEL(Mk2PileStructureBlock.Role.FUEL_IN, Mk2PileStructureBlock.Role.FUEL_OUT),

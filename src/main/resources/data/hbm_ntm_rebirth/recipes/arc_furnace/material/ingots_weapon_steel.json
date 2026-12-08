@@ -6,17 +6,34 @@
   "conditions": [
     {
       "type": "forge:not",
-      "value": { "type": "forge:tag_empty", "tag": "forge:ingots/weapon_steel" }
+      "value": {
+        "type": "forge:tag_empty",
+        "tag": "forge:ingots/weapon_steel"
+      }
     }
   ],
   "input_items": [
-    { "ingredient": { "tag": "forge:ingots/weapon_steel" }, "count": 1, "legacy_ore": "ingotWeaponSteel" }
+    {
+      "ingredient": [
+        {
+          "tag": "forge:ingots/weapon_steel"
+        },
+        {
+          "tag": "forge:ingots/weaponsteel"
+        }
+      ],
+      "count": 1,
+      "legacy_ore": "ingotWeaponSteel"
+    }
   ],
   "input_fluids": [],
   "output_items": [],
   "output_fluids": [],
   "arc_material_outputs": [
-    { "material": "WeaponSteel", "amount": 72 }
+    {
+      "material": "WeaponSteel",
+      "amount": 72
+    }
   ],
   "pools": [],
   "source_order": 2221

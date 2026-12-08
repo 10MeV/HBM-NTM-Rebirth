@@ -2,11 +2,14 @@
   "type": "hbm_ntm_rebirth:press",
   "input": {
     "count": 1,
-    "ingredient": {
-      "item": "hbm_ntm_rebirth:powder_sawdust"
-    },
-    "legacy_id": "hbm:powder_sawdust",
-    "legacy_meta": 0
+    "ingredient": [
+      {
+        "tag": "forge:dusts/wood"
+      },
+      {
+        "tag": "forge:sawdust"
+      }
+    ]
   },
   "result": {
     "item": "hbm_ntm_rebirth:briquette_wood"

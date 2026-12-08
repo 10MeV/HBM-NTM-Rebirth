@@ -247,7 +247,7 @@ public class ArcFurnaceBlockEntity extends HbmEnergyBlockEntity
         furnace.updateAudioLoops(lidMoved);
         if ((currentLid == 0.0F || currentLid == 1.0F) && lidMoved
                 && !(oldLid == 0.0F && currentLid == 1.0F)) {
-            LegacyMachineAudioBridge.playLocal(furnace, "hbm:door.wgh_stop", 1.0F, 1.0F, 15.0D);
+            LegacyMachineAudioBridge.playLocal(furnace, "hbm:door.wgh_stop", furnace.getVolume(1.0F), 1.0F, Double.POSITIVE_INFINITY);
         }
         if (LegacyClientAnimationLod.shouldSkipAnimationUpdate(level, pos)) {
             return;
@@ -277,9 +277,9 @@ public class ArcFurnaceBlockEntity extends HbmEnergyBlockEntity
     private void updateAudioLoops(boolean lidMoved) {
         // 1.7.10 TileEntityMachineArcFurnaceLarge#updateEntity client branch.
         lidAudioLoop = LegacyMachineAudioBridge.updateLoop(lidAudioLoop, this, "hbm:door.wgh_start",
-                lidMoved, 15.0D, 15.0F, 0.75F, 1.0F, 0.0D, 0.0D, 0.0D);
+                lidMoved, Double.POSITIVE_INFINITY, 15.0F, getVolume(0.75F), 1.0F, 0.0D, 0.0D, 0.0D);
         progressAudioLoop = LegacyMachineAudioBridge.updateLoop(progressAudioLoop, this, "ELECTRIC_HUM_LOOP",
-                progressing, 15.0D, 15.0F, 1.5F, 0.75F, 0.0D, 0.0D, 0.0D);
+                progressing, Double.POSITIVE_INFINITY, 15.0F, getVolume(1.5F), 0.75F, 0.0D, 0.0D, 0.0D);
     }
 
     private void loadIngredients(Level level) {
@@ -384,9 +384,12 @@ public class ArcFurnaceBlockEntity extends HbmEnergyBlockEntity
             HbmIngredient input = recipe.getItemInputs().get(0);
             if (input.test(stack, true)) {
                 if (liquidMode) {
-                    return liquidOutputs(recipe).isEmpty() ? null : recipe;
+                    if (!liquidOutputs(recipe).isEmpty()) {
+                        return recipe;
+                    }
+                } else if (!recipe.getItemOutputs().isEmpty()) {
+                    return recipe;
                 }
-                return !recipe.getItemOutputs().isEmpty() ? recipe : null;
             }
         }
         return null;

@@ -2,15 +2,30 @@
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
   "ingredients": [
-    {
-      "item": "hbm_ntm_rebirth:billet_technetium"
-    },
-    {
-      "item": "hbm_ntm_rebirth:billet_technetium"
-    },
-    {
-      "item": "hbm_ntm_rebirth:billet_technetium"
-    }
+    [
+      {
+        "tag": "forge:billets/tc99"
+      },
+      {
+        "tag": "forge:billets/technetium99"
+      }
+    ],
+    [
+      {
+        "tag": "forge:billets/tc99"
+      },
+      {
+        "tag": "forge:billets/technetium99"
+      }
+    ],
+    [
+      {
+        "tag": "forge:billets/tc99"
+      },
+      {
+        "tag": "forge:billets/technetium99"
+      }
+    ]
   ],
   "result": {
     "item": "hbm_ntm_rebirth:ingot_technetium",

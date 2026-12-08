@@ -2,7 +2,7 @@
   "type": "hbm_ntm_rebirth:rotary_furnace",
   "output": {
     "material": "Aluminium",
-    "amount": 288
+    "amount": 144
   },
   "duration": 100,
   "steam": 400,

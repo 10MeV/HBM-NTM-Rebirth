@@ -1,6 +1,17 @@
 {
   "type": "hbm_ntm_rebirth:shredder",
-  "input": { "ingredient": { "tag": "forge:ingots/au198" } },
-  "output": { "item": "hbm_ntm_rebirth:powder_au198" },
+  "input": {
+    "ingredient": [
+      {
+        "tag": "forge:ingots/au198"
+      },
+      {
+        "tag": "forge:ingots/gold198"
+      }
+    ]
+  },
+  "output": {
+    "item": "hbm_ntm_rebirth:powder_au198"
+  },
   "source_order": 1000
 }

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "hbm_ntm_rebirth:rod_empty"
+    },
+    {
+      "tag": "forge:billets/plutonium_rg"
+    }
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:rod_rgp",
+    "count": 1
+  }
+}

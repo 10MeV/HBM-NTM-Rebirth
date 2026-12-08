@@ -1,6 +1,12 @@
 {
   "type": "hbm_ntm_rebirth:shredder",
-  "input": { "ingredient": { "item": "minecraft:quartz" } },
-  "output": { "item": "hbm_ntm_rebirth:powder_quartz" },
+  "input": {
+    "ingredient": {
+      "tag": "forge:gems/quartz"
+    }
+  },
+  "output": {
+    "item": "hbm_ntm_rebirth:powder_quartz"
+  },
   "source_order": 9
 }

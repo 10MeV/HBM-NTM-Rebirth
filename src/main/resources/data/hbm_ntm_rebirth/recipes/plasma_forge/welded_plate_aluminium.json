@@ -7,9 +7,14 @@
   "input_items": [
     {
       "count": 2,
-      "ingredient": {
-        "tag": "forge:cast_plates/aluminium"
-      },
+      "ingredient": [
+        {
+          "tag": "forge:cast_plates/aluminium"
+        },
+        {
+          "tag": "forge:cast_plates/aluminum"
+        }
+      ],
       "legacy_ore": "plateCastAluminum"
     }
   ],

@@ -6,7 +6,7 @@
     {
       "count": 8,
       "ingredient": {
-        "item": "minecraft:stone_bricks"
+        "tag": "forge:stone_bricks/normal"
       }
     },
     {

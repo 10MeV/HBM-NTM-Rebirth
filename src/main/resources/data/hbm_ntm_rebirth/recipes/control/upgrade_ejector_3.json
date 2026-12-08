@@ -1,11 +1,23 @@
 {
   "type": "minecraft:crafting_shaped",
   "category": "redstone",
-  "pattern": [" C ", "PUP", " C "],
+  "pattern": [
+    " C ",
+    "PUP",
+    " C "
+  ],
   "key": {
-    "C": { "item": "hbm_ntm_rebirth:plate_saturnite" },
-    "P": { "item": "hbm_ntm_rebirth:motor" },
-    "U": { "item": "hbm_ntm_rebirth:upgrade_ejector_2" }
+    "C": {
+      "tag": "forge:plates/saturnite"
+    },
+    "P": {
+      "item": "hbm_ntm_rebirth:motor"
+    },
+    "U": {
+      "item": "hbm_ntm_rebirth:upgrade_ejector_2"
+    }
   },
-  "result": { "item": "hbm_ntm_rebirth:upgrade_ejector_3" }
+  "result": {
+    "item": "hbm_ntm_rebirth:upgrade_ejector_3"
+  }
 }

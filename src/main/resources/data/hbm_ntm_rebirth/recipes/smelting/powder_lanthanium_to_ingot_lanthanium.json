@@ -3,8 +3,13 @@
   "category": "misc",
   "cookingtime": 200,
   "experience": 1.0,
-  "ingredient": {
-    "item": "hbm_ntm_rebirth:powder_lanthanium"
-  },
+  "ingredient": [
+    {
+      "tag": "forge:dusts/lanthanium"
+    },
+    {
+      "tag": "forge:dusts/lanthanum"
+    }
+  ],
   "result": "hbm_ntm_rebirth:ingot_lanthanium"
 }

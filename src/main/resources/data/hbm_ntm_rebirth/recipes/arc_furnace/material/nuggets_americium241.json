@@ -20,9 +20,14 @@
   "input_items": [
     {
       "count": 1,
-      "ingredient": {
-        "tag": "forge:nuggets/americium241"
-      },
+      "ingredient": [
+        {
+          "tag": "forge:nuggets/am241"
+        },
+        {
+          "tag": "forge:nuggets/americium241"
+        }
+      ],
       "legacy_ore": "nuggetAmericium241"
     }
   ],

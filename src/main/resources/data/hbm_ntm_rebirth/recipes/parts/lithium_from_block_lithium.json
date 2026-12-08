@@ -3,7 +3,7 @@
   "category": "misc",
   "ingredients": [
     {
-      "item": "hbm_ntm_rebirth:block_lithium"
+      "tag": "forge:storage_blocks/lithium"
     }
   ],
   "result": {

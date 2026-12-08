@@ -94,7 +94,7 @@ public class FusionMHDTBlockEntity extends HbmEnergyAndFluidBlockEntity
         float speed = mhdt.rotorSpeed / 15.0F;
         mhdt.audio = LegacyMachineAudioBridge.updateLoop(mhdt.audio, mhdt, "TURBINE_LARGE_LOOP",
                 mhdt.rotorSpeed > 0.0F, 30.0D, 20.0F, mhdt.getVolume(speed), speed,
-                0.5D, 1.5D, 0.5D);
+                0.5D, 1.5D, 0.5D, 0.5D, 2.5D, 0.5D);
     }
 
     public HbmFluidTank getColdTank() {

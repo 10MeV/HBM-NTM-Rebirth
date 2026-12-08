@@ -8,13 +8,13 @@
   ],
   "key": {
     "#": {
-      "item": "hbm_ntm_rebirth:ingot_schrabidium"
+      "tag": "forge:ingots/schrabidium"
     },
     "S": {
-      "item": "hbm_ntm_rebirth:ingot_starmetal"
+      "tag": "forge:ingots/starmetal"
     },
     "X": {
-      "item": "hbm_ntm_rebirth:ingot_schrabidate"
+      "tag": "forge:ingots/schrabidate"
     }
   },
   "result": {

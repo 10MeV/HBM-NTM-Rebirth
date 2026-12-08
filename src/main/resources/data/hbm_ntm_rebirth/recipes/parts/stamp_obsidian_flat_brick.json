@@ -1,10 +1,19 @@
 {
   "type": "minecraft:crafting_shaped",
   "category": "misc",
-  "pattern": ["III", "SSS"],
+  "pattern": [
+    "III",
+    "SSS"
+  ],
   "key": {
-    "I": { "item": "minecraft:brick" },
-    "S": { "item": "minecraft:obsidian" }
+    "I": {
+      "tag": "forge:ingots/brick"
+    },
+    "S": {
+      "tag": "forge:obsidian"
+    }
   },
-  "result": { "item": "hbm_ntm_rebirth:stamp_obsidian_flat" }
+  "result": {
+    "item": "hbm_ntm_rebirth:stamp_obsidian_flat"
+  }
 }

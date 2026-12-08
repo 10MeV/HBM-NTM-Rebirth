@@ -4,6 +4,7 @@ import com.hbm.ntm.config.PotionConfig;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.effect.MobEffect;
@@ -62,6 +63,9 @@ public class EffectPillItem extends Item {
     @Override
     public ItemStack finishUsingItem(ItemStack stack, Level level, net.minecraft.world.entity.LivingEntity entity) {
         if (!level.isClientSide && entity instanceof Player player) {
+            // ItemPill inherited this completion sound from vanilla ItemFood.onEaten.
+            level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.PLAYER_BURP,
+                    SoundSource.PLAYERS, 0.5F, level.random.nextFloat() * 0.1F + 0.9F);
             PotionConfig.applyPotionSickness(player, 5);
             player.addEffect(new MobEffectInstance(effect.get(), duration, amplifier));
             if (sound != null) {

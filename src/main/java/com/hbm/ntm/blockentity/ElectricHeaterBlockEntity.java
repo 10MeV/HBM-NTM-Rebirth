@@ -96,7 +96,8 @@ public class ElectricHeaterBlockEntity extends HbmEnergyBlockEntity
             return;
         }
         heater.audioLoop = LegacyMachineAudioBridge.updateLoop(heater.audioLoop, heater,
-                "ELECTRIC_HUM_LOOP", heater.active, 7.5D, 7.5F, heater.getVolume(0.25F), 1.0F);
+                "ELECTRIC_HUM_LOOP", heater.active, Double.POSITIVE_INFINITY, 7.5F, heater.getVolume(1.0F), 1.0F,
+                0.0D, 0.0D, 0.0D);
     }
 
     private void pullHeatFromBelow(Level level, BlockPos pos) {

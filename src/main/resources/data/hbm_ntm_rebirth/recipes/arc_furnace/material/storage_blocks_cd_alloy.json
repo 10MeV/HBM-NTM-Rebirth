@@ -6,17 +6,34 @@
   "conditions": [
     {
       "type": "forge:not",
-      "value": { "type": "forge:tag_empty", "tag": "forge:storage_blocks/cd_alloy" }
+      "value": {
+        "type": "forge:tag_empty",
+        "tag": "forge:storage_blocks/cd_alloy"
+      }
     }
   ],
   "input_items": [
-    { "ingredient": { "tag": "forge:storage_blocks/cd_alloy" }, "count": 1, "legacy_ore": "blockCdAlloy" }
+    {
+      "ingredient": [
+        {
+          "tag": "forge:storage_blocks/cd_alloy"
+        },
+        {
+          "tag": "forge:storage_blocks/cdalloy"
+        }
+      ],
+      "count": 1,
+      "legacy_ore": "blockCdAlloy"
+    }
   ],
   "input_fluids": [],
   "output_items": [],
   "output_fluids": [],
   "arc_material_outputs": [
-    { "material": "CdAlloy", "amount": 648 }
+    {
+      "material": "CdAlloy",
+      "amount": 648
+    }
   ],
   "pools": [],
   "source_order": 2001

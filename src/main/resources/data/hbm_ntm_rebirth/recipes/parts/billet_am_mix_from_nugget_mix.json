@@ -1,0 +1,58 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    [
+      {
+        "tag": "forge:nuggets/am241"
+      },
+      {
+        "tag": "forge:nuggets/americium241"
+      }
+    ],
+    [
+      {
+        "tag": "forge:nuggets/am241"
+      },
+      {
+        "tag": "forge:nuggets/americium241"
+      }
+    ],
+    [
+      {
+        "tag": "forge:nuggets/am242"
+      },
+      {
+        "tag": "forge:nuggets/americium242"
+      }
+    ],
+    [
+      {
+        "tag": "forge:nuggets/am242"
+      },
+      {
+        "tag": "forge:nuggets/americium242"
+      }
+    ],
+    [
+      {
+        "tag": "forge:nuggets/am242"
+      },
+      {
+        "tag": "forge:nuggets/americium242"
+      }
+    ],
+    [
+      {
+        "tag": "forge:nuggets/am242"
+      },
+      {
+        "tag": "forge:nuggets/americium242"
+      }
+    ]
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:billet_am_mix",
+    "count": 1
+  }
+}

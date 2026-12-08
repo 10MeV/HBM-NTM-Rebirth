@@ -3,13 +3,13 @@
   "category": "misc",
   "key": {
     "D": {
-      "item": "minecraft:diamond_block"
+      "tag": "forge:storage_blocks/diamond"
     },
     "G": {
       "item": "hbm_ntm_rebirth:reinforced_glass"
     },
     "P": {
-      "item": "hbm_ntm_rebirth:plate_dineutronium"
+      "tag": "forge:plates/dineutronium"
     }
   },
   "pattern": [

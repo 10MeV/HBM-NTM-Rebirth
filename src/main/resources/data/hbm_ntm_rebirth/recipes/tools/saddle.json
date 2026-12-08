@@ -3,7 +3,7 @@
   "category": "misc",
   "key": {
     "L": {
-      "item": "minecraft:leather"
+      "tag": "forge:leather"
     },
     "R": {
       "item": "hbm_ntm_rebirth:plant_item_rope"

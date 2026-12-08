@@ -4,7 +4,7 @@
   "cookingtime": 200,
   "experience": 1.0,
   "ingredient": {
-    "item": "hbm_ntm_rebirth:powder_asbestos"
+    "tag": "forge:dusts/asbestos"
   },
   "result": "hbm_ntm_rebirth:ingot_asbestos"
 }

@@ -7,8 +7,17 @@
     "SSS"
   ],
   "key": {
-    "S": { "tag": "forge:nuggets/schrabidium" },
-    "A": { "item": "minecraft:apple" }
+    "S": {
+      "tag": "forge:nuggets/schrabidium"
+    },
+    "A": [
+      {
+        "tag": "forge:fruits/apple"
+      },
+      {
+        "tag": "forge:fruits/apples"
+      }
+    ]
   },
   "result": {
     "item": "hbm_ntm_rebirth:apple_schrabidium"

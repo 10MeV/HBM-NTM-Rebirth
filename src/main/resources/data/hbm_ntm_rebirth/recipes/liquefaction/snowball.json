@@ -2,7 +2,7 @@
   "type": "hbm_ntm_rebirth:liquefaction",
   "source_order": 16,
   "ingredient": {
-    "item": "minecraft:snowball"
+    "tag": "forge:snowballs"
   },
   "output": {
     "amount": 125,

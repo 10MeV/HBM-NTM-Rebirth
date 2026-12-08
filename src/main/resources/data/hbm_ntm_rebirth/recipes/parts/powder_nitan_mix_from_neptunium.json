@@ -1,0 +1,41 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    [
+      {
+        "tag": "forge:dusts/neptunium237"
+      },
+      {
+        "tag": "forge:dusts/np237"
+      }
+    ],
+    {
+      "tag": "forge:dusts/iodine"
+    },
+    [
+      {
+        "tag": "forge:dusts/th232"
+      },
+      {
+        "tag": "forge:dusts/thorium"
+      },
+      {
+        "tag": "forge:dusts/thorium232"
+      }
+    ],
+    {
+      "tag": "forge:dusts/astatine"
+    },
+    {
+      "tag": "forge:dusts/neodymium"
+    },
+    {
+      "tag": "forge:dusts/caesium"
+    }
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:powder_nitan_mix",
+    "count": 6
+  }
+}

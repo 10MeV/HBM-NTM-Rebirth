@@ -7,9 +7,20 @@
     "IPI"
   ],
   "key": {
-    "I": { "tag": "forge:ingots/tc_alloy" },
-    "P": { "tag": "forge:plates/titanium" }
+    "I": [
+      {
+        "tag": "forge:ingots/tc_alloy"
+      },
+      {
+        "tag": "forge:ingots/tcalloy"
+      }
+    ],
+    "P": {
+      "tag": "forge:plates/titanium"
+    }
   },
-  "result": { "item": "hbm_ntm_rebirth:barrel_tcalloy" },
+  "result": {
+    "item": "hbm_ntm_rebirth:barrel_tcalloy"
+  },
   "show_notification": true
 }

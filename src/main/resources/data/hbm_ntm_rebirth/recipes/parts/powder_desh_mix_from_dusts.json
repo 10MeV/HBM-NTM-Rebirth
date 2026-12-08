@@ -1,0 +1,47 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "tag": "forge:dusts/boron"
+    },
+    {
+      "tag": "forge:dusts/boron"
+    },
+    [
+      {
+        "tag": "forge:dusts/lanthanium"
+      },
+      {
+        "tag": "forge:dusts/lanthanum"
+      }
+    ],
+    [
+      {
+        "tag": "forge:dusts/lanthanium"
+      },
+      {
+        "tag": "forge:dusts/lanthanum"
+      }
+    ],
+    {
+      "tag": "forge:dusts/cerium"
+    },
+    {
+      "tag": "forge:dusts/cobalt"
+    },
+    {
+      "tag": "forge:dusts/lithium"
+    },
+    {
+      "tag": "forge:dusts/neodymium"
+    },
+    {
+      "tag": "forge:dusts/niobium"
+    }
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:powder_desh_mix",
+    "count": 9
+  }
+}

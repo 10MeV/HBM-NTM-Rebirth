@@ -1,11 +1,11 @@
-﻿{
-    "type":  "hbm_ntm_rebirth:solidifier",
-    "output":  {
-                   "item":  "hbm_ntm_rebirth:solid_fuel"
-               },
-    "input":  {
-                  "fluid":  "hbm_ntm_rebirth:reformate",
-                  "amount":  1500
-              },
-    "source_order":  45
+{
+  "type": "hbm_ntm_rebirth:solidifier",
+  "output": {
+    "item": "hbm_ntm_rebirth:solid_fuel"
+  },
+  "input": {
+    "fluid": "hbm_ntm_rebirth:reformate",
+    "amount": 750
+  },
+  "source_order": 45
 }

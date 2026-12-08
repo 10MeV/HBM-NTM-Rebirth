@@ -3,7 +3,7 @@
   "category": "misc",
   "key": {
     "L": {
-      "item": "minecraft:leather"
+      "tag": "forge:leather"
     },
     "N": {
       "item": "hbm_ntm_rebirth:bottle_cherry"

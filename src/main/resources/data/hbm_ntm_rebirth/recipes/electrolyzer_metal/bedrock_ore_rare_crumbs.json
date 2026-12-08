@@ -7,7 +7,7 @@
       "nbt": "{mat:20000,name:\"RareEarth\"}"
     }
   ],
-  "duration": 600,
+  "duration": 20,
   "input": {
     "count": 1,
     "ingredient": {

@@ -19,7 +19,7 @@
     {
       "count": 3,
       "ingredient": {
-        "item": "hbm_ntm_rebirth:ingot_euphemium"
+        "tag": "forge:ingots/euphemium"
       }
     },
     {

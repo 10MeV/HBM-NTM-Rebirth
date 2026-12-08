@@ -231,7 +231,8 @@ public class RTTYTelexState {
                 writingLine++;
             }
         } else if (c == BELL) {
-            level.playSound(null, pos, SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.BLOCKS, 2.0F, 0.5F);
+            level.playSound(null, pos.getX(), pos.getY(), pos.getZ(), SoundEvents.EXPERIENCE_ORB_PICKUP,
+                    SoundSource.BLOCKS, 2.0F, 0.5F);
         } else if (c == PRINT) {
             printAfterRx = true;
         } else if (c == CLEAR) {

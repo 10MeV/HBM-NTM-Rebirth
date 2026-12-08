@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    [
+      {
+        "tag": "forge:dusts/desh"
+      },
+      {
+        "tag": "forge:dusts/workers_alloy"
+      }
+    ],
+    {
+      "tag": "forge:dusts/euphemium"
+    },
+    {
+      "item": "hbm_ntm_rebirth:powder_power"
+    }
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:powder_spark_mix",
+    "count": 3
+  }
+}

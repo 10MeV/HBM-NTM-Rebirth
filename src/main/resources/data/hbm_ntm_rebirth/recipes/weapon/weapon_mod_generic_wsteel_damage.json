@@ -1,23 +1,43 @@
 {
-    "type":  "minecraft:crafting_shapeless",
-    "ingredients":  [
-                        {
-                            "tag":  "forge:gun_mechanisms/weapon_steel"
-                        },
-                        {
-                            "tag":  "forge:cast_plates/weapon_steel"
-                        },
-                        {
-                            "tag":  "forge:cast_plates/weapon_steel"
-                        },
-                        {
-                            "tag":  "forge:cast_plates/weapon_steel"
-                        },
-                        {
-                            "item":  "hbm_ntm_rebirth:ducttape"
-                        }
-                    ],
-    "result":  {
-                   "item":  "hbm_ntm_rebirth:weapon_mod_generic_wsteel_damage"
-               }
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    [
+      {
+        "tag": "forge:gun_mechanisms/weapon_steel"
+      },
+      {
+        "tag": "forge:gun_mechanisms/weaponsteel"
+      }
+    ],
+    [
+      {
+        "tag": "forge:cast_plates/weapon_steel"
+      },
+      {
+        "tag": "forge:cast_plates/weaponsteel"
+      }
+    ],
+    [
+      {
+        "tag": "forge:cast_plates/weapon_steel"
+      },
+      {
+        "tag": "forge:cast_plates/weaponsteel"
+      }
+    ],
+    [
+      {
+        "tag": "forge:cast_plates/weapon_steel"
+      },
+      {
+        "tag": "forge:cast_plates/weaponsteel"
+      }
+    ],
+    {
+      "item": "hbm_ntm_rebirth:ducttape"
+    }
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:weapon_mod_generic_wsteel_damage"
+  }
 }

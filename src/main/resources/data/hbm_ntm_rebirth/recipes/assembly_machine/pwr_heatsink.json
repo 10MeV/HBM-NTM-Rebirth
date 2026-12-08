@@ -6,9 +6,9 @@
     {
       "count": 4,
       "ingredient": {
-        "tag": "forge:cast_plates/any_bismoid_bronze"
+        "tag": "forge:cast_plates/saturnite"
       },
-      "legacy_ore": "plateCastAnyBismoidBronze"
+      "legacy_ore": "plateTripleSaturnite"
     },
     {
       "count": 4,

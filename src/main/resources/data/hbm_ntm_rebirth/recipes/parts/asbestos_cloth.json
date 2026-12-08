@@ -1,11 +1,24 @@
 {
   "type": "minecraft:crafting_shaped",
   "category": "misc",
-  "pattern": ["SCS", "CPC", "SCS"],
+  "pattern": [
+    "SCS",
+    "CPC",
+    "SCS"
+  ],
   "key": {
-    "S": { "item": "minecraft:string" },
-    "C": { "tag": "minecraft:wool" },
-    "P": { "tag": "forge:dusts/boron" }
+    "S": {
+      "tag": "forge:string"
+    },
+    "C": {
+      "tag": "minecraft:wool"
+    },
+    "P": {
+      "tag": "forge:dusts/bromine"
+    }
   },
-  "result": { "item": "hbm_ntm_rebirth:asbestos_cloth", "count": 8 }
+  "result": {
+    "item": "hbm_ntm_rebirth:asbestos_cloth",
+    "count": 8
+  }
 }

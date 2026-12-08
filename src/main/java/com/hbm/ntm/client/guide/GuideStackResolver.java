@@ -79,6 +79,8 @@ public final class GuideStackResolver {
     }
 
     public static Key key(ItemStack stack) {
+        if (stack.getItem() instanceof com.hbm.ntm.item.Mk2PileRodItem) return new Key(stack.getItem(),
+                com.hbm.ntm.item.Mk2PileRodItem.type(stack).ordinal());
         if (stack.getItem() instanceof FluidIconItem) return new Key(stack.getItem(), FluidIconItem.getFluidType(stack).getId());
         if (stack.getItem() instanceof SatelliteItem) return new Key(stack.getItem(), SatelliteItem.variantOf(stack).ordinal());
         if (stack.getItem() instanceof Mk2PileDeviceBlockItem) return new Key(stack.getItem(), Mk2PileDeviceBlockItem.kind(stack).ordinal());

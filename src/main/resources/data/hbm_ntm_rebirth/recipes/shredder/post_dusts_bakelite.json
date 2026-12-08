@@ -1,0 +1,13 @@
+{
+  "type": "hbm_ntm_rebirth:shredder",
+  "input": {
+    "ingredient": {
+      "tag": "forge:dusts/bakelite"
+    }
+  },
+  "output": {
+    "item": "hbm_ntm_rebirth:dust",
+    "count": 1
+  },
+  "source_order": 2007
+}

@@ -8,9 +8,14 @@
     "L": {
       "tag": "forge:plates/lead"
     },
-    "U": {
-      "tag": "forge:ingots/u235"
-    }
+    "U": [
+      {
+        "tag": "forge:ingots/u235"
+      },
+      {
+        "tag": "forge:ingots/uranium235"
+      }
+    ]
   },
   "pattern": [
     " C ",

@@ -97,12 +97,17 @@ public final class LegacyJavaRecipeCoverageProvider implements DataProvider {
             Map.entry(13, "GeneralConfig.enable528 artillery blueprint milestone is excluded by the configuration modernization rule"),
             Map.entry(14, "GeneralConfig.enable528 controller blueprint milestone is excluded by the configuration modernization rule"));
     private static final List<CountRecipeFamily> COUNT_RECIPE_FAMILIES = List.of(
-            new CountRecipeFamily("press", "PressRecipes.java", "hbmPress.json", "press", 48),
+            new CountRecipeFamily("press", "PressRecipes.java", "hbmPress.json", "press", 48,
+                    "source orders 40..47 are paper pages whose only source use is book_of_ assembly; excluded manual chain",
+                    Map.of(40, "page_of_ PAGE1 paper manual acquisition", 41, "page_of_ PAGE2 paper manual acquisition",
+                            42, "page_of_ PAGE3 paper manual acquisition", 43, "page_of_ PAGE4 paper manual acquisition",
+                            44, "page_of_ PAGE5 paper manual acquisition", 45, "page_of_ PAGE6 paper manual acquisition",
+                            46, "page_of_ PAGE7 paper manual acquisition", 47, "page_of_ PAGE8 paper manual acquisition")),
             new CountRecipeFamily("blast_furnace", "BlastFurnaceRecipesNT.java", "hbmBlastFurnace.json",
                     "blast_furnace", 14),
             new CountRecipeFamily("shredder", "ShredderRecipes.java", "hbmShredder.json", "shredder", 302),
             new CountRecipeFamily("soldering_station", "SolderingRecipes.java", "hbmSoldering.json",
-                    "soldering_station", 26),
+                    "soldering_station", 27),
             new CountRecipeFamily("combination_oven", "CombinationRecipes.java", "hbmCombination.json",
                     "combination_oven", 23),
             new CountRecipeFamily("centrifuge", "CentrifugeRecipes.java", "hbmCentrifuge.json", "centrifuge",
@@ -163,8 +168,10 @@ public final class LegacyJavaRecipeCoverageProvider implements DataProvider {
                     "anvil_smithing", 58,
                     "1.7.10 registerSmithing() Java defaults; old hbmAnvil.json does not serialize smithing"),
             new CountRecipeFamily("pedestal", "PedestalRecipes.java", "hbmPedestal.json", "pedestal", 17,
-                    "legacy registerDefaults has 17 entries; source orders 10, 11, 12, 15, and 16 depend on item_secret reward chains from red-room or dungeon generation and are excluded by project rule",
+                    "legacy registerDefaults has 17 entries; source orders 8, 9, 10, 11, 12, 15, and 16 depend on item_secret reward chains from red-room or dungeon generation and are excluded by project rule",
                     Map.of(
+                            8, "gun_minigun_lacunae requires item_secret SELENIUM_STEEL from ItemPoolsRedRoom",
+                            9, "gun_laser_pistol_morning_glory requires item_secret SELENIUM_STEEL from ItemPoolsRedRoom",
                             10, "gun_folly requires item_secret FOLLY and CONTROLLER from RedRoom item pools",
                             11, "gun_aberrator requires item_secret ABERRATOR from dungeon/logic-block skeleton rewards",
                             12, "gun_aberrator_eott requires item_secret ABERRATOR from dungeon/logic-block skeleton rewards",
@@ -659,6 +666,7 @@ public final class LegacyJavaRecipeCoverageProvider implements DataProvider {
             "ass.digimemer", "legacy conditional Mekanism integration output is excluded by the mod-integration freeze");
     private static final Map<String, String> BOSS_ENTITY_RECIPE_EXCLUSIONS = Map.of(
             "ass.chopper", "Hunter Chopper spawn output is boss/entity content and is excluded by the boss-content migration rule",
+            "ass.50bmgbypass", "special ammunition recipe requires item_secret SELENIUM_STEEL available only from excluded ItemPoolsRedRoom rewards",
             "ass.ballsotron", "mechanical worm spawn output is boss/entity content and is excluded by the boss-content migration rule");
 
     private final PackOutput output;

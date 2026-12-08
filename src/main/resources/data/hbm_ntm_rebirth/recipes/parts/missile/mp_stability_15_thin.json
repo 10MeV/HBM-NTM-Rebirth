@@ -1,7 +1,28 @@
 {
   "type": "minecraft:crafting_shaped",
   "category": "misc",
-  "pattern": ["A A", "PSP", "PSP"],
-  "key": { "A": { "tag": "forge:plates/aluminium" }, "P": { "tag": "forge:plates/steel" }, "S": { "item": "hbm_ntm_rebirth:steel_scaffold" } },
-  "result": { "item": "hbm_ntm_rebirth:mp_stability_15_thin" }
+  "pattern": [
+    "A A",
+    "PSP",
+    "PSP"
+  ],
+  "key": {
+    "A": [
+      {
+        "tag": "forge:plates/aluminium"
+      },
+      {
+        "tag": "forge:plates/aluminum"
+      }
+    ],
+    "P": {
+      "tag": "forge:plates/steel"
+    },
+    "S": {
+      "item": "hbm_ntm_rebirth:steel_scaffold"
+    }
+  },
+  "result": {
+    "item": "hbm_ntm_rebirth:mp_stability_15_thin"
+  }
 }

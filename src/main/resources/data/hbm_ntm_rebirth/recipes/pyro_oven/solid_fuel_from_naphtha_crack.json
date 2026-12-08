@@ -2,7 +2,7 @@
   "type": "hbm_ntm_rebirth:pyro_oven",
   "input_fluid": {
     "fluid": "NAPHTHA_CRACK",
-    "amount": 33000
+    "amount": 8300
   },
   "output_item": {
     "item": "hbm_ntm_rebirth:solid_fuel"

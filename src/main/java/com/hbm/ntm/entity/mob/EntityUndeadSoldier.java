@@ -2,6 +2,7 @@ package com.hbm.ntm.entity.mob;
 
 import com.hbm.ntm.registry.ModItems;
 import com.hbm.ntm.util.HbmModelRenderDistances;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -27,6 +28,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
+import net.minecraft.world.level.block.state.BlockState;
 
 /** Direct 1.20.1 migration of 1.7.10's armed zombie/skeleton soldier. */
 public final class EntityUndeadSoldier extends Monster {
@@ -95,6 +97,11 @@ public final class EntityUndeadSoldier extends Monster {
     protected SoundEvent getHurtSound(net.minecraft.world.damagesource.DamageSource source) { return isLegacySkeleton() ? SoundEvents.SKELETON_HURT : SoundEvents.ZOMBIE_HURT; }
     @Override
     protected SoundEvent getDeathSound() { return isLegacySkeleton() ? SoundEvents.SKELETON_DEATH : SoundEvents.ZOMBIE_DEATH; }
+
+    @Override
+    protected void playStepSound(BlockPos pos, BlockState state) {
+        playSound(isLegacySkeleton() ? SoundEvents.SKELETON_STEP : SoundEvents.ZOMBIE_STEP, 0.15F, 1.0F);
+    }
 
     @Override
     public MobType getMobType() { return MobType.UNDEAD; }

@@ -6,7 +6,7 @@
       "item": "hbm_ntm_rebirth:hazmat_cloth"
     },
     "R": {
-      "item": "minecraft:redstone"
+      "tag": "forge:dusts/redstone"
     }
   },
   "pattern": [

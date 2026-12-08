@@ -1,7 +1,13 @@
-﻿{
-    "replace":  false,
-    "values":  [
-                   "#forge:shells/weapon_steel",
-                   "#forge:shells/saturnite"
-               ]
+{
+  "replace": false,
+  "values": [
+    "#forge:shells/weapon_steel",
+    "#forge:shells/saturnite",
+    "hbm_ntm_rebirth:shell_aluminium",
+    "hbm_ntm_rebirth:shell_copper",
+    "hbm_ntm_rebirth:shell_saturnite",
+    "hbm_ntm_rebirth:shell_steel",
+    "hbm_ntm_rebirth:shell_titanium",
+    "hbm_ntm_rebirth:shell_weaponsteel"
+  ]
 }

@@ -1,0 +1,14 @@
+{
+  "type": "hbm_ntm_rebirth:shredder",
+  "input": {
+    "ingredient": {
+      "tag": "forge:ingots/dineutronium"
+    },
+    "legacy_ore": "ingotDineutronium"
+  },
+  "output": {
+    "item": "hbm_ntm_rebirth:powder_dineutronium",
+    "count": 1
+  },
+  "source_order": 1000
+}

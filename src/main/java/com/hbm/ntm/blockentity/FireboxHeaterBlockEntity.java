@@ -140,7 +140,7 @@ public class FireboxHeaterBlockEntity extends BlockEntity
             }
             firebox.wasOn = true;
             if (level.random.nextInt(15) == 0 && !firebox.isMuffled()) {
-                LegacySoundPlayer.playSoundEffect(level, pos, "VANILLA_FIRE", 1.0F,
+                LegacySoundPlayer.playSoundEffect(level, pos.getX(), pos.getY(), pos.getZ(), "VANILLA_FIRE", 1.0F,
                         0.5F + level.random.nextFloat() * 0.5F);
             }
         }

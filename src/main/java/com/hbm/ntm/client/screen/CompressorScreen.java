@@ -84,6 +84,7 @@ public class CompressorScreen extends AbstractContainerScreen<CompressorMenu> {
             if (isLegacyHovering(43 + pressure * 11, 46, 8, 14, mouseX, mouseY)) {
                 ModMessages.sendLegacyButton(menu.getBlockEntity().getBlockPos(), pressure,
                         CompressorBlockEntity.CONTROL_INPUT_PRESSURE);
+                LegacyGuiElements.playClickSound();
                 return true;
             }
         }

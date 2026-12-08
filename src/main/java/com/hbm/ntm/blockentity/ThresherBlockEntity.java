@@ -75,6 +75,7 @@ public class ThresherBlockEntity extends HbmFluidNetworkBlockEntity
     private float spin;
     private float lastSpin;
     private Object audioLoop;
+    private float audioPitch = 1.0F;
 
     public ThresherBlockEntity(BlockPos pos, BlockState state) {
         this(pos, state, new HbmFluidTank(HbmFluids.WOODOIL, TANK_CAPACITY));
@@ -145,8 +146,15 @@ public class ThresherBlockEntity extends HbmFluidNetworkBlockEntity
                 thresher.lastSpin -= 360.0F;
             }
         }
+        boolean audible = thresher.on && !thresher.suspended;
+        if (thresher.audioLoop == null && audible && level.getNearestPlayer(
+                pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D, 15.0D, false) != null) {
+            // The source chooses the small engine pitch variation once per new loop.
+            thresher.audioPitch = 1.0F + level.random.nextFloat() * 0.1F;
+        }
         thresher.audioLoop = LegacyMachineAudioBridge.updateLoop(thresher.audioLoop, thresher,
-                "hbm:block.engine", thresher.on && !thresher.suspended, 15.0D, 10.0F, 1.0F, 1.0F);
+                "hbm:block.engine", audible, 15.0D, 10.0F, thresher.getVolume(1.0F), thresher.audioPitch,
+                0.0D, 0.0D, 0.0D, 0.5D, 0.5D, 0.5D);
     }
 
     public HbmFluidTank getTank() {
@@ -293,7 +301,7 @@ public class ThresherBlockEntity extends HbmFluidNetworkBlockEntity
                             new net.minecraft.resources.ResourceLocation(com.hbm.ntm.HbmNtm.MOD_ID, "blocks/actions/thresher_kill"), params)
                             .forEach(this::dropFromBack);
                 }
-                level.playSound(null, living.blockPosition(), SoundEvents.ZOMBIE_BREAK_WOODEN_DOOR,
+                level.playSound(null, living.getX(), living.getY(), living.getZ(), SoundEvents.ZOMBIE_BREAK_WOODEN_DOOR,
                         SoundSource.HOSTILE, 2.0F, 0.95F + level.random.nextFloat() * 0.2F);
                 int count = Math.min((int) Math.ceil(living.getMaxHealth() / 4.0F), 250);
                 ParticleUtil.spawnVanillaRedstoneBlockDustBurst(level, living.getX(),

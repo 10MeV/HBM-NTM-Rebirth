@@ -118,7 +118,8 @@ public class ShredderBlockEntity extends HbmEnergyBlockEntity
                 shredder.processItems();
             }
             if (shredder.soundCycle == 0) {
-                LegacySoundPlayer.playSoundEffect(level, pos, "minecraft:entity.minecart.riding", 1.0F, 0.75F);
+                LegacySoundPlayer.playSoundEffect(level, pos.getX(), pos.getY(), pos.getZ(),
+                        "minecraft:entity.minecart.riding", shredder.getVolume(1.0F), 0.75F);
             }
             shredder.soundCycle = (shredder.soundCycle + 1) % 50;
         } else {

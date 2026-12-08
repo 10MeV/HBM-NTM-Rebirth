@@ -2,9 +2,14 @@
   "type": "hbm_ntm_rebirth:press",
   "input": {
     "count": 1,
-    "ingredient": {
-      "tag": "forge:ingots/gun_metal"
-    },
+    "ingredient": [
+      {
+        "tag": "forge:ingots/gun_metal"
+      },
+      {
+        "tag": "forge:ingots/gunmetal"
+      }
+    ],
     "legacy_ore": "ingotGunMetal"
   },
   "result": {

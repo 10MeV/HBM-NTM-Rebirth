@@ -1,9 +1,17 @@
 {
   "type": "minecraft:crafting_shaped",
   "category": "misc",
-  "pattern": ["MMM", "MMM", "MMM"],
+  "pattern": [
+    "MMM",
+    "MMM",
+    "MMM"
+  ],
   "key": {
-    "M": { "item": "hbm_ntm_rebirth:nugget_mercury_tiny" }
+    "M": {
+      "tag": "forge:tiny_nuggets/mercury"
+    }
   },
-  "result": { "item": "hbm_ntm_rebirth:nugget_mercury" }
+  "result": {
+    "item": "hbm_ntm_rebirth:nugget_mercury"
+  }
 }

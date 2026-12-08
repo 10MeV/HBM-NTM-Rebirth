@@ -3,8 +3,16 @@
   "category": "misc",
   "cookingtime": 200,
   "experience": 3.0,
-  "ingredient": {
-    "item": "hbm_ntm_rebirth:deepslate_ore_thorium"
-  },
+  "ingredient": [
+    {
+      "tag": "forge:ores/th232"
+    },
+    {
+      "tag": "forge:ores/thorium"
+    },
+    {
+      "tag": "forge:ores/thorium232"
+    }
+  ],
   "result": "hbm_ntm_rebirth:ingot_th232"
 }

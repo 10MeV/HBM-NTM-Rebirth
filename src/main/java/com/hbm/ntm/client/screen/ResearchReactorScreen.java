@@ -4,17 +4,14 @@ import com.hbm.ntm.HbmNtm;
 import com.hbm.ntm.menu.ResearchReactorMenu;
 import com.hbm.ntm.network.ModMessages;
 import com.hbm.ntm.network.packet.TileControlPacket;
-import com.hbm.ntm.registry.ModSounds;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
-import org.apache.commons.lang3.math.NumberUtils;
 
 public class ResearchReactorScreen extends AbstractContainerScreen<ResearchReactorMenu> {
     private static final ResourceLocation TEXTURE =
@@ -27,6 +24,8 @@ public class ResearchReactorScreen extends AbstractContainerScreen<ResearchReact
 
     private EditBox levelField;
     private int buttonTimer;
+    private boolean levelFieldInitialized;
+    private boolean levelFieldEdited;
 
     public ResearchReactorScreen(ResearchReactorMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
@@ -38,15 +37,28 @@ public class ResearchReactorScreen extends AbstractContainerScreen<ResearchReact
     @Override
     protected void init() {
         super.init();
+        String previousValue = levelField == null ? null : levelField.getValue();
         levelField = new EditBox(font, leftPos + 8, topPos + 99, 33, 16, Component.empty());
         levelField.setBordered(false);
         levelField.setMaxLength(3);
-        levelField.setValue(Integer.toString(menu.getLevelPercent()));
+        levelField.setFilter(value -> value.chars().allMatch(c -> c >= '0' && c <= '9'));
+        levelField.setValue(previousValue == null ? Integer.toString(menu.getLevelPercent()) : previousValue);
+        levelField.setResponder(value -> levelFieldEdited = true);
         addWidget(levelField);
+    }
+
+    private void initializeSyncedLevel() {
+        if (!levelFieldInitialized && menu.hasSyncedLevel()) {
+            levelFieldInitialized = true;
+            if (!levelFieldEdited) {
+                levelField.setValue(Integer.toString(menu.getLevelPercent()));
+            }
+        }
     }
 
     @Override
     protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
+        initializeSyncedLevel();
         graphics.blit(TEXTURE, leftPos, topPos, 0, 0, imageWidth, imageHeight);
         if (menu.getLevel() <= 0.5D) {
             for (int x = 0; x < 3; x++) {
@@ -66,7 +78,7 @@ public class ResearchReactorScreen extends AbstractContainerScreen<ResearchReact
         }
         displays[0].drawNumber(graphics, leftPos, topPos, menu.getTotalFlux());
         displays[1].drawNumber(graphics, leftPos, topPos, menu.getTemperatureDisplay());
-        displays[2].drawNumber(graphics, leftPos, topPos, normalizeLevelField());
+        displays[2].drawNumber(graphics, leftPos, topPos, getLevelFieldDisplay());
         LegacyGuiElements.renderInfoPanel(graphics, leftPos - 14, topPos + 23, 3);
         LegacyGuiElements.renderInfoPanel(graphics, leftPos - 14, topPos + 61, 2);
     }
@@ -127,6 +139,10 @@ public class ResearchReactorScreen extends AbstractContainerScreen<ResearchReact
     }
 
     private void sendLevel() {
+        initializeSyncedLevel();
+        if (!menu.hasSyncedLevel()) {
+            return;
+        }
         Integer percent = parseLevelFieldForSubmit();
         if (percent == null) {
             return;
@@ -137,24 +153,20 @@ public class ResearchReactorScreen extends AbstractContainerScreen<ResearchReact
         ModMessages.sendToServer(new TileControlPacket(menu.getBlockEntity().getBlockPos(), tag));
         buttonTimer = 15;
         if (minecraft != null) {
-            minecraft.getSoundManager().play(SimpleSoundInstance.forUI(ModSounds.BLOCK_RBMK_AZ5_COVER.get(), 0.5F));
+            com.hbm.ntm.sound.LegacySoundPlayer.playUiClient("hbm:block.rbmk_az5_cover", 0.5F);
         }
     }
 
-    private int normalizeLevelField() {
+    private int getLevelFieldDisplay() {
         String value = levelField.getValue();
-        int level = NumberUtils.isDigits(value)
-                ? (int) Mth.clamp(Double.parseDouble(value), 0.0D, 100.0D)
-                : 0;
-        levelField.setValue(Integer.toString(level));
-        return level;
+        return value.isEmpty() ? 0 : Mth.clamp(Integer.parseInt(value), 0, 100);
     }
 
     private Integer parseLevelFieldForSubmit() {
         String value = levelField.getValue();
-        if (!NumberUtils.isNumber(value)) {
+        if (value.isEmpty()) {
             return null;
         }
-        return (int) Mth.clamp(Double.parseDouble(value), 0.0D, 100.0D);
+        return Mth.clamp(Integer.parseInt(value), 0, 100);
     }
 }

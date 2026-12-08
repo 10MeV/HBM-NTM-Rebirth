@@ -221,7 +221,7 @@ public class AssemblyMachineBlockEntity extends BlockEntity implements MenuProvi
                     arm.updateArm();
                     if (arm.struckThisTick()) {
                         LegacyMachineAudioBridge.playLocal(blockEntity, "hbm:block.assemblerStrike",
-                                0.5F, 1.0F, 50.0D);
+                                blockEntity.getVolume(0.5F), 1.0F, 50.0D);
                     }
                 } else {
                     arm.returnToNullPos();
@@ -231,7 +231,7 @@ public class AssemblyMachineBlockEntity extends BlockEntity implements MenuProvi
         blockEntity.updateAudioLoop();
         if (blockEntity.wasClientProcessing && !blockEntity.didProcess) {
             LegacyMachineAudioBridge.playLocal(blockEntity, "hbm:block.assemblerStop",
-                    0.25F, 1.5F, 50.0D);
+                    blockEntity.getVolume(0.25F), 1.5F, 50.0D);
         }
         blockEntity.wasClientProcessing = blockEntity.didProcess;
     }
@@ -375,7 +375,7 @@ public class AssemblyMachineBlockEntity extends BlockEntity implements MenuProvi
             return;
         }
         audioLoop = LegacyMachineAudioBridge.updateLoop(audioLoop, this, "hbm:block.motor",
-                didProcess, 50.0D, 15.0F, 0.5F, 0.75F);
+                didProcess, 50.0D, 15.0F, getVolume(0.5F), 0.75F, 0.0D, 0.0D, 0.0D);
     }
 
     private void updateRing(Level level) {
@@ -404,8 +404,10 @@ public class AssemblyMachineBlockEntity extends BlockEntity implements MenuProvi
             if (ringDelay <= 0) {
                 ringTarget += (level.random.nextDouble() * 2.0D - 1.0D) * 135.0D;
                 ringSpeed = 10.0D + level.random.nextDouble() * 5.0D;
-                LegacyMachineAudioBridge.playLocal(this, "hbm:block.assemblerStart",
-                        0.25F, 1.25F + level.random.nextFloat() * 0.25F, 50.0D);
+                if (!isMuffled()) {
+                    LegacyMachineAudioBridge.playLocal(this, "hbm:block.assemblerStart",
+                            getVolume(0.25F), 1.25F + level.random.nextFloat() * 0.25F, 50.0D);
+                }
             }
         }
     }

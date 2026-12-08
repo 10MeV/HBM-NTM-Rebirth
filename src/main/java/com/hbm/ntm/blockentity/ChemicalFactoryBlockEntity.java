@@ -843,7 +843,7 @@ public class ChemicalFactoryBlockEntity extends BlockEntity implements MenuProvi
             active |= processing;
         }
         audioLoop = LegacyMachineAudioBridge.updateLoop(audioLoop, this, "hbm:block.chemicalPlant",
-                active, 50.0D, 15.0F, 1.0F, 1.0F);
+                active, 50.0D, 15.0F, getVolume(1.0F), 1.0F, 0.0D, 0.0D, 0.0D);
     }
 
     private boolean canExtractExternalSlot(int slot) {

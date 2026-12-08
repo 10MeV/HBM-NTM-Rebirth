@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "hbm_ntm_rebirth:solid_fuel"
+    },
+    {
+      "item": "hbm_ntm_rebirth:ballistite"
+    },
+    [
+      {
+        "tag": "forge:dusts/niter"
+      },
+      {
+        "tag": "forge:dusts/saltpeter"
+      }
+    ]
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:powder_semtex_mix",
+    "count": 1
+  }
+}

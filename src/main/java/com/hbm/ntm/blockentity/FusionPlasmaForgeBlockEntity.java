@@ -1037,8 +1037,8 @@ public class FusionPlasmaForgeBlockEntity extends HbmEnergyAndFluidBlockEntity
     }
 
     private static void playStrikerSound(FusionPlasmaForgeBlockEntity forge, Level level) {
-        level.playLocalSound(forge.worldPosition.getX() + 0.5D, forge.worldPosition.getY() + 0.5D,
-                forge.worldPosition.getZ() + 0.5D, ModSounds.ITEM_BOLTGUN.get(), SoundSource.BLOCKS,
+        level.playLocalSound(forge.worldPosition.getX(), forge.worldPosition.getY(),
+                forge.worldPosition.getZ(), ModSounds.ITEM_BOLTGUN.get(), SoundSource.PLAYERS,
                 forge.getVolume(0.25F), 1.25F, false);
     }
 }

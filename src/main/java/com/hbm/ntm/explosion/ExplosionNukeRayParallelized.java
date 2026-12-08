@@ -166,15 +166,48 @@ public class ExplosionNukeRayParallelized extends ExplosionNukeRayBatched {
         if (!snapshot.isEmpty()) {
             List<BlockState> palette = snapshot.paletteSnapshot();
             float[] resistances = new float[palette.size()];
+            boolean hasSharedDummy = false;
             for (int i = 1; i < palette.size(); i++) {
                 BlockState state = palette.get(i);
+                hasSharedDummy |= isSharedDummy(state);
                 if (!state.isAir()) {
                     resistances[i] = resistanceCache.computeIfAbsent(state,
                             ExplosionNukeRayParallelized::readNukeResistance);
                 }
             }
-            snapshots.put(key.sectionLong(), new ResistanceSnapshot(snapshot.dataCopy(), resistances));
+            short[] data = snapshot.dataCopy();
+            if (hasSharedDummy) {
+                // Resolve position-dependent ownership on the server before publishing immutable arrays.
+                // The same shared dummy state can represent several differently resistant machines.
+                List<Float> values = new ArrayList<>();
+                for (float resistance : resistances) values.add(resistance);
+                Map<Float, Short> sourceIndexes = new HashMap<>();
+                BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+                for (int cell = 0; cell < data.length; cell++) {
+                    BlockState state = palette.get(data[cell] & 0xFFFF);
+                    if (!isSharedDummy(state)) continue;
+                    cursor.set((key.getChunkXPos() << 4) + (cell & 15),
+                            (key.getSectionY() << 4) + (cell >>> 8),
+                            (key.getChunkZPos() << 4) + ((cell >>> 4) & 15));
+                    float resistance = HbmBlockStateUtil.rawExplosionResistance(state, ddaLevel, cursor);
+                    Short index = sourceIndexes.get(resistance);
+                    if (index == null) {
+                        index = (short) values.size();
+                        sourceIndexes.put(resistance, index);
+                        values.add(resistance);
+                    }
+                    data[cell] = index;
+                }
+                resistances = new float[values.size()];
+                for (int i = 0; i < values.size(); i++) resistances[i] = values.get(i);
+            }
+            snapshots.put(key.sectionLong(), new ResistanceSnapshot(data, resistances));
         }
+    }
+
+    private static boolean isSharedDummy(BlockState state) {
+        return state.getBlock() instanceof com.hbm.ntm.multiblock.DummyBlock
+                && !(state.getBlock() instanceof com.hbm.ntm.multiblock.LegacyIndependentDummyBlock);
     }
 
     private synchronized void startWorkers() {
@@ -681,7 +714,7 @@ public class ExplosionNukeRayParallelized extends ExplosionNukeRayBatched {
         if (state.is(Blocks.OBSIDIAN)) {
             return HbmBlockStateUtil.explosionResistance(Blocks.STONE.defaultBlockState()) * 3.0F;
         }
-        return HbmBlockStateUtil.explosionResistance(state);
+        return state.getBlock().getExplosionResistance();
     }
 
     private double energyLoss(float resistance, double currentRayPosition) {

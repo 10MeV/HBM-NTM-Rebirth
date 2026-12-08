@@ -1,0 +1,11 @@
+{
+  "type": "hbm_ntm_rebirth:crystallizer",
+  "duration": 100,
+  "fluid": { "fluid": "AROMATICS", "amount": 50 },
+  "input": {
+    "ingredient": { "tag": "forge:dusts/white_phosphorus" },
+    "legacy_ore": "dustWhitePhosphorus"
+  },
+  "output": { "item": "hbm_ntm_rebirth:ingot_phosphorus" },
+  "source_order": 405
+}

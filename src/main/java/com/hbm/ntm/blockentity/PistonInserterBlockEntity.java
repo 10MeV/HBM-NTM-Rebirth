@@ -103,7 +103,7 @@ public class PistonInserterBlockEntity extends BlockEntity {
                 piston.extend++;
                 changed = true;
                 if (piston.extend >= MAX_EXTEND) {
-                    level.playSound(null, pos, ModSounds.BLOCK_PRESS_OPERATE.get(),
+                    level.playSound(null, pos.getX(), pos.getY(), pos.getZ(), ModSounds.BLOCK_PRESS_OPERATE.get(),
                             net.minecraft.sounds.SoundSource.BLOCKS, 1.0F, 1.5F);
                     Direction facing = piston.facing();
                     BlockPos target = pos.relative(facing, 2);

@@ -3,12 +3,39 @@
   "duration": 20,
   "power": 250,
   "input_items": [
-    { "count": 1, "ingredient": { "tag": "minecraft:planks" }, "legacy_ore": "plankWood" },
-    { "count": 4, "ingredient": { "tag": "forge:ingots/graphite" }, "legacy_ore": "ingotGraphite" },
-    { "count": 2, "ingredient": { "tag": "forge:bolts/steel" }, "legacy_ore": "boltSteel" }
+    {
+      "count": 1,
+      "ingredient": {
+        "tag": "minecraft:planks"
+      },
+      "legacy_ore": "plankWood"
+    },
+    {
+      "count": 4,
+      "ingredient": [
+        {
+          "tag": "forge:ingots/carbon"
+        },
+        {
+          "tag": "forge:ingots/graphite"
+        }
+      ],
+      "legacy_ore": "ingotGraphite"
+    },
+    {
+      "count": 2,
+      "ingredient": {
+        "tag": "forge:bolts/steel"
+      },
+      "legacy_ore": "boltSteel"
+    }
   ],
   "input_fluids": [],
-  "output_items": [ { "item": "hbm_ntm_rebirth:pile_brick" } ],
+  "output_items": [
+    {
+      "item": "hbm_ntm_rebirth:pile_brick"
+    }
+  ],
   "output_fluids": [],
   "pools": [],
   "internal_name": "ass.pileblock",

@@ -11,7 +11,7 @@
     {
       "count": 2,
       "ingredient": {
-        "item": "minecraft:gravel"
+        "tag": "forge:gravel"
       }
     },
     {

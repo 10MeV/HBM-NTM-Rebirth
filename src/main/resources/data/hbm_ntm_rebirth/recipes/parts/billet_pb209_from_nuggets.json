@@ -6,9 +6,14 @@
     "###"
   ],
   "key": {
-    "#": {
-      "item": "hbm_ntm_rebirth:nugget_pb209"
-    }
+    "#": [
+      {
+        "tag": "forge:nuggets/lead209"
+      },
+      {
+        "tag": "forge:nuggets/pb209"
+      }
+    ]
   },
   "result": {
     "item": "hbm_ntm_rebirth:billet_pb209",

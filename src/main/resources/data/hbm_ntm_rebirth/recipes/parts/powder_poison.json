@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "tag": "forge:dusts/redstone"
+    },
+    {
+      "tag": "forge:gems/quartz"
+    },
+    {
+      "tag": "forge:spider_eyes"
+    }
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:powder_poison",
+    "count": 4
+  }
+}

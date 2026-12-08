@@ -6,10 +6,10 @@
       "item": "hbm_ntm_rebirth:ajr_boots"
     },
     {
-      "item": "minecraft:red_dye"
+      "tag": "forge:dyes/red"
     },
     {
-      "item": "minecraft:black_dye"
+      "tag": "forge:dyes/black"
     }
   ],
   "result": {

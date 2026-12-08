@@ -3,13 +3,13 @@
   "category": "redstone",
   "key": {
     "I": {
-      "item": "hbm_ntm_rebirth:plate_iron"
+      "tag": "forge:plates/iron"
     },
     "P": {
-      "item": "hbm_ntm_rebirth:plate_polymer"
+      "tag": "forge:plates/polymer"
     },
     "R": {
-      "item": "minecraft:redstone_block"
+      "tag": "forge:storage_blocks/redstone"
     }
   },
   "pattern": [

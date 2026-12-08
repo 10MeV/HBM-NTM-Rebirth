@@ -251,9 +251,9 @@ public class RBMKAutoloaderBlockEntity extends BlockEntity implements MenuProvid
         }
         boolean moving = renderPiston > 0.01D && renderPiston < 0.99D;
         audioLift = LegacyMachineAudioBridge.updateLoop(audioLift, this, "hbm:door.wgh_start",
-                moving, 25.0D, 25.0F, 0.75F, 1.0F);
+                moving, Double.POSITIVE_INFINITY, 25.0F, getVolume(0.75F), 1.0F, 0.0D, 0.0D, 0.0D);
         if (clientWasMoving && !moving) {
-            LegacyMachineAudioBridge.playLocal(this, "hbm:door.wgh_stop", 2.0F, 1.0F, 25.0D);
+            LegacyMachineAudioBridge.playLocal(this, "hbm:door.wgh_stop", getVolume(2.0F), 1.0F, Double.POSITIVE_INFINITY);
         }
         clientWasMoving = moving;
         if (!skipAnimation && level != null && renderPiston > 0.99D) {

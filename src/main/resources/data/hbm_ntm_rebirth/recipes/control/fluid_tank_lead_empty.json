@@ -3,14 +3,19 @@
   "category": "redstone",
   "key": {
     "L": {
-      "item": "hbm_ntm_rebirth:plate_lead"
+      "tag": "forge:plates/lead"
     },
     "T": {
       "item": "hbm_ntm_rebirth:fluid_tank_empty"
     },
-    "U": {
-      "item": "hbm_ntm_rebirth:billet_u238"
-    }
+    "U": [
+      {
+        "tag": "forge:billets/u238"
+      },
+      {
+        "tag": "forge:billets/uranium238"
+      }
+    ]
   },
   "pattern": [
     "LUL",

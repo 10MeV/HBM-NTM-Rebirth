@@ -1,9 +1,14 @@
 {
   "type": "hbm_ntm_rebirth:lemegeton",
   "input": {
-    "ingredient": {
-      "tag": "forge:ingots/latex"
-    },
+    "ingredient": [
+      {
+        "tag": "forge:ingots/biorubber"
+      },
+      {
+        "tag": "forge:ingots/latex"
+      }
+    ],
     "count": 1,
     "legacy_ore": "ingotLatex"
   },

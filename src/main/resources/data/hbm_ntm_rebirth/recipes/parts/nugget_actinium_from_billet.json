@@ -2,9 +2,14 @@
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
   "ingredients": [
-    {
-      "item": "hbm_ntm_rebirth:billet_actinium"
-    }
+    [
+      {
+        "tag": "forge:billets/ac227"
+      },
+      {
+        "tag": "forge:billets/actinium227"
+      }
+    ]
   ],
   "result": {
     "item": "hbm_ntm_rebirth:nugget_actinium",

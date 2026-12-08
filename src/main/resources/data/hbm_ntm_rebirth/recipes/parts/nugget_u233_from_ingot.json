@@ -1,13 +1,18 @@
 {
-    "type":  "minecraft:crafting_shapeless",
-    "category":  "misc",
-    "ingredients":  [
-                        {
-                            "item":  "hbm_ntm_rebirth:ingot_u233"
-                        }
-                    ],
-    "result":  {
-                   "item":  "hbm_ntm_rebirth:nugget_u233",
-                   "count":  9
-               }
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    [
+      {
+        "tag": "forge:ingots/u233"
+      },
+      {
+        "tag": "forge:ingots/uranium233"
+      }
+    ]
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:nugget_u233",
+    "count": 9
+  }
 }

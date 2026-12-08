@@ -1,11 +1,26 @@
 {
   "type": "minecraft:crafting_shaped",
   "category": "misc",
-  "pattern": [ " I ", "IGI", " I " ],
+  "pattern": [
+    " I ",
+    "IGI",
+    " I "
+  ],
   "key": {
-    "G": { "tag": "forge:ingots/graphite" },
-    "I": { "tag": "forge:ingots/boron" }
+    "G": [
+      {
+        "tag": "forge:ingots/carbon"
+      },
+      {
+        "tag": "forge:ingots/graphite"
+      }
+    ],
+    "I": {
+      "tag": "forge:ingots/boron"
+    }
   },
-  "result": { "item": "hbm_ntm_rebirth:watz_pellet_boron" },
+  "result": {
+    "item": "hbm_ntm_rebirth:watz_pellet_boron"
+  },
   "show_notification": true
 }

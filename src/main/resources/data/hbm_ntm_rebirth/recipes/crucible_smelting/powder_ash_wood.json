@@ -3,7 +3,7 @@
   "input": {
     "count": 1,
     "ingredient": {
-      "item": "hbm_ntm_rebirth:powder_ash_wood"
+      "tag": "forge:dusts/wood_ash"
     }
   },
   "output": [

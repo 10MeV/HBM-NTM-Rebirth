@@ -3,7 +3,7 @@
   "category": "equipment",
   "key": {
     "E": {
-      "item": "hbm_ntm_rebirth:plate_euphemium"
+      "tag": "forge:plates/euphemium"
     },
     "W": {
       "item": "hbm_ntm_rebirth:watch"

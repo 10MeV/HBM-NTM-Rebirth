@@ -17,7 +17,7 @@ public class LegacyRadAbsorberBlock extends Block {
     private static final float[] ABSORB_AMOUNTS = {2.5F, 10.0F, 100.0F, 10000.0F};
 
     public LegacyRadAbsorberBlock(Properties properties) {
-        super(properties);
+        super(properties.randomTicks());
         registerDefaultState(stateDefinition.any().setValue(TIER, 0));
     }
 
@@ -32,6 +32,11 @@ public class LegacyRadAbsorberBlock extends Block {
         if (!level.isClientSide && state.getBlock() != oldState.getBlock()) {
             level.scheduleTick(pos, this, 10);
         }
+    }
+
+    @Override
+    public void randomTick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
+        tick(state, level, pos, random);
     }
 
     @Override

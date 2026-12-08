@@ -1,0 +1,21 @@
+{
+  "replace": false,
+  "values": [
+    "hbm_ntm_rebirth:powder_actinium_tiny",
+    "hbm_ntm_rebirth:powder_boron_tiny",
+    "hbm_ntm_rebirth:powder_cerium_tiny",
+    "hbm_ntm_rebirth:powder_coal_tiny",
+    "hbm_ntm_rebirth:powder_cobalt_tiny",
+    "hbm_ntm_rebirth:powder_cs137_tiny",
+    "hbm_ntm_rebirth:powder_i131_tiny",
+    "hbm_ntm_rebirth:powder_lanthanium_tiny",
+    "hbm_ntm_rebirth:powder_meteorite_tiny",
+    "hbm_ntm_rebirth:powder_neodymium_tiny",
+    "hbm_ntm_rebirth:powder_niobium_tiny",
+    "hbm_ntm_rebirth:powder_paleogenite_tiny",
+    "hbm_ntm_rebirth:powder_sr90_tiny",
+    "hbm_ntm_rebirth:powder_steel_tiny",
+    "hbm_ntm_rebirth:powder_xe135_tiny",
+    "hbm_ntm_rebirth:powder_lithium_tiny"
+  ]
+}

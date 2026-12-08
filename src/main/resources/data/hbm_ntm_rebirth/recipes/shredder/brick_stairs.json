@@ -1,6 +1,13 @@
 {
   "type": "hbm_ntm_rebirth:shredder",
-  "input": { "ingredient": { "item": "minecraft:brick_stairs" } },
-  "output": { "item": "minecraft:clay_ball", "count": 3 },
+  "input": {
+    "ingredient": {
+      "tag": "forge:stairs/brick"
+    }
+  },
+  "output": {
+    "item": "minecraft:clay_ball",
+    "count": 3
+  },
   "source_order": 28
 }

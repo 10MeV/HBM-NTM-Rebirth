@@ -2,9 +2,14 @@
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
   "ingredients": [
-    {
-      "item": "hbm_ntm_rebirth:block_polonium"
-    }
+    [
+      {
+        "tag": "forge:storage_blocks/po210"
+      },
+      {
+        "tag": "forge:storage_blocks/polonium210"
+      }
+    ]
   ],
   "result": {
     "item": "hbm_ntm_rebirth:ingot_polonium",

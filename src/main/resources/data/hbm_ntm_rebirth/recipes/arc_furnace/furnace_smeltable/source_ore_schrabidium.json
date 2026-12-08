@@ -1,0 +1,24 @@
+{
+  "type": "hbm_ntm_rebirth:arc_furnace",
+  "internal_name": "arc.furnace.source_ore_schrabidium",
+  "duration": 400,
+  "power": 1000,
+  "input_items": [
+    {
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:ore_schrabidium"
+      },
+      "count": 1
+    }
+  ],
+  "input_fluids": [],
+  "output_items": [
+    {
+      "item": "hbm_ntm_rebirth:ingot_schrabidium",
+      "count": 1
+    }
+  ],
+  "output_fluids": [],
+  "pools": [],
+  "source_order": 4013
+}

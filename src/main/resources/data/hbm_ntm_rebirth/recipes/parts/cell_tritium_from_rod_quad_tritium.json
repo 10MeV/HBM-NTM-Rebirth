@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "hbm_ntm_rebirth:rod_quad_tritium"
+    },
+    {
+      "item": "hbm_ntm_rebirth:cell_empty"
+    },
+    {
+      "item": "hbm_ntm_rebirth:cell_empty"
+    },
+    {
+      "item": "hbm_ntm_rebirth:cell_empty"
+    },
+    {
+      "item": "hbm_ntm_rebirth:cell_empty"
+    }
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:cell_tritium",
+    "count": 4
+  }
+}

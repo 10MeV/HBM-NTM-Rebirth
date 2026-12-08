@@ -1,0 +1,73 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    [
+      {
+        "tag": "forge:nuggets/th232"
+      },
+      {
+        "tag": "forge:nuggets/thorium"
+      },
+      {
+        "tag": "forge:nuggets/thorium232"
+      }
+    ],
+    [
+      {
+        "tag": "forge:nuggets/th232"
+      },
+      {
+        "tag": "forge:nuggets/thorium"
+      },
+      {
+        "tag": "forge:nuggets/thorium232"
+      }
+    ],
+    [
+      {
+        "tag": "forge:nuggets/th232"
+      },
+      {
+        "tag": "forge:nuggets/thorium"
+      },
+      {
+        "tag": "forge:nuggets/thorium232"
+      }
+    ],
+    [
+      {
+        "tag": "forge:nuggets/th232"
+      },
+      {
+        "tag": "forge:nuggets/thorium"
+      },
+      {
+        "tag": "forge:nuggets/thorium232"
+      }
+    ],
+    [
+      {
+        "tag": "forge:nuggets/th232"
+      },
+      {
+        "tag": "forge:nuggets/thorium"
+      },
+      {
+        "tag": "forge:nuggets/thorium232"
+      }
+    ],
+    [
+      {
+        "tag": "forge:nuggets/u233"
+      },
+      {
+        "tag": "forge:nuggets/uranium233"
+      }
+    ]
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:billet_thorium_fuel",
+    "count": 1
+  }
+}

@@ -3,13 +3,13 @@
   "category": "misc",
   "ingredients": [
     {
-      "item": "hbm_ntm_rebirth:billet_bismuth"
+      "tag": "forge:billets/bismuth"
     },
     {
-      "item": "hbm_ntm_rebirth:billet_bismuth"
+      "tag": "forge:billets/bismuth"
     },
     {
-      "item": "hbm_ntm_rebirth:billet_bismuth"
+      "tag": "forge:billets/bismuth"
     }
   ],
   "result": {

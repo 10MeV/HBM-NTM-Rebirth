@@ -2,9 +2,14 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "key": {
-    "B": {
-      "item": "hbm_ntm_rebirth:block_desh"
-    },
+    "B": [
+      {
+        "tag": "forge:storage_blocks/desh"
+      },
+      {
+        "tag": "forge:storage_blocks/workers_alloy"
+      }
+    ],
     "I": {
       "tag": "forge:ingots/tungsten"
     },

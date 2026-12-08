@@ -2,7 +2,7 @@
   "type": "hbm_ntm_rebirth:pyro_oven",
   "input_fluid": {
     "fluid": "BALEFIRE",
-    "amount": 93
+    "amount": 46
   },
   "output_item": {
     "item": "hbm_ntm_rebirth:solid_fuel_bf"

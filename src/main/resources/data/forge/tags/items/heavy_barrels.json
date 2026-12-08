@@ -1,6 +1,15 @@
-﻿{
-    "replace":  false,
-    "values":  [
-                   "#forge:heavy_barrels/gun_metal"
-               ]
+{
+  "replace": false,
+  "values": [
+    "#forge:heavy_barrels/gun_metal",
+    "hbm_ntm_rebirth:barrel_heavy_cdalloy",
+    "hbm_ntm_rebirth:barrel_heavy_desh",
+    "hbm_ntm_rebirth:barrel_heavy_dura_steel",
+    "hbm_ntm_rebirth:barrel_heavy_ferrouranium",
+    "hbm_ntm_rebirth:barrel_heavy_gunmetal",
+    "hbm_ntm_rebirth:barrel_heavy_saturnite",
+    "hbm_ntm_rebirth:barrel_heavy_steel",
+    "hbm_ntm_rebirth:barrel_heavy_tcalloy",
+    "hbm_ntm_rebirth:barrel_heavy_weaponsteel"
+  ]
 }

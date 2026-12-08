@@ -6,7 +6,7 @@
       "item": "hbm_ntm_rebirth:cobalt_helmet"
     },
     "E": {
-      "item": "hbm_ntm_rebirth:ingot_starmetal"
+      "tag": "forge:ingots/starmetal"
     }
   },
   "pattern": [

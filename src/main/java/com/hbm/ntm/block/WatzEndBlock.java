@@ -54,7 +54,6 @@ public class WatzEndBlock extends Block implements Toolable, LegacyLookOverlayBl
             return false;
         }
         level.setBlock(pos, state.setValue(RIVETED, true), Block.UPDATE_ALL);
-        level.playSound(null, pos, SoundEvents.ANVIL_USE, SoundSource.BLOCKS, 0.8F, 1.25F);
         return true;
     }
 

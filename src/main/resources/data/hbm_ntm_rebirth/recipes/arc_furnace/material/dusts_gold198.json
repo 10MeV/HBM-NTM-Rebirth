@@ -20,9 +20,14 @@
   "input_items": [
     {
       "count": 1,
-      "ingredient": {
-        "tag": "forge:dusts/gold198"
-      },
+      "ingredient": [
+        {
+          "tag": "forge:dusts/au198"
+        },
+        {
+          "tag": "forge:dusts/gold198"
+        }
+      ],
       "legacy_ore": "dustGold198"
     }
   ],

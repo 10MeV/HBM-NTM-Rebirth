@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "type": "hbm_ntm_rebirth:fluid_container",
+      "fluid": "hbm_ntm_rebirth:heatingoil",
+      "amount": 16000
+    },
+    {
+      "tag": "forge:tools/chemistry_sets"
+    }
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:solid_fuel",
+    "count": 3
+  }
+}

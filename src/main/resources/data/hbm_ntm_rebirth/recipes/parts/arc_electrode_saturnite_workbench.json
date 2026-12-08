@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "result": {
+    "item": "hbm_ntm_rebirth:arc_electrode_saturnite",
+    "count": 1
+  },
+  "key": {
+    "A": {
+      "tag": "forge:ingots/saturnite"
+    },
+    "B": {
+      "tag": "forge:ingots/niobium"
+    }
+  },
+  "pattern": [
+    "A",
+    "B",
+    "A"
+  ]
+}

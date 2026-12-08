@@ -20,9 +20,14 @@
   "input_items": [
     {
       "count": 1,
-      "ingredient": {
-        "tag": "forge:ingots/lead209"
-      },
+      "ingredient": [
+        {
+          "tag": "forge:ingots/lead209"
+        },
+        {
+          "tag": "forge:ingots/pb209"
+        }
+      ],
       "legacy_ore": "ingotLead209"
     }
   ],

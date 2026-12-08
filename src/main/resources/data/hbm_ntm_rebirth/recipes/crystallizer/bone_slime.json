@@ -1,8 +1,18 @@
 {
   "type": "hbm_ntm_rebirth:crystallizer",
   "duration": 20,
-  "fluid": { "fluid": "SULFURIC_ACID", "amount": 1000 },
-  "input": { "ingredient": { "item": "minecraft:bone" } },
-  "output": { "item": "minecraft:slime_ball", "count": 16 },
+  "fluid": {
+    "fluid": "SULFURIC_ACID",
+    "amount": 1000
+  },
+  "input": {
+    "ingredient": {
+      "tag": "forge:bones"
+    }
+  },
+  "output": {
+    "item": "minecraft:slime_ball",
+    "count": 16
+  },
   "source_order": 41
 }

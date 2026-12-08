@@ -2,9 +2,14 @@
   "type": "hbm_ntm_rebirth:press",
   "input": {
     "count": 1,
-    "ingredient": {
-      "tag": "forge:ingots/weapon_steel"
-    },
+    "ingredient": [
+      {
+        "tag": "forge:ingots/weapon_steel"
+      },
+      {
+        "tag": "forge:ingots/weaponsteel"
+      }
+    ],
     "legacy_ore": "ingotWeaponSteel"
   },
   "result": {

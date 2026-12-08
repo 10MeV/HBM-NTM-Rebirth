@@ -8,13 +8,13 @@
   ],
   "key": {
     "C": {
-      "item": "minecraft:gravel"
+      "tag": "forge:gravel"
     },
     "P": {
-      "item": "minecraft:paper"
+      "tag": "forge:paper"
     },
     "G": {
-      "item": "minecraft:gunpowder"
+      "tag": "forge:gunpowder"
     }
   },
   "result": {

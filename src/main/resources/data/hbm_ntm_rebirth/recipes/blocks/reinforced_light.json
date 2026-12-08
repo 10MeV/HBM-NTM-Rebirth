@@ -2,10 +2,20 @@
   "type": "minecraft:crafting_shaped",
   "category": "building_blocks",
   "key": {
-    "F": { "item": "minecraft:iron_bars" },
-    "B": { "item": "minecraft:glowstone" }
+    "F": {
+      "tag": "forge:bars/iron"
+    },
+    "B": {
+      "tag": "forge:storage_blocks/glowstone"
+    }
   },
-  "pattern": ["FFF", "FBF", "FFF"],
-  "result": { "item": "hbm_ntm_rebirth:reinforced_light" },
+  "pattern": [
+    "FFF",
+    "FBF",
+    "FFF"
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:reinforced_light"
+  },
   "show_notification": true
 }

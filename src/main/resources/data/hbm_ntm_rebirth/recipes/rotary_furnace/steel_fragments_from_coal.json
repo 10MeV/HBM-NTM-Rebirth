@@ -2,7 +2,7 @@
   "type": "hbm_ntm_rebirth:rotary_furnace",
   "output": {
     "material": "Steel",
-    "amount": 288
+    "amount": 144
   },
   "duration": 200,
   "steam": 25,
@@ -16,7 +16,7 @@
     },
     {
       "ingredient": {
-        "item": "minecraft:coal"
+        "tag": "forge:gems/coal"
       },
       "count": 1,
       "legacy_ore": "gemCoal"

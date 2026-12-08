@@ -5,9 +5,14 @@
     "##"
   ],
   "key": {
-    "#": {
-      "item": "hbm_ntm_rebirth:ingot_pu239"
-    }
+    "#": [
+      {
+        "tag": "forge:ingots/plutonium239"
+      },
+      {
+        "tag": "forge:ingots/pu239"
+      }
+    ]
   },
   "result": {
     "item": "hbm_ntm_rebirth:billet_pu239",

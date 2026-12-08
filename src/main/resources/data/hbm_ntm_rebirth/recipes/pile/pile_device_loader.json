@@ -1,12 +1,31 @@
 {
   "type": "hbm_ntm_rebirth:shaped_nbt",
   "category": "misc",
-  "pattern": [" A ", "CBS"],
+  "pattern": [
+    " A ",
+    "CBS"
+  ],
   "key": {
-    "A": { "item": "hbm_ntm_rebirth:plate_aluminium" },
-    "C": { "item": "hbm_ntm_rebirth:plate_cast_steel" },
-    "B": { "item": "hbm_ntm_rebirth:ingot_boron" },
-    "S": { "item": "hbm_ntm_rebirth:shell_steel" }
+    "A": [
+      {
+        "tag": "forge:plates/aluminium"
+      },
+      {
+        "tag": "forge:plates/aluminum"
+      }
+    ],
+    "C": {
+      "tag": "forge:cast_plates/steel"
+    },
+    "B": {
+      "tag": "forge:ingots/boron"
+    },
+    "S": {
+      "tag": "forge:shells/steel"
+    }
   },
-  "result": { "item": "hbm_ntm_rebirth:pile_device", "nbt": "{hbmPileDeviceKind:\"loader\"}" }
+  "result": {
+    "item": "hbm_ntm_rebirth:pile_device",
+    "nbt": "{hbmPileDeviceKind:\"loader\"}"
+  }
 }

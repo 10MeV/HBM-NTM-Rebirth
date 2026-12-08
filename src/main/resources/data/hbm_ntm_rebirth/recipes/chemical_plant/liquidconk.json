@@ -11,13 +11,13 @@
     {
       "count": 1,
       "ingredient": {
-        "item": "hbm_ntm_rebirth:powder_cement"
+        "tag": "forge:dusts/cement"
       }
     },
     {
       "count": 8,
       "ingredient": {
-        "item": "minecraft:gravel"
+        "tag": "forge:gravel"
       }
     },
     {

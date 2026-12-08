@@ -3,8 +3,13 @@
   "category": "misc",
   "cookingtime": 200,
   "experience": 1.0,
-  "ingredient": {
-    "item": "hbm_ntm_rebirth:powder_au198"
-  },
+  "ingredient": [
+    {
+      "tag": "forge:dusts/au198"
+    },
+    {
+      "tag": "forge:dusts/gold198"
+    }
+  ],
   "result": "hbm_ntm_rebirth:ingot_au198"
 }

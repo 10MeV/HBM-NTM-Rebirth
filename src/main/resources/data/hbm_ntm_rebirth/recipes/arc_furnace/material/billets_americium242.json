@@ -20,9 +20,14 @@
   "input_items": [
     {
       "count": 1,
-      "ingredient": {
-        "tag": "forge:billets/americium242"
-      },
+      "ingredient": [
+        {
+          "tag": "forge:billets/am242"
+        },
+        {
+          "tag": "forge:billets/americium242"
+        }
+      ],
       "legacy_ore": "billetAmericium242"
     }
   ],

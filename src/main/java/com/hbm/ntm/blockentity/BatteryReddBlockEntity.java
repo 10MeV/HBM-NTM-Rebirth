@@ -192,7 +192,7 @@ public class BatteryReddBlockEntity extends HbmEnergyNetworkBlockEntity
         float pitch = 0.5F + speed / 15.0F * 1.5F;
         battery.audioLoop = LegacyMachineAudioBridge.updateLoop(battery.audioLoop, battery,
                 "hbm:block.fensuHum", speed > 0.0F, 30.0D, 25.0F,
-                battery.getVolume(1.5F), pitch);
+                battery.getVolume(1.5F), pitch, 0.0D, 0.0D, 0.0D, 0.5D, 5.5D, 0.5D);
     }
 
     private boolean chargeItemFromStorage() {

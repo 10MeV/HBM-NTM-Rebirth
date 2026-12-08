@@ -24,9 +24,14 @@
       "count": 1
     },
     {
-      "ingredient": {
-        "tag": "forge:plates/weapon_steel"
-      },
+      "ingredient": [
+        {
+          "tag": "forge:plates/weapon_steel"
+        },
+        {
+          "tag": "forge:plates/weaponsteel"
+        }
+      ],
       "count": 1,
       "legacy_ore": "plateWeaponSteel"
     },
@@ -39,9 +44,14 @@
       "legacy_ore": "gripBone"
     },
     {
-      "ingredient": {
-        "item": "minecraft:apple"
-      },
+      "ingredient": [
+        {
+          "tag": "forge:fruits/apple"
+        },
+        {
+          "tag": "forge:fruits/apples"
+        }
+      ],
       "count": 3
     }
   ],

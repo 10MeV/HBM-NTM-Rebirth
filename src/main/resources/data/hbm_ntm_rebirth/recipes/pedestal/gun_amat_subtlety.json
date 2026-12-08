@@ -9,9 +9,14 @@
       "legacy_ore": "ingotStarmetal"
     },
     {
-      "ingredient": {
-        "tag": "forge:cast_plates/aluminium"
-      },
+      "ingredient": [
+        {
+          "tag": "forge:cast_plates/aluminium"
+        },
+        {
+          "tag": "forge:cast_plates/aluminum"
+        }
+      ],
       "count": 1,
       "legacy_ore": "plateCastAluminum"
     },
@@ -23,9 +28,14 @@
       "legacy_ore": "ingotStarmetal"
     },
     {
-      "ingredient": {
-        "tag": "forge:cast_plates/aluminium"
-      },
+      "ingredient": [
+        {
+          "tag": "forge:cast_plates/aluminium"
+        },
+        {
+          "tag": "forge:cast_plates/aluminum"
+        }
+      ],
       "count": 1,
       "legacy_ore": "plateCastAluminum"
     },
@@ -36,9 +46,14 @@
       "count": 1
     },
     {
-      "ingredient": {
-        "tag": "forge:cast_plates/aluminium"
-      },
+      "ingredient": [
+        {
+          "tag": "forge:cast_plates/aluminium"
+        },
+        {
+          "tag": "forge:cast_plates/aluminum"
+        }
+      ],
       "count": 1,
       "legacy_ore": "plateCastAluminum"
     },
@@ -50,9 +65,14 @@
       "legacy_ore": "ingotStarmetal"
     },
     {
-      "ingredient": {
-        "tag": "forge:cast_plates/aluminium"
-      },
+      "ingredient": [
+        {
+          "tag": "forge:cast_plates/aluminium"
+        },
+        {
+          "tag": "forge:cast_plates/aluminum"
+        }
+      ],
       "count": 1,
       "legacy_ore": "plateCastAluminum"
     },

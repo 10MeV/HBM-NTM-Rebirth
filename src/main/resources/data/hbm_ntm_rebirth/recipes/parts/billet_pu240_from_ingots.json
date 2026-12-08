@@ -5,9 +5,14 @@
     "##"
   ],
   "key": {
-    "#": {
-      "item": "hbm_ntm_rebirth:ingot_pu240"
-    }
+    "#": [
+      {
+        "tag": "forge:ingots/plutonium240"
+      },
+      {
+        "tag": "forge:ingots/pu240"
+      }
+    ]
   },
   "result": {
     "item": "hbm_ntm_rebirth:billet_pu240",

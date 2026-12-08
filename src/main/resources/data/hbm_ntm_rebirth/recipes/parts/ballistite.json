@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "tag": "forge:gunpowder"
+    },
+    [
+      {
+        "tag": "forge:dusts/niter"
+      },
+      {
+        "tag": "forge:dusts/saltpeter"
+      }
+    ],
+    {
+      "tag": "forge:sugar"
+    }
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:ballistite",
+    "count": 3
+  }
+}

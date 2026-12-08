@@ -20,7 +20,7 @@
     {
       "count": 16,
       "ingredient": {
-        "item": "hbm_ntm_rebirth:powder_chlorophyte"
+        "tag": "forge:dusts/chlorophyte"
       }
     }
   ],

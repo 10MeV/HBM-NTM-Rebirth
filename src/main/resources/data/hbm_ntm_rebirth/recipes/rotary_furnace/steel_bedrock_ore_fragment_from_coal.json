@@ -12,7 +12,7 @@
     {
       "count": 1,
       "ingredient": {
-        "item": "minecraft:coal"
+        "tag": "forge:gems/coal"
       },
       "legacy_ore": "gemCoal"
     }

@@ -2,15 +2,75 @@
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
   "ingredients": [
-    { "item": "hbm_ntm_rebirth:rbmk_fuel_empty" },
-    { "item": "hbm_ntm_rebirth:billet_pu241" },
-    { "item": "hbm_ntm_rebirth:billet_pu241" },
-    { "item": "hbm_ntm_rebirth:billet_pu241" },
-    { "item": "hbm_ntm_rebirth:billet_pu241" },
-    { "item": "hbm_ntm_rebirth:billet_pu241" },
-    { "item": "hbm_ntm_rebirth:billet_pu241" },
-    { "item": "hbm_ntm_rebirth:billet_pu241" },
-    { "item": "hbm_ntm_rebirth:billet_pu241" }
+    {
+      "item": "hbm_ntm_rebirth:rbmk_fuel_empty"
+    },
+    [
+      {
+        "tag": "forge:billets/plutonium241"
+      },
+      {
+        "tag": "forge:billets/pu241"
+      }
+    ],
+    [
+      {
+        "tag": "forge:billets/plutonium241"
+      },
+      {
+        "tag": "forge:billets/pu241"
+      }
+    ],
+    [
+      {
+        "tag": "forge:billets/plutonium241"
+      },
+      {
+        "tag": "forge:billets/pu241"
+      }
+    ],
+    [
+      {
+        "tag": "forge:billets/plutonium241"
+      },
+      {
+        "tag": "forge:billets/pu241"
+      }
+    ],
+    [
+      {
+        "tag": "forge:billets/plutonium241"
+      },
+      {
+        "tag": "forge:billets/pu241"
+      }
+    ],
+    [
+      {
+        "tag": "forge:billets/plutonium241"
+      },
+      {
+        "tag": "forge:billets/pu241"
+      }
+    ],
+    [
+      {
+        "tag": "forge:billets/plutonium241"
+      },
+      {
+        "tag": "forge:billets/pu241"
+      }
+    ],
+    [
+      {
+        "tag": "forge:billets/plutonium241"
+      },
+      {
+        "tag": "forge:billets/pu241"
+      }
+    ]
   ],
-  "result": { "item": "hbm_ntm_rebirth:rbmk_fuel_hep241" }
+  "result": {
+    "item": "hbm_ntm_rebirth:rbmk_fuel_hep241"
+  }
 }

@@ -2,15 +2,35 @@
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
   "ingredients": [
-    { "item": "hbm_ntm_rebirth:rbmk_fuel_empty" },
-    { "item": "hbm_ntm_rebirth:billet_am_mix" },
-    { "item": "hbm_ntm_rebirth:billet_am_mix" },
-    { "item": "hbm_ntm_rebirth:billet_am_mix" },
-    { "item": "hbm_ntm_rebirth:billet_am_mix" },
-    { "item": "hbm_ntm_rebirth:billet_am_mix" },
-    { "item": "hbm_ntm_rebirth:billet_am_mix" },
-    { "item": "hbm_ntm_rebirth:billet_am_mix" },
-    { "item": "hbm_ntm_rebirth:billet_am_mix" }
+    {
+      "item": "hbm_ntm_rebirth:rbmk_fuel_empty"
+    },
+    {
+      "tag": "forge:billets/americium_rg"
+    },
+    {
+      "tag": "forge:billets/americium_rg"
+    },
+    {
+      "tag": "forge:billets/americium_rg"
+    },
+    {
+      "tag": "forge:billets/americium_rg"
+    },
+    {
+      "tag": "forge:billets/americium_rg"
+    },
+    {
+      "tag": "forge:billets/americium_rg"
+    },
+    {
+      "tag": "forge:billets/americium_rg"
+    },
+    {
+      "tag": "forge:billets/americium_rg"
+    }
   ],
-  "result": { "item": "hbm_ntm_rebirth:rbmk_fuel_mea" }
+  "result": {
+    "item": "hbm_ntm_rebirth:rbmk_fuel_mea"
+  }
 }

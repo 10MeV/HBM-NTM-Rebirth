@@ -20,9 +20,14 @@
   "input_items": [
     {
       "count": 1,
-      "ingredient": {
-        "tag": "forge:nuggets/neptunium237"
-      },
+      "ingredient": [
+        {
+          "tag": "forge:nuggets/neptunium237"
+        },
+        {
+          "tag": "forge:nuggets/np237"
+        }
+      ],
       "legacy_ore": "nuggetNeptunium237"
     }
   ],

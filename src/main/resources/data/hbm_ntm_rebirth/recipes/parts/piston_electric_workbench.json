@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "result": {
+    "item": "hbm_ntm_rebirth:part_generic_piston_electric",
+    "count": 4
+  },
+  "key": {
+    "A": {
+      "tag": "forge:ingots/any_resistant_alloy"
+    },
+    "B": {
+      "tag": "forge:ingots/any_plastic"
+    },
+    "C": {
+      "item": "hbm_ntm_rebirth:motor"
+    }
+  },
+  "pattern": [
+    " A ",
+    "BCB",
+    " A "
+  ]
+}

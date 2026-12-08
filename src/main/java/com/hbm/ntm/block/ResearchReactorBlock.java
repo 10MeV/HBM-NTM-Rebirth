@@ -72,7 +72,7 @@ public class ResearchReactorBlock extends LegacyVisibleMultiblockMachineBlock {
         super.animateTick(state, level, pos, random);
         for (Direction direction : Direction.Plane.HORIZONTAL) {
             BlockPos side = pos.relative(direction);
-            if (!level.getFluidState(side).is(net.minecraft.tags.FluidTags.WATER)) {
+            if (!ResearchReactorBlockEntity.isCoolingWater(level.getBlockState(side))) {
                 continue;
             }
             double x = pos.getX() + 0.5D + direction.getStepX() + random.nextDouble() - 0.5D;

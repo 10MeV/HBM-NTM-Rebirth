@@ -2,11 +2,23 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "key": {
-    "P": { "item": "minecraft:paper" },
-    "S": { "item": "hbm_ntm_rebirth:solid_fuel" },
-    "R": { "item": "minecraft:redstone" }
+    "P": {
+      "tag": "forge:paper"
+    },
+    "S": {
+      "item": "hbm_ntm_rebirth:solid_fuel"
+    },
+    "R": {
+      "tag": "forge:dusts/redstone"
+    }
   },
-  "pattern": [" P ", "SRS", " P "],
-  "result": { "item": "hbm_ntm_rebirth:solid_fuel_presto" },
+  "pattern": [
+    " P ",
+    "SRS",
+    " P "
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:solid_fuel_presto"
+  },
   "show_notification": true
 }

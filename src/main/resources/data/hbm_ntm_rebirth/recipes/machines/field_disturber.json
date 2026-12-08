@@ -3,7 +3,7 @@
   "category": "redstone",
   "key": {
     "A": {
-      "item": "hbm_ntm_rebirth:gem_alexandrite"
+      "tag": "forge:gems/alexandrite"
     },
     "C": {
       "item": "hbm_ntm_rebirth:circuit_bismoid"

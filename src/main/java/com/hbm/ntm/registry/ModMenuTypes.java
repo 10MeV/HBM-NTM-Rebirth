@@ -352,6 +352,9 @@ public final class ModMenuTypes {
     public static final RegistryObject<MenuType<CrucibleMenu>> CRUCIBLE =
             MENUS.register("crucible", () -> IForgeMenuType.create(CrucibleMenu::new));
 
+    public static final RegistryObject<MenuType<com.hbm.ntm.menu.FoundryTankMenu>> FOUNDRY_TANK =
+            MENUS.register("foundry_tank", () -> IForgeMenuType.create(com.hbm.ntm.menu.FoundryTankMenu::new));
+
     public static final RegistryObject<MenuType<ExposureChamberMenu>> EXPOSURE_CHAMBER =
             MENUS.register("exposure_chamber", () -> IForgeMenuType.create(ExposureChamberMenu::new));
 

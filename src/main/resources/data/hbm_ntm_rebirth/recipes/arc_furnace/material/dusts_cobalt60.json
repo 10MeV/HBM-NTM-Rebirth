@@ -20,9 +20,14 @@
   "input_items": [
     {
       "count": 1,
-      "ingredient": {
-        "tag": "forge:dusts/cobalt60"
-      },
+      "ingredient": [
+        {
+          "tag": "forge:dusts/co60"
+        },
+        {
+          "tag": "forge:dusts/cobalt60"
+        }
+      ],
       "legacy_ore": "dustCobalt60"
     }
   ],

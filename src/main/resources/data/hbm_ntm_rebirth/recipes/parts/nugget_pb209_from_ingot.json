@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    [
+      {
+        "tag": "forge:ingots/lead209"
+      },
+      {
+        "tag": "forge:ingots/pb209"
+      }
+    ]
+  ],
+  "result": {
+    "count": 9,
+    "item": "hbm_ntm_rebirth:nugget_pb209"
+  }
+}

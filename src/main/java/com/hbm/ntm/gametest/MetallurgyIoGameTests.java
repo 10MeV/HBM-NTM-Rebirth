@@ -1712,6 +1712,107 @@ public final class MetallurgyIoGameTests {
     }
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "metallurgyLogicCargo")
+    public static void cargoElevatorCollisionFollowsPlatformAcrossCoreAndDummyCells(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(2, 2, 2));
+        var block = (com.hbm.ntm.block.CargoElevatorBlock) ModBlocks.CARGO_ELEVATOR.get();
+        level.setBlock(pos, block.defaultBlockState(), Block.UPDATE_ALL);
+        block.completeDirectMultiblockPlacement(level, pos, level.getBlockState(pos), null, ItemStack.EMPTY);
+        var elevator = (CargoElevatorBlockEntity) level.getBlockEntity(pos);
+        var cargo = new net.minecraft.world.entity.item.ItemEntity(level,
+                pos.getX() + 0.5D, pos.getY() + 1D, pos.getZ() + 0.5D, new ItemStack(Items.DIAMOND));
+        cargo.setNoGravity(true);
+        try {
+            check(com.hbm.ntm.block.CargoElevatorBlock.addLayer(level, pos, elevator)
+                    && com.hbm.ntm.block.CargoElevatorBlock.addLayer(level, pos, elevator), "two source layers placed");
+            level.addFreshEntity(cargo);
+            elevator.toggleElevator();
+            for (int tick = 1; tick <= 20; tick++) {
+                CargoElevatorBlockEntity.serverTick(level, pos, elevator.getBlockState(), elevator);
+                double top = pos.getY() + 1D + elevator.getExtension();
+                for (double x : new double[] {-0.5D, 0.5D, 1.5D}) {
+                    var probe = new net.minecraft.world.phys.AABB(pos.getX() + x - 0.05D, top - 0.1D,
+                            pos.getZ() + 0.45D, pos.getX() + x + 0.05D, top - 0.01D, pos.getZ() + 0.55D);
+                    check(!level.noCollision(cargo, probe), "world collision follows fractional platform at tick " + tick + " x=" + x);
+                }
+                check(Math.abs(cargo.getY() - top) < 1.0E-6D && cargo.onGround(), "actual cargo remains on rising platform");
+            }
+            var oldPlatform = new net.minecraft.world.phys.AABB(pos.getX() + 0.4D, pos.getY() + 0.8D,
+                    pos.getZ() + 0.4D, pos.getX() + 0.6D, pos.getY() + 0.9D, pos.getZ() + 0.6D);
+            check(level.noCollision(cargo, oldPlatform), "core must not retain a cached platform at the bottom");
+            elevator.toggleElevator();
+            for (int tick = 0; tick < 20; tick++) {
+                CargoElevatorBlockEntity.serverTick(level, pos, elevator.getBlockState(), elevator);
+                check(Math.abs(cargo.getY() - (pos.getY() + 1D + elevator.getExtension())) < 1.0E-6D,
+                        "actual cargo remains on descending platform");
+            }
+            var obstruction = pos.above(3).east();
+            level.setBlock(obstruction, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
+            check(!com.hbm.ntm.block.CargoElevatorBlock.addLayer(level, pos, elevator) && elevator.getHeight() == 2,
+                    "obstructed layer rejects atomically without changing height");
+            level.removeBlock(obstruction, false);
+            for (double x : new double[] {-0.9D, 1.9D}) for (double z : new double[] {-0.9D, 1.9D}) {
+                var rail = new net.minecraft.world.phys.AABB(pos.getX() + x - 0.02D, pos.getY() + 1.4D,
+                        pos.getZ() + z - 0.02D, pos.getX() + x + 0.02D, pos.getY() + 1.6D, pos.getZ() + z + 0.02D);
+                check(!level.noCollision(cargo, rail), "all four source guide rails retain collision above platform");
+            }
+            for (int y = 0; y <= 2; y++) for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) {
+                var core = com.hbm.ntm.multiblock.MultiblockHelper.findCore(level, pos.offset(x, y, z));
+                check(core != null && core.pos().equals(pos), "complete base and both added layers retain ownership");
+            }
+        } finally {
+            cargo.discard();
+            level.removeBlock(pos, false);
+        }
+        for (int y = 0; y <= 2; y++) for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) {
+            check(level.getBlockState(pos.offset(x, y, z)).isAir(), "removing core clears every owned tower cell");
+        }
+        var ceiling = new BlockPos(pos.getX(), level.getMaxBuildHeight() - 1, pos.getZ());
+        level.setBlock(ceiling, block.defaultBlockState(), Block.UPDATE_ALL);
+        try {
+            var top = (CargoElevatorBlockEntity) level.getBlockEntity(ceiling);
+            check(!com.hbm.ntm.block.CargoElevatorBlock.addLayer(level, ceiling, top) && top.getHeight() == 0,
+                    "world ceiling rejects a layer without changing height");
+        } finally {
+            level.removeBlock(ceiling, false);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "metallurgyLogicCargo")
+    public static void cargoElevatorInitialSnapshotAndEndpointPacketsKeepMotionContinuous(GameTestHelper helper) {
+        var pos = helper.absolutePos(new BlockPos(164600, 200, 160000));
+        var state = ModBlocks.CARGO_ELEVATOR.get().defaultBlockState();
+        var source = new CargoElevatorBlockEntity(pos, state);
+        var saved = source.saveWithoutMetadata(); saved.putInt("height", 2); saved.putDouble("extension", 1.5D);
+        source.load(saved);
+        for (boolean binary : new boolean[] {false, true}) {
+            var receiver = new CargoElevatorBlockEntity(pos, state);
+            var packet = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+            try {
+                if (binary) { source.serializeLegacyBufPacket(packet); receiver.deserializeLegacyBufPacket(packet); }
+                else receiver.handleUpdateTag(source.getUpdateTag());
+                check(receiver.getExtension() == 1.5D && receiver.getPrevExtension() == 1.5D,
+                        "first tracked snapshot starts at real platform position");
+                var endpoint = source.getClientSyncTag(); endpoint.putDouble("extension", 0D);
+                if (binary) {
+                    var target = new CargoElevatorBlockEntity(pos, state); target.load(endpoint);
+                    packet.clear(); target.serializeLegacyBufPacket(packet); receiver.deserializeLegacyBufPacket(packet);
+                } else receiver.handleClientSyncTag(endpoint);
+                check(receiver.getExtension() == 1.5D, "endpoint packet does not teleport platform before client tick");
+                for (int tick = 0; tick < 3; tick++) {
+                    double before = receiver.getExtension();
+                    CargoElevatorBlockEntity.clientTick(helper.getLevel(), pos, state, receiver);
+                    check(receiver.getPrevExtension() == before && receiver.getExtension() < before,
+                            "endpoint tick retains previous position and final passenger displacement");
+                }
+                check(receiver.getExtension() == 0D, "endpoint converges exactly after three ticks");
+            } finally { packet.release(); }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "metallurgyLogicCargo")
     public static void cargoElevatorMergesDynamicTowersAndOnlyTogglesAtEndpoints(GameTestHelper helper) {
         var level = helper.getLevel(); var pos = helper.absolutePos(new BlockPos(164550, 200, 160000));
         level.getChunkAt(pos); level.setBlock(pos, ModBlocks.CARGO_ELEVATOR.get().defaultBlockState(), Block.UPDATE_ALL);
@@ -1725,9 +1826,11 @@ public final class MetallurgyIoGameTests {
             var upper = (CargoElevatorBlockEntity) level.getBlockEntity(upperPos);
             check(com.hbm.ntm.block.CargoElevatorBlock.addLayer(level, upperPos, upper)
                     && com.hbm.ntm.block.CargoElevatorBlock.addLayer(level, upperPos, upper), "upper tower gains two layers");
+            var transferredCell = level.getBlockEntity(upperPos.above());
             CargoElevatorBlockEntity.serverTick(level, upperPos, upper.getBlockState(), upper);
             check(upper.isRemoved() && level.getBlockEntity(pos) == lower && lower.getHeight() == 4,
                     "source merge retires upper core and preserves lower with summedheight+1");
+            check(level.getBlockEntity(upperPos.above()) == transferredCell, "merge transfers existing dummy without removing it");
             for (int y = 1; y <= 4; y++) for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) {
                 var core = com.hbm.ntm.multiblock.MultiblockHelper.findCore(level, pos.offset(x, y, z));
                 check(core != null && core.pos().equals(pos), "every merged layer belongs to original lower core");

@@ -7,9 +7,14 @@
     "count": 1
   },
   "right": {
-    "ingredient": {
-      "tag": "forge:ingots/desh"
-    },
+    "ingredient": [
+      {
+        "tag": "forge:ingots/desh"
+      },
+      {
+        "tag": "forge:ingots/workers_alloy"
+      }
+    ],
     "count": 10
   },
   "output": {

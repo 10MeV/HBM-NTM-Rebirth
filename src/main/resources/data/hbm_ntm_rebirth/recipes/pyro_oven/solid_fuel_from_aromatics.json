@@ -2,7 +2,7 @@
   "type": "hbm_ntm_rebirth:pyro_oven",
   "input_fluid": {
     "fluid": "AROMATICS",
-    "amount": 3100
+    "amount": 1500
   },
   "output_item": {
     "item": "hbm_ntm_rebirth:solid_fuel"

@@ -2,9 +2,14 @@
   "type": "minecraft:crafting_shaped",
   "category": "equipment",
   "key": {
-    "D": {
-      "item": "hbm_ntm_rebirth:powder_desh"
-    },
+    "D": [
+      {
+        "tag": "forge:dusts/desh"
+      },
+      {
+        "tag": "forge:dusts/workers_alloy"
+      }
+    ],
     "K": {
       "item": "hbm_ntm_rebirth:key"
     },

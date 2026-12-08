@@ -2,17 +2,23 @@
   "type": "hbm_ntm_rebirth:anvil_construction",
   "inputs": [
     {
-      "ingredient": { "tag": "forge:ingots/steel" },
+      "ingredient": {
+        "tag": "forge:ingots/steel"
+      },
       "count": 4,
       "legacy_ore": "ingotSteel"
     },
     {
-      "ingredient": { "tag": "forge:plates/copper" },
+      "ingredient": {
+        "tag": "forge:plates/copper"
+      },
       "count": 16,
       "legacy_ore": "plateCopper"
     },
     {
-      "ingredient": { "item": "hbm_ntm_rebirth:plate_polymer" },
+      "ingredient": {
+        "tag": "forge:plates/polymer"
+      },
       "count": 8
     }
   ],

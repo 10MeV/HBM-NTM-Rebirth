@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": ["P", "C"],
+  "key": {
+    "P": {"tag": "forge:ingots/any_plastic"},
+    "C": {"item": "hbm_ntm_rebirth:casing_large_steel"}
+  },
+  "result": {"item": "hbm_ntm_rebirth:casing_buckshot_advanced", "count": 2},
+  "show_notification": true
+}

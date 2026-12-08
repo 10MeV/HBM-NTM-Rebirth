@@ -2,15 +2,45 @@
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
   "ingredients": [
-    { "tag": "forge:nuggets/schrabidium" },
-    { "tag": "forge:nuggets/schrabidium" },
-    { "tag": "forge:nuggets/schrabidium" },
-    { "tag": "forge:nuggets/schrabidium" },
-    { "tag": "forge:nuggets/schrabidium" },
-    { "tag": "forge:nuggets/neptunium237" },
-    { "tag": "forge:nuggets/neptunium237" },
-    { "item": "hbm_ntm_rebirth:nugget_beryllium" },
-    { "item": "hbm_ntm_rebirth:nugget_beryllium" }
+    {
+      "tag": "forge:nuggets/schrabidium"
+    },
+    {
+      "tag": "forge:nuggets/schrabidium"
+    },
+    {
+      "tag": "forge:nuggets/schrabidium"
+    },
+    {
+      "tag": "forge:nuggets/schrabidium"
+    },
+    {
+      "tag": "forge:nuggets/schrabidium"
+    },
+    [
+      {
+        "tag": "forge:nuggets/neptunium237"
+      },
+      {
+        "tag": "forge:nuggets/np237"
+      }
+    ],
+    [
+      {
+        "tag": "forge:nuggets/neptunium237"
+      },
+      {
+        "tag": "forge:nuggets/np237"
+      }
+    ],
+    {
+      "tag": "forge:nuggets/beryllium"
+    },
+    {
+      "tag": "forge:nuggets/beryllium"
+    }
   ],
-  "result": { "item": "hbm_ntm_rebirth:ingot_hes" }
+  "result": {
+    "item": "hbm_ntm_rebirth:ingot_hes"
+  }
 }

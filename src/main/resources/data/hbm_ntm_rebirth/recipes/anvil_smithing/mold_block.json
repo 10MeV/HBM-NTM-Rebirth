@@ -4,7 +4,7 @@
   "left": {
     "count": 1,
     "ingredient": {
-      "item": "minecraft:iron_block"
+      "tag": "forge:storage_blocks/iron"
     }
   },
   "mold_prefix": "block",

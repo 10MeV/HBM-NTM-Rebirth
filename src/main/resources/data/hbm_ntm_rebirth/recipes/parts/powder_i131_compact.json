@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "###",
+    "###",
+    "###"
+  ],
+  "key": {
+    "#": [
+      {
+        "tag": "forge:tiny_dusts/i131"
+      },
+      {
+        "tag": "forge:tiny_dusts/iodine131"
+      }
+    ]
+  },
+  "result": {
+    "item": "hbm_ntm_rebirth:powder_i131"
+  }
+}

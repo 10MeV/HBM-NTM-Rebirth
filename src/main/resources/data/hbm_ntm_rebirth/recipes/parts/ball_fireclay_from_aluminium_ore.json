@@ -2,10 +2,21 @@
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
   "ingredients": [
-    { "item": "minecraft:clay_ball" },
-    { "item": "minecraft:clay_ball" },
-    { "item": "minecraft:clay_ball" },
-    { "tag": "forge:ores/aluminium" }
+    {
+      "tag": "forge:clay_balls"
+    },
+    {
+      "tag": "forge:clay_balls"
+    },
+    {
+      "tag": "forge:clay_balls"
+    },
+    {
+      "tag": "forge:ores/aluminium"
+    }
   ],
-  "result": { "item": "hbm_ntm_rebirth:ball_fireclay", "count": 4 }
+  "result": {
+    "item": "hbm_ntm_rebirth:ball_fireclay",
+    "count": 4
+  }
 }

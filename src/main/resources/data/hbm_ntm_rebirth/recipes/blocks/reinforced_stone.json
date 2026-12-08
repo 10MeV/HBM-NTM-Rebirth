@@ -1,10 +1,21 @@
 {
   "type": "minecraft:crafting_shaped",
   "category": "building",
-  "pattern": ["FBF", "BFB", "FBF"],
+  "pattern": [
+    "FBF",
+    "BFB",
+    "FBF"
+  ],
   "key": {
-    "F": { "item": "minecraft:cobblestone" },
-    "B": { "item": "minecraft:stone" }
+    "F": {
+      "tag": "forge:cobblestone/normal"
+    },
+    "B": {
+      "tag": "forge:stone"
+    }
   },
-  "result": { "item": "hbm_ntm_rebirth:reinforced_stone", "count": 4 }
+  "result": {
+    "item": "hbm_ntm_rebirth:reinforced_stone",
+    "count": 4
+  }
 }

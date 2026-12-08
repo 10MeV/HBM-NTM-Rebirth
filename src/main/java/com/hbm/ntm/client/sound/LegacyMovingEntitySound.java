@@ -41,7 +41,7 @@ public class LegacyMovingEntitySound extends AbstractSoundInstance implements Ti
 
     private LegacyMovingEntitySound(ResourceLocation location, Entity entity, LoopType type, String loopKey,
             SoundSource source, Predicate<Entity> keepPlaying) {
-        super(location, source, RandomSource.create());
+        super(location, LegacySoundIds.sourceFor(location, source), RandomSource.create());
         this.entity = entity;
         this.type = type;
         this.loopKey = normalizeLoopKey(loopKey, location);
@@ -133,6 +133,10 @@ public class LegacyMovingEntitySound extends AbstractSoundInstance implements Ti
         pruneStopped();
         Key key = Key.of(entity, normalizedLoopKey);
         LegacyMovingEntitySound sound = ACTIVE_BY_ENTITY.get(key);
+        if (sound != null && (sound.entity != entity || !sound.location.equals(location))) {
+            sound.stopSound();
+            sound = null;
+        }
         if (sound != null && !sound.isStopped()) {
             sound.setVolume(volume);
             sound.setPitch(pitch);

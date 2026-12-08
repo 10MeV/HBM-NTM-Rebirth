@@ -1,6 +1,21 @@
 {
   "type": "hbm_ntm_rebirth:shredder",
-  "input": { "ingredient": { "tag": "forge:ores/thorium" } },
-  "output": { "item": "hbm_ntm_rebirth:powder_thorium", "count": 2 },
+  "input": {
+    "ingredient": [
+      {
+        "tag": "forge:ores/th232"
+      },
+      {
+        "tag": "forge:ores/thorium"
+      },
+      {
+        "tag": "forge:ores/thorium232"
+      }
+    ]
+  },
+  "output": {
+    "item": "hbm_ntm_rebirth:powder_thorium",
+    "count": 2
+  },
   "source_order": 1004
 }

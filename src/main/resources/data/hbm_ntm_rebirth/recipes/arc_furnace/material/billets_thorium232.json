@@ -6,17 +6,37 @@
   "conditions": [
     {
       "type": "forge:not",
-      "value": { "type": "forge:tag_empty", "tag": "forge:billets/thorium232" }
+      "value": {
+        "type": "forge:tag_empty",
+        "tag": "forge:billets/thorium232"
+      }
     }
   ],
   "input_items": [
-    { "ingredient": { "tag": "forge:billets/thorium232" }, "count": 1, "legacy_ore": "billetThorium232" }
+    {
+      "ingredient": [
+        {
+          "tag": "forge:billets/th232"
+        },
+        {
+          "tag": "forge:billets/thorium"
+        },
+        {
+          "tag": "forge:billets/thorium232"
+        }
+      ],
+      "count": 1,
+      "legacy_ore": "billetThorium232"
+    }
   ],
   "input_fluids": [],
   "output_items": [],
   "output_fluids": [],
   "arc_material_outputs": [
-    { "material": "Thorium232", "amount": 48 }
+    {
+      "material": "Thorium232",
+      "amount": 48
+    }
   ],
   "pools": [],
   "source_order": 1576

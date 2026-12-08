@@ -5,9 +5,14 @@
     "##"
   ],
   "key": {
-    "#": {
-      "item": "hbm_ntm_rebirth:ingot_pb209"
-    }
+    "#": [
+      {
+        "tag": "forge:ingots/lead209"
+      },
+      {
+        "tag": "forge:ingots/pb209"
+      }
+    ]
   },
   "result": {
     "item": "hbm_ntm_rebirth:billet_pb209",

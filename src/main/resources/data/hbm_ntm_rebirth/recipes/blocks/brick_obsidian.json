@@ -1,10 +1,21 @@
 {
   "type": "minecraft:crafting_shaped",
   "category": "building",
-  "pattern": ["FBF", "BFB", "FBF"],
+  "pattern": [
+    "FBF",
+    "BFB",
+    "FBF"
+  ],
   "key": {
-    "F": { "item": "minecraft:iron_bars" },
-    "B": { "item": "minecraft:obsidian" }
+    "F": {
+      "tag": "forge:bars/iron"
+    },
+    "B": {
+      "tag": "forge:obsidian"
+    }
   },
-  "result": { "item": "hbm_ntm_rebirth:brick_obsidian", "count": 4 }
+  "result": {
+    "item": "hbm_ntm_rebirth:brick_obsidian",
+    "count": 4
+  }
 }

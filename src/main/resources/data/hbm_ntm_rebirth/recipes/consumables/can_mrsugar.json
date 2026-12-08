@@ -2,10 +2,18 @@
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
   "ingredients": [
-    { "item": "hbm_ntm_rebirth:can_empty" },
-    { "item": "minecraft:potion" },
-    { "item": "minecraft:sugar" },
-    { "tag": "forge:dusts/fluorite" }
+    {
+      "item": "hbm_ntm_rebirth:can_empty"
+    },
+    {
+      "item": "minecraft:potion"
+    },
+    {
+      "tag": "forge:sugar"
+    },
+    {
+      "tag": "forge:dusts/fluorite"
+    }
   ],
   "result": {
     "item": "hbm_ntm_rebirth:can_mrsugar"

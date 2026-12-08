@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "result": {
+    "item": "hbm_ntm_rebirth:arc_electrode_graphite",
+    "count": 1
+  },
+  "key": {
+    "A": [
+      {
+        "tag": "forge:ingots/carbon"
+      },
+      {
+        "tag": "forge:ingots/graphite"
+      }
+    ],
+    "B": {
+      "tag": "forge:bolts/steel"
+    }
+  },
+  "pattern": [
+    "A",
+    "B",
+    "A"
+  ]
+}

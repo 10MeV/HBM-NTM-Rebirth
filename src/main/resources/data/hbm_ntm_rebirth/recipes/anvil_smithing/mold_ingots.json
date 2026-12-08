@@ -4,7 +4,7 @@
   "left": {
     "count": 9,
     "ingredient": {
-      "item": "minecraft:iron_ingot"
+      "tag": "forge:ingots/iron"
     }
   },
   "mold_prefix": "ingot",

@@ -130,7 +130,7 @@ public class HephaestusBlockEntity extends HbmFluidBlockEntity implements HbmSta
             hephaestus.rot -= 360.0F;
         }
         hephaestus.audioLoop = LegacyMachineAudioBridge.updateLoop(hephaestus.audioLoop, hephaestus,
-                "hbm:block.hephaestusRunning", active, 100.0D, 10.0F, 0.75F, 1.0F);
+                "hbm:block.hephaestusRunning", active, Double.POSITIVE_INFINITY, 10.0F, 0.75F, 1.0F, 0.0D, 5.0D, 0.0D);
     }
 
     private boolean setupTanks() {

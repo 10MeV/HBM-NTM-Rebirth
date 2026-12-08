@@ -1,0 +1,28 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "tag": "forge:dusts/strontium"
+    },
+    {
+      "tag": "forge:dusts/cobalt"
+    },
+    {
+      "tag": "forge:dusts/bromine"
+    },
+    {
+      "tag": "forge:dusts/tennessine"
+    },
+    {
+      "tag": "forge:dusts/niobium"
+    },
+    {
+      "tag": "forge:dusts/cerium"
+    }
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:powder_nitan_mix",
+    "count": 6
+  }
+}

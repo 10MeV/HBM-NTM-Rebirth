@@ -169,7 +169,9 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
     public void inventoryTick(ItemStack stack, Level level, Entity entity, int slot, boolean selected) {
         super.inventoryTick(stack, level, entity, slot, selected);
         if (level.isClientSide) {
-            tickLegacyContinuousFireSound(stack, level, entity, selected);
+            if (entity instanceof Player player && player.isLocalPlayer()) {
+                tickLegacyContinuousFireSound(stack, level, entity, selected);
+            }
             return;
         }
         if (!selected || !(entity instanceof ServerPlayer player)) {

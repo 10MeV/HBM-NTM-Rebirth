@@ -14,7 +14,7 @@
       "tag": "forge:ingots/saturnite"
     },
     "P": {
-      "item": "hbm_ntm_rebirth:plate_polymer"
+      "tag": "forge:plates/polymer"
     },
     "C": {
       "item": "hbm_ntm_rebirth:sat_chip"

@@ -6,7 +6,7 @@
       "nbt": "{grade:\"crumbs\",type:\"light\"}"
     }
   ],
-  "duration": 600,
+  "duration": 20,
   "input": {
     "count": 1,
     "ingredient": {

@@ -2,7 +2,7 @@
   "type": "hbm_ntm_rebirth:liquefaction",
   "source_order": 13,
   "ingredient": {
-    "item": "minecraft:cobblestone"
+    "tag": "forge:cobblestone/normal"
   },
   "output": {
     "amount": 250,

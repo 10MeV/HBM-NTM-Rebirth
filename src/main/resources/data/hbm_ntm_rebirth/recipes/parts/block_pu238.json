@@ -7,9 +7,14 @@
     "###"
   ],
   "key": {
-    "#": {
-      "item": "hbm_ntm_rebirth:ingot_pu238"
-    }
+    "#": [
+      {
+        "tag": "forge:ingots/plutonium238"
+      },
+      {
+        "tag": "forge:ingots/pu238"
+      }
+    ]
   },
   "result": {
     "item": "hbm_ntm_rebirth:block_pu238"

@@ -1,0 +1,20 @@
+{
+  "type": "hbm_ntm_rebirth:anvil_construction",
+  "inputs": [
+    {
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:deco_rusty_steel"
+      },
+      "count": 8
+    }
+  ],
+  "outputs": [
+    {
+      "item": "hbm_ntm_rebirth:ingot_steel",
+      "count": 1,
+      "chance": 1
+    }
+  ],
+  "tier_lower": 1,
+  "overlay": "recycling"
+}

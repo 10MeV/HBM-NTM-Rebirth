@@ -20,9 +20,14 @@
   "input_items": [
     {
       "count": 1,
-      "ingredient": {
-        "tag": "forge:billets/neptunium237"
-      },
+      "ingredient": [
+        {
+          "tag": "forge:billets/neptunium237"
+        },
+        {
+          "tag": "forge:billets/np237"
+        }
+      ],
       "legacy_ore": "billetNeptunium237"
     }
   ],

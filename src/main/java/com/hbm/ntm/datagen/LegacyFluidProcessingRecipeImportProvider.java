@@ -98,7 +98,7 @@ public final class LegacyFluidProcessingRecipeImportProvider implements DataProv
                         legacyFile.fileName(), failure.sourceIndex(), failure.message());
             }
             for (ImportedRecipe recipe : report.imported()) {
-                saves.add(DataProvider.saveStable(output, recipe.json(), recipePathProvider.json(recipe.id())));
+                saves.add(DataProvider.saveStable(output, CommonRecipeIngredientTags.normalize(recipe.json()), recipePathProvider.json(recipe.id())));
             }
             HbmNtm.LOGGER.info("Imported {} {}/{} legacy fluid recipes from {} into {}",
                     legacyFile.fileName(), report.imported().size(), report.sourceRecipeCount(),

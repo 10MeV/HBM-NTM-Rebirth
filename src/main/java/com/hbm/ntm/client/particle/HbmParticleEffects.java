@@ -1033,7 +1033,7 @@ public final class HbmParticleEffects {
         float debrisVelocity = Math.max(0.0F, getFloat(data, "debrisVelocity", 1.0F));
         float debrisHorizontalDeviation = Math.max(0.0F, getFloat(data, "debrisHorizontalDeviation", 3.0F));
         float debrisVerticalOffset = getFloat(data, "debrisVerticalOffset", -2.0F);
-        float soundRange = Math.max(1.0F, getFloat(data, "soundRange", 200.0F));
+        float soundRange = data.getFloat("soundRange");
 
         HbmDelayedSounds.playExplosionLarge(x, y, z, soundRange);
         Particle wave = MukeWaveParticle.createConventional(level, x, y + 2.0D, z, waveScale,

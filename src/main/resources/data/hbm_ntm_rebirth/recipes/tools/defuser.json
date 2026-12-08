@@ -6,7 +6,7 @@
       "tag": "forge:ingots/any_plastic"
     },
     "S": {
-      "item": "hbm_ntm_rebirth:plate_steel"
+      "tag": "forge:plates/steel"
     }
   },
   "pattern": [

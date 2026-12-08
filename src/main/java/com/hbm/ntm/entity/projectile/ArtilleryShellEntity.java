@@ -165,8 +165,8 @@ public class ArtilleryShellEntity extends LegacyThrowableEntity implements Radar
         double deltaZ = getZ() - targetZ;
         double distance = Math.sqrt(deltaX * deltaX + deltaZ * deltaZ);
         if (speed * 18.0D > distance) {
-            LegacySoundPlayer.playSoundEffectRandomPitch(level(), targetX, targetY, targetZ,
-                    "hbm:turret.mortarWhistle", SoundSource.BLOCKS, 15.0F, 0.9F, 0.2F);
+            LegacySoundPlayer.playSoundEffect(level(), targetX, targetY, targetZ,
+                    "hbm:turret.mortarWhistle", SoundSource.BLOCKS, 15.0F, 0.9F + random.nextFloat() * 0.2F);
             didWhistle = true;
         }
     }

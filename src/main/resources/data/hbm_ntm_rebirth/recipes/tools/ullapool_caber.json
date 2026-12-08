@@ -6,7 +6,7 @@
       "tag": "forge:plates/iron"
     },
     "S": {
-      "item": "minecraft:stick"
+      "tag": "forge:rods/wooden"
     },
     "T": {
       "item": "minecraft:tnt"

@@ -9,7 +9,7 @@
       "item": "hbm_ntm_rebirth:powder_poison"
     },
     "S": {
-      "item": "minecraft:spider_eye"
+      "tag": "forge:spider_eyes"
     }
   },
   "pattern": [

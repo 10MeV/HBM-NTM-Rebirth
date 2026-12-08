@@ -6,9 +6,14 @@
     "###"
   ],
   "key": {
-    "#": {
-      "item": "hbm_ntm_rebirth:nugget_au198"
-    }
+    "#": [
+      {
+        "tag": "forge:nuggets/au198"
+      },
+      {
+        "tag": "forge:nuggets/gold198"
+      }
+    ]
   },
   "result": {
     "item": "hbm_ntm_rebirth:billet_au198",

@@ -38,6 +38,1336 @@ import net.minecraftforge.gametest.PrefixGameTestTemplate;
 /** Source-contract tests for the bounded December parity repair, using the actual shipped datapack. */
 @PrefixGameTestTemplate(false)
 public final class ParityRepairGameTests {
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "dineutroniumRecipeChain")
+    public static void publishedMineralCompressionRecipesMatchAndConserveMaterials(GameTestHelper helper) {
+        // Active MineralRecipes add1To9Pair/addMineralSet declarations, independently checked before publishing.
+        String[] defaults = {
+                "parts/block_actinium ingot_actinium 9 block_actinium 1",
+                "parts/block_aluminium ingot_aluminium 9 block_aluminium 1",
+                "parts/block_bakelite ingot_bakelite 9 block_bakelite 1",
+                "parts/block_bismuth ingot_bismuth 9 block_bismuth 1",
+                "parts/block_boron ingot_boron 9 block_boron 1",
+                "parts/block_c4 ingot_c4 9 block_c4 1",
+                "parts/block_cadmium ingot_cadmium 9 block_cadmium 1",
+                "parts/block_cdalloy ingot_cdalloy 9 block_cdalloy 1",
+                "parts/block_coltan fragment_coltan 9 block_coltan 1",
+                "parts/block_fallout fallout 9 block_fallout 1",
+                "parts/block_graphite ingot_graphite 9 block_graphite 1",
+                "parts/block_lanthanium ingot_lanthanium 9 block_lanthanium 1",
+                "parts/block_polymer ingot_polymer 9 block_polymer 1",
+                "parts/block_pu_mix ingot_pu_mix 9 block_pu_mix 1",
+                "parts/block_ra226 ingot_ra226 9 block_ra226 1",
+                "parts/block_rubber ingot_rubber 9 block_rubber 1",
+                "parts/block_schrabidate ingot_schrabidate 9 block_schrabidate 1",
+                "parts/block_schraranium ingot_schraranium 9 block_schraranium 1",
+                "parts/block_semtex ingot_semtex 9 block_semtex 1",
+                "parts/block_smore ingot_smore 9 block_smore 1",
+                "parts/block_tantalium ingot_tantalium 9 block_tantalium 1",
+                "parts/block_tcalloy ingot_tcalloy 9 block_tcalloy 1",
+                "parts/block_waste_vitrified nuclear_waste_vitrified 9 block_waste_vitrified 1",
+                "parts/block_zirconium ingot_zirconium 9 block_zirconium 1",
+                "parts/fallout_from_block_fallout block_fallout 1 fallout 9",
+                "parts/fragment_coltan_from_block_coltan block_coltan 1 fragment_coltan 9",
+                "parts/ingot_actinium_from_block_actinium block_actinium 1 ingot_actinium 9",
+                "parts/ingot_actinium_from_nuggets nugget_actinium 9 ingot_actinium 1",
+                "parts/ingot_aluminium_from_block_aluminium block_aluminium 1 ingot_aluminium 9",
+                "parts/ingot_am241_from_nuggets nugget_am241 9 ingot_am241 1",
+                "parts/ingot_am242_from_nuggets nugget_am242 9 ingot_am242 1",
+                "parts/ingot_americium_fuel_from_nuggets nugget_americium_fuel 9 ingot_americium_fuel 1",
+                "parts/ingot_au198_from_nuggets nugget_au198 9 ingot_au198 1",
+                "parts/ingot_bakelite_from_block_bakelite block_bakelite 1 ingot_bakelite 9",
+                "parts/ingot_bismuth_from_block_bismuth block_bismuth 1 ingot_bismuth 9",
+                "parts/ingot_bismuth_from_nuggets nugget_bismuth 9 ingot_bismuth 1",
+                "parts/ingot_boron_from_block_boron block_boron 1 ingot_boron 9",
+                "parts/ingot_c4_from_block_c4 block_c4 1 ingot_c4 9",
+                "parts/ingot_cadmium_from_block_cadmium block_cadmium 1 ingot_cadmium 9",
+                "parts/ingot_cdalloy_from_block_cdalloy block_cdalloy 1 ingot_cdalloy 9",
+                "parts/ingot_co60_from_nuggets nugget_co60 9 ingot_co60 1",
+                "parts/ingot_graphite_from_block_graphite block_graphite 1 ingot_graphite 9",
+                "parts/ingot_lanthanium_from_block_lanthanium block_lanthanium 1 ingot_lanthanium 9",
+                "parts/ingot_neptunium_fuel_from_nuggets nugget_neptunium_fuel 9 ingot_neptunium_fuel 1",
+                "parts/ingot_pb209_from_nuggets nugget_pb209 9 ingot_pb209 1",
+                "parts/ingot_polymer_from_block_polymer block_polymer 1 ingot_polymer 9",
+                "parts/ingot_pu241_from_nuggets nugget_pu241 9 ingot_pu241 1",
+                "parts/ingot_pu_mix_from_block_pu_mix block_pu_mix 1 ingot_pu_mix 9",
+                "parts/ingot_ra226_from_block_ra226 block_ra226 1 ingot_ra226 9",
+                "parts/ingot_ra226_from_nuggets nugget_ra226 9 ingot_ra226 1",
+                "parts/ingot_rubber_from_block_rubber block_rubber 1 ingot_rubber 9",
+                "parts/ingot_schrabidate_from_block_schrabidate block_schrabidate 1 ingot_schrabidate 9",
+                "parts/ingot_schraranium_from_block_schraranium block_schraranium 1 ingot_schraranium 9",
+                "parts/ingot_semtex_from_block_semtex block_semtex 1 ingot_semtex 9",
+                "parts/ingot_silicon_from_nuggets nugget_silicon 9 ingot_silicon 1",
+                "parts/ingot_smore_from_block_smore block_smore 1 ingot_smore 9",
+                "parts/ingot_sr90_from_nuggets nugget_sr90 9 ingot_sr90 1",
+                "parts/ingot_tantalium_from_block_tantalium block_tantalium 1 ingot_tantalium 9",
+                "parts/ingot_tantalium_from_nuggets nugget_tantalium 9 ingot_tantalium 1",
+                "parts/ingot_tcalloy_from_block_tcalloy block_tcalloy 1 ingot_tcalloy 9",
+                "parts/ingot_zirconium_from_block_zirconium block_zirconium 1 ingot_zirconium 9",
+                "parts/ingot_zirconium_from_nuggets nugget_zirconium 9 ingot_zirconium 1",
+                "parts/nuclear_waste_vitrified_from_block_waste_vitrified block_waste_vitrified 1 nuclear_waste_vitrified 9",
+                "parts/nuclear_waste_vitrified_from_nuggets nuclear_waste_vitrified_tiny 9 nuclear_waste_vitrified 1",
+                "parts/nuclear_waste_vitrified_tiny_from_ingot nuclear_waste_vitrified 1 nuclear_waste_vitrified_tiny 9",
+                "parts/nugget_actinium_from_ingot ingot_actinium 1 nugget_actinium 9",
+                "parts/nugget_am241_from_ingot ingot_am241 1 nugget_am241 9",
+                "parts/nugget_am242_from_ingot ingot_am242 1 nugget_am242 9",
+                "parts/nugget_americium_fuel_from_ingot ingot_americium_fuel 1 nugget_americium_fuel 9",
+                "parts/nugget_au198_from_ingot ingot_au198 1 nugget_au198 9",
+                "parts/nugget_bismuth_from_ingot ingot_bismuth 1 nugget_bismuth 9",
+                "parts/nugget_co60_from_ingot ingot_co60 1 nugget_co60 9",
+                "parts/nugget_neptunium_fuel_from_ingot ingot_neptunium_fuel 1 nugget_neptunium_fuel 9",
+                "parts/nugget_pb209_from_ingot ingot_pb209 1 nugget_pb209 9",
+                "parts/nugget_pu241_from_ingot ingot_pu241 1 nugget_pu241 9",
+                "parts/nugget_ra226_from_ingot ingot_ra226 1 nugget_ra226 9",
+                "parts/nugget_silicon_from_ingot ingot_silicon 1 nugget_silicon 9",
+                "parts/nugget_sr90_from_ingot ingot_sr90 1 nugget_sr90 9",
+                "parts/nugget_tantalium_from_ingot ingot_tantalium 1 nugget_tantalium 9",
+                "parts/nugget_zirconium_from_ingot ingot_zirconium 1 nugget_zirconium 9"
+        };
+        var level = helper.getLevel();
+        var grid = powderFuelCraftingGrid(level);
+        for (String row : defaults) {
+            var fields = row.split(" ");
+            var recipe = (net.minecraft.world.item.crafting.CraftingRecipe) level.getRecipeManager()
+                    .byKey(id(fields[0])).orElseThrow(() -> new AssertionError("Missing " + fields[0]));
+            var input = net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(id(fields[1]));
+            var output = net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(id(fields[3]));
+            check(input != null && output != null, row + " registered ingredients/output");
+            int inputCount = Integer.parseInt(fields[2]);
+            grid.clearContent();
+            for (int i = 0; i < inputCount; i++) grid.setItem(i, new ItemStack(input));
+            check(recipe.matches(grid, level), row + " exact source pattern matches");
+            var crafted = recipe.assemble(grid, level.registryAccess());
+            check(crafted.is(output) && crafted.getCount() == Integer.parseInt(fields[4]), row + " exact output yield");
+            grid.removeItemNoUpdate(0);
+            check(!recipe.matches(grid, level), row + " rejects missing ingredient");
+        }
+        for (String[] pair : new String[][] {
+                {"dust", "dust_tiny"}, {"powder_coal", "powder_coal_tiny"},
+                {"powder_boron", "powder_boron_tiny"}, {"powder_sr90", "powder_sr90_tiny"},
+                {"powder_xe135", "powder_xe135_tiny"}, {"powder_cs137", "powder_cs137_tiny"},
+                {"powder_i131", "powder_i131_tiny"}, {"ingot_technetium", "nugget_technetium"},
+                {"ingot_am_mix", "nugget_am_mix"}}) {
+            var one = ModItems.legacyItem(pair[0]).get();
+            var tiny = ModItems.legacyItem(pair[1]).get();
+            var compact = (net.minecraft.world.item.crafting.CraftingRecipe) level.getRecipeManager()
+                    .byKey(id("parts/" + pair[0] + "_compact")).orElseThrow();
+            var unpack = (net.minecraft.world.item.crafting.CraftingRecipe) level.getRecipeManager()
+                    .byKey(id("parts/" + pair[1] + "_unpack")).orElseThrow();
+            grid.clearContent();
+            for (int i = 0; i < 9; i++) grid.setItem(i, new ItemStack(tiny));
+            check(compact.matches(grid, level), pair[0] + " nine parts compact");
+            var whole = compact.assemble(grid, level.registryAccess());
+            check(whole.is(one) && whole.getCount() == 1, "nine tiny -> one whole");
+            grid.clearContent(); grid.setItem(4, whole);
+            check(unpack.matches(grid, level), pair[0] + " unpacks from arbitrary slot");
+            var result = unpack.assemble(grid, level.registryAccess());
+            check(result.is(tiny) && result.getCount() == 9, "one whole -> nine tiny");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "dineutroniumRecipeChain")
+    public static void dineutroniumExposureUsesSchrabidateAndProcessesEightIngots(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var particle = new ItemStack(ModItems.legacyItem("particle_sparkticle").get());
+        var schrabidate = new ItemStack(ModItems.legacyItem("ingot_schrabidate").get(), 8);
+        var recipe = com.hbm.ntm.recipe.ExposureChamberRecipeRuntime.find(level, particle, schrabidate);
+        check(recipe != null && recipe.output().is(ModItems.legacyItem("ingot_dineutronium").get()),
+                "legacy SBD (Schrabidate) plus sparkticle produces DNT");
+        check(com.hbm.ntm.recipe.ExposureChamberRecipeRuntime.find(level, particle,
+                new ItemStack(ModItems.legacyItem("ingot_schrabidium").get())) == null,
+                "incorrect Schrabidium substitution rejected");
+        var pos = helper.absolutePos(new net.minecraft.core.BlockPos(1, 2, 1));
+        level.setBlockAndUpdate(pos, ModBlocks.MACHINE_EXPOSURE_CHAMBER.get().defaultBlockState());
+        var chamber = (com.hbm.ntm.blockentity.ExposureChamberBlockEntity) level.getBlockEntity(pos);
+        check(chamber != null, "real exposure chamber block entity");
+        chamber.getItems().setStackInSlot(com.hbm.ntm.blockentity.ExposureChamberBlockEntity.SLOT_PARTICLE, particle);
+        chamber.getItems().setStackInSlot(com.hbm.ntm.blockentity.ExposureChamberBlockEntity.SLOT_INGREDIENT, schrabidate);
+        for (int i = 0; i < 8 * com.hbm.ntm.blockentity.ExposureChamberBlockEntity.PROCESS_TIME_BASE; i++) {
+            chamber.getEnergyStorage().setPower(com.hbm.ntm.blockentity.ExposureChamberBlockEntity.MAX_POWER);
+            com.hbm.ntm.blockentity.ExposureChamberBlockEntity.serverTick(level, pos, chamber.getBlockState(), chamber);
+        }
+        var output = chamber.getItems().getStackInSlot(com.hbm.ntm.blockentity.ExposureChamberBlockEntity.SLOT_OUTPUT);
+        check(output.is(ModItems.legacyItem("ingot_dineutronium").get()) && output.getCount() == 8,
+                "one particle processes eight Schrabidate ingots into eight DNT ingots");
+        check(chamber.getItems().getStackInSlot(com.hbm.ntm.blockentity.ExposureChamberBlockEntity.SLOT_INGREDIENT).isEmpty()
+                && chamber.getSavedParticles() == 0, "eight inputs and all eight particle charges consumed");
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "dineutroniumRecipeChain")
+    public static void missingMaterialShreddingDefaultsRestoreDineutroniumAndOtherPowders(GameTestHelper helper) {
+        String[] cases = {
+                "ingot_ra226 powder_ra226 1", "block_ra226 powder_ra226 9",
+                "ingot_actinium powder_actinium 1", "block_actinium powder_actinium 9",
+                "ingot_red_copper powder_red_copper 1", "block_red_copper powder_red_copper 9",
+                "ingot_aluminium powder_aluminium 1", "block_aluminium powder_aluminium 9",
+                "ingot_tcalloy powder_tcalloy 1", "block_tcalloy powder_tcalloy 9",
+                "block_niobium powder_niobium 9", "block_boron powder_boron 9",
+                "ingot_magnetized_tungsten powder_magnetized_tungsten 1",
+                "block_magnetized_tungsten powder_magnetized_tungsten 9",
+                "ingot_desh powder_desh 1", "block_desh powder_desh 9",
+                "ingot_euphemium powder_euphemium 1", "block_euphemium powder_euphemium 9",
+                "ingot_dineutronium powder_dineutronium 1", "block_dineutronium powder_dineutronium 9",
+                "ore_depth_borax powder_borax 2", "block_red_phosphorus powder_fire 4",
+                "ingot_australium powder_australium 1", "block_australium powder_australium 9",
+                "ore_australium powder_australium 2", "ingot_lanthanium powder_lanthanium 1",
+                "block_lanthanium powder_lanthanium 9", "ingot_zirconium powder_zirconium 1",
+                "block_zirconium powder_zirconium 9", "ore_depth_zirconium powder_zirconium 2",
+                "ore_depth_nether_neodymium powder_neodymium 2"
+        };
+        var level = helper.getLevel();
+        for (String row : cases) {
+            var fields = row.split(" ");
+            var input = net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(id(fields[0]));
+            var expected = net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(id(fields[1]));
+            check(input != null && expected != null, row + " real item registrations");
+            var recipe = com.hbm.ntm.recipe.ItemProcessingRecipeRuntime.find(level,
+                    com.hbm.ntm.recipe.ItemProcessingRecipe.Machine.SHREDDER, new ItemStack(input));
+            check(recipe != null, row + " real shredder runtime recipe");
+            var output = recipe.getResultItem(level.registryAccess());
+            check(output.is(expected) && output.getCount() == Integer.parseInt(fields[2]), row + " source yield");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "dineutroniumRecipeChain")
+    public static void additionalRecipeChainsCraftTritiumCellsAndPreserveRodRemainders(GameTestHelper helper) {
+        var level = helper.getLevel();
+        String[] rods = {"rod_tritium", "rod_dual_tritium", "rod_quad_tritium"};
+        String[] empties = {"rod_empty", "rod_dual_empty", "rod_quad_empty"};
+        int[] counts = {1, 2, 4};
+        var grid = powderFuelCraftingGrid(level);
+        for (int i = 0; i < rods.length; i++) {
+            var recipe = (net.minecraft.world.item.crafting.CraftingRecipe) level.getRecipeManager()
+                    .byKey(id("parts/cell_tritium_from_" + rods[i])).orElseThrow();
+            grid.clearContent();
+            grid.setItem(0, new ItemStack(ModItems.legacyItem(rods[i]).get()));
+            for (int j = 1; j <= counts[i]; j++) grid.setItem(j, new ItemStack(ModItems.legacyItem("cell_empty").get()));
+            check(recipe.matches(grid, level), rods[i] + " matches");
+            var result = recipe.assemble(grid, level.registryAccess());
+            check(result.is(ModItems.legacyItem("cell_tritium").get()) && result.getCount() == counts[i], "tritium cell yield");
+            check(recipe.getRemainingItems(grid).get(0).is(ModItems.legacyItem(empties[i]).get()), "empty rod returned");
+            grid.removeItemNoUpdate(counts[i]);
+            check(!recipe.matches(grid, level), "missing empty cell rejected");
+        }
+        var layer = net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(id("fallout_layer"));
+        check(layer instanceof BlockItem && ((BlockItem) layer).getBlock() == ModBlocks.FALLOUT.get(),
+                "fallout layer has a distinct placeable item, dust ID preserved");
+        var falloutRecipe = (net.minecraft.world.item.crafting.CraftingRecipe) level.getRecipeManager()
+                .byKey(id("parts/fallout_layers")).orElseThrow();
+        grid.clearContent();
+        grid.setItem(0, new ItemStack(ModItems.legacyItem("fallout").get()));
+        grid.setItem(1, new ItemStack(ModItems.legacyItem("fallout").get()));
+        check(falloutRecipe.matches(grid, level), "fallout layer source pattern");
+        var result = falloutRecipe.assemble(grid, level.registryAccess());
+        check(result.is(layer) && result.getCount() == 2, "two dust craft two placeable fallout layers");
+        var assembly = level.getRecipeManager().byKey(id("parts/assembly_nuke")).orElseThrow();
+        check(assembly.getResultItem(level.registryAccess()).is(ModItems.legacyItem("assembly_nuke").get()),
+                "ordinary nuclear ammunition assembly recipe restored");
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "blastFullSourceAudit")
+    public static void allRegisteredBlastPropertiesMatchLegacySource(GameTestHelper helper) {
+        List<String> missing = new ArrayList<>(), mismatches = new ArrayList<>(); int registered = 0;
+        for (String row : LegacyBlastSourceFixtures.ROWS.split(" ")) {
+            String[] cells = row.split(":");
+            var id = new ResourceLocation(HbmNtm.MOD_ID, cells[0]);
+            if (!net.minecraftforge.registries.ForgeRegistries.BLOCKS.containsKey(id)) { missing.add(cells[0]); continue; }
+            registered++; float expected = Float.parseFloat(cells[1]); float actual = net.minecraftforge.registries.ForgeRegistries.BLOCKS.getValue(id).getExplosionResistance();
+            if (Float.compare(actual, expected) != 0 && (!Float.isFinite(actual) || !Float.isFinite(expected)
+                    || Math.abs(actual - expected) > Math.max(0.00001F, Math.abs(expected) * 0.000001F)))
+                mismatches.add(cells[0] + ":" + actual + ":" + expected);
+        }
+        HbmNtm.LOGGER.info("BLAST_SOURCE_AUDIT_REGISTERED={} ABSENT={} MISMATCHES={}", registered, missing, mismatches);
+        Set<String> covered = new HashSet<>();
+        for (String row : LegacyBlastSourceFixtures.ROWS.split(" ")) covered.add(row.split(":")[0]);
+        HbmNtm.LOGGER.info("BLAST_SOURCE_UNCOVERED={}", ModBlocks.BLOCKS.getEntries().stream()
+                .filter(entry -> !covered.contains(entry.getId().getPath()))
+                .map(entry -> entry.getId().getPath() + ":" + entry.get().getExplosionResistance() + ":" + entry.get().getClass().getSimpleName()).toList());
+        check(mismatches.isEmpty(), "source blast registry mismatch count=" + mismatches.size()); helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "decorationWaterAndBlast")
+    public static void decorativeWaterloggingUsesNativePlacementBucketsAndSavedStates(GameTestHelper helper) {
+        var level = helper.getLevel(); var pos = helper.absolutePos(new BlockPos(4, 5, 4));
+        var player = helper.makeMockSurvivalPlayer(); player.setPos(Vec3.atCenterOf(pos).add(0, 0, 3));
+        var wet = net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED;
+        List<String> checked = new ArrayList<>();
+        for (var entry : ModBlocks.BLOCKS.getEntries()) {
+            Block block = entry.get();
+            if (!(block instanceof com.hbm.ntm.block.WaterloggedDecorativeBlock)
+                    && !(block instanceof com.hbm.ntm.block.WaterloggedDecorativeEntityBlock)
+                    && !(block instanceof com.hbm.ntm.block.LegacyMetalFenceBlock)) continue;
+            var container = (SimpleWaterloggedBlock) block;
+            if (block instanceof com.hbm.ntm.block.LegacyDirectionalShapeBlock directional
+                    && directional.kind() == com.hbm.ntm.block.LegacyDirectionalShapeBlock.Kind.FLOODLIGHT
+                    || block instanceof com.hbm.ntm.block.TrinketBlock trinket && trinket.kind() == com.hbm.ntm.block.TrinketVariant.Kind.PLUSHIE) {
+                check(!container.canPlaceLiquid(level, pos, block.defaultBlockState(), net.minecraft.world.level.material.Fluids.WATER), "full floodlight excludes bucket storage");
+                continue;
+            }
+            checked.add(entry.getId().getPath());
+            check(!block.defaultBlockState().getValue(wet), "dry default: " + entry.getId());
+            level.setBlock(pos.above(), Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
+            for (boolean flowing : List.of(false, true)) {
+                level.setBlock(pos, Blocks.WATER.defaultBlockState().setValue(LiquidBlock.LEVEL, flowing ? 3 : 0), Block.UPDATE_CLIENTS);
+                var stack = new ItemStack(block.asItem() == Items.AIR ? Items.STONE : block.asItem());
+                var context = new net.minecraft.world.item.context.BlockPlaceContext(player, net.minecraft.world.InteractionHand.MAIN_HAND,
+                        stack, new BlockHitResult(Vec3.atCenterOf(pos), Direction.DOWN, pos, false));
+                check(context.getClickedPos().equals(pos), "native water replacement target");
+                var state = block.getStateForPlacement(context);
+                if (flowing) {
+                    check(state != null && !state.getValue(wet), "flowing water follows native source-only placement: " + entry.getId());
+                    level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                    continue;
+                }
+                check(state != null && state.getValue(wet) && state.getFluidState().isSource(), "source and flowing placement retain water: " + entry.getId());
+                if (!flowing && stack.getItem() instanceof BlockItem item && item.getBlock() == block) {
+                    player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, stack);
+                    check(item.place(context).consumesAction() && level.getBlockState(pos).is(block)
+                            && level.getBlockState(pos).getValue(wet), "actual BlockItem placement retains source: " + entry.getId());
+                }
+                level.setBlock(pos, state, Block.UPDATE_CLIENTS);
+                check(net.minecraft.nbt.NbtUtils.readBlockState(level.holderLookup(Registries.BLOCK), net.minecraft.nbt.NbtUtils.writeBlockState(state)) == state,
+                        "state disk roundtrip retains orientation and water: " + entry.getId());
+                state.updateShape(Direction.EAST, Blocks.AIR.defaultBlockState(), level, pos, pos.east());
+                check(level.getFluidTicks().hasScheduledTick(pos, net.minecraft.world.level.material.Fluids.WATER), "native fluid tick: " + entry.getId());
+                check(container.pickupBlock(level, pos, state).is(Items.WATER_BUCKET), "bucket extracts source: " + entry.getId());
+                var dry = level.getBlockState(pos);
+                check((dry.is(block) || dry.getBlock() instanceof com.hbm.ntm.block.LegacySpotlightBlock
+                        && block instanceof com.hbm.ntm.block.LegacySpotlightBlock) && !dry.getValue(wet), "drain keeps decoration (native redstone may switch spotlight identity): " + entry.getId());
+                container = (SimpleWaterloggedBlock) dry.getBlock();
+                check(!container.canPlaceLiquid(level, pos, dry, net.minecraft.world.level.material.Fluids.LAVA), "reject lava storage");
+                check(container.canPlaceLiquid(level, pos, dry, net.minecraft.world.level.material.Fluids.WATER)
+                        && container.placeLiquid(level, pos, dry, net.minecraft.world.level.material.Fluids.WATER.getSource(false)), "bucket refills: " + entry.getId());
+                check(level.getBlockState(pos).getValue(wet), "refill persists: " + entry.getId());
+                check(!com.hbm.ntm.explosion.LegacyExplosionFluidCleanup.isLegacyLiquidBlock(level.getBlockState(pos)), "waterlogged solid is not legacy liquid cleanup target");
+                level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+            }
+        }
+        level.removeBlock(pos.above(), false);
+        check(checked.size() > 20, "all registered decorative carriers covered");
+        HbmNtm.LOGGER.info("DECORATION_WATERLOGGING_BLOCKS={} IDS={}", checked.size(), checked); helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "decorationWaterAndBlast")
+    public static void wetChainSupportLossAndSpotlightSwitchPreserveWater(GameTestHelper helper) throws Exception {
+        var level = helper.getLevel(); var pos = helper.absolutePos(new BlockPos(4, 5, 4));
+        var wet = net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED;
+        var chain = ModBlocks.legacyBlock("chain").get();
+        level.setBlock(pos.above(), Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
+        var state = chain.defaultBlockState().setValue(wet, true);
+        level.setBlock(pos, state, Block.UPDATE_CLIENTS); level.removeBlock(pos.above(), false);
+        var result = state.updateShape(Direction.UP, Blocks.AIR.defaultBlockState(), level, pos, pos.above());
+        check(result.is(Blocks.WATER) && result.getFluidState().isSource(), "unsupported wet chain leaves its water");
+        var copy = com.hbm.ntm.block.LegacySpotlightBlock.class.getDeclaredMethod("copyDirectionalState", BlockState.class, BlockState.class);
+        copy.setAccessible(true);
+        for (String kind : List.of("incandescent", "fluoro", "halogen")) {
+            var on = ModBlocks.legacyBlock("spotlight_" + kind).get().defaultBlockState().setValue(wet, true)
+                    .setValue(com.hbm.ntm.block.LegacyDirectionalShapeBlock.FACE, Direction.EAST);
+            var off = ModBlocks.legacyBlock("spotlight_" + kind + "_off").get().defaultBlockState();
+            check(((BlockState) copy.invoke(null, on, off)).getValue(wet), "redstone block replacement retains water: " + kind);
+        }
+        level.removeBlock(pos, false); helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "decorationWaterAndBlast")
+    public static void blastTooltipsFollowSelectedSlabMaterialAndStateTag(GameTestHelper helper) {
+        var block = ModBlocks.legacyBlock("concrete_slab").get();
+        ItemStack stack = new ItemStack(block.asItem());
+        stack.getOrCreateTagElement("BlockStateTag").putString("variant", "3");
+        check(com.hbm.ntm.util.BlockBlastInformation.resistance(stack) == 300F, "tooltip reads selected ducrete material");
+        stack.getOrCreateTagElement("BlockStateTag").putString("variant", "invalid");
+        check(com.hbm.ntm.util.BlockBlastInformation.resistance(stack) == 84F, "invalid state NBT preserves selected default");
+        List<net.minecraft.network.chat.Component> lines = new ArrayList<>();
+        com.hbm.ntm.util.BlockBlastInformation.appendTooltip(stack, lines);
+        check(lines.size() == 1 && lines.get(0).getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents content
+                && content.getKey().equals(com.hbm.ntm.util.BlockBlastInformation.TOOLTIP_KEY), "single translated resistance line");
+        com.hbm.ntm.util.BlockBlastInformation.appendTooltip(new ItemStack(Items.STICK), lines);
+        check(lines.size() == 1, "non-block items untouched");
+        check(com.hbm.ntm.util.BlockBlastInformation.format(0F).equals("0")
+                && com.hbm.ntm.util.BlockBlastInformation.format(Float.POSITIVE_INFINITY).equals("∞"), "zero and infinite formatting");
+        int checked = 0;
+        for (var entry : ModBlocks.BLOCKS.getEntries()) {
+            var blockItem = entry.get().asItem();
+            if (!(blockItem instanceof BlockItem)) continue;
+            var item = new ItemStack(blockItem);
+            if (blockItem instanceof com.hbm.ntm.item.LegacyStateBlockItem legacy) {
+                for (int variant = 0; variant < legacy.getVariants(); variant++) {
+                    item = com.hbm.ntm.item.LegacyStateBlockItem.createStack(legacy, variant);
+                    check(Float.compare(com.hbm.ntm.util.BlockBlastInformation.resistance(item),
+                            legacy.stateForStack(item).getExplosionResistance(levelForBlastTooltip(), BlockPos.ZERO, null)) == 0,
+                            "all selected item materials use actual resistance: " + entry.getId());
+                    checked++;
+                }
+            } else { com.hbm.ntm.util.BlockBlastInformation.resistance(item); checked++; }
+        }
+        HbmNtm.LOGGER.info("BLAST_TOOLTIP_VARIANTS_CHECKED={}", checked);
+        helper.succeed();
+    }
+
+    private static net.minecraft.world.level.BlockGetter levelForBlastTooltip() { return net.minecraft.world.level.EmptyBlockGetter.INSTANCE; }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "decorationWaterAndBlast")
+    public static void wetSlabMergeClearsWaterAndIndependentDoublePlacementStaysFull(GameTestHelper helper) {
+        var level = helper.getLevel(); var pos = helper.absolutePos(new BlockPos(4, 9, 4)); var player = helper.makeMockSurvivalPlayer();
+        var wet = net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED;
+        var type = net.minecraft.world.level.block.state.properties.BlockStateProperties.SLAB_TYPE;
+        for (String family : List.of("concrete", "concrete_brick", "brick", "stones")) {
+            var single = ModBlocks.legacyBlock(family + "_slab").get(); var full = ModBlocks.legacyBlock(family + "_double_slab").get();
+            var item = new ItemStack(single.asItem()); player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, item);
+            level.setBlock(pos, single.defaultBlockState().setValue(wet, true), Block.UPDATE_CLIENTS);
+            var context = new net.minecraft.world.item.context.BlockPlaceContext(player, net.minecraft.world.InteractionHand.MAIN_HAND,
+                    item, new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+            var merged = single.getStateForPlacement(context);
+            check(merged.getValue(type) == net.minecraft.world.level.block.state.properties.SlabType.DOUBLE && !merged.getValue(wet), "merge matches native full slab water behavior: " + family);
+            level.setBlock(pos, Blocks.WATER.defaultBlockState(), Block.UPDATE_CLIENTS);
+            var placed = full.getStateForPlacement(new net.minecraft.world.item.context.BlockPlaceContext(player, net.minecraft.world.InteractionHand.MAIN_HAND,
+                    item, new BlockHitResult(Vec3.atCenterOf(pos), Direction.DOWN, pos, false)));
+            check(placed.getValue(type) == net.minecraft.world.level.block.state.properties.SlabType.DOUBLE && !placed.getValue(wet), "independent full slab does not turn into wet half: " + family);
+            level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "decorationWaterAndBlast")
+    public static void nukeResistanceKeepsRawSlabsLiquidAndMasqueradeContracts(GameTestHelper helper) throws Exception {
+        var parallel = com.hbm.ntm.explosion.ExplosionNukeRayParallelized.class.getDeclaredMethod("readNukeResistance", BlockState.class);
+        var generic = com.hbm.ntm.explosion.ExplosionNukeGeneric.class.getDeclaredMethod("explosionResistance", BlockState.class);
+        parallel.setAccessible(true); generic.setAccessible(true);
+        for (String name : List.of("concrete_slab", "concrete_double_slab", "concrete_brick_slab", "concrete_brick_double_slab", "brick_slab", "brick_double_slab", "stones_slab", "stones_double_slab")) {
+            for (var state : ModBlocks.legacyBlock(name).get().getStateDefinition().getPossibleStates()) {
+                check(com.hbm.ntm.explosion.ExplosionNukeRayBatched.masqueradeResistance(state) == 0F
+                        && (float) parallel.invoke(null, state) == 0F && (float) generic.invoke(null, state) == 0F, "nuke raw getter remains independent of slab material and water: " + state);
+            }
+        }
+        for (Block block : List.of(Blocks.SANDSTONE, Blocks.OBSIDIAN)) {
+            float expected = Blocks.STONE.getExplosionResistance() * (block == Blocks.OBSIDIAN ? 3 : 1);
+            check(com.hbm.ntm.explosion.ExplosionNukeRayBatched.masqueradeResistance(block.defaultBlockState()) == expected
+                    && (float) parallel.invoke(null, block.defaultBlockState()) == expected, "source masquerade: " + block);
+        }
+        check((float) parallel.invoke(null, Blocks.WATER.defaultBlockState()) == 0.1F
+                && (float) generic.invoke(null, Blocks.WATER.defaultBlockState()) == 500F, "distinct source liquid contracts");
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "blastDummyOwnership")
+    public static void sharedDummyBlastSourcesSurviveDiskAndKeepDistinctParallelPaletteValues(GameTestHelper helper) throws Exception {
+        var level = helper.getLevel(); var anchor = helper.absolutePos(new BlockPos(200, 80, 200));
+        var coreA = new BlockPos((anchor.getX() & ~15) + 3, (anchor.getY() & ~15) + 4, (anchor.getZ() & ~15) + 4);
+        var coreB = coreA.east(5); var posA = coreA.east(); var posB = coreB.east();
+        level.getChunkAt(coreA);
+        level.setBlock(coreA, ModBlocks.REACTOR_RESEARCH.get().defaultBlockState(), Block.UPDATE_CLIENTS);
+        level.setBlock(coreB, ModBlocks.legacyBlock("machine_mining_laser").get().defaultBlockState(), Block.UPDATE_CLIENTS);
+        var state = ModBlocks.DUMMY_BLOCK.get().defaultBlockState();
+        level.setBlock(posA, state, Block.UPDATE_CLIENTS); level.setBlock(posB, state, Block.UPDATE_CLIENTS);
+        var dummyA = (MultiblockDummyBlockEntity) level.getBlockEntity(posA);
+        var dummyB = (MultiblockDummyBlockEntity) level.getBlockEntity(posB);
+        dummyA.setCorePos(coreA); dummyB.setCorePos(coreB);
+        check(com.hbm.ntm.util.HbmBlockStateUtil.rawExplosionResistance(state, level, posA) == 6F
+                && state.getExplosionResistance(level, posA, null) == 6F, "research shell keeps old same-block resistance6");
+        check(com.hbm.ntm.explosion.ExplosionNukeRayBatched.masqueradeResistance(state, level, posB) == 60F
+                && state.getExplosionResistance(level, posB, null) == 60F, "forcefield shell keeps source60 despite identical dummy state");
+        var independent = ModBlocks.DUMMY_PLATE_COMPACT_LAUNCHER.get().defaultBlockState();
+        check(independent.getExplosionResistance(level, posB, null) == 6F, "independent old plate keeps own resistance even over another machine's BE");
+        var disk = dummyB.saveWithoutMetadata();
+        var restored = new MultiblockDummyBlockEntity(posB, state); restored.load(disk);
+        check(restored.resistanceSourceBlock() == ModBlocks.legacyBlock("machine_mining_laser").get(), "source identity survives disk without querying a level/core");
+        var far = coreA.offset(1000000, 0, 1000000);
+        check(!level.hasChunkAt(far), "remote core chunk starts absent");
+        dummyB.setCorePos(far);
+        check(dummyB.resistanceSourceBlock() == null && !level.hasChunkAt(far), "reconfigured unknown owner cannot retain previous material or load remote chunk");
+        dummyB.setCorePos(coreB);
+        var blast = new com.hbm.ntm.explosion.ExplosionNukeRayParallelized(level, coreA.getX(), coreA.getY(), coreA.getZ(), 2, 1, 2);
+        var key = com.hbm.ntm.world.SubChunkKey.ofBlock(coreA);
+        var cache = blast.getClass().getDeclaredMethod("cacheSection", com.hbm.ntm.world.SubChunkKey.class); cache.setAccessible(true);
+        cache.invoke(blast, key);
+        var snapshotsField = blast.getClass().getDeclaredField("snapshots"); snapshotsField.setAccessible(true);
+        Object snapshot = ((java.util.Map<?, ?>) snapshotsField.get(blast)).get(key.sectionLong());
+        var dataField = snapshot.getClass().getDeclaredField("data"); dataField.setAccessible(true);
+        var resistanceField = snapshot.getClass().getDeclaredField("resistances"); resistanceField.setAccessible(true);
+        short[] data = (short[]) dataField.get(snapshot); float[] resistance = (float[]) resistanceField.get(snapshot);
+        int indexA = ((posA.getY() & 15) << 8) | ((posA.getZ() & 15) << 4) | (posA.getX() & 15);
+        int indexB = ((posB.getY() & 15) << 8) | ((posB.getZ() & 15) << 4) | (posB.getX() & 15);
+        check(resistance[data[indexA]] == 6F && resistance[data[indexB]] == 60F, "actual immutable MK5 snapshot keeps per-position sources apart");
+        blast.cancel();
+        level.removeBlock(posA, false); level.removeBlock(posB, false); level.removeBlock(coreA, false); level.removeBlock(coreB, false);
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "blastRawConsumers")
+    public static void mudAndCoriumUseRawSlabsAndKeepWaterloggedSolidsDistinctFromLiquids(GameTestHelper helper) throws Exception {
+        var level = helper.getLevel(); var pos = helper.absolutePos(new BlockPos(4, 8, 4));
+        var slab = ModBlocks.legacyBlock("concrete_slab").get().defaultBlockState()
+                .setValue(com.hbm.ntm.block.LegacyMultiSlabBlock.VARIANT, 3);
+        check(slab.getExplosionResistance(level, pos, null) == 300F, "coordinate material control");
+        var erode = com.hbm.ntm.block.LegacyReactiveLiquidBlock.class.getDeclaredMethod("erodeNeighbor", net.minecraft.world.level.Level.class, BlockPos.class, net.minecraft.util.RandomSource.class);
+        erode.setAccessible(true); level.setBlock(pos, slab, Block.UPDATE_CLIENTS);
+        erode.invoke(ModBlocks.MUD_BLOCK.get(), level, pos, net.minecraft.util.RandomSource.create(1));
+        check(level.getBlockState(pos).isAir(), "actual mud erosion uses old raw0 rather than coordinate300");
+        var corium = (com.hbm.ntm.block.LegacyCoriumFiniteBlock) ModBlocks.CORIUM_BLOCK.get();
+        for (boolean wet : List.of(false, true)) {
+            var state = slab.setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED, wet);
+            check(corium.canDisplace(level, pos, state) && corium.displaceIfPossible(level, pos, state), "raw0 slab displacement is deterministic; water storage does not turn a solid into liquid");
+        }
+        check(corium.canDisplace(level, pos, Blocks.WATER.defaultBlockState())
+                && !corium.displaceIfPossible(level, pos, Blocks.WATER.defaultBlockState()), "source actual-liquid displacement split remains");
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "blockRadiationShieldingDerived")
+    public static void shieldingSlabsAndStairsKeepSourceRawAndMaterialContracts(GameTestHelper helper) {
+        String[] slabNames = {"concrete_slab", "concrete_double_slab", "concrete_brick_slab", "concrete_brick_double_slab",
+                "brick_slab", "brick_double_slab", "stones_slab", "stones_double_slab"};
+        float[][] materials = {{84,84,90,300,300,72}, {84,84,90,300,300,72}, {96,96,36,27,450}, {96,96,36,27,450},
+                {60,180,72,12,240,600,21}, {60,180,72,12,240,600,21}, {9,9}, {9,9}};
+        int slabStates = 0, stairStates = 0;
+        for (int family = 0; family < slabNames.length; family++) {
+            var block = ModBlocks.legacyBlock(slabNames[family]).get();
+            check(block.getExplosionResistance() == 0F, "source no-coordinate slab getter is zero: " + slabNames[family]);
+            for (var state : block.getStateDefinition().getPossibleStates()) {
+                int variant = state.getValue(com.hbm.ntm.block.LegacyMultiSlabBlock.VARIANT) % materials[family].length;
+                float actual = state.getExplosionResistance(helper.getLevel(), helper.absolutePos(new BlockPos(3, 4, 3)), null);
+                check(actual == materials[family][variant], "source coordinate getter follows slab material independent of half/double/water: " + state);
+                slabStates++;
+            }
+        }
+        String[] stairs = ("concrete_smooth_stairs:84 concrete_stairs:84 concrete_asbestos_stairs:90 ducrete_smooth_stairs:300 ducrete_stairs:300 "
+                + "brick_concrete_stairs:96 brick_concrete_mossy_stairs:96 brick_concrete_cracked_stairs:36 brick_concrete_broken_stairs:27 "
+                + "brick_ducrete_stairs:450 reinforced_stone_stairs:60 reinforced_brick_stairs:180 brick_obsidian_stairs:72 brick_light_stairs:12 "
+                + "brick_compound_stairs:240 brick_asbestos_stairs:600 brick_fire_stairs:21 asphalt_stairs:72 lightstone_tile_stairs:9 lightstone_bricks_stairs:9").split(" ");
+        for (var row : stairs) {
+            var cells = row.split(":"); var block = ModBlocks.legacyBlock(cells[0]).get(); float expected = Float.parseFloat(cells[1]);
+            check(block.getExplosionResistance() == expected, "source raw stair getter follows model block: " + cells[0]);
+            for (var state : block.getStateDefinition().getPossibleStates()) {
+                check(state.getExplosionResistance(helper.getLevel(), helper.absolutePos(new BlockPos(3, 4, 3)), null) == expected,
+                        "stair facing/half/shape/water does not replace source model resistance: " + state);
+                stairStates++;
+            }
+        }
+        HbmNtm.LOGGER.info("SHIELDING_DERIVED_SLAB_BLOCKS={} SLAB_STATES={} STAIR_BLOCKS={} STAIR_STATES={}", slabNames.length, slabStates, stairs.length, stairStates);
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "blockRadiationShieldingMechanisms")
+    public static void prismShieldingUsesCappedMaterialsAndDirectionalSlices(GameTestHelper helper) throws Exception {
+        var level = helper.getLevel(); var pos = new net.minecraft.world.level.ChunkPos(helper.absolutePos(new BlockPos(0, 0, 0)));
+        int sectionIndex = 1; var section = level.getChunk(pos.x, pos.z).getSection(sectionIndex);
+        var saved = new BlockState[4096]; int cell = 0;
+        for (int x = 0; x < 16; x++) for (int y = 0; y < 16; y++) for (int z = 0; z < 16; z++) saved[cell++] = section.getBlockState(x, y, z);
+        var runtime = Class.forName("com.hbm.ntm.radiation.PrismChunkRadiationHandler");
+        var type = Class.forName("com.hbm.ntm.radiation.PrismChunkRadiationHandler$SubChunk");
+        var ctor = type.getDeclaredConstructor(); ctor.setAccessible(true);
+        var rebuild = type.getDeclaredMethod("rebuild", ServerLevel.class, net.minecraft.world.level.ChunkPos.class, int.class); rebuild.setAccessible(true);
+        var resistance = type.getDeclaredMethod("getResistanceValue", Direction.class); resistance.setAccessible(true);
+        var spread = runtime.getDeclaredMethod("spreadRadiationTo", type, type, float.class, Direction.class); spread.setAccessible(true);
+        BlockState slab = ModBlocks.CONCRETE_SLAB.get().defaultBlockState();
+        List<BlockState> materials = List.of(Blocks.STONE.defaultBlockState(), ModBlocks.legacyBlock("block_lead").get().defaultBlockState(),
+                ModBlocks.CONCRETE.get().defaultBlockState(), ModBlocks.legacyBlock("cmb_brick_reinforced").get().defaultBlockState(),
+                slab, slab.setValue(com.hbm.ntm.block.LegacyMultiSlabBlock.VARIANT, 3));
+        float[] capped = {6F, 30F, 84F, 100F, 84F, 100F};
+        try {
+            for (int material = 0; material < materials.size(); material++) {
+                for (int x = 0; x < 16; x++) for (int y = 0; y < 16; y++) for (int z = 0; z < 16; z++) section.setBlockState(x, y, z, materials.get(material));
+                Object source = ctor.newInstance(); rebuild.invoke(source, level, pos, sectionIndex);
+                for (String axis : List.of("xResist", "yResist", "zResist")) {
+                    var field = type.getDeclaredField(axis); field.setAccessible(true);
+                    for (float slice : (float[]) field.get(source)) check(slice == 256F * capped[material], "source PRISM slice sum and100cap: " + materials.get(material));
+                }
+                for (Direction direction : Direction.values()) {
+                    float weighted = 2048F * capped[material];
+                    check((float) resistance.invoke(source, direction) == weighted, "six source weighted directions retain their slice sum");
+                    float moved = (float) spread.invoke(null, source, ctor.newInstance(), 1000F, direction);
+                    float expected = (float) (1000D * Math.exp(-weighted / 10000D));
+                    check(Math.abs(moved - expected) < 0.00001F, "actual shared PRISM transmission uses exponential attenuation");
+                }
+            }
+            for (int x = 0; x < 16; x++) for (int y = 0; y < 16; y++) for (int z = 0; z < 16; z++)
+                section.setBlockState(x, y, z, x == 15 ? materials.get(1) : Blocks.AIR.defaultBlockState());
+            Object wall = ctor.newInstance(); rebuild.invoke(wall, level, pos, sectionIndex);
+            check((float) resistance.invoke(wall, Direction.WEST) == 7680F && (float) resistance.invoke(wall, Direction.EAST) == 0F,
+                    "edge wall retains the source opposing direction and zero-weight boundary");
+        } finally {
+            cell = 0; for (int x = 0; x < 16; x++) for (int y = 0; y < 16; y++) for (int z = 0; z < 16; z++) section.setBlockState(x, y, z, saved[cell++]);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "blockRadiationShieldingMechanisms")
+    public static void deconClearsContactAndDoseOnlyInsideItsLegacyArea(GameTestHelper helper) {
+        var level = helper.getLevel(); var pos = helper.absolutePos(new BlockPos(2, 5, 2));
+        var inside = EntityType.PIG.create(level); var outside = EntityType.PIG.create(level);
+        inside.setPos(pos.getX() + 0.5D, pos.getY() + 0.1D, pos.getZ() + 0.5D);
+        outside.setPos(pos.getX() + 2.5D, pos.getY() + 0.1D, pos.getZ() + 0.5D);
+        for (var entity : List.of(inside, outside)) {
+            level.addFreshEntity(entity); com.hbm.ntm.radiation.RadiationData.setRadiation(entity, 100F);
+            entity.addEffect(new net.minecraft.world.effect.MobEffectInstance(ModEffects.RADIATION.get(), 12000, 0));
+            com.hbm.ntm.radiation.RadiationData.addContamination(entity, 5F, 200, 200, false);
+        }
+        try {
+            var state = ModBlocks.DECON.get().defaultBlockState();
+            DeconBlockEntity.tick(level, pos, state, new DeconBlockEntity(pos, state));
+            check(com.hbm.ntm.radiation.RadiationData.getRadiation(inside) == 99.5F && !inside.hasEffect(ModEffects.RADIATION.get())
+                    && com.hbm.ntm.radiation.RadiationData.getContaminationCount(inside) == 0, "source decon removes0.5per tick, potion and contact contamination");
+            check(com.hbm.ntm.radiation.RadiationData.getRadiation(outside) == 100F && outside.hasEffect(ModEffects.RADIATION.get())
+                    && com.hbm.ntm.radiation.RadiationData.getContaminationCount(outside) == 1, "outside entity keeps every source effect");
+        } finally { inside.discard(); outside.discard(); }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "blockRadiationShieldingMechanisms")
+    public static void simpleRadiationRetainsWallIndependentDiffusion(GameTestHelper helper) {
+        var level = helper.getLevel(); var pos = helper.absolutePos(new BlockPos(2, 6, 2));
+        var chunk = new net.minecraft.world.level.ChunkPos(pos);
+        for (BlockState wall : List.of(Blocks.AIR.defaultBlockState(), ModBlocks.legacyBlock("block_lead").get().defaultBlockState(),
+                ModBlocks.legacyBlock("cmb_brick_reinforced").get().defaultBlockState())) {
+            level.setBlock(pos, wall, Block.UPDATE_NONE);
+            var data = new com.hbm.ntm.radiation.RadiationSavedData(); data.set(chunk, 1000F);
+            data.updateDiffusion(level, Float.MAX_VALUE);
+            check(Math.abs(data.get(chunk) - 593.95F) < 0.001F && data.get(new net.minecraft.world.level.ChunkPos(chunk.x + 1, chunk.z)) == 75F,
+                    "source Simple diffusion does not acquire PRISM wall shielding: " + wall);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "blockRadiationShielding")
+    public static void shieldingMaterialsRetainLegacyEffectiveResistanceAcrossAllStates(GameTestHelper helper) {
+        String[] rows = ("block_lead:30 block_desh:180 block_steel:30 block_tungsten:12 block_beryllium:12 block_boron:6 block_graphite:6 "
+                + "reinforced_stone:60 reinforced_brick:180 reinforced_light:48 reinforced_sand:24 reinforced_ducrete:600 "
+                + "concrete_smooth:84 concrete:84 concrete_asbestos:90 concrete_rebar:144 concrete_super:600 concrete_super_broken:12 "
+                + "concrete_pillar:108 concrete_colored:84 concrete_colored_ext:84 ducrete_smooth:300 ducrete:300 "
+                + "brick_concrete:96 brick_concrete_mossy:96 brick_concrete_cracked:36 brick_concrete_broken:27 brick_concrete_marked:96 "
+                + "brick_ducrete:450 brick_obsidian:72 brick_light:12 brick_compound:240 brick_asbestos:600 brick_fire:21 cmb_brick:3000 cmb_brick_reinforced:30000 "
+                + "glass_lead:0.3 glass_boron:0.3 glass_uranium:0.3 glass_trinitite:0.3 glass_polonium:0.3 glass_polarized:0.3 glass_ash:3 glass_quartz:24 "
+                + "reinforced_glass:15 reinforced_glass_pane:15 reinforced_laminate:180 door_metal:3 door_office:6 door_bunker:60 door_red:60 "
+                + "vault_door:600 blast_door:600 dummy_block_blast:6000 fire_door:600 transition_seal:600 sliding_blast_door:450 "
+                + "large_vehicle_door:600 water_door:30 qe_containment:600 qe_sliding_door:600 round_airlock_door:600 secure_access_door:1200 "
+                + "sliding_seal_door:600 silo_hatch:60 silo_hatch_large:60 cargo_door:30 machine_forcefield:60 "
+                + "seal_frame:60 seal_controller:60 seal_hatch:Infinity reinforced_laminate_pane:180 reinforced_lamp_off:48 reinforced_lamp_on:48 "
+                + "deco_lead:6 sandbags:18 rad_absorber:6 decon:6 asphalt:72 lightstone:9").split(" ");
+        List<String> mismatches = new ArrayList<>(); int states = 0;
+        for (String row : rows) {
+            String[] cells = row.split(":"); Block block = ModBlocks.legacyBlock(cells[0]).get(); float expected = Float.parseFloat(cells[1]);
+            float raw = block.getExplosionResistance();
+            if (Float.compare(raw, expected) != 0) mismatches.add(cells[0] + "=" + raw + " expected=" + expected);
+            for (BlockState state : block.getStateDefinition().getPossibleStates()) {
+                float actual = state.getExplosionResistance(helper.getLevel(), helper.absolutePos(new BlockPos(2, 3, 2)), null);
+                if (Float.compare(actual, expected) != 0) mismatches.add(state + "=" + actual + " expected=" + expected);
+                states++;
+            }
+        }
+        HbmNtm.LOGGER.info("SHIELDING_MATERIALS={} STATES={} MISMATCHES={}", rows.length, states, mismatches);
+        check(mismatches.isEmpty(), "source effective shielding resistance mismatches: " + mismatches); helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "blockRadiationShielding")
+    public static void absorberRetainsRandomAndScheduledTickRatesForEveryTier(GameTestHelper helper) {
+        var previous = com.hbm.handler.radiation.ChunkRadiationManager.proxy; List<Float> absorbed = new ArrayList<>();
+        var pos = helper.absolutePos(new BlockPos(3, 3, 3)); var block = ModBlocks.RAD_ABSORBER.get();
+        com.hbm.handler.radiation.ChunkRadiationManager.proxy = new com.hbm.handler.radiation.ChunkRadiationHandlerSimple() {
+            @Override public void decrementRad(net.minecraft.world.level.Level level, int x, int y, int z, float rad) {
+                check(new BlockPos(x, y, z).equals(pos), "absorber acts on its own coordinate"); absorbed.add(rad);
+            }
+        };
+        try {
+            float[] rates = {2.5F, 10F, 100F, 10000F};
+            for (int tier = 0; tier < rates.length; tier++) {
+                var state = block.defaultBlockState().setValue(com.hbm.ntm.block.LegacyRadAbsorberBlock.TIER, tier);
+                check(state.isRandomlyTicking(), "legacy absorber participates in random ticks tier=" + tier);
+                absorbed.clear(); block.tick(state, helper.getLevel(), pos, helper.getLevel().random);
+                block.randomTick(state, helper.getLevel(), pos, helper.getLevel().random);
+                check(absorbed.equals(List.of(rates[tier], rates[tier])), "both source update routes use the tier rate");
+            }
+        } finally { com.hbm.handler.radiation.ChunkRadiationManager.proxy = previous; }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "blockRadiationShielding")
+    public static void researchShieldingRejectsWaterloggedSolidsAndKeepsFourSideGate(GameTestHelper helper) throws Exception {
+        var level = helper.getLevel(); var origin = helper.absolutePos(new BlockPos(3, 4, 3));
+        var reactor = new ResearchReactorBlockEntity(origin, ModBlocks.REACTOR_RESEARCH.get().defaultBlockState()); reactor.setLevel(level);
+        var blocks = ResearchReactorBlockEntity.class.getDeclaredMethod("blocksRadiation", BlockPos.class); blocks.setAccessible(true);
+        var fully = ResearchReactorBlockEntity.class.getDeclaredMethod("fullyShielded"); fully.setAccessible(true);
+        var sample = origin.east().above();
+        level.setBlock(sample, Blocks.OAK_STAIRS.defaultBlockState().setValue(net.minecraft.world.level.block.StairBlock.WATERLOGGED, true), Block.UPDATE_NONE);
+        check(!(boolean) blocks.invoke(reactor, sample), "waterlogged solid is not source Blocks.water/flowing_water");
+        level.setBlock(sample, Blocks.WATER.defaultBlockState(), Block.UPDATE_NONE);
+        check((boolean) blocks.invoke(reactor, sample), "source water shields the research reactor");
+        level.setBlock(sample, Blocks.WATER.defaultBlockState().setValue(net.minecraft.world.level.block.LiquidBlock.LEVEL, 1), Block.UPDATE_NONE);
+        check((boolean) blocks.invoke(reactor, sample), "flowing water still qualifies through the source resistance>=100 fallback");
+        for (Direction side : Direction.Plane.HORIZONTAL) level.setBlock(origin.relative(side).above(), ModBlocks.legacyBlock("block_lead").get().defaultBlockState(), Block.UPDATE_NONE);
+        check((boolean) fully.invoke(reactor), "four lead neighbors complete source shielding");
+        level.setBlock(origin.north().above(), Blocks.AIR.defaultBlockState(), Block.UPDATE_NONE);
+        check(!(boolean) fully.invoke(reactor), "one missing side leaves a leakage route"); helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "blockRadiationShielding")
+    public static void nuclearAndDebrisRaysRetainLegacyRawSlabResistance(GameTestHelper helper) throws Exception {
+        var level = helper.getLevel(); var origin = helper.absolutePos(new BlockPos(2, 30, 2)); var center = Vec3.atCenterOf(origin);
+        var target = EntityType.PIG.create(level); target.setPos(center.x + 8, center.y - target.getEyeHeight(), center.z); level.addFreshEntity(target);
+        var nuke = new com.hbm.ntm.entity.logic.NukeExplosionMk5Entity(ModEntityTypes.NUKE_EXPLOSION_MK5.get(), level); nuke.setPos(center);
+        var nukeRay = nuke.getClass().getDeclaredMethod("radiate", float.class, double.class); nukeRay.setAccessible(true);
+        var debrisRay = com.hbm.ntm.block.RBMKDebrisBlock.class.getDeclaredMethod("radiate", net.minecraft.world.level.Level.class, BlockPos.class); debrisRay.setAccessible(true);
+        var slab = (com.hbm.ntm.block.LegacyMultiSlabBlock) ModBlocks.legacyBlock("concrete_slab").get();
+        try {
+            for (int x = 1; x <= 9; x++) for (int y = -1; y <= 1; y++) level.setBlock(origin.offset(x, y, 0), Blocks.AIR.defaultBlockState(), Block.UPDATE_NONE);
+            for (int variant : new int[] {0, 2, 3}) {
+                level.setBlock(origin.east(4), slab.defaultBlockState().setValue(com.hbm.ntm.block.LegacyMultiSlabBlock.VARIANT, variant), Block.UPDATE_NONE);
+                com.hbm.ntm.radiation.RadiationData.setRadEnv(target, 0F); nukeRay.invoke(nuke, 1000F, 12D);
+                double distanceSqr = target.getEyePosition().distanceToSqr(center);
+                check(Math.abs(com.hbm.ntm.radiation.RadiationData.getRadEnv(target) - 1000F / (float) distanceSqr) < 0.0001F,
+                        "source raw slab resistance is zero for nuclear rays variant=" + variant);
+                com.hbm.ntm.radiation.RadiationData.setRadEnv(target, 0F); debrisRay.invoke(ModBlocks.PRIBRIS_RADIATING.get(), level, origin);
+                check(Math.abs(com.hbm.ntm.radiation.RadiationData.getRadEnv(target) - 1000000F / (float) distanceSqr) < 0.01F,
+                        "debris uses the same raw-resistance sampling boundary");
+            }
+        } finally { target.discard(); }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "arcMaterialSource")
+    public static void arcFurnaceSelectsSourceSolidAndLiquidChannelsIndependently(GameTestHelper helper) throws Exception {
+        var level = helper.getLevel();
+        for (String name : List.of("chip", "controller")) {
+            var recycling = (com.hbm.ntm.recipe.GenericMachineRecipe) level.getRecipeManager()
+                    .byKey(id("precass/" + name + "_recycle")).orElseThrow();
+            for (var output : recycling.getItemOutputEntries()) {
+                check(Math.abs(output.displayOptions().get(0).chance() - 0.9F) < 0.0001F,
+                        "source ninety-percent recycling chance " + name);
+            }
+            if (name.equals("controller")) {
+                check(recycling.getFluidOutputs().size() == 1 && recycling.getFluidOutputs().get(0).amount() == 900,
+                        "controller source ninety-percent recovery of1000mB");
+            }
+            var buffer = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+            try {
+                var serializer = (net.minecraft.world.item.crafting.RecipeSerializer) recycling.getSerializer();
+                serializer.toNetwork(buffer, recycling);
+                var synced = (com.hbm.ntm.recipe.GenericMachineRecipe) serializer.fromNetwork(recycling.getId(), buffer);
+                check(synced.getItemOutputEntries().stream().allMatch(output ->
+                                Math.abs(output.displayOptions().get(0).chance() - 0.9F) < 0.0001F),
+                        "source recycling chance survives network " + name);
+                check(synced.getFluidOutputs().isEmpty() || synced.getFluidOutputs().get(0).amount() == 900,
+                        "source recovered fluid survives network " + name);
+            } finally { buffer.release(); }
+        }
+        var furnace = new ArcFurnaceBlockEntity(helper.absolutePos(new BlockPos(1, 1, 1)),
+                ModBlocks.legacyBlock("machine_arc_furnace").get().defaultBlockState());
+        furnace.setLevel(level);
+        var select = ArcFurnaceBlockEntity.class.getDeclaredMethod("findRecipe", net.minecraft.world.level.Level.class, ItemStack.class);
+        select.setAccessible(true);
+        var mode = ArcFurnaceBlockEntity.class.getDeclaredField("liquidMode");
+        mode.setAccessible(true);
+        // Both inputs have an earlier molten material rule and a later inherited
+        // furnace solid rule. The earlier rule must not block the other channel.
+        for (String[] pair : new String[][] {{"powder_steel", "ingot_steel"}, {"ore_uranium", "ingot_uranium"}}) {
+            ItemStack input = new ItemStack(ModItems.legacyItem(pair[0]) != null
+                    ? ModItems.legacyItem(pair[0]).get() : ModBlocks.legacyBlock(pair[0]).get().asItem());
+            mode.setBoolean(furnace, false);
+            var solid = (com.hbm.ntm.recipe.GenericMachineRecipe) select.invoke(furnace, level, input);
+            check(solid != null && !solid.getItemOutputs().isEmpty()
+                    && solid.getItemOutputs().get(0).is(ModItems.legacyItem(pair[1]).get()),
+                    "source solid channel skips earlier liquid-only matching recipe " + pair[0]);
+            mode.setBoolean(furnace, true);
+            var liquid = (com.hbm.ntm.recipe.GenericMachineRecipe) select.invoke(furnace, level, input);
+            check(liquid != null && !liquid.getExtraData().arcMaterialOutputs().isEmpty(),
+                    "source liquid channel still resolves material recipe " + pair[0]);
+            check(!solid.getId().equals(liquid.getId()), "independent solid/liquid channel contracts " + pair[0]);
+        }
+        var definitions = new ArrayList<net.minecraft.data.recipes.FinishedRecipe>();
+        com.hbm.ntm.datagen.LegacyArcFurnaceSourceRepairs.generate(definitions::add);
+        int checked = 0;
+        for (var definition : definitions) {
+            var recipe = (com.hbm.ntm.recipe.GenericMachineRecipe) level.getRecipeManager().byKey(definition.getId()).orElseThrow();
+            check(!recipe.getItemOutputs().isEmpty(), "inherited source furnace solid output " + recipe.getId());
+            var buffer = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+            try {
+                var serializer = (net.minecraft.world.item.crafting.RecipeSerializer) recipe.getSerializer();
+                serializer.toNetwork(buffer, recipe);
+                var synced = (com.hbm.ntm.recipe.GenericMachineRecipe) serializer.fromNetwork(recipe.getId(), buffer);
+                check(ItemStack.isSameItemSameTags(recipe.getItemOutputs().get(0), synced.getItemOutputs().get(0))
+                        && recipe.getItemOutputs().get(0).getCount() == synced.getItemOutputs().get(0).getCount(),
+                        "source inherited furnace output/count/NBT network sync " + recipe.getId());
+            } finally { buffer.release(); }
+            checked++;
+        }
+        check(checked == 88, "all eighty-eight recovered eligible source furnace rules");
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "arcMaterialSource")
+    public static void arcFragmentDefaultsPreserveMaterialIdentityConversionAndNetwork(GameTestHelper helper) {
+        int checked = 0;
+        for (var material : com.hbm.inventory.material.Mats.orderedList) {
+            if (!material.autogen.contains(com.hbm.inventory.material.MaterialShapes.FRAGMENT)
+                    || material.smeltsInto.smeltable != com.hbm.inventory.material.NTMMaterial.SmeltingBehavior.SMELTABLE) continue;
+            var recipe = (com.hbm.ntm.recipe.GenericMachineRecipe) helper.getLevel().getRecipeManager()
+                    .byKey(id("arc_furnace/material/fragment_" + material.id)).orElseThrow();
+            var input = new ItemStack(ModItems.BEDROCK_ORE_FRAGMENT.get());
+            input.getOrCreateTag().putInt("mat", material.id);
+            input.getOrCreateTag().putString("unrelated", "source-metadata-only");
+            var ingredient = recipe.getItemInputs().get(0);
+            check(ingredient.test(input, true), "fragment marker permits extra NBT and omitted display name " + material.id);
+            input.getOrCreateTag().putInt("mat", material.id + 1);
+            check(!ingredient.test(input, true), "other material rejected " + material.id);
+            var outputs = recipe.getExtraData().arcMaterialOutputs();
+            check(outputs.size() == 1 && outputs.get(0).material == material.smeltsInto
+                    && outputs.get(0).amount == 8 * material.convOut / material.convIn, "source fragment conversion " + material.id);
+            var serializer = (net.minecraft.world.item.crafting.RecipeSerializer) recipe.getSerializer();
+            var buffer = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+            try {
+                serializer.toNetwork(buffer, recipe);
+                var synced = (com.hbm.ntm.recipe.GenericMachineRecipe) serializer.fromNetwork(recipe.getId(), buffer);
+                input.getOrCreateTag().putInt("mat", material.id);
+                check(synced.getItemInputs().get(0).test(input, true)
+                        && synced.getExtraData().arcMaterialOutputs().get(0).amount == outputs.get(0).amount,
+                        "fragment contract network sync " + material.id);
+            } finally { buffer.release(); }
+            checked++;
+        }
+        check(checked == 30, "all thirty source smeltable fragment materials");
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "powderFuelWorkbench")
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public static void powderAndFuelWorkbenchDefaultsLoadMatchAndSync(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var definitions = new java.util.ArrayList<net.minecraft.data.recipes.FinishedRecipe>();
+        com.hbm.ntm.datagen.LegacyPowderAndFuelRecipes.generate(definitions::add);
+        check(definitions.size() == 59, "42 powder and 17 fuel defaults");
+        var defaultIds = definitions.stream().map(net.minecraft.data.recipes.FinishedRecipe::getId)
+                .collect(java.util.stream.Collectors.toSet());
+        definitions.clear();
+        try {
+            var provider = new com.hbm.ntm.datagen.HbmRecipeProvider(
+                    new net.minecraft.data.PackOutput(java.nio.file.Path.of("build-codex-recipe-contract")));
+            var build = com.hbm.ntm.datagen.HbmRecipeProvider.class
+                    .getDeclaredMethod("buildRecipes", java.util.function.Consumer.class);
+            build.setAccessible(true);
+            build.invoke(provider, (java.util.function.Consumer<net.minecraft.data.recipes.FinishedRecipe>) recipe -> {
+                if (defaultIds.contains(recipe.getId())) definitions.add(recipe);
+            });
+        } catch (ReflectiveOperationException exception) {
+            throw new AssertionError("Cannot inspect the actual default recipe provider", exception);
+        }
+        check(definitions.size() == 59, "actual default provider retains all powder and fuel recipe IDs");
+        var grid = powderFuelCraftingGrid(level);
+        for (var definition : definitions) {
+            var recipe = (net.minecraft.world.item.crafting.CraftingRecipe) level.getRecipeManager()
+                    .byKey(definition.getId()).orElseThrow(() -> new AssertionError("Missing " + definition.getId()));
+            var json = new com.google.gson.JsonObject();
+            definition.serializeRecipeData(json);
+            var expected = definition.getType().fromJson(definition.getId(), json);
+            var expectedOutput = expected.getResultItem(level.registryAccess());
+            var output = recipe.getResultItem(level.registryAccess());
+            check(recipe.getSerializer() == definition.getType(), definition.getId() + " published serializer");
+            check(ItemStack.isSameItemSameTags(output, expectedOutput)
+                    && output.getCount() == expectedOutput.getCount(), definition.getId() + " published count/NBT");
+            check(recipe.getIngredients().size() == expected.getIngredients().size(), definition.getId() + " slot count");
+            grid.clearContent();
+            for (int i = 0; i < recipe.getIngredients().size(); i++) {
+                var ingredient = recipe.getIngredients().get(i);
+                check(ingredient.toJson().equals(expected.getIngredients().get(i).toJson()),
+                        definition.getId() + " published ingredient " + i);
+                var candidates = ingredient.getItems();
+                check(candidates.length > 0, definition.getId() + " nonempty ingredient/tag " + i);
+                var stack = candidates[0].copy();
+                stack.setCount(1);
+                grid.setItem(8 - i, stack);
+            }
+            check(recipe.matches(grid, level), definition.getId() + " reversed shapeless grid matches");
+            var crafted = recipe.assemble(grid, level.registryAccess());
+            check(ItemStack.isSameItemSameTags(crafted, expectedOutput)
+                    && crafted.getCount() == expectedOutput.getCount(), definition.getId() + " crafted count/NBT");
+            for (int i = 0; i < recipe.getIngredients().size(); i++) {
+                var removed = grid.removeItemNoUpdate(8 - i);
+                check(!recipe.matches(grid, level), definition.getId() + " rejects missing ingredient " + i);
+                grid.setItem(8 - i, removed);
+            }
+            var serializer = (net.minecraft.world.item.crafting.RecipeSerializer) recipe.getSerializer();
+            var buffer = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+            try {
+                serializer.toNetwork(buffer, recipe);
+                var decoded = (net.minecraft.world.item.crafting.Recipe<?>) serializer.fromNetwork(recipe.getId(), buffer);
+                var synced = decoded.getResultItem(level.registryAccess());
+                check(ItemStack.isSameItemSameTags(synced, output) && synced.getCount() == output.getCount(),
+                        definition.getId() + " recipe sync preserves output");
+            } finally {
+                buffer.release();
+            }
+        }
+        String[] scraps = {"scraps_mingrade_from_dusts", "scraps_magnetized_tungsten", "scraps_tcalloy", "scraps_steel", "scraps_steel_batch"};
+        int[] materials = {31, 38, 36, 30, 30};
+        int[] amounts = {144, 72, 72, 72, 288};
+        for (int i = 0; i < scraps.length; i++) {
+            var output = level.getRecipeManager().byKey(id("parts/" + scraps[i])).orElseThrow()
+                    .getResultItem(level.registryAccess());
+            check(output.hasTag() && output.getTag().getInt("mat") == materials[i]
+                    && output.getTag().getInt("amount") == amounts[i] && !output.getTag().getBoolean("liquid"),
+                    scraps[i] + " source material identity/quantity");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "workbenchSourceAudit")
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public static void recoveredWorkbenchSourceDefaultsLoadMatchAndSync(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var raw = new java.util.ArrayList<net.minecraft.data.recipes.FinishedRecipe>();
+        try {
+            for (String name : new String[] {"LegacyWorkbenchAuditRepairs", "LegacyWeaponMaterialRecipes"}) {
+                var generate = Class.forName("com.hbm.ntm.datagen." + name)
+                        .getDeclaredMethod("generate", java.util.function.Consumer.class);
+                generate.setAccessible(true);
+                generate.invoke(null, (java.util.function.Consumer<net.minecraft.data.recipes.FinishedRecipe>) raw::add);
+            }
+            check(raw.size() == 238, "235 ordinary/fuel defaults and three ordinary casing defaults");
+            var ids = raw.stream().map(net.minecraft.data.recipes.FinishedRecipe::getId)
+                    .collect(java.util.stream.Collectors.toSet());
+            var definitions = new java.util.ArrayList<net.minecraft.data.recipes.FinishedRecipe>();
+            var provider = new com.hbm.ntm.datagen.HbmRecipeProvider(
+                    new net.minecraft.data.PackOutput(java.nio.file.Path.of("build-codex-recipe-contract")));
+            var build = com.hbm.ntm.datagen.HbmRecipeProvider.class
+                    .getDeclaredMethod("buildRecipes", java.util.function.Consumer.class);
+            build.setAccessible(true);
+            build.invoke(provider, (java.util.function.Consumer<net.minecraft.data.recipes.FinishedRecipe>) definition -> {
+                if (ids.contains(definition.getId())) definitions.add(definition);
+            });
+            check(definitions.size() == 238, "actual default provider retains all recovered IDs");
+            var grid = powderFuelCraftingGrid(level);
+            for (var definition : definitions) {
+                var recipe = (net.minecraft.world.item.crafting.CraftingRecipe) level.getRecipeManager()
+                        .byKey(definition.getId()).orElseThrow(() -> new AssertionError("Missing " + definition.getId()));
+                var json = new com.google.gson.JsonObject();
+                definition.serializeRecipeData(json);
+                var expected = definition.getType().fromJson(definition.getId(), json);
+                check(recipe.getSerializer() == definition.getType(), definition.getId() + " serializer");
+                var output = recipe.getResultItem(level.registryAccess());
+                var expectedOutput = expected.getResultItem(level.registryAccess());
+                check(ItemStack.isSameItemSameTags(output, expectedOutput)
+                        && output.getCount() == expectedOutput.getCount(), definition.getId() + " output quantity/identity");
+                check(recipe.getIngredients().size() == expected.getIngredients().size(), definition.getId() + " source slot count");
+                if (!json.has("pattern")) {
+                    // A shapeless recipe's list order is immaterial, but multiplicity is not.
+                    var actualInputs = recipe.getIngredients().stream().map(ingredient -> ingredient.toJson().toString())
+                            .collect(java.util.stream.Collectors.groupingBy(value -> value, java.util.stream.Collectors.counting()));
+                    var expectedInputs = expected.getIngredients().stream().map(ingredient -> ingredient.toJson().toString())
+                            .collect(java.util.stream.Collectors.groupingBy(value -> value, java.util.stream.Collectors.counting()));
+                    check(actualInputs.equals(expectedInputs), definition.getId() + " complete shapeless ingredient multiset");
+                }
+                grid.clearContent();
+                var occupied = new java.util.ArrayList<Integer>();
+                int width = json.has("pattern") ? json.getAsJsonArray("pattern").get(0).getAsString().length() : 3;
+                for (int i = 0; i < recipe.getIngredients().size(); i++) {
+                    var ingredient = recipe.getIngredients().get(i);
+                    if (json.has("pattern")) {
+                        check(ingredient.toJson().equals(expected.getIngredients().get(i).toJson()),
+                                definition.getId() + " published shaped ingredient " + i);
+                    }
+                    if (ingredient.isEmpty()) continue;
+                    var candidates = ingredient.getItems();
+                    check(candidates.length > 0, definition.getId() + " nonempty input " + i);
+                    int slot = json.has("pattern") ? i / width * 3 + i % width : i;
+                    var input = candidates[0].copy();
+                    input.setCount(1);
+                    grid.setItem(slot, input);
+                    occupied.add(slot);
+                }
+                check(recipe.matches(grid, level), definition.getId() + " real source grid matches");
+                if (definition.getId().getPath().startsWith("parts/nuclear_waste_")
+                        && json.getAsJsonObject("result").has("nbt")) {
+                    for (int slot : occupied) grid.getItem(slot).getOrCreateTag().putString("unrelated", "source-metadata-only");
+                    check(recipe.matches(grid, level), definition.getId() + " metadata contract accepts unrelated NBT");
+                    for (int slot : occupied) grid.getItem(slot).getOrCreateTag().remove("unrelated");
+                    for (int slot : occupied) {
+                        var input = grid.getItem(slot);
+                        int damage = input.getDamageValue();
+                        if (damage == 0) {
+                            input.setTag(null);
+                            check(recipe.matches(grid, level), definition.getId() + " untagged source metadata zero accepted");
+                        }
+                        input.setDamageValue(damage + 1);
+                        check(!recipe.matches(grid, level), definition.getId() + " other isotope metadata rejected");
+                        input.setDamageValue(damage);
+                    }
+                }
+                var crafted = recipe.assemble(grid, level.registryAccess());
+                check(ItemStack.isSameItemSameTags(crafted, output) && crafted.getCount() == output.getCount(),
+                        definition.getId() + " crafted output");
+                for (int slot : occupied) {
+                    var removed = grid.removeItemNoUpdate(slot);
+                    check(!recipe.matches(grid, level), definition.getId() + " missing source input rejected " + slot);
+                    grid.setItem(slot, removed);
+                }
+                var serializer = (net.minecraft.world.item.crafting.RecipeSerializer) recipe.getSerializer();
+                var buffer = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+                try {
+                    serializer.toNetwork(buffer, recipe);
+                    var synced = (net.minecraft.world.item.crafting.Recipe<?>) serializer.fromNetwork(recipe.getId(), buffer);
+                    check(synced.getIngredients().size() == recipe.getIngredients().size(), definition.getId() + " network slots");
+                    check(ItemStack.isSameItemSameTags(synced.getResultItem(level.registryAccess()), output)
+                            && synced.getResultItem(level.registryAccess()).getCount() == output.getCount(),
+                            definition.getId() + " network output");
+                } finally {
+                    buffer.release();
+                }
+            }
+        } catch (ReflectiveOperationException exception) {
+            throw new AssertionError("Cannot inspect recovered source default recipes", exception);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "powderFuelWorkbench")
+    public static void powderWorkbenchChemistryPreservesToolAndContainerRemainders(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var recipe = (net.minecraft.world.item.crafting.CraftingRecipe) level.getRecipeManager()
+                .byKey(id("parts/ball_tnt")).orElseThrow();
+        var grid = powderFuelCraftingGrid(level);
+        var aromatic = com.hbm.ntm.fluid.HbmFluidContainerRegistry.getContainers(com.hbm.ntm.fluid.HbmFluids.AROMATICS)
+                .stream().filter(entry -> entry.content() == 1000 && !entry.copyEmptyContainer().isEmpty())
+                .findFirst().orElseThrow();
+        grid.setItem(0, aromatic.copyFullContainer());
+        grid.setItem(1, recipe.getIngredients().get(1).getItems()[0].copy());
+        var chemistry = new ItemStack(ModItems.CHEMISTRY_SET.get());
+        chemistry.setDamageValue(7);
+        grid.setItem(2, chemistry);
+        check(recipe.matches(grid, level), "aromatics + saltpeter + used chemistry set match");
+        var result = recipe.assemble(grid, level.registryAccess());
+        check(result.is(ModItems.legacyItem("ball_tnt").get()) && result.getCount() == 4, "source TNT yield is four");
+        var remainders = recipe.getRemainingItems(grid);
+        check(ItemStack.isSameItemSameTags(remainders.get(0), aromatic.copyEmptyContainer()), "fluid container returns empty");
+        check(remainders.get(1).isEmpty(), "saltpeter consumed");
+        check(remainders.get(2).is(ModItems.CHEMISTRY_SET.get()) && remainders.get(2).getDamageValue() == 8,
+                "chemistry set returns with one use of wear");
+        grid.setItem(2, new ItemStack(ModItems.CHEMISTRY_SET_BORON.get()));
+        check(recipe.matches(grid, level), "boron chemistry set accepted through source tool tag");
+        var boron = recipe.getRemainingItems(grid).get(2);
+        check(boron.is(ModItems.CHEMISTRY_SET_BORON.get()) && boron.getDamageValue() == 0, "boron set reusable");
+        grid.setItem(0, new ItemStack(Items.WATER_BUCKET));
+        check(!recipe.matches(grid, level), "wrong fluid rejected even at 1000 mB");
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "weaponMaterialWorkbench")
+    public static void weaponMaterialDefaultsUseSourceCountsAndRejectWrongCases(GameTestHelper helper) {
+        var level = helper.getLevel();
+        String[] outputs = {"casing_shotshell", "casing_buckshot", "casing_buckshot_advanced"};
+        String[] materials = {"plate_gunmetal", "ingot_polymer", "ingot_bakelite"};
+        String[] bases = {"casing_large", "casing_large", "casing_large_steel"};
+        for (int i = 0; i < outputs.length; i++) {
+            var recipe = (net.minecraft.world.item.crafting.CraftingRecipe) level.getRecipeManager()
+                    .byKey(id("weapon/" + outputs[i])).orElseThrow();
+            var grid = powderFuelCraftingGrid(level);
+            grid.setItem(0, new ItemStack(ModItems.legacyItem(materials[i]).get()));
+            grid.setItem(3, new ItemStack(ModItems.legacyItem(bases[i]).get()));
+            check(recipe.matches(grid, level), "source plate/plastic above large case matches " + outputs[i]);
+            var result = recipe.assemble(grid, level.registryAccess());
+            check(result.is(ModItems.legacyItem(outputs[i]).get()) && result.getCount() == 2,
+                    "source yields exactly two cases " + outputs[i]);
+            check(recipe.getRemainingItems(grid).stream().allMatch(ItemStack::isEmpty), "case materials consumed");
+            grid.setItem(3, new ItemStack(ModItems.legacyItem("casing_small").get()));
+            check(!recipe.matches(grid, level), "small case cannot replace large " + outputs[i]);
+        }
+        check(level.getRecipeManager().byKey(id("weapon/gun_double_barrel_sacred_dragon")).isEmpty(),
+                "excluded red-room-only selenium steel acquisition chain is not newly recipe-linked");
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "machineFamilyWorkbench")
+    public static void scaffoldDyeingAndCraneWandAlternativesKeepExactVariants(GameTestHelper helper) {
+        var level = helper.getLevel();
+        String[] colors = {"gray", "red", "white", "yellow"};
+        var scaffold = (com.hbm.ntm.item.LegacyStateBlockItem) ModBlocks.STEEL_SCAFFOLD.get().asItem();
+        for (int variant = 0; variant < colors.length; variant++) {
+            var recipe = (net.minecraft.world.item.crafting.CraftingRecipe) level.getRecipeManager()
+                    .byKey(id("blocks/steel_scaffold_" + colors[variant])).orElseThrow();
+            var grid = powderFuelCraftingGrid(level);
+            for (int slot = 0; slot < 9; slot++) grid.setItem(slot, new ItemStack(scaffold));
+            grid.setItem(4, recipe.getIngredients().get(4).getItems()[0].copy());
+            check(recipe.matches(grid, level), "untagged default scaffold is source variant zero");
+            var result = recipe.assemble(grid, level.registryAccess());
+            check(result.is(scaffold) && result.getCount() == 8 && scaffold.getVariant(result) == variant,
+                    "source scaffold dye yield and color " + colors[variant]);
+            grid.setItem(0, com.hbm.ntm.item.LegacyStateBlockItem.createStack(scaffold, 1));
+            check(!recipe.matches(grid, level), "colored scaffold does not replace source default scaffold");
+        }
+        String[] materials = {"stone", "iron", "steel"};
+        int[] yields = {1, 2, 4};
+        for (int tier = 0; tier < materials.length; tier++) {
+            for (String machine : new String[] {"inserter", "extractor", "grabber"}) {
+                var recipe = (net.minecraft.world.item.crafting.CraftingRecipe) level.getRecipeManager()
+                        .byKey(id("machines/crane_" + machine + "_" + materials[tier] + "_from_wand")).orElseThrow();
+                var grid = powderFuelCraftingGrid(level);
+                for (int slot = 0; slot < recipe.getIngredients().size(); slot++) {
+                    var ingredient = recipe.getIngredients().get(slot);
+                    if (!ingredient.isEmpty()) grid.setItem(slot, ingredient.getItems()[0].copy());
+                }
+                // Slot 7 is B in all three source grids. A route selection must
+                // not alter its original metadata/material identity.
+                var wand = new ItemStack(ModItems.CONVEYOR_WAND.get());
+                wand.getOrCreateTag().putLong("Start", 12345L);
+                grid.setItem(7, wand);
+                check(recipe.matches(grid, level), "regular wand accepts unrelated route NBT " + machine);
+                var result = recipe.assemble(grid, level.registryAccess());
+                check(result.is(ModBlocks.legacyBlock("crane_" + machine).get().asItem()) && result.getCount() == yields[tier],
+                        "crane source tier yield " + materials[tier] + machine);
+                grid.setItem(7, com.hbm.ntm.item.ConveyorWandItem.createStack(ModItems.CONVEYOR_WAND.get(),
+                        com.hbm.ntm.api.conveyor.ConveyorRoutePlanner.ConveyorWandType.EXPRESS, 1));
+                check(!recipe.matches(grid, level), "express wand does not replace regular source metadata");
+            }
+        }
+        for (var ingredient : new net.minecraft.world.item.crafting.Ingredient[] {
+                com.hbm.ntm.recipe.LegacyBlockVariantIngredient.of(scaffold, 0),
+                com.hbm.ntm.recipe.ConveyorVariantIngredient.of(
+                        com.hbm.ntm.api.conveyor.ConveyorRoutePlanner.ConveyorWandType.REGULAR)}) {
+            var jsonDecoded = net.minecraft.world.item.crafting.Ingredient.fromJson(ingredient.toJson());
+            check(jsonDecoded.test(ingredient.getItems()[0]), "variant ingredient JSON roundtrip");
+            var buffer = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+            try {
+                ingredient.toNetwork(buffer);
+                var decoded = net.minecraft.world.item.crafting.Ingredient.fromNetwork(buffer);
+                check(decoded.test(ingredient.getItems()[0]), "variant ingredient network roundtrip");
+            } finally { buffer.release(); }
+        }
+        helper.succeed();
+    }
+
+    private static net.minecraft.world.inventory.CraftingContainer powderFuelCraftingGrid(ServerLevel level) {
+        var player = FakePlayerFactory.getMinecraft(level);
+        var menu = new net.minecraft.world.inventory.CraftingMenu(0, player.getInventory());
+        return (net.minecraft.world.inventory.CraftingContainer) menu.getSlot(1).container;
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "radiationModes")
+    public static void creativeAndSpectatorRejectEveryRadiationExposure(GameTestHelper helper) {
+        var player = FakePlayerFactory.get(helper.getLevel(), new com.mojang.authlib.GameProfile(
+                UUID.randomUUID(), "radiation_modes"));
+        player.tickCount = 400;
+        for (var mode : new net.minecraft.world.level.GameType[] {
+                net.minecraft.world.level.GameType.CREATIVE, net.minecraft.world.level.GameType.SPECTATOR}) {
+            player.setGameMode(mode);
+            com.hbm.ntm.radiation.RadiationData.setRadiation(player, 0F);
+            com.hbm.ntm.radiation.RadiationData.setDigamma(player, 0F);
+            check(com.hbm.ntm.radiation.RadiationUtil.isRadImmune(player), mode + " radiation immunity");
+            check(com.hbm.ntm.radiation.RadiationUtil.isRadImmune(player, new HashSet<>()),
+                    mode + " legacy immunity overload");
+            for (var hazard : new com.hbm.ntm.radiation.HazardType[] {
+                    com.hbm.ntm.radiation.HazardType.RADIATION, com.hbm.ntm.radiation.HazardType.DIGAMMA}) {
+                for (var type : com.hbm.ntm.radiation.RadiationUtil.ContaminationType.values()) {
+                    check(!com.hbm.ntm.radiation.RadiationUtil.contaminate(player, hazard, type, 1F),
+                            mode + " rejects " + hazard + "/" + type);
+                }
+            }
+            com.hbm.ntm.radiation.RadiationUtil.applyDigammaData(player, 1F);
+            com.hbm.ntm.radiation.RadiationUtil.applyDigammaItemHazard(player, 20F, 64);
+            com.hbm.ntm.radiation.RadiationUtil.applyDigammaDirect(player, 1F);
+            com.hbm.ntm.radiation.RadiationUtil.applyRadiationEffect(player, 1);
+            com.hbm.ntm.player.HbmLivingProperties.incrementRadiation(player, 100F);
+            com.hbm.ntm.player.HbmLivingProperties.incrementDigamma(player, 1F);
+            var stored = com.hbm.ntm.radiation.RadiationData.writePersistentData(player);
+            check(stored.getFloat("hfr_radiation") == 0F && stored.getFloat("hfr_digamma") == 0F,
+                    mode + " no hidden dose accumulates");
+            for (var source : List.of(com.hbm.ntm.radiation.ModDamageSources.radiation(player.level()),
+                    com.hbm.ntm.radiation.ModDamageSources.digamma(player.level()))) {
+                var attack = new net.minecraftforge.event.entity.living.LivingAttackEvent(player, source, 1000F);
+                com.hbm.ntm.event.CommonForgeEvents.onLivingAttack(attack);
+                check(attack.isCanceled(), mode + " rejects direct radiation damage");
+            }
+        }
+        for (var mode : new net.minecraft.world.level.GameType[] {
+                net.minecraft.world.level.GameType.SURVIVAL, net.minecraft.world.level.GameType.ADVENTURE}) {
+            player.setGameMode(mode);
+            check(com.hbm.ntm.radiation.RadiationUtil.contaminate(player,
+                    com.hbm.ntm.radiation.HazardType.RADIATION,
+                    com.hbm.ntm.radiation.RadiationUtil.ContaminationType.NONE, 10F), mode + " radiation applies");
+            com.hbm.ntm.radiation.RadiationUtil.applyDigammaDirect(player, 1F);
+            check(com.hbm.ntm.radiation.RadiationData.getRadiation(player) > 0F
+                    && com.hbm.ntm.radiation.RadiationData.getDigamma(player) > 0F, mode + " doses remain active");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "radiationModes")
+    public static void radiationModeSwitchSuppressesStoredDoseAndDigammaDeath(GameTestHelper helper) {
+        for (var mode : new net.minecraft.world.level.GameType[] {
+                net.minecraft.world.level.GameType.CREATIVE, net.minecraft.world.level.GameType.SPECTATOR}) {
+            var player = FakePlayerFactory.get(helper.getLevel(), new com.mojang.authlib.GameProfile(
+                    UUID.randomUUID(), "radiation_switch"));
+            player.tickCount = 400;
+            player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+            com.hbm.ntm.radiation.RadiationData.setRadiation(player, 1500F);
+            com.hbm.ntm.radiation.RadiationData.setDigamma(player, 2F);
+            check(player.getMaxHealth() == 5F, "survival digamma lowers max health");
+            player.setGameMode(mode);
+            com.hbm.ntm.event.CommonForgeEvents.onLivingTick(
+                    new net.minecraftforge.event.entity.living.LivingEvent.LivingTickEvent(player));
+            check(player.isAlive() && player.getMaxHealth() == 20F, mode + " restores max health on tick");
+            check(com.hbm.ntm.radiation.RadiationData.getRadiation(player) == 0F
+                    && com.hbm.ntm.radiation.RadiationData.getDigamma(player) == 0F,
+                    mode + " effective doses are zero");
+            var sync = com.hbm.ntm.player.HbmLivingProperties.writeSyncedData(player, 0F, 0F);
+            var legacySync = com.hbm.ntm.player.HbmLivingProperties.writeLegacySyncedData(player);
+            check(sync.radiation() == 0F && sync.digamma() == 0F
+                    && legacySync.radiation() == 0F && legacySync.digamma() == 0F,
+                    mode + " client mirrors also ignore stored doses");
+            var stored = com.hbm.ntm.radiation.RadiationData.writePersistentData(player);
+            check(stored.getFloat("hfr_radiation") == 1500F && stored.getFloat("hfr_digamma") == 2F,
+                    mode + " mode switch preserves saved doses");
+            com.hbm.ntm.radiation.RadiationData.setDigamma(player, 10F);
+            com.hbm.ntm.radiation.RadiationData.handleFatalDigamma(player);
+            check(player.isAlive() && player.getMaxHealth() == 20F, mode + " lethal raw dose cannot kill");
+            com.hbm.ntm.radiation.RadiationData.setDigamma(player, 2F);
+            player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+            com.hbm.ntm.radiation.RadiationData.applyDigammaModifier(player);
+            check(player.getMaxHealth() == 5F && com.hbm.ntm.radiation.RadiationData.getRadiation(player) == 1500F,
+                    "returning to survival resumes saved doses");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "nuclearRadiationResidue")
+    public static void miniNukeRadiationKeepsLegacyIntegerFalloffAndNegativeCoordinates(GameTestHelper helper) throws Exception {
+        var previous = com.hbm.handler.radiation.ChunkRadiationManager.proxy;
+        Map<BlockPos, Float> writes = new HashMap<>();
+        var footprint = com.hbm.ntm.explosion.ExplosionNukeSmall.class.getDeclaredMethod(
+                "irradiateMiniNukeFootprint", net.minecraft.world.level.Level.class,
+                double.class, double.class, double.class, float.class);
+        footprint.setAccessible(true);
+        com.hbm.handler.radiation.ChunkRadiationManager.proxy = new com.hbm.handler.radiation.ChunkRadiationHandlerSimple() {
+            @Override public void incrementRad(net.minecraft.world.level.Level level, int x, int y, int z, float rad) {
+                check(writes.put(new BlockPos(x, y, z), rad) == null, "each footprint position is written once");
+            }
+        };
+        try {
+            int[] sourceBase = {50, 25, 16, 12};
+            for (float radiationLevel : new float[] {1F, 2F, 3F}) {
+                writes.clear();
+                footprint.invoke(null, helper.getLevel(), -0.25D, -31.5D, -16.25D, radiationLevel);
+                check(writes.size() == 21, "legacy diamond footprint covers exactly21 chunks");
+                for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) {
+                    var pos = new BlockPos(-1 + dx * 16, -32, -17 + dz * 16);
+                    int distance = Math.abs(dx) + Math.abs(dz);
+                    if (distance == 4) check(!writes.containsKey(pos), "four outer corners stay untouched");
+                    else check(Float.compare(writes.get(pos), sourceBase[distance] * (radiationLevel / 3F)) == 0,
+                            "source integer falloff and floored coordinates at " + pos + " level=" + radiationLevel);
+                }
+            }
+        } finally {
+            com.hbm.handler.radiation.ChunkRadiationManager.proxy = previous;
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "nuclearRadiationResidue")
+    public static void falloutContactKeepsLegacyDurationMilkAndCreativeClickBoundaries(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(2, 2, 2));
+        var block = ModBlocks.FALLOUT.get();
+        var state = block.defaultBlockState();
+        var player = helper.makeMockSurvivalPlayer();
+        player.removeAllEffects();
+        com.hbm.ntm.radiation.RadiationData.clearContamination(player);
+        block.stepOn(level, pos, state, player);
+        var effect = player.getEffect(ModEffects.RADIATION.get());
+        check(effect != null && effect.getDuration() == 12000 && effect.getAmplifier() == 0,
+                "fallout contact gives source ten-minute radiationI");
+        check(effect.getCurativeItems().isEmpty() && !effect.isCurativeItem(new ItemStack(Items.MILK_BUCKET)),
+                "source fallout radiation cannot be cured with milk");
+        var ordinary = new net.minecraft.world.effect.MobEffectInstance(ModEffects.RADIATION.get(), 200, 0);
+        check(ordinary.isCurativeItem(new ItemStack(Items.MILK_BUCKET)), "other radiation effects keep their existing curatives");
+        player.removeAllEffects();
+        var creative = helper.makeMockPlayer();
+        check(creative.isCreative(), "creative control uses the actual creative player predicate");
+        block.stepOn(level, pos, state, creative);
+        check(!creative.hasEffect(ModEffects.RADIATION.get()), "source creative walking still avoids the fallout potion");
+        block.attack(state, level, pos, creative);
+        var contamination = com.hbm.ntm.radiation.RadiationData.getContaminationEffects(creative);
+        check(contamination.size() == 1 && contamination.get(0).maxRad() == 1F
+                        && contamination.get(0).maxTime() == 200 && contamination.get(0).time() == 200
+                        && !contamination.get(0).ignoreArmor(),
+                "source left-click records contact contamination even in creative");
+        com.hbm.ntm.radiation.RadiationData.clearContamination(creative);
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "nuclearRadiationResidue")
+    public static void defaultDimensionRadiationOnlyAppliesInNether(GameTestHelper helper) throws Exception {
+        var exposure = com.hbm.ntm.event.CommonForgeEvents.class.getDeclaredMethod("handleChunkRadiationFx", LivingEntity.class);
+        exposure.setAccessible(true);
+        for (var key : List.of(net.minecraft.world.level.Level.OVERWORLD,
+                net.minecraft.world.level.Level.NETHER, net.minecraft.world.level.Level.END)) {
+            var level = helper.getLevel().getServer().getLevel(key);
+            check(level != null, "dimension available for default radiation control: " + key);
+            var entity = EntityType.PIG.create(level);
+            entity.setPos(30000.5D, 150.0D, 30000.5D);
+            check(com.hbm.handler.radiation.ChunkRadiationManager.proxy.getRadiation(level, entity.blockPosition()) == 0F,
+                    "dimension control has no chunk source");
+            for (int tick = 0; tick < 20; tick++) exposure.invoke(null, entity);
+            com.hbm.ntm.radiation.RadiationData.flushEnvironmentBuffer(entity);
+            float expected = key == net.minecraft.world.level.Level.NETHER
+                    ? com.hbm.ntm.config.RadiationConfig.hellRadiation() : 0F;
+            check(Math.abs(com.hbm.ntm.radiation.RadiationData.getRadBuf(entity) - expected) < 0.00001F,
+                    "twenty-tick default exposure matches legacy dimension rule: " + key);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "audioParity")
+    public static void legacySoundCategoriesAndBroadcastRange(GameTestHelper helper) {
+        var event = new net.minecraftforge.event.PlayLevelSoundEvent.AtPosition(helper.getLevel(), Vec3.ZERO,
+                Holder.direct(ModSounds.ITEM_BOLTGUN.get()), net.minecraft.sounds.SoundSource.BLOCKS, 0.5F, 0.75F);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(event);
+        check(event.getSource() == net.minecraft.sounds.SoundSource.PLAYERS,
+                "Direct Level sounds also use the legacy resource category");
+        check(event.getNewVolume() == 0.5F && event.getNewPitch() == 0.75F,
+                "Mixer routing must not change sound gain or pitch");
+        var thunder = com.hbm.ntm.sound.LegacySoundPlayer.resolveEvent("ambient.weather.thunder");
+        check(thunder.getRange(10000.0F) == 160000.0F && thunder.getRange(0.5F) == 16.0F,
+                "Legacy sounds preserve volume-scaled server recipient radius");
+        var modernThunder = com.hbm.ntm.sound.LegacySoundPlayer.resolveEvent("minecraft:entity.lightning_bolt.thunder");
+        check(modernThunder == net.minecraft.sounds.SoundEvents.LIGHTNING_BOLT_THUNDER,
+                "Explicit modern event IDs keep their registered contract");
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "audioParity")
+    public static void genericDoorMufflerSurvivesSaveAndClientSnapshot(GameTestHelper helper) {
+        var block = net.minecraftforge.registries.ForgeRegistries.BLOCKS.getValue(new ResourceLocation(HbmNtm.MOD_ID, "fire_door"));
+        var pos = helper.absolutePos(new BlockPos(1, 2, 1));
+        var state = block.defaultBlockState();
+        var door = (GenericDoorBlockEntity) ((EntityBlock) block).newBlockEntity(pos, state);
+        door.setLevel(helper.getLevel());
+        check(door.muffle() && !door.muffle() && Math.abs(door.getVolume(2) - 0.2F) < 0.00001F,
+                "Door uses inherited one-time muffler and volume factor");
+        var restored = (GenericDoorBlockEntity) ((EntityBlock) block).newBlockEntity(pos, state);
+        restored.load(door.saveWithoutMetadata());
+        check(restored.isMuffled(), "Door muffler persists in saved state");
+        var clientCopy = (GenericDoorBlockEntity) ((EntityBlock) block).newBlockEntity(pos, state);
+        clientCopy.handleUpdateTag(door.getUpdateTag());
+        check(clientCopy.isMuffled() && Math.abs(clientCopy.getVolume(2) - 0.2F) < 0.00001F,
+                "Initial and runtime client snapshots retain the sound gain state");
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "audioParity")
+    public static void legacyBlockSoundFamiliesUseSourceContracts(GameTestHelper helper) {
+        var registry = net.minecraftforge.registries.ForgeRegistries.BLOCKS;
+        for (String id : new String[] {"machine_compressor", "broadcaster_pc", "machine_assembly_machine"}) {
+            var block = registry.getValue(new ResourceLocation(HbmNtm.MOD_ID, id));
+            check(block != null && block != Blocks.AIR && block.defaultBlockState().getSoundType() == SoundType.STONE,
+                    "Legacy direct Block constructor inherits stone sound: " + id);
+        }
+        var grate = registry.getValue(new ResourceLocation(HbmNtm.MOD_ID, "steel_grate")).defaultBlockState().getSoundType();
+        check(grate.getVolume() == 0.5F && grate.getPitch() == 1.0F
+                        && grate.getBreakSound() == SoundType.STONE.getBreakSound()
+                        && grate.getPlaceSound() == SoundType.STONE.getPlaceSound()
+                        && grate.getStepSound() == ModSounds.STEP_METAL_BLOCK.get(), "Source grate type combines stone and custom metal step");
+        helper.succeed();
+    }
+
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "worldRandomObserverTransparency")
     public static void worldRandomObserverDelegatesEverySourceDrawAndGaussianCache(GameTestHelper helper) throws Exception {
         int comparisons = 0;

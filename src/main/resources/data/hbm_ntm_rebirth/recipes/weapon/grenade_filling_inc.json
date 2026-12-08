@@ -6,7 +6,7 @@
       "tag": "forge:dusts/red_phosphorus"
     },
     "I": {
-      "item": "hbm_ntm_rebirth:plate_polymer"
+      "tag": "forge:plates/polymer"
     }
   },
   "pattern": [

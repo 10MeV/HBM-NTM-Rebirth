@@ -1,17 +1,17 @@
 {
-    "type":  "minecraft:crafting_shaped",
-    "category":  "misc",
-    "pattern":  [
-                    "###",
-                    "###",
-                    "###"
-                ],
-    "key":  {
-                "#":  {
-                          "item":  "hbm_ntm_rebirth:nugget_euphemium"
-                      }
-            },
-    "result":  {
-                   "item":  "hbm_ntm_rebirth:ingot_euphemium"
-               }
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "###",
+    "###",
+    "###"
+  ],
+  "key": {
+    "#": {
+      "tag": "forge:nuggets/euphemium"
+    }
+  },
+  "result": {
+    "item": "hbm_ntm_rebirth:ingot_euphemium"
+  }
 }

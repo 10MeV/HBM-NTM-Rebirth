@@ -80,8 +80,8 @@ public class EntityGlyphidNuclear extends EntityGlyphid {
                         .explode();
                 // The source's polaroid-ID override has no modern global-polaroid owner yet;
                 // retain its independent one-percent branch here rather than inventing one.
-                ParticleUtil.spawnMuke(level(),getX(),getY()+.5,getZ(),random.nextInt(100)==0);
                 LegacySoundPlayer.playSoundEffect(level(),getX(),getY(),getZ(),"hbm:weapon.mukeExplosion",15,1);
+                ParticleUtil.spawnMuke(level(),getX(),getY()+.5,getZ(),random.nextInt(100)==0);
                 discard();
             } else if(deathTicks%10==0) LegacySoundPlayer.playSoundEffect(level(),getX(),getY(),getZ(),"hbm:weapon.fstbmbPing",5,1);
         } else if(deathTicks==100) {

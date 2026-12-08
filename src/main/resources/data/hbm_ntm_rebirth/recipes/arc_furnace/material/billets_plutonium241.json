@@ -20,9 +20,14 @@
   "input_items": [
     {
       "count": 1,
-      "ingredient": {
-        "tag": "forge:billets/plutonium241"
-      },
+      "ingredient": [
+        {
+          "tag": "forge:billets/plutonium241"
+        },
+        {
+          "tag": "forge:billets/pu241"
+        }
+      ],
       "legacy_ore": "billetPlutonium241"
     }
   ],

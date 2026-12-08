@@ -21,7 +21,7 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 @SuppressWarnings("deprecation")
-public class LegacyChainBlock extends Block {
+public class LegacyChainBlock extends WaterloggedDecorativeBlock {
     public static final DirectionProperty SUPPORT = DirectionProperty.create("support", direction -> direction != Direction.DOWN);
     public static final BooleanProperty END = BooleanProperty.create("end");
 
@@ -38,7 +38,7 @@ public class LegacyChainBlock extends Block {
 
     public LegacyChainBlock(BlockBehaviour.Properties properties) {
         super(properties);
-        registerDefaultState(stateDefinition.any()
+        registerDefaultState(defaultBlockState()
                 .setValue(SUPPORT, Direction.UP)
                 .setValue(END, true));
     }
@@ -50,26 +50,26 @@ public class LegacyChainBlock extends Block {
         Direction support = context.getClickedFace().getOpposite();
         BlockState state = stateForSupport(level, pos, support);
         if (state != null) {
-            return state;
+            return waterloggedPlacement(context, state);
         }
 
         BlockState above = level.getBlockState(pos.above());
         if (above.is(this)) {
-            return stateForSupport(level, pos, above.getValue(SUPPORT));
+            return waterloggedPlacement(context, stateForSupport(level, pos, above.getValue(SUPPORT)));
         }
 
         state = stateForSupport(level, pos, Direction.UP);
         if (state != null) {
-            return state;
+            return waterloggedPlacement(context, state);
         }
 
         for (Direction direction : Direction.Plane.HORIZONTAL) {
             state = stateForSupport(level, pos, direction);
             if (state != null) {
-                return state;
+                return waterloggedPlacement(context, state);
             }
         }
-        return null;
+        return waterloggedPlacement(context, null);
     }
 
     private BlockState stateForSupport(LevelReader level, BlockPos pos, Direction support) {
@@ -101,8 +101,9 @@ public class LegacyChainBlock extends Block {
     @Override
     public BlockState updateShape(BlockState state, Direction direction, BlockState neighborState,
             LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
+        super.updateShape(state, direction, neighborState, level, pos, neighborPos);
         if (!state.canSurvive(level, pos)) {
-            return Blocks.AIR.defaultBlockState();
+            return state.getFluidState().createLegacyBlock();
         }
         return state.setValue(END, isEnd(level, pos, state.getValue(SUPPORT)));
     }
@@ -151,6 +152,7 @@ public class LegacyChainBlock extends Block {
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        super.createBlockStateDefinition(builder);
         builder.add(SUPPORT, END);
     }
 }

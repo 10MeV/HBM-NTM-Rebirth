@@ -92,7 +92,7 @@ public final class LegacyGenericRecipeImportProvider implements DataProvider {
                 }
                 for (LegacyGenericRecipeImporter.ImportedRecipe recipe : report.recipes()) {
                     JsonObject json = recipe.json();
-                    saves.add(DataProvider.saveStable(output, json, recipePathProvider.json(recipe.id())));
+                    saves.add(DataProvider.saveStable(output, CommonRecipeIngredientTags.normalize(json), recipePathProvider.json(recipe.id())));
                 }
             } catch (IOException exception) {
                 throw new IllegalStateException("Failed to import legacy recipe file " + source, exception);

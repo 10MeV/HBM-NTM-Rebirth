@@ -8,7 +8,7 @@
   ],
   "key": {
     "#": {
-      "item": "hbm_ntm_rebirth:ingot_australium"
+      "tag": "forge:ingots/australium"
     }
   },
   "result": {

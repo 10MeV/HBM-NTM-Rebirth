@@ -6,14 +6,19 @@
     {
       "count": 2,
       "ingredient": {
-        "item": "hbm_ntm_rebirth:nugget_bismuth"
+        "tag": "forge:nuggets/bismuth"
       }
     },
     {
       "count": 2,
-      "ingredient": {
-        "tag": "forge:billets/u238"
-      },
+      "ingredient": [
+        {
+          "tag": "forge:billets/u238"
+        },
+        {
+          "tag": "forge:billets/uranium238"
+        }
+      ],
       "legacy_ore": "billetU238"
     },
     {

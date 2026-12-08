@@ -17,7 +17,7 @@ public final class HbmDelayedSounds {
     private static final double LEGACY_SPEED_OF_SOUND = 17.15D * 0.5D;
 
     public static void playExplosionLarge(double x, double y, double z, float soundRange) {
-        playDistanceDelayedExplosion(x, y, z, Math.max(1.0F, soundRange),
+        playDistanceDelayedExplosion(x, y, z, soundRange,
                 "hbm:weapon.explosionLargeNear", "hbm:weapon.explosionLargeFar", 1000.0F);
     }
 

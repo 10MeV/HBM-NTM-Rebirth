@@ -7518,5 +7518,18 @@
   "block.hbm_ntm_rebirth.stalagmite_snow": "雪石笋",
   "block.hbm_ntm_rebirth.stalagmite_glyphid1": "异虫石笋",
   "block.hbm_ntm_rebirth.stalagmite_glyphid2": "臃肿的异虫石笋",
-  "block.hbm_ntm_rebirth.stalagmite_glyphid3": "腐烂的异虫石笋"
+  "block.hbm_ntm_rebirth.stalagmite_glyphid3": "腐烂的异虫石笋",
+  "item.hbm_ntm_rebirth.pile_rod.thorium": "Chicago Pile Natural Thorium Rod",
+  "item.hbm_ntm_rebirth.pile_rod.thorium.desc": "Basic breeding target for making thorium fuel.",
+  "item.hbm_ntm_rebirth.pile_rod.thorium_fuel": "Chicago Pile Thorium Fuel Rod",
+  "item.hbm_ntm_rebirth.pile_rod.thorium_fuel.desc": "Thorium Fuel bred from natural Thorium.",
+  "tooltip.hbm_ntm_rebirth.blast_resistance": "抗爆性：%s",
+  "item.hbm_ntm_rebirth.nugget_titanium": "钛 粒",
+  "item.hbm_ntm_rebirth.nugget_copper": "铜 粒",
+  "item.hbm_ntm_rebirth.nugget_tungsten": "钨 粒",
+  "item.hbm_ntm_rebirth.nugget_aluminium": "铝 粒",
+  "item.hbm_ntm_rebirth.nugget_boron": "硼 粒",
+  "item.hbm_ntm_rebirth.nugget_sodium": "钠 粒",
+  "item.hbm_ntm_rebirth.nugget_strontium": "锶 粒",
+  "item.hbm_ntm_rebirth.nugget_lithium": "锂 粒"
 }

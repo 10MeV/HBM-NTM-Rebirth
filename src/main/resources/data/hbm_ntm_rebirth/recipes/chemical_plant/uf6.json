@@ -11,7 +11,7 @@
     {
       "count": 1,
       "ingredient": {
-        "item": "hbm_ntm_rebirth:powder_yellowcake"
+        "tag": "forge:dusts/yellowcake"
       }
     },
     {

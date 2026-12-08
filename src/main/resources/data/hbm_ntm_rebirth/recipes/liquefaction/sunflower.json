@@ -2,7 +2,7 @@
   "type": "hbm_ntm_rebirth:liquefaction",
   "source_order": 28,
   "ingredient": {
-    "item": "minecraft:sunflower"
+    "tag": "forge:flowers/sunflower"
   },
   "output": {
     "amount": 100,

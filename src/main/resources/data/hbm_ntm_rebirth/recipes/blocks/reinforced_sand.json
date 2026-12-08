@@ -2,10 +2,21 @@
   "type": "minecraft:crafting_shaped",
   "category": "building_blocks",
   "key": {
-    "F": { "item": "minecraft:iron_bars" },
-    "B": { "item": "minecraft:sandstone" }
+    "F": {
+      "tag": "forge:bars/iron"
+    },
+    "B": {
+      "tag": "forge:sandstone"
+    }
   },
-  "pattern": ["FBF", "BFB", "FBF"],
-  "result": { "item": "hbm_ntm_rebirth:reinforced_sand", "count": 4 },
+  "pattern": [
+    "FBF",
+    "BFB",
+    "FBF"
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:reinforced_sand",
+    "count": 4
+  },
   "show_notification": true
 }

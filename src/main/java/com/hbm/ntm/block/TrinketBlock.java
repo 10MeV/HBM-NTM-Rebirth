@@ -32,7 +32,7 @@ import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.fml.DistExecutor;
 
 @SuppressWarnings("deprecation")
-public class TrinketBlock extends BaseEntityBlock {
+public class TrinketBlock extends WaterloggedDecorativeEntityBlock {
     private static final VoxelShape BOBBLEHEAD_SHAPE = box(5.5D, 0.0D, 5.5D, 10.5D, 10.0D, 10.5D);
     private static final VoxelShape SNOWGLOBE_SHAPE = box(4.0D, 0.0D, 4.0D, 12.0D, 5.0D, 12.0D);
     private static final VoxelShape PLUSHIE_SHAPE = Shapes.block();
@@ -53,6 +53,8 @@ public class TrinketBlock extends BaseEntityBlock {
     public TrinketVariant.Kind kind() {
         return kind;
     }
+
+    @Override protected boolean allowsWaterlogging() { return kind != TrinketVariant.Kind.PLUSHIE; }
 
     @Override
     public RenderShape getRenderShape(BlockState state) {

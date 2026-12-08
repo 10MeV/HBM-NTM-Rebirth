@@ -34,7 +34,7 @@ import java.util.Set;
  * Core of the registered 1.7.10 {@code TileEntityDoorGeneric} state machine.
  * The carrier injects its real {@link BlockEntityType} and source declaration.
  */
-public class GenericDoorBlockEntity extends BlockEntity {
+public class GenericDoorBlockEntity extends BlockEntity implements com.hbm.ntm.network.HbmLegacyLoadedTile {
     public static final byte STATE_CLOSED = 0;
     public static final byte STATE_OPEN = 1;
     public static final byte STATE_CLOSING = 2;
@@ -53,6 +53,7 @@ public class GenericDoorBlockEntity extends BlockEntity {
 
     private final LegacyDoorDefinition definition;
     private final LegacyLockState lockState = new LegacyLockState();
+    private final com.hbm.ntm.network.HbmLegacyLoadedTileState loadedTileState = new com.hbm.ntm.network.HbmLegacyLoadedTileState();
     private final Set<BlockPos> activatedBlocks = new HashSet<>();
 
     private byte state = STATE_CLOSED;
@@ -79,6 +80,30 @@ public class GenericDoorBlockEntity extends BlockEntity {
 
     public static void clientTick(Level level, BlockPos pos, BlockState state, GenericDoorBlockEntity door) {
         door.audio.tick(door);
+    }
+
+    @Override
+    public com.hbm.ntm.network.HbmLegacyLoadedTileState getLegacyLoadedTileState() {
+        return loadedTileState;
+    }
+
+    @Override
+    public boolean muffle() {
+        if (!com.hbm.ntm.network.HbmLegacyLoadedTile.super.muffle()) return false;
+        stateChanged();
+        return true;
+    }
+
+    @Override
+    public void setRemoved() {
+        audio.stop(this);
+        super.setRemoved();
+    }
+
+    @Override
+    public void onChunkUnloaded() {
+        audio.stop(this);
+        super.onChunkUnloaded();
     }
 
     @Override
@@ -305,6 +330,7 @@ public class GenericDoorBlockEntity extends BlockEntity {
     @Override
     protected void saveAdditional(CompoundTag tag) {
         super.saveAdditional(tag);
+        writeLegacyLoadedTileNbt(tag);
         tag.putByte(TAG_STATE, state);
         tag.putInt(TAG_OPEN_TICKS, openTicks);
         tag.putLong(TAG_ANIM_START_TIME, animStartTime);
@@ -328,6 +354,7 @@ public class GenericDoorBlockEntity extends BlockEntity {
     @Override
     public void load(CompoundTag tag) {
         super.load(tag);
+        readLegacyLoadedTileNbt(tag);
         state = readState(tag.getByte(TAG_STATE));
         openTicks = Math.max(0, Math.min(definition.timeToOpen(), tag.getInt(TAG_OPEN_TICKS)));
         animStartTime = tag.getLong(TAG_ANIM_START_TIME);
@@ -367,6 +394,7 @@ public class GenericDoorBlockEntity extends BlockEntity {
 
     private CompoundTag runtimeSnapshot() {
         CompoundTag tag = new CompoundTag();
+        writeLegacyLoadedTileClientTag(tag);
         tag.putByte(TAG_STATE, state);
         tag.putInt(TAG_OPEN_TICKS, openTicks);
         tag.putLong(TAG_ANIM_START_TIME, animStartTime);
@@ -378,6 +406,7 @@ public class GenericDoorBlockEntity extends BlockEntity {
 
     /** Reads only the runtime packet; it never calls {@link #load(CompoundTag)}. */
     private void applyRuntimeSnapshot(CompoundTag tag) {
+        readLegacyLoadedTileClientTag(tag);
         byte previousState = state;
         state = readState(tag.getByte(TAG_STATE));
         openTicks = Math.max(0, Math.min(definition.timeToOpen(), tag.getInt(TAG_OPEN_TICKS)));

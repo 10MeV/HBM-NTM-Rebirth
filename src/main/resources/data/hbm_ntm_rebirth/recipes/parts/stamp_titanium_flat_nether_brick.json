@@ -1,10 +1,19 @@
 {
   "type": "minecraft:crafting_shaped",
   "category": "misc",
-  "pattern": ["III", "SSS"],
+  "pattern": [
+    "III",
+    "SSS"
+  ],
   "key": {
-    "I": { "item": "minecraft:nether_brick" },
-    "S": { "tag": "forge:ingots/titanium" }
+    "I": {
+      "tag": "forge:ingots/nether_brick"
+    },
+    "S": {
+      "tag": "forge:ingots/titanium"
+    }
   },
-  "result": { "item": "hbm_ntm_rebirth:stamp_titanium_flat" }
+  "result": {
+    "item": "hbm_ntm_rebirth:stamp_titanium_flat"
+  }
 }

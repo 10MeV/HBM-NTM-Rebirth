@@ -1,0 +1,13 @@
+{
+  "type": "hbm_ntm_rebirth:shredder",
+  "input": {
+    "ingredient": {
+      "tag": "forge:ingots/neodymium"
+    }
+  },
+  "output": {
+    "item": "hbm_ntm_rebirth:powder_neodymium",
+    "count": 1
+  },
+  "source_order": 2047
+}

@@ -2,7 +2,7 @@
   "type": "hbm_ntm_rebirth:liquefaction",
   "source_order": 19,
   "ingredient": {
-    "item": "minecraft:packed_ice"
+    "tag": "forge:ices/packed"
   },
   "output": {
     "amount": 1000,

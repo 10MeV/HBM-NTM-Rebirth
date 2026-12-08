@@ -6,9 +6,17 @@
     "###"
   ],
   "key": {
-    "#": {
-      "item": "hbm_ntm_rebirth:nugget_th232"
-    }
+    "#": [
+      {
+        "tag": "forge:nuggets/th232"
+      },
+      {
+        "tag": "forge:nuggets/thorium"
+      },
+      {
+        "tag": "forge:nuggets/thorium232"
+      }
+    ]
   },
   "result": {
     "item": "hbm_ntm_rebirth:billet_th232",

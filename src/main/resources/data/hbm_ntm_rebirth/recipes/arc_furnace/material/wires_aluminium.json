@@ -6,17 +6,34 @@
   "conditions": [
     {
       "type": "forge:not",
-      "value": { "type": "forge:tag_empty", "tag": "forge:wires/aluminium" }
+      "value": {
+        "type": "forge:tag_empty",
+        "tag": "forge:wires/aluminium"
+      }
     }
   ],
   "input_items": [
-    { "ingredient": { "tag": "forge:wires/aluminium" }, "count": 1, "legacy_ore": "wireFineAluminum" }
+    {
+      "ingredient": [
+        {
+          "tag": "forge:wires/aluminium"
+        },
+        {
+          "tag": "forge:wires/aluminum"
+        }
+      ],
+      "count": 1,
+      "legacy_ore": "wireFineAluminum"
+    }
   ],
   "input_fluids": [],
   "output_items": [],
   "output_fluids": [],
   "arc_material_outputs": [
-    { "material": "Aluminium", "amount": 9 }
+    {
+      "material": "Aluminium",
+      "amount": 9
+    }
   ],
   "pools": [],
   "source_order": 1232

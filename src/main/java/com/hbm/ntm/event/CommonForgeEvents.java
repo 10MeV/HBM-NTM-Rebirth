@@ -160,6 +160,14 @@ import java.util.Set;
 
 @Mod.EventBusSubscriber(modid = HbmNtm.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class CommonForgeEvents {
+    @SubscribeEvent
+    public static void onLegacySoundCategory(net.minecraftforge.event.PlayLevelSoundEvent event) {
+        var sound = event.getSound();
+        if (sound != null) {
+            event.setSource(com.hbm.ntm.sound.LegacySoundIds.sourceFor(sound.value().getLocation(), event.getSource()));
+        }
+    }
+
     private static final EquipmentSlot[] ARMOR_TICK_SLOTS = {
             EquipmentSlot.HEAD,
             EquipmentSlot.CHEST,
@@ -181,6 +189,11 @@ public final class CommonForgeEvents {
 
     @SubscribeEvent
     public static void onLivingAttack(LivingAttackEvent event) {
+        if (RadiationUtil.isPlayerRadiationImmune(event.getEntity())
+                && (event.getSource().is(ModDamageSources.RADIATION) || event.getSource().is(ModDamageSources.DIGAMMA))) {
+            event.setCanceled(true);
+            return;
+        }
         if (TrenchmasterArmorItem.tryCancelIncomingAttack(event)) {
             return;
         }
@@ -1161,7 +1174,7 @@ public final class CommonForgeEvents {
     }
 
     private static void handleLegacyRadiationEffects(LivingEntity entity) {
-        if ((entity instanceof Player player && player.isCreative()) || entity.isDeadOrDying()) {
+        if (RadiationUtil.isPlayerRadiationImmune(entity) || entity.isDeadOrDying()) {
             return;
         }
 

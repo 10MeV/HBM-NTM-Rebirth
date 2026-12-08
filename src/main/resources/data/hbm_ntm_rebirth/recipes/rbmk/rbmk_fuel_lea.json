@@ -2,15 +2,35 @@
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
   "ingredients": [
-    { "item": "hbm_ntm_rebirth:rbmk_fuel_empty" },
-    { "item": "hbm_ntm_rebirth:billet_americium_fuel" },
-    { "item": "hbm_ntm_rebirth:billet_americium_fuel" },
-    { "item": "hbm_ntm_rebirth:billet_americium_fuel" },
-    { "item": "hbm_ntm_rebirth:billet_americium_fuel" },
-    { "item": "hbm_ntm_rebirth:billet_americium_fuel" },
-    { "item": "hbm_ntm_rebirth:billet_americium_fuel" },
-    { "item": "hbm_ntm_rebirth:billet_americium_fuel" },
-    { "item": "hbm_ntm_rebirth:billet_americium_fuel" }
+    {
+      "item": "hbm_ntm_rebirth:rbmk_fuel_empty"
+    },
+    {
+      "tag": "forge:billets/americium_fuel"
+    },
+    {
+      "tag": "forge:billets/americium_fuel"
+    },
+    {
+      "tag": "forge:billets/americium_fuel"
+    },
+    {
+      "tag": "forge:billets/americium_fuel"
+    },
+    {
+      "tag": "forge:billets/americium_fuel"
+    },
+    {
+      "tag": "forge:billets/americium_fuel"
+    },
+    {
+      "tag": "forge:billets/americium_fuel"
+    },
+    {
+      "tag": "forge:billets/americium_fuel"
+    }
   ],
-  "result": { "item": "hbm_ntm_rebirth:rbmk_fuel_lea" }
+  "result": {
+    "item": "hbm_ntm_rebirth:rbmk_fuel_lea"
+  }
 }

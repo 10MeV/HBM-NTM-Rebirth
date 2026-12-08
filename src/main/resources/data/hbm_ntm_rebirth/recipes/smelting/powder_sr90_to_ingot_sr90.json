@@ -3,8 +3,13 @@
   "category": "misc",
   "cookingtime": 200,
   "experience": 1.0,
-  "ingredient": {
-    "item": "hbm_ntm_rebirth:powder_sr90"
-  },
+  "ingredient": [
+    {
+      "tag": "forge:dusts/sr90"
+    },
+    {
+      "tag": "forge:dusts/strontium90"
+    }
+  ],
   "result": "hbm_ntm_rebirth:ingot_sr90"
 }

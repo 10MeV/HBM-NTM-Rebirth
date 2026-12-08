@@ -5,12 +5,22 @@
     {
       "item": "hbm_ntm_rebirth:battery_sc.empty"
     },
-    {
-      "item": "hbm_ntm_rebirth:billet_polonium"
-    },
-    {
-      "item": "hbm_ntm_rebirth:billet_polonium"
-    }
+    [
+      {
+        "tag": "forge:billets/po210"
+      },
+      {
+        "tag": "forge:billets/polonium210"
+      }
+    ],
+    [
+      {
+        "tag": "forge:billets/po210"
+      },
+      {
+        "tag": "forge:billets/polonium210"
+      }
+    ]
   ],
   "result": {
     "item": "hbm_ntm_rebirth:battery_sc.po210"

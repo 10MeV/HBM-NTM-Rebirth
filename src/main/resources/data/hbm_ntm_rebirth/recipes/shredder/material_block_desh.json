@@ -1,0 +1,19 @@
+{
+  "type": "hbm_ntm_rebirth:shredder",
+  "input": {
+    "ingredient": [
+      {
+        "tag": "forge:storage_blocks/desh"
+      },
+      {
+        "tag": "forge:storage_blocks/workers_alloy"
+      }
+    ],
+    "legacy_ore": "blockWorkersAlloy"
+  },
+  "output": {
+    "item": "hbm_ntm_rebirth:powder_desh",
+    "count": 9
+  },
+  "source_order": 1005
+}

@@ -2,9 +2,17 @@
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
   "ingredients": [
-    {
-      "item": "hbm_ntm_rebirth:block_thorium"
-    }
+    [
+      {
+        "tag": "forge:storage_blocks/th232"
+      },
+      {
+        "tag": "forge:storage_blocks/thorium"
+      },
+      {
+        "tag": "forge:storage_blocks/thorium232"
+      }
+    ]
   ],
   "result": {
     "item": "hbm_ntm_rebirth:ingot_th232",

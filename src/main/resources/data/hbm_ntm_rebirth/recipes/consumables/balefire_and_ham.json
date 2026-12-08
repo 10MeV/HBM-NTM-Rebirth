@@ -6,7 +6,7 @@
       "item": "hbm_ntm_rebirth:balefire_scrambled"
     },
     {
-      "item": "minecraft:cooked_beef"
+      "tag": "forge:cooked_beef"
     }
   ],
   "result": {

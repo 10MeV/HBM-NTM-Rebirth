@@ -3,7 +3,7 @@
   "category": "misc",
   "ingredients": [
     {
-      "item": "hbm_ntm_rebirth:billet_cobalt"
+      "tag": "forge:billets/cobalt"
     }
   ],
   "result": {

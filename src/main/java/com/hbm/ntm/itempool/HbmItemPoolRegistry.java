@@ -192,16 +192,26 @@ public final class HbmItemPoolRegistry {
     /** Evaluates the source-backed Foundry molten-state snapshot before the BE is cleared. */
     public static List<ItemStack> rollFoundryScrapTable(ServerLevel level,
             net.minecraft.world.level.block.entity.BlockEntity blockEntity) {
+        return rollFoundryScrapTable(level, blockEntity, null);
+    }
+
+    /** A multi-material reservoir evaluates the same live table once per immutable material snapshot. */
+    public static List<ItemStack> rollFoundryScrapTable(ServerLevel level,
+            net.minecraft.world.level.block.entity.BlockEntity blockEntity,
+            com.hbm.inventory.material.Mats.MaterialStack material) {
         var pos = blockEntity.getBlockPos();
         var state = blockEntity.getBlockState();
         ResourceLocation blockId = net.minecraftforge.registries.ForgeRegistries.BLOCKS.getKey(state.getBlock());
         ResourceLocation id = new ResourceLocation(blockId.getNamespace(), "blocks/" + blockId.getPath() + "_scrap");
-        LootParams params = new LootParams.Builder(level)
+        LootParams.Builder builder = new LootParams.Builder(level)
                 .withParameter(LootContextParams.ORIGIN, Vec3.atCenterOf(pos))
                 .withParameter(LootContextParams.BLOCK_STATE, state)
                 .withParameter(LootContextParams.TOOL, ItemStack.EMPTY)
-                .withParameter(LootContextParams.BLOCK_ENTITY, blockEntity)
-                .create(LootContextParamSets.BLOCK);
+                .withParameter(LootContextParams.BLOCK_ENTITY, blockEntity);
+        if (material != null) {
+            builder.withParameter(LegacyLootOperators.FOUNDRY_MATERIAL, material.copy());
+        }
+        LootParams params = builder.create(LootContextParamSets.BLOCK);
         return rollTable(level, id, params);
     }
 

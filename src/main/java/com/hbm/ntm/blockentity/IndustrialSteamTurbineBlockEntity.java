@@ -209,8 +209,8 @@ public class IndustrialSteamTurbineBlockEntity extends LegacySteamTurbineBlockEn
     private void updateAudioLoop() {
         double spinNum = Math.min(1.0D, Math.max(0.0D, spin) * 2.0D);
         audioLoop = LegacyMachineAudioBridge.updateLoop(audioLoop, this, "hbm:block.largeTurbineRunning",
-                spin > 0.0D, 35.0D, 20.0F,
-                (float) (0.25D + spinNum * 0.75D),
+                spin > 0.0D, Math.nextUp(35.0D), 20.0F,
+                getVolume((float) (0.25D + spinNum * 0.75D)),
                 (float) (0.5D + spinNum * 0.5D) + audioDesync);
     }
 

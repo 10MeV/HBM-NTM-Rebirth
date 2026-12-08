@@ -168,14 +168,15 @@ public class AirstrikeBomberEntity extends Entity {
 
     private void dropPayload() {
         if (bombType() == TYPE_ORANGE) {
-            LegacySoundPlayer.playSoundEffectRandomPitch(level(), getX() + 0.5D, getY() + 0.5D, getZ() + 0.5D,
-                    "random.fizz", SoundSource.BLOCKS, 5.0F, 2.6F, 0.8F);
+            LegacySoundPlayer.playSoundEffect(level(), getX() + 0.5D, getY() + 0.5D, getZ() + 0.5D,
+                    "random.fizz", SoundSource.BLOCKS, 5.0F,
+                    2.6F + (random.nextFloat() - random.nextFloat()) * 0.8F);
             ExplosionChaos.spawnPoisonCloud(level(), getX(), getY() - 1.0D, getZ(), 10, 0.5D, 3);
             return;
         }
 
-        LegacySoundPlayer.playSoundEffectRandomPitch(level(), getX() + 0.5D, getY() + 0.5D, getZ() + 0.5D,
-                "hbm:entity.bombWhistle", SoundSource.BLOCKS, 10.0F, 0.9F, 0.2F);
+        LegacySoundPlayer.playSoundEffect(level(), getX() + 0.5D, getY() + 0.5D, getZ() + 0.5D,
+                "hbm:entity.bombWhistle", SoundSource.BLOCKS, 10.0F, 0.9F + random.nextFloat() * 0.2F);
         AirstrikeBombletEntity bomblet = new AirstrikeBombletEntity(level());
         bomblet.setPayloadType(bombType());
         bomblet.setPos(getX() + random.nextDouble() - 0.5D, getY() - random.nextDouble(),
@@ -236,7 +237,7 @@ public class AirstrikeBomberEntity extends Entity {
 
     private void startClientLoopSound() {
         audio = com.hbm.ntm.sound.LegacyEntityAudioBridge.updateDynamicLoop(audio, this,
-                bombType() <= TYPE_ATOMIC ? "hbm:entity.bomberSmallLoop" : "hbm:entity.bomberLoop",
+                style() <= 4 ? "hbm:entity.bomberSmallLoop" : "hbm:entity.bomberLoop",
                 getHealth() > 0.0F, 2.0F, 250.0F, 1.0F, 20);
     }
 

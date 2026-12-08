@@ -1,12 +1,10 @@
 package com.hbm.ntm.client.screen;
 
 import com.hbm.items.special.ItemHolotapeImage;
-import com.hbm.ntm.registry.ModSounds;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.InteractionHand;
@@ -40,7 +38,7 @@ public final class HolotapeScreen extends Screen {
             return;
         }
         holo = ItemHolotapeImage.typeFor(stack);
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(ModSounds.BLOCK_BOBBLE.get(), 1.0F));
+        com.hbm.ntm.sound.LegacySoundPlayer.playUiClient("hbm:block.bobble", 1.0F);
     }
 
     @Override

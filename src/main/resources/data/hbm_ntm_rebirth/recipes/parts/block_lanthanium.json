@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "#": [
+      {
+        "tag": "forge:ingots/lanthanium"
+      },
+      {
+        "tag": "forge:ingots/lanthanum"
+      }
+    ]
+  },
+  "pattern": [
+    "###",
+    "###",
+    "###"
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:block_lanthanium"
+  },
+  "show_notification": true
+}

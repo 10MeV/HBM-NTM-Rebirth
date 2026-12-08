@@ -87,7 +87,7 @@ public final class LegacyFusionFluidBreederImportProvider implements DataProvide
                     importedRecipe.addProperty("input", recipe.input().type().getName());
                     importedRecipe.addProperty("output", recipe.output().type().getName());
                     imported.add(importedRecipe);
-                    saves.add(DataProvider.saveStable(output, recipe.json(), recipePathProvider.json(recipe.id())));
+                    saves.add(DataProvider.saveStable(output, CommonRecipeIngredientTags.normalize(recipe.json()), recipePathProvider.json(recipe.id())));
                 } catch (RuntimeException exception) {
                     JsonObject failure = new JsonObject();
                     failure.addProperty("source_index", i);

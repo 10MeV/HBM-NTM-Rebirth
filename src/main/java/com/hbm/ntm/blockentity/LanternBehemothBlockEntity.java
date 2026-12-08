@@ -21,10 +21,10 @@ public class LanternBehemothBlockEntity extends LegacyLanternBlockEntity {
     public static void serverTick(Level level, BlockPos pos, BlockState state, LanternBehemothBlockEntity blockEntity) {
         if (level.isClientSide) return;
         int timer = blockEntity.getComTimer();
-        if (timer == 360) level.playSound(null, pos, ModSounds.BLOCK_HORN_NEAR_SINGLE.get(), SoundSource.BLOCKS, 10.0F, 1.0F);
-        if (timer == 280) level.playSound(null, pos, ModSounds.BLOCK_HORN_FAR_SINGLE.get(), SoundSource.BLOCKS, 10000.0F, 1.0F);
-        if (timer == 220) level.playSound(null, pos, ModSounds.BLOCK_HORN_NEAR_DUAL.get(), SoundSource.BLOCKS, 10.0F, 1.0F);
-        if (timer == 100) level.playSound(null, pos, ModSounds.BLOCK_HORN_FAR_DUAL.get(), SoundSource.BLOCKS, 10000.0F, 1.0F);
+        if (timer == 360) level.playSound(null, pos.getX(), pos.getY(), pos.getZ(), ModSounds.BLOCK_HORN_NEAR_SINGLE.get(), SoundSource.BLOCKS, 10.0F, 1.0F);
+        if (timer == 280) level.playSound(null, pos.getX(), pos.getY(), pos.getZ(), ModSounds.BLOCK_HORN_FAR_SINGLE.get(), SoundSource.BLOCKS, 10000.0F, 1.0F);
+        if (timer == 220) level.playSound(null, pos.getX(), pos.getY(), pos.getZ(), ModSounds.BLOCK_HORN_NEAR_DUAL.get(), SoundSource.BLOCKS, 10.0F, 1.0F);
+        if (timer == 100) level.playSound(null, pos.getX(), pos.getY(), pos.getZ(), ModSounds.BLOCK_HORN_FAR_DUAL.get(), SoundSource.BLOCKS, 10000.0F, 1.0F);
         if (timer == 0) deliverSupplies(level, pos);
         if (timer >= 0) blockEntity.setComTimer(timer - 1);
         blockEntity.networkPackNT(250);

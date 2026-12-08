@@ -1,0 +1,29 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    [
+      {
+        "tag": "forge:billets/u238"
+      },
+      {
+        "tag": "forge:billets/uranium238"
+      }
+    ],
+    [
+      {
+        "tag": "forge:billets/u238"
+      },
+      {
+        "tag": "forge:billets/uranium238"
+      }
+    ],
+    {
+      "tag": "forge:billets/americium_rg"
+    }
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:billet_americium_fuel",
+    "count": 3
+  }
+}

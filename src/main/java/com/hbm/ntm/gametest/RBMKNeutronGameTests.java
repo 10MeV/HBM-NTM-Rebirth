@@ -36,6 +36,37 @@ public final class RBMKNeutronGameTests {
         event.register(RBMKFluidGameTests.class);
     }
 
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "rbmkShielding")
+    public static void shieldingSegmentsUseOpacityAndLinearHeightLeakage(GameTestHelper helper) throws Exception {
+        var level = helper.getLevel(); var previous = RBMKNeutronHandler.settings(); double[] leaked = {0D};
+        NeutronNodeWorld.unloadLevel(level);
+        try {
+            RBMKNeutronHandler.setSettings(new com.hbm.ntm.neutron.RBMKNeutronSettings(previous.moderatorEfficiency(), previous.reflectorEfficiency(),
+                    previous.absorberEfficiency(), previous.absorberHeatConversion(), previous.columnHeight(), previous.fluxRange(),
+                    previous.reasimRange(), (world, where, amount) -> leaked[0] += amount));
+            var root = helper.absolutePos(new BlockPos(1, 4, 1)); clearStreamCorridor(level, root);
+            var origin = placeColumn(level, root, ModBlocks.RBMK_BLANK); var world = NeutronNodeWorld.getOrAddWorld(level);
+            var node = RBMKNeutronHandler.makeNode(world, origin); world.addNode(node);
+            var stream = new RBMKNeutronHandler.RBMKNeutronStream(node, new Vec3(1D, 0D, 0D), 100D, 1D);
+            var sample = root.east(2); int height = previous.columnHeight();
+            for (var material : List.of(ModBlocks.legacyBlock("block_lead").get().defaultBlockState(),
+                    ModBlocks.legacyBlock("block_steel").get().defaultBlockState(), ModBlocks.GLASS_LEAD.get().defaultBlockState(), Blocks.WATER.defaultBlockState())) {
+                for (int h = 0; h < height; h++) level.setBlock(sample.above(h), material, Block.UPDATE_NONE);
+                int expected = material.is(ModBlocks.GLASS_LEAD.get()) || material.is(Blocks.WATER) ? 0 : height;
+                assertTrue(stream.getHits(level, sample) == expected, "source RBMK barrier uses opacity, not a lead-material bonus: " + material);
+            }
+            var leak = stream.getClass().getDeclaredMethod("leakFromFlux", net.minecraft.world.level.Level.class, BlockPos.class, int.class); leak.setAccessible(true);
+            for (int hits = 0; hits <= height; hits++) {
+                for (int h = 0; h < height; h++) level.setBlock(sample.above(h), h < hits ? ModBlocks.legacyBlock("block_lead").get().defaultBlockState() : Blocks.AIR.defaultBlockState(), Block.UPDATE_NONE);
+                int actual = stream.getHits(level, sample); assertTrue(actual == hits, "each opaque vertical segment contributes exactly one hit");
+                leaked[0] = 0D; leak.invoke(stream, level, sample, actual);
+                float expected = (float) (5D * (1D - (double) hits / height));
+                assertEquals(expected, leaked[0], "partial shielding linearly reduces source leakage by covered height");
+            }
+        } finally { RBMKNeutronHandler.setSettings(previous); NeutronNodeWorld.unloadLevel(level); }
+        helper.succeed();
+    }
+
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "rbmkPerformance")
     public static void cachedColumnLayoutStillRejectsChangedOrMissingDummy(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();

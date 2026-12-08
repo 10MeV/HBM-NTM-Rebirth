@@ -1,16 +1,21 @@
 {
-    "type":  "minecraft:crafting_shaped",
-    "category":  "misc",
-    "pattern":  [
-                    "GGG",
-                    "GGG"
-                ],
-    "key":  {
-                "G":  {
-                          "item":  "hbm_ntm_rebirth:nugget_gh336"
-                      }
-            },
-    "result":  {
-                   "item":  "hbm_ntm_rebirth:billet_gh336"
-               }
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "GGG",
+    "GGG"
+  ],
+  "key": {
+    "G": [
+      {
+        "tag": "forge:nuggets/gh336"
+      },
+      {
+        "tag": "forge:nuggets/ghiorsium336"
+      }
+    ]
+  },
+  "result": {
+    "item": "hbm_ntm_rebirth:billet_gh336"
+  }
 }

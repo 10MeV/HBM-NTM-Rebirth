@@ -1,0 +1,18 @@
+{
+  "type": "hbm_ntm_rebirth:shredder",
+  "input": {
+    "ingredient": [
+      {
+        "tag": "forge:dusts/ra226"
+      },
+      {
+        "tag": "forge:dusts/radium226"
+      }
+    ]
+  },
+  "output": {
+    "item": "hbm_ntm_rebirth:dust",
+    "count": 1
+  },
+  "source_order": 2052
+}

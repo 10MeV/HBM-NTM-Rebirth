@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "###",
+    "###",
+    "###"
+  ],
+  "key": {
+    "#": {
+      "tag": "forge:ingots/slag"
+    }
+  },
+  "result": {
+    "item": "hbm_ntm_rebirth:block_slag"
+  }
+}

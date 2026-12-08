@@ -145,7 +145,7 @@ public class FelBlockEntity extends HbmEnergyBlockEntity implements com.hbm.ntm.
         float volume = fel.audioDuration > 10 ? 2.0F : 0.0F;
         float pitch = (fel.audioDuration - 10) / 100.0F + 0.5F;
         fel.audioLoop = LegacyMachineAudioBridge.updateLoop(fel.audioLoop, fel,
-                "hbm:block.fel", fel.audioDuration > 10, 25.0D, 10.0F, volume, pitch);
+                "hbm:block.fel", fel.audioDuration > 10, Double.POSITIVE_INFINITY, 10.0F, fel.getVolume(volume), pitch, 0.0D, 0.0D, 0.0D);
     }
 
     private void scanBeam(Level level, Direction facing) {
@@ -193,7 +193,7 @@ public class FelBlockEntity extends HbmEnergyBlockEntity implements com.hbm.ntm.
                 continue;
             }
             distance = i;
-            if (beamState.getExplosionResistance(level, beamPos, null) < 75.0F && level.random.nextInt(5) == 0) {
+            if (com.hbm.ntm.util.HbmBlockStateUtil.rawExplosionResistance(beamState, level, beamPos) < 75.0F && level.random.nextInt(5) == 0) {
                 LegacySoundPlayer.playSoundEffect(level, beamPos, "random.fizz", 1.0F, 1.0F);
                 BlockState fire = mode == LaserWavelength.DRX
                         ? ModBlocks.FIRE_DIGAMMA.get().defaultBlockState()

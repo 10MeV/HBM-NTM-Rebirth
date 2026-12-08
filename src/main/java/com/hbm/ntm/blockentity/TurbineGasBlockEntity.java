@@ -223,7 +223,7 @@ public class TurbineGasBlockEntity extends HbmEnergyAndFluidBlockEntity
         float pitch = (float) (0.55D + 0.1D * turbine.rpm / 10.0D);
         turbine.audioLoop = LegacyMachineAudioBridge.updateLoop(turbine.audioLoop, turbine,
                 "hbm:block.turbinegasRunning", turbine.rpm >= 10 && turbine.state != -1, 20.0D, 20.0F,
-                turbine.getVolume(1.0F), pitch);
+                turbine.getVolume(2.0F), pitch, 0.0D, 0.0D, 0.0D);
     }
 
     private void applyIdentifierSlot() {
@@ -295,7 +295,7 @@ public class TurbineGasBlockEntity extends HbmEnergyAndFluidBlockEntity
         }
 
         if (counter == 50) {
-            LegacySoundPlayer.playSoundEffect(level, pos.above(2), "hbm:block.turbinegasStartup",
+            LegacySoundPlayer.playSoundEffect(level, pos.getX(), pos.getY() + 2.0D, pos.getZ(), "hbm:block.turbinegasStartup",
                     SoundSource.BLOCKS, 1.0F, 1.0F);
         }
         if (counter >= STARTUP_TICKS) {
@@ -313,7 +313,7 @@ public class TurbineGasBlockEntity extends HbmEnergyAndFluidBlockEntity
 
         if (rpm <= RPM_IDLE && counter > 0) {
             if (counter == SHUTDOWN_TICKS) {
-                LegacySoundPlayer.playSoundEffect(level, pos.above(2), "hbm:block.turbinegasShutdown",
+                LegacySoundPlayer.playSoundEffect(level, pos.getX(), pos.getY() + 2.0D, pos.getZ(), "hbm:block.turbinegasShutdown",
                         SoundSource.BLOCKS, 1.0F, 1.0F);
                 rpmLast = rpm;
                 tempLast = temp;

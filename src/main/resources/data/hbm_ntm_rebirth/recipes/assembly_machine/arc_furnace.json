@@ -20,7 +20,7 @@
     {
       "count": 16,
       "ingredient": {
-        "item": "hbm_ntm_rebirth:ingot_firebrick"
+        "tag": "forge:ingots/firebrick"
       }
     },
     {

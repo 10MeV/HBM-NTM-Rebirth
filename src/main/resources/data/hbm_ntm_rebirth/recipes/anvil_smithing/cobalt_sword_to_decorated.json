@@ -4,7 +4,9 @@
   "left": {
     "count": 1,
     "ingredient": {
-      "item": "hbm_ntm_rebirth:cobalt_sword"
+      "type": "hbm_ntm_rebirth:legacy_item_damage",
+      "item": "hbm_ntm_rebirth:cobalt_sword",
+      "damage": 0
     }
   },
   "output": {
@@ -14,7 +16,7 @@
   "right": {
     "count": 1,
     "ingredient": {
-      "item": "hbm_ntm_rebirth:ingot_meteorite"
+      "tag": "forge:ingots/meteorite"
     }
   },
   "source_order": 31,

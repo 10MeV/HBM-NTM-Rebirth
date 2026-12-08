@@ -6,7 +6,7 @@
       "tag": "forge:ingots/any_plastic"
     },
     "K": {
-      "item": "hbm_ntm_rebirth:plate_kevlar"
+      "tag": "forge:plates/kevlar"
     },
     "W": {
       "tag": "minecraft:wool"

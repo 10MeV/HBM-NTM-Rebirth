@@ -210,10 +210,10 @@ public class LargeLaunchPadBlockEntity extends LaunchPadBlockEntity {
         liftMoving = prevLift != lift;
         erectorMoving = prevErector != erector;
         if (!level.isClientSide && wasLiftMoving && !liftMoving) {
-            LegacySoundPlayer.playSoundEffect(level, pos, "hbm:door.wgh_stop", SoundSource.BLOCKS, 2.0F, 1.0F);
+            LegacySoundPlayer.playSoundEffect(level, pos.getX(), pos.getY(), pos.getZ(), "hbm:door.wgh_stop", SoundSource.BLOCKS, 2.0F, 1.0F);
         }
         if (!level.isClientSide && wasErectorMoving && !erectorMoving) {
-            LegacySoundPlayer.playSoundEffect(level, pos, "hbm:door.garage_stop", SoundSource.BLOCKS, 2.0F, 1.0F);
+            LegacySoundPlayer.playSoundEffect(level, pos.getX(), pos.getY(), pos.getZ(), "hbm:door.garage_stop", SoundSource.BLOCKS, 2.0F, 1.0F);
         }
     }
 
@@ -241,9 +241,9 @@ public class LargeLaunchPadBlockEntity extends LaunchPadBlockEntity {
      */
     private void updateClientAudioLoops() {
         liftAudioLoop = LegacyMachineAudioBridge.updateLoop(liftAudioLoop, this, "hbm:door.wgh_start",
-                liftMoving, 25.0D, 25.0F, 0.75F, 1.0F, 0.0D, 0.0D, 0.0D);
+                liftMoving, Double.POSITIVE_INFINITY, 25.0F, 0.75F, 1.0F, 0.0D, 0.0D, 0.0D);
         erectorAudioLoop = LegacyMachineAudioBridge.updateLoop(erectorAudioLoop, this, "hbm:door.garage_move",
-                erectorMoving, 25.0D, 25.0F, 1.5F, 1.0F, 0.0D, 0.0D, 0.0D);
+                erectorMoving, Double.POSITIVE_INFINITY, 25.0F, 1.5F, 1.0F, 0.0D, 0.0D, 0.0D);
     }
 
     @Override

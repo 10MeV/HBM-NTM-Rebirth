@@ -6,7 +6,7 @@
   ],
   "key": {
     "#": {
-      "item": "hbm_ntm_rebirth:ingot_silicon"
+      "tag": "forge:ingots/silicon"
     }
   },
   "result": {

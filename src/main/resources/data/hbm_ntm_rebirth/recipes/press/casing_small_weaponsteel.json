@@ -2,9 +2,14 @@
   "type": "hbm_ntm_rebirth:press",
   "input": {
     "count": 1,
-    "ingredient": {
-      "tag": "forge:plates/weapon_steel"
-    },
+    "ingredient": [
+      {
+        "tag": "forge:plates/weapon_steel"
+      },
+      {
+        "tag": "forge:plates/weaponsteel"
+      }
+    ],
     "legacy_ore": "plateWeaponSteel"
   },
   "result": {

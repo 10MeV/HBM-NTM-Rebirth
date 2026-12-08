@@ -1,0 +1,32 @@
+{
+  "type": "hbm_ntm_rebirth:anvil_construction",
+  "inputs": [
+    {
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:man_core"
+      },
+      "count": 1
+    },
+    {
+      "ingredient": {
+        "tag": "forge:ingots/beryllium"
+      },
+      "count": 4
+    },
+    {
+      "ingredient": {
+        "tag": "forge:tools/screwdrivers"
+      },
+      "count": 1
+    }
+  ],
+  "outputs": [
+    {
+      "item": "hbm_ntm_rebirth:demon_core_open",
+      "count": 1,
+      "chance": 1
+    }
+  ],
+  "tier_lower": 3,
+  "overlay": "construction"
+}

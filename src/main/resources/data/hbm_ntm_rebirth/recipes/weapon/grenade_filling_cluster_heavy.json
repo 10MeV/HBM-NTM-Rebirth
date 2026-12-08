@@ -5,9 +5,14 @@
     "F": {
       "item": "hbm_ntm_rebirth:pellet_cluster"
     },
-    "I": {
-      "tag": "forge:plates/weapon_steel"
-    }
+    "I": [
+      {
+        "tag": "forge:plates/weapon_steel"
+      },
+      {
+        "tag": "forge:plates/weaponsteel"
+      }
+    ]
   },
   "pattern": [
     "F",

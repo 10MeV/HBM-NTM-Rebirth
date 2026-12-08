@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "tag": "forge:billets/beryllium"
+    },
+    [
+      {
+        "tag": "forge:billets/neptunium237"
+      },
+      {
+        "tag": "forge:billets/np237"
+      }
+    ],
+    {
+      "tag": "forge:billets/schrabidium"
+    }
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:billet_schrabidium_fuel",
+    "count": 3
+  }
+}

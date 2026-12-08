@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    [
+      {
+        "tag": "forge:dusts/xe135"
+      },
+      {
+        "tag": "forge:dusts/xenon135"
+      }
+    ]
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:powder_xe135_tiny",
+    "count": 9
+  }
+}

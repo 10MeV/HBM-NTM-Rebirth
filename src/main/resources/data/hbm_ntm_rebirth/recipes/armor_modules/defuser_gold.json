@@ -3,7 +3,7 @@
   "category": "equipment",
   "key": {
     "G": {
-      "item": "minecraft:gunpowder"
+      "tag": "forge:gunpowder"
     },
     "P": {
       "tag": "forge:plates/gold"

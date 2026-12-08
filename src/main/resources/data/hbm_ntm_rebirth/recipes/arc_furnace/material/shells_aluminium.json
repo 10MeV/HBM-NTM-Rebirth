@@ -6,17 +6,34 @@
   "conditions": [
     {
       "type": "forge:not",
-      "value": { "type": "forge:tag_empty", "tag": "forge:shells/aluminium" }
+      "value": {
+        "type": "forge:tag_empty",
+        "tag": "forge:shells/aluminium"
+      }
     }
   ],
   "input_items": [
-    { "ingredient": { "tag": "forge:shells/aluminium" }, "count": 1, "legacy_ore": "shellAluminum" }
+    {
+      "ingredient": [
+        {
+          "tag": "forge:shells/aluminium"
+        },
+        {
+          "tag": "forge:shells/aluminum"
+        }
+      ],
+      "count": 1,
+      "legacy_ore": "shellAluminum"
+    }
   ],
   "input_fluids": [],
   "output_items": [],
   "output_fluids": [],
   "arc_material_outputs": [
-    { "material": "Aluminium", "amount": 288 }
+    {
+      "material": "Aluminium",
+      "amount": 288
+    }
   ],
   "pools": [],
   "source_order": 1243

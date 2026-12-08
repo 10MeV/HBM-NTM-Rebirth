@@ -3,7 +3,7 @@
   "source_order": 10,
   "input": {
     "ingredient": {
-      "item": "minecraft:brown_mushroom"
+      "tag": "forge:mushrooms/brown"
     },
     "count": 1
   },

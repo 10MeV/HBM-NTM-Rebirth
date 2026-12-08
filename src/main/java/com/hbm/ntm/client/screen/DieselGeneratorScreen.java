@@ -78,6 +78,7 @@ public class DieselGeneratorScreen extends AbstractContainerScreen<DieselGenerat
         if (isLegacyHovering(89, 61, 16, 14, mouseX, mouseY)) {
             ModMessages.sendLegacyButton(menu.getBlockEntity().getBlockPos(), 0,
                     DieselGeneratorBlockEntity.CONTROL_TOGGLE);
+            LegacyGuiElements.playClickSound();
             return true;
         }
         return super.mouseClicked(mouseX, mouseY, button);

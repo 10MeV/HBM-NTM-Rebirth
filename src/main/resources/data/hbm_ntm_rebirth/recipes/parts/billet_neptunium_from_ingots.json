@@ -5,9 +5,14 @@
     "##"
   ],
   "key": {
-    "#": {
-      "item": "hbm_ntm_rebirth:ingot_neptunium"
-    }
+    "#": [
+      {
+        "tag": "forge:ingots/neptunium237"
+      },
+      {
+        "tag": "forge:ingots/np237"
+      }
+    ]
   },
   "result": {
     "item": "hbm_ntm_rebirth:billet_neptunium",

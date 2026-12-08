@@ -3,7 +3,7 @@
   "input": {
     "count": 1,
     "ingredient": {
-      "item": "minecraft:blaze_rod"
+      "tag": "forge:rods/blaze"
     }
   },
   "outputs": [

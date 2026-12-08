@@ -4,15 +4,20 @@
   "inputs": [
     {
       "count": 1,
-      "ingredient": {
-        "tag": "forge:dusts/aluminium"
-      },
+      "ingredient": [
+        {
+          "tag": "forge:dusts/aluminium"
+        },
+        {
+          "tag": "forge:dusts/aluminum"
+        }
+      ],
       "legacy_ore": "dustAluminum"
     },
     {
       "count": 7,
       "ingredient": {
-        "item": "minecraft:clay_ball"
+        "tag": "forge:clay_balls"
       },
       "legacy_item": "minecraft:clay_ball"
     }

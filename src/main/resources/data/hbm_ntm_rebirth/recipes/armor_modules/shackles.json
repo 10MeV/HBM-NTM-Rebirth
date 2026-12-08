@@ -6,7 +6,7 @@
       "item": "hbm_ntm_rebirth:chain"
     },
     "I": {
-      "item": "hbm_ntm_rebirth:ingot_chainsteel"
+      "tag": "forge:ingots/chainsteel"
     }
   },
   "pattern": [

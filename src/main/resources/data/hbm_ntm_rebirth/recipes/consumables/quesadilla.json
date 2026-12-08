@@ -2,9 +2,15 @@
   "type": "minecraft:crafting_shapeless",
   "category": "food",
   "ingredients": [
-    { "item": "hbm_ntm_rebirth:cheese" },
-    { "item": "hbm_ntm_rebirth:cheese" },
-    { "item": "minecraft:bread" }
+    {
+      "item": "hbm_ntm_rebirth:cheese"
+    },
+    {
+      "item": "hbm_ntm_rebirth:cheese"
+    },
+    {
+      "tag": "forge:bread/wheat"
+    }
   ],
   "result": {
     "item": "hbm_ntm_rebirth:quesadilla",

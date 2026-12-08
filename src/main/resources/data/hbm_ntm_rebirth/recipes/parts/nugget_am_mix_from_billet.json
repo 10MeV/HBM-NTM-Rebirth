@@ -3,7 +3,7 @@
   "category": "misc",
   "ingredients": [
     {
-      "item": "hbm_ntm_rebirth:billet_am_mix"
+      "tag": "forge:billets/americium_rg"
     }
   ],
   "result": {

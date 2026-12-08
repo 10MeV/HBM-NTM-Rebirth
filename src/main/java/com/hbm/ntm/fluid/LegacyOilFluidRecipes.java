@@ -414,7 +414,7 @@ public final class LegacyOilFluidRecipes {
         LinkedHashMap<FluidType, SolidificationRecipe> recipes = new LinkedHashMap<>();
         putSolid(recipes, HbmFluids.WATER, 1_000, () -> new ItemStack(Items.ICE));
         putSolid(recipes, HbmFluids.LAVA, 1_000, () -> new ItemStack(Items.OBSIDIAN));
-        putSolid(recipes, HbmFluids.MERCURY, 125, item("ingot_mercury"));
+        putSolid(recipes, HbmFluids.MERCURY, 125, item("nugget_mercury"));
         putSolid(recipes, HbmFluids.BIOGAS, 250, item("biomass_compressed", 4));
         putSolid(recipes, HbmFluids.SALIENT, 1_280, item("bio_wafer", 8));
         putSolid(recipes, HbmFluids.ENDERJUICE, 100, () -> new ItemStack(Items.ENDER_PEARL));

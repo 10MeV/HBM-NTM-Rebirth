@@ -5,9 +5,14 @@
     {
       "tag": "forge:dusts/coal"
     },
-    {
-      "tag": "forge:dusts/niter"
-    },
+    [
+      {
+        "tag": "forge:dusts/niter"
+      },
+      {
+        "tag": "forge:dusts/saltpeter"
+      }
+    ],
     {
       "tag": "forge:dusts/bromine"
     }

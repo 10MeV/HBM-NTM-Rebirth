@@ -5,9 +5,14 @@
     "##"
   ],
   "key": {
-    "#": {
-      "item": "hbm_ntm_rebirth:ingot_am241"
-    }
+    "#": [
+      {
+        "tag": "forge:ingots/am241"
+      },
+      {
+        "tag": "forge:ingots/americium241"
+      }
+    ]
   },
   "result": {
     "item": "hbm_ntm_rebirth:billet_am241",

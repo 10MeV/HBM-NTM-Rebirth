@@ -158,7 +158,7 @@ public class WaterPumpBlockEntity extends HbmFluidNetworkBlockEntity
             pump.lastRotor -= 360.0F;
             LegacySoundPlayer.playSoundEffect(level, pos.getX(), pos.getY(), pos.getZ(),
                     "hbm:block.steamEngineOperate", SoundSource.BLOCKS, 0.5F, 0.75F);
-            level.playLocalSound(pos.getX(), pos.getY(), pos.getZ(), SoundEvents.PLAYER_SPLASH,
+            level.playLocalSound(pos.getX(), pos.getY(), pos.getZ(), SoundEvents.GENERIC_SPLASH,
                     SoundSource.BLOCKS, 1.0F, 0.5F, false);
         }
     }

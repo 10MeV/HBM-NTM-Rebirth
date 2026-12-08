@@ -3,8 +3,13 @@
   "category": "misc",
   "cookingtime": 200,
   "experience": 1.0,
-  "ingredient": {
-    "item": "hbm_ntm_rebirth:powder_neptunium"
-  },
+  "ingredient": [
+    {
+      "tag": "forge:dusts/neptunium237"
+    },
+    {
+      "tag": "forge:dusts/np237"
+    }
+  ],
   "result": "hbm_ntm_rebirth:ingot_neptunium"
 }

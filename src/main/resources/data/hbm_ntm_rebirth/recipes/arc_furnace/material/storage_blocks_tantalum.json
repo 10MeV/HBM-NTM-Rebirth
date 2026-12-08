@@ -6,17 +6,34 @@
   "conditions": [
     {
       "type": "forge:not",
-      "value": { "type": "forge:tag_empty", "tag": "forge:storage_blocks/tantalum" }
+      "value": {
+        "type": "forge:tag_empty",
+        "tag": "forge:storage_blocks/tantalum"
+      }
     }
   ],
   "input_items": [
-    { "ingredient": { "tag": "forge:storage_blocks/tantalum" }, "count": 1, "legacy_ore": "blockTantalum" }
+    {
+      "ingredient": [
+        {
+          "tag": "forge:storage_blocks/tantalium"
+        },
+        {
+          "tag": "forge:storage_blocks/tantalum"
+        }
+      ],
+      "count": 1,
+      "legacy_ore": "blockTantalum"
+    }
   ],
   "input_fluids": [],
   "output_items": [],
   "output_fluids": [],
   "arc_material_outputs": [
-    { "material": "Tantalium", "amount": 648 }
+    {
+      "material": "Tantalium",
+      "amount": 648
+    }
   ],
   "pools": [],
   "source_order": 1314

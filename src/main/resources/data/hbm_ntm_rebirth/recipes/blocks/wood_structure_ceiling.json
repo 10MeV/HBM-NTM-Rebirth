@@ -1,11 +1,22 @@
 {
   "type": "hbm_ntm_rebirth:shaped_nbt",
   "category": "redstone",
-  "pattern": ["F F", "SSS"],
+  "pattern": [
+    "F F",
+    "SSS"
+  ],
   "key": {
-    "S": { "tag": "minecraft:wooden_slabs" },
-    "F": { "item": "minecraft:oak_fence" }
+    "S": {
+      "tag": "minecraft:wooden_slabs"
+    },
+    "F": {
+      "tag": "forge:fences/wooden/oak"
+    }
   },
-  "result": { "item": "hbm_ntm_rebirth:wood_structure", "count": 16, "nbt": "{hbmLegacyVariant:2}" },
+  "result": {
+    "item": "hbm_ntm_rebirth:wood_structure",
+    "count": 16,
+    "nbt": "{hbmLegacyVariant:2}"
+  },
   "show_notification": true
 }

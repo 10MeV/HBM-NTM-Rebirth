@@ -3,11 +3,11 @@
   "category": "misc",
   "key": {
     "A": {
-      "item": "hbm_ntm_rebirth:plate_dalekanium"
+      "tag": "forge:plates/dalekanium"
     },
     "L": {
       "type": "hbm_ntm_rebirth:fluid_container",
-      "amount": 1000,
+      "amount": 16000,
       "fluid": "hbm_ntm_rebirth:lava"
     },
     "S": {

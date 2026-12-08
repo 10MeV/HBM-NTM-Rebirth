@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "###",
+    "###",
+    "###"
+  ],
+  "key": {
+    "#": [
+      {
+        "tag": "forge:tiny_dusts/xe135"
+      },
+      {
+        "tag": "forge:tiny_dusts/xenon135"
+      }
+    ]
+  },
+  "result": {
+    "item": "hbm_ntm_rebirth:powder_xe135"
+  }
+}

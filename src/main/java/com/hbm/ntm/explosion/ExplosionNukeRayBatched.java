@@ -161,7 +161,7 @@ public class ExplosionNukeRayBatched implements ExplosionRay {
                 if (!level.isOutsideBuildHeight(blockY)) {
                     BlockState state = level.getBlockState(blockPos);
                     if (!LegacyExplosionFluidCleanup.isLegacyLiquidBlock(state)) {
-                        remaining -= Math.pow(masqueradeResistance(state), 7.5D - factor);
+                        remaining -= Math.pow(masqueradeResistance(state, level, blockPos), 7.5D - factor);
                     }
 
                     if (remaining > 0.0F && !isLegacyEmpty(state)) {
@@ -194,13 +194,17 @@ public class ExplosionNukeRayBatched implements ExplosionRay {
     }
 
     public static float masqueradeResistance(BlockState state) {
+        return masqueradeResistance(state, null, null);
+    }
+
+    public static float masqueradeResistance(BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos) {
         if (state.is(Blocks.SANDSTONE)) {
             return HbmBlockStateUtil.explosionResistance(Blocks.STONE.defaultBlockState());
         }
         if (state.is(Blocks.OBSIDIAN)) {
             return HbmBlockStateUtil.explosionResistance(Blocks.STONE.defaultBlockState()) * 3.0F;
         }
-        return HbmBlockStateUtil.explosionResistance(state);
+        return HbmBlockStateUtil.rawExplosionResistance(state, level, pos);
     }
 
     public void processChunk() {

@@ -1,9 +1,27 @@
 {
   "type": "hbm_ntm_rebirth:crystallizer",
   "duration": 600,
-  "fluid": { "fluid": "SULFURIC_ACID", "amount": 500 },
-  "input": { "ingredient": { "tag": "forge:ores/thorium" }, "legacy_ore": "oreThorium" },
-  "output": { "item": "hbm_ntm_rebirth:crystal_thorium" },
+  "fluid": {
+    "fluid": "SULFURIC_ACID",
+    "amount": 500
+  },
+  "input": {
+    "ingredient": [
+      {
+        "tag": "forge:ores/th232"
+      },
+      {
+        "tag": "forge:ores/thorium"
+      },
+      {
+        "tag": "forge:ores/thorium232"
+      }
+    ],
+    "legacy_ore": "oreThorium"
+  },
+  "output": {
+    "item": "hbm_ntm_rebirth:crystal_thorium"
+  },
   "productivity": 0.05,
   "source_order": 7
 }

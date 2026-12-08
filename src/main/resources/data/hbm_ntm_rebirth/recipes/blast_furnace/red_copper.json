@@ -12,7 +12,7 @@
     {
       "count": 1,
       "ingredient": {
-        "item": "minecraft:redstone"
+        "tag": "forge:dusts/redstone"
       },
       "legacy_ore": "dustRedstone"
     }

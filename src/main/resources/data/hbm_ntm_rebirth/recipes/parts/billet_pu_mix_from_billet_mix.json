@@ -1,0 +1,34 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    [
+      {
+        "tag": "forge:billets/plutonium239"
+      },
+      {
+        "tag": "forge:billets/pu239"
+      }
+    ],
+    [
+      {
+        "tag": "forge:billets/plutonium239"
+      },
+      {
+        "tag": "forge:billets/pu239"
+      }
+    ],
+    [
+      {
+        "tag": "forge:billets/plutonium240"
+      },
+      {
+        "tag": "forge:billets/pu240"
+      }
+    ]
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:billet_pu_mix",
+    "count": 3
+  }
+}

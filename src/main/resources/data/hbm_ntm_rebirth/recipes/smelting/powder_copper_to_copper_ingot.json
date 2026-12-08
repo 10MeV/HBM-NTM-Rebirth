@@ -4,7 +4,7 @@
   "cookingtime": 200,
   "experience": 1.0,
   "ingredient": {
-    "item": "hbm_ntm_rebirth:powder_copper"
+    "tag": "forge:dusts/copper"
   },
   "result": "minecraft:copper_ingot"
 }

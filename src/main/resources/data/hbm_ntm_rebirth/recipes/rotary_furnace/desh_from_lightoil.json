@@ -2,7 +2,7 @@
   "type": "hbm_ntm_rebirth:rotary_furnace",
   "output": {
     "material": "Desh",
-    "amount": 144
+    "amount": 72
   },
   "duration": 100,
   "steam": 200,

@@ -5,9 +5,14 @@
     "##"
   ],
   "key": {
-    "#": {
-      "item": "hbm_ntm_rebirth:ingot_sr90"
-    }
+    "#": [
+      {
+        "tag": "forge:ingots/sr90"
+      },
+      {
+        "tag": "forge:ingots/strontium90"
+      }
+    ]
   },
   "result": {
     "item": "hbm_ntm_rebirth:billet_sr90",

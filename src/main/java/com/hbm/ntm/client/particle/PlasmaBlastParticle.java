@@ -10,6 +10,7 @@ import net.minecraft.client.particle.TextureSheetParticle;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.core.particles.SimpleParticleType;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
@@ -18,16 +19,13 @@ import org.joml.Quaternionf;
 
 @OnlyIn(Dist.CLIENT)
 public class PlasmaBlastParticle extends TextureSheetParticle implements HbmDeferredParticleRenderer.DeferredParticle {
+    private static final ResourceLocation TEXTURE =
+            new ResourceLocation("hbm_ntm_rebirth", "textures/particle/shockwave.png");
     private static SpriteSet sharedSprites;
-    private final SpriteSet sprites;
     private final float pitch;
     private final float yaw;
     private final float blastScale;
     private final boolean continuousExpansion;
-    private float cachedU0;
-    private float cachedU1;
-    private float cachedV0;
-    private float cachedV1;
 
     private PlasmaBlastParticle(ClientLevel level, double x, double y, double z, SpriteSet sprites,
             float red, float green, float blue, float pitch, float yaw, float scale) {
@@ -37,7 +35,6 @@ public class PlasmaBlastParticle extends TextureSheetParticle implements HbmDefe
     private PlasmaBlastParticle(ClientLevel level, double x, double y, double z, SpriteSet sprites,
             float red, float green, float blue, float pitch, float yaw, float scale, boolean continuousExpansion) {
         super(level, x, y, z);
-        this.sprites = sprites;
         this.pitch = pitch;
         this.yaw = yaw;
         this.blastScale = scale;
@@ -47,8 +44,6 @@ public class PlasmaBlastParticle extends TextureSheetParticle implements HbmDefe
         this.bCol = blue;
         this.lifetime = 20;
         this.hasPhysics = false;
-        this.setSpriteFromAge(sprites);
-        this.cacheSpriteUv();
     }
 
     public static PlasmaBlastParticle create(ClientLevel level, double x, double y, double z,
@@ -70,8 +65,6 @@ public class PlasmaBlastParticle extends TextureSheetParticle implements HbmDefe
         if (this.age++ >= this.lifetime) {
             this.remove();
         }
-        this.setSpriteFromAge(sprites);
-        this.cacheSpriteUv();
     }
 
     @Override
@@ -86,7 +79,9 @@ public class PlasmaBlastParticle extends TextureSheetParticle implements HbmDefe
         if (alpha <= 0.0F) {
             return;
         }
-        VertexConsumer consumer = HbmDeferredParticleRenderer.particleSheetAdditiveNoFogConsumer(buffer);
+        // ParticlePlasmaBlast binds this texture directly in 1.7.10. Keep its
+        // full-image UVs together with that binding, independent of atlas sprites.
+        VertexConsumer consumer = HbmDeferredParticleRenderer.texturedAdditiveNoFogConsumer(TEXTURE, buffer);
         float scale = waveRadius(renderAge);
         Vec3 cameraPos = camera.getPosition();
         float x = (float) (Mth.lerp(partialTick, this.xo, this.x) - cameraPos.x());
@@ -96,10 +91,10 @@ public class PlasmaBlastParticle extends TextureSheetParticle implements HbmDefe
                 .rotateY(this.yaw * Mth.DEG_TO_RAD)
                 .rotateX(this.pitch * Mth.DEG_TO_RAD);
         HbmDeferredParticleRenderer.emitLocalUnlitBillboardQuad(consumer, LightTexture.FULL_BRIGHT, rotation, x, y, z,
-                -scale, 0.0F, -scale, this.cachedU1, this.cachedV1,
-                -scale, 0.0F, scale, this.cachedU1, this.cachedV0,
-                scale, 0.0F, scale, this.cachedU0, this.cachedV0,
-                scale, 0.0F, -scale, this.cachedU0, this.cachedV1,
+                -scale, 0.0F, -scale, 1.0F, 1.0F,
+                -scale, 0.0F, scale, 1.0F, 0.0F,
+                scale, 0.0F, scale, 0.0F, 0.0F,
+                scale, 0.0F, -scale, 0.0F, 1.0F,
                 this.rCol, this.gCol, this.bCol, alpha);
     }
 
@@ -116,13 +111,6 @@ public class PlasmaBlastParticle extends TextureSheetParticle implements HbmDefe
             return remaining * remaining * remaining;
         }
         return 1.0F - renderAge / (float) this.lifetime;
-    }
-
-    private void cacheSpriteUv() {
-        this.cachedU0 = this.getU0();
-        this.cachedU1 = this.getU1();
-        this.cachedV0 = this.getV0();
-        this.cachedV1 = this.getV1();
     }
 
     @Override

@@ -17,7 +17,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
 @SuppressWarnings("deprecation")
-public class RebarBlock extends BaseEntityBlock {
+public class RebarBlock extends WaterloggedDecorativeEntityBlock {
     private static final VoxelShape SHAPE = Shapes.or(
             box(7.0D, 0.0D, 7.0D, 9.0D, 16.0D, 9.0D),
             box(0.0D, 7.0D, 7.0D, 16.0D, 9.0D, 9.0D),

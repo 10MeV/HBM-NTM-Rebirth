@@ -481,7 +481,8 @@ public class BasicMachineBlockEntity extends BlockEntity implements MenuProvider
             items.setStackInSlot(SLOT_OUTPUT, existing);
         }
 
-        LegacySoundPlayer.playLegacyPressOperate(level, worldPosition, 1.5F, 1.0F);
+        LegacySoundPlayer.playSoundEffect(level, worldPosition.getX(), worldPosition.getY(), worldPosition.getZ(),
+                "hbm:block.pressOperate", getVolume(1.5F), 1.0F);
 
         items.extractItem(SLOT_INPUT, 1, false);
         ItemStack stamp = items.getStackInSlot(SLOT_STAMP);

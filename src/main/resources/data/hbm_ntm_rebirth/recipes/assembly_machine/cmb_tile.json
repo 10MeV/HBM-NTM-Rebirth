@@ -12,9 +12,14 @@
     },
     {
       "count": 4,
-      "ingredient": {
-        "tag": "forge:plates/combine_steel"
-      },
+      "ingredient": [
+        {
+          "tag": "forge:plates/cmb_steel"
+        },
+        {
+          "tag": "forge:plates/combine_steel"
+        }
+      ],
       "legacy_ore": "plateCMBSteel"
     }
   ],

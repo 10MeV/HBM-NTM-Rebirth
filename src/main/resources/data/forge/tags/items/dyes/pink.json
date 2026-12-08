@@ -2,6 +2,7 @@
   "replace": false,
   "values": [
     "hbm_ntm_rebirth:chemical_dye_pink",
-    "hbm_ntm_rebirth:crayon_pink"
+    "hbm_ntm_rebirth:crayon_pink",
+    "minecraft:pink_dye"
   ]
 }

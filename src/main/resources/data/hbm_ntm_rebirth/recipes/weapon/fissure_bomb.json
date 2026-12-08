@@ -2,18 +2,33 @@
   "type": "minecraft:crafting_shaped",
   "category": "equipment",
   "key": {
-    "P": {
-      "item": "hbm_ntm_rebirth:billet_pu239"
-    },
-    "R": {
-      "item": "hbm_ntm_rebirth:ingot_tantalium"
-    },
+    "P": [
+      {
+        "tag": "forge:billets/plutonium239"
+      },
+      {
+        "tag": "forge:billets/pu239"
+      }
+    ],
+    "R": [
+      {
+        "tag": "forge:ingots/tantalium"
+      },
+      {
+        "tag": "forge:ingots/tantalum"
+      }
+    ],
     "S": {
       "item": "hbm_ntm_rebirth:semtex"
     },
-    "U": {
-      "item": "hbm_ntm_rebirth:ingot_u238"
-    }
+    "U": [
+      {
+        "tag": "forge:storage_blocks/u238"
+      },
+      {
+        "tag": "forge:storage_blocks/uranium238"
+      }
+    ]
   },
   "pattern": [
     "SUS",

@@ -3,10 +3,10 @@
   "category": "equipment",
   "key": {
     "D": {
-      "item": "hbm_ntm_rebirth:ingot_dura_steel"
+      "tag": "forge:ingots/dura_steel"
     },
     "S": {
-      "item": "minecraft:stick"
+      "tag": "forge:rods/wooden"
     }
   },
   "pattern": [

@@ -7,9 +7,14 @@
       }
     },
     {
-      "ingredient": {
-        "tag": "forge:ingots/gun_metal"
-      },
+      "ingredient": [
+        {
+          "tag": "forge:ingots/gun_metal"
+        },
+        {
+          "tag": "forge:ingots/gunmetal"
+        }
+      ],
       "count": 2,
       "legacy_ore": "ingotGunMetal"
     }

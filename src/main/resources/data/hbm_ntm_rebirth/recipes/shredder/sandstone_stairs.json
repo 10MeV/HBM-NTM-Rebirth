@@ -1,6 +1,13 @@
 {
   "type": "hbm_ntm_rebirth:shredder",
-  "input": { "ingredient": { "item": "minecraft:sandstone_stairs" } },
-  "output": { "item": "minecraft:sand", "count": 6 },
+  "input": {
+    "ingredient": {
+      "tag": "forge:stairs/sandstone"
+    }
+  },
+  "output": {
+    "item": "minecraft:sand",
+    "count": 6
+  },
   "source_order": 32
 }

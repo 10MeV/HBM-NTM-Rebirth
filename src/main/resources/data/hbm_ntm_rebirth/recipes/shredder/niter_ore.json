@@ -1,6 +1,18 @@
 {
   "type": "hbm_ntm_rebirth:shredder",
-  "input": { "ingredient": { "tag": "forge:ores/niter" } },
-  "output": { "item": "hbm_ntm_rebirth:niter", "count": 2 },
+  "input": {
+    "ingredient": [
+      {
+        "tag": "forge:ores/niter"
+      },
+      {
+        "tag": "forge:ores/saltpeter"
+      }
+    ]
+  },
+  "output": {
+    "item": "hbm_ntm_rebirth:niter",
+    "count": 2
+  },
   "source_order": 1004
 }

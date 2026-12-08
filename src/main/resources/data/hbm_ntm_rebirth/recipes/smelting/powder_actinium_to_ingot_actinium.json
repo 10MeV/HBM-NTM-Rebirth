@@ -3,8 +3,13 @@
   "category": "misc",
   "cookingtime": 200,
   "experience": 1.0,
-  "ingredient": {
-    "item": "hbm_ntm_rebirth:powder_actinium"
-  },
+  "ingredient": [
+    {
+      "tag": "forge:dusts/ac227"
+    },
+    {
+      "tag": "forge:dusts/actinium227"
+    }
+  ],
   "result": "hbm_ntm_rebirth:ingot_actinium"
 }
