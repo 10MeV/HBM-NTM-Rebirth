@@ -31,6 +31,11 @@ public class LegacyExplosiveBarrelBlock extends Block implements ChainExplodable
     }
 
     @Override
+    public boolean canDropFromExplosion(BlockState state, BlockGetter level, BlockPos pos, Explosion explosion) {
+        return false;
+    }
+
+    @Override
     public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         return SHAPE;
     }

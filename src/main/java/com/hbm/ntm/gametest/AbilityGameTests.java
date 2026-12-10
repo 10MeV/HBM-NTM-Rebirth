@@ -69,6 +69,162 @@ public final class AbilityGameTests {
         event.register(AbilityGameTests.class);
     }
 
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "abilityNativeHarvestAudit")
+    public static void ordinaryHarvestRunsNativeStatisticsIceAndZeroHardnessCallbacks(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(new BlockPos(2, 3, 2));
+        BlockPos origin = pos.offset(12, 0, 0);
+        int[] minedStatistics = {0};
+        FakePlayer player = new FakePlayer(level, new GameProfile(UUID.randomUUID(), "NativeAbility")) {
+            @Override
+            @SuppressWarnings("rawtypes")
+            public void awardStat(net.minecraft.stats.Stat statistic, int amount) {
+                if (statistic.equals(net.minecraft.stats.Stats.BLOCK_MINED.get(Blocks.STONE))) minedStatistics[0] += amount;
+            }
+        };
+        ItemStack tool = new ItemStack(ModItems.CMB_PICKAXE.get());
+        player.setItemSlot(EquipmentSlot.MAINHAND, tool);
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        var spawned = new java.util.ArrayList<ItemEntity>();
+        java.util.function.Consumer<net.minecraftforge.event.entity.EntityJoinLevelEvent> observer = event -> {
+            if (event.getLevel() == level && event.getEntity() instanceof ItemEntity item) spawned.add(item);
+        };
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(observer);
+        try {
+            level.getChunkAt(origin);
+            level.setBlock(pos, Blocks.STONE.defaultBlockState(), 3);
+            ToolHarvestContext.create(level, pos, player, tool, level.getBlockState(pos), null, origin).harvestBlock(false);
+            if (minedStatistics[0] != 1 || tool.getDamageValue() != 1) {
+                throw new AssertionError("ordinary Ability must invoke native player harvest statistics and tool mining once");
+            }
+            if (spawned.size() != 1 || !spawned.get(0).getItem().is(Items.COBBLESTONE)
+                    || spawned.get(0).position().distanceTo(Vec3.atCenterOf(origin)) > 1.0) {
+                throw new AssertionError("native playerDestroy loot must retain the original area-harvest drop origin");
+            }
+            spawned.forEach(ItemEntity::discard); spawned.clear();
+            level.setBlock(pos, Blocks.TORCH.defaultBlockState(), 2);
+            ToolHarvestContext.create(level, pos, player, tool, level.getBlockState(pos), null, origin).harvestBlock(false);
+            if (tool.getDamageValue() != 1) throw new AssertionError("ordinary zero-hardness harvest must not damage the tool");
+            spawned.forEach(ItemEntity::discard); spawned.clear();
+            level.setBlock(pos.below(), Blocks.STONE.defaultBlockState(), 3);
+            level.setBlock(pos, Blocks.ICE.defaultBlockState(), 3);
+            ToolHarvestContext.create(level, pos, player, tool, level.getBlockState(pos), null, origin).harvestBlock(false);
+            if (!level.getBlockState(pos).is(Blocks.WATER) || tool.getDamageValue() != 2) {
+                throw new AssertionError("ordinary ice harvest must run its native water replacement and one tool cost");
+            }
+        } finally {
+            net.minecraftforge.common.MinecraftForge.EVENT_BUS.unregister(observer);
+            spawned.forEach(ItemEntity::discard);
+            level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
+            level.setBlock(pos.below(), Blocks.AIR.defaultBlockState(), 3);
+            player.discard();
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "abilityProcessingAudit")
+    public static void processingHarvestRejectsScrapAndDoesNotFallbackAfterEmptyRecipeRoll(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        var manager = level.getRecipeManager();
+        var previous = List.copyOf(manager.getRecipes());
+        BlockPos pos = helper.absolutePos(new BlockPos(2, 3, 2));
+        FakePlayer player = new FakePlayer(level, new GameProfile(UUID.randomUUID(), "ProcessAbility"));
+        ItemStack tool = new ItemStack(ModItems.CMB_PICKAXE.get());
+        player.setItemSlot(EquipmentSlot.MAINHAND, tool);
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        var spawned = new java.util.ArrayList<ItemEntity>();
+        java.util.function.Consumer<net.minecraftforge.event.entity.EntityJoinLevelEvent> observer = event -> {
+            if (event.getLevel() == level && event.getEntity() instanceof ItemEntity item) spawned.add(item);
+        };
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(observer);
+        try {
+            var fixtureRecipes = new java.util.ArrayList<net.minecraft.world.item.crafting.Recipe<?>>(previous);
+            fixtureRecipes.add(new ItemProcessingRecipe(new ResourceLocation(HbmNtm.MOD_ID, "audit_shredder_scrap"),
+                    ItemProcessingRecipe.Machine.SHREDDER, com.hbm.ntm.recipe.HbmIngredient.of(Blocks.STONE, 1),
+                    List.of(com.hbm.ntm.recipe.HbmItemOutput.of(new ItemStack(ModItems.SCRAP.get()))),
+                    java.util.Optional.empty(), 1, 1, -100));
+            for (var machine : List.of(ItemProcessingRecipe.Machine.CENTRIFUGE, ItemProcessingRecipe.Machine.CRYSTALLIZER)) {
+                fixtureRecipes.add(new ItemProcessingRecipe(new ResourceLocation(HbmNtm.MOD_ID, "audit_empty_" + machine.name().toLowerCase(java.util.Locale.ROOT)),
+                        machine, com.hbm.ntm.recipe.HbmIngredient.of(Blocks.STONE, 1),
+                        List.of(com.hbm.ntm.recipe.HbmItemOutput.chance(new ItemStack(Items.DIAMOND), 0)),
+                        java.util.Optional.empty(), 1, 1, -100));
+            }
+            manager.replaceRecipes(fixtureRecipes);
+            for (IToolHarvestAbility ability : List.of(ToolHarvestAbilities.SHREDDER, ToolHarvestAbilities.CENTRIFUGE,
+                    ToolHarvestAbilities.CRYSTALLIZER)) {
+                level.setBlock(pos, Blocks.STONE.defaultBlockState(), 3);
+                player.getRandom().setSeed(1234L);
+                ability.onHarvestBlock(0, ToolHarvestContext.create(level, pos, player, tool, level.getBlockState(pos), null, pos));
+                if (!level.getBlockState(pos).isAir()) throw new AssertionError("processing harvest must remove source block");
+                if (ability == ToolHarvestAbilities.SHREDDER
+                        ? spawned.size() != 1 || !spawned.get(0).getItem().is(Items.COBBLESTONE)
+                        : !spawned.isEmpty()) {
+                    throw new AssertionError("scrap rejection / empty matched recipe must follow source conversion gate: " + ability.getName());
+                }
+                spawned.forEach(ItemEntity::discard); spawned.clear();
+            }
+        } finally {
+            manager.replaceRecipes(previous);
+            net.minecraftforge.common.MinecraftForge.EVENT_BUS.unregister(observer);
+            spawned.forEach(ItemEntity::discard);
+            level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
+            player.discard();
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "abilityBasaltHarvestAudit")
+    public static void basaltHarvestUsesEachLegacyMetadataRecipeAndSmelterIgnoresFortune(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(new BlockPos(2, 3, 2));
+        FakePlayer player = new FakePlayer(level, new GameProfile(UUID.randomUUID(), "BasaltAbility"));
+        ItemStack tool = new ItemStack(ModItems.CMB_PICKAXE.get());
+        player.setItemSlot(EquipmentSlot.MAINHAND, tool);
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        var spawned = new java.util.ArrayList<ItemEntity>();
+        java.util.function.Consumer<net.minecraftforge.event.entity.EntityJoinLevelEvent> observer = event -> {
+            if (event.getLevel() == level && event.getEntity() instanceof ItemEntity item) spawned.add(item);
+        };
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(observer);
+        try {
+            var basaltItem = (LegacyStateBlockItem) ModBlocks.ORE_BASALT.get().asItem();
+            for (int variant = 0; variant < 5; variant++) {
+                var input = LegacyStateBlockItem.createStack(basaltItem, variant);
+                var recipe = ItemProcessingRecipeRuntime.find(level, ItemProcessingRecipe.Machine.SHREDDER, input);
+                // Volcanic gem metadata has no source shredder result and must retain ordinary loot.
+                var expected = recipe == null ? List.of(new ItemStack(ModItems.legacyItem("gem_volcanic").get()))
+                        : recipe.outputStacks();
+                if (recipe == null && variant != 3) throw new AssertionError("missing source-backed basalt processing recipe: " + variant);
+                level.setBlock(pos, basaltItem.stateForVariant(variant), 3);
+                ToolHarvestAbilities.SHREDDER.onHarvestBlock(0,
+                        ToolHarvestContext.create(level, pos, player, tool, level.getBlockState(pos), null, pos));
+                var actual = spawned.stream().map(ItemEntity::getItem).toList();
+                if (actual.size() != expected.size()) throw new AssertionError("basalt metadata output slot mismatch: " + variant);
+                for (int slot = 0; slot < expected.size(); slot++) {
+                    if (!ItemStack.matches(actual.get(slot), expected.get(slot))) {
+                        throw new AssertionError("basalt metadata must query its own recipe: variant=" + variant + " actual=" + actual + " expected=" + expected);
+                    }
+                }
+                spawned.forEach(ItemEntity::discard); spawned.clear();
+            }
+            tool.enchant(Enchantments.BLOCK_FORTUNE, 9);
+            level.setBlock(pos, Blocks.IRON_ORE.defaultBlockState(), 3);
+            ToolHarvestAbilities.SMELTER.onHarvestBlock(0,
+                    ToolHarvestContext.create(level, pos, player, tool, level.getBlockState(pos), null, pos));
+            if (spawned.size() != 1 || !spawned.get(0).getItem().is(Items.IRON_INGOT)
+                    || spawned.get(0).getItem().getCount() != 1
+                    || EnchantmentHelper.getItemEnchantmentLevel(Enchantments.BLOCK_FORTUNE, tool) != 9) {
+                throw new AssertionError("smelter must evaluate fortune-zero base drops without changing held enchantments");
+            }
+        } finally {
+            net.minecraftforge.common.MinecraftForge.EVENT_BUS.unregister(observer);
+            spawned.forEach(ItemEntity::discard);
+            level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
+            player.discard();
+        }
+        helper.succeed();
+    }
+
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "abilitySupplyRemoval")
     public static void ordinaryAbilityHarvestRetainsSupplyCrateInventoryThroughPlayerRemoval(GameTestHelper helper) throws Exception {
         verifySupplyCratePlayerRemoval(helper, true);
@@ -512,8 +668,15 @@ public final class AbilityGameTests {
                                 + " handled=" + handled + " drops=" + drops.stream().map(ItemEntity::getItem).toList()
                                 + " expectedCount=" + count + " damage=" + stack.getDamageValue() + " expectedDamage=" + expectedDamage);
                     }
-                    if (!drops.get(0).position().equals(Vec3.atCenterOf(pos)) || player.getRandom().nextLong() != expected.nextLong()) {
-                        throw new AssertionError("registered survival Mercury must preserve origin and exact player RNG");
+                    // Source conversion spawns at the centre; ordinary harvestBlock fallback uses
+                    // native block.dropBlockAsItem offsets within the original block instead.
+                    boolean sourcePosition = index < 5 ? drops.get(0).position().equals(Vec3.atCenterOf(pos))
+                            : new AABB(pos).contains(drops.get(0).position());
+                    long actualNextRandom = player.getRandom().nextLong();
+                    long expectedNextRandom = expected.nextLong();
+                    if (!sourcePosition || actualNextRandom != expectedNextRandom) {
+                        throw new AssertionError("registered survival Mercury must preserve source origin and exact player RNG: index="
+                                + index + " pos=" + drops.get(0).position() + " next=" + actualNextRandom + " expected=" + expectedNextRandom);
                     }
                     cases++;
                 } finally {

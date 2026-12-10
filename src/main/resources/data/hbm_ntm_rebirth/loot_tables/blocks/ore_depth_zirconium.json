@@ -31,17 +31,24 @@
               "name": "hbm_ntm_rebirth:nugget_zirconium",
               "functions": [
                 {
-                  "function": "minecraft:set_count",
+                  "function": "hbm_ntm_rebirth:set_unbounded_count",
                   "count": {
-                    "type": "minecraft:uniform",
-                    "min": 2.0,
-                    "max": 3.0
+                    "type": "hbm_ntm_rebirth:integer_range",
+                    "min": 2,
+                    "max": 3,
+                    "factor": {
+                      "type": "hbm_ntm_rebirth:integer_range",
+                      "min": -1,
+                      "max": {
+                        "type": "hbm_ntm_rebirth:context_value",
+                        "field": "fortune"
+                      },
+                      "clamp_min": 0,
+                      "offset": 1,
+                      "fallback": 1
+                    },
+                    "factor_after_draw": true
                   }
-                },
-                {
-                  "function": "minecraft:apply_bonus",
-                  "enchantment": "minecraft:fortune",
-                  "formula": "minecraft:ore_drops"
                 }
               ]
             }

@@ -1,0 +1,389 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:concrete_colored",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{hbmLegacyVariant:0}"
+            }
+          ]
+        }
+      ],
+      "conditions": [
+        {
+          "condition": "minecraft:block_state_property",
+          "block": "hbm_ntm_rebirth:concrete_colored",
+          "properties": {
+            "variant": "0"
+          }
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:concrete_colored",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{hbmLegacyVariant:1}"
+            }
+          ]
+        }
+      ],
+      "conditions": [
+        {
+          "condition": "minecraft:block_state_property",
+          "block": "hbm_ntm_rebirth:concrete_colored",
+          "properties": {
+            "variant": "1"
+          }
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:concrete_colored",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{hbmLegacyVariant:2}"
+            }
+          ]
+        }
+      ],
+      "conditions": [
+        {
+          "condition": "minecraft:block_state_property",
+          "block": "hbm_ntm_rebirth:concrete_colored",
+          "properties": {
+            "variant": "2"
+          }
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:concrete_colored",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{hbmLegacyVariant:3}"
+            }
+          ]
+        }
+      ],
+      "conditions": [
+        {
+          "condition": "minecraft:block_state_property",
+          "block": "hbm_ntm_rebirth:concrete_colored",
+          "properties": {
+            "variant": "3"
+          }
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:concrete_colored",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{hbmLegacyVariant:4}"
+            }
+          ]
+        }
+      ],
+      "conditions": [
+        {
+          "condition": "minecraft:block_state_property",
+          "block": "hbm_ntm_rebirth:concrete_colored",
+          "properties": {
+            "variant": "4"
+          }
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:concrete_colored",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{hbmLegacyVariant:5}"
+            }
+          ]
+        }
+      ],
+      "conditions": [
+        {
+          "condition": "minecraft:block_state_property",
+          "block": "hbm_ntm_rebirth:concrete_colored",
+          "properties": {
+            "variant": "5"
+          }
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:concrete_colored",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{hbmLegacyVariant:6}"
+            }
+          ]
+        }
+      ],
+      "conditions": [
+        {
+          "condition": "minecraft:block_state_property",
+          "block": "hbm_ntm_rebirth:concrete_colored",
+          "properties": {
+            "variant": "6"
+          }
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:concrete_colored",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{hbmLegacyVariant:7}"
+            }
+          ]
+        }
+      ],
+      "conditions": [
+        {
+          "condition": "minecraft:block_state_property",
+          "block": "hbm_ntm_rebirth:concrete_colored",
+          "properties": {
+            "variant": "7"
+          }
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:concrete_colored",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{hbmLegacyVariant:8}"
+            }
+          ]
+        }
+      ],
+      "conditions": [
+        {
+          "condition": "minecraft:block_state_property",
+          "block": "hbm_ntm_rebirth:concrete_colored",
+          "properties": {
+            "variant": "8"
+          }
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:concrete_colored",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{hbmLegacyVariant:9}"
+            }
+          ]
+        }
+      ],
+      "conditions": [
+        {
+          "condition": "minecraft:block_state_property",
+          "block": "hbm_ntm_rebirth:concrete_colored",
+          "properties": {
+            "variant": "9"
+          }
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:concrete_colored",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{hbmLegacyVariant:10}"
+            }
+          ]
+        }
+      ],
+      "conditions": [
+        {
+          "condition": "minecraft:block_state_property",
+          "block": "hbm_ntm_rebirth:concrete_colored",
+          "properties": {
+            "variant": "10"
+          }
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:concrete_colored",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{hbmLegacyVariant:11}"
+            }
+          ]
+        }
+      ],
+      "conditions": [
+        {
+          "condition": "minecraft:block_state_property",
+          "block": "hbm_ntm_rebirth:concrete_colored",
+          "properties": {
+            "variant": "11"
+          }
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:concrete_colored",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{hbmLegacyVariant:12}"
+            }
+          ]
+        }
+      ],
+      "conditions": [
+        {
+          "condition": "minecraft:block_state_property",
+          "block": "hbm_ntm_rebirth:concrete_colored",
+          "properties": {
+            "variant": "12"
+          }
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:concrete_colored",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{hbmLegacyVariant:13}"
+            }
+          ]
+        }
+      ],
+      "conditions": [
+        {
+          "condition": "minecraft:block_state_property",
+          "block": "hbm_ntm_rebirth:concrete_colored",
+          "properties": {
+            "variant": "13"
+          }
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:concrete_colored",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{hbmLegacyVariant:14}"
+            }
+          ]
+        }
+      ],
+      "conditions": [
+        {
+          "condition": "minecraft:block_state_property",
+          "block": "hbm_ntm_rebirth:concrete_colored",
+          "properties": {
+            "variant": "14"
+          }
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:concrete_colored",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{hbmLegacyVariant:15}"
+            }
+          ]
+        }
+      ],
+      "conditions": [
+        {
+          "condition": "minecraft:block_state_property",
+          "block": "hbm_ntm_rebirth:concrete_colored",
+          "properties": {
+            "variant": "15"
+          }
+        }
+      ]
+    }
+  ]
+}

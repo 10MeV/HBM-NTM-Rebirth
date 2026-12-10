@@ -24,7 +24,7 @@ import org.jetbrains.annotations.Nullable;
 public final class ResourceAliasPack extends AbstractPackResources {
     public static final String MANIFEST = "META-INF/hbm-resource-aliases.json";
     private static final byte[] METADATA = ("{\"pack\":{\"pack_format\":15,"
-            + "\"description\":\"HBM resource aliases\"}}").getBytes(StandardCharsets.UTF_8);
+            + "\"description\":{\"translate\":\"pack.hbm_ntm_rebirth.resource_aliases\"}}}").getBytes(StandardCharsets.UTF_8);
     private final Map<String, NavigableMap<String, Path>> namespaces;
     private final ObjModelViews modelViews;
 

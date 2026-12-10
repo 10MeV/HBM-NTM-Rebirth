@@ -20,6 +20,9 @@ uniform mat4 ProjMat;
 uniform float FadeAlpha;
 uniform vec3 Light0_Direction;
 uniform vec3 Light1_Direction;
+uniform int EntityModel;
+uniform mat3 IViewRotMat;
+uniform int FogShape;
 
 out vec2 texCoord;
 out vec2 lightmapUV;
@@ -103,4 +106,17 @@ void main() {
     vertexDistance = length(viewPos.xyz);
     fragNormal = eyeNormal;
     vFadeAlpha = FadeAlpha * clamp(InstOverlay.z, 0.0, 1.0);
+    if (EntityModel != 0) {
+        // Cached NEW_ENTITY meshes store local normals as signed normalized
+        // bytes. Vanilla entity_cutout lights those local values directly.
+        vec3 normal = trunc(clamp(Normal, -1.0, 1.0) * 127.0) / 127.0;
+        float light = min(1.0, (max(0.0, dot(normalize(Light0_Direction), normal))
+                + max(0.0, dot(normalize(Light1_Direction), normal))) * 0.6 + 0.4);
+        vertexColor = vec4(InstColor.rgb * light, InstColor.a);
+        vec3 fogPosition = IViewRotMat * Position;
+        vertexDistance = FogShape == 0
+                ? length((instanceModelView * vec4(fogPosition, 1.0)).xyz)
+                : max(length((instanceModelView * vec4(fogPosition.x, 0.0, fogPosition.z, 1.0)).xyz),
+                        length((instanceModelView * vec4(0.0, fogPosition.y, 0.0, 1.0)).xyz));
+    }
 }

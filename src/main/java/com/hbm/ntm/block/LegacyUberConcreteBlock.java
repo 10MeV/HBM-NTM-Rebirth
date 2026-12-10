@@ -34,6 +34,9 @@ public final class LegacyUberConcreteBlock extends Block {
             return;
         }
 
+        // Source removes the decayed block before testing its rubble destinations,
+        // so neighboring blocks observe the same air transition on every branch.
+        level.removeBlock(pos, false);
         BlockState debris = ModBlocks.legacyBlock("concrete_super_broken").get().defaultBlockState();
         if (level.getBlockState(pos.below()).isAir()) {
             level.setBlock(pos, debris, Block.UPDATE_ALL);
@@ -54,8 +57,8 @@ public final class LegacyUberConcreteBlock extends Block {
             if (!level.getBlockState(target).isAir() || !level.getBlockState(target.below()).isAir()) continue;
             FallingBlockEntity falling = FallingBlockEntity.fall(level, target, debris);
             falling.time = 2;
-            falling.dropItem = true;
-            level.removeBlock(pos, false);
+            falling.dropItem = false;
+            falling.setHurtsEntities(2.0F, 40);
             return;
         }
 

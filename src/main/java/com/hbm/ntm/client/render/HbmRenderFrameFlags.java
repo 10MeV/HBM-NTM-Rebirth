@@ -13,6 +13,9 @@ public final class HbmRenderFrameFlags {
     private static final AtomicLong FRAME_GENERATION = new AtomicLong();
     private static volatile Snapshot current = Snapshot.initial();
     private static Snapshot immediateShadow;
+    private static Snapshot entityFrame;
+    private static final ThreadLocal<Boolean> ENTITY_MODEL_SCOPE = ThreadLocal.withInitial(() -> false);
+    private static final EntityModelScope ENTITY_SCOPE = new EntityModelScope();
 
     private HbmRenderFrameFlags() {
     }
@@ -22,6 +25,46 @@ public final class HbmRenderFrameFlags {
         current = capture(minecraft, event.getPartialTick(),
                 HbmShaderCompatibilityDetector.isRenderingShadowPass());
         return current;
+    }
+
+    /** Entity models precede the BER frame; only opted-in world models use this queue. */
+    public static void beginEntityFrame(Minecraft minecraft, RenderLevelStageEvent event) {
+        Snapshot snapshot = capture(minecraft, event.getPartialTick(),
+                HbmShaderCompatibilityDetector.isRenderingShadowPass());
+        // The companion currently carries BER shaders, not the entity shader
+        // selected by a shader pack. Keep the existing entity fallback there.
+        entityFrame = snapshot.shaderPackDetected() || snapshot.shaderShadowPass() ? null : snapshot;
+    }
+
+    public static EntityModelScope enterEntityModel() {
+        if (ENTITY_MODEL_SCOPE.get()) throw new IllegalStateException("Nested entity model render scope");
+        ENTITY_MODEL_SCOPE.set(true);
+        return ENTITY_SCOPE;
+    }
+
+    /**
+     * Returns whether the current model call is an opted-in world entity render.
+     * Entity renderers receive one packed light value from vanilla; the shared
+     * OBJ queue must retain that uniform light instead of sampling machine
+     * bounds, which is a block-entity-only lighting rule.
+     */
+    public static boolean isEntityModelScope() {
+        return ENTITY_MODEL_SCOPE.get() && entityFrame != null;
+    }
+
+    public static void endEntityFrame(org.joml.Matrix4f projection) {
+        if (entityFrame == null) return;
+        try (EntityModelScope ignored = enterEntityModel()) {
+            com.hbm.ntm.client.obj.LegacyWavefrontModel.flushRenderBackend(
+                    com.hbm.ntm.client.obj.LegacyWavefrontModel.RenderBackendFlushStage.AFTER_ENTITIES, projection);
+        } finally {
+            entityFrame = null;
+        }
+    }
+
+    public static final class EntityModelScope implements AutoCloseable {
+        private EntityModelScope() { }
+        @Override public void close() { ENTITY_MODEL_SCOPE.set(false); }
     }
 
     private static Snapshot capture(Minecraft minecraft, float partialTick, boolean shadowPass) {
@@ -89,10 +132,12 @@ public final class HbmRenderFrameFlags {
 
     public static void endFrame() {
         immediateShadow = null;
+        entityFrame = null;
         current = Snapshot.initial();
     }
 
     public static Snapshot current() {
+        if (ENTITY_MODEL_SCOPE.get() && entityFrame != null) return entityFrame;
         Snapshot snapshot = current;
         // Oculus renders block entity shadows before the ordinary Forge BER frame.
         // Only the explicitly enabled companion may draw immediately in that pass;

@@ -67,7 +67,7 @@ public class LegacyBottleOpenerItem extends HbmAbilitySwordItem {
             }
             LegacySoundPlayer.playSoundAtEntity(target, "VANILLA_ANVIL", 3.0F, 1.0F);
         }
-        return super.hurtEnemy(stack, target, attacker);
+        return false;
     }
 
     @Override

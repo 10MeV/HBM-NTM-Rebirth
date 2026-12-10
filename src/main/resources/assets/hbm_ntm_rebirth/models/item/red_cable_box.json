@@ -1,3 +1,6 @@
 {
-  "parent": "hbm_ntm_rebirth:block/red_cable_box"
+  "parent": "minecraft:builtin/entity",
+  "textures": {
+    "particle": "hbm_ntm_rebirth:block/boxduct_cable_straight"
+  }
 }

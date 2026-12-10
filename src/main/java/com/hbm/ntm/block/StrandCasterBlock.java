@@ -56,7 +56,8 @@ public class StrandCasterBlock extends LegacyVisibleMultiblockMachineBlock imple
                 return InteractionResult.CONSUME;
             }
             if (held.getItem() instanceof ShovelItem && caster.getMoltenAmount() > 0) {
-                HbmInventoryMenuHelper.giveOrDrop(player, caster.drainMoltenAsScrap());
+                com.hbm.ntm.util.HbmItemStackUtil.giveOrDropAll(player, caster.drainMoltenAsScrap(), level,
+                        hit.getLocation().x, hit.getLocation().y, hit.getLocation().z);
                 return InteractionResult.CONSUME;
             }
             if (player instanceof ServerPlayer serverPlayer) {

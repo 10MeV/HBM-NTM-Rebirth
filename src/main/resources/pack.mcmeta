@@ -1,6 +1,6 @@
 {
   "pack": {
-    "description": "HBM NTM 1.20.1 migration resources",
+    "description": {"translate": "pack.hbm_ntm_rebirth.resources"},
     "pack_format": 15
   }
 }

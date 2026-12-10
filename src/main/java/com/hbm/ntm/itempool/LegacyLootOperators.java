@@ -46,6 +46,8 @@ public final class LegacyLootOperators {
             () -> new LootNumberProviderType(new ValueSerializer()));
     private static final RegistryObject<LootNumberProviderType> CEIL_DIVIDED = NUMBERS.register("ceil_divided",
             () -> new LootNumberProviderType(new CeilDividedSerializer()));
+    private static final RegistryObject<LootNumberProviderType> INTEGER_RANGE = NUMBERS.register("integer_range",
+            () -> new LootNumberProviderType(new IntegerRangeSerializer()));
     private static final RegistryObject<LootItemConditionType> STATE = CONDITIONS.register("context_state",
             () -> new LootItemConditionType(new StateSerializer()));
     private static final RegistryObject<LootItemConditionType> BLOCK_TAG = CONDITIONS.register("block_tag",
@@ -84,7 +86,7 @@ public final class LegacyLootOperators {
             return switch (field) {
                 case "glyphid_scale", "max_health" -> Set.of(LootContextParams.THIS_ENTITY);
                 case "cargo_height" -> Set.of(LootContextParams.BLOCK_ENTITY);
-                case "tool_count" -> Set.of(LootContextParams.TOOL);
+                case "tool_count", "fortune" -> Set.of(LootContextParams.TOOL);
                 default -> Set.of();
             };
         }
@@ -92,6 +94,8 @@ public final class LegacyLootOperators {
             float value = switch (field) {
                 case "looting" -> looting(context);
                 case "tool_count" -> context.getParam(LootContextParams.TOOL).getCount();
+                case "fortune" -> net.minecraft.world.item.enchantment.EnchantmentHelper.getItemEnchantmentLevel(
+                        net.minecraft.world.item.enchantment.Enchantments.BLOCK_FORTUNE, context.getParam(LootContextParams.TOOL));
                 case "max_health" -> context.getParamOrNull(LootContextParams.THIS_ENTITY)
                         instanceof net.minecraft.world.entity.LivingEntity living ? living.getMaxHealth() : 0;
                 // The cast precedes multiplication in EntityGlyphid#dropFewItems.
@@ -109,7 +113,7 @@ public final class LegacyLootOperators {
     private static final class ValueSerializer implements Serializer<Value> {
         @Override public Value deserialize(JsonObject json, JsonDeserializationContext context) {
             String field = GsonHelper.getAsString(json, "field");
-            if (!Set.of("looting", "glyphid_scale", "cargo_height", "max_health", "tool_count").contains(field))
+            if (!Set.of("looting", "glyphid_scale", "cargo_height", "max_health", "tool_count", "fortune").contains(field))
                 throw new JsonSyntaxException("Unknown loot context field " + field);
             return new Value(field, GsonHelper.getAsFloat(json, "multiplier", 1),
                     GsonHelper.getAsFloat(json, "offset", 0), GsonHelper.getAsFloat(json, "looting_multiplier", 0));
@@ -119,6 +123,59 @@ public final class LegacyLootOperators {
             json.addProperty("multiplier", value.multiplier());
             json.addProperty("offset", value.offset());
             json.addProperty("looting_multiplier", value.lootingMultiplier());
+        }
+    }
+
+    /** Generic integer draw with explicit gating and draw-order parameters declared by a datapack. */
+    private record IntegerRange(NumberProvider min, NumberProvider max, NumberProvider enabled,
+                                NumberProvider discardBound, NumberProvider factor,
+                                int clampMin, int offset, int fallback, int resultMax, boolean factorAfterDraw) implements NumberProvider {
+        @Override public LootNumberProviderType getType() { return INTEGER_RANGE.get(); }
+        @Override public Set<LootContextParam<?>> getReferencedContextParams() {
+            var params = new java.util.HashSet<LootContextParam<?>>();
+            for (NumberProvider provider : new NumberProvider[] {min, max, enabled, discardBound, factor})
+                params.addAll(provider.getReferencedContextParams());
+            return Set.copyOf(params);
+        }
+        @Override public float getFloat(LootContext context) { return getInt(context); }
+        @Override public int getInt(LootContext context) {
+            if (enabled.getInt(context) <= 0) return fallback;
+            int multiplier = factorAfterDraw ? 1 : factor.getInt(context);
+            int discard = discardBound.getInt(context);
+            if (discard > 0) context.getRandom().nextInt(discard);
+            int lower = min.getInt(context), upper = max.getInt(context);
+            if (upper < lower || (long) upper - lower >= Integer.MAX_VALUE)
+                throw new IllegalStateException("Invalid loot integer range " + lower + ".." + upper);
+            int draw = lower == upper ? lower : lower + context.getRandom().nextInt(upper - lower + 1);
+            if (factorAfterDraw) multiplier = factor.getInt(context);
+            long result = ((long) Math.max(draw, clampMin) + offset) * multiplier;
+            result = Math.min(result, resultMax);
+            return (int) Math.max(Integer.MIN_VALUE, Math.min(Integer.MAX_VALUE, result));
+        }
+    }
+
+    private static final class IntegerRangeSerializer implements Serializer<IntegerRange> {
+        @Override public IntegerRange deserialize(JsonObject json, JsonDeserializationContext context) {
+            return new IntegerRange(context.deserialize(json.get("min"), NumberProvider.class),
+                    context.deserialize(json.get("max"), NumberProvider.class),
+                    json.has("enabled") ? context.deserialize(json.get("enabled"), NumberProvider.class) : ConstantValue.exactly(1),
+                    json.has("discard_bound") ? context.deserialize(json.get("discard_bound"), NumberProvider.class) : ConstantValue.exactly(0),
+                    json.has("factor") ? context.deserialize(json.get("factor"), NumberProvider.class) : ConstantValue.exactly(1),
+                    GsonHelper.getAsInt(json, "clamp_min", Integer.MIN_VALUE), GsonHelper.getAsInt(json, "offset", 0),
+                    GsonHelper.getAsInt(json, "fallback", 0), GsonHelper.getAsInt(json, "result_max", Integer.MAX_VALUE),
+                    GsonHelper.getAsBoolean(json, "factor_after_draw", false));
+        }
+        @Override public void serialize(JsonObject json, IntegerRange value, JsonSerializationContext context) {
+            json.add("min", context.serialize(value.min(), NumberProvider.class));
+            json.add("max", context.serialize(value.max(), NumberProvider.class));
+            json.add("enabled", context.serialize(value.enabled(), NumberProvider.class));
+            json.add("discard_bound", context.serialize(value.discardBound(), NumberProvider.class));
+            json.add("factor", context.serialize(value.factor(), NumberProvider.class));
+            json.addProperty("clamp_min", value.clampMin());
+            json.addProperty("offset", value.offset());
+            json.addProperty("fallback", value.fallback());
+            json.addProperty("result_max", value.resultMax());
+            json.addProperty("factor_after_draw", value.factorAfterDraw());
         }
     }
 

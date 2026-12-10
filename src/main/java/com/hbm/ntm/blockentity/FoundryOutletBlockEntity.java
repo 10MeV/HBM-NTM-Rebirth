@@ -143,9 +143,10 @@ public class FoundryOutletBlockEntity extends FoundryBaseBlockEntity implements 
         if (isClosed() || side != facing().getOpposite()) {
             return false;
         }
-        return slagTap ? slagTarget(level) != null : pouringTarget(level).acceptor() != null
-                && pouringTarget(level).acceptor().canAcceptPartialPour(level, pouringTarget(level).pos(),
-                pouringTarget(level).hit(), Direction.UP, stack);
+        if (slagTap) return slagTarget(level) != null;
+        CrucibleUtil.HitTarget target = pouringTarget(level);
+        return target.acceptor() != null && target.acceptor().canAcceptPartialPour(level, target.pos(),
+                target.hit(), Direction.UP, stack);
     }
 
     @Override

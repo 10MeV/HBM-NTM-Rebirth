@@ -15,7 +15,7 @@
     "zh_cn": "射频腔"
   },
   "content": {
-    "en_us": "Active component of the [[particle accelerator|Particle Accelerator]]. Accelerates particles by 100 points of momentum each pass, but also adds 100 points of defocus. Particles exceeding 1000 points of defocus will crash, so refocussing using [[quadrupole magnets|Quadrupole Magnets]] is necessary.<br><br>This component requires cooling through [[cold perfluoromethyl|Perfluoromethyl]]. The returned room temperature fluid can be cooled again using [[compressors|Compressor]].<br><br>This component is one-way only, make sure the particle follows the red arrows!",
-    "zh_cn": "[[粒子加速器|Particle Accelerator]]的工作部件，粒子每次从中通过时会增加100点动量，同时 增加100点失焦。粒子失焦超过100点时会坠毁，因此使用[[四极磁铁|Quadrupole Magnets]] 重新聚焦粒子是必要的。<br><br>此部件需要[[冷四氟甲烷|Perfluoromethyl]]冷却，返还的普通四氟甲烷可以用[[压缩机|Compressor]] 重新冷却。<br><br>此部件只允许粒子单向通过，请确保粒子运行方向与红色箭头方向一致！"
+    "en_us": "Active component of the [[particle accelerator|Particle Accelerator]]. Each pass costs 2,500,000 HE and adds 100 points of momentum, but also 100 points of defocus. Its 10,000,000 HE buffer holds enough energy for four passes, so keep the cavity supplied while the particle circles the ring. Particles exceeding 1000 points of defocus will crash, so refocussing using [[quadrupole magnets|Quadrupole Magnets]] is necessary.<br><br>This component requires cooling through cold perfluoromethyl. The returned room temperature fluid can be cooled again using [[compressors|Compressor]].<br><br>This component is one-way only, make sure the particle follows the red arrows!",
+    "zh_cn": "[[粒子加速器|Particle Accelerator]]的工作部件，粒子每次通过时消耗 2,500,000 HE，增加 100 点动量，同时增加 100 点失焦。射频腔能储存 10,000,000 HE，只够完成四次加速，因此粒子绕圈期间也要持续供电。粒子失焦超过1000点时会坠毁，因此使用[[四极磁铁|Quadrupole Magnets]] 重新聚焦粒子是必要的。<br><br>此部件需要冷四氟甲烷冷却，返还的普通四氟甲烷可以用[[压缩机|Compressor]] 重新冷却。<br><br>此部件只允许粒子单向通过，请确保粒子运行方向与红色箭头方向一致！"
   }
 }

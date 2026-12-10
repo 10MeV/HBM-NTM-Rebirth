@@ -68,6 +68,18 @@ public class WatzReactorBlock extends LegacyVisibleMultiblockMachineBlock {
     @Override
     protected void onCoreRemoved(Level level, BlockPos pos, BlockState state) {
         if (level.getBlockEntity(pos) instanceof WatzReactorBlockEntity watz) {
+            if (level instanceof net.minecraft.server.level.ServerLevel server) {
+                // Watz#breakBlock emits its structural parts independently of
+                // ordinary block loot and of the existing reactor inventory.
+                var table = new net.minecraft.resources.ResourceLocation(com.hbm.ntm.HbmNtm.MOD_ID,
+                        "blocks/actions/watz_disassemble");
+                com.hbm.ntm.itempool.HbmItemPoolRegistry.rollBlockActionTable(server, table, pos, state, null)
+                        .forEach(stack -> {
+                            var entity = new net.minecraft.world.entity.item.ItemEntity(level,
+                                    pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D, stack);
+                            level.addFreshEntity(entity);
+                        });
+            }
             for (ItemStack stack : watz.getDrops()) {
                 Block.popResource(level, pos, stack);
             }

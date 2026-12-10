@@ -254,7 +254,7 @@ public final class ProductionProcessingIoGameTests {
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "logicPaSourceBatteryOrder")
     public static void paSourceBatteryCanFundStartupBeforeTheSameTicksThermalPass(GameTestHelper helper) {
-        var level=helper.getLevel();var pos=helper.absolutePos(new BlockPos(136400,200,123000));for(int x=-1;x<=1;x++)for(int z=-1;z<=1;z++)level.getChunkAt(pos.offset(x*16,0,z*16));var host=new PASourceBlockEntity(pos,ModBlocks.PA_SOURCE.get().defaultBlockState());host.setLevel(level);var seed=host.saveWithoutMetadata();seed.putFloat("temperature",123);host.load(seed);host.setPower(0);host.getItems().setStackInSlot(1,new ItemStack(Items.DIRT));host.getItems().setStackInSlot(2,new ItemStack(Items.BARRIER));var battery=new ItemStack(ModItems.BATTERY_SCHRABIDIUM.get());var chargeable=(com.hbm.ntm.energy.HbmChargeableItem)battery.getItem();chargeable.setCharge(battery,500_000);long initial=chargeable.getCharge(battery),transfer=Math.min(initial,chargeable.getDischargeRate(battery));check(transfer>=PASourceBlockEntity.USAGE,"battery source startup fixture rate");host.getItems().setStackInSlot(0,battery);host.serverTick();check(host.getItems().getStackInSlot(1).isEmpty()&&host.getItems().getStackInSlot(2).isEmpty()&&host.saveWithoutMetadata().contains("particle"),"source battery funds particle startup in same tick before super thermal pass");equal(transfer-PASourceBlockEntity.USAGE,host.getPower(),"source battery charge exactly once then startup HE debit");equal(initial-transfer,chargeable.getCharge(battery),"source battery discharge occurs only once per tick");var cancel=new net.minecraft.nbt.CompoundTag();cancel.putBoolean("cancel",true);host.handleClientControl(null,cancel);check(!host.saveWithoutMetadata().contains("particle")&&host.getState()==PASourceBlockEntity.PAState.IDLE,"source cancel clears only owned in-flight particle and setsIDLE");helper.succeed();
+        var level=helper.getLevel();var pos=helper.absolutePos(new BlockPos(136400,200,123000));for(int x=-1;x<=1;x++)for(int z=-1;z<=1;z++)level.getChunkAt(pos.offset(x*16,0,z*16));var host=new PASourceBlockEntity(pos,ModBlocks.PA_SOURCE.get().defaultBlockState());host.setLevel(level);var seed=host.saveWithoutMetadata();seed.putFloat("temperature",123);host.load(seed);host.setPower(0);host.getItems().setStackInSlot(1,new ItemStack(Items.DIRT));host.getItems().setStackInSlot(2,new ItemStack(Items.BARRIER));var battery=new ItemStack(ModItems.BATTERY_QUANTUM.get());var chargeable=(com.hbm.ntm.energy.HbmChargeableItem)battery.getItem();chargeable.setCharge(battery,5_000_000);long initial=chargeable.getCharge(battery),transfer=Math.min(initial,chargeable.getDischargeRate(battery));check(transfer>=PASourceBlockEntity.USAGE,"battery source startup fixture rate");host.getItems().setStackInSlot(0,battery);host.serverTick();check(host.getItems().getStackInSlot(1).isEmpty()&&host.getItems().getStackInSlot(2).isEmpty()&&host.saveWithoutMetadata().contains("particle"),"source battery funds particle startup in same tick before super thermal pass");equal(transfer-PASourceBlockEntity.USAGE,host.getPower(),"source battery charge exactly once then startup HE debit");equal(initial-transfer,chargeable.getCharge(battery),"source battery discharge occurs only once per tick");var cancel=new net.minecraft.nbt.CompoundTag();cancel.putBoolean("cancel",true);host.handleClientControl(null,cancel);check(!host.saveWithoutMetadata().contains("particle")&&host.getState()==PASourceBlockEntity.PAState.IDLE,"source cancel clears only owned in-flight particle and setsIDLE");helper.succeed();
     }
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "logicPaBinaryTickPath")
@@ -267,6 +267,166 @@ public final class ProductionProcessingIoGameTests {
             else {if(client.getPower()!=712345||client.getColdCoolant().getFill()!=371||client.getHotCoolant().getFill()!=51||Float.compare(150.25F,client.getTemperature())!=0)failures.add(block+" cooled source binary missing");if(host instanceof PASourceBlockEntity&&(((PASourceBlockEntity)client).getLastSpeed()!=77777||((PASourceBlockEntity)client).getDebugSpeed()!=88888))failures.add("source binary speeds/state missing");if(host instanceof PADipoleBlockEntity&&((PADipoleBlockEntity)client).getThreshold()!=999999999)failures.add("dipole binary routes/threshold missing");}
             var sync=host.getLegacyNetworkPackNtSyncState(host);sync.reset();host.serverTick();if(!sync.hasPayload())failures.add(block+" real server ticker never invokes source networkPackNT");
         }}finally{level.removePlayerImmediately(player,net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);}check(failures.isEmpty(),"source PA binary/ticker path: "+failures);helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "logicPaSavedAndMenuState")
+    public static void paUserBalanceKeepsTenfoldBuffersCostsPenaltiesAndLeafBoundary(GameTestHelper helper) {
+        var player = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(helper.getLevel());
+        var blocks = List.of(ModBlocks.PA_SOURCE.get(), ModBlocks.PA_RFC.get(), ModBlocks.PA_QUADRUPOLE.get(),
+                ModBlocks.PA_DIPOLE.get(), ModBlocks.PA_DETECTOR.get(), ModBlocks.PA_BEAMLINE.get());
+        long[] capacities = {100_000_000, 10_000_000, 25_000_000, 25_000_000, 10_000_000, 0};
+        long[] costs = {1_000_000, 2_500_000, 1_000_000, 1_000_000, 1_000_000, 0};
+        for (int i = 0; i < blocks.size(); i++) {
+            var block = blocks.get(i);
+            var host = (PABlockEntity) ((net.minecraft.world.level.block.EntityBlock) block)
+                    .newBlockEntity(BlockPos.ZERO, block.defaultBlockState());
+            host.setLevel(helper.getLevel());
+            equal(capacities[i], host.getMaxPower(), "user PA buffer x10");
+            equal(costs[i], host.getUsage(), "user PA per-event energy x10");
+            host.setPower(capacities[i] + 1);
+            equal(capacities[i], host.getPower(), "real storage clamps at new capacity");
+            var client = (PABlockEntity) ((net.minecraft.world.level.block.EntityBlock) block)
+                    .newBlockEntity(BlockPos.ZERO, host.getBlockState());
+            if (host instanceof PABeamlineBlockEntity) continue;
+            client.load(host.saveWithoutMetadata());
+            equal(capacities[i], client.getPower(), "new full buffer survives disk");
+            var serverMenu = new com.hbm.ntm.menu.ParticleAcceleratorMenu(0, player.getInventory(), host);
+            var clientMenu = new com.hbm.ntm.menu.ParticleAcceleratorMenu(1, player.getInventory(), client);
+            mirrorActualMenuData(serverMenu, clientMenu);
+            equal(capacities[i], clientMenu.getMaxPower(), "new capacity survives signed-short GUI sync");
+            equal(costs[i], clientMenu.getUsageLow(), "new event cost survives signed-short GUI sync");
+        }
+        var source = new PASourceBlockEntity(BlockPos.ZERO, ModBlocks.PA_SOURCE.get().defaultBlockState());
+        for (var coil : List.of(ModItems.PA_COIL_GOLD.get(), ModItems.PA_COIL_NIOBIUM.get(),
+                ModItems.PA_COIL_BSCCO.get(), ModItems.PA_COIL_CHLOROPHYTE.get())) {
+            var type = ((com.hbm.ntm.item.PACoilItem) coil).type();
+            var dipole = new PADipoleBlockEntity(BlockPos.ZERO, ModBlocks.PA_DIPOLE.get().defaultBlockState());
+            dipole.setLevel(helper.getLevel());
+            var seed = dipole.saveWithoutMetadata(); seed.putFloat("temperature", 123); dipole.load(seed);
+            dipole.getItems().setStackInSlot(1, new ItemStack(coil));
+            for (int scenario = 0; scenario < (type.diMin() == 0 ? 2 : 4); scenario++) {
+                // Direction EAST entering and default NORTH leaving always exercises a bend.
+                int momentum = scenario >= 2 ? type.diMin() - 1 : type.diMin();
+                int distance = scenario == 1 || scenario == 3 ? type.diDistMin() - 1 : type.diDistMin();
+                long cost = scenario == 0 ? 1_000_000L : scenario == 3 ? 100_000_000L : 10_000_000L;
+                for (boolean exact : new boolean[] {false, true}) {
+                    long available = Math.min(cost - (exact ? 0 : 1), 25_000_000L);
+                    dipole.setPower(available);
+                    var particle = new PASourceBlockEntity.Particle(source, BlockPos.ZERO, Direction.EAST,
+                            new ItemStack(Items.DIRT), new ItemStack(Items.DIRT));
+                    particle.addMomentum(momentum); particle.addDistance(distance);
+                    dipole.onParticleEnter(particle, Direction.EAST);
+                    boolean accepted = exact && scenario != 3;
+                    check(particle.invalid() != accepted, "each coil retains x10 single / x100 double penalty");
+                    equal(accepted ? 0 : available, dipole.getPower(), "actual penalty debit or no debit on failure");
+                }
+            }
+        }
+        var leaf = com.hbm.ntm.item.PACoilItem.Type.CHLOROPHYTE;
+        equal(500_000, leaf.quadMax(), "leaf quad upper momentum");
+        equal(500_000, leaf.diMax(), "leaf dipole upper momentum");
+        equal(14_500, leaf.diMin(), "leaf minimum remains");
+        equal(51, leaf.diDistMin(), "leaf bend distance remains");
+        for (boolean quadrupole : new boolean[] {false, true}) {
+            for (int momentum : new int[] {75_001, 500_000, 500_001}) {
+                PABlockEntity magnet = quadrupole
+                        ? new PAQuadrupoleBlockEntity(BlockPos.ZERO, ModBlocks.PA_QUADRUPOLE.get().defaultBlockState())
+                        : new PADipoleBlockEntity(BlockPos.ZERO, ModBlocks.PA_DIPOLE.get().defaultBlockState());
+                magnet.setLevel(helper.getLevel());
+                var seed = magnet.saveWithoutMetadata(); seed.putFloat("temperature", 123); magnet.load(seed);
+                magnet.getItems().setStackInSlot(1, new ItemStack(ModItems.PA_COIL_CHLOROPHYTE.get()));
+                magnet.setPower(1_000_000);
+                var particle = new PASourceBlockEntity.Particle(source, BlockPos.ZERO, Direction.EAST,
+                        new ItemStack(Items.DIRT), new ItemStack(Items.DIRT));
+                particle.addMomentum(momentum); particle.addDistance(51);
+                ((PAParticleUser) magnet).onParticleEnter(particle, Direction.EAST);
+                check(particle.invalid() == (momentum > 500_000), "actual leaf magnet upper bound is inclusive");
+                equal(momentum > 500_000 ? 1_000_000 : 0, magnet.getPower(), "leaf accepted traversal pays new base");
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "logicPaSavedAndMenuState")
+    public static void paControlPermissionMatchesOpenMenuDistanceAndRejectsRetiredCore(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(8, 6, 8));
+        var player = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(level);
+        var oldPosition = player.position();
+        try {
+            for (var block : List.of(ModBlocks.PA_SOURCE.get(), ModBlocks.PA_RFC.get(),
+                    ModBlocks.PA_QUADRUPOLE.get(), ModBlocks.PA_DIPOLE.get(), ModBlocks.PA_DETECTOR.get())) {
+                level.setBlock(pos, block.defaultBlockState(), Block.UPDATE_ALL);
+                var host = (PABlockEntity) level.getBlockEntity(pos);
+                var control = new net.minecraft.nbt.CompoundTag(); control.putBoolean("lower", true);
+                var menu = new com.hbm.ntm.menu.ParticleAcceleratorMenu(0, player.getInventory(), host);
+                for (double distance : new double[] {7.9, 8.1, 9, 11, 11.4}) {
+                    player.moveTo(pos.getX() + .5 + distance, pos.getY() + .5, pos.getZ() + .5, 0, 0);
+                    boolean expected = distance * distance <= 128;
+                    check(menu.stillValid(player) == expected, "actual PA menu legacy use radius");
+                    check(host.canReceiveClientControl(player, control) == expected,
+                            "PA control must work everywhere its menu stays valid");
+                }
+                level.removeBlock(pos, false);
+                player.moveTo(pos.getX() + .5, pos.getY() + .5, pos.getZ() + .5, 0, 0);
+                check(!host.canReceiveClientControl(player, control), "removed PA cannot receive stale control");
+            }
+        } finally {
+            level.removeBlock(pos, false);
+            player.moveTo(oldPosition.x, oldPosition.y, oldPosition.z, 0, 0);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "logicPaSavedAndMenuState")
+    public static void paDipoleControlsSyncAllThreeDirectionsAndWaitForCompleteThreshold(GameTestHelper helper) {
+        var player = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(helper.getLevel());
+        var dipole = new PADipoleBlockEntity(BlockPos.ZERO, ModBlocks.PA_DIPOLE.get().defaultBlockState());
+        var serverMenu = new com.hbm.ntm.menu.ParticleAcceleratorMenu(0, player.getInventory(), dipole);
+        var client = new PADipoleBlockEntity(BlockPos.ZERO, dipole.getBlockState());
+        var clientMenu = new com.hbm.ntm.menu.ParticleAcceleratorMenu(1, player.getInventory(), client);
+        check(!clientMenu.hasSyncedThreshold(), "default zero is not a received threshold");
+        clientMenu.setData(23, (short) (999_999_999 >>> 16));
+        check(!clientMenu.hasSyncedThreshold(), "one word must not initialize the threshold field");
+        clientMenu.setData(22, (short) 999_999_999);
+        check(clientMenu.hasSyncedThreshold(), "both words complete even when received high first");
+        equal(999_999_999, clientMenu.getThreshold(), "complete threshold preserves all nine digits");
+        serverMenu.setSynchronizer(new net.minecraft.world.inventory.ContainerSynchronizer() {
+            @Override public void sendInitialData(net.minecraft.world.inventory.AbstractContainerMenu menu,
+                    net.minecraft.core.NonNullList<ItemStack> items, ItemStack carried, int[] data) {
+                for (int slot = 0; slot < data.length; slot++) clientMenu.setData(slot, (short) data[slot]);
+            }
+            @Override public void sendSlotChange(net.minecraft.world.inventory.AbstractContainerMenu menu,
+                    int slot, ItemStack stack) {}
+            @Override public void sendCarriedChange(net.minecraft.world.inventory.AbstractContainerMenu menu,
+                    ItemStack stack) {}
+            @Override public void sendDataChange(net.minecraft.world.inventory.AbstractContainerMenu menu,
+                    int slot, int value) {
+                clientMenu.setData(slot, (short) value);
+            }
+        });
+        serverMenu.broadcastFullState();
+        equal(0, clientMenu.getThreshold(), "a real synced zero replaces a previous nonzero value");
+        for (String key : List.of("lower", "upper", "redstone")) {
+            var control = new net.minecraft.nbt.CompoundTag();
+            control.putBoolean(key, true);
+            for (int step = 1; step <= 4; step++) {
+                dipole.handleClientControl(player, control);
+                serverMenu.broadcastChanges();
+                int expected = step & 3;
+                equal(key.equals("lower") ? expected : 0, clientMenu.getDirLower(), "lower button sync");
+                equal(key.equals("upper") ? expected : 0, clientMenu.getDirUpper(), "upper button sync");
+                equal(key.equals("redstone") ? expected : 0, clientMenu.getDirRedstone(), "redstone button sync");
+            }
+        }
+        for (int value : new int[] {65_536, 999_999_999, 0}) {
+            var control = new net.minecraft.nbt.CompoundTag();
+            control.putInt("threshold", value);
+            dipole.handleClientControl(player, control);
+            serverMenu.broadcastChanges();
+            equal(value, clientMenu.getThreshold(), "edited threshold reaches menu through signed shorts");
+        }
+        helper.succeed();
     }
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "logicPaSavedAndMenuState")
@@ -343,7 +503,7 @@ public final class ProductionProcessingIoGameTests {
         fixtures.add(new com.hbm.ntm.recipe.ParticleAcceleratorRecipe(new net.minecraft.resources.ResourceLocation(HbmNtm.MOD_ID,"logic_pa_named_products"),com.hbm.ntm.recipe.HbmIngredient.of(Items.BARRIER,1),com.hbm.ntm.recipe.HbmIngredient.of(Items.DIRT,1),100,output,ItemStack.EMPTY,-100));
         fixtures.add(new com.hbm.ntm.recipe.ElectrolyserFluidRecipe(new net.minecraft.resources.ResourceLocation(HbmNtm.MOD_ID,"logic_electrolyser_positions"),new HbmFluidStack(HbmFluids.WATER,100),null,null,List.of(new ItemStack(Items.DIAMOND,2),new ItemStack(Items.EMERALD)),1));recipes.replaceRecipes(fixtures);long oldTime=level.getGameTime();
         try {
-            var source=new PASourceBlockEntity(pos,ModBlocks.PA_SOURCE.get().defaultBlockState());source.setLevel(level);var detector=new PADetectorBlockEntity(pos,ModBlocks.PA_DETECTOR.get().defaultBlockState());detector.setLevel(level);var tag=detector.saveWithoutMetadata();tag.putFloat("temperature",123);detector.load(tag);detector.setPower(100_000);var named=output.copy();named.getOrCreateTag().putString("ordinary","source-product");var container=output.getCraftingRemainingItem();check(!container.isEmpty(),"real particle product needs container");container.getOrCreateTag().putString("ordinary","source-container");detector.getItems().setStackInSlot(1,container.copyWithCount(2));detector.getItems().setStackInSlot(3,named.copy());var particle=new PASourceBlockEntity.Particle(source,pos,Direction.EAST,new ItemStack(Items.BARRIER),new ItemStack(Items.DIRT));particle.addMomentum(100);detector.onParticleEnter(particle,Direction.EAST);if(detector.getItems().getStackInSlot(3).getCount()!=2||detector.getItems().getStackInSlot(1).getCount()!=1)failures.add("PA detector ordinary NBT wrongly blocks product/container");
+            var source=new PASourceBlockEntity(pos,ModBlocks.PA_SOURCE.get().defaultBlockState());source.setLevel(level);var detector=new PADetectorBlockEntity(pos,ModBlocks.PA_DETECTOR.get().defaultBlockState());detector.setLevel(level);var tag=detector.saveWithoutMetadata();tag.putFloat("temperature",123);detector.load(tag);detector.setPower(1_000_000);var named=output.copy();named.getOrCreateTag().putString("ordinary","source-product");var container=output.getCraftingRemainingItem();check(!container.isEmpty(),"real particle product needs container");container.getOrCreateTag().putString("ordinary","source-container");detector.getItems().setStackInSlot(1,container.copyWithCount(2));detector.getItems().setStackInSlot(3,named.copy());var particle=new PASourceBlockEntity.Particle(source,pos,Direction.EAST,new ItemStack(Items.BARRIER),new ItemStack(Items.DIRT));particle.addMomentum(100);detector.onParticleEnter(particle,Direction.EAST);if(detector.getItems().getStackInSlot(3).getCount()!=2||detector.getItems().getStackInSlot(1).getCount()!=1)failures.add("PA detector ordinary NBT wrongly blocks product/container");
             var radiolysis=new RadiolysisBlockEntity(pos,ModBlocks.MACHINE_RADIOLYSIS.get().defaultBlockState());radiolysis.setLevel(level);for(int slot=0;slot<10;slot++)radiolysis.getItems().setStackInSlot(slot,new ItemStack(ModItems.legacyItem("pellet_rtg_gold").get()));var contaminated=new ItemStack(Items.DIRT,2);contaminated.getOrCreateTag().putBoolean("ntmContagion",true);radiolysis.getItems().setStackInSlot(12,contaminated);var clean=new ItemStack(Items.DIRT,3);clean.getOrCreateTag().putString("ordinary","existing-clean");radiolysis.getItems().setStackInSlot(13,clean);((net.minecraft.world.level.storage.ServerLevelData)level.getLevelData()).setGameTime(12000);RadiolysisBlockEntity.serverTick(level,pos,radiolysis.getBlockState(),radiolysis);if(radiolysis.getItems().getStackInSlot(12).getCount()!=1||radiolysis.getItems().getStackInSlot(13).getCount()!=4)failures.add("Radiolysis sterilization wrongly compares ordinary NBT");
             var electro=new ElectrolyserBlockEntity(pos,ModBlocks.MACHINE_ELECTROLYSER.get().defaultBlockState());electro.setLevel(level);electro.getInputTank().setTankType(HbmFluids.WATER);electro.getInputTank().setFill(100);electro.setPower(100_000);electro.getItems().setStackInSlot(11,new ItemStack(Items.STONE));ElectrolyserBlockEntity.serverTick(level,pos,electro.getBlockState(),electro);if(electro.getInputTank().getFill()!=100||electro.getPower()!=100_000||!electro.getItems().getStackInSlot(12).isEmpty())failures.add("Electrolyser bypasses blocked source fixed byproduct11 via later free slots");
             electro.getItems().setStackInSlot(11,new ItemStack(Items.DIAMOND,3));electro.getItems().getStackInSlot(11).getOrCreateTag().putString("ordinary","existing-diamond");for(int slot=12;slot<=13;slot++)electro.getItems().setStackInSlot(slot,ItemStack.EMPTY);electro.getInputTank().setFill(100);electro.setPower(100_000);ElectrolyserBlockEntity.serverTick(level,pos,electro.getBlockState(),electro);if(electro.getInputTank().getFill()!=0||electro.getItems().getStackInSlot(11).getCount()!=5||!electro.getItems().getStackInSlot(12).is(Items.EMERALD))failures.add("Electrolyser named byproduct must merge at11 and second product stays12");
@@ -354,9 +514,9 @@ public final class ProductionProcessingIoGameTests {
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "logicPaDipoleRouting")
     public static void paDipoleKeepsSourceMomentumDirectionsInlineExceptionAndBendingCosts(GameTestHelper helper) {
         var level=helper.getLevel();var pos=helper.absolutePos(new BlockPos(135200,200,123000));level.getChunkAt(pos);var source=new PASourceBlockEntity(pos,ModBlocks.PA_SOURCE.get().defaultBlockState());source.setLevel(level);var dipole=new PADipoleBlockEntity(pos,ModBlocks.PA_DIPOLE.get().defaultBlockState());dipole.setLevel(level);var seed=dipole.saveWithoutMetadata();seed.putFloat("temperature",123);seed.putInt("dirLower",0);seed.putInt("dirUpper",1);seed.putInt("dirRedstone",2);seed.putInt("threshold",500);dipole.load(seed);dipole.getItems().setStackInSlot(1,new ItemStack(ModItems.PA_COIL_NIOBIUM.get()));
-        var low=new PASourceBlockEntity.Particle(source,pos,Direction.EAST,new ItemStack(Items.DIRT),new ItemStack(Items.DIRT));low.addMomentum(100);low.addDistance(1);check(dipole.getExitDir(low)==Direction.NORTH,"below-threshold selects lower direction");dipole.setPower(2_500_000);dipole.onParticleEnter(low,Direction.EAST);check(low.invalid()&&source.getState()==PASourceBlockEntity.PAState.CRASH_NOPOWER,"short low-momentum bend requires100xHE and fails before mutation");equal(2_500_000,dipole.getPower(),"rejected bend does not spend HE");equal(1,low.distanceTraveled(),"rejected bend does not reset path");
-        var high=new PASourceBlockEntity.Particle(source,pos,Direction.EAST,new ItemStack(Items.DIRT),new ItemStack(Items.DIRT));high.addMomentum(9000);high.addDistance(1);check(dipole.getExitDir(high)==Direction.EAST,"at-or-above threshold selects upper direction without power signal");level.setBlock(pos.east().above(3),net.minecraft.world.level.block.Blocks.REDSTONE_BLOCK.defaultBlockState(),Block.UPDATE_ALL);check(dipole.getExitDir(high)==Direction.SOUTH,"actual source remote-port redstone overrides high-momentum upper direction");level.removeBlock(pos.east().above(3),false);dipole.setPower(100_000);dipole.onParticleEnter(high,Direction.EAST);check(!high.invalid(),"inline route bypasses coil max momentum and bending penalties");equal(0,dipole.getPower(),"inline exact100000HE");equal(4,high.distanceTraveled(),"inline adds3 path distance");
-        var turn=new PASourceBlockEntity.Particle(source,pos,Direction.EAST,new ItemStack(Items.DIRT),new ItemStack(Items.DIRT));turn.addMomentum(2000);turn.addDistance(21);var change=new net.minecraft.nbt.CompoundTag();change.putInt("dirUpper",0);dipole.handleClientSyncTag(change);dipole.setPower(100_000);dipole.onParticleEnter(turn,Direction.EAST);check(!turn.invalid(),"fully supported bend survives");equal(0,turn.distanceTraveled(),"source bend resets travelled distance");check(dipole.getParticleExitPos(turn).equals(pos.north(2))&&turn.dir()==Direction.NORTH,"source exit writes particle direction and coordinates");
+        var low=new PASourceBlockEntity.Particle(source,pos,Direction.EAST,new ItemStack(Items.DIRT),new ItemStack(Items.DIRT));low.addMomentum(100);low.addDistance(1);check(dipole.getExitDir(low)==Direction.NORTH,"below-threshold selects lower direction");dipole.setPower(25_000_000);dipole.onParticleEnter(low,Direction.EAST);check(low.invalid()&&source.getState()==PASourceBlockEntity.PAState.CRASH_NOPOWER,"short low-momentum bend requires100xHE and fails before mutation");equal(25_000_000,dipole.getPower(),"rejected bend does not spend HE");equal(1,low.distanceTraveled(),"rejected bend does not reset path");
+        var high=new PASourceBlockEntity.Particle(source,pos,Direction.EAST,new ItemStack(Items.DIRT),new ItemStack(Items.DIRT));high.addMomentum(9000);high.addDistance(1);check(dipole.getExitDir(high)==Direction.EAST,"at-or-above threshold selects upper direction without power signal");level.setBlock(pos.east().above(3),net.minecraft.world.level.block.Blocks.REDSTONE_BLOCK.defaultBlockState(),Block.UPDATE_ALL);check(dipole.getExitDir(high)==Direction.SOUTH,"actual source remote-port redstone overrides high-momentum upper direction");level.removeBlock(pos.east().above(3),false);dipole.setPower(1_000_000);dipole.onParticleEnter(high,Direction.EAST);check(!high.invalid(),"inline route bypasses coil max momentum and bending penalties");equal(0,dipole.getPower(),"inline exact1000000HE");equal(4,high.distanceTraveled(),"inline adds3 path distance");
+        var turn=new PASourceBlockEntity.Particle(source,pos,Direction.EAST,new ItemStack(Items.DIRT),new ItemStack(Items.DIRT));turn.addMomentum(2000);turn.addDistance(21);var change=new net.minecraft.nbt.CompoundTag();change.putInt("dirUpper",0);dipole.handleClientSyncTag(change);dipole.setPower(1_000_000);dipole.onParticleEnter(turn,Direction.EAST);check(!turn.invalid(),"fully supported bend survives");equal(0,turn.distanceTraveled(),"source bend resets travelled distance");check(dipole.getParticleExitPos(turn).equals(pos.north(2))&&turn.dir()==Direction.NORTH,"source exit writes particle direction and coordinates");
         var control=new net.minecraft.nbt.CompoundTag();control.putInt("threshold",Integer.MAX_VALUE);control.putBoolean("lower",true);for(int i=0;i<4;i++)dipole.handleClientControl(null,control);equal(999_999_999,dipole.getThreshold(),"threshold control clamps to source maximum");equal(0,dipole.getDirLower(),"four direction control clicks wrap source4 states");var fresh=new PADipoleBlockEntity(pos,dipole.getBlockState());fresh.setLevel(level);fresh.load(dipole.saveWithoutMetadata());equal(dipole.getThreshold(),fresh.getThreshold(),"dipole threshold disk persistence");fresh.handleClientSyncTag(dipole.getClientSyncTag());equal(dipole.getDirUpper(),fresh.getDirUpper(),"dipole direction runtime getter");
         helper.succeed();
     }
@@ -379,8 +539,8 @@ public final class ProductionProcessingIoGameTests {
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "logicPaSourceRemainder")
     public static void paSourceRequiresEmptyRemainderSlotsAndKeepsSourcePauseCrashOwnership(GameTestHelper helper) {
-        var level=helper.getLevel();var pos=helper.absolutePos(new BlockPos(134900,200,123000));var state=ModBlocks.PA_SOURCE.get().defaultBlockState();var source=new PASourceBlockEntity(pos,state);source.setLevel(level);var seed=source.saveWithoutMetadata();seed.putFloat("temperature",123);source.load(seed);source.setPower(200_000);source.getItems().setStackInSlot(1,new ItemStack(Items.MILK_BUCKET));source.getItems().setStackInSlot(2,new ItemStack(Items.DIRT));source.getItems().setStackInSlot(3,new ItemStack(Items.BUCKET));var before=source.getItems().serializeNBT().copy();source.tryRun();check(before.equals(source.getItems().serializeNBT()),"source nonempty remainder slot blocks startup even with matching bucket");equal(200_000,source.getPower(),"blocked source pays no HE");check(!source.saveWithoutMetadata().contains("particle"),"blocked source creates no owned particle");
-        source.getItems().setStackInSlot(3,ItemStack.EMPTY);source.tryRun();check(source.getItems().getStackInSlot(1).isEmpty()&&source.getItems().getStackInSlot(2).isEmpty(),"successful source transfers both inputs into owned particle");check(source.getItems().getStackInSlot(3).is(Items.BUCKET)&&source.getItems().getStackInSlot(3).getCount()==1,"source exactly one container remainder");equal(100_000,source.getPower(),"source exact startup HE debit");var disk=source.saveWithoutMetadata();check(disk.getCompound("particle").getCompound("input1").getString("id").equals("minecraft:milk_bucket"),"source particle retains original feed identity");
+        var level=helper.getLevel();var pos=helper.absolutePos(new BlockPos(134900,200,123000));var state=ModBlocks.PA_SOURCE.get().defaultBlockState();var source=new PASourceBlockEntity(pos,state);source.setLevel(level);var seed=source.saveWithoutMetadata();seed.putFloat("temperature",123);source.load(seed);source.setPower(2_000_000);source.getItems().setStackInSlot(1,new ItemStack(Items.MILK_BUCKET));source.getItems().setStackInSlot(2,new ItemStack(Items.DIRT));source.getItems().setStackInSlot(3,new ItemStack(Items.BUCKET));var before=source.getItems().serializeNBT().copy();source.tryRun();check(before.equals(source.getItems().serializeNBT()),"source nonempty remainder slot blocks startup even with matching bucket");equal(2_000_000,source.getPower(),"blocked source pays no HE");check(!source.saveWithoutMetadata().contains("particle"),"blocked source creates no owned particle");
+        source.getItems().setStackInSlot(3,ItemStack.EMPTY);source.tryRun();check(source.getItems().getStackInSlot(1).isEmpty()&&source.getItems().getStackInSlot(2).isEmpty(),"successful source transfers both inputs into owned particle");check(source.getItems().getStackInSlot(3).is(Items.BUCKET)&&source.getItems().getStackInSlot(3).getCount()==1,"source exactly one container remainder");equal(1_000_000,source.getPower(),"source exact startup HE debit");var disk=source.saveWithoutMetadata();check(disk.getCompound("particle").getCompound("input1").getString("id").equals("minecraft:milk_bucket"),"source particle retains original feed identity");
         var unloaded=pos.offset(10000,0,10000);check(!level.hasChunkAt(unloaded),"explicit unloaded particle target fixture");disk.put("particle",new PASourceBlockEntity.Particle(source,unloaded,Direction.EAST,new ItemStack(Items.DIRT),new ItemStack(Items.BARRIER)).write());source.load(disk);var owned=source.saveWithoutMetadata().getCompound("particle").copy();source.stepParticle();check(source.getState()==PASourceBlockEntity.PAState.PAUSE_UNLOADED,"source pauses at unloaded path chunk");check(owned.equals(source.saveWithoutMetadata().getCompound("particle")),"unloaded pause retains exact particle resources/path");level.getChunkAt(unloaded);source.stepParticle();check(source.getState()==PASourceBlockEntity.PAState.CRASH_DERAIL,"loaded empty path resumes into source derail branch");
         helper.succeed();
     }
@@ -407,14 +567,14 @@ public final class ProductionProcessingIoGameTests {
         for(int scenario=0;scenario<3;scenario++) {
             var state=rfc.saveWithoutMetadata();state.putFloat("temperature",scenario==0?293:123);rfc.load(state);rfc.setPower(scenario==0?0:scenario==1?PARfcBlockEntity.USAGE-1:PARfcBlockEntity.USAGE);source.updateState(PASourceBlockEntity.PAState.RUNNING);var particle=new PASourceBlockEntity.Particle(source,pos,Direction.EAST,new ItemStack(Items.DIRT),new ItemStack(Items.DIRT));particle.addMomentum(100);particle.addDistance(7);rfc.onParticleEnter(particle,Direction.EAST);
             if(scenario<2){check(particle.invalid()&&source.getState()==PASourceBlockEntity.PAState.CRASH_NOPOWER,"RFC later no-power overwrites cooling failure");equal(100,particle.momentum(),"failed RFC leaves momentum");equal(7,particle.distanceTraveled(),"failed RFC leaves path distance");equal(scenario==0?0:PARfcBlockEntity.USAGE-1,rfc.getPower(),"failed RFC pays no HE");}
-            else{check(!particle.invalid(),"valid RFC particle survives");equal(200,particle.momentum(),"source RFC momentum gain100");equal(100,particle.defocus(),"source RFC defocus100");equal(16,particle.distanceTraveled(),"source RFC distance+9");equal(0,rfc.getPower(),"source RFC exact250000HE debit");}
+            else{check(!particle.invalid(),"valid RFC particle survives");equal(200,particle.momentum(),"source RFC momentum gain100");equal(100,particle.defocus(),"source RFC defocus100");equal(16,particle.distanceTraveled(),"source RFC distance+9");equal(0,rfc.getPower(),"source RFC exact2500000HE debit");}
         }
         var quad=new PAQuadrupoleBlockEntity(pos.east(32),ModBlocks.PA_QUADRUPOLE.get().defaultBlockState());quad.setLevel(level);
         for(int scenario=0;scenario<4;scenario++){
-            var state=quad.saveWithoutMetadata();state.putFloat("temperature",scenario==0?293:123);quad.load(state);quad.getItems().setStackInSlot(PAQuadrupoleBlockEntity.SLOT_COIL,scenario==0?ItemStack.EMPTY:new ItemStack(ModItems.PA_COIL_NIOBIUM.get()));quad.setPower(scenario<=1?0:1_000_000);source.updateState(PASourceBlockEntity.PAState.RUNNING);var particle=new PASourceBlockEntity.Particle(source,pos,Direction.EAST,new ItemStack(Items.DIRT),new ItemStack(Items.DIRT));particle.addMomentum(scenario==1?9000:100);particle.defocus(200);particle.addDistance(7);quad.onParticleEnter(particle,Direction.EAST);
+            var state=quad.saveWithoutMetadata();state.putFloat("temperature",scenario==0?293:123);quad.load(state);quad.getItems().setStackInSlot(PAQuadrupoleBlockEntity.SLOT_COIL,scenario==0?ItemStack.EMPTY:new ItemStack(ModItems.PA_COIL_NIOBIUM.get()));quad.setPower(scenario<=1?0:10_000_000);source.updateState(PASourceBlockEntity.PAState.RUNNING);var particle=new PASourceBlockEntity.Particle(source,pos,Direction.EAST,new ItemStack(Items.DIRT),new ItemStack(Items.DIRT));particle.addMomentum(scenario==1?9000:100);particle.defocus(200);particle.addDistance(7);quad.onParticleEnter(particle,Direction.EAST);
             if(scenario==0)check(particle.invalid()&&source.getState()==PASourceBlockEntity.PAState.CRASH_NOCOIL,"quad final missing-coil overwrites cooling/power failures");
             else if(scenario==1)check(particle.invalid()&&source.getState()==PASourceBlockEntity.PAState.CRASH_OVERSPEED,"quad final overspeed overwrites power failure");
-            else{check(!particle.invalid(),"below-min quad accepts particle with tenfold charge");equal(0,quad.getPower(),"source below-min quad exact1000000HE debit");equal(100,particle.defocus(),"source quad focus100");equal(10,particle.distanceTraveled(),"source quad distance+3");}
+            else{check(!particle.invalid(),"below-min quad accepts particle with tenfold charge");equal(0,quad.getPower(),"source below-min quad exact10000000HE debit");equal(100,particle.defocus(),"source quad focus100");equal(10,particle.distanceTraveled(),"source quad distance+3");}
         }
         helper.succeed();
     }
@@ -425,11 +585,11 @@ public final class ProductionProcessingIoGameTests {
         recipes.add(new com.hbm.ntm.recipe.ParticleAcceleratorRecipe(new net.minecraft.resources.ResourceLocation(HbmNtm.MOD_ID,"logic_pa_blocked"),com.hbm.ntm.recipe.HbmIngredient.of(Items.BARRIER,1),com.hbm.ntm.recipe.HbmIngredient.of(Items.DIRT,1),100,new ItemStack(Items.DIAMOND),ItemStack.EMPTY,-100));manager.replaceRecipes(recipes);
         var pos=helper.absolutePos(new BlockPos(134600,200,123000));var source=new PASourceBlockEntity(pos,ModBlocks.PA_SOURCE.get().defaultBlockState());source.setLevel(level);var detector=new PADetectorBlockEntity(pos.east(16),ModBlocks.PA_DETECTOR.get().defaultBlockState());detector.setLevel(level);var cold=detector.saveWithoutMetadata();cold.putFloat("temperature",123);detector.load(cold);
         try {for(int blocked=0;blocked<2;blocked++) {
-            var observer=new com.hbm.saveddata.satellites.SatelliteDetector();observer.onCommand(level,"survey");observer.onCommand(level,"count");int burstCount=Integer.parseInt(observer.tx);source.updateState(PASourceBlockEntity.PAState.RUNNING);detector.setPower(200_000);detector.getItems().setStackInSlot(PADetectorBlockEntity.SLOT_OUTPUT_1,blocked==0?new ItemStack(Items.DIAMOND,64):ItemStack.EMPTY);var particle=new PASourceBlockEntity.Particle(source,pos,Direction.EAST,new ItemStack(Items.BARRIER),new ItemStack(Items.DIRT));particle.addMomentum(100);detector.onParticleEnter(particle,Direction.EAST);check(particle.invalid(),"detector always consumes source particle");equal(100_000,detector.getPower(),"matching detector pays source HE even if output full");equal(blocked==0?64:1,detector.getItems().getStackInSlot(PADetectorBlockEntity.SLOT_OUTPUT_1).getCount(),"blocked detector never overwrites products; freed output accepts next particle");check(source.getState()==PASourceBlockEntity.PAState.SUCCESS,"source matching recipe reports SUCCESS even when output cannot accept");observer.onCommand(level,"survey");observer.onCommand(level,"count");equal(burstCount+1,Integer.parseInt(observer.tx),"blocked and successful matching particles both report source satellite event");
+            var observer=new com.hbm.saveddata.satellites.SatelliteDetector();observer.onCommand(level,"survey");observer.onCommand(level,"count");int burstCount=Integer.parseInt(observer.tx);source.updateState(PASourceBlockEntity.PAState.RUNNING);detector.setPower(2_000_000);detector.getItems().setStackInSlot(PADetectorBlockEntity.SLOT_OUTPUT_1,blocked==0?new ItemStack(Items.DIAMOND,64):ItemStack.EMPTY);var particle=new PASourceBlockEntity.Particle(source,pos,Direction.EAST,new ItemStack(Items.BARRIER),new ItemStack(Items.DIRT));particle.addMomentum(100);detector.onParticleEnter(particle,Direction.EAST);check(particle.invalid(),"detector always consumes source particle");equal(1_000_000,detector.getPower(),"matching detector pays source HE even if output full");equal(blocked==0?64:1,detector.getItems().getStackInSlot(PADetectorBlockEntity.SLOT_OUTPUT_1).getCount(),"blocked detector never overwrites products; freed output accepts next particle");check(source.getState()==PASourceBlockEntity.PAState.SUCCESS,"source matching recipe reports SUCCESS even when output cannot accept");observer.onCommand(level,"survey");observer.onCommand(level,"count");equal(burstCount+1,Integer.parseInt(observer.tx),"blocked and successful matching particles both report source satellite event");
         }
             var expected=List.of(PASourceBlockEntity.PAState.CRASH_DEFOCUS,PASourceBlockEntity.PAState.CRASH_NOPOWER,PASourceBlockEntity.PAState.CRASH_NOCOOL,PASourceBlockEntity.PAState.CRASH_NORECIPE,PASourceBlockEntity.PAState.CRASH_UNDERSPEED);
             for(int scenario=0;scenario<5;scenario++) {
-                var stateTag=detector.saveWithoutMetadata();stateTag.putFloat("temperature",scenario==2?293:123);detector.load(stateTag);detector.setPower(scenario==1?99_999:200_000);detector.getItems().setStackInSlot(PADetectorBlockEntity.SLOT_OUTPUT_1,ItemStack.EMPTY);source.updateState(PASourceBlockEntity.PAState.RUNNING);var particle=new PASourceBlockEntity.Particle(source,pos,Direction.EAST,new ItemStack(scenario==3?Items.STONE:Items.BARRIER),new ItemStack(Items.DIRT));particle.addMomentum(scenario==4?99:100);if(scenario==0)particle.defocus(1);detector.onParticleEnter(particle,Direction.EAST);check(particle.invalid()&&source.getState()==expected.get(scenario),"source detector ordered finite validation branch: "+scenario);equal(scenario==1?99_999:scenario>=3?100_000:200_000,detector.getPower(),"source detector HE debit location relative to validation");check(detector.getItems().getStackInSlot(PADetectorBlockEntity.SLOT_OUTPUT_1).isEmpty(),"failed source detector never creates product");
+                var stateTag=detector.saveWithoutMetadata();stateTag.putFloat("temperature",scenario==2?293:123);detector.load(stateTag);detector.setPower(scenario==1?999_999:2_000_000);detector.getItems().setStackInSlot(PADetectorBlockEntity.SLOT_OUTPUT_1,ItemStack.EMPTY);source.updateState(PASourceBlockEntity.PAState.RUNNING);var particle=new PASourceBlockEntity.Particle(source,pos,Direction.EAST,new ItemStack(scenario==3?Items.STONE:Items.BARRIER),new ItemStack(Items.DIRT));particle.addMomentum(scenario==4?99:100);if(scenario==0)particle.defocus(1);detector.onParticleEnter(particle,Direction.EAST);check(particle.invalid()&&source.getState()==expected.get(scenario),"source detector ordered finite validation branch: "+scenario);equal(scenario==1?999_999:scenario>=3?1_000_000:2_000_000,detector.getPower(),"source detector HE debit location relative to validation");check(detector.getItems().getStackInSlot(PADetectorBlockEntity.SLOT_OUTPUT_1).isEmpty(),"failed source detector never creates product");
             }
         }finally{manager.replaceRecipes(original);}
         helper.succeed();

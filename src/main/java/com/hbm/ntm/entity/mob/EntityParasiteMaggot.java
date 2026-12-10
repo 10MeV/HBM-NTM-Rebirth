@@ -39,6 +39,14 @@ public class EntityParasiteMaggot extends Monster {
     }
 
     @Override
+    public void setSpeed(float speed) {
+        // Like its Glyphid parent family, the source uses EntityCreature's
+        // old forward input with fixed 0.1 AI acceleration.
+        super.setSpeed(speed == 0.0F ? 0.0F : 0.1F);
+        setZza(speed);
+    }
+
+    @Override
     protected void registerGoals() {
         goalSelector.addGoal(0, new FloatGoal(this));
         goalSelector.addGoal(2, new MeleeAttackGoal(this, 1.0D, false));

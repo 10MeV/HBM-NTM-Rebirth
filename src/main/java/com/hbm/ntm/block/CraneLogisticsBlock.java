@@ -6,7 +6,6 @@ import com.hbm.ntm.api.conveyor.IConveyorPackage;
 import com.hbm.ntm.api.conveyor.IEnterableBlock;
 import com.hbm.ntm.blockentity.CraneLogisticsBlockEntity;
 import com.hbm.ntm.registry.ModBlockEntities;
-import com.hbm.ntm.util.HbmInventoryMenuHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
@@ -176,7 +175,15 @@ public class CraneLogisticsBlock extends Block implements EntityBlock, IEnterabl
     public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
         if (!state.is(newState.getBlock()) && !level.isClientSide
                 && level.getBlockEntity(pos) instanceof CraneLogisticsBlockEntity crane) {
-            HbmInventoryMenuHelper.spillItems(level, pos, crane.getItems());
+            // The source extractor/grabber skip their nine ghost filters;
+            // the router has only filters and no breakBlock inventory spill.
+            int first = switch (kind) {
+                case EXTRACTOR, GRABBER -> 9;
+                case ROUTER -> crane.getItems().getSlots();
+                default -> 0;
+            };
+            for (int slot = first; slot < crane.getItems().getSlots(); slot++)
+                com.hbm.ntm.util.HbmItemStackUtil.spillStack(level, pos, crane.getItems().getStackInSlot(slot));
         }
         super.onRemove(state, level, pos, newState, movedByPiston);
     }

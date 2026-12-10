@@ -26,18 +26,22 @@ public class StrandCasterScreen extends AbstractContainerScreen<StrandCasterMenu
     @Override
     protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
         graphics.blit(TEXTURE, leftPos, topPos, 0, 0, imageWidth, imageHeight);
-        int molten = menu.getMoltenPixels();
-        if (molten > 0) {
+        long cumulative = 0;
+        for (var stack : menu.getMoltenMaterials()) {
+            int previous = menu.moltenHeight(cumulative);
+            cumulative += stack.amount;
+            int top = menu.moltenHeight(cumulative), molten = top - previous;
+            if (molten <= 0) continue;
             RenderSystem.disableBlend();
             RenderSystem.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE);
-            int color = menu.getMoltenColor();
+            int color = stack.material.moltenColor;
             graphics.setColor(((color >> 16) & 255) / 255.0F,
                     ((color >> 8) & 255) / 255.0F,
                     (color & 255) / 255.0F, 1.0F);
-            graphics.blit(TEXTURE, leftPos + 17, topPos + 93 - molten, 176, 89 - molten, 34, molten);
+            graphics.blit(TEXTURE, leftPos + 17, topPos + 93 - top, 176, 89 - top, 34, molten);
             RenderSystem.enableBlend();
             graphics.setColor(1.0F, 1.0F, 1.0F, 0.3F);
-            graphics.blit(TEXTURE, leftPos + 17, topPos + 93 - molten, 176, 89 - molten, 34, molten);
+            graphics.blit(TEXTURE, leftPos + 17, topPos + 93 - top, 176, 89 - top, 34, molten);
             RenderSystem.disableBlend();
         }
         RenderSystem.defaultBlendFunc();
@@ -59,7 +63,7 @@ public class StrandCasterScreen extends AbstractContainerScreen<StrandCasterMenu
         renderBackground(graphics);
         super.render(graphics, mouseX, mouseY, partialTick);
         if (LegacyGuiElements.checkClick(mouseX, mouseY, leftPos, topPos, 16, 17, 36, 81)) {
-            graphics.renderTooltip(font, menu.getMoltenText(hasShiftDown()), mouseX, mouseY);
+            graphics.renderComponentTooltip(font, menu.getMoltenTooltip(hasShiftDown()), mouseX, mouseY);
         } else if (LegacyGuiElements.checkClick(mouseX, mouseY, leftPos, topPos, 82, 14, 16, 24)) {
             LegacyGuiElements.renderFluidTooltip(graphics, font, menu.getWaterTank(),
                     menu.getWaterTankTooltip(hasShiftDown()), mouseX, mouseY);

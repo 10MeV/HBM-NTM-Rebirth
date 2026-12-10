@@ -1,0 +1,10 @@
+{
+  "name": "Foundry Outlets",
+  "icon": ["hbm_ntm_rebirth:foundry_outlet", 1, 0],
+  "trigger": [["hbm_ntm_rebirth:foundry_outlet"], ["hbm_ntm_rebirth:foundry_slagtap"]],
+  "title": {"en_us": "Foundry Outlets — Material Filters", "zh_cn": "浇筑口与炉渣出口：材料筛选"},
+  "content": {
+    "en_us": "Attach an outlet facing away from a [[shared basin|Foundry Storage Basin]]. It draws from all connected, loaded basin blocks. The ordinary outlet pours into a valid receiver below, such as a mold or [[Strand Caster]] inlet; the slag tap deposits material as foundry slag. Keep the path below the outlet clear.<br><br>Hold an item that resolves to exactly one material and right-click to allow only that material. Sneak-right-click to reject that material and allow the others. Ingots, raw materials and scraps can mark a filter when they have a single material identity. Multi-material items do not choose a material for you.<br><br>A screwdriver clears the filter. A hand drill reverses its allow/reject mode. With no filter, materials are still limited by what the downstream receiver can accept.<br><br>Redstone closes an ordinary, non-inverted outlet. Right-click empty-handed to invert redstone behavior: the inverted outlet opens only while powered. Watch the outlet's filter and closed-state indicators when diagnosing a stopped flow.<br><br>Channels transport one material at a time. Use the shared basin as the mixed buffer, and filter its outlets before feeding a channel that already contains another material."
+    ,"zh_cn": "把出口朝外安装在[[整体铸造池|Foundry Storage Basin]]旁，即可从所有已加载的连通池块中取料。普通浇筑口向下方有效接收端浇注，例如模具或[[连续铸造机|Strand Caster]]顶部入口；炉渣出口将材料排放成铸造炉渣。出口下方的路径应保持畅通。<br><br>手持能识别为单一材料的物品右键，只允许该材料输出；潜行右键则拒绝该材料，允许其他材料通过。锭、原料和碎料只要能识别出唯一材料，就可以用于标记。多成分物品不会自动替你选择其中一种。<br><br>螺丝刀清除筛选，手钻反转允许／拒绝模式。未设置筛选时，仍由下游接收端决定能否接收。<br><br>默认情况下，红石信号关闭出口。空手右键可反转红石逻辑，反转后仅通电时开启。排查不出液时，注意出口的筛选与关闭状态提示。<br><br>铸造通道一次运输一种材料。混存请使用铸造池；向已有其他材料的通道供料前，应先用出口筛选。"
+  }
+}

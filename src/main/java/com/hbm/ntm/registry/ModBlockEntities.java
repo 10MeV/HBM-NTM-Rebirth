@@ -293,6 +293,10 @@ public final class ModBlockEntities {
     public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES =
             DeferredRegister.create(ForgeRegistries.BLOCK_ENTITY_TYPES, HbmNtm.MOD_ID);
 
+    public static final RegistryObject<BlockEntityType<com.hbm.ntm.blockentity.AirPurifierBlockEntity>> AIR_PURIFIER =
+            BLOCK_ENTITIES.register("air_purifier", () -> BlockEntityType.Builder.of(
+                    com.hbm.ntm.blockentity.AirPurifierBlockEntity::new, ModBlocks.AIR_PURIFIER.get()).build(null));
+
     public static final RegistryObject<BlockEntityType<BasicMachineBlockEntity>> BASIC_MACHINE =
             BLOCK_ENTITIES.register("basic_machine", () ->
                     BlockEntityType.Builder.of(BasicMachineBlockEntity::new, ModBlocks.MACHINE_PRESS.get()).build(null));

@@ -58,7 +58,8 @@ public final class WorldConfig {
     public static int aluminiumClusterSpawn = 3;
     public static int copperClusterSpawn = 4;
     public static int alexandriteSpawn = 100;
-    public static int limestoneSpawn = 1;
+    // Recorded modern-height density adjustment (2026-06-29): five attempts per chunk.
+    public static int limestoneSpawn = 5;
     public static int netherUraniumuSpawn = 8;
     public static int netherTungstenSpawn = 10;
     public static int netherSulfurSpawn = 26;

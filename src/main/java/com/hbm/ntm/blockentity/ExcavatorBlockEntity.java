@@ -317,7 +317,7 @@ public class ExcavatorBlockEntity extends HbmEnergyAndFluidBlockEntity
                         continue;
                     }
                     ignoreAll = false;
-                    combinedHardness += Math.max(0.0F, state.getDestroySpeed(level, target));
+                    combinedHardness += Math.max(0.0F, com.hbm.ntm.util.HbmBlockStateUtil.destroySpeed(state, level, target));
                 }
                 if (bedrockOre != null) {
                     break;
@@ -444,11 +444,20 @@ public class ExcavatorBlockEntity extends HbmEnergyAndFluidBlockEntity
     }
 
     private List<ItemStack> blockDrops(ServerLevel level, BlockPos pos, BlockState state) {
+        if (canSilkTouch()) {
+            // 1.7.10 forcibly invoked createStackedBlock, independent of player canSilkHarvest.
+            ResourceLocation blockId = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock());
+            String path = blockId.getNamespace().equals(com.hbm.ntm.HbmNtm.MOD_ID)
+                    ? blockId.getPath() : blockId.getNamespace() + "/" + blockId.getPath();
+            ItemStack silkTool = new ItemStack(Items.DIAMOND_PICKAXE);
+            silkTool.enchant(Enchantments.SILK_TOUCH, 1);
+            return com.hbm.ntm.itempool.HbmItemPoolRegistry.rollBlockActionTable(level,
+                    new ResourceLocation(com.hbm.ntm.HbmNtm.MOD_ID, "blocks/actions/excavator_silk/" + path),
+                    pos, state, null, silkTool);
+        }
         ItemStack tool = new ItemStack(Items.DIAMOND_PICKAXE);
         int fortune = getFortuneLevel();
-        if (canSilkTouch()) {
-            tool.enchant(Enchantments.SILK_TOUCH, 1);
-        } else if (fortune > 0) {
+        if (fortune > 0) {
             tool.enchant(Enchantments.BLOCK_FORTUNE, fortune);
         }
         return Block.getDrops(state, level, pos, level.getBlockEntity(pos), null, tool);
@@ -464,7 +473,8 @@ public class ExcavatorBlockEntity extends HbmEnergyAndFluidBlockEntity
                 continue;
             }
             List<ItemStack> outputs = recipe.rollOutputStacks(level.random);
-            if (outputs.isEmpty() || outputs.stream().allMatch(out -> out.is(ModItems.SCRAP.get()))) {
+            if (outputs.isEmpty() || outputs.stream().allMatch(out -> out.is(ModItems.SCRAP.get())
+                    || out.is(ModItems.legacyItem("dust").get()))) {
                 crushed.add(stack);
                 continue;
             }
@@ -693,13 +703,11 @@ public class ExcavatorBlockEntity extends HbmEnergyAndFluidBlockEntity
                 || isLiquid(state)
                 || state.is(Blocks.BEDROCK)
                 || HbmBlockStateUtil.explosionResistance(state, level, pos) < 0.0F
-                || state.getDestroySpeed(level, pos) < 0.0F;
+                || com.hbm.ntm.util.HbmBlockStateUtil.destroySpeed(state, level, pos) < 0.0F;
     }
 
     private static boolean isLiquid(BlockState state) {
-        return state.getBlock() instanceof LiquidBlock
-                || state.getFluidState().getType() != Fluids.EMPTY
-                || !state.getFluidState().isEmpty();
+        return com.hbm.ntm.explosion.LegacyExplosionFluidCleanup.isLegacyLiquidBlock(state);
     }
 
     private static boolean isOre(BlockState state) {

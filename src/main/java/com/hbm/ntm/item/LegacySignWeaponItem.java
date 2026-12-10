@@ -31,7 +31,7 @@ public final class LegacySignWeaponItem extends HbmAbilitySwordItem {
         if (variant != Variant.CHERNOBYL && !attacker.level().isClientSide) {
             LegacySoundPlayer.playSoundAtEntity(victim, "STOP", SoundSource.PLAYERS, 1.0F, 1.0F);
         }
-        return super.hurtEnemy(stack, victim, attacker);
+        return false;
     }
 
     @Override

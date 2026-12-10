@@ -50,7 +50,7 @@ public final class LegacyGenericRailBlock extends RailBlock {
     @Override
     public void onMinecartPass(BlockState state, Level level, BlockPos pos, AbstractMinecart cart) {
         if (booster) {
-            cart.setDeltaMovement(cart.getDeltaMovement().scale(1.15D));
+            cart.setDeltaMovement(cart.getDeltaMovement().scale((double) 1.15F));
         }
     }
 

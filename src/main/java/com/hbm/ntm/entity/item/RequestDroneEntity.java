@@ -5,6 +5,7 @@ import com.hbm.ntm.drone.DroneFilter;
 import com.hbm.ntm.item.DroneItem;
 import com.hbm.ntm.registry.ModItems;
 import com.hbm.ntm.registry.ModSounds;
+import com.hbm.ntm.util.LegacyPatternMatcher;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -53,11 +54,9 @@ public class RequestDroneEntity extends DroneBaseEntity {
         // an existing stack; modern ItemStackHandler insertion would be stricter here.
         for (int i = 9; i < 18 && !held.isEmpty(); i++) {
             ItemStack stock = requester.items().getStackInSlot(i);
-            // EntityRequestDrone required both item identity and legacy item damage to
-            // match before merging. ItemStack.isSameItem only checks the modern item ID,
-            // which would incorrectly mix damage-backed legacy variants.
-            if (stock.isEmpty() || !stock.is(held.getItem())
-                    || stock.getDamageValue() != held.getDamageValue()) continue;
+            // Use the shared item+legacy-metadata bridge: modern variants such as droneType
+            // and state-backed block items no longer encode metadata as item damage.
+            if (!LegacyPatternMatcher.matchesLegacyExact(stock, held)) continue;
             int transferred = Math.min(stock.getMaxStackSize() - stock.getCount(), held.getCount());
             if (transferred > 0) {
                 stock.grow(transferred);
@@ -99,12 +98,11 @@ public class RequestDroneEntity extends DroneBaseEntity {
             dropReturnedDrone(source);
         }
     }
-    @Override public boolean hurt(DamageSource source,float amount){
+    @Override protected void dismantle(Player player){
         // EntityRequestDrone#hitByEntity ignored all later hits after setDead(), so a
         // duplicate same-tick attack cannot return its held item and request drone twice.
-        if(isRemoved())return false;
-        if(!level().isClientSide&&source.getEntity() instanceof Player)returnDrone(source);
-        return false;
+        if(isRemoved())return;
+        if(!level().isClientSide)returnDrone(damageSources().playerAttack(player));
     }
     @Override protected void addAdditionalSaveData(CompoundTag tag){super.addAdditionalSaveData(tag);if(!held.isEmpty())tag.put("held",held.save(new CompoundTag()));ListTag list=new ListTag();for(Step step:program)list.add(step.save());tag.put("program",list);}
     @Override protected void readAdditionalSaveData(CompoundTag tag){super.readAdditionalSaveData(tag);held=ItemStack.of(tag.getCompound("held"));actionDelay=5;program.clear();for(var raw:tag.getList("program",10))program.add(Step.load((CompoundTag)raw));}

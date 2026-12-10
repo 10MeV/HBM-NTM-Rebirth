@@ -3,6 +3,7 @@
 /.gradle-*/
 /build/
 /build-*/
+/build-codex*.png
 /bin/
 /out/
 /target/

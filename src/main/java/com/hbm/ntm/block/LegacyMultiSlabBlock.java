@@ -67,7 +67,7 @@ public final class LegacyMultiSlabBlock extends SlabBlock {
         return 0;
     }
 
-    private BlockState materialState(BlockState state) {
+    public BlockState materialState(BlockState state) {
         return materials.get(normalizeVariant(state.getValue(VARIANT))).get().defaultBlockState();
     }
 
@@ -112,14 +112,8 @@ public final class LegacyMultiSlabBlock extends SlabBlock {
         return materialState(state).getExplosionResistance(level, pos, explosion);
     }
 
-    @Override
-    public void stepOn(Level level, BlockPos pos, BlockState state, Entity entity) {
-        super.stepOn(level, pos, state, entity);
-        if (speedyAsphalt && level.isClientSide && entity instanceof Player player
-                && (player.zza != 0.0F || player.xxa != 0.0F)) {
-            player.setDeltaMovement(player.getDeltaMovement().multiply(1.5D, 1.0D, 1.5D));
-        }
-    }
+    // Asphalt's source PlayerTick START receiver is shared with full blocks and
+    // stairs. Resolve materialState there so only the asphalt variant accelerates.
 
     @Override
     public ItemStack getCloneItemStack(BlockGetter level, BlockPos pos, BlockState state) {

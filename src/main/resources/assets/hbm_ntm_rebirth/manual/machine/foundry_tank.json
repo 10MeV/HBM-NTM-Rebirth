@@ -1,0 +1,10 @@
+{
+  "name": "Foundry Storage Basin",
+  "icon": ["hbm_ntm_rebirth:foundry_tank", 1, 0],
+  "trigger": [["hbm_ntm_rebirth:foundry_tank"]],
+  "title": {"en_us": "Foundry Storage Basin — Shared Reservoir", "zh_cn": "铸造池：整体多材料缓冲"},
+  "content": {
+    "en_us": "Basins touching on any of their six faces form one reservoir, including vertical stacks. Each block adds 2,592 q: 4 blocks or 36 ingots. All molten materials share this total capacity; there is no separate full-size tank for each material.<br><br>Right-click any member to view the whole reservoir and its material layers. Hover the molten column for every material amount and the shared capacity.<br><br>Pour from above or feed from a [[foundry channel|Foundry Channel]]. Input fills the connected reservoir directly. Basins do not act as pipes or automatically feed nearby molds or channels. Attach a correctly facing [[outlet or slag tap|Foundry Outlets]] to draw from the entire pool, even far from its inlet.<br><br>Use a shovel on any member to recover and clear all materials in the connected reservoir. Breaking one block recovers only that block's stored share; the remaining shares stay in the surviving components. Disconnected basins become separate reservoirs. Only loaded, connected blocks participate; the reservoir does not load chunks itself.<br><br>The pool buffers materials; it does not melt items or alloy them. Send selected materials onward to molds or a [[Strand Caster]]. Hold Shift and press F1 over this item for the shared-reservoir demonstration."
+    ,"zh_cn": "六个方向直接相邻的铸造池组成同一个库存，也可以上下堆叠。每块增加2592 q容量，等于4个金属块或36个锭。所有熔融材料共同占用总容量，并非每种材料各有一整槽。<br><br>右键任意成员可查看整个池子的库存和材料分层。鼠标停在材料柱上可查看各材料数量与共享容量。<br><br>从顶部浇入，或用[[铸造通道|Foundry Channel]]注入。材料直接进入整个连通池；池子不会作为管道自动向旁边的模具或通道传输。安装朝向正确的[[浇筑口或炉渣出口|Foundry Outlets]]，即可从整个池子取料，入口与出口可以位于不同成员。<br><br>手持铲子右键任意成员，会回收并清空整个连通池中的全部材料。拆掉一块只回收该块实际保存的份额，其余材料留在拆分后的池子中。断开的池子成为独立库存。只有已加载且相连的池块参与计算，池子不会主动加载区块。<br><br>铸造池只负责缓冲，不熔化物品，也不进行合金反应。可筛选材料送往模具或[[连续铸造机|Strand Caster]]。鼠标指向本物品时按Shift+F1，可查看整体缓冲池演示。"
+  }
+}

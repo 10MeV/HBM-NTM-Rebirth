@@ -1,0 +1,702 @@
+{
+  "title": "cannery.foundryTank",
+  "icon": {
+    "id": "hbm_ntm_rebirth:foundry_tank",
+    "count": 1,
+    "meta": 0
+  },
+  "world": [
+    5,
+    5,
+    5
+  ],
+  "scenes": [
+    [
+      {
+        "kind": "zoom",
+        "args": [
+          3.0,
+          0
+        ]
+      },
+      {
+        "kind": "offset",
+        "args": [
+          0,
+          0.3,
+          0,
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          1,
+          1,
+          2,
+          "minecraft:bricks",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          2,
+          1,
+          2,
+          "minecraft:bricks",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          3,
+          1,
+          2,
+          "minecraft:bricks",
+          0
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          1,
+          2,
+          2,
+          "hbm_ntm_rebirth:foundry_tank",
+          0
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          1,
+          2,
+          2,
+          {
+            "kind": "tank",
+            "type": "iron",
+            "meta": 0,
+            "amount": 2000,
+            "closed": false,
+            "slots": [
+              null,
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          2,
+          2,
+          2,
+          "hbm_ntm_rebirth:foundry_tank",
+          0
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          2,
+          2,
+          {
+            "kind": "tank",
+            "type": "iron",
+            "meta": 0,
+            "amount": 2000,
+            "closed": false,
+            "slots": [
+              null,
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          3,
+          2,
+          2,
+          "hbm_ntm_rebirth:foundry_tank",
+          0
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          3,
+          2,
+          2,
+          {
+            "kind": "tank",
+            "type": "iron",
+            "meta": 0,
+            "amount": 2000,
+            "closed": false,
+            "slots": [
+              null,
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          2,
+          3,
+          2,
+          "hbm_ntm_rebirth:foundry_tank",
+          0
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          3,
+          2,
+          {
+            "kind": "tank",
+            "type": null,
+            "meta": 0,
+            "amount": 0,
+            "closed": false,
+            "slots": [
+              null,
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          1,
+          2,
+          3,
+          "hbm_ntm_rebirth:foundry_outlet",
+          3
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          1,
+          2,
+          3,
+          {
+            "kind": "outlet",
+            "type": null,
+            "meta": 0,
+            "amount": 0,
+            "closed": false,
+            "slots": [
+              null,
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "block",
+        "args": [
+          1,
+          0,
+          3,
+          "hbm_ntm_rebirth:foundry_mold",
+          0
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          1,
+          0,
+          3,
+          {
+            "kind": "mold",
+            "type": null,
+            "meta": 0,
+            "amount": 0,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 1,
+                "meta": 2
+              },
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "create",
+        "args": [
+          1,
+          {
+            "renderer": "foundry",
+            "data": {
+              "x": 1,
+              "y": 0,
+              "z": 3
+            }
+          }
+        ]
+      },
+      {
+        "kind": "create",
+        "args": [
+          0,
+          {
+            "renderer": "panel",
+            "x": 0,
+            "y": 100,
+            "lines": [
+              [
+                {
+                  "translate": "cannery.foundryTank.0"
+                }
+              ]
+            ],
+            "wrap": 235,
+            "orientation": "NONE",
+            "colors": [
+              -144760,
+              -2786225,
+              -5553629,
+              -15065310
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          180
+        ]
+      }
+    ],
+    [
+      {
+        "kind": "remove",
+        "args": [
+          0
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          1,
+          2,
+          2,
+          {
+            "kind": "tank",
+            "type": "iron",
+            "meta": 0,
+            "amount": 2592,
+            "closed": false,
+            "slots": [
+              null,
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          2,
+          2,
+          {
+            "kind": "tank",
+            "type": "iron",
+            "meta": 0,
+            "amount": 2592,
+            "closed": false,
+            "slots": [
+              null,
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          3,
+          2,
+          2,
+          {
+            "kind": "tank",
+            "type": "iron",
+            "meta": 0,
+            "amount": 2592,
+            "closed": false,
+            "slots": [
+              null,
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          3,
+          2,
+          {
+            "kind": "tank",
+            "type": "iron",
+            "meta": 0,
+            "amount": 1000,
+            "closed": false,
+            "slots": [
+              null,
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "create",
+        "args": [
+          0,
+          {
+            "renderer": "panel",
+            "x": 0,
+            "y": 100,
+            "lines": [
+              [
+                {
+                  "translate": "cannery.foundryTank.1"
+                }
+              ]
+            ],
+            "wrap": 235,
+            "orientation": "NONE",
+            "colors": [
+              -144760,
+              -2786225,
+              -5553629,
+              -15065310
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          180
+        ]
+      }
+    ],
+    [
+      {
+        "kind": "remove",
+        "args": [
+          0
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          1,
+          2,
+          2,
+          {
+            "kind": "tank",
+            "type": "iron",
+            "meta": 0,
+            "amount": 2592,
+            "closed": false,
+            "slots": [
+              null,
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          2,
+          2,
+          {
+            "kind": "tank",
+            "type": "iron",
+            "meta": 0,
+            "amount": 2592,
+            "closed": false,
+            "slots": [
+              null,
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          3,
+          2,
+          2,
+          {
+            "kind": "tank",
+            "type": "iron",
+            "meta": 0,
+            "amount": 2592,
+            "closed": false,
+            "slots": [
+              null,
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          3,
+          2,
+          {
+            "kind": "tank",
+            "type": "iron",
+            "meta": 0,
+            "amount": 352,
+            "closed": false,
+            "slots": [
+              null,
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          1,
+          0,
+          3,
+          {
+            "kind": "mold",
+            "type": null,
+            "meta": 0,
+            "amount": 0,
+            "closed": false,
+            "slots": [
+              {
+                "id": "hbm:mold",
+                "count": 1,
+                "meta": 2
+              },
+              {
+                "id": "minecraft:iron_ingot",
+                "count": 9,
+                "meta": 0
+              }
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "create",
+        "args": [
+          0,
+          {
+            "renderer": "panel",
+            "x": 0,
+            "y": 100,
+            "lines": [
+              [
+                {
+                  "translate": "cannery.foundryTank.2"
+                }
+              ]
+            ],
+            "wrap": 235,
+            "orientation": "NONE",
+            "colors": [
+              -144760,
+              -2786225,
+              -5553629,
+              -15065310
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          200
+        ]
+      }
+    ],
+    [
+      {
+        "kind": "remove",
+        "args": [
+          0
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          1,
+          2,
+          2,
+          {
+            "kind": "tank",
+            "type": null,
+            "meta": 0,
+            "amount": 0,
+            "closed": false,
+            "slots": [
+              null,
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          2,
+          2,
+          {
+            "kind": "tank",
+            "type": null,
+            "meta": 0,
+            "amount": 0,
+            "closed": false,
+            "slots": [
+              null,
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          3,
+          2,
+          2,
+          {
+            "kind": "tank",
+            "type": null,
+            "meta": 0,
+            "amount": 0,
+            "closed": false,
+            "slots": [
+              null,
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "args": [
+          2,
+          3,
+          2,
+          {
+            "kind": "tank",
+            "type": null,
+            "meta": 0,
+            "amount": 0,
+            "closed": false,
+            "slots": [
+              null,
+              null
+            ],
+            "recipe": []
+          }
+        ]
+      },
+      {
+        "kind": "create",
+        "args": [
+          0,
+          {
+            "renderer": "panel",
+            "x": 0,
+            "y": 100,
+            "lines": [
+              [
+                {
+                  "translate": "cannery.foundryTank.3"
+                }
+              ]
+            ],
+            "wrap": 235,
+            "orientation": "NONE",
+            "colors": [
+              -144760,
+              -2786225,
+              -5553629,
+              -15065310
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "wait",
+        "args": [
+          180
+        ]
+      }
+    ]
+  ],
+  "see_also": [
+    "cannery.foundryChannel",
+    "cannery.crucible"
+  ],
+  "triggers": [
+    {
+      "id": "hbm_ntm_rebirth:foundry_tank",
+      "count": 1,
+      "meta": 0
+    },
+    {
+      "id": "hbm_ntm_rebirth:foundry_outlet",
+      "count": 1,
+      "meta": 0
+    },
+    {
+      "id": "hbm_ntm_rebirth:foundry_slagtap",
+      "count": 1,
+      "meta": 0
+    }
+  ]
+}

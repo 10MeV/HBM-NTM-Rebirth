@@ -703,16 +703,71 @@ public final class MaterialGameTests {
             require(rodDisplays > 0, "fuel pool source craftable rod display coverage");
         }
         for (String name : List.of("chip", "controller")) {
-            var recycle = sourceMachineRecipe(helper, "precass/" + name + "_recycle");
-            for (var output : recycle.getItemOutputEntries()) {
-                require(Math.abs(output.toJson().getAsJsonObject().get("chance").getAsFloat() - 0.9F) < 0.00001F,
-                        "source PrecAss ordinary recovery chance is ninety percent " + name);
-            }
-            if (name.equals("controller")) {
-                require(recycle.getFluidOutputs().size() == 1 && recycle.getFluidOutputs().get(0).amount() == 900,
-                        "source controller recovers ninety percent of one thousand mB");
+            for (String suffix : List.of("", "_recycle")) {
+                require(helper.getLevel().getRecipeManager().byKey(new ResourceLocation(HbmNtm.MOD_ID,
+                        "precass/" + name + suffix)).isEmpty(), "528-only PrecAss default must stay excluded " + name + suffix);
             }
         }
+        for (String name : List.of("blueprints", "beigeprints")) {
+            require(sourceMachineRecipe(helper, "precass/" + name) != null,
+                    "ordinary PrecAss blueprint default must remain " + name);
+        }
+        var legacyImport = new com.google.gson.JsonObject();
+        legacyImport.addProperty("name", "precass.blueprints");
+        legacyImport.addProperty("duration", 40);
+        legacyImport.addProperty("power", 100);
+        var legacyInput = new com.google.gson.JsonArray();
+        legacyInput.add("item");
+        legacyInput.add("minecraft:paper");
+        legacyInput.add(2);
+        var legacyInputs = new com.google.gson.JsonArray();
+        legacyInputs.add(legacyInput);
+        legacyImport.add("inputItem", legacyInputs);
+        var legacyOutputStack = new com.google.gson.JsonArray();
+        legacyOutputStack.add("hbm:blueprint_folder");
+        var legacyOutput = new com.google.gson.JsonArray();
+        legacyOutput.add("single");
+        legacyOutput.add(legacyOutputStack);
+        var legacyOutputs = new com.google.gson.JsonArray();
+        legacyOutputs.add(legacyOutput);
+        legacyImport.add("outputItem", legacyOutputs);
+        var ordinaryImport = com.hbm.ntm.recipe.LegacyGenericRecipeImporter.toModernJson(
+                com.hbm.ntm.recipe.GenericMachineRecipe.Machine.PRECASS,
+                new ResourceLocation(HbmNtm.MOD_ID, "precass/blueprints"), legacyImport);
+        require(ordinaryImport.get("internal_name").getAsString().equals("precass.blueprints")
+                && ordinaryImport.getAsJsonArray("input_items").get(0).getAsJsonObject().get("count").getAsInt() == 2
+                && ordinaryImport.getAsJsonArray("output_items").get(0).getAsJsonObject().get("item").getAsString()
+                        .equals(HbmNtm.MOD_ID + ":blueprint_folder"),
+                "ordinary legacy PrecAss blueprint remains importable with its input and output");
+        for (String excluded : List.of("precass.chip", "precass.chip.recycle")) {
+            legacyImport.addProperty("name", excluded);
+            boolean rejected = false;
+            try {
+                com.hbm.ntm.recipe.LegacyGenericRecipeImporter.toModernJson(
+                        com.hbm.ntm.recipe.GenericMachineRecipe.Machine.PRECASS,
+                        new ResourceLocation(HbmNtm.MOD_ID, "precass/chip"), legacyImport);
+            } catch (com.google.gson.JsonSyntaxException expected) {
+                rejected = expected.getMessage().contains("Excluded 528-only legacy PrecAss default");
+            }
+            require(rejected, "legacy importer must reject the exact 528 manufacture and recycle defaults " + excluded);
+        }
+        // The same source name on another machine and the shared chip item are not an exclusion.
+        legacyImport.addProperty("name", "precass.chip");
+        legacyImport.addProperty("blueprintpool", "528.chip:alt.chip");
+        legacyOutputStack.remove(0);
+        legacyOutputStack.add("hbm:circuit");
+        legacyOutputStack.add(1);
+        legacyOutputStack.add(5);
+        var sharedImport = com.hbm.ntm.recipe.LegacyGenericRecipeImporter.toModernJson(
+                com.hbm.ntm.recipe.GenericMachineRecipe.Machine.ASSEMBLY_MACHINE,
+                new ResourceLocation(HbmNtm.MOD_ID, "assembly_machine/shared_chip"), legacyImport);
+        require(sharedImport.get("internal_name").getAsString().equals("precass.chip")
+                && sharedImport.getAsJsonArray("pools").size() == 1
+                && sharedImport.getAsJsonArray("pools").get(0).getAsString().equals("alt.chip")
+                && sharedImport.getAsJsonArray("input_items").get(0).getAsJsonObject().get("count").getAsInt() == 2
+                && sharedImport.getAsJsonArray("output_items").get(0).getAsJsonObject().get("item").getAsString()
+                        .equals(HbmNtm.MOD_ID + ":circuit_chip"),
+                "shared non-PrecAss chip recipe and alternate pool survive while only 528 pool metadata is stripped");
         helper.succeed();
     }
 
@@ -999,6 +1054,534 @@ public final class MaterialGameTests {
         }
     }
 
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "strandCasterMixed")
+    public static void strandCasterMixedCapacityCastsEveryEligibleMaterialAndPreservesIndependentWaits(GameTestHelper helper) {
+        var level = helper.getLevel(); var pos = helper.absolutePos(new BlockPos(2200, 200, 2200));
+        level.setBlock(pos, ModBlocks.MACHINE_STRAND_CASTER.get().defaultBlockState(), Block.UPDATE_ALL);
+        var caster = (com.hbm.ntm.blockentity.StrandCasterBlockEntity) level.getBlockEntity(pos);
+        var intake = pos.relative(caster.getBlockState().getValue(com.hbm.ntm.block.HorizontalMachineBlock.FACING), -1).above(2);
+        var iron = new MaterialStack(Mats.MAT_IRON, 648); var copper = new MaterialStack(Mats.MAT_COPPER, 648);
+        long oldTime = level.getGameTime();
+        try {
+            require(caster.getCapacity() == 100000 && !caster.canAcceptPartialPour(level, intake, Vec3.ZERO, Direction.UP, iron), "no-mold display doubled but still refuses inlet");
+            caster.setMold(com.hbm.ntm.item.FoundryMoldItem.stackForId(2));
+            require(caster.getCapacity() == 1440 && caster.getWaterTank().getMaxFill() == 64000, "molten display doubles; utility water unchanged");
+            require(caster.pour(level, intake, Vec3.ZERO, Direction.UP, iron) == null
+                    && caster.pour(level, intake, Vec3.ZERO, Direction.UP, copper) == null, "two nine-ingot batches fill doubled actual inlet");
+            var extra = new MaterialStack(Mats.MAT_GOLD, 100);
+            require(caster.pour(level, intake, Vec3.ZERO, Direction.UP, extra) == extra && caster.getMoltenAmount() == 1296, "mixed shared18 mold limit preserves refused remainder");
+            caster.getWaterTank().setFill(64000);
+            com.hbm.ntm.blockentity.StrandCasterBlockEntity.serverTick(level, pos, caster.getBlockState(), caster);
+            require(caster.getMoltenAmount() == 0 && caster.getItems().getStackInSlot(1).is(net.minecraft.world.item.Items.IRON_INGOT)
+                    && caster.getItems().getStackInSlot(1).getCount() == 9
+                    && caster.getItems().getStackInSlot(2).is(net.minecraft.world.item.Items.COPPER_INGOT)
+                    && caster.getItems().getStackInSlot(2).getCount() == 9, "one tick casts all eligible materials in separate correct stacks");
+            require(caster.getWaterTank().getFill() == 57520 && caster.getSteamTank().getFill() == 6480, "all casts debit exact per-mold water/steam");
+            for (int slot = 1; slot <= 6; slot++) caster.getItems().setStackInSlot(slot, ItemStack.EMPTY);
+            ((net.minecraft.world.level.storage.ServerLevelData) level.getLevelData()).setGameTime(1000);
+            caster.pour(level, intake, Vec3.ZERO, Direction.UP, new MaterialStack(Mats.MAT_IRON, 576));
+            caster.pour(level, intake, Vec3.ZERO, Direction.UP, new MaterialStack(Mats.MAT_COPPER, 72));
+            ((net.minecraft.world.level.storage.ServerLevelData) level.getLevelData()).setGameTime(1199);
+            caster.pour(level, intake, Vec3.ZERO, Direction.UP, new MaterialStack(Mats.MAT_COPPER, 72));
+            com.hbm.ntm.blockentity.StrandCasterBlockEntity.serverTick(level, pos, caster.getBlockState(), caster);
+            require(caster.getItems().getStackInSlot(1).isEmpty(), "small batches wait until their own200tick inactivity");
+            ((net.minecraft.world.level.storage.ServerLevelData) level.getLevelData()).setGameTime(1200);
+            com.hbm.ntm.blockentity.StrandCasterBlockEntity.serverTick(level, pos, caster.getBlockState(), caster);
+            require(caster.getItems().getStackInSlot(1).getCount() == 8 && caster.getMoltenAmount() == 144,
+                    "new copper input never starves old eligible iron");
+            ((net.minecraft.world.level.storage.ServerLevelData) level.getLevelData()).setGameTime(1399);
+            com.hbm.ntm.blockentity.StrandCasterBlockEntity.serverTick(level, pos, caster.getBlockState(), caster);
+            require(caster.getMoltenAmount() == 0 && caster.getItems().getStackInSlot(2).getCount() == 2, "second material flushes at own boundary");
+            // Carbon has a live ingot tag mapping to graphite; it must cast too.
+            caster.pour(level, intake, Vec3.ZERO, Direction.UP, new MaterialStack(Mats.MAT_CARBON, 1200));
+            var remainder = caster.pour(level, intake, Vec3.ZERO, Direction.UP, new MaterialStack(Mats.MAT_IRON, 500));
+            require(remainder != null && remainder.amount == 404, "actual partial inlet returns exact shared overflow");
+            ((net.minecraft.world.level.storage.ServerLevelData) level.getLevelData()).setGameTime(1600);
+            com.hbm.ntm.blockentity.StrandCasterBlockEntity.serverTick(level, pos, caster.getBlockState(), caster);
+            require(caster.getMoltenAmount() == 72 && caster.getMoltenMaterials().size() == 2,
+                    "live carbon ingot mapping casts graphite too, preserving48 carbon and24 iron remainder");
+        } finally {
+            caster.drainMoltenAsScrap(); for (int slot = 0; slot < 7; slot++) caster.getItems().setStackInSlot(slot, ItemStack.EMPTY);
+            level.removeBlock(pos, false); ((net.minecraft.world.level.storage.ServerLevelData) level.getLevelData()).setGameTime(oldTime);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "strandCasterBlocked")
+    public static void strandCasterMixedOutputsSkipBlockedProductsAndRespectWaterSteamAndMoldChanges(GameTestHelper helper) {
+        var level = helper.getLevel(); var pos = helper.absolutePos(new BlockPos(2300, 200, 2300));
+        level.setBlock(pos, ModBlocks.MACHINE_STRAND_CASTER.get().defaultBlockState(), Block.UPDATE_ALL);
+        var caster = (com.hbm.ntm.blockentity.StrandCasterBlockEntity) level.getBlockEntity(pos);
+        var intake = pos.relative(caster.getBlockState().getValue(com.hbm.ntm.block.HorizontalMachineBlock.FACING), -1).above(2);
+        long oldTime = level.getGameTime();
+        var chunk = new net.minecraft.world.level.ChunkPos(pos); level.setChunkForced(chunk.x, chunk.z, true);
+        boolean[] deferred = {false};
+        Runnable cleanup = () -> {
+            caster.drainMoltenAsScrap(); for (int slot = 0; slot < 7; slot++) caster.getItems().setStackInSlot(slot, ItemStack.EMPTY);
+            level.removeBlock(pos, false); level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+                    new net.minecraft.world.phys.AABB(pos).inflate(5)).forEach(net.minecraft.world.entity.Entity::discard);
+            level.setChunkForced(chunk.x, chunk.z, false);
+            ((net.minecraft.world.level.storage.ServerLevelData) level.getLevelData()).setGameTime(oldTime);
+        };
+        try {
+            caster.setMold(com.hbm.ntm.item.FoundryMoldItem.stackForId(2));
+            caster.pour(level, intake, Vec3.ZERO, Direction.UP, new MaterialStack(Mats.MAT_IRON, 648));
+            caster.pour(level, intake, Vec3.ZERO, Direction.UP, new MaterialStack(Mats.MAT_COPPER, 648));
+            for (int slot = 1; slot <= 6; slot++) caster.getItems().setStackInSlot(slot, new ItemStack(net.minecraft.world.item.Items.COPPER_INGOT, slot == 6 ? 55 : 64));
+            caster.getWaterTank().setFill(3240); caster.getSteamTank().setFill(64000);
+            com.hbm.ntm.blockentity.StrandCasterBlockEntity.serverTick(level, pos, caster.getBlockState(), caster);
+            require(caster.getMoltenAmount() == 1296 && caster.getWaterTank().getFill() == 3240, "full steam prevents every material without debit");
+            caster.getSteamTank().setFill(0); caster.getWaterTank().setFill(359);
+            com.hbm.ntm.blockentity.StrandCasterBlockEntity.serverTick(level, pos, caster.getBlockState(), caster);
+            require(caster.getMoltenAmount() == 1296 && caster.getSteamTank().getFill() == 0, "less than one mold water prevents debit");
+            caster.getWaterTank().setFill(3240);
+            com.hbm.ntm.blockentity.StrandCasterBlockEntity.serverTick(level, pos, caster.getBlockState(), caster);
+            assertSingle("blocked iron never hides runnable copper", caster.getMoltenMaterials(), Mats.MAT_IRON, 648);
+            require(caster.getItems().getStackInSlot(6).getCount() == 64 && caster.getWaterTank().getFill() == 0
+                    && caster.getSteamTank().getFill() == 3240, "second product fits exact matching partial slot with exact utilities");
+            caster.drainMoltenAsScrap(); for (int slot = 1; slot <= 6; slot++) caster.getItems().setStackInSlot(slot, ItemStack.EMPTY);
+            caster.setMold(com.hbm.ntm.item.FoundryMoldItem.stackForId(5)); int cost = caster.getInstalledMold().cost();
+            caster.pour(level, intake, Vec3.ZERO, Direction.UP, new MaterialStack(Mats.MAT_IRON, cost * 9));
+            caster.pour(level, intake, Vec3.ZERO, Direction.UP, new MaterialStack(Mats.MAT_TITANIUM, cost * 9));
+            caster.getWaterTank().setFill(64000); caster.getSteamTank().setFill(0);
+            com.hbm.ntm.blockentity.StrandCasterBlockEntity.serverTick(level, pos, caster.getBlockState(), caster);
+            assertSingle("unsupported old material waits while new mold casts matching titanium", caster.getMoltenMaterials(), Mats.MAT_IRON, cost * 9);
+            require(caster.getItems().getStackInSlot(1).getCount() == 9, "mapped blade product quantity preserved");
+            caster.removeMold(); require(caster.getCapacity() == 100000, "screwdriver-style removal may keep molten buffer");
+            caster.setMold(com.hbm.ntm.item.FoundryMoldItem.stackForId(2));
+            caster.getWaterTank().setFill(0);
+            com.hbm.ntm.blockentity.StrandCasterBlockEntity.serverTick(level, pos, caster.getBlockState(), caster);
+            require(caster.getMoltenAmount() == 1440, "smaller mold trims only exact excess over doubled display capacity");
+            // Entity sections in remote fixture chunks are hidden until their forced
+            // entity-ticking status is published. Inspect real world drops after that transition.
+            deferred[0] = true;
+            helper.runAfterDelay(20, () -> {
+                try {
+                    require(level.areEntitiesLoaded(chunk.toLong()), "overflow fixture chunk actually entity-ticking");
+                    int recovered = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+                            new net.minecraft.world.phys.AABB(pos).inflate(4)).stream().map(net.minecraft.world.entity.item.ItemEntity::getItem)
+                            .map(com.hbm.ntm.item.FoundryScrapsItem::getMaterial).filter(java.util.Objects::nonNull).mapToInt(stack -> stack.amount).sum();
+                    require(recovered == cost * 9 - 1440, "mold shrink recovers all excess through current loot table: recovered="
+                            + recovered + " expected=" + (cost * 9 - 1440));
+                    helper.succeed();
+                } finally { cleanup.run(); }
+            });
+            return;
+        } finally { if (!deferred[0]) cleanup.run(); }
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "strandCasterSync")
+    public static void strandCasterMixedSaveClientAndActualMenuTransportKeepEveryMaterialAndThirtyTwoBitAmounts(GameTestHelper helper) {
+        var level = helper.getLevel(); var pos = helper.absolutePos(new BlockPos(2400, 200, 2400));
+        level.setBlock(pos, ModBlocks.MACHINE_STRAND_CASTER.get().defaultBlockState(), Block.UPDATE_ALL);
+        var caster = (com.hbm.ntm.blockentity.StrandCasterBlockEntity) level.getBlockEntity(pos);
+        try {
+            var saved = caster.saveWithoutMetadata(); var list = Mats.writeList(List.of(
+                    new MaterialStack(Mats.MAT_IRON, 70001), new MaterialStack(Mats.MAT_COPPER, 12345)));
+            for (var tag : list) ((net.minecraft.nbt.CompoundTag) tag).putLong("t", 12345);
+            saved.put("moltenMaterials", list); caster.load(saved);
+            require(caster.getMoltenAmount() == 82346 && caster.saveWithoutMetadata().getList("moltenMaterials", 10)
+                    .getCompound(0).getLong("t") == 12345, "new multimat save retains all clocks and32bit totals");
+            var client = new com.hbm.ntm.blockentity.StrandCasterBlockEntity(pos, caster.getBlockState());
+            client.handleUpdateTag(caster.getUpdateTag());
+            require(client.getMoltenMaterials().size() == 2 && client.getMoltenAmount() == 82346, "world tracking snapshot carries all molten materials");
+            var player = helper.makeMockSurvivalPlayer();
+            var menu = new com.hbm.ntm.menu.StrandCasterMenu(75, player.getInventory(), caster);
+            var mirror = new com.hbm.ntm.menu.StrandCasterMenu(76, player.getInventory(), client);
+            menu.setSynchronizer(new net.minecraft.world.inventory.ContainerSynchronizer() {
+                public void sendInitialData(net.minecraft.world.inventory.AbstractContainerMenu ignored,
+                        net.minecraft.core.NonNullList<ItemStack> stacks, ItemStack carried, int[] data) {
+                    for (int i = 0; i < data.length; i++) mirror.setData(i, (short) data[i]);
+                }
+                public void sendSlotChange(net.minecraft.world.inventory.AbstractContainerMenu ignored, int index, ItemStack stack) { }
+                public void sendCarriedChange(net.minecraft.world.inventory.AbstractContainerMenu ignored, ItemStack stack) { }
+                public void sendDataChange(net.minecraft.world.inventory.AbstractContainerMenu ignored, int index, int value) { mirror.setData(index, (short) value); }
+            });
+            menu.broadcastFullState();
+            require(mirror.getMoltenMaterials().size() == 2 && mirror.getMoltenMaterials().stream().mapToInt(stack -> stack.amount).sum() == 82346
+                    && mirror.getMoltenPixels() == 65 && mirror.getMoltenTooltip(false).size() == 3, "actual signed-short data transport reconstructs all layers and doubled capacity");
+            var escaped = caster.getMoltenMaterials(); escaped.get(0).amount = 1;
+            var tag = caster.getClientSyncTag(); tag.getList("moltenMaterials", 10).clear();
+            require(caster.getMoltenAmount() == 82346 && caster.getMoltenMaterials().get(0).amount == 70001, "mutable snapshots do not leak into inventory");
+            caster.drainMoltenAsScrap(); menu.broadcastChanges(); require(mirror.getMoltenMaterials().isEmpty(), "open menu clears every material on drain");
+            var old = caster.saveWithoutMetadata(); old.remove("moltenMaterials"); old.putInt("type", Mats.MAT_GOLD.id); old.putInt("amount", 720); old.putLong("t", 42);
+            caster.load(old); require(caster.getMoltenAmount() == 720 && caster.getMoltenMaterialId() == Mats.MAT_GOLD.id
+                    && caster.saveWithoutMetadata().getList("moltenMaterials", 10).getCompound(0).getLong("t") == 42, "current-port prior single-type saves migrate without material loss");
+        } finally { caster.drainMoltenAsScrap(); level.removeBlock(pos, false); }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "strandCasterFairness")
+    public static void strandCasterAllMoldsDoubleTheirIntakeAndWaterLimitedMaterialsTakeTurns(GameTestHelper helper) {
+        var level = helper.getLevel(); var pos = helper.absolutePos(new BlockPos(2600, 200, 2600));
+        level.setBlock(pos, ModBlocks.MACHINE_STRAND_CASTER.get().defaultBlockState(), Block.UPDATE_ALL);
+        var caster = (com.hbm.ntm.blockentity.StrandCasterBlockEntity) level.getBlockEntity(pos);
+        var intake = pos.relative(caster.getBlockState().getValue(com.hbm.ntm.block.HorizontalMachineBlock.FACING), -1).above(2);
+        try {
+            for (var mold : com.hbm.ntm.item.FoundryMoldItem.molds()) {
+                caster.setMold(com.hbm.ntm.item.FoundryMoldItem.stackFor(mold));
+                require(caster.getCapacity() == mold.cost() * 20, "each published mold has double display capacity id=" + mold.id());
+                caster.pour(level, intake, Vec3.ZERO, Direction.UP, new MaterialStack(Mats.MAT_IRON, mold.cost() * 9));
+                var rest = caster.pour(level, intake, Vec3.ZERO, Direction.UP, new MaterialStack(Mats.MAT_COPPER, mold.cost() * 10));
+                require(rest != null && rest.amount == mold.cost() && caster.getMoltenAmount() == mold.cost() * 18,
+                        "each published mold has shared doubled18-mold intake and exact remainder id=" + mold.id());
+                var rejected = new MaterialStack(Mats.MAT_GOLD, 1);
+                require(caster.flow(level, intake, Direction.UP, rejected) == rejected
+                        && !caster.canAcceptPartialPour(level, intake.below(), Vec3.ZERO, Direction.UP, rejected)
+                        && !caster.canAcceptPartialPour(level, intake, Vec3.ZERO, Direction.DOWN, rejected), "invalid side/port/flow never consumes material");
+                caster.drainMoltenAsScrap();
+            }
+            caster.setMold(com.hbm.ntm.item.FoundryMoldItem.stackForId(2));
+            caster.pour(level, intake, Vec3.ZERO, Direction.UP, new MaterialStack(Mats.MAT_IRON, 648));
+            caster.pour(level, intake, Vec3.ZERO, Direction.UP, new MaterialStack(Mats.MAT_COPPER, 648));
+            caster.getWaterTank().setFill(3240);
+            com.hbm.ntm.blockentity.StrandCasterBlockEntity.serverTick(level, pos, caster.getBlockState(), caster);
+            assertSingle("first limited water batch leaves copper ready", caster.getMoltenMaterials(), Mats.MAT_COPPER, 648);
+            caster.pour(level, intake, Vec3.ZERO, Direction.UP, new MaterialStack(Mats.MAT_IRON, 648));
+            caster.getWaterTank().setFill(3240);
+            com.hbm.ntm.blockentity.StrandCasterBlockEntity.serverTick(level, pos, caster.getBlockState(), caster);
+            assertSingle("round-robin prioritizes old copper over continuously replenished iron", caster.getMoltenMaterials(), Mats.MAT_IRON, 648);
+            require(caster.getItems().getStackInSlot(1).getCount() == 9 && caster.getItems().getStackInSlot(2).getCount() == 9,
+                    "both materials receive bounded-resource output opportunities");
+        } finally {
+            caster.drainMoltenAsScrap(); for (int slot = 0; slot < 7; slot++) caster.getItems().setStackInSlot(slot, ItemStack.EMPTY);
+            level.removeBlock(pos, false);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "strandCasterLoot")
+    public static void strandCasterShovelAndRemovalRecoverEveryMaterialThroughCurrentLootTables(GameTestHelper helper) throws Exception {
+        var level = helper.getLevel(); var pos = helper.absolutePos(new BlockPos(2500, 200, 2500));
+        var block = ModBlocks.MACHINE_STRAND_CASTER.get(); level.setBlock(pos, block.defaultBlockState(), Block.UPDATE_ALL);
+        var caster = (com.hbm.ntm.blockentity.StrandCasterBlockEntity) level.getBlockEntity(pos);
+        var manager = level.getServer().getLootData();
+        var field = java.util.Arrays.stream(net.minecraft.world.level.storage.loot.LootDataManager.class.getDeclaredFields())
+                .filter(value -> java.util.Map.class.isAssignableFrom(value.getType()) && value.getGenericType().getTypeName().contains("LootDataId")).findFirst().orElseThrow();
+        field.setAccessible(true); Object original = field.get(manager);
+        var player = helper.makeMockSurvivalPlayer();
+        try {
+            caster.setMold(com.hbm.ntm.item.FoundryMoldItem.stackForId(2));
+            var intake = pos.relative(caster.getBlockState().getValue(com.hbm.ntm.block.HorizontalMachineBlock.FACING), -1).above(2);
+            caster.pour(level, intake, Vec3.ZERO, Direction.UP, new MaterialStack(Mats.MAT_IRON, 500));
+            caster.pour(level, intake, Vec3.ZERO, Direction.UP, new MaterialStack(Mats.MAT_COPPER, 700));
+            player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(net.minecraft.world.item.Items.IRON_SHOVEL));
+            var hit = new net.minecraft.world.phys.BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false);
+            block.use(caster.getBlockState(), level, pos, player, net.minecraft.world.InteractionHand.MAIN_HAND, hit);
+            int recovered = 0;
+            for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
+                var stack = com.hbm.ntm.item.FoundryScrapsItem.getMaterial(player.getInventory().getItem(slot));
+                if (stack != null) recovered += stack.amount;
+            }
+            require(recovered == 1200 && caster.getMoltenAmount() == 0 && caster.drainMoltenAsScrap().isEmpty(), "real shovel gives both materials exactly once");
+            caster.pour(level, intake, Vec3.ZERO, Direction.UP, new MaterialStack(Mats.MAT_GOLD, 111));
+            @SuppressWarnings("unchecked")
+            var tables = new java.util.HashMap<>((java.util.Map<net.minecraft.world.level.storage.loot.LootDataId<?>, Object>) original);
+            tables.put(new net.minecraft.world.level.storage.loot.LootDataId<>(net.minecraft.world.level.storage.loot.LootDataType.TABLE,
+                    new ResourceLocation(HbmNtm.MOD_ID, "blocks/machine_strand_caster_scrap")), net.minecraft.world.level.storage.loot.LootTable.EMPTY);
+            field.set(manager, java.util.Map.copyOf(tables));
+            require(caster.drainMoltenAsScrap().isEmpty() && caster.getMoltenAmount() == 0, "current empty table controls recovery without Java fallback");
+            field.set(manager, original);
+            caster.pour(level, intake, Vec3.ZERO, Direction.UP, new MaterialStack(Mats.MAT_IRON, 321));
+            caster.pour(level, intake, Vec3.ZERO, Direction.UP, new MaterialStack(Mats.MAT_COPPER, 654));
+            caster.getItems().setStackInSlot(1, new ItemStack(net.minecraft.world.item.Items.IRON_INGOT, 5));
+            level.removeBlock(pos, false);
+            int scrap = 0, product = 0, molds = 0;
+            for (var entity : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(pos).inflate(5))) {
+                var stack = entity.getItem(); var material = com.hbm.ntm.item.FoundryScrapsItem.getMaterial(stack);
+                if (material != null) scrap += material.amount;
+                if (stack.is(net.minecraft.world.item.Items.IRON_INGOT)) product += stack.getCount();
+                if (com.hbm.ntm.item.FoundryMoldItem.isMold(stack)) molds += stack.getCount();
+            }
+            require(scrap == 975 && product == 5 && molds == 1, "actual block removal recovers mixed molten, products and mold once");
+        } finally {
+            field.set(manager, original); if (!caster.isRemoved()) caster.drainMoltenAsScrap();
+            level.removeBlock(pos, false); level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+                    new net.minecraft.world.phys.AABB(pos).inflate(5)).forEach(net.minecraft.world.entity.Entity::discard);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "strandCasterNatural", timeoutTicks = 2400)
+    public static void strandCasterMixedBufferSurvivesNaturalChunkUnloadAndCastsAfterReload(GameTestHelper helper) {
+        var level = helper.getLevel(); var base = helper.absolutePos(new BlockPos(38000, 200, 38000));
+        var pos = new BlockPos((base.getX() & ~15) + 8, base.getY(), (base.getZ() & ~15) + 8);
+        var chunk = new net.minecraft.world.level.ChunkPos(pos); level.setChunkForced(chunk.x, chunk.z, true);
+        var originalChunk = level.getChunkAt(pos); level.setBlock(pos, ModBlocks.MACHINE_STRAND_CASTER.get().defaultBlockState(), Block.UPDATE_ALL);
+        var original = (com.hbm.ntm.blockentity.StrandCasterBlockEntity) level.getBlockEntity(pos);
+        original.setMold(com.hbm.ntm.item.FoundryMoldItem.stackForId(2));
+        var intake = pos.relative(original.getBlockState().getValue(com.hbm.ntm.block.HorizontalMachineBlock.FACING), -1).above(2);
+        original.pour(level, intake, Vec3.ZERO, Direction.UP, new MaterialStack(Mats.MAT_IRON, 648));
+        original.pour(level, intake, Vec3.ZERO, Direction.UP, new MaterialStack(Mats.MAT_COPPER, 648));
+        original.getItems().setStackInSlot(6, new ItemStack(net.minecraft.world.item.Items.GOLD_INGOT, 3));
+        original.getSteamTank().setFill(1000); int[] phase = {0}; boolean[] unloaded = {false};
+        java.util.function.Consumer<net.minecraftforge.event.level.ChunkEvent.Unload> listener = event -> {
+            if (event.getChunk() == originalChunk) unloaded[0] = true;
+        };
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(listener);
+        helper.onEachTick(() -> {
+            try {
+                if (phase[0] == 0) {
+                    if (!level.areEntitiesLoaded(chunk.toLong())) return;
+                    level.setChunkForced(chunk.x, chunk.z, false); phase[0] = 1; return;
+                }
+                if (phase[0] == 1) {
+                    if (!unloaded[0] || level.getChunkSource().hasChunk(chunk.x, chunk.z)) return;
+                    net.minecraftforge.common.MinecraftForge.EVENT_BUS.unregister(listener);
+                    level.setChunkForced(chunk.x, chunk.z, true); level.getChunkAt(pos); phase[0] = 2; return;
+                }
+                if (!level.areEntitiesLoaded(chunk.toLong())) return;
+                var fresh = (com.hbm.ntm.blockentity.StrandCasterBlockEntity) level.getBlockEntity(pos);
+                if (phase[0] == 2) {
+                    require(fresh != original && fresh.getMoltenAmount() == 1296 && fresh.getMoltenMaterials().size() == 2
+                            && fresh.getInstalledMold().id() == 2 && fresh.getSteamTank().getFill() == 1000
+                            && fresh.getItems().getStackInSlot(6).getCount() == 3, "fresh disk instance restores every material, utilities, mold and product");
+                    fresh.getWaterTank().setFill(6480); phase[0] = 3; return;
+                }
+                if (phase[0] == 3) {
+                    if (fresh.getMoltenAmount() != 0) return;
+                    require(fresh.getItems().getStackInSlot(1).getCount() == 9 && fresh.getItems().getStackInSlot(2).getCount() == 9
+                            && fresh.getWaterTank().getFill() == 0 && fresh.getSteamTank().getFill() == 7480,
+                            "naturally restored machine casts both batches and exact remaining fluids");
+                    for (int slot = 0; slot < 7; slot++) fresh.getItems().setStackInSlot(slot, ItemStack.EMPTY);
+                    level.removeBlock(pos, false); level.setChunkForced(chunk.x, chunk.z, false); phase[0] = 4; helper.succeed();
+                }
+            } catch (RuntimeException | AssertionError failure) {
+                net.minecraftforge.common.MinecraftForge.EVENT_BUS.unregister(listener); level.setChunkForced(chunk.x, chunk.z, false);
+                helper.fail("strand caster reload phase=" + phase[0] + " " + failure.getMessage());
+            }
+        });
+        helper.runAfterDelay(2350, () -> {
+            if (phase[0] != 4) {
+                net.minecraftforge.common.MinecraftForge.EVENT_BUS.unregister(listener); level.setChunkForced(chunk.x, chunk.z, false);
+                helper.fail("strand caster natural lifecycle timeout phase=" + phase[0]);
+            }
+        });
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "strandCasterPerformance", timeoutTicks = 1200)
+    public static void strandCasterMeasuresRepeatedIntakeAndBlockedTickCosts(GameTestHelper helper) {
+        var level = helper.getLevel(); var pos = helper.absolutePos(new BlockPos(2100, 200, 2100));
+        level.setBlock(pos, ModBlocks.MACHINE_STRAND_CASTER.get().defaultBlockState(), Block.UPDATE_ALL);
+        var caster = (com.hbm.ntm.blockentity.StrandCasterBlockEntity) level.getBlockEntity(pos);
+        try {
+            caster.setMold(com.hbm.ntm.item.FoundryMoldItem.stackForId(2));
+            var facing = caster.getBlockState().getValue(com.hbm.ntm.block.HorizontalMachineBlock.FACING);
+            var intake = pos.relative(facing, -1).above(2); var offer = new MaterialStack(Mats.MAT_IRON, 72);
+            caster.pour(level, intake, Vec3.ZERO, Direction.UP, offer);
+            var bean = (com.sun.management.ThreadMXBean) java.lang.management.ManagementFactory.getThreadMXBean();
+            long thread = Thread.currentThread().getId(); int checksum = 0;
+            for (int i = 0; i < 2000; i++) {
+                caster.canAcceptPartialPour(level, intake, Vec3.ZERO, Direction.UP, offer);
+                com.hbm.ntm.blockentity.StrandCasterBlockEntity.serverTick(level, pos, caster.getBlockState(), caster);
+            }
+            long bytes = bean.getThreadAllocatedBytes(thread), start = System.nanoTime();
+            for (int i = 0; i < 10000; i++) if (caster.canAcceptPartialPour(level, intake, Vec3.ZERO, Direction.UP, offer)) checksum++;
+            long intakeNanos = System.nanoTime() - start, intakeBytes = bean.getThreadAllocatedBytes(thread) - bytes;
+            bytes = bean.getThreadAllocatedBytes(thread); start = System.nanoTime();
+            for (int i = 0; i < 10000; i++) com.hbm.ntm.blockentity.StrandCasterBlockEntity.serverTick(level, pos, caster.getBlockState(), caster);
+            long tickNanos = System.nanoTime() - start, tickBytes = bean.getThreadAllocatedBytes(thread) - bytes;
+            require(checksum == 10000 && caster.getMoltenAmount() == 72 && caster.getItems().getStackInSlot(1).isEmpty(),
+                    "blocked caster conserves material throughout performance measurement");
+            HbmNtm.LOGGER.info("strand_caster performance intake_ns={} intake_bytes={} tick_ns={} tick_bytes={} checksum={}",
+                    intakeNanos, intakeBytes, tickNanos, tickBytes, checksum);
+        } finally { caster.getItems().setStackInSlot(0, ItemStack.EMPTY); level.removeBlock(pos, false); }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "foundryTankPerformance", timeoutTicks = 1200)
+    public static void foundryTankLargePoolsKeepSnapshotsIndependentAndMeasureReadCosts(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var allocation = (com.sun.management.ThreadMXBean) java.lang.management.ManagementFactory.getThreadMXBean();
+        long thread = Thread.currentThread().getId();
+        for (int width : new int[] {4, 8, 16}) {
+            var origin = helper.absolutePos(new BlockPos(1000 + width * 32, 180, 1000));
+            var cells = new java.util.ArrayList<FoundryTankBlockEntity>();
+            for (int y = 0; y < 4; y++) for (int z = 0; z < width; z++) for (int x = 0; x < width; x++) {
+                var pos = origin.offset(x, y, z);
+                level.setBlock(pos, ModBlocks.FOUNDRY_TANK.get().defaultBlockState(), Block.UPDATE_CLIENTS);
+                cells.add((FoundryTankBlockEntity) level.getBlockEntity(pos));
+            }
+            var pool = cells.get(0); int count = cells.size(); int expected = count * 1044;
+            try {
+                pool.pour(level, origin, Vec3.ZERO, Direction.UP, new MaterialStack(Mats.MAT_IRON, count * 648));
+                pool.pour(level, origin, Vec3.ZERO, Direction.UP, new MaterialStack(Mats.MAT_COPPER, count * 324));
+                pool.pour(level, origin, Vec3.ZERO, Direction.UP, new MaterialStack(Mats.MAT_CARBON, count * 72));
+                require(pool.getPoolSize() == count && pool.getAmount() == expected, "large irregular inventory total");
+                // Warm up both the gameplay reads and vanilla chunk-tracking update tags.
+                for (int i = 0; i < 2000; i++) { var cell = cells.get(i % count); cell.getAmount(); cell.getRenderAmount(); cell.getMoltenColor(); }
+                for (var cell : cells) cell.getUpdateTag();
+                long bytes = allocation.getThreadAllocatedBytes(thread), start = System.nanoTime(), checksum = 0;
+                for (int i = 0; i < 10000; i++) {
+                    var cell = cells.get(i % count);
+                    checksum += cell.getAmount() + cell.getRenderAmount() + cell.getMoltenColor();
+                }
+                long readNanos = System.nanoTime() - start, readBytes = allocation.getThreadAllocatedBytes(thread) - bytes;
+                bytes = allocation.getThreadAllocatedBytes(thread); start = System.nanoTime(); long persisted = 0;
+                for (var cell : cells) {
+                    var tag = cell.getUpdateTag();
+                    persisted += Mats.readList(tag.getList("reservoirMaterials", 10)).stream().mapToInt(stack -> stack.amount).sum();
+                    require(tag.getInt("poolSize") == count && Mats.readList(tag.getList("poolView", 10))
+                            .stream().mapToInt(stack -> stack.amount).sum() == expected, "every cell snapshot exposes whole inventory");
+                }
+                long snapshotNanos = System.nanoTime() - start, snapshotBytes = allocation.getThreadAllocatedBytes(thread) - bytes;
+                require(persisted == expected && checksum != 0, "all local persisted shares conserve aggregate");
+                var escaped = pool.getMaterials(); escaped.get(0).amount = 0;
+                var tag = pool.getUpdateTag(); tag.getList("poolView", 10).getCompound(0).putInt("amount", 0);
+                require(pool.getAmount() == expected && pool.getMaterials().get(0).amount > 0
+                        && Mats.readList(pool.getUpdateTag().getList("poolView", 10)).stream().mapToInt(stack -> stack.amount).sum() == expected,
+                        "mutable public stack and NBT snapshots cannot corrupt shared inventory");
+                HbmNtm.LOGGER.info("foundry_tank performance cells={} reads_ns={} reads_bytes={} snapshots_ns={} snapshots_bytes={} checksum={}",
+                        count, readNanos, readBytes, snapshotNanos, snapshotBytes, checksum);
+            } finally {
+                pool.clearMaterial();
+                for (var cell : cells) level.removeBlock(cell.getBlockPos(), false);
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "foundryTankCache")
+    public static void foundryTankCachesTrackLocalWritesTopologyMenusAndNewBoundaryOutlets(GameTestHelper helper) {
+        var level = helper.getLevel(); var origin = helper.absolutePos(new BlockPos(920, 200, 920));
+        long oldTime = level.getGameTime();
+        class CountedTank extends FoundryTankBlockEntity {
+            int writes;
+            CountedTank(BlockPos pos) { super(pos, ModBlocks.FOUNDRY_TANK.get().defaultBlockState()); }
+            @Override public void setChanged() { writes++; super.setChanged(); }
+        }
+        var cells = new java.util.ArrayList<CountedTank>();
+        for (int i = 0; i < 3; i++) {
+            var pos = origin.east(i); level.setBlock(pos, ModBlocks.FOUNDRY_TANK.get().defaultBlockState(), Block.UPDATE_ALL);
+            var tank = new CountedTank(pos); level.setBlockEntity(tank); tank.onLoad(); cells.add(tank);
+        }
+        var first = cells.get(0); var remote = cells.get(2); var outletPos = origin.east(3); var moldPos = outletPos.below(2);
+        try {
+            var reservoir = first.reservoir(); var player = helper.makeMockSurvivalPlayer();
+            var menu = new com.hbm.ntm.menu.FoundryTankMenu(73, player.getInventory(), remote);
+            for (var cell : cells) cell.writes = 0;
+            remote.pour(level, remote.getBlockPos(), Vec3.ZERO, Direction.UP, new MaterialStack(Mats.MAT_IRON, 72));
+            require(first.writes == 1 && cells.get(1).writes == 0 && remote.writes == 0,
+                    "one-cell insertion dirties only the actual persisted owner");
+            long revision = reservoir.revision();
+            require(first.pour(level, origin, Vec3.ZERO, Direction.DOWN, new MaterialStack(Mats.MAT_COPPER, 72)).amount == 72
+                    && reservoir.revision() == revision, "rejected operation does not invalidate inventory snapshot");
+            menu.broadcastChanges(); assertSingle("existing menu sees inserted material", menu.getMaterials(), Mats.MAT_IRON, 72);
+            var tankBlock = ModBlocks.FOUNDRY_TANK.get();
+            tankBlock.neighborChanged(first.getBlockState(), level, origin, net.minecraft.world.level.block.Blocks.REDSTONE_BLOCK,
+                    origin.north(), false);
+            require(first.reservoir() == reservoir, "unrelated redstone neighbor updates keep valid topology");
+            level.setBlock(moldPos, ModBlocks.FOUNDRY_MOLD.get().defaultBlockState(), Block.UPDATE_ALL);
+            var cast = (FoundryCastingBlockEntity) level.getBlockEntity(moldPos);
+            require(cast.installMold(com.hbm.ntm.item.FoundryMoldItem.stackForId(2)), "boundary receiver installed");
+            // UPDATE_CLIENTS intentionally sends no neighbor notification: boundary discovery
+            // must still read the current outlet block, rather than caching its presence.
+            level.setBlock(outletPos, ModBlocks.FOUNDRY_OUTLET.get().defaultBlockState()
+                    .setValue(FoundryOutletBlock.FACING, Direction.EAST), Block.UPDATE_CLIENTS);
+            require(first.reservoir() == reservoir, "outlet addition preserves cached tank membership");
+            for (var cell : cells) cell.writes = 0;
+            ((net.minecraft.world.level.storage.ServerLevelData) level.getLevelData()).setGameTime(4000);
+            FoundryTankBlockEntity.serverTick(level, origin, first.getBlockState(), first);
+            require(cast.getAmount() == 72 && first.getAmount() == 0 && first.writes == 1
+                    && cells.get(1).writes == 0 && remote.writes == 0, "new boundary outlet drains remote share and dirties only owner");
+            menu.broadcastChanges(); require(menu.getMaterials().isEmpty(), "existing menu clears output material on new version");
+            level.removeBlock(outletPos, false); cast.clearMaterial(); cast.removeMold();
+            remote.pour(level, remote.getBlockPos(), Vec3.ZERO, Direction.UP, new MaterialStack(Mats.MAT_COPPER, 3000));
+            int before = first.getAmount();
+            var drops = first.drainLocalScrapDrops();
+            require(!drops.isEmpty() && remote.getAmount() == before - FoundryTankBlockEntity.CELL_CAPACITY,
+                    "local recovery updates aggregate immediately without invalidating topology");
+            first.pour(level, origin, Vec3.ZERO, Direction.UP, new MaterialStack(Mats.MAT_GOLD, 100));
+            require(first.saveWithoutMetadata().getList("reservoirMaterials", 10).size() == 1,
+                    "insertion cursor reuses newly freed first owner");
+            level.removeBlock(cells.get(1).getBlockPos(), false); menu.broadcastChanges();
+            require(menu.capacity() == FoundryTankBlockEntity.CELL_CAPACITY && menu.getMaterials().isEmpty()
+                    && first.getAmount() == 100, "existing menu follows split topology even when contents revision matches");
+            level.setBlock(cells.get(1).getBlockPos(), ModBlocks.FOUNDRY_TANK.get().defaultBlockState(), Block.UPDATE_ALL);
+            menu.broadcastChanges(); require(menu.capacity() == FoundryTankBlockEntity.CELL_CAPACITY * 3
+                    && menu.getMaterials().size() == 1, "existing menu follows rejoined inventory");
+        } finally {
+            for (var cell : cells) if (!cell.isRemoved()) cell.clearMaterial();
+            for (var cell : cells) level.removeBlock(cell.getBlockPos(), false);
+            level.removeBlock(outletPos, false); level.removeBlock(moldPos, false);
+            level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(origin).inflate(6))
+                    .forEach(net.minecraft.world.entity.Entity::discard);
+            ((net.minecraft.world.level.storage.ServerLevelData) level.getLevelData()).setGameTime(oldTime);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "foundryTankConservation")
+    public static void foundryTankCachedInventoryMatchesIndependentSharesAcrossMixedOperationsAndSelfPour(GameTestHelper helper) {
+        var level = helper.getLevel(); var origin = helper.absolutePos(new BlockPos(960, 200, 960));
+        var positions = List.of(origin, origin.below(), origin.below(2), origin.east().below(2));
+        var cells = new java.util.ArrayList<FoundryTankBlockEntity>();
+        for (var pos : positions) {
+            level.setBlock(pos, ModBlocks.FOUNDRY_TANK.get().defaultBlockState(), Block.UPDATE_ALL);
+            cells.add((FoundryTankBlockEntity) level.getBlockEntity(pos));
+        }
+        var reference = new java.util.TreeMap<Integer, Integer>(); var random = new java.util.Random(78319);
+        var materials = List.of(Mats.MAT_IRON, Mats.MAT_COPPER, Mats.MAT_CARBON, Mats.MAT_GOLD);
+        long oldTime = level.getGameTime(); var outletPos = origin.east();
+        try {
+            var pool = cells.get(0);
+            for (int step = 0; step < 256; step++) {
+                var target = cells.get(random.nextInt(cells.size())); int action = random.nextInt(8);
+                if (action < 5) {
+                    var material = materials.get(random.nextInt(materials.size())); int offered = 1 + random.nextInt(5000);
+                    int total = reference.values().stream().mapToInt(Integer::intValue).sum();
+                    int accepted = Math.min(offered, cells.size() * FoundryTankBlockEntity.CELL_CAPACITY - total);
+                    var remainder = target.pour(level, target.getBlockPos(), Vec3.ZERO, Direction.UP, new MaterialStack(material, offered));
+                    require((remainder == null ? 0 : remainder.amount) == offered - accepted, "independent oracle capacity/remainder step=" + step);
+                    if (accepted > 0) reference.merge(material.id, accepted, Integer::sum);
+                } else if (action == 5) {
+                    var local = Mats.readList(target.saveWithoutMetadata().getList("reservoirMaterials", 10));
+                    target.drainLocalScrapDrops();
+                    for (var stack : local) {
+                        int remaining = reference.get(stack.material.id) - stack.amount;
+                        if (remaining == 0) reference.remove(stack.material.id); else reference.put(stack.material.id, remaining);
+                    }
+                } else if (action == 6) {
+                    target.load(target.saveWithoutMetadata());
+                } else {
+                    var tag = target.getUpdateTag(); tag.getList("poolView", 10).clear();
+                    if (step % 17 == 0) { pool.clearMaterial(); reference.clear(); }
+                }
+                var persisted = new java.util.TreeMap<Integer, Integer>();
+                for (var cell : cells) for (var stack : Mats.readList(cell.saveWithoutMetadata().getList("reservoirMaterials", 10)))
+                    persisted.merge(stack.material.id, stack.amount, Integer::sum);
+                require(persisted.equals(reference), "independent physical shares match operation ledger step=" + step);
+                int total = reference.values().stream().mapToInt(Integer::intValue).sum();
+                for (var cell : cells) {
+                    var actual = new java.util.TreeMap<Integer, Integer>();
+                    for (var stack : cell.getMaterials()) actual.put(stack.material.id, stack.amount);
+                    long below = cells.stream().filter(other -> other.getBlockPos().getY() < cell.getBlockPos().getY()).count();
+                    long layer = cells.stream().filter(other -> other.getBlockPos().getY() == cell.getBlockPos().getY()).count();
+                    int height = (int) Math.min(FoundryTankBlockEntity.CELL_CAPACITY,
+                            Math.max(0L, total - below * FoundryTankBlockEntity.CELL_CAPACITY) / layer);
+                    require(actual.equals(reference) && cell.getAmount() == total && cell.getRenderAmount() == height,
+                            "cached aggregate and vertical liquid level match independent oracle step=" + step);
+                }
+            }
+            pool.clearMaterial();
+            pool.pour(level, origin, Vec3.ZERO, Direction.UP, new MaterialStack(Mats.MAT_IRON, 3000));
+            pool.pour(level, origin, Vec3.ZERO, Direction.UP, new MaterialStack(Mats.MAT_CARBON, 1000));
+            level.setBlock(outletPos, ModBlocks.FOUNDRY_OUTLET.get().defaultBlockState()
+                    .setValue(FoundryOutletBlock.FACING, Direction.EAST), Block.UPDATE_ALL);
+            for (int tick = 0; tick < 4; tick++) {
+                ((net.minecraft.world.level.storage.ServerLevelData) level.getLevelData()).setGameTime(5000 + tick * 5);
+                FoundryTankBlockEntity.serverTick(level, origin, pool.getBlockState(), pool);
+                require(pool.getAmount() == 4000 && pool.getMaterials().stream().filter(stack -> stack.material == Mats.MAT_CARBON)
+                        .mapToInt(stack -> stack.amount).sum() == 1000, "outlet pouring into its own connected pool preserves all cached material");
+            }
+        } finally {
+            cells.get(0).clearMaterial(); level.removeBlock(outletPos, false);
+            for (var pos : positions) level.removeBlock(pos, false);
+            ((net.minecraft.world.level.storage.ServerLevelData) level.getLevelData()).setGameTime(oldTime);
+        }
+        helper.succeed();
+    }
+
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "foundryReservoirStorage")
     public static void foundryReservoirSharesMixedMaterialsCapacityAndTopologyWithoutPipeTicks(GameTestHelper helper) {
         var level = helper.getLevel(); var pos = helper.absolutePos(new BlockPos(12, 5, 12));
@@ -1193,11 +1776,12 @@ public final class MaterialGameTests {
             for (var stack : menu.getMaterials()) {
                 cumulative += stack.amount;
                 int height = com.hbm.ntm.menu.FoundryTankLayout.height(cumulative, menu.capacity());
-                require(height >= previous && height <= 79 && 94 - height >= 15, "every material segment remains inside green frame y15..93");
+                require(height >= previous && height <= 79 && 93 - height >= 14, "every material segment remains inside green frame y14..92");
                 previous = height;
             }
             require(com.hbm.ntm.menu.FoundryTankLayout.height(Long.MAX_VALUE / 100, 1) == 79, "overfull GUI snapshot clamps to interior height");
-            require(com.hbm.ntm.menu.FoundryTankLayout.X == 67 && com.hbm.ntm.menu.FoundryTankLayout.WIDTH == 34, "x67..100 excludes green border");
+            require(com.hbm.ntm.menu.FoundryTankLayout.X == 71 && com.hbm.ntm.menu.FoundryTankLayout.Y == 14
+                    && com.hbm.ntm.menu.FoundryTankLayout.WIDTH == 34, "x71..104/y14..92 excludes the centered green border");
         } finally { pool.clearMaterial(); level.removeBlock(pos, false); level.removeBlock(pos.east(), false); }
         helper.succeed();
     }

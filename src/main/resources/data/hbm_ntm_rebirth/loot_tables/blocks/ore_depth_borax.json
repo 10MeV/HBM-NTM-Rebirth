@@ -31,17 +31,24 @@
               "name": "hbm_ntm_rebirth:powder_borax",
               "functions": [
                 {
-                  "function": "minecraft:set_count",
+                  "function": "hbm_ntm_rebirth:set_unbounded_count",
                   "count": {
-                    "type": "minecraft:uniform",
-                    "min": 1.0,
-                    "max": 1.0
+                    "type": "hbm_ntm_rebirth:integer_range",
+                    "min": 1,
+                    "max": 1,
+                    "factor": {
+                      "type": "hbm_ntm_rebirth:integer_range",
+                      "min": -1,
+                      "max": {
+                        "type": "hbm_ntm_rebirth:context_value",
+                        "field": "fortune"
+                      },
+                      "clamp_min": 0,
+                      "offset": 1,
+                      "fallback": 1
+                    },
+                    "factor_after_draw": true
                   }
-                },
-                {
-                  "function": "minecraft:apply_bonus",
-                  "enchantment": "minecraft:fortune",
-                  "formula": "minecraft:ore_drops"
                 }
               ]
             }

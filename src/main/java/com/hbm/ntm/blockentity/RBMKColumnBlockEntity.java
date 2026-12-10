@@ -78,6 +78,7 @@ import com.hbm.ntm.sound.LegacySoundPlayer;
 import com.hbm.ntm.util.AchievementHandler;
 import com.hbm.ntm.util.HbmMachinePerformanceCounters;
 import com.hbm.ntm.util.HbmItemStackUtil;
+import com.hbm.ntm.util.HbmRegistryUtil;
 import com.hbm.tileentity.machine.rbmk.IRBMKFluxReceiver;
 import com.hbm.tileentity.machine.rbmk.IRBMKLoadable;
 import net.minecraft.ChatFormatting;
@@ -1873,10 +1874,8 @@ public class RBMKColumnBlockEntity extends HbmFluidNetworkBlockEntity
             return;
         }
         if (!(fuelRod.getItem() instanceof RBMKFuelRodItem item)) {
-            if (!fuelRod.isEmpty()) {
-                fuelRod = ItemStack.EMPTY;
-                setChanged();
-            }
+            // ContainerRBMKRod uses an ordinary slot. Non-fuel contents stay
+            // in the inventory while only the neutron simulation is idle.
             RBMKFuelRodColumnPlanner.planEmptyTick(rodFluxState);
             tickBaseThermal(level, worldPosition);
             return;
@@ -1946,13 +1945,13 @@ public class RBMKColumnBlockEntity extends HbmFluidNetworkBlockEntity
     }
 
     private void executeMeltdownSequenceWithoutLids(ServerLevel level) {
-        if (!hasOperationalLayout()) {
+        if (!isLoaded() || level.getBlockEntity(worldPosition) != this) {
             removeNeutronNodesForColumn(level);
             removeFluidNode();
             return;
         }
 
-        List<RBMKColumnBlockEntity> columns = collectConnectedOperationalColumns(level);
+        List<RBMKColumnBlockEntity> columns = collectConnectedMeltdownColumns(level);
         if (columns.isEmpty()) {
             removeNeutronNodesForColumn(level);
             removeFluidNode();
@@ -1972,11 +1971,10 @@ public class RBMKColumnBlockEntity extends HbmFluidNetworkBlockEntity
                         fluidNetworks.pipeNodes().size(),
                         fluidNetworks.receivers().size());
 
-        for (RBMKMeltdownSequencePlanner.ColumnReducePlan reduction : sequence.columnReductions()) {
-            RBMKColumnBlockEntity column = columnAt(columns, reduction.column().origin());
-            if (column != null) {
-                column.executeColumnMeltdown(level, reduction.reduce());
-            }
+        // planSequence emits one reduction per input column in the same order.
+        // Keep that order without re-scanning all N cores for each reduction.
+        for (int i = 0; i < columns.size(); i++) {
+            columns.get(i).executeColumnMeltdown(level, sequence.columnReductions().get(i).reduce());
         }
 
         executePostCoriumConversions(level, sequence.pribrisConversions());
@@ -1986,7 +1984,7 @@ public class RBMKColumnBlockEntity extends HbmFluidNetworkBlockEntity
         spawnDigammaSpear(level, sequence);
     }
 
-    private List<RBMKColumnBlockEntity> collectConnectedOperationalColumns(Level level) {
+    private List<RBMKColumnBlockEntity> collectConnectedMeltdownColumns(Level level) {
         List<RBMKColumnBlockEntity> columns = new ArrayList<>();
         Set<BlockPos> visited = new HashSet<>();
         ArrayDeque<BlockPos> open = new ArrayDeque<>();
@@ -1994,17 +1992,18 @@ public class RBMKColumnBlockEntity extends HbmFluidNetworkBlockEntity
 
         while (!open.isEmpty()) {
             BlockPos cursor = open.removeFirst();
-            RBMKColumnBlockEntity column = resolveOperationalColumn(level, cursor);
-            if (column == null) {
+            if (!visited.add(cursor) || !HbmRegistryUtil.hasChunkAt(level, cursor)) {
                 continue;
             }
-            BlockPos core = column.getBlockPos().immutable();
-            if (!visited.add(core)) {
+            // Legacy getFF/Compat.getTileStandard follows existing cores at
+            // this Y. Accident propagation must neither repair structures nor
+            // stop at a connected column whose upper structure is incomplete.
+            if (!(level.getBlockEntity(cursor) instanceof RBMKColumnBlockEntity column) || column.isRemoved()) {
                 continue;
             }
             columns.add(column);
             for (Direction direction : Direction.Plane.HORIZONTAL) {
-                open.add(core.relative(direction));
+                open.add(cursor.relative(direction));
             }
         }
 
@@ -2014,13 +2013,14 @@ public class RBMKColumnBlockEntity extends HbmFluidNetworkBlockEntity
     private MeltdownFluidNetworks collectMeltdownFluidNetworks(List<RBMKColumnBlockEntity> columns) {
         Set<HbmFluidNode> pipeNodes = new LinkedHashSet<>();
         Set<BlockEntity> receivers = new LinkedHashSet<>();
+        Set<HbmFluidNet> visitedNetworks = new HashSet<>();
         for (RBMKColumnBlockEntity column : columns) {
             if (column == null) {
                 continue;
             }
             for (FluidType type : column.getFluidNodeTypes()) {
                 HbmFluidNet net = column.getFluidNet(type);
-                if (net == null || !net.isValid()) {
+                if (net == null || !net.isValid() || !visitedNetworks.add(net)) {
                     continue;
                 }
                 pipeNodes.addAll(net.getLinks());
@@ -2032,16 +2032,6 @@ public class RBMKColumnBlockEntity extends HbmFluidNetworkBlockEntity
             }
         }
         return new MeltdownFluidNetworks(pipeNodes, receivers);
-    }
-
-    @Nullable
-    private static RBMKColumnBlockEntity columnAt(List<RBMKColumnBlockEntity> columns, BlockPos pos) {
-        for (RBMKColumnBlockEntity column : columns) {
-            if (column.getBlockPos().equals(pos)) {
-                return column;
-            }
-        }
-        return null;
     }
 
     private RBMKMeltdownSequencePlanner.ColumnRef meltdownColumnRef() {
@@ -2596,11 +2586,9 @@ public class RBMKColumnBlockEntity extends HbmFluidNetworkBlockEntity
             data.writeDouble(rodFluxState.lastFluxRatio());
             data.writeBoolean(rodFluxState.hasRod());
             data.writeInt(rodFluxState.rodColor());
-            if (rodFluxState.hasRod()) {
-                // Legacy sent the yield/xenon/core/hull diagnostics as text.
-                // Send their numeric item state; format only at the client UI.
-                data.writeItem(fuelRod);
-            }
+            // Legacy sent fuel diagnostics as text. Our numeric UI shares the
+            // inventory stack, whose presence is independent of active fuel.
+            data.writeItem(fuelRod);
         }
         if (kind.control()) {
             data.writeDouble(controlState.level());
@@ -2648,7 +2636,7 @@ public class RBMKColumnBlockEntity extends HbmFluidNetworkBlockEntity
             rodFluxState.setLegacyClientFlux(data.readDouble(), data.readDouble());
             rodFluxState.setHasRod(data.readBoolean());
             rodFluxState.setRodColor(data.readInt());
-            fuelRod = rodFluxState.hasRod() ? data.readItem() : ItemStack.EMPTY;
+            fuelRod = data.readItem();
         }
         if (kind.control()) {
             controlState.setLevel(data.readDouble());
@@ -3462,7 +3450,11 @@ public class RBMKColumnBlockEntity extends HbmFluidNetworkBlockEntity
 
     /** True when the current fuel state is at the old block-break meltdown threshold. */
     public boolean wouldTriggerLegacyBreakMeltdown() {
-        if (!hasOperationalLayout() || !kind().rod()
+        // A real removal has already replaced a core/dummy cell when the
+        // break/invalidate hook runs. The source inspected the retained fuel
+        // slot directly; operational-layout validation here would suppress the
+        // very meltdown this removal hook must perform.
+        if (!isLoaded() || !kind().rod()
                 || !(fuelRod.getItem() instanceof RBMKFuelRodItem item)) {
             return false;
         }

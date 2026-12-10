@@ -438,7 +438,7 @@ public final class ModEntityTypes {
     public static final RegistryObject<EntityType<EntityGlyphidBombardier>> GLYPHID_BOMBARDIER =
             ENTITY_TYPES.register("entity_glyphid_bombardier", () -> EntityType.Builder
                     .<EntityGlyphidBombardier>of(EntityGlyphidBombardier::new, MobCategory.MONSTER)
-                    .sized(0.6F, 1.95F)
+                    .sized(1.75F, 1.0F)
                     .clientTrackingRange(legacyTrackingRange(80))
                     .updateInterval(3)
                     .build("entity_glyphid_bombardier"));

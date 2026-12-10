@@ -416,7 +416,7 @@ public class LegacyGenericSelectorMachineBlockEntity extends BlockEntity impleme
 
         ProcessingResult result = GenericMachineRecipeRuntime.update(level, kind.recipeMachine, selectedRecipe,
                 progress, items.getStackInSlot(SLOT_BLUEPRINT), energy, items, kind.inputSlots, kind.outputSlots,
-                inputTankList, outputTankList, upgradeFactors(), true, kind.tankCapacity);
+                inputTankList, outputTankList, upgradeFactors(), true, kind.tankCapacity, worldPosition);
         selectedRecipe = result.selectedRecipe();
         progress = result.progress();
         didProcess = result.didProcess();

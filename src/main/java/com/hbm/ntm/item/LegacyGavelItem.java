@@ -32,7 +32,7 @@ public class LegacyGavelItem extends HbmAbilitySwordItem {
                 target.addEffect(new MobEffectInstance(ModEffects.LEAD.get(), 15 * 20, 4));
             }
         }
-        return super.hurtEnemy(stack, target, attacker);
+        return false;
     }
 
     @Override

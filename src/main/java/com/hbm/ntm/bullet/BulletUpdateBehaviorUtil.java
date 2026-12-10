@@ -302,7 +302,7 @@ public final class BulletUpdateBehaviorUtil {
             }
             mutablePos.set((int) Math.floor(pointX), (int) Math.floor(pointY), (int) Math.floor(pointZ));
             BlockState state = level.getBlockState(mutablePos);
-            float hardness = state.getDestroySpeed(level, mutablePos);
+            float hardness = com.hbm.ntm.util.HbmBlockStateUtil.destroySpeed(state, level, mutablePos);
             if (!state.isAir() && hardness >= 0.0F && hardness < threshold
                     && level.destroyBlock(mutablePos.immutable(), false)) {
                 changed++;

@@ -114,6 +114,7 @@ public final class QmawLibrary implements ResourceManagerReloadListener {
     public record Page(String name, ItemStack icon, Map<String, String> titles, Map<String, String> contents,
                        boolean noIndex, JsonObject source, ResourceLocation resource) {
         public String title(String language) { return titles.getOrDefault(language, titles.getOrDefault("en_us", name)); }
-        public String content(String language) { return contents.getOrDefault(language, contents.getOrDefault("en_us", "Missing Localization!")); }
+        public String content(String language) { return contents.getOrDefault(language, contents.getOrDefault("en_us",
+                net.minecraft.network.chat.Component.translatable("gui.hbm_ntm_rebirth.guide.missing_localization").getString())); }
     }
 }

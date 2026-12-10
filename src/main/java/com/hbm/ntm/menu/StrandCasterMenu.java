@@ -28,6 +28,11 @@ public class StrandCasterMenu extends AbstractContainerMenu {
     private int moltenAmount;
     private int moltenColor;
     private int moltenMaterialId = -1;
+    private int moltenCapacity;
+    private final List<NTMMaterial> materials = Mats.orderedList.stream()
+            .sorted(java.util.Comparator.comparingInt(material -> material.id)).toList();
+    private final int[] amounts = new int[materials.size()];
+    private long lastRevision = Long.MIN_VALUE;
 
     public StrandCasterMenu(int containerId, Inventory playerInventory, FriendlyByteBuf data) {
         this(containerId, playerInventory, getBlockEntity(playerInventory, data.readBlockPos()));
@@ -36,6 +41,7 @@ public class StrandCasterMenu extends AbstractContainerMenu {
     public StrandCasterMenu(int containerId, Inventory playerInventory, StrandCasterBlockEntity blockEntity) {
         super(ModMenuTypes.STRAND_CASTER.get(), containerId);
         this.blockEntity = blockEntity;
+        refreshMaterials();
         addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(),
                 StrandCasterBlockEntity.SLOT_MOLD, 57, 62));
         HbmInventoryMenuHelper.addCraftingOutputSlots(this::addSlot, playerInventory.player, blockEntity.getItems(),
@@ -61,8 +67,43 @@ public class StrandCasterMenu extends AbstractContainerMenu {
     }
 
     public int getMoltenPixels() {
-        return Math.max(0, Math.min(moltenAmount * 79 / Math.max(1, blockEntity.getCapacity()), 92));
+        return moltenHeight(moltenAmount);
     }
+
+    public int moltenHeight(long amount) {
+        return (int) Math.max(0, Math.min(amount * 79 / Math.max(1, moltenCapacity), 92));
+    }
+
+    public List<Mats.MaterialStack> getMoltenMaterials() {
+        var result = new java.util.ArrayList<Mats.MaterialStack>();
+        for (int index = 0; index < amounts.length; index++) if (amounts[index] > 0)
+            result.add(new Mats.MaterialStack(materials.get(index), amounts[index]));
+        return result;
+    }
+
+    public List<Component> getMoltenTooltip(boolean showMb) {
+        var lines = new java.util.ArrayList<Component>();
+        for (var stack : getMoltenMaterials()) lines.add(Component.translatable(stack.material.getUnlocalizedName())
+                .append(": ").append(Mats.formatAmountComponent(stack.amount, showMb))
+                .withStyle(net.minecraft.ChatFormatting.YELLOW));
+        if (lines.isEmpty()) lines.add(getMoltenText(showMb));
+        lines.add(Mats.formatAmountComponent(moltenAmount, showMb).append(" / ")
+                .append(Mats.formatAmountComponent(moltenCapacity, showMb)));
+        return lines;
+    }
+
+    private void refreshMaterials() {
+        if (blockEntity.getLevel() != null && blockEntity.getLevel().isClientSide) return;
+        if (lastRevision == blockEntity.getMoltenRevision()) return;
+        java.util.Arrays.fill(amounts, 0);
+        for (var stack : blockEntity.getMoltenMaterials()) {
+            int index = materials.indexOf(stack.material);
+            if (index >= 0) amounts[index] = stack.amount;
+        }
+        lastRevision = blockEntity.getMoltenRevision();
+    }
+
+    @Override public void broadcastChanges() { refreshMaterials(); super.broadcastChanges(); }
 
     public int getMoltenColor() {
         return moltenColor;
@@ -96,6 +137,13 @@ public class StrandCasterMenu extends AbstractContainerMenu {
                 value -> moltenColor = value);
         com.hbm.ntm.util.HbmMenuDataSlots.addInt(this::addDataSlot, blockEntity::getMoltenMaterialId,
                 value -> moltenMaterialId = value);
+        com.hbm.ntm.util.HbmMenuDataSlots.addInt(this::addDataSlot, blockEntity::getCapacity,
+                value -> moltenCapacity = value);
+        for (int index = 0; index < amounts.length; index++) {
+            final int slot = index;
+            com.hbm.ntm.util.HbmMenuDataSlots.addInt(this::addDataSlot, () -> amounts[slot],
+                    value -> amounts[slot] = Math.max(0, value));
+        }
         waterTank = HbmFluidGuiHelper.watchTank(this::addDataSlot, blockEntity.getWaterTank());
         steamTank = HbmFluidGuiHelper.watchTank(this::addDataSlot, blockEntity.getSteamTank());
     }

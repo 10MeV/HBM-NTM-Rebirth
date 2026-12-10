@@ -15,8 +15,21 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 public final class LegacyGenericRecipeImporter {
+    // PrecAssRecipes.java registerDefaults, inside if (GeneralConfig.enable528).
+    // Exact source names only: shared circuit/upgrade items and other machines stay available.
+    private static final Set<String> EXCLUDED_528_PRECASS_DEFAULTS = Set.of(
+            "precass.atomic_clock", "precass.chip", "precass.chip_bismoid", "precass.chip_quantum",
+            "precass.controller", "precass.controller_advanced", "precass.controller_quantum",
+            "precass.upgrade_ab_ii", "precass.upgrade_ab_iii",
+            "precass.upgrade_effect_ii", "precass.upgrade_effect_iii",
+            "precass.upgrade_fortune_ii", "precass.upgrade_fortune_iii",
+            "precass.upgrade_overdive_i", "precass.upgrade_overdive_ii", "precass.upgrade_overdive_iii",
+            "precass.upgrade_power_ii", "precass.upgrade_power_iii",
+            "precass.upgrade_speed_ii", "precass.upgrade_speed_iii");
+
     private LegacyGenericRecipeImporter() {
     }
 
@@ -106,6 +119,13 @@ public final class LegacyGenericRecipeImporter {
     }
 
     public static JsonObject toModernJson(GenericMachineRecipe.Machine machine, ResourceLocation id, JsonObject legacy) {
+        String internalName = LegacyGenericRecipeFormat.internalName(id, legacy);
+        String manufacturingName = internalName.endsWith(".recycle")
+                ? internalName.substring(0, internalName.length() - ".recycle".length()) : internalName;
+        if (machine == GenericMachineRecipe.Machine.PRECASS
+                && EXCLUDED_528_PRECASS_DEFAULTS.contains(manufacturingName)) {
+            throw new JsonSyntaxException("Excluded 528-only legacy PrecAss default: " + internalName);
+        }
         List<HbmIngredient> itemInputs = LegacyGenericRecipeFormat.readItemInputs(legacy);
         List<HbmFluidStack> fluidInputs = LegacyGenericRecipeFormat.readFluidInputs(legacy);
         List<HbmItemOutput> itemOutputs = LegacyGenericRecipeFormat.readItemOutputs(legacy);
@@ -140,7 +160,11 @@ public final class LegacyGenericRecipeImporter {
         modern.add("output_fluids", outputFluids);
 
         JsonArray pools = new JsonArray();
-        LegacyGenericRecipeFormat.readPools(legacy).forEach(pools::add);
+        // setPools528 is a no-op in the legacy ordinary mode. Drop only that metadata:
+        // a shared machine recipe does not become 528-only merely by having such a pool.
+        LegacyGenericRecipeFormat.readPools(legacy).stream()
+                .filter(pool -> !LegacyBlueprintPools.is528(pool))
+                .forEach(pools::add);
         modern.add("pools", pools);
 
         if (!LegacyGenericRecipeFormat.readIcon(legacy).isEmpty()) {

@@ -1,15 +1,15 @@
 package com.hbm.ntm.ability;
 
-import com.hbm.ntm.block.LegacySellafieldBlock;
-import com.hbm.ntm.block.LegacySellafieldSlakedBlock;
 import com.hbm.ntm.config.ToolConfig;
 import com.hbm.ntm.fluid.HbmFluids;
 import com.hbm.ntm.item.LegacyStateBlockItem;
 import com.hbm.ntm.recipe.ItemProcessingRecipe;
 import com.hbm.ntm.recipe.ItemProcessingRecipeRuntime;
+import com.hbm.ntm.registry.ModItems;
 import com.hbm.ntm.HbmNtm;
 import com.hbm.ntm.itempool.HbmItemPoolRegistry;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.BooleanSupplier;
 import net.minecraft.resources.ResourceLocation;
@@ -19,7 +19,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.crafting.SmeltingRecipe;
 import net.minecraft.world.item.enchantment.Enchantments;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.loot.LootParams;
@@ -140,8 +139,11 @@ public final class ToolHarvestAbilities {
                 return;
             }
 
+            // Source asks block.getDrops(..., fortune=0), independently of held enchantments.
+            ItemStack baseTool = context.toolStack().copy();
+            net.minecraft.world.item.enchantment.EnchantmentHelper.setEnchantments(Map.of(), baseTool);
             List<ItemStack> drops = net.minecraft.world.level.block.Block.getDrops(
-                    context.state(), serverLevel, context.pos(), context.blockEntity(), context.player(), context.toolStack());
+                    context.state(), serverLevel, context.pos(), context.blockEntity(), context.player(), baseTool);
             boolean smeltedAny = false;
             for (int i = 0; i < drops.size(); i++) {
                 ItemStack drop = drops.get(i);
@@ -195,14 +197,18 @@ public final class ToolHarvestAbilities {
         @Override
         public void onHarvestBlock(int level, ToolHarvestContext context) {
             ItemProcessingRecipe recipe = ItemProcessingRecipeRuntime.find(
-                    context.level(), ItemProcessingRecipe.Machine.SHREDDER, blockItemStack(context.state()));
+                    context.level(), ItemProcessingRecipe.Machine.SHREDDER, blockItemStack(context));
             if (recipe == null) {
                 context.harvestBlock(false);
                 return;
             }
 
             List<ItemStack> outputs = recipe.rollOutputStacks(context.player().getRandom());
-            context.harvestBlock(!outputs.isEmpty());
+            if (outputs.stream().anyMatch(stack -> stack.is(ModItems.SCRAP.get()))) {
+                context.harvestBlock(false);
+                return;
+            }
+            context.harvestBlock(true);
             outputs.forEach(context::drop);
         }
     }
@@ -215,14 +221,14 @@ public final class ToolHarvestAbilities {
         @Override
         public void onHarvestBlock(int level, ToolHarvestContext context) {
             ItemProcessingRecipe recipe = ItemProcessingRecipeRuntime.find(
-                    context.level(), ItemProcessingRecipe.Machine.CENTRIFUGE, blockItemStack(context.state()));
+                    context.level(), ItemProcessingRecipe.Machine.CENTRIFUGE, blockItemStack(context));
             if (recipe == null) {
                 context.harvestBlock(false);
                 return;
             }
 
             List<ItemStack> outputs = recipe.rollOutputStacks(context.player().getRandom());
-            context.harvestBlock(!outputs.isEmpty());
+            context.harvestBlock(true);
             outputs.forEach(context::drop);
         }
     }
@@ -236,29 +242,26 @@ public final class ToolHarvestAbilities {
         public void onHarvestBlock(int level, ToolHarvestContext context) {
             ItemProcessingRecipe recipe = ItemProcessingRecipeRuntime.find(
                     context.level(), ItemProcessingRecipe.Machine.CRYSTALLIZER,
-                    blockItemStack(context.state()), HbmFluids.PEROXIDE);
+                    blockItemStack(context), HbmFluids.PEROXIDE);
             if (recipe == null) {
                 context.harvestBlock(false);
                 return;
             }
 
             List<ItemStack> outputs = recipe.rollOutputStacks(context.player().getRandom());
-            context.harvestBlock(!outputs.isEmpty());
+            context.harvestBlock(true);
             outputs.forEach(context::drop);
         }
     }
 
-    private static ItemStack blockItemStack(BlockState state) {
+    private static ItemStack blockItemStack(ToolHarvestContext context) {
+        BlockState state = context.state();
         if (state.is(Blocks.REDSTONE_ORE)) {
             return new ItemStack(Blocks.REDSTONE_ORE);
         }
         if (state.getBlock().asItem() instanceof LegacyStateBlockItem item) {
-            if (state.hasProperty(LegacySellafieldBlock.LEVEL)) {
-                return LegacyStateBlockItem.createStack(item, state.getValue(LegacySellafieldBlock.LEVEL));
-            }
-            if (state.hasProperty(LegacySellafieldSlakedBlock.LEVEL)) {
-                return LegacyStateBlockItem.createStack(item, state.getValue(LegacySellafieldSlakedBlock.LEVEL));
-            }
+            // Invert the existing placement carrier, rather than copying arbitrary pick/BE data.
+            return item.stackForState(state);
         }
         return new ItemStack(state.getBlock().asItem());
     }

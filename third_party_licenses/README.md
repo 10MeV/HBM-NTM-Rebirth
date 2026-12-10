@@ -8,6 +8,7 @@ The Gradle `jar` task packages this directory as `META-INF/third_party_licenses/
 - `hbm-modernized/LICENSE` reproduces the GPLv3 text supplied by HBM Modernized.
 - `HBM_ORIGINAL.md` and `HBM_MODERNIZED.md` contain attribution and source links.
 - `DEPENDENCIES.md` distinguishes external build/runtime dependencies that are not bundled into the Rebirth JAR.
+- `NTM_SPACE.md` records the source of the sealed-room and machine environment-query migration.
 
 Do not remove an upstream notice, author credit, source link, or license text when copying or redistributing covered material. Add a new notice here before incorporating source or assets from another project.
 

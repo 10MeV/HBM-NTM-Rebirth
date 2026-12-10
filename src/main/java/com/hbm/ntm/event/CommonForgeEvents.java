@@ -41,7 +41,6 @@ import com.hbm.ntm.item.EuphemiumArmorItem;
 import com.hbm.ntm.item.DroppedDetonatorItem;
 import com.hbm.ntm.item.DnsArmorItem;
 import com.hbm.ntm.item.FsbArmorItem;
-import com.hbm.ntm.item.HbmAbilityToolItem;
 import com.hbm.ntm.item.LegacyBdclItem;
 import com.hbm.ntm.item.NcrpaArmorItem;
 import com.hbm.ntm.item.No9ArmorItem;
@@ -580,14 +579,6 @@ public final class CommonForgeEvents {
         }
         LoadedTileAccessCache.invalidate(level, event.getPos());
         handleConveyorWandLineBreak(event, level);
-        if (!HbmAbilityToolItem.isHandlingAbilityBreak()
-                && event.getPlayer().getMainHandItem().getItem() instanceof HbmAbilityToolItem abilityTool
-                && abilityTool.handleAbilityBlockBreak(event)) {
-            event.setCanceled(true);
-            handleCoalGasOnBlockBreak(event, level);
-            handleLeadPollutionOnBlockBreak(event, level);
-            return;
-        }
         handleFirstGneissBreak(event);
         handleCoalGasOnBlockBreak(event, level);
         handleLeadPollutionOnBlockBreak(event, level);
@@ -820,6 +811,7 @@ public final class CommonForgeEvents {
         if (!(event.getEntity() instanceof ItemEntity itemEntity)) {
             return;
         }
+        com.hbm.ntm.ability.ToolHarvestContext.relocatePlayerHarvestDrop(itemEntity);
         TRACKED_ITEM_ENTITIES.computeIfAbsent(event.getLevel().dimension(), key -> new HashSet<>()).add(itemEntity.getId());
     }
 

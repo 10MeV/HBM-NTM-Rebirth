@@ -72,7 +72,9 @@ public class ToolAbilityScreen extends AbstractContainerScreen<ToolAbilityMenu> 
         super.init();
         clearWidgets();
         availableAbilities = menu.getAvailableAbilities();
-        configuration = menu.getConfiguration();
+        if (configuration == null) {
+            configuration = menu.getConfiguration();
+        }
     }
 
     @Override

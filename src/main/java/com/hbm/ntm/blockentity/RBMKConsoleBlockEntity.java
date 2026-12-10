@@ -358,7 +358,10 @@ public class RBMKConsoleBlockEntity extends BlockEntity implements HbmLegacyLoad
         int count = 0;
         for (String key : tag.getAllKeys()) {
             if (key.startsWith("sel_")) {
-                selected[count++] = tag.getInt(key);
+                int index = tag.getInt(key);
+                if (index >= 0 && index < selected.length && count < selected.length) {
+                    selected[count++] = index;
+                }
             }
         }
         int[] result = new int[count];

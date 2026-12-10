@@ -4,6 +4,7 @@ import com.hbm.inventory.material.Mats;
 import com.hbm.inventory.material.Mats.MaterialStack;
 import com.hbm.inventory.material.NTMMaterial;
 import com.hbm.ntm.blockentity.FoundryTankBlockEntity;
+import com.hbm.ntm.blockentity.FoundryTankReservoir;
 import com.hbm.ntm.registry.ModMenuTypes;
 import com.hbm.ntm.util.HbmInventoryMenuHelper;
 import com.hbm.ntm.util.HbmMenuDataSlots;
@@ -23,6 +24,8 @@ public class FoundryTankMenu extends AbstractContainerMenu {
     private final int[] amounts = new int[materials.size()];
     private int capacity;
     private int poolSize;
+    private FoundryTankReservoir lastReservoir;
+    private long lastRevision = Long.MIN_VALUE;
 
     public FoundryTankMenu(int id, Inventory inventory, FriendlyByteBuf data) {
         this(id, inventory, (FoundryTankBlockEntity) inventory.player.level().getBlockEntity(data.readBlockPos()));
@@ -42,12 +45,15 @@ public class FoundryTankMenu extends AbstractContainerMenu {
     }
     private void refresh() {
         if (client) return;
+        var reservoir = tank.reservoir();
+        if (reservoir == lastReservoir && reservoir.revision() == lastRevision) return;
         java.util.Arrays.fill(amounts, 0);
         for (MaterialStack stack : tank.getMaterials()) {
             int index = materials.indexOf(stack.material);
             if (index >= 0) amounts[index] = stack.amount;
         }
         capacity = tank.getCapacity(); poolSize = tank.getPoolSize();
+        lastReservoir = reservoir; lastRevision = reservoir.revision();
     }
     @Override public void broadcastChanges() { refresh(); super.broadcastChanges(); }
     public int capacity() { return capacity; }

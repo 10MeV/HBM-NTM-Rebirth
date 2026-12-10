@@ -740,7 +740,8 @@ public class FusionTorusBlockEntity extends HbmEnergyAndFluidBlockEntity
         }
         double factor = processingFactor(recipe);
         boolean ignition = fusion.ignitionTemp() <= klystronEnergy;
-        if (factor <= 0.0D || isTilted() || !isCool() || !ignition || !canRunRecipe(recipe, factor)) {
+        if (!com.hbm.ntm.cleanroom.CleanroomRecipeRules.permits(this, recipe)
+                || factor <= 0.0D || isTilted() || !isCool() || !ignition || !canRunRecipe(recipe, factor)) {
             progress = 0.0D;
             return false;
         }

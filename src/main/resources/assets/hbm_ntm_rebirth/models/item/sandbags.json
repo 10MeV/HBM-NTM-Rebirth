@@ -1,3 +1,10 @@
 {
-  "parent": "hbm_ntm_rebirth:block/sandbags"
+  "parent": "hbm_ntm_rebirth:block/sandbags",
+  "display": {
+    "gui": {
+      "rotation": [30, 135, 0],
+      "translation": [0, 0, 0],
+      "scale": [0.625, 0.625, 0.625]
+    }
+  }
 }

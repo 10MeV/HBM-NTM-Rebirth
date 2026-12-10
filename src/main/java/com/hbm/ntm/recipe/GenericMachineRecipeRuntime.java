@@ -105,6 +105,15 @@ public final class GenericMachineRecipeRuntime {
             double progress, ItemStack blueprint, HbmEnergyStorage energy, ItemStackHandler items, int[] inputSlots,
             int[] outputSlots, List<HbmFluidTank> inputTanks, List<HbmFluidTank> outputTanks,
             ProcessingFactors factors, boolean extraCondition, int defaultTankCapacity) {
+        return update(level, machine, selectedRecipe, progress, blueprint, energy, items, inputSlots, outputSlots,
+                inputTanks, outputTanks, factors, extraCondition, defaultTankCapacity, null);
+    }
+
+    public static ProcessingResult update(Level level, GenericMachineRecipe.Machine machine, String selectedRecipe,
+            double progress, ItemStack blueprint, HbmEnergyStorage energy, ItemStackHandler items, int[] inputSlots,
+            int[] outputSlots, List<HbmFluidTank> inputTanks, List<HbmFluidTank> outputTanks,
+            ProcessingFactors factors, boolean extraCondition, int defaultTankCapacity,
+            @Nullable net.minecraft.core.BlockPos machinePos) {
         GenericMachineRecipe recipe = findByInternalName(level, machine, selectedRecipe);
         if (recipe != null && !GenericMachineRecipeSelector.isAllowedByBlueprint(recipe, blueprint)) {
             return new ProcessingResult(NULL_RECIPE, 0.0D, false, true, null, false);
@@ -124,6 +133,7 @@ public final class GenericMachineRecipeRuntime {
         }
 
         boolean canProcess = extraCondition
+                && com.hbm.ntm.cleanroom.CleanroomRecipeRules.permits(level, machinePos, recipe)
                 && canProcess(recipe, items, inputSlots, outputSlots, inputTanks, outputTanks)
                 && hasPower(energy, recipe, factors.powerMultiplier());
         if (!canProcess) {

@@ -6,6 +6,7 @@ import com.hbm.ntm.energy.IBatteryItem;
 import com.hbm.ntm.util.HbmTextUtil;
 import java.util.List;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
@@ -14,7 +15,12 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Tier;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.enchantment.DigDurabilityEnchantment;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraftforge.common.capabilities.ICapabilityProvider;
 import org.jetbrains.annotations.Nullable;
 
@@ -37,12 +43,35 @@ public class HbmPoweredAbilitySwordItem extends HbmAbilitySwordItem implements I
     }
 
     @Override
-    public boolean hurtEnemy(ItemStack stack, LivingEntity victim, LivingEntity attacker) {
-        boolean result = super.hurtEnemy(stack, victim, attacker);
-        if (!attacker.level().isClientSide) {
-            dischargeBattery(stack, consumption);
+    public boolean mineBlock(ItemStack stack, Level level, BlockState state, BlockPos pos, LivingEntity entity) {
+        if (com.hbm.ntm.util.HbmBlockStateUtil.destroySpeed(state, level, pos) != 0.0F) {
+            consumeDurability(stack, 2, entity);
         }
-        return result;
+        return true;
+    }
+
+    @Override
+    protected void consumeDurability(ItemStack stack, int amount, LivingEntity entity) {
+        if (entity.level().isClientSide || entity instanceof Player player && player.getAbilities().instabuild
+                || stack.hasTag() && stack.getTag().getBoolean("Unbreakable")) {
+            return;
+        }
+        int unbreaking = EnchantmentHelper.getItemEnchantmentLevel(Enchantments.UNBREAKING, stack);
+        for (int point = 0; point < amount; point++) {
+            if (unbreaking <= 0 || !DigDurabilityEnchantment.shouldIgnoreDurabilityDrop(stack, unbreaking, entity.getRandom())) {
+                dischargeBattery(stack, consumption);
+            }
+        }
+    }
+
+    @Override
+    public boolean isEnchantable(ItemStack stack) {
+        return stack.getMaxStackSize() == 1;
+    }
+
+    @Override
+    public boolean canApplyAtEnchantingTable(ItemStack stack, Enchantment enchantment) {
+        return enchantment == Enchantments.UNBREAKING || super.canApplyAtEnchantingTable(stack, enchantment);
     }
 
     @Override
@@ -120,7 +149,7 @@ public class HbmPoweredAbilitySwordItem extends HbmAbilitySwordItem implements I
 
     @Override
     public long chargeBattery(ItemStack stack, long amount) {
-        long before = getCharge(stack);
+        long before = stack.hasTag() ? stack.getTag().getLong(HbmBatteryItem.DEFAULT_CHARGE_TAG) : 0L;
         setCharge(stack, before + amount);
         return getCharge(stack) - before;
     }

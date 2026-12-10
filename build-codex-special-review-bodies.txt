@@ -1,0 +1,749 @@
+
+onRemove:com.hbm.ntm.block.LegacyOutgasBlock
+
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        super.onRemove(state, level, pos, newState, movedByPiston);
+        if (level.isClientSide || !onBreak || state.getBlock() == newState.getBlock() || !newState.isAir()) {
+            return;
+        }
+
+        level.setBlock(pos, gas.get().defaultBlockState(), Block.UPDATE_ALL);
+        if (volumeReleaseOnBreak) {
+            releaseGasVolume(level, pos);
+        }
+    }
+
+onRemove:com.hbm.ntm.block.BlastDoorBlock
+
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (!state.is(newState.getBlock()) && !level.isClientSide
+                && level.getBlockEntity(pos) instanceof BlastDoorBlockEntity door) {
+            door.removeAllDummies();
+        }
+        super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+playerWillDestroy:com.hbm.ntm.block.MoltenMeteoriteBlock
+
+    public void playerWillDestroy(Level level, BlockPos pos, BlockState state,
+            net.minecraft.world.entity.player.Player player) {
+        if (!level.isClientSide) {
+            level.setBlock(pos, Blocks.LAVA.defaultBlockState(), Block.UPDATE_ALL);
+        }
+        super.playerWillDestroy(level, pos, state, player);
+    }
+
+onRemove:com.hbm.ntm.block.BombMultiBlock
+
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (!state.is(newState.getBlock()) && !level.isClientSide()
+                && level.getBlockEntity(pos) instanceof BombMultiBlockEntity blockEntity) {
+            blockEntity.spillDrops(level, pos);
+        }
+        super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+getDrops:com.hbm.ntm.block.LegacyTntBaseBlock
+
+    public List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
+        if (state.getValue(IGNITE_ON_BREAK)) {
+            return Collections.emptyList();
+        }
+        return super.getDrops(state, params);
+    }
+
+playerWillDestroy:com.hbm.ntm.block.LegacyTntBaseBlock
+
+    public void playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
+        if (!level.isClientSide && state.getValue(IGNITE_ON_BREAK)) {
+            primeAt(level, pos, player);
+        }
+        super.playerWillDestroy(level, pos, state, player);
+    }
+
+onRemove:com.hbm.ntm.block.HbmEnergyNodeBlock
+
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (!state.is(newState.getBlock())) {
+            LoadedTileAccessCache.invalidate(level, pos);
+            removeNode(level, pos);
+            updateNeighborConnectionStates(level, pos);
+            refreshNeighborNodes(level, pos);
+        }
+        super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+playerWillDestroy:com.hbm.ntm.block.LegacyChargeBlock
+
+    public void playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
+        if (!level.isClientSide && level.getBlockState(pos).getBlock() == this) {
+            detonate(level, pos);
+        }
+        super.playerWillDestroy(level, pos, state, player);
+    }
+
+onRemove:com.hbm.ntm.block.LegacyXrMultiblockBlock
+
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (!RELOCATING.get() && !state.is(newState.getBlock()) && !level.isClientSide) {
+            MultiblockHelper.removeLayout(level, pos, cachedLayout(state));
+            onCoreRemoved(level, pos, state);
+        }
+        super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+onRemove:com.hbm.ntm.block.CraneLogisticsBlock
+
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (!state.is(newState.getBlock()) && !level.isClientSide
+                && level.getBlockEntity(pos) instanceof CraneLogisticsBlockEntity crane) {
+            HbmInventoryMenuHelper.spillItems(level, pos, crane.getItems());
+        }
+        super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+getDrops:com.hbm.ntm.block.SupplyCrateBlock
+
+    @Override public List<ItemStack> getDrops(BlockState state, net.minecraft.world.level.storage.loot.LootParams.Builder builder) { return List.of(); }
+
+onDestroyedByPlayer:com.hbm.ntm.block.SupplyCrateBlock
+
+    @Override public boolean onDestroyedByPlayer(BlockState state, Level level, BlockPos pos, Player player,
+            boolean willHarvest, FluidState fluidState) {
+        if (!level.isClientSide() && !player.getAbilities().instabuild && willHarvest) {
+            com.hbm.ntm.itempool.HbmItemPoolRegistry.rollRemovalTable(
+                    (net.minecraft.server.level.ServerLevel) level, pos, state, player)
+                    .forEach(drop -> HbmItemStackUtil.dropStack(level, pos, drop));
+        }
+        return super.onDestroyedByPlayer(state, level, pos, player, willHarvest, fluidState);
+    }
+
+onRemove:com.hbm.ntm.block.LegacyDecoCtBlock
+
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moved) {
+        super.onRemove(state, level, pos, newState, moved);
+        if (!state.is(newState.getBlock())) refresh(level, pos);
+    }
+
+getDrops:com.hbm.ntm.block.DetMinerBlock
+
+    public List<net.minecraft.world.item.ItemStack> getDrops(BlockState state, LootParams.Builder params) {
+        return Collections.emptyList();
+    }
+
+onRemove:com.hbm.ntm.block.DfcMachineBlock
+
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (!state.is(newState.getBlock()) && !level.isClientSide) {
+            BlockEntity blockEntity = level.getBlockEntity(pos);
+            List<ItemStack> drops;
+            if (blockEntity instanceof DfcCoreBlockEntity core) {
+                drops = core.getDrops();
+            } else if (blockEntity instanceof DfcInjectorBlockEntity injector) {
+                drops = injector.getDrops();
+            } else if (blockEntity instanceof DfcStabilizerBlockEntity stabilizer) {
+                drops = stabilizer.getDrops();
+            } else {
+                drops = List.of();
+            }
+            for (ItemStack stack : drops) {
+                Block.popResource(level, pos, stack);
+            }
+        }
+        super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+onRemove:com.hbm.ntm.block.DroneCrateBlock
+
+    @Override public void onRemove(BlockState state, Level level, BlockPos pos, BlockState replacement,
+            boolean moved) {
+        if (!state.is(replacement.getBlock()) && !level.isClientSide
+                && level.getBlockEntity(pos) instanceof DroneCrateBlockEntity crate) {
+            crate.dropContents();
+            level.updateNeighbourForOutputSignal(pos, state.getBlock());
+        }
+        super.onRemove(state, level, pos, replacement, moved);
+    }
+
+onRemove:com.hbm.ntm.block.DroneLogisticsBlock
+
+    @Override public void onRemove(BlockState state, Level level, BlockPos pos, BlockState next, boolean moved) {
+        if (!state.is(next.getBlock()) && !level.isClientSide
+                && level.getBlockEntity(pos) instanceof DroneLogisticsBlockEntity logistics) {
+            logistics.dropContents();
+            level.updateNeighbourForOutputSignal(pos, state.getBlock());
+        }
+        super.onRemove(state, level, pos, next, moved);
+    }
+
+onRemove:com.hbm.ntm.block.LegacyFileCabinetBlock
+
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (!state.is(newState.getBlock()) && !level.isClientSide
+                && level.getBlockEntity(pos) instanceof LegacyFileCabinetBlockEntity cabinet) {
+            cabinet.getDrops().forEach(stack -> Block.popResource(level, pos, stack));
+        }
+        super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+onRemove:com.hbm.ntm.block.HbmFluidNodeBlock
+
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (level.isClientSide) {
+            ClientGeometryInvalidationBridge.scheduleWithNeighbors(pos);
+        }
+        if (!state.is(newState.getBlock())) {
+            removeNode(level, pos);
+            updateNeighborConnectionStates(level, pos);
+            refreshNeighborNodes(level, pos);
+        }
+        super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+onRemove:com.hbm.ntm.block.LegacyNtmGlassBlock
+
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moved) {
+        super.onRemove(state, level, pos, newState, moved);
+        if (!state.is(newState.getBlock())) refreshConnectedTextures(level, pos);
+    }
+
+onRemove:com.hbm.ntm.block.ICFAssembledBlock
+
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moving) {
+        if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof ICFAssembledBlockEntity assembled) {
+            assembled.invalidateController();
+            assembled.restoreOriginalBlock();
+        }
+        super.onRemove(state, level, pos, newState, moving);
+    }
+
+onRemove:com.hbm.ntm.block.ICFControllerBlock
+
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moving) {
+        if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof ICFControllerBlockEntity controller) {
+            controller.restoreAssembly();
+        }
+        super.onRemove(state, level, pos, newState, moving);
+    }
+
+onRemove:com.hbm.ntm.block.LegacyRedstoneLampBlock
+
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moving) {
+        if (!level.isClientSide && !state.is(newState.getBlock()) && kind.hasBeam()) {
+            for (net.minecraft.core.Direction direction : net.minecraft.core.Direction.values()) {
+                LegacySpotlightBlock.unpropagateBeam(level, pos, direction);
+            }
+        }
+        super.onRemove(state, level, pos, newState, moving);
+    }
+
+onRemove:com.hbm.ntm.block.AutocrafterBlock
+
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (!state.is(newState.getBlock())) {
+            if (!level.isClientSide && level.getBlockEntity(pos) instanceof AutocrafterBlockEntity autocrafter) {
+                for (ItemStack stack : autocrafter.getDrops()) {
+                    Block.popResource(level, pos, stack);
+                }
+            }
+            level.updateNeighbourForOutputSignal(pos, this);
+        }
+        super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+onRemove:com.hbm.ntm.block.ReactorControlBlock
+
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof ReactorControlBlockEntity control) {
+            for (ItemStack stack : control.getDrops()) {
+                Block.popResource(level, pos, stack);
+            }
+        }
+        super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+onRemove:com.hbm.ntm.block.LegacyVisibleMachineBlock
+
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (!state.is(newState.getBlock()) && !level.isClientSide) {
+            onCoreRemoved(level, pos, state);
+        }
+        super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+onRemove:com.hbm.ntm.block.ElectricFurnaceBlock
+
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        // MachineElectricFurnace#updateBlockState keeps its TileEntity while replacing the
+        // off block with the registered active variant (and vice versa).
+        if (newState.getBlock() instanceof ElectricFurnaceBlock) {
+            return;
+        }
+        if (!state.is(newState.getBlock())) {
+            if (!level.isClientSide && level.getBlockEntity(pos) instanceof ElectricFurnaceBlockEntity furnace) {
+                for (ItemStack stack : furnace.getDrops()) {
+                    Block.popResource(level, pos, stack);
+                }
+            }
+            level.updateNeighbourForOutputSignal(pos, this);
+        }
+        super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+onRemove:com.hbm.ntm.block.ForceFieldBlock
+
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (!state.is(newState.getBlock())) {
+            if (!level.isClientSide && level.getBlockEntity(pos) instanceof ForceFieldBlockEntity forceField) {
+                for (ItemStack stack : forceField.getDrops()) {
+                    Block.popResource(level, pos, stack);
+                }
+            }
+            level.updateNeighbourForOutputSignal(pos, this);
+        }
+        super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+onRemove:com.hbm.ntm.block.FunnelMachineBlock
+
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (!state.is(newState.getBlock())) {
+            if (!level.isClientSide && level.getBlockEntity(pos) instanceof FunnelBlockEntity funnel) {
+                for (ItemStack stack : funnel.getDrops()) {
+                    Block.popResource(level, pos, stack);
+                }
+            }
+            level.updateNeighbourForOutputSignal(pos, this);
+        }
+        super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+onRemove:com.hbm.ntm.block.BrickFurnaceBlock
+
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (!state.is(newState.getBlock()) && !level.isClientSide
+                && level.getBlockEntity(pos) instanceof BrickFurnaceBlockEntity furnace) {
+            spillInventory(state, level, pos, furnace);
+        }
+        super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+onRemove:com.hbm.ntm.block.ICFPressBlock
+
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moving) {
+        if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof ICFPressBlockEntity press) {
+            for (ItemStack stack : press.getDrops()) {
+                Block.popResource(level, pos, stack);
+            }
+        }
+        super.onRemove(state, level, pos, newState, moving);
+    }
+
+onRemove:com.hbm.ntm.block.KeyForgeBlock
+
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (!state.is(newState.getBlock())) {
+            if (!level.isClientSide && level.getBlockEntity(pos) instanceof KeyForgeBlockEntity keyForge) {
+                for (ItemStack stack : keyForge.getDrops()) {
+                    Block.popResource(level, pos, stack);
+                }
+            }
+            level.updateNeighbourForOutputSignal(pos, this);
+        }
+        super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+onRemove:com.hbm.ntm.block.MicrowaveBlock
+
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (!state.is(newState.getBlock())) {
+            if (!level.isClientSide && level.getBlockEntity(pos) instanceof MicrowaveBlockEntity microwave) {
+                for (ItemStack stack : microwave.getDrops()) {
+                    Block.popResource(level, pos, stack);
+                }
+            }
+            level.updateNeighbourForOutputSignal(pos, this);
+        }
+        super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+onRemove:com.hbm.ntm.block.MissileAssemblyBlock
+
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (!state.is(newState.getBlock())) {
+            if (!level.isClientSide && level.getBlockEntity(pos) instanceof MissileAssemblyBlockEntity assembly) {
+                for (ItemStack stack : assembly.getDrops()) {
+                    Block.popResource(level, pos, stack);
+                }
+            }
+            level.updateNeighbourForOutputSignal(pos, this);
+        }
+        super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+onRemove:com.hbm.ntm.block.RadarBlock
+
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (!state.is(newState.getBlock())) {
+            RadarBlockSupport.dropInventory(level, pos);
+            level.updateNeighbourForOutputSignal(pos, this);
+        }
+        super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+onRemove:com.hbm.ntm.block.SatelliteLinkerBlock
+
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (!state.is(newState.getBlock()) && !level.isClientSide
+                && level.getBlockEntity(pos) instanceof SatelliteLinkerBlockEntity linker) {
+            HbmInventoryMenuHelper.spillItems(level, pos, linker.getItems());
+        }
+        super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+onRemove:com.hbm.ntm.block.ShredderBlock
+
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (!state.is(newState.getBlock())) {
+            if (!level.isClientSide && level.getBlockEntity(pos) instanceof ShredderBlockEntity shredder) {
+                for (ItemStack stack : shredder.getDrops()) {
+                    Block.popResource(level, pos, stack);
+                }
+            }
+            level.updateNeighbourForOutputSignal(pos, this);
+        }
+        super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+onRemove:com.hbm.ntm.block.SirenBlock
+
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (!state.is(newState.getBlock()) && !level.isClientSide
+                && level.getBlockEntity(pos) instanceof SirenBlockEntity siren) {
+            for (ItemStack stack : siren.getDrops()) {
+                Block.popResource(level, pos, stack);
+            }
+        }
+        super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+onRemove:com.hbm.ntm.block.StorageDrumBlock
+
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (!state.is(newState.getBlock())) {
+            if (!level.isClientSide && level.getBlockEntity(pos) instanceof StorageDrumBlockEntity drum) {
+                for (ItemStack stack : drum.getDrops()) {
+                    Block.popResource(level, pos, stack);
+                }
+            }
+            level.updateNeighbourForOutputSignal(pos, this);
+        }
+        super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+onRemove:com.hbm.ntm.block.SteamTurbineBlock
+
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof SteamTurbineBlockEntity turbine) {
+            for (ItemStack stack : turbine.getDrops()) {
+                Block.popResource(level, pos, stack);
+            }
+        }
+        super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+onRemove:com.hbm.ntm.block.WasteDrumBlock
+
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (!state.is(newState.getBlock())) {
+            if (!level.isClientSide && level.getBlockEntity(pos) instanceof WasteDrumBlockEntity drum) {
+                for (ItemStack stack : drum.getDrops()) {
+                    Block.popResource(level, pos, stack);
+                }
+            }
+            level.updateNeighbourForOutputSignal(pos, this);
+        }
+        super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+getDrops:com.hbm.ntm.block.LandmineBlock
+
+    public List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
+        return Collections.emptyList();
+    }
+
+playerWillDestroy:com.hbm.ntm.block.LandmineBlock
+
+    public void playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
+        if (!level.isClientSide() && state.is(this) && !safeRemoval) {
+            explode(level, pos);
+        }
+        super.playerWillDestroy(level, pos, state, player);
+    }
+
+getDrops:com.hbm.ntm.block.NavalMineBlock
+
+    public List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
+        return Collections.emptyList();
+    }
+
+playerWillDestroy:com.hbm.ntm.block.NavalMineBlock
+
+    public void playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
+        if (!level.isClientSide() && state.is(this) && !safeRemoval) {
+            explode(level, pos);
+        }
+        super.playerWillDestroy(level, pos, state, player);
+    }
+
+onRemove:com.hbm.ntm.block.NuclearDeviceBlock
+
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (!state.is(newState.getBlock()) && !level.isClientSide()
+                && level.getBlockEntity(pos) instanceof NuclearDeviceBlockEntity device) {
+            device.spillDrops(level, pos);
+        }
+        super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+onRemove:com.hbm.ntm.block.CustomNukeBlock
+
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (!state.is(newState.getBlock()) && !level.isClientSide()
+                && level.getBlockEntity(pos) instanceof CustomNukeBlockEntity blockEntity) {
+            blockEntity.spillDrops(level, pos);
+        }
+        super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+onRemove:com.hbm.ntm.block.BalefireBombBlock
+
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (!state.is(newState.getBlock()) && !level.isClientSide()
+                && level.getBlockEntity(pos) instanceof BalefireBombBlockEntity blockEntity) {
+            blockEntity.spillDrops(level, pos);
+        }
+        super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+getDrops:com.hbm.ntm.block.OilSpillBlock
+
+    public List<ItemStack> getDrops(BlockState state, LootParams.Builder builder) {
+        return List.of();
+    }
+
+onRemove:com.hbm.ntm.block.BedrockOreDepositBlock
+
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (!state.is(newState.getBlock())) {
+            level.removeBlockEntity(pos);
+        }
+        super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+onRemove:com.hbm.ntm.block.LegacyPedestalBlock
+
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (!level.isClientSide && !state.is(newState.getBlock())
+                && level.getBlockEntity(pos) instanceof LegacyPedestalBlockEntity pedestal
+                && pedestal.hasItem()) {
+            ItemStack drop = pedestal.getItem();
+            Containers.dropItemStack(level, pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D, drop);
+        }
+        super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+onRemove:com.hbm.ntm.block.Mk2PileStructureBlock
+
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState replacement, boolean movedByPiston) {
+        if (level.isClientSide && !state.is(replacement.getBlock())) refreshConnectedTextureNeighborhood(level, pos);
+        if (!level.isClientSide && !state.is(replacement.getBlock())) {
+            if (state.getValue(ROLE) == Role.CORE) {
+                if (level.getBlockEntity(pos) instanceof Mk2PileCoreBlockEntity core) {
+                    if (!core.isRestoring() && !Mk2PileCoreBlockEntity.isMeltdownInProgress()) core.restoreBricks();
+                    else core.ejectFuel();
+                }
+            } else if (!Mk2PileCoreBlockEntity.isMeltdownInProgress()
+                    && level.getBlockEntity(pos) instanceof Mk2PileMemberBlockEntity member) {
+                Mk2PileCoreBlockEntity.restoreFrom(level, member.corePos());
+            }
+        }
+        super.onRemove(state, level, pos, replacement, movedByPiston);
+    }
+
+onRemove:com.hbm.ntm.block.FluidPipeAnchorBlock
+
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (!state.is(newState.getBlock())
+                && !level.isClientSide
+                && level.getBlockEntity(pos) instanceof FluidPipeAnchorBlockEntity anchor) {
+            anchor.disconnectAllRemotePartners();
+        }
+        super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+onRemove:com.hbm.ntm.block.PistonInserterBlock
+
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (!state.is(newState.getBlock()) && !level.isClientSide
+                && level.getBlockEntity(pos) instanceof PistonInserterBlockEntity piston
+                && !piston.getSlot().isEmpty()) {
+            Block.popResource(level, pos, piston.getSlot());
+        }
+        super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+playerWillDestroy:com.hbm.ntm.block.LegacyTallPlantBlock
+
+    public void playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
+        if (!level.isClientSide && state.getValue(HALF) == DoubleBlockHalf.LOWER) {
+            BlockPos upperPos = pos.above();
+            BlockState upper = level.getBlockState(upperPos);
+            if (upper.is(this) && upper.getValue(HALF) == DoubleBlockHalf.UPPER) {
+                if (!player.isCreative()) {
+                    Block.dropResources(upper, level, upperPos, null, player, player.getMainHandItem());
+                }
+                level.setBlock(upperPos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+            }
+        }
+        // DoublePlantBlock's creative helper deletes the lower half when cutting the top.
+        // Legacy hemp/willow instead retain a seedling, including creative top cuts.
+        if (!level.isClientSide && !player.isCreative()) {
+            Block.dropResources(state, level, pos, null, player, player.getMainHandItem());
+        }
+        spawnDestroyParticles(level, player, pos, state);
+        level.gameEvent(GameEvent.BLOCK_DESTROY, pos, GameEvent.Context.of(player, state));
+    }
+
+onRemove:com.hbm.ntm.block.PlatemetalBlock
+
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (!state.is(newState.getBlock())) {
+            refreshCtNeighborhood(level, pos);
+        }
+        super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+onRemove:com.hbm.ntm.block.PneumaticStorageExporterBlock
+
+    @Override public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) { if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof PneumaticStorageExporterBlockEntity exporter) for (int slot = 9; slot < 18; slot++) Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), exporter.getItems().getStackInSlot(slot)); super.onRemove(state, level, pos, newState, movedByPiston); }
+
+onRemove:com.hbm.ntm.block.PneumaticTubeBlock
+
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (level.isClientSide) {
+            refreshClientConnections(level, pos);
+        }
+        if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof PneumaticTubeBlockEntity tube) {
+            tube.removePneumaticNode();
+            refreshNeighborTubes(level, pos);
+        }
+        super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+onRemove:com.hbm.ntm.block.PWRAssembledBlock
+
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moving) {
+        if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof PWRAssembledBlockEntity assembled) {
+            assembled.invalidateController();
+            assembled.restoreOriginalBlock();
+        }
+        super.onRemove(state, level, pos, newState, moving);
+    }
+
+onRemove:com.hbm.ntm.block.RadioboxBlock
+
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (!state.is(newState.getBlock()) && level instanceof net.minecraft.server.level.ServerLevel server
+                && level.getBlockEntity(pos) instanceof RadioboxBlockEntity) {
+            com.hbm.ntm.itempool.HbmItemPoolRegistry.rollBlockActionTable(server,
+                    new net.minecraft.resources.ResourceLocation(com.hbm.ntm.HbmNtm.MOD_ID,
+                            "blocks/actions/radiobox_remove"), pos, state, null).forEach(stack ->
+                    server.addFreshEntity(new net.minecraft.world.entity.item.ItemEntity(server,
+                            pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D, stack)));
+        }
+        super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+onRemove:com.hbm.ntm.block.HbmLegacyWireNodeBlock
+
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (!state.is(newState.getBlock()) && !level.isClientSide) {
+            BlockEntity blockEntity = level.getBlockEntity(pos);
+            if (blockEntity instanceof HbmLegacyWireNode wireNode) {
+                wireNode.disconnectAllWires();
+            } else if (blockEntity instanceof HbmEnergyNodeHost host) {
+                host.removeEnergyNode();
+            }
+            refreshNeighborNodes(level, pos);
+        }
+        super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+onRemove:com.hbm.ntm.block.RedWireCoatedBlock
+
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (!state.is(newState.getBlock())) {
+            refreshCtNeighborhood(level, pos);
+        }
+        super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+onRemove:com.hbm.ntm.block.SatelliteDockBlock
+
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (!state.is(newState.getBlock()) && !level.isClientSide
+                && level.getBlockEntity(pos) instanceof SatelliteDockBlockEntity dock) {
+            HbmInventoryMenuHelper.spillItems(level, pos, dock.getItems());
+        }
+        super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+onRemove:com.hbm.ntm.block.SoyuzCapsuleBlock
+
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (!state.is(newState.getBlock()) && !level.isClientSide
+                && level.getBlockEntity(pos) instanceof SoyuzCapsuleBlockEntity capsule) {
+            // SoyuzCapsule#breakBlock uses the shared legacy inventory spill:
+            // one offset per slot, 10..30 item splits, copied NBT and Gaussian
+            // launch velocity.  Vanilla popResource would collapse that into
+            // unrelated modern default drops.
+            HbmInventoryMenuHelper.spillItems(level, pos, capsule.getItems());
+        }
+        super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+onRemove:com.hbm.ntm.block.SpotlightBeamBlock
+
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moving) {
+        if (!level.isClientSide && !state.is(newState.getBlock())
+                && level.getBlockEntity(pos) instanceof SpotlightBeamBlockEntity beam) {
+            for (Direction direction : beam.directions()) {
+                LegacySpotlightBlock.unpropagateBeam(level, pos, direction);
+            }
+        }
+        super.onRemove(state, level, pos, newState, moving);
+    }
+
+onRemove:com.hbm.ntm.block.LegacySpotlightBlock
+
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moving) {
+        if (!level.isClientSide && !state.is(newState.getBlock())) {
+            unpropagateBeam(level, pos, state.getValue(FACE));
+        }
+        super.onRemove(state, level, pos, newState, moving);
+    }
+
+onRemove:com.hbm.ntm.block.SingleTurretBlock
+
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (!state.is(newState.getBlock())) {
+            if (dropsInventory && !level.isClientSide && level.getBlockEntity(pos) instanceof TurretBlockEntityBase turret) {
+                for (ItemStack stack : turret.getDrops()) {
+                    Block.popResource(level, pos, stack);
+                }
+            }
+            level.updateNeighbourForOutputSignal(pos, this);
+        }
+        super.onRemove(state, level, pos, newState, movedByPiston);
+    }

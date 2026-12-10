@@ -21,6 +21,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -56,6 +57,60 @@ public final class LegacyGuiElements {
     public static final int STANDARD_LINE_DIST = 10;
 
     private LegacyGuiElements() {
+    }
+
+    /** GUI line with a framebuffer-pixel width, independent of driver GL line support. */
+    public static void drawPolyline(GuiGraphics graphics, float[] x, float[] y, float width, int color) {
+        if (x.length != y.length || x.length < 2) {
+            return;
+        }
+        graphics.flush();
+        float scale = (float) Minecraft.getInstance().getWindow().getGuiScale();
+        float[] shaderColor = RenderSystem.getShaderColor().clone();
+        RenderSystem.setShaderColor(1, 1, 1, 1);
+        Matrix4f pose = graphics.pose().last().pose();
+        var buffer = graphics.bufferSource().getBuffer(RenderType.gui());
+        for (int i = 1; i < x.length; i++) {
+            float dx = x[i] - x[i - 1];
+            float dy = y[i] - y[i - 1];
+            float length = (float) Math.sqrt(dx * dx + dy * dy);
+            if (length == 0.0F) {
+                continue;
+            }
+            float sideX = -dy * width / (2.0F * length * scale);
+            float sideY = dx * width / (2.0F * length * scale);
+            buffer.vertex(pose, x[i - 1] + sideX, y[i - 1] + sideY, 0).color(color).endVertex();
+            buffer.vertex(pose, x[i] + sideX, y[i] + sideY, 0).color(color).endVertex();
+            buffer.vertex(pose, x[i] - sideX, y[i] - sideY, 0).color(color).endVertex();
+            buffer.vertex(pose, x[i - 1] - sideX, y[i - 1] - sideY, 0).color(color).endVertex();
+        }
+        graphics.flush();
+        RenderSystem.setShaderColor(shaderColor[0], shaderColor[1], shaderColor[2], shaderColor[3]);
+    }
+
+    /** GUI line with a framebuffer-pixel width, independent of driver GL line support. */
+    public static void drawLine(GuiGraphics graphics, float x, float y, float endX, float endY,
+            float width, int color) {
+        float dx = endX - x;
+        float dy = endY - y;
+        float length = (float) Math.sqrt(dx * dx + dy * dy);
+        if (length == 0.0F) {
+            return;
+        }
+        graphics.flush();
+        float scale = (float) Minecraft.getInstance().getWindow().getGuiScale();
+        float sideX = -dy * width / (2.0F * length * scale);
+        float sideY = dx * width / (2.0F * length * scale);
+        float[] shaderColor = RenderSystem.getShaderColor().clone();
+        RenderSystem.setShaderColor(1, 1, 1, 1);
+        Matrix4f pose = graphics.pose().last().pose();
+        var buffer = graphics.bufferSource().getBuffer(RenderType.gui());
+        buffer.vertex(pose, x + sideX, y + sideY, 0).color(color).endVertex();
+        buffer.vertex(pose, endX + sideX, endY + sideY, 0).color(color).endVertex();
+        buffer.vertex(pose, endX - sideX, endY - sideY, 0).color(color).endVertex();
+        buffer.vertex(pose, x - sideX, y - sideY, 0).color(color).endVertex();
+        graphics.flush();
+        RenderSystem.setShaderColor(shaderColor[0], shaderColor[1], shaderColor[2], shaderColor[3]);
     }
 
     public static void drawSmoothGauge(GuiGraphics graphics, int x, int y, double progress, double tipLength,

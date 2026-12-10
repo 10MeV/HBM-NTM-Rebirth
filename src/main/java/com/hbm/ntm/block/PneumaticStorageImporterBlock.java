@@ -24,4 +24,13 @@ public class PneumaticStorageImporterBlock extends BaseEntityBlock {
     @Nullable @Override public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) { return level.isClientSide ? null : createTickerHelper(type, ModBlockEntities.PNEUMATIC_STORAGE_IMPORTER.get(), PneumaticStorageImporterBlockEntity::serverTick); }
     @Override public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) { if (!player.isShiftKeyDown() && level.getBlockEntity(pos) instanceof PneumaticStorageImporterBlockEntity importer) { if (!level.isClientSide && player instanceof ServerPlayer serverPlayer) NetworkHooks.openScreen(serverPlayer, importer, data -> data.writeBlockPos(pos)); return InteractionResult.sidedSuccess(level.isClientSide); } return InteractionResult.PASS; }
     @Override public RenderShape getRenderShape(BlockState state) { return RenderShape.MODEL; }
+    @Override public void onRemove(BlockState state, Level level, BlockPos pos, BlockState next, boolean moved) {
+        // Source PneumoStorageImporter inherits BlockMachineBase#breakBlock:
+        // every real input slot is spilled even for creative/command removal.
+        if (!state.is(next.getBlock()) && !level.isClientSide
+                && level.getBlockEntity(pos) instanceof PneumaticStorageImporterBlockEntity importer) {
+            com.hbm.ntm.util.HbmInventoryMenuHelper.spillItems(level, pos, importer.getItems());
+        }
+        super.onRemove(state, level, pos, next, moved);
+    }
 }

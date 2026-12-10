@@ -26,7 +26,6 @@ import com.hbm.ntm.item.AntimatterCellItem;
 import com.hbm.ntm.item.BedrockOreBaseItem;
 import com.hbm.ntm.item.BedrockOreFragmentItem;
 import com.hbm.ntm.item.BedrockOreItem;
-import com.hbm.ntm.item.BrokenItem;
 import com.hbm.ntm.item.BjJetpackArmorItem;
 import com.hbm.ntm.item.BobmazonCatalogItem;
 import com.hbm.ntm.item.BlueprintFolderItem;
@@ -341,6 +340,17 @@ import java.util.stream.Stream;
 
 public final class ModItems {
     public static final DeferredRegister<Item> ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, HbmNtm.MOD_ID);
+
+    // 1.7.10 technical ItemBlocks reachable through Excavator forced createStackedBlock.
+    public static final RegistryObject<Item> EXCAVATOR_FARMLAND = ITEMS.register("excavator_farmland",
+            () -> new com.hbm.ntm.item.LegacyTechnicalBlockItem(net.minecraft.world.level.block.Blocks.FARMLAND, new Item.Properties()));
+    public static final RegistryObject<Item> EXCAVATOR_COCOA = ITEMS.register("excavator_cocoa",
+            () -> new com.hbm.ntm.item.LegacyTechnicalBlockItem(net.minecraft.world.level.block.Blocks.COCOA, new Item.Properties()));
+    public static final RegistryObject<Item> EXCAVATOR_CARROTS = ITEMS.register("excavator_carrots",
+            () -> new com.hbm.ntm.item.LegacyTechnicalBlockItem(net.minecraft.world.level.block.Blocks.CARROTS, new Item.Properties()));
+    public static final RegistryObject<Item> EXCAVATOR_POTATOES = ITEMS.register("excavator_potatoes",
+            () -> new com.hbm.ntm.item.LegacyTechnicalBlockItem(net.minecraft.world.level.block.Blocks.POTATOES, new Item.Properties()));
+
     private static final Map<String, RegistryObject<Item>> ITEMS_BY_LEGACY_NAME = new LinkedHashMap<>();
 
     // EntityMappings#addMob registered a standard spawn egg for every listed mob in 1.7.10.
@@ -365,7 +375,6 @@ public final class ModItems {
     public static final RegistryObject<Item> GLYPHID_BOMBARDIER_SPAWN_EGG = mobSpawnEgg("entity_glyphid_bombardier_spawn_egg", ModEntityTypes.GLYPHID_BOMBARDIER, 0xDDD919, 0xDBB79D);
     public static final RegistryObject<Item> GLYPHID_BLASTER_SPAWN_EGG = mobSpawnEgg("entity_glyphid_blaster_spawn_egg", ModEntityTypes.GLYPHID_BLASTER, 0xD83737, 0xDBB79D);
     public static final RegistryObject<Item> GLYPHID_SCOUT_SPAWN_EGG = mobSpawnEgg("entity_glyphid_scout_spawn_egg", ModEntityTypes.GLYPHID_SCOUT, 0x273038, 0xB9E36B);
-    public static final RegistryObject<Item> GLYPHID_NUCLEAR_SPAWN_EGG = mobSpawnEgg("entity_glyphid_nuclear_spawn_egg", ModEntityTypes.GLYPHID_NUCLEAR, 0x267F00, 0xA0A0A0);
     public static final RegistryObject<Item> GLYPHID_DIGGER_SPAWN_EGG = mobSpawnEgg("entity_glyphid_digger_spawn_egg", ModEntityTypes.GLYPHID_DIGGER, 0x273038, 0x724A21);
     public static final RegistryObject<Item> PLASTIC_BAG_SPAWN_EGG = mobSpawnEgg("entity_plastic_bag_spawn_egg", ModEntityTypes.PLASTIC_BAG, 0xD0D0D0, 0x808080);
     public static final RegistryObject<Item> PARASITE_MAGGOT_SPAWN_EGG = mobSpawnEgg("entity_parasite_maggot_spawn_egg", ModEntityTypes.PARASITE_MAGGOT, 0xD0D0D0, 0x808080);
@@ -377,7 +386,7 @@ public final class ModItems {
             TAINT_CRAB_SPAWN_EGG, DUCK_SPAWN_EGG, PIGEON_SPAWN_EGG, FBI_SPAWN_EGG, FBI_DRONE_SPAWN_EGG,
             RAD_BEAST_SPAWN_EGG, GLYPHID_SPAWN_EGG, GLYPHID_BRAWLER_SPAWN_EGG, GLYPHID_BEHEMOTH_SPAWN_EGG,
             GLYPHID_BRENDA_SPAWN_EGG, GLYPHID_BOMBARDIER_SPAWN_EGG, GLYPHID_BLASTER_SPAWN_EGG,
-            GLYPHID_SCOUT_SPAWN_EGG, GLYPHID_NUCLEAR_SPAWN_EGG, GLYPHID_DIGGER_SPAWN_EGG,
+            GLYPHID_SCOUT_SPAWN_EGG, GLYPHID_DIGGER_SPAWN_EGG,
             PLASTIC_BAG_SPAWN_EGG, PARASITE_MAGGOT_SPAWN_EGG, UNDEAD_SOLDIER_SPAWN_EGG);
 
     // Legacy 1.7.10 ID: ModItems.ingot_uranium / texture items/ingot_uranium.png
@@ -1928,7 +1937,7 @@ public final class ModItems {
                     .addAbility(ToolHarvestAbilities.SILK, 0)
                     .addAbility(ToolHarvestAbilities.LUCK, 2));
     public static final RegistryObject<Item> CMB_HOE = hoe("cmb_hoe", HbmToolTiers.CMB);
-    public static final RegistryObject<Item> DESH_SWORD = abilitySword("desh_sword", HbmToolTiers.DESH, 12.5F, -0.05D, false,
+    public static final RegistryObject<Item> DESH_SWORD = abilitySword("desh_sword", HbmToolTiers.DESH, 12.5F, 0.0D, false,
             item -> item.addAbility(WeaponAbilities.STUN, 0));
     public static final RegistryObject<Item> DESH_PICKAXE = abilityPickaxe("desh_pickaxe", 5.0F, -0.05D, HbmToolTiers.DESH, false,
             item -> deshToolAbilities(item));
@@ -2084,7 +2093,7 @@ public final class ModItems {
     public static final RegistryObject<Item> CART_DESTROYER_PAINTED = registerLegacy("cart_destroyer_painted",
             () -> new NtmMinecartItem(NtmMinecartBase.PAINTED, NtmMinecartType.DESTROYER, new Item.Properties()));
     public static final RegistryObject<Item> CHAINSAW = registerLegacy("chainsaw", () ->
-            new LegacyChainsawItem(25.0F, -0.05D, HbmToolTiers.ELEC, new Item.Properties(), 5_000, 1, 250,
+            new LegacyChainsawItem(25.0F, -0.05D, HbmToolTiers.CHAINSAW, new Item.Properties(), 5_000, 1, 250,
                     HbmFluids.DIESEL,
                     HbmFluids.DIESEL_CRACK,
                     HbmFluids.KEROSENE,
@@ -2278,18 +2287,19 @@ public final class ModItems {
             () -> new HbmLegacyEnergyCoreItem(new Item.Properties(), 10_000_000L, 0L, 1_000L));
     public static final RegistryObject<Item> BATTERY_CREATIVE = registerLegacy("battery_creative",
             () -> new HbmCreativeBatteryItem(new Item.Properties()));
-    public static final RegistryObject<Item> BATTERY_REDSTONE = batteryPack("battery_redstone", 0, 100L, false);
-    public static final RegistryObject<Item> BATTERY_LEAD = batteryPack("battery_lead", 1, 1_000L, false);
-    public static final RegistryObject<Item> BATTERY_LITHIUM = batteryPack("battery_lithium", 2, 10_000L, false);
-    public static final RegistryObject<Item> BATTERY_SODIUM = batteryPack("battery_sodium", 3, 50_000L, false);
-    public static final RegistryObject<Item> BATTERY_SCHRABIDIUM = batteryPack("battery_schrabidium", 4, 250_000L, false);
-    public static final RegistryObject<Item> BATTERY_QUANTUM = batteryPack("battery_quantum", 5, 1_000_000L, 20L * 60L * 60L);
-    public static final RegistryObject<Item> CAPACITOR_COPPER = batteryPack("capacitor_copper", 6, 1_000L, true);
-    public static final RegistryObject<Item> CAPACITOR_GOLD = batteryPack("capacitor_gold", 7, 10_000L, true);
-    public static final RegistryObject<Item> CAPACITOR_NIOBIUM = batteryPack("capacitor_niobium", 8, 100_000L, true);
-    public static final RegistryObject<Item> CAPACITOR_TANTALUM = batteryPack("capacitor_tantalum", 9, 500_000L, true);
-    public static final RegistryObject<Item> CAPACITOR_BISMUTH = batteryPack("capacitor_bismuth", 10, 2_500_000L, true);
-    public static final RegistryObject<Item> CAPACITOR_SPARK = batteryPack("capacitor_spark", 11, 10_000_000L, true);
+    // Capacity in HE; charge/discharge rates in HE/t (the balance table's HE/s divided by 20).
+    public static final RegistryObject<Item> BATTERY_REDSTONE = batteryPack("battery_redstone", 0, 2_000_000L, 1_000L, 250L, false);
+    public static final RegistryObject<Item> BATTERY_LEAD = batteryPack("battery_lead", 1, 20_000_000L, 10_000L, 2_500L, false);
+    public static final RegistryObject<Item> BATTERY_LITHIUM = batteryPack("battery_lithium", 2, 200_000_000L, 500_000L, 100_000L, false);
+    public static final RegistryObject<Item> BATTERY_SODIUM = batteryPack("battery_sodium", 3, 1_000_000_000L, 2_500_000L, 500_000L, false);
+    public static final RegistryObject<Item> BATTERY_SCHRABIDIUM = batteryPack("battery_schrabidium", 4, 25_000_000_000L, 12_500_000L, 2_500_000L, false);
+    public static final RegistryObject<Item> BATTERY_QUANTUM = batteryPack("battery_quantum", 5, 250_000_000_000L, 50_000_000L, 10_000_000L, false);
+    public static final RegistryObject<Item> CAPACITOR_COPPER = batteryPack("capacitor_copper", 6, 600_000L, 5_000L, 5_000L, true);
+    public static final RegistryObject<Item> CAPACITOR_GOLD = batteryPack("capacitor_gold", 7, 6_000_000L, 50_000L, 50_000L, true);
+    public static final RegistryObject<Item> CAPACITOR_NIOBIUM = batteryPack("capacitor_niobium", 8, 60_000_000L, 500_000L, 500_000L, true);
+    public static final RegistryObject<Item> CAPACITOR_TANTALUM = batteryPack("capacitor_tantalum", 9, 300_000_000L, 1_500_000L, 1_500_000L, true);
+    public static final RegistryObject<Item> CAPACITOR_BISMUTH = batteryPack("capacitor_bismuth", 10, 1_500_000_000L, 7_500_000L, 7_500_000L, true);
+    public static final RegistryObject<Item> CAPACITOR_SPARK = batteryPack("capacitor_spark", 11, 50_000_000_000L, 250_000_000L, 250_000_000L, true);
     public static final RegistryObject<Item> BATTERY_SC_EMPTY = selfChargingBattery("battery_sc.empty", 0, 0L);
     public static final RegistryObject<Item> BATTERY_SC_WASTE = selfChargingBattery("battery_sc.waste", 1, 150L);
     public static final RegistryObject<Item> BATTERY_SC_RA226 = selfChargingBattery("battery_sc.ra226", 2, 200L);
@@ -2550,8 +2560,6 @@ public final class ModItems {
             () -> new BombCallerItem(new Item.Properties(), 3));
     public static final RegistryObject<Item> BOMB_CALLER_ATOMIC = registerLegacy("bomb_caller_atomic",
             () -> new BombCallerItem(new Item.Properties(), 4));
-    public static final RegistryObject<Item> BROKEN_ITEM = registerLegacy("broken_item",
-            () -> new BrokenItem(new Item.Properties()));
     public static final RegistryObject<Item> ANCHOR_REMOTE = registerLegacy("anchor_remote",
             () -> new AnchorRemoteItem(new Item.Properties()));
     public static final RegistryObject<Item> BISMUTH_TOOL = registerLegacy("bismuth_tool",
@@ -2569,7 +2577,7 @@ public final class ModItems {
             Stream.concat(Stream.concat(Stream.concat(Stream.concat(STAMP_BOOK_ITEMS.stream(), PAGE_OF_ITEMS.stream()),
                     CIRCUIT_STAR_PIECE_ITEMS.stream()), INGOT_METAL_ITEMS.stream()), WEAPON_MOD_TEST_ITEMS.stream()),
             Stream.concat(Stream.concat(Stream.of(BLUEPRINT_FOLDER_SECRET, TEMPLATE_FOLDER, HOLOTAPE_DAMAGED, FLUID_ICON, WATCH,
-                    BURNT_BARK, APPLE_EUPHEMIUM, BROKEN_ITEM), HOLOTAPE_IMAGE_ITEMS.stream()), CIRCUIT_STAR_COMPONENT_ITEMS.stream())).toList();
+                    BURNT_BARK, APPLE_EUPHEMIUM), HOLOTAPE_IMAGE_ITEMS.stream()), CIRCUIT_STAR_COMPONENT_ITEMS.stream())).toList();
 
     public static final RegistryObject<Item> DESIGNATOR = registerLegacy("designator",
             () -> new MissileDesignatorItem(new Item.Properties().stacksTo(1), MissileDesignatorItem.Mode.BLOCK));
@@ -5820,9 +5828,8 @@ public final class ModItems {
                 .addAbility(WeaponAbilities.BEHEADER, 0);
     }
 
-    private static RegistryObject<Item> batteryPack(String name, int legacyMeta, long dischargeRate, boolean capacitor) {
-        long maxCharge = capacitor ? dischargeRate * 20L * 30L : dischargeRate * 20L * 60L * 15L;
-        long chargeRate = capacitor ? dischargeRate : dischargeRate * 10L;
+    private static RegistryObject<Item> batteryPack(String name, int legacyMeta, long maxCharge,
+            long chargeRate, long dischargeRate, boolean capacitor) {
         return registerLegacy(name, () -> new HbmBatteryPackItem(
                 new Item.Properties(),
                 maxCharge,
@@ -5837,17 +5844,6 @@ public final class ModItems {
         return registerLegacy(name, () -> new ItemMachineUpgrade(new Item.Properties(), type, tier));
     }
 
-
-    private static RegistryObject<Item> batteryPack(String name, int legacyMeta, long dischargeRate, long duration) {
-        return registerLegacy(name, () -> new HbmBatteryPackItem(
-                new Item.Properties(),
-                dischargeRate * duration,
-                dischargeRate * 10L,
-                dischargeRate,
-                name,
-                legacyMeta,
-                false));
-    }
 
     private static RegistryObject<Item> selfChargingBattery(String name, int legacyMeta, long power) {
         return registerLegacy(name, () -> new HbmSelfChargingBatteryItem(new Item.Properties(), power, name, legacyMeta));

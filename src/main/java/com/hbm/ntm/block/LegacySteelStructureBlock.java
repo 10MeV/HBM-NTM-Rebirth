@@ -1,10 +1,8 @@
 package com.hbm.ntm.block;
 
-import com.hbm.ntm.api.block.Toolable.ToolType;
+import com.hbm.ntm.api.block.Toolable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
@@ -13,14 +11,14 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
-import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
 /** Exact shape and screwdriver-rotation carrier for the legacy DecoBlock steel structures. */
-public class LegacySteelStructureBlock extends WaterloggedDecorativeBlock {
+public class LegacySteelStructureBlock extends WaterloggedDecorativeBlock implements Toolable {
     public enum Kind { WALL, CORNER, ROOF }
 
     public static final DirectionProperty FACING = DirectionProperty.create("facing", Direction.Plane.HORIZONTAL);
@@ -44,18 +42,18 @@ public class LegacySteelStructureBlock extends WaterloggedDecorativeBlock {
     }
 
     @Override
-    public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand,
-            BlockHitResult hit) {
+    public boolean onToolUse(Level level, Player player, BlockPos pos, Direction side, Vec3 hit, ToolType tool) {
         if ((kind == Kind.WALL || kind == Kind.CORNER)
-                && ToolType.getType(player.getItemInHand(hand)) == ToolType.SCREWDRIVER) {
+                && tool == ToolType.SCREWDRIVER) {
             if (!level.isClientSide) {
+                BlockState state = level.getBlockState(pos);
                 Direction facing = state.getValue(FACING);
                 level.setBlock(pos, state.setValue(FACING,
                         player.isShiftKeyDown() ? facing.getCounterClockWise() : facing.getClockWise()), Block.UPDATE_ALL);
             }
-            return InteractionResult.sidedSuccess(level.isClientSide);
+            return true;
         }
-        return InteractionResult.PASS;
+        return false;
     }
 
     @Override

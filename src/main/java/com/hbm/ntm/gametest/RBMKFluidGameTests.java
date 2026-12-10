@@ -13653,6 +13653,116 @@ public final class RBMKFluidGameTests {
         helper.succeed();
     }
 
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "rbmkEndpointAudit")
+    public static void loaderRealBarrelsReceiveAllSteamGradesAtBothDepths(GameTestHelper helper) {
+        var level = helper.getLevel();
+        HbmFluidNodespace.unloadLevel(level);
+        try {
+            int scenario = 0;
+            for (int depth : new int[] {1, 2}) {
+                for (var fluid : List.of(HbmFluids.STEAM, HbmFluids.HOTSTEAM,
+                        HbmFluids.SUPERHOTSTEAM, HbmFluids.ULTRAHOTSTEAM)) {
+                    var pos = helper.absolutePos(new BlockPos(scenario++ * 8, 8, 0));
+                    var column = placeColumn(level, pos, ModBlocks.RBMK_BOILER);
+                    var loader = pos.below(depth);
+                    level.setBlock(loader, ModBlocks.RBMK_LOADER.get().defaultBlockState(), Block.UPDATE_ALL);
+                    var ports = List.of(pos.above(RBMKStructureDimensions.neutronScanSegments()),
+                            loader.east(), loader.west(), loader.south(), loader.north(), loader.below());
+                    var directions = List.of(Direction.UP, Direction.EAST, Direction.WEST,
+                            Direction.SOUTH, Direction.NORTH, Direction.DOWN);
+                    column.boilerSteamTank().setTankType(fluid);
+                    for (int i = 0; i < ports.size(); i++) {
+                        var endpoint = ports.get(i);
+                        pipe(level, endpoint, fluid);
+                        var sinkPos = endpoint.relative(directions.get(i));
+                        level.setBlock(sinkPos, ModBlocks.BARREL_STEEL.get().defaultBlockState(), Block.UPDATE_ALL);
+                        var sink = (com.hbm.ntm.blockentity.FluidBarrelBlockEntity) level.getBlockEntity(sinkPos);
+                        sink.setMode(com.hbm.ntm.blockentity.FluidTankBlockEntity.MODE_INPUT);
+                        sink.setIdentifiedType(fluid);
+                        com.hbm.ntm.blockentity.FluidTankBlockEntity.serverTick(level, sinkPos, sink.getBlockState(), sink);
+                        column.boilerSteamTank().setFill(1234);
+                        RBMKColumnBlockEntity.serverTick(level, pos, column.getBlockState(), column);
+                        HbmFluidNodespace.getNode(level, endpoint, fluid).getFluidNet().update();
+                        equal(1234, sink.getTank().getFill(), "real barrel receives " + fluid.getName()
+                                + " at loader depth " + depth + " port " + i);
+                        equal(0, column.boilerSteamTank().getFill(), "loader debits original boiler tank exactly");
+                        level.removeBlock(sinkPos, false);
+                        level.removeBlock(endpoint, false);
+                    }
+                }
+            }
+        } finally {
+            HbmFluidNodespace.unloadLevel(level);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "rbmkEndpointAudit")
+    public static void bothReasimRodVariantsBoilWaterAndExportFromDummyHeight(GameTestHelper helper) throws Exception {
+        var level = helper.getLevel();
+        var field = com.hbm.ntm.neutron.RBMKDialRuntime.class.getDeclaredField("RULES");
+        field.setAccessible(true);
+        @SuppressWarnings("unchecked")
+        var keys = (java.util.Map<com.hbm.ntm.neutron.RBMKDialPlanner.DialKey,
+                net.minecraft.world.level.GameRules.Key<?>>) field.get(null);
+        @SuppressWarnings("unchecked")
+        var key = (net.minecraft.world.level.GameRules.Key<net.minecraft.world.level.GameRules.BooleanValue>)
+                keys.get(com.hbm.ntm.neutron.RBMKDialPlanner.DialKey.REASIM_BOILERS);
+        boolean original = level.getGameRules().getBoolean(key);
+        HbmFluidNodespace.unloadLevel(level);
+        try {
+            level.getGameRules().getRule(key).set(true, level.getServer());
+            int scenario = 0;
+            for (var variant : List.of(ModBlocks.RBMK_ROD_REASIM, ModBlocks.RBMK_ROD_REASIM_MOD)) {
+                for (int height = 0; height <= RBMKStructureDimensions.columnHeightAboveCore(); height++) {
+                    var pos = helper.absolutePos(new BlockPos(scenario++ * 8, 8, 0));
+                    var column = placeColumn(level, pos, variant);
+                    var waterPort = pos.above(height).west();
+                    var steamPort = pos.above(height).east();
+                    level.setBlock(waterPort, ModBlocks.RBMK_STEAM_INLET.get().defaultBlockState(), Block.UPDATE_ALL);
+                    level.setBlock(steamPort, ModBlocks.RBMK_STEAM_OUTLET.get().defaultBlockState(), Block.UPDATE_ALL);
+                    var inlet = (com.hbm.ntm.blockentity.RBMKSteamInletBlockEntity) level.getBlockEntity(waterPort);
+                    var outlet = (com.hbm.ntm.blockentity.RBMKSteamOutletBlockEntity) level.getBlockEntity(steamPort);
+                    var sourcePos = waterPort.west(2);
+                    var sinkPos = steamPort.east(2);
+                    pipe(level, waterPort.west(), HbmFluids.WATER);
+                    pipe(level, steamPort.east(), HbmFluids.SUPERHOTSTEAM);
+                    level.setBlock(sourcePos, ModBlocks.BARREL_STEEL.get().defaultBlockState(), Block.UPDATE_ALL);
+                    level.setBlock(sinkPos, ModBlocks.BARREL_STEEL.get().defaultBlockState(), Block.UPDATE_ALL);
+                    var source = (com.hbm.ntm.blockentity.FluidBarrelBlockEntity) level.getBlockEntity(sourcePos);
+                    var sink = (com.hbm.ntm.blockentity.FluidBarrelBlockEntity) level.getBlockEntity(sinkPos);
+                    source.setMode(com.hbm.ntm.blockentity.FluidTankBlockEntity.MODE_OUTPUT);
+                    source.setIdentifiedType(HbmFluids.WATER);
+                    source.getTank().setFill(16000);
+                    sink.setMode(com.hbm.ntm.blockentity.FluidTankBlockEntity.MODE_INPUT);
+                    sink.setIdentifiedType(HbmFluids.SUPERHOTSTEAM);
+                    com.hbm.ntm.blockentity.RBMKSteamInletBlockEntity.serverTick(level, waterPort, inlet.getBlockState(), inlet);
+                    com.hbm.ntm.blockentity.FluidTankBlockEntity.serverTick(level, sourcePos, source.getBlockState(), source);
+                    HbmFluidNodespace.getNode(level, waterPort.west(), HbmFluids.WATER).getFluidNet().update();
+                    com.hbm.ntm.blockentity.RBMKSteamInletBlockEntity.serverTick(level, waterPort, inlet.getBlockState(), inlet);
+                    equal(16000, column.reasimWater(), "ReaSim water inlet resolves core through segment " + height);
+                    equal(0, source.getTank().getFill() + inlet.waterTank().getFill(), "water source debited exactly");
+                    var state = column.saveWithoutMetadata();
+                    state.putDouble("heat", 500.0D);
+                    column.load(state);
+                    RBMKColumnBlockEntity.serverTick(level, pos, column.getBlockState(), column);
+                    int produced = column.reasimSteam();
+                    check(produced > 0, "both ReaSim variants actually boil water");
+                    equal(16000, column.reasimWater() + produced, "internal source water/steam conversion is 1:1");
+                    com.hbm.ntm.blockentity.FluidTankBlockEntity.serverTick(level, sinkPos, sink.getBlockState(), sink);
+                    com.hbm.ntm.blockentity.RBMKSteamOutletBlockEntity.serverTick(level, steamPort, outlet.getBlockState(), outlet);
+                    HbmFluidNodespace.getNode(level, steamPort.east(), HbmFluids.SUPERHOTSTEAM).getFluidNet().update();
+                    equal(produced, sink.getTank().getFill(), "ReaSim outlet delivers produced superhot steam into real barrel");
+                    equal(0, column.reasimSteam() + outlet.steamTank().getFill(), "steam debited once across both buffers");
+                }
+            }
+        } finally {
+            level.getGameRules().getRule(key).set(original, level.getServer());
+            HbmFluidNodespace.unloadLevel(level);
+        }
+        helper.succeed();
+    }
+
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "rbmkFluid")
     public static void loaderExportsThroughAllSixPortsAtBothHeights(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();

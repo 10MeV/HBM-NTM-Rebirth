@@ -15,7 +15,7 @@
     "zh_cn": "粒子探测器"
   },
   "content": {
-    "en_us": "Final component of the [[particle accelerator|Particle Accelerator]], ends the simulation and tries to perform the recipe. Requires empty capsules to catch the resulting particles, inputs are simply voided if the particle cannot be collected. Particle detection requires a defocus of 0, ensure that the accelerator has sufficient [[quadrupoles|Quadrupole Magnets]].<br><br>This component requires cooling through [[cold perfluoromethyl|Perfluoromethyl]]. The returned room temperature fluid can be cooled again using [[compressors|Compressor]].",
-    "zh_cn": "[[粒子加速器|Particle Accelerator]]的最终部件，结束模拟并尝试处理配方。需要空粒子胶囊才能 收集产物，无法收集产物时输出会被直接浪费掉。粒子检测器需要粒子失焦值 为0才能处理配方，因此需要确保加速器中含有足够的[[四极磁铁|Quadrupole Magnets]]。<br><br>此部件需要[[冷四氟甲烷|Perfluoromethyl]]冷却，返还的普通四氟甲烷可以用[[压缩机|Compressor]] 重新冷却。"
+    "en_us": "Final component of the [[particle accelerator|Particle Accelerator]], ends the simulation and tries to perform the recipe. Requires empty capsules to catch the resulting particles, inputs are simply voided if the particle cannot be collected. Particle detection requires a defocus of 0, so ensure that the accelerator has sufficient [[quadrupoles|Quadrupole Magnets]]. Once the particle is focused and the detector has enough power and cooling, each detection costs 1,000,000 HE from its 10,000,000 HE buffer. Check the recipe and required momentum before launching: these failures still use the detection energy.<br><br>This component requires cooling through cold perfluoromethyl. The returned room temperature fluid can be cooled again using [[compressors|Compressor]].",
+    "zh_cn": "[[粒子加速器|Particle Accelerator]]的最终部件，结束模拟并尝试处理配方。需要空粒子胶囊才能 收集产物，无法收集产物时输出会被直接浪费掉。粒子失焦值必须为 0 才能处理配方，因此需要确保加速器中含有足够的[[四极磁铁|Quadrupole Magnets]]。粒子已聚焦、供电和冷却充足时，每次探测会从 10,000,000 HE 的缓存中消耗 1,000,000 HE。发射前请确认原料和所需动量：没有匹配配方或动量不足，也会消耗这次探测的电量。<br><br>此部件需要冷四氟甲烷冷却，返还的普通四氟甲烷可以用[[压缩机|Compressor]] 重新冷却。"
   }
 }

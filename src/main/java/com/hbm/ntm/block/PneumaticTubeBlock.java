@@ -73,7 +73,7 @@ public class PneumaticTubeBlock extends BaseEntityBlock implements Toolable {
     public void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean movedByPiston) {
         super.onPlace(state, level, pos, oldState, movedByPiston);
         if (level.isClientSide) {
-            ClientGeometryInvalidationBridge.scheduleWithNeighbors(pos);
+            refreshClientConnections(level, pos);
         }
         if (!state.is(oldState.getBlock())) {
             refreshTube(level, pos);
@@ -85,7 +85,7 @@ public class PneumaticTubeBlock extends BaseEntityBlock implements Toolable {
     public void neighborChanged(BlockState state, Level level, BlockPos pos, Block block, BlockPos neighborPos, boolean movedByPiston) {
         super.neighborChanged(state, level, pos, block, neighborPos, movedByPiston);
         if (level.isClientSide) {
-            ClientGeometryInvalidationBridge.scheduleWithNeighbors(pos);
+            refreshClientConnections(level, pos);
         }
         refreshTube(level, pos);
         refreshNeighborTubes(level, pos);
@@ -94,7 +94,7 @@ public class PneumaticTubeBlock extends BaseEntityBlock implements Toolable {
     @Override
     public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
         if (level.isClientSide) {
-            ClientGeometryInvalidationBridge.scheduleWithNeighbors(pos);
+            refreshClientConnections(level, pos);
         }
         if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof PneumaticTubeBlockEntity tube) {
             tube.removePneumaticNode();
@@ -185,6 +185,18 @@ public class PneumaticTubeBlock extends BaseEntityBlock implements Toolable {
         if (!level.isClientSide && level.getBlockEntity(pos) instanceof PneumaticTubeBlockEntity tube) {
             tube.refreshPneumaticNode();
         }
+    }
+
+    private static void refreshClientConnections(Level level, BlockPos pos) {
+        if (level.getBlockEntity(pos) instanceof PneumaticTubeBlockEntity tube) {
+            tube.requestModelDataUpdate();
+        }
+        for (Direction direction : Direction.values()) {
+            if (level.getBlockEntity(pos.relative(direction)) instanceof PneumaticTubeBlockEntity tube) {
+                tube.requestModelDataUpdate();
+            }
+        }
+        ClientGeometryInvalidationBridge.scheduleWithNeighbors(pos);
     }
 
     private static void refreshNeighborTubes(Level level, BlockPos pos) {

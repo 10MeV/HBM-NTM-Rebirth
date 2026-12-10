@@ -76,6 +76,13 @@ public final class LegacyIndependentDummyBlock extends DummyBlock {
     }
 
     @Override
+    protected boolean usesSourcePreHarvestForwarding() {
+        // DummyOldBase has no onBlockHarvested override: its breakBlock always
+        // destroys the pointed-to core with drops, including creative removal.
+        return false;
+    }
+
+    @Override
     public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
         if (!state.is(newState.getBlock()) && !level.isClientSide
                 && level.getBlockEntity(pos) instanceof MultiblockDummyBlockEntity dummy) {

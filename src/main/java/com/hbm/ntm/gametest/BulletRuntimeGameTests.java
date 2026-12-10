@@ -192,6 +192,93 @@ public final class BulletRuntimeGameTests {
     }
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "bulletRuntime")
+    public static void sprayerEntityTicksKeepLegacyGravityAndSpeed(GameTestHelper helper) throws Exception {
+        var level = helper.getLevel();
+        BlockPos anchor = helper.absolutePos(new BlockPos(4, 0, 4));
+        Vec3 start = new Vec3(anchor.getX() + 0.5D, level.getMaxBuildHeight() - 64.0D, anchor.getZ() + 0.5D);
+        if (!level.getBlockState(BlockPos.containing(start)).isAir()) throw new AssertionError("Spray fixture must start in air");
+        int configs = 0;
+        int steps = 0;
+        for (BulletConfig config : LegacySednaRuntimeBulletConfigs.all()) {
+            String name = config.legacyName();
+            if (!name.startsWith("flame_") && !name.startsWith("fext_")) continue;
+            double gravity = name.startsWith("fext_") ? 0.04D
+                    : name.startsWith("flame_daybreaker_") ? 0.035D
+                    : name.equals("flame_diesel") || name.equals("flame_napalm")
+                            || name.equals("flame_balefire") ? 0.02D : 0.0D;
+            double speed = name.startsWith("fext_") ? 0.75D
+                    : name.startsWith("flame_daybreaker_") ? 2.0D : 1.0D;
+            assertNear(config.gravity(), gravity, name + " source gravity");
+            assertNear(config.velocity(), speed, name + " source movement multiplier");
+            for (float pitch : new float[] {-25.0F, 0.0F, 25.0F}) {
+                var plan = BulletLaunchUtil.sednaBulletLaunchPlan(config, start, 37.0F, pitch,
+                        0.0F, 0.0D, 0.0D, 0.0D, RandomSource.create(42));
+                var bullet = BulletProjectileEntity.fromLaunchPlan(level, plan, null);
+                Vec3 expectedPosition = plan.position();
+                Vec3 expectedMotion = plan.motion();
+                for (int tick = 0; tick < Math.min(20, config.maxAge()); tick++) {
+                    bullet.tickCount = tick + 1;
+                    expectedPosition = expectedPosition.add(expectedMotion.scale(speed));
+                    expectedMotion = expectedMotion.add(0.0D, -gravity, 0.0D);
+                    bullet.tick();
+                    if (bullet.isRemoved()) throw new AssertionError(name + " disappeared in clear air tick=" + tick + " start=" + start + " position=" + bullet.position() + " reason=" + bullet.getRemovalReason());
+                    assertNear(bullet.position().distanceTo(expectedPosition), 0.0D, name + " actual tick position");
+                    assertNear(bullet.getDeltaMovement().distanceTo(expectedMotion), 0.0D, name + " actual tick motion");
+                    steps++;
+                }
+                bullet.discard();
+            }
+            configs++;
+        }
+        if (configs != 17 || steps != 960) throw new AssertionError("Missing spray cases: " + configs + "/" + steps);
+        com.hbm.ntm.HbmNtm.LOGGER.info("Sprayer audit: {} source-backed configs, {} full entity ticks passed.", configs, steps);
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "bulletRuntime")
+    public static void chemicalEntityTicksKeepSourceStyleGravity(GameTestHelper helper) throws Exception {
+        var level = helper.getLevel();
+        BlockPos anchor = helper.absolutePos(new BlockPos(4, 0, 4));
+        Vec3 start = new Vec3(anchor.getX() + 0.5D, level.getMaxBuildHeight() - 64.0D, anchor.getZ() + 0.5D);
+        if (!level.getBlockState(BlockPos.containing(start)).isAir()) throw new AssertionError("Spray fixture must start in air");
+        var styles = java.util.EnumSet.noneOf(com.hbm.ntm.entity.projectile.ChemicalProjectileEntity.ChemicalStyle.class);
+        int ticks = 0;
+        for (var fluid : com.hbm.ntm.fluid.HbmFluids.all()) {
+            var style = com.hbm.ntm.entity.projectile.ChemicalProjectileEntity.styleFromType(fluid);
+            if (!styles.add(style)) continue;
+            double gravity = switch (style) {
+                case AMAT, LIGHTNING, GAS -> 0.0D;
+                case GASFLAME -> -0.01D;
+                default -> 0.03D;
+            };
+            float drag = switch (style) {
+                case AMAT, LIGHTNING -> 1.0F;
+                case GAS -> 0.95F;
+                default -> 0.99F;
+            };
+            var chemical = new com.hbm.ntm.entity.projectile.ChemicalProjectileEntity(level).setFluid(fluid);
+            chemical.setPos(start);
+            Vec3 expectedPosition = start;
+            Vec3 expectedMotion = new Vec3(0.5D, 0.0D, 0.5D);
+            chemical.setDeltaMovement(expectedMotion);
+            for (int tick = 0; tick < Math.min(20, chemical.maxAge()); tick++) {
+                chemical.tickCount = tick + 1;
+                expectedPosition = expectedPosition.add(expectedMotion);
+                expectedMotion = expectedMotion.scale(drag).add(0.0D, -gravity, 0.0D);
+                chemical.tick();
+                if (chemical.isRemoved()) throw new AssertionError(style + " disappeared in clear air tick=" + tick + " start=" + start + " position=" + chemical.position() + " reason=" + chemical.getRemovalReason());
+                assertNear(chemical.position().distanceTo(expectedPosition), 0.0D, style + " actual chemical position");
+                assertNear(chemical.getDeltaMovement().distanceTo(expectedMotion), 0.0D, style + " actual chemical motion");
+                ticks++;
+            }
+            chemical.discard();
+        }
+        if (styles.size() != 7) throw new AssertionError("Missing chemical styles: " + styles);
+        com.hbm.ntm.HbmNtm.LOGGER.info("Chemical audit: {} source-backed styles, {} full entity ticks passed.", styles.size(), ticks);
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "bulletRuntime")
     public static void akimboTooltipReportsBothMagazinesWithAmmoNames(GameTestHelper helper) {
         var stack = new net.minecraft.world.item.ItemStack(com.hbm.ntm.registry.ModItems.GUN_UZI_AKIMBO.get());
         stack.getOrCreateTag().putInt("magcount0", 7);

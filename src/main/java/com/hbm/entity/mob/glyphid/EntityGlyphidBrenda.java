@@ -7,6 +7,7 @@ import com.hbm.ntm.registry.ModEntityTypes;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.Monster;
@@ -62,8 +63,8 @@ public class EntityGlyphidBrenda extends EntityGlyphid {
         for (int index = 0; index < 12; index++) {
             EntityGlyphid glyphid = new EntityGlyphid(level());
             glyphid.moveTo(getX(), getY() + 0.5D, getZ(), random.nextFloat() * 360.0F, 0.0F);
-            glyphid.setDeltaMovement(random.nextGaussian(), 0.0D, random.nextGaussian());
             level().addFreshEntity(glyphid);
+            glyphid.move(MoverType.SELF, new net.minecraft.world.phys.Vec3(random.nextGaussian(), 0.0D, random.nextGaussian()));
         }
     }
 

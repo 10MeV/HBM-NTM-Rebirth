@@ -9,11 +9,15 @@ import net.minecraftforge.client.extensions.common.IClientFluidTypeExtensions;
 public class HbmForgeFluidType extends net.minecraftforge.fluids.FluidType {
     private final FluidType hbmType;
     private final ResourceLocation sprite;
+    private final ResourceLocation flowingSprite;
 
     public HbmForgeFluidType(FluidType hbmType) {
         super(propertiesFor(hbmType));
         this.hbmType = hbmType;
-        this.sprite = new ResourceLocation(HbmNtm.MOD_ID, "block/fluid/" + hbmType.toPath());
+        this.sprite = new ResourceLocation(HbmNtm.MOD_ID, hbmType == HbmFluids.CORIUM_FLUID
+                ? "block/corium_still" : "block/fluid/" + hbmType.toPath());
+        this.flowingSprite = hbmType == HbmFluids.CORIUM_FLUID
+                ? new ResourceLocation(HbmNtm.MOD_ID, "block/corium_flowing") : sprite;
     }
 
     public FluidType hbmType() {
@@ -30,7 +34,7 @@ public class HbmForgeFluidType extends net.minecraftforge.fluids.FluidType {
 
             @Override
             public ResourceLocation getFlowingTexture() {
-                return sprite;
+                return flowingSprite;
             }
 
             @Override
@@ -46,7 +50,7 @@ public class HbmForgeFluidType extends net.minecraftforge.fluids.FluidType {
                 .temperature(Math.max(0, hbmType.getTemperature() + 273));
 
         if (hbmType == HbmFluids.CORIUM_FLUID) {
-            return properties.density(600_000).viscosity(12_000).lightLevel(10);
+            return properties.temperature(1500).density(600_000).viscosity(12_000).lightLevel(10);
         }
 
         if (hbmType.hasTrait(SimpleFluidTraits.Gaseous.class)) {

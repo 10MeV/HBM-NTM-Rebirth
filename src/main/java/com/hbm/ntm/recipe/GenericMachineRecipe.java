@@ -54,6 +54,9 @@ public class GenericMachineRecipe implements Recipe<Container> {
     @Nullable
     private final String nameWrapper;
     private final int sourceOrder;
+    private boolean requiresCleanroom;
+
+    public boolean requiresCleanroom() { return requiresCleanroom; }
 
     public GenericMachineRecipe(ResourceLocation id, Machine machine, String internalName, int duration, long power,
             List<HbmIngredient> itemInputs, List<HbmFluidStack> fluidInputs,
@@ -209,6 +212,7 @@ public class GenericMachineRecipe implements Recipe<Container> {
                     .withStyle(ChatFormatting.RED));
         }
         addExtraDisplayLines(lines);
+        if (requiresCleanroom) lines.add(Component.translatable("cleanroom.hbm_ntm_rebirth.required").withStyle(ChatFormatting.AQUA));
 
         lines.add(Component.translatable("gui.recipe.input")
                 .append(Component.literal(":")).withStyle(ChatFormatting.BOLD));
@@ -507,8 +511,10 @@ public class GenericMachineRecipe implements Recipe<Container> {
             }
             machine.validateRecipeLimits(id, itemInputs.size(), fluidInputs.size(), itemOutputs.size(), fluidOutputs.size());
             validateItemInputStackLimits(id, itemInputs);
-            return new GenericMachineRecipe(id, machine, internalName, duration, power, itemInputs, fluidInputs, itemOutputs, fluidOutputs,
+            GenericMachineRecipe recipe = new GenericMachineRecipe(id, machine, internalName, duration, power, itemInputs, fluidInputs, itemOutputs, fluidOutputs,
                     pools, icon, customLocalization, extraData, autoSwitchGroup, nameWrapper, sourceOrder);
+            recipe.requiresCleanroom = net.minecraft.util.GsonHelper.getAsBoolean(json, "requires_cleanroom", false);
+            return recipe;
         }
 
         private static void validateItemInputStackLimits(ResourceLocation id, List<HbmIngredient> itemInputs) {
@@ -538,8 +544,10 @@ public class GenericMachineRecipe implements Recipe<Container> {
             String autoSwitchGroup = buffer.readBoolean() ? buffer.readUtf() : null;
             String nameWrapper = buffer.readBoolean() ? buffer.readUtf() : null;
             int sourceOrder = buffer.readVarInt();
-            return new GenericMachineRecipe(id, machine, internalName, duration, power, itemInputs, fluidInputs, itemOutputs, fluidOutputs,
+            GenericMachineRecipe recipe = new GenericMachineRecipe(id, machine, internalName, duration, power, itemInputs, fluidInputs, itemOutputs, fluidOutputs,
                     pools, icon, customLocalization, extraData, autoSwitchGroup, nameWrapper, sourceOrder);
+            recipe.requiresCleanroom = buffer.readBoolean();
+            return recipe;
         }
 
         @Override
@@ -564,6 +572,7 @@ public class GenericMachineRecipe implements Recipe<Container> {
                 buffer.writeUtf(recipe.nameWrapper);
             }
             buffer.writeVarInt(recipe.sourceOrder);
+            buffer.writeBoolean(recipe.requiresCleanroom);
         }
 
         private static HbmFluidStack readFluidStack(FriendlyByteBuf buffer) {

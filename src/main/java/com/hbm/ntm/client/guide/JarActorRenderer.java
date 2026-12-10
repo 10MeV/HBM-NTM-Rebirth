@@ -76,7 +76,8 @@ public final class JarActorRenderer {
             if (actor.renderer.equals("crucible")) {
                 JsonObject tile = world.tile(BlockPos.containing(x, y, z));
                 if (tile == null) return;
-                int meta = tile.get("meta").getAsInt() - 12;
+                // BlockDummyable.offset is 10; 12 is the first core metadata value, not the offset.
+                int meta = tile.get("meta").getAsInt() - 10;
                 LegacyPoseRotations.rotateYDegrees(pose, switch (meta) { case 3 -> 270; case 2 -> 90; case 4 -> 180; default -> 0; });
                 all(ObjMachineModels.CRUCIBLE_LEGACY, pose, buffer);
                 int mass = tile.getAsJsonArray("recipe").asList().stream().mapToInt(e -> e.getAsJsonObject().get("amount").getAsInt()).sum();

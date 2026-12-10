@@ -32,8 +32,10 @@ public class ZirnoxDebrisRenderer extends EntityRenderer<ZirnoxDebrisEntity> {
         LegacyPoseRotations.rotateYDegrees(poseStack, entity.getId() % 360);
         float rotation = entity.debrisRotationO + (entity.debrisRotation - entity.debrisRotationO) * partialTick;
         poseStack.mulPose(legacyRotation(rotation));
-        model(entity.getDebrisType()).renderAll(texture(entity.getDebrisType()), poseStack, buffer,
-                packedLight, OverlayTexture.NO_OVERLAY);
+        try (var ignored = com.hbm.ntm.client.render.HbmRenderFrameFlags.enterEntityModel()) {
+            model(entity.getDebrisType()).renderAll(texture(entity.getDebrisType()), poseStack, buffer,
+                    packedLight, OverlayTexture.NO_OVERLAY);
+        }
         poseStack.popPose();
         super.render(entity, yaw, partialTick, poseStack, buffer, packedLight);
     }

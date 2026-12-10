@@ -1,1 +1,66 @@
-{"type":"minecraft:block","pools":[{"rolls":1.0,"entries":[{"type":"minecraft:item","name":"hbm_ntm_rebirth:deepslate_ore_alexandrite"}],"conditions":[{"condition":"minecraft:survives_explosion"}]}]}
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:alternatives",
+          "children": [
+            {
+              "type": "minecraft:item",
+              "name": "hbm_ntm_rebirth:deepslate_ore_alexandrite",
+              "conditions": [
+                {
+                  "condition": "minecraft:match_tool",
+                  "predicate": {
+                    "enchantments": [
+                      {
+                        "enchantment": "minecraft:silk_touch",
+                        "levels": {
+                          "min": 1
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "type": "minecraft:item",
+              "name": "hbm_ntm_rebirth:gem_alexandrite",
+              "functions": [
+                {
+                  "function": "hbm_ntm_rebirth:set_unbounded_count",
+                  "count": {
+                    "type": "hbm_ntm_rebirth:integer_range",
+                    "min": 1,
+                    "max": 1,
+                    "factor": {
+                      "type": "hbm_ntm_rebirth:integer_range",
+                      "min": -1,
+                      "max": {
+                        "type": "hbm_ntm_rebirth:context_value",
+                        "field": "fortune"
+                      },
+                      "clamp_min": 0,
+                      "offset": 1,
+                      "fallback": 1
+                    },
+                    "result_max": 2,
+                    "factor_after_draw": true
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "conditions": [
+        {
+          "condition": "minecraft:survives_explosion"
+        }
+      ]
+    }
+  ]
+}

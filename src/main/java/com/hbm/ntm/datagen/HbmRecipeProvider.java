@@ -20,7 +20,6 @@ import com.hbm.ntm.item.BedrockOreItem;
 import com.hbm.ntm.item.BedrockOreItem.BedrockOreGrade;
 import com.hbm.ntm.item.BedrockOreItem.BedrockOreType;
 import com.hbm.ntm.item.BedrockOreFragmentItem;
-import com.hbm.ntm.item.BrokenItem;
 import com.hbm.ntm.item.FluidIconItem;
 import com.hbm.ntm.item.FoundryMoldItem;
 import com.hbm.ntm.item.FoundryScrapsItem;
@@ -5027,6 +5026,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .unlockedBy("has_rbmk_control", has(ModBlocks.RBMK_CONTROL.get()))
                 .save(consumer, id("rbmk/rbmk_control_auto"));
 
+        // ReaSim is a supported RBMK simulation variant; both crafting paths stay available.
         ShapedRecipeBuilder.shaped(RecipeCategory.REDSTONE, ModBlocks.RBMK_CONTROL_REASIM.get())
                 .pattern(" B ")
                 .pattern("GRG")
@@ -13598,10 +13598,17 @@ public final class HbmRecipeProvider extends RecipeProvider {
     private static void shapedLegacyVariantRecipe(Consumer<FinishedRecipe> consumer, ResourceLocation recipeId,
             ItemLike result, int count, int legacyVariant, String[] pattern, Object[][] keys, ItemLike unlockItem,
             String unlockName) {
+        shapedLegacyVariantRecipe(consumer, recipeId, result, count, legacyVariant, pattern, keys, unlockItem,
+                unlockName, net.minecraft.world.item.crafting.CraftingBookCategory.REDSTONE);
+    }
+
+    private static void shapedLegacyVariantRecipe(Consumer<FinishedRecipe> consumer, ResourceLocation recipeId,
+            ItemLike result, int count, int legacyVariant, String[] pattern, Object[][] keys, ItemLike unlockItem,
+            String unlockName, net.minecraft.world.item.crafting.CraftingBookCategory category) {
         consumer.accept(new FinishedRecipe() {
             @Override
             public void serializeRecipeData(JsonObject json) {
-                json.addProperty("category", "redstone");
+                json.addProperty("category", category.getSerializedName());
                 JsonArray patternArray = new JsonArray();
                 for (String line : pattern) {
                     patternArray.add(line);
@@ -13666,7 +13673,8 @@ public final class HbmRecipeProvider extends RecipeProvider {
             @Nullable
             @Override
             public ResourceLocation getAdvancementId() {
-                return new ResourceLocation(recipeId.getNamespace(), "recipes/redstone/" + recipeId.getPath());
+                String folder = category == net.minecraft.world.item.crafting.CraftingBookCategory.BUILDING ? "building_blocks" : "redstone";
+                return new ResourceLocation(recipeId.getNamespace(), "recipes/" + folder + "/" + recipeId.getPath());
             }
         });
     }
@@ -13692,188 +13700,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .sourceOrder(1)
                 .save(consumer, id("precass/beigeprints"));
 
-        int sourceOrder = 2;
-        precassPair(consumer, "chip", "precass.chip", 100, 200L, 90, 90, sourceOrder++,
-                LegacyMetaItemMappings.stack(LegacyMetaItemMappings.CIRCUIT, 5, 1).orElseThrow(),
-                builder -> builder
-                        .inputLegacyMeta(LegacyMetaItemMappings.CIRCUIT, 4, 1)
-                        .inputItem(item("plate_polymer"), 3)
-                        .inputLegacyOre("wireFineGold", 4)
-                        .pool("528.chip"));
-        precassPair(consumer, "chip_bismoid", "precass.chip_bismoid", 200, 1_000L, 75, 75, sourceOrder++,
-                LegacyMetaItemMappings.stack(LegacyMetaItemMappings.CIRCUIT, 6, 1).orElseThrow(),
-                builder -> builder
-                        .inputLegacyMeta(LegacyMetaItemMappings.CIRCUIT, 4, 4)
-                        .inputItem(item("plate_polymer"), 8)
-                        .inputLegacyOre("nuggetAnyBismoid", 2)
-                        .inputLegacyOre("wireFineGold", 4)
-                        .inputFluid(HbmFluids.PERFLUOROMETHYL, 500)
-                        .pool("528.chip_bismoid"));
-        precassPair(consumer, "chip_quantum", "precass.chip_quantum", 300, 20_000L, 90, 75, sourceOrder++,
-                LegacyMetaItemMappings.stack(LegacyMetaItemMappings.CIRCUIT, 16, 1).orElseThrow(),
-                builder -> builder
-                        .inputLegacyMeta(LegacyMetaItemMappings.CIRCUIT, 4, 8)
-                        .inputLegacyOre("wireDenseBSCCO", 2)
-                        .inputLegacyOre("ingotAnyHardPlastic", 4)
-                        .inputItem(item("pellet_charged"), 4)
-                        .inputLegacyOre("wireFineGold", 8)
-                        .inputFluid(HbmFluids.HELIUM4, 250)
-                        .pool("528.chip_quantum"));
-        precassPair(consumer, "atomic_clock", "precass.atomic_clock", 200, 2_000L, 50, 75, sourceOrder++,
-                LegacyMetaItemMappings.stack(LegacyMetaItemMappings.CIRCUIT, 18, 1).orElseThrow(),
-                builder -> builder
-                        .inputLegacyMeta(LegacyMetaItemMappings.CIRCUIT, 5, 8)
-                        .inputLegacyOre("ingotAnyPlastic", 4)
-                        .inputLegacyOre("wireFineZirconium", 8)
-                        .inputLegacyOre("dustStrontium", 1)
-                        .pool("528.strontium"));
-        precassPair(consumer, "controller", "precass.controller", 400, 15_000L, 75, 90, sourceOrder++,
-                LegacyMetaItemMappings.stack(LegacyMetaItemMappings.CIRCUIT, 13, 1).orElseThrow(),
-                builder -> builder
-                        .inputLegacyMeta(LegacyMetaItemMappings.CIRCUIT, 5, 32)
-                        .inputLegacyMeta(LegacyMetaItemMappings.CIRCUIT, 1, 32)
-                        .inputLegacyMeta(LegacyMetaItemMappings.CIRCUIT, 2, 16)
-                        .inputLegacyMeta(LegacyMetaItemMappings.CIRCUIT, 12, 1)
-                        .inputItem(ModItems.UPGRADE_SPEED_1.get(), 1)
-                        .inputLegacyOre("wireFineLead", 16)
-                        .inputFluid(HbmFluids.PERFLUOROMETHYL, 1_000));
-        precassPair(consumer, "controller_advanced", "precass.controller_advanced", 600, 25_000L, 50, 75, sourceOrder++,
-                LegacyMetaItemMappings.stack(LegacyMetaItemMappings.CIRCUIT, 14, 1).orElseThrow(),
-                builder -> builder
-                        .inputLegacyMeta(LegacyMetaItemMappings.CIRCUIT, 6, 16)
-                        .inputLegacyMeta(LegacyMetaItemMappings.CIRCUIT, 2, 48)
-                        .inputLegacyMeta(LegacyMetaItemMappings.CIRCUIT, 18, 1)
-                        .inputLegacyMeta(LegacyMetaItemMappings.CIRCUIT, 12, 1)
-                        .inputItem(ModItems.UPGRADE_SPEED_3.get(), 1)
-                        .inputLegacyOre("wireFineLead", 24)
-                        .inputFluid(HbmFluids.PERFLUOROMETHYL, 4_000));
-        precassPair(consumer, "controller_quantum", "precass.controller_quantum", 600, 250_000L, 75, 75, sourceOrder++,
-                LegacyMetaItemMappings.stack(LegacyMetaItemMappings.CIRCUIT, 17, 1).orElseThrow(),
-                builder -> builder
-                        .inputLegacyMeta(LegacyMetaItemMappings.CIRCUIT, 16, 16)
-                        .inputLegacyMeta(LegacyMetaItemMappings.CIRCUIT, 6, 48)
-                        .inputLegacyMeta(LegacyMetaItemMappings.CIRCUIT, 18, 8)
-                        .inputLegacyMeta(LegacyMetaItemMappings.CIRCUIT, 14, 2)
-                        .inputItem(ModItems.UPGRADE_OVERDRIVE_1.get(), 1)
-                        .inputLegacyOre("wireFineLead", 32)
-                        .inputFluid(HbmFluids.PERFLUOROMETHYL_COLD, 6_000));
-
-        precassUpgradePair(consumer, "upgrade_speed", ModItems.UPGRADE_SPEED_1.get(), ModItems.UPGRADE_SPEED_2.get(),
-                sourceOrder++);
-        precassUpgradePair(consumer, "upgrade_effect", ModItems.UPGRADE_EFFECT_1.get(), ModItems.UPGRADE_EFFECT_2.get(),
-                sourceOrder++);
-        precassUpgradePair(consumer, "upgrade_power", ModItems.UPGRADE_POWER_1.get(), ModItems.UPGRADE_POWER_2.get(),
-                sourceOrder++);
-        precassUpgradePair(consumer, "upgrade_fortune", ModItems.UPGRADE_FORTUNE_1.get(), ModItems.UPGRADE_FORTUNE_2.get(),
-                sourceOrder++);
-        precassUpgradePair(consumer, "upgrade_ab", ModItems.UPGRADE_AFTERBURN_1.get(), ModItems.UPGRADE_AFTERBURN_2.get(),
-                sourceOrder++);
-        precassUpgradePair(consumer, "upgrade_speed", ModItems.UPGRADE_SPEED_2.get(), ModItems.UPGRADE_SPEED_3.get(),
-                sourceOrder++);
-        precassUpgradePair(consumer, "upgrade_effect", ModItems.UPGRADE_EFFECT_2.get(), ModItems.UPGRADE_EFFECT_3.get(),
-                sourceOrder++);
-        precassUpgradePair(consumer, "upgrade_power", ModItems.UPGRADE_POWER_2.get(), ModItems.UPGRADE_POWER_3.get(),
-                sourceOrder++);
-        precassUpgradePair(consumer, "upgrade_fortune", ModItems.UPGRADE_FORTUNE_2.get(), ModItems.UPGRADE_FORTUNE_3.get(),
-                sourceOrder++);
-        precassUpgradePair(consumer, "upgrade_ab", ModItems.UPGRADE_AFTERBURN_2.get(), ModItems.UPGRADE_AFTERBURN_3.get(),
-                sourceOrder++);
-
-        precassPair(consumer, "upgrade_overdive_i", "precass.upgrade_overdive_i", 200, 1_000L, 50, 75,
-                sourceOrder++, new ItemStack(ModItems.UPGRADE_OVERDRIVE_1.get()),
-                builder -> builder
-                        .inputItem(ModItems.UPGRADE_SPEED_3.get(), 1)
-                        .inputItem(ModItems.UPGRADE_EFFECT_3.get(), 1)
-                        .inputLegacyOre("ingotSaturnite", 16)
-                        .inputLegacyOre("ingotAnyHardPlastic", 16)
-                        .inputLegacyMeta(LegacyMetaItemMappings.CIRCUIT, 9, 16));
-        precassPair(consumer, "upgrade_overdive_ii", "precass.upgrade_overdive_ii", 600, 5_000L, 50, 75,
-                sourceOrder++, new ItemStack(ModItems.UPGRADE_OVERDRIVE_2.get()),
-                builder -> builder
-                        .inputItem(ModItems.UPGRADE_OVERDRIVE_1.get(), 1)
-                        .inputItem(ModItems.UPGRADE_SPEED_3.get(), 1)
-                        .inputItem(ModItems.UPGRADE_EFFECT_3.get(), 1)
-                        .inputLegacyOre("ingotSaturnite", 16)
-                        .inputItem(item("ingot_cft"), 8)
-                        .inputLegacyMeta(LegacyMetaItemMappings.CIRCUIT, 10, 16));
-        precassPair(consumer, "upgrade_overdive_iii", "precass.upgrade_overdive_iii", 1_200, 100_000L, 25, 75,
-                sourceOrder++, new ItemStack(ModItems.UPGRADE_OVERDRIVE_3.get()),
-                builder -> builder
-                        .inputItem(ModItems.UPGRADE_OVERDRIVE_2.get(), 1)
-                        .inputItem(ModItems.UPGRADE_SPEED_3.get(), 1)
-                        .inputItem(ModItems.UPGRADE_EFFECT_3.get(), 1)
-                        .inputLegacyOre("ingotAnyBismoidBronze", 16)
-                        .inputItem(item("ingot_cft"), 16)
-                        .inputLegacyMeta(LegacyMetaItemMappings.CIRCUIT, 11, 16));
-    }
-
-    private static void precassUpgradePair(Consumer<FinishedRecipe> consumer, String upgradeName,
-            Item lower, Item higher, int sourceOrder) {
-        int stage = lower == ModItems.UPGRADE_SPEED_1.get() || lower == ModItems.UPGRADE_EFFECT_1.get()
-                || lower == ModItems.UPGRADE_POWER_1.get() || lower == ModItems.UPGRADE_FORTUNE_1.get()
-                || lower == ModItems.UPGRADE_AFTERBURN_1.get() ? 1 : 2;
-        String suffix = stage == 1 ? "ii" : "iii";
-        int duration = stage == 1 ? 300 : 400;
-        long power = stage == 1 ? 10_000L : 25_000L;
-        int chance = stage == 1 ? 50 : 25;
-        precassPair(consumer, upgradeName + "_" + suffix, "precass." + upgradeName + "_" + suffix,
-                duration, power, chance, 75, sourceOrder, new ItemStack(higher),
-                builder -> {
-                    builder.inputLegacyMeta(LegacyMetaItemMappings.CIRCUIT, 5, stage == 1 ? 8 : 16)
-                            .inputLegacyMeta(LegacyMetaItemMappings.CIRCUIT, 2, stage == 1 ? 4 : 16)
-                            .inputItem(lower, 1)
-                            .inputLegacyOre(stage == 1 ? "ingotAnyPlastic" : "ingotRubber", 4);
-                    if (stage == 2) {
-                        builder.inputFluid(HbmFluids.SOLVENT, 500);
-                    }
-                });
-    }
-
-    private static void precassPair(Consumer<FinishedRecipe> consumer, String recipePath, String internalName,
-            int duration, long power, int successChance, int reclaim, int sourceOrder, ItemStack output,
-            Consumer<GenericMachineRecipeBuilder> inputConfigurer) {
-        GenericMachineRecipeBuilder main = GenericMachineRecipeBuilder.precass(internalName, duration, power);
-        inputConfigurer.accept(main);
-        main.outputOneOf(
-                        GenericMachineRecipeBuilder.WeightedOutput.of(output, successChance),
-                        GenericMachineRecipeBuilder.WeightedOutput.of(BrokenItem.make(output), 100 - successChance))
-                .sourceOrder(sourceOrder)
-                .save(consumer, id("precass/" + recipePath));
-
-        GenericMachineRecipeBuilder recycle = GenericMachineRecipeBuilder.precass(internalName + ".recycle", duration, power)
-                .inputPartialNbt(BrokenItem.make(output))
-                .icon(BrokenItem.make(output))
-                .nameWrapper("precass.recycle");
-        for (HbmIngredient input : main.itemInputEntries) {
-            ItemStack recovered = precisionRecycleStack(input, internalName);
-            recycle.outputChance(recovered, reclaim / 100.0F);
-        }
-        for (GenericMachineRecipeBuilder.InputFluid input : main.inputFluidEntries) {
-            recycle.outputFluid(input.fluid(), (int) Math.round(input.amount() * reclaim / 100.0D), input.pressure());
-        }
-        recycle.save(consumer, id("precass/" + recipePath + "_recycle"));
-    }
-
-    private static ItemStack precisionRecycleStack(HbmIngredient input, String internalName) {
-        return input.displayStacks().stream().findFirst().orElseGet(() -> {
-            String legacyOre = input.legacyOreName();
-            String itemName = switch (legacyOre) {
-                case "wireFineGold" -> "wire_gold";
-                case "nuggetAnyBismoid" -> "nugget_bismuth";
-                case "wireDenseBSCCO" -> "wire_dense_bscco";
-                case "ingotAnyHardPlastic" -> "ingot_pc";
-                case "ingotAnyPlastic" -> "ingot_polymer";
-                case "wireFineZirconium" -> "wire_fine_zirconium";
-                case "dustStrontium" -> "powder_strontium";
-                case "wireFineLead" -> "wire_fine_lead";
-                case "ingotSaturnite" -> "ingot_saturnite";
-                case "ingotAnyBismoidBronze" -> "ingot_bismuth_bronze";
-                case "ingotRubber" -> "ingot_rubber";
-                default -> throw new IllegalStateException("Missing precision assembly recycle display item for "
-                        + internalName + ": " + input.diagnosticName());
-            };
-            return new ItemStack(item(itemName), input.count());
-        });
+        // Legacy enable528-only manufacturing and broken-item recycling are excluded.
     }
 
     private static void liquefactionRecipes(Consumer<FinishedRecipe> consumer) {
@@ -15220,6 +15047,19 @@ public final class HbmRecipeProvider extends RecipeProvider {
     }
 
     private static void legacyMissingMachineAcquisitionRecipes(Consumer<FinishedRecipe> consumer) {
+        // User-defined 1.20.1 recipe for the single-block steam turbine.
+        ShapedRecipeBuilder.shaped(RecipeCategory.REDSTONE, ModBlocks.MACHINE_TURBINE.get())
+                .pattern("PTP")
+                .pattern("WHW")
+                .pattern("PMP")
+                .define('P', forgeTag("plates/steel"))
+                .define('T', item("turbine_titanium"))
+                .define('W', forgeTag("wires/mingrade"))
+                .define('H', forgeTag("shells/steel"))
+                .define('M', ModItems.MOTOR.get())
+                .unlockedBy("has_titanium_turbine", has(item("turbine_titanium")))
+                .save(consumer, id("machines/steam_turbine"));
+
         // The 1.7.10 and reference 1.20.1 trees have no crafting entry for this
         // registered machine. This is the explicit 1.20.1 acquisition path
         // requested for the otherwise unobtainable breeding reactor.
@@ -17119,7 +16959,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
                             {'C', block("concrete_smooth")},
                             {'D', forgeTag("dyes/" + color)}
                     },
-                    block("concrete_smooth"), "has_concrete_smooth");
+                    block("concrete_smooth"), "has_concrete_smooth", net.minecraft.world.item.crafting.CraftingBookCategory.BUILDING);
         }
 
         ShapelessRecipeBuilder.shapeless(RecipeCategory.BUILDING_BLOCKS, block("concrete_smooth"))
@@ -17147,7 +16987,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
                             {'1', forgeTag("dyes/" + extendedDyes[meta][0])},
                             {'2', forgeTag("dyes/" + extendedDyes[meta][1])}
                     },
-                    block("concrete_smooth"), "has_concrete_smooth");
+                    block("concrete_smooth"), "has_concrete_smooth", net.minecraft.world.item.crafting.CraftingBookCategory.BUILDING);
         }
     }
 
@@ -17523,13 +17363,23 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 }
                 for (UniversalGrenadeItem.Fuze fuze : UniversalGrenadeItem.Fuze.values()) {
                     String variant = shell.suffix() + "_" + filling.suffix() + "_" + fuze.suffix();
-                    GenericMachineRecipeBuilder.assembly("ass.grenade_triplex_" + variant, 100, 100)
-                            .inputItem(item(shell.itemId()), 1)
-                            .inputItem(item(filling.itemId()), 4)
-                            .inputItem(item(fuze.itemId()), 1)
-                            .inputItem(item("grenade_extra_triplex"), 1)
-                            .outputItem(UniversalGrenadeItem.make(shell, filling, fuze, UniversalGrenadeItem.Extra.TRIPLEX))
-                            .save(consumer, id("assembly_machine/grenade_triplex/" + variant));
+                    JsonObject recipe = new JsonObject();
+                    recipe.addProperty("type", id("shapeless_nbt").toString());
+                    recipe.addProperty("category", "equipment");
+                    JsonArray ingredients = new JsonArray();
+                    ingredients.add(ingredientItem(item(shell.itemId())));
+                    for (int count = 0; count < 4; count++) {
+                        ingredients.add(ingredientItem(item(filling.itemId())));
+                    }
+                    ingredients.add(ingredientItem(item(fuze.itemId())));
+                    ingredients.add(ingredientItem(item("grenade_extra_triplex")));
+                    recipe.add("ingredients", ingredients);
+                    JsonObject result = new JsonObject();
+                    result.addProperty("item", id("grenade_universal").toString());
+                    result.addProperty("nbt", UniversalGrenadeItem.make(shell, filling, fuze,
+                            UniversalGrenadeItem.Extra.TRIPLEX).getTag().toString());
+                    recipe.add("result", result);
+                    consumer.accept(finishedCompatRecipe(id("weapon/grenade_triplex/" + variant), recipe));
                 }
             }
         }

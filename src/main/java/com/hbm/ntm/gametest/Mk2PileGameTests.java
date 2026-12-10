@@ -636,6 +636,155 @@ public final class Mk2PileGameTests {
         helper.succeed();
     }
 
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "pileExplosionWorld", timeoutTicks = 400)
+    public static void pileExplosionAuditFullCubesActuallyBreakBurnAndDamageEntities(GameTestHelper helper) throws Exception {
+        ServerLevel level = helper.getLevel();
+        var blasts = new java.util.ArrayList<net.minecraft.world.level.Explosion>();
+        var fragments = new java.util.ArrayList<com.hbm.ntm.entity.projectile.BulletProjectileEntity>();
+        int[] ejected = {0};
+        java.util.function.Consumer<net.minecraftforge.event.level.ExplosionEvent.Detonate> detonate = event -> {
+            if (event.getLevel() == level) blasts.add(event.getExplosion());
+        };
+        java.util.function.Consumer<net.minecraftforge.event.entity.EntityJoinLevelEvent> join = event -> {
+            if (event.getLevel() != level) return;
+            if (event.getEntity() instanceof com.hbm.ntm.entity.projectile.BulletProjectileEntity bullet
+                    && bullet.config() == com.hbm.ntm.bullet.LegacyBulletConfigs.PILE_DEBRIS) fragments.add(bullet);
+            if (event.getEntity() instanceof net.minecraft.world.entity.item.ItemEntity item
+                    && item.getItem().getOrCreateTag().getBoolean("pileExplosionOwner")) ejected[0] += item.getItem().getCount();
+        };
+        var radius = net.minecraft.world.level.Explosion.class.getDeclaredField("radius"); radius.setAccessible(true);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(detonate);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(join);
+        int fixture = 0;
+        try {
+            for (Direction facing : Direction.Plane.HORIZONTAL) {
+                BlockPos pos = new BlockPos(126000 + fixture * 128, fixture++ % 2 == 0 ? -32 : 180, 126000);
+                Direction right = facing.getClockWise();
+                for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) level.getChunkAt(pos.offset(x * 16, 0, z * 16));
+                for (int x = -12; x <= 12; x++) for (int z = -12; z <= 12; z++)
+                    level.setBlock(pos.offset(x, -3, z), net.minecraft.world.level.block.Blocks.BEDROCK.defaultBlockState(), Block.UPDATE_ALL);
+                var members = new java.util.ArrayList<BlockPos>();
+                for (int x = -2; x <= 2; x++) for (int y = -2; y <= 2; y++) for (int z = 0; z < 5; z++) {
+                    BlockPos target = pos.relative(right, x).relative(facing, z).above(y);
+                    members.add(target);
+                    level.setBlock(target, ModBlocks.PILE_BRICK.get().defaultBlockState(), Block.UPDATE_ALL);
+                }
+                ((com.hbm.ntm.block.Mk2PileBrickBlock) ModBlocks.PILE_BRICK.get()).onToolUse(level, null, pos,
+                        facing.getOpposite(), net.minecraft.world.phys.Vec3.atCenterOf(pos),
+                        com.hbm.ntm.api.block.Toolable.ToolType.HAND_DRILL);
+                var core = (Mk2PileCoreBlockEntity) level.getBlockEntity(pos);
+                assertTrue(core != null, "real complete cube forms before explosion");
+                var witness = net.minecraft.world.entity.EntityType.COW.create(level);
+                var center = new net.minecraft.world.phys.Vec3(pos.getX() + .5D, pos.getY() + 2D, pos.getZ() + .5D)
+                        .add(facing.getStepX() * 2D, 0, facing.getStepZ() * 2D);
+                witness.setPos(center.x, center.y + 2D, center.z); witness.setNoAi(true); level.addFreshEntity(witness);
+                try {
+                    for (int offset : new int[]{-1, 1}) {
+                        BlockPos entry = pos.relative(right, offset);
+                        assertTrue(core.drillChannel(entry, facing), "real nonintersecting fuel channel");
+                        ItemStack rod = new ItemStack(ModItems.PILE_ROD.get());
+                        rod.setDamageValue(Mk2PileRodItem.RodType.WASTE.ordinal());
+                        rod.getOrCreateTag().putBoolean("pileExplosionOwner", true);
+                        assertTrue(core.loadFuelRod(entry, rod), "actual fuel owner enters pile");
+                    }
+                    blasts.clear(); fragments.clear(); ejected[0] = 0;
+                    var disk = core.saveWithoutMetadata();
+                    var fuel = disk.getList("fuel", net.minecraft.nbt.Tag.TAG_COMPOUND);
+                    for (int i = 0; i < fuel.size(); i++) fuel.getCompound(i).putDouble("heat", 800D / .999D);
+                    core.load(disk);
+                    Mk2PileCoreBlockEntity.serverTick(level, pos, core.getBlockState(), core);
+                    assertEquals(800D, core.highestHeat(), "800 after passive cooling is safe");
+                    assertTrue(blasts.isEmpty() && !core.isRemoved(), "no premature blast");
+                    disk = core.saveWithoutMetadata(); fuel = disk.getList("fuel", net.minecraft.nbt.Tag.TAG_COMPOUND);
+                    for (int i = 0; i < fuel.size(); i++) {
+                        fuel.getCompound(i).putDouble("heat", 799D);
+                        fuel.getCompound(i).putDouble("incoming", 100D);
+                    }
+                    core.load(disk);
+                    Mk2PileCoreBlockEntity.serverTick(level, pos, core.getBlockState(), core);
+                    assertTrue(core.highestHeat() > 800D && core.isRemoved(), "actual fuel reaction heat triggers teardown");
+                    assertEquals(1, blasts.size(), "one primary blast");
+                    var blast = blasts.get(0);
+                    assertEquals(15D, radius.getFloat(blast), "primary strength15");
+                    assertTrue(blast.getPosition().distanceToSqr(center) < 1E-12, "source mean-channel explosion center");
+                    assertEquals(2, ejected[0], "each loaded rod ejected once before destructive blast");
+                    assertEquals(15, fragments.size(), "fifteen actual fragment entities");
+                    for (var fragment : fragments) {
+                        assertEquals(100D, fragment.overrideDamage, "fragment source damage100");
+                        assertTrue(fragment.getDeltaMovement().y > 0D && fragment.position().distanceToSqr(center.add(0, 1, 0)) < 1E-12,
+                                "fragment starts one above blast and flies upward");
+                    }
+                    long destroyed = members.stream().filter(p -> !level.getBlockState(p).is(ModBlocks.PILE_BLOCK.get())
+                            && !level.getBlockState(p).is(ModBlocks.PILE_BRICK.get())).count();
+                    long fires = java.util.stream.StreamSupport.stream(BlockPos.betweenClosed(pos.offset(-12, -2, -12),
+                            pos.offset(12, 5, 12)).spliterator(), false)
+                            .filter(p -> level.getBlockState(p).is(net.minecraft.world.level.block.Blocks.FIRE)).count();
+                    assertTrue(destroyed > 20, "real blast destroys pile volume, not just core");
+                    assertTrue(fires > 0, "primary incendiary blast actually ignites terrain");
+                    assertTrue(witness.getHealth() < witness.getMaxHealth(), "exposed nearby living entity takes actual blast damage");
+                    assertTrue(!Mk2PileCoreBlockEntity.isMeltdownInProgress(), "global teardown guard resets");
+                    HbmNtm.LOGGER.info("PILE_EXPLOSION_WORLD facing={} y={} heat={} destroyed={} fire={} fragments={} witnessHealth={}",
+                            facing, pos.getY(), core.highestHeat(), destroyed, fires, fragments.size(), witness.getHealth());
+                } finally {
+                    witness.discard(); fragments.forEach(net.minecraft.world.entity.Entity::discard);
+                    core.ejectFuel();
+                    for (BlockPos target : members) level.removeBlock(target, false);
+                    for (BlockPos target : BlockPos.betweenClosed(pos.offset(-12, -3, -12), pos.offset(12, 5, 12)))
+                        level.removeBlock(target, false);
+                    level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+                            new net.minecraft.world.phys.AABB(pos).inflate(35)).forEach(net.minecraft.world.entity.Entity::discard);
+                }
+            }
+        } finally {
+            net.minecraftforge.common.MinecraftForge.EVENT_BUS.unregister(detonate);
+            net.minecraftforge.common.MinecraftForge.EVENT_BUS.unregister(join);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "pileExplosionFragment", timeoutTicks = 200)
+    public static void pileExplosionAuditFragmentActualImpactBurnsWithoutTerrainDestruction(GameTestHelper helper) throws Exception {
+        var level = helper.getLevel();
+        BlockPos pos = new BlockPos(126800, 180, 126000);
+        for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) level.getChunkAt(pos.offset(x * 16, 0, z * 16));
+        var solids = new java.util.ArrayList<BlockPos>();
+        for (int x = -6; x <= 6; x++) for (int z = -6; z <= 6; z++) solids.add(pos.offset(x, -1, z));
+        for (int y = 0; y <= 3; y++) for (int z = -2; z <= 2; z++) solids.add(pos.offset(2, y, z));
+        for (BlockPos target : solids) level.setBlock(target, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
+        var cow = net.minecraft.world.entity.EntityType.COW.create(level);
+        cow.setPos(pos.getX() + .5D, pos.getY(), pos.getZ() + 3D); cow.setNoAi(true); level.addFreshEntity(cow);
+        var blasts = new java.util.ArrayList<net.minecraft.world.level.Explosion>();
+        java.util.function.Consumer<net.minecraftforge.event.level.ExplosionEvent.Detonate> observe = event -> {
+            if (event.getLevel() == level) blasts.add(event.getExplosion());
+        };
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(observe);
+        var plan = com.hbm.ntm.bullet.BulletLaunchUtil.directedMk4LaunchPlan(com.hbm.ntm.bullet.LegacyBulletConfigs.PILE_DEBRIS,
+                net.minecraft.world.phys.Vec3.atCenterOf(pos), new net.minecraft.world.phys.Vec3(1, 0, 0), 1F, 0F, level.random);
+        var fragment = com.hbm.ntm.entity.projectile.BulletProjectileEntity.fromLaunchPlan(level, plan, null);
+        fragment.overrideDamage = 100F; level.addFreshEntity(fragment);
+        try {
+            for (int tick = 0; tick < 5 && !fragment.isRemoved(); tick++) fragment.tick();
+            assertTrue(fragment.isRemoved(), "actual projectile tick collision terminates debris");
+            assertEquals(1, blasts.size(), "single secondary explosion from actual collision");
+            var radius = net.minecraft.world.level.Explosion.class.getDeclaredField("radius"); radius.setAccessible(true);
+            assertEquals(5D, radius.getFloat(blasts.get(0)), "fragment strength5");
+            for (BlockPos target : solids) assertTrue(level.getBlockState(target).is(net.minecraft.world.level.block.Blocks.STONE),
+                    "secondary blast preserves solid terrain");
+            long fires = java.util.stream.StreamSupport.stream(BlockPos.betweenClosed(pos.offset(-6, 0, -6),
+                    pos.offset(6, 4, 6)).spliterator(), false)
+                    .filter(p -> level.getBlockState(p).is(net.minecraft.world.level.block.Blocks.FIRE)).count();
+            assertTrue(fires > 0, "secondary explosion actually starts fire");
+            assertTrue(cow.getHealth() < cow.getMaxHealth(), "secondary blast damages nearby entity");
+            HbmNtm.LOGGER.info("PILE_FRAGMENT_IMPACT blasts={} preservedSolids={} fire={} witnessHealth={}",
+                    blasts.size(), solids.size(), fires, cow.getHealth());
+        } finally {
+            net.minecraftforge.common.MinecraftForge.EVENT_BUS.unregister(observe);
+            fragment.discard(); cow.discard();
+            for (BlockPos target : BlockPos.betweenClosed(pos.offset(-6, -1, -6), pos.offset(6, 4, 6))) level.removeBlock(target, false);
+        }
+        helper.succeed();
+    }
+
     private static void fillDummyLine(ServerLevel level, BlockPos start, Direction direction, int length) {
         for (int index = 0; index < length; index++) {
             setRole(level, start.relative(direction, index), Mk2PileStructureBlock.Role.DUMMY);

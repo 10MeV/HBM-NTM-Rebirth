@@ -1,12 +1,31 @@
 {
   "replace": false,
   "values": [
+    "hbm_ntm_rebirth:crate_supply",
     "hbm_ntm_rebirth:frozen_log",
     "hbm_ntm_rebirth:frozen_planks",
-    "hbm_ntm_rebirth:crate_supply",
+    "hbm_ntm_rebirth:mush",
+    "hbm_ntm_rebirth:mush_block",
+    "hbm_ntm_rebirth:mush_block_stem",
+    "hbm_ntm_rebirth:plant_dead_bigflower",
+    "hbm_ntm_rebirth:plant_flower_cd0",
+    "hbm_ntm_rebirth:plant_flower_cd1",
+    "hbm_ntm_rebirth:plant_flower_foxglove",
+    "hbm_ntm_rebirth:plant_flower_nightshade",
+    "hbm_ntm_rebirth:plant_flower_tobacco",
+    "hbm_ntm_rebirth:plant_flower_weed",
+    "hbm_ntm_rebirth:plant_reeds",
+    "hbm_ntm_rebirth:plant_tall_cd2",
+    "hbm_ntm_rebirth:plant_tall_cd3",
+    "hbm_ntm_rebirth:plant_tall_cd4",
+    "hbm_ntm_rebirth:plant_tall_weed",
     "hbm_ntm_rebirth:radio_telex",
+    "hbm_ntm_rebirth:rail_wood",
     "hbm_ntm_rebirth:red_pylon_medium_wood",
     "hbm_ntm_rebirth:red_pylon_medium_wood_transformer",
-    "hbm_ntm_rebirth:rail_wood"
+    "hbm_ntm_rebirth:waste_log",
+    "hbm_ntm_rebirth:waste_planks",
+    "hbm_ntm_rebirth:wood_barrier",
+    "hbm_ntm_rebirth:wood_structure"
   ]
 }

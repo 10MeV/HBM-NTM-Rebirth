@@ -134,7 +134,7 @@ public class LegacyReactiveLiquidBlock extends LiquidBlock {
                     continue;
                 }
                 BlockState neighbor = level.getBlockState(neighborPos);
-                if (neighbor.getBlock() != this && neighbor.getBlock() instanceof LiquidBlock) {
+                if (neighbor.getBlock() != this && com.hbm.ntm.explosion.LegacyExplosionFluidCleanup.isLegacyLiquidBlock(neighbor)) {
                     level.setBlock(neighborPos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
                 }
             }
@@ -196,7 +196,8 @@ public class LegacyReactiveLiquidBlock extends LiquidBlock {
     }
 
     private static boolean isForeignLiquid(BlockState selfState, BlockState neighborState) {
-        return neighborState.getBlock() instanceof LiquidBlock && neighborState.getBlock() != selfState.getBlock();
+        return com.hbm.ntm.explosion.LegacyExplosionFluidCleanup.isLegacyLiquidBlock(neighborState)
+                && neighborState.getBlock() != selfState.getBlock();
     }
 
     public enum Kind {

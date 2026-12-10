@@ -12,6 +12,8 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.network.NetworkHooks;
@@ -148,6 +150,20 @@ public abstract class DroneBaseEntity extends Entity {
         setAppearance(tag.getByte("app"));
     }
     @Override public boolean isPickable() { return true; }
+
+    /** EntityDroneBase#hitByEntity was the player melee interaction, not damage attribution. */
+    @Override public boolean skipAttackInteraction(Entity attacker) {
+        if (!level().isClientSide && !isRemoved() && attacker instanceof Player player) {
+            dismantle(player);
+        }
+        return false;
+    }
+
+    protected abstract void dismantle(Player player);
+
+    // Environmental damage, mobs, projectiles and player-owned explosions did not run
+    // hitByEntity in 1.7.10. Only a direct player interaction dismantles a drone.
+    @Override public final boolean hurt(DamageSource source, float amount) { return false; }
 
     /**
      * The legacy FML entity tracker spawned both drone subclasses automatically. Route the

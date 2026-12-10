@@ -472,8 +472,7 @@ public abstract class PABlockEntity extends BlockEntity implements MenuProvider,
 
     @Override
     public boolean canReceiveClientControl(ServerPlayer player, CompoundTag tag) {
-        return player.distanceToSqr(worldPosition.getX() + 0.5D, worldPosition.getY() + 0.5D,
-                worldPosition.getZ() + 0.5D) <= 64.0D;
+        return com.hbm.ntm.network.HbmGuiControlSecurity.hasLegacyMachineUsePermission(player, this);
     }
 
     protected void onFluidChanged() {

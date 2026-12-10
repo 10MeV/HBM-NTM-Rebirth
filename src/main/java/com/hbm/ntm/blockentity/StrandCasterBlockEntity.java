@@ -15,7 +15,7 @@ import com.hbm.ntm.fluid.HbmFluids;
 import com.hbm.ntm.fluid.HbmStandardFluidTransceiver;
 import com.hbm.ntm.fluid.LegacyFluidTankPacket;
 import com.hbm.ntm.item.FoundryMoldItem;
-import com.hbm.ntm.item.FoundryScrapsItem;
+import com.hbm.ntm.itempool.HbmItemPoolRegistry;
 import com.hbm.ntm.menu.StrandCasterMenu;
 import com.hbm.ntm.multiblock.LegacyProxyDelegateProvider;
 import com.hbm.ntm.registry.ModBlockEntities;
@@ -23,6 +23,11 @@ import com.hbm.ntm.util.HbmInventoryMenuHelper;
 import com.hbm.ntm.util.LegacyPatternMatcher;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Collection;
+import java.util.TreeMap;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
@@ -71,10 +76,7 @@ public class StrandCasterBlockEntity extends HbmFluidBlockEntity
     private final ItemStackHandler items = new ItemStackHandler(SLOT_COUNT) {
         @Override
         protected void onContentsChanged(int slot) {
-            setChanged();
-            if (level != null && !level.isClientSide) {
-                level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
-            }
+            inventoryChanged();
         }
 
         @Override
@@ -95,9 +97,34 @@ public class StrandCasterBlockEntity extends HbmFluidBlockEntity
     private final ICapabilityProvider fluidDelegate;
     private final List<HbmFluidTank> receivingTanks;
     private final List<HbmFluidTank> sendingTanks;
-    private NTMMaterial type;
+    private final TreeMap<Integer, MoltenEntry> molten = new TreeMap<>();
     private int amount;
-    private long lastProgressTick;
+    private boolean syncNeeded;
+    private long moltenRevision;
+    private int lastServedMaterial = -1;
+    private Direction geometryFacing;
+    private List<BlockPos> metalPositions;
+    private List<BlockPos> proxyPositions;
+    private List<FluidPort> cachedFluidPorts;
+
+    private static final class MoltenEntry {
+        final NTMMaterial material;
+        int amount;
+        long lastProgress;
+        MoltenEntry(NTMMaterial material, int amount, long lastProgress) {
+            this.material = material; this.amount = amount; this.lastProgress = lastProgress;
+        }
+    }
+
+    private void inventoryChanged() { setChanged(); syncNeeded = true; }
+    private void moltenChanged() { moltenRevision++; inventoryChanged(); }
+    public long getMoltenRevision() { return moltenRevision; }
+    private NTMMaterial firstMaterial() { return molten.isEmpty() ? null : molten.get(molten.firstKey()).material; }
+    public List<MaterialStack> getMoltenMaterials() {
+        var result = new ArrayList<MaterialStack>(molten.size());
+        for (var entry : molten.values()) result.add(new MaterialStack(entry.material, entry.amount));
+        return result;
+    }
 
     public StrandCasterBlockEntity(BlockPos pos, BlockState state) {
         this(pos, state, new HbmFluidTank(HbmFluids.WATER, WATER_CAPACITY),
@@ -128,7 +155,8 @@ public class StrandCasterBlockEntity extends HbmFluidBlockEntity
         }
         boolean changed = caster.tickServer(level);
         caster.networkPackNT(150);
-        if (changed) {
+        if (changed || caster.syncNeeded) {
+            caster.syncNeeded = false;
             caster.setChanged();
             level.sendBlockUpdated(pos, state, state, Block.UPDATE_CLIENTS);
         }
@@ -168,20 +196,23 @@ public class StrandCasterBlockEntity extends HbmFluidBlockEntity
     }
 
     public int getMoltenColor() {
+        var type = firstMaterial();
         return type == null ? 0xFFFFFF : type.moltenColor;
     }
 
     public int getMoltenMaterialId() {
+        var type = firstMaterial();
         return type == null ? -1 : type.id;
     }
 
     public String getMoltenMaterialName() {
+        var type = firstMaterial();
         return type == null ? "" : type.names[0];
     }
 
     public int getCapacity() {
         FoundryMoldItem.Mold mold = getInstalledMold();
-        return mold == null ? 50_000 : mold.cost() * 10;
+        return mold == null ? 100_000 : mold.cost() * 20;
     }
 
     public int getWaterRequired() {
@@ -189,23 +220,17 @@ public class StrandCasterBlockEntity extends HbmFluidBlockEntity
         return mold == null ? 50 : 5 * mold.cost();
     }
 
-    public ItemStack drainMoltenAsScrap() {
-        if (amount <= 0 || type == null) {
-            return ItemStack.EMPTY;
-        }
-        ItemStack scrap = FoundryScrapsItem.create(new MaterialStack(type, amount));
-        amount = 0;
-        type = null;
-        setChanged();
-        return scrap;
+    public List<ItemStack> drainMoltenAsScrap() {
+        var drops = new ArrayList<ItemStack>();
+        if (level instanceof ServerLevel server) for (var entry : molten.values())
+            drops.addAll(HbmItemPoolRegistry.rollFoundryScrapTable(server, this, new MaterialStack(entry.material, entry.amount)));
+        if (!molten.isEmpty()) { molten.clear(); amount = 0; moltenChanged(); }
+        return drops;
     }
 
     public List<ItemStack> getDrops() {
         List<ItemStack> drops = new ArrayList<>(HbmInventoryMenuHelper.clearToDrops(items));
-        ItemStack scrap = drainMoltenAsScrap();
-        if (!scrap.isEmpty()) {
-            drops.add(scrap);
-        }
+        drops.addAll(drainMoltenAsScrap());
         return drops;
     }
 
@@ -261,7 +286,8 @@ public class StrandCasterBlockEntity extends HbmFluidBlockEntity
 
     @Override
     protected Iterable<FluidPort> getFluidPorts() {
-        return fluidPorts(getBlockState());
+        refreshGeometry();
+        return cachedFluidPorts;
     }
 
     @Override
@@ -283,34 +309,19 @@ public class StrandCasterBlockEntity extends HbmFluidBlockEntity
 
     @Override
     public boolean canAcceptPartialPour(Level level, BlockPos pos, Vec3 hit, Direction side, MaterialStack stack) {
-        if (side != Direction.UP || stack == null || stack.material == null) {
-            return false;
-        }
-        if (!metalPourPositions().contains(pos)) {
-            return false;
-        }
-        FoundryMoldItem.Mold mold = getInstalledMold();
-        if (mold == null || mold.getOutput(stack.material).isEmpty()) {
-            return false;
-        }
-        if (type != null && type != stack.material) {
-            return false;
-        }
-        return amount < mold.cost() * 9;
+        return side == Direction.UP && stack != null && !stack.isEmpty() && !isRemoved()
+                && metalPourPositions().contains(pos) && getInstalledMold() != null
+                && amount < getInstalledMold().cost() * 18;
     }
 
     @Override
     public MaterialStack pour(Level level, BlockPos pos, Vec3 hit, Direction side, MaterialStack stack) {
-        if (!canAcceptPartialPour(level, pos, hit, side, stack)) {
-            return stack;
-        }
-        FoundryMoldItem.Mold mold = getInstalledMold();
-        int limit = mold.cost() * 9;
-        type = stack.material;
-        int accepted = Math.min(stack.amount, limit - amount);
-        amount += accepted;
-        lastProgressTick = level.getGameTime();
-        setChanged();
+        if (!canAcceptPartialPour(level, pos, hit, side, stack)) return stack;
+        int accepted = Math.min(stack.amount, getInstalledMold().cost() * 18 - amount);
+        var entry = molten.computeIfAbsent(stack.material.id,
+                id -> new MoltenEntry(stack.material, 0, level.getGameTime()));
+        entry.amount += accepted; entry.lastProgress = level.getGameTime();
+        amount += accepted; moltenChanged();
         return accepted >= stack.amount ? null : new MaterialStack(stack.material, stack.amount - accepted);
     }
 
@@ -321,7 +332,7 @@ public class StrandCasterBlockEntity extends HbmFluidBlockEntity
 
     @Override
     public MaterialStack flow(Level level, BlockPos pos, Direction side, MaterialStack stack) {
-        return null;
+        return stack;
     }
 
     @Nullable
@@ -353,58 +364,66 @@ public class StrandCasterBlockEntity extends HbmFluidBlockEntity
         HbmInventoryMenuHelper.saveLegacyItemsCompoundToTag(tag, TAG_ITEMS, items);
         waterTank.writeToNbt(tag, "w");
         steamTank.writeToNbt(tag, "s");
-        if (type != null) {
-            tag.putInt(TAG_TYPE, type.id);
+        tag.put("moltenMaterials", writeMolten());
+        tag.putInt("lastServedMaterial", lastServedMaterial);
+    }
+
+    private ListTag writeMolten() {
+        var list = new ListTag();
+        for (var entry : molten.values()) {
+            var tag = new MaterialStack(entry.material, entry.amount).serializeNBT();
+            tag.putLong(TAG_LAST_PROGRESS, entry.lastProgress); list.add(tag);
         }
-        tag.putInt(TAG_AMOUNT, amount);
-        tag.putLong(TAG_LAST_PROGRESS, lastProgressTick);
+        return list;
+    }
+
+    private void readMolten(CompoundTag tag) {
+        molten.clear(); amount = 0;
+        if (tag.contains("moltenMaterials", Tag.TAG_LIST)) {
+            for (var element : tag.getList("moltenMaterials", Tag.TAG_COMPOUND)) {
+                var saved = (CompoundTag) element; var stack = MaterialStack.fromNBT(saved);
+                if (stack == null || stack.isEmpty()) continue;
+                int accepted = (int) Math.min(stack.amount, (long) Integer.MAX_VALUE - amount);
+                if (accepted <= 0) continue;
+                var entry = molten.computeIfAbsent(stack.material.id,
+                        id -> new MoltenEntry(stack.material, 0, saved.getLong(TAG_LAST_PROGRESS)));
+                entry.amount += accepted; entry.lastProgress = Math.max(entry.lastProgress, saved.getLong(TAG_LAST_PROGRESS));
+                amount += accepted;
+            }
+        } else {
+            var material = tag.contains(TAG_TYPE) ? Mats.matById.get(tag.getInt(TAG_TYPE)) : null;
+            int saved = tag.getInt(TAG_AMOUNT);
+            if (material != null && saved > 0) {
+                molten.put(material.id, new MoltenEntry(material, saved, tag.getLong(TAG_LAST_PROGRESS))); amount = saved;
+            }
+        }
+        moltenRevision++;
     }
 
     @Override
     public void load(CompoundTag tag) {
         super.load(tag);
         HbmInventoryMenuHelper.loadLegacyOrForgeItemsCompound(tag, TAG_ITEMS, items);
-        if (tag.contains("w") || tag.contains("w_type")) {
-            waterTank.readFromNbt(tag, "w");
-        }
-        if (tag.contains("s") || tag.contains("s_type")) {
-            steamTank.readFromNbt(tag, "s");
-        }
-        type = tag.contains(TAG_TYPE) ? Mats.matById.get(tag.getInt(TAG_TYPE)) : null;
-        amount = tag.getInt(TAG_AMOUNT);
-        lastProgressTick = tag.getLong(TAG_LAST_PROGRESS);
-        if (amount <= 0 || type == null) {
-            amount = 0;
-            type = null;
-        }
+        if (tag.contains("w") || tag.contains("w_type")) waterTank.readFromNbt(tag, "w");
+        if (tag.contains("s") || tag.contains("s_type")) steamTank.readFromNbt(tag, "s");
+        readMolten(tag);
+        lastServedMaterial = tag.contains("lastServedMaterial") ? tag.getInt("lastServedMaterial") : -1;
     }
 
     @Override
     public CompoundTag getClientSyncTag() {
         CompoundTag tag = super.getClientSyncTag();
-        // The legacy caster sent a block update whenever its casting material
-        // or amount changed.  Those values drive both the world renderer and
-        // the look overlay, independently of an open menu.
-        tag.putInt(TAG_TYPE, type == null ? -1 : type.id);
-        tag.putInt(TAG_AMOUNT, amount);
+        tag.put("moltenMaterials", writeMolten());
         ItemStack mold = items.getStackInSlot(SLOT_MOLD);
-        if (!mold.isEmpty()) {
-            tag.put(TAG_CLIENT_MOLD, mold.save(new CompoundTag()));
-        }
+        if (!mold.isEmpty()) tag.put(TAG_CLIENT_MOLD, mold.save(new CompoundTag()));
         return tag;
     }
 
     @Override
     public void handleClientSyncTag(CompoundTag tag) {
-        super.handleClientSyncTag(tag);
-        type = Mats.matById.get(tag.getInt(TAG_TYPE));
-        amount = tag.getInt(TAG_AMOUNT);
+        super.handleClientSyncTag(tag); readMolten(tag);
         items.setStackInSlot(SLOT_MOLD, tag.contains(TAG_CLIENT_MOLD)
                 ? ItemStack.of(tag.getCompound(TAG_CLIENT_MOLD)) : ItemStack.EMPTY);
-        if (amount <= 0 || type == null) {
-            amount = 0;
-            type = null;
-        }
     }
 
     @Override
@@ -426,97 +445,104 @@ public class StrandCasterBlockEntity extends HbmFluidBlockEntity
     }
 
     private boolean tickServer(Level level) {
-        int oldWater = waterTank.getFill();
-        int oldSteam = steamTank.getFill();
-        int oldAmount = amount;
-        NTMMaterial oldType = type;
-
-        refreshTrackedTransceiverFluidPorts(getReceivingTanks(), getSendingTanks(), this);
-        if (steamTank.getFill() > 0) {
-            tryProvideFluidToPorts(steamTank.getTankType(), steamTank.getPressure(), this);
+        int oldWater = waterTank.getFill(), oldSteam = steamTank.getFill();
+        refreshTrackedTransceiverFluidPorts(waterTank, steamTank, this);
+        if (steamTank.getFill() > 0) tryProvideFluidToPorts(steamTank.getTankType(), steamTank.getPressure(), this);
+        trimOverflow(level);
+        FoundryMoldItem.Mold mold = getInstalledMold();
+        if (mold != null && amount >= mold.cost() && waterTank.getFill() >= 5 * mold.cost()
+                && steamTank.getSpace() >= 5 * mold.cost() && hasOutputSpace()) {
+            int startAfter = lastServedMaterial;
+            castAvailable(molten.tailMap(startAfter, false).values(), mold, level.getGameTime());
+            castAvailable(molten.headMap(startAfter, true).values(), mold, level.getGameTime());
         }
-        if (amount > getCapacity()) {
-            ItemStack scrap = FoundryScrapsItem.create(new MaterialStack(type, amount - getCapacity()));
-            level.addFreshEntity(new ItemEntity(level, worldPosition.getX() + 0.5D, worldPosition.getY() + 2.0D,
-                    worldPosition.getZ() + 0.5D, scrap));
-            amount = getCapacity();
-        }
-        if (amount == 0) {
-            type = null;
-        }
-        int processable = maxProcessable();
-        if (processable > 0 && (processable >= 9 || level.getGameTime() >= lastProgressTick + 200L)) {
-            cast(processable);
-            lastProgressTick = level.getGameTime();
-        }
-        return oldWater != waterTank.getFill()
-                || oldSteam != steamTank.getFill()
-                || oldAmount != amount
-                || oldType != type;
+        return oldWater != waterTank.getFill() || oldSteam != steamTank.getFill();
     }
 
-    private int maxProcessable() {
-        FoundryMoldItem.Mold mold = getInstalledMold();
-        if (type == null || mold == null) {
-            return 0;
+    private void castAvailable(Collection<MoltenEntry> entries, FoundryMoldItem.Mold mold, long time) {
+        var iterator = entries.iterator();
+        while (iterator.hasNext()) {
+            var entry = iterator.next();
+            int fluidLimit = Math.min(waterTank.getFill(), steamTank.getSpace()) / (5 * mold.cost());
+            if (fluidLimit <= 0) break;
+            int available = Math.min(entry.amount / mold.cost(), fluidLimit);
+            // Resolve live tags only for a potentially runnable material; no stale tag cache.
+            if (available <= 0 || available < 9 && time < entry.lastProgress + 200L) continue;
+            ItemStack output = mold.getOutput(entry.material);
+            if (output.isEmpty()) continue;
+            int count = maxProcessable(mold, entry, output);
+            if (count <= 0 || count < 9 && time < entry.lastProgress + 200L) continue;
+            cast(mold, entry, output, count); entry.lastProgress = time;
+            lastServedMaterial = entry.material.id;
+            if (entry.amount == 0) iterator.remove();
         }
-        ItemStack output = mold.getOutput(type);
-        if (output.isEmpty()) {
-            return 0;
+    }
+
+    private boolean hasOutputSpace() {
+        for (int slot = SLOT_OUTPUT_START; slot <= SLOT_OUTPUT_END; slot++) {
+            ItemStack stack = items.getStackInSlot(slot);
+            if (stack.isEmpty() || stack.getCount() < Math.min(stack.getMaxStackSize(), items.getSlotLimit(slot))) return true;
         }
-        int freeSlots = 0;
-        int stackLimit = output.getMaxStackSize();
+        return false;
+    }
+
+    private void trimOverflow(Level level) {
+        int excess = amount - getCapacity();
+        if (excess <= 0) return;
+        var iterator = molten.descendingMap().values().iterator();
+        while (iterator.hasNext() && excess > 0) {
+            var entry = iterator.next(); int removed = Math.min(entry.amount, excess);
+            if (level instanceof ServerLevel server) for (var drop : HbmItemPoolRegistry.rollFoundryScrapTable(server,
+                    this, new MaterialStack(entry.material, removed))) {
+                level.addFreshEntity(new ItemEntity(level, worldPosition.getX() + .5, worldPosition.getY() + 2,
+                        worldPosition.getZ() + .5, drop));
+            }
+            entry.amount -= removed; amount -= removed; excess -= removed;
+            if (entry.amount == 0) iterator.remove();
+        }
+        moltenChanged();
+    }
+
+    private int maxProcessable(FoundryMoldItem.Mold mold, MoltenEntry entry, ItemStack output) {
+        int freeSlots = 0, stackLimit = Math.min(output.getMaxStackSize(), items.getSlotLimit(SLOT_OUTPUT_START));
         for (int slot = SLOT_OUTPUT_START; slot <= SLOT_OUTPUT_END; slot++) {
             ItemStack current = items.getStackInSlot(slot);
-            if (current.isEmpty()) {
-                freeSlots += stackLimit;
-            } else if (LegacyPatternMatcher.matchesLegacyExact(current, output)) {
-                freeSlots += stackLimit - current.getCount();
-            }
+            if (current.isEmpty()) freeSlots += stackLimit;
+            else if (LegacyPatternMatcher.matchesLegacyExact(current, output)) freeSlots += Math.max(0, stackLimit - current.getCount());
         }
-        int count = amount / mold.cost();
-        count = Math.min(count, freeSlots / output.getCount());
-        count = Math.min(count, waterTank.getFill() / getWaterRequired());
-        count = Math.min(count, steamTank.getSpace() / getWaterRequired());
-        return count;
+        int count = Math.min(entry.amount / mold.cost(), freeSlots / output.getCount());
+        return Math.min(count, Math.min(waterTank.getFill(), steamTank.getSpace()) / (5 * mold.cost()));
     }
 
-    private void cast(int count) {
-        FoundryMoldItem.Mold mold = getInstalledMold();
-        if (mold == null || type == null || count <= 0) {
-            return;
-        }
-        ItemStack output = mold.getOutput(type);
-        if (output.isEmpty()) {
-            return;
-        }
-        amount -= count * mold.cost();
-        int remaining = output.getCount() * count;
-        int maxStackSize = output.getMaxStackSize();
+    private void cast(FoundryMoldItem.Mold mold, MoltenEntry entry, ItemStack output, int count) {
+        int consumed = count * mold.cost(); entry.amount -= consumed; amount -= consumed;
+        int remaining = output.getCount() * count, maxStackSize = Math.min(output.getMaxStackSize(), items.getSlotLimit(SLOT_OUTPUT_START));
         for (int slot = SLOT_OUTPUT_START; slot <= SLOT_OUTPUT_END && remaining > 0; slot++) {
             ItemStack current = items.getStackInSlot(slot);
             if (current.isEmpty()) {
-                // Legacy count-zero stacks retained item identity. Modern empty
-                // stacks do not, so publish the first positive deposit directly.
                 int moved = Math.min(remaining, maxStackSize);
-                items.setStackInSlot(slot, output.copyWithCount(moved));
-                remaining -= moved;
+                items.setStackInSlot(slot, output.copyWithCount(moved)); remaining -= moved;
             } else if (LegacyPatternMatcher.matchesLegacyExact(current, output)) {
-                int moved = Math.min(remaining, maxStackSize - current.getCount());
-                current.grow(moved);
-                remaining -= moved;
-                items.setStackInSlot(slot, current);
+                int moved = Math.min(remaining, Math.max(0, maxStackSize - current.getCount()));
+                if (moved > 0) { current.grow(moved); remaining -= moved; items.setStackInSlot(slot, current); }
             }
         }
-        waterTank.setFill(waterTank.getFill() - getWaterRequired() * count);
-        steamTank.setFill(steamTank.getFill() + getWaterRequired() * count);
-        if (amount <= 0) {
-            amount = 0;
-            type = null;
-        }
+        int water = 5 * mold.cost() * count;
+        waterTank.setFill(waterTank.getFill() - water); steamTank.setFill(steamTank.getFill() + water);
+        moltenChanged();
     }
 
-    private List<BlockPos> fluidProxyPositions() {
+    private void refreshGeometry() {
+        Direction current = facing(getBlockState());
+        if (geometryFacing == current) return;
+        geometryFacing = current;
+        proxyPositions = createFluidProxyPositions(); metalPositions = createMetalPourPositions();
+        cachedFluidPorts = fluidPorts(getBlockState());
+    }
+    private List<BlockPos> fluidProxyPositions() { refreshGeometry(); return proxyPositions; }
+    private List<BlockPos> metalPourPositions() { refreshGeometry(); return metalPositions; }
+
+    private List<BlockPos> createFluidProxyPositions() {
         Direction facing = facing(getBlockState());
         Direction rot = facing.getClockWise();
         // MachineStrandCaster#fillSpace creates these four makeExtra dummies.
@@ -531,7 +557,7 @@ public class StrandCasterBlockEntity extends HbmFluidBlockEntity
                 worldPosition.offset(relative(facing, rot, -5, 1, 0)));
     }
 
-    private List<BlockPos> metalPourPositions() {
+    private List<BlockPos> createMetalPourPositions() {
         Direction facing = facing(getBlockState());
         Direction rot = facing.getClockWise();
         return List.of(

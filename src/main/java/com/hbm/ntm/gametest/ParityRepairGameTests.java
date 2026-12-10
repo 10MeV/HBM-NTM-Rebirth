@@ -38,6 +38,866 @@ import net.minecraftforge.gametest.PrefixGameTestTemplate;
 /** Source-contract tests for the bounded December parity repair, using the actual shipped datapack. */
 @PrefixGameTestTemplate(false)
 public final class ParityRepairGameTests {
+    // Source ModBlocks: these rock/iron blocks never set an extra harvest tier.
+    private static final List<String> CONCRETE_SOURCE_BLOCKS = List.of(
+            "rebar", "concrete_smooth", "concrete", "concrete_asbestos", "concrete_rebar",
+            "concrete_super", "concrete_super_broken", "concrete_pillar", "concrete_colored",
+            "concrete_colored_ext", "brick_concrete", "brick_concrete_mossy", "brick_concrete_cracked",
+            "brick_concrete_broken", "brick_concrete_marked", "ducrete_smooth", "ducrete",
+            "brick_ducrete", "reinforced_ducrete");
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "concreteHarvest")
+    public static void concreteFamilyHarvestKeepsSourceToolsAndActualDrops(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(3, 4, 3));
+        var player = new FakePlayer(level, new com.mojang.authlib.GameProfile(UUID.randomUUID(), "ConcreteHarvest"));
+        player.setPos(Vec3.atCenterOf(pos).add(3, 0, 3));
+        player.gameMode.changeGameModeForPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        level.setBlock(pos.below(), Blocks.STONE.defaultBlockState(), Block.UPDATE_NONE);
+        var errors = new ArrayList<String>();
+        int cases = 0;
+        for (String name : CONCRETE_SOURCE_BLOCKS) {
+            var block = ModBlocks.legacyBlock(name).get();
+            int variants = block.asItem() instanceof com.hbm.ntm.item.LegacyStateBlockItem item ? item.getVariants() : 1;
+            for (int variant = 0; variant < variants; variant++) {
+                var expected = block.asItem() instanceof com.hbm.ntm.item.LegacyStateBlockItem item
+                        ? com.hbm.ntm.item.LegacyStateBlockItem.createStack(item, variant) : new ItemStack(block);
+                var state = block.asItem() instanceof com.hbm.ntm.item.LegacyStateBlockItem item
+                        ? item.stateForStack(expected) : block.defaultBlockState();
+                for (Item tool : List.of(Items.WOODEN_PICKAXE, Items.STONE_PICKAXE, Items.IRON_PICKAXE, Items.DIAMOND_PICKAXE, Items.AIR)) {
+                    clearFoundryDrops(level, pos);
+                    level.setBlock(pos, state, Block.UPDATE_ALL);
+                    var stack = new ItemStack(tool);
+                    player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, stack);
+                    boolean shouldDrop = tool != Items.AIR;
+                    if (player.hasCorrectToolForDrops(state) != shouldDrop)
+                        errors.add(name + "/" + variant + " tool=" + tool + " incorrect harvest gate");
+                    check(player.gameMode.destroyBlock(pos), "actual concrete removal succeeds: " + name);
+                    var drops = foundryWorldDrops(level, pos);
+                    if (shouldDrop ? drops.size() != 1 || drops.get(0).getCount() != 1
+                            || !ItemStack.isSameItemSameTags(drops.get(0), expected) : !drops.isEmpty())
+                        errors.add(name + "/" + variant + " tool=" + tool + " drops=" + drops);
+                    cases++;
+                }
+            }
+        }
+        clearFoundryDrops(level, pos);
+        HbmNtm.LOGGER.info("CONCRETE_HARVEST_CASES={} ERRORS={}", cases, errors);
+        check(errors.isEmpty(), "source concrete harvest mismatches: " + errors);
+        helper.succeed();
+    }
+
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "concreteColors")
+    public static void concreteColorsCraftSyncPlaceSaveDropAndDecolorize(GameTestHelper helper) throws Exception {
+        var level = helper.getLevel();
+        var grid = powderFuelCraftingGrid(level);
+        var smooth = ModBlocks.CONCRETE_SMOOTH.get();
+        var pos = helper.absolutePos(new BlockPos(3, 4, 3));
+        var player = new FakePlayer(level, new com.mojang.authlib.GameProfile(UUID.randomUUID(), "ConcreteColors"));
+        player.setPos(Vec3.atCenterOf(pos).add(3, 0, 3));
+        String[] colors = {"white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray",
+                "light_gray", "cyan", "purple", "blue", "brown", "green", "red", "black"};
+        String[] extended = {"machine", "machine_stripe", "indigo", "purple", "pink", "hazard", "sand", "bronze"};
+        String[][] pairs = {{"brown", "gray"}, {"brown", "black"}, {"blue", "purple"}, {"purple", "purple"},
+                {"pink", "red"}, {"yellow", "black"}, {"yellow", "gray"}, {"orange", "brown"}};
+        int checked = 0;
+        for (boolean ext : List.of(false, true)) {
+            var block = ext ? ModBlocks.CONCRETE_COLORED_EXT.get() : ModBlocks.legacyBlock("concrete_colored").get();
+            var item = (com.hbm.ntm.item.LegacyStateBlockItem) block.asItem();
+            for (int variant = 0; variant < (ext ? 8 : 16); variant++) {
+                String recipeName = "blocks/concrete_colored_" + (ext ? "ext_" + extended[variant] : colors[variant]);
+                var recipe = (net.minecraft.world.item.crafting.CraftingRecipe) level.getRecipeManager().byKey(id(recipeName)).orElseThrow();
+                grid.clearContent();
+                for (int slot = 0; slot < 9; slot++) grid.setItem(slot, new ItemStack(smooth));
+                if (ext) {
+                    grid.setItem(3, concreteDye(pairs[variant][0])); grid.setItem(4, ItemStack.EMPTY);
+                    grid.setItem(5, concreteDye(pairs[variant][1]));
+                } else grid.setItem(4, concreteDye(colors[variant]));
+                check(recipe.matches(grid, level), "source color grid matches: " + recipeName);
+                var crafted = recipe.assemble(grid, level.registryAccess());
+                check(crafted.is(item) && item.getVariant(crafted) == variant && crafted.getCount() == (ext ? 6 : 8),
+                        "source colored output/count/metadata: " + recipeName);
+                var selected = level.getRecipeManager().getRecipeFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING, grid, level).orElseThrow();
+                check(ItemStack.isSameItemSameTags(selected.assemble(grid, level.registryAccess()), crafted), "actual recipe selection preserves color");
+                var serializer = (net.minecraft.world.item.crafting.RecipeSerializer) recipe.getSerializer();
+                var buffer = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+                try {
+                    serializer.toNetwork(buffer, recipe);
+                    var synced = (net.minecraft.world.item.crafting.Recipe<?>) serializer.fromNetwork(recipe.getId(), buffer);
+                    var output = synced.getResultItem(level.registryAccess());
+                    check(ItemStack.isSameItemSameTags(output, crafted) && output.getCount() == crafted.getCount(), "recipe sync keeps colored output");
+                } finally { buffer.release(); }
+                var expectedState = item.stateForStack(crafted);
+                var saved = ItemStack.of(crafted.save(new CompoundTag()));
+                level.removeBlock(pos, false); level.setBlock(pos.below(), Blocks.STONE.defaultBlockState(), Block.UPDATE_NONE);
+                player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, saved);
+                var hit = new BlockHitResult(Vec3.atCenterOf(pos.below()).add(0, .5, 0), Direction.UP, pos.below(), false);
+                check(item.place(new net.minecraft.world.item.context.BlockPlaceContext(player,
+                        net.minecraft.world.InteractionHand.MAIN_HAND, saved, hit)).consumesAction(), "actual colored placement");
+                var placed = level.getBlockState(pos);
+                check(placed.equals(expectedState), "placement restores crafted color");
+                check(net.minecraft.nbt.NbtUtils.readBlockState(level.holderLookup(Registries.BLOCK),
+                        net.minecraft.nbt.NbtUtils.writeBlockState(placed)).equals(expectedState), "world state storage keeps color");
+                var drops = Block.getDrops(placed, level, pos, null);
+                check(drops.size() == 1 && drops.get(0).getCount() == 1 && ItemStack.isSameItemSameTags(drops.get(0), crafted), "loot table keeps color");
+                check(ItemStack.isSameItemSameTags(block.getCloneItemStack(level, pos, placed), crafted), "pick block keeps color");
+                for (var type : List.of(EntityType.ZOMBIE, EntityType.PIG, EntityType.SPIDER))
+                    check(!placed.isValidSpawn(level, pos, type), "every color rejects spawning");
+                var tooltip = new ArrayList<net.minecraft.network.chat.Component>();
+                item.appendHoverText(crafted, level, tooltip, TooltipFlag.NORMAL);
+                check(tooltip.stream().anyMatch(line -> line.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents text
+                        && text.getKey().equals("tile.nospawn")), "colored item retains source no-spawn tooltip");
+                grid.clearContent(); grid.setItem(8, drops.get(0));
+                var decolor = level.getRecipeManager().getRecipeFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING, grid, level).orElseThrow();
+                var output = decolor.assemble(grid, level.registryAccess());
+                check(output.is(smooth.asItem()) && output.getCount() == 1 && !output.hasTag(), "all colors decolorize one-for-one");
+                checked++;
+            }
+        }
+        long recipes = level.getRecipeManager().getAllRecipesFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING).stream()
+                .filter(recipe -> recipe.getResultItem(level.registryAccess()).is(ModBlocks.legacyBlock("concrete_colored").get().asItem())
+                        || recipe.getResultItem(level.registryAccess()).is(ModBlocks.CONCRETE_COLORED_EXT.get().asItem())).count();
+        check(recipes == 24, "source has exactly 16+8 color recipes; no stale duplicate: " + recipes);
+        var definitions = new ArrayList<net.minecraft.data.recipes.FinishedRecipe>();
+        var generate = com.hbm.ntm.datagen.HbmRecipeProvider.class.getDeclaredMethod("coloredConcreteRecipes", java.util.function.Consumer.class);
+        generate.setAccessible(true);
+        generate.invoke(null, (java.util.function.Consumer<net.minecraft.data.recipes.FinishedRecipe>) definitions::add);
+        check(definitions.size() == 26, "datagen has 24 source colors plus two decolor recipes");
+        for (var definition : definitions) {
+            var json = new com.google.gson.JsonObject(); definition.serializeRecipeData(json);
+            check(json.get("category").getAsString().equals("building"), "all concrete recipes use the building category");
+            var generated = definition.getType().fromJson(definition.getId(), json).getResultItem(level.registryAccess());
+            var published = level.getRecipeManager().byKey(definition.getId()).orElseThrow().getResultItem(level.registryAccess());
+            check(ItemStack.isSameItemSameTags(generated, published) && generated.getCount() == published.getCount(),
+                    "published concrete matches future datagen: " + definition.getId());
+        }
+        level.removeBlock(pos, false);
+        HbmNtm.LOGGER.info("CONCRETE_COLOR_ROUNDTRIPS={}", checked);
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "concreteDecay")
+    public static void uberConcreteDecayKeepsSourceProgressionAndDebrisFlags(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(3, 6, 3));
+        var block = (com.hbm.ntm.block.LegacyUberConcreteBlock) ModBlocks.CONCRETE_SUPER.get();
+        var damage = com.hbm.ntm.block.LegacyUberConcreteBlock.DAMAGE;
+        level.setBlock(pos.below(), Blocks.STONE.defaultBlockState(), Block.UPDATE_NONE);
+        for (int stage = 0; stage < 15; stage++) {
+            var state = block.defaultBlockState().setValue(damage, stage);
+            long seed = 0;
+            while (net.minecraft.util.RandomSource.create(seed).nextInt(stage + 1) != 0) seed++;
+            level.setBlock(pos, state, Block.UPDATE_NONE);
+            block.randomTick(state, level, pos, net.minecraft.util.RandomSource.create(seed));
+            check(level.getBlockState(pos).getValue(damage) == stage + 1, "source decay increments exactly one stage");
+        }
+        long seed = 0;
+        while (net.minecraft.util.RandomSource.create(seed).nextInt(16) != 0) seed++;
+        var broken = block.defaultBlockState().setValue(damage, 15);
+        level.removeBlock(pos.below(), false); level.setBlock(pos, broken, Block.UPDATE_NONE);
+        block.randomTick(broken, level, pos, net.minecraft.util.RandomSource.create(seed));
+        check(level.getBlockState(pos).is(ModBlocks.legacyBlock("concrete_super_broken").get()), "unsupported decay becomes source falling rubble");
+        level.setBlock(pos.below(), Blocks.STONE.defaultBlockState(), Block.UPDATE_NONE);
+        for (var dir : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+            level.removeBlock(pos.relative(dir), false); level.removeBlock(pos.relative(dir).below(), false);
+        }
+        level.setBlock(pos, broken, Block.UPDATE_NONE);
+        block.randomTick(broken, level, pos, net.minecraft.util.RandomSource.create(seed));
+        var falling = level.getEntitiesOfClass(net.minecraft.world.entity.item.FallingBlockEntity.class, new AABB(pos).inflate(2));
+        check(falling.size() == 1 && level.isEmptyBlock(pos), "supported decay emits one side debris and removes origin");
+        var debris = falling.get(0);
+        var saved = debris.saveWithoutId(new CompoundTag());
+        check(debris.time == 2 && !debris.dropItem && saved.getBoolean("HurtEntities")
+                && saved.getFloat("FallHurtAmount") == 2 && saved.getInt("FallHurtMax") == 40,
+                "source side debris has age2, no terminal item, default falling damage2/max40: " + saved);
+        debris.discard();
+        for (var dir : net.minecraft.core.Direction.Plane.HORIZONTAL) level.setBlock(pos.relative(dir), Blocks.STONE.defaultBlockState(), Block.UPDATE_NONE);
+        level.setBlock(pos, broken, Block.UPDATE_NONE);
+        block.randomTick(broken, level, pos, net.minecraft.util.RandomSource.create(seed));
+        check(level.getBlockState(pos).is(ModBlocks.legacyBlock("concrete_super_broken").get()), "blocked side decay stays as rubble");
+        level.removeBlock(pos, false);
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "concreteMasonry")
+    public static void concreteMasonryRecipesKeepSourcePatternsCountsAndVariants(GameTestHelper helper) {
+        var rows = List.of(
+                "concrete|concrete|4|CC/CC|C=concrete_smooth",
+                "concrete_pillar|concrete_pillar|6|CBC/CBC/CBC|C=concrete_smooth,B=minecraft:iron_bars",
+                "brick_concrete_from_smooth|brick_concrete|4| C /CBC/ C |C=concrete_smooth,B=minecraft:clay_ball",
+                "brick_concrete_from_concrete|brick_concrete|4| C /CBC/ C |C=concrete,B=minecraft:clay_ball",
+                "brick_concrete_mossy|brick_concrete_mossy|8|CCC/CVC/CCC|C=brick_concrete,V=minecraft:vine",
+                "brick_concrete_cracked|brick_concrete_cracked|6| C /C C/ C |C=brick_concrete",
+                "brick_concrete_broken|brick_concrete_broken|6| C /C C/ C |C=brick_concrete_cracked",
+                "ducrete|ducrete|4|DD/DD|D=ducrete_smooth",
+                "brick_ducrete_from_smooth|brick_ducrete|4|CDC/DLD/CDC|D=ducrete_smooth,C=minecraft:clay_ball,L=plate_lead",
+                "brick_ducrete_from_ducrete|brick_ducrete|4|CDC/DLD/CDC|D=ducrete,C=minecraft:clay_ball,L=plate_lead",
+                "reinforced_ducrete|reinforced_ducrete|4|DSD/SUS/DSD|D=brick_ducrete,S=plate_steel,U=billet_u238",
+                "rebar|rebar|8|BB/BB|B=bolt_steel");
+        var level = helper.getLevel(); var grid = powderFuelCraftingGrid(level);
+        int checked = 0;
+        for (String row : rows) {
+            String[] parts = row.split("\\|"); var keys = new HashMap<Character, Item>();
+            for (String pair : parts[4].split(",")) {
+                String value = pair.substring(2);
+                keys.put(pair.charAt(0), net.minecraft.core.registries.BuiltInRegistries.ITEM.get(value.contains(":") ? new ResourceLocation(value) : id(value)));
+            }
+            var recipe = (net.minecraft.world.item.crafting.CraftingRecipe) level.getRecipeManager().byKey(id("blocks/" + parts[0])).orElseThrow();
+            grid.clearContent(); String[] pattern = parts[3].split("/");
+            for (int y = 0; y < pattern.length; y++) for (int x = 0; x < pattern[y].length(); x++) {
+                char key = pattern[y].charAt(x); if (key != ' ') grid.setItem(y * 3 + x, new ItemStack(keys.get(key)));
+            }
+            check(recipe.matches(grid, level), "source masonry pattern: " + parts[0]);
+            var output = recipe.assemble(grid, level.registryAccess());
+            check(output.is(ModBlocks.legacyBlock(parts[1]).get().asItem()) && output.getCount() == Integer.parseInt(parts[2]), "source masonry output: " + parts[0]);
+            checked++;
+        }
+        String[][] materials = {{"concrete_smooth", "concrete", "concrete_asbestos", "ducrete_smooth", "ducrete", "asphalt"},
+                {"brick_concrete", "brick_concrete_mossy", "brick_concrete_cracked", "brick_concrete_broken", "brick_ducrete"}};
+        for (int family = 0; family < materials.length; family++) for (int variant = 0; variant < materials[family].length; variant++) {
+            String slabName = family == 0 ? "concrete_slab" : "concrete_brick_slab";
+            var recipe = (net.minecraft.world.item.crafting.CraftingRecipe) level.getRecipeManager().byKey(id("blocks/" + slabName + "_" + variant)).orElseThrow();
+            grid.clearContent(); for (int slot = 3; slot < 6; slot++) grid.setItem(slot, new ItemStack(ModBlocks.legacyBlock(materials[family][variant]).get()));
+            check(recipe.matches(grid, level), "source offset slab recipe");
+            var output = recipe.assemble(grid, level.registryAccess()); var item = (com.hbm.ntm.item.LegacyStateBlockItem) output.getItem();
+            check(output.is(ModBlocks.legacyBlock(slabName).get().asItem()) && output.getCount() == 6 && item.getVariant(output) == variant, "source slab count/material");
+            checked++;
+        }
+        for (String material : List.of("concrete_smooth", "concrete", "concrete_asbestos", "ducrete_smooth", "ducrete",
+                "brick_concrete", "brick_concrete_mossy", "brick_concrete_cracked", "brick_concrete_broken", "brick_ducrete")) {
+            var recipe = (net.minecraft.world.item.crafting.CraftingRecipe) level.getRecipeManager().byKey(id("blocks/" + material + "_stairs")).orElseThrow();
+            grid.clearContent(); for (int y = 0; y < 3; y++) for (int x = 0; x <= y; x++) grid.setItem(y * 3 + x, new ItemStack(ModBlocks.legacyBlock(material).get()));
+            check(recipe.matches(grid, level), "source stair pattern"); var output = recipe.assemble(grid, level.registryAccess());
+            check(output.is(ModBlocks.legacyBlock(material + "_stairs").get().asItem()) && output.getCount() == 4, "source stairs count/material");
+            checked++;
+        }
+        HbmNtm.LOGGER.info("CONCRETE_MASONRY_RECIPES={}", checked); helper.succeed();
+    }
+
+    private static ItemStack concreteDye(String color) {
+        return new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(new ResourceLocation("minecraft", color + "_dye")));
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "concreteProduction")
+    public static void concreteProductionRecipesKeepSourceInputsOutputsAndFluids(GameTestHelper helper) {
+        var level = helper.getLevel();
+        String[] names = {"concrete", "concreteasbestos", "ducrete", "liquidconk"};
+        String[][] inputs = {{"powder_cement", "minecraft:gravel", "minecraft:sand"},
+                {"powder_cement", "ingot_asbestos", "minecraft:sand"},
+                {"powder_cement", "ingot_ferrouranium", "minecraft:sand"},
+                {"powder_cement", "minecraft:gravel", "minecraft:sand"}};
+        int[][] counts = {{1, 8, 8}, {4, 4, 8}, {4, 1, 8}, {1, 8, 8}};
+        String[] outputs = {"concrete_smooth", "concrete_asbestos", "ducrete_smooth"};
+        int[] amounts = {16, 16, 8};
+        for (int row = 0; row < names.length; row++) {
+            var recipe = (com.hbm.ntm.recipe.GenericMachineRecipe) level.getRecipeManager().byKey(id("chemical_plant/" + names[row])).orElseThrow();
+            check(recipe.getDuration() == (row == 2 ? 150 : 100) && recipe.getPower() == 100, "source chemical work/power");
+            check(recipe.getItemInputs().size() == 3 && recipe.getFluidInputs().size() == 1, "source chemical input shape");
+            for (int slot = 0; slot < 3; slot++) {
+                String name = inputs[row][slot];
+                var stack = new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(
+                        name.contains(":") ? new ResourceLocation(name) : id(name)), counts[row][slot]);
+                var ingredient = recipe.getItemInputs().get(slot);
+                check(!stack.isEmpty() && ingredient.count() == counts[row][slot] && ingredient.test(stack), "source chemical ingredient: " + names[row] + "/" + slot);
+            }
+            var water = recipe.getFluidInputs().get(0);
+            check(water.type() == HbmFluids.WATER && water.amount() == 2000 && water.pressure() == 0, "source water requirement");
+            if (row < 3) {
+                var output = recipe.getItemOutputs();
+                check(output.size() == 1 && output.get(0).is(ModBlocks.legacyBlock(outputs[row]).get().asItem())
+                        && output.get(0).getCount() == amounts[row] && recipe.getFluidOutputs().isEmpty(), "source solid concrete output");
+            } else check(recipe.getItemOutputs().isEmpty() && recipe.getFluidOutputs().size() == 1
+                    && recipe.getFluidOutputs().get(0).type() == HbmFluids.CONCRETE
+                    && recipe.getFluidOutputs().get(0).amount() == 16000, "source liquid concrete output");
+        }
+        var crystal = (com.hbm.ntm.recipe.ItemProcessingRecipe) level.getRecipeManager().byKey(id("crystallizer/rebar_concrete")).orElseThrow();
+        check(crystal.duration() == 10 && crystal.productivity() == 0 && crystal.input().count() == 1
+                && crystal.matches(new ItemStack(ModBlocks.legacyBlock("rebar").get()), HbmFluids.CONCRETE)
+                && !crystal.matches(new ItemStack(ModBlocks.legacyBlock("rebar").get()), HbmFluids.WATER)
+                && crystal.fluidInput().orElseThrow().amount() == 1000, "source crystallizer input/fluid/work");
+        check(crystal.outputStacks().size() == 1 && crystal.outputStacks().get(0).is(ModBlocks.legacyBlock("concrete_rebar").get().asItem())
+                && crystal.outputStacks().get(0).getCount() == 1, "source crystallizer concrete output");
+        for (String name : List.of("concrete", "concrete_smooth", "brick_concrete", "brick_concrete_mossy", "brick_concrete_cracked", "brick_concrete_broken")) {
+            var recipe = (com.hbm.ntm.recipe.ItemProcessingRecipe) level.getRecipeManager().byKey(id("shredder/" + name)).orElseThrow();
+            check(recipe.matches(new ItemStack(ModBlocks.legacyBlock(name).get())) && recipe.outputStacks().size() == 1
+                    && recipe.outputStacks().get(0).is(Blocks.GRAVEL.asItem()) && recipe.outputStacks().get(0).getCount() == 1, "source concrete shredding: " + name);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "railPneumaticRepair")
+    public static void genericRailsConnectAndExposeVanillaMinecartTrack(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(4, 3, 4));
+        Block[] rails = {ModBlocks.RAIL_WOOD.get(), ModBlocks.RAIL_NARROW.get(),
+                ModBlocks.RAIL_HIGHSPEED.get(), ModBlocks.RAIL_BOOSTER.get()};
+        float[] speeds = {0.2F, 0.4F, 1.0F, 1.0F};
+        for (int i = 0; i < rails.length; i++) {
+            var rail = (com.hbm.ntm.block.LegacyGenericRailBlock) rails[i];
+            for (int x = -1; x <= 1; x++) {
+                for (int z = -1; z <= 1; z++) {
+                    level.setBlock(pos.offset(x, -1, z), Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
+                    level.setBlock(pos.offset(x, 0, z), Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+                }
+            }
+            level.setBlock(pos.west(), Blocks.RAIL.defaultBlockState(), Block.UPDATE_ALL);
+            level.setBlock(pos, rail.defaultBlockState(), Block.UPDATE_ALL);
+            level.setBlock(pos.east(), rail.defaultBlockState(), Block.UPDATE_ALL);
+            var state = level.getBlockState(pos);
+            check(state.is(net.minecraft.tags.BlockTags.RAILS) && BaseRailBlock.isRail(state),
+                    "custom rail must enter the vanilla rail tag and detection path");
+            check(state.getValue(RailBlock.SHAPE) == net.minecraft.world.level.block.state.properties.RailShape.EAST_WEST,
+                    "custom rail connects to vanilla and custom neighbors");
+            var cart = new net.minecraft.world.entity.vehicle.Minecart(level,
+                    pos.getX() + 0.5D, pos.getY() + 0.1D, pos.getZ() + 0.5D);
+            check(cart.getPos(cart.getX(), cart.getY(), cart.getZ()) != null,
+                    "real minecart resolves the custom track surface");
+            check(rail.getRailMaxSpeed(state, level, pos, cart) == speeds[i], "source rail max speed");
+            Vec3 motion = new Vec3(0.2D, 0.1D, -0.3D);
+            cart.setDeltaMovement(motion);
+            rail.onMinecartPass(state, level, pos, cart);
+            check(cart.getDeltaMovement().equals(i == 3 ? motion.scale((double) 1.15F) : motion),
+                    "booster uses the source float factor on all three axes only");
+            level.setBlock(pos.east(), Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+            level.setBlock(pos.north(), rail.defaultBlockState(), Block.UPDATE_ALL);
+            var shape = level.getBlockState(pos).getValue(RailBlock.SHAPE);
+            check(shape == net.minecraft.world.level.block.state.properties.RailShape.NORTH_WEST,
+                    "all four source rails retain actual flexible-rail behavior");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "railPneumaticRepair")
+    public static void pneumaticCoverKeepsFullCubeAndOrdinaryTubeKeepsConnectedArms(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(4, 3, 4));
+        level.setBlock(pos, ModBlocks.PNEUMATIC_TUBE.get().defaultBlockState(), Block.UPDATE_ALL);
+        check(level.getBlockState(pos).getCollisionShape(level, pos).bounds().getXsize() == 0.375D,
+                "unconnected ordinary tube has the source six-pixel core");
+        level.setBlock(pos.east(), ModBlocks.PNEUMATIC_TUBE_PAINTABLE.get().defaultBlockState(), Block.UPDATE_ALL);
+        var coverState = level.getBlockState(pos.east());
+        check(Block.isShapeFullBlock(coverState.getShape(level, pos.east()))
+                        && Block.isShapeFullBlock(coverState.getCollisionShape(level, pos.east())),
+                "paintable legacy BlockContainer retains full cube selection and collision");
+        var tube = (PneumaticTubeBlockEntity) level.getBlockEntity(pos);
+        var cover = (PneumaticTubePaintableBlockEntity) level.getBlockEntity(pos.east());
+        check(tube.hasPneumaticConnection(Direction.EAST) && cover.hasPneumaticConnection(Direction.WEST),
+                "ordinary tube and full cover keep bidirectional pneumatic connectivity");
+        check(level.getBlockState(pos).getShape(level, pos).max(Direction.Axis.X) == 1.0D,
+                "ordinary tube extends its arm to the cover");
+        tube.refreshPneumaticNode();
+        cover.refreshPneumaticNode();
+        com.hbm.ntm.uninos.networkproviders.pneumatic.PneumaticNodespace.tick(level);
+        check(tube.getPneumaticNet() != null && tube.getPneumaticNet() == cover.getPneumaticNet(),
+                "both variants participate in the same real pneumatic network");
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "coriumFinite")
+    public static void coriumFiniteBalancesExistingPoolsAndLeavesSingleQuantaStill(GameTestHelper helper) {
+        var level = helper.getLevel(); var pos = helper.absolutePos(new BlockPos(4, 8, 4));
+        var block = (com.hbm.ntm.block.LegacyCoriumFiniteBlock) ModBlocks.CORIUM_BLOCK.get();
+        coriumWaterWalls(level, pos);
+        try {
+            level.setBlock(pos, block.legacyState(3), Block.UPDATE_CLIENTS);
+            level.setBlock(pos.north(), block.legacyState(1), Block.UPDATE_CLIENTS);
+            block.tick(level.getBlockState(pos), level, pos, coriumNoFreeze());
+            check(block.getQuantaValue(level,pos)==3 && block.getQuantaValue(level,pos.north())==3,
+                    "finite4+2 equilibrates to3+3; does not pour3 into the existing neighbor");
+            coriumWaterWalls(level, pos);
+            level.setBlock(pos, block.legacyState(0), Block.UPDATE_CLIENTS);
+            for (Direction face : Direction.Plane.HORIZONTAL) level.setBlock(pos.relative(face),Blocks.AIR.defaultBlockState(),Block.UPDATE_CLIENTS);
+            block.tick(level.getBlockState(pos),level,pos,coriumNoFreeze());
+            check(block.getQuantaValue(level,pos)==1,"one quantum stays put instead of crawling into first empty neighbor");
+            for (Direction face : Direction.Plane.HORIZONTAL) check(level.getBlockState(pos.relative(face)).isAir(),"no one-quantum horizontal spread");
+            level.setBlock(pos,block.legacyState(4),Block.UPDATE_CLIENTS);
+            block.randomTick(level.getBlockState(pos),level,pos,coriumNoFreeze());
+            int total=block.getQuantaValue(level,pos);
+            for(Direction face:Direction.Plane.HORIZONTAL) {
+                check(block.getQuantaValue(level,pos.relative(face))==1,"random tick uses actual finite spread");
+                total+=block.getQuantaValue(level,pos.relative(face));
+            }
+            check(total==5 && block.getQuantaValue(level,pos)==1,"five quanta distribute into five equal cells");
+        } finally { coriumClear(level,pos); }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "coriumFinite")
+    public static void coriumFinitePreservesReactorOverflowAndModernWorldBottom(GameTestHelper helper) {
+        var level=helper.getLevel(); var pos=helper.absolutePos(new BlockPos(4,8,4));
+        var block=(com.hbm.ntm.block.LegacyCoriumFiniteBlock)ModBlocks.CORIUM_BLOCK.get();
+        coriumWaterWalls(level,pos);
+        try {
+            level.setBlock(pos,block.legacyState(5),Block.UPDATE_CLIENTS);
+            level.setBlock(pos.below(),Blocks.AIR.defaultBlockState(),Block.UPDATE_CLIENTS);
+            block.tick(level.getBlockState(pos),level,pos,coriumNoFreeze());
+            check(block.getQuantaValue(level,pos.below())==5 && block.getQuantaValue(level,pos)==1,
+                    "reactor meta5 splits into five below plus one retained above");
+            level.setBlock(pos,block.legacyState(3),Block.UPDATE_CLIENTS);
+            level.setBlock(pos.below(),block.legacyState(1),Block.UPDATE_CLIENTS);
+            block.tick(level.getBlockState(pos),level,pos,coriumNoFreeze());
+            check(block.getQuantaValue(level,pos.below())==5 && block.getQuantaValue(level,pos)==1,"vertical4+2 merges to5+1");
+            level.setBlock(pos.below(),Blocks.WATER.defaultBlockState(),Block.UPDATE_CLIENTS);
+            block.tick(level.getBlockState(pos),level,pos,coriumNoFreeze());
+            check(block.getQuantaValue(level,pos)==1 && level.getBlockState(pos.below()).is(Blocks.WATER),"vanilla water blocks vertical displacement");
+            BlockPos bottom=new BlockPos(pos.getX(),level.getMinBuildHeight(),pos.getZ());
+            BlockState saved=level.getBlockState(bottom);
+            try {
+                level.setBlock(bottom,block.legacyState(0),Block.UPDATE_CLIENTS);
+                block.tick(level.getBlockState(bottom),level,bottom,coriumNoFreeze());
+                check(level.getBlockState(bottom).isAir(),"old world-bottom removal follows dimension minimum, including negative y");
+            } finally { level.setBlock(bottom,saved,Block.UPDATE_CLIENTS); }
+        } finally { coriumClear(level,pos); }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "coriumFinite")
+    public static void coriumFiniteSwapsForeignForgeFluidAndUsesSourceSolidification(GameTestHelper helper) {
+        var level=helper.getLevel();var pos=helper.absolutePos(new BlockPos(4,8,4));
+        var block=(com.hbm.ntm.block.LegacyCoriumFiniteBlock)ModBlocks.CORIUM_BLOCK.get();
+        coriumWaterWalls(level,pos);
+        try {
+            var acid=ModBlocks.SULFURIC_ACID_BLOCK.get().defaultBlockState().setValue(LiquidBlock.LEVEL,3);
+            level.setBlock(pos.below(),acid,Block.UPDATE_CLIENTS);
+            level.setBlock(pos,block.legacyState(0),Block.UPDATE_CLIENTS);
+            block.tick(level.getBlockState(pos),level,pos,coriumNoFreeze());
+            check(block.getQuantaValue(level,pos.below())==1 && level.getBlockState(pos).equals(acid),
+                    "dense corium exchanges exact foreign fluid state upwards");
+            for (boolean solid : List.of(true,false)) {
+                coriumWaterWalls(level,pos);level.setBlock(pos,block.legacyState(0),Block.UPDATE_CLIENTS);
+                long seed=0;
+                while(true) {
+                    var random=net.minecraft.util.RandomSource.create(seed);
+                    if(random.nextInt(10)==0 && (random.nextInt(3)==0)==solid)break;
+                    seed++;
+                }
+                block.tick(level.getBlockState(pos),level,pos,net.minecraft.util.RandomSource.create(seed));
+                check(level.getBlockState(pos).is(ModBlocks.legacyBlock(solid?"block_corium":"block_corium_cobble").get()),
+                        "source10percent solidification preserves1:2 output branch");
+            }
+            coriumWaterWalls(level,pos);level.setBlock(pos,block.legacyState(0),Block.UPDATE_CLIENTS);
+            level.setBlock(pos.below(),block.legacyState(4),Block.UPDATE_CLIENTS);
+            long seed=0;while(net.minecraft.util.RandomSource.create(seed).nextInt(10)!=0)seed++;
+            block.tick(level.getBlockState(pos),level,pos,net.minecraft.util.RandomSource.create(seed));
+            check(level.getBlockState(pos).is(block),"same-fluid support suppresses solidification even on successful random gate");
+        } finally { coriumClear(level,pos); }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "coriumFinite")
+    public static void coriumFiniteLiquidHeightLightAndContactUseLegacyContracts(GameTestHelper helper) {
+        var level=helper.getLevel();var pos=helper.absolutePos(new BlockPos(4,8,4));
+        var block=(com.hbm.ntm.block.LegacyCoriumFiniteBlock)ModBlocks.CORIUM_BLOCK.get();
+        coriumWaterWalls(level,pos);
+        try {
+            check(block.defaultBlockState().getValue(com.hbm.ntm.block.LegacyCoriumFiniteBlock.LEVEL)==0,
+                    "source default world write, including research meltdown, is meta0; placement4 remains explicit");
+            var fluidType=ModFluids.getEntry(HbmFluids.CORIUM_FLUID).forgeType().get();
+            check(fluidType.getDensity()==600000 && fluidType.getViscosity()==12000 && fluidType.getTemperature()==1500,
+                    "Forge corium properties retain exact legacy density, viscosity and kelvin temperature");
+            check(com.hbm.ntm.explosion.LegacyExplosionFluidCleanup.isLegacyLiquidBlock(block.defaultBlockState()),
+                    "finite carrier retains liquid identity for mining, blast cleanup and liquid reactions");
+            for(int meta=0;meta<=5;meta++) {
+                var state=block.legacyState(meta);level.setBlock(pos,state,Block.UPDATE_CLIENTS);
+                check(Math.abs(block.getRenderHeight(level,pos)-(meta+1)/5F*.875F)<.00001,"finite height follows increasing volume, including reactor5");
+                check(state.getLightEmission(level,pos)==meta*2,"old finite light scales by metadata");
+                check(state.getCollisionShape(level,pos).isEmpty(),"molten layer has no physical block collision");
+                check(state.getShape(level,pos).isEmpty(),"ordinary mining/outline rays cannot select molten corium as solid blocks");
+            }
+            level.setBlock(pos,block.legacyState(0),Block.UPDATE_CLIENTS);
+            level.setBlock(pos.above(),Blocks.WATER.defaultBlockState(),Block.UPDATE_CLIENTS);
+            check(block.getRenderHeight(level,pos)==1,"liquid above fills rendering column");level.setBlock(pos.above(),Blocks.AIR.defaultBlockState(),Block.UPDATE_CLIENTS);
+            check(Math.abs(com.hbm.ntm.block.LegacyCoriumFiniteBlock.averageRenderHeight(0,0,0,.175F)-.04375F)<.00001,"isolated thin layer uses four-sample corner average");
+            check(com.hbm.ntm.block.LegacyCoriumFiniteBlock.averageRenderHeight(.175F,.875F,0,.35F)==.875F,"full cell keeps neighboring corner high");
+            var cow=EntityType.COW.create(level);cow.setNoAi(true);cow.setPos(Vec3.atCenterOf(pos));
+            float health=cow.getHealth();block.entityInside(level.getBlockState(pos),level,pos,cow);
+            check(cow.getHealth()==health-2,"actual corium contact deals2 radiation damage");
+            block.entityInside(level.getBlockState(pos),level,pos,cow);
+            check(cow.getHealth()==health-2,"second collision respects source normal damage immunity interval");
+            check(cow.getRemainingFireTicks()==60,"source contact ignites for3seconds");cow.discard();
+        } finally { coriumClear(level,pos); }
+        helper.succeed();
+    }
+
+    private static net.minecraft.util.RandomSource coriumNoFreeze() {
+        long seed=0;
+        while(net.minecraft.util.RandomSource.create(seed).nextInt(10)==0)seed++;
+        return net.minecraft.util.RandomSource.create(seed);
+    }
+
+    private static void coriumWaterWalls(ServerLevel level,BlockPos pos) {
+        for(Direction face:Direction.values())level.setBlock(pos.relative(face),Blocks.WATER.defaultBlockState(),Block.UPDATE_CLIENTS);
+        level.setBlock(pos.above(),Blocks.AIR.defaultBlockState(),Block.UPDATE_CLIENTS);
+    }
+
+    private static void coriumClear(ServerLevel level,BlockPos pos) {
+        for(Direction face:Direction.values())level.setBlock(pos.relative(face),Blocks.AIR.defaultBlockState(),Block.UPDATE_CLIENTS);
+        level.setBlock(pos,Blocks.AIR.defaultBlockState(),Block.UPDATE_CLIENTS);
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "glyphidAudit")
+    public static void glyphidBrendaDeathUsesSourceImmediateMovement(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = Vec3.atCenterOf(helper.absolutePos(new BlockPos(200, 150, 200)));
+        var brenda = ModEntityTypes.GLYPHID_BRENDA.get().create(level); brenda.setPos(pos);
+        level.getChunkAt(BlockPos.containing(pos)); level.addFreshEntity(brenda);
+        var region = AABB.ofSize(pos, 40, 20, 40);
+        var children = new ArrayList<com.hbm.entity.mob.glyphid.EntityGlyphid>();
+        java.util.function.Consumer<net.minecraftforge.event.entity.EntityJoinLevelEvent> births = event -> {
+            if (event.getLevel() == level && event.getEntity() instanceof com.hbm.entity.mob.glyphid.EntityGlyphid child
+                    && child.getType() == ModEntityTypes.GLYPHID.get() && region.contains(child.position())) children.add(child);
+        };
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(births);
+        try {
+            check(brenda.hurt(level.damageSources().genericKill(),1000), "source Brenda death");
+            check(children.size() == 12, "source Brenda death spawns twelve grunts; actual=" + children.size());
+            check(children.stream().allMatch(mob -> mob.getHealth() == 20 && mob.getDeltaMovement().equals(Vec3.ZERO)),
+                    "source children are full health; moveEntity is immediate displacement, not launch velocity");
+            check(children.stream().map(net.minecraft.world.entity.Entity::position).distinct().count() > 1,
+                    "source gaussian displacement separates children at death");
+        } finally {
+            net.minecraftforge.common.MinecraftForge.EVENT_BUS.unregister(births);
+            children.forEach(net.minecraft.world.entity.Entity::discard);
+            level.getEntities(null,region).forEach(net.minecraft.world.entity.Entity::discard);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "glyphidAudit")
+    public static void glyphidTaskRangesAndBlindPathMatchSource(GameTestHelper helper) {
+        var level = helper.getLevel(); var pos = Vec3.atCenterOf(helper.absolutePos(new BlockPos(3,4,3)));
+        var scout = ModEntityTypes.GLYPHID_SCOUT.get().create(level);
+        var nuclear = ModEntityTypes.GLYPHID_NUCLEAR.get().create(level);
+        scout.setNoAi(true); nuclear.setNoAi(true);
+        scout.setNoGravity(true); nuclear.setNoGravity(true);
+        scout.setPos(pos); nuclear.setPos(pos.add(9.3,0,0));
+        level.addFreshEntity(scout); level.addFreshEntity(nuclear);
+        try {
+            check(!scout.hasNuclearGlyphidNearby(), "source center-based range excludes nuclear just outside query");
+            nuclear.setPos(pos.add(8.9,0,0));
+            check(scout.hasNuclearGlyphidNearby(), "source range includes intersecting nuclear bounds");
+            nuclear.setPos(pos); scout.setPos(pos.add(4.8,0,0));
+            nuclear.communicate(com.hbm.entity.mob.glyphid.EntityGlyphid.TASK_FOLLOW, null);
+            check(scout.getCurrentTask() == 0, "nuclear communication radius is centered point, not inflated body");
+            scout.setPos(pos.add(4.5,0,0));
+            nuclear.communicate(com.hbm.entity.mob.glyphid.EntityGlyphid.TASK_FOLLOW, null);
+            check(scout.getCurrentTask() == 4, "source nuclear communication reaches scouts within exact range");
+        } finally { scout.discard(); nuclear.discard(); }
+        var mob = ModEntityTypes.GLYPHID.get().create(level); mob.setNoAi(true); mob.setPos(pos);
+        var waypoint = new com.hbm.entity.logic.EntityWaypoint(level); waypoint.setPos(pos.add(10,0,0));
+        mob.setCurrentTask(com.hbm.entity.mob.glyphid.EntityGlyphid.TASK_FOLLOW, waypoint);
+        mob.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.BLINDNESS,100));
+        mob.tick();
+        check(mob.getNavigation().isDone(), "blind source Glyphid cannot immediately restart task navigation");
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "glyphidAudit")
+    public static void glyphidArmorThresholdPiercingAndSingleBreak(GameTestHelper helper) {
+        var level = helper.getLevel(); var source = level.damageSources().playerAttack(FakePlayerFactory.getMinecraft(level));
+        int checks = 0;
+        for (var type : List.of(ModEntityTypes.GLYPHID.get(), ModEntityTypes.GLYPHID_BOMBARDIER.get(),
+                ModEntityTypes.GLYPHID_BRAWLER.get(), ModEntityTypes.GLYPHID_DIGGER.get(),
+                ModEntityTypes.GLYPHID_BLASTER.get(), ModEntityTypes.GLYPHID_BEHEMOTH.get(),
+                ModEntityTypes.GLYPHID_BRENDA.get(), ModEntityTypes.GLYPHID_NUCLEAR.get(), ModEntityTypes.GLYPHID_SCOUT.get())) {
+            var mob = type.create(level);
+            mob.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(1024); mob.setHealth(1024);
+            check(!mob.hurt(source,.25F) && mob.getHealth() == 1024 && mob.getArmorBits() == 31,
+                    "source low melee blocked without armor-break callback " + type); checks++;
+            check(com.hbm.ntm.damage.EntityDamageUtil.attackEntityFromNt(mob, source, 5, 1000, 1)
+                    && Math.abs(mob.getHealth()-1019) < .001F, "central piercing bypasses Glyphid armor once " + type); checks++;
+            mob.setHealth(1024); mob.setArmorBits((byte)31); mob.invulnerableTime=0;
+            check(mob.hurt(source,300) && mob.getGlyphidArmor() == 4,
+                    "central real hit invokes armor breaking exactly once " + type); checks++;
+            mob.setArmorBits((byte)0); mob.onDamageDealt(source,1000);
+            check(mob.getGlyphidArmor() == 0, "empty armor never underflows"); checks++;
+        }
+        var maggot = ModEntityTypes.PARASITE_MAGGOT.get().create(level); maggot.setSpeed(1);
+        check(maggot.getHealth() == 8 && Math.abs(maggot.getSpeed()-.1F) < .0001F && maggot.zza == 1,
+                "source parasite health and fixed acceleration/forward input");
+        HbmNtm.LOGGER.info("GLYPHID_ARMOR_RUNTIME_CHECKS={}", checks+1); helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "glyphidAudit", timeoutTicks = 120)
+    public static void glyphidWorldTicksKeepFullHealthAndDoNotRegenerate(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(3, 4, 3));
+        pos = new BlockPos(pos.getX(), level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING,
+                pos.getX(), pos.getZ()) + 8, pos.getZ());
+        var player = FakePlayerFactory.getMinecraft(level);
+        var mobs = new ArrayList<com.hbm.entity.mob.glyphid.EntityGlyphid>();
+        for (var type : List.of(ModEntityTypes.GLYPHID.get(), ModEntityTypes.GLYPHID_BOMBARDIER.get(),
+                ModEntityTypes.GLYPHID_BRAWLER.get(), ModEntityTypes.GLYPHID_DIGGER.get(),
+                ModEntityTypes.GLYPHID_BLASTER.get(), ModEntityTypes.GLYPHID_BEHEMOTH.get(),
+                ModEntityTypes.GLYPHID_BRENDA.get(), ModEntityTypes.GLYPHID_NUCLEAR.get(), ModEntityTypes.GLYPHID_SCOUT.get())) {
+            var mob = type.spawn(level, pos, net.minecraft.world.entity.MobSpawnType.SPAWN_EGG);
+            mob.setNoAi(true); mob.setNoGravity(true); mobs.add(mob);
+        }
+        helper.runAfterDelay(25, () -> {
+            for (var mob : mobs) HbmNtm.LOGGER.info("GLYPHID_WORLD_HEALTH type={} hp={}/{} alive={} removed={} reason={} lastDamage={} difficulty={} pos={}",
+                    mob.getType(), mob.getHealth(), mob.getMaxHealth(), mob.isAlive(), mob.isRemoved(), mob.getRemovalReason(),
+                    mob.getLastDamageSource(), level.getDifficulty(), mob.position());
+            for (var mob : mobs) {
+                helper.assertTrue(mob.isAlive() && mob.getHealth() == mob.getMaxHealth(), "spawn remains full after world ticks " + mob.getType());
+                helper.assertTrue(mob.hurt(level.damageSources().playerAttack(player), 12), "world-ticking mob takes player damage");
+                mob.getPersistentData().putFloat("glyphid_audit_health", mob.getHealth());
+            }
+        });
+        helper.runAfterDelay(50, () -> {
+            try {
+                for (var mob : mobs) {
+                    helper.assertTrue(mob.isAlive() && mob.getHealth() == mob.getPersistentData().getFloat("glyphid_audit_health"),
+                            "damage persists after next world ticks " + mob.getType());
+                }
+            } finally { mobs.forEach(net.minecraft.world.entity.Entity::discard); }
+            helper.succeed();
+        });
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "glyphidAudit")
+    public static void glyphidDamageVariantsArmorAndPackets(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = FakePlayerFactory.getMinecraft(level);
+        var types = List.of(ModEntityTypes.GLYPHID.get(), ModEntityTypes.GLYPHID_BOMBARDIER.get(),
+                ModEntityTypes.GLYPHID_BRAWLER.get(), ModEntityTypes.GLYPHID_DIGGER.get(),
+                ModEntityTypes.GLYPHID_BLASTER.get(), ModEntityTypes.GLYPHID_BEHEMOTH.get(),
+                ModEntityTypes.GLYPHID_BRENDA.get(), ModEntityTypes.GLYPHID_NUCLEAR.get(), ModEntityTypes.GLYPHID_SCOUT.get());
+        float[] thresholds = {1,1,2,3,2,5,10,10,.5F}, resistances = {.1F,.1F,.15F,.2F,.15F,.35F,.5F,.5F,.5F};
+        double[] widths = {1.75,1.75,2,1.75,2,2.5,2.5,2.5,1.25}, heights = {1,1,1.125,1,1.125,1.5,1.75,1.75,.75};
+        int checks = 0;
+        var ally = ModEntityTypes.GLYPHID.get().create(level);
+        for (int i = 0; i < types.size(); i++) {
+            for (int subtype = 0; subtype < 3; subtype++) for (byte armor : new byte[] {31, 21, 0}) {
+                var mob = types.get(i).create(level); mob.setSubtype(subtype); mob.setArmorBits(armor);
+                mob.refreshDimensions();
+                check(Math.abs(mob.getBbWidth()-widths[i]) < .001 && Math.abs(mob.getBbHeight()-heights[i]) < .001,
+                        "source hitbox " + types.get(i)); checks++;
+                check(mob.getHealth() == mob.getMaxHealth(), "all subtypes start full"); checks++;
+                var mirror = types.get(i).create(level);
+                mirror.getEntityData().assignValues(mob.getEntityData().getNonDefaultValues());
+                check(mirror.getHealth() == mob.getHealth() && mirror.getSubtype() == subtype && mirror.getArmorBits() == armor,
+                        "metadata carries health/subtype/armor " + types.get(i)); checks++;
+                var sources = List.of(level.damageSources().playerAttack(player), level.damageSources().onFire(),
+                        level.damageSources().explosion(null, player),
+                        com.hbm.ntm.radiation.ModDamageSources.source(level, com.hbm.ntm.radiation.ModDamageSources.LASER),
+                        com.hbm.ntm.radiation.ModDamageSources.source(level, com.hbm.ntm.radiation.ModDamageSources.ELECTRIC),
+                        com.hbm.ntm.radiation.ModDamageSources.source(level, com.hbm.ntm.radiation.ModDamageSources.SUBATOMIC),
+                        level.damageSources().magic());
+                float t = thresholds[i] * Integer.bitCount(armor) / 5;
+                float r = resistances[i];
+                // onFire/magic and the source subatomic damage bypass armor before
+                // the Glyphid-specific fire/subatomic branches can apply.
+                float[] dt = {t,0,t*.5F,t*.5F,t*.25F,0,0}, dr = {r,0,r*.35F,r*.5F,r*.25F,0,0};
+                for (int s = 0; s < sources.size(); s++) {
+                    mob.setHealth(mob.getMaxHealth()); mob.setArmorBits(armor); mob.invulnerableTime = 0;
+                    float raw = 12, expected = (raw-dt[s])*(1-dr[s]);
+                    boolean fireImmune = s == 1 && (i == 6 || i == 7);
+                    boolean hit = mob.hurt(sources.get(s), raw);
+                    check(fireImmune ? !hit && mob.getHealth() == mob.getMaxHealth()
+                            : hit && Math.abs(mob.getMaxHealth()-mob.getHealth()-expected) < .001F,
+                            "real damage species=" + types.get(i) + " subtype=" + subtype + " armor=" + armor + " source=" + s
+                                    + " health=" + mob.getHealth() + " expected loss=" + expected); checks++;
+                }
+                mob.setHealth(mob.getMaxHealth()); mob.invulnerableTime = 0;
+                check(!mob.hurt(level.damageSources().mobAttack(ally),100), "source all Glyphid-origin immunity"); checks++;
+            }
+        }
+        check(!net.minecraftforge.registries.ForgeRegistries.ITEMS.containsKey(id("entity_glyphid_nuclear_spawn_egg")),
+                "nuclear Glyphid remains pollution-only, no summon item");
+        HbmNtm.LOGGER.info("GLYPHID_DAMAGE_VARIANT_CHECKS={}", checks);
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "glyphidAudit", timeoutTicks = 200)
+    public static void glyphidRealSpawnAndPlayerMelee(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = FakePlayerFactory.getMinecraft(level);
+        var damage = player.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE);
+        double oldDamage = damage.getBaseValue();
+        ItemStack oldHand = player.getMainHandItem();
+        var attackSpeed = player.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_SPEED);
+        double oldAttackSpeed = attackSpeed.getBaseValue();
+        List<String> problems = new ArrayList<>();
+        var pos = helper.absolutePos(new BlockPos(3, 4, 3));
+        pos = new BlockPos(pos.getX(), level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING,
+                pos.getX(), pos.getZ()) + 8, pos.getZ());
+        try {
+            player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            damage.setBaseValue(30);
+            attackSpeed.setBaseValue(1024);
+            for (var type : List.of(ModEntityTypes.GLYPHID.get(), ModEntityTypes.GLYPHID_BOMBARDIER.get(),
+                    ModEntityTypes.GLYPHID_BRAWLER.get(), ModEntityTypes.GLYPHID_DIGGER.get(),
+                    ModEntityTypes.GLYPHID_BLASTER.get(), ModEntityTypes.GLYPHID_BEHEMOTH.get(),
+                    ModEntityTypes.GLYPHID_BRENDA.get(), ModEntityTypes.GLYPHID_NUCLEAR.get(), ModEntityTypes.GLYPHID_SCOUT.get())) {
+                var mob = type.spawn(level, pos, net.minecraft.world.entity.MobSpawnType.SPAWN_EGG);
+                check(mob != null, "actual spawn " + type);
+                try {
+                    if (mob.getHealth() != mob.getMaxHealth()) problems.add(type + " spawn=" + mob.getHealth() + "/" + mob.getMaxHealth());
+                    mob.setNoAi(true);
+                    mob.setNoGravity(true);
+                    player.setPos(mob.getX() + 2, mob.getY(), mob.getZ());
+                    player.setOnGround(true);
+                    float before = mob.getHealth();
+                    player.attack(mob);
+                    if (mob.getHealth() >= before) problems.add(type + " player.attack no damage health=" + before
+                            + " attackable=" + mob.isAttackable() + " pickable=" + mob.isPickable());
+                } finally { mob.discard(); }
+            }
+        } finally {
+            damage.setBaseValue(oldDamage);
+            attackSpeed.setBaseValue(oldAttackSpeed);
+            player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, oldHand);
+        }
+        check(problems.isEmpty(), "Spawn/actual melee: " + problems);
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "glyphidAudit")
+    public static void glyphidAllSpeciesHealthAndRealDamage(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var types = List.of(ModEntityTypes.GLYPHID.get(), ModEntityTypes.GLYPHID_BOMBARDIER.get(),
+                ModEntityTypes.GLYPHID_BRAWLER.get(), ModEntityTypes.GLYPHID_DIGGER.get(),
+                ModEntityTypes.GLYPHID_BLASTER.get(), ModEntityTypes.GLYPHID_BEHEMOTH.get(),
+                ModEntityTypes.GLYPHID_BRENDA.get(), ModEntityTypes.GLYPHID_NUCLEAR.get(), ModEntityTypes.GLYPHID_SCOUT.get());
+        float[] health = {20, 15, 35, 50, 35, 125, 250, 100, 20};
+        float[] dt = {1, 1, 2, 3, 2, 5, 10, 10, .5F};
+        float[] dr = {.1F, .1F, .15F, .2F, .15F, .35F, .5F, .5F, .5F};
+        var player = FakePlayerFactory.getMinecraft(level);
+        List<String> problems = new ArrayList<>();
+        for (int i = 0; i < types.size(); i++) {
+            var mob = types.get(i).create(level);
+            String name = types.get(i).toShortString();
+            if (Math.abs(mob.getMaxHealth() - health[i]) > .001F || Math.abs(mob.getHealth() - health[i]) > .001F)
+                problems.add(name + " fresh health=" + mob.getHealth() + "/" + mob.getMaxHealth());
+            var source = level.damageSources().playerAttack(player);
+            boolean hit = mob.hurt(source, 12);
+            float expected = health[i] - (12 - dt[i]) * (1 - dr[i]);
+            if (!hit || Math.abs(mob.getHealth() - expected) > .001F)
+                problems.add(name + " 12 damage hit=" + hit + " health=" + mob.getHealth() + " expected=" + expected);
+            CompoundTag saved = new CompoundTag(); mob.saveWithoutId(saved);
+            var loaded = types.get(i).create(level); loaded.load(saved);
+            if (Math.abs(loaded.getHealth() - mob.getHealth()) > .001F || loaded.getMaxHealth() != mob.getMaxHealth()
+                    || loaded.getArmorBits() != mob.getArmorBits()) problems.add(name + " save/load health or armor");
+        }
+        check(problems.isEmpty(), "Glyphid real damage/health: " + problems);
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "decorationSourceLoot")
+    public static void publishedDecorationBlockLootMatchesSourceSilkAndFortune(GameTestHelper helper) {
+        var level = helper.getLevel(); var pos = helper.absolutePos(new BlockPos(3, 4, 3));
+        var plain = new ItemStack(Items.DIAMOND_PICKAXE);
+        var silk = plain.copy(); silk.enchant(Enchantments.SILK_TOUCH, 1);
+        int checks = 0;
+        for (String name : List.of("glass_quartz", "reinforced_glass_pane", "waste_planks", "frozen_planks")) {
+            var block = net.minecraftforge.registries.ForgeRegistries.BLOCKS.getValue(id(name));
+            var state = block.defaultBlockState();
+            var silkDrops = Block.getDrops(state, level, pos, null, null, silk);
+            check(silkDrops.size() == 1 && silkDrops.get(0).is(block.asItem()) && total(silkDrops) == 1,
+                    "source silk returns original decoration: " + name); checks++;
+            var drops = Block.getDrops(state, level, pos, null, null, plain);
+            if (name.equals("reinforced_glass_pane")) {
+                check(drops.isEmpty(), "source reinforced glass pane doesDrop=false"); checks++; continue;
+            }
+            Item expected = name.equals("glass_quartz") ? block.asItem()
+                    : name.equals("waste_planks") ? Items.CHARCOAL : Items.SNOWBALL;
+            check(drops.size() == 1 && drops.get(0).is(expected) && total(drops) == 1,
+                    "source ordinary decoration drop: " + name); checks++;
+            if (name.equals("glass_quartz")) continue;
+            for (int fortune = 0; fortune <= 3; fortune++) {
+                var tool = plain.copy(); if (fortune > 0) tool.enchant(Enchantments.BLOCK_FORTUNE, fortune);
+                int[] counts = new int[fortune + 2];
+                for (long seed = 1; seed <= 512; seed++) {
+                    long streamSeed = seed * 0x9E3779B97F4A7C15L;
+                    var actualRandom = net.minecraft.util.RandomSource.create(streamSeed);
+                    var sourceRandom = net.minecraft.util.RandomSource.create(streamSeed);
+                    int expectedCount = fortune == 0 ? 1 : Math.max(sourceRandom.nextInt(fortune + 2) - 1, 0) + 1;
+                    var params = new LootParams.Builder(level).withParameter(LootContextParams.ORIGIN, Vec3.atCenterOf(pos))
+                            .withParameter(LootContextParams.BLOCK_STATE, state).withParameter(LootContextParams.TOOL, tool)
+                            .create(LootContextParamSets.BLOCK);
+                    drops = com.hbm.ntm.itempool.HbmItemPoolRegistry.rollTable(level, block.getLootTable(), params, actualRandom);
+                    check(drops.size() == 1 && drops.get(0).is(expected) && total(drops) == expectedCount,
+                            "source ore-drop multiplier and base item " + name + " fortune=" + fortune + " seed=" + seed);
+                    check(actualRandom.nextLong() == sourceRandom.nextLong(), "source fortune consumes the same random stream");
+                    counts[expectedCount]++; checks++;
+                }
+                if (fortune > 0) {
+                    check(counts[1] > 0 && counts[fortune + 1] > 0, "source fortune lower and upper outcomes remain reachable");
+                }
+            }
+        }
+        HbmNtm.LOGGER.info("DECORATION_SOURCE_LOOT_CHECKS={}", checks); helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "decorationSourceProperties")
+    public static void decorationPropertiesKeepSourceHardnessLightAndOpacity(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(3, 4, 3));
+        List<String> mismatches = new ArrayList<>();
+        int hardnessChecks = 0, stairChecks = 0, lightChecks = 0, opacityChecks = 0;
+        for (String row : DecorationSourcePropertyFixtures.HARDNESS.split(" ")) {
+            String[] cells = row.split(":");
+            var blockId = new ResourceLocation(HbmNtm.MOD_ID, cells[0]);
+            if (!net.minecraftforge.registries.ForgeRegistries.BLOCKS.containsKey(blockId)) {
+                mismatches.add("missing hardness block " + blockId);
+                continue;
+            }
+            var block = net.minecraftforge.registries.ForgeRegistries.BLOCKS.getValue(blockId);
+            float expected = Float.parseFloat(cells[1]);
+            for (var state : block.getStateDefinition().getPossibleStates()) {
+                float actual = state.getDestroySpeed(level, pos);
+                if (Float.compare(actual, expected) != 0) mismatches.add(cells[0] + " hardness=" + actual + " expected=" + expected);
+                hardnessChecks++;
+            }
+        }
+        for (String row : DecorationSourcePropertyFixtures.STAIRS.split(" ")) {
+            String[] cells = row.split(":");
+            var stairId = id(cells[0]); var baseId = id(cells[1]);
+            check(net.minecraftforge.registries.ForgeRegistries.BLOCKS.containsKey(stairId)
+                    && net.minecraftforge.registries.ForgeRegistries.BLOCKS.containsKey(baseId), "source stair and model material are registered: " + row);
+            var stair = net.minecraftforge.registries.ForgeRegistries.BLOCKS.getValue(stairId);
+            var base = net.minecraftforge.registries.ForgeRegistries.BLOCKS.getValue(baseId);
+            float expected = base.defaultBlockState().getDestroySpeed(level, pos);
+            for (var state : stair.getStateDefinition().getPossibleStates()) {
+                float actual = state.getDestroySpeed(level, pos);
+                if (Float.compare(actual, expected) != 0) mismatches.add(cells[0] + " stair hardness=" + actual + " source base=" + expected);
+                stairChecks++;
+            }
+        }
+        for (String row : DecorationSourcePropertyFixtures.LIGHT.split(" ")) {
+            String[] cells = row.split(":");
+            var blockId = new ResourceLocation(HbmNtm.MOD_ID, cells[0]);
+            if (!net.minecraftforge.registries.ForgeRegistries.BLOCKS.containsKey(blockId)) {
+                mismatches.add("missing light block " + blockId);
+                continue;
+            }
+            var block = net.minecraftforge.registries.ForgeRegistries.BLOCKS.getValue(blockId);
+            int expected = Integer.parseInt(cells[1]);
+            // Source explicit registration value; dynamic light consumers retain their own state contract.
+            int actual = block.defaultBlockState().getLightEmission();
+            if (actual != expected) mismatches.add(cells[0] + " light=" + actual + " expected=" + expected);
+            lightChecks++;
+        }
+        for (String row : DecorationSourcePropertyFixtures.EXPLICIT_OPACITY.split(" ")) {
+            String[] cells = row.split(":");
+            var blockId = new ResourceLocation(HbmNtm.MOD_ID, cells[0]);
+            if (!net.minecraftforge.registries.ForgeRegistries.BLOCKS.containsKey(blockId)) {
+                mismatches.add("missing opacity block " + blockId);
+                continue;
+            }
+            var block = net.minecraftforge.registries.ForgeRegistries.BLOCKS.getValue(blockId);
+            int expected = Integer.parseInt(cells[1]);
+            int actual = block.defaultBlockState().getLightBlock(level, pos);
+            if (actual != expected) mismatches.add(cells[0] + " lightBlock=" + actual + " expected=" + expected);
+            opacityChecks++;
+        }
+        HbmNtm.LOGGER.info("DECORATION_SOURCE_PROPERTIES_HARDNESS_STATES={} STAIR_STATES={} LIGHT={} OPACITY={} MISMATCHES={}",
+                hardnessChecks, stairChecks, lightChecks, opacityChecks, mismatches);
+        check(mismatches.isEmpty(), "source decoration properties: " + mismatches);
+        helper.succeed();
+    }
+
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "dineutroniumRecipeChain")
     public static void publishedMineralCompressionRecipesMatchAndConserveMaterials(GameTestHelper helper) {
         // Active MineralRecipes add1To9Pair/addMineralSet declarations, independently checked before publishing.
@@ -303,8 +1163,9 @@ public final class ParityRepairGameTests {
             var container = (SimpleWaterloggedBlock) block;
             if (block instanceof com.hbm.ntm.block.LegacyDirectionalShapeBlock directional
                     && directional.kind() == com.hbm.ntm.block.LegacyDirectionalShapeBlock.Kind.FLOODLIGHT
-                    || block instanceof com.hbm.ntm.block.TrinketBlock trinket && trinket.kind() == com.hbm.ntm.block.TrinketVariant.Kind.PLUSHIE) {
-                check(!container.canPlaceLiquid(level, pos, block.defaultBlockState(), net.minecraft.world.level.material.Fluids.WATER), "full floodlight excludes bucket storage");
+                    || block instanceof com.hbm.ntm.block.TrinketBlock trinket && trinket.kind() == com.hbm.ntm.block.TrinketVariant.Kind.PLUSHIE
+                    || block instanceof com.hbm.ntm.block.LegacyDemonLampBlock) {
+                check(!container.canPlaceLiquid(level, pos, block.defaultBlockState(), net.minecraft.world.level.material.Fluids.WATER), "source full collision excludes bucket storage: " + entry.getId());
                 continue;
             }
             checked.add(entry.getId().getPath());
@@ -373,41 +1234,51 @@ public final class ParityRepairGameTests {
     }
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "decorationWaterAndBlast")
-    public static void blastTooltipsFollowSelectedSlabMaterialAndStateTag(GameTestHelper helper) {
-        var block = ModBlocks.legacyBlock("concrete_slab").get();
-        ItemStack stack = new ItemStack(block.asItem());
-        stack.getOrCreateTagElement("BlockStateTag").putString("variant", "3");
-        check(com.hbm.ntm.util.BlockBlastInformation.resistance(stack) == 300F, "tooltip reads selected ducrete material");
-        stack.getOrCreateTagElement("BlockStateTag").putString("variant", "invalid");
-        check(com.hbm.ntm.util.BlockBlastInformation.resistance(stack) == 84F, "invalid state NBT preserves selected default");
-        List<net.minecraft.network.chat.Component> lines = new ArrayList<>();
-        com.hbm.ntm.util.BlockBlastInformation.appendTooltip(stack, lines);
-        check(lines.size() == 1 && lines.get(0).getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents content
-                && content.getKey().equals(com.hbm.ntm.util.BlockBlastInformation.TOOLTIP_KEY), "single translated resistance line");
-        com.hbm.ntm.util.BlockBlastInformation.appendTooltip(new ItemStack(Items.STICK), lines);
-        check(lines.size() == 1, "non-block items untouched");
-        check(com.hbm.ntm.util.BlockBlastInformation.format(0F).equals("0")
-                && com.hbm.ntm.util.BlockBlastInformation.format(Float.POSITIVE_INFINITY).equals("∞"), "zero and infinite formatting");
-        int checked = 0;
+    public static void blastTooltipVisibilityMatchesLegacyRegistrations(GameTestHelper helper) {
+        // Independent golden list from ModBlocks' ItemBlockBlastInfo / ItemBlockColoredConcrete registrations.
+        Set<String> expected = new HashSet<>(List.of(("platemetal gravel_obsidian asphalt asphalt_light reinforced_brick "
+                + "reinforced_glass reinforced_glass_pane reinforced_light reinforced_sand reinforced_lamp_off reinforced_lamp_on "
+                + "reinforced_laminate reinforced_laminate_pane reinforced_stone reinforced_ducrete concrete_smooth concrete_colored "
+                + "concrete_colored_ext concrete concrete_asbestos concrete_rebar concrete_super concrete_super_broken ducrete_smooth "
+                + "ducrete concrete_pillar brick_concrete brick_concrete_mossy brick_concrete_cracked brick_concrete_broken "
+                + "brick_concrete_marked brick_ducrete brick_obsidian brick_compound brick_light brick_fire cmb_brick cmb_brick_reinforced vinyl_tile").split(" ")));
+        Set<String> visible = new HashSet<>(); int variantsChecked = 0, hiddenChecked = 0;
+        var sentinel = net.minecraft.network.chat.Component.literal("existing item information");
         for (var entry : ModBlocks.BLOCKS.getEntries()) {
-            var blockItem = entry.get().asItem();
-            if (!(blockItem instanceof BlockItem)) continue;
-            var item = new ItemStack(blockItem);
-            if (blockItem instanceof com.hbm.ntm.item.LegacyStateBlockItem legacy) {
-                for (int variant = 0; variant < legacy.getVariants(); variant++) {
-                    item = com.hbm.ntm.item.LegacyStateBlockItem.createStack(legacy, variant);
-                    check(Float.compare(com.hbm.ntm.util.BlockBlastInformation.resistance(item),
-                            legacy.stateForStack(item).getExplosionResistance(levelForBlastTooltip(), BlockPos.ZERO, null)) == 0,
-                            "all selected item materials use actual resistance: " + entry.getId());
-                    checked++;
+            var item = entry.get().asItem();
+            if (!(item instanceof BlockItem)) continue;
+            String name = entry.getId().getPath(); boolean show = expected.contains(name);
+            int variants = item instanceof com.hbm.ntm.item.LegacyStateBlockItem legacy ? legacy.getVariants() : 1;
+            for (int variant = 0; variant < variants; variant++) {
+                var stack = item instanceof com.hbm.ntm.item.LegacyStateBlockItem legacy
+                        ? com.hbm.ntm.item.LegacyStateBlockItem.createStack(legacy, variant) : new ItemStack(item);
+                for (boolean withStateTag : List.of(false, true)) {
+                    if (withStateTag) stack.getOrCreateTagElement("BlockStateTag").putString("variant", "3");
+                    List<net.minecraft.network.chat.Component> lines = new ArrayList<>(List.of(sentinel));
+                    com.hbm.ntm.util.BlockBlastInformation.appendTooltip(stack, lines);
+                    check(lines.get(0) == sentinel && lines.size() == (show ? 2 : 1), "legacy tooltip scope preserves existing lines: " + name);
+                    if (show) {
+                        visible.add(name);
+                        check(lines.get(1).getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents content
+                                && content.getKey().equals(com.hbm.ntm.util.BlockBlastInformation.TOOLTIP_KEY)
+                                && java.util.Arrays.equals(content.getArgs(), new Object[]{com.hbm.ntm.util.BlockBlastInformation.format(entry.get().getExplosionResistance())}),
+                                "one source raw resistance line, independent of variant/NBT: " + name);
+                        check(lines.get(1).getStyle().getColor().equals(net.minecraft.network.chat.TextColor.fromLegacyFormat(net.minecraft.ChatFormatting.GOLD)), "source gold style");
+                    } else hiddenChecked++;
+                    variantsChecked++;
                 }
-            } else { com.hbm.ntm.util.BlockBlastInformation.resistance(item); checked++; }
+            }
         }
-        HbmNtm.LOGGER.info("BLAST_TOOLTIP_VARIANTS_CHECKED={}", checked);
+        check(visible.equals(expected) && visible.size() == 39, "all 39 source registrations and no extra block family");
+        for (Item item : List.of(Items.STONE, Items.OBSIDIAN, Items.BEDROCK, Items.TNT, Items.OAK_STAIRS, Items.STICK)) {
+            List<net.minecraft.network.chat.Component> lines = new ArrayList<>(List.of(sentinel));
+            com.hbm.ntm.util.BlockBlastInformation.appendTooltip(new ItemStack(item), lines);
+            check(lines.size() == 1 && lines.get(0) == sentinel, "vanilla blocks/non-block items do not receive mod resistance information");
+        }
+        check(hiddenChecked > 1000, "hidden source content and all material variants covered");
+        HbmNtm.LOGGER.info("BLAST_TOOLTIP_VISIBLE_BLOCKS={} VARIANT_CASES={} HIDDEN_CASES={}", visible.size(), variantsChecked, hiddenChecked);
         helper.succeed();
     }
-
-    private static net.minecraft.world.level.BlockGetter levelForBlastTooltip() { return net.minecraft.world.level.EmptyBlockGetter.INSTANCE; }
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "decorationWaterAndBlast")
     public static void wetSlabMergeClearsWaterAndIndependentDoublePlacementStaysFull(GameTestHelper helper) {
@@ -730,27 +1601,14 @@ public final class ParityRepairGameTests {
     public static void arcFurnaceSelectsSourceSolidAndLiquidChannelsIndependently(GameTestHelper helper) throws Exception {
         var level = helper.getLevel();
         for (String name : List.of("chip", "controller")) {
-            var recycling = (com.hbm.ntm.recipe.GenericMachineRecipe) level.getRecipeManager()
-                    .byKey(id("precass/" + name + "_recycle")).orElseThrow();
-            for (var output : recycling.getItemOutputEntries()) {
-                check(Math.abs(output.displayOptions().get(0).chance() - 0.9F) < 0.0001F,
-                        "source ninety-percent recycling chance " + name);
+            for (String suffix : List.of("", "_recycle")) {
+                check(level.getRecipeManager().byKey(id("precass/" + name + suffix)).isEmpty(),
+                        "528-only PrecAss default stays excluded " + name + suffix);
             }
-            if (name.equals("controller")) {
-                check(recycling.getFluidOutputs().size() == 1 && recycling.getFluidOutputs().get(0).amount() == 900,
-                        "controller source ninety-percent recovery of1000mB");
-            }
-            var buffer = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
-            try {
-                var serializer = (net.minecraft.world.item.crafting.RecipeSerializer) recycling.getSerializer();
-                serializer.toNetwork(buffer, recycling);
-                var synced = (com.hbm.ntm.recipe.GenericMachineRecipe) serializer.fromNetwork(recycling.getId(), buffer);
-                check(synced.getItemOutputEntries().stream().allMatch(output ->
-                                Math.abs(output.displayOptions().get(0).chance() - 0.9F) < 0.0001F),
-                        "source recycling chance survives network " + name);
-                check(synced.getFluidOutputs().isEmpty() || synced.getFluidOutputs().get(0).amount() == 900,
-                        "source recovered fluid survives network " + name);
-            } finally { buffer.release(); }
+        }
+        for (String name : List.of("blueprints", "beigeprints")) {
+            check(level.getRecipeManager().byKey(id("precass/" + name)).isPresent(),
+                    "ordinary PrecAss blueprint default remains " + name);
         }
         var furnace = new ArcFurnaceBlockEntity(helper.absolutePos(new BlockPos(1, 1, 1)),
                 ModBlocks.legacyBlock("machine_arc_furnace").get().defaultBlockState());
@@ -5916,10 +6774,13 @@ public final class ParityRepairGameTests {
         var concrete = new ItemStack(ModBlocks.legacyBlock("concrete_pillar").get());
         var tooltip = new ArrayList<net.minecraft.network.chat.Component>();
         concrete.getItem().appendHoverText(concrete, helper.getLevel(), tooltip, TooltipFlag.NORMAL);
-        check(tooltip.stream().anyMatch(line -> line.getString().equals("Blast Resistance: 108.0")
+        com.hbm.ntm.util.BlockBlastInformation.appendTooltip(concrete, tooltip);
+        check(tooltip.stream().filter(line -> line.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents content
+                        && content.getKey().equals(com.hbm.ntm.util.BlockBlastInformation.TOOLTIP_KEY)
+                        && java.util.Arrays.equals(content.getArgs(), new Object[]{"108"})
                         && line.getStyle().getColor() != null
-                        && line.getStyle().getColor().getValue() == net.minecraft.ChatFormatting.GOLD.getColor()),
-                "registered concrete pillar item forwards source gold blast information");
+                        && line.getStyle().getColor().getValue() == net.minecraft.ChatFormatting.GOLD.getColor()).count() == 1,
+                "registered concrete pillar tooltip keeps exactly one source gold blast line through the shared event helper");
         helper.succeed();
     }
 
@@ -10735,6 +11596,364 @@ public final class ParityRepairGameTests {
                 check(resolve.invoke(null, id) == null, "missing or invalid item stays rejected: " + id);
             }
         }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "decorationBehavior")
+    public static void decorativeChainWallExtensionAndSupportedEndMatchSource(GameTestHelper helper) {
+        var level = helper.getLevel();
+        // The shared empty template is only 1x1x1; ordinary coordinates outside
+        // it can overlap other tests' four-neighbor stone fixtures in this batch.
+        var pos = helper.absolutePos(new BlockPos(21800, 0, 21800)).atY(level.getMinBuildHeight() + 192);
+        level.getChunkAt(pos);
+        var saved = new LinkedHashMap<BlockPos, BlockState>();
+        for (BlockPos cell : BlockPos.betweenClosed(pos.offset(-1, -1, -1), pos.offset(1, 1, 1)))
+            saved.put(cell.immutable(), level.getBlockState(cell));
+        int fixtureFlags = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
+        var chain = (com.hbm.ntm.block.LegacyChainBlock) ModBlocks.legacyBlock("chain").get();
+        var player = FakePlayerFactory.getMinecraft(level);
+        var wet = net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED;
+        try {
+        for (Direction direction : Direction.Plane.HORIZONTAL) {
+            for (var cell : saved.keySet()) level.setBlock(cell, Blocks.AIR.defaultBlockState(), fixtureFlags);
+            var top = chain.defaultBlockState().setValue(com.hbm.ntm.block.LegacyChainBlock.SUPPORT, direction);
+            level.setBlock(pos.above().relative(direction), Blocks.STONE.defaultBlockState(), fixtureFlags);
+            level.setBlock(pos.above(), top, fixtureFlags);
+            var hit = new BlockHitResult(Vec3.atBottomCenterOf(pos.above()), Direction.DOWN, pos.above(), false);
+            var context = new net.minecraft.world.item.context.BlockPlaceContext(player,
+                    net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(chain), hit);
+            var placed = chain.getStateForPlacement(context);
+            check(placed != null && placed.getValue(com.hbm.ntm.block.LegacyChainBlock.SUPPORT) == direction,
+                    "wall chain extension inherits the top segment without a local wall: " + direction);
+            placed = placed.setValue(wet, true);
+            level.setBlock(pos, placed, fixtureFlags);
+            check(placed.canSurvive(level, pos), "same-direction chain above supports a wall extension");
+            level.setBlock(pos.below(), Blocks.STONE.defaultBlockState(), fixtureFlags);
+            var supported = placed.updateShape(Direction.DOWN, level.getBlockState(pos.below()), level, pos, pos.below());
+            check(!supported.getValue(com.hbm.ntm.block.LegacyChainBlock.END)
+                            && supported.getShape(level, pos).min(Direction.Axis.Y) == 0D,
+                    "solid top face underneath hides the chain end and restores its whole selection height");
+            level.setBlock(pos.below(), Blocks.AIR.defaultBlockState(), fixtureFlags);
+            level.setBlock(pos.above(), Blocks.AIR.defaultBlockState(), fixtureFlags);
+            check(!placed.canSurvive(level, pos), "isolated wall chain has neither top chain nor local wall: " + direction);
+            var lost = placed.updateShape(Direction.UP, Blocks.AIR.defaultBlockState(), level, pos, pos.above());
+            check(lost.is(Blocks.WATER) && lost.getFluidState().isSource(),
+                    "wall chain support loss keeps source water: direction=" + direction + " result=" + lost);
+        }
+        for (var cell : saved.keySet()) level.setBlock(cell, Blocks.AIR.defaultBlockState(), fixtureFlags);
+        level.setBlock(pos.below(), Blocks.STONE.defaultBlockState(), fixtureFlags);
+        for (Direction direction : Direction.Plane.HORIZONTAL)
+            level.setBlock(pos.relative(direction), Blocks.STONE.defaultBlockState(), fixtureFlags);
+        var hit = new BlockHitResult(Vec3.atCenterOf(pos.below()).add(0, .5D, 0), Direction.UP, pos.below(), false);
+        var context = new net.minecraft.world.item.context.BlockPlaceContext(player,
+                net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(chain), hit);
+        check(chain.getStateForPlacement(context).getValue(com.hbm.ntm.block.LegacyChainBlock.SUPPORT) == Direction.WEST,
+                "source fallback assignments retain the last valid west support");
+        } finally {
+            saved.forEach((cell, state) -> level.setBlock(cell, state, fixtureFlags));
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "decorationBehavior")
+    public static void decorativeSteelToolActionsUseBothSneakDirectionsAndSourceCollision(GameTestHelper helper) {
+        var level = helper.getLevel(); var pos = helper.absolutePos(new BlockPos(4, 5, 4));
+        var player = FakePlayerFactory.getMinecraft(level);
+        var oldStack = player.getMainHandItem(); boolean oldSneak = player.isShiftKeyDown();
+        boolean oldCreative = player.getAbilities().instabuild;
+        try {
+            player.getAbilities().instabuild = false;
+            for (String path : List.of("steel_wall", "steel_corner")) for (Direction direction : Direction.Plane.HORIZONTAL) {
+                var block = ModBlocks.legacyBlock(path).get();
+                var stack = new ItemStack(ModItems.SCREWDRIVER.get());
+                player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, stack);
+                level.setBlock(pos, block.defaultBlockState().setValue(com.hbm.ntm.block.LegacySteelStructureBlock.FACING, direction), Block.UPDATE_NONE);
+                var hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false);
+                var context = new net.minecraft.world.item.context.UseOnContext(player, net.minecraft.world.InteractionHand.MAIN_HAND, hit);
+                player.setShiftKeyDown(false);
+                check(stack.getItem().useOn(context).consumesAction(), "ordinary source screwdriver action is handled");
+                check(level.getBlockState(pos).getValue(com.hbm.ntm.block.LegacySteelStructureBlock.FACING) == direction.getClockWise(), "ordinary source clockwise rotation");
+                player.setShiftKeyDown(true);
+                check(stack.getItem().useOn(context).consumesAction(), "sneaking source screwdriver action remains reachable");
+                check(level.getBlockState(pos).getValue(com.hbm.ntm.block.LegacySteelStructureBlock.FACING) == direction, "sneaking source rotation exactly reverses the ordinary action");
+                check(stack.getDamageValue() == 2, "source ItemTooling consumes durability once per successful action");
+            }
+            var beam = ModBlocks.STEEL_BEAM.get().defaultBlockState();
+            level.setBlock(pos, beam, Block.UPDATE_NONE);
+            var collision = beam.getCollisionShape(level, pos);
+            check(collision.min(Direction.Axis.X) == 7D/16D && collision.max(Direction.Axis.X) == 9D/16D
+                            && collision.min(Direction.Axis.Z) == 7D/16D && collision.max(Direction.Axis.Z) == 9D/16D,
+                    "DecoBlock steel beam retains its narrow collision instead of becoming intangible");
+            check(level.getBlockCollisions(null, new AABB(pos.getX()+.49D, pos.getY()+.2D, pos.getZ()+.49D,
+                    pos.getX()+.51D, pos.getY()+.8D, pos.getZ()+.51D)).iterator().hasNext(), "actual world collision sees the narrow beam");
+        } finally {
+            player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, oldStack);
+            player.setShiftKeyDown(oldSneak); player.getAbilities().instabuild = oldCreative;
+            level.removeBlock(pos, false);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "decorationBehavior")
+    public static void decorativeGrateThinWideCollisionAndActualSupportMatchSource(GameTestHelper helper) {
+        var level = helper.getLevel(); var pos = helper.absolutePos(new BlockPos(4, 5, 4));
+        for (String path : List.of("steel_grate", "steel_grate_wide")) {
+            var block = (com.hbm.ntm.block.LegacyGrateBlock) ModBlocks.legacyBlock(path).get();
+            for (int height = 0; height <= 9; height++) {
+                var state = block.defaultBlockState().setValue(com.hbm.ntm.block.LegacyGrateBlock.HEIGHT, height);
+                level.setBlock(pos, state, Block.UPDATE_NONE);
+                float y = height == 9 ? -.125F : height*.125F;
+                double max = path.endsWith("wide") ? y+.125F-.001F : y+.125F;
+                check(state.getShape(level, pos).max(Direction.Axis.Y) == max
+                                && state.getCollisionShape(level, pos).max(Direction.Axis.Y) == max,
+                        "source wide clearance retains original float upper bound at height " + height);
+                for (Direction direction : Direction.values())
+                    check(state.isFaceSturdy(level, pos, direction) ==
+                                    ((height == 7 && direction == Direction.UP) || (height == 0 && direction == Direction.DOWN)),
+                            "actual BlockState support query uses only the source top/bottom faces: " + path + "/" + height + "/" + direction);
+            }
+        }
+        level.removeBlock(pos, false); helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "decorationBehavior")
+    public static void decorativeFenceSelfConnectionsAndDemonLampFullBoundsMatchSource(GameTestHelper helper) {
+        var level = helper.getLevel(); var pos = helper.absolutePos(new BlockPos(4, 5, 4));
+        var fence = (com.hbm.ntm.block.LegacyMetalFenceBlock) ModBlocks.legacyBlock("fence_metal").get();
+        for (Direction direction : Direction.Plane.HORIZONTAL) {
+            check(fence.connectsTo(fence.defaultBlockState(), false, direction), "metal fence connects to itself without requiring a generic fences tag");
+            check(fence.connectsTo(Blocks.OAK_FENCE_GATE.defaultBlockState(), false, direction), "source metal fence connects to a gate regardless of its facing");
+            check(!fence.connectsTo(Blocks.OAK_FENCE.defaultBlockState(), false, direction), "source different-material fences stay disconnected");
+            var state = fence.defaultBlockState(); var neighborPos = pos.relative(direction);
+            level.setBlock(neighborPos, state, Block.UPDATE_NONE);
+            var connected = state.updateShape(direction, state, level, pos, neighborPos);
+            var property = switch (direction) {
+                case NORTH -> FenceBlock.NORTH; case EAST -> FenceBlock.EAST;
+                case SOUTH -> FenceBlock.SOUTH; default -> FenceBlock.WEST;
+            };
+            check(connected.getValue(property), "real neighbor update connects same source fence");
+            level.removeBlock(neighborPos, false);
+        }
+        var lamp = (com.hbm.ntm.block.LegacyDemonLampBlock) ModBlocks.legacyBlock("lamp_demon").get();
+        var state = lamp.defaultBlockState(); level.setBlock(pos, state, Block.UPDATE_NONE);
+        check(Block.isShapeFullBlock(state.getShape(level, pos)) && Block.isShapeFullBlock(state.getCollisionShape(level, pos)),
+                "source DemonLamp has inherited full-block selection and collision");
+        check(!lamp.canPlaceLiquid(level, pos, state, net.minecraft.world.level.material.Fluids.WATER),
+                "source full-collision lamp does not become a partial water container");
+        level.removeBlock(pos, false); helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "decorationBehavior")
+    public static void decorativeSandbagsConnectionsProduceSourceSingleCuboid(GameTestHelper helper) {
+        var level = helper.getLevel(); var pos = helper.absolutePos(new BlockPos(4, 5, 4));
+        var sandbags = ModBlocks.legacyBlock("sandbags").get();
+        Direction[] directions = {Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST};
+        var properties = List.of(com.hbm.ntm.block.LegacySandbagsBlock.NORTH, com.hbm.ntm.block.LegacySandbagsBlock.EAST,
+                com.hbm.ntm.block.LegacySandbagsBlock.SOUTH, com.hbm.ntm.block.LegacySandbagsBlock.WEST);
+        for (int mask = 0; mask < 16; mask++) {
+            var state = sandbags.defaultBlockState();
+            for (int bit = 0; bit < 4; bit++) {
+                var neighbor = (mask & (1 << bit)) != 0 ? ((bit & 1) == 0 ? sandbags.defaultBlockState() : Blocks.STONE.defaultBlockState()) : Blocks.AIR.defaultBlockState();
+                var neighborPos = pos.relative(directions[bit]); level.setBlock(neighborPos, neighbor, Block.UPDATE_NONE);
+                state = state.updateShape(directions[bit], neighbor, level, pos, neighborPos);
+                check(state.getValue(properties.get(bit)) == ((mask & (1 << bit)) != 0), "source sandbags/opaque neighbor linkage " + mask + "/" + bit);
+            }
+            level.setBlock(pos, state, Block.UPDATE_NONE);
+            var bounds = state.getCollisionShape(level, pos).bounds();
+            check(bounds.minX == ((mask & 8) != 0 ? 0D : .25D) && bounds.maxX == ((mask & 2) != 0 ? 1D : .75D)
+                            && bounds.minZ == ((mask & 1) != 0 ? 0D : .25D) && bounds.maxZ == ((mask & 4) != 0 ? 1D : .75D),
+                    "all 16 source single-cuboid collision combinations match, including corner fill");
+            check(state.getShape(level, pos).bounds().equals(bounds), "source sandbag selection equals collision");
+        }
+        for (Direction direction : directions) level.removeBlock(pos.relative(direction), false);
+        level.removeBlock(pos, false); helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "decorationBehavior")
+    public static void decorativeMarkedConcreteSendsSourceWarningAndHonorsSneak(GameTestHelper helper) {
+        var level = helper.getLevel(); var pos = helper.absolutePos(new BlockPos(4, 5, 4));
+        var messages = new ArrayList<net.minecraft.network.chat.Component>();
+        var player = new FakePlayer(level, new com.mojang.authlib.GameProfile(UUID.randomUUID(), "writing_contract")) {
+            @Override public void sendSystemMessage(net.minecraft.network.chat.Component message) { messages.add(message); }
+        };
+        var block = ModBlocks.legacyBlock("brick_concrete_marked").get();
+        var state = block.defaultBlockState(); var hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false);
+        check(block.use(state, level, pos, player, net.minecraft.world.InteractionHand.MAIN_HAND, hit).consumesAction(),
+                "source marked concrete warning handles ordinary right click");
+        check(messages.size() == 10 && messages.get(0).getString().equals("You should not have come here.")
+                        && messages.get(9).getString().equals("Leave this place and never come back."),
+                "source ten warning lines preserve their original order and wording");
+        for (var message : messages) check(net.minecraft.network.chat.TextColor.fromLegacyFormat(net.minecraft.ChatFormatting.RED).equals(message.getStyle().getColor()), "all source writing is red");
+        player.setShiftKeyDown(true);
+        check(block.use(state, level, pos, player, net.minecraft.world.InteractionHand.MAIN_HAND, hit) == net.minecraft.world.InteractionResult.PASS
+                        && messages.size() == 10, "source sneaking bypass emits no extra warning");
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "decorationBehavior")
+    public static void decorativeNativePartialBlocksKeepPlacementBucketAndSavedWater(GameTestHelper helper) {
+        var level = helper.getLevel(); var pos = helper.absolutePos(new BlockPos(4, 5, 4));
+        var player = helper.makeMockSurvivalPlayer();
+        var wet = net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED;
+        List<String> checked = new ArrayList<>();
+        for (var entry : ModBlocks.BLOCKS.getEntries()) {
+            var block = entry.get();
+            if (!(block instanceof LadderBlock) && !(block instanceof TrapDoorBlock)
+                    && !(block instanceof com.hbm.ntm.block.LegacyNtmGlassPaneBlock)
+                    && !(block instanceof StairBlock)
+                    && !(block instanceof com.hbm.ntm.block.LegacyMultiSlabBlock
+                    && block.defaultBlockState().getValue(SlabBlock.TYPE) != net.minecraft.world.level.block.state.properties.SlabType.DOUBLE)) continue;
+            check(block instanceof SimpleWaterloggedBlock, "native partial block implements the native water container: " + entry.getId());
+            for (Direction direction : Direction.values()) level.setBlock(pos.relative(direction), Blocks.STONE.defaultBlockState(), Block.UPDATE_NONE);
+            level.setBlock(pos, Blocks.WATER.defaultBlockState(), Block.UPDATE_NONE);
+            var stack = new ItemStack(block); var hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.SOUTH, pos, false);
+            var context = new net.minecraft.world.item.context.BlockPlaceContext(player,
+                    net.minecraft.world.InteractionHand.MAIN_HAND, stack, hit);
+            var state = block.getStateForPlacement(context);
+            check(state != null && state.hasProperty(wet) && state.getValue(wet), "native source-water placement retains orientation and water: " + entry.getId());
+            check(net.minecraft.nbt.NbtUtils.readBlockState(level.holderLookup(Registries.BLOCK), net.minecraft.nbt.NbtUtils.writeBlockState(state)) == state,
+                    "native state serialization retains water: " + entry.getId());
+            level.setBlock(pos, state, Block.UPDATE_NONE);
+            var container = (SimpleWaterloggedBlock) block;
+            check(container.pickupBlock(level, pos, state).is(Items.WATER_BUCKET), "native bucket extracts source: " + entry.getId());
+            var dry = level.getBlockState(pos);
+            check(dry.is(block) && !dry.getValue(wet), "native bucket drainage preserves block state: " + entry.getId());
+            check(container.placeLiquid(level, pos, dry, net.minecraft.world.level.material.Fluids.WATER.getSource(false))
+                            && level.getBlockState(pos).getValue(wet), "native bucket refills source: " + entry.getId());
+            state.updateShape(Direction.UP, level.getBlockState(pos.above()), level, pos, pos.above());
+            check(level.getFluidTicks().hasScheduledTick(pos, net.minecraft.world.level.material.Fluids.WATER), "native neighbor callback schedules fluid update");
+            checked.add(entry.getId().getPath()); level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_NONE);
+        }
+        for (Direction direction : Direction.values()) level.removeBlock(pos.relative(direction), false);
+        check(checked.containsAll(List.of("ladder_steel", "trapdoor_steel", "reinforced_glass_pane", "concrete_slab", "asphalt_stairs")),
+                "native audit covers every decoration shape family");
+        HbmNtm.LOGGER.info("DECORATION_NATIVE_WATER_BLOCKS={} IDS={}", checked.size(), checked); helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "decorationBehavior")
+    public static void decorativeConcreteNoSpawnAndCtFamilyConnectionsMatchSource(GameTestHelper helper) {
+        var level = helper.getLevel(); var pos = helper.absolutePos(new BlockPos(4, 5, 4));
+        for (String name : List.of("concrete_smooth", "concrete", "concrete_asbestos", "concrete_rebar", "brick_concrete",
+                "ducrete_smooth", "ducrete", "brick_ducrete", "reinforced_ducrete")) {
+            var block = ModBlocks.legacyBlock(name).get();
+            check(block instanceof com.hbm.ntm.block.LegacyNoSpawnBlock, "source BlockNoSpawn keeps its behavior class: " + name);
+            level.setBlock(pos, block.defaultBlockState(), Block.UPDATE_NONE);
+            for (var type : List.of(EntityType.ZOMBIE, EntityType.PIG, EntityType.SPIDER))
+                check(!block.defaultBlockState().isValidSpawn(level, pos, type), "source concrete rejects spawn predicate for every entity family");
+        }
+        String[] names = {"deco_red_copper", "deco_tungsten", "deco_aluminium", "deco_steel", "deco_rusty_steel", "deco_lead", "deco_beryllium"};
+        for (String first : names) for (String second : names) {
+            var a = (com.hbm.ntm.block.LegacyDecoCtBlock) ModBlocks.legacyBlock(first).get();
+            var b = ModBlocks.legacyBlock(second).get().defaultBlockState();
+            boolean expected = first.equals(second) || List.of("deco_steel", "deco_rusty_steel").containsAll(List.of(first, second));
+            check(a.connectsTo(b) == expected, "source CT family connection matrix preserves steel/rusty interconnection: " + first + "/" + second);
+            check(!a.connectsTo(Blocks.IRON_BLOCK.defaultBlockState()), "unrelated iron blocks cannot join a CT family");
+        }
+        level.removeBlock(pos, false); helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "decorationBehavior", timeoutTicks = 100)
+    public static void decorativeSourceFallingBlocksActuallyFallAndLand(GameTestHelper helper) {
+        var level = helper.getLevel(); var pos = helper.absolutePos(new BlockPos(4, 5, 4));
+        var positions = List.of(pos, pos.east(3));
+        var names = List.of("gravel_diamond", "concrete_super_broken");
+        for (int i = 0; i < positions.size(); i++) {
+            var block = ModBlocks.legacyBlock(names.get(i)).get(); var top = positions.get(i);
+            check(block instanceof FallingBlock, "source BlockFalling registration retained: " + names.get(i));
+            level.setBlock(top.below(4), Blocks.STONE.defaultBlockState(), Block.UPDATE_NONE);
+            for (int down = 0; down < 4; down++) level.setBlock(top.below(down), Blocks.AIR.defaultBlockState(), Block.UPDATE_NONE);
+            level.setBlock(top, block.defaultBlockState(), Block.UPDATE_ALL);
+        }
+        helper.runAfterDelay(40, () -> {
+            for (int i = 0; i < positions.size(); i++) {
+                var top = positions.get(i); var block = ModBlocks.legacyBlock(names.get(i)).get();
+                check(level.getBlockState(top).isAir() && level.getBlockState(top.below(3)).is(block),
+                        "actual scheduled falling entity lands on lower floor: " + names.get(i));
+                level.removeBlock(top.below(3), false); level.removeBlock(top.below(4), false);
+            }
+            helper.succeed();
+        });
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "decorationSlabHardness")
+    public static void decorativeMaterialSlabHardnessDrivesActualMiningLaserAndCoil(GameTestHelper helper) throws Exception {
+        var level = helper.getLevel(); var pos = helper.absolutePos(new BlockPos(23100, 0, 23100)).atY(level.getMinBuildHeight()+192);
+        level.getChunkAt(pos); var previous = level.getBlockState(pos);
+        var laser = new MiningLaserBlockEntity(pos.above(), ModBlocks.MACHINE_MINING_LASER.get().defaultBlockState());
+        var breakSpeed = MiningLaserBlockEntity.class.getDeclaredMethod("getBreakSpeed", ServerLevel.class, BlockPos.class, BlockState.class, int.class);
+        breakSpeed.setAccessible(true); int checked = 0;
+        try {
+            for (String name : List.of("concrete_slab", "concrete_double_slab", "concrete_brick_slab", "concrete_brick_double_slab",
+                    "brick_slab", "brick_double_slab", "stones_slab", "stones_double_slab")) {
+                var slab = (com.hbm.ntm.block.LegacyMultiSlabBlock) ModBlocks.legacyBlock(name).get();
+                for (var state : slab.getStateDefinition().getPossibleStates()) {
+                    var material = slab.materialState(state);
+                    float expected = material.getDestroySpeed(level, pos);
+                    check(com.hbm.ntm.util.HbmBlockStateUtil.destroySpeed(state, level, pos) == expected,
+                            "source material hardness ignores half/double/water but keeps its selected material: " + state);
+                    float scaled = expected * 15F / 3;
+                    double expectedSpeed = scaled == 0F ? 1D : 1D / scaled;
+                    check((double) breakSpeed.invoke(laser, level, pos, state, 3) == expectedSpeed,
+                            "actual MiningLaser source formula reads selected material instead of fixed slab field");
+                    checked++;
+                }
+            }
+            var config = com.hbm.ntm.bullet.BulletConfig.builder("decoration_slab_contract")
+                    .behavior(com.hbm.ntm.bullet.BulletBehaviorTag.COIL_BREAK_STRONGER_BLOCKS).build();
+            var slab = (com.hbm.ntm.block.LegacyMultiSlabBlock) ModBlocks.BRICK_SLAB.get();
+            var hard = slab.defaultBlockState().setValue(com.hbm.ntm.block.LegacyMultiSlabBlock.VARIANT, 0);
+            level.setBlock(pos, hard, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+            var point = Vec3.atCenterOf(pos);
+            check(com.hbm.ntm.bullet.BulletUpdateBehaviorUtil.applyCoilBreakInPath(config, level, point, point) == 0
+                            && level.getBlockState(pos).is(slab), "actual strong coil cannot treat reinforced material slab as generic hardness2");
+            var soft = ModBlocks.STONES_SLAB.get().defaultBlockState();
+            level.setBlock(pos, soft, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+            check(com.hbm.ntm.bullet.BulletUpdateBehaviorUtil.applyCoilBreakInPath(config, level, point, point) == 1
+                            && level.getBlockState(pos).isAir(), "actual coil still breaks the allowed lightstone material slab");
+        } finally { level.setBlock(pos, previous, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE); }
+        HbmNtm.LOGGER.info("DECORATION_SLAB_HARDNESS_STATES={}", checked); helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "decorationWetSolidMining")
+    public static void decorativeWetSolidsRemainMineableAndDistinctFromSourceLiquids(GameTestHelper helper) throws Exception {
+        var level = helper.getLevel(); var pos = helper.absolutePos(new BlockPos(24700, 0, 24700)).atY(level.getMinBuildHeight()+192);
+        level.getChunkAt(pos); var previous = level.getBlockState(pos);
+        var canBreak = MiningLaserBlockEntity.class.getDeclaredMethod("canBreak", ServerLevel.class, BlockPos.class, BlockState.class);
+        canBreak.setAccessible(true);
+        var shouldIgnore = ExcavatorBlockEntity.class.getDeclaredMethod("shouldIgnoreBlock", ServerLevel.class, BlockPos.class, BlockState.class);
+        shouldIgnore.setAccessible(true);
+        var excavator = new ExcavatorBlockEntity(pos.above(), ModBlocks.MACHINE_EXCAVATOR.get().defaultBlockState());
+        var wet = net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED;
+        var states = List.of(ModBlocks.CONCRETE_SLAB.get().defaultBlockState(), ModBlocks.STEEL_BEAM.get().defaultBlockState(),
+                ModBlocks.STEEL_ROOF.get().defaultBlockState(), ModBlocks.legacyBlock("sandbags").get().defaultBlockState());
+        try {
+            for (var dry : states) for (boolean hasWater : List.of(false, true)) {
+                var state = dry.setValue(wet, hasWater); level.setBlock(pos, state, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+                check((boolean) canBreak.invoke(null, level, pos, state), "actual MiningLaser accepts a source solid independently of stored water: " + state);
+                check(!(boolean) shouldIgnore.invoke(excavator, level, pos, state), "actual Excavator does not discard wet decoration as liquid: " + state);
+            }
+            for (var liquid : List.of(Blocks.WATER.defaultBlockState(), Blocks.LAVA.defaultBlockState(), ModBlocks.MUD_BLOCK.get().defaultBlockState())) {
+                check(!(boolean) canBreak.invoke(null, level, pos, liquid)
+                                && (boolean) shouldIgnore.invoke(excavator, level, pos, liquid),
+                        "actual source liquid blocks retain both machines' exclusion: " + liquid);
+            }
+            var mud = ModBlocks.MUD_BLOCK.get();
+            var toxic = ModBlocks.TOXIC_BLOCK.get();
+            var reactions = com.hbm.ntm.block.LegacyReactiveLiquidBlock.class.getDeclaredMethod("reactToNeighbors", net.minecraft.world.level.Level.class, BlockPos.class, BlockState.class);
+            reactions.setAccessible(true);
+            var reacts = com.hbm.ntm.block.LegacyReactiveLiquidBlock.class.getDeclaredMethod("isForeignLiquid", BlockState.class, BlockState.class);
+            reacts.setAccessible(true);
+            var logged = ModBlocks.STEEL_BEAM.get().defaultBlockState().setValue(wet, true);
+            level.setBlock(pos, logged, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+            reactions.invoke(mud, level, pos.west(), mud.defaultBlockState());
+            check(level.getBlockState(pos).is(logged.getBlock()), "source mud liquid reaction does not erase a waterlogged solid");
+            check(!(boolean) reacts.invoke(null, toxic.defaultBlockState(), logged)
+                            && (boolean) reacts.invoke(null, toxic.defaultBlockState(), Blocks.WATER.defaultBlockState()),
+                    "source toxic reacts to true liquid and preserves its identity beside wet decoration");
+            level.setBlock(pos, Blocks.WATER.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+            reactions.invoke(mud, level, pos.west(), mud.defaultBlockState());
+            check(level.getBlockState(pos).isAir(), "source mud still consumes an actual adjacent water block");
+        } finally { level.setBlock(pos, previous, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE); }
         helper.succeed();
     }
 

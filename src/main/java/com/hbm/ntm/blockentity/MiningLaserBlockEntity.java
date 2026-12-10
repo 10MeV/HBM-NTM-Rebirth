@@ -357,7 +357,8 @@ public class MiningLaserBlockEntity extends HbmEnergyAndFluidBlockEntity
     }
 
     private List<ItemStack> processBlockDrops(ServerLevel level, BlockPos target, BlockState state, int fortune) {
-        ItemStack blockStack = new ItemStack(state.getBlock().asItem());
+        ItemStack blockStack = state.getBlock().asItem() instanceof com.hbm.ntm.item.LegacyStateBlockItem item
+                ? item.stackForState(state) : new ItemStack(state.getBlock().asItem());
         if (!blockStack.isEmpty() && hasCrystallizerUpgrade()) {
             List<ItemStack> processed = processCrystallizerDrop(level, blockStack);
             if (processed != null) {
@@ -366,7 +367,8 @@ public class MiningLaserBlockEntity extends HbmEnergyAndFluidBlockEntity
         } else if (!blockStack.isEmpty() && hasCentrifugeUpgrade()) {
             List<ItemStack> processed = processItemMachineDrop(level, ItemProcessingRecipe.Machine.CENTRIFUGE,
                     blockStack, false);
-            if (processed != null) {
+            // Source only disables normal drops inside its non-null output-slot loop.
+            if (processed != null && !processed.isEmpty()) {
                 return processed;
             }
         } else if (!blockStack.isEmpty() && hasShredderUpgrade()) {
@@ -473,17 +475,15 @@ public class MiningLaserBlockEntity extends HbmEnergyAndFluidBlockEntity
                 && !(state.getBlock() instanceof com.hbm.ntm.block.LegacyGasBlock)
                 && !isLiquid(state)
                 && !state.is(Blocks.BEDROCK)
-                && state.getDestroySpeed(level, pos) >= 0.0F;
+                && com.hbm.ntm.util.HbmBlockStateUtil.destroySpeed(state, level, pos) >= 0.0F;
     }
 
     private static boolean isLiquid(BlockState state) {
-        return state.getBlock() instanceof LiquidBlock
-                || state.getFluidState().getType() != Fluids.EMPTY
-                || !state.getFluidState().isEmpty();
+        return com.hbm.ntm.explosion.LegacyExplosionFluidCleanup.isLegacyLiquidBlock(state);
     }
 
     private double getBreakSpeed(ServerLevel level, BlockPos target, BlockState state, int speed) {
-        float hardness = state.getDestroySpeed(level, target) * 15.0F / speed;
+        float hardness = com.hbm.ntm.util.HbmBlockStateUtil.destroySpeed(state, level, target) * 15.0F / speed;
         return hardness == 0.0F ? 1.0D : 1.0D / hardness;
     }
 

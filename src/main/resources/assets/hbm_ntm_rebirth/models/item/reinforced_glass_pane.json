@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
-  "render_type": "minecraft:translucent",
+  "render_type": "minecraft:cutout",
   "textures": {
     "layer0": "hbm_ntm_rebirth:block/reinforced_glass_pane"
   }

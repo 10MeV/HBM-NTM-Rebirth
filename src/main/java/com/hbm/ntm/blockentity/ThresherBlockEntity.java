@@ -272,6 +272,10 @@ public class ThresherBlockEntity extends HbmFluidNetworkBlockEntity
                 state = STATE_RETRACTING;
                 break;
             }
+            if (hitState.getBlock() instanceof com.hbm.ntm.block.LegacyTallPlantBlock) {
+                cutTallPlant(level, hit, hitState);
+                continue;
+            }
             if (hitState.getBlock() instanceof DoublePlantBlock) {
                 handleDoublePlant(level, hit, hitState);
                 continue;
@@ -308,6 +312,17 @@ public class ThresherBlockEntity extends HbmFluidNetworkBlockEntity
                         living.getY() + living.getBbHeight() * 0.5D, living.getZ(), count * 4, 0.1D);
             }
         }
+    }
+
+    private void cutTallPlant(Level level, BlockPos pos, BlockState state) {
+        var plant = (com.hbm.ntm.block.LegacyTallPlantBlock) state.getBlock();
+        BlockPos upperPos = state.getValue(DoublePlantBlock.HALF) == DoubleBlockHalf.LOWER ? pos.above() : pos;
+        BlockState upper = level.getBlockState(upperPos);
+        if (!upper.is(plant) || upper.getValue(DoublePlantBlock.HALF) != DoubleBlockHalf.UPPER
+                || plant.shouldAutosawIgnore(upper)) return;
+        level.levelEvent(2001, upperPos, Block.getId(upper));
+        dropResourcesFromBack(upper, upperPos);
+        level.setBlock(upperPos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
     }
 
     private void handleDoublePlant(Level level, BlockPos pos, BlockState state) {

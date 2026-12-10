@@ -49,6 +49,119 @@ public final class RBMKConsoleGameTests {
     }
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "rbmkConsole")
+    public static void consoleUiCommandsKeepManualRodFiltersRotationSixScreensAndSnapshots(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var core = helper.absolutePos(new BlockPos(1920, 180, 1920));
+        for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) {
+            level.getChunkAt(core.offset(x * 16, 0, z * 16));
+        }
+        var block = (RBMKConsoleBlock) ModBlocks.RBMK_CONSOLE.get();
+        var state = block.defaultBlockState();
+        level.setBlock(core, state, Block.UPDATE_ALL);
+        var console = (RBMKConsoleBlockEntity) level.getBlockEntity(core);
+        var origin = core.east(12);
+        var manual = RBMKFluidGameTests.placeColumn(level, origin, ModBlocks.RBMK_CONTROL);
+        var other = RBMKFluidGameTests.placeColumn(level, origin.south(), ModBlocks.RBMK_CONTROL);
+        var auto = RBMKFluidGameTests.placeColumn(level, origin.north(), ModBlocks.RBMK_CONTROL_AUTO);
+        var boiler = RBMKFluidGameTests.placeColumn(level, origin.east(), ModBlocks.RBMK_BOILER);
+        var player = FakePlayerFactory.getMinecraft(level);
+        try {
+            require(console.setTarget(origin), "UI command origin binds complete column");
+            for (int rotation = 0; rotation < 4; rotation++) {
+                List<BlockPos> positions = RBMKConsolePlanner.scanPositions(origin, 15, console.rotation());
+                int centerIndex = positions.indexOf(origin);
+                int otherIndex = positions.indexOf(other.getBlockPos());
+                int autoIndex = positions.indexOf(auto.getBlockPos());
+                int boilerIndex = positions.indexOf(boiler.getBlockPos());
+                manual.setControlTarget(.75D);
+                other.setControlTarget(.25D);
+                auto.setControlTarget(.625D);
+                var apply = new CompoundTag();
+                apply.putDouble("level", .42D);
+                apply.putInt("sel_0", otherIndex);
+                console.handleClientControl(player, apply);
+                requireClose(.75D, manual.controlState().targetLevel(), "unselected manual rod unchanged");
+                requireClose(.42D, other.controlState().targetLevel(), "selected rod mapping follows rotation");
+                for (int color = 0; color < 5; color++) {
+                    var assign = new CompoundTag();
+                    assign.putByte("assignColor", (byte) color);
+                    assign.putIntArray("cols", new int[] {otherIndex, autoIndex});
+                    console.handleClientControl(player, assign);
+                    require(other.color().ordinal() == color, "all five manual color groups apply");
+                }
+                var compressor = new CompoundTag();
+                compressor.putBoolean("compressor", true);
+                compressor.putIntArray("cols", new int[] {boilerIndex, centerIndex});
+                var oldSteamType = boiler.boilerSteamTank().getTankType();
+                console.handleClientControl(player, compressor);
+                require(boiler.boilerSteamTank().getTankType() != oldSteamType,
+                        "selected actual boiler cycles its steam compressor grade");
+                for (int slot = 0; slot < 6; slot++) {
+                    var bind = new CompoundTag();
+                    bind.putByte("id", (byte) slot);
+                    bind.putBoolean("s" + centerIndex, true);
+                    bind.putBoolean("s" + otherIndex, true);
+                    console.handleClientControl(player, bind);
+                    require(console.screens()[slot].columns().length == 2, "each screen binds exactly selected cells");
+                    for (var type : RBMKConsolePlanner.ScreenType.values()) {
+                        var toggle = new CompoundTag();
+                        toggle.putByte("toggle", (byte) slot);
+                        console.handleClientControl(player, toggle);
+                    }
+                    require(console.screens()[slot].type() == RBMKConsolePlanner.ScreenType.NONE,
+                            "each screen wraps all source types");
+                }
+                // AZ-5 sends every visible manual rod, independently of the current selection.
+                var az5 = new CompoundTag();
+                az5.putDouble("level", 0);
+                az5.putInt("sel_" + centerIndex, centerIndex);
+                az5.putInt("sel_" + otherIndex, otherIndex);
+                az5.putInt("sel_auto", autoIndex);
+                console.handleClientControl(player, az5);
+                requireClose(0, manual.controlState().targetLevel(), "AZ-5 inserts first manual rod");
+                requireClose(0, other.controlState().targetLevel(), "AZ-5 inserts other manual rod");
+                requireClose(.625D, auto.controlState().targetLevel(), "AZ-5 cannot operate automatic rods");
+                var saved = console.saveWithoutMetadata();
+                var fresh = new RBMKConsoleBlockEntity(core, state);
+                fresh.load(saved);
+                require(fresh.rotation() == console.rotation() && fresh.target().equals(origin), "NBT retains grid origin and rotation");
+                for (int i = 0; i < 6; i++) {
+                    require(java.util.Arrays.equals(console.screens()[i].columns(), fresh.screens()[i].columns()),
+                            "NBT retains six independent screen selections");
+                }
+                var snapshot = new RBMKConsoleBlockEntity(core, state);
+                snapshot.handleClientSyncTag(console.getClientSyncTag());
+                require(snapshot.rotation() == rotation && snapshot.target().equals(origin), "initial client snapshot keeps rotated binding");
+                var packet = new FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+                try {
+                    console.serializeLegacyBufPacket(packet);
+                    snapshot.deserializeLegacyBufPacket(packet);
+                    require(packet.readableBytes() == 0, "source console binary reads exact payload");
+                } finally { packet.release(); }
+                console.rotateConsole();
+            }
+            var oldPlayerPos = player.position();
+            try {
+                player.setPos(core.getX() + .5D, core.getY() + .5D, core.getZ() + .5D);
+                require(console.canReceiveClientControl(player, new CompoundTag()), "nearby complete console accepts control");
+                player.setPos(core.getX() + 21, core.getY(), core.getZ());
+                require(!console.canReceiveClientControl(player, new CompoundTag()), "source 20-block permission rejects remote control");
+            } finally { player.setPos(oldPlayerPos.x, oldPlayerPos.y, oldPlayerPos.z); }
+            var excessive = new CompoundTag();
+            excessive.putDouble("level", .5D);
+            for (int i = 0; i < 500; i++) excessive.putInt("sel_" + i, 112);
+            excessive.putInt("sel_negative", -1);
+            excessive.putInt("sel_oob", Integer.MAX_VALUE);
+            console.handleClientControl(player, excessive);
+            requireClose(.5D, manual.controlState().targetLevel(), "bounded indexed payload cannot crash control receiver");
+        } finally {
+            for (var column : List.of(manual, other, auto, boiler)) level.removeBlock(column.getBlockPos(), false);
+            level.removeBlock(core, false);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "rbmkConsole")
     public static void consoleOverlayKeepsLegacyGridDotsAndScreenLayout(GameTestHelper helper) {
         List<RBMKWorldRenderPlanner.ConsoleColumnPlan> columns = RBMKWorldRenderPlanner.consoleColumnPlans(List.of(
                 new RBMKWorldRenderPlanner.ConsoleColumnInput(RBMKConsolePlanner.ColumnType.FUEL, -1, 0,

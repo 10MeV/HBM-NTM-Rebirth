@@ -21,7 +21,6 @@ import com.hbm.ntm.particle.ParticleUtil;
 import com.hbm.ntm.recipe.WatzFuelRuntime;
 import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.registry.ModBlocks;
-import com.hbm.ntm.registry.ModItems;
 import com.hbm.ntm.registry.ModSounds;
 import com.hbm.ntm.util.AchievementHandler;
 import com.hbm.ntm.util.HbmInventoryMenuHelper;
@@ -50,7 +49,6 @@ import net.minecraft.world.phys.AABB;
 import net.minecraftforge.common.capabilities.Capability;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.common.util.LazyOptional;
-import net.minecraftforge.registries.RegistryObject;
 import net.minecraftforge.items.IItemHandler;
 import net.minecraftforge.items.ItemStackHandler;
 import org.jetbrains.annotations.NotNull;
@@ -223,18 +221,7 @@ public class WatzReactorBlockEntity extends HbmFluidNetworkBlockEntity
     }
 
     public List<ItemStack> getDrops() {
-        List<ItemStack> drops = new ArrayList<>(HbmInventoryMenuHelper.clearToDrops(items));
-        drops.add(new ItemStack(ModBlocks.WATZ_END.get(), 48));
-        RegistryObject<net.minecraft.world.item.Item> duraBolt = ModItems.legacyItem("bolt_dura_steel");
-        if (duraBolt != null) {
-            drops.add(new ItemStack(duraBolt.get(), 64));
-            drops.add(new ItemStack(duraBolt.get(), 64));
-            drops.add(new ItemStack(duraBolt.get(), 64));
-        }
-        drops.add(new ItemStack(ModBlocks.WATZ_ELEMENT.get(), 36));
-        drops.add(new ItemStack(ModBlocks.WATZ_COOLER.get(), 26));
-        drops.add(new ItemStack(ModBlocks.STRUCT_WATZ_CORE.get()));
-        return drops;
+        return HbmInventoryMenuHelper.clearToDrops(items);
     }
 
     @Override

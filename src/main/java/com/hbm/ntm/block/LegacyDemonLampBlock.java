@@ -27,12 +27,14 @@ import org.jetbrains.annotations.Nullable;
 @SuppressWarnings("deprecation")
 public class LegacyDemonLampBlock extends WaterloggedDecorativeEntityBlock {
     public static final DirectionProperty FACE = DirectionProperty.create("face");
-    private static final VoxelShape SHAPE = box(2.0D, 0.0D, 2.0D, 14.0D, 16.0D, 14.0D);
+    private static final VoxelShape SHAPE = Shapes.block();
 
     public LegacyDemonLampBlock(BlockBehaviour.Properties properties) {
         super(properties);
         registerDefaultState(defaultBlockState().setValue(FACE, Direction.UP));
     }
+
+    @Override protected boolean allowsWaterlogging() { return false; }
 
     @Override
     public RenderShape getRenderShape(BlockState state) {

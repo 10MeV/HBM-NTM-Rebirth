@@ -10,7 +10,8 @@ import java.util.Set;
 
 public final class LegacyExplosionFluidCleanup {
     public static boolean isLegacyLiquidBlock(BlockState state) {
-        return state != null && state.getBlock() instanceof LiquidBlock;
+        return state != null && (state.getBlock() instanceof LiquidBlock
+                || state.getBlock() instanceof com.hbm.ntm.block.LegacyCoriumFiniteBlock);
     }
 
     public static void clearLegacyLiquidNeighborhood(Level level, BlockPos center, int flags) {

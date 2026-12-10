@@ -43,6 +43,8 @@ import net.minecraft.world.level.storage.loot.entries.AlternativesEntry;
 import net.minecraft.world.level.storage.loot.entries.LootItem;
 import net.minecraft.world.level.storage.loot.entries.LootPoolEntryContainer;
 import net.minecraft.world.level.storage.loot.functions.ApplyBonusCount;
+import net.minecraft.world.level.storage.loot.functions.LimitCount;
+import net.minecraft.world.level.storage.loot.IntRange;
 import net.minecraft.world.level.storage.loot.functions.SetItemCountFunction;
 import net.minecraft.world.level.storage.loot.functions.SetNbtFunction;
 import net.minecraft.world.level.storage.loot.predicates.ExplosionCondition;
@@ -298,6 +300,7 @@ public class HbmBlockLootProvider extends BlockLootSubProvider {
         addNoDrop(ModBlocks.BARRICADE.get());
         addNoDrop(ModBlocks.OIL_SPILL.get());
         add(ModBlocks.WASTE_LOG.get(), wasteLogDrop());
+        add(ModBlocks.WASTE_PLANKS.get(), block -> createOreDrop(block, Items.CHARCOAL));
         ModBlocks.PLANT_FLOWER_BLOCKS.stream()
                 .filter(block -> block != ModBlocks.PLANT_FLOWER_CD1)
                 .forEach(block -> dropSelf(block.get()));
@@ -314,7 +317,7 @@ public class HbmBlockLootProvider extends BlockLootSubProvider {
         add(ModBlocks.BURNING_EARTH.get(), block -> singleItemDrop(Items.DIRT));
         add(ModBlocks.IMPACT_DIRT.get(), block -> singleItemDrop(Items.DIRT));
         add(ModBlocks.FROZEN_LOG.get(), block -> snowballStackDrop(2.0F, 4.0F));
-        add(ModBlocks.FROZEN_PLANKS.get(), block -> singleItemDrop(Items.SNOWBALL));
+        add(ModBlocks.FROZEN_PLANKS.get(), block -> createOreDrop(block, Items.SNOWBALL));
         addNoDrop(ModBlocks.FIRE_DIGAMMA.get());
         addNoDrop(ModBlocks.BALEFIRE.get());
         addNoDrop(ModBlocks.CORIUM_BLOCK.get());
@@ -383,8 +386,9 @@ public class HbmBlockLootProvider extends BlockLootSubProvider {
         add(ModBlocks.GLASS_URANIUM.get(), createSilkTouchOnlyTable(ModBlocks.GLASS_URANIUM.get()));
         add(ModBlocks.GLASS_POLONIUM.get(), createSilkTouchOnlyTable(ModBlocks.GLASS_POLONIUM.get()));
         add(ModBlocks.GLASS_POLARIZED.get(), createSilkTouchOnlyTable(ModBlocks.GLASS_POLARIZED.get()));
-        add(ModBlocks.GLASS_QUARTZ.get(), createSilkTouchOnlyTable(ModBlocks.GLASS_QUARTZ.get()));
+        dropSelf(ModBlocks.GLASS_QUARTZ.get());
         add(ModBlocks.REINFORCED_GLASS.get(), createSilkTouchOnlyTable(ModBlocks.REINFORCED_GLASS.get()));
+        add(ModBlocks.REINFORCED_GLASS_PANE.get(), createSilkTouchOnlyTable(ModBlocks.REINFORCED_GLASS_PANE.get()));
         dropSelf(ModBlocks.SAND_BORON.get());
         dropSelf(ModBlocks.SAND_LEAD.get());
         dropSelf(ModBlocks.SAND_URANIUM.get());
@@ -439,6 +443,12 @@ public class HbmBlockLootProvider extends BlockLootSubProvider {
         addLegacyFortuneOreDrop("ore_depth_borax", "powder_borax", 1.0F, 1.0F);
         addLegacyFortuneOreDrop("ore_depth_zirconium", "nugget_zirconium", 2.0F, 3.0F);
         addLegacyFortuneOreDrop("ore_depth_nether_neodymium", "fragment_neodymium", 2.0F, 3.0F);
+        for (String blockName : java.util.List.of("ore_alexandrite", "deepslate_ore_alexandrite")) {
+            add(ModBlocks.legacyBlock(blockName).get(), block -> createSilkTouchDispatchTable(block,
+                    LootItem.lootTableItem(ModItems.legacyItem("gem_alexandrite").get())
+                            .apply(ApplyBonusCount.addOreBonusCount(Enchantments.BLOCK_FORTUNE))
+                            .apply(LimitCount.limitCount(IntRange.upperBound(2)))));
+        }
         addLegacySingleOreDrop("ore_coltan", "fragment_coltan");
         addLegacySingleOreDrop("deepslate_ore_coltan", "fragment_coltan");
         addLegacyFortuneOreDrop("ore_cobalt", "fragment_cobalt", 4.0F, 9.0F);
@@ -449,6 +459,10 @@ public class HbmBlockLootProvider extends BlockLootSubProvider {
         addLegacyNoFortuneOreDrop("cluster_titanium", "crystal_titanium");
         addLegacyNoFortuneOreDrop("cluster_aluminium", "crystal_aluminium");
         addLegacyNoFortuneOreDrop("cluster_copper", "crystal_copper");
+        addLegacyNoFortuneOreDrop("deepslate_cluster_iron", "crystal_iron");
+        addLegacyNoFortuneOreDrop("deepslate_cluster_titanium", "crystal_titanium");
+        addLegacyNoFortuneOreDrop("deepslate_cluster_aluminium", "crystal_aluminium");
+        addLegacyNoFortuneOreDrop("deepslate_cluster_copper", "crystal_copper");
         addLegacyFortuneOreDrop("cluster_depth_iron", "crystal_iron", 1.0F, 1.0F);
         addLegacyFortuneOreDrop("cluster_depth_titanium", "crystal_titanium", 1.0F, 1.0F);
         addLegacyFortuneOreDrop("cluster_depth_tungsten", "crystal_tungsten", 1.0F, 1.0F);
@@ -838,7 +852,20 @@ public class HbmBlockLootProvider extends BlockLootSubProvider {
     }
 
     private boolean usesReviewedLootTable(Block block) {
-        return block instanceof com.hbm.ntm.block.BatteryReddBlock
+        String path = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(block).getPath();
+        boolean reviewedOrdinaryHarvest = java.util.Set.of(
+                "glyphid_spawner", "barricade", "block_cap_fritz", "block_cap_korl", "block_cap_nuka", "block_cap_quantum",
+                "block_cap_rad", "block_cap_sparkle", "block_meteor_molten", "block_meteor_treasure", "burning_earth",
+                "cluster_depth_iron", "cluster_depth_titanium", "cluster_depth_tungsten", "deepslate_ore_alexandrite", "deepslate_ore_cobalt",
+                "deepslate_ore_fluorite", "deepslate_ore_niter", "deepslate_ore_sulfur", "frozen_dirt", "frozen_grass",
+                "frozen_log", "glyphid_base", "impact_dirt", "lox_barrel", "mush_block",
+                "mush_block_stem", "oil_pipe", "ore_alexandrite", "ore_cobalt", "ore_depth_borax",
+                "ore_depth_cinnebar", "ore_depth_nether_neodymium", "ore_depth_zirconium", "ore_fluorite", "ore_nether_coal",
+                "ore_nether_cobalt", "ore_nether_fire", "ore_nether_sulfur", "ore_niter", "ore_sellafield_diamond",
+                "ore_sellafield_emerald", "ore_sellafield_radgem", "ore_sulfur", "pink_barrel", "red_barrel",
+                "stone_resource_malachite", "taint_barrel", "waste_earth", "waste_log", "waste_mycelium",
+                "waste_trinitite", "waste_trinitite_red").contains(path);
+        return reviewedOrdinaryHarvest || block instanceof com.hbm.ntm.block.BatteryReddBlock
                 || block instanceof com.hbm.ntm.block.CapacitorBlock
                 || block instanceof com.hbm.ntm.block.FensuBlock
                 || block instanceof com.hbm.ntm.block.MachineBatteryBlock

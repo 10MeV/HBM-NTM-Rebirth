@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": ["IGI", "ICI", "IDI"],
+  "key": {
+    "I": {"tag": "forge:plates/iron"},
+    "G": {"item": "minecraft:iron_bars"},
+    "C": {"item": "hbm_ntm_rebirth:tank_steel"},
+    "D": {"item": "minecraft:dispenser"}
+  },
+  "result": {"item": "hbm_ntm_rebirth:air_purifier"}
+}

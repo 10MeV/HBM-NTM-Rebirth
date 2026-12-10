@@ -49,6 +49,7 @@ public class RBMKDebrisEntity extends Entity {
     public RBMKDebrisEntity(EntityType<? extends RBMKDebrisEntity> type, Level level) {
         super(type, level);
         debrisRotation = debrisRotationO = random.nextFloat() * 360.0F;
+        refreshDimensions();
     }
 
     public RBMKDebrisEntity(Level level) {
@@ -118,21 +119,25 @@ public class RBMKDebrisEntity extends Entity {
     }
 
     private void tickLegacyMotion() {
+        // EntityDebrisBase.moveEntity clears isInWeb before moving, including
+        // the web effect applied by finite corium. Keep the launch velocity.
+        stuckSpeedMultiplier = Vec3.ZERO;
         Vec3 motion = getDeltaMovement().add(0.0D, -RBMKDebrisPlanner.GRAVITY, 0.0D);
-        Vec3 before = position();
+        double beforeX = getX();
+        double beforeY = getY();
+        double beforeZ = getZ();
         move(MoverType.SELF, motion);
 
         double nextX = motion.x;
         double nextY = motion.y;
         double nextZ = motion.z;
-        Vec3 moved = position().subtract(before);
-        if (Math.abs(moved.x - motion.x) > 1.0E-7D) {
+        if (Math.abs((getX() - beforeX) - motion.x) > 1.0E-7D) {
             nextX *= -0.75D;
         }
-        if (Math.abs(moved.y - motion.y) > 1.0E-7D) {
+        if (Math.abs((getY() - beforeY) - motion.y) > 1.0E-7D) {
             nextY = 0.0D;
         }
-        if (Math.abs(moved.z - motion.z) > 1.0E-7D) {
+        if (Math.abs((getZ() - beforeZ) - motion.z) > 1.0E-7D) {
             nextZ *= -0.75D;
         }
 
@@ -185,6 +190,14 @@ public class RBMKDebrisEntity extends Entity {
         RBMKDebrisType safeType = type == null ? RBMKDebrisType.BLANK : type;
         entityData.set(DATA_TYPE, safeType.ordinal());
         refreshDimensions();
+    }
+
+    @Override
+    public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
+        super.onSyncedDataUpdated(key);
+        if (DATA_TYPE.equals(key)) {
+            refreshDimensions();
+        }
     }
 
     public RBMKDebrisType getDebrisType() {

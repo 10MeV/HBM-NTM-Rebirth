@@ -32,7 +32,6 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -129,7 +128,7 @@ public class DfcEmitterBlockEntity extends HbmEnergyAndFluidBlockEntity
                 continue;
             }
             if (!targetState.isAir()) {
-                if (targetState.getBlock() instanceof LiquidBlock) {
+                if (com.hbm.ntm.explosion.LegacyExplosionFluidCleanup.isLegacyLiquidBlock(targetState)) {
                     LegacySoundPlayer.playSoundEffect(level, target, "random.fizz", 1.0F, 1.0F);
                     level.setBlock(target, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
                 } else if (com.hbm.ntm.util.HbmBlockStateUtil.rawExplosionResistance(targetState, level, target) < 6000.0F

@@ -33,7 +33,7 @@ public final class QmawScreen extends Screen {
     private String language;
 
     public QmawScreen(QmawLibrary.Page page) {
-        super(Component.literal(page.name()));
+        super(Component.literal(page.title(net.minecraft.client.Minecraft.getInstance().getLanguageManager().getSelected())));
         pageName = page.name();
         this.page = page;
     }

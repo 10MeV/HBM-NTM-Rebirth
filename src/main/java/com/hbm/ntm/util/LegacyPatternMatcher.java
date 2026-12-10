@@ -1,6 +1,7 @@
 package com.hbm.ntm.util;
 
 import com.hbm.ntm.item.BedrockOreItem;
+import com.hbm.ntm.item.DroneItem;
 import com.hbm.ntm.item.FluidDuctVariantBlockItem;
 import com.hbm.ntm.item.FluidIconItem;
 import com.hbm.ntm.item.FluidPipeBlockItem;
@@ -143,6 +144,7 @@ public class LegacyPatternMatcher {
             return false;
         }
         return stack.getItem() instanceof LegacyStateBlockItem
+                || stack.getItem() instanceof DroneItem
                 || stack.getItem() instanceof FluidDuctVariantBlockItem
                 || stack.getItem() instanceof NuclearWasteItem
                 || stack.getItem() instanceof RBMKPelletItem
@@ -162,6 +164,9 @@ public class LegacyPatternMatcher {
     }
 
     private static int legacyMetadata(ItemStack stack) {
+        if (stack.getItem() instanceof DroneItem) {
+            return DroneItem.typeOf(stack).ordinal();
+        }
         if (stack.getItem() instanceof LegacyStateBlockItem stateItem) {
             return stateItem.getVariant(stack);
         }

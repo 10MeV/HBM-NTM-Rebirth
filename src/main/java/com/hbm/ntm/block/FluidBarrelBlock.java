@@ -51,6 +51,18 @@ public class FluidBarrelBlock extends Block implements EntityBlock {
     }
 
     @Override
+    public void playerWillDestroy(Level level, BlockPos pos, BlockState state, net.minecraft.world.entity.player.Player player) {
+        com.hbm.ntm.util.LegacyPlayerHarvest.dropBeforeRemoval(level, pos, state, player);
+        super.playerWillDestroy(level, pos, state, player);
+    }
+
+    @Override
+    public void playerDestroy(Level level, net.minecraft.world.entity.player.Player player, BlockPos pos, BlockState state,
+            @Nullable BlockEntity blockEntity, ItemStack tool) {
+        com.hbm.ntm.util.LegacyPlayerHarvest.finishHarvest(player, state);
+    }
+
+    @Override
     public void onRemove(BlockState state, Level level, BlockPos pos, BlockState replacement, boolean movedByPiston) {
         if (!state.is(replacement.getBlock()) && !level.isClientSide
                 && level.getBlockEntity(pos) instanceof FluidBarrelBlockEntity barrel) {

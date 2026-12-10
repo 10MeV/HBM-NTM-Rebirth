@@ -45,6 +45,11 @@ public class LegacyNtmGlassPaneBlock extends IronBarsBlock {
         return true;
     }
 
+    @Override
+    public int getLightBlock(BlockState state, BlockGetter level, BlockPos pos) {
+        return 1;
+    }
+
     private boolean connectsTo(BlockGetter level, BlockPos pos, Direction direction) {
         BlockPos adjacentPos = pos.relative(direction);
         BlockState adjacentState = level.getBlockState(adjacentPos);

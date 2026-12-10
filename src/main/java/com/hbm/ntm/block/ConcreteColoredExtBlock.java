@@ -1,21 +1,16 @@
 package com.hbm.ntm.block;
 
 import com.hbm.ntm.item.LegacyStateBlockItem;
-import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
-import org.jetbrains.annotations.Nullable;
 
-import java.util.List;
 
-public class ConcreteColoredExtBlock extends Block {
+public class ConcreteColoredExtBlock extends LegacyNoSpawnBlock {
     public static final IntegerProperty VARIANT = IntegerProperty.create("variant", 0, 7);
 
     public ConcreteColoredExtBlock(Properties properties) {
@@ -26,12 +21,6 @@ public class ConcreteColoredExtBlock extends Block {
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         builder.add(VARIANT);
-    }
-
-    @Override
-    public void appendHoverText(ItemStack stack, @Nullable BlockGetter level, List<Component> tooltip,
-            TooltipFlag flag) {
-        tooltip.add(Component.translatable("tile.nospawn").withStyle(ChatFormatting.RED));
     }
 
     @Override

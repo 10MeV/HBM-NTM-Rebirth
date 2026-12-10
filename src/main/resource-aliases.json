@@ -769,7 +769,6 @@
         "assets/hbm_ntm_rebirth/models/item/entity_glyphid_brawler_spawn_egg.json",
         "assets/hbm_ntm_rebirth/models/item/entity_glyphid_brenda_spawn_egg.json",
         "assets/hbm_ntm_rebirth/models/item/entity_glyphid_digger_spawn_egg.json",
-        "assets/hbm_ntm_rebirth/models/item/entity_glyphid_nuclear_spawn_egg.json",
         "assets/hbm_ntm_rebirth/models/item/entity_glyphid_scout_spawn_egg.json",
         "assets/hbm_ntm_rebirth/models/item/entity_glyphid_spawn_egg.json",
         "assets/hbm_ntm_rebirth/models/item/entity_mob_gold_creeper_spawn_egg.json",
@@ -5032,7 +5031,7 @@
     },
     {
       "source": "assets/hbm_ntm_rebirth/textures/block/cluster_aluminium.png",
-      "sha256": "945c338b5670f92919b8cc731f75220c0aaafc25519f0dacdd46664896cc20d3",
+      "sha256": "a56e9a0c2afe68852239fe0367555b6ac30d62b8063b10121f1656a3adc38cba",
       "aliases": [
         "assets/hbm_ntm_rebirth/textures/block/legacy_blocks/cluster_aluminium.png"
       ]
@@ -5046,14 +5045,14 @@
     },
     {
       "source": "assets/hbm_ntm_rebirth/textures/block/cluster_copper.png",
-      "sha256": "3d46fd8fdc33c71e46dd17d9b0fe4f4bddb4628a0aed60843cda7c5b2da6bc89",
+      "sha256": "c149a908c6c665f20ed48b990394b6420f47bc9f79e9adcfd5bedc2bc211e77b",
       "aliases": [
         "assets/hbm_ntm_rebirth/textures/block/legacy_blocks/cluster_copper.png"
       ]
     },
     {
       "source": "assets/hbm_ntm_rebirth/textures/block/cluster_iron.png",
-      "sha256": "32cc64db8a966fcd3a3e91d4cc39cb66a521f9436ef1cc5462b78963aefae351",
+      "sha256": "0e64fb21d36f99b8ac752e22dd54d0fbd2719eccdd90451d35d638c379d173cb",
       "aliases": [
         "assets/hbm_ntm_rebirth/textures/block/legacy_blocks/cluster_iron.png"
       ]
@@ -5067,7 +5066,7 @@
     },
     {
       "source": "assets/hbm_ntm_rebirth/textures/block/cluster_titanium.png",
-      "sha256": "435482f3f3114e649194f3b04e6e0624cc05dd9f5521cffdb481f76e33c753a9",
+      "sha256": "c887d93685f862a1e90fc405454eded2dc38fb2a17c230e3ad4eff10cfea3f91",
       "aliases": [
         "assets/hbm_ntm_rebirth/textures/block/legacy_blocks/cluster_titanium.png"
       ]
@@ -9571,21 +9570,21 @@
     },
     {
       "source": "assets/hbm_ntm_rebirth/textures/block/ore_aluminium.png",
-      "sha256": "b22a42424978d7e8a3743df50d708c4f0e7ae479737c2f3c7dc0f8b598d18ccd",
+      "sha256": "8a9707f01c323e31b353dfc0807bc5c99680d8a55b5feeb571f30192b3ed51ed",
       "aliases": [
         "assets/hbm_ntm_rebirth/textures/block/legacy_blocks/ore_aluminium.png"
       ]
     },
     {
       "source": "assets/hbm_ntm_rebirth/textures/block/ore_asbestos.png",
-      "sha256": "0bae976be829b3935f4365139e22862474bfb49af938d104c760c13ae97ecc22",
+      "sha256": "2872e65aad7f0b2c4d621b1b1041891f4f214dbb95db6b00efff2e53faa14efd",
       "aliases": [
         "assets/hbm_ntm_rebirth/textures/block/legacy_blocks/ore_asbestos.png"
       ]
     },
     {
       "source": "assets/hbm_ntm_rebirth/textures/block/ore_australium.png",
-      "sha256": "17f84a10d53566ab88e3e7e7d8dd31fe5b31e185725bfe97f82081368e0ffc8a",
+      "sha256": "2901ea65b721d7320c14e249307234d8eb22123fc9bfca6c7b352c7442881089",
       "aliases": [
         "assets/hbm_ntm_rebirth/textures/block/legacy_blocks/ore_australium.png"
       ]
@@ -9669,14 +9668,14 @@
     },
     {
       "source": "assets/hbm_ntm_rebirth/textures/block/ore_beryllium.png",
-      "sha256": "58a7fe62bfd1c6bf4706e17ea917a39862f016037ec455dd4e9567d1403030dd",
+      "sha256": "b4feaa7dd5b5a424329d4b23b090aba5f2e8425aef0a8fe5a62c9f683647fc79",
       "aliases": [
         "assets/hbm_ntm_rebirth/textures/block/legacy_blocks/ore_beryllium.png"
       ]
     },
     {
       "source": "assets/hbm_ntm_rebirth/textures/block/ore_cinnebar.png",
-      "sha256": "366fab48e0dff383cc23f343c8117be832ad4a27bdad88c1b8759c11b6987666",
+      "sha256": "14dfcaad5d2e8c5d85651f5a2180cf43fbd440dd9c5afc908e8b62f04cc0cf60",
       "aliases": [
         "assets/hbm_ntm_rebirth/textures/block/legacy_blocks/ore_cinnebar.png"
       ]
@@ -9697,14 +9696,14 @@
     },
     {
       "source": "assets/hbm_ntm_rebirth/textures/block/ore_cobalt.png",
-      "sha256": "4fcfa398bbcf56303d62e276b7e6faaa86b904df54dca2001a0198df7df94651",
+      "sha256": "dbc72ffe8c82f16bf8ba8581c03d69921bea200eb75b3df7c1f60fd2381edcce",
       "aliases": [
         "assets/hbm_ntm_rebirth/textures/block/legacy_blocks/ore_cobalt.png"
       ]
     },
     {
       "source": "assets/hbm_ntm_rebirth/textures/block/ore_coltan.png",
-      "sha256": "1936d0e8b3f9bf3e41d53b4fea1a34076b0b1a8539ae2d1f327c927402092b63",
+      "sha256": "12b2735996646debc75ff105111a823b06938470b100067ab971e1c698d5cfea",
       "aliases": [
         "assets/hbm_ntm_rebirth/textures/block/legacy_blocks/ore_coltan.png"
       ]
@@ -9718,7 +9717,7 @@
     },
     {
       "source": "assets/hbm_ntm_rebirth/textures/block/ore_fluorite.png",
-      "sha256": "e3ce382853ef5208bc3b491cabaf66b17b94ff5adf783c8b0f02977ce80e2e76",
+      "sha256": "9fbe3cc92037cff46ca8cb4cf93965213efa20f8c9970781b1b51a71d6e591a6",
       "aliases": [
         "assets/hbm_ntm_rebirth/textures/block/legacy_blocks/ore_fluorite.png"
       ]
@@ -9795,14 +9794,14 @@
     },
     {
       "source": "assets/hbm_ntm_rebirth/textures/block/ore_lead.png",
-      "sha256": "067e42823430c74ac268a20dac20365ad3349e27e0793eaf94c62c64a3b6f7ed",
+      "sha256": "d5bf7aac9f2fff46721b40c4ccc5131910c134803c0311c6708a70818ffe8a27",
       "aliases": [
         "assets/hbm_ntm_rebirth/textures/block/legacy_blocks/ore_lead.png"
       ]
     },
     {
       "source": "assets/hbm_ntm_rebirth/textures/block/ore_lignite.png",
-      "sha256": "c1bb75b05abe71698a005a3f104c8c64c184002da7e4f93ce27771627a2fbfca",
+      "sha256": "d2b9719b3f79767bd8aa5d712287ab26cbe906f1b84de76e7f8a817477654110",
       "aliases": [
         "assets/hbm_ntm_rebirth/textures/block/legacy_blocks/ore_lignite.png"
       ]
@@ -9856,91 +9855,91 @@
     },
     {
       "source": "assets/hbm_ntm_rebirth/textures/block/ore_nether_coal.png",
-      "sha256": "9a2ac26b17606700b98aeeb7eae8fc4ae9f40b162e02b2be5d2c093fe5395a28",
+      "sha256": "0f608c7ae944164d79e6bb2b2ca10dbaf31a4e6f456f2d84c6eb61fb526f44b0",
       "aliases": [
         "assets/hbm_ntm_rebirth/textures/block/legacy_blocks/ore_nether_coal.png"
       ]
     },
     {
       "source": "assets/hbm_ntm_rebirth/textures/block/ore_nether_cobalt.png",
-      "sha256": "35b0a5705a07c3045c3415f38fc02cb714a591b8fb4c1b603f075b3b0f56a308",
+      "sha256": "bace3720d5f87c711288935cb647162b64c54c22108f6e3402b7a2a5857976ce",
       "aliases": [
         "assets/hbm_ntm_rebirth/textures/block/legacy_blocks/ore_nether_cobalt.png"
       ]
     },
     {
       "source": "assets/hbm_ntm_rebirth/textures/block/ore_nether_fire.png",
-      "sha256": "b82afe5cadc130bd690bbc0dc3d5684b594714e0fa12d7df77f6b370d293495b",
+      "sha256": "b924236440440b54aa9988146e4aa039189fee8b55b50b6b9bed9b94d014f509",
       "aliases": [
         "assets/hbm_ntm_rebirth/textures/block/legacy_blocks/ore_nether_fire.png"
       ]
     },
     {
       "source": "assets/hbm_ntm_rebirth/textures/block/ore_nether_plutonium.png",
-      "sha256": "098d4b3c271d23b9eef6b81433abfbf7f06fe540a94838d07d7553e77e86d128",
+      "sha256": "5c38a5ca254d0bf07bf74b612cfce95d79dca5bab73f93d1cce6699b96ab4ffc",
       "aliases": [
         "assets/hbm_ntm_rebirth/textures/block/legacy_blocks/ore_nether_plutonium.png"
       ]
     },
     {
       "source": "assets/hbm_ntm_rebirth/textures/block/ore_nether_schrabidium.png",
-      "sha256": "872edb9a5b9eff0764b8a90c80abd04f7cf9f4c1a374e00983c0456bd33b95db",
+      "sha256": "14ebd5d5eb088946c929f5bd194bcd04b484fc3934e2e82127ee372db1d21717",
       "aliases": [
         "assets/hbm_ntm_rebirth/textures/block/legacy_blocks/ore_nether_schrabidium.png"
       ]
     },
     {
       "source": "assets/hbm_ntm_rebirth/textures/block/ore_nether_smoldering.png",
-      "sha256": "130cd7405f00f933f594f0c7a0102a685511cdab930ba1f01c1996575e7a9d91",
+      "sha256": "45fac613cf0a64bb05b7993aee4eac5291f949646c318fea410997da781f6d76",
       "aliases": [
         "assets/hbm_ntm_rebirth/textures/block/legacy_blocks/ore_nether_smoldering.png"
       ]
     },
     {
       "source": "assets/hbm_ntm_rebirth/textures/block/ore_nether_sulfur.png",
-      "sha256": "d458f7c64d7f4d6c455742073ae834af5b63256da08c60530f6d353eee4f2557",
+      "sha256": "40fe9b042865f3b908e67efcda13e473a86bfad10464b160f2fa48dd6e23bd94",
       "aliases": [
         "assets/hbm_ntm_rebirth/textures/block/legacy_blocks/ore_nether_sulfur.png"
       ]
     },
     {
       "source": "assets/hbm_ntm_rebirth/textures/block/ore_nether_tungsten.png",
-      "sha256": "46d47f24f805fa12e5d248a08eb4cdfb181e46c8a04eaddfe8f954fa6062912e",
+      "sha256": "20fe80e7bbd739f386e517f2f2bd6ee46365feb299a6d4469a976d5f652bc924",
       "aliases": [
         "assets/hbm_ntm_rebirth/textures/block/legacy_blocks/ore_nether_tungsten.png"
       ]
     },
     {
       "source": "assets/hbm_ntm_rebirth/textures/block/ore_nether_uranium.png",
-      "sha256": "47713e21fd12db524c68987fdae2be07427352b45d382d6999b76e4d25c6a491",
+      "sha256": "0a8e03b53e19bbc467d7a976e5203cffc1a378eb0d05f3e0e692d0de03c38892",
       "aliases": [
         "assets/hbm_ntm_rebirth/textures/block/legacy_blocks/ore_nether_uranium.png"
       ]
     },
     {
       "source": "assets/hbm_ntm_rebirth/textures/block/ore_nether_uranium_scorched.png",
-      "sha256": "5560b78a262be96d73b32b276ec128e98cf863678d87ab3d0c6bca8b1262361e",
+      "sha256": "8f2f296b2e4beb84348f12f8889d32cd9ddbc30a35d693c9ce67bec070c9099d",
       "aliases": [
         "assets/hbm_ntm_rebirth/textures/block/legacy_blocks/ore_nether_uranium_scorched.png"
       ]
     },
     {
       "source": "assets/hbm_ntm_rebirth/textures/block/ore_niter.png",
-      "sha256": "f9cd4a70233f764046d03fa8698f04f0fbdc47cc80040b61e30231901f1868b1",
+      "sha256": "f8d04e550ae7a3e387a100126001f184de14d2b622b83a0752d8218e52cafdd4",
       "aliases": [
         "assets/hbm_ntm_rebirth/textures/block/legacy_blocks/ore_niter.png"
       ]
     },
     {
       "source": "assets/hbm_ntm_rebirth/textures/block/ore_oil.png",
-      "sha256": "4214641d513fcd92905b2eecf274f51f9bd7247373acc6a25ee650be5c2843a7",
+      "sha256": "98e01b3ea7bf985181f26f1db403d32bc716ffd1a46e3939a747609528314a40",
       "aliases": [
         "assets/hbm_ntm_rebirth/textures/block/legacy_blocks/ore_oil.png"
       ]
     },
     {
       "source": "assets/hbm_ntm_rebirth/textures/block/ore_oil_empty.png",
-      "sha256": "b5fcbcfaa2aeb0b5bcabab7608574bb10449bc3d357bca66f4c42e269828825b",
+      "sha256": "c91bfbe9c8a3709987962e843c24591266925f178942055e666a77e7f3eae8f2",
       "aliases": [
         "assets/hbm_ntm_rebirth/textures/block/legacy_blocks/ore_oil_empty.png"
       ]
@@ -9961,7 +9960,7 @@
     },
     {
       "source": "assets/hbm_ntm_rebirth/textures/block/ore_overlay_diamond.png",
-      "sha256": "c4ec7acc58b759ec78d66808cd28ca787b1c652c82144fd4ed161df25813fb61",
+      "sha256": "e792835f84325519247a2086f3587d66be9e7ffd6a8031a57f26d2cb7628d2d6",
       "aliases": [
         "assets/hbm_ntm_rebirth/textures/block/legacy_blocks/ore_overlay_diamond.png",
         "assets/hbm_ntm_rebirth/textures/block/overlay_diamond_ore.png"
@@ -9969,7 +9968,7 @@
     },
     {
       "source": "assets/hbm_ntm_rebirth/textures/block/ore_overlay_emerald.png",
-      "sha256": "e81b2d384aa084fa52b262c214efb44a1b170d7bcc238d0ba8a98b5183170638",
+      "sha256": "aad13b7523c5dece595ab5d71b4298fa132a3aa14ac671112839f3df1f0159de",
       "aliases": [
         "assets/hbm_ntm_rebirth/textures/block/legacy_blocks/ore_overlay_emerald.png",
         "assets/hbm_ntm_rebirth/textures/block/overlay_emerald_ore.png"
@@ -10079,28 +10078,28 @@
     },
     {
       "source": "assets/hbm_ntm_rebirth/textures/block/ore_rare.png",
-      "sha256": "96c59c3518d2a0db5bb96b0c37958ee61722bdd7df5ae219bda5fc2191df408d",
+      "sha256": "0b264e945a68030b29f6030492ddad7f9530b334dd7fac267c185243df073479",
       "aliases": [
         "assets/hbm_ntm_rebirth/textures/block/legacy_blocks/ore_rare.png"
       ]
     },
     {
       "source": "assets/hbm_ntm_rebirth/textures/block/ore_salpeter.png",
-      "sha256": "142d014b9dc976e2589b0771731ab22d9487a8afb21925a50e36ca3783dfdadb",
+      "sha256": "f8d04e550ae7a3e387a100126001f184de14d2b622b83a0752d8218e52cafdd4",
       "aliases": [
         "assets/hbm_ntm_rebirth/textures/block/legacy_blocks/ore_salpeter.png"
       ]
     },
     {
       "source": "assets/hbm_ntm_rebirth/textures/block/ore_schrabidium.png",
-      "sha256": "9ea18c182d9ed4391cc56e421f3efd1265fd57dd955eae785c852f0c3d0da672",
+      "sha256": "f24cc6541859b4ced3d467f54d44f5e92b655d85900001073336c6f30ed0043a",
       "aliases": [
         "assets/hbm_ntm_rebirth/textures/block/legacy_blocks/ore_schrabidium.png"
       ]
     },
     {
       "source": "assets/hbm_ntm_rebirth/textures/block/ore_sulfur.png",
-      "sha256": "d95706e399a9200ecf8c7877d3477d6cc8811aafd4ebe7d2ef391179611a9f31",
+      "sha256": "4490af573a447c22d7c98ad24b34d8284b59234442b47e3382419ef67f3042e1",
       "aliases": [
         "assets/hbm_ntm_rebirth/textures/block/legacy_blocks/ore_sulfur.png"
       ]
@@ -10114,7 +10113,7 @@
     },
     {
       "source": "assets/hbm_ntm_rebirth/textures/block/ore_thorium.png",
-      "sha256": "ae768f55b7164a55386e5d5f73ed888c75ca8fbcc3e905efaedb5f710ee5a328",
+      "sha256": "49333e6ad8fedc94ad92cff1201a2d49842ecead9a23053139ca0dd3eb67bb5f",
       "aliases": [
         "assets/hbm_ntm_rebirth/textures/block/legacy_blocks/ore_thorium.png"
       ]
@@ -10135,28 +10134,28 @@
     },
     {
       "source": "assets/hbm_ntm_rebirth/textures/block/ore_titanium.png",
-      "sha256": "eb6c9ca9efeb3849cc1cbaece42a5d3d0271e45d95dbd165be9185dccffcbb4c",
+      "sha256": "89edc4c9b8224264fcdec8cc34e8db6dfb3d207d2e74bcac7d109300bbdd962e",
       "aliases": [
         "assets/hbm_ntm_rebirth/textures/block/legacy_blocks/ore_titanium.png"
       ]
     },
     {
       "source": "assets/hbm_ntm_rebirth/textures/block/ore_tungsten.png",
-      "sha256": "6391e7973827b4059eb55f5b69bea8a35d389712b5070aedc55a3aaed9242770",
+      "sha256": "67dc15f6a6ffc6a0239de8def9d7330bf1fec2eb96a3db1cc498e44c49d5a1d9",
       "aliases": [
         "assets/hbm_ntm_rebirth/textures/block/legacy_blocks/ore_tungsten.png"
       ]
     },
     {
       "source": "assets/hbm_ntm_rebirth/textures/block/ore_uranium.png",
-      "sha256": "81ce24fb5d2502b2137a2ac73a3607157431a701729f158ce1b1028075286f5e",
+      "sha256": "2c7234033cc934a9726b91f41ae04fe970377d5e0c2df95009d4f7c47b3caac1",
       "aliases": [
         "assets/hbm_ntm_rebirth/textures/block/legacy_blocks/ore_uranium.png"
       ]
     },
     {
       "source": "assets/hbm_ntm_rebirth/textures/block/ore_uranium_scorched.png",
-      "sha256": "6962c986536552ce20388b189967608aa23672247c1366c10693cc220b9e4d7e",
+      "sha256": "88275ca6ca451bb02c2ffec2b08f03fcd06509522f8e64a39ccc3f429f79d243",
       "aliases": [
         "assets/hbm_ntm_rebirth/textures/block/legacy_blocks/ore_uranium_scorched.png"
       ]

@@ -11,12 +11,13 @@ import net.minecraft.world.level.block.state.BlockState;
 import java.util.List;
 
 public class PARfcBlockEntity extends PABlockEntity implements PAParticleUser {
-    public static final long USAGE = 250_000L;
+    public static final long USAGE = 2_500_000L;
+    public static final long MAX_POWER = 10_000_000L;
     public static final int MOMENTUM_GAIN = 100;
     public static final int DEFOCUS_GAIN = 100;
 
     public PARfcBlockEntity(BlockPos pos, BlockState state) {
-        super(ModBlockEntities.PA_RFC.get(), pos, state, ParticleAcceleratorBlock.Variant.RFC, 1, 1_000_000L);
+        super(ModBlockEntities.PA_RFC.get(), pos, state, ParticleAcceleratorBlock.Variant.RFC, 1, MAX_POWER);
     }
 
     @Override

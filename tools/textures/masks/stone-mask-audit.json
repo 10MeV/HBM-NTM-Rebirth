@@ -1,0 +1,739 @@
+{
+  "method": "Source alpha support or independently identified exact original substrate subtraction. No color threshold. Titanium is audited separately in sources.json.",
+  "official_clients_sha1": {
+    "1.7.10": "e80d9b3bf5085002218d4be59e668bac718abbc6",
+    "1.16.5": "37fd3c903861eeff3bc24b71eed48f828b5269c8"
+  },
+  "old_ore_common_substrate": {
+    "patch_pixels": [
+      {
+        "x": 6,
+        "y": 1,
+        "standalone_stone": [
+          116,
+          116,
+          116,
+          255
+        ],
+        "ore_substrate": [
+          143,
+          143,
+          143,
+          255
+        ]
+      },
+      {
+        "x": 7,
+        "y": 1,
+        "standalone_stone": [
+          116,
+          116,
+          116,
+          255
+        ],
+        "ore_substrate": [
+          143,
+          143,
+          143,
+          255
+        ]
+      },
+      {
+        "x": 2,
+        "y": 13,
+        "standalone_stone": [
+          143,
+          143,
+          143,
+          255
+        ],
+        "ore_substrate": [
+          116,
+          116,
+          116,
+          255
+        ]
+      },
+      {
+        "x": 5,
+        "y": 13,
+        "standalone_stone": [
+          143,
+          143,
+          143,
+          255
+        ],
+        "ore_substrate": [
+          127,
+          127,
+          127,
+          255
+        ]
+      }
+    ],
+    "independent_official_ores": [
+      "coal_ore",
+      "iron_ore",
+      "gold_ore",
+      "diamond_ore",
+      "redstone_ore"
+    ]
+  },
+  "textures": [
+    {
+      "source": "ore_alexandrite.png",
+      "mask": "ore_alexandrite.png",
+      "source_sha256": "82ac2bca0ea6126e6965387c53f4b6ca3c9932f46022b63834d4344101d247ae",
+      "mask_sha256": "a18457a5ca3de25b1dae02093d9038cb4500ba0a6e679ca825bb6cf74049b207",
+      "mask_pixels_sha256": "9d9872808fdc741cbc7c93a52ab0ec19a23c79108b9adca5a5094dfd2b73f43c",
+      "foreground_pixels": 128,
+      "reference": "HBM stone_depth; only existing modern deepslate variant uses this mask, original deep-host alexandrite excluded",
+      "reference_sha256": {
+        "HBM/stone_depth.png": "0aa3477b514693a670a5c7fa92e852c3e734f3e5c4e3445b80352e06a4696d60"
+      }
+    },
+    {
+      "source": "ore_aluminium.png",
+      "mask": "ore_aluminium.png",
+      "source_sha256": "b22a42424978d7e8a3743df50d708c4f0e7ae479737c2f3c7dc0f8b598d18ccd",
+      "mask_sha256": "3cd810b5e044777503b82a69fc42025848ca42d329c75ce96d88386b817e526a",
+      "mask_pixels_sha256": "2d944cf6267c457b2a932e84ac2ef7832017202bc61d49d1866f952841062057",
+      "foreground_pixels": 37,
+      "reference": "Official Minecraft 1.7.10 ore substrate: standalone stone plus four gray corrections independently shared by coal/iron/gold/diamond/redstone ores",
+      "reference_sha256": {
+        "1.7.10/stone.png": "489928bc2549424b7f8d979b7983e4398789dbff80b8c61f68368a02235d6927",
+        "1.7.10/coal_ore.png": "e99973bae2347c3f4d250319be3055ba62407e633880d64c7e071e4b67d3bd2d",
+        "1.7.10/iron_ore.png": "81c082a2a1a570f4adf7a022144842523932c367aa3fc2e661085473ad910bbf",
+        "1.7.10/gold_ore.png": "be0237a689e2c2a333ddc6f090a91734d417ee1dc891e9ce5d1cba49b9b99cae",
+        "1.7.10/diamond_ore.png": "78faaf2c633232a576dfb34d7af101ccd0466c23bc94e37ad69d00a7c56f0178",
+        "1.7.10/redstone_ore.png": "d5c28eb0593d27e101356ad856147a812fd1e8220275a40abc54fefcbd408947"
+      },
+      "removed_false_foreground_vs_standalone_stone": [
+        {
+          "x": 6,
+          "y": 1
+        },
+        {
+          "x": 7,
+          "y": 1
+        },
+        {
+          "x": 2,
+          "y": 13
+        },
+        {
+          "x": 5,
+          "y": 13
+        }
+      ],
+      "official_ore_diff_foreground_counts": {
+        "coal_ore": 37,
+        "iron_ore": 37,
+        "gold_ore": 32,
+        "diamond_ore": 32,
+        "redstone_ore": 37
+      }
+    },
+    {
+      "source": "ore_asbestos.png",
+      "mask": "ore_asbestos.png",
+      "source_sha256": "0bae976be829b3935f4365139e22862474bfb49af938d104c760c13ae97ecc22",
+      "mask_sha256": "f57d190a9dac2222b4c2904f75d98bb0ca12d6520cfc48ddf5577ae435ae530f",
+      "mask_pixels_sha256": "a0f7115bd70e065d3fe30abfc73b6c826f2b0217490713ba7e62ec33861a9aee",
+      "foreground_pixels": 61,
+      "reference": "Official Minecraft 1.7.10 ore substrate: standalone stone plus four gray corrections independently shared by coal/iron/gold/diamond/redstone ores",
+      "reference_sha256": {
+        "1.7.10/stone.png": "489928bc2549424b7f8d979b7983e4398789dbff80b8c61f68368a02235d6927",
+        "1.7.10/coal_ore.png": "e99973bae2347c3f4d250319be3055ba62407e633880d64c7e071e4b67d3bd2d",
+        "1.7.10/iron_ore.png": "81c082a2a1a570f4adf7a022144842523932c367aa3fc2e661085473ad910bbf",
+        "1.7.10/gold_ore.png": "be0237a689e2c2a333ddc6f090a91734d417ee1dc891e9ce5d1cba49b9b99cae",
+        "1.7.10/diamond_ore.png": "78faaf2c633232a576dfb34d7af101ccd0466c23bc94e37ad69d00a7c56f0178",
+        "1.7.10/redstone_ore.png": "d5c28eb0593d27e101356ad856147a812fd1e8220275a40abc54fefcbd408947"
+      },
+      "removed_false_foreground_vs_standalone_stone": [
+        {
+          "x": 6,
+          "y": 1
+        },
+        {
+          "x": 7,
+          "y": 1
+        },
+        {
+          "x": 2,
+          "y": 13
+        }
+      ],
+      "official_ore_diff_foreground_counts": {
+        "coal_ore": 67,
+        "iron_ore": 67,
+        "gold_ore": 67,
+        "diamond_ore": 67,
+        "redstone_ore": 67
+      }
+    },
+    {
+      "source": "ore_australium.png",
+      "mask": "ore_australium.png",
+      "source_sha256": "17f84a10d53566ab88e3e7e7d8dd31fe5b31e185725bfe97f82081368e0ffc8a",
+      "mask_sha256": "25f4a5d50bcf2831f9c636e5005d19a94906cad6ee17a4628f36c33ab3b69650",
+      "mask_pixels_sha256": "357c11f9d56657a0dd47a7447a92b62d68a7a7f2cf8097a34b5335901b6c1e77",
+      "foreground_pixels": 67,
+      "reference": "Official Minecraft 1.7.10 standalone stone; exposed distinguishing background pixels retain standalone values, not ore-substrate values",
+      "reference_sha256": {
+        "1.7.10/stone.png": "489928bc2549424b7f8d979b7983e4398789dbff80b8c61f68368a02235d6927"
+      }
+    },
+    {
+      "source": "ore_beryllium.png",
+      "mask": "ore_beryllium.png",
+      "source_sha256": "58a7fe62bfd1c6bf4706e17ea917a39862f016037ec455dd4e9567d1403030dd",
+      "mask_sha256": "3cd810b5e044777503b82a69fc42025848ca42d329c75ce96d88386b817e526a",
+      "mask_pixels_sha256": "2d944cf6267c457b2a932e84ac2ef7832017202bc61d49d1866f952841062057",
+      "foreground_pixels": 37,
+      "reference": "Official Minecraft 1.7.10 ore substrate: standalone stone plus four gray corrections independently shared by coal/iron/gold/diamond/redstone ores",
+      "reference_sha256": {
+        "1.7.10/stone.png": "489928bc2549424b7f8d979b7983e4398789dbff80b8c61f68368a02235d6927",
+        "1.7.10/coal_ore.png": "e99973bae2347c3f4d250319be3055ba62407e633880d64c7e071e4b67d3bd2d",
+        "1.7.10/iron_ore.png": "81c082a2a1a570f4adf7a022144842523932c367aa3fc2e661085473ad910bbf",
+        "1.7.10/gold_ore.png": "be0237a689e2c2a333ddc6f090a91734d417ee1dc891e9ce5d1cba49b9b99cae",
+        "1.7.10/diamond_ore.png": "78faaf2c633232a576dfb34d7af101ccd0466c23bc94e37ad69d00a7c56f0178",
+        "1.7.10/redstone_ore.png": "d5c28eb0593d27e101356ad856147a812fd1e8220275a40abc54fefcbd408947"
+      },
+      "removed_false_foreground_vs_standalone_stone": [
+        {
+          "x": 6,
+          "y": 1
+        },
+        {
+          "x": 7,
+          "y": 1
+        },
+        {
+          "x": 2,
+          "y": 13
+        },
+        {
+          "x": 5,
+          "y": 13
+        }
+      ],
+      "official_ore_diff_foreground_counts": {
+        "coal_ore": 37,
+        "iron_ore": 37,
+        "gold_ore": 37,
+        "diamond_ore": 37,
+        "redstone_ore": 37
+      }
+    },
+    {
+      "source": "ore_cinnebar.png",
+      "mask": "ore_cinnebar.png",
+      "source_sha256": "366fab48e0dff383cc23f343c8117be832ad4a27bdad88c1b8759c11b6987666",
+      "mask_sha256": "26f31cc36bb7123f1c8deccf0cfdd2cde0ae0b55120a27560adca6a5c9a49cae",
+      "mask_pixels_sha256": "7a243dff02711858167073d9244457fa110d478f8d836a5ae44ff7f9c835948a",
+      "foreground_pixels": 111,
+      "reference": "Official Minecraft 1.7.10 standalone stone; exposed distinguishing background pixels retain standalone values, not ore-substrate values",
+      "reference_sha256": {
+        "1.7.10/stone.png": "489928bc2549424b7f8d979b7983e4398789dbff80b8c61f68368a02235d6927"
+      },
+      "retained_gray_foreground_pixels": 76,
+      "gray_support": "All gray deviations touch colored source mineral within Chebyshev distance 1; original borders/shadows preserved."
+    },
+    {
+      "source": "ore_cobalt.png",
+      "mask": "ore_cobalt.png",
+      "source_sha256": "4fcfa398bbcf56303d62e276b7e6faaa86b904df54dca2001a0198df7df94651",
+      "mask_sha256": "0907f2a8dcfd3b1f53de5517206aab24da2b263512f48af275435f16e9fabf41",
+      "mask_pixels_sha256": "885811de7c4dd00669556bb5b318a1fb54bb990f00b84aed706dab906292053b",
+      "foreground_pixels": 43,
+      "reference": "Official Minecraft 1.7.10 standalone stone; exposed distinguishing background pixels retain standalone values, not ore-substrate values",
+      "reference_sha256": {
+        "1.7.10/stone.png": "489928bc2549424b7f8d979b7983e4398789dbff80b8c61f68368a02235d6927"
+      }
+    },
+    {
+      "source": "ore_coltan.png",
+      "mask": "ore_coltan.png",
+      "source_sha256": "1936d0e8b3f9bf3e41d53b4fea1a34076b0b1a8539ae2d1f327c927402092b63",
+      "mask_sha256": "050d44ecd5bafab90c271771f5b574fa6bedd525edb844359aa820a50b642d64",
+      "mask_pixels_sha256": "cce56bc17afa2f23cec74fd3da9d352d4c9cc1543318c156ae56857711cdcd06",
+      "foreground_pixels": 59,
+      "reference": "Official Minecraft 1.7.10 standalone stone; exposed distinguishing background pixels retain standalone values, not ore-substrate values",
+      "reference_sha256": {
+        "1.7.10/stone.png": "489928bc2549424b7f8d979b7983e4398789dbff80b8c61f68368a02235d6927"
+      },
+      "retained_gray_foreground_pixels": 15,
+      "gray_support": "All gray deviations touch colored source mineral within Chebyshev distance 1; original borders/shadows preserved."
+    },
+    {
+      "source": "ore_fluorite.png",
+      "mask": "ore_fluorite.png",
+      "source_sha256": "e3ce382853ef5208bc3b491cabaf66b17b94ff5adf783c8b0f02977ce80e2e76",
+      "mask_sha256": "f57d190a9dac2222b4c2904f75d98bb0ca12d6520cfc48ddf5577ae435ae530f",
+      "mask_pixels_sha256": "a0f7115bd70e065d3fe30abfc73b6c826f2b0217490713ba7e62ec33861a9aee",
+      "foreground_pixels": 61,
+      "reference": "Official Minecraft 1.7.10 ore substrate: standalone stone plus four gray corrections independently shared by coal/iron/gold/diamond/redstone ores",
+      "reference_sha256": {
+        "1.7.10/stone.png": "489928bc2549424b7f8d979b7983e4398789dbff80b8c61f68368a02235d6927",
+        "1.7.10/coal_ore.png": "e99973bae2347c3f4d250319be3055ba62407e633880d64c7e071e4b67d3bd2d",
+        "1.7.10/iron_ore.png": "81c082a2a1a570f4adf7a022144842523932c367aa3fc2e661085473ad910bbf",
+        "1.7.10/gold_ore.png": "be0237a689e2c2a333ddc6f090a91734d417ee1dc891e9ce5d1cba49b9b99cae",
+        "1.7.10/diamond_ore.png": "78faaf2c633232a576dfb34d7af101ccd0466c23bc94e37ad69d00a7c56f0178",
+        "1.7.10/redstone_ore.png": "d5c28eb0593d27e101356ad856147a812fd1e8220275a40abc54fefcbd408947"
+      },
+      "removed_false_foreground_vs_standalone_stone": [
+        {
+          "x": 6,
+          "y": 1
+        },
+        {
+          "x": 7,
+          "y": 1
+        },
+        {
+          "x": 2,
+          "y": 13
+        }
+      ],
+      "official_ore_diff_foreground_counts": {
+        "coal_ore": 67,
+        "iron_ore": 67,
+        "gold_ore": 67,
+        "diamond_ore": 67,
+        "redstone_ore": 67
+      }
+    },
+    {
+      "source": "ore_lead.png",
+      "mask": "ore_lead.png",
+      "source_sha256": "067e42823430c74ac268a20dac20365ad3349e27e0793eaf94c62c64a3b6f7ed",
+      "mask_sha256": "3cd810b5e044777503b82a69fc42025848ca42d329c75ce96d88386b817e526a",
+      "mask_pixels_sha256": "2d944cf6267c457b2a932e84ac2ef7832017202bc61d49d1866f952841062057",
+      "foreground_pixels": 37,
+      "reference": "Official Minecraft 1.7.10 ore substrate: standalone stone plus four gray corrections independently shared by coal/iron/gold/diamond/redstone ores",
+      "reference_sha256": {
+        "1.7.10/stone.png": "489928bc2549424b7f8d979b7983e4398789dbff80b8c61f68368a02235d6927",
+        "1.7.10/coal_ore.png": "e99973bae2347c3f4d250319be3055ba62407e633880d64c7e071e4b67d3bd2d",
+        "1.7.10/iron_ore.png": "81c082a2a1a570f4adf7a022144842523932c367aa3fc2e661085473ad910bbf",
+        "1.7.10/gold_ore.png": "be0237a689e2c2a333ddc6f090a91734d417ee1dc891e9ce5d1cba49b9b99cae",
+        "1.7.10/diamond_ore.png": "78faaf2c633232a576dfb34d7af101ccd0466c23bc94e37ad69d00a7c56f0178",
+        "1.7.10/redstone_ore.png": "d5c28eb0593d27e101356ad856147a812fd1e8220275a40abc54fefcbd408947"
+      },
+      "removed_false_foreground_vs_standalone_stone": [
+        {
+          "x": 6,
+          "y": 1
+        },
+        {
+          "x": 7,
+          "y": 1
+        },
+        {
+          "x": 2,
+          "y": 13
+        },
+        {
+          "x": 5,
+          "y": 13
+        }
+      ],
+      "official_ore_diff_foreground_counts": {
+        "coal_ore": 37,
+        "iron_ore": 37,
+        "gold_ore": 37,
+        "diamond_ore": 37,
+        "redstone_ore": 37
+      }
+    },
+    {
+      "source": "ore_lignite.png",
+      "mask": "ore_lignite.png",
+      "source_sha256": "c1bb75b05abe71698a005a3f104c8c64c184002da7e4f93ce27771627a2fbfca",
+      "mask_sha256": "3cd810b5e044777503b82a69fc42025848ca42d329c75ce96d88386b817e526a",
+      "mask_pixels_sha256": "2d944cf6267c457b2a932e84ac2ef7832017202bc61d49d1866f952841062057",
+      "foreground_pixels": 37,
+      "reference": "Official Minecraft 1.7.10 ore substrate: standalone stone plus four gray corrections independently shared by coal/iron/gold/diamond/redstone ores",
+      "reference_sha256": {
+        "1.7.10/stone.png": "489928bc2549424b7f8d979b7983e4398789dbff80b8c61f68368a02235d6927",
+        "1.7.10/coal_ore.png": "e99973bae2347c3f4d250319be3055ba62407e633880d64c7e071e4b67d3bd2d",
+        "1.7.10/iron_ore.png": "81c082a2a1a570f4adf7a022144842523932c367aa3fc2e661085473ad910bbf",
+        "1.7.10/gold_ore.png": "be0237a689e2c2a333ddc6f090a91734d417ee1dc891e9ce5d1cba49b9b99cae",
+        "1.7.10/diamond_ore.png": "78faaf2c633232a576dfb34d7af101ccd0466c23bc94e37ad69d00a7c56f0178",
+        "1.7.10/redstone_ore.png": "d5c28eb0593d27e101356ad856147a812fd1e8220275a40abc54fefcbd408947"
+      },
+      "removed_false_foreground_vs_standalone_stone": [
+        {
+          "x": 6,
+          "y": 1
+        },
+        {
+          "x": 7,
+          "y": 1
+        },
+        {
+          "x": 2,
+          "y": 13
+        },
+        {
+          "x": 5,
+          "y": 13
+        }
+      ],
+      "official_ore_diff_foreground_counts": {
+        "coal_ore": 37,
+        "iron_ore": 37,
+        "gold_ore": 37,
+        "diamond_ore": 37,
+        "redstone_ore": 37
+      }
+    },
+    {
+      "source": "ore_niter.png",
+      "mask": "ore_niter.png",
+      "source_sha256": "f9cd4a70233f764046d03fa8698f04f0fbdc47cc80040b61e30231901f1868b1",
+      "mask_sha256": "3cd810b5e044777503b82a69fc42025848ca42d329c75ce96d88386b817e526a",
+      "mask_pixels_sha256": "2d944cf6267c457b2a932e84ac2ef7832017202bc61d49d1866f952841062057",
+      "foreground_pixels": 37,
+      "reference": "Official Minecraft 1.7.10 ore substrate: standalone stone plus four gray corrections independently shared by coal/iron/gold/diamond/redstone ores",
+      "reference_sha256": {
+        "1.7.10/stone.png": "489928bc2549424b7f8d979b7983e4398789dbff80b8c61f68368a02235d6927",
+        "1.7.10/coal_ore.png": "e99973bae2347c3f4d250319be3055ba62407e633880d64c7e071e4b67d3bd2d",
+        "1.7.10/iron_ore.png": "81c082a2a1a570f4adf7a022144842523932c367aa3fc2e661085473ad910bbf",
+        "1.7.10/gold_ore.png": "be0237a689e2c2a333ddc6f090a91734d417ee1dc891e9ce5d1cba49b9b99cae",
+        "1.7.10/diamond_ore.png": "78faaf2c633232a576dfb34d7af101ccd0466c23bc94e37ad69d00a7c56f0178",
+        "1.7.10/redstone_ore.png": "d5c28eb0593d27e101356ad856147a812fd1e8220275a40abc54fefcbd408947"
+      },
+      "removed_false_foreground_vs_standalone_stone": [
+        {
+          "x": 6,
+          "y": 1
+        },
+        {
+          "x": 7,
+          "y": 1
+        },
+        {
+          "x": 2,
+          "y": 13
+        },
+        {
+          "x": 5,
+          "y": 13
+        }
+      ],
+      "official_ore_diff_foreground_counts": {
+        "coal_ore": 37,
+        "iron_ore": 37,
+        "gold_ore": 37,
+        "diamond_ore": 37,
+        "redstone_ore": 37
+      }
+    },
+    {
+      "source": "ore_oil.png",
+      "mask": "ore_oil.png",
+      "source_sha256": "4214641d513fcd92905b2eecf274f51f9bd7247373acc6a25ee650be5c2843a7",
+      "mask_sha256": "f5e48a11d3e0d49f1ca5acd96b4eb649f4c9bb42a0f65e1ac4af3ed7bae41914",
+      "mask_pixels_sha256": "c9346381aab88a08846eaa982fbc71b106f0e97fd290c30279221ce82b8fe601",
+      "foreground_pixels": 119,
+      "reference": "Official Minecraft 1.16.5 standalone stone (decoded identical to 1.20.1); oil and oil_empty independently yield identical 119-pixel support",
+      "reference_sha256": {
+        "1.16.5/stone.png": "0096954ee757a2184f96e5e300953a6c41855ee49e8e5ad90aeeb0444953fd9d",
+        "1.16.5/coal_ore.png": "f44f7a34eb41688183e687e6855aaa2c821666d55c96a0cb235ca438ab164624",
+        "1.16.5/iron_ore.png": "33d87ed138be3e6effa06a23ec54b71b512bfc64c050b978a7ea8e661a463dc9",
+        "1.16.5/gold_ore.png": "7f4c1d664319197746e94ff4322ebf02a7975fe8c2f5c516a2d1305fa8a3df1f",
+        "1.16.5/diamond_ore.png": "be794c6da4a49ddd18042fe7b34e8ac0ac5215d0ec753c161b98b2a70a51cc91",
+        "1.16.5/redstone_ore.png": "75483cfae6e6543065f5cd898d89bca32174bec51ac48f9710e1e9a7b9f90e9c"
+      },
+      "reference_background_match_counts": {
+        "stone": 137,
+        "coal_ore": 76,
+        "iron_ore": 76,
+        "gold_ore": 76,
+        "diamond_ore": 76,
+        "redstone_ore": 76
+      }
+    },
+    {
+      "source": "ore_oil_empty.png",
+      "mask": "ore_oil_empty.png",
+      "source_sha256": "b5fcbcfaa2aeb0b5bcabab7608574bb10449bc3d357bca66f4c42e269828825b",
+      "mask_sha256": "f5e48a11d3e0d49f1ca5acd96b4eb649f4c9bb42a0f65e1ac4af3ed7bae41914",
+      "mask_pixels_sha256": "c9346381aab88a08846eaa982fbc71b106f0e97fd290c30279221ce82b8fe601",
+      "foreground_pixels": 119,
+      "reference": "Official Minecraft 1.16.5 standalone stone (decoded identical to 1.20.1); oil and oil_empty independently yield identical 119-pixel support",
+      "reference_sha256": {
+        "1.16.5/stone.png": "0096954ee757a2184f96e5e300953a6c41855ee49e8e5ad90aeeb0444953fd9d",
+        "1.16.5/coal_ore.png": "f44f7a34eb41688183e687e6855aaa2c821666d55c96a0cb235ca438ab164624",
+        "1.16.5/iron_ore.png": "33d87ed138be3e6effa06a23ec54b71b512bfc64c050b978a7ea8e661a463dc9",
+        "1.16.5/gold_ore.png": "7f4c1d664319197746e94ff4322ebf02a7975fe8c2f5c516a2d1305fa8a3df1f",
+        "1.16.5/diamond_ore.png": "be794c6da4a49ddd18042fe7b34e8ac0ac5215d0ec753c161b98b2a70a51cc91",
+        "1.16.5/redstone_ore.png": "75483cfae6e6543065f5cd898d89bca32174bec51ac48f9710e1e9a7b9f90e9c"
+      },
+      "reference_background_match_counts": {
+        "stone": 137,
+        "coal_ore": 76,
+        "iron_ore": 76,
+        "gold_ore": 76,
+        "diamond_ore": 76,
+        "redstone_ore": 76
+      }
+    },
+    {
+      "source": "ore_rare.png",
+      "mask": "ore_rare.png",
+      "source_sha256": "96c59c3518d2a0db5bb96b0c37958ee61722bdd7df5ae219bda5fc2191df408d",
+      "mask_sha256": "34deba30f755a49ee173234713569c4ea70c2ef4d10a880039701b3d1a75746e",
+      "mask_pixels_sha256": "e23876faa2b1eddbc03c63cf450d023a68f018cfd24e4574cf14813bfda22eda",
+      "foreground_pixels": 46,
+      "reference": "Official Minecraft 1.7.10 ore substrate: standalone stone plus four gray corrections independently shared by coal/iron/gold/diamond/redstone ores",
+      "reference_sha256": {
+        "1.7.10/stone.png": "489928bc2549424b7f8d979b7983e4398789dbff80b8c61f68368a02235d6927",
+        "1.7.10/coal_ore.png": "e99973bae2347c3f4d250319be3055ba62407e633880d64c7e071e4b67d3bd2d",
+        "1.7.10/iron_ore.png": "81c082a2a1a570f4adf7a022144842523932c367aa3fc2e661085473ad910bbf",
+        "1.7.10/gold_ore.png": "be0237a689e2c2a333ddc6f090a91734d417ee1dc891e9ce5d1cba49b9b99cae",
+        "1.7.10/diamond_ore.png": "78faaf2c633232a576dfb34d7af101ccd0466c23bc94e37ad69d00a7c56f0178",
+        "1.7.10/redstone_ore.png": "d5c28eb0593d27e101356ad856147a812fd1e8220275a40abc54fefcbd408947"
+      },
+      "removed_false_foreground_vs_standalone_stone": [
+        {
+          "x": 6,
+          "y": 1
+        },
+        {
+          "x": 7,
+          "y": 1
+        },
+        {
+          "x": 2,
+          "y": 13
+        },
+        {
+          "x": 5,
+          "y": 13
+        }
+      ],
+      "official_ore_diff_foreground_counts": {
+        "coal_ore": 46,
+        "iron_ore": 46,
+        "gold_ore": 46,
+        "diamond_ore": 46,
+        "redstone_ore": 46
+      }
+    },
+    {
+      "source": "ore_schrabidium.png",
+      "mask": "ore_schrabidium.png",
+      "source_sha256": "9ea18c182d9ed4391cc56e421f3efd1265fd57dd955eae785c852f0c3d0da672",
+      "mask_sha256": "1b8377ea3bd45a726d47b2b0edd405900010b2c1dc426c5ea90fd0b65af265fd",
+      "mask_pixels_sha256": "8fd727c4e66d403d5f8e5f01d7bf788b94d2b66ffcbbe4b1bfe4c5f3ac885ed0",
+      "foreground_pixels": 84,
+      "reference": "Explicit HBM ore_overlay_schrabidium.png nonzero alpha; independent exact modern standalone-stone subtraction has identical support",
+      "reference_sha256": {
+        "HBM/ore_overlay_schrabidium.png": "514e3803e4834fc9601291e394c2f96bed7bf74f5a288ca5db334d3cc14f826f",
+        "1.16.5/stone.png": "0096954ee757a2184f96e5e300953a6c41855ee49e8e5ad90aeeb0444953fd9d"
+      }
+    },
+    {
+      "source": "ore_sulfur.png",
+      "mask": "ore_sulfur.png",
+      "source_sha256": "d95706e399a9200ecf8c7877d3477d6cc8811aafd4ebe7d2ef391179611a9f31",
+      "mask_sha256": "f57d190a9dac2222b4c2904f75d98bb0ca12d6520cfc48ddf5577ae435ae530f",
+      "mask_pixels_sha256": "a0f7115bd70e065d3fe30abfc73b6c826f2b0217490713ba7e62ec33861a9aee",
+      "foreground_pixels": 61,
+      "reference": "Official Minecraft 1.7.10 ore substrate: standalone stone plus four gray corrections independently shared by coal/iron/gold/diamond/redstone ores",
+      "reference_sha256": {
+        "1.7.10/stone.png": "489928bc2549424b7f8d979b7983e4398789dbff80b8c61f68368a02235d6927",
+        "1.7.10/coal_ore.png": "e99973bae2347c3f4d250319be3055ba62407e633880d64c7e071e4b67d3bd2d",
+        "1.7.10/iron_ore.png": "81c082a2a1a570f4adf7a022144842523932c367aa3fc2e661085473ad910bbf",
+        "1.7.10/gold_ore.png": "be0237a689e2c2a333ddc6f090a91734d417ee1dc891e9ce5d1cba49b9b99cae",
+        "1.7.10/diamond_ore.png": "78faaf2c633232a576dfb34d7af101ccd0466c23bc94e37ad69d00a7c56f0178",
+        "1.7.10/redstone_ore.png": "d5c28eb0593d27e101356ad856147a812fd1e8220275a40abc54fefcbd408947"
+      },
+      "removed_false_foreground_vs_standalone_stone": [
+        {
+          "x": 6,
+          "y": 1
+        },
+        {
+          "x": 7,
+          "y": 1
+        },
+        {
+          "x": 2,
+          "y": 13
+        }
+      ],
+      "official_ore_diff_foreground_counts": {
+        "coal_ore": 67,
+        "iron_ore": 67,
+        "gold_ore": 67,
+        "diamond_ore": 67,
+        "redstone_ore": 67
+      }
+    },
+    {
+      "source": "ore_thorium.png",
+      "mask": "ore_thorium.png",
+      "source_sha256": "ae768f55b7164a55386e5d5f73ed888c75ca8fbcc3e905efaedb5f710ee5a328",
+      "mask_sha256": "e5888404cdcfb92b1a630014d65337392633903bf913ba3aa441850936bbe985",
+      "mask_pixels_sha256": "b595fc38c4804acdf6f32f4c7bcdedd6ade6bb0e9a7d0bf9f4893487051e77bb",
+      "foreground_pixels": 125,
+      "reference": "Official Minecraft 1.7.10 ore substrate: standalone stone plus four gray corrections independently shared by coal/iron/gold/diamond/redstone ores",
+      "reference_sha256": {
+        "1.7.10/stone.png": "489928bc2549424b7f8d979b7983e4398789dbff80b8c61f68368a02235d6927",
+        "1.7.10/coal_ore.png": "e99973bae2347c3f4d250319be3055ba62407e633880d64c7e071e4b67d3bd2d",
+        "1.7.10/iron_ore.png": "81c082a2a1a570f4adf7a022144842523932c367aa3fc2e661085473ad910bbf",
+        "1.7.10/gold_ore.png": "be0237a689e2c2a333ddc6f090a91734d417ee1dc891e9ce5d1cba49b9b99cae",
+        "1.7.10/diamond_ore.png": "78faaf2c633232a576dfb34d7af101ccd0466c23bc94e37ad69d00a7c56f0178",
+        "1.7.10/redstone_ore.png": "d5c28eb0593d27e101356ad856147a812fd1e8220275a40abc54fefcbd408947"
+      },
+      "removed_false_foreground_vs_standalone_stone": [
+        {
+          "x": 6,
+          "y": 1
+        },
+        {
+          "x": 7,
+          "y": 1
+        },
+        {
+          "x": 2,
+          "y": 13
+        }
+      ],
+      "official_ore_diff_foreground_counts": {
+        "coal_ore": 125,
+        "iron_ore": 125,
+        "gold_ore": 125,
+        "diamond_ore": 125,
+        "redstone_ore": 125
+      }
+    },
+    {
+      "source": "ore_tungsten.png",
+      "mask": "ore_tungsten.png",
+      "source_sha256": "6391e7973827b4059eb55f5b69bea8a35d389712b5070aedc55a3aaed9242770",
+      "mask_sha256": "3cd810b5e044777503b82a69fc42025848ca42d329c75ce96d88386b817e526a",
+      "mask_pixels_sha256": "2d944cf6267c457b2a932e84ac2ef7832017202bc61d49d1866f952841062057",
+      "foreground_pixels": 37,
+      "reference": "Official Minecraft 1.7.10 ore substrate: standalone stone plus four gray corrections independently shared by coal/iron/gold/diamond/redstone ores",
+      "reference_sha256": {
+        "1.7.10/stone.png": "489928bc2549424b7f8d979b7983e4398789dbff80b8c61f68368a02235d6927",
+        "1.7.10/coal_ore.png": "e99973bae2347c3f4d250319be3055ba62407e633880d64c7e071e4b67d3bd2d",
+        "1.7.10/iron_ore.png": "81c082a2a1a570f4adf7a022144842523932c367aa3fc2e661085473ad910bbf",
+        "1.7.10/gold_ore.png": "be0237a689e2c2a333ddc6f090a91734d417ee1dc891e9ce5d1cba49b9b99cae",
+        "1.7.10/diamond_ore.png": "78faaf2c633232a576dfb34d7af101ccd0466c23bc94e37ad69d00a7c56f0178",
+        "1.7.10/redstone_ore.png": "d5c28eb0593d27e101356ad856147a812fd1e8220275a40abc54fefcbd408947"
+      },
+      "removed_false_foreground_vs_standalone_stone": [
+        {
+          "x": 6,
+          "y": 1
+        },
+        {
+          "x": 7,
+          "y": 1
+        },
+        {
+          "x": 2,
+          "y": 13
+        },
+        {
+          "x": 5,
+          "y": 13
+        }
+      ],
+      "official_ore_diff_foreground_counts": {
+        "coal_ore": 37,
+        "iron_ore": 37,
+        "gold_ore": 37,
+        "diamond_ore": 37,
+        "redstone_ore": 37
+      }
+    },
+    {
+      "source": "ore_uranium.png",
+      "mask": "ore_uranium.png",
+      "source_sha256": "81ce24fb5d2502b2137a2ac73a3607157431a701729f158ce1b1028075286f5e",
+      "mask_sha256": "1b8377ea3bd45a726d47b2b0edd405900010b2c1dc426c5ea90fd0b65af265fd",
+      "mask_pixels_sha256": "8fd727c4e66d403d5f8e5f01d7bf788b94d2b66ffcbbe4b1bfe4c5f3ac885ed0",
+      "foreground_pixels": 84,
+      "reference": "Explicit HBM ore_overlay_uranium.png nonzero alpha; independent exact modern standalone-stone subtraction has identical support",
+      "reference_sha256": {
+        "HBM/ore_overlay_uranium.png": "09e13285dfaa21dd23597c7c161c27019c9b679ae8963ae73128e3cce0d0d9b7",
+        "1.16.5/stone.png": "0096954ee757a2184f96e5e300953a6c41855ee49e8e5ad90aeeb0444953fd9d"
+      }
+    },
+    {
+      "source": "ore_uranium_scorched.png",
+      "mask": "ore_uranium_scorched.png",
+      "source_sha256": "6962c986536552ce20388b189967608aa23672247c1366c10693cc220b9e4d7e",
+      "mask_sha256": "a06dc3a853ee7974a67716b0d48da09070d9f9a76c68f172b187d9e8397eb57d",
+      "mask_pixels_sha256": "37240c1b5453a70657a1a75f285ea6f816e4c63d8ed568e45734262af5069435",
+      "foreground_pixels": 168,
+      "reference": "Explicit HBM ore_overlay_uranium_scorched.png nonzero alpha; independent exact modern standalone-stone subtraction has identical support",
+      "reference_sha256": {
+        "HBM/ore_overlay_uranium_scorched.png": "9fb9bce095e7b5c07e979386a4d4bddf364b8639267974684538e1776a53b75e",
+        "1.16.5/stone.png": "0096954ee757a2184f96e5e300953a6c41855ee49e8e5ad90aeeb0444953fd9d"
+      }
+    },
+    {
+      "source": "cluster_iron.png",
+      "mask": "cluster_iron.png",
+      "source_sha256": "32cc64db8a966fcd3a3e91d4cc39cb66a521f9436ef1cc5462b78963aefae351",
+      "mask_sha256": "ac76efa33411595ae340b8fc7ecd35ff38d38ca6ebb2e14551493152acabd724",
+      "mask_pixels_sha256": "3d2dc5ed6b38ac26c98d2bc06699e9e39d6440532e21e3a8aa0e72a0cd665834",
+      "foreground_pixels": 107,
+      "reference": "Explicit HBM cluster_overlay alpha; every pixel outside support equals official 1.7.10 standalone stone",
+      "reference_sha256": {
+        "HBM/cluster_overlay.png": "df4d39429b2db12818cb6d1a90ffbcb99ebc3b293ac5b3449c24977310c0e9c8",
+        "1.7.10/stone.png": "489928bc2549424b7f8d979b7983e4398789dbff80b8c61f68368a02235d6927"
+      },
+      "unmasked_substrate_mismatches": 0
+    },
+    {
+      "source": "cluster_titanium.png",
+      "mask": "cluster_titanium.png",
+      "source_sha256": "435482f3f3114e649194f3b04e6e0624cc05dd9f5521cffdb481f76e33c753a9",
+      "mask_sha256": "ac76efa33411595ae340b8fc7ecd35ff38d38ca6ebb2e14551493152acabd724",
+      "mask_pixels_sha256": "3d2dc5ed6b38ac26c98d2bc06699e9e39d6440532e21e3a8aa0e72a0cd665834",
+      "foreground_pixels": 107,
+      "reference": "Explicit HBM cluster_overlay alpha; every pixel outside support equals official 1.7.10 standalone stone",
+      "reference_sha256": {
+        "HBM/cluster_overlay.png": "df4d39429b2db12818cb6d1a90ffbcb99ebc3b293ac5b3449c24977310c0e9c8",
+        "1.7.10/stone.png": "489928bc2549424b7f8d979b7983e4398789dbff80b8c61f68368a02235d6927"
+      },
+      "unmasked_substrate_mismatches": 0
+    },
+    {
+      "source": "cluster_aluminium.png",
+      "mask": "cluster_aluminium.png",
+      "source_sha256": "945c338b5670f92919b8cc731f75220c0aaafc25519f0dacdd46664896cc20d3",
+      "mask_sha256": "ac76efa33411595ae340b8fc7ecd35ff38d38ca6ebb2e14551493152acabd724",
+      "mask_pixels_sha256": "3d2dc5ed6b38ac26c98d2bc06699e9e39d6440532e21e3a8aa0e72a0cd665834",
+      "foreground_pixels": 107,
+      "reference": "Explicit HBM cluster_overlay alpha; every pixel outside support equals official 1.7.10 standalone stone",
+      "reference_sha256": {
+        "HBM/cluster_overlay.png": "df4d39429b2db12818cb6d1a90ffbcb99ebc3b293ac5b3449c24977310c0e9c8",
+        "1.7.10/stone.png": "489928bc2549424b7f8d979b7983e4398789dbff80b8c61f68368a02235d6927"
+      },
+      "unmasked_substrate_mismatches": 0
+    },
+    {
+      "source": "cluster_copper.png",
+      "mask": "cluster_copper.png",
+      "source_sha256": "3d46fd8fdc33c71e46dd17d9b0fe4f4bddb4628a0aed60843cda7c5b2da6bc89",
+      "mask_sha256": "ac76efa33411595ae340b8fc7ecd35ff38d38ca6ebb2e14551493152acabd724",
+      "mask_pixels_sha256": "3d2dc5ed6b38ac26c98d2bc06699e9e39d6440532e21e3a8aa0e72a0cd665834",
+      "foreground_pixels": 107,
+      "reference": "Explicit HBM cluster_overlay alpha; every pixel outside support equals official 1.7.10 standalone stone",
+      "reference_sha256": {
+        "HBM/cluster_overlay.png": "df4d39429b2db12818cb6d1a90ffbcb99ebc3b293ac5b3449c24977310c0e9c8",
+        "1.7.10/stone.png": "489928bc2549424b7f8d979b7983e4398789dbff80b8c61f68368a02235d6927"
+      },
+      "unmasked_substrate_mismatches": 0
+    }
+  ]
+}

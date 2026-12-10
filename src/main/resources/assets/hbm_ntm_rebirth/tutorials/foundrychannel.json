@@ -6135,6 +6135,7 @@
     }
   ],
   "see_also": [
-    "cannery.crucible"
+    "cannery.crucible",
+    "cannery.foundryTank"
   ]
 }

@@ -1,0 +1,31 @@
+{
+  "type": "hbm_ntm_rebirth:shapeless_nbt",
+  "category": "equipment",
+  "ingredients": [
+    {
+      "item": "hbm_ntm_rebirth:grenade_shell_nuke"
+    },
+    {
+      "item": "hbm_ntm_rebirth:grenade_filling_schrab"
+    },
+    {
+      "item": "hbm_ntm_rebirth:grenade_filling_schrab"
+    },
+    {
+      "item": "hbm_ntm_rebirth:grenade_filling_schrab"
+    },
+    {
+      "item": "hbm_ntm_rebirth:grenade_filling_schrab"
+    },
+    {
+      "item": "hbm_ntm_rebirth:grenade_fuze_airburst"
+    },
+    {
+      "item": "hbm_ntm_rebirth:grenade_extra_triplex"
+    }
+  ],
+  "result": {
+    "item": "hbm_ntm_rebirth:grenade_universal",
+    "nbt": "{shell:3,filling:12,fuze:4,extra:3}"
+  }
+}

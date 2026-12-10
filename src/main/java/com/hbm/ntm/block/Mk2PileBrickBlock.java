@@ -44,21 +44,21 @@ public final class Mk2PileBrickBlock extends Block implements Toolable {
         int width = left + right + 1;
         int depth = forward + 1;
         if (height < MIN_SIZE) {
-            sendError(player, corePos.above(up), "Height too low (<5)");
-            sendError(player, corePos.below(down), "Height too low (<5)");
+            sendError(player, corePos.above(up), "text.hbm_ntm_rebirth.2ce2afbbc2e6");
+            sendError(player, corePos.below(down), "text.hbm_ntm_rebirth.2ce2afbbc2e6");
             return;
         }
         if (width < MIN_SIZE) {
-            sendError(player, corePos.relative(sideAxis, left), "Width too low (<5)");
-            sendError(player, corePos.relative(sideAxis.getOpposite(), right), "Width too low (<5)");
+            sendError(player, corePos.relative(sideAxis, left), "text.hbm_ntm_rebirth.f71e081cf740");
+            sendError(player, corePos.relative(sideAxis.getOpposite(), right), "text.hbm_ntm_rebirth.f71e081cf740");
             return;
         }
         if (depth < MIN_SIZE) {
-            sendError(player, corePos.relative(facing, forward), "Depth too low (<5)");
+            sendError(player, corePos.relative(facing, forward), "text.hbm_ntm_rebirth.41b16f0add55");
             return;
         }
         if (up == 0 || down == 0 || left == 0 || right == 0) {
-            sendError(player, corePos, "Core cannot be on an edge");
+            sendError(player, corePos, "text.hbm_ntm_rebirth.24a313ea5dc9");
             return;
         }
         for (int vertical = -down; vertical <= up; vertical++) {
@@ -66,7 +66,7 @@ public final class Mk2PileBrickBlock extends Block implements Toolable {
                 for (int front = 0; front <= forward; front++) {
                     BlockPos target = corePos.above(vertical).relative(sideAxis, lateral).relative(facing, front);
                     if (!level.getBlockState(target).is(ModBlocks.PILE_BRICK.get())) {
-                        sendError(player, target, "Graphite block missing");
+                        sendError(player, target, "text.hbm_ntm_rebirth.19c9673f7c81");
                         return;
                     }
                 }

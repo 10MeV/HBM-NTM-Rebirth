@@ -1105,6 +1105,7 @@ public final class ClientModEvents {
 
     @SubscribeEvent
     public static void registerGeometryLoaders(ModelEvent.RegisterGeometryLoaders event) {
+        event.register("corium_finite", new com.hbm.ntm.client.model.CoriumFiniteModelLoader());
         event.register("legacy_lit_obj", new LegacyLitObjModelLoader());
         event.register("fluid_tank_loader", new MachineFluidTankModelLoader());
         event.register("foundry_slag_loader", new FoundrySlagModelLoader());
@@ -1121,6 +1122,7 @@ public final class ClientModEvents {
         event.register("red_cable_box_loader", new RedCableBoxModelLoader());
         event.register("red_wire_coated_loader", new RedWireCoatedModelLoader());
         event.register("platemetal_loader", new PlatemetalModelLoader());
+        event.register("deco_connected_texture_loader", new com.hbm.ntm.client.model.DecoConnectedTextureModelLoader());
         event.register("small_pylon_loader", new SmallPylonModelLoader());
     }
 
@@ -1149,14 +1151,6 @@ public final class ClientModEvents {
                 new net.minecraft.resources.ResourceLocation(HbmNtm.MOD_ID, "hev_battery_block"), "inventory");
         event.getModels().computeIfPresent(itemLocation, (key, original) ->
                 new com.hbm.ntm.client.model.HevBatteryBakedModel(original, true));
-    }
-
-    @SubscribeEvent
-    public static void bakeBrokenItem(ModelEvent.ModifyBakingResult event) {
-        var location = new net.minecraft.client.resources.model.ModelResourceLocation(
-                new ResourceLocation(HbmNtm.MOD_ID, "broken_item"), "inventory");
-        event.getModels().computeIfPresent(location, (key, original) ->
-                new com.hbm.ntm.client.model.BrokenItemBakedModel(original));
     }
 
     @SubscribeEvent

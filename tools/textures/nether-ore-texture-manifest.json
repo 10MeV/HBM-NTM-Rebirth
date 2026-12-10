@@ -1,0 +1,264 @@
+{
+  "method": "source mineral cores retained verbatim; source-minus-legacy-host edge/glow restored as multiply/screen effects over new host; exact old rock replaced",
+  "legacy_host": {
+    "minecraft": "1.7.10",
+    "member": "assets/minecraft/textures/blocks/netherrack.png",
+    "sha256": "aa436e0d46eb6ea0e722f41c67f92fdcae382a2cf35b2ce84d2db99c8a09a728"
+  },
+  "modern_host": {
+    "minecraft": "1.20.1",
+    "member": "assets/minecraft/textures/block/netherrack.png",
+    "sha256": "049ad49afec08357297f4248609d83e9bdfa973ec34a8c1fc25b7d8ed54698a8"
+  },
+  "textures": [
+    {
+      "texture": "ore_nether_coal.png",
+      "size": [
+        16,
+        48
+      ],
+      "frames": [
+        {
+          "frame": 0,
+          "host_pixels_replaced": 145,
+          "foreground_pixels_preserved": 111,
+          "edge_pixels_restored_without_old_host": 0,
+          "core_mask": "masks/nether_coal_frame_0.png",
+          "core_mask_sha256": "e13285ba5f85364d60b41993e1a52e46da2613feae0965d28f5fd181b152553d",
+          "reviewed_mask": "masks/nether_support_coal_0.png",
+          "foreground_layer": "layers/ore_nether_coal_0.png",
+          "mask_sha256": "e13285ba5f85364d60b41993e1a52e46da2613feae0965d28f5fd181b152553d"
+        },
+        {
+          "frame": 1,
+          "host_pixels_replaced": 145,
+          "foreground_pixels_preserved": 111,
+          "edge_pixels_restored_without_old_host": 0,
+          "core_mask": "masks/nether_coal_frame_1.png",
+          "core_mask_sha256": "e13285ba5f85364d60b41993e1a52e46da2613feae0965d28f5fd181b152553d",
+          "reviewed_mask": "masks/nether_support_coal_1.png",
+          "foreground_layer": "layers/ore_nether_coal_1.png",
+          "mask_sha256": "e13285ba5f85364d60b41993e1a52e46da2613feae0965d28f5fd181b152553d"
+        },
+        {
+          "frame": 2,
+          "host_pixels_replaced": 145,
+          "foreground_pixels_preserved": 111,
+          "edge_pixels_restored_without_old_host": 0,
+          "core_mask": "masks/nether_coal_frame_2.png",
+          "core_mask_sha256": "e13285ba5f85364d60b41993e1a52e46da2613feae0965d28f5fd181b152553d",
+          "reviewed_mask": "masks/nether_support_coal_2.png",
+          "foreground_layer": "layers/ore_nether_coal_2.png",
+          "mask_sha256": "e13285ba5f85364d60b41993e1a52e46da2613feae0965d28f5fd181b152553d"
+        }
+      ],
+      "source_sha256": "9a2ac26b17606700b98aeeb7eae8fc4ae9f40b162e02b2be5d2c093fe5395a28",
+      "output_sha256": "0f608c7ae944164d79e6bb2b2ca10dbaf31a4e6f456f2d84c6eb61fb526f44b0",
+      "animation_metadata": {
+        "animation": {
+          "frametime": 4
+        }
+      },
+      "animation_metadata_sha256": "2054ec23771561d5c388c5aa16ec87c9690c220c85ffdb28608868ce8c27d14e",
+      "animation_metadata_canonical": "assets/hbm_ntm_rebirth/textures/block/volcano_core.png.mcmeta"
+    },
+    {
+      "texture": "ore_nether_cobalt.png",
+      "size": [
+        16,
+        16
+      ],
+      "frames": [
+        {
+          "frame": 0,
+          "host_pixels_replaced": 191,
+          "foreground_pixels_preserved": 65,
+          "edge_pixels_restored_without_old_host": 0,
+          "core_mask": "masks/nether_cobalt.png",
+          "core_mask_sha256": "2e47de08b9fa4137091a223c2edbaf8e8bf6d5f5214dda82205f80b0c4573f1e",
+          "reviewed_mask": "masks/nether_support_cobalt_0.png",
+          "foreground_layer": "layers/ore_nether_cobalt_0.png",
+          "mask_sha256": "2e47de08b9fa4137091a223c2edbaf8e8bf6d5f5214dda82205f80b0c4573f1e"
+        }
+      ],
+      "source_sha256": "35b0a5705a07c3045c3415f38fc02cb714a591b8fb4c1b603f075b3b0f56a308",
+      "output_sha256": "bace3720d5f87c711288935cb647162b64c54c22108f6e3402b7a2a5857976ce"
+    },
+    {
+      "texture": "ore_nether_fire.png",
+      "size": [
+        16,
+        16
+      ],
+      "frames": [
+        {
+          "frame": 0,
+          "host_pixels_replaced": 110,
+          "foreground_pixels_preserved": 76,
+          "edge_pixels_restored_without_old_host": 70,
+          "core_mask": "masks/nether_fire.png",
+          "core_mask_sha256": "d10012832c6dd2dac865ecff152f39a29b5d79da611141e42a81460bc5698abc",
+          "reviewed_mask": "masks/nether_support_fire_0.png",
+          "foreground_layer": "layers/ore_nether_fire_0.png",
+          "mask_sha256": "ba71dcb671e088becb7e96adc45b5c7b9568438c9c7fd6c358536d49b1527988"
+        }
+      ],
+      "source_sha256": "b82afe5cadc130bd690bbc0dc3d5684b594714e0fa12d7df77f6b370d293495b",
+      "output_sha256": "b924236440440b54aa9988146e4aa039189fee8b55b50b6b9bed9b94d014f509"
+    },
+    {
+      "texture": "ore_nether_plutonium.png",
+      "size": [
+        16,
+        16
+      ],
+      "frames": [
+        {
+          "frame": 0,
+          "host_pixels_replaced": 110,
+          "foreground_pixels_preserved": 76,
+          "edge_pixels_restored_without_old_host": 70,
+          "core_mask": "masks/nether_plutonium.png",
+          "core_mask_sha256": "d10012832c6dd2dac865ecff152f39a29b5d79da611141e42a81460bc5698abc",
+          "reviewed_mask": "masks/nether_support_plutonium_0.png",
+          "foreground_layer": "layers/ore_nether_plutonium_0.png",
+          "mask_sha256": "ba71dcb671e088becb7e96adc45b5c7b9568438c9c7fd6c358536d49b1527988"
+        }
+      ],
+      "source_sha256": "098d4b3c271d23b9eef6b81433abfbf7f06fe540a94838d07d7553e77e86d128",
+      "output_sha256": "5c38a5ca254d0bf07bf74b612cfce95d79dca5bab73f93d1cce6699b96ab4ffc"
+    },
+    {
+      "texture": "ore_nether_schrabidium.png",
+      "size": [
+        16,
+        16
+      ],
+      "frames": [
+        {
+          "frame": 0,
+          "host_pixels_replaced": 110,
+          "foreground_pixels_preserved": 76,
+          "edge_pixels_restored_without_old_host": 70,
+          "core_mask": "masks/nether_schrabidium.png",
+          "core_mask_sha256": "d10012832c6dd2dac865ecff152f39a29b5d79da611141e42a81460bc5698abc",
+          "reviewed_mask": "masks/nether_support_schrabidium_0.png",
+          "foreground_layer": "layers/ore_nether_schrabidium_0.png",
+          "mask_sha256": "ba71dcb671e088becb7e96adc45b5c7b9568438c9c7fd6c358536d49b1527988"
+        }
+      ],
+      "source_sha256": "872edb9a5b9eff0764b8a90c80abd04f7cf9f4c1a374e00983c0456bd33b95db",
+      "output_sha256": "14ebd5d5eb088946c929f5bd194bcd04b484fc3934e2e82127ee372db1d21717"
+    },
+    {
+      "texture": "ore_nether_smoldering.png",
+      "size": [
+        16,
+        16
+      ],
+      "frames": [
+        {
+          "frame": 0,
+          "host_pixels_replaced": 93,
+          "foreground_pixels_preserved": 15,
+          "edge_pixels_restored_without_old_host": 148,
+          "core_mask": "masks/nether_smoldering.png",
+          "core_mask_sha256": "b24f8f72aaf89d993c56c9ecc0773f614cd4e37bff77d1513b67482d999c686b",
+          "reviewed_mask": "masks/nether_support_smoldering_0.png",
+          "foreground_layer": "layers/ore_nether_smoldering_0.png",
+          "mask_sha256": "b222744a928ee83714675766d0f702ee5074343a9d00160c731ddb3fcb3a18b7"
+        }
+      ],
+      "source_sha256": "130cd7405f00f933f594f0c7a0102a685511cdab930ba1f01c1996575e7a9d91",
+      "output_sha256": "45fac613cf0a64bb05b7993aee4eac5291f949646c318fea410997da781f6d76"
+    },
+    {
+      "texture": "ore_nether_sulfur.png",
+      "size": [
+        16,
+        16
+      ],
+      "frames": [
+        {
+          "frame": 0,
+          "host_pixels_replaced": 110,
+          "foreground_pixels_preserved": 76,
+          "edge_pixels_restored_without_old_host": 70,
+          "core_mask": "masks/nether_sulfur.png",
+          "core_mask_sha256": "d10012832c6dd2dac865ecff152f39a29b5d79da611141e42a81460bc5698abc",
+          "reviewed_mask": "masks/nether_support_sulfur_0.png",
+          "foreground_layer": "layers/ore_nether_sulfur_0.png",
+          "mask_sha256": "ba71dcb671e088becb7e96adc45b5c7b9568438c9c7fd6c358536d49b1527988"
+        }
+      ],
+      "source_sha256": "d458f7c64d7f4d6c455742073ae834af5b63256da08c60530f6d353eee4f2557",
+      "output_sha256": "40fe9b042865f3b908e67efcda13e473a86bfad10464b160f2fa48dd6e23bd94"
+    },
+    {
+      "texture": "ore_nether_tungsten.png",
+      "size": [
+        16,
+        16
+      ],
+      "frames": [
+        {
+          "frame": 0,
+          "host_pixels_replaced": 110,
+          "foreground_pixels_preserved": 76,
+          "edge_pixels_restored_without_old_host": 70,
+          "core_mask": "masks/nether_tungsten.png",
+          "core_mask_sha256": "d10012832c6dd2dac865ecff152f39a29b5d79da611141e42a81460bc5698abc",
+          "reviewed_mask": "masks/nether_support_tungsten_0.png",
+          "foreground_layer": "layers/ore_nether_tungsten_0.png",
+          "mask_sha256": "ba71dcb671e088becb7e96adc45b5c7b9568438c9c7fd6c358536d49b1527988"
+        }
+      ],
+      "source_sha256": "46d47f24f805fa12e5d248a08eb4cdfb181e46c8a04eaddfe8f954fa6062912e",
+      "output_sha256": "20fe80e7bbd739f386e517f2f2bd6ee46365feb299a6d4469a976d5f652bc924"
+    },
+    {
+      "texture": "ore_nether_uranium.png",
+      "size": [
+        16,
+        16
+      ],
+      "frames": [
+        {
+          "frame": 0,
+          "host_pixels_replaced": 110,
+          "foreground_pixels_preserved": 76,
+          "edge_pixels_restored_without_old_host": 70,
+          "core_mask": "masks/nether_uranium.png",
+          "core_mask_sha256": "d10012832c6dd2dac865ecff152f39a29b5d79da611141e42a81460bc5698abc",
+          "reviewed_mask": "masks/nether_support_uranium_0.png",
+          "foreground_layer": "layers/ore_nether_uranium_0.png",
+          "mask_sha256": "ba71dcb671e088becb7e96adc45b5c7b9568438c9c7fd6c358536d49b1527988"
+        }
+      ],
+      "source_sha256": "47713e21fd12db524c68987fdae2be07427352b45d382d6999b76e4d25c6a491",
+      "output_sha256": "0a8e03b53e19bbc467d7a976e5203cffc1a378eb0d05f3e0e692d0de03c38892"
+    },
+    {
+      "texture": "ore_nether_uranium_scorched.png",
+      "size": [
+        16,
+        16
+      ],
+      "frames": [
+        {
+          "frame": 0,
+          "host_pixels_replaced": 56,
+          "foreground_pixels_preserved": 76,
+          "edge_pixels_restored_without_old_host": 124,
+          "core_mask": "masks/nether_uranium_scorched.png",
+          "core_mask_sha256": "d10012832c6dd2dac865ecff152f39a29b5d79da611141e42a81460bc5698abc",
+          "reviewed_mask": "masks/nether_support_uranium_scorched_0.png",
+          "foreground_layer": "layers/ore_nether_uranium_scorched_0.png",
+          "mask_sha256": "ac5e16f48729dc0143bc2ba570fe73d4879ddce59560d23ea85705a3095a57a3"
+        }
+      ],
+      "source_sha256": "5560b78a262be96d73b32b276ec128e98cf863678d87ab3d0c6bca8b1262361e",
+      "output_sha256": "8f2f296b2e4beb84348f12f8889d32cd9ddbc30a35d693c9ce67bec070c9099d"
+    }
+  ]
+}

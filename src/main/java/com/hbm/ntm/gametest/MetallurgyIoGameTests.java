@@ -1853,6 +1853,136 @@ public final class MetallurgyIoGameTests {
         helper.succeed();
     }
 
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "metallurgyHephaestusAnimation")
+    public static void hephaestusClientRotorSurvivesNativeSyncAcrossTwoRevolutions(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(164900, 200, 160000));
+        long oldTime = level.getGameTime();
+        var clock = (net.minecraft.world.level.storage.ServerLevelData) level.getLevelData();
+        level.getChunkAt(pos);
+        var state = ModBlocks.MACHINE_HEPHAESTUS.get().defaultBlockState();
+        level.setBlock(pos, state, Block.UPDATE_ALL);
+        var server = (HephaestusBlockEntity) level.getBlockEntity(pos);
+        var client = new HephaestusBlockEntity(pos, state);
+        client.setLevel(level);
+        level.setBlock(pos.below(), ModBlocks.ORE_VOLCANO.get().defaultBlockState(), Block.UPDATE_ALL);
+        try {
+            // Exercise the real client ticker on a detached receiver; the dedicated-server
+            // audio bridge is a no-op. Production server ticks generate each live snapshot.
+            for (int tick = 0; tick < 1445; tick++) {
+                clock.setGameTime(12000L + tick);
+                server.getInputTank().setFill(24000);
+                server.getOutputTank().setFill(0);
+                HephaestusBlockEntity.serverTick(level, pos, state, server);
+                check(server.getBufferedHeat() == 900 && server.getOutputTank().getFill() > 0,
+                        "source fissure drives real oil conversion during animation regression");
+                float before0 = client.getRotor(0F), beforeHalf = client.getRotor(0.5F), before1 = client.getRotor(1F);
+                client.onDataPacket(null, server.getUpdatePacket());
+                client.handleUpdateTag(server.getUpdateTag());
+                var payload = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+                try {
+                    server.serializeLegacyBufPacket(payload);
+                    client.deserializeLegacyBufPacket(payload);
+                    check(payload.readableBytes() == 0, "source tank/tank/heat binary snapshot is consumed exactly");
+                } finally { payload.release(); }
+                check(client.getRotor(0F) == before0 && client.getRotor(0.5F) == beforeHalf
+                                && client.getRotor(1F) == before1,
+                        "live block/chunk/binary snapshots must not reset client rotor at tick " + tick);
+                check(client.getBufferedHeat() == 900
+                                && client.getInputTank().getFill() == server.getInputTank().getFill()
+                                && client.getOutputTank().getFill() == server.getOutputTank().getFill(),
+                        "preserving local animation still delivers authoritative heat and converted fluid");
+                HephaestusBlockEntity.clientTick(level, pos, state, client);
+                float expected = ((tick + 1) % 720) * 0.5F;
+                check(client.getRotor(1F) == expected && client.getRotor(0F) == expected - 0.5F
+                                && client.getRotor(0.5F) == expected - 0.25F,
+                        "source continuous half-degree motion and wrap interpolation at tick " + tick);
+            }
+            var legacyTag = server.getUpdateTag();
+            legacyTag.putFloat("rot", 0F); legacyTag.putFloat("prevRot", 0F);
+            float phase = client.getRotor(1F);
+            client.handleClientSyncTag(legacyTag);
+            check(client.getRotor(1F) == phase, "old server angle keys cannot overwrite local phase");
+            var idle = server.getClientSyncTag(); idle.putInt("bufferedHeat", 0);
+            client.handleUpdateTag(idle);
+            for (int tick = 0; tick < 3; tick++) HephaestusBlockEntity.clientTick(level, pos, state, client);
+            check(client.getRotor(0F) == phase && client.getRotor(1F) == phase && !client.isActive(),
+                    "source stopped rotor holds phase and settles interpolation");
+            client.handleUpdateTag(server.getUpdateTag());
+            HephaestusBlockEntity.clientTick(level, pos, state, client);
+            check(client.getRotor(0F) == phase && client.getRotor(1F) == phase + 0.5F,
+                    "source reactivation resumes from held phase");
+            var disk = client.saveWithoutMetadata();
+            var restored = new HephaestusBlockEntity(pos, state); restored.load(disk);
+            check(!disk.contains("rot") && !disk.contains("prevRot") && restored.getRotor(1F) == 0F,
+                    "client phase is never persisted or restored from disk");
+        } finally {
+            level.removeBlock(pos, false); level.removeBlock(pos.below(), false); clock.setGameTime(oldTime);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "metallurgyHephaestusSteam")
+    public static void hephaestusWaterSteamThresholdAndTankLimitsMatchSource(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(164960, 200, 160000));
+        long oldTime = level.getGameTime();
+        var clock = (net.minecraft.world.level.storage.ServerLevelData) level.getLevelData();
+        level.getChunkAt(pos);
+        level.setBlock(pos, ModBlocks.MACHINE_HEPHAESTUS.get().defaultBlockState(), Block.UPDATE_ALL);
+        var machine = (HephaestusBlockEntity) level.getBlockEntity(pos);
+        try {
+            machine.getInputTank().setTankType(HbmFluids.WATER);
+            for (int heat : new int[] {100, 195, 200, 300, 600, 900}) {
+                // Recreate the source heat using only real vanilla lava blocks.
+                for (int x = -7; x <= 7; x++) for (int z = -7; z <= 7; z++) {
+                    int index = (x + 7) * 15 + z + 7;
+                    level.setBlock(pos.offset(x, -1, z), (index < heat / 5
+                            ? net.minecraft.world.level.block.Blocks.LAVA
+                            : net.minecraft.world.level.block.Blocks.AIR).defaultBlockState(), Block.UPDATE_ALL);
+                }
+                machine.getInputTank().setFill(100);
+                machine.getOutputTank().setFill(0);
+                clock.setGameTime(20000L);
+                HephaestusBlockEntity.serverTick(level, pos, machine.getBlockState(), machine);
+                int operations = heat / 200;
+                check(machine.getBufferedHeat() == heat && machine.getInputTank().getFill() == 100 - operations
+                                && machine.getOutputTank().getTankType() == HbmFluids.STEAM
+                                && machine.getOutputTank().getFill() == operations * 100,
+                        "source " + heat + " TU produces exact floor(heat/200)*100 steam without800TU efficiency gate");
+            }
+            machine.getInputTank().setFill(0); machine.getOutputTank().setFill(0);
+            HephaestusBlockEntity.serverTick(level, pos, machine.getBlockState(), machine);
+            check(machine.getOutputTank().getFill() == 0, "heat without water cannot produce steam");
+            machine.getInputTank().setFill(100); machine.getOutputTank().setFill(23950);
+            HephaestusBlockEntity.serverTick(level, pos, machine.getBlockState(), machine);
+            check(machine.getInputTank().getFill() == 100 && machine.getOutputTank().getFill() == 23950,
+                    "less than100mB output space blocks a complete source operation");
+            // Exact user report: 5910 TU, full water and empty steam.
+            for (int layer = 0; layer < 6; layer++) for (int x = -7; x <= 7; x++) for (int z = -7; z <= 7; z++) {
+                int index = layer * 225 + (x + 7) * 15 + z + 7;
+                level.setBlock(pos.offset(x, -1 - layer, z), (index < 5910 / 5
+                        ? net.minecraft.world.level.block.Blocks.LAVA
+                        : net.minecraft.world.level.block.Blocks.AIR).defaultBlockState(), Block.UPDATE_ALL);
+            }
+            machine.getInputTank().setFill(24000); machine.getOutputTank().setFill(0);
+            for (int tick = 0; tick < 10; tick++) {
+                clock.setGameTime(20020L + tick);
+                HephaestusBlockEntity.serverTick(level, pos, machine.getBlockState(), machine);
+            }
+            machine.getInputTank().setFill(24000); machine.getOutputTank().setFill(0);
+            HephaestusBlockEntity.serverTick(level, pos, machine.getBlockState(), machine);
+            check(machine.getBufferedHeat() == 5910 && machine.getInputTank().getFill() == 23971
+                            && machine.getOutputTank().getFill() == 2900,
+                    "reported5910TU/fullwater produces2900steam and consumes29water per source tick");
+        } finally {
+            for (int layer = 0; layer < 6; layer++) for (int x = -7; x <= 7; x++) for (int z = -7; z <= 7; z++)
+                level.removeBlock(pos.offset(x, -1 - layer, z), false);
+            level.removeBlock(pos, false); clock.setGameTime(oldTime);
+        }
+        helper.succeed();
+    }
+
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "metallurgyLogicHephaestus")
     public static void hephaestusUsesRawHeatingStepAfterEfficiencyEligibilityAndRescansRemovedHeat(GameTestHelper helper) {
         var level = helper.getLevel(); var pos = helper.absolutePos(new BlockPos(164300, 200, 160000));
@@ -2444,7 +2574,7 @@ public final class MetallurgyIoGameTests {
     }
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "metallurgyStrandTimer")
-    public static void strandCasterSmallBatchWaitsTwoHundredTicksAndRejectsWrongMoltenMaterial(GameTestHelper helper) {
+    public static void strandCasterSmallBatchesKeepIndependentTwoHundredTickTimers(GameTestHelper helper) {
         var level=helper.getLevel();var pos=helper.absolutePos(new BlockPos(160350,200,160000));level.getChunkAt(pos);
         level.setBlock(pos,ModBlocks.MACHINE_STRAND_CASTER.get().defaultBlockState(),Block.UPDATE_ALL);
         var caster=(StrandCasterBlockEntity)level.getBlockEntity(pos);
@@ -2455,14 +2585,14 @@ public final class MetallurgyIoGameTests {
             var offered=new MaterialStack(Mats.MAT_IRON,mold.cost());
             check(caster.pour(level,target,hit,Direction.UP,offered)==null,"one real ingot batch enters declared molten intake");
             var wrong=new MaterialStack(Mats.MAT_COPPER,1);
-            check(caster.pour(level,target,hit,Direction.UP,wrong)==wrong,"mixed molten material rejected while stored batch exists");
+            check(caster.pour(level,target,hit,Direction.UP,wrong)==null,"mixed molten material enters independent buffer");
             caster.getWaterTank().setFill(64000);int required=caster.getWaterRequired();
-            var before=caster.saveWithoutMetadata();before.putLong("t",level.getGameTime()-199L);caster.load(before);
+            var before=caster.saveWithoutMetadata();before.getList("moltenMaterials",10).forEach(entry->((net.minecraft.nbt.CompoundTag)entry).putLong("t",level.getGameTime()-199L));caster.load(before);
             StrandCasterBlockEntity.serverTick(level,pos,caster.getBlockState(),caster);
-            check(caster.getItems().getStackInSlot(1).isEmpty()&&caster.getMoltenAmount()==mold.cost(),"one small batch waits at199tick boundary");
-            var ready=caster.saveWithoutMetadata();ready.putLong("t",level.getGameTime()-200L);caster.load(ready);
+            check(caster.getItems().getStackInSlot(1).isEmpty()&&caster.getMoltenAmount()==mold.cost()+1,"one small batch waits at199tick boundary");
+            var ready=caster.saveWithoutMetadata();ready.getList("moltenMaterials",10).forEach(entry->((net.minecraft.nbt.CompoundTag)entry).putLong("t",level.getGameTime()-200L));caster.load(ready);
             StrandCasterBlockEntity.serverTick(level,pos,caster.getBlockState(),caster);
-            check(caster.getItems().getStackInSlot(1).getCount()==1&&caster.getMoltenAmount()==0,"at200tick single batch publishes exactly once");
+            check(caster.getItems().getStackInSlot(1).getCount()==1&&caster.getMoltenAmount()==1,"at200tick single batch publishes exactly once");
             check(caster.getWaterTank().getFill()==64000-required&&caster.getSteamTank().getFill()==required,"source water and steam debit exact for one batch");
         }finally{for(int i=0;i<7;i++)caster.getItems().setStackInSlot(i,ItemStack.EMPTY);caster.getWaterTank().setFill(0);caster.getSteamTank().setFill(0);level.removeBlock(pos,false);}
         helper.succeed();

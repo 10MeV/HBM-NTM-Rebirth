@@ -3,8 +3,6 @@ package com.hbm.ntm.blockentity;
 import com.hbm.ntm.api.block.LegacyLookOverlay;
 import com.hbm.ntm.api.block.LegacyLookOverlayProvider;
 import com.hbm.ntm.block.LegacyTallPlantBlock;
-import com.hbm.ntm.block.LegacyReedsBlock;
-import com.hbm.ntm.block.LegacyHugeMushBlock;
 import com.hbm.ntm.damage.EntityDamageUtil;
 import com.hbm.ntm.fluid.FluidType;
 import com.hbm.ntm.fluid.HbmFluidCopiable;
@@ -41,7 +39,6 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.BushBlock;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.material.PushReaction;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.phys.AABB;
@@ -50,6 +47,7 @@ import org.jetbrains.annotations.Nullable;
 
 public class AutosawBlockEntity extends HbmFluidNetworkBlockEntity
         implements HbmStandardFluidReceiver, LegacyLookOverlayProvider {
+    private static final net.minecraft.tags.TagKey<Block> SOURCE_DOMAIN = sourceMaterial("vanilla/source_domain");
     private static final int MIN_DIST = 2;
     private static final int MAX_DIST = 9;
     private static final int FELL_HORIZONTAL_RANGE = 10;
@@ -412,14 +410,14 @@ public class AutosawBlockEntity extends HbmFluidNetworkBlockEntity
 
     private boolean tryCutBlock(Level level, BlockPos pos) {
         BlockState state = level.getBlockState(pos);
-        if (state.isAir() || shouldIgnore(state) || state.getPistonPushReaction() == PushReaction.BLOCK) {
+        if (state.isAir() || shouldIgnore(state)) {
             return false;
         }
-        if (isCrop(state) || state.is(BlockTags.LEAVES)) {
+        if (isMaterial(state, "plants") || isMaterial(state, "leaves")) {
             cutCrop(level, pos, state);
             return true;
         }
-        if (state.is(BlockTags.LOGS)) {
+        if (isMaterial(state, "wood")) {
             fellTree(level, pos);
             return true;
         }
@@ -428,18 +426,30 @@ public class AutosawBlockEntity extends HbmFluidNetworkBlockEntity
 
     private boolean isSawTarget(BlockState state) {
         return !shouldIgnore(state)
-                && (state.is(BlockTags.LOGS) || state.is(BlockTags.LEAVES) || isCrop(state));
+                && (isMaterial(state, "wood") || isMaterial(state, "leaves") || isMaterial(state, "plants"));
     }
 
-    private static boolean isCrop(BlockState state) {
-        // These legacy Material.plants carriers need not inherit the modern BushBlock.
-        return state.getBlock() instanceof BushBlock || state.getBlock() instanceof LegacyReedsBlock
-                || state.getBlock() instanceof LegacyHugeMushBlock;
+    private static net.minecraft.tags.TagKey<Block> sourceMaterial(String material) {
+        return BlockTags.create(new net.minecraft.resources.ResourceLocation(com.hbm.ntm.HbmNtm.MOD_ID,
+                "fallout_material/" + material));
+    }
+
+    private static boolean isMaterial(BlockState state, String material) {
+        if (state.is(sourceMaterial(material)) || state.is(sourceMaterial("vanilla/" + material))) return true;
+        // Audited source domains use exact constructor materials; retain existing fallback
+        // for modern vanilla additions and other namespaces without guessing old materials.
+        if (state.is(SOURCE_DOMAIN) || net.minecraft.core.registries.BuiltInRegistries.BLOCK
+                .getKey(state.getBlock()).getNamespace().equals(com.hbm.ntm.HbmNtm.MOD_ID)) return false;
+        return switch (material) {
+            case "wood" -> state.is(BlockTags.LOGS);
+            case "leaves" -> state.is(BlockTags.LEAVES);
+            case "plants" -> state.getBlock() instanceof BushBlock;
+            default -> false;
+        };
     }
 
     private boolean shouldIgnore(BlockState state) {
-        return state.is(BlockTags.SAPLINGS)
-                || state.getBlock() instanceof LegacyTallPlantBlock plant && plant.shouldAutosawIgnore(state);
+        return state.getBlock() instanceof LegacyTallPlantBlock plant && plant.shouldAutosawIgnore(state);
     }
 
     private void cutCrop(Level level, BlockPos pos, BlockState state) {
@@ -459,7 +469,7 @@ public class AutosawBlockEntity extends HbmFluidNetworkBlockEntity
                     continue;
                 }
                 BlockPos scan = worldPosition.offset(dx, sawY - worldPosition.getY(), dz);
-                if (!level.getBlockState(scan).is(BlockTags.LOGS)) {
+                if (!isMaterial(level.getBlockState(scan), "wood")) {
                     continue;
                 }
                 BlockPos base = trunkBase(level, scan, sawY);
@@ -495,7 +505,7 @@ public class AutosawBlockEntity extends HbmFluidNetworkBlockEntity
                     continue;
                 }
                 BlockState nextState = level.getBlockState(next);
-                if (!nextState.is(BlockTags.LOGS) && !nextState.is(BlockTags.LEAVES)
+                if (!isMaterial(nextState, "wood") && !isMaterial(nextState, "leaves")
                         && !(nextState.getBlock() instanceof LeavesBlock)) {
                     continue;
                 }
@@ -514,7 +524,7 @@ public class AutosawBlockEntity extends HbmFluidNetworkBlockEntity
             }
             BlockPos pos = entry.getKey();
             BlockState state = level.getBlockState(pos);
-            if (state.is(BlockTags.LOGS) && isWithinWorkingArea(pos)) {
+            if (isMaterial(state, "wood") && isWithinWorkingArea(pos)) {
                 BlockState sapling = saplingForLog(state);
                 if (sapling != null && canPlaceSapling(level, pos, sapling)) {
                     level.destroyBlock(pos, true);
@@ -528,7 +538,8 @@ public class AutosawBlockEntity extends HbmFluidNetworkBlockEntity
 
     private BlockPos trunkBase(Level level, BlockPos pos, int sawY) {
         BlockPos base = pos;
-        while (sawY - base.getY() < FELL_MAX_BASE_DEPTH && level.getBlockState(base.below()).is(BlockTags.LOGS)) {
+        while (base.getY() > level.getMinBuildHeight() && sawY - base.getY() < FELL_MAX_BASE_DEPTH
+                && isMaterial(level.getBlockState(base.below()), "wood")) {
             base = base.below();
         }
         return base.immutable();
@@ -562,7 +573,7 @@ public class AutosawBlockEntity extends HbmFluidNetworkBlockEntity
         if (block == Blocks.OAK_LOG || block == Blocks.OAK_WOOD) {
             return Blocks.OAK_SAPLING.defaultBlockState();
         }
-        return null;
+        return Blocks.OAK_SAPLING.defaultBlockState();
     }
 
     private static boolean canPlaceSapling(Level level, BlockPos pos, BlockState sapling) {

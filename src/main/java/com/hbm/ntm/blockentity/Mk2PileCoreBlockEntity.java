@@ -158,12 +158,12 @@ public final class Mk2PileCoreBlockEntity extends BlockEntity implements LegacyL
         for (int step = 0; step < length; step++) {
             BlockPos pos = entry.relative(direction, step);
             BlockState state = level.getBlockState(pos);
-            String message = !state.is(ModBlocks.PILE_BLOCK.get()) ? "Foreign block in reactor" : switch (state.getValue(Mk2PileStructureBlock.ROLE)) {
+            String message = !state.is(ModBlocks.PILE_BLOCK.get()) ? "text.hbm_ntm_rebirth.5bfca9df4a33" : switch (state.getValue(Mk2PileStructureBlock.ROLE)) {
                 case DUMMY -> null;
-                case EDGE -> "Cannot drill along edge";
-                case CORE -> "Cannot intersect core";
-                case CHANNEL -> "Cannot intersect channel";
-                default -> "Cannot intersect channel IO";
+                case EDGE -> "text.hbm_ntm_rebirth.81a71cfa2012";
+                case CORE -> "text.hbm_ntm_rebirth.9fac0cbcefb9";
+                case CHANNEL -> "text.hbm_ntm_rebirth.86b9b242d4f2";
+                default -> "text.hbm_ntm_rebirth.6e4416185d93";
             };
             if (message != null) {
                 com.hbm.ntm.block.Mk2PileBrickBlock.sendError(player, pos, message);

@@ -274,7 +274,7 @@ public class DrillGunItem extends SednaGunItem implements IFillableItem, IBatter
             return true;
         }
         if (!state.canHarvestBlock(level, pos, player)
-                || (state.getDestroySpeed(level, pos) == -1.0F && state.getDestroyProgress(player, level, pos) == 0.0F)) {
+                || (com.hbm.ntm.util.HbmBlockStateUtil.destroySpeed(state, level, pos) == -1.0F && state.getDestroyProgress(player, level, pos) == 0.0F)) {
             return false;
         }
         player.gameMode.destroyBlock(pos);

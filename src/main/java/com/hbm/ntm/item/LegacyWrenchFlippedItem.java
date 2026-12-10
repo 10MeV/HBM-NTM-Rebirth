@@ -3,6 +3,7 @@ package com.hbm.ntm.item;
 import java.util.List;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
@@ -12,6 +13,11 @@ import org.jetbrains.annotations.Nullable;
 public final class LegacyWrenchFlippedItem extends HbmAbilitySwordItem {
     public LegacyWrenchFlippedItem(Item.Properties properties) {
         super(HbmToolTiers.ELEC, 16.0F, -0.1D, properties);
+    }
+
+    @Override
+    public boolean hurtEnemy(ItemStack stack, LivingEntity victim, LivingEntity attacker) {
+        return false;
     }
 
     @Override

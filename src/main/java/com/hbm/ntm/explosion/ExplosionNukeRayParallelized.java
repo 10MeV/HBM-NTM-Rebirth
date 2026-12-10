@@ -15,7 +15,6 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.ArrayDeque;
@@ -705,7 +704,7 @@ public class ExplosionNukeRayParallelized extends ExplosionNukeRayBatched {
     }
 
     private static float readNukeResistance(BlockState state) {
-        if (state.getBlock() instanceof LiquidBlock) {
+        if (LegacyExplosionFluidCleanup.isLegacyLiquidBlock(state)) {
             return 0.1F;
         }
         if (state.is(Blocks.SANDSTONE)) {

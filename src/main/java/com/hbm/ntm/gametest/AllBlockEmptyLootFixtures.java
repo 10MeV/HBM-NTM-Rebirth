@@ -1,0 +1,41 @@
+package com.hbm.ntm.gametest;
+
+/** Nonopaque/TE/fluid source null ordinary drops; silk is not allowed by the source parent. */
+final class AllBlockEmptyLootFixtures {
+    static final String[] IDS = {
+        "acid_block",
+        "balefire",
+        "chlorine_gas",
+        "corium_block",
+        "det_miner",
+        "fire_digamma",
+        "foam_layer",
+        "gas_asbestos",
+        "gas_coal",
+        "gas_explosive",
+        "gas_flammable",
+        "gas_meltdown",
+        "gas_monoxide",
+        "gas_radon",
+        "gas_radon_dense",
+        "gas_radon_tomb",
+        "leaves_layer",
+        "mud_block",
+        "oil_spill",
+        "plant_dead_bigflower",
+        "rad_lava_block",
+        "sand_boron_layer",
+        "schrabidic_block",
+        "stalactite_glyphid1",
+        "stalactite_glyphid2",
+        "stalactite_glyphid3",
+        "stalagmite_glyphid1",
+        "stalagmite_glyphid2",
+        "stalagmite_glyphid3",
+        "sulfuric_acid_block",
+        "taint",
+        "toxic_block",
+        "volcanic_lava_block",
+        "waste_leaves",
+    };
+}

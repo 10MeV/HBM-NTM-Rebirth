@@ -27,7 +27,8 @@ import java.util.Locale;
 
 public class PADipoleBlockEntity extends PABlockEntity implements PAParticleUser, HbmFluidConnector {
     public static final int SLOT_COIL = 1;
-    public static final long USAGE = 100_000L;
+    public static final long USAGE = 1_000_000L;
+    public static final long MAX_POWER = 25_000_000L;
 
     private static final String TAG_DIR_LOWER = "dirLower";
     private static final String TAG_DIR_UPPER = "dirUpper";
@@ -41,7 +42,7 @@ public class PADipoleBlockEntity extends PABlockEntity implements PAParticleUser
 
     public PADipoleBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.PA_DIPOLE.get(), pos, state, ParticleAcceleratorBlock.Variant.DIPOLE,
-                2, 2_500_000L);
+                2, MAX_POWER);
     }
 
     @Override

@@ -179,12 +179,24 @@ public class LegacyFallingBlockEntity extends Entity {
     }
 
     private void dropCarriedItem(BlockState state) {
-        if (!canDrop) {
+        if (!canDrop || !(level() instanceof net.minecraft.server.level.ServerLevel server)) {
             return;
         }
-        if (state.getBlock().asItem() != Items.AIR) {
-            spawnAtLocation(new ItemStack(state.getBlock().asItem()), 0.0F);
-        }
+        BlockState source = dropSourceBlockState == null ? state : dropSourceBlockState;
+        ResourceLocation blockId = BuiltInRegistries.BLOCK.getKey(source.getBlock());
+        String path = blockId.getNamespace().equals(com.hbm.ntm.HbmNtm.MOD_ID)
+                ? blockId.getPath() : blockId.getNamespace() + "/" + blockId.getPath();
+        ResourceLocation table = new ResourceLocation(com.hbm.ntm.HbmNtm.MOD_ID, "blocks/falling/" + path);
+        var params = new net.minecraft.world.level.storage.loot.LootParams.Builder(server)
+                .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.ORIGIN, position())
+                .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.BLOCK_STATE, source)
+                .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.TOOL, ItemStack.EMPTY)
+                .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.THIS_ENTITY, this)
+                .create(net.minecraft.world.level.storage.loot.parameters.LootContextParamSets.BLOCK);
+        // These tables model the source direct getItemDropped/damageDropped path, including
+        // its discarded guard draw. Ordinary block loot has different quantity/silk rules.
+        com.hbm.ntm.itempool.HbmItemPoolRegistry.rollTable(server, table, params, random)
+                .forEach(stack -> spawnAtLocation(stack, 0.0F));
     }
 
     @Override

@@ -24,11 +24,12 @@ public class PADetectorBlockEntity extends PABlockEntity implements PAParticleUs
     public static final int SLOT_CONTAINER_2 = 2;
     public static final int SLOT_OUTPUT_1 = 3;
     public static final int SLOT_OUTPUT_2 = 4;
-    public static final long USAGE = 100_000L;
+    public static final long USAGE = 1_000_000L;
+    public static final long MAX_POWER = 10_000_000L;
 
     public PADetectorBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.PA_DETECTOR.get(), pos, state, ParticleAcceleratorBlock.Variant.DETECTOR,
-                5, 1_000_000L);
+                5, MAX_POWER);
     }
 
     @Override

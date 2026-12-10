@@ -23226,6 +23226,14 @@ public final class EnergyMk2GameTests {
         BlockPos pipePos = fissurePos.above();
         BlockPos radioactivePos = fissurePos.east(8);
         try {
+            for (boolean radioactive : new boolean[] {false, true}) {
+                BlockState state = ModBlocks.ORE_VOLCANO.get().defaultBlockState()
+                        .setValue(com.hbm.ntm.block.LegacyFissureBlock.RADIOACTIVE, radioactive);
+                assertSame(net.minecraft.world.level.block.RenderShape.MODEL, state.getRenderShape(),
+                        "both fissure variants render their bedrock/overlay model instead of an invisible block entity");
+                assertTrue(state.getDestroySpeed(level, fissurePos) < 0.0F,
+                        "visible fissures preserve source unbreakability");
+            }
             level.setBlock(fissurePos, ModBlocks.ORE_VOLCANO.get().defaultBlockState(), Block.UPDATE_ALL);
             level.setBlock(pipePos, ModBlocks.FLUID_DUCT_NEO.get().defaultBlockState(), Block.UPDATE_ALL);
             level.setBlock(radioactivePos, ModBlocks.ORE_VOLCANO.get().defaultBlockState()

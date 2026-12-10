@@ -80,7 +80,12 @@ public class HbmAbilitySwordItem extends SwordItem {
             WeaponHitContext context = new WeaponHitContext(attacker.level(), player, victim, stack);
             availableAbilities.getWeaponAbilities().forEach((ability, level) -> ability.onHit(level, context));
         }
-        return super.hurtEnemy(stack, victim, attacker);
+        consumeDurability(stack, 1, attacker);
+        return true;
+    }
+
+    protected void consumeDurability(ItemStack stack, int amount, LivingEntity entity) {
+        stack.hurtAndBreak(amount, entity, owner -> owner.broadcastBreakEvent(EquipmentSlot.MAINHAND));
     }
 
     @Override

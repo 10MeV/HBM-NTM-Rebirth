@@ -47,9 +47,9 @@ public final class ResourceAliasPackEvents {
             }
         }
         event.addRepositorySource(consumer -> consumer.accept(Pack.create(
-                HbmNtm.MOD_ID + ":resource_aliases", Component.literal("HBM resource aliases"), true,
+                HbmNtm.MOD_ID + ":resource_aliases", Component.translatable("pack.hbm_ntm_rebirth.resource_aliases"), true,
                 id -> new ResourceAliasPack(id, index, modelViews),
-                new Pack.Info(Component.literal("HBM resource aliases"), 15, 15, FeatureFlagSet.of(), true),
+                new Pack.Info(Component.translatable("pack.hbm_ntm_rebirth.resource_aliases"), 15, 15, FeatureFlagSet.of(), true),
                 PackType.CLIENT_RESOURCES, Pack.Position.BOTTOM, true, PackSource.BUILT_IN)));
     }
 }

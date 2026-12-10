@@ -34,6 +34,18 @@ public class LegacySmallPylonBlock extends HbmLegacyWireNodeBlock {
         return RenderShape.ENTITYBLOCK_ANIMATED;
     }
 
+    @Override
+    public void playerWillDestroy(Level level, net.minecraft.core.BlockPos pos, BlockState state, net.minecraft.world.entity.player.Player player) {
+        com.hbm.ntm.util.LegacyPlayerHarvest.dropBeforeRemoval(level, pos, state, player);
+        super.playerWillDestroy(level, pos, state, player);
+    }
+
+    @Override
+    public void playerDestroy(Level level, net.minecraft.world.entity.player.Player player, net.minecraft.core.BlockPos pos,
+            BlockState state, @Nullable BlockEntity blockEntity, net.minecraft.world.item.ItemStack tool) {
+        com.hbm.ntm.util.LegacyPlayerHarvest.finishHarvest(player, state);
+    }
+
     @Nullable
     @Override
     public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {

@@ -237,9 +237,21 @@ public class DummyBlock extends Block implements EntityBlock, DummyPart, IConvey
     @Override
     public void playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
         if (!level.isClientSide && level.getBlockEntity(pos) instanceof MultiblockDummyBlockEntity dummy) {
-            dummy.setDropCoreOnRemoval(!player.getAbilities().instabuild);
+            MultiblockHelper.CoreLookup core = MultiblockHelper.findCore(level, pos);
+            boolean sourcePreHarvest = usesSourcePreHarvestForwarding() && core != null
+                    && com.hbm.ntm.util.LegacyPlayerHarvest.ownsPreRemovalHarvest(core.state().getBlock());
+            if (sourcePreHarvest) {
+                // BlockDummyable#onBlockHarvested evaluates the source block's
+                // ordinary table before either this dummy or the core is gone.
+                core.state().getBlock().playerWillDestroy(level, core.pos(), core.state(), player);
+            }
+            dummy.setDropCoreOnRemoval(!sourcePreHarvest && !player.getAbilities().instabuild);
         }
         super.playerWillDestroy(level, pos, state, player);
+    }
+
+    protected boolean usesSourcePreHarvestForwarding() {
+        return true;
     }
 
     @Override

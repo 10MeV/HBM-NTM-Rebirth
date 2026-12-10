@@ -27,6 +27,14 @@ public class GlyphidRenderer<T extends EntityGlyphid> extends EntityRenderer<T> 
         ResourceLocation texture = getTextureLocation(entity);
         poseStack.pushPose();
         LegacyPoseRotations.rotateYDegrees(poseStack, 180.0F - Mth.rotLerp(partialTick, entity.yBodyRotO, entity.yBodyRot));
+        // The source extends RenderLiving: keep its damage/death overlay on every
+        // OBJ part, including the infected layer and the carried nuclear charge.
+        int packedOverlay = OverlayTexture.pack(OverlayTexture.u(0.0F),
+                OverlayTexture.v(entity.hurtTime > 0 || entity.deathTime > 0));
+        if (entity.deathTime > 0) {
+            float deathRoll = Mth.sqrt(((entity.deathTime + partialTick - 1.0F) / 20.0F) * 1.6F);
+            LegacyPoseRotations.rotateZDegrees(poseStack, Math.min(deathRoll, 1.0F) * 90.0F);
+        }
         int flashAlpha = 0;
         if (entity instanceof EntityGlyphidNuclear nuclear) {
             float swell = (nuclear.deathTicks + partialTick) / 95.0F;
@@ -47,13 +55,13 @@ public class GlyphidRenderer<T extends EntityGlyphid> extends EntityRenderer<T> 
         poseStack.translate(0.0D, -1.5D, 0.0D);
         float walk = entity.walkAnimation.position(partialTick);
         float bite = entity.getAttackAnim(partialTick);
-        renderModel(entity, walk, bite, texture, poseStack, buffer, packedLight, 0);
+        renderModel(entity, walk, bite, texture, poseStack, buffer, packedLight, packedOverlay, 0);
         if (entity.getSubtype() == EntityGlyphid.TYPE_INFECTED) {
             renderModel(entity, walk, bite, new ResourceLocation(com.hbm.ntm.HbmNtm.MOD_ID,
-                    "textures/entity/glyphid_infestation.png"), poseStack, buffer, packedLight, -1);
+                    "textures/entity/glyphid_infestation.png"), poseStack, buffer, packedLight, packedOverlay, -1);
         }
         if (flashAlpha > 0) {
-            renderModel(entity, walk, bite, texture, poseStack, buffer, packedLight, flashAlpha);
+            renderModel(entity, walk, bite, texture, poseStack, buffer, packedLight, packedOverlay, flashAlpha);
         }
         poseStack.popPose();
         super.render(entity, yaw, partialTick, poseStack, buffer, packedLight);
@@ -66,7 +74,7 @@ public class GlyphidRenderer<T extends EntityGlyphid> extends EntityRenderer<T> 
 
     /** RenderGlyphid.ModelGlyphid: source joint hierarchy, six legs and bite animation. */
     private static void renderModel(EntityGlyphid entity, float limbSwing, float swing,
-            ResourceLocation texture, PoseStack poseStack, MultiBufferSource buffer, int packedLight, int overlay) {
+            ResourceLocation texture, PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay, int overlay) {
         poseStack.pushPose();
         double s = entity.getScale();
         poseStack.scale((float) s, (float) s, (float) s);
@@ -78,26 +86,26 @@ public class GlyphidRenderer<T extends EntityGlyphid> extends EntityRenderer<T> 
         double cy3 = Math.sin(walkCycle % (Math.PI * 2) - Math.PI * 0.75);
         double bite = Mth.clamp(Math.sin(swing * Math.PI * 2 - Math.PI * 0.5), 0, 1) * 20;
         double headTilt = Math.sin(swing * Math.PI) * 30;
-        part(texture, poseStack, buffer, packedLight, overlay, "Body");
-        if((armor & (1 << 0)) > 0) part(texture, poseStack, buffer, packedLight, overlay, "ArmorFront");
-        if((armor & (1 << 1)) > 0) part(texture, poseStack, buffer, packedLight, overlay, "ArmorLeft");
-        if((armor & (1 << 2)) > 0) part(texture, poseStack, buffer, packedLight, overlay, "ArmorRight");
+        part(texture, poseStack, buffer, packedLight, packedOverlay, overlay, "Body");
+        if((armor & (1 << 0)) > 0) part(texture, poseStack, buffer, packedLight, packedOverlay, overlay, "ArmorFront");
+        if((armor & (1 << 1)) > 0) part(texture, poseStack, buffer, packedLight, packedOverlay, overlay, "ArmorLeft");
+        if((armor & (1 << 2)) > 0) part(texture, poseStack, buffer, packedLight, packedOverlay, overlay, "ArmorRight");
         /// LEFT ARM ///
         poseStack.pushPose();
         poseStack.translate(0.25, 0.625, 0.0625);
         LegacyPoseRotations.rotateYDegrees(poseStack, (float) (10));
         LegacyPoseRotations.rotateXDegrees(poseStack, (float) (35 + cy1 * 20));
         poseStack.translate(-0.25, -0.625, -0.0625);
-        part(texture, poseStack, buffer, packedLight, overlay, "ArmLeftUpper");
+        part(texture, poseStack, buffer, packedLight, packedOverlay, overlay, "ArmLeftUpper");
         poseStack.translate(0.25, 0.625, 0.4375);
         LegacyPoseRotations.rotateXDegrees(poseStack, (float) (-75 - cy1 * 20 + cy0 * 20));
         poseStack.translate(-0.25, -0.625, -0.4375);
-        part(texture, poseStack, buffer, packedLight, overlay, "ArmLeftMid");
+        part(texture, poseStack, buffer, packedLight, packedOverlay, overlay, "ArmLeftMid");
         poseStack.translate(0.25, 0.625, 0.9375);
         LegacyPoseRotations.rotateXDegrees(poseStack, (float) (90 - cy0 * 45));
         poseStack.translate(-0.25, -0.625, -0.9375);
-        part(texture, poseStack, buffer, packedLight, overlay, "ArmLeftLower");
-        if((armor & (1 << 3)) > 0) part(texture, poseStack, buffer, packedLight, overlay, "ArmLeftArmor");
+        part(texture, poseStack, buffer, packedLight, packedOverlay, overlay, "ArmLeftLower");
+        if((armor & (1 << 3)) > 0) part(texture, poseStack, buffer, packedLight, packedOverlay, overlay, "ArmLeftArmor");
         poseStack.popPose();
         /// RIGHT ARM ///
         poseStack.pushPose();
@@ -105,16 +113,16 @@ public class GlyphidRenderer<T extends EntityGlyphid> extends EntityRenderer<T> 
         LegacyPoseRotations.rotateYDegrees(poseStack, (float) (-10));
         LegacyPoseRotations.rotateXDegrees(poseStack, (float) (35 + cy2 * 20));
         poseStack.translate(0.25, -0.625, -0.0625);
-        part(texture, poseStack, buffer, packedLight, overlay, "ArmRightUpper");
+        part(texture, poseStack, buffer, packedLight, packedOverlay, overlay, "ArmRightUpper");
         poseStack.translate(-0.25, 0.625, 0.4375);
         LegacyPoseRotations.rotateXDegrees(poseStack, (float) (-75 - cy2 * 20 + cy3 * 20));
         poseStack.translate(0.25, -0.625, -0.4375);
-        part(texture, poseStack, buffer, packedLight, overlay, "ArmRightMid");
+        part(texture, poseStack, buffer, packedLight, packedOverlay, overlay, "ArmRightMid");
         poseStack.translate(-0.25, 0.625, 0.9375);
         LegacyPoseRotations.rotateXDegrees(poseStack, (float) (90 - cy3 * 45));
         poseStack.translate(0.25, -0.625, -0.9375);
-        part(texture, poseStack, buffer, packedLight, overlay, "ArmRightLower");
-        if((armor & (1 << 4)) > 0) part(texture, poseStack, buffer, packedLight, overlay, "ArmRightArmor");
+        part(texture, poseStack, buffer, packedLight, packedOverlay, overlay, "ArmRightLower");
+        if((armor & (1 << 4)) > 0) part(texture, poseStack, buffer, packedLight, packedOverlay, overlay, "ArmRightArmor");
         poseStack.popPose();
         poseStack.pushPose();
         poseStack.translate(0, 0.5, 0.25);
@@ -124,21 +132,21 @@ public class GlyphidRenderer<T extends EntityGlyphid> extends EntityRenderer<T> 
         poseStack.translate(0, 0.5, 0.25);
         LegacyPoseRotations.rotateXDegrees(poseStack, (float) (-bite));
         poseStack.translate(0, -0.5, -0.25);
-        part(texture, poseStack, buffer, packedLight, overlay, "JawTop");
+        part(texture, poseStack, buffer, packedLight, packedOverlay, overlay, "JawTop");
         poseStack.popPose();
         poseStack.pushPose();
         poseStack.translate(0, 0.5, 0.25);
         LegacyPoseRotations.rotateYDegrees(poseStack, (float) (bite));
         LegacyPoseRotations.rotateXDegrees(poseStack, (float) (bite));
         poseStack.translate(0, -0.5, -0.25);
-        part(texture, poseStack, buffer, packedLight, overlay, "JawLeft");
+        part(texture, poseStack, buffer, packedLight, packedOverlay, overlay, "JawLeft");
         poseStack.popPose();
         poseStack.pushPose();
         poseStack.translate(0, 0.5, 0.25);
         LegacyPoseRotations.rotateYDegrees(poseStack, (float) (-bite));
         LegacyPoseRotations.rotateXDegrees(poseStack, (float) (bite));
         poseStack.translate(0, -0.5, -0.25);
-        part(texture, poseStack, buffer, packedLight, overlay, "JawRight");
+        part(texture, poseStack, buffer, packedLight, packedOverlay, overlay, "JawRight");
         poseStack.popPose();
         poseStack.popPose();
         double steppy = 15;
@@ -151,22 +159,22 @@ public class GlyphidRenderer<T extends EntityGlyphid> extends EntityRenderer<T> 
         LegacyPoseRotations.rotateYDegrees(poseStack, (float) (i * 30 - 15 + c0 * 7.5));
         LegacyPoseRotations.rotateZDegrees(poseStack, (float) (steppy + c1 * steppy));
         poseStack.translate(0, -0.25, 0);
-        part(texture, poseStack, buffer, packedLight, overlay, "LegLeftUpper");
+        part(texture, poseStack, buffer, packedLight, packedOverlay, overlay, "LegLeftUpper");
         poseStack.translate(0.5625, 0.25, 0);
         LegacyPoseRotations.rotateZDegrees(poseStack, (float) (-bend - c1 * steppy));
         poseStack.translate(-0.5625, -0.25, 0);
-        part(texture, poseStack, buffer, packedLight, overlay, "LegLeftLower");
+        part(texture, poseStack, buffer, packedLight, packedOverlay, overlay, "LegLeftLower");
         poseStack.popPose();
         poseStack.pushPose();
         poseStack.translate(0, 0.25, 0);
         LegacyPoseRotations.rotateYDegrees(poseStack, (float) (i * 30 - 45 + c0 * 7.5));
         LegacyPoseRotations.rotateZDegrees(poseStack, (float) (-steppy + c1 * steppy));
         poseStack.translate(0, -0.25, 0);
-        part(texture, poseStack, buffer, packedLight, overlay, "LegRightUpper");
+        part(texture, poseStack, buffer, packedLight, packedOverlay, overlay, "LegRightUpper");
         poseStack.translate(-0.5625, 0.25, 0);
         LegacyPoseRotations.rotateZDegrees(poseStack, (float) (bend - c1 * steppy));
         poseStack.translate(0.5625, -0.25, 0);
-        part(texture, poseStack, buffer, packedLight, overlay, "LegRightLower");
+        part(texture, poseStack, buffer, packedLight, packedOverlay, overlay, "LegRightLower");
         poseStack.popPose();
         }
         if (entity instanceof EntityGlyphidNuclear) {
@@ -179,7 +187,7 @@ public class GlyphidRenderer<T extends EntityGlyphid> extends EntityRenderer<T> 
             } else {
                 com.hbm.ntm.client.obj.ObjProjectileModels.PROJECTILES.renderOnlyInCallOrder(
                     com.hbm.ntm.client.obj.ObjProjectileModels.MINI_NUKE_TEXTURE,
-                    poseStack, buffer, packedLight, OverlayTexture.NO_OVERLAY,
+                    poseStack, buffer, packedLight, packedOverlay,
                     255, 255, 255, 255, false, "MiniNuke");
             }
         }
@@ -187,12 +195,12 @@ public class GlyphidRenderer<T extends EntityGlyphid> extends EntityRenderer<T> 
     }
 
     private static void part(ResourceLocation texture, PoseStack poseStack, MultiBufferSource buffer,
-            int packedLight, int overlay, String name) {
+            int packedLight, int packedOverlay, int overlay, String name) {
         if (overlay > 0) {
             MODEL.renderOnlyUntextured(poseStack, buffer, 255, 255, 255, overlay,
                     LegacyTexturedRenderMode.TRANSLUCENT_NO_DEPTH_WRITE, name);
         } else {
-            MODEL.renderOnlyInCallOrder(texture, poseStack, buffer, packedLight, OverlayTexture.NO_OVERLAY,
+            MODEL.renderOnlyInCallOrder(texture, poseStack, buffer, packedLight, packedOverlay,
                     255, 255, 255, 255, false, overlay < 0
                             ? LegacyTexturedRenderMode.TRANSLUCENT_NO_DEPTH_WRITE
                             : LegacyTexturedRenderMode.CUTOUT_NO_CULL, LegacyWavefrontModel.UvTransform.DEFAULT, name);

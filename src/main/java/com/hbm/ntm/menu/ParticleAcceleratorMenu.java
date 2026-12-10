@@ -21,6 +21,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
 public class ParticleAcceleratorMenu extends AbstractContainerMenu {
+    // Two longs (8 words), then temperature/usage/state/speed/three directions (14 words).
+    private static final int THRESHOLD_LOW_DATA_SLOT = 22;
     private final PABlockEntity blockEntity;
     private final int machineSlotCount;
     private long power;
@@ -33,6 +35,7 @@ public class ParticleAcceleratorMenu extends AbstractContainerMenu {
     private int dirUpper;
     private int dirRedstone;
     private int threshold;
+    private int thresholdWordsReceived;
     private HbmFluidGuiHelper.TankData coldCoolant;
     private HbmFluidGuiHelper.TankData hotCoolant;
 
@@ -95,6 +98,18 @@ public class ParticleAcceleratorMenu extends AbstractContainerMenu {
 
     public int getThreshold() {
         return threshold;
+    }
+
+    public boolean hasSyncedThreshold() {
+        return thresholdWordsReceived == 3;
+    }
+
+    @Override
+    public void setData(int id, int value) {
+        super.setData(id, value);
+        if (id == THRESHOLD_LOW_DATA_SLOT || id == THRESHOLD_LOW_DATA_SLOT + 1) {
+            thresholdWordsReceived |= 1 << (id - THRESHOLD_LOW_DATA_SLOT);
+        }
     }
 
     public HbmFluidGuiHelper.TankData getColdCoolant() {

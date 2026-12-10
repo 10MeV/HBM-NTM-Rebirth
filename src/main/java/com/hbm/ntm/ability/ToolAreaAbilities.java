@@ -31,7 +31,6 @@ public final class ToolAreaAbilities {
     public static final IToolAreaAbility RECURSION = new BaseAreaAbility("tool.ability.recursion", 1) {
         private final int[] radiusAtLevel = { 3, 4, 5, 6, 7, 9, 10 };
         private final List<BlockPos> offsets = createOffsets();
-        private final Set<BlockPos> visited = new HashSet<>();
 
         @Override
         public boolean isAllowed() {
@@ -60,20 +59,22 @@ public final class ToolAreaAbilities {
                 return false;
             }
 
-            visited.clear();
-            recurse(context, context.pos(), context.pos(), reference, 0, radiusAtLevel[level]);
+            Set<BlockPos> visited = new HashSet<>();
+            recurse(context, context.pos(), context.pos(), 0, radiusAtLevel[level], visited);
             return false;
         }
 
-        private void recurse(ToolDigContext context, BlockPos pos, BlockPos origin, BlockState reference, int depth, int radius) {
+        private void recurse(ToolDigContext context, BlockPos pos, BlockPos origin, int depth, int radius,
+                             Set<BlockPos> visited) {
             List<BlockPos> shuffledOffsets = new ArrayList<>(offsets);
             Collections.shuffle(shuffledOffsets);
             for (BlockPos offset : shuffledOffsets) {
-                breakExtra(context, pos.offset(offset), origin, reference, depth, radius);
+                breakExtra(context, pos.offset(offset), origin, depth, radius, visited);
             }
         }
 
-        private void breakExtra(ToolDigContext context, BlockPos pos, BlockPos origin, BlockState reference, int depth, int radius) {
+        private void breakExtra(ToolDigContext context, BlockPos pos, BlockPos origin, int depth, int radius,
+                                Set<BlockPos> visited) {
             if (visited.contains(pos)) {
                 return;
             }
@@ -87,11 +88,15 @@ public final class ToolAreaAbilities {
             }
 
             BlockState state = context.level().getBlockState(pos);
+            BlockState reference = context.level().getBlockState(origin);
             if (!isSameBlock(state, reference)) {
                 return;
             }
+            if (context.player().getMainHandItem().isEmpty()) {
+                return;
+            }
             context.breakExtraBlock(pos);
-            recurse(context, pos, origin, reference, nextDepth, radius);
+            recurse(context, pos, origin, nextDepth, radius, visited);
         }
     };
 

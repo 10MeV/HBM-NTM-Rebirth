@@ -1,6 +1,9 @@
 {
-  "parent": "minecraft:block/cube_all",
+  "loader": "hbm_ntm_rebirth:corium_finite",
+  "render_type": "minecraft:solid",
   "textures": {
-    "all": "hbm_ntm_rebirth:block/corium_still"
+    "particle": "hbm_ntm_rebirth:block/corium_still",
+    "still": "hbm_ntm_rebirth:block/corium_still",
+    "flowing": "hbm_ntm_rebirth:block/corium_flowing"
   }
 }

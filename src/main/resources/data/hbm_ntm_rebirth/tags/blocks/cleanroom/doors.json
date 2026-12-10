@@ -1,0 +1,10 @@
+{
+  "replace": false,
+  "values": [
+    "hbm_ntm_rebirth:blast_door",
+    "hbm_ntm_rebirth:sliding_blast_door",
+    "hbm_ntm_rebirth:round_airlock_door",
+    "hbm_ntm_rebirth:sliding_seal_door",
+    "hbm_ntm_rebirth:transition_seal"
+  ]
+}

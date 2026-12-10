@@ -31,15 +31,22 @@ import net.minecraft.world.phys.Vec3;
 public class FoundryTankBlockEntity extends FoundryBaseBlockEntity implements MenuProvider {
     public static final int CELL_CAPACITY = MaterialShapes.BLOCK.q(4);
     final Map<Integer, Integer> stored = new TreeMap<>();
+    private int storedAmount;
     FoundryTankReservoir reservoir;
     private List<MaterialStack> clientMaterials = List.of();
     private int clientSize = 1;
     private int clientRenderAmount;
+    private int clientAmount;
 
     public FoundryTankBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.FOUNDRY_TANK.get(), pos, state);
     }
     public FoundryTankReservoir reservoir() { return FoundryTankReservoir.of(this); }
+    public void reservoirNeighborChanged(BlockPos neighbor) {
+        if (reservoir == null || level == null || level.isClientSide || worldPosition.distManhattan(neighbor) != 1) return;
+        boolean tankNow = level.hasChunkAt(neighbor) && level.getBlockEntity(neighbor) instanceof FoundryTankBlockEntity;
+        if (reservoir.contains(neighbor) != tankNow) invalidateReservoir();
+    }
     public void invalidateReservoir() {
         if (reservoir != null) reservoir.invalidate();
         if (level != null && !level.isClientSide) for (Direction side : Direction.values()) {
@@ -65,11 +72,11 @@ public class FoundryTankBlockEntity extends FoundryBaseBlockEntity implements Me
     public int getPoolSize() { return level != null && level.isClientSide ? clientSize : reservoir().size(); }
     @Override public int getCapacity() { return Math.multiplyExact(getPoolSize(), CELL_CAPACITY); }
     @Override public int getAmount() {
-        return level != null && level.isClientSide ? clientMaterials.stream().mapToInt(stack -> stack.amount).sum() : reservoir().amount();
+        return level != null && level.isClientSide ? clientAmount : reservoir().amount();
     }
     @Override public NTMMaterial getMaterialType() {
-        List<MaterialStack> materials = getMaterials();
-        return materials.isEmpty() ? null : materials.get(0).material;
+        return level != null && level.isClientSide ? clientMaterials.isEmpty() ? null : clientMaterials.get(0).material
+                : reservoir().firstMaterial();
     }
     @Override public int getMoltenColor() {
         NTMMaterial material = getMaterialType();
@@ -100,9 +107,9 @@ public class FoundryTankBlockEntity extends FoundryBaseBlockEntity implements Me
         List<ItemStack> drops = getScrapDrops(); clearMaterial(); return drops;
     }
     public List<ItemStack> drainLocalScrapDrops() {
-        List<ItemStack> drops = scraps(localMaterials()); stored.clear();
-        if (reservoir != null) reservoir.changed();
-        setChanged(); return drops;
+        List<ItemStack> drops = scraps(localMaterials());
+        if (reservoir != null) reservoir.clearLocal(this); else clearLocal();
+        return drops;
     }
     private List<ItemStack> scraps(List<MaterialStack> materials) {
         List<ItemStack> drops = new ArrayList<>();
@@ -115,30 +122,49 @@ public class FoundryTankBlockEntity extends FoundryBaseBlockEntity implements Me
         return stored.entrySet().stream().map(entry -> new MaterialStack(Mats.matById.get(entry.getKey()), entry.getValue()))
                 .filter(stack -> !stack.isEmpty()).toList();
     }
-    int localAmount() { return stored.values().stream().mapToInt(Integer::intValue).sum(); }
+    int localAmount() { return storedAmount; }
+    int insertLocal(NTMMaterial material, int offered) {
+        int transfer = Math.min(offered, CELL_CAPACITY - storedAmount);
+        if (transfer > 0) { stored.merge(material.id, transfer, Integer::sum); storedAmount += transfer; setChanged(); }
+        return transfer;
+    }
+    int removeLocal(NTMMaterial material, int offered) {
+        int present = stored.getOrDefault(material.id, 0), transfer = Math.min(present, offered);
+        if (transfer > 0) {
+            if (transfer == present) stored.remove(material.id); else stored.put(material.id, present - transfer);
+            storedAmount -= transfer; setChanged();
+        }
+        return transfer;
+    }
+    void clearLocal() {
+        if (storedAmount == 0) return;
+        stored.clear(); storedAmount = 0; setChanged();
+    }
     @Override protected void cleanupMaterial() { /* Per-cell list is validated by load, not the old single type. */ }
     @Override protected void saveAdditional(CompoundTag tag) {
         super.saveAdditional(tag); tag.put("reservoirMaterials", Mats.writeList(localMaterials()));
     }
     @Override public void load(CompoundTag tag) {
-        super.load(tag); invalidateReservoir(); stored.clear();
+        super.load(tag); invalidateReservoir(); stored.clear(); storedAmount = 0;
         List<MaterialStack> materials = tag.contains("reservoirMaterials", Tag.TAG_LIST)
                 ? Mats.readList(tag.getList("reservoirMaterials", Tag.TAG_COMPOUND))
                 : type != null && amount > 0 ? List.of(new MaterialStack(type, amount)) : List.of();
         for (MaterialStack stack : materials) {
             if (stack == null || stack.isEmpty()) continue;
             int accepted = Math.min(stack.amount, CELL_CAPACITY - localAmount());
-            if (accepted > 0) stored.merge(stack.material.id, accepted, Integer::sum);
+            if (accepted > 0) { stored.merge(stack.material.id, accepted, Integer::sum); storedAmount += accepted; }
         }
         type = null; amount = 0;
         if (tag.contains("poolView", Tag.TAG_LIST)) {
             clientMaterials = Mats.readList(tag.getList("poolView", Tag.TAG_COMPOUND));
+            clientAmount = clientMaterials.stream().mapToInt(stack -> stack.amount).sum();
             clientSize = Math.max(1, tag.getInt("poolSize"));
             clientRenderAmount = Math.max(0, Math.min(CELL_CAPACITY, tag.getInt("poolRenderAmount")));
         }
     }
     @Override public CompoundTag getUpdateTag() {
-        CompoundTag tag = saveWithoutMetadata(); tag.put("poolView", Mats.writeList(getMaterials()));
+        CompoundTag tag = saveWithoutMetadata();
+        tag.put("poolView", level != null && level.isClientSide ? Mats.writeList(clientMaterials) : reservoir().materialTag());
         tag.putInt("poolSize", getPoolSize()); tag.putInt("poolRenderAmount", getRenderAmount()); return tag;
     }
     @Override public Component getDisplayName() { return Component.translatable(getBlockState().getBlock().getDescriptionId()); }

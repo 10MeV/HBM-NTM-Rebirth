@@ -1,0 +1,77 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:pile_device",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{hbmPileDeviceKind:\"loader\"}"
+            }
+          ]
+        }
+      ],
+      "conditions": [
+        {
+          "condition": "minecraft:block_state_property",
+          "block": "hbm_ntm_rebirth:pile_device",
+          "properties": {
+            "kind": "loader"
+          }
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:pile_device",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{hbmPileDeviceKind:\"vent\"}"
+            }
+          ]
+        }
+      ],
+      "conditions": [
+        {
+          "condition": "minecraft:block_state_property",
+          "block": "hbm_ntm_rebirth:pile_device",
+          "properties": {
+            "kind": "vent"
+          }
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:pile_device",
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{hbmPileDeviceKind:\"control\"}"
+            }
+          ]
+        }
+      ],
+      "conditions": [
+        {
+          "condition": "minecraft:block_state_property",
+          "block": "hbm_ntm_rebirth:pile_device",
+          "properties": {
+            "kind": "control"
+          }
+        }
+      ]
+    }
+  ]
+}

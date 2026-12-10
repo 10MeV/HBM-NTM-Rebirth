@@ -174,6 +174,21 @@ public abstract class LegacyXrMultiblockBlock extends HorizontalMachineBlock imp
     }
 
     @Override
+    public void playerWillDestroy(Level level, BlockPos pos, BlockState state, net.minecraft.world.entity.player.Player player) {
+        if (com.hbm.ntm.util.LegacyPlayerHarvest.ownsPreRemovalHarvest(this))
+            com.hbm.ntm.util.LegacyPlayerHarvest.dropBeforeRemoval(level, pos, state, player);
+        super.playerWillDestroy(level, pos, state, player);
+    }
+
+    @Override
+    public void playerDestroy(Level level, net.minecraft.world.entity.player.Player player, BlockPos pos, BlockState state,
+            @Nullable BlockEntity blockEntity, ItemStack tool) {
+        if (com.hbm.ntm.util.LegacyPlayerHarvest.ownsPreRemovalHarvest(this))
+            com.hbm.ntm.util.LegacyPlayerHarvest.finishHarvest(player, state);
+        else super.playerDestroy(level, player, pos, state, blockEntity, tool);
+    }
+
+    @Override
     public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
         if (!RELOCATING.get() && !state.is(newState.getBlock()) && !level.isClientSide) {
             MultiblockHelper.removeLayout(level, pos, cachedLayout(state));

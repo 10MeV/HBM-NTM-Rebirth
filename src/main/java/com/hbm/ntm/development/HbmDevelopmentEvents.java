@@ -50,7 +50,18 @@ public final class HbmDevelopmentEvents {
             java.util.Set<String> registered = new java.util.HashSet<>();
             for (Class<?> suite : java.util.List.of(EnergyMk2GameTests.class, ConveyorGameTests.class,
                     BulletRuntimeGameTests.class, MaterialGameTests.class, LemegetonGameTests.class,
-                    DroneLogisticsGameTests.class, AbilityGameTests.class, OilSpotGameTests.class, Mk2PileGameTests.class,
+                    DroneLogisticsGameTests.class, AbilityGameTests.class, com.hbm.ntm.gametest.AbilityAreaGameTests.class,
+                    com.hbm.ntm.gametest.AbilityWeaponGameTests.class,
+                    com.hbm.ntm.gametest.AbilityToolGameTests.class,
+                    com.hbm.ntm.gametest.DepthRockGameTests.class,
+                    com.hbm.ntm.gametest.DepthRockExplosionGameTests.class,
+                    com.hbm.ntm.gametest.AlexandriteWorldgenGameTests.class,
+                    com.hbm.ntm.gametest.WorldgenNoiseGameTests.class,
+                    com.hbm.ntm.gametest.NaturalOreCaveGameTests.class,
+                    com.hbm.ntm.gametest.NetherOreGameTests.class,
+                    com.hbm.ntm.gametest.NetherDepthGameTests.class,
+                    com.hbm.ntm.gametest.ColtanWorldgenGameTests.class,
+                    OilSpotGameTests.class, Mk2PileGameTests.class,
                     LegacySurfacePlantGameTests.class, RuntimeLifecycleGameTests.class,
                     com.hbm.ntm.gametest.TurbofanGameTests.class, RBMKConsoleGameTests.class,
                     RBMKNeutronGameTests.class, RBMKFluidGameTests.class, ICFGameTests.class, com.hbm.ntm.gametest.PollutionGameTests.class,
@@ -58,7 +69,23 @@ public final class HbmDevelopmentEvents {
                     com.hbm.ntm.gametest.NuclearProductionIoGameTests.class,
                     com.hbm.ntm.gametest.SteamPowerIoGameTests.class,
                     com.hbm.ntm.gametest.MetallurgyIoGameTests.class,
-                    com.hbm.ntm.gametest.ProductionProcessingIoGameTests.class)) {
+                    com.hbm.ntm.gametest.ProductionProcessingIoGameTests.class,
+                    com.hbm.ntm.gametest.CleanroomGameTests.class,
+                    com.hbm.ntm.gametest.CleanroomPerformanceGameTests.class,
+                    com.hbm.ntm.gametest.CleanroomOptimizationGameTests.class,
+                    com.hbm.ntm.gametest.CleanroomAsyncGameTests.class,
+                    com.hbm.ntm.gametest.CleanroomAsyncPerformanceGameTests.class,
+                    com.hbm.ntm.gametest.CleanroomPairedPerformanceGameTests.class,
+                    com.hbm.ntm.gametest.AllBlockMiningGameTests.class,
+                    com.hbm.ntm.gametest.AutomaticMiningDropGameTests.class,
+                    com.hbm.ntm.gametest.AllBlockLootGameTests.class,
+                    com.hbm.ntm.gametest.SpecialRemovalGameTests.class,
+                    com.hbm.ntm.gametest.AllBlockHarvestGameTests.class,
+                    com.hbm.ntm.gametest.FallingMiningDropGameTests.class,
+                    com.hbm.ntm.gametest.ExcavatorSilkLootGameTests.class,
+                    com.hbm.ntm.gametest.ReviewedLootDatagenGameTests.class,
+                    com.hbm.ntm.gametest.ModernVanillaMiningLootGameTests.class,
+                    com.hbm.ntm.gametest.OrdinaryLootClosureGameTests.class)) {
                 Arrays.stream(suite.getDeclaredMethods())
                         .filter(method -> method.getAnnotation(GameTest.class) != null
                                 && names.contains(method.getName().toLowerCase(java.util.Locale.ROOT)))
@@ -128,11 +155,33 @@ public final class HbmDevelopmentEvents {
         }
 
         EnergyMk2GameTests.register(event);
+        event.register(com.hbm.ntm.gametest.CleanroomGameTests.class);
+        event.register(com.hbm.ntm.gametest.AllBlockMiningGameTests.class);
+        event.register(com.hbm.ntm.gametest.AutomaticMiningDropGameTests.class);
+        event.register(com.hbm.ntm.gametest.AllBlockLootGameTests.class);
+        event.register(com.hbm.ntm.gametest.SpecialRemovalGameTests.class);
+        event.register(com.hbm.ntm.gametest.AllBlockHarvestGameTests.class);
+        event.register(com.hbm.ntm.gametest.FallingMiningDropGameTests.class);
+        event.register(com.hbm.ntm.gametest.ExcavatorSilkLootGameTests.class);
+        event.register(com.hbm.ntm.gametest.ReviewedLootDatagenGameTests.class);
+        event.register(com.hbm.ntm.gametest.ModernVanillaMiningLootGameTests.class);
+        event.register(com.hbm.ntm.gametest.OrdinaryLootClosureGameTests.class);
         MaterialGameTests.register(event);
         LemegetonGameTests.register(event);
         ConveyorGameTests.register(event);
         DroneLogisticsGameTests.register(event);
         AbilityGameTests.register(event);
+        event.register(com.hbm.ntm.gametest.AbilityAreaGameTests.class);
+        event.register(com.hbm.ntm.gametest.AbilityWeaponGameTests.class);
+        event.register(com.hbm.ntm.gametest.AbilityToolGameTests.class);
+        event.register(com.hbm.ntm.gametest.DepthRockGameTests.class);
+        event.register(com.hbm.ntm.gametest.DepthRockExplosionGameTests.class);
+        event.register(com.hbm.ntm.gametest.AlexandriteWorldgenGameTests.class);
+        event.register(com.hbm.ntm.gametest.WorldgenNoiseGameTests.class);
+        event.register(com.hbm.ntm.gametest.NaturalOreCaveGameTests.class);
+        event.register(com.hbm.ntm.gametest.NetherOreGameTests.class);
+        event.register(com.hbm.ntm.gametest.NetherDepthGameTests.class);
+        event.register(com.hbm.ntm.gametest.ColtanWorldgenGameTests.class);
         OilSpotGameTests.register(event);
         Mk2PileGameTests.register(event);
         LegacySurfacePlantGameTests.register(event);

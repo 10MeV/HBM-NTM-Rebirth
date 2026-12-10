@@ -9,12 +9,28 @@ public final class RBMKDebrisPlanner {
     public static final int RADIATION_DURATION_TICKS = 60 * 20;
     public static final int DESPAWN_ENTITY_ID_STAGGER = 50;
 
+    // These records describe immutable type properties, not per-entity state.
+    private static final java.util.List<DebrisTypeSelection<RBMKDebrisType>> RBMK_TYPES =
+            java.util.Arrays.stream(RBMKDebrisType.values())
+                    .map(type -> new DebrisTypeSelection<>(type, type.ordinal())).toList();
+    private static final java.util.List<DebrisTypeSelection<ZirnoxDebrisType>> ZIRNOX_TYPES =
+            java.util.Arrays.stream(ZirnoxDebrisType.values())
+                    .map(type -> new DebrisTypeSelection<>(type, type.ordinal())).toList();
+    private static final java.util.List<RBMKDebrisPlan> RBMK_PLANS =
+            RBMK_TYPES.stream().map(type -> createRbmkPlan(type.type())).toList();
+    private static final java.util.List<ZirnoxDebrisPlan> ZIRNOX_PLANS =
+            ZIRNOX_TYPES.stream().map(type -> createZirnoxPlan(type.type())).toList();
+
     private RBMKDebrisPlanner() {
     }
 
     public static RBMKDebrisPlan rbmk(RBMKDebrisType type) {
         RBMKDebrisType safeType = type == null ? RBMKDebrisType.BLANK : type;
-        return switch (safeType) {
+        return RBMK_PLANS.get(safeType.ordinal());
+    }
+
+    private static RBMKDebrisPlan createRbmkPlan(RBMKDebrisType type) {
+        return switch (type) {
             case BLANK -> new RBMKDebrisPlan(0.5F, 0.5F, 3 * 60 * 20, "debris_metal", null, false);
             case ELEMENT -> new RBMKDebrisPlan(1.0F, 1.0F, 3 * 60 * 20, "debris_metal", null, false);
             case FUEL -> new RBMKDebrisPlan(0.25F, 0.25F, 10 * 60 * 20, "debris_fuel", 9, false);
@@ -26,7 +42,11 @@ public final class RBMKDebrisPlanner {
 
     public static ZirnoxDebrisPlan zirnox(ZirnoxDebrisType type) {
         ZirnoxDebrisType safeType = type == null ? ZirnoxDebrisType.BLANK : type;
-        return switch (safeType) {
+        return ZIRNOX_PLANS.get(safeType.ordinal());
+    }
+
+    private static ZirnoxDebrisPlan createZirnoxPlan(ZirnoxDebrisType type) {
+        return switch (type) {
             case BLANK -> new ZirnoxDebrisPlan(0.5F, 0.5F, 3 * 60 * 20, "debris_metal", null, false);
             case ELEMENT -> new ZirnoxDebrisPlan(0.75F, 0.5F, 10 * 60 * 20, "debris_element", 7, false);
             case SHRAPNEL -> new ZirnoxDebrisPlan(0.5F, 0.5F, 15 * 60 * 20, "debris_shrapnel", null, false);
@@ -68,15 +88,13 @@ public final class RBMKDebrisPlanner {
     }
 
     public static DebrisTypeSelection<RBMKDebrisType> rbmkTypeFromLegacyOrdinal(int ordinal) {
-        RBMKDebrisType[] values = RBMKDebrisType.values();
-        int index = (int) (Math.abs((long) ordinal) % values.length);
-        return new DebrisTypeSelection<>(values[index], index);
+        int index = (int) (Math.abs((long) ordinal) % RBMK_TYPES.size());
+        return RBMK_TYPES.get(index);
     }
 
     public static DebrisTypeSelection<ZirnoxDebrisType> zirnoxTypeFromLegacyOrdinal(int ordinal) {
-        ZirnoxDebrisType[] values = ZirnoxDebrisType.values();
-        int index = (int) (Math.abs((long) ordinal) % values.length);
-        return new DebrisTypeSelection<>(values[index], index);
+        int index = (int) (Math.abs((long) ordinal) % ZIRNOX_TYPES.size());
+        return ZIRNOX_TYPES.get(index);
     }
 
     public enum RBMKDebrisType {

@@ -65,6 +65,8 @@ public final class LegacyGenericRecipeImportProvider implements DataProvider {
                 poolCounts.addProperty("secret", report.poolCount(LegacyBlueprintPools.Kind.SECRET));
                 poolCounts.addProperty("mode_528", report.poolCount(LegacyBlueprintPools.Kind.MODE_528));
                 handlerReport.add("pool_counts", poolCounts);
+                handlerReport.addProperty("excluded_528_pool_references",
+                        report.poolCount(LegacyBlueprintPools.Kind.MODE_528));
                 JsonArray failures = new JsonArray();
                 handlerReport.add("failures", failures);
                 for (LegacyGenericRecipeImporter.ImportFailure failure : report.failures()) {

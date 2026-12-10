@@ -48,14 +48,14 @@ public final class Mk2PileStructureBlock extends BaseEntityBlock implements Tool
             ToolType tool) {
         if (tool != ToolType.HAND_DRILL || level.isClientSide) return tool == ToolType.HAND_DRILL;
         if (level.getBlockState(pos).getValue(ROLE) == Role.CORE) {
-            Mk2PileBrickBlock.sendError(player, pos, "Cannot intersect core");
+            Mk2PileBrickBlock.sendError(player, pos, "text.hbm_ntm_rebirth.9fac0cbcefb9");
             return false;
         }
         BlockPos core = level.getBlockEntity(pos) instanceof Mk2PileMemberBlockEntity member ? member.corePos() : pos;
         if (level.hasChunkAt(core) && level.getBlockEntity(core) instanceof Mk2PileCoreBlockEntity entity) {
             return entity.drillChannel(pos, side.getOpposite(), player);
         }
-        Mk2PileBrickBlock.sendError(player, pos, "No core found");
+        Mk2PileBrickBlock.sendError(player, pos, "text.hbm_ntm_rebirth.fcc10faf87b6");
         return false;
     }
 

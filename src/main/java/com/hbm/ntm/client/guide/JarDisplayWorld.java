@@ -52,9 +52,20 @@ public final class JarDisplayWorld implements BlockAndTintGetter {
         String id = entry.id(); int meta = entry.meta();
         if (id.equals("minecraft:brick_block")) return Blocks.BRICKS.defaultBlockState();
         if (id.equals("minecraft:grass")) return Blocks.GRASS_BLOCK.defaultBlockState();
-        if (id.equals("minecraft:lever")) return Blocks.LEVER.defaultBlockState()
-                .setValue(LeverBlock.FACE, AttachFace.WALL).setValue(LeverBlock.FACING, Direction.EAST)
-                .setValue(LeverBlock.POWERED, (meta & 8) != 0);
+        if (id.equals("minecraft:lever")) {
+            // The lower three bits are BlockLever's attachment, not a Direction ordinal.
+            int attachment = meta & 7;
+            return Blocks.LEVER.defaultBlockState()
+                    .setValue(LeverBlock.FACE, attachment == 0 || attachment == 7 ? AttachFace.CEILING
+                            : attachment >= 5 ? AttachFace.FLOOR : AttachFace.WALL)
+                    .setValue(LeverBlock.FACING, switch (attachment) {
+                        case 1, 6, 0 -> Direction.EAST;
+                        case 2 -> Direction.WEST;
+                        case 3 -> Direction.SOUTH;
+                        default -> Direction.NORTH;
+                    })
+                    .setValue(LeverBlock.POWERED, (meta & 8) != 0);
+        }
         if (id.equals("hbm:plant_flower") || id.equals("hbm:plant_tall")) {
             JsonObject stack = new JsonObject(); stack.addProperty("id", id); stack.addProperty("meta", meta & 7);
             BlockState state = ((BlockItem) GuideStackResolver.resolve(stack).getItem()).getBlock().defaultBlockState();
@@ -68,7 +79,15 @@ public final class JarDisplayWorld implements BlockAndTintGetter {
         if (block == null || block == Blocks.AIR && !id.equals("minecraft:air")) throw new IllegalArgumentException("Missing tutorial block: " + entry);
         BlockState state = block.defaultBlockState();
         if (block instanceof PowerDetectorBlock) state = state.setValue(PowerDetectorBlock.ACTIVE, meta == 1);
-        if (block instanceof FoundryOutletBlock) state = state.setValue(FoundryOutletBlock.FACING, Direction.SOUTH);
+        if (block instanceof FoundryOutletBlock) {
+            // Legacy outlet metadata is the outward ForgeDirection; its shell hugs the opposite face.
+            state = state.setValue(FoundryOutletBlock.FACING, switch (meta) {
+                case 2 -> Direction.NORTH;
+                case 4 -> Direction.WEST;
+                case 5 -> Direction.EAST;
+                default -> Direction.SOUTH;
+            });
+        }
         return state;
     }
 

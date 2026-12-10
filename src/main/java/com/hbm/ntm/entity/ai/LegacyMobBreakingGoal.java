@@ -68,7 +68,7 @@ public final class LegacyMobBreakingGoal extends Goal {
         }
 
         BlockState state = digger.level().getBlockState(markedPos);
-        float hardness = state.getDestroySpeed(digger.level(), markedPos);
+        float hardness = com.hbm.ntm.util.HbmBlockStateUtil.destroySpeed(state, digger.level(), markedPos);
         if (hardness < 0.0F) {
             markedPos = null;
             return;
@@ -115,7 +115,7 @@ public final class LegacyMobBreakingGoal extends Goal {
                 ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, digger));
         if (hit.getType() == HitResult.Type.BLOCK) {
             BlockPos pos = hit.getBlockPos();
-            if (digger.level().getBlockState(pos).getDestroySpeed(digger.level(), pos) >= 0.0F) {
+            if (com.hbm.ntm.util.HbmBlockStateUtil.destroySpeed(digger.level().getBlockState(pos), digger.level(), pos) >= 0.0F) {
                 scanTick = 0;
                 return pos;
             }

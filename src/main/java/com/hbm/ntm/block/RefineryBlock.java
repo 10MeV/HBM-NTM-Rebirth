@@ -55,6 +55,14 @@ public class RefineryBlock extends LegacyVisibleMultiblockMachineBlock implement
                 .setValue(TILTED, false));
     }
 
+    @Override
+    protected void onCoreRemoved(Level level, BlockPos pos, BlockState state) {
+        // MachineRefinery inherits BlockDummyable#breakBlock's ISidedInventory spill.
+        if (level.getBlockEntity(pos) instanceof RefineryBlockEntity refinery) {
+            refinery.getDrops().forEach(stack -> Block.popResource(level, pos, stack));
+        }
+    }
+
     @Nullable
     @Override
     public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {

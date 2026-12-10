@@ -5,10 +5,9 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.shapes.CollisionContext;
-import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/** DecoBlock's narrow steel beam selection and explicit no-collision contract. */
+/** DecoBlock's narrow steel beam selection and collision bounds. */
 public final class LegacySteelBeamBlock extends WaterloggedDecorativeBlock {
     public static final net.minecraft.world.level.block.state.properties.DirectionProperty FACING =
             net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING;
@@ -26,7 +25,7 @@ public final class LegacySteelBeamBlock extends WaterloggedDecorativeBlock {
 
     @Override
     public VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return Shapes.empty();
+        return OUTLINE;
     }
 
     @Override

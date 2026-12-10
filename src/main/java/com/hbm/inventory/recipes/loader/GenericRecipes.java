@@ -417,7 +417,7 @@ public abstract class GenericRecipes<T extends GenericRecipe> extends Serializab
         @Override
         public String[] getLabel() {
             String[] label = new String[pool.size() + 1];
-            label[0] = "One of:";
+            label[0] = net.minecraft.network.chat.Component.translatable("display.hbm_ntm_rebirth.recipe.one_of").getString();
             int totalWeight = totalWeight(pool);
             for (int i = 1; i < label.length; i++) {
                 ChanceOutput output = pool.get(i - 1);

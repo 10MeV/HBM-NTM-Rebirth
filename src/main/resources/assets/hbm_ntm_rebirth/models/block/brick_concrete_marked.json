@@ -1,6 +1,7 @@
 {
-  "parent": "minecraft:block/cube_all",
+  "parent": "minecraft:block/cube_column",
   "textures": {
-    "all": "hbm_ntm_rebirth:block/brick_concrete_marked"
+    "side": "hbm_ntm_rebirth:block/brick_concrete_marked",
+    "end": "hbm_ntm_rebirth:block/brick_concrete"
   }
 }

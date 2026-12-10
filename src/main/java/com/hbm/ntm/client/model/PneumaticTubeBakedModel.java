@@ -4,6 +4,7 @@ import com.hbm.ntm.HbmNtm;
 import com.hbm.ntm.block.PneumaticTubePaintableBlock;
 import com.hbm.ntm.blockentity.PaintableDuctBlockEntity;
 import com.hbm.ntm.blockentity.PneumaticTubeBlockEntity;
+import com.hbm.ntm.client.obj.LegacyIsbrhBlockPlans;
 import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -22,10 +23,12 @@ import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.client.resources.model.BlockModelRotation;
 import net.minecraft.core.Direction;
+import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraftforge.client.ChunkRenderTypeSet;
 import net.minecraftforge.client.model.data.ModelData;
 import org.jetbrains.annotations.NotNull;
@@ -37,6 +40,8 @@ public class PneumaticTubeBakedModel implements BakedModel {
     private static final ResourceLocation MODEL_ID = new ResourceLocation(HbmNtm.MOD_ID, "block/pneumatic_tube");
     private static final FaceBakery FACE_BAKERY = new FaceBakery();
     private static final int FULL_MASK = 63;
+    private static final LegacyBoxDuctFaceBaker.Plan WORLD_UV = new LegacyBoxDuctFaceBaker.Plan(
+            new LegacyIsbrhBlockPlans.UvRotationPlan(0, 0, 0, 0, 0, 0, true), false);
 
     private final TextureAtlasSprite base;
     private final TextureAtlasSprite straight;
@@ -64,6 +69,13 @@ public class PneumaticTubeBakedModel implements BakedModel {
         this.overlayOutput = overlayOutput;
         this.paintable = paintable;
         this.transforms = transforms;
+    }
+
+    @Override
+    public @NotNull ModelData getModelData(@NotNull BlockAndTintGetter level, @NotNull BlockPos pos,
+            @NotNull BlockState state, @NotNull ModelData data) {
+        // Neighbor changes rebuild chunk geometry even when no tube NBT changed.
+        return level.getBlockEntity(pos) instanceof PneumaticTubeBlockEntity tube ? tube.getModelData() : data;
     }
 
     @Override
@@ -98,35 +110,46 @@ public class PneumaticTubeBakedModel implements BakedModel {
         }
 
         List<BakedQuad> quads = new ArrayList<>();
-        addTubeGeometry(quads, tubeData, paintedSprites(painted, random), false);
+        addCuboid(quads, paintedSprites(painted, random), 0, 0, 0, 16, 16, 16, FULL_MASK);
         if (overlayEnabled) {
-            addTubeGeometry(quads, tubeData, overlaySprites(tubeData), true);
+            addCuboid(quads, overlaySprites(tubeData), 0, 0, 0, 16, 16, 16, FULL_MASK);
         }
         return List.copyOf(quads);
     }
 
     private List<BakedQuad> buildCachedQuads(RenderKey key) {
-        if (key.item() && !paintable) {
+        if (paintable) {
             List<BakedQuad> quads = new ArrayList<>();
-            addCuboid(quads, uniformSprites(straight), 5.0F, 5.0F, 0.0F, 11.0F, 11.0F, 16.0F, FULL_MASK);
+            addCuboid(quads, uniformSprites(base), 0, 0, 0, 16, 16, 16, FULL_MASK);
+            if (!key.item() && key.overlayEnabled()) {
+                addCuboid(quads, overlaySprites(new PneumaticTubeBlockEntity.PneumaticTubeRenderData(
+                        key.pneumaticMask(), key.airMask(), key.insertion(), key.ejection())),
+                        0, 0, 0, 16, 16, 16, FULL_MASK);
+            }
             return List.copyOf(quads);
         }
-        PneumaticTubeBlockEntity.PneumaticTubeRenderData data = key.item()
-                ? new PneumaticTubeBlockEntity.PneumaticTubeRenderData(0, 0, null, null)
-                : new PneumaticTubeBlockEntity.PneumaticTubeRenderData(key.pneumaticMask(), key.airMask(),
-                        key.insertion(), key.ejection());
-        List<BakedQuad> quads = new ArrayList<>();
-        addTubeGeometry(quads, data, uniformSprites(key.item() ? straight : base), false);
-        if (paintable && key.overlayEnabled()) {
-            addTubeGeometry(quads, data, overlaySprites(data), true);
+        if (key.item()) {
+            List<BakedQuad> quads = new ArrayList<>();
+            Map<Direction, TextureAtlasSprite> sprites = new EnumMap<>(Direction.class);
+            for (Direction face : Direction.values()) {
+                sprites.put(face, face.getAxis() == Direction.Axis.Z ? connector : straight);
+            }
+            var rotations = LegacyIsbrhBlockPlans.pneumoTubeInventoryPlan().cuboids().get(0).uvRotations();
+            addCuboid(quads, new FaceSprites(sprites), 5, 5, 0, 11, 11, 16, FULL_MASK,
+                    new LegacyBoxDuctFaceBaker.Plan(rotations, true));
+            return List.copyOf(quads);
         }
+        var data = new PneumaticTubeBlockEntity.PneumaticTubeRenderData(key.pneumaticMask(), key.airMask(),
+                key.insertion(), key.ejection());
+        List<BakedQuad> quads = new ArrayList<>();
+        addTubeGeometry(quads, data, uniformSprites(base));
         return List.copyOf(quads);
     }
 
     private void addTubeGeometry(List<BakedQuad> quads, PneumaticTubeBlockEntity.PneumaticTubeRenderData data,
-            FaceSprites body, boolean overlayPass) {
+            FaceSprites body) {
         int pneumaticMask = data.pneumaticMask();
-        if (!paintable && !overlayPass && !data.hasEndpoint() && isStraight(pneumaticMask)) {
+        if (!data.hasEndpoint() && isStraight(pneumaticMask)) {
             addStraight(quads, pneumaticMask);
             return;
         }
@@ -137,35 +160,40 @@ public class PneumaticTubeBakedModel implements BakedModel {
                 addDirectArm(quads, body, direction, FULL_MASK & ~axisMask(direction));
             }
         }
-        addEndpoint(quads, data.insertion(), body, overlayPass ? body : endpointSprites(input), overlayPass);
-        addEndpoint(quads, data.ejection(), body, overlayPass ? body : endpointSprites(output), overlayPass);
+        addEndpoint(quads, data.insertion(), body, uniformSprites(input));
+        addEndpoint(quads, data.ejection(), body, uniformSprites(output));
         for (Direction direction : Direction.values()) {
             if ((data.airMask() & mask(direction)) != 0) {
-                addEndpoint(quads, direction, body, overlayPass ? body : endpointSprites(connector), overlayPass);
+                addEndpoint(quads, direction, body, uniformSprites(connector));
             }
         }
     }
 
     private void addStraight(List<BakedQuad> quads, int mask) {
+        var rotations = LegacyIsbrhBlockPlans.pneumoTubeWorldPlan(
+                (mask & 32) != 0, (mask & 16) != 0, (mask & 8) != 0,
+                (mask & 4) != 0, (mask & 2) != 0, (mask & 1) != 0,
+                false, null, null, List.of()).cuboids().get(0).uvRotations();
+        var uvPlan = new LegacyBoxDuctFaceBaker.Plan(rotations, false);
         if ((mask & 0b001111) == 0) {
             addCuboid(quads, uniformSprites(straight), 0.0F, 5.0F, 5.0F, 16.0F, 11.0F, 11.0F,
-                    FULL_MASK & ~axisMask(Direction.EAST));
+                    FULL_MASK & ~axisMask(Direction.EAST), uvPlan);
         } else if ((mask & 0b111100) == 0) {
             addCuboid(quads, uniformSprites(straight), 5.0F, 5.0F, 0.0F, 11.0F, 11.0F, 16.0F,
-                    FULL_MASK & ~axisMask(Direction.SOUTH));
+                    FULL_MASK & ~axisMask(Direction.SOUTH), uvPlan);
         } else {
             addCuboid(quads, uniformSprites(straight), 5.0F, 0.0F, 5.0F, 11.0F, 16.0F, 11.0F,
-                    FULL_MASK & ~axisMask(Direction.UP));
+                    FULL_MASK & ~axisMask(Direction.UP), uvPlan);
         }
     }
 
     private void addEndpoint(List<BakedQuad> quads, @Nullable Direction direction, FaceSprites body,
-            FaceSprites outer, boolean overlayPass) {
+            FaceSprites outer) {
         if (direction == null) {
             return;
         }
         addInnerConnector(quads, body, direction, FULL_MASK & ~axisMask(direction));
-        addOuterConnector(quads, outer, direction, overlayPass ? FULL_MASK & ~axisMask(direction) : FULL_MASK);
+        addOuterConnector(quads, outer, direction, FULL_MASK);
     }
 
     private static void addDirectArm(List<BakedQuad> quads, FaceSprites sprites, Direction direction,
@@ -206,14 +234,20 @@ public class PneumaticTubeBakedModel implements BakedModel {
 
     private static void addCuboid(List<BakedQuad> quads, FaceSprites sprites, float minX, float minY, float minZ,
             float maxX, float maxY, float maxZ, int visibleFaces) {
+        addCuboid(quads, sprites, minX, minY, minZ, maxX, maxY, maxZ, visibleFaces, WORLD_UV);
+    }
+
+    private static void addCuboid(List<BakedQuad> quads, FaceSprites sprites, float minX, float minY, float minZ,
+            float maxX, float maxY, float maxZ, int visibleFaces, LegacyBoxDuctFaceBaker.Plan uvPlan) {
         Vector3f from = new Vector3f(minX, minY, minZ);
         Vector3f to = new Vector3f(maxX, maxY, maxZ);
         for (Direction face : Direction.values()) {
             if ((visibleFaces & mask(face)) != 0) {
                 BlockElementFace elementFace = new BlockElementFace(null, -1, "#tube",
                         new BlockFaceUV(uv(face, from, to), 0));
-                quads.add(FACE_BAKERY.bakeQuad(from, to, elementFace, sprites.sprite(face), face,
-                        BlockModelRotation.X0_Y0, null, true, MODEL_ID));
+                TextureAtlasSprite sprite = sprites.sprite(face);
+                quads.add(LegacyBoxDuctFaceBaker.apply(FACE_BAKERY.bakeQuad(from, to, elementFace, sprite, face,
+                        BlockModelRotation.X0_Y0, null, true, MODEL_ID), face, sprite, uvPlan));
             }
         }
     }
@@ -239,10 +273,6 @@ public class PneumaticTubeBakedModel implements BakedModel {
                     : direction == data.insertion() ? overlayOutput : overlay);
         }
         return new FaceSprites(sprites);
-    }
-
-    private FaceSprites endpointSprites(TextureAtlasSprite sprite) {
-        return uniformSprites(sprite);
     }
 
     private static FaceSprites uniformSprites(TextureAtlasSprite sprite) {

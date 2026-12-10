@@ -1,15 +1,10 @@
 package com.hbm.ntm.entity.item;
 
 import com.hbm.ntm.HbmNtm;
-import com.hbm.ntm.item.DroneItem;
-import com.hbm.ntm.registry.ModItems;
 import com.hbm.ntm.world.ChunkShapeHelper;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
 import net.minecraft.world.ContainerHelper;
-import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -45,19 +40,18 @@ public class DeliveryDroneEntity extends DroneBaseEntity {
 
     @Override protected void defineSynchedData() { super.defineSynchedData(); entityData.define(EXPRESS, false); }
     @Override protected void beforeServerMove(Vec3 motion) { if (chunkLoading) loadNeighboringChunks(motion); }
-    @Override public boolean hurt(DamageSource source, float amount) {
+    @Override protected void dismantle(Player player) {
         // EntityDeliveryDrone#hitByEntity returned immediately once setDead() had run.
-        // Keep a repeated damage callback from duplicating its cargo/drone drops before the
+        // Keep a repeated player interaction from duplicating its cargo/drone drops before the
         // removed entity is fully pruned from the level.
-        if (isRemoved()) return false;
-        if (!level().isClientSide && source.getEntity() instanceof Player) {
+        if (isRemoved()) return;
+        if (!level().isClientSide) {
             discard();
             dropCargo();
             com.hbm.ntm.itempool.HbmItemPoolRegistry.rollEntityActionTable((net.minecraft.server.level.ServerLevel) level(),
                     new net.minecraft.resources.ResourceLocation(HbmNtm.MOD_ID, "entities/actions/delivery_drone_return"),
-                    this, source).forEach(stack -> spawnAtLocation(stack, 1.0F));
+                    this, damageSources().playerAttack(player)).forEach(stack -> spawnAtLocation(stack, 1.0F));
         }
-        return false;
     }
     private void dropCargo() { for (ItemStack stack : items) if (!stack.isEmpty()) spawnAtLocation(stack.copy(), 1.0F); }
     @Override protected void addAdditionalSaveData(CompoundTag tag) {

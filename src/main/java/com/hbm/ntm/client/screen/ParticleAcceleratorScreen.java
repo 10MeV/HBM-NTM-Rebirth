@@ -9,16 +9,10 @@ import com.hbm.ntm.item.PACoilItem;
 import com.hbm.ntm.menu.ParticleAcceleratorMenu;
 import com.hbm.ntm.network.ModMessages;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.BufferUploader;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -27,7 +21,6 @@ import net.minecraft.world.entity.player.Inventory;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import org.joml.Matrix4f;
 
 public class ParticleAcceleratorScreen extends AbstractContainerScreen<ParticleAcceleratorMenu> {
     private static final ResourceLocation SOURCE =
@@ -42,6 +35,7 @@ public class ParticleAcceleratorScreen extends AbstractContainerScreen<ParticleA
             new ResourceLocation(HbmNtm.MOD_ID, "textures/gui/particleaccelerator/gui_dipole.png");
 
     private EditBox threshold;
+    private boolean thresholdInitialized;
 
     public ParticleAcceleratorScreen(ParticleAcceleratorMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
@@ -55,17 +49,32 @@ public class ParticleAcceleratorScreen extends AbstractContainerScreen<ParticleA
     protected void init() {
         super.init();
         if (menu.getVariant() == ParticleAcceleratorBlock.Variant.DIPOLE) {
+            String previousValue = threshold == null ? "" : threshold.getValue();
             threshold = new EditBox(font, leftPos + 47, topPos + 77, 66, 8, Component.empty());
             threshold.setTextColor(0x00ff00);
             threshold.setBordered(false);
             threshold.setMaxLength(9);
-            threshold.setValue(Integer.toString(menu.getThreshold()));
+            threshold.setFilter(value -> value.chars().allMatch(c -> c >= '0' && c <= '9'));
+            threshold.setValue(previousValue);
+            threshold.setEditable(thresholdInitialized);
+            threshold.setResponder(this::syncThreshold);
             addRenderableWidget(threshold);
+            initializeThreshold();
+        }
+    }
+
+    private void initializeThreshold() {
+        if (threshold != null && !thresholdInitialized && menu.hasSyncedThreshold()) {
+            // Wait for both words of the server's int before showing or editing it.
+            threshold.setValue(Integer.toString(menu.getThreshold()));
+            thresholdInitialized = true;
+            threshold.setEditable(true);
         }
     }
 
     @Override
     protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
+        initializeThreshold();
         graphics.blit(texture(), leftPos, topPos, 0, 0, imageWidth, imageHeight);
         renderPower(graphics);
         renderStatusLights(graphics);
@@ -160,16 +169,10 @@ public class ParticleAcceleratorScreen extends AbstractContainerScreen<ParticleA
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        boolean handled = super.keyPressed(keyCode, scanCode, modifiers);
-        syncThreshold();
-        return handled;
-    }
-
-    @Override
-    public boolean charTyped(char codePoint, int modifiers) {
-        boolean handled = super.charTyped(codePoint, modifiers);
-        syncThreshold();
-        return handled;
+        if (threshold != null && threshold.keyPressed(keyCode, scanCode, modifiers)) {
+            return true;
+        }
+        return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
     private void renderPower(GuiGraphics graphics) {
@@ -241,32 +244,23 @@ public class ParticleAcceleratorScreen extends AbstractContainerScreen<ParticleA
 
     private void renderDipoleDirections(GuiGraphics graphics) {
         float playerYaw = minecraft != null && minecraft.player != null ? minecraft.player.getYRot() : 0.0F;
-        RenderSystem.setShader(GameRenderer::getPositionColorShader);
-        RenderSystem.lineWidth(3.0F);
-        Matrix4f matrix = graphics.pose().last().pose();
-        BufferBuilder buffer = Tesselator.getInstance().getBuilder();
-        buffer.begin(VertexFormat.Mode.LINES, DefaultVertexFormat.POSITION_COLOR);
-        addDirectionLines(buffer, matrix, 68, 35, playerYaw, menu.getDirLower());
-        addDirectionLines(buffer, matrix, 68, 49, playerYaw, menu.getDirUpper());
-        addDirectionLines(buffer, matrix, 68, 63, playerYaw, menu.getDirRedstone());
-        BufferUploader.drawWithShader(buffer.end());
-        RenderSystem.lineWidth(1.0F);
+        renderDirectionLines(graphics, 68, 35, playerYaw, menu.getDirLower());
+        renderDirectionLines(graphics, 68, 49, playerYaw, menu.getDirUpper());
+        renderDirectionLines(graphics, 68, 63, playerYaw, menu.getDirRedstone());
     }
 
-    private void addDirectionLines(BufferBuilder buffer, Matrix4f matrix, int x, int y, float playerYaw, int dir) {
-        addDirectionLine(buffer, matrix, x, y, 180.0F, 0x80, 0x80, 0xFF);
-        addDirectionLine(buffer, matrix, x, y, playerYaw - dir * 90.0F, 0xFF, 0x00, 0x00);
+    private void renderDirectionLines(GuiGraphics graphics, int x, int y, float playerYaw, int dir) {
+        renderDirectionLine(graphics, x, y, 180.0F, 0xFF8080FF);
+        renderDirectionLine(graphics, x, y, playerYaw - dir * 90.0F, 0xFFFF0000);
     }
 
-    private void addDirectionLine(BufferBuilder buffer, Matrix4f matrix, int x, int y, float yaw,
-            int red, int green, int blue) {
+    private void renderDirectionLine(GuiGraphics graphics, int x, int y, float yaw, int color) {
         double radians = Math.toRadians(yaw);
         float startX = leftPos + x;
         float startY = topPos + y;
         float endX = startX + (float) (Math.sin(radians) * 6.0D);
         float endY = startY + (float) (Math.cos(radians) * 6.0D);
-        buffer.vertex(matrix, startX, startY, 0.0F).color(red, green, blue, 0xFF).endVertex();
-        buffer.vertex(matrix, endX, endY, 0.0F).color(red, green, blue, 0xFF).endVertex();
+        LegacyGuiElements.drawLine(graphics, startX, startY, endX, endY, 1.0F, color);
     }
 
     private void renderDipoleTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
@@ -290,6 +284,8 @@ public class ParticleAcceleratorScreen extends AbstractContainerScreen<ParticleA
         if (!LegacyGuiElements.checkClick(mouseX, mouseY, leftPos, topPos, 62, y, 12, 12)) {
             return false;
         }
+        // GUIPADipole forwards every click to the text field before its buttons.
+        setFocused(null);
         CompoundTag tag = new CompoundTag();
         tag.putBoolean(key, true);
         send(tag);
@@ -297,17 +293,12 @@ public class ParticleAcceleratorScreen extends AbstractContainerScreen<ParticleA
         return true;
     }
 
-    private void syncThreshold() {
-        if (threshold == null || !threshold.isFocused()) {
+    private void syncThreshold(String text) {
+        if (!thresholdInitialized) {
             return;
         }
-        String text = threshold.getValue();
         if (text.isEmpty()) {
             text = "0";
-        }
-        if (!text.chars().allMatch(Character::isDigit)) {
-            threshold.setValue(Integer.toString(menu.getThreshold()));
-            return;
         }
         int value = Math.min(Integer.parseInt(text), 999_999_999);
         CompoundTag tag = new CompoundTag();

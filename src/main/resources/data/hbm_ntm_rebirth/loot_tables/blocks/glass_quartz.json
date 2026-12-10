@@ -5,17 +5,7 @@
       "bonus_rolls": 0.0,
       "conditions": [
         {
-          "condition": "minecraft:match_tool",
-          "predicate": {
-            "enchantments": [
-              {
-                "enchantment": "minecraft:silk_touch",
-                "levels": {
-                  "min": 1
-                }
-              }
-            ]
-          }
+          "condition": "minecraft:survives_explosion"
         }
       ],
       "entries": [
@@ -26,6 +16,5 @@
       ],
       "rolls": 1.0
     }
-  ],
-  "random_sequence": "hbm_ntm_rebirth:blocks/glass_quartz"
+  ]
 }

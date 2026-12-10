@@ -39,7 +39,7 @@ public class RBMKRodScreen extends AbstractContainerScreen<RBMKRodMenu> {
         if (!menu.getBlockEntity().coldEnoughForAutoloader()) {
             LegacyGuiElements.renderInfoPanel(graphics, leftPos - 16, topPos + 20, 6);
         }
-        if (!menu.getBlockEntity().canManualUnloadFuelRod()) {
+        if (showManualHeatWarning()) {
             LegacyGuiElements.renderInfoPanel(graphics, leftPos - 16, topPos + 36, 7);
         }
     }
@@ -60,12 +60,17 @@ public class RBMKRodScreen extends AbstractContainerScreen<RBMKRodMenu> {
                     net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.c4a51f3732a5").getString(),
                     net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.6ac2633c78e9").getString());
         }
-        if (!menu.getBlockEntity().canManualUnloadFuelRod()
+        if (showManualHeatWarning()
                 && LegacyGuiElements.isMouseOver(mouseX, mouseY, leftPos - 16, topPos + 36, 16, 16)) {
             LegacyGuiElements.renderTextTooltip(graphics, font, mouseX, mouseY,
                     net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.9bcb7c3ccf4b").getString(),
                     net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.5c6394f21931").getString());
         }
         renderTooltip(graphics, mouseX, mouseY);
+    }
+
+    private boolean showManualHeatWarning() {
+        return menu.getSlot(0).getItem().getItem() instanceof RBMKFuelRodItem
+                && !menu.getBlockEntity().canManualUnloadFuelRod();
     }
 }

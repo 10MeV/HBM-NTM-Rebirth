@@ -244,7 +244,7 @@ public class FalloutRainEntity extends ExplosionChunkLoadingEntity implements IE
             return;
         }
 
-        float hardness = originalState.getDestroySpeed(level(), pos);
+        float hardness = com.hbm.ntm.util.HbmBlockStateUtil.destroySpeed(originalState, level(), pos);
         if (!isLegacyFalloutCollapsible(hardness)) {
             return;
         }
@@ -256,7 +256,7 @@ public class FalloutRainEntity extends ExplosionChunkLoadingEntity implements IE
             }
 
             BlockState fallingState = level().getBlockState(fallingPos);
-            if (fallingState.isAir() || !isLegacyFalloutCollapsible(fallingState.getDestroySpeed(level(), fallingPos))) {
+            if (fallingState.isAir() || !isLegacyFalloutCollapsible(com.hbm.ntm.util.HbmBlockStateUtil.destroySpeed(fallingState, level(), fallingPos))) {
                 continue;
             }
 

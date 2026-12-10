@@ -249,6 +249,7 @@ public final class LegacyGenericRecipeFormat {
             object.addProperty("autoSwitchGroup", recipe.getAutoSwitchGroup());
         }
         recipe.getExtraData().writeToJson(object);
+        if (recipe.requiresCleanroom()) object.addProperty("requires_cleanroom", true);
         return object;
     }
 

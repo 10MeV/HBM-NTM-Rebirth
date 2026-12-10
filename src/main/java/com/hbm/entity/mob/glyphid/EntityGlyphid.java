@@ -27,10 +27,12 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MobType;
 import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
@@ -147,7 +149,7 @@ public class EntityGlyphid extends Monster implements IResistanceProvider {
         goalSelector.addGoal(6, new LookAtPlayerGoal(this, Player.class, 8.0F));
         goalSelector.addGoal(7, new RandomLookAroundGoal(this));
         targetSelector.addGoal(1, new HurtByTargetGoal(this));
-        targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, 10, true, false,
+        targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, 10, false, false,
                 player -> !hasEffect(MobEffects.BLINDNESS)));
     }
 
@@ -206,7 +208,7 @@ public class EntityGlyphid extends Monster implements IResistanceProvider {
         if (hasEffect(MobEffects.BLINDNESS) || getId() % 3 <= 0 || (getId() + tickCount) % 100 != 0) {
             return;
         }
-        Player target = level().getNearestPlayer(TargetingConditions.forCombat().range(getTargetRange()), this);
+        Player target = level().getNearestPlayer(TargetingConditions.forCombat().ignoreLineOfSight().range(getTargetRange()), this);
         if (target != null) {
             setTarget(target);
         }
@@ -218,6 +220,14 @@ public class EntityGlyphid extends Monster implements IResistanceProvider {
 
     public float getScale() {
         return 1.0F;
+    }
+
+    @Override
+    public EntityDimensions getDimensions(Pose pose) {
+        // Legacy getScale is the OBJ/dig/loot multiplier. Each species already
+        // declares its exact setSize in its EntityType; LivingEntity's modern
+        // getDimensions would multiply that size a second time after a refresh.
+        return getType().getDimensions();
     }
 
     public int getSubtype() {
@@ -511,7 +521,17 @@ public class EntityGlyphid extends Monster implements IResistanceProvider {
             setCurrentTask(previousTask, previousWaypoint);
             return;
         }
+        // Legacy updateEntityActionState suspends task path creation while blind
+        // and refreshes coordinates from the live waypoint before each new path.
+        if (hasEffect(MobEffects.BLINDNESS)) {
+            return;
+        }
         if (currentTask != TASK_IDLE && !isAtDestination() && getNavigation().isDone()) {
+            if (taskWaypoint != null) {
+                taskX = (int) taskWaypoint.getX();
+                taskY = (int) taskWaypoint.getY();
+                taskZ = (int) taskWaypoint.getZ();
+            }
             BlockHitResult obstruction = findWaypointObstruction();
             if (canDig() && getScale() >= 1.0F && currentTask != TASK_DIG && obstruction != null) {
                 digToWaypoint(obstruction);

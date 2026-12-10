@@ -1,5 +1,20 @@
 {
   "type": "minecraft:block",
-  "pools": [],
+  "pools": [
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "minecraft:survives_explosion"
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:red_barrel"
+        }
+      ]
+    }
+  ],
   "random_sequence": "hbm_ntm_rebirth:blocks/red_barrel"
 }

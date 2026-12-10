@@ -21,7 +21,8 @@ public class PASourceBlockEntity extends PABlockEntity {
     public static final int SLOT_INPUT_2 = 2;
     public static final int SLOT_CONTAINER_1 = 3;
     public static final int SLOT_CONTAINER_2 = 4;
-    public static final long USAGE = 100_000L;
+    public static final long USAGE = 1_000_000L;
+    public static final long MAX_POWER = 100_000_000L;
     private static final String TAG_PARTICLE = "particle";
     private static final String TAG_DEBUG_SPEED = "debugSpeed";
     private static final String TAG_LAST_SPEED = "lastSpeed";
@@ -33,7 +34,7 @@ public class PASourceBlockEntity extends PABlockEntity {
     private int lastSpeed;
 
     public PASourceBlockEntity(BlockPos pos, BlockState state) {
-        super(ModBlockEntities.PA_SOURCE.get(), pos, state, ParticleAcceleratorBlock.Variant.SOURCE, 5, 10_000_000L);
+        super(ModBlockEntities.PA_SOURCE.get(), pos, state, ParticleAcceleratorBlock.Variant.SOURCE, 5, MAX_POWER);
     }
 
     @Override

@@ -51,7 +51,7 @@ public class LegacyMudBlock extends Block {
                 continue;
             }
             BlockState state = level.getBlockState(neighbor);
-            if (state.getBlock() != this && !state.getFluidState().isEmpty()) {
+            if (state.getBlock() != this && com.hbm.ntm.explosion.LegacyExplosionFluidCleanup.isLegacyLiquidBlock(state)) {
                 level.setBlock(neighbor, Blocks.AIR.defaultBlockState(), 3);
             }
         }

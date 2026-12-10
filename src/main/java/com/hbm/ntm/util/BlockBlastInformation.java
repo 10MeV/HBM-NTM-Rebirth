@@ -45,9 +45,29 @@ public final class BlockBlastInformation {
     }
 
     public static void appendTooltip(ItemStack stack, List<Component> lines) {
-        if (stack.getItem() instanceof BlockItem) {
-            lines.add(Component.translatable(TOOLTIP_KEY, format(resistance(stack))).withStyle(ChatFormatting.GOLD));
+        if (stack.getItem() instanceof BlockItem item && hasLegacyBlastTooltip(item)) {
+            // ItemBlockBlastInfo used the block's no-coordinate getter, independent of item metadata/NBT.
+            lines.add(Component.translatable(TOOLTIP_KEY, format(item.getBlock().getExplosionResistance())).withStyle(ChatFormatting.GOLD));
         }
+    }
+
+    private static boolean hasLegacyBlastTooltip(BlockItem item) {
+        var id = net.minecraftforge.registries.ForgeRegistries.BLOCKS.getKey(item.getBlock());
+        if (id == null || !com.hbm.ntm.HbmNtm.MOD_ID.equals(id.getNamespace())) return false;
+        // Exact ModBlocks registrations using ItemBlockBlastInfo, including ItemBlockColoredConcrete.
+        // Similar materials, high resistance, stairs and slabs do not inherit tooltip eligibility.
+        return switch (id.getPath()) {
+            case "platemetal", "gravel_obsidian", "asphalt", "asphalt_light", "reinforced_brick",
+                    "reinforced_glass", "reinforced_glass_pane", "reinforced_light", "reinforced_sand",
+                    "reinforced_lamp_off", "reinforced_lamp_on", "reinforced_laminate", "reinforced_laminate_pane",
+                    "reinforced_stone", "reinforced_ducrete", "concrete_smooth", "concrete_colored",
+                    "concrete_colored_ext", "concrete", "concrete_asbestos", "concrete_rebar", "concrete_super",
+                    "concrete_super_broken", "ducrete_smooth", "ducrete", "concrete_pillar", "brick_concrete",
+                    "brick_concrete_mossy", "brick_concrete_cracked", "brick_concrete_broken", "brick_concrete_marked",
+                    "brick_ducrete", "brick_obsidian", "brick_compound", "brick_light", "brick_fire",
+                    "cmb_brick", "cmb_brick_reinforced", "vinyl_tile" -> true;
+            default -> false;
+        };
     }
 
     private BlockBlastInformation() {}

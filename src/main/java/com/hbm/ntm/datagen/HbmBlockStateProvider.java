@@ -37,6 +37,7 @@ import com.hbm.ntm.block.LegacySellafieldOreBlock;
 import com.hbm.ntm.block.LegacySellafieldSlakedBlock;
 import com.hbm.ntm.block.LegacyWoodStructureBlock;
 import com.hbm.ntm.block.LegacyNtmGlassPaneBlock;
+import com.hbm.ntm.block.LegacyNtmGlassBlock;
 import com.hbm.ntm.block.LegacyNtmFlowerBlock;
 import com.hbm.ntm.block.LegacyTallPlantBlock;
 import com.hbm.ntm.block.MassStorageBlock;
@@ -620,6 +621,9 @@ public class HbmBlockStateProvider extends BlockStateProvider {
         simpleCubeWithItem("sand_dirty_red", "sand_dirty_red");
         simpleCubeWithItem("stone_cracked", "stone_cracked");
         simpleCubeWithItem("deepslate_ore_coltan", "deepslate_ore_coltan");
+        for (String metal : java.util.List.of("iron", "titanium", "aluminium", "copper")) {
+            simpleCubeWithItem("deepslate_cluster_" + metal, "deepslate_cluster_" + metal);
+        }
         simpleCubeWithItem("block_meteor", "meteor");
         simpleCubeWithItem("block_meteor_cobble", "meteor_cobble");
         simpleCubeWithItem("block_meteor_broken", "meteor_crushed");
@@ -2022,6 +2026,10 @@ public class HbmBlockStateProvider extends BlockStateProvider {
 
     private void simpleCubeWithItem(RegistryObject<Block> block, String textureName) {
         String blockName = block.getId().getPath();
+        if (block.get() instanceof com.hbm.ntm.block.LegacyDecoCtBlock) {
+            simpleBlock(block.get(), new ModelFile.UncheckedModelFile(modLoc("block/" + blockName)));
+            return; // Preserve authored CT world model and independent cube inventory model.
+        }
         ModelFile model = models().cubeAll(blockName, new ResourceLocation(HbmNtm.MOD_ID, "block/" + textureName));
         simpleBlock(block.get(), model);
         if (block.get() instanceof com.hbm.ntm.block.GenericDoorBlock door) {
@@ -2120,6 +2128,14 @@ public class HbmBlockStateProvider extends BlockStateProvider {
             throw new IllegalStateException("Missing legacy block hbm_ntm_rebirth:" + legacyName);
         }
         String blockName = block.getId().getPath();
+        if (block.get() instanceof com.hbm.ntm.block.LegacyDecoCtBlock
+                || block.get() instanceof LegacyNtmGlassBlock || legacyName.equals("brick_concrete_marked")
+                || legacyName.equals("sandbags") || legacyName.equals("gneiss_chiseled")
+                || java.util.Set.of("deepslate_cluster_iron", "deepslate_cluster_titanium",
+                        "deepslate_cluster_aluminium", "deepslate_cluster_copper").contains(legacyName)) {
+            simpleBlock(block.get(), new ModelFile.UncheckedModelFile(modLoc("block/" + blockName)));
+            return;
+        }
         ModelFile model = models().cubeAll(blockName, new ResourceLocation(HbmNtm.MOD_ID, "block/" + textureName));
         simpleBlock(block.get(), model);
         simpleBlockItem(block.get(), model);
@@ -2409,6 +2425,10 @@ public class HbmBlockStateProvider extends BlockStateProvider {
 
     private void translucentCubeWithItem(RegistryObject<Block> block, String textureName) {
         String blockName = block.getId().getPath();
+        if (block.get() instanceof LegacyNtmGlassBlock) {
+            simpleBlock(block.get(), new ModelFile.UncheckedModelFile(modLoc("block/" + blockName)));
+            return;
+        }
         ModelFile model = models().cubeAll(blockName, new ResourceLocation(HbmNtm.MOD_ID, "block/" + textureName))
                 .renderType("minecraft:translucent");
         simpleBlock(block.get(), model);
@@ -2447,11 +2467,11 @@ public class HbmBlockStateProvider extends BlockStateProvider {
         ResourceLocation pane = new ResourceLocation(HbmNtm.MOD_ID, "block/reinforced_glass_pane");
         ResourceLocation edge = new ResourceLocation(HbmNtm.MOD_ID, "block/reinforced_glass_pane_edge");
         paneBlockWithRenderType((LegacyNtmGlassPaneBlock) ModBlocks.REINFORCED_GLASS_PANE.get(),
-                pane, edge, "minecraft:translucent");
+                pane, edge, "minecraft:cutout");
         itemModels().withExistingParent("reinforced_glass_pane",
                         new ResourceLocation("minecraft", "item/generated"))
                 .texture("layer0", pane)
-                .renderType("minecraft:translucent");
+                .renderType("minecraft:cutout");
     }
 
     private void wasteLogWithItem() {
@@ -2809,7 +2829,8 @@ public class HbmBlockStateProvider extends BlockStateProvider {
         ModelFile model = new ModelFile.UncheckedModelFile(ModBlocks.RED_CABLE_BOX.getId().withPrefix("block/"));
         simpleBlock(ModBlocks.RED_CABLE_BOX.get(), model);
         itemModels().getBuilder(ModBlocks.RED_CABLE_BOX.getId().getPath())
-                .parent(new ModelFile.UncheckedModelFile(new ResourceLocation(HbmNtm.MOD_ID, "block/red_cable_box")));
+                .parent(new ModelFile.UncheckedModelFile("minecraft:builtin/entity"))
+                .texture("particle", modLoc("block/boxduct_cable_straight"));
     }
 
     private void redCableGaugeWithItem() {

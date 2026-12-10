@@ -63,13 +63,14 @@ public class LegacyChainBlock extends WaterloggedDecorativeBlock {
             return waterloggedPlacement(context, state);
         }
 
-        for (Direction direction : Direction.Plane.HORIZONTAL) {
+        // BlockChain#onBlockPlaced uses four independent assignments, so the
+        // last valid wall wins when the clicked face and ceiling do not apply.
+        BlockState fallback = null;
+        for (Direction direction : new Direction[]{Direction.SOUTH, Direction.NORTH, Direction.EAST, Direction.WEST}) {
             state = stateForSupport(level, pos, direction);
-            if (state != null) {
-                return waterloggedPlacement(context, state);
-            }
+            if (state != null) fallback = state;
         }
-        return waterloggedPlacement(context, null);
+        return waterloggedPlacement(context, fallback);
     }
 
     private BlockState stateForSupport(LevelReader level, BlockPos pos, Direction support) {
@@ -90,11 +91,12 @@ public class LegacyChainBlock extends WaterloggedDecorativeBlock {
         if (support == Direction.DOWN) {
             return false;
         }
-        BlockPos supportPos = pos.relative(support);
-        BlockState supportState = level.getBlockState(supportPos);
-        if (support == Direction.UP && supportState.is(this)) {
+        BlockState above = level.getBlockState(pos.above());
+        if (above.is(this) && above.getValue(SUPPORT) == support) {
             return true;
         }
+        BlockPos supportPos = pos.relative(support);
+        BlockState supportState = level.getBlockState(supportPos);
         return supportState.isFaceSturdy(level, supportPos, support.getOpposite());
     }
 
@@ -110,7 +112,8 @@ public class LegacyChainBlock extends WaterloggedDecorativeBlock {
 
     private boolean isEnd(BlockGetter level, BlockPos pos, Direction support) {
         BlockState below = level.getBlockState(pos.below());
-        return !below.is(this) || below.getValue(SUPPORT) != support;
+        return !below.isFaceSturdy(level, pos.below(), Direction.UP)
+                && (!below.is(this) || below.getValue(SUPPORT) != support);
     }
 
     @Override

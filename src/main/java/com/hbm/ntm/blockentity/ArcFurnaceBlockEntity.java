@@ -382,6 +382,7 @@ public class ArcFurnaceBlockEntity extends HbmEnergyBlockEntity
                 continue;
             }
             HbmIngredient input = recipe.getItemInputs().get(0);
+            if (!com.hbm.ntm.cleanroom.CleanroomRecipeRules.permits(this, recipe)) continue;
             if (input.test(stack, true)) {
                 if (liquidMode) {
                     if (!liquidOutputs(recipe).isEmpty()) {

@@ -98,19 +98,6 @@ public class VendingMachineBlock extends LegacyXrMultiblockBlock implements Enti
     }
 
     @Override
-    protected void onCoreRemoved(Level level, BlockPos pos, BlockState state) {
-        if (level instanceof ServerLevel serverLevel)
-            HbmItemPoolRegistry.rollRemovalTable(serverLevel, pos, state, null)
-                    .forEach(drop -> Block.popResource(level, pos, drop));
-    }
-
-    @Override
-    public java.util.List<ItemStack> getDrops(BlockState state,
-            net.minecraft.world.level.storage.loot.LootParams.Builder builder) {
-        return java.util.List.of();
-    }
-
-    @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         super.createBlockStateDefinition(builder);
         builder.add(VARIANT);

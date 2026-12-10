@@ -1,3 +1,5 @@
 {
-  "hbm_tom_environment": "coremods/tom_environment.js"
+  "hbm_tom_environment": "coremods/tom_environment.js",
+  "hbm_debris_collision_index": "coremods/debris_collision_index.js",
+  "hbm_sealed_rooms": "coremods/sealed_rooms.js"
 }

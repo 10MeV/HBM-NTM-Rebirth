@@ -91,6 +91,14 @@ public class RBMKRodMenu extends AbstractContainerMenu {
         }
 
         @Override
+        public int getMaxStackSize(@NotNull ItemStack stack) {
+            // Forge's default probe temporarily clears/restores the handler.
+            // This handler copies stacks and updates flux state on writes;
+            // probing would detach merge targets and reset active simulation.
+            return Math.min(getMaxStackSize(), stack.getMaxStackSize());
+        }
+
+        @Override
         public boolean mayPickup(Player player) {
             ItemStack stack = getItem();
             return player.getAbilities().instabuild || stack.isEmpty()

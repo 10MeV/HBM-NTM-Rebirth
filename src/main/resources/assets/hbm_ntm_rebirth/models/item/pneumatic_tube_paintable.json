@@ -1,1 +1,6 @@
-{"parent": "hbm_ntm_rebirth:block/pneumatic_tube_paintable"}
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "hbm_ntm_rebirth:block/pneumatic_tube_paintable"
+  }
+}

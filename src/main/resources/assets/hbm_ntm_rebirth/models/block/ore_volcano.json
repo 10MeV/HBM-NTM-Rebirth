@@ -1,4 +1,6 @@
 {
+  "parent": "minecraft:block/block",
+  "render_type": "minecraft:cutout",
   "ambientocclusion": false,
   "textures": {
     "base": "minecraft:block/bedrock",
@@ -17,8 +19,12 @@
     {
       "from": [-0.01, -0.01, -0.01], "to": [16.01, 16.01, 16.01],
       "faces": {
-        "down": {"texture": "#overlay"}, "up": {"texture": "#overlay"}, "north": {"texture": "#overlay"},
-        "south": {"texture": "#overlay"}, "west": {"texture": "#overlay"}, "east": {"texture": "#overlay"}
+        "down": {"texture": "#overlay", "uv": [0, 0, 16, 16], "cullface": "down"},
+        "up": {"texture": "#overlay", "uv": [0, 0, 16, 16], "cullface": "up"},
+        "north": {"texture": "#overlay", "uv": [0, 0, 16, 16], "cullface": "north"},
+        "south": {"texture": "#overlay", "uv": [0, 0, 16, 16], "cullface": "south"},
+        "west": {"texture": "#overlay", "uv": [0, 0, 16, 16], "cullface": "west"},
+        "east": {"texture": "#overlay", "uv": [0, 0, 16, 16], "cullface": "east"}
       }
     }
   ]

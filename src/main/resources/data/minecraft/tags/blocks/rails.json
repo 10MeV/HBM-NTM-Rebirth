@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "hbm_ntm_rebirth:rail_wood",
+    "hbm_ntm_rebirth:rail_narrow",
+    "hbm_ntm_rebirth:rail_highspeed",
+    "hbm_ntm_rebirth:rail_booster"
+  ]
+}

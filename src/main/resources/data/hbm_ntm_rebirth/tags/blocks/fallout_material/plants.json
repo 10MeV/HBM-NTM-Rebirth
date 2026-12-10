@@ -2,6 +2,9 @@
   "replace": false,
   "values": [
     "hbm_ntm_rebirth:mush",
+    "hbm_ntm_rebirth:mush_block",
+    "hbm_ntm_rebirth:mush_block_stem",
+    "hbm_ntm_rebirth:plant_dead_bigflower",
     "hbm_ntm_rebirth:plant_flower_cd0",
     "hbm_ntm_rebirth:plant_flower_cd1",
     "hbm_ntm_rebirth:plant_flower_foxglove",

@@ -18,6 +18,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.targeting.TargetingConditions;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ClipContext;
@@ -107,7 +108,7 @@ public class EntityGlyphidScout extends EntityGlyphid {
             return;
         }
         if (getTarget() != null && tickCount % 60 == 0) {
-            Player player = level().getNearestPlayer(this, 10.0D);
+            Player player = level().getNearestPlayer(TargetingConditions.forCombat().ignoreLineOfSight().range(10.0D), this);
             setTarget(player);
         }
 
@@ -152,8 +153,11 @@ public class EntityGlyphidScout extends EntityGlyphid {
         if (getCurrentTask() == TASK_TERRAFORM && super.isAtDestination() && canBuildHiveHere()) {
             communicate(TASK_TERRAFORM, getWaypoint());
         }
-        if (tickCount % 10 == 0 && isAtDestination() && canBuildHiveHere()) {
+        if (tickCount % 10 == 0 && isAtDestination()) {
             timer++;
+            if (!canBuildHiveHere()) {
+                return;
+            }
             if (timer == 1) {
                 EntityWaypoint additional = new EntityWaypoint(level());
                 additional.moveTo(getX(), getY(), getZ(), 0.0F, 0.0F);
@@ -208,7 +212,7 @@ public class EntityGlyphidScout extends EntityGlyphid {
     }
 
     public boolean hasNuclearGlyphidNearby() {
-        AABB box = getBoundingBox().inflate(8.0D);
+        AABB box = new AABB(getX(), getY(), getZ(), getX(), getY(), getZ()).inflate(8.0D);
         return level().getEntities(this, box, entity -> entity instanceof EntityGlyphid glyphid && glyphid.isNuclearGlyphid())
                 .stream().findAny().isPresent();
     }

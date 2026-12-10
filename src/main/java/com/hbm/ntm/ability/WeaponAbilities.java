@@ -1,32 +1,17 @@
 package com.hbm.ntm.ability;
 
-import com.hbm.ntm.block.TrinketVariant;
-import com.hbm.ntm.item.TrinketBlockItem;
 import com.hbm.ntm.particle.ParticleUtil;
-import com.hbm.ntm.player.HbmLivingProperties;
+import com.hbm.ntm.registry.ModEffects;
 import com.hbm.ntm.radiation.HazardType;
 import com.hbm.ntm.radiation.RadiationUtil;
-import com.hbm.ntm.registry.ModBlocks;
-import com.hbm.ntm.registry.ModItems;
 import com.hbm.ntm.sound.LegacySoundPlayer;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.monster.Creeper;
-import net.minecraft.world.entity.monster.MagmaCube;
 import net.minecraft.world.entity.monster.Monster;
-import net.minecraft.world.entity.monster.Skeleton;
-import net.minecraft.world.entity.monster.Slime;
-import net.minecraft.world.entity.monster.WitherSkeleton;
-import net.minecraft.world.entity.monster.Zombie;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
-import net.minecraftforge.registries.RegistryObject;
 
 public final class WeaponAbilities {
     public static final IWeaponAbility NONE = new BaseWeaponAbility("", 0) {
@@ -98,7 +83,7 @@ public final class WeaponAbilities {
         @Override
         public void onHit(int level, WeaponHitContext context) {
             if (context.victim() instanceof LivingEntity living) {
-                HbmLivingProperties.ensurePhosphorus(living, durationAtLevel[level] * 20);
+                living.addEffect(new MobEffectInstance(ModEffects.PHOSPHORUS.get(), durationAtLevel[level] * 20, 4));
             }
         }
     };
@@ -106,7 +91,9 @@ public final class WeaponAbilities {
     public static final IWeaponAbility FIRE = new DurationWeaponAbility("weapon.ability.fire", 6, new int[] { 5, 10 }) {
         @Override
         public void onHit(int level, WeaponHitContext context) {
-            context.victim().setSecondsOnFire(durationAtLevel[level]);
+            if (context.victim() instanceof LivingEntity living) {
+                living.setSecondsOnFire(durationAtLevel[level]);
+            }
         }
     };
 

@@ -63,9 +63,19 @@ public class LegacyLanternBlock extends BaseEntityBlock {
     @Override
     public void playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
         if (!level.isClientSide) {
+            BlockPos base = basePos(pos, state);
+            BlockState source = level.getBlockState(base);
+            com.hbm.ntm.util.LegacyPlayerHarvest.dropBeforeRemoval(level,
+                    source.is(this) ? base : pos, source.is(this) ? source : state, player);
             removeLantern(level, basePos(pos, state), pos);
         }
         super.playerWillDestroy(level, pos, state, player);
+    }
+
+    @Override
+    public void playerDestroy(Level level, Player player, BlockPos pos, BlockState state,
+            @Nullable BlockEntity blockEntity, ItemStack tool) {
+        com.hbm.ntm.util.LegacyPlayerHarvest.finishHarvest(player, state);
     }
 
     @Override

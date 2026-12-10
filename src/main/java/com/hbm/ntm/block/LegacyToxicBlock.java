@@ -55,6 +55,6 @@ public class LegacyToxicBlock extends Block {
     }
 
     private boolean reactsTo(BlockState self, BlockState neighbor) {
-        return neighbor.getBlock() != self.getBlock() && !neighbor.getFluidState().isEmpty();
+        return neighbor.getBlock() != self.getBlock() && com.hbm.ntm.explosion.LegacyExplosionFluidCleanup.isLegacyLiquidBlock(neighbor);
     }
 }

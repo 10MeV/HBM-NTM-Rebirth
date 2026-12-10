@@ -16,6 +16,13 @@ ALLOWED_QUESTION_TEXT = {
     'item.hbm_ntm_rebirth.syringe_mkunicorn.desc.0',
     'gun.make.UNKNOWN',
 }
+PRESERVED_ENGLISH_NAMES = {
+    'tooltip.hbm_ntm_rebirth.bobblehead.vt',  # Vault-Tec attribution.
+    'tooltip.hbm_ntm_rebirth.bobblehead.bluehat',  # Contributor's handle.
+    'tooltip.hbm_ntm_rebirth.plushie.numbernine',
+    'item.hbm_ntm_rebirth.reer_graar',
+    'gun.make.CUBE',  # Source game title.
+}
 
 
 def unique_object(pairs):
@@ -54,7 +61,7 @@ def visible_words(value):
     if re.fullmatch(r'[\w./:]+', text) and re.search(r'[./:_]', text):
         return False
     words = re.findall('[A-Za-z]+', text)
-    units = {'HE', 'TU', 'HU', 'KyU', 'RAD', 'mDRX', 'DRX', 'HP', 'DT', 'PU', 'RF', 'FE',
+    units = {'HE', 'KHE', 'MHE', 'TU', 'HU', 'KyU', 'RAD', 'mDRX', 'DRX', 'HP', 'DT', 'PU', 'RF', 'FE',
              'mB', 'mb', 'MB', 'KB', 'kB', 'ms', 's', 't', 'min', 'Hz', 'MHz', 'GHz', 'mSv',
              'kcal', 'x', 'X', 'Y', 'Z', 'ID', 'NBT', 'LSHIFT', 'LALT', 'LCTRL'}
     return any(len(word) > 1 and word not in units for word in words)
@@ -78,6 +85,10 @@ def audit():
             if locale == 'zh_cn' and '?' in value and key not in ALLOWED_QUESTION_TEXT:
                 if re.search(r'\?{2,}', value) or re.search(r'\?[^\u3400-\u9fff]*$', value) and not re.search('[\u3400-\u9fff]', value):
                     errors.append(f'{locale}: possible question-mark encoding loss: {key}')
+            if (locale == 'zh_cn' and key not in PRESERVED_ENGLISH_NAMES
+                    and not re.search('[\u3400-\u9fff]', value)
+                    and len(re.findall('[A-Za-z]{3,}', value)) >= 2 and visible_words(value)):
+                errors.append('Untranslated Chinese prose: ' + key)
     for key in sorted(set(english) ^ set(chinese)):
         errors.append('Locale key mismatch: ' + key)
     for key in set(english) & set(chinese):
@@ -132,7 +143,23 @@ def audit():
         body = code.split('enum ' + enum, 1)[1].split('{', 1)[1]
         # Only the constants, never constructors/methods or subsequent enums.
         body = body.split(';', 1)[0].split('}', 1)[0]
-        return re.findall(r'^\s*([A-Z][A-Z0-9_]*)\b', body, re.M)
+        result, depth, expecting_name = [], 0, True
+        for match in TOKEN.finditer(body):
+            token = match[0]
+            if token in ('(', '[', '{'):
+                depth += 1
+            elif token in (')', ']', '}'):
+                depth -= 1
+            elif depth == 0 and token == ',':
+                expecting_name = True
+            elif depth == 0 and expecting_name:
+                # TOKEN emits identifiers one character at a time; read the name
+                # from its source offset, then ignore the remaining characters.
+                name = re.match(r'[A-Z][A-Z0-9_]*', body[match.start():])
+                if name:
+                    result.append(name[0])
+                expecting_name = False
+        return result
 
     for helper in ('RBMKTooltipText', 'RBMKTerminalText'):
         code = source('com/hbm/ntm/neutron/' + helper + '.java')
@@ -192,6 +219,15 @@ def audit():
     ]:
         for name in enum_names(source(filename), enum):
             require('display.' + NAMESPACE + '.' + prefix + name.lower(), 'enum display name')
+    for rod in enum_names(source('com/hbm/ntm/item/Mk2PileRodItem.java'), 'RodType'):
+        for suffix in ('', '.desc'):
+            key = f'item.{NAMESPACE}.pile_rod.{rod.lower()}{suffix}'
+            require(key, 'MK2 Pile rod variant')
+            if key in chinese and not re.search('[\u3400-\u9fff]', chinese[key]):
+                errors.append('Untranslated Chinese Pile rod: ' + key)
+    warning = source('com/hbm/ntm/block/LegacyWritingBlock.java')
+    for line in range(int(re.search(r'WARNING_LINES = (\d+)', warning)[1])):
+        require(f'display.{NAMESPACE}.writing.{line}', 'warning inscription line')
     for direction in ('up', 'down', 'north', 'south', 'west', 'east'):
         require('display.' + NAMESPACE + '.direction.' + direction, 'vanilla direction display')
     for grade in ('low', 'medium', 'high', 'aviation', 'gaseous'):
@@ -209,7 +245,49 @@ def audit():
         for line in range(1, int(count) + 1):
             require(f'item.{NAMESPACE}.{name}.desc.{line}', 'singularity description')
 
+    # Block items can have many metadata names even when only one block ID is
+    # registered. Read each serialized suffix from its actual variant carrier.
+    for carrier, prefix in [
+        ('LegacyBasaltOreBlock', 'ore_basalt_'), ('LegacyCokeBlock', 'block_coke.'),
+        ('ConcreteColoredBlock', 'concrete_colored.'), ('ConcreteColoredExtBlock', 'concrete_colored_ext.'),
+        ('LegacyWoodStructureBlock', 'wood_structure.'),
+    ]:
+        enum = source('com/hbm/ntm/block/' + carrier + '.java').split('enum Variant', 1)[1].split(';', 1)[0]
+        for suffix in re.findall(r'\b[A-Z_]+\("([a-z_]+)"', enum):
+            require(f'block.{NAMESPACE}.{prefix}{suffix}', 'block metadata name')
+    block_registrations = source('com/hbm/ntm/registry/ModBlocks.java')
+    for name, count in re.findall(r'= legacyMultiSlab\("([^"]+)", (\d+),', block_registrations):
+        for variant in range(int(count)):
+            require(f'block.{NAMESPACE}.{name}.{variant}', 'slab metadata name')
+    plate = source('com/hbm/ntm/block/PlatemetalBlock.java')
+    for suffix in re.findall(r'"([a-z_]+)"', plate.split('VARIANT_NAMES = {', 1)[1].split('}', 1)[0]):
+        require(f'block.{NAMESPACE}.platemetal.{suffix}', 'plate metadata name')
+    for suffix in ('desert', 'woodland'):
+        require(f'block.{NAMESPACE}.stone_biome.{suffix}', 'biome stone metadata name')
+    for suffix in ('large', 'small'):
+        require(f'block.{NAMESPACE}.vinyl_tile.{suffix}', 'vinyl metadata name')
+    lightstone = re.search(r'new LegacyStateBlockItem\([^;]*?LegacyLightstoneBlock\.VARIANT, (\d+)', block_registrations)
+    for variant in range(int(lightstone[1])):
+        require(f'block.{NAMESPACE}.lightstone.{variant}', 'lightstone metadata name')
+
+    conserve = source('com/hbm/ntm/item/LegacyConserveItem.java').split('enum Type', 1)[1].split(';', 1)[0]
+    for name, args in re.findall(r'\b[A-Z_]+\(\d+, "([a-z_]+)", ([^)]*)\)', conserve):
+        extra = args.split(',')
+        count = int(extra[2]) if len(extra) > 2 else 1
+        require(f'item.{NAMESPACE}.{name}', 'canned food name')
+        for line in range(count):
+            require(f'item.{NAMESPACE}.{name}.desc.{line}', 'canned food description')
+
     for name, code in sources.items():
+        if name.endswith(('Mk2PileBrickBlock.java', 'Mk2PileStructureBlock.java', 'Mk2PileCoreBlockEntity.java')):
+            # Marker labels are serialized as strings, then translated on the
+            # client by HbmOverheadMarkers; direct component checks miss them.
+            for key in re.findall(r'"(text\.' + NAMESPACE + r'\.[a-f0-9]+)"', code):
+                require(key, 'Pile assembly marker')
+            for literal in re.findall(r'sendError\([^;\n]*,\s*(' + LITERAL + r')\)', code):
+                label = decode(literal)
+                if not label.startswith('text.' + NAMESPACE + '.'):
+                    errors.append('Untranslated assembly marker: ' + name + ': ' + label)
         for call in re.findall(r'Component\.literal\([^\n;]*(?:\.name\(\)|pretty\()', code):
             # Radar records carry arbitrary entity/player names; name() is not
             # an enum accessor and the caller supplies a translation resolver.
@@ -259,6 +337,44 @@ def audit():
     for sound in sounds.values():
         if sound.get('subtitle'):
             require(sound['subtitle'], 'sound subtitle')
+
+    # All shipped text pages have independent EN/ZH maps, rather than lang keys.
+    assets = ROOT / 'src/main/resources/assets' / NAMESPACE
+    for path in (assets / 'manual').rglob('*.json'):
+        page = read_json(path)
+        for field in ('title', 'content'):
+            values = page.get(field, {})
+            for locale in languages:
+                checked['F1 localized page field'] += 1
+                value = values.get(locale)
+                if not isinstance(value, str) or not value.strip():
+                    errors.append(f'Missing F1 {field}.{locale}: {path.relative_to(ROOT)}')
+                elif '\ufffd' in value or re.search(r'\?{3,}', value):
+                    errors.append(f'Damaged F1 {field}.{locale}: {path.relative_to(ROOT)}')
+                elif field == 'content' and locale == 'zh_cn' and not re.search('[\u3400-\u9fff]', value):
+                    errors.append(f'Untranslated F1 Chinese content: {path.relative_to(ROOT)}')
+    def resource_components(value, origin):
+        if isinstance(value, dict):
+            if isinstance(value.get('translate'), str):
+                key = value['translate']
+                if not key.startswith(('item.minecraft.', 'block.minecraft.', 'key.keyboard.')):
+                    require(key, origin)
+            for child in value.values():
+                resource_components(child, origin)
+        elif isinstance(value, list):
+            for child in value:
+                resource_components(child, origin)
+    for folder, origin in [(assets / 'tutorials', 'F1 scene translation'),
+                           (ROOT / 'src/main/resources/data' / NAMESPACE / 'advancements', 'advancement translation')]:
+        for path in folder.rglob('*.json'):
+            resource_components(read_json(path), origin)
+    resource_components(read_json(ROOT / 'src/main/resources/pack.mcmeta'), 'built-in resource pack metadata')
+    for path in (assets / 'tutorials').glob('*.json'):
+        tutorial = read_json(path)
+        if 'title' in tutorial:
+            require(tutorial['title'], 'F1 tutorial title')
+            for key in tutorial.get('see_also', []):
+                require(key, 'F1 related tutorial title')
 
     for path in (ROOT / 'src/main/resources/data' / NAMESPACE / 'damage_type').glob('*.json'):
         name = read_json(path)['message_id']

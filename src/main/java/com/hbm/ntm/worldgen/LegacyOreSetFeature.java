@@ -22,6 +22,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.WorldGenLevel;
+import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -77,10 +78,10 @@ public class LegacyOreSetFeature extends Feature<LegacyOreSetFeature.Configurati
             stoneOre("ore_cinnebar", "deepslate_ore_cinnebar", 1, 4, 8, 16),
             stoneOre("ore_cobalt", "deepslate_ore_cobalt", 2, 4, 4, 8),
             rareStoneOre("ore_alexandrite", "deepslate_ore_alexandrite", 100, 3, 10, 5),
-            stoneOre("cluster_iron", null, 4, 6, 15, 45),
-            stoneOre("cluster_titanium", null, 2, 6, 15, 30),
-            stoneOre("cluster_aluminium", null, 3, 6, 15, 35),
-            stoneOre("cluster_copper", null, 4, 6, 15, 20),
+            stoneOre("cluster_iron", "deepslate_cluster_iron", 4, 6, 15, 45),
+            stoneOre("cluster_titanium", "deepslate_cluster_titanium", 2, 6, 15, 30),
+            stoneOre("cluster_aluminium", "deepslate_cluster_aluminium", 3, 6, 15, 35),
+            stoneOre("cluster_copper", "deepslate_cluster_copper", 4, 6, 15, 20),
             baseStoneOre("stone_resource_limestone", 5, 16, 25, 30)
     );
 
@@ -115,8 +116,10 @@ public class LegacyOreSetFeature extends Feature<LegacyOreSetFeature.Configurati
     );
 
     private static final List<OreCaveEntry> ORE_CAVES = List.of(
-            oreCave("stone_resource_sulfur", "stalactite_sulfur", "stalagmite_sulfur", 1.5D, 20, 20, 30, true),
-            oreCave("stone_resource_asbestos", "stalactite_asbestos", "stalagmite_asbestos", 1.75D, 20, 20, 25, false)
+            // User-requested modern abundance: approximately 40% more eligible
+            // horizontal columns than legacy 1.5 / 1.75, with unchanged shape rules.
+            oreCave("stone_resource_sulfur", "stalactite_sulfur", "stalagmite_sulfur", 1.35D, 20, 20, 30, true),
+            oreCave("stone_resource_asbestos", "stalactite_asbestos", "stalagmite_asbestos", 1.65D, 20, 20, 25, false)
     );
 
     // oldMinY is a 1.7.10 bottom-relative coordinate. DepthDeposit skips old y=0, so the
@@ -199,23 +202,23 @@ public class LegacyOreSetFeature extends Feature<LegacyOreSetFeature.Configurati
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
 
         if (smoldering != null) {
-            placedAny |= placeNetherCaveWallFeature(level, random, origin, 30,
+            placedAny |= placeNetherCaveWallFeature(level, context.chunkGenerator(), random, origin, 30,
                     smoldering.get().defaultBlockState(), cursor);
         }
         if (geysir != null) {
-            placedAny |= placeNetherCaveWallFeature(level, random, origin, 1,
+            placedAny |= placeNetherCaveWallFeature(level, context.chunkGenerator(), random, origin, 1,
                     geysir.get().defaultBlockState(), cursor);
         }
         return placedAny;
     }
 
-    private static boolean placeNetherCaveWallFeature(WorldGenLevel level, RandomSource random, BlockPos origin,
+    private static boolean placeNetherCaveWallFeature(WorldGenLevel level, ChunkGenerator generator, RandomSource random, BlockPos origin,
                                                        int attempts, BlockState result, BlockPos.MutableBlockPos cursor) {
         boolean placedAny = false;
         for (int attempt = 0; attempt < attempts; attempt++) {
             int x = origin.getX() + random.nextInt(16);
             int z = origin.getZ() + random.nextInt(16);
-            int topY = mapLegacyOreY(level, 16 + random.nextInt(96));
+            int topY = mapLegacyNetherY(level, generator, 16 + random.nextInt(96));
             for (int y = topY - 5; y <= topY; y++) {
                 cursor.set(x, y, z);
                 if (level.isOutsideBuildHeight(cursor) || level.isOutsideBuildHeight(cursor.above())) {
@@ -571,17 +574,22 @@ public class LegacyOreSetFeature extends Feature<LegacyOreSetFeature.Configurati
         boolean placedAny = false;
         for (int attempt = 0; attempt < veinCount; attempt++) {
             int x = origin.getX() + random.nextInt(16);
-            int z = origin.getZ() + random.nextInt(16);
             int oldY = entry.oldMinY() + (entry.oldVariance() > 0 ? random.nextInt(entry.oldVariance()) : 0);
-            int y = entry.limestoneDeepExtension() ? randomLimestoneY(level, random) : mapLegacyOreY(level, oldY);
+            int z = origin.getZ() + random.nextInt(16);
+            int y = "nether".equals(context.config().dimension())
+                    ? mapLegacyNetherY(level, context.chunkGenerator(), oldY)
+                    : entry.limestoneDeepExtension() ? randomLimestoneY(level, random) : mapLegacyOreY(level, oldY);
             List<LegacyOreTarget> targets = new ArrayList<>();
             if (entry.baseStoneTarget()) {
                 targets.add(LegacyOreTarget.baseStone(ore.get().defaultBlockState()));
             } else {
                 targets.add(LegacyOreTarget.rule(entry.target(), ore.get().defaultBlockState()));
             }
-            if (!entry.baseStoneTarget() && entry.deepslateBlockName() != null) {
-                RegistryObject<? extends Block> deepslate = ModBlocks.legacyBlock(entry.deepslateBlockName());
+            if (!entry.baseStoneTarget() && entry.target() == STONE_REPLACEABLES) {
+                // Lignite retains its original block in both hosts; dedicated variants
+                // are selected for other ordinary ores and the four modern clusters.
+                RegistryObject<? extends Block> deepslate = entry.deepslateBlockName() == null
+                        ? ore : ModBlocks.legacyBlock(entry.deepslateBlockName());
                 if (deepslate != null) {
                     targets.add(LegacyOreTarget.rule(DEEPSLATE_REPLACEABLES, deepslate.get().defaultBlockState()));
                 }
@@ -594,23 +602,25 @@ public class LegacyOreSetFeature extends Feature<LegacyOreSetFeature.Configurati
     private static boolean placeLegacyMinable(WorldGenLevel level, RandomSource random, BlockPos origin,
                                               List<LegacyOreTarget> targets, int size) {
         float angle = random.nextFloat() * (float) Math.PI;
-        double xRadius = (double) size / 8.0D;
-        double minX = (double) (origin.getX() + 8) + Math.sin(angle) * xRadius;
-        double maxX = (double) (origin.getX() + 8) - Math.sin(angle) * xRadius;
-        double minZ = (double) (origin.getZ() + 8) + Math.cos(angle) * xRadius;
-        double maxZ = (double) (origin.getZ() + 8) - Math.cos(angle) * xRadius;
+        // 1.7.10 WorldGenMinable computes endpoints in float, then promotes to double.
+        double minX = (double) ((float) (origin.getX() + 8) + Mth.sin(angle) * (float) size / 8.0F);
+        double maxX = (double) ((float) (origin.getX() + 8) - Mth.sin(angle) * (float) size / 8.0F);
+        double minZ = (double) ((float) (origin.getZ() + 8) + Mth.cos(angle) * (float) size / 8.0F);
+        double maxZ = (double) ((float) (origin.getZ() + 8) - Mth.cos(angle) * (float) size / 8.0F);
         double minY = origin.getY() + random.nextInt(3) - 2;
         double maxY = origin.getY() + random.nextInt(3) - 2;
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         boolean placedAny = false;
 
-        for (int step = 0; step < size; step++) {
-            float progress = (float) step / (float) size;
-            double centerX = minX + (maxX - minX) * progress;
-            double centerY = minY + (maxY - minY) * progress;
-            double centerZ = minZ + (maxZ - minZ) * progress;
+        // The inclusive terminal ellipsoid also consumes a random double. Omitting it
+        // shortens veins and changes every following attempt in the ore set.
+        for (int step = 0; step <= size; step++) {
+            double centerX = minX + (maxX - minX) * (double) step / (double) size;
+            double centerY = minY + (maxY - minY) * (double) step / (double) size;
+            double centerZ = minZ + (maxZ - minZ) * (double) step / (double) size;
             double randomRadius = random.nextDouble() * (double) size / 16.0D;
-            double radius = ((double) (Mth.sin((float) Math.PI * progress) + 1.0F) * randomRadius + 1.0D) / 2.0D;
+            double radius = ((double) (Mth.sin((float) step * (float) Math.PI / (float) size) + 1.0F)
+                    * randomRadius + 1.0D) / 2.0D;
 
             int startX = Mth.floor(centerX - radius);
             int startY = Mth.floor(centerY - radius);
@@ -828,7 +838,10 @@ public class LegacyOreSetFeature extends Feature<LegacyOreSetFeature.Configurati
                     }
                     BlockState target = level.getBlockState(cursor);
                     if (isOreCaveReplaceable(level, cursor, target)) {
-                        if (fluidState != null && random.nextBoolean()
+                        // OreCave draws this coin for every eligible wall block,
+                        // including the asbestos variant which has no fluid.
+                        boolean canGenFluid = random.nextBoolean();
+                        if (fluidState != null && canGenFluid
                                 && canPlaceOreCaveFluid(level, cursor, fluidState, resourceState)) {
                             placedAny |= level.setBlock(cursor, fluidState, Block.UPDATE_CLIENTS);
                             placedAny |= placeOreCaveFluidRim(level, cursor, resourceState);
@@ -1040,24 +1053,40 @@ public class LegacyOreSetFeature extends Feature<LegacyOreSetFeature.Configurati
             }
             ChunkBounds sourceBounds = source.bounds();
             int centerX = sourceBounds.randomDecorateX(random);
-            int centerY = mapLegacyDepthDepositY(level, entry.oldMinY(), entry.oldYDev(), entry.fromTop(), random);
+            int centerY;
+            if (!overworld && entry.fromTop()) {
+                int oldY = entry.oldMinY() + (entry.oldYDev() > 0 ? random.nextInt(entry.oldYDev()) : 0);
+                centerY = mapLegacyNetherY(level, context.chunkGenerator(), oldY);
+            } else if (!overworld) {
+                int offset = entry.oldMinY() + (entry.oldYDev() > 0 ? random.nextInt(entry.oldYDev()) : 0);
+                centerY = Math.max(level.getMinBuildHeight(), context.chunkGenerator().getMinY()) + 1 + offset;
+            } else {
+                centerY = mapLegacyDepthDepositY(level, entry.oldMinY(), entry.oldYDev(), random);
+            }
             int centerZ = sourceBounds.randomDecorateZ(random);
+            int minGenY = overworld ? level.getMinBuildHeight()
+                    : Math.max(level.getMinBuildHeight(), context.chunkGenerator().getMinY());
+            int maxGenYExclusive = overworld ? level.getMaxBuildHeight()
+                    : Math.min(level.getMaxBuildHeight(), context.chunkGenerator().getMinY() + context.chunkGenerator().getGenDepth());
             placedAny |= generateDepthDeposit(level, bounds, centerX, centerY, centerZ, entry.size(), entry.fill(),
                     ore.get().defaultBlockState(), filler.get().defaultBlockState(), overworld,
-                    level.getSeed() ^ entry.blockName().hashCode());
+                    level.getSeed() ^ entry.blockName().hashCode(), minGenY, maxGenYExclusive);
         }
         return placedAny;
     }
 
     private static boolean generateDepthDeposit(WorldGenLevel level, ChunkBounds bounds,
                                                 int centerX, int centerY, int centerZ, int size, double fill, BlockState ore,
-                                                BlockState filler, boolean overworld, long seed) {
+                                                BlockState filler, boolean overworld, long seed, int minGenY, int maxGenYExclusive) {
         boolean placedAny = false;
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         for (int x = Math.max(bounds.minX(), centerX - size); x <= Math.min(bounds.maxX(), centerX + size); x++) {
             for (int y = centerY - size; y <= centerY + size; y++) {
                 cursor.set(x, y, centerZ);
-                if (level.isOutsideBuildHeight(cursor) || y <= level.getMinBuildHeight()) {
+                // Legacy DepthDeposit preserves the two outer boundary layers
+                // (j < 1 || j > 126). In Nether the roof is the terrain roof,
+                // not the higher construction limit where no rock generates.
+                if (level.isOutsideBuildHeight(cursor) || y <= minGenY || y >= maxGenYExclusive - 1) {
                     continue;
                 }
                 for (int z = Math.max(bounds.minZ(), centerZ - size); z <= Math.min(bounds.maxZ(), centerZ + size); z++) {
@@ -1323,6 +1352,17 @@ public class LegacyOreSetFeature extends Feature<LegacyOreSetFeature.Configurati
         return Mth.clamp(minY + offset, minY, level.getMaxBuildHeight() - 1);
     }
 
+    private static int mapLegacyNetherY(WorldGenLevel level, ChunkGenerator generator, int oldY) {
+        // Vanilla Nether permits building to 255, but generates terrain only through
+        // 127. Map the old terrain band to the actual generator range, including
+        // datapack-defined generator heights, rather than the empty roof airspace.
+        int minY = Math.max(level.getMinBuildHeight(), generator.getMinY());
+        int maxY = Math.min(level.getMaxBuildHeight(), generator.getMinY() + generator.getGenDepth());
+        int height = Math.max(1, maxY - minY);
+        int y = minY + Mth.floor(Mth.clamp(oldY, 0, 127) / 127.0D * (height - 1));
+        return Mth.clamp(y, level.getMinBuildHeight(), level.getMaxBuildHeight() - 1);
+    }
+
     private static int mapLegacyResourceLayerY(WorldGenLevel level, int oldY) {
         // OreLayer3D sampled exactly one block for every old y=6..64. Preserve that
         // 59-block bottom-relative band instead of stretching it over the taller modern world.
@@ -1340,13 +1380,9 @@ public class LegacyOreSetFeature extends Feature<LegacyOreSetFeature.Configurati
         return Mth.clamp(y, level.getMinBuildHeight(), level.getMaxBuildHeight() - 1);
     }
 
-    private static int mapLegacyDepthDepositY(WorldGenLevel level, int oldMinY, int oldYDev, boolean fromTop,
+    private static int mapLegacyDepthDepositY(WorldGenLevel level, int oldMinY, int oldYDev,
                                               RandomSource random) {
         int offset = oldMinY + (oldYDev > 0 ? random.nextInt(oldYDev) : 0);
-        if (fromTop) {
-            return Mth.clamp(level.getMaxBuildHeight() - 128 + offset, level.getMinBuildHeight() + 1,
-                    level.getMaxBuildHeight() - 1);
-        }
         return Mth.clamp(level.getMinBuildHeight() + 1 + offset, level.getMinBuildHeight() + 1,
                 level.getMaxBuildHeight() - 1);
     }
@@ -1590,8 +1626,9 @@ public class LegacyOreSetFeature extends Feature<LegacyOreSetFeature.Configurati
         }
 
         private double getValue(double x, double y) {
-            x += xOffset;
-            y += yOffset;
+            // NoiseGeneratorSimplex.func_151605_a samples the supplied coordinates
+            // directly. Its random offsets belong only to the array-fill method;
+            // keep consuming them in the constructor for the legacy permutation.
             double skew = (x + y) * F2;
             int cellX = fastFloor(x + skew);
             int cellY = fastFloor(y + skew);
@@ -1625,8 +1662,7 @@ public class LegacyOreSetFeature extends Feature<LegacyOreSetFeature.Configurati
         }
 
         private static int fastFloor(double value) {
-            int floor = (int) value;
-            return value < floor ? floor - 1 : floor;
+            return value > 0.0D ? (int) value : (int) value - 1;
         }
 
         private static double corner(int gradient, double x, double y) {

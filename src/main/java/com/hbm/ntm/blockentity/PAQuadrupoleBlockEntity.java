@@ -14,12 +14,13 @@ import java.util.List;
 
 public class PAQuadrupoleBlockEntity extends PABlockEntity implements PAParticleUser {
     public static final int SLOT_COIL = 1;
-    public static final long USAGE = 100_000L;
+    public static final long USAGE = 1_000_000L;
+    public static final long MAX_POWER = 25_000_000L;
     public static final int FOCUS_GAIN = 100;
 
     public PAQuadrupoleBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.PA_QUADRUPOLE.get(), pos, state, ParticleAcceleratorBlock.Variant.QUADRUPOLE,
-                2, 2_500_000L);
+                2, MAX_POWER);
     }
 
     @Override

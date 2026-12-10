@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "P": { "tag": "forge:plates/steel" },
+    "T": { "item": "hbm_ntm_rebirth:turbine_titanium" },
+    "W": { "tag": "forge:wires/mingrade" },
+    "H": { "tag": "forge:shells/steel" },
+    "M": { "item": "hbm_ntm_rebirth:motor" }
+  },
+  "pattern": ["PTP", "WHW", "PMP"],
+  "result": { "item": "hbm_ntm_rebirth:machine_turbine" },
+  "show_notification": true
+}

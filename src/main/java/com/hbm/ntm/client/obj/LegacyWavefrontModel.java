@@ -4023,6 +4023,7 @@ public final class LegacyWavefrontModel {
     }
 
     public enum RenderBackendFlushStage {
+        AFTER_ENTITIES,
         AFTER_BLOCK_ENTITIES,
         MANUAL
     }
@@ -4480,6 +4481,7 @@ public final class LegacyWavefrontModel {
         private long currentFrameOptimizedDuplicateFlushCalls;
         private long currentFrameOptimizedDuplicatePresentSkips;
         private long currentFrameOptimizedAfterBlockEntityPresents;
+        private long currentFrameOptimizedAfterEntityPresents;
         private long currentFrameOptimizedFlushNanos;
         private long currentFrameStaleInstancedBatches;
         private long currentFrameStaleInstancedInstances;
@@ -6187,10 +6189,14 @@ public final class LegacyWavefrontModel {
             boolean newBatch = batch.instances().isEmpty();
             PoseStack.Pose pose = poseStack.last();
             Matrix4f modelView = pose.pose();
-            boolean sampleSlicedLight = packedLight != LightTexture.FULL_BRIGHT && useSlicedLight;
+            boolean entityModel = HbmRenderFrameFlags.isEntityModelScope();
+            boolean sampleSlicedLight = !entityModel && packedLight != LightTexture.FULL_BRIGHT && useSlicedLight;
+            LegacyRenderLighting.InstanceLightProbe lightProbe = entityModel
+                    ? LegacyRenderLighting.SlicedLightProbe.uniform(packedLight)
+                    : mesh.sampleInstanceLightProbe(modelView, packedLight, sampleSlicedLight);
             batch.addInstance(instancedInstanceArena.add(pose, buffer, packedLight, packedOverlay,
                     red, green, blue, alpha, uvTransform, fadeAlpha,
-                    mesh.sampleInstanceLightProbe(modelView, packedLight, sampleSlicedLight),
+                    lightProbe,
                     renderMode == LegacyTexturedRenderMode.LIGHTMAP_ONLY_ADDITIVE_NO_DEPTH_WRITE
                             || renderMode == LegacyTexturedRenderMode.LIGHTMAP_ONLY_CUTOUT_NO_CULL));
             instancedQueuedInstances++;
@@ -9354,6 +9360,16 @@ public final class LegacyWavefrontModel {
 
         private void setupOptimizedInstancedShader(ShaderInstance shader, boolean textured,
                 Matrix4f projectionMatrix, ResourceLocation baseTexture) {
+            Uniform entityModel = shader.getUniform("EntityModel");
+            if (entityModel != null) {
+                boolean entity = HbmRenderFrameFlags.isEntityModelScope();
+                entityModel.set(entity ? 1 : 0);
+                if (entity) {
+                    shader.safeGetUniform("IViewRotMat").set(RenderSystem.getInverseViewRotationMatrix());
+                    shader.safeGetUniform("FogShape").set(RenderSystem.getShaderFogShape().getIndex());
+                    shader.safeGetUniform("ColorModulator").set(RenderSystem.getShaderColor());
+                }
+            }
             if (textured) {
                 HbmRenderFrameLight.prepareBlockLitSamplers(shader, baseTexture);
             }
@@ -9957,7 +9973,8 @@ public final class LegacyWavefrontModel {
 
         @Override
         public void flush(RenderBackendFlushStage stage, Matrix4f projectionMatrix) {
-            if (stage == RenderBackendFlushStage.AFTER_BLOCK_ENTITIES || stage == RenderBackendFlushStage.MANUAL) {
+            if (stage == RenderBackendFlushStage.AFTER_ENTITIES
+                    || stage == RenderBackendFlushStage.AFTER_BLOCK_ENTITIES || stage == RenderBackendFlushStage.MANUAL) {
                 long startedNanos = System.nanoTime();
                 boolean presentAllowed = recordOptimizedFlushAttempt(stage);
                 if (presentAllowed) {
@@ -10003,17 +10020,21 @@ public final class LegacyWavefrontModel {
         private boolean recordOptimizedFlushAttempt(RenderBackendFlushStage stage) {
             optimizedFlushCalls++;
             long previousFrameFlushes = currentFrameOptimizedFlushCalls++;
-            if (previousFrameFlushes > 0L) {
+            long previousStageFlushes = switch (stage) {
+                case AFTER_ENTITIES -> currentFrameOptimizedAfterEntityPresents++;
+                case AFTER_BLOCK_ENTITIES -> currentFrameOptimizedAfterBlockEntityPresents++;
+                default -> previousFrameFlushes - currentFrameOptimizedAfterEntityPresents
+                        - currentFrameOptimizedAfterBlockEntityPresents;
+            };
+            if (previousStageFlushes > 0L) {
                 optimizedDuplicateFlushCalls++;
                 currentFrameOptimizedDuplicateFlushCalls++;
             }
-            if (stage == RenderBackendFlushStage.AFTER_BLOCK_ENTITIES) {
-                long previousFramePresents = currentFrameOptimizedAfterBlockEntityPresents++;
-                if (previousFramePresents > 0L) {
-                    optimizedDuplicatePresentSkips++;
-                    currentFrameOptimizedDuplicatePresentSkips++;
-                    return false;
-                }
+            if ((stage == RenderBackendFlushStage.AFTER_BLOCK_ENTITIES
+                    || stage == RenderBackendFlushStage.AFTER_ENTITIES) && previousStageFlushes > 0L) {
+                optimizedDuplicatePresentSkips++;
+                currentFrameOptimizedDuplicatePresentSkips++;
+                return false;
             }
             return true;
         }
@@ -10125,6 +10146,7 @@ public final class LegacyWavefrontModel {
             lastFrameOptimizedDuplicatePresentSkips = currentFrameOptimizedDuplicatePresentSkips;
             currentFrameOptimizedDuplicatePresentSkips = 0L;
             currentFrameOptimizedAfterBlockEntityPresents = 0L;
+            currentFrameOptimizedAfterEntityPresents = 0L;
             lastFrameOptimizedFlushNanos = currentFrameOptimizedFlushNanos;
             currentFrameOptimizedFlushNanos = 0L;
             lastFrameOptimizedDrawStateRestoreFailures = currentFrameOptimizedDrawStateRestoreFailures;
@@ -12873,7 +12895,7 @@ public final class LegacyWavefrontModel {
             lastFlushStage = resolvedStage;
             switch (resolvedStage) {
                 case AFTER_BLOCK_ENTITIES -> afterBlockEntitiesFlushes.incrementAndGet();
-                case MANUAL -> manualFlushes.incrementAndGet();
+                case AFTER_ENTITIES, MANUAL -> manualFlushes.incrementAndGet();
             }
         }
 

@@ -14,7 +14,7 @@ import net.minecraft.world.level.material.MapColor;
  * The metadata order is deliberately the old inverted-dye order, not the
  * vanilla dye enum order.
  */
-public class ConcreteColoredBlock extends Block {
+public class ConcreteColoredBlock extends LegacyNoSpawnBlock {
     public static final IntegerProperty VARIANT = IntegerProperty.create("variant", 0, 15);
 
     public ConcreteColoredBlock(Properties properties) {

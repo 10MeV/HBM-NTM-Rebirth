@@ -90,7 +90,10 @@ public final class HbmItemPoolRegistry {
         LootContext context = new LootContext(params, random, data);
         context.setQueriedLootTableId(id);
         List<ItemStack> stacks = new ArrayList<>();
-        table.getRandomItems(context, stacks::add);
+        table.getRandomItems(context, stack -> {
+            // A count function may emit a zero-count stack. It is no gameplay output.
+            if (!stack.isEmpty()) stacks.add(stack);
+        });
         return stacks;
     }
 

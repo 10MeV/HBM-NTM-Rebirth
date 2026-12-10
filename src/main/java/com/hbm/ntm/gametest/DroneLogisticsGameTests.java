@@ -130,13 +130,12 @@ public final class DroneLogisticsGameTests {
 
     /**
      * TileEntityDroneDock's own 20-tick announcement/dispatch path must consume a request
-     * drone only after it has discovered the full waypoint-mediated route. The direct
-     * entity-program test above owns the subsequent three-leg pickup/unload/return contract;
-     * keeping that execution check separate keeps the announcement assertion compact and deterministic.
+     * drone only after it has discovered the full waypoint-mediated route, then completes
+     * pickup, delivery and the return to dock through that actual discovered route.
      */
     // GameTest packs templates into 15x15 cells; the request-network fixture itself
     // uses an isolated forced lane so its legacy discovery budget is deterministic.
-    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "drone_logistics", batch = "droneDockDispatch", timeoutTicks = 140)
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "drone_logistics", batch = "droneDockDispatch", timeoutTicks = 400)
     public static void dockDispatchesAcrossRequestWaypointAndRecoversDrone(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         // RequestNetwork discovers only five new local nodes per announcement.  Its
@@ -215,7 +214,179 @@ public final class DroneLogisticsGameTests {
                             "dock spawned a request drone for the discovered waypoint route; "
                                     + dispatchDiagnostics(level, dockPos, providerPos, requesterPos, waypointPos));
                 })
+                .thenWaitUntil(() -> {
+                    require(helper, requester.items().getStackInSlot(9).getCount() == 12,
+                            "dispatched drone delivered its full cargo to the requester");
+                    require(helper, provider.items().getStackInSlot(0).isEmpty(), "provider handed off its cargo");
+                    ItemStack returned = dock.items().getStackInSlot(0);
+                    require(helper, returned.is(ModItems.DRONE.get())
+                                    && DroneItem.typeOf(returned) == DroneItem.DroneType.REQUEST,
+                            "dispatched drone completed the waypoint route and returned to dock");
+                    require(helper, level.getEntitiesOfClass(RequestDroneEntity.class,
+                            new net.minecraft.world.phys.AABB(dockPos.offset(-2, -2, -2),
+                                    requesterPos.offset(2, 8, 8))).isEmpty(), "no dispatched drone remained in flight");
+                })
+                .thenExecute(() -> {
+                    for (BlockPos pos : java.util.List.of(dockPos, providerPos, requesterPos, waypointPos)) {
+                        level.removeBlock(pos, false);
+                        setFixtureChunkForced(level, pos, false);
+                    }
+                })
                 .thenSucceed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "drone_logistics", batch = "dronePatrolWaypoint", timeoutTicks = 160)
+    public static void expressPatrolTransfersAllSlotsThroughWaypoint(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos sourcePos = helper.absolutePos(new BlockPos(2, 2, 2));
+        BlockPos waypointPos = helper.absolutePos(new BlockPos(6, 2, 2));
+        BlockPos sinkPos = helper.absolutePos(new BlockPos(11, 2, 2));
+        level.setBlock(sourcePos, ModBlocks.DRONE_CRATE.get().defaultBlockState(), Block.UPDATE_ALL);
+        level.setBlock(sinkPos, ModBlocks.DRONE_CRATE.get().defaultBlockState(), Block.UPDATE_ALL);
+        level.setBlock(waypointPos.below(), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
+        level.setBlock(waypointPos, ModBlocks.DRONE_WAYPOINT.get().defaultBlockState(), Block.UPDATE_ALL);
+        var source = (DroneCrateBlockEntity) level.getBlockEntity(sourcePos);
+        var sink = (DroneCrateBlockEntity) level.getBlockEntity(sinkPos);
+        var waypoint = (com.hbm.ntm.blockentity.DroneWaypointBlockEntity) level.getBlockEntity(waypointPos);
+        source.handleLegacyButton(null, 0, DroneCrateBlockEntity.CONTROL_TOGGLE_MODE);
+        source.setNextDroneTarget(waypoint.dronePoint());
+        waypoint.setNextDroneTarget(sink.dronePoint());
+        sink.setNextDroneTarget(source.dronePoint());
+        for (int slot = 0; slot < 18; slot++) source.items().setStackInSlot(slot, new ItemStack(Items.IRON_INGOT, slot + 1));
+        DeliveryDroneEntity drone = new DeliveryDroneEntity(ModEntityTypes.DELIVERY_DRONE.get(), level);
+        drone.setExpress(true);
+        drone.moveTo(atDronePoint(source.dronePoint()));
+        level.addFreshEntity(drone);
+        helper.startSequence().thenWaitUntil(() -> {
+            for (int slot = 0; slot < 18; slot++) {
+                require(helper, sink.items().getStackInSlot(slot).getCount() == slot + 1, "waypoint route delivered cargo slot " + slot);
+                require(helper, source.items().getStackInSlot(slot).isEmpty() && drone.getCargo(slot).isEmpty(), "cargo was transferred exactly once");
+            }
+            require(helper, drone.appearance() == 0, "all-slot unload cleared the payload appearance");
+        }).thenSucceed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "drone_logistics", batch = "droneFluid")
+    public static void patrolFluidTransferKeepsOverflowOnDrone(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos sourcePos = helper.absolutePos(new BlockPos(2, 2, 2));
+        BlockPos sinkPos = helper.absolutePos(new BlockPos(8, 2, 2));
+        level.setBlock(sourcePos, ModBlocks.DRONE_CRATE.get().defaultBlockState(), Block.UPDATE_ALL);
+        level.setBlock(sinkPos, ModBlocks.DRONE_CRATE.get().defaultBlockState(), Block.UPDATE_ALL);
+        var source = (DroneCrateBlockEntity) level.getBlockEntity(sourcePos);
+        var sink = (DroneCrateBlockEntity) level.getBlockEntity(sinkPos);
+        source.handleLegacyButton(null, 0, DroneCrateBlockEntity.CONTROL_TOGGLE_TYPE);
+        source.handleLegacyButton(null, 0, DroneCrateBlockEntity.CONTROL_TOGGLE_MODE);
+        sink.handleLegacyButton(null, 0, DroneCrateBlockEntity.CONTROL_TOGGLE_TYPE);
+        source.tank().setTankType(com.hbm.ntm.fluid.HbmFluids.WATER);
+        sink.tank().setTankType(com.hbm.ntm.fluid.HbmFluids.WATER);
+        source.tank().setFill(64_000);
+        sink.tank().setFill(60_000);
+        source.setNextDroneTarget(sink.dronePoint());
+        sink.setNextDroneTarget(source.dronePoint());
+        DeliveryDroneEntity drone = new DeliveryDroneEntity(ModEntityTypes.DELIVERY_DRONE.get(), level);
+        drone.moveTo(atDronePoint(source.dronePoint()));
+        level.addFreshEntity(drone);
+        helper.startSequence().thenWaitUntil(() -> {
+            require(helper, source.tank().getFill() == 0 && sink.tank().getFill() == 64_000,
+                    "fluid sender emptied and receiver accepted only its remaining capacity");
+            require(helper, drone.appearance() == 2 && drone.fluid().getAmount() == 60_000,
+                    "partial barrel unload preserved all overflow on the drone");
+        }).thenSucceed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "drone_logistics", batch = "droneVariants", timeoutTicks = 150)
+    public static void requestDronePreservesVariantCargoAcrossReload(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos providerPos = helper.absolutePos(new BlockPos(2, 2, 8));
+        BlockPos requesterPos = helper.absolutePos(new BlockPos(7, 2, 8));
+        BlockPos dockPos = helper.absolutePos(new BlockPos(12, 2, 8));
+        level.setBlock(providerPos, ModBlocks.DRONE_CRATE_PROVIDER.get().defaultBlockState(), Block.UPDATE_ALL);
+        level.setBlock(requesterPos, ModBlocks.DRONE_CRATE_REQUESTER.get().defaultBlockState(), Block.UPDATE_ALL);
+        level.setBlock(dockPos, ModBlocks.DRONE_DOCK.get().defaultBlockState(), Block.UPDATE_ALL);
+        var provider = (DroneLogisticsBlockEntity) level.getBlockEntity(providerPos);
+        var requester = (DroneLogisticsBlockEntity) level.getBlockEntity(requesterPos);
+        var dock = (DroneLogisticsBlockEntity) level.getBlockEntity(dockPos);
+        ItemStack patrol = DroneItem.withType(new ItemStack(ModItems.DRONE.get(), 3), DroneItem.DroneType.PATROL);
+        ItemStack express = DroneItem.withType(new ItemStack(ModItems.DRONE.get(), 12), DroneItem.DroneType.PATROL_EXPRESS);
+        provider.items().setStackInSlot(0, patrol.copy());
+        provider.items().setStackInSlot(1, express.copy());
+        requester.items().setStackInSlot(9, patrol.copy());
+        DroneFilter filter = new DroneFilter(express, null);
+        require(helper, DroneFilter.EXACT.equals(filter.mode()) && !filter.matches(patrol) && filter.matches(express),
+                "drone filters distinguish the five legacy metadata variants by default");
+        RequestDroneEntity initial = new RequestDroneEntity(ModEntityTypes.REQUEST_DRONE.get(), level);
+        initial.moveTo(atDronePoint(providerPos.above(2)));
+        initial.addPickup(filter);
+        initial.addPosition(requesterPos.above());
+        initial.addUnload();
+        initial.addPosition(dockPos.above());
+        initial.addDock();
+        // Run the normal first program action, then serialize cargo and the remaining route.
+        initial.tick();
+        net.minecraft.nbt.CompoundTag saved = initial.saveWithoutId(new net.minecraft.nbt.CompoundTag());
+        RequestDroneEntity restored = new RequestDroneEntity(ModEntityTypes.REQUEST_DRONE.get(), level);
+        restored.load(saved);
+        level.addFreshEntity(restored);
+        helper.startSequence().thenWaitUntil(() -> {
+            require(helper, restored.isRemoved() && dock.items().getStackInSlot(0).is(ModItems.DRONE.get()), "reloaded drone completed delivery and dock return");
+            require(helper, provider.items().getStackInSlot(0).getCount() == 3 && provider.items().getStackInSlot(1).isEmpty(), "only requested express cargo was picked up");
+            require(helper, requester.items().getStackInSlot(9).getCount() == 3, "unload did not merge express cargo into patrol stock");
+            ItemStack received = requester.items().getStackInSlot(10);
+            require(helper, received.getCount() == 12 && DroneItem.typeOf(received) == DroneItem.DroneType.PATROL_EXPRESS,
+                    "cargo variant and count survived entity NBT reload and unloading");
+        }).thenSucceed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "drone_logistics", batch = "droneDamage")
+    public static void dronesIgnoreDamageAndReturnCargoOnceOnPlayerHit(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        var player = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(level);
+        var zombie = new net.minecraft.world.entity.monster.Zombie(level);
+        var arrow = new net.minecraft.world.entity.projectile.Arrow(level, player);
+        var bounds = new net.minecraft.world.phys.AABB(helper.absolutePos(BlockPos.ZERO), helper.absolutePos(new BlockPos(16, 8, 16)));
+        int initialItems = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, bounds).size();
+        for (int variant = 0; variant < 5; variant++) {
+            com.hbm.ntm.entity.item.DroneBaseEntity drone;
+            if (variant == 4) {
+                RequestDroneEntity request = new RequestDroneEntity(ModEntityTypes.REQUEST_DRONE.get(), level);
+                net.minecraft.nbt.CompoundTag tag = request.saveWithoutId(new net.minecraft.nbt.CompoundTag());
+                tag.put("held", new ItemStack(Items.IRON_INGOT, 7).save(new net.minecraft.nbt.CompoundTag()));
+                request.load(tag);
+                drone = request;
+            } else {
+                DeliveryDroneEntity delivery = new DeliveryDroneEntity(ModEntityTypes.DELIVERY_DRONE.get(), level);
+                delivery.setExpress(variant >= 2);
+                delivery.setChunkLoading(variant % 2 == 1);
+                delivery.setCargo(0, new ItemStack(Items.IRON_INGOT, 7));
+                drone = delivery;
+            }
+            drone.moveTo(atDronePoint(helper.absolutePos(new BlockPos(2 + variant * 2, 3, 2))));
+            level.addFreshEntity(drone);
+            for (var source : java.util.List.of(level.damageSources().generic(), level.damageSources().lava(),
+                    level.damageSources().inWall(), level.damageSources().fall(), level.damageSources().mobAttack(zombie),
+                    level.damageSources().arrow(arrow, player), level.damageSources().explosion(player, player))) {
+                drone.hurt(source, 1000);
+                require(helper, !drone.isRemoved(), "non-melee damage did not destroy variant " + variant);
+            }
+            drone.skipAttackInteraction(zombie);
+            require(helper, !drone.isRemoved(), "mob interaction did not dismantle drone");
+            player.attack(drone);
+            require(helper, drone.isRemoved(), "direct player hit dismantled variant " + variant);
+            player.attack(drone);
+        }
+        var drops = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, bounds);
+        require(helper, drops.size() == initialItems + 10, "each drone and cargo dropped exactly once");
+        for (DroneItem.DroneType type : DroneItem.DroneType.values()) {
+            require(helper, drops.stream().filter(drop -> drop.getItem().is(ModItems.DRONE.get())
+                    && DroneItem.typeOf(drop.getItem()) == type).mapToInt(drop -> drop.getItem().getCount()).sum() == 1,
+                    "datapack returned exactly one " + type.serializedName());
+        }
+        helper.succeed();
+    }
+
+    private static net.minecraft.world.phys.Vec3 atDronePoint(BlockPos point) {
+        return new net.minecraft.world.phys.Vec3(point.getX() + 0.5D, point.getY(), point.getZ() + 0.5D);
     }
 
     private static void setFixtureChunkForced(ServerLevel level, BlockPos pos, boolean forced) {

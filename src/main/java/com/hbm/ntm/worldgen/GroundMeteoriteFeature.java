@@ -49,7 +49,7 @@ public final class GroundMeteoriteFeature extends Feature<NoneFeatureConfigurati
             return false;
         }
         BlockState supportState = level.getBlockState(support);
-        if (supportState.isAir() || !supportState.getFluidState().isEmpty()) {
+        if (supportState.isAir() || com.hbm.ntm.explosion.LegacyExplosionFluidCleanup.isLegacyLiquidBlock(supportState)) {
             return false;
         }
 
@@ -197,7 +197,7 @@ public final class GroundMeteoriteFeature extends Feature<NoneFeatureConfigurati
         BlockPos pos = new BlockPos(x, y, z);
         if (level.isOutsideBuildHeight(pos)) return;
         BlockState target = level.getBlockState(pos);
-        float hardness = target.getDestroySpeed(level, pos);
+        float hardness = com.hbm.ntm.util.HbmBlockStateUtil.destroySpeed(target, level, pos);
         if (hardness != -1.0F && hardness < 10_000.0F) level.setBlock(pos, replacement, SET_BLOCK_FLAGS);
     }
 

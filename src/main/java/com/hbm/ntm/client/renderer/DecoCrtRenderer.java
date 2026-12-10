@@ -51,8 +51,16 @@ public final class DecoCrtRenderer implements BlockEntityRenderer<DecoCrtBlockEn
 
     public static void renderItemModel(BlockState state, int variant, PoseStack poseStack, MultiBufferSource buffer,
             int packedLight, int packedOverlay) {
-        renderModel(state.setValue(DecoCrtBlock.VARIANT, variant).setValue(DecoCrtBlock.FACING, Direction.NORTH),
-                poseStack, buffer, packedLight, packedOverlay);
+        // RenderCRT's inventory branch renders the whole OBJ at ordinary inventory
+        // brightness, in source group order (Screen, Monitor). The world-only
+        // full-bright Screen rule must not leak into blinking/BSOD item previews.
+        // Keep the existing item carrier's world-root cancellation unchanged.
+        poseStack.pushPose();
+        poseStack.translate(0.5D, 0.0D, 0.5D);
+        LegacyPoseRotations.rotateYDegrees(poseStack, legacyYaw(Direction.NORTH));
+        MODEL.renderAll(texture(variant), poseStack, buffer, packedLight, packedOverlay,
+                LegacyTexturedRenderMode.CUTOUT_NO_CULL);
+        poseStack.popPose();
     }
 
     private static void renderModel(BlockState state, PoseStack poseStack, MultiBufferSource buffer,

@@ -40,8 +40,6 @@ public class HephaestusBlockEntity extends HbmFluidBlockEntity implements HbmSta
     private static final String TAG_BUFFERED_HEAT = "bufferedHeat";
     private static final String TAG_FISSURE_SCAN_TIME = "fissureScanTime";
     private static final String TAG_HEAT = "Heat";
-    private static final String TAG_ROT = "rot";
-    private static final String TAG_PREV_ROT = "prevRot";
     private static final List<FluidPort> FLUID_PORTS = List.copyOf(new ArrayList<>() {{
         addAll(HbmFluidPortLayouts.cardinal(2, 0));
         addAll(HbmFluidPortLayouts.cardinal(2, 11));
@@ -337,8 +335,8 @@ public class HephaestusBlockEntity extends HbmFluidBlockEntity implements HbmSta
         tag.putInt(TAG_BUFFERED_HEAT, bufferedHeat);
         tag.putLong(TAG_FISSURE_SCAN_TIME, fissureScanTime);
         tag.putIntArray(TAG_HEAT, heat);
-        tag.putFloat(TAG_ROT, rot);
-        tag.putFloat(TAG_PREV_ROT, prevRot);
+        // Like the source binary packet, live/chunk snapshots carry server
+        // state only. Rotation belongs to clientTick; the server never advances it.
     }
 
     private void readHephaestusState(CompoundTag tag) {
@@ -352,8 +350,7 @@ public class HephaestusBlockEntity extends HbmFluidBlockEntity implements HbmSta
                 heat[i] = Math.max(0, savedHeat[i]);
             }
         }
-        rot = tag.getFloat(TAG_ROT);
-        prevRot = tag.getFloat(TAG_PREV_ROT);
+        // Preserve the local phase, including when an older snapshot has angle keys.
     }
 
     private static boolean canConnectFluidSide(@Nullable Direction side) {

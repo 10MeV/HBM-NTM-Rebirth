@@ -398,6 +398,10 @@ public class RBMKColumnBlock extends BaseEntityBlock
     public void playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
         if (!level.isClientSide && !player.getAbilities().instabuild) {
             CoreColumnLookup core = resolveOwnedColumn(level, pos);
+            // BlockDummyable#onBlockHarvested runs before RBMKRod#breakBlock
+            // can melt the hot fuel. The column's own loot still precedes it.
+            if (core != null)
+                com.hbm.ntm.util.LegacyPlayerHarvest.dropBeforeRemoval(level, core.pos(), core.state(), player);
             // Legacy RBMKRod#breakBlock melts a rod at the failure threshold
             // before the ordinary BlockDummyable inventory-drop path.  Do not
             // turn that destructive path into a free hot-rod item drop.
@@ -406,6 +410,12 @@ public class RBMKColumnBlock extends BaseEntityBlock
             }
         }
         super.playerWillDestroy(level, pos, state, player);
+    }
+
+    @Override
+    public void playerDestroy(Level level, Player player, BlockPos pos, BlockState state,
+            @Nullable BlockEntity blockEntity, ItemStack tool) {
+        com.hbm.ntm.util.LegacyPlayerHarvest.finishHarvest(player, state);
     }
 
     @Override
@@ -428,7 +438,12 @@ public class RBMKColumnBlock extends BaseEntityBlock
     public boolean onDestroyedByPlayer(BlockState state, Level level, BlockPos pos, Player player,
             boolean willHarvest, FluidState fluidState) {
         if (!level.isClientSide && level.getBlockEntity(pos) instanceof RBMKColumnBlockEntity column
-                && column.triggerLegacyBreakMeltdown()) {
+                && column.wouldTriggerLegacyBreakMeltdown()) {
+            // Forge runs playerWillDestroy from the default
+            // onDestroyedByPlayer. This early destructive branch bypasses
+            // that default, so run the source pre-harvest callback first.
+            playerWillDestroy(level, pos, state, player);
+            column.triggerLegacyBreakMeltdown();
             // The old RBMKRod#breakBlock replaces the fuel column from inside
             // the break callback.  Returning false stops vanilla from erasing
             // the freshly-created corium/debris result afterwards.
@@ -448,6 +463,13 @@ public class RBMKColumnBlock extends BaseEntityBlock
             boolean melted = level.getBlockEntity(pos) instanceof RBMKColumnBlockEntity column
                     && column.triggerLegacyBreakMeltdown();
             if (!melted) {
+                if (level.getBlockEntity(pos) instanceof RBMKColumnBlockEntity column) {
+                    // BlockDummyable#breakBlock spills real ISidedInventory
+                    // slots on every actual core removal, including creative
+                    // and non-player removal. Earlier player/dummy paths drain
+                    // these same slots, so repeating that drain stays empty.
+                    dropCoreContents(level, pos, state, this, column);
+                }
                 if (!Boolean.TRUE.equals(LID_DROPS_SUPPRESSED.get())) {
                     HbmItemStackUtil.dropStacks(level, RBMKStructureDimensions.columnTop(pos),
                             lidDrops((net.minecraft.server.level.ServerLevel) level, pos, state, null));

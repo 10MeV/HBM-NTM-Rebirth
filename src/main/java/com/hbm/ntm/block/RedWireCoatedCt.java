@@ -4,6 +4,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.state.BlockState;
+import java.util.function.BiPredicate;
 
 public final class RedWireCoatedCt {
     public static final Direction[] DIRECTIONS = Direction.values();
@@ -16,16 +17,21 @@ public final class RedWireCoatedCt {
     }
 
     public static Data compute(BlockGetter level, BlockPos pos, BlockState state) {
+        return compute(level, pos, state, RedWireCoatedCt::isSameWire);
+    }
+
+    public static Data compute(BlockGetter level, BlockPos pos, BlockState state,
+            BiPredicate<BlockState, BlockState> connects) {
         if (level == null) {
             return DEFAULT_DATA;
         }
         int visibleMask = 0;
         int[] faces = new int[DIRECTIONS.length];
         for (Direction face : DIRECTIONS) {
-            if (!isSameWire(level.getBlockState(pos.relative(face)), state)) {
+            if (!connects.test(level.getBlockState(pos.relative(face)), state)) {
                 visibleMask |= 1 << face.ordinal();
             }
-            faces[face.ordinal()] = computeFace(level, pos, state, face);
+            faces[face.ordinal()] = computeFace(level, pos, state, face, connects);
         }
         return new Data(visibleMask,
                 faces[Direction.DOWN.ordinal()],
@@ -37,6 +43,11 @@ public final class RedWireCoatedCt {
     }
 
     public static int computeFace(BlockGetter level, BlockPos pos, BlockState state, Direction face) {
+        return computeFace(level, pos, state, face, RedWireCoatedCt::isSameWire);
+    }
+
+    public static int computeFace(BlockGetter level, BlockPos pos, BlockState state, Direction face,
+            BiPredicate<BlockState, BlockState> connects) {
         if (level == null) {
             return DEFAULT_FACE;
         }
@@ -44,7 +55,7 @@ public final class RedWireCoatedCt {
         int[][] dirs = CT_ACCESS_BY_FACE[face.ordinal()];
         for (int i = 0; i < dirs.length; i++) {
             int[] offset = dirs[i];
-            if (isSameWire(level.getBlockState(pos.offset(offset[0], offset[1], offset[2])), state)) {
+            if (connects.test(level.getBlockState(pos.offset(offset[0], offset[1], offset[2])), state)) {
                 connections |= 1 << i;
             }
         }

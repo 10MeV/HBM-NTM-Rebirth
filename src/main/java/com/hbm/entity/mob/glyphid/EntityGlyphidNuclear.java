@@ -42,7 +42,7 @@ public class EntityGlyphidNuclear extends EntityGlyphid {
         // Do not inherit ordinary Glyphid meat drops: Nuclear Glyphid has no drops.
     }
     @Override public void tick(){ super.tick(); if(!level().isClientSide()&&tickCount%20==0){ if(isAtDestination()&&getCurrentTask()==TASK_FOLLOW)setCurrentTask(TASK_IDLE,null); if(getCurrentTask()==TASK_BUILD_HIVE&&getTarget()==null)addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED,200,3)); if(getCurrentTask()==TASK_TERRAFORM)setHealth(0); } }
-    @Override public void communicate(int task, EntityWaypoint waypoint){ int r=waypoint==null?4:waypoint.radius; for(Entity e:level().getEntities(this,getBoundingBox().inflate(r))){ if(e instanceof EntityGlyphidScout s&&s.getCurrentTask()!=task)s.setCurrentTask(task,waypoint); } }
+    @Override public void communicate(int task, EntityWaypoint waypoint){ int r=waypoint==null?4:waypoint.radius; for(Entity e:level().getEntities(this,new AABB(getX(),getY(),getZ(),getX(),getY(),getZ()).inflate(r))){ if(e instanceof EntityGlyphidScout s&&s.getCurrentTask()!=task)s.setCurrentTask(task,waypoint); } }
     @Override protected void tickDeath(){
         // Legacy onDeathUpdate runs on both sides.  The client-side counter is the renderer's
         // state contract; it is deliberately not a separately tracked value in 1.7.10.
@@ -50,7 +50,7 @@ public class EntityGlyphidNuclear extends EntityGlyphid {
         if(!level().isClientSide()) {
             if(!hasDeathWaypoint){communicate(TASK_INITIATE_RETREAT,null);hasDeathWaypoint=true;}
             if(deathTicks==90){
-                for(Entity e:level().getEntities(this,getBoundingBox().inflate(8))){
+                for(Entity e:level().getEntities(this,new AABB(getX(),getY(),getZ(),getX(),getY(),getZ()).inflate(8))){
                     // Keep the legacy target bug: every nearby Glyphid merely causes another
                     // application to the dying Nuclear Glyphid, rather than receiving the buffs.
                     if(e instanceof EntityGlyphid){
@@ -62,7 +62,8 @@ public class EntityGlyphidNuclear extends EntityGlyphid {
             if(deathTicks==100){
                 ExplosionVnt vnt = new ExplosionVnt(level(), getX(), getY(), getZ(), 25, this);
                 if(getSubtype()==TYPE_INFECTED){
-                    for(int i=0;i<15+random.nextInt(6);i++){
+                    int count = 15 + random.nextInt(6);
+                    for(int i=0;i<count;i++){
                         float x=(i%2-.5F)*.5F,z=(i/2-.5F)*.5F;
                         EntityParasiteMaggot m=new EntityParasiteMaggot(ModEntityTypes.PARASITE_MAGGOT.get(),level());
                         m.moveTo(getX()+x,getY()+.5,getZ()+z,random.nextFloat()*360,0);

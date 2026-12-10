@@ -1,1 +1,7 @@
-{"parent":"minecraft:block/template_rail_raised_sw","textures":{"rail":"hbm_ntm_rebirth:block/rail_narrow"}}
+{
+  "parent": "minecraft:block/template_rail_raised_sw",
+  "textures": {
+    "rail": "hbm_ntm_rebirth:block/rail_narrow"
+  },
+  "render_type": "minecraft:cutout"
+}

@@ -57,7 +57,7 @@ public class HbmFueledAbilityToolItem extends HbmAbilityToolItem implements IFil
 
     @Override
     public void hurtAbilityTool(ItemStack stack, Player player) {
-        setFill(stack, Math.max(getFill(stack) - consumption, 0));
+        consumeFuelForUse(stack, player);
     }
 
     @Override
@@ -66,13 +66,13 @@ public class HbmFueledAbilityToolItem extends HbmAbilityToolItem implements IFil
             // Legacy ItemToolAbilityFueled delegates the unpowered path to ItemTool, whose damageItem(1)
             // still invokes its fuel-backed setDamage override.  Keep the normal bare-hand-speed mining
             // gate from HbmAbilityToolItem, but consume a final partial fuel charge once the block breaks.
-            if (!level.isClientSide && state.getDestroySpeed(level, pos) != 0.0F) {
+            if (!level.isClientSide && com.hbm.ntm.util.HbmBlockStateUtil.destroySpeed(state, level, pos) != 0.0F) {
                 consumeFuelForUse(stack, entity);
             }
             return true;
         }
         boolean mined = super.mineBlock(stack, level, state, pos, entity);
-        if (mined && !level.isClientSide && state.getDestroySpeed(level, pos) != 0.0F) {
+        if (mined && !level.isClientSide && com.hbm.ntm.util.HbmBlockStateUtil.destroySpeed(state, level, pos) != 0.0F) {
             consumeFuelForUse(stack, entity);
         }
         return mined;
@@ -155,7 +155,7 @@ public class HbmFueledAbilityToolItem extends HbmAbilityToolItem implements IFil
             return 0;
         }
         CompoundTag tag = stack.getTag();
-        if (tag == null || !tag.contains(TAG_FUEL)) {
+        if (tag == null) {
             setFill(stack, maxFuel);
             return maxFuel;
         }
@@ -179,11 +179,20 @@ public class HbmFueledAbilityToolItem extends HbmAbilityToolItem implements IFil
     }
 
     private void consumeFuelForUse(ItemStack stack, LivingEntity user) {
-        if (user instanceof Player player) {
-            hurtAbilityTool(stack, player);
-        } else {
+        if (abilityDurabilityCost(stack, user, 1) > 0) {
             setFill(stack, Math.max(getFill(stack) - consumption, 0));
         }
+    }
+
+    @Override
+    public boolean isEnchantable(ItemStack stack) {
+        return stack.getCount() == 1;
+    }
+
+    @Override
+    public boolean canApplyAtEnchantingTable(ItemStack stack, net.minecraft.world.item.enchantment.Enchantment enchantment) {
+        return enchantment == net.minecraft.world.item.enchantment.Enchantments.UNBREAKING
+                || super.canApplyAtEnchantingTable(stack, enchantment);
     }
 
     @Override

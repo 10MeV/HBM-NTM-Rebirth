@@ -832,11 +832,15 @@ public class LegacyVisibleMachineItemRenderer extends BlockEntityWithoutLevelRen
         boolean drain = path.equals("models/machines/drain.obj");
         boolean chungus = path.equals("models/machines/chungus.obj");
         boolean annihilator = definition.renderProfile() == LegacyMachineRenderProfile.ANNIHILATOR_UV_SCROLL;
-        if (!drain && !chungus && !annihilator) return false;
+        boolean excavator = path.equals("models/machines/mining_drill.obj");
+        if (!drain && !chungus && !annihilator && !excavator) return false;
+        if (excavator && context != ItemDisplayContext.GUI) return false;
+        DedicatedMachineItemLayout.Kind kind = drain ? DedicatedMachineItemLayout.Kind.DRAIN
+                : chungus ? DedicatedMachineItemLayout.Kind.CHUNGUS
+                : annihilator ? DedicatedMachineItemLayout.Kind.ANNIHILATOR
+                : DedicatedMachineItemLayout.Kind.EXCAVATOR;
         if (context == ItemDisplayContext.GUI) {
-            applyLegacyInventoryObjTransform(pose, drain ? -1.0D : annihilator ? 0.0D : 0.5D,
-                    drain ? -1.0D : annihilator ? -3.0D : 0.0D,
-                    0.0D, drain ? 5.0D : annihilator ? 2.75D : 2.5D);
+            DedicatedMachineItemLayout.apply(kind, model, pose);
         } else if (isHandDisplay(context)) {
             PoseStack common = new PoseStack();
             if (annihilator) {
@@ -856,18 +860,14 @@ public class LegacyVisibleMachineItemRenderer extends BlockEntityWithoutLevelRen
         } else {
             return false;
         }
+        DedicatedMachineItemLayout.applyCommon(kind, pose);
         if (annihilator) {
-            pose.scale(0.5F, 0.5F, 0.5F);
             renderAnnihilatorItem(definition, model, pose, buffer, light, overlay,
                     legacyVisibleItemCullMode(definition));
-        } else if (drain) {
-            LegacyPoseRotations.rotateYDegrees(pose, 180.0F);
-            pose.translate(0.75D, 0.0D, 0.0D);
+        } else if (drain || excavator) {
             model.renderAll(definition.textureLocation(), pose, buffer, light, overlay,
                     legacyVisibleItemCullMode(definition));
         } else {
-            pose.scale(0.5F, 0.5F, 0.5F);
-            LegacyPoseRotations.rotateYDegrees(pose, 90.0F);
             model.renderOnlyInCallOrder(definition.textureLocation(), pose, buffer, light, overlay,
                     model.prepareRenderOnlyInCallOrder("Body", "Lever", "Blades"));
         }

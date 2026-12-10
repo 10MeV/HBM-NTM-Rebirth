@@ -7,6 +7,7 @@ import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.FenceBlock;
+import net.minecraft.world.level.block.FenceGateBlock;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
@@ -37,7 +38,28 @@ public final class LegacyMetalFenceBlock extends FenceBlock {
     @Nullable
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         BlockState state = super.getStateForPlacement(context);
-        return state == null ? null : state.setValue(FORCE_POST, false);
+        if (state == null) return null;
+        for (net.minecraft.core.Direction direction : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+            BlockPos neighborPos = context.getClickedPos().relative(direction);
+            state = state.setValue(PROPERTY_BY_DIRECTION.get(direction), legacyConnection(
+                    context.getLevel().getBlockState(neighborPos), context.getLevel(), neighborPos));
+        }
+        return state.setValue(FORCE_POST, false);
+    }
+
+    @Override
+    public boolean connectsTo(BlockState state, boolean sideSolid, net.minecraft.core.Direction direction) {
+        // BlockMetalFence inherits 1.7.10 BlockFence: only this same fence,
+        // any fence gate, or an ordinary solid opaque neighbor connects.
+        // Modern FenceBlock's private isSameFence requires a tag that this
+        // source-specific metal fence does not use, so it cannot carry this rule.
+        return state.is(this) || state.getBlock() instanceof FenceGateBlock
+                || (sideSolid && state.canOcclude() && !isExceptionForConnection(state));
+    }
+
+    private boolean legacyConnection(BlockState neighbor, BlockGetter level, BlockPos pos) {
+        return neighbor.is(this) || neighbor.getBlock() instanceof FenceGateBlock
+                || (neighbor.isSolidRender(level, pos) && !isExceptionForConnection(neighbor));
     }
 
     @Override
@@ -85,8 +107,9 @@ public final class LegacyMetalFenceBlock extends FenceBlock {
     @Override
     public BlockState updateShape(BlockState state, net.minecraft.core.Direction direction, BlockState neighbourState,
                                   LevelAccessor level, BlockPos pos, BlockPos neighbourPos) {
-        return super.updateShape(state, direction, neighbourState,
-                level, pos, neighbourPos);
+        BlockState updated = super.updateShape(state, direction, neighbourState, level, pos, neighbourPos);
+        return direction.getAxis().isHorizontal() ? updated.setValue(PROPERTY_BY_DIRECTION.get(direction),
+                legacyConnection(neighbourState, level, neighbourPos)) : updated;
     }
 
     @Override

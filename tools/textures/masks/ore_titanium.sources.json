@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "source": {
+    "path": "E:\\hbmqy\\raw\\Hbm-s-Nuclear-Tech-GIT-master\\src\\main\\resources\\assets\\hbm\\textures\\blocks\\ore_titanium.png",
+    "sha256": "eb6c9ca9efeb3849cc1cbaece42a5d3d0271e45d95dbd165be9185dccffcbb4c",
+    "role": "Authoritative HBM 1.7.10 source titanium artwork; retained pixels always copied byte-for-byte from this image."
+  },
+  "mask": {
+    "path": "tools/textures/masks/ore_titanium.png",
+    "sha256": "d2adb76db2c4941d86dec6fc4b96ae12ea0072d5ec2457d58a9b08e1372dcdc5",
+    "mode": "L",
+    "size": [
+      16,
+      16
+    ],
+    "foreground_value": 255,
+    "background_value": 0,
+    "foreground_pixels": 109,
+    "background_pixels": 147,
+    "colored_foreground_pixels": 61,
+    "neutral_shadow_foreground_pixels": 48,
+    "rows": [
+      "0000000000000000",
+      "0011000000000000",
+      "0011110010001100",
+      "0111011111001000",
+      "0000000000110000",
+      "0001011001110000",
+      "0011111100110000",
+      "0111100111000000",
+      "0110000111110110",
+      "0100000111111110",
+      "0011100011111110",
+      "0011110010111110",
+      "0001111111111111",
+      "0001111011110110",
+      "0000111100000000",
+      "0000011100000000"
+    ]
+  },
+  "derivation": "For every coordinate, compare HBM source RGBA against each independent Minecraft 1.16.5 iron_ore/gold_ore template. Both exact difference masks are identical (109 pixels); their 147 shared equal pixels are neutral stone substrate. Keep the source-specific differences, including 48 neutral shadow pixels. All 48 are within Chebyshev distance 1 of the 61 source-colored mineral pixels. Do not use standalone stone.png: vanilla ore templates have a distinct neutral substrate at these coordinates.",
+  "reference_note": "These references diagnose the substrate of the authoritative mod source artwork, not a new gameplay ore or recoloring source. Original Minecraft 1.6.4/1.8.9/1.12.2 standalone stone candidates match the HBM stone.png but do not match this titanium substrate. Source output foreground colors come only from HBM.",
+  "references": [
+    {
+      "minecraft_version": "1.16.5",
+      "texture": "iron_ore",
+      "url": "https://raw.githubusercontent.com/InventivetalentDev/minecraft-assets/1.16.5/assets/minecraft/textures/block/iron_ore.png",
+      "sha256": "33d87ed138be3e6effa06a23ec54b71b512bfc64c050b978a7ea8e661a463dc9",
+      "matching_source_background_pixels": 147,
+      "differing_source_foreground_pixels": 109,
+      "png_base64": "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAA20lEQVQ4y3WSwQ3CQAwEXW4KiMQzVEAevGiBTxrgQRm80wjIJ0005xwPo8vder27JtZ1/S7L0orzPM+tOE/T1N0ljgqaeUywAR6QbxQ94SlZr8e1I6vTP9u9YSCNOskTE7zdLqf7PEMaMNu7JzsXNx8KKns27u9nm27ivMOeyTsFNCYwK+VDzjfYQ4El2yPl5LHYrTF/nKw9VztWSxZR/0TeMVugqrpmwQ14HW3CdryxqKHUKTRaUadgtH8ANJEDhZ2mwGyjVeWbM3CQJwWjkHxnLPhhBgBN8i+nH6uPiYDxBOLuAAAAAElFTkSuQmCC"
+    },
+    {
+      "minecraft_version": "1.16.5",
+      "texture": "gold_ore",
+      "url": "https://raw.githubusercontent.com/InventivetalentDev/minecraft-assets/1.16.5/assets/minecraft/textures/block/gold_ore.png",
+      "sha256": "7f4c1d664319197746e94ff4322ebf02a7975fe8c2f5c516a2d1305fa8a3df1f",
+      "matching_source_background_pixels": 147,
+      "differing_source_foreground_pixels": 109,
+      "png_base64": "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAA1klEQVQ4y3WSwQ2DQAwE3U9KSSNXAH9KoJS8aCvvPCIR+dCgOXNBMjrMer1eX2zbdqzr2oPzsiw9OLfWhlziiKCYnwk2wA3yH0FNuEvG9/0cyGr349g7BtKondwxwZ/X45bPM6QBs2d3Z/vi4ktBZc/C89kHYnI2tZtoNkA5Y0bKh5xvsJcCS/aMhJ1nxGGN+bKznrmOY7V4EfUSecdsgajq+gguYNbZJjyONxbVlNqFQisaFMz2D4Ci2Xauq2w23zyrsQc28qZgZpJzxoKfegDQJP98+gGcypjL6SS+AgAAAABJRU5ErkJggg=="
+    }
+  ],
+  "verification": {
+    "independent_masks_identical": true,
+    "all_removed_pixels_identical_in_both_references": true,
+    "all_removed_pixels_neutral": true,
+    "all_neutral_foreground_pixels_adjacent_to_source_colored_mineral": true,
+    "visual_preview": "build-codex-ore-textures/titanium-source-template-109-review.png"
+  }
+}

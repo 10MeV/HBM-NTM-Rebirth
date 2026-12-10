@@ -1,1 +1,7 @@
-{"parent":"minecraft:block/rail_flat","textures":{"rail":"hbm_ntm_rebirth:block/rail_narrow_turned"}}
+{
+  "parent": "minecraft:block/rail_flat",
+  "textures": {
+    "rail": "hbm_ntm_rebirth:block/rail_narrow_turned"
+  },
+  "render_type": "minecraft:cutout"
+}

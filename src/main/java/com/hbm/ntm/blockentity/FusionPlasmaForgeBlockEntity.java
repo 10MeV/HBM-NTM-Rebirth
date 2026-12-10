@@ -592,7 +592,7 @@ public class FusionPlasmaForgeBlockEntity extends HbmEnergyAndFluidBlockEntity
         GenericMachineRecipeRuntime.ProcessingResult result = GenericMachineRecipeRuntime.update(
                 level, GenericMachineRecipe.Machine.PLASMA_FORGE, selectedRecipe, progress,
                 items.getStackInSlot(SLOT_BLUEPRINT), energy, items, INPUT_SLOTS, OUTPUT_SLOTS,
-                List.of(inputTank), List.of(), factors, ignition && recipe != null, TANK_CAPACITY);
+                List.of(inputTank), List.of(), factors, ignition && recipe != null, TANK_CAPACITY, worldPosition);
         selectedRecipe = result.selectedRecipe();
         progress = result.progress();
         didProcess = result.didProcess();

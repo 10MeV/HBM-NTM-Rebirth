@@ -1266,7 +1266,7 @@ public final class BulletImpactUtil {
         if (config.hasBehavior(BulletBehaviorTag.BATTERY_SOCKET_DISCHARGE_BEAM)) {
             return new BlockBreakResult(level.destroyBlock(hitBlock, false), false, false);
         }
-        if (config.destroysBlocks() && state.getDestroySpeed(level, hitBlock) <= 120.0F) {
+        if (config.destroysBlocks() && com.hbm.ntm.util.HbmBlockStateUtil.destroySpeed(state, level, hitBlock) <= 120.0F) {
             return new BlockBreakResult(level.destroyBlock(hitBlock, false), false, false);
         }
         if (config.breaksGlass() && isLegacyGlass(state)) {

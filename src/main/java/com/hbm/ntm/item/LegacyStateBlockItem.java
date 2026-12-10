@@ -83,6 +83,12 @@ public class LegacyStateBlockItem extends BlockItem {
         return stateForVariant(getVariant(stack));
     }
 
+    /** Inverse of placement for source block+metadata recipe lookups; never copies block-entity NBT. */
+    public ItemStack stackForState(BlockState state) {
+        int variant = booleanProperty == null ? state.getValue(property) : state.getValue(booleanProperty) ? 1 : 0;
+        return createStack(this, variant);
+    }
+
     public static ItemStack createStack(LegacyStateBlockItem item, int variant) {
         ItemStack stack = new ItemStack(item);
         stack.getOrCreateTag().putInt(TAG_VARIANT, variant);

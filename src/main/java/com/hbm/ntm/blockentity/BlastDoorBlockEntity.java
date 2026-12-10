@@ -190,6 +190,7 @@ public class BlastDoorBlockEntity extends BlockEntity implements HbmClientTileEv
             return;
         }
         opening = true;
+        com.hbm.ntm.room.SealedRoomManager.boundaryChanged(level, worldPosition);
         state = STATE_MOVING;
         sysTime = System.currentTimeMillis();
         LegacySoundPlayer.playSoundEffect(level, worldPosition.getX(), worldPosition.getY(), worldPosition.getZ(),
@@ -216,6 +217,7 @@ public class BlastDoorBlockEntity extends BlockEntity implements HbmClientTileEv
 
     private void finishClose() {
         state = STATE_CLOSED;
+        com.hbm.ntm.room.SealedRoomManager.boundaryChanged(level, worldPosition);
         LegacySoundPlayer.playSoundEffect(level, worldPosition.getX(), worldPosition.getY(), worldPosition.getZ(), "hbm:block.reactorStop", 0.5F, 1.0F);
     }
 
@@ -336,6 +338,7 @@ public class BlastDoorBlockEntity extends BlockEntity implements HbmClientTileEv
 
     @Override
     public void load(CompoundTag tag) {
+        com.hbm.ntm.room.SealedRoomManager.boundaryChanged(level, worldPosition);
         super.load(tag);
         opening = tag.getBoolean("isOpening");
         state = clampState(tag.getInt("state"));

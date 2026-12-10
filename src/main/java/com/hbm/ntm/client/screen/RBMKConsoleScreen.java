@@ -8,22 +8,15 @@ import com.hbm.ntm.network.ModMessages;
 import com.hbm.ntm.neutron.RBMKConsolePlanner;
 import com.hbm.ntm.sound.LegacySoundPlayer;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.BufferUploader;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
-import org.joml.Matrix4f;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -50,13 +43,17 @@ public class RBMKConsoleScreen extends AbstractContainerScreen<RBMKConsoleMenu> 
     @Override
     protected void init() {
         super.init();
+        String previousValue = levelBox == null ? "" : levelBox.getValue();
         levelBox = LegacyGuiElements.createLegacyTextField(font, leftPos + 9, topPos + 84,
-                35, 9, 3, "0");
+                35, 9, 3, previousValue, 0x00FF00, 0x008000);
         addRenderableWidget(levelBox);
     }
 
     @Override
     protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
+        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
         graphics.blit(TEXTURE, leftPos, topPos, 0, 0, imageWidth, imageHeight);
         if (az5Lid) {
             graphics.blit(TEXTURE, leftPos + 30, topPos + 138, 228, 172, 28, 28);
@@ -71,6 +68,7 @@ public class RBMKConsoleScreen extends AbstractContainerScreen<RBMKConsoleMenu> 
             }
         }
         renderColumns(graphics, console().columns());
+        RenderSystem.disableBlend();
         renderFluxGraph(graphics);
     }
 
@@ -87,9 +85,10 @@ public class RBMKConsoleScreen extends AbstractContainerScreen<RBMKConsoleMenu> 
             graphics.pose().pushPose();
             graphics.pose().scale(0.5F, 0.5F, 1.0F);
             drawScaledString(graphics, highest + "", 8, 98);
-            drawScaledString(graphics, highest + "", 80 - font.width(highest + "") / 2, 98);
-            drawScaledString(graphics, lowest + "", 8, 128);
-            drawScaledString(graphics, lowest + "", 80 - font.width(lowest + "") / 2, 128);
+            drawScaledString(graphics, highest + "", 80 - font.width(highest + "") / 2.0F, 98);
+            int bottom = 266 - font.lineHeight;
+            drawScaledString(graphics, lowest + "", 8, bottom / 2.0F);
+            drawScaledString(graphics, lowest + "", 80 - font.width(lowest + "") / 2.0F, bottom / 2.0F);
             graphics.pose().popPose();
         }
     }
@@ -104,6 +103,11 @@ public class RBMKConsoleScreen extends AbstractContainerScreen<RBMKConsoleMenu> 
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        // Keep text focus in step with every click, including custom controls.
+        boolean handled = super.mouseClicked(mouseX, mouseY, button);
+        if (!levelBox.isMouseOver(mouseX, mouseY)) {
+            setFocused(null);
+        }
         int gridLeft = leftPos + GRID_X;
         int gridTop = topPos + GRID_Y;
         if (mouseX >= gridLeft && mouseX < gridLeft + GRID_SIZE * CELL
@@ -167,12 +171,27 @@ public class RBMKConsoleScreen extends AbstractContainerScreen<RBMKConsoleMenu> 
                 }
             }
         }
-        return super.mouseClicked(mouseX, mouseY, button);
+        return handled;
+    }
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        return levelBox.keyPressed(keyCode, scanCode, modifiers)
+                // Printable characters arrive separately through charTyped in modern Minecraft.
+                // Keep container shortcuts from closing the screen before that event arrives.
+                || (levelBox.canConsumeInput() && keyCode != org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE
+                && keyCode != org.lwjgl.glfw.GLFW.GLFW_KEY_TAB)
+                || super.keyPressed(keyCode, scanCode, modifiers);
     }
 
     private void applyLevel() {
+        Integer percent = parsePercent(levelBox.getValue());
+        if (percent == null) {
+            return;
+        }
+        levelBox.setValue(Integer.toString(percent));
         CompoundTag tag = selectedIndexTag();
-        tag.putDouble("level", parsePercent(levelBox.getValue()));
+        tag.putDouble("level", percent * 0.01D);
         send(tag);
         LegacyGuiElements.playClickSound();
     }
@@ -180,14 +199,14 @@ public class RBMKConsoleScreen extends AbstractContainerScreen<RBMKConsoleMenu> 
     private void assignColor(int color) {
         CompoundTag tag = new CompoundTag();
         tag.putByte("assignColor", (byte) color);
-        tag.putIntArray("cols", selectedColumns());
+        tag.putIntArray("cols", selectedColumns(RBMKConsolePlanner.ColumnType.CONTROL));
         send(tag);
     }
 
     private void cycleCompressor() {
         CompoundTag tag = new CompoundTag();
         tag.putBoolean("compressor", true);
-        tag.putIntArray("cols", selectedColumns());
+        tag.putIntArray("cols", selectedColumns(RBMKConsolePlanner.ColumnType.BOILER));
         send(tag);
     }
 
@@ -202,15 +221,18 @@ public class RBMKConsoleScreen extends AbstractContainerScreen<RBMKConsoleMenu> 
         return tag;
     }
 
-    private int[] selectedColumns() {
-        return RBMKConsolePlanner.selectedColumns(selected);
+    private int[] selectedColumns(RBMKConsolePlanner.ColumnType type) {
+        RBMKConsolePlanner.ColumnSnapshot[] columns = console().columns();
+        return java.util.stream.IntStream.range(0, selected.length)
+                .filter(i -> selected[i] && columns[i] != null && columns[i].type() == type).toArray();
     }
 
-    private static double parsePercent(String value) {
+    private static Integer parsePercent(String value) {
         try {
-            return Math.max(0.0D, Math.min(1.0D, Double.parseDouble(value) / 100.0D));
+            double percent = Double.parseDouble(value);
+            return Double.isFinite(percent) ? (int) Math.max(0.0D, Math.min(100.0D, percent)) : null;
         } catch (NumberFormatException ignored) {
-            return 0.0D;
+            return null;
         }
     }
 
@@ -313,22 +335,14 @@ public class RBMKConsoleScreen extends AbstractContainerScreen<RBMKConsoleMenu> 
             highest = Math.max(highest, value);
             lowest = Math.min(lowest, value);
         }
-        int range = Math.max(highest - lowest, 1);
-        RenderSystem.setShader(GameRenderer::getPositionColorShader);
-        RenderSystem.lineWidth(2.0F);
-        Matrix4f matrix = graphics.pose().last().pose();
-        BufferBuilder buffer = Tesselator.getInstance().getBuilder();
-        buffer.begin(VertexFormat.Mode.LINES, DefaultVertexFormat.POSITION_COLOR);
-        for (int i = 0; i < flux.length - 1; i++) {
-            float x0 = leftPos + 7.0F + i * 74.0F / flux.length;
-            float y0 = topPos + 127.0F - (flux[i] - lowest) * 24.0F / range;
-            float x1 = leftPos + 7.0F + (i + 1) * 74.0F / flux.length;
-            float y1 = topPos + 127.0F - (flux[i + 1] - lowest) * 24.0F / range;
-            buffer.vertex(matrix, x0, y0, 10.0F).color(0, 255, 0, 255).endVertex();
-            buffer.vertex(matrix, x1, y1, 10.0F).color(0, 255, 0, 255).endVertex();
+        double range = Math.max((double) highest - lowest, 1.0D);
+        float[] x = new float[flux.length];
+        float[] y = new float[flux.length];
+        for (int i = 0; i < flux.length; i++) {
+            x[i] = leftPos + 7.0F + i * 74.0F / flux.length;
+            y[i] = topPos + 127.0F - (float) (((double) flux[i] - lowest) * 24.0D / range);
         }
-        BufferUploader.drawWithShader(buffer.end());
-        RenderSystem.lineWidth(1.0F);
+        LegacyGuiElements.drawPolyline(graphics, x, y, 2.0F, 0xFF00FF00);
     }
 
     private void renderLegacyTooltips(GuiGraphics graphics, int mouseX, int mouseY) {
@@ -379,7 +393,7 @@ public class RBMKConsoleScreen extends AbstractContainerScreen<RBMKConsoleMenu> 
                     RBMKConsolePlanner.ScreenType type = id < screens.length
                             ? screens[id].type() : RBMKConsolePlanner.ScreenType.NONE;
                     graphics.renderTooltip(font, Component.translatable(
-                            "rbmk.console." + type.name().toLowerCase(Locale.ROOT))
+                            "rbmk.console." + type.name().toLowerCase(Locale.ROOT), id + 1)
                             .withStyle(ChatFormatting.YELLOW), mouseX, mouseY);
                     return;
                 }
@@ -498,8 +512,9 @@ public class RBMKConsoleScreen extends AbstractContainerScreen<RBMKConsoleMenu> 
         return Mth.ceil(fill * scale / max);
     }
 
-    private void drawScaledString(GuiGraphics graphics, String text, int x, int y) {
-        graphics.drawString(font, text, (int) ((leftPos + x) / 0.5F), (int) ((topPos + y) / 0.5F),
+    private void drawScaledString(GuiGraphics graphics, String text, float x, float y) {
+        // AbstractContainerScreen has already translated labels to the GUI origin.
+        graphics.drawString(font, text, (int) (x / 0.5F), (int) (y / 0.5F),
                 0x00FF00, false);
     }
 }

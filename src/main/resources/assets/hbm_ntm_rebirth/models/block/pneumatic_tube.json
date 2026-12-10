@@ -5,5 +5,13 @@
   "input": "hbm_ntm_rebirth:block/pneumatic_tube_in",
   "output": "hbm_ntm_rebirth:block/pneumatic_tube_out",
   "connector": "hbm_ntm_rebirth:block/pneumatic_tube_connector",
-  "textures": {"particle": "hbm_ntm_rebirth:block/pneumatic_tube"}
+  "textures": {
+    "particle": "hbm_ntm_rebirth:block/pneumatic_tube",
+    "base": "hbm_ntm_rebirth:block/pneumatic_tube",
+    "straight": "hbm_ntm_rebirth:block/pneumatic_tube_straight",
+    "input": "hbm_ntm_rebirth:block/pneumatic_tube_in",
+    "output": "hbm_ntm_rebirth:block/pneumatic_tube_out",
+    "connector": "hbm_ntm_rebirth:block/pneumatic_tube_connector"
+  },
+  "parent": "minecraft:block/block"
 }

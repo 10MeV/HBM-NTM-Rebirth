@@ -43,9 +43,13 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.DiggerItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Tier;
+import net.minecraft.world.item.enchantment.DigDurabilityEnchantment;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -56,6 +60,7 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.common.ForgeHooks;
 import net.minecraftforge.common.ToolAction;
 import net.minecraftforge.common.ToolActions;
@@ -76,6 +81,7 @@ public class HbmAbilityToolItem extends DiggerItem implements DepthRockTool, Hbm
     private final Multimap<Attribute, AttributeModifier> defaultModifiers;
     private final Tier toolTier;
     private final List<TagKey<Block>> effectiveMineableTags;
+    private final List<TagKey<Block>> legacyMaterialTags;
     private final float attackDamage;
     private final double movementModifier;
     private boolean shears;
@@ -91,6 +97,7 @@ public class HbmAbilityToolItem extends DiggerItem implements DepthRockTool, Hbm
         super(0.0F, 0.0F, tier, mineableBlocks.get(0), properties);
         this.toolTier = tier;
         this.effectiveMineableTags = List.copyOf(mineableBlocks);
+        this.legacyMaterialTags = legacyMaterialTags(mineableBlocks);
         this.attackDamage = attackDamageModifier;
         this.movementModifier = movementModifier;
         ImmutableMultimap.Builder<Attribute, AttributeModifier> builder = ImmutableMultimap.builder();
@@ -164,6 +171,21 @@ public class HbmAbilityToolItem extends DiggerItem implements DepthRockTool, Hbm
         }
     }
 
+    protected static int abilityDurabilityCost(ItemStack stack, LivingEntity user, int amount) {
+        if (user.level().isClientSide || user instanceof Player player && player.getAbilities().instabuild
+                || stack.hasTag() && stack.getTag().getBoolean("Unbreakable")) {
+            return 0;
+        }
+        int unbreaking = EnchantmentHelper.getItemEnchantmentLevel(Enchantments.UNBREAKING, stack);
+        int cost = 0;
+        for (int i = 0; i < amount; i++) {
+            if (unbreaking <= 0 || !DigDurabilityEnchantment.shouldIgnoreDurabilityDrop(stack, unbreaking, user.getRandom())) {
+                cost++;
+            }
+        }
+        return cost;
+    }
+
     public ToolAbilityConfiguration getConfiguration(ItemStack stack) {
         return ToolAbilityConfiguration.get(stack::getTag, availableAbilities);
     }
@@ -193,20 +215,30 @@ public class HbmAbilityToolItem extends DiggerItem implements DepthRockTool, Hbm
         configuration.writeToNBT(stack.getOrCreateTag());
     }
 
+    @Override
+    public boolean onBlockStartBreak(ItemStack stack, BlockPos pos, Player player) {
+        // Forge has finished dispatching the cancellable BreakEvent at this point,
+        // as in the original ItemToolAbility entry point.
+        return player.level() instanceof ServerLevel level && player instanceof ServerPlayer serverPlayer
+                && handleAbilityBlockBreak(level, serverPlayer, pos, level.getBlockState(pos));
+    }
+
     public boolean handleAbilityBlockBreak(BlockEvent.BreakEvent event) {
-        if (!(event.getLevel() instanceof ServerLevel level) || !(event.getPlayer() instanceof ServerPlayer player)) {
+        if (event.isCanceled() || !(event.getLevel() instanceof ServerLevel level)
+                || !(event.getPlayer() instanceof ServerPlayer player)) {
             return false;
         }
+        return handleAbilityBlockBreak(level, player, event.getPos(), event.getState());
+    }
 
+    private boolean handleAbilityBlockBreak(ServerLevel level, ServerPlayer player, BlockPos origin, BlockState state) {
         ItemStack stack = player.getMainHandItem();
-        if (stack.isEmpty() || stack.getItem() != this || !canOperate(stack) || !canHarvestBlock(stack, event.getState())) {
+        if (stack.isEmpty() || stack.getItem() != this || !canOperate(stack) || !canHarvestBlock(stack, state)) {
             return false;
         }
 
         ToolAbilityConfiguration configuration = getConfiguration(stack);
         ToolPreset preset = configuration.getActivePreset();
-        BlockPos origin = event.getPos();
-        BlockState state = event.getState();
         BlockEntity blockEntity = level.getBlockEntity(origin);
         ToolHarvestContext harvestContext = ToolHarvestContext.create(level, origin, player, stack, state, blockEntity, origin);
 
@@ -214,7 +246,7 @@ public class HbmAbilityToolItem extends DiggerItem implements DepthRockTool, Hbm
             preset.harvestAbility.preHarvestAll(preset.harvestAbilityLevel, harvestContext);
             try {
                 ToolDigContext digContext = new ToolDigContext(level, origin, player, stack,
-                        this::breakExtraBlock, findHitResult(player, origin));
+                        this::breakExtraBlock, findHitResult(player));
                 boolean skipReferenceBlock = preset.areaAbility.onDig(preset.areaAbilityLevel, digContext);
                 if (!skipReferenceBlock) {
                     harvestBlock(level, origin, player, origin, stack, preset, false);
@@ -237,9 +269,14 @@ public class HbmAbilityToolItem extends DiggerItem implements DepthRockTool, Hbm
 
     protected boolean harvestBlock(ServerLevel level, BlockPos pos, ServerPlayer player, BlockPos origin,
                                    ItemStack toolStack, ToolPreset preset, boolean postBreakEvent) {
+        if (toolStack.isEmpty() || player.getMainHandItem() != toolStack
+                || toolStack.getItem() != this || !canOperate(toolStack) || level.isOutsideBuildHeight(pos)) {
+            return false;
+        }
         BlockState state = level.getBlockState(pos);
         if (state.isAir() || !canHarvestBlock(toolStack, state)
-                || state.getDestroySpeed(level, pos) < 0.0F && !canBreakDepthRock(toolStack, level, player, state, pos)) {
+                || !hasLegacyHarvestTier(state)
+                || com.hbm.ntm.util.HbmBlockStateUtil.destroySpeed(state, level, pos) < 0.0F && !canBreakDepthRock(toolStack, level, player, state, pos)) {
             return false;
         }
 
@@ -280,19 +317,14 @@ public class HbmAbilityToolItem extends DiggerItem implements DepthRockTool, Hbm
                 && (getConfiguration(stack).getActivePreset().harvestAbility == ToolHarvestAbilities.SILK
                 || isShearsCorrectToolForDrops(state)
                 || super.isCorrectToolForDrops(stack, state)
-                || isSecondaryEffectiveFor(state) && !state.requiresCorrectToolForDrops());
+                || isSecondaryEffectiveFor(state)
+                && net.minecraftforge.common.TierSortingRegistry.isCorrectTierForDrops(toolTier, state));
     }
 
     @Override
     public float getDestroySpeed(ItemStack stack, BlockState state) {
         if (!canOperate(stack)) {
             return 1.0F;
-        }
-        if (shears) {
-            float shearSpeed = getShearsDestroySpeed(state);
-            if (shearSpeed > 0.0F) {
-                return shearSpeed;
-            }
         }
         return isEffectiveFor(state) ? toolTier.getSpeed() : super.getDestroySpeed(stack, state);
     }
@@ -326,7 +358,8 @@ public class HbmAbilityToolItem extends DiggerItem implements DepthRockTool, Hbm
             WeaponHitContext context = new WeaponHitContext(attacker.level(), player, victim, stack);
             availableAbilities.getWeaponAbilities().forEach((ability, level) -> ability.onHit(level, context));
         }
-        return super.hurtEnemy(stack, victim, attacker);
+        stack.hurtAndBreak(1, attacker, owner -> owner.broadcastBreakEvent(EquipmentSlot.MAINHAND));
+        return true;
     }
 
     @Override
@@ -431,12 +464,9 @@ public class HbmAbilityToolItem extends DiggerItem implements DepthRockTool, Hbm
     }
 
     @Nullable
-    private static BlockHitResult findHitResult(ServerPlayer player, BlockPos pos) {
-        HitResult hitResult = player.pick(5.0D, 0.0F, false);
-        if (hitResult instanceof BlockHitResult blockHitResult && blockHitResult.getBlockPos().equals(pos)) {
-            return blockHitResult;
-        }
-        return null;
+    private static BlockHitResult findHitResult(ServerPlayer player) {
+        BlockHitResult hit = rayTraceFromPlayer(player, ClipContext.Block.COLLIDER);
+        return hit.getType() == HitResult.Type.BLOCK ? hit : null;
     }
 
     private static GameType currentGameType(ServerPlayer player) {
@@ -444,7 +474,7 @@ public class HbmAbilityToolItem extends DiggerItem implements DepthRockTool, Hbm
     }
 
     private static boolean isLookingAtInteractiveBlock(ServerPlayer player) {
-        HitResult hitResult = player.pick(5.0D, 0.0F, false);
+        HitResult hitResult = rayTraceFromPlayer(player, ClipContext.Block.OUTLINE);
         if (!(hitResult instanceof BlockHitResult blockHitResult) || hitResult.getType() != HitResult.Type.BLOCK) {
             return false;
         }
@@ -464,12 +494,71 @@ public class HbmAbilityToolItem extends DiggerItem implements DepthRockTool, Hbm
         }
     }
 
+    private static BlockHitResult rayTraceFromPlayer(ServerPlayer player, ClipContext.Block blockMode) {
+        Vec3 start = player.getEyePosition();
+        Vec3 end = start.add(Vec3.directionFromRotation(player.getXRot(), player.getYRot()).scale(player.getBlockReach()));
+        return player.level().clip(new ClipContext(start, end, blockMode, ClipContext.Fluid.NONE, player));
+    }
+
     private boolean isEffectiveFor(BlockState state) {
-        return effectiveMineableTags.stream().anyMatch(state::is);
+        return effectiveMineableTags.stream().anyMatch(state::is)
+                || isLegacyMaterialEffectiveFor(state);
+    }
+
+    private static List<TagKey<Block>> legacyMaterialTags(List<TagKey<Block>> mineableTags) {
+        List<String> materials;
+        if (mineableTags.contains(BlockTags.MINEABLE_WITH_PICKAXE)
+                && mineableTags.contains(BlockTags.MINEABLE_WITH_SHOVEL)) {
+            materials = List.of("grass", "iron", "anvil", "glass", "rock", "clay", "sand", "ground", "snow", "craftedsnow");
+        } else if (mineableTags.contains(BlockTags.MINEABLE_WITH_PICKAXE)) {
+            materials = List.of("iron", "anvil", "rock", "glass");
+        } else if (mineableTags.contains(BlockTags.MINEABLE_WITH_AXE)) {
+            materials = List.of("wood", "plants", "vine");
+        } else if (mineableTags.contains(BlockTags.MINEABLE_WITH_SHOVEL)) {
+            materials = List.of("clay", "sand", "ground", "snow", "craftedsnow");
+        } else {
+            return List.of();
+        }
+        java.util.ArrayList<TagKey<Block>> result = new java.util.ArrayList<>();
+        for (String material : materials) {
+            result.add(BlockTags.create(new ResourceLocation(HbmNtm.MOD_ID, "fallout_material/vanilla/" + material)));
+            // These six source-reviewed HBM material tags already exist; do not infer material from names.
+            if (List.of("iron", "rock", "wood", "plants", "ground", "sand").contains(material)) {
+                result.add(BlockTags.create(new ResourceLocation(HbmNtm.MOD_ID, "fallout_material/" + material)));
+            }
+        }
+        return List.copyOf(result);
+    }
+
+    private boolean isLegacyMaterialEffectiveFor(BlockState state) {
+        if (legacyMaterialTags.stream().anyMatch(state::is)) {
+            return true;
+        }
+        boolean miner = effectiveMineableTags.contains(BlockTags.MINEABLE_WITH_PICKAXE)
+                && effectiveMineableTags.contains(BlockTags.MINEABLE_WITH_SHOVEL);
+        if (!miner && effectiveMineableTags.contains(BlockTags.MINEABLE_WITH_PICKAXE)) {
+            return state.is(Blocks.ICE) || state.is(Blocks.RAIL) || state.is(Blocks.DETECTOR_RAIL)
+                    || state.is(Blocks.POWERED_RAIL) || state.is(Blocks.ACTIVATOR_RAIL);
+        }
+        if (effectiveMineableTags.contains(BlockTags.MINEABLE_WITH_AXE)) {
+            return state.is(Blocks.PUMPKIN) || state.is(Blocks.CARVED_PUMPKIN) || state.is(Blocks.JACK_O_LANTERN);
+        }
+        if (!miner && effectiveMineableTags.contains(BlockTags.MINEABLE_WITH_SHOVEL)) {
+            return state.is(Blocks.GRASS_BLOCK) || state.is(Blocks.MYCELIUM);
+        }
+        return false;
+    }
+
+    private boolean hasLegacyHarvestTier(BlockState state) {
+        // Old Forge checks the declared tool class's tier before falling back to
+        // ItemToolAbility.canHarvestBlock for an undeclared class (including SILK).
+        return !state.requiresCorrectToolForDrops() || !isEffectiveFor(state)
+                || net.minecraftforge.common.TierSortingRegistry.isCorrectTierForDrops(toolTier, state);
     }
 
     private boolean isSecondaryEffectiveFor(BlockState state) {
-        return effectiveMineableTags.size() > 1 && effectiveMineableTags.stream().skip(1).anyMatch(state::is);
+        return isLegacyMaterialEffectiveFor(state)
+                || effectiveMineableTags.size() > 1 && effectiveMineableTags.stream().skip(1).anyMatch(state::is);
     }
 
     private boolean canBreakDepthRock(ItemStack stack, Level level, Player player, BlockState state, BlockPos pos) {
@@ -483,16 +572,4 @@ public class HbmAbilityToolItem extends DiggerItem implements DepthRockTool, Hbm
                 || state.is(Blocks.TRIPWIRE));
     }
 
-    private float getShearsDestroySpeed(BlockState state) {
-        if (state.is(Blocks.COBWEB) || state.is(BlockTags.LEAVES)) {
-            return 15.0F;
-        }
-        if (state.is(BlockTags.WOOL)) {
-            return 5.0F;
-        }
-        if (state.is(Blocks.VINE) || state.is(Blocks.GLOW_LICHEN)) {
-            return 2.0F;
-        }
-        return 0.0F;
-    }
 }

@@ -94,7 +94,7 @@ public class FoundryTankBlock extends Block implements EntityBlock, ICrucibleAcc
         if (!next.equals(state)) {
             level.setBlock(pos, next, Block.UPDATE_CLIENTS);
         }
-        if (level.getBlockEntity(pos) instanceof FoundryTankBlockEntity tank) tank.invalidateReservoir();
+        if (level.getBlockEntity(pos) instanceof FoundryTankBlockEntity tank) tank.reservoirNeighborChanged(fromPos);
         super.neighborChanged(state, level, pos, block, fromPos, movedByPiston);
     }
 

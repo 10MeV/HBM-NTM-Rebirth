@@ -2,42 +2,68 @@
   "type": "minecraft:block",
   "pools": [
     {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "minecraft:match_tool",
+          "predicate": {
+            "enchantments": [
+              {
+                "enchantment": "minecraft:silk_touch",
+                "levels": {
+                  "min": 1
+                }
+              }
+            ]
+          }
+        },
+        {
+          "condition": "minecraft:survives_explosion"
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:mush_block_stem"
+        }
+      ]
+    },
+    {
       "rolls": 1.0,
       "entries": [
         {
-          "type": "minecraft:alternatives",
-          "children": [
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:mush",
+          "functions": [
             {
-              "type": "minecraft:item",
-              "name": "hbm_ntm_rebirth:mush",
-              "functions": [
-                {
-                  "function": "minecraft:set_count",
-                  "count": 2.0,
-                  "add": false
-                }
-              ],
-              "conditions": [
-                {
-                  "condition": "minecraft:random_chance",
-                  "chance": 0.1
-                }
-              ]
-            },
-            {
-              "type": "minecraft:item",
-              "name": "hbm_ntm_rebirth:mush",
-              "conditions": [
-                {
-                  "condition": "minecraft:random_chance",
-                  "chance": 0.11111111
-                }
-              ]
+              "function": "hbm_ntm_rebirth:set_unbounded_count",
+              "count": {
+                "type": "hbm_ntm_rebirth:integer_range",
+                "min": -7,
+                "max": 2,
+                "clamp_min": 0
+              }
             }
           ]
         }
       ],
       "conditions": [
+        {
+          "condition": "minecraft:inverted",
+          "term": {
+            "condition": "minecraft:match_tool",
+            "predicate": {
+              "enchantments": [
+                {
+                  "enchantment": "minecraft:silk_touch",
+                  "levels": {
+                    "min": 1
+                  }
+                }
+              ]
+            }
+          }
+        },
         {
           "condition": "minecraft:survives_explosion"
         }

@@ -8,7 +8,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.shapes.CollisionContext;
@@ -17,7 +16,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 
 /** Exact modern equivalent of the 1.7.10 Spikes collision contract. */
 @SuppressWarnings("deprecation")
-public class LegacySpikesBlock extends Block {
+public class LegacySpikesBlock extends WaterloggedDecorativeBlock {
     public LegacySpikesBlock(BlockBehaviour.Properties properties) {
         super(properties);
     }

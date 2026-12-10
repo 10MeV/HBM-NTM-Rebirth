@@ -44,7 +44,7 @@ public class PACoilItem extends Item {
         GOLD(0, 2_200, 0, 2_200, 15),
         NIOBIUM(1_500, 8_400, 1_500, 8_400, 21),
         BSCCO(7_500, 15_000, 7_500, 15_000, 27),
-        CHLOROPHYTE(14_500, 75_000, 14_500, 75_000, 51);
+        CHLOROPHYTE(14_500, 500_000, 14_500, 500_000, 51);
 
         private final int quadMin;
         private final int quadMax;

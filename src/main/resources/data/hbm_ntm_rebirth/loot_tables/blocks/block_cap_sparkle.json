@@ -2,8 +2,51 @@
   "type": "minecraft:block",
   "pools": [
     {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "minecraft:match_tool",
+          "predicate": {
+            "enchantments": [
+              {
+                "enchantment": "minecraft:silk_touch",
+                "levels": {
+                  "min": 1
+                }
+              }
+            ]
+          }
+        },
+        {
+          "condition": "minecraft:survives_explosion"
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:block_cap_sparkle"
+        }
+      ]
+    },
+    {
       "bonus_rolls": 0.0,
       "conditions": [
+        {
+          "condition": "minecraft:inverted",
+          "term": {
+            "condition": "minecraft:match_tool",
+            "predicate": {
+              "enchantments": [
+                {
+                  "enchantment": "minecraft:silk_touch",
+                  "levels": {
+                    "min": 1
+                  }
+                }
+              ]
+            }
+          }
+        },
         {
           "condition": "minecraft:survives_explosion"
         }
@@ -13,9 +56,8 @@
           "type": "minecraft:item",
           "functions": [
             {
-              "add": false,
               "count": 128.0,
-              "function": "minecraft:set_count"
+              "function": "hbm_ntm_rebirth:set_unbounded_count"
             }
           ],
           "name": "hbm_ntm_rebirth:cap_sparkle"

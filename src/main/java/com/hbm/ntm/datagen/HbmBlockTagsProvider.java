@@ -23,198 +23,16 @@ public class HbmBlockTagsProvider extends BlockTagsProvider {
 
     @Override
     protected void addTags(HolderLookup.Provider provider) {
-        // Chicago Pile is registered outside the generic machine lists; source rock/iron has no tier override.
-        tag(BlockTags.MINEABLE_WITH_PICKAXE).add(ModBlocks.PILE_BRICK.get(), ModBlocks.PILE_BLOCK.get(),
-                ModBlocks.PILE_DEVICE.get());
-        addLegacyMineable(BlockTags.MINEABLE_WITH_PICKAXE, "stone_porous");
+        addSourceHarvestToolTags();
+        addSourceHarvestMaterialTags();
+        // Vanilla pickaxe recursively includes #rails; source wooden rail declares only axe.
+        tag(BlockTags.MINEABLE_WITH_PICKAXE).remove(ModBlocks.RAIL_WOOD.get());
+        tag(BlockTags.RAILS).add(ModBlocks.RAIL_WOOD.get(), ModBlocks.RAIL_NARROW.get(),
+                ModBlocks.RAIL_HIGHSPEED.get(), ModBlocks.RAIL_BOOSTER.get());
         addLegacyMineable(BlockTags.STONE_ORE_REPLACEABLES, "stone_porous");
-        addLegacyMineable(BlockTags.MINEABLE_WITH_PICKAXE, "block_schrabidium_cluster", "block_euphemium_cluster",
-                "concrete_pillar", "meteor_pillar");
         tag(BlockTags.DOORS).add(ModBlocks.DOOR_METAL.get(), ModBlocks.DOOR_OFFICE.get(),
                 ModBlocks.DOOR_BUNKER.get(), ModBlocks.DOOR_RED.get());
         tag(BlockTags.TRAPDOORS).add(ModBlocks.TRAPDOOR_STEEL.get());
-        ModBlocks.LEGACY_STAIRS.forEach(block -> tag(BlockTags.MINEABLE_WITH_PICKAXE).add(block.get()));
-        ModBlocks.LEGACY_SLAB_BLOCKS.forEach(block -> tag(BlockTags.MINEABLE_WITH_PICKAXE).add(block.get()));
-        ModBlocks.MACHINE_TAB_BLOCKS.forEach(block -> tag(BlockTags.MINEABLE_WITH_PICKAXE).add(block.get()));
-        ModBlocks.MACHINE_TAB_BLOCKS.forEach(block -> tag(BlockTags.NEEDS_IRON_TOOL).add(block.get()));
-        ModBlocks.TURRET_TAB_BLOCKS.forEach(block -> tag(BlockTags.MINEABLE_WITH_PICKAXE).add(block.get()));
-        ModBlocks.TURRET_TAB_BLOCKS.forEach(block -> tag(BlockTags.NEEDS_IRON_TOOL).add(block.get()));
-        ModBlocks.HIDDEN_MACHINE_BLOCKS.forEach(block -> tag(BlockTags.MINEABLE_WITH_PICKAXE).add(block.get()));
-        ModBlocks.HIDDEN_MACHINE_BLOCKS.forEach(block -> tag(BlockTags.NEEDS_IRON_TOOL).add(block.get()));
-        ModBlocks.SATELLITE_TAB_BLOCKS.forEach(block -> tag(BlockTags.MINEABLE_WITH_PICKAXE).add(block.get()));
-        ModBlocks.SATELLITE_TAB_BLOCKS.forEach(block -> tag(BlockTags.NEEDS_IRON_TOOL).add(block.get()));
-        tag(BlockTags.MINEABLE_WITH_PICKAXE).add(ModBlocks.DUMMY_BLOCK.get());
-        addLegacyMineable(BlockTags.MINEABLE_WITH_PICKAXE, "dummy_plate_compact_launcher", "dummy_port_compact_launcher",
-                "dummy_plate_launch_table", "dummy_port_launch_table", "dummy_plate_cargo");
-        tag(BlockTags.NEEDS_IRON_TOOL).add(ModBlocks.DUMMY_BLOCK.get());
-        tag(BlockTags.MINEABLE_WITH_PICKAXE).add(ModBlocks.RAIL_NARROW_STRAIGHT.get(),
-                ModBlocks.RAIL_LARGE_STRAIGHT.get(), ModBlocks.RAIL_LARGE_STRAIGHT_SHORT.get(),
-                ModBlocks.RAIL_NARROW_CURVE.get(), ModBlocks.RAIL_LARGE_CURVE.get(),
-                ModBlocks.RAIL_LARGE_CURVE_7.get(), ModBlocks.RAIL_LARGE_CURVE_9.get(),
-                ModBlocks.RAIL_LARGE_RAMP.get(), ModBlocks.RAIL_LARGE_BUFFER.get());
-        tag(BlockTags.NEEDS_IRON_TOOL).add(ModBlocks.RAIL_NARROW_STRAIGHT.get(),
-                ModBlocks.RAIL_LARGE_STRAIGHT.get(), ModBlocks.RAIL_LARGE_STRAIGHT_SHORT.get(),
-                ModBlocks.RAIL_NARROW_CURVE.get(), ModBlocks.RAIL_LARGE_CURVE.get(),
-                ModBlocks.RAIL_LARGE_CURVE_7.get(), ModBlocks.RAIL_LARGE_CURVE_9.get(),
-                ModBlocks.RAIL_LARGE_RAMP.get(), ModBlocks.RAIL_LARGE_BUFFER.get());
-        tag(BlockTags.MINEABLE_WITH_PICKAXE).add(ModBlocks.STEEL_SCAFFOLD.get());
-        tag(BlockTags.NEEDS_IRON_TOOL).add(ModBlocks.STEEL_SCAFFOLD.get());
-        tag(BlockTags.MINEABLE_WITH_PICKAXE).add(ModBlocks.STEEL_BEAM.get());
-        tag(BlockTags.NEEDS_IRON_TOOL).add(ModBlocks.STEEL_BEAM.get());
-        tag(BlockTags.MINEABLE_WITH_PICKAXE).add(ModBlocks.STEEL_POLES.get(), ModBlocks.STEEL_WALL.get(),
-                ModBlocks.STEEL_CORNER.get(), ModBlocks.STEEL_ROOF.get());
-        tag(BlockTags.NEEDS_IRON_TOOL).add(ModBlocks.STEEL_POLES.get(), ModBlocks.STEEL_WALL.get(),
-                ModBlocks.STEEL_CORNER.get(), ModBlocks.STEEL_ROOF.get());
-        tag(BlockTags.MINEABLE_WITH_PICKAXE).add(ModBlocks.STEEL_GRATE.get());
-        tag(BlockTags.NEEDS_IRON_TOOL).add(ModBlocks.STEEL_GRATE.get());
-        tag(BlockTags.MINEABLE_WITH_PICKAXE).add(ModBlocks.STEEL_GRATE_WIDE.get());
-        tag(BlockTags.NEEDS_IRON_TOOL).add(ModBlocks.STEEL_GRATE_WIDE.get());
-        tag(BlockTags.MINEABLE_WITH_PICKAXE).add(ModBlocks.CHAIN.get());
-        tag(BlockTags.MINEABLE_WITH_PICKAXE).add(ModBlocks.BARBED_WIRE.get(), ModBlocks.BARBED_WIRE_FIRE.get(),
-                ModBlocks.BARBED_WIRE_POISON.get(), ModBlocks.BARBED_WIRE_ACID.get(), ModBlocks.BARBED_WIRE_WITHER.get(),
-                ModBlocks.BARBED_WIRE_ULTRADEATH.get(), ModBlocks.SPIKES.get());
-        tag(BlockTags.MINEABLE_WITH_PICKAXE).add(ModBlocks.RED_PYLON_STEEL.get());
-        tag(BlockTags.MINEABLE_WITH_PICKAXE).add(ModBlocks.PISTON_INSERTER.get());
-        tag(BlockTags.NEEDS_IRON_TOOL).add(ModBlocks.PISTON_INSERTER.get());
-        tag(BlockTags.MINEABLE_WITH_PICKAXE).add(ModBlocks.PEDESTAL.get());
-        tag(BlockTags.NEEDS_IRON_TOOL).add(ModBlocks.PEDESTAL.get());
-        tag(BlockTags.MINEABLE_WITH_PICKAXE).add(ModBlocks.DECO_TOASTER.get());
-        tag(BlockTags.NEEDS_IRON_TOOL).add(ModBlocks.DECO_TOASTER.get());
-        tag(BlockTags.MINEABLE_WITH_PICKAXE).add(ModBlocks.DECO_COMPUTER.get());
-        tag(BlockTags.NEEDS_IRON_TOOL).add(ModBlocks.DECO_COMPUTER.get());
-        tag(BlockTags.MINEABLE_WITH_PICKAXE).add(ModBlocks.STRUCT_ICF_CORE.get(),
-                ModBlocks.ICF_COMPONENT_SCAFFOLD.get(),
-                ModBlocks.ICF_COMPONENT_VESSEL.get(),
-                ModBlocks.ICF_COMPONENT_VESSEL_WELDED.get(),
-                ModBlocks.ICF_COMPONENT_STRUCTURE.get(),
-                ModBlocks.ICF_COMPONENT_STRUCTURE_BOLTED.get(),
-                ModBlocks.ICF_BLOCK.get());
-        tag(BlockTags.NEEDS_IRON_TOOL).add(ModBlocks.STRUCT_ICF_CORE.get(),
-                ModBlocks.ICF_COMPONENT_SCAFFOLD.get(),
-                ModBlocks.ICF_COMPONENT_VESSEL.get(),
-                ModBlocks.ICF_COMPONENT_VESSEL_WELDED.get(),
-                ModBlocks.ICF_COMPONENT_STRUCTURE.get(),
-                ModBlocks.ICF_COMPONENT_STRUCTURE_BOLTED.get(),
-                ModBlocks.ICF_BLOCK.get());
-        tag(BlockTags.MINEABLE_WITH_PICKAXE).add(ModBlocks.STRUCT_TORUS_CORE.get(),
-                ModBlocks.FUSION_COMPONENT_BSCCO.get(),
-                ModBlocks.FUSION_COMPONENT_BSCCO_WELDED.get(),
-                ModBlocks.FUSION_COMPONENT_BLANKET.get(),
-                ModBlocks.FUSION_COMPONENT_MOTOR.get());
-        tag(BlockTags.NEEDS_IRON_TOOL).add(ModBlocks.STRUCT_TORUS_CORE.get(),
-                ModBlocks.FUSION_COMPONENT_BSCCO.get(),
-                ModBlocks.FUSION_COMPONENT_BSCCO_WELDED.get(),
-                ModBlocks.FUSION_COMPONENT_BLANKET.get(),
-                ModBlocks.FUSION_COMPONENT_MOTOR.get());
-        ModBlocks.CAP_BLOCKS.forEach(block -> tag(BlockTags.MINEABLE_WITH_PICKAXE).add(block.get()));
-        ModBlocks.CAP_BLOCKS.forEach(block -> tag(BlockTags.NEEDS_IRON_TOOL).add(block.get()));
-        tag(BlockTags.MINEABLE_WITH_PICKAXE).add(
-                ModBlocks.legacyBlock("block_slag").get(), ModBlocks.BLOCK_SLAG_BROKEN.get());
-        tag(BlockTags.MINEABLE_WITH_PICKAXE).add(ModBlocks.BLOCK_COKE.get());
-        tag(BlockTags.NEEDS_IRON_TOOL).add(ModBlocks.BLOCK_COKE.get());
-        tag(BlockTags.MINEABLE_WITH_PICKAXE).add(ModBlocks.PRIBRIS.get(), ModBlocks.PRIBRIS_BURNING.get(),
-                ModBlocks.PRIBRIS_RADIATING.get(), ModBlocks.PRIBRIS_DIGAMMA.get(), ModBlocks.VOLCANIC_LAVA_BLOCK.get(),
-                ModBlocks.RAD_LAVA_BLOCK.get(), ModBlocks.SELLAFIELD.get(), ModBlocks.SELLAFIELD_SLAKED.get(),
-                ModBlocks.SELLAFIELD_BEDROCK.get(), ModBlocks.ORE_SELLAFIELD_DIAMOND.get(),
-                ModBlocks.ORE_SELLAFIELD_EMERALD.get(), ModBlocks.ORE_SELLAFIELD_URANIUM_SCORCHED.get(),
-                ModBlocks.ORE_SELLAFIELD_SCHRABIDIUM.get(), ModBlocks.ORE_SELLAFIELD_RADGEM.get(),
-                ModBlocks.GLASS_TRINITITE.get(), ModBlocks.REINFORCED_GLASS.get(),
-                ModBlocks.REINFORCED_GLASS_PANE.get(), ModBlocks.REINFORCED_LAMINATE.get(),
-                ModBlocks.REINFORCED_LAMINATE_PANE.get());
-        tag(BlockTags.NEEDS_IRON_TOOL).add(ModBlocks.PRIBRIS.get(), ModBlocks.PRIBRIS_BURNING.get(),
-                ModBlocks.PRIBRIS_RADIATING.get(), ModBlocks.PRIBRIS_DIGAMMA.get(), ModBlocks.VOLCANIC_LAVA_BLOCK.get(),
-                ModBlocks.RAD_LAVA_BLOCK.get(), ModBlocks.SELLAFIELD.get(), ModBlocks.SELLAFIELD_SLAKED.get(),
-                ModBlocks.SELLAFIELD_BEDROCK.get(), ModBlocks.ORE_SELLAFIELD_DIAMOND.get(),
-                ModBlocks.ORE_SELLAFIELD_EMERALD.get(), ModBlocks.ORE_SELLAFIELD_URANIUM_SCORCHED.get(),
-                ModBlocks.ORE_SELLAFIELD_SCHRABIDIUM.get(), ModBlocks.ORE_SELLAFIELD_RADGEM.get(),
-                ModBlocks.GLASS_TRINITITE.get(), ModBlocks.REINFORCED_GLASS.get(),
-                ModBlocks.REINFORCED_GLASS_PANE.get(), ModBlocks.REINFORCED_LAMINATE.get(),
-                ModBlocks.REINFORCED_LAMINATE_PANE.get());
-        tag(BlockTags.MINEABLE_WITH_SHOVEL).add(ModBlocks.ASH_DIGAMMA.get(), ModBlocks.WASTE_TRINITITE.get(),
-                ModBlocks.WASTE_TRINITITE_RED.get(), ModBlocks.FROZEN_GRASS.get(), ModBlocks.FROZEN_DIRT.get(),
-                ModBlocks.BURNING_EARTH.get(), ModBlocks.IMPACT_DIRT.get(),
-                ModBlocks.TEKTITE.get(), ModBlocks.ORE_TEKTITE_OSMIRIDIUM.get(), ModBlocks.MOON_TURF.get(),
-                ModBlocks.SAND_BORON.get(), ModBlocks.SAND_LEAD.get(), ModBlocks.SAND_URANIUM.get(),
-                ModBlocks.SAND_POLONIUM.get(), ModBlocks.SAND_QUARTZ.get());
-        addLegacyMineable(BlockTags.MINEABLE_WITH_SHOVEL, "dirt_dead", "dirt_oily", "sand_dirty", "sand_dirty_red");
-        addLegacyMineable(BlockTags.MINEABLE_WITH_PICKAXE, "stone_cracked",
-                "stone_depth", "ore_depth_cinnebar", "ore_depth_zirconium", "ore_depth_borax",
-                "cluster_depth_iron", "cluster_depth_titanium", "cluster_depth_tungsten",
-                "depth_brick", "depth_tiles", "depth_nether_brick", "depth_nether_tiles", "depth_dnt",
-                "stone_depth_nether", "ore_depth_nether_neodymium");
-        addLegacyMineable(BlockTags.MINEABLE_WITH_PICKAXE,
-                "ore_uranium", "deepslate_ore_uranium", "ore_thorium", "deepslate_ore_thorium",
-                "ore_titanium", "deepslate_ore_titanium", "ore_sulfur", "deepslate_ore_sulfur",
-                "ore_aluminium", "deepslate_ore_aluminium", "ore_fluorite", "deepslate_ore_fluorite",
-                "ore_niter", "deepslate_ore_niter", "ore_tungsten", "deepslate_ore_tungsten",
-                "ore_lead", "deepslate_ore_lead", "ore_beryllium", "deepslate_ore_beryllium",
-                "ore_rare", "deepslate_ore_rare", "ore_lignite",
-                "ore_asbestos", "deepslate_ore_asbestos", "ore_cinnebar", "deepslate_ore_cinnebar",
-                "ore_coltan", "deepslate_ore_coltan", "ore_bedrock_coltan",
-                "ore_cobalt", "deepslate_ore_cobalt", "ore_alexandrite", "deepslate_ore_alexandrite",
-                "stone_gneiss", "ore_gneiss_iron", "ore_gneiss_gold", "ore_gneiss_uranium",
-                "ore_gneiss_uranium_scorched", "ore_gneiss_copper", "ore_gneiss_asbestos",
-                "ore_gneiss_lithium", "ore_gneiss_schrabidium", "ore_gneiss_rare", "ore_gneiss_gas",
-                "stone_resource_sulfur", "stone_resource_asbestos", "stone_resource_hematite",
-                "stone_resource_malachite", "stone_resource_limestone", "stone_resource_bauxite",
-                "stone_biome",
-                "platemetal",
-                "stalactite_sulfur", "stalactite_asbestos", "stalagmite_sulfur", "stalagmite_asbestos",
-                "stalactite_ice", "stalactite_snow", "stalactite_glyphid1", "stalactite_glyphid2", "stalactite_glyphid3",
-                "stalagmite_ice", "stalagmite_snow", "stalagmite_glyphid1", "stalagmite_glyphid2", "stalagmite_glyphid3",
-                "cluster_iron", "cluster_titanium", "cluster_aluminium", "cluster_copper",
-                "ore_nether_uranium", "ore_nether_tungsten", "ore_nether_sulfur", "ore_nether_fire",
-                "ore_nether_coal", "ore_nether_cobalt", "ore_nether_plutonium", "ore_tikite",
-                "block_meteor", "block_meteor_cobble", "block_meteor_broken", "block_meteor_molten", "block_meteor_treasure",
-                "meteor_polished", "meteor_brick", "meteor_brick_mossy", "meteor_brick_cracked", "meteor_pillar", "meteor_battery",
-                "ore_meteor_iron", "ore_meteor_copper", "ore_meteor_aluminium", "ore_meteor_rareearth", "ore_meteor_cobalt",
-                "crystal_virus", "crystal_hardened", "crystal_pulsar");
-        addLegacyMineable(BlockTags.NEEDS_IRON_TOOL,
-                "stone_gneiss", "stone_resource_sulfur", "stone_resource_asbestos", "stone_resource_hematite",
-                "stone_resource_malachite", "stone_resource_limestone", "stone_resource_bauxite", "stone_biome",
-                "platemetal", "cluster_iron", "cluster_titanium", "cluster_aluminium",
-                "cluster_copper", "block_meteor", "block_meteor_cobble", "block_meteor_broken",
-                "block_meteor_molten", "block_meteor_treasure", "meteor_polished", "meteor_brick",
-                "meteor_brick_mossy", "meteor_brick_cracked", "meteor_battery");
-        tag(BlockTags.MINEABLE_WITH_AXE).add(ModBlocks.FROZEN_LOG.get(), ModBlocks.FROZEN_PLANKS.get(),
-                ModBlocks.WOOD_STRUCTURE.get(), ModBlocks.RAIL_WOOD.get(), ModBlocks.CRATE_SUPPLY.get());
-        tag(BlockTags.MINEABLE_WITH_PICKAXE).add(ModBlocks.RAIL_NARROW.get(), ModBlocks.RAIL_HIGHSPEED.get(),
-                ModBlocks.RAIL_BOOSTER.get());
-        ModBlocks.CONVEYOR_BLOCKS.forEach(block -> tag(BlockTags.MINEABLE_WITH_PICKAXE).add(block.get()));
-        ModBlocks.CONVEYOR_BLOCKS.forEach(block -> tag(BlockTags.NEEDS_IRON_TOOL).add(block.get()));
-        tag(BlockTags.MINEABLE_WITH_PICKAXE).add(ModBlocks.CONCRETE_COLORED_EXT.get());
-        tag(BlockTags.MINEABLE_WITH_PICKAXE).add(ModBlocks.CONCRETE_SUPER.get());
-        tag(BlockTags.NEEDS_IRON_TOOL).add(ModBlocks.CONCRETE_COLORED_EXT.get());
-        tag(BlockTags.NEEDS_IRON_TOOL).add(ModBlocks.CONCRETE_SUPER.get());
-        tag(BlockTags.MINEABLE_WITH_PICKAXE).add(ModBlocks.legacyBlock("concrete_colored").get());
-        tag(BlockTags.NEEDS_IRON_TOOL).add(ModBlocks.legacyBlock("concrete_colored").get());
-        tag(BlockTags.MINEABLE_WITH_AXE).add(
-                ModBlocks.RED_PYLON_MEDIUM_WOOD.get(),
-                ModBlocks.RED_PYLON_MEDIUM_WOOD_TRANSFORMER.get());
-        tag(BlockTags.MINEABLE_WITH_PICKAXE).add(
-                ModBlocks.RED_CONNECTOR.get(),
-                ModBlocks.RED_CONNECTOR_SUPER.get(),
-                ModBlocks.RED_PYLON.get(),
-                ModBlocks.RED_PYLON_MEDIUM_STEEL.get(),
-                ModBlocks.RED_PYLON_MEDIUM_STEEL_TRANSFORMER.get(),
-                ModBlocks.RED_PYLON_LARGE.get(),
-                ModBlocks.SUBSTATION.get());
-        tag(BlockTags.NEEDS_IRON_TOOL).add(
-                ModBlocks.RED_CONNECTOR.get(),
-                ModBlocks.RED_CONNECTOR_SUPER.get(),
-                ModBlocks.RED_PYLON.get(),
-                ModBlocks.RED_PYLON_MEDIUM_STEEL.get(),
-                ModBlocks.RED_PYLON_MEDIUM_STEEL_TRANSFORMER.get(),
-                ModBlocks.RED_PYLON_LARGE.get(),
-                ModBlocks.SUBSTATION.get());
-        tag(BlockTags.MINEABLE_WITH_PICKAXE).add(
-                ModBlocks.BLOCK_GRAPHITE.get());
-        tag(BlockTags.NEEDS_IRON_TOOL).add(
-                ModBlocks.BLOCK_GRAPHITE.get());
-        tag(BlockTags.MINEABLE_WITH_PICKAXE).add(ModBlocks.DECO_RBMK.get(), ModBlocks.DECO_RBMK_SMOOTH.get());
-        tag(BlockTags.NEEDS_IRON_TOOL).add(ModBlocks.DECO_RBMK.get(), ModBlocks.DECO_RBMK_SMOOTH.get());
-        ModBlocks.NUKE_TAB_BLOCKS.forEach(block -> tag(BlockTags.MINEABLE_WITH_PICKAXE).add(block.get()));
-        ModBlocks.NUKE_TAB_BLOCKS.forEach(block -> tag(BlockTags.NEEDS_IRON_TOOL).add(block.get()));
         tag(forgeBlockTag("glass")).add(Blocks.GLASS, Blocks.WHITE_STAINED_GLASS,
                 Blocks.ORANGE_STAINED_GLASS, Blocks.MAGENTA_STAINED_GLASS, Blocks.LIGHT_BLUE_STAINED_GLASS,
                 Blocks.YELLOW_STAINED_GLASS, Blocks.LIME_STAINED_GLASS, Blocks.PINK_STAINED_GLASS,
@@ -312,6 +130,191 @@ public class HbmBlockTagsProvider extends BlockTagsProvider {
         addLegacyForgeOreTag("coal", "ore_nether_coal");
         addLegacyForgeTag("storage_blocks/lead", "block_lead");
         addLegacyForgeTag("storage_blocks/niobium", "block_niobium");
+    }
+
+    /** Shared audited material tags, including non-building source carriers. */
+    private void addSourceHarvestMaterialTags() {
+        addLegacyMineable(BlockTags.create(new ResourceLocation(HbmNtm.MOD_ID, "fallout_material/wood")),
+                "crate_supply", "frozen_log", "frozen_planks", "radio_telex", "red_pylon_medium_wood", "red_pylon_medium_wood_transformer", "waste_log", "waste_planks", "wood_barrier", "wood_structure");
+        addLegacyMineable(BlockTags.create(new ResourceLocation(HbmNtm.MOD_ID, "fallout_material/leaves")),
+                "leaves_layer", "waste_leaves");
+        addLegacyMineable(BlockTags.create(new ResourceLocation(HbmNtm.MOD_ID, "fallout_material/plants")),
+                "mush", "mush_block", "mush_block_stem", "plant_dead_bigflower", "plant_flower_cd0", "plant_flower_cd1", "plant_flower_foxglove", "plant_flower_nightshade", "plant_flower_tobacco", "plant_flower_weed", "plant_reeds", "plant_tall_cd2", "plant_tall_cd3", "plant_tall_cd4", "plant_tall_weed");
+    }
+
+    /** Exact legacy constructor materials and four explicit RailGeneric level-0 declarations. */
+    private void addSourceHarvestToolTags() {
+        addLegacyMineable(BlockTags.MINEABLE_WITH_PICKAXE,
+                "air_purifier", "ancient_scrap", "anvil_arsenic_bronze", "anvil_bismuth_bronze", "anvil_desh",
+                "anvil_dnt", "anvil_ferrouranium", "anvil_iron", "anvil_lead", "anvil_murky",
+                "anvil_osmiridium", "anvil_saturnite", "anvil_schrabidate", "anvil_steel", "asphalt",
+                "asphalt_light", "asphalt_stairs", "barbed_wire", "barbed_wire_acid", "barbed_wire_fire",
+                "barbed_wire_poison", "barbed_wire_ultradeath", "barbed_wire_wither", "barrel_antimatter", "barrel_corroded",
+                "barrel_plastic", "barrel_steel", "barrel_tcalloy", "basalt", "basalt_brick",
+                "basalt_polished", "basalt_smooth", "basalt_tiles", "blast_door", "block_actinium",
+                "block_aluminium", "block_australium", "block_bakelite", "block_beryllium", "block_bismuth",
+                "block_boron", "block_cadmium", "block_cap_fritz", "block_cap_korl", "block_cap_nuka",
+                "block_cap_quantum", "block_cap_rad", "block_cap_sparkle", "block_cdalloy", "block_cobalt",
+                "block_coke", "block_coltan", "block_combine_steel", "block_copper", "block_corium",
+                "block_corium_cobble", "block_desh", "block_dineutronium", "block_dura_steel", "block_electrical_scrap",
+                "block_euphemium", "block_euphemium_cluster", "block_fluorite", "block_graphite", "block_lanthanium",
+                "block_lead", "block_lithium", "block_magnetized_tungsten", "block_meteor", "block_meteor_broken",
+                "block_meteor_cobble", "block_meteor_molten", "block_meteor_treasure", "block_mox_fuel", "block_neptunium",
+                "block_niobium", "block_niter", "block_plutonium", "block_plutonium_fuel", "block_polonium",
+                "block_polymer", "block_pu238", "block_pu239", "block_pu240", "block_pu_mix",
+                "block_ra226", "block_red_copper", "block_rubber", "block_schrabidate", "block_schrabidium",
+                "block_schrabidium_cluster", "block_schrabidium_fuel", "block_schraranium", "block_slag", "block_slag_broken",
+                "block_smore", "block_solinium", "block_starmetal", "block_steel", "block_sulfur",
+                "block_tantalium", "block_tcalloy", "block_thorium", "block_thorium_fuel", "block_titanium",
+                "block_trinitite", "block_tungsten", "block_u233", "block_u235", "block_u238",
+                "block_uranium", "block_uranium_fuel", "block_waste", "block_waste_painted", "block_waste_vitrified",
+                "block_white_phosphorus", "block_zirconium", "bobblehead", "bomb_multi", "boxcar",
+                "brick_asbestos", "brick_asbestos_stairs", "brick_compound", "brick_compound_stairs", "brick_concrete",
+                "brick_concrete_broken", "brick_concrete_broken_stairs", "brick_concrete_cracked", "brick_concrete_cracked_stairs", "brick_concrete_marked",
+                "brick_concrete_mossy", "brick_concrete_mossy_stairs", "brick_concrete_stairs", "brick_double_slab", "brick_ducrete",
+                "brick_ducrete_stairs", "brick_fire", "brick_fire_stairs", "brick_light", "brick_light_stairs",
+                "brick_obsidian", "brick_obsidian_stairs", "brick_slab", "broadcaster_pc", "cable_detector",
+                "cable_diode", "cable_switch", "capacitor_bus", "capacitor_copper", "capacitor_gold",
+                "capacitor_niobium", "capacitor_schrabidate", "capacitor_tantalium", "cargo_door", "cargo_elevator",
+                "chain", "charger", "chimney_brick", "chimney_industrial", "cluster_aluminium",
+                "cluster_copper", "cluster_depth_iron", "cluster_depth_titanium", "cluster_depth_tungsten", "cluster_iron",
+                "cluster_titanium", "cmb_brick", "cmb_brick_reinforced", "compact_launcher", "concrete",
+                "concrete_asbestos", "concrete_asbestos_stairs", "concrete_brick_double_slab", "concrete_brick_slab", "concrete_colored",
+                "concrete_colored_ext", "concrete_double_slab", "concrete_pillar", "concrete_rebar", "concrete_slab",
+                "concrete_smooth", "concrete_smooth_stairs", "concrete_stairs", "concrete_super", "concrete_super_broken",
+                "conveyor", "conveyor_chute", "conveyor_double", "conveyor_express", "conveyor_lift",
+                "conveyor_triple", "crane_boxer", "crane_extractor", "crane_grabber", "crane_inserter",
+                "crane_partitioner", "crane_router", "crane_splitter", "crane_unboxer", "crashed_bomb",
+                "crate_desh", "crate_iron", "crate_steel", "crate_tungsten", "crystal_hardened",
+                "crystal_pulsar", "crystal_virus", "deco_aluminium", "deco_beryllium", "deco_computer",
+                "deco_crt", "deco_emitter", "deco_lead", "deco_rbmk", "deco_rbmk_smooth",
+                "deco_red_copper", "deco_rusty_steel", "deco_steel", "deco_titanium", "deco_toaster",
+                "deco_tungsten", "decon", "deepslate_cluster_aluminium", "deepslate_cluster_copper", "deepslate_cluster_iron",
+                "deepslate_cluster_titanium", "deepslate_ore_alexandrite", "deepslate_ore_aluminium", "deepslate_ore_asbestos", "deepslate_ore_beryllium",
+                "deepslate_ore_cinnebar", "deepslate_ore_cobalt", "deepslate_ore_coltan", "deepslate_ore_fluorite", "deepslate_ore_lead",
+                "deepslate_ore_lignite", "deepslate_ore_niter", "deepslate_ore_rare", "deepslate_ore_sulfur", "deepslate_ore_thorium",
+                "deepslate_ore_titanium", "deepslate_ore_tungsten", "deepslate_ore_uranium", "depth_brick", "depth_dnt",
+                "depth_nether_brick", "depth_nether_tiles", "depth_tiles", "det_charge", "det_cord",
+                "det_miner", "det_nuke", "dfc_core", "dfc_emitter", "dfc_injector",
+                "dfc_receiver", "dfc_stabilizer", "door_bunker", "door_metal", "door_office",
+                "door_red", "drone_crate", "drone_crate_provider", "drone_crate_requester", "drone_dock",
+                "ducrete", "ducrete_smooth", "ducrete_smooth_stairs", "ducrete_stairs", "dummy_block",
+                "dummy_block_blast", "dummy_plate_cargo", "dummy_plate_compact_launcher", "dummy_plate_launch_table", "dummy_port_compact_launcher",
+                "dummy_port_launch_table", "emp_bomb", "fence_metal", "field_disturber", "filing_cabinet",
+                "fire_door", "fireworks", "float_bomb", "floodlight", "fluid_counter_valve",
+                "fluid_duct_box", "fluid_duct_exhaust", "fluid_duct_gauge", "fluid_duct_neo", "fluid_duct_paintable",
+                "fluid_duct_paintable_block_exhaust", "fluid_pump", "fluid_switch", "fluid_valve", "foundry_basin",
+                "foundry_channel", "foundry_mold", "foundry_outlet", "foundry_slagtap", "foundry_tank",
+                "fraction_spacer", "furnace_combination", "furnace_iron", "furnace_steel", "fusion_boiler",
+                "fusion_breeder", "fusion_collector", "fusion_component_blanket", "fusion_component_bscco", "fusion_component_bscco_welded",
+                "fusion_component_motor", "fusion_coupler", "fusion_klystron", "fusion_klystron_creative", "fusion_mhdt",
+                "fusion_plasma_forge", "fusion_torus", "geiger", "geysir_chlorine", "geysir_nether",
+                "gneiss_brick", "gneiss_chiseled", "gneiss_tile", "gravel_obsidian", "heater_electric",
+                "heater_firebox", "heater_heatex", "heater_oilburner", "heater_oven", "hev_battery",
+                "icf", "icf_block", "icf_component_scaffold", "icf_component_structure", "icf_component_structure_bolted",
+                "icf_component_vessel", "icf_component_vessel_welded", "icf_controller", "icf_laser_capacitor", "icf_laser_casing",
+                "icf_laser_cell", "icf_laser_emitter", "icf_laser_port", "icf_laser_turbo", "lamp_demon",
+                "lantern", "lantern_behemoth", "large_vehicle_door", "launch_pad", "launch_pad_large",
+                "launch_pad_rusted", "launch_table", "lightstone", "lightstone_bricks_stairs", "lightstone_tile_stairs",
+                "lox_barrel", "machine_ammo_press", "machine_annihilator", "machine_arc_furnace", "machine_arc_welder",
+                "machine_armor_table", "machine_ashpit", "machine_assembly_factory", "machine_assembly_machine", "machine_autocrafter",
+                "machine_autosaw", "machine_bat9000", "machine_battery", "machine_battery_potato", "machine_battery_redd",
+                "machine_battery_socket", "machine_bigasstank", "machine_blast_furnace", "machine_boiler", "machine_boiler_off",
+                "machine_catalytic_cracker", "machine_catalytic_reformer", "machine_centrifuge", "machine_chemical_factory", "machine_chemical_plant",
+                "machine_chungus", "machine_coker", "machine_combustion_engine", "machine_compressor", "machine_compressor_compact",
+                "machine_condenser", "machine_condenser_powered", "machine_controller", "machine_conveyor_press", "machine_crucible",
+                "machine_crystallizer", "machine_cyclotron", "machine_detector", "machine_deuterium_extractor", "machine_deuterium_tower",
+                "machine_diesel", "machine_dineutronium_battery", "machine_drain", "machine_electric_furnace_off", "machine_electric_furnace_on",
+                "machine_electrolyser", "machine_epress", "machine_excavator", "machine_exposure_chamber", "machine_fel",
+                "machine_fensu", "machine_flare", "machine_fluidtank", "machine_forcefield", "machine_fracking_tower",
+                "machine_fraction_tower", "machine_funnel", "machine_furnace_brick_off", "machine_gascent", "machine_hephaestus",
+                "machine_hydrotreater", "machine_icf_press", "machine_industrial_boiler", "machine_industrial_generator", "machine_industrial_turbine",
+                "machine_intake", "machine_keyforge", "machine_large_turbine", "machine_liquefactor", "machine_lpw2",
+                "machine_microwave", "machine_mining_laser", "machine_missile_assembly", "machine_mixer", "machine_orbus",
+                "machine_ore_slopper", "machine_precass", "machine_press", "machine_puf6_tank", "machine_pumpjack",
+                "machine_purex", "machine_pyrooven", "machine_radar", "machine_radar_large", "machine_radgen",
+                "machine_radiolysis", "machine_reactor_breeding", "machine_refinery", "machine_rotary_furnace", "machine_rtg_grey",
+                "machine_satlink", "machine_satlinker", "machine_sawmill", "machine_shredder", "machine_silex",
+                "machine_siren", "machine_solar_boiler", "machine_soldering_station", "machine_solidifier", "machine_steam_engine",
+                "machine_stirling", "machine_stirling_creative", "machine_stirling_steel", "machine_storage_drum", "machine_strand_caster",
+                "machine_teleporter", "machine_thresher", "machine_tower_large", "machine_tower_small", "machine_transformer",
+                "machine_turbine", "machine_turbinegas", "machine_turbofan", "machine_uf6_tank", "machine_vacuum_distill",
+                "machine_waste_drum", "machine_weapon_table", "machine_well", "machine_wood_burner", "mass_storage",
+                "meteor_battery", "meteor_brick", "meteor_brick_cracked", "meteor_brick_mossy", "meteor_pillar",
+                "meteor_polished", "mine_ap", "mine_fat", "mine_he", "mine_naval",
+                "mine_shrap", "nuke_boy", "nuke_custom", "nuke_fleija", "nuke_fstbmb",
+                "nuke_gadget", "nuke_man", "nuke_mike", "nuke_n2", "nuke_prototype",
+                "nuke_solinium", "nuke_tsar", "oil_pipe", "ore_alexandrite", "ore_aluminium",
+                "ore_asbestos", "ore_australium", "ore_basalt", "ore_bedrock", "ore_bedrock_coltan",
+                "ore_bedrock_oil", "ore_beryllium", "ore_cinnebar", "ore_cobalt", "ore_coltan",
+                "ore_depth_borax", "ore_depth_cinnebar", "ore_depth_nether_neodymium", "ore_depth_zirconium", "ore_fluorite",
+                "ore_gneiss_asbestos", "ore_gneiss_copper", "ore_gneiss_gas", "ore_gneiss_gold", "ore_gneiss_iron",
+                "ore_gneiss_lithium", "ore_gneiss_rare", "ore_gneiss_schrabidium", "ore_gneiss_uranium", "ore_gneiss_uranium_scorched",
+                "ore_lead", "ore_lignite", "ore_meteor_aluminium", "ore_meteor_cobalt", "ore_meteor_copper",
+                "ore_meteor_iron", "ore_meteor_rareearth", "ore_nether_coal", "ore_nether_cobalt", "ore_nether_fire",
+                "ore_nether_plutonium", "ore_nether_schrabidium", "ore_nether_smoldering", "ore_nether_sulfur", "ore_nether_tungsten",
+                "ore_nether_uranium", "ore_nether_uranium_scorched", "ore_niter", "ore_oil", "ore_oil_empty",
+                "ore_rare", "ore_schrabidium", "ore_sellafield_diamond", "ore_sellafield_emerald", "ore_sellafield_radgem",
+                "ore_sellafield_schrabidium", "ore_sellafield_uranium_scorched", "ore_sulfur", "ore_thorium", "ore_tikite",
+                "ore_titanium", "ore_tungsten", "ore_uranium", "ore_uranium_scorched", "ore_volcano",
+                "pa_beamline", "pa_detector", "pa_dipole", "pa_quadrupole", "pa_rfc",
+                "pa_source", "part_emitter", "pedestal", "pile_block", "pile_brick",
+                "pile_device", "pink_barrel", "pipe_anchor", "piston_inserter", "platemetal",
+                "pneumatic_storage_access", "pneumatic_storage_clutter", "pneumatic_storage_exporter", "pneumatic_storage_importer", "pneumatic_storage_mono",
+                "pneumatic_tube", "pneumatic_tube_paintable", "pole_satellite_receiver", "pole_top", "press_preheater",
+                "pribris", "pribris_burning", "pribris_digamma", "pribris_radiating", "pump_electric",
+                "pump_steam", "pwr_block", "pwr_casing", "pwr_channel", "pwr_control",
+                "pwr_controller", "pwr_fuel", "pwr_heatex", "pwr_heatsink", "pwr_neutron_source",
+                "pwr_port", "pwr_reflector", "qe_containment", "qe_sliding_door", "rad_absorber",
+                "radar_screen", "radio_autocal", "radiobox", "radiorec", "rail_booster",
+                "rail_dummy", "rail_highspeed", "rail_large_buffer", "rail_large_curve", "rail_large_curve_7",
+                "rail_large_curve_9", "rail_large_ramp", "rail_large_straight", "rail_large_straight_short", "rail_large_switch",
+                "rail_large_switch_flipped", "rail_narrow", "rail_narrow_curve", "rail_narrow_dummy", "rail_narrow_straight",
+                "rbmk_absorber", "rbmk_autoloader", "rbmk_blank", "rbmk_boiler", "rbmk_console",
+                "rbmk_control", "rbmk_control_auto", "rbmk_control_mod", "rbmk_control_reasim", "rbmk_control_reasim_auto",
+                "rbmk_cooler", "rbmk_crane_console", "rbmk_display", "rbmk_display_blank", "rbmk_gauge",
+                "rbmk_graph", "rbmk_heater", "rbmk_indicator", "rbmk_key_pad", "rbmk_lever",
+                "rbmk_loader", "rbmk_moderator", "rbmk_numitron", "rbmk_outgasser", "rbmk_reflector",
+                "rbmk_rod", "rbmk_rod_mod", "rbmk_rod_reasim", "rbmk_rod_reasim_mod", "rbmk_steam_inlet",
+                "rbmk_steam_outlet", "rbmk_storage", "rbmk_terminal", "reactor_research", "reactor_zirnox",
+                "rebar", "red_barrel", "red_cable", "red_cable_box", "red_cable_classic",
+                "red_cable_gauge", "red_cable_paintable", "red_connector", "red_connector_super", "red_pylon",
+                "red_pylon_large", "red_pylon_medium_steel", "red_pylon_medium_steel_transformer", "red_pylon_steel", "red_wire_coated",
+                "refueler", "reinforced_brick", "reinforced_brick_stairs", "reinforced_ducrete", "reinforced_glass",
+                "reinforced_glass_pane", "reinforced_laminate", "reinforced_laminate_pane", "reinforced_lamp_off", "reinforced_lamp_on",
+                "reinforced_light", "reinforced_sand", "reinforced_stone", "reinforced_stone_stairs", "round_airlock_door",
+                "safe", "sat_dock", "seal_controller", "seal_frame", "seal_hatch",
+                "secure_access_door", "sellafield", "sellafield_bedrock", "sellafield_slaked", "silo_hatch",
+                "silo_hatch_large", "slag", "sliding_blast_door", "sliding_seal_door", "solar_mirror",
+                "soyuz_capsule", "soyuz_launcher", "spikes", "spotlight_fluoro", "spotlight_fluoro_off",
+                "spotlight_halogen", "spotlight_halogen_off", "spotlight_incandescent", "spotlight_incandescent_off", "stalactite_asbestos",
+                "stalactite_glyphid1", "stalactite_glyphid2", "stalactite_glyphid3", "stalactite_ice", "stalactite_snow",
+                "stalactite_sulfur", "stalagmite_asbestos", "stalagmite_glyphid1", "stalagmite_glyphid2", "stalagmite_glyphid3",
+                "stalagmite_ice", "stalagmite_snow", "stalagmite_sulfur", "steel_beam", "steel_corner",
+                "steel_grate", "steel_grate_wide", "steel_poles", "steel_roof", "steel_scaffold",
+                "steel_wall", "stone_biome", "stone_cracked", "stone_depth", "stone_depth_nether",
+                "stone_gneiss", "stone_porous", "stone_resource_asbestos", "stone_resource_bauxite", "stone_resource_hematite",
+                "stone_resource_limestone", "stone_resource_malachite", "stone_resource_sulfur", "stones_double_slab", "stones_slab",
+                "struct_icf_core", "struct_launcher", "struct_launcher_core", "struct_launcher_core_large", "struct_scaffold",
+                "struct_soyuz_core", "struct_torus_core", "struct_watz_core", "substation", "taint",
+                "taint_barrel", "tape_recorder", "teleanchor", "tesla", "therm_endo",
+                "therm_exo", "tile_lab", "tile_lab_broken", "tile_lab_cracked", "transition_seal",
+                "trapdoor_steel", "turret_arty", "turret_chekhov", "turret_friendly", "turret_fritz",
+                "turret_himars", "turret_howard", "turret_howard_damaged", "turret_jeremy", "turret_maxwell",
+                "turret_richard", "turret_sentry", "turret_sentry_damaged", "turret_tauon", "vault_door",
+                "vending_machine", "vent_chlorine", "vent_chlorine_seal", "vent_cloud", "vent_pink_cloud",
+                "vinyl_tile", "vitrified_barrel", "volcano_core", "volcano_rad_core", "water_door",
+                "watz", "watz_cooler", "watz_element", "watz_end", "watz_pump",
+                "yellow_barrel", "zirnox_destroyed");
+        addLegacyMineable(BlockTags.MINEABLE_WITH_AXE,
+                "crate_supply", "frozen_log", "frozen_planks", "mush", "mush_block",
+                "mush_block_stem", "plant_dead_bigflower", "plant_flower_cd0", "plant_flower_cd1", "plant_flower_foxglove",
+                "plant_flower_nightshade", "plant_flower_tobacco", "plant_flower_weed", "plant_reeds", "plant_tall_cd2",
+                "plant_tall_cd3", "plant_tall_cd4", "plant_tall_weed", "radio_telex", "rail_wood",
+                "red_pylon_medium_wood", "red_pylon_medium_wood_transformer", "waste_log", "waste_planks", "wood_barrier",
+                "wood_structure");
+        // No HBM block declares a nonzero harvest tier. Do not invent iron/diamond gates.
+        // Vanilla shovels use a specific vanilla block set, not all mod sand/ground materials.
     }
 
     private void addLegacyForgeOreTag(String material, String... blockNames) {

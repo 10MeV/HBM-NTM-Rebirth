@@ -31,17 +31,27 @@
               "name": "hbm_ntm_rebirth:fragment_cobalt",
               "functions": [
                 {
-                  "function": "minecraft:set_count",
+                  "function": "hbm_ntm_rebirth:set_unbounded_count",
                   "count": {
-                    "type": "minecraft:uniform",
-                    "min": 5.0,
-                    "max": 12.0
+                    "type": "hbm_ntm_rebirth:integer_range",
+                    "min": 5,
+                    "max": 12,
+                    "factor": {
+                      "type": "hbm_ntm_rebirth:integer_range",
+                      "min": -1,
+                      "max": {
+                        "type": "hbm_ntm_rebirth:context_value",
+                        "field": "fortune"
+                      },
+                      "clamp_min": 0,
+                      "offset": 1,
+                      "fallback": 1,
+                      "enabled": {
+                        "type": "hbm_ntm_rebirth:context_value",
+                        "field": "fortune"
+                      }
+                    }
                   }
-                },
-                {
-                  "function": "minecraft:apply_bonus",
-                  "enchantment": "minecraft:fortune",
-                  "formula": "minecraft:ore_drops"
                 }
               ]
             }

@@ -12,7 +12,6 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.SupportType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
@@ -26,11 +25,15 @@ public class LegacyGrateBlock extends WaterloggedDecorativeBlock {
     public static final IntegerProperty HEIGHT = IntegerProperty.create("height", 0, 9);
 
     private static final VoxelShape[] SHAPES = new VoxelShape[10];
+    private static final VoxelShape[] WIDE_SHAPES = new VoxelShape[10];
 
     static {
         for (int height = 0; height < SHAPES.length; height++) {
             double y = height == 9 ? -0.125D : height * 0.125D;
             SHAPES[height] = Shapes.box(0.0D, y, 0.0D, 1.0D, y + 0.125D, 1.0D);
+            // Preserve BlockGrate's float arithmetic and wide-grid clearance.
+            WIDE_SHAPES[height] = Shapes.box(0.0D, y, 0.0D, 1.0D,
+                    (float) y + 0.125F - 0.001F, 1.0D);
         }
     }
 
@@ -97,10 +100,14 @@ public class LegacyGrateBlock extends WaterloggedDecorativeBlock {
         super.entityInside(state, level, pos, entity);
     }
 
-    public boolean isFaceSturdy(BlockState state, BlockGetter level, BlockPos pos, Direction direction,
-            SupportType supportType) {
+    @Override
+    public VoxelShape getBlockSupportShape(BlockState state, BlockGetter level, BlockPos pos) {
         int height = state.getValue(HEIGHT);
-        return (direction == Direction.UP && height == 7) || (direction == Direction.DOWN && height == 0);
+        // BlockState's cached support query consumes this shape in 1.20.1.
+        // The source explicitly supports these faces even for the wide grid's
+        // 0.001F gap, and does not support any face of the other eight heights.
+        return height == 7 ? box(0, 14, 0, 16, 16, 16)
+                : height == 0 ? box(0, 0, 0, 16, 2, 16) : Shapes.empty();
     }
 
     @Override
@@ -125,17 +132,21 @@ public class LegacyGrateBlock extends WaterloggedDecorativeBlock {
         builder.add(HEIGHT);
     }
 
-    private static VoxelShape shapeFor(BlockState state) {
+    private VoxelShape shapeFor(BlockState state) {
         int height = state.hasProperty(HEIGHT) ? state.getValue(HEIGHT) : 0;
-        return SHAPES[Mth.clamp(height, 0, SHAPES.length - 1)];
+        return (wide ? WIDE_SHAPES : SHAPES)[Mth.clamp(height, 0, SHAPES.length - 1)];
     }
 
     private static boolean canHangBelow(BlockPlaceContext context) {
-        return canHangBelow(context.getLevel(), context.getClickedPos().below());
+        BlockPos below = context.getClickedPos().below();
+        return !context.getLevel().getBlockState(below).isAir()
+                && canHangBelow(context.getLevel(), below);
     }
 
     private static boolean canFitBelowAboveBlock(BlockPlaceContext context) {
-        return canFitBelow(context.getLevel(), context.getClickedPos().above());
+        BlockPos above = context.getClickedPos().above();
+        return !context.getLevel().getBlockState(above).isAir()
+                && canFitBelow(context.getLevel(), above);
     }
 
     private static boolean canHangBelow(BlockGetter level, BlockPos pos) {

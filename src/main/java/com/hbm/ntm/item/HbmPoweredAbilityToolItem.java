@@ -73,7 +73,7 @@ public class HbmPoweredAbilityToolItem extends HbmAbilityToolItem implements IBa
 
     @Override
     public void hurtAbilityTool(ItemStack stack, Player player) {
-        dischargeBattery(stack, consumption);
+        consumeForUse(stack, player);
     }
 
     @Override
@@ -81,16 +81,16 @@ public class HbmPoweredAbilityToolItem extends HbmAbilityToolItem implements IBa
         if (!canOperate(stack)) {
             // Legacy ItemToolAbilityPower delegates this unpowered path to ItemTool. Its setDamage override
             // still converts the normal block-break damage into one clamped battery consumption.
-            if (!level.isClientSide && state.getDestroySpeed(level, pos) != 0.0F) {
-                dischargeBattery(stack, consumption);
+            if (!level.isClientSide && com.hbm.ntm.util.HbmBlockStateUtil.destroySpeed(state, level, pos) != 0.0F) {
+                consumeForUse(stack, entity);
             }
             return true;
         }
         boolean mined = super.mineBlock(stack, level, state, pos, entity);
-        if (mined && !level.isClientSide && state.getDestroySpeed(level, pos) != 0.0F && entity instanceof Player player) {
+        if (mined && !level.isClientSide && com.hbm.ntm.util.HbmBlockStateUtil.destroySpeed(state, level, pos) != 0.0F && entity instanceof Player player) {
             hurtAbilityTool(stack, player);
-        } else if (mined && !level.isClientSide && state.getDestroySpeed(level, pos) != 0.0F) {
-            dischargeBattery(stack, consumption);
+        } else if (mined && !level.isClientSide && com.hbm.ntm.util.HbmBlockStateUtil.destroySpeed(state, level, pos) != 0.0F) {
+            consumeForUse(stack, entity);
         }
         return mined;
     }
@@ -102,10 +102,27 @@ public class HbmPoweredAbilityToolItem extends HbmAbilityToolItem implements IBa
             if (attacker instanceof Player player) {
                 hurtAbilityTool(stack, player);
             } else {
-                dischargeBattery(stack, consumption);
+                consumeForUse(stack, attacker);
             }
         }
         return result;
+    }
+
+    private void consumeForUse(ItemStack stack, LivingEntity user) {
+        if (abilityDurabilityCost(stack, user, 1) > 0) {
+            dischargeBattery(stack, consumption);
+        }
+    }
+
+    @Override
+    public boolean isEnchantable(ItemStack stack) {
+        return stack.getCount() == 1;
+    }
+
+    @Override
+    public boolean canApplyAtEnchantingTable(ItemStack stack, net.minecraft.world.item.enchantment.Enchantment enchantment) {
+        return enchantment == net.minecraft.world.item.enchantment.Enchantments.UNBREAKING
+                || super.canApplyAtEnchantingTable(stack, enchantment);
     }
 
     @Override
@@ -183,7 +200,7 @@ public class HbmPoweredAbilityToolItem extends HbmAbilityToolItem implements IBa
 
     @Override
     public long chargeBattery(ItemStack stack, long amount) {
-        long before = getCharge(stack);
+        long before = stack.hasTag() ? stack.getTag().getLong(HbmBatteryItem.DEFAULT_CHARGE_TAG) : 0L;
         setCharge(stack, before + amount);
         return getCharge(stack) - before;
     }

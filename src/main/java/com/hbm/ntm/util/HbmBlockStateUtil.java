@@ -106,6 +106,18 @@ public final class HbmBlockStateUtil {
         return state.getExplosionResistance(null, null, null);
     }
 
+    /**
+     * Source Block#getBlockHardness dispatch for metadata-backed material slabs.
+     * Modern BlockState#getDestroySpeed reads a fixed state field, so HBM
+     * consumers must resolve BlockMultiSlab's selected material explicitly.
+     */
+    public static float destroySpeed(BlockState state, BlockGetter level, BlockPos pos) {
+        if (state.getBlock() instanceof com.hbm.ntm.block.LegacyMultiSlabBlock slab) {
+            return destroySpeed(slab.materialState(state), level, pos);
+        }
+        return state.getDestroySpeed(level, pos);
+    }
+
     /** Old no-coordinate getter, including the block identity hidden by modern shared proxies. */
     public static float rawExplosionResistance(BlockState state, @Nullable BlockGetter level, @Nullable BlockPos pos) {
         if (level != null && pos != null && state.getBlock() instanceof com.hbm.ntm.multiblock.DummyBlock

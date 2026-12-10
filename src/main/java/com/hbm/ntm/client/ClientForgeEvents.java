@@ -416,9 +416,14 @@ public final class ClientForgeEvents {
 
         boolean endBackendFrame = event.getStage() == RenderLevelStageEvent.Stage.AFTER_LEVEL;
 
-        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_ENTITIES) {
-            HbmRenderFrameFlags.beginFrame(minecraft, event);
+        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_CUTOUT_BLOCKS) {
             HbmRenderFrameLight.beginFrame();
+            HbmRenderFrameFlags.beginEntityFrame(minecraft, event);
+        }
+
+        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_ENTITIES) {
+            HbmRenderFrameFlags.endEntityFrame(event.getProjectionMatrix());
+            HbmRenderFrameFlags.beginFrame(minecraft, event);
             HbmRenderFrameCulling.beginFrame(minecraft, event);
             LegacyLightSampleCache.beginFrame();
             LegacyRenderLighting.beginFrame();
@@ -501,6 +506,21 @@ public final class ClientForgeEvents {
             LegacySednaVisualRecoil.render(Minecraft.getInstance(), event.renderTickTime);
         } else {
             com.hbm.ntm.client.anim.LegacyHbmAnimations.endRenderFrame();
+        }
+    }
+
+    @SubscribeEvent
+    public static void onSpeedyPlayerTick(TickEvent.PlayerTickEvent event) {
+        if (event.phase != TickEvent.Phase.START || !event.player.level().isClientSide
+                || event.player.getAbilities().flying) return;
+        Player player = event.player;
+        var pos = net.minecraft.core.BlockPos.containing(player.getX(), player.getY() - 0.01D, player.getZ());
+        var state = player.level().getBlockState(pos);
+        if (state.getBlock() instanceof com.hbm.ntm.block.LegacySpeedyBlock
+                || state.getBlock() instanceof com.hbm.ntm.block.LegacySpeedyStairsBlock
+                || state.getBlock() instanceof com.hbm.ntm.block.LegacyMultiSlabBlock slab
+                        && slab.materialState(state).getBlock() instanceof com.hbm.ntm.block.LegacySpeedyBlock) {
+            com.hbm.ntm.block.LegacySpeedyBlock.onPlayerStep(player);
         }
     }
 

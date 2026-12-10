@@ -310,6 +310,7 @@ public class GenericDoorBlockEntity extends BlockEntity implements com.hbm.ntm.n
         }
         if (door.state == STATE_CLOSING && door.openTicks == 0) {
             door.state = STATE_CLOSED;
+            com.hbm.ntm.room.SealedRoomManager.boundaryChanged(level, pos);
             changed = true;
         }
 
@@ -353,6 +354,7 @@ public class GenericDoorBlockEntity extends BlockEntity implements com.hbm.ntm.n
 
     @Override
     public void load(CompoundTag tag) {
+        com.hbm.ntm.room.SealedRoomManager.boundaryChanged(level, worldPosition);
         super.load(tag);
         readLegacyLoadedTileNbt(tag);
         state = readState(tag.getByte(TAG_STATE));
@@ -448,6 +450,7 @@ public class GenericDoorBlockEntity extends BlockEntity implements com.hbm.ntm.n
 
     private void setState(byte newState) {
         if (state != newState) {
+            com.hbm.ntm.room.SealedRoomManager.boundaryChanged(level, worldPosition);
             state = newState;
             stateChanged();
         }
