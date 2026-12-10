@@ -1369,7 +1369,7 @@ public final class ClientModEvents {
     }
 
     private static int legacyPlantColor(BlockAndTintGetter level, BlockPos pos) {
-        LevelReader biomes = level instanceof LevelReader reader ? reader : Minecraft.getInstance().level;
+        LevelReader biomes = biomeReader(level);
         if (level == null || pos == null || biomes == null) {
             return GrassColor.get(0.5D, 1.0D);
         }
@@ -1412,14 +1412,20 @@ public final class ClientModEvents {
         if (level == null || pos == null) {
             return null;
         }
-        if (level instanceof LevelReader levelReader) {
-            return levelReader.getBiome(pos).unwrapKey().orElse(null);
+        LevelReader biomes = biomeReader(level);
+        return biomes != null ? biomes.getBiome(pos).unwrapKey().orElse(null) : null;
+    }
+
+    private static LevelReader biomeReader(BlockAndTintGetter level) {
+        if (level == null) {
+            return null;
         }
-        Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.level != null) {
-            return minecraft.level.getBiome(pos).unwrapKey().orElse(null);
+        // Preview views can implement LevelReader without a BiomeManager, which
+        // its default getBiome requires. Use the existing client-level fallback.
+        if (level instanceof LevelReader reader && reader.getBiomeManager() != null) {
+            return reader;
         }
-        return null;
+        return Minecraft.getInstance().level;
     }
 
     private static double legacyPlantNoise(BlockPos pos) {
