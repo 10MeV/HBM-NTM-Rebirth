@@ -1,5 +1,6 @@
 package com.hbm.inventory.recipes.loader;
 
+import com.hbm.ntm.util.HbmTextUtil;
 import com.hbm.config.GeneralConfig;
 import com.hbm.inventory.FluidStack;
 import com.hbm.inventory.RecipesCommon.AStack;
@@ -301,7 +302,7 @@ public class GenericRecipe {
 
     protected void power(List<String> list) {
         if (power > 0) {
-            list.add(ChatFormatting.RED + I18nUtil.resolveKey("gui.recipe.consumption") + ": " + BobMathUtil.getShortNumber(power) + "HE/t");
+            list.add(ChatFormatting.RED + I18nUtil.resolveKey("gui.recipe.consumption") + ": " + HbmTextUtil.formatEnergyPerSecond(power));
         }
     }
 

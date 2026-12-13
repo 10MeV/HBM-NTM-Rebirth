@@ -2,6 +2,7 @@ package com.hbm.ntm.util;
 
 import net.minecraft.network.chat.Component;
 
+import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -98,5 +99,22 @@ public final class HbmTextUtil {
         double rounded = result <= -100.0D ? Math.round(result * 10.0D) / 10.0D
                 : Math.round(result * 100.0D) / 100.0D;
         return String.format(Locale.US, "%s%s", rounded, suffix);
+    }
+
+    /** Display conversion only; runtime energy rates remain HE per tick. */
+    public static BigInteger energyPerSecond(long perTick) {
+        return BigInteger.valueOf(perTick).multiply(BigInteger.valueOf(20L));
+    }
+
+    public static String energyPerSecondNumber(long perTick) {
+        BigInteger perSecond = energyPerSecond(perTick);
+        if (perSecond.bitLength() > 63) {
+            return perSecond.toString();
+        }
+        return shortNumber(perSecond.longValue()).replaceFirst("\\.0(?=[kMGTPE]$)", "");
+    }
+
+    public static String formatEnergyPerSecond(long perTick) {
+        return energyPerSecondNumber(perTick) + "HE/s";
     }
 }

@@ -1,5 +1,6 @@
 package com.hbm.ntm.energy;
 
+import com.hbm.ntm.util.HbmTextUtil;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
@@ -65,7 +66,7 @@ public class HbmSelfChargingBatteryItem extends HbmBatteryItem {
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
         long power = getMaxCharge(stack);
         if (power > 0L) {
-            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.fc2049a01383", shortNumber(power)).withStyle(ChatFormatting.YELLOW));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.fc2049a01383", HbmTextUtil.energyPerSecondNumber(getDischargeRate(stack))).withStyle(ChatFormatting.YELLOW));
         }
     }
 

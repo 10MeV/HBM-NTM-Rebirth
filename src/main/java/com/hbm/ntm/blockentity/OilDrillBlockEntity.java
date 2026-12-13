@@ -1,5 +1,6 @@
 package com.hbm.ntm.blockentity;
 
+import com.hbm.ntm.util.HbmTextUtil;
 import com.hbm.ntm.api.block.HbmPersistentBlockState;
 import com.hbm.ntm.api.tile.LegacyUpgradeInfoProvider;
 import com.hbm.ntm.config.OilDrillConfig;
@@ -616,7 +617,7 @@ public class OilDrillBlockEntity extends HbmEnergyAndFluidBlockEntity
         }
         info.add(Component.translatable(kind.containerKey()));
         if (type == UpgradeType.AFTERBURN) {
-            info.add(Component.translatable(KEY_BURN, level * 10, level * 50));
+            info.add(Component.translatable(KEY_BURN, level * 10, HbmTextUtil.energyPerSecondNumber(afterburnPower(level * 10))));
             return;
         }
         int speed = type == UpgradeType.SPEED ? level : 0;
@@ -624,7 +625,11 @@ public class OilDrillBlockEntity extends HbmEnergyAndFluidBlockEntity
         int overdrive = type == UpgradeType.OVERDRIVE ? level + 1 : 1;
         info.add(Component.translatable(KEY_DELAY, upgradeDelay(speed, power, overdrive) + "t"));
         info.add(Component.translatable(KEY_CONSUMPTION,
-                upgradePowerRequirement(speed, power, overdrive) + " HE/t"));
+                HbmTextUtil.formatEnergyPerSecond(upgradePowerRequirement(speed, power, overdrive))));
+    }
+
+    private static long afterburnPower(int fuelAmount) {
+        return fuelAmount * 5L;
     }
 
     private boolean runAfterburner() {
@@ -633,7 +638,7 @@ public class OilDrillBlockEntity extends HbmEnergyAndFluidBlockEntity
             return false;
         }
         gasTank.setFill(gasTank.getFill() - toBurn);
-        energy.setPower(Math.min(energy.getMaxPower(), energy.getPower() + toBurn * 5L));
+        energy.setPower(Math.min(energy.getMaxPower(), energy.getPower() + afterburnPower(toBurn)));
         onFluidContentsChanged();
         return true;
     }

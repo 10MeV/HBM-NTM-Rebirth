@@ -1,5 +1,6 @@
 package com.hbm.ntm.item;
 
+import com.hbm.ntm.util.HbmTextUtil;
 import com.hbm.ntm.util.BobMathUtil;
 import com.hbm.ntm.util.RtgPelletRuntime;
 import java.util.List;
@@ -122,9 +123,9 @@ public class RtgPelletItem extends Item {
     }
 
     public String getData(ItemStack stack) {
-        return String.format(Locale.US, "%s (%s HE/t) %s",
+        return String.format(Locale.US, "%s (%s) %s",
                 stack.getHoverName().getString(),
-                RtgPelletRuntime.baseHeat(stack),
+                HbmTextUtil.formatEnergyPerSecond(RtgPelletRuntime.baseHeat(stack)),
                 RtgPelletRuntime.doesDecay(stack) ? " (decays)" : "");
     }
 

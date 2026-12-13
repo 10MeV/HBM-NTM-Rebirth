@@ -55,6 +55,7 @@ public class WoodBurnerBlockEntity extends HbmEnergyAndFluidBlockEntity
     public static final int SLOT_FLUID_OUTPUT = 4;
     public static final int SLOT_BATTERY = 5;
     public static final int SLOT_COUNT = 6;
+    public static final int SOLID_POWER_PER_TICK = 100;
     public static final int CONTROL_TOGGLE = 0;
     public static final int CONTROL_SWITCH = 1;
 
@@ -174,7 +175,7 @@ public class WoodBurnerBlockEntity extends HbmEnergyAndFluidBlockEntity
             changed |= tryStartSolidFuel();
         } else if (energy.getPower() < MAX_POWER && on) {
             burnTime--;
-            powerGen += 100;
+            powerGen += SOLID_POWER_PER_TICK;
             changed = true;
             if (level.getGameTime() % 20L == 0L) {
                 PollutionManager.incrementPollution(level, pos, PollutionType.SOOT,

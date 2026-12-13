@@ -1,5 +1,6 @@
 package com.hbm.ntm.api.block;
 
+import com.hbm.ntm.util.HbmTextUtil;
 import com.hbm.ntm.fluid.FluidType;
 import com.hbm.ntm.fluid.HbmFluidRepairMaterials.HbmRepairMaterial;
 import com.hbm.ntm.fluid.HbmFluidTank;
@@ -228,19 +229,19 @@ public final class LegacyLookOverlayLines {
 
     public static Component energyOut(long power) {
         return Component.literal("<- ").withStyle(ChatFormatting.RED)
-                .append(Component.literal(shortNumber(power) + "HE").withStyle(ChatFormatting.WHITE));
+                .append(Component.literal(HbmTextUtil.formatEnergyPerSecond(power)).withStyle(ChatFormatting.WHITE));
     }
 
     public static Component energyOut(long power, Component suffix) {
         return Component.literal("<- ").withStyle(ChatFormatting.RED)
-                .append(Component.literal(shortNumber(power) + "HE ").withStyle(ChatFormatting.WHITE))
+                .append(Component.literal(HbmTextUtil.formatEnergyPerSecond(power) + " ").withStyle(ChatFormatting.WHITE))
                 .append(suffix.copy().withStyle(ChatFormatting.RESET));
     }
 
     public static Component industrialTurbineEnergyOut(long power, String spinner, int spinPercent, double spin) {
         int color = ((int) (0xFF - 0xFF * spin)) << 16 | ((int) (0xFF * spin) << 8);
         return Component.literal("<- ").withStyle(ChatFormatting.RED)
-                .append(Component.literal(shortNumber(power) + "HE (").withStyle(ChatFormatting.WHITE))
+                .append(Component.literal(HbmTextUtil.formatEnergyPerSecond(power) + " (").withStyle(ChatFormatting.WHITE))
                 .append(Component.literal(spinner + spinPercent + "%").withStyle(style -> style.withColor(color)))
                 .append(Component.literal(")").withStyle(ChatFormatting.WHITE));
     }

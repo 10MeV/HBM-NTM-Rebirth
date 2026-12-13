@@ -2514,6 +2514,9 @@ public final class HbmRecipeProvider extends RecipeProvider {
         exposureChamber(consumer, "sparkticle_schrabidium", "particle_sparkticle",
                 // Keep the published ID; legacy SBD is Schrabidate, not Schrabidium.
                 HbmIngredient.legacyOre("ingotSchrabidate", 1), "ingot_dineutronium", 3);
+        // User-defined modern acquisition path (2026-12-13), replacing the old book recipe.
+        exposureChamber(consumer, "digamma_dineutronium", "particle_digamma",
+                HbmIngredient.legacyOre("ingotDineutronium", 1), "ingot_electronium", 4);
     }
 
     private static void exposureChamber(Consumer<FinishedRecipe> consumer, String name, String particle,
@@ -3095,6 +3098,25 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .outputItem(item("schrabidium_hammer"))
                 .sourceOrder(135)
                 .save(consumer, id("plasma_forge/schrabidium_hammer"));
+
+        // Source normal-mode FEnSU recipe. Electronium is now obtainable by exposure;
+        // the excluded special-obtainment ingot_u238m2 input stays absent.
+        GenericMachineRecipeBuilder.plasmaForge("ass.fensusan", 6_000, 50_000_000)
+                .plasmaForgeExtra(50_000_000)
+                .inputItem(item("ingot_electronium"), 64)
+                .inputLegacyMeta(LegacyMetaItemMappings.BATTERY_PACK, 5, 1)
+                .inputLegacyOre("plateWeldedOsmiridium", 64)
+                .inputLegacyOre("plateWeldedOsmiridium", 64)
+                .inputLegacyOre("plateCastAnyBismoidBronze", 64)
+                .inputLegacyOre("plateCastCombineSteel", 32)
+                .inputLegacyOre("wireDenseMagnetizedTungsten", 32)
+                .inputItem(item("plate_dineutronium"), 64)
+                .inputItem(item("powder_magic"), 64)
+                .inputItem(item("ingot_cft"), 64)
+                .inputItem(item("ingot_cft"), 64)
+                .outputItem(ModBlocks.MACHINE_BATTERY_REDD.get())
+                .sourceOrder(137)
+                .save(consumer, id("plasma_forge/fensu"));
 
         // Source normal-mode Gerald recipe. The boss-only coin_ufo ingredient
         // remains excluded; every other source input keeps its own stack slot.
@@ -11208,7 +11230,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
         GenericMachineRecipeBuilder.chemical("chem.batteryschrabidium", 100, 25_000)
                 .inputLegacyOre("dustSchrabidium", 24)
                 .inputLegacyOre("plateCastAnyBismoidBronze", 8)
-                .inputFluid(HbmFluids.HELIUM4, 8_000)
+                .inputItem(item("plate_welded_tcalloy"), 1)
                 .outputLegacyMeta(LegacyMetaItemMappings.BATTERY_PACK, 4)
                 .sourceOrder(31)
                 .save(consumer, id("chemical_plant/batteryschrabidium"));

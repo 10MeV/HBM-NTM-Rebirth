@@ -1,5 +1,6 @@
 package com.hbm.ntm.blockentity;
 
+import com.hbm.ntm.util.HbmTextUtil;
 import com.hbm.ntm.api.block.LegacyLookOverlay;
 import com.hbm.ntm.api.block.LegacyLookOverlayLines;
 import com.hbm.ntm.block.HorizontalMachineBlock;
@@ -128,7 +129,7 @@ public class FusionMHDTBlockEntity extends HbmEnergyAndFluidBlockEntity
                         + "TU/t / " + LegacyLookOverlayLines.shortNumber(HbmCommonConfig.fusionMhdtMinimumPlasma())
                         + "TU/t").withStyle(hasPlasma ? ChatFormatting.RESET : ChatFormatting.GOLD)));
         lines.add(Component.literal("<- ").withStyle(ChatFormatting.RED)
-                .append(Component.literal(LegacyLookOverlayLines.shortNumber(cool ? power : 0L) + "HE/t")));
+                .append(Component.literal(HbmTextUtil.formatEnergyPerSecond(cool ? power : 0L))));
         lines.add(LegacyLookOverlayLines.compactTank(true, coldTank));
         lines.add(LegacyLookOverlayLines.compactTank(false, hotTank));
         if (displayedPlasmaEnergy() > 0L && !hasPlasma) {

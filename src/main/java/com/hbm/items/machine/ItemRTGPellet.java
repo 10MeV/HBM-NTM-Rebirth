@@ -1,5 +1,6 @@
 package com.hbm.items.machine;
 
+import com.hbm.ntm.util.HbmTextUtil;
 import com.hbm.items.machine.ItemRTGPelletDepleted.DepletedRTGMaterial;
 import com.hbm.ntm.config.RtgConfig;
 import com.hbm.ntm.item.RtgPelletItem;
@@ -169,8 +170,8 @@ public class ItemRTGPellet extends RtgPelletItem {
     }
 
     public String getData() {
-        return String.format(Locale.US, "%s (%s HE/t) %s",
-                getDescriptionId(), getHeat(), getDoesDecay() ? " (decays)" : "");
+        return String.format(Locale.US, "%s (%s) %s",
+                getDescriptionId(), HbmTextUtil.formatEnergyPerSecond(getHeat()), getDoesDecay() ? " (decays)" : "");
     }
 
     @Override

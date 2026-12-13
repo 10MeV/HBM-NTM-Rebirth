@@ -1,5 +1,6 @@
 package com.hbm.ntm.blockentity;
 
+import com.hbm.ntm.util.HbmTextUtil;
 import com.hbm.ntm.api.block.LegacyLookOverlay;
 import com.hbm.ntm.api.block.LegacyLookOverlayProvider;
 import com.hbm.ntm.api.common.CopiableSettings;
@@ -171,7 +172,7 @@ public class ElectricHeaterBlockEntity extends HbmEnergyBlockEntity
         return LegacyLookOverlay.forBlock(this, List.of(
                 Component.literal(String.format(Locale.US, "%,d", heatEnergy) + " TU"),
                 Component.literal("-> ").withStyle(ChatFormatting.GREEN)
-                        .append(Component.literal(getConsumption() + " HE/t").withStyle(ChatFormatting.RESET)),
+                        .append(Component.literal(HbmTextUtil.formatEnergyPerSecond(getConsumption())).withStyle(ChatFormatting.RESET)),
                 Component.literal("<- ").withStyle(ChatFormatting.RED)
                         .append(Component.literal(getHeatGen() + " TU/t").withStyle(ChatFormatting.RESET))));
     }

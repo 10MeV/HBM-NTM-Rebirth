@@ -1,5 +1,6 @@
 package com.hbm.ntm.gametest;
 
+import com.hbm.ntm.util.HbmTextUtil;
 import com.hbm.inventory.material.Mats;
 import com.hbm.inventory.material.Mats.MaterialStack;
 import com.hbm.inventory.RecipesCommon.AStack;
@@ -7405,7 +7406,54 @@ public final class EnergyMk2GameTests {
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty")
     public static void batteryDefaultsAndLegacyTransferEdgesStayRaw(GameTestHelper helper) {
         batteryDefaultsAndLegacyTransferEdgesStayRaw();
+        batteryRateTooltipsFollowActualGetters(helper);
         helper.succeed();
+    }
+
+    private static void batteryRateTooltipsFollowActualGetters(GameTestHelper helper) {
+        // Exercise different rates and registered items without creating runtime registry entries.
+        for (long rate : new long[] {7L, 150L, Long.MAX_VALUE}) {
+            String expected = rate == 7L ? "140" : rate == 150L ? "3k" : "184467440737095516140";
+            assertTrue(expected.equals(HbmTextUtil.energyPerSecondNumber(rate)), "different rates convert without overflow");
+        }
+        for (var entry : List.of(ModItems.BATTERY_POTATO, ModItems.CUBE_POWER)) {
+            var battery = (HbmBatteryItem) entry.get();
+            var stack = new ItemStack(battery);
+            var tooltip = new ArrayList<Component>();
+            battery.appendHoverText(stack, helper.getLevel(), tooltip, TooltipFlag.Default.NORMAL);
+            assertEquals(3, tooltip.size(), "unit conversion does not add ordinary battery tooltip rows");
+            long[] rates = {battery.getChargeRate(stack), battery.getDischargeRate(stack)};
+            for (int row = 1; row <= 2; row++) {
+                var text = (net.minecraft.network.chat.contents.TranslatableContents) tooltip.get(row).getContents();
+                assertTrue(HbmTextUtil.energyPerSecondNumber(rates[row - 1]).equals(text.getArgs()[0]),
+                        "ordinary battery display reads its current getter");
+            }
+        }
+        for (var entry : HbmLegacyBatteryMaps.batteryPacksByLegacyMeta()) {
+            var pack = (HbmBatteryPackItem) entry.get();
+            var packStack = new ItemStack(pack);
+            var tooltip = new ArrayList<Component>();
+            pack.appendHoverText(packStack, helper.getLevel(), tooltip, TooltipFlag.Default.NORMAL);
+            assertEquals(5, tooltip.size(), "battery and capacitor keep their existing five tooltip rows");
+            long[] rates = {pack.getChargeRate(packStack), pack.getDischargeRate(packStack)};
+            for (int row = 1; row <= 2; row++) {
+                var text = (net.minecraft.network.chat.contents.TranslatableContents) tooltip.get(row).getContents();
+                assertTrue(HbmTextUtil.energyPerSecondNumber(rates[row - 1]).equals(text.getArgs()[0]),
+                        "all battery/capacitor models read their actual transfer rates");
+            }
+        }
+        assertTrue("-184467440737095516160HE/s".equals(
+                HbmTextUtil.formatEnergyPerSecond(Long.MIN_VALUE)), "negative rates cannot overflow");
+        assertTrue("0HE/s".equals(HbmTextUtil.formatEnergyPerSecond(0)), "zero rate display");
+        var meter = new RedCableGaugeBlockEntity(BlockPos.ZERO, ModBlocks.RED_CABLE_GAUGE.get().defaultBlockState());
+        var readings = new CompoundTag();
+        readings.putLong("deltaTick", 17L);
+        readings.putLong("deltaLastSecond", 340L);
+        meter.handleUpdateTag(readings);
+        var meterLines = meter.getLookOverlay(helper.getLevel(), BlockPos.ZERO).lines();
+        assertEquals(2, meterLines.size(), "power meter keeps exactly its existing two readings");
+        assertTrue("17HE/t".equals(meterLines.get(0).getString())
+                && "340HE/s".equals(meterLines.get(1).getString()), "power meter retains both original units without double conversion");
     }
 
     private static void batteryDefaultsAndLegacyTransferEdgesStayRaw() {

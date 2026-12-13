@@ -1,5 +1,6 @@
 package com.hbm.ntm.compat.jei;
 
+import com.hbm.ntm.util.HbmTextUtil;
 import com.hbm.ntm.recipe.HbmIngredient;
 import com.hbm.ntm.recipe.SolderingStationRecipe;
 import java.util.ArrayList;
@@ -87,7 +88,7 @@ public final class SolderingStationRecipeCategory implements HbmJeiRecipeCategor
         drawBackground(guiGraphics);
         var font = Minecraft.getInstance().font;
         String duration = format(recipe.duration()) + " ticks";
-        String consumption = format(recipe.consumption()) + " HE/t";
+        String consumption = HbmTextUtil.formatEnergyPerSecond(recipe.consumption());
         int side = 160;
         guiGraphics.drawString(font, duration, side - font.width(duration), 43, 0x404040, false);
         guiGraphics.drawString(font, consumption, side - font.width(consumption), 55, 0x404040, false);

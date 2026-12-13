@@ -1,5 +1,6 @@
 package com.hbm.ntm.dyson;
 
+import com.hbm.ntm.util.HbmTextUtil;
 import com.hbm.ntm.HbmNtm;
 import com.hbm.ntm.api.tile.HeatSource;
 import com.hbm.ntm.api.block.LegacyLookOverlay;
@@ -237,7 +238,8 @@ public final class DysonMachineBlockEntity extends HbmEnergyNetworkBlockEntity i
             else {lines.add(Component.literal("ID: "+swarmId));lines.add(Component.literal("Swarm: "+swarmCount+" members"));}
             if(kind()==Kind.RECEIVER) {
                 lines.add(Component.literal("Consumers: "+swarmConsumers+" consumers"));
-                lines.add(Component.literal("Power: "+(receiving&&swarmConsumers>0?DysonWorldData.energyOutput(swarmCount)/swarmConsumers*20:0)+"HE/s"));
+                lines.add(Component.literal("Power: " + HbmTextUtil.formatEnergyPerSecond(
+                        receiving && swarmConsumers > 0 ? DysonWorldData.energyOutput(swarmCount) / swarmConsumers : 0)));
             } else lines.add(Component.literal("Power: "+getPower()+"HE"));
         }
         return LegacyLookOverlay.forBlock(this,lines);

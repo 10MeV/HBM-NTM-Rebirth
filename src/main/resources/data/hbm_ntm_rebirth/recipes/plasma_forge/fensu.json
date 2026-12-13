@@ -1,0 +1,91 @@
+{
+  "type": "hbm_ntm_rebirth:plasma_forge",
+  "duration": 6000,
+  "ignitionTemp": 50000000,
+  "input_fluids": [],
+  "input_items": [
+    {
+      "count": 64,
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:ingot_electronium"
+      }
+    },
+    {
+      "count": 1,
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:battery_quantum"
+      },
+      "legacy_id": "hbm:battery_pack",
+      "legacy_meta": 5
+    },
+    {
+      "count": 64,
+      "ingredient": {
+        "tag": "forge:welded_plates/osmiridium"
+      },
+      "legacy_ore": "plateWeldedOsmiridium"
+    },
+    {
+      "count": 64,
+      "ingredient": {
+        "tag": "forge:welded_plates/osmiridium"
+      },
+      "legacy_ore": "plateWeldedOsmiridium"
+    },
+    {
+      "count": 64,
+      "ingredient": {
+        "tag": "forge:cast_plates/any_bismoid_bronze"
+      },
+      "legacy_ore": "plateCastAnyBismoidBronze"
+    },
+    {
+      "count": 32,
+      "ingredient": {
+        "tag": "forge:cast_plates/combine_steel"
+      },
+      "legacy_ore": "plateCastCombineSteel"
+    },
+    {
+      "count": 32,
+      "ingredient": {
+        "tag": "forge:dense_wires/magnetized_tungsten"
+      },
+      "legacy_ore": "wireDenseMagnetizedTungsten"
+    },
+    {
+      "count": 64,
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:plate_dineutronium"
+      }
+    },
+    {
+      "count": 64,
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:powder_magic"
+      }
+    },
+    {
+      "count": 64,
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:ingot_cft"
+      }
+    },
+    {
+      "count": 64,
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:ingot_cft"
+      }
+    }
+  ],
+  "internal_name": "ass.fensusan",
+  "output_fluids": [],
+  "output_items": [
+    {
+      "item": "hbm_ntm_rebirth:machine_battery_redd"
+    }
+  ],
+  "pools": [],
+  "power": 50000000,
+  "source_order": 137
+}

@@ -1224,6 +1224,29 @@ public final class ParityRepairGameTests {
                 "one particle processes eight Schrabidate ingots into eight DNT ingots");
         check(chamber.getItems().getStackInSlot(com.hbm.ntm.blockentity.ExposureChamberBlockEntity.SLOT_INGREDIENT).isEmpty()
                 && chamber.getSavedParticles() == 0, "eight inputs and all eight particle charges consumed");
+
+        // Follow the published acquisition chain through a second real machine batch.
+        var dineutronium = output.copy();
+        var digamma = new ItemStack(ModItems.PARTICLE_DIGAMMA.get());
+        chamber.getItems().setStackInSlot(com.hbm.ntm.blockentity.ExposureChamberBlockEntity.SLOT_OUTPUT, ItemStack.EMPTY);
+        check(chamber.getItems().insertItem(com.hbm.ntm.blockentity.ExposureChamberBlockEntity.SLOT_PARTICLE,
+                digamma, false).isEmpty(), "exposure chamber accepts Digamma from published recipes");
+        check(chamber.getItems().insertItem(com.hbm.ntm.blockentity.ExposureChamberBlockEntity.SLOT_INGREDIENT,
+                dineutronium, false).isEmpty(), "Digamma exposure accepts the produced DNT ingots");
+        for (int i = 0; i < 8 * com.hbm.ntm.blockentity.ExposureChamberBlockEntity.PROCESS_TIME_BASE; i++) {
+            chamber.getEnergyStorage().setPower(com.hbm.ntm.blockentity.ExposureChamberBlockEntity.MAX_POWER);
+            com.hbm.ntm.blockentity.ExposureChamberBlockEntity.serverTick(level, pos, chamber.getBlockState(), chamber);
+        }
+        var electronium = chamber.getItems().getStackInSlot(com.hbm.ntm.blockentity.ExposureChamberBlockEntity.SLOT_OUTPUT);
+        check(electronium.is(ModItems.legacyItem("ingot_electronium").get()) && electronium.getCount() == 8,
+                "one Digamma capsule converts eight DNT ingots into eight Electronium ingots");
+        check(chamber.getItems().getStackInSlot(com.hbm.ntm.blockentity.ExposureChamberBlockEntity.SLOT_INGREDIENT).isEmpty()
+                && chamber.getItems().getStackInSlot(com.hbm.ntm.blockentity.ExposureChamberBlockEntity.SLOT_PARTICLE).isEmpty()
+                && chamber.getItems().getStackInSlot(com.hbm.ntm.blockentity.ExposureChamberBlockEntity.SLOT_PARTICLE_CACHE).isEmpty()
+                && chamber.getSavedParticles() == 0, "Digamma batch consumes its inputs and clears the particle cache");
+        var fensu = level.getRecipeManager().byKey(id("plasma_forge/fensu")).orElseThrow();
+        check(fensu.getResultItem(level.registryAccess()).is(ModBlocks.MACHINE_BATTERY_REDD.get().asItem()),
+                "published FEnSU recipe produces the current flywheel storage block");
         helper.succeed();
     }
 

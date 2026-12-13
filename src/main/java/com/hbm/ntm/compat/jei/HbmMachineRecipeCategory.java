@@ -376,8 +376,6 @@ public final class HbmMachineRecipeCategory implements HbmJeiRecipeCategory<Gene
         var font = Minecraft.getInstance().font;
         String duration = recipe.getRecipeTimeLabel();
         String consumption = recipe.getRecipePowerLabel();
-        // Keep the cleanroom requirement visible beside legacy three-digit kHE/t values.
-        if (recipe.requiresCleanroom() && consumption.endsWith(".0kHE/t")) consumption = consumption.replace(".0kHE/t", "kHE/t");
         int side = 164;
         if (recipe.requiresCleanroom()) {
             Component cleanroom = Component.translatable("cleanroom.hbm_ntm_rebirth.required");

@@ -1,5 +1,6 @@
 package com.hbm.ntm.client.screen;
 
+import com.hbm.ntm.util.HbmTextUtil;
 import com.hbm.ntm.HbmNtm;
 import com.hbm.ntm.blockentity.CombustionEngineBlockEntity;
 import com.hbm.ntm.menu.CombustionEngineMenu;
@@ -74,8 +75,7 @@ public class CombustionEngineScreen extends AbstractContainerScreen<CombustionEn
                     Mth.clamp(mouseY, topPos + 38, topPos + 46));
         } else if (isLegacyHovering(79, 50, 35, 14, mouseX, mouseY)) {
             graphics.renderTooltip(font, split(List.of(
-                    Component.literal(menu.getLastPowerProduced() + " HE/t"),
-                    Component.literal((menu.getLastPowerProduced() * 20L) + " HE/s"))), mouseX, mouseY);
+                    Component.literal(HbmTextUtil.formatEnergyPerSecond(menu.getLastPowerProduced())))), mouseX, mouseY);
         } else if (isLegacyHovering(79, 13, 35, 15, mouseX, mouseY)) {
             graphics.renderTooltip(font, split(List.of(Component.translatable("text.hbm_ntm_rebirth.ae1c32802c31"))), mouseX, mouseY);
         }

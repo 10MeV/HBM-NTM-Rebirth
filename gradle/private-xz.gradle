@@ -17,8 +17,8 @@ buildscript {
 }
 
 // ASM is a build-time tool only, using the already cached Forge tooling version.
-// The upstream library is a build
-// input only: neither development nor production exposes its public packages.
+// The upstream library is a build input only: neither development nor
+// production exposes its public packages.
 configurations {
     xzDecoder {
         canBeConsumed = false
@@ -42,6 +42,16 @@ def relocateXzDecoder = tasks.register('relocateXzDecoder') {
             String map(String name) {
                 return name.startsWith('org/tukaani/xz/')
                         ? 'com/hbm/ntm/internal/xz/' + name.substring('org/tukaani/xz/'.length()) : name
+            }
+
+            @Override
+            Object mapValue(Object value) {
+                // XZ also uses dotted system-property names. Isolate those
+                // settings and their diagnostics from other mods' XZ copies.
+                if (value instanceof String) {
+                    return value.replace('org.tukaani.xz.', 'com.hbm.ntm.internal.xz.')
+                }
+                return super.mapValue(value)
             }
         }
         // XZ is multi-release. Select exactly the implementations used by our
@@ -75,4 +85,36 @@ dependencies {
 tasks.named('jar', Jar).configure {
     dependsOn relocateXzDecoder
     from({ zipTree(privateXzJar.get().asFile) })
+}
+
+def verifyPrivateXzPackaging = tasks.register('verifyPrivateXzPackaging') {
+    group = 'verification'
+    description = 'Rejects public XZ packages or nested XZ modules in the production mod.'
+    dependsOn 'reobfJar'
+    def archiveFile = tasks.named('jar', Jar).flatMap { it.archiveFile }
+    inputs.file(archiveFile)
+    doLast {
+        new JarFile(archiveFile.get().asFile).withCloseable { archive ->
+            def entries = archive.stream().toList()
+            if (entries.any { it.name.contains('org/tukaani/xz/') || it.name.startsWith('META-INF/jarjar/') }
+                    || archive.manifest?.mainAttributes?.getValue('Automatic-Module-Name') == 'org.tukaani.xz') {
+                throw new GradleException('Public XZ package/module leaked into HBM; refusing publication.')
+            }
+            if (archive.getJarEntry('com/hbm/ntm/internal/xz/SingleXZInputStream.class') == null) {
+                throw new GradleException('Private XZ decoder is missing; refusing publication.')
+            }
+            entries.findAll { it.name.endsWith('.class') }.each { entry ->
+                def constants = archive.getInputStream(entry).withCloseable {
+                    new String(it.readAllBytes(), java.nio.charset.StandardCharsets.ISO_8859_1)
+                }
+                if (constants.contains('org/tukaani/xz/') || constants.contains('org.tukaani.xz.')) {
+                    throw new GradleException("Public XZ bytecode reference in ${entry.name}; refusing publication.")
+                }
+            }
+            logger.lifecycle('Verified private XZ package; no upstream packages, references or nested modules.')
+        }
+    }
+}
+tasks.matching { it.name == 'publishReleaseJar' }.configureEach {
+    dependsOn verifyPrivateXzPackaging
 }

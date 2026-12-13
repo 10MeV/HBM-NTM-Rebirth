@@ -1,5 +1,6 @@
 package com.hbm.ntm.client.screen;
 
+import com.hbm.ntm.util.HbmTextUtil;
 import com.hbm.ntm.HbmNtm;
 import com.hbm.ntm.blockentity.FusionKlystronBlockEntity;
 import com.hbm.ntm.fluid.HbmFluidGuiHelper;
@@ -116,8 +117,8 @@ public class FusionKlystronScreen extends AbstractContainerScreen<FusionKlystron
         } else if (LegacyGuiElements.checkClick(mouseX, mouseY, leftPos, topPos, 115, 71, 18, 18)) {
             LegacyGuiElements.renderTooltip(graphics, font, java.util.List.of(Component.literal("-> ")
                     .withStyle(ChatFormatting.GREEN)
-                    .append(Component.literal(shortNumber(menu.getOutput()) + "HE / "
-                            + shortNumber(menu.getOutputTarget()) + "HE").withStyle(ChatFormatting.RESET))),
+                    .append(Component.literal(HbmTextUtil.formatEnergyPerSecond(menu.getOutput()) + " / "
+                            + HbmTextUtil.formatEnergyPerSecond(menu.getOutputTarget())).withStyle(ChatFormatting.RESET))),
                     mouseX, mouseY);
         }
         renderTooltip(graphics, mouseX, mouseY);

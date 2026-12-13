@@ -1,5 +1,6 @@
 package com.hbm.ntm.energy;
 
+import com.hbm.ntm.util.HbmTextUtil;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
@@ -9,6 +10,8 @@ import net.minecraftforge.client.extensions.common.IClientItemExtensions;
 import org.jetbrains.annotations.Nullable;
 
 import java.lang.reflect.InvocationTargetException;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
@@ -74,14 +77,19 @@ public class HbmBatteryPackItem extends HbmBatteryItem {
         double percent = maxCharge <= 0L ? 0.0D : charge * 1000L / maxCharge / 10.0D;
 
         tooltip.add(Component.translatable("text.hbm_ntm_rebirth.9df72567ad5a", shortNumber(charge), shortNumber(maxCharge), percent).withStyle(ChatFormatting.GREEN));
-        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.69f9fdffa561", shortNumber(chargeRate)).withStyle(ChatFormatting.YELLOW));
-        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.fc2049a01383", shortNumber(dischargeRate)).withStyle(ChatFormatting.YELLOW));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.69f9fdffa561", HbmTextUtil.energyPerSecondNumber(chargeRate)).withStyle(ChatFormatting.YELLOW));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.fc2049a01383", HbmTextUtil.energyPerSecondNumber(dischargeRate)).withStyle(ChatFormatting.YELLOW));
         tooltip.add(Component.translatable("text.hbm_ntm_rebirth.2ef3213dac5b", minutes(maxCharge, chargeRate)).withStyle(ChatFormatting.GOLD));
         tooltip.add(Component.translatable("text.hbm_ntm_rebirth.8f76b97cead1", minutes(maxCharge, dischargeRate)).withStyle(ChatFormatting.GOLD));
     }
 
-    private static double minutes(long maxCharge, long rate) {
-        return rate <= 0L ? 0.0D : maxCharge / (double) rate / 20.0D / 60.0D;
+    private static String minutes(long maxCharge, long rate) {
+        if (rate <= 0L) {
+            return "0";
+        }
+        return BigDecimal.valueOf(maxCharge)
+                .divide(BigDecimal.valueOf(rate).multiply(BigDecimal.valueOf(1_200L)), 2, RoundingMode.HALF_UP)
+                .stripTrailingZeros().toPlainString();
     }
 
     private static String shortNumber(long value) {

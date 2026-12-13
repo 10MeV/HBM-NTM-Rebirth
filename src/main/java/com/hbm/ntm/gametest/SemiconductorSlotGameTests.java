@@ -415,7 +415,7 @@ public final class SemiconductorSlotGameTests {
         var assembly = Machine.ASSEMBLY_MACHINE.serializer().fromJson(new ResourceLocation(HbmNtm.MOD_ID, "test/legacy_time"),
                 JsonParser.parseString("{\"duration\":1800,\"power\":100}").getAsJsonObject());
         check(assembly.getRecipeTimeLabel().endsWith(" ticks"), "other machine categories keep legacy JEI time units");
-        checkPowerLabel(assembly, "100HE/t");
+        checkPowerLabel(assembly, "2kHE/s");
         helper.succeed();
     }
 

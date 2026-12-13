@@ -27,7 +27,7 @@ public class HbmLegacyEnergyCoreItem extends HbmBatteryItem {
         tooltip.add(Component.translatable("text.hbm_ntm_rebirth.007699f99bb4", HbmTextUtil.shortNumber(percent)).withStyle(ChatFormatting.YELLOW));
         tooltip.add(Component.literal("(" + HbmTextUtil.shortNumber(charge) + "/"
                 + HbmTextUtil.shortNumber(getMaxCharge(stack)) + "HE)"));
-        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.69f9fdffa561", HbmTextUtil.shortNumber(getChargeRate(stack))));
-        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.fc2049a01383", HbmTextUtil.shortNumber(getDischargeRate(stack))));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.69f9fdffa561", HbmTextUtil.energyPerSecondNumber(getChargeRate(stack))));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.fc2049a01383", HbmTextUtil.energyPerSecondNumber(getDischargeRate(stack))));
     }
 }

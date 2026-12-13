@@ -1,5 +1,6 @@
 package com.hbm.ntm.blockentity;
 
+import com.hbm.ntm.util.HbmTextUtil;
 import com.hbm.ntm.api.block.HbmPersistentBlockState;
 import com.hbm.ntm.api.block.LegacyLookOverlay;
 import com.hbm.ntm.api.block.LegacyLookOverlayLines;
@@ -227,7 +228,7 @@ public class StirlingBlockEntity extends HbmEnergyBlockEntity implements HbmPers
     public LegacyLookOverlay getLookOverlay(Level level, BlockPos viewedPos) {
         List<Component> lines = new ArrayList<>();
         lines.add(Component.literal(heat + "TU/t"));
-        lines.add(Component.literal((hasCog ? powerBuffer : 0L) + "HE/t"));
+        lines.add(Component.literal(HbmTextUtil.formatEnergyPerSecond(hasCog ? powerBuffer : 0L)));
         if (!kind().creative()) {
             int maxHeat = maxHeat();
             lines.add(legacyHeatPercent(heat, maxHeat));

@@ -1,5 +1,6 @@
 package com.hbm.ntm.command;
 
+import com.hbm.ntm.util.HbmTextUtil;
 import com.google.gson.JsonObject;
 import com.hbm.commands.CommandRadiation;
 import com.hbm.ntm.api.tile.InfoProviderEC;
@@ -3343,7 +3344,7 @@ public final class ModCommands {
             return 0;
         }
         var network = snapshot.network();
-        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.830d4582a41b", pos.toShortString(), network.valid(), snapshot.nodeConnections(), snapshot.recentlyChanged(), network.links(), network.providers(), network.receivers(), network.providerPower(), network.providerRate(), network.receiverDemand(), network.receiverRate(), network.receiversByPriority(), network.timeoutMs(), network.oldestProviderAgeMs(), network.oldestReceiverAgeMs(), network.lastTransfer()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.830d4582a41b", pos.toShortString(), network.valid(), snapshot.nodeConnections(), snapshot.recentlyChanged(), network.links(), network.providers(), network.receivers(), network.providerPower(), HbmTextUtil.energyPerSecond(network.providerRate()).toString(), network.receiverDemand(), HbmTextUtil.energyPerSecond(network.receiverRate()).toString(), network.receiversByPriority(), network.timeoutMs(), network.oldestProviderAgeMs(), network.oldestReceiverAgeMs(), network.lastTransfer()), false);
         return network.links();
     }
 
@@ -3362,7 +3363,7 @@ public final class ModCommands {
         }
         HbmEnergyUtil.EnergyPort port = new HbmEnergyUtil.EnergyPort(offset, side);
         HbmEnergyUtil.PortSnapshot snapshot = HbmEnergyUtil.inspectPort(source.getLevel(), machinePos, port);
-        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.4be00c86e3fc", machinePos.toShortString(), offset.toShortString(), side.getName(), snapshot.conductorPos().toShortString(), snapshot.conductorSide().getName(), snapshot.connectorPresent(), snapshot.connectable(), snapshot.nodePresent(), snapshot.networkPresent(), snapshot.links(), snapshot.providers(), snapshot.receivers(), snapshot.providerPower(), snapshot.providerRate(), snapshot.receiverDemand(), snapshot.receiverRate(), snapshot.oldestProviderAgeMs(), snapshot.oldestReceiverAgeMs(), snapshot.lastTransfer()), false);
+        source.sendSuccess(() -> Component.translatable("text.hbm_ntm_rebirth.4be00c86e3fc", machinePos.toShortString(), offset.toShortString(), side.getName(), snapshot.conductorPos().toShortString(), snapshot.conductorSide().getName(), snapshot.connectorPresent(), snapshot.connectable(), snapshot.nodePresent(), snapshot.networkPresent(), snapshot.links(), snapshot.providers(), snapshot.receivers(), snapshot.providerPower(), HbmTextUtil.energyPerSecond(snapshot.providerRate()).toString(), snapshot.receiverDemand(), HbmTextUtil.energyPerSecond(snapshot.receiverRate()).toString(), snapshot.oldestProviderAgeMs(), snapshot.oldestReceiverAgeMs(), snapshot.lastTransfer()), false);
         return snapshot.networkPresent() ? snapshot.links() : 0;
     }
 

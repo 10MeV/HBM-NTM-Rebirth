@@ -1,5 +1,6 @@
 package com.hbm.ntm.blockentity;
 
+import com.hbm.ntm.util.HbmTextUtil;
 import com.hbm.ntm.api.block.HbmPersistentBlockState;
 import com.hbm.ntm.api.block.LegacyLookOverlay;
 import com.hbm.ntm.api.block.LegacyLookOverlayLines;
@@ -200,10 +201,10 @@ public class CapacitorBlockEntity extends HbmEnergyBlockEntity
         lines.add(LegacyLookOverlayLines.energyStored(getPower(), getMaxPower()));
         lines.add(LegacyLookOverlayLines.legacyUnclampedChargePercent(getPower(), getMaxPower()));
         lines.add(Component.literal("-> ").withStyle(ChatFormatting.GREEN)
-                .append(Component.literal("+" + LegacyLookOverlayLines.shortNumber(powerReceived) + "HE/t")
+                .append(Component.literal("+" + HbmTextUtil.formatEnergyPerSecond(powerReceived))
                         .withStyle(ChatFormatting.RESET)));
         lines.add(Component.literal("<- ").withStyle(ChatFormatting.RED)
-                .append(Component.literal("-" + LegacyLookOverlayLines.shortNumber(powerSent) + "HE/t")
+                .append(Component.literal("-" + HbmTextUtil.formatEnergyPerSecond(powerSent))
                         .withStyle(ChatFormatting.RESET)));
         return LegacyLookOverlay.forBlock(this, lines);
     }

@@ -1,5 +1,6 @@
 package com.hbm.ntm.blockentity;
 
+import com.hbm.ntm.util.HbmTextUtil;
 import com.hbm.ntm.api.block.LegacyLookOverlay;
 import com.hbm.ntm.api.block.LegacyLookOverlayLines;
 import com.hbm.ntm.api.block.LegacyLookOverlayProvider;
@@ -199,7 +200,7 @@ public class CableDiodeBlockEntity extends BlockEntity
     @Override
     public LegacyLookOverlay getLookOverlay(Level level, BlockPos viewedPos) {
         return LegacyLookOverlay.forBlock(this, List.of(
-                LegacyLookOverlayLines.maxRate(getMaxPower(), "HE/t"),
+                Component.translatable("text.hbm_ntm_rebirth.dc6f277b5a23", HbmTextUtil.energyPerSecondNumber(getMaxPower()), "HE/s"),
                 LegacyLookOverlayLines.plainPriority(priority)));
     }
 

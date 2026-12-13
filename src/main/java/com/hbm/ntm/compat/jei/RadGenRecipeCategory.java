@@ -1,5 +1,6 @@
 package com.hbm.ntm.compat.jei;
 
+import com.hbm.ntm.util.HbmTextUtil;
 import com.hbm.ntm.recipe.RadGenRecipe;
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
 import mezz.jei.api.gui.builder.ITooltipBuilder;
@@ -75,7 +76,7 @@ public final class RadGenRecipeCategory implements IRecipeCategory<RadGenRecipe>
     @Override
     public void getTooltip(ITooltipBuilder tooltip, RadGenRecipe recipe,
             IRecipeSlotsView recipeSlotsView, double mouseX, double mouseY) {
-        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.9659535d41c9", recipe.powerPerTick()));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.9659535d41c9", HbmTextUtil.energyPerSecondNumber(recipe.powerPerTick())));
         tooltip.add(Component.translatable("text.hbm_ntm_rebirth.2d4f29be36dd", recipe.duration()));
     }
 }

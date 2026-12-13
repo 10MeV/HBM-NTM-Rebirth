@@ -1,5 +1,6 @@
 package com.hbm.ntm.recipe;
 
+import com.hbm.ntm.util.HbmTextUtil;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonSyntaxException;
 import com.hbm.inventory.material.Mats.MaterialStack;
@@ -41,7 +42,6 @@ public class GenericMachineRecipe implements Recipe<Container>, com.hbm.ntm.clea
     private final String internalName;
     private final int duration;
     @Nullable private final String semiconductorDuration;
-    @Nullable private final String semiconductorPower;
     private final long power;
     private final List<HbmIngredient> itemInputs;
     private final List<HbmFluidStack> fluidInputs;
@@ -96,7 +96,6 @@ public class GenericMachineRecipe implements Recipe<Container>, com.hbm.ntm.clea
             default -> null;
         };
         this.power = Math.max(0L, power);
-        this.semiconductorPower = semiconductorDuration == null ? null : perSecondPowerLabel(this.power);
         this.itemInputs = List.copyOf(itemInputs);
         this.fluidInputs = List.copyOf(fluidInputs);
         this.itemOutputs = List.copyOf(itemOutputs);
@@ -133,15 +132,7 @@ public class GenericMachineRecipe implements Recipe<Container>, com.hbm.ntm.clea
 
     /** Display only. Recipes, packets and machines store and consume HE per tick. */
     public String getRecipePowerLabel() {
-        return semiconductorPower != null ? semiconductorPower : BobMathUtil.getShortNumber(power) + "HE/t";
-    }
-
-    private static String perSecondPowerLabel(long perTick) {
-        if (perTick > Long.MAX_VALUE / 20L) {
-            return java.math.BigInteger.valueOf(perTick).multiply(java.math.BigInteger.valueOf(20)) + "HE/s";
-        }
-        String amount = BobMathUtil.getShortNumber(perTick * 20L);
-        return amount.replaceFirst("\\.0(?=[kMGTPE]$)", "") + "HE/s";
+        return HbmTextUtil.formatEnergyPerSecond(getPower());
     }
 
     public List<HbmIngredient> getItemInputs() {

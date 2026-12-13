@@ -1,5 +1,6 @@
 package com.hbm.ntm.energy;
 
+import com.hbm.ntm.util.HbmTextUtil;
 import net.minecraft.ChatFormatting;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -147,8 +148,8 @@ public class HbmBatteryItem extends Item implements IBatteryItem {
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
         long charge = stack.hasTag() ? getCharge(stack) : getMaxCharge(stack);
         tooltip.add(Component.translatable("text.hbm_ntm_rebirth.f210e6103691", shortNumber(charge), shortNumber(getMaxCharge(stack))));
-        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.69f9fdffa561", shortNumber(getChargeRate(stack))));
-        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.fc2049a01383", shortNumber(getDischargeRate(stack))));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.69f9fdffa561", HbmTextUtil.energyPerSecondNumber(getChargeRate(stack))));
+        tooltip.add(Component.translatable("text.hbm_ntm_rebirth.fc2049a01383", HbmTextUtil.energyPerSecondNumber(getDischargeRate(stack))));
     }
 
     protected long clampCharge(ItemStack stack, long charge) {

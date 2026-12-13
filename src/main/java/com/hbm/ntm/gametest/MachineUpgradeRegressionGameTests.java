@@ -1,5 +1,6 @@
 package com.hbm.ntm.gametest;
 
+import com.hbm.ntm.util.HbmTextUtil;
 import com.hbm.ntm.HbmNtm;
 import com.hbm.ntm.api.redstoneoverradio.ROR;
 import com.hbm.ntm.api.tile.LegacyUpgradeInfoProvider;
@@ -233,12 +234,13 @@ public final class MachineUpgradeRegressionGameTests {
                 check(menu.canProvideInfo(type, 3, false), "oil drill menus must expose supported upgrades");
                 menu.provideInfo(type, 3, info, false);
                 if (type == UpgradeType.AFTERBURN) {
-                    check(hasTranslation(info, LegacyUpgradeInfoProvider.KEY_BURN, 30, 150),
+                    check(hasTranslation(info, LegacyUpgradeInfoProvider.KEY_BURN, 30, "3k"),
                             "afterburn descriptions must show the capped fuel and power rates");
                 } else {
                     check(hasTranslation(info, LegacyUpgradeInfoProvider.KEY_DELAY, drill.getDelayEff() + "t"),
                             "delay descriptions must preserve each configured drill's integer rounding");
-                    check(hasTranslation(info, LegacyUpgradeInfoProvider.KEY_CONSUMPTION, drill.getPowerReqEff() + " HE/t"),
+                    check(hasTranslation(info, LegacyUpgradeInfoProvider.KEY_CONSUMPTION,
+                                    HbmTextUtil.formatEnergyPerSecond(drill.getPowerReqEff())),
                             "energy descriptions must use the actual drill calculation");
                 }
             }

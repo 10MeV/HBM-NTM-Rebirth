@@ -163,7 +163,7 @@ public final class RtgPelletRuntime {
     public static List<Component> acceptedPelletTooltip(int outputMultiplier) {
         List<Component> lines = new ArrayList<>();
         lines.add(Component.translatable("desc.gui.rtg.pellets"));
-        SPECS.forEach((name, spec) -> lines.add(Component.translatable("desc.gui.rtg.pelletPower", Component.translatableWithFallback("item." + HbmNtm.MOD_ID + "." + name, name), spec.baseHeat() * outputMultiplier)));
+        SPECS.forEach((name, spec) -> lines.add(Component.translatable("desc.gui.rtg.pelletPower", Component.translatableWithFallback("item." + HbmNtm.MOD_ID + "." + name, name), HbmTextUtil.energyPerSecondNumber((long) spec.baseHeat() * outputMultiplier))));
         return lines;
     }
 

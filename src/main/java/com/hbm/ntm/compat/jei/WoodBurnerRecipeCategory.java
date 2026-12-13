@@ -1,5 +1,6 @@
 package com.hbm.ntm.compat.jei;
 
+import com.hbm.ntm.util.HbmTextUtil;
 import com.hbm.ntm.recipe.WoodBurnerRecipeRuntime;
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
 import mezz.jei.api.gui.builder.ITooltipBuilder;
@@ -75,7 +76,8 @@ public final class WoodBurnerRecipeCategory implements IRecipeCategory<WoodBurne
     public void getTooltip(ITooltipBuilder tooltip, WoodBurnerRecipeRuntime.DisplayRecipe recipe,
             IRecipeSlotsView recipeSlotsView, double mouseX, double mouseY) {
         if (recipe.isSolid()) {
-            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.1118f19fade6"));
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.1118f19fade6",
+                    HbmTextUtil.energyPerSecondNumber(com.hbm.ntm.blockentity.WoodBurnerBlockEntity.SOLID_POWER_PER_TICK)));
             tooltip.add(Component.translatable("text.hbm_ntm_rebirth.b6334b1b8560", recipe.solid().burnTime()));
         } else {
             tooltip.add(Component.translatable("text.hbm_ntm_rebirth.46da4d1fbcad", recipe.liquid().powerPerBucket()));

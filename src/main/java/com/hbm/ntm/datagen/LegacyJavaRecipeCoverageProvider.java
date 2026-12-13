@@ -73,6 +73,7 @@ public final class LegacyJavaRecipeCoverageProvider implements DataProvider {
             "plsm.icfstructural",
             "plsm.icfcore",
             "plsm.icfpress",
+            "ass.fensusan",
             "plsm.gerald",
             "plsm.dfccore",
             "plsm.dfcemitter",
@@ -195,7 +196,7 @@ public final class LegacyJavaRecipeCoverageProvider implements DataProvider {
                             1, "rod_of_discord recipe belongs to the frozen book_of_ magic GUI carrier",
                             2, "balefire_and_steel recipe belongs to the frozen book_of_ magic GUI carrier",
                             3, "mysteryshovel recipe belongs to the frozen book_of_ magic GUI carrier",
-                            4, "ingot_electronium recipe belongs to the frozen book_of_ carrier and electronium acquisition needs a separate source-backed decision",
+                            4, "old ingot_electronium book recipe remains excluded; user-defined Digamma exposure acquisition is published separately (2026-12-13)",
                             5, "diamond_gavel recipe belongs to the frozen book_of_ magic GUI carrier",
                             6, "mese_gavel recipe belongs to the frozen book_of_ magic GUI carrier")),
             new CountRecipeFamily("radiolysis", "RadiolysisRecipes.java", "hbmRadiolysis.json",
@@ -789,7 +790,8 @@ public final class LegacyJavaRecipeCoverageProvider implements DataProvider {
             report.addProperty("status", "missing_legacy_source");
             report.addProperty("legacy_count", 0);
             report.addProperty("modern_count", modernRecipes.values().stream()
-                    .filter(recipe -> recipe.internalName().startsWith(prefix))
+                    .filter(recipe -> includedInternalNames == null ? recipe.internalName().startsWith(prefix)
+                            : includedInternalNames.contains(recipe.internalName()))
                     .count());
             return;
         }
@@ -829,8 +831,8 @@ public final class LegacyJavaRecipeCoverageProvider implements DataProvider {
             }
         }
         long modernCount = modernRecipes.values().stream()
-                .filter(recipe -> recipe.internalName().startsWith(prefix))
-                .filter(recipe -> includedInternalNames == null || includedInternalNames.contains(recipe.internalName()))
+                .filter(recipe -> includedInternalNames == null ? recipe.internalName().startsWith(prefix)
+                        : includedInternalNames.contains(recipe.internalName()))
                 .count();
         report.addProperty("legacy_count", legacyCount);
         report.addProperty("modern_count", modernCount);

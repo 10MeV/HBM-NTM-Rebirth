@@ -1,5 +1,6 @@
 package com.hbm.ntm.client.screen;
 
+import com.hbm.ntm.util.HbmTextUtil;
 import com.hbm.ntm.HbmNtm;
 import com.hbm.ntm.menu.RadGenMenu;
 import java.util.List;
@@ -57,7 +58,7 @@ public class RadGenScreen extends AbstractContainerScreen<RadGenMenu> {
             if (lane >= 0 && lane < 12 && menu.hasLaneProgress(lane)) {
                 graphics.renderTooltip(font, List.of(
                         Component.translatable("text.hbm_ntm_rebirth.cd5419a876a7", (lane + 1)).getVisualOrderText(),
-                        Component.translatable("text.hbm_ntm_rebirth.7b9c905f2399", (menu.getProduction(lane))).getVisualOrderText(),
+                        Component.translatable("text.hbm_ntm_rebirth.7b9c905f2399", HbmTextUtil.energyPerSecondNumber(menu.getProduction(lane))).getVisualOrderText(),
                         Component.translatable("text.hbm_ntm_rebirth.e02a6f4f73a8", (menu.getRemainingTicks(lane)), menu.getRemainingPercent(lane)).getVisualOrderText()), mouseX, mouseY);
             }
         }
