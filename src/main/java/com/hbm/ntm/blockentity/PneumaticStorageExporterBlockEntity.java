@@ -1,6 +1,7 @@
 package com.hbm.ntm.blockentity;
 
 import com.hbm.ntm.api.ntl.PneumaticConnector;
+import com.hbm.ntm.api.common.CopiableSettings;
 import com.hbm.ntm.api.redstoneoverradio.RORInteractive;
 import com.hbm.ntm.api.redstoneoverradio.RTTYSystem;
 import com.hbm.ntm.menu.PneumaticStorageExporterMenu;
@@ -13,11 +14,16 @@ import com.hbm.ntm.uninos.networkproviders.pneumatic.PneumaticNodespace;
 import com.hbm.ntm.uninos.networkproviders.pneumatic.PneumaticStackCache;
 import com.hbm.ntm.uninos.networkproviders.pneumatic.PneumaticUtil;
 import com.hbm.ntm.util.HbmItemStackUtil;
+import com.hbm.ntm.util.LegacyPatternMatcher;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Inventory;
@@ -37,9 +43,10 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Set;
+import java.util.List;
 
 /** 1.7.10 TileEntityPneumoStorageExporter. OpenComputers remains deliberately unported. */
-public class PneumaticStorageExporterBlockEntity extends BlockEntity implements MenuProvider, PneumaticConnector, HbmTileSyncable, RORInteractive {
+public class PneumaticStorageExporterBlockEntity extends BlockEntity implements MenuProvider, PneumaticConnector, HbmTileSyncable, RORInteractive, CopiableSettings {
     public static final int FILTER_SLOT_COUNT = 9;
     public static final int SLOT_COUNT = 18;
     public static final int SLOT_DELAY = 10;
@@ -147,6 +154,40 @@ public class PneumaticStorageExporterBlockEntity extends BlockEntity implements 
     public int[] getSlotDelay() { return slotDelay.clone(); }
     public PneumaticStackCache getCache() { return cache; }
     public PneumaticNetwork getPneumaticNet() { return node == null ? null : node.getPneumaticNet(); }
+
+    @Override public CompoundTag getSettings(Level level, BlockPos pos) {
+        CompoundTag tag = new CompoundTag();
+        ListTag copied = new ListTag();
+        for (int slot = 0; slot < FILTER_SLOT_COUNT; slot++) {
+            ItemStack filter = items.getStackInSlot(slot);
+            if (filter.isEmpty()) continue;
+            CompoundTag entry = filter.save(new CompoundTag());
+            entry.putByte("slot", (byte) slot);
+            copied.add(entry);
+        }
+        tag.put("items", copied);
+        return tag;
+    }
+
+    @Override public void pasteSettings(CompoundTag tag, int index, Level level, Player player, BlockPos pos) {
+        if (tag == null) return;
+        ListTag copied = tag.getList("items", Tag.TAG_COMPOUND);
+        // IControlReceiverFilter's source contract copies sparse manual filters,
+        // including their requested count. It does not copy RoR controls or stock.
+        if (index >= copied.size()) return;
+        for (int entry = 0; entry < Math.min(copied.size(), FILTER_SLOT_COUNT); entry++) {
+            CompoundTag filterTag = copied.getCompound(entry);
+            int slot = filterTag.getByte("slot");
+            ItemStack filter = ItemStack.of(filterTag);
+            if (slot >= 0 && slot < FILTER_SLOT_COUNT && !filter.isEmpty()) items.setStackInSlot(slot, filter);
+        }
+        setChanged();
+    }
+
+    @Override public List<Component> infoForDisplay(Level level, BlockPos pos) {
+        return List.of(Component.translatable("copytool.filter"));
+    }
+
     @Override public boolean canConnectPneumatic(Direction side) { return side != null; }
     @Override public Component getDisplayName() { return Component.translatable("container.pneumoStorageExporter"); }
     @Nullable @Override public AbstractContainerMenu createMenu(int id, Inventory inventory, Player player) { return new PneumaticStorageExporterMenu(id, inventory, this); }
@@ -192,6 +233,37 @@ public class PneumaticStorageExporterBlockEntity extends BlockEntity implements 
     @Override public CompoundTag getClientSyncTag() { return saveWithoutMetadata(); }
     @Override public void handleClientSyncTag(CompoundTag tag) { load(tag); }
 
+    @Override public CompoundTag getUpdateTag() {
+        // The legacy periodic packet carried the UI's RoR filters. Chunk watchers
+        // need the same initial state before any control click triggers a full sync.
+        CompoundTag tag = new CompoundTag();
+        tag.putBoolean(TAG_CONTINUOUS, continuousRequest);
+        tag.putBoolean(TAG_ROR_CONFIGURED, rorConfiguredMode);
+        tag.putInt(TAG_MODE, requestMode);
+        CompoundTag filters = new CompoundTag();
+        for (int i = 0; i < FILTER_SLOT_COUNT; i++) filters.put("filter_" + i, rorFilters[i].save(new CompoundTag()));
+        tag.put(TAG_ROR_FILTERS, filters);
+        return tag;
+    }
+
+    @Override public void handleUpdateTag(CompoundTag tag) {
+        continuousRequest = tag.getBoolean(TAG_CONTINUOUS);
+        rorConfiguredMode = tag.getBoolean(TAG_ROR_CONFIGURED);
+        requestMode = Math.floorMod(tag.getInt(TAG_MODE), 3);
+        CompoundTag filters = tag.getCompound(TAG_ROR_FILTERS);
+        for (int i = 0; i < FILTER_SLOT_COUNT; i++) rorFilters[i] = filters.contains("filter_" + i)
+                ? ItemStack.of(filters.getCompound("filter_" + i)) : ItemStack.EMPTY;
+    }
+
+    @Override public ClientboundBlockEntityDataPacket getUpdatePacket() {
+        return ClientboundBlockEntityDataPacket.create(this);
+    }
+
+    @Override public void onDataPacket(Connection connection, ClientboundBlockEntityDataPacket packet) {
+        CompoundTag tag = packet.getTag();
+        if (tag != null) handleUpdateTag(tag);
+    }
+
     @Override public String[] getFunctionInfo() {
         return new String[] {
                 PREFIX_FUNCTION + "setfilter" + NAME_SEPARATOR + "slot" + PARAM_SEPARATOR + "itemid" + PARAM_SEPARATOR + "itemmeta" + PARAM_SEPARATOR + "amount",
@@ -208,8 +280,7 @@ public class PneumaticStorageExporterBlockEntity extends BlockEntity implements 
             Item item = BuiltInRegistries.ITEM.byId(RORInteractive.parseInt(params[1], 0, Short.MAX_VALUE));
             int meta = RORInteractive.parseInt(params[2], 0, Short.MAX_VALUE);
             int amount = RORInteractive.parseInt(params[3], 1, 64);
-            ItemStack filter = item == null ? ItemStack.EMPTY : new ItemStack(item, amount);
-            if (!filter.isEmpty()) filter.setDamageValue(meta);
+            ItemStack filter = LegacyPatternMatcher.stackWithLegacyMetadata(item, meta, amount);
             rorFilters[slot] = filter;
             setChanged();
             syncToTracking();
@@ -234,8 +305,7 @@ public class PneumaticStorageExporterBlockEntity extends BlockEntity implements 
         if ((PREFIX_FUNCTION + "checkavailability").equals(name) && params.length == 3) {
             Item item = BuiltInRegistries.ITEM.byId(RORInteractive.parseInt(params[0], 0, Short.MAX_VALUE));
             int meta = RORInteractive.parseInt(params[1], 0, Short.MAX_VALUE);
-            ItemStack filter = item == null ? ItemStack.EMPTY : new ItemStack(item);
-            if (!filter.isEmpty()) filter.setDamageValue(meta);
+            ItemStack filter = LegacyPatternMatcher.stackWithLegacyMetadata(item, meta, 1);
             RTTYSystem.broadcast(level, params[2], Long.toString(availability(filter)));
         }
         return null;

@@ -159,6 +159,8 @@ public final class HbmRecipeProvider extends RecipeProvider {
         legacySlabRecipes(consumer);
 
         circuitStarComponentRecipes(consumer);
+        // Keep the specified silicon, additives and gold nugget without material tag substitution.
+        semiconductorRecipes(output);
         bedrockOreFragmentRecipes(consumer);
         LegacyPowderAndFuelRecipes.generate(consumer);
         LegacyRecipeChainRepairs.generate(consumer);
@@ -579,6 +581,71 @@ public final class HbmRecipeProvider extends RecipeProvider {
         json.addProperty("show_notification", true);
         consumer.accept(finishedRecipe(id("blocks/" + slab.getId().getPath() + "_" + variant), json,
                 ModRecipes.LEGACY_NBT_SHAPED.get()));
+    }
+
+    private static void semiconductorRecipes(Consumer<FinishedRecipe> consumer) {
+        new GenericMachineRecipeBuilder(GenericMachineRecipe.Machine.ULTRAPURE_WATER_MACHINE,
+                id("ultrapure_water_machine"), "ultrapure_water", 400, 2_500)
+                .inputItem(ModItems.ULTRAPURE_WATER_FILTER.get(), 1)
+                .inputFluid(HbmFluids.WATER, 8_000)
+                .outputFluid(HbmFluids.BRINE, 200)
+                .outputFluid(HbmFluids.ULTRAPURE_WATER, 7_800)
+                .save(consumer, id("ultrapure_water_machine/ultrapure_water"));
+
+        crystalAndWafer(consumer, "silicon_monocrystal", "silicon_wafer",
+                recipe -> recipe.inputItem(item("ingot_silicon"), 64));
+        crystalAndWafer(consumer, "silicon_monocrystal_phosphorus_doped", "silicon_wafer_phosphorus_doped",
+                recipe -> recipe.inputTag(forgeTag("ingots/any_bismoid"), 1)
+                        .inputItem(item("ingot_silicon"), 64).inputItem(item("powder_fire"), 2));
+        crystalAndWafer(consumer, "silicon_monocrystal_sa326_doped", "wafer_sa326_doped",
+                recipe -> recipe.inputItem(item("pellet_charged"), 4).inputItem(item("powder_fire"), 4)
+                        .inputItem(item("powder_schrabidium"), 2).inputItem(item("ingot_silicon"), 64));
+
+        lithographyAndDicing(consumer, "silicon_wafer", "wafer_cpu", "silicon_chip_cpu", 1, 100_000, 16);
+        lithographyAndDicing(consumer, "silicon_wafer", "wafer_ram", "silicon_chip_ram", 1, 100_000, 128);
+        lithographyAndDicing(consumer, "silicon_wafer", "wafer_soc", "silicon_chip_soc", 1, 100_000, 64);
+        lithographyAndDicing(consumer, "silicon_wafer_phosphorus_doped", "wafer_nand", "silicon_chip_nand", 2, 400_000, 48);
+        lithographyAndDicing(consumer, "silicon_wafer_phosphorus_doped", "silicon_wafer_high_performance_cpu",
+                "silicon_chip_high_performance_cpu", 2, 400_000, 16);
+        lithographyAndDicing(consumer, "wafer_sa326_doped", "wafer_quantum_processor",
+                "silicon_chip_quantum_processor", 3, 1_600_000, 8);
+    }
+
+    private static void crystalAndWafer(Consumer<FinishedRecipe> consumer, String crystal, String wafer,
+            Consumer<GenericMachineRecipeBuilder> inputs) {
+        var grower = new GenericMachineRecipeBuilder(GenericMachineRecipe.Machine.SILICON_CRYSTAL_GROWER,
+                id("silicon_crystal_grower"), "grower." + crystal, 7_200, 100_000)
+                .cleanroomProcess(HbmFluids.XENON, 1);
+        inputs.accept(grower);
+        grower.outputItem(item(crystal)).save(consumer, id("silicon_crystal_grower/" + crystal));
+        new GenericMachineRecipeBuilder(GenericMachineRecipe.Machine.WAFER_SAW,
+                id("wafer_saw"), "saw." + wafer, 7_200, 50_000)
+                .cleanroomProcess(HbmFluids.ULTRAPURE_WATER, 20)
+                .inputItem(item(crystal), 1)
+                .outputItem(new ItemStack(item(wafer), 16))
+                .save(consumer, id("wafer_saw/" + wafer));
+    }
+
+    private static void lithographyAndDicing(Consumer<FinishedRecipe> consumer, String wafer, String product,
+            String chip, int tier, long power, int chips) {
+        new GenericMachineRecipeBuilder(GenericMachineRecipe.Machine.EUV_LITHOGRAPHY,
+                id("euv_lithography"), "euv." + product, 1_800, power)
+                .cleanroomProcess(HbmFluids.ULTRAPURE_WATER, 10)
+                .minimumLightTier(tier)
+                .inputItem(item(wafer), 1)
+                .inputItem(Items.GOLD_NUGGET, 1)
+                .inputFluid(HbmFluids.PHOTORESIST, 20)
+                .outputItem(item(product))
+                .save(consumer, id("euv_lithography/" + product));
+        var dicer = new GenericMachineRecipeBuilder(GenericMachineRecipe.Machine.WAFER_DICER,
+                id("wafer_dicer"), "dicer." + chip, 1_800, 50_000)
+                .cleanroomProcess(HbmFluids.ULTRAPURE_WATER, 20)
+                .inputItem(item(product), 1);
+        ItemStack output = new ItemStack(item(chip));
+        int limit = output.getMaxStackSize();
+        for (int remaining = chips; remaining > 0; remaining -= limit)
+            dicer.outputItem(output.copyWithCount(Math.min(remaining, limit)));
+        dicer.save(consumer, id("wafer_dicer/" + chip));
     }
 
     private static void circuitStarComponentRecipes(Consumer<FinishedRecipe> consumer) {
@@ -5334,6 +5401,23 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .save(consumer, id("outgasser/radiosolvent_from_wax_tar"), 18);
     }
 
+    private static SolderingStationRecipeBuilder basicBoard(String component, int count) {
+        return SolderingStationRecipeBuilder.soldering(item("circuit_basic"), 200, 250)
+                .toppingItem(component, count)
+                .pcbItem("circuit_pcb", 4)
+                .solderLegacyOre("wireFineLead", 4);
+    }
+
+    private static SolderingStationRecipeBuilder advancedBoard(String component, int count) {
+        return SolderingStationRecipeBuilder.soldering(item("circuit_advanced"), 300, 1_000)
+                .fluid(HbmFluids.SULFURIC_ACID, 1_000)
+                .toppingItem(component, count)
+                .toppingItem("circuit_capacitor", 4)
+                .pcbItem("circuit_pcb", 8)
+                .pcbLegacyOre("ingotRubber", 2)
+                .solderLegacyOre("wireFineLead", 8);
+    }
+
     private static void solderingStationRecipes(Consumer<FinishedRecipe> consumer) {
         SolderingStationRecipeBuilder.soldering(item("circuit_analog"), 100, 100)
                 .toppingItem("circuit_vacuum_tube", 3)
@@ -5341,19 +5425,10 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .pcbItem("circuit_pcb", 4)
                 .solderLegacyOre("wireFineLead", 4)
                 .save(consumer, id("soldering_station/circuit_analog"), 0);
-        SolderingStationRecipeBuilder.soldering(item("circuit_basic"), 200, 250)
-                .toppingItem("circuit_chip", 4)
-                .pcbItem("circuit_pcb", 4)
-                .solderLegacyOre("wireFineLead", 4)
-                .save(consumer, id("soldering_station/circuit_basic"), 1);
-        SolderingStationRecipeBuilder.soldering(item("circuit_advanced"), 300, 1_000)
-                .fluid(HbmFluids.SULFURIC_ACID, 1_000)
-                .toppingItem("circuit_chip", 16)
-                .toppingItem("circuit_capacitor", 4)
-                .pcbItem("circuit_pcb", 8)
-                .pcbLegacyOre("ingotRubber", 2)
-                .solderLegacyOre("wireFineLead", 8)
-                .save(consumer, id("soldering_station/circuit_advanced"), 2);
+        basicBoard("circuit_chip", 2).save(consumer, id("soldering_station/circuit_basic"), 1);
+        basicBoard("transistor", 8).save(consumer, id("soldering_station/circuit_basic_from_transistors"), 11);
+        advancedBoard("cpu_processor", 4).save(consumer, id("soldering_station/circuit_advanced"), 2);
+        advancedBoard("transistor", 32).save(consumer, id("soldering_station/circuit_advanced_from_transistors"), 10);
         SolderingStationRecipeBuilder.soldering(item("circuit_capacitor_board"), 200, 300)
                 .fluid(HbmFluids.PEROXIDE, 250)
                 .toppingItem("circuit_capacitor_tantalium", 3)
@@ -5362,7 +5437,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .save(consumer, id("soldering_station/circuit_capacitor_board"), 3);
         SolderingStationRecipeBuilder.soldering(item("circuit_bismoid"), 400, 10_000)
                 .fluid(HbmFluids.SOLVENT, 1_000)
-                .toppingItem("circuit_chip_bismoid", 4)
+                .toppingItem("high_performance_cpu", 2)
                 .toppingItem("circuit_chip", 16)
                 .toppingItem("circuit_capacitor", 24)
                 .pcbItem("circuit_pcb", 12)
@@ -5371,8 +5446,8 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .save(consumer, id("soldering_station/circuit_bismoid"), 4);
         SolderingStationRecipeBuilder.soldering(item("circuit_quantum"), 400, 100_000)
                 .fluid(HbmFluids.HELIUM4, 1_000)
-                .toppingItem("circuit_chip_quantum", 4)
-                .toppingItem("circuit_chip_bismoid", 16)
+                .toppingItem("quantum_computing_unit", 2)
+                .toppingItem("high_performance_cpu", 8)
                 .toppingItem("circuit_atomic_clock", 4)
                 .pcbItem("circuit_pcb", 16)
                 .pcbLegacyOre("ingotAnyHardPlastic", 4)
@@ -5390,7 +5465,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .save(consumer, id("soldering_station/circuit_controller"), 6);
         SolderingStationRecipeBuilder.soldering(item("circuit_controller_advanced"), 600, 25_000)
                 .fluid(HbmFluids.PERFLUOROMETHYL, 4_000)
-                .toppingItem("circuit_chip_bismoid", 16)
+                .toppingItem("high_performance_cpu", 8)
                 .toppingItem("circuit_capacitor_tantalium", 48)
                 .toppingItem("circuit_atomic_clock", 1)
                 .pcbItem("circuit_controller_chassis", 1)
@@ -5399,8 +5474,8 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .save(consumer, id("soldering_station/circuit_controller_advanced"), 7);
         SolderingStationRecipeBuilder.soldering(item("circuit_controller_quantum"), 600, 250_000)
                 .fluid(HbmFluids.PERFLUOROMETHYL_COLD, 6_000)
-                .toppingItem("circuit_chip_quantum", 16)
-                .toppingItem("circuit_chip_bismoid", 48)
+                .toppingItem("quantum_computing_unit", 8)
+                .toppingItem("high_performance_cpu", 24)
                 .toppingItem("circuit_atomic_clock", 8)
                 .pcbItem("circuit_controller_advanced", 2)
                 .pcbItem("upgrade_speed_3", 1)
@@ -10759,6 +10834,16 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .sourceOrder(27)
                 .save(consumer, id("chemical_plant/asphalt"));
 
+        GenericMachineRecipeBuilder.chemical("chem.photoresist", 400, 100)
+                .inputLegacyOre("dustGold", 5)
+                .inputItem(Items.SLIME_BALL, 1)
+                .inputLegacyOre("dustFluorite", 2)
+                .inputFluid(HbmFluids.ULTRAPURE_WATER, 1_000)
+                .inputFluid(HbmFluids.NITRIC_ACID, 1_000)
+                .inputFluid(HbmFluids.CHLORINE, 200)
+                .outputFluid(HbmFluids.PHOTORESIST, 100)
+                .save(consumer, id("chemical_plant/photoresist"));
+
         GenericMachineRecipeBuilder.chemical("chem.desh", 100, 100)
                 .inputItem(item("powder_desh_mix"), 1)
                 .inputFluid(HbmFluids.LIGHTOIL, 200)
@@ -11390,7 +11475,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .inputLegacyOre("plateCastCMBSteel", 12)
                 .inputItem(item("powder_spark_mix"), 32)
                 .inputItem(item("pellet_charged"), 32)
-                .inputLegacyMeta(LegacyMetaItemMappings.CIRCUIT, 16, 16)
+                .inputLegacyMeta(LegacyMetaItemMappings.CIRCUIT, 16, 8)
                 .inputFluid(HbmFluids.PERFLUOROMETHYL_COLD, 8_000)
                 .outputLegacyMeta(LegacyMetaItemMappings.BATTERY_PACK, 11)
                 .outputFluid(HbmFluids.PERFLUOROMETHYL, 8_000)
@@ -11539,31 +11624,65 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .sourceOrder(28)
                 .save(consumer, id("assembly_machine/filter_coal"));
 
-        GenericMachineRecipeBuilder.assembly("ass.chip", 50, 250)
-                .inputItem(item("plate_polymer"), 1)
-                .inputLegacyMeta(LegacyMetaItemMappings.CIRCUIT, 4, 1)
-                .inputLegacyOre("wireFineGold", 1)
-                .outputItem(item("circuit_chip"))
-                .sourceOrder(29)
-                .save(consumer, id("assembly_machine/chip"));
+        GenericMachineRecipeBuilder.assembly("ass.transistor", 80, 100)
+                .exactDuration()
+                .inputItem(item("plate_polymer"), 4)
+                .inputLegacyOre("wireFineCopper", 2)
+                .inputLegacyOre("billetSilicon", 1)
+                .outputItem(item("transistor"))
+                .save(consumer, id("assembly_machine/transistor"));
 
-        GenericMachineRecipeBuilder.assembly("ass.chipBismoid", 100, 1_500)
-                .inputItem(item("plate_polymer"), 2)
-                .inputLegacyMeta(LegacyMetaItemMappings.CIRCUIT, 4, 2)
-                .inputLegacyOre("nuggetAnyBismoid", 1)
-                .inputLegacyOre("wireFineGold", 2)
-                .outputItem(item("circuit_chip_bismoid"))
-                .sourceOrder(30)
-                .save(consumer, id("assembly_machine/chip_bismoid"));
-
-        GenericMachineRecipeBuilder.assembly("ass.chipQuantum", 200, 15_000)
-                .inputLegacyOre("ingotAnyHardPlastic", 2)
+        GenericMachineRecipeBuilder.assembly("ass.quantumComputingUnit", 800, 800)
+                .exactDuration()
                 .inputLegacyOre("wireDenseBSCCO", 1)
-                .inputItem(item("pellet_charged"), 1)
+                .inputItem(item("quantum_processor"), 1)
+                .inputItem(item("high_performance_cpu"), 2)
+                .inputItem(item("circuit_pcb"), 2)
+                .inputLegacyOre("ingotAnyHardPlastic", 2)
                 .inputLegacyOre("wireFineGold", 8)
-                .outputItem(item("circuit_chip_quantum"))
-                .sourceOrder(31)
-                .save(consumer, id("assembly_machine/chip_quantum"));
+                .outputItem(item("quantum_computing_unit"))
+                .save(consumer, id("assembly_machine/quantum_computing_unit"));
+
+        GenericMachineRecipeBuilder.assembly("ass.ultrapureWaterFilter", 200, 100)
+                .inputLegacyOre("ingotPolymer", 16)
+                .inputLegacyOre("ingotFiberglass", 8)
+                .inputItem(item("filter_coal"), 16)
+                .inputLegacyOre("ingotRubber", 8)
+                .outputItem(ModItems.ULTRAPURE_WATER_FILTER.get())
+                .save(consumer, id("assembly_machine/ultrapure_water_filter"));
+
+        GenericMachineRecipeBuilder.assembly("ass.lightSourceNearUv", 400, 100)
+                .inputLegacyOre("boltTungsten", 2)
+                .inputItem(item("circuit_advanced"), 2)
+                .inputLegacyOre("ingotAnyPlastic", 8)
+                .inputItem(block("glass_quartz"), 4)
+                .inputItem(item("crystal_diamond"), 1)
+                .inputFluid(HbmFluids.XENON, 100)
+                .outputItem(ModItems.LITHOGRAPHY_LIGHT_SOURCES.get(0).get())
+                .save(consumer, id("assembly_machine/light_source_near_uv"));
+
+        GenericMachineRecipeBuilder.assembly("ass.lightSourceDuv", 600, 100)
+                .inputItem(ModItems.LASER_CRYSTAL_BISMUTH.get(), 1)
+                .inputLegacyOre("ingotLithium", 1)
+                .inputItem(item("circuit_advanced"), 16)
+                .inputItem(item("motor_desh"), 2)
+                .inputLegacyOre("ingotAnyHardPlastic", 8)
+                .inputItem(block("glass_quartz"), 8)
+                .inputLegacyOre("wireDenseGold", 2)
+                .outputItem(ModItems.LITHOGRAPHY_LIGHT_SOURCES.get(1).get())
+                .save(consumer, id("assembly_machine/light_source_duv"));
+
+        GenericMachineRecipeBuilder.assembly("ass.lightSourceEuv", 1_200, 100)
+                .inputItem(item("crystal_schrabidium"), 1)
+                .inputLegacyOre("wireDenseGold", 2)
+                .inputItem(item("circuit_bismoid"), 8)
+                .inputItem(item("motor_desh"), 4)
+                .inputLegacyOre("ingotAnyHardPlastic", 16)
+                .inputItem(block("glass_quartz"), 16)
+                .inputLegacyOre("ingotBeryllium", 8)
+                .inputLegacyOre("plateAluminum", 8)
+                .outputItem(ModItems.LITHOGRAPHY_LIGHT_SOURCES.get(2).get())
+                .save(consumer, id("assembly_machine/light_source_euv"));
 
         GenericMachineRecipeBuilder.assembly("ass.atomicClock", 300, 1_000)
                 .inputLegacyOre("ingotAnyPlastic", 2)
@@ -11572,27 +11691,6 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .outputItem(item("circuit_atomic_clock"))
                 .sourceOrder(32)
                 .save(consumer, id("assembly_machine/atomic_clock"));
-
-        GenericMachineRecipeBuilder.assembly("ass.analogAlt", 200, 250)
-                .inputLegacyMeta(LegacyMetaItemMappings.CIRCUIT, 3, 4)
-                .inputLegacyOre("ingotAnyPlastic", 4)
-                .inputLegacyOre("wireFineTungsten", 8)
-                .inputLegacyOre("ingotNiobium", 1)
-                .outputItem(item("circuit_analog"))
-                .pool(LegacyBlueprintPools.PREFIX_ALT + ".circuit")
-                .customLocalization()
-                .sourceOrder(33)
-                .save(consumer, id("assembly_machine/analog_alt"));
-
-        GenericMachineRecipeBuilder.assembly("ass.factorioChip", 300, 20_000)
-                .inputLegacyOre("ingotRubber", 2)
-                .inputLegacyOre("plateIron", 4)
-                .inputLegacyOre("wireFineCopper", 8)
-                .outputItem(item("circuit_basic"))
-                .pool(LegacyBlueprintPools.PREFIX_ALT + ".circuit")
-                .customLocalization()
-                .sourceOrder(34)
-                .save(consumer, id("assembly_machine/factorio_chip"));
 
         GenericMachineRecipeBuilder.assembly("ass.atomicClockAlt", 300, 20_000)
                 .inputLegacyOre("ingotAnyPlastic", 4)
@@ -12246,6 +12344,70 @@ public final class HbmRecipeProvider extends RecipeProvider {
     }
 
     private static void assemblyMachineBodyRecipes(Consumer<FinishedRecipe> consumer) {
+        GenericMachineRecipeBuilder.assembly("ass.ultrapureWaterMachine", 400, 100)
+                .inputLegacyOre("plateSteel", 12)
+                .inputItem(item("tank_steel"), 2)
+                .inputLegacyOre("ntmpipeCopper", 4)
+                .inputItem(ModItems.MOTOR.get(), 2)
+                .inputItem(legacyMetaItem(LegacyMetaItemMappings.CIRCUIT, 8), 1)
+                .inputItem(Items.GLASS, 4)
+                .outputItem(ModBlocks.ULTRAPURE_WATER_MACHINE.get())
+                .save(consumer, id("assembly_machine/ultrapure_water_machine"));
+
+        GenericMachineRecipeBuilder.assembly("ass.siliconCrystalGrower", 900, 100)
+                .inputLegacyOre("plateCastSteel", 8)
+                .inputLegacyOre("plateTitanium", 8)
+                .inputItem(ModItems.MOTOR.get(), 2)
+                .inputItem(ModItems.TUNGSTEN_COIL.get(), 4)
+                .inputLegacyOre("ntmpipeSteel", 4)
+                .inputItem(legacyMetaItem(LegacyMetaItemMappings.CIRCUIT, 9), 2)
+                .inputItem(Items.PISTON, 2)
+                .inputItem(Items.QUARTZ_BLOCK, 8)
+                .outputItem(ModBlocks.SILICON_CRYSTAL_GROWER.get())
+                .save(consumer, id("assembly_machine/silicon_crystal_grower"));
+
+        GenericMachineRecipeBuilder.assembly("ass.waferSaw", 600, 100)
+                .inputLegacyOre("plateCastSteel", 6)
+                .inputLegacyOre("plateTitanium", 16)
+                .inputItem(ModItems.GEAR_LARGE_STEEL.get(), 1)
+                .inputItem(item("motor_desh"), 2)
+                .inputLegacyOre("wireFineTungsten", 64)
+                .inputLegacyOre("wireFineTungsten", 64)
+                .inputLegacyOre("ntmpipeCopper", 8)
+                .inputItem(legacyMetaItem(LegacyMetaItemMappings.CIRCUIT, 9), 2)
+                .inputLegacyOre("dustDiamond", 4)
+                .outputItem(ModBlocks.WAFER_SAW.get())
+                .save(consumer, id("assembly_machine/wafer_saw"));
+
+        GenericMachineRecipeBuilder.assembly("ass.waferDicer", 800, 100)
+                .inputLegacyOre("plateCastSteel", 6)
+                .inputLegacyOre("plateTitanium", 16)
+                .inputItem(ModItems.GEAR_LARGE_STEEL.get(), 1)
+                .inputItem(item("motor_desh"), 2)
+                .inputItem(ModItems.SHREDDER_BLADES_DESH.get(), 1)
+                .inputLegacyOre("ntmpipeCopper", 4)
+                .inputItem(legacyMetaItem(LegacyMetaItemMappings.CIRCUIT, 9), 2)
+                .inputLegacyOre("dustDiamond", 2)
+                .outputItem(ModBlocks.WAFER_DICER.get())
+                .save(consumer, id("assembly_machine/wafer_dicer"));
+
+        GenericMachineRecipeBuilder.assembly("ass.euvLithography", 1_200, 100)
+                .inputLegacyOre("plateCastSteel", 12)
+                .inputLegacyOre("plateTitanium", 32)
+                .inputItem(item("motor_desh"), 8)
+                .inputItem(ModItems.GOLD_COIL.get(), 8)
+                .inputLegacyOre("wireDenseGold", 16)
+                .inputItem(legacyMetaItem(LegacyMetaItemMappings.CIRCUIT, 9), 4)
+                .inputLegacyOre("ingotBeryllium", 16)
+                .inputLegacyOre("plateAluminum", 32)
+                // Vanilla spyglasses cannot stack, so each occupies its own input slot.
+                .inputItem(Items.SPYGLASS, 1)
+                .inputItem(Items.SPYGLASS, 1)
+                .inputItem(Items.TINTED_GLASS, 8)
+                .inputItem(Items.QUARTZ_BLOCK, 4)
+                .outputItem(ModBlocks.EUV_LITHOGRAPHY.get())
+                .save(consumer, id("assembly_machine/euv_lithography"));
+
         GenericMachineRecipeBuilder.assembly("ass.shredder", 100, 100)
                 .inputLegacyOre("plateSteel", 8)
                 .inputLegacyOre("plateCopper", 4)
@@ -12447,7 +12609,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .inputItem(item("sphere_steel"), 1)
                 .inputLegacyOre("ntmpipeSteel", 12)
                 .inputItem(item("motor_desh"), 3)
-                .inputItem(legacyMetaItem(LegacyMetaItemMappings.CIRCUIT, 6), 4)
+                .inputItem(legacyMetaItem(LegacyMetaItemMappings.CIRCUIT, 6), 2)
                 .outputItem(ModBlocks.MACHINE_VACUUM_DISTILL.get())
                 .sourceOrder(95)
                 .save(consumer, id("assembly_machine/vacuum_refinery"));
@@ -13700,6 +13862,50 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .sourceOrder(1)
                 .save(consumer, id("precass/beigeprints"));
 
+        GenericMachineRecipeBuilder.precass("precass.microchip", 400, 200L)
+                .requiresCleanroom()
+                .inputItem(item("silicon_chip_soc"), 16)
+                .inputLegacyOre("ingotAnyPlastic", 1)
+                .inputLegacyOre("wireFineGold", 1)
+                .outputItem(new ItemStack(item("circuit_chip"), 16))
+                .sourceOrder(2)
+                .save(consumer, id("precass/microchip"));
+
+        GenericMachineRecipeBuilder.precass("precass.cpu_processor", 800, 400L)
+                .requiresCleanroom()
+                .inputItem(item("silicon_chip_cpu"), 4)
+                .inputItem(item("silicon_chip_ram"), 32)
+                .inputItem(item("silicon_chip_soc"), 8)
+                .inputLegacyOre("wireFineGold", 8)
+                .inputLegacyOre("ingotAnyPlastic", 1)
+                .outputItem(new ItemStack(item("cpu_processor"), 4))
+                .sourceOrder(3)
+                .save(consumer, id("precass/cpu_processor"));
+
+        GenericMachineRecipeBuilder.precass("precass.high_performance_cpu", 800, 800L)
+                .requiresCleanroom()
+                .inputItem(item("silicon_chip_high_performance_cpu"), 4)
+                .inputItem(item("silicon_chip_nand"), 16)
+                .inputItem(item("silicon_chip_ram"), 64)
+                .inputLegacyOre("wireFineGold", 16)
+                .inputItem(item("silicon_chip_soc"), 8)
+                .inputLegacyOre("ingotAnyHardPlastic", 1)
+                .outputItem(new ItemStack(item("high_performance_cpu"), 4))
+                .sourceOrder(4)
+                .save(consumer, id("precass/high_performance_cpu"));
+
+        GenericMachineRecipeBuilder.precass("precass.quantum_processor", 800, 800L)
+                .requiresCleanroom()
+                .inputItem(item("silicon_chip_quantum_processor"), 1)
+                .inputItem(item("silicon_chip_high_performance_cpu"), 2)
+                .inputItem(item("silicon_chip_nand"), 8)
+                .inputItem(item("silicon_chip_ram"), 64)
+                .inputLegacyOre("wireFineGold", 8)
+                .inputLegacyOre("ingotAnyHardPlastic", 1)
+                .outputItem(new ItemStack(item("quantum_processor")))
+                .sourceOrder(5)
+                .save(consumer, id("precass/quantum_processor"));
+
         // Legacy enable528-only manufacturing and broken-item recycling are excluded.
     }
 
@@ -14330,10 +14536,6 @@ public final class HbmRecipeProvider extends RecipeProvider {
                         new ItemStack(item("wire_fine_magnetized_tungsten"), 8))
                 .sourceOrder(38)
                 .save(consumer, id("press/magnetized_tungsten_wire"));
-        PressRecipeBuilder.press(ItemPressStamp.StampType.CIRCUIT, HbmIngredient.legacyOre("billetSilicon", 1),
-                        new ItemStack(LegacyMetaItemMappings.requireItem(LegacyMetaItemMappings.CIRCUIT, 4).get()))
-                .sourceOrder(39)
-                .save(consumer, id("press/circuit_silicon"));
 
         // PRINTING1..8 only create pages for book_of_ (CraftingManager:943), an excluded paper manual chain.
     }
@@ -15797,11 +15999,10 @@ public final class HbmRecipeProvider extends RecipeProvider {
         ShapedRecipeBuilder.shaped(RecipeCategory.COMBAT, item("weapon_mod_special_las_auto"))
                 .pattern(" C ")
                 .pattern("RFR")
-                .pattern(" C ")
                 .define('C', legacyCircuit(6))
                 .define('R', item("crystal_redstone"))
                 .define('F', forgeTag("heavy_receivers/any_bismoid_bronze"))
-                .unlockedBy("has_bismoid_chip", has(legacyCircuit(6)))
+                .unlockedBy("has_high_performance_cpu", has(legacyCircuit(6)))
                 .save(consumer, id("weapon/weapon_mod_special_las_auto"));
         weaponModDrillRecipe(consumer, "drill_hss", "ingots/dura_steel", "ingots/any_plastic", "gun_mechanisms/gun_metal");
         weaponModDrillRecipe(consumer, "drill_weaponsteel", "ingots/weapon_steel", "ingots/rubber", "gun_mechanisms/gun_metal");
@@ -18063,6 +18264,11 @@ public final class HbmRecipeProvider extends RecipeProvider {
         private ItemStack icon = ItemStack.EMPTY;
         private boolean customLocalization;
         private GenericMachineRecipeExtraData extraData = GenericMachineRecipeExtraData.EMPTY;
+        private boolean requiresCleanroom;
+        private boolean exactDuration;
+        private int minimumLightTier;
+        private FluidType continuousFluid;
+        private int fluidPerTick;
         private int sourceOrder = GenericMachineRecipe.UNSPECIFIED_SOURCE_ORDER;
         @Nullable
         private String autoSwitchGroup;
@@ -18116,6 +18322,30 @@ public final class HbmRecipeProvider extends RecipeProvider {
         private static GenericMachineRecipeBuilder arcFurnace(String internalName, int duration, long power) {
             return new GenericMachineRecipeBuilder(GenericMachineRecipe.Machine.ARC_FURNACE,
                     id("arc_furnace"), internalName, duration, power);
+        }
+
+        private GenericMachineRecipeBuilder requiresCleanroom() {
+            requiresCleanroom = true;
+            return this;
+        }
+
+        private GenericMachineRecipeBuilder exactDuration() {
+            exactDuration = true;
+            return this;
+        }
+
+        private GenericMachineRecipeBuilder cleanroomProcess(FluidType fluid, int amountPerTick) {
+            if (fluid != HbmFluids.ULTRAPURE_WATER && fluid != HbmFluids.XENON) {
+                throw new IllegalArgumentException("Unsupported continuous fluid " + fluid.getName());
+            }
+            continuousFluid = fluid;
+            fluidPerTick = amountPerTick;
+            return requiresCleanroom();
+        }
+
+        private GenericMachineRecipeBuilder minimumLightTier(int tier) {
+            minimumLightTier = tier;
+            return this;
         }
 
         private GenericMachineRecipeBuilder inputItem(ItemLike item, int count) {
@@ -18324,6 +18554,10 @@ public final class HbmRecipeProvider extends RecipeProvider {
                     json.addProperty("internal_name", internalName);
                     json.addProperty("duration", duration);
                     json.addProperty("power", power);
+                    if (requiresCleanroom) json.addProperty("requires_cleanroom", true);
+                    if (exactDuration) json.addProperty("exact_duration", true);
+                    if (minimumLightTier > 0) json.addProperty("minimum_light_tier", minimumLightTier);
+                    if (fluidPerTick > 0) json.addProperty(continuousFluid.toPath() + "_per_tick", fluidPerTick);
                     if (conditions.size() > 0) {
                         json.add("conditions", conditions);
                     }
@@ -18389,7 +18623,8 @@ public final class HbmRecipeProvider extends RecipeProvider {
                         + recipeId);
             }
             try {
-                machine.validateRecipeLimits(recipeId, inputItems.size(), inputFluids.size(), outputItems.size(), outputFluids.size());
+                machine.validateRecipeLimits(recipeId, inputItems.size(), inputFluids.size() + (fluidPerTick > 0 ? 1 : 0),
+                        outputItems.size(), outputFluids.size());
             } catch (com.google.gson.JsonSyntaxException exception) {
                 throw new IllegalStateException(exception.getMessage(), exception);
             }

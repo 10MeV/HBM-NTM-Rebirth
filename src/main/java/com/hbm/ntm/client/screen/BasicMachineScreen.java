@@ -41,11 +41,12 @@ public class BasicMachineScreen extends AbstractContainerScreen<BasicMachineMenu
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         renderBackground(graphics);
         super.render(graphics, mouseX, mouseY, partialTick);
-        if (isHovering(25, 16, 18, 18, mouseX, mouseY)) {
+        if (LegacyGuiElements.hasItemTooltip(hoveredSlot, menu.getCarried())) {
+            renderTooltip(graphics, mouseX, mouseY);
+        } else if (LegacyGuiElements.checkClick(mouseX, mouseY, leftPos, topPos, 25, 16, 18, 18)) {
             graphics.renderTooltip(font, Component.literal(menu.getSpeedPercent() + "%"), mouseX, mouseY);
-        } else if (isHovering(25, 34, 18, 18, mouseX, mouseY)) {
+        } else if (LegacyGuiElements.checkClick(mouseX, mouseY, leftPos, topPos, 25, 34, 18, 18)) {
             graphics.renderTooltip(font, Component.translatable("text.hbm_ntm_rebirth.d14849f73fc0", (menu.getStoredOperations())), mouseX, mouseY);
         }
-        renderTooltip(graphics, mouseX, mouseY);
     }
 }

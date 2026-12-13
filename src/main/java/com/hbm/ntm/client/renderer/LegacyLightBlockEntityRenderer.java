@@ -7,7 +7,6 @@ import com.hbm.ntm.client.obj.LegacyObjTransforms;
 import com.hbm.ntm.client.obj.LegacyTexturedRenderMode;
 import com.hbm.ntm.client.obj.LegacyWavefrontModel;
 import com.hbm.ntm.client.obj.ObjLightModels;
-import com.hbm.ntm.client.obj.ObjModelPart;
 import com.hbm.ntm.client.render.LegacyPoseRotations;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.core.Direction;
@@ -25,6 +24,16 @@ public class LegacyLightBlockEntityRenderer implements BlockEntityRenderer<Legac
             ObjLightModels.FLOODLIGHT_LEGACY.prepareRenderOnlyInCallOrder("Lights");
     private static final LegacyWavefrontModel.SelectionHandle FLOODLIGHT_LAMPS =
             ObjLightModels.FLOODLIGHT_LEGACY.prepareRenderOnlyInCallOrder("Lamps");
+    private static final LegacyWavefrontModel.SelectionHandle[] FLUORO_PARTS = {
+            ObjLightModels.FLUORESCENT_LAMP_LEGACY.prepareRenderOnlyInCallOrder("FluoroSingle"),
+            ObjLightModels.FLUORESCENT_LAMP_LEGACY.prepareRenderOnlyInCallOrder("FluoroCap"),
+            ObjLightModels.FLUORESCENT_LAMP_LEGACY.prepareRenderOnlyInCallOrder("FluoroMid") };
+    private static final LegacyWavefrontModel.SelectionHandle CAGE_PART =
+            ObjLightModels.CAGE_LAMP_LEGACY.prepareRenderOnlyInCallOrder("CageLamp");
+    private static final LegacyWavefrontModel.SelectionHandle HALOGEN_PART =
+            ObjLightModels.FLOOD_LAMP_LEGACY.prepareRenderOnlyInCallOrder("FloodLamp");
+    private static final net.minecraft.resources.ResourceLocation CAGE_OFF=ObjLightModels.texture("cage_lamp_off"),
+            FLUORO_OFF=ObjLightModels.texture("fluorescent_lamp_off"), HALOGEN_OFF=ObjLightModels.texture("flood_lamp_off");
 
     public LegacyLightBlockEntityRenderer(BlockEntityRendererProvider.Context context) {
     }
@@ -58,19 +67,13 @@ public class LegacyLightBlockEntityRenderer implements BlockEntityRenderer<Legac
                 renderFloodlight(blockEntity, face, state, poseStack, buffer, modelLight, packedLight,
                         packedOverlay);
             } else {
-                renderSpotlight(block.kind(), face, state, poseStack, buffer, modelLight, packedOverlay);
+                renderSpotlight(blockEntity, block.kind(), face, state, poseStack, buffer, modelLight, packedOverlay);
             }
         }
     }
 
-    private static void renderSpotlight(LegacyDirectionalShapeBlock.Kind kind, Direction face, BlockState state,
+    private static void renderSpotlight(LegacyLightBlockEntity entity, LegacyDirectionalShapeBlock.Kind kind, Direction face, BlockState state,
                                         PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay) {
-        ObjModelPart model = switch (kind) {
-            case SPOTLIGHT_FLUORO -> ObjLightModels.FLUORESCENT_LAMP_SINGLE;
-            case SPOTLIGHT_HALOGEN -> ObjLightModels.FLOOD_LAMP;
-            default -> ObjLightModels.CAGE_LAMP;
-        };
-
         poseStack.pushPose();
         poseStack.translate(
                 0.5D - face.getStepX() * 0.5D,
@@ -78,11 +81,22 @@ public class LegacyLightBlockEntityRenderer implements BlockEntityRenderer<Legac
                 0.5D - face.getStepZ() * 0.5D);
         LegacyPoseRotations.rotateYDegrees(poseStack, LegacyObjTransforms.yawDegrees(face));
         LegacyPoseRotations.rotateZDegrees(poseStack, -LegacyObjTransforms.pitchDegrees(face));
-        if (state.getBlock() instanceof LegacySpotlightBlock spotlight && !spotlight.isActive()) {
-            model.render(poseStack, buffer, state, packedLight, packedOverlay, 0x404040);
+        LegacyWavefrontModel model;
+        LegacyWavefrontModel.SelectionHandle part;
+        net.minecraft.resources.ResourceLocation offTexture;
+        if (kind == LegacyDirectionalShapeBlock.Kind.SPOTLIGHT_FLUORO && entity.getLevel() != null) {
+            var connection = com.hbm.ntm.block.LegacyFluorescentConnections.at(entity.getLevel(), entity.getBlockPos(), state);
+            LegacyPoseRotations.rotateXRadians(poseStack, -connection.rollRadians());
+            model=ObjLightModels.FLUORESCENT_LAMP_LEGACY;part=FLUORO_PARTS[connection.count()];offTexture=FLUORO_OFF;
+        } else if (kind == LegacyDirectionalShapeBlock.Kind.SPOTLIGHT_HALOGEN) {
+            model=ObjLightModels.FLOOD_LAMP_LEGACY;part=HALOGEN_PART;offTexture=HALOGEN_OFF;
         } else {
-            model.render(poseStack, buffer, state, packedLight, packedOverlay);
+            model=ObjLightModels.CAGE_LAMP_LEGACY;part=CAGE_PART;offTexture=CAGE_OFF;
         }
+        // RenderLight samples the old block's on/off icon; darkening the lit texture loses the actual unlit artwork.
+        var texture=state.getBlock() instanceof LegacySpotlightBlock spotlight && !spotlight.isActive()?offTexture:model.textureLocation();
+        model.renderOnlyInCallOrder(texture,poseStack,buffer,packedLight,packedOverlay,255,255,255,255,false,
+                LegacyTexturedRenderMode.CUTOUT_NO_CULL,LegacyWavefrontModel.UvTransform.DEFAULT,part);
         poseStack.popPose();
     }
 

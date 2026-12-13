@@ -285,15 +285,20 @@ public class ICFReactorBlockEntity extends HbmFluidNetworkBlockEntity
         return HbmFluidSideMode.BOTH;
     }
 
+    private AABB cachedRenderBounds;
+
     @Override
     public AABB getRenderBoundingBox() {
-        return new AABB(
-                worldPosition.getX() + 0.5D - 8.0D,
-                worldPosition.getY(),
-                worldPosition.getZ() + 0.5D - 8.0D,
-                worldPosition.getX() + 0.5D + 9.0D,
-                worldPosition.getY() + 5.5D,
-                worldPosition.getZ() + 0.5D + 9.0D);
+        if (cachedRenderBounds == null) {
+            cachedRenderBounds = new AABB(
+                    worldPosition.getX() + 0.5D - 8.0D,
+                    worldPosition.getY(),
+                    worldPosition.getZ() + 0.5D - 8.0D,
+                    worldPosition.getX() + 0.5D + 9.0D,
+                    worldPosition.getY() + 5.5D,
+                    worldPosition.getZ() + 0.5D + 9.0D);
+        }
+        return cachedRenderBounds;
     }
 
     @Override

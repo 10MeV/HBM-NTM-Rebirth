@@ -128,10 +128,23 @@ public class FsbArmorItem extends ArmorItem implements ArmorDashProvider {
             return;
         }
         if (!level.isClientSide) {
-            for (FullSetEffect effect : fullSetEffects) {
-                player.addEffect(effect.create());
-            }
+            applyEffects(player);
             playArmorGeiger(level, player);
+        }
+    }
+
+    // ArmorFSB.handleTick ran before the inventory hazard scan and again at tick end.
+    // The early pass only renews effects, without a second armor drain or Geiger roll.
+    public static void applyFullSetEffects(Player player) {
+        FsbArmorItem chestplate = chestplate(player);
+        if (chestplate != null && !player.level().isClientSide) {
+            chestplate.applyEffects(player);
+        }
+    }
+
+    private void applyEffects(Player player) {
+        for (FullSetEffect effect : fullSetEffects) {
+            player.addEffect(effect.create());
         }
     }
 
@@ -225,7 +238,7 @@ public class FsbArmorItem extends ArmorItem implements ArmorDashProvider {
      * not take ordinary durability damage.
      */
     public static void applyLegacyPoweredArmorWear(Player player, DamageSource source, float amount) {
-        if (player == null || player.getAbilities().instabuild || source == null
+        if (player == null || player.getAbilities().instabuild || amount <= 0.0F || source == null
                 || source.is(DamageTypeTags.BYPASSES_ARMOR)) {
             return;
         }
@@ -322,8 +335,9 @@ public class FsbArmorItem extends ArmorItem implements ArmorDashProvider {
         if (!fullSetTraits.geigerSound() || level.getGameTime() % 5L != 0L) {
             return;
         }
-        if (player.getInventory().contains(new ItemStack(ModItems.GEIGER_COUNTER.get()))
-                || player.getInventory().contains(new ItemStack(ModItems.DOSIMETER.get()))) {
+        // Inventory.contains(ItemStack) also compares NBT and misses renamed meters.
+        if (player.getInventory().hasAnyMatching(stack ->
+                stack.is(ModItems.GEIGER_COUNTER.get()) || stack.is(ModItems.DOSIMETER.get()))) {
             return;
         }
         float bufferedRadiation = RadiationData.getRadBuf(player) * HazmatRegistry.calculateRadiationModifier(player);

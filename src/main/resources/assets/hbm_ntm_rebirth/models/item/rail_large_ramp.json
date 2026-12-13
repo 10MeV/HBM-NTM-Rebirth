@@ -1,1 +1,22 @@
-{ "parent": "hbm_ntm_rebirth:block/rail_large_ramp_north" }
+{
+  "parent": "hbm_ntm_rebirth:block/rail_large_ramp_north",
+  "display": {
+    "gui": {
+      "rotation": [
+        -150.0,
+        -45.0,
+        -180.0
+      ],
+      "translation": [
+        5.30330086,
+        1.28810231,
+        -0.48105865
+      ],
+      "scale": [
+        0.1875,
+        0.1875,
+        0.1875
+      ]
+    }
+  }
+}

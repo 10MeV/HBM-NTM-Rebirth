@@ -663,11 +663,6 @@ public class SoyuzLauncherBlockEntity extends HbmEnergyAndFluidBlockEntity
         return ClientboundBlockEntityDataPacket.create(this);
     }
 
-    @Override
-    public AABB getRenderBoundingBox() {
-        return LegacyMachineRenderBounds.visibleMultiblockOr(this, super.getRenderBoundingBox());
-    }
-
     private boolean hasCustomName() {
         return customName != null && !customName.isEmpty();
     }

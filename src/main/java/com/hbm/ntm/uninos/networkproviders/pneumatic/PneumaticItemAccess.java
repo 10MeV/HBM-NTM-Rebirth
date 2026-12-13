@@ -1,6 +1,8 @@
 package com.hbm.ntm.uninos.networkproviders.pneumatic;
 
 import net.minecraft.core.BlockPos;
+import com.hbm.ntm.uninos.HbmNodeNet;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraftforge.items.IItemHandler;
 import org.jetbrains.annotations.Nullable;
 
@@ -12,12 +14,28 @@ import org.jetbrains.annotations.Nullable;
  * destination property alongside the modern handler so the network does not
  * need to infer a block entity from an arbitrary capability wrapper.</p>
  */
-public record PneumaticItemAccess(IItemHandler handler, @Nullable BlockPos pos, int itemHardCap) {
+public record PneumaticItemAccess(IItemHandler handler, @Nullable BlockPos pos, int itemHardCap,
+                                  @Nullable BlockEntity owner) {
     public PneumaticItemAccess(IItemHandler handler, @Nullable BlockPos pos) {
-        this(handler, pos, PneumaticNetwork.ITEMS_PER_TRANSFER);
+        this(handler, pos, PneumaticNetwork.ITEMS_PER_TRANSFER, null);
+    }
+
+    public PneumaticItemAccess(IItemHandler handler, @Nullable BlockPos pos, int itemHardCap) {
+        this(handler, pos, itemHardCap, null);
     }
 
     public PneumaticItemAccess {
         itemHardCap = Math.max(1, itemHardCap);
+    }
+
+    /** Carries legacy NodeNet.isBadLink across the cached capability boundary. */
+    public boolean isLive() {
+        if (owner == null) {
+            return true;
+        }
+        var level = owner.getLevel();
+        return !HbmNodeNet.isBadLink(owner) && level != null
+                && level.hasChunkAt(owner.getBlockPos())
+                && level.getBlockEntity(owner.getBlockPos()) == owner;
     }
 }

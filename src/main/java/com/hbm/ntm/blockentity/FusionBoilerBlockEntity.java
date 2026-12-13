@@ -186,9 +186,14 @@ public class FusionBoilerBlockEntity extends HbmFluidNetworkBlockEntity
         return HbmFluidSideMode.BOTH;
     }
 
+    private AABB cachedRenderBounds;
+
     @Override
     public AABB getRenderBoundingBox() {
-        return new AABB(worldPosition.offset(-4, 0, -4), worldPosition.offset(5, 4, 5));
+        if (cachedRenderBounds == null) {
+            cachedRenderBounds = new AABB(worldPosition.offset(-4, 0, -4), worldPosition.offset(5, 4, 5));
+        }
+        return cachedRenderBounds;
     }
 
     @Override

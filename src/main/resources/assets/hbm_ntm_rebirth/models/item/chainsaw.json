@@ -1,6 +1,6 @@
 {
-  "parent": "minecraft:item/handheld",
+  "parent": "minecraft:builtin/entity",
   "textures": {
-    "layer0": "hbm_ntm_rebirth:item/chainsaw"
+    "particle": "hbm_ntm_rebirth:item/chainsaw"
   }
 }

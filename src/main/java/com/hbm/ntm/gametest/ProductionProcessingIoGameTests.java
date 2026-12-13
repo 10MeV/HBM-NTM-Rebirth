@@ -1061,6 +1061,37 @@ public final class ProductionProcessingIoGameTests {
         return null;
     }
 
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "productionShredderRaw")
+    public static void shredderProcessesCompleteRawMetalPairsPerSlot(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(3, 2, 3));
+        level.setBlock(pos, ModBlocks.MACHINE_SHREDDER.get().defaultBlockState(), Block.UPDATE_ALL);
+        var host = (ShredderBlockEntity) level.getBlockEntity(pos);
+        var items = host.getItems();
+        var input = host.getCapability(ForgeCapabilities.ITEM_HANDLER, Direction.NORTH).orElseThrow(AssertionError::new);
+        items.setStackInSlot(27, new ItemStack(ModItems.SHREDDER_BLADES_STEEL.get()));
+        items.setStackInSlot(28, new ItemStack(ModItems.SHREDDER_BLADES_STEEL.get()));
+        host.setPower(10000);
+        check(input.insertItem(0, new ItemStack(Items.RAW_IRON), false).isEmpty(), "accept single raw iron");
+        ShredderBlockEntity.serverTick(level, pos, host.getBlockState(), host);
+        equal(10000, host.getPower(), "incomplete batch waits without spending power");
+        check(input.insertItem(0, new ItemStack(Items.RAW_IRON), false).isEmpty(), "automation completes a pair");
+        items.setStackInSlot(1, new ItemStack(Items.RAW_GOLD, 3));
+        items.setStackInSlot(2, new ItemStack(Items.RAW_COPPER, 4));
+        items.setStackInSlot(3, new ItemStack(Items.RAW_IRON));
+        for (int tick = 0; tick < ShredderBlockEntity.PROCESSING_SPEED; tick++) {
+            ShredderBlockEntity.serverTick(level, pos, host.getBlockState(), host);
+        }
+        var powders = List.of(ModItems.IRON_POWDER.get(), ModItems.legacyItem("powder_gold").get(), ModItems.COPPER_POWDER.get());
+        for (int slot = 0; slot < powders.size(); slot++) {
+            equal(slot, items.getStackInSlot(slot).getCount(), "each slot consumes exactly two raw metals");
+            check(ItemStack.matches(new ItemStack(powders.get(slot), 3), items.getStackInSlot(9 + slot)),
+                    "three matching powders for slot " + slot);
+        }
+        equal(1, items.getStackInSlot(3).getCount(), "parallel work leaves incomplete pairs alone");
+        helper.succeed();
+    }
+
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "productionShredderOutput")
     public static void shredderDepositsWholeNamedSourceOutputsWithoutSplittingOrLosingFeed(GameTestHelper helper) {
         var level=helper.getLevel();var pos=helper.absolutePos(new BlockPos(120650,200,121000));var manager=level.getRecipeManager();

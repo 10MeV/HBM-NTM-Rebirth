@@ -1,0 +1,12 @@
+{
+  "replace": false,
+  "values": [
+    "hbm_ntm_rebirth:spotlight_incandescent",
+    "hbm_ntm_rebirth:spotlight_fluoro",
+    "hbm_ntm_rebirth:spotlight_halogen",
+    "hbm_ntm_rebirth:spotlight_incandescent_off",
+    "hbm_ntm_rebirth:spotlight_fluoro_off",
+    "hbm_ntm_rebirth:spotlight_halogen_off",
+    "hbm_ntm_rebirth:spotlight_beam"
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "replace": false,
+  "values": [
+    "#hbm_ntm_rebirth:cleanroom/allowed_lights",
+    "#hbm_ntm_rebirth:cleanroom/allowed_cables",
+    "#hbm_ntm_rebirth:cleanroom/allowed_logistics",
+    "#hbm_ntm_rebirth:cleanroom/allowed_machines",
+    "hbm_ntm_rebirth:air_purifier"
+  ]
+}

@@ -13,6 +13,7 @@ import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.RenderStateShard;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.inventory.InventoryMenu;
 import org.lwjgl.opengl.GL11;
 
 import java.util.Map;
@@ -24,8 +25,6 @@ public enum LegacyTexturedRenderMode {
     CUTOUT_REVERSED_CULL,
     CUTOUT_CULL,
     LIGHTMAP_ONLY_CUTOUT_NO_CULL,
-    RAW_LIGHTMAP_CUTOUT_CULL,
-    RAW_LIGHTMAP_CUTOUT_REVERSED_CULL,
     TRANSLUCENT,
     TRANSLUCENT_NO_DEPTH_WRITE,
     LIGHTMAP_ONLY_TRANSLUCENT_NO_DEPTH_WRITE,
@@ -98,8 +97,6 @@ public enum LegacyTexturedRenderMode {
                     () -> GL11.glFrontFace(GL11.GL_CCW));
     private static final RenderStateShard.ShaderStateShard BLOCK_LIT_SHADER =
             new RenderStateShard.ShaderStateShard(HbmOptimizedRenderShaders::blockLitStaticShader);
-    private static final RenderStateShard.ShaderStateShard LEGACY_STANDARD_ITEM_LIT_SHADER =
-            new RenderStateShard.ShaderStateShard(HbmOptimizedRenderShaders::legacyStandardItemLitStaticShader);
     private static final RenderStateShard.ShaderStateShard ENTITY_CUTOUT_SHADER =
             new RenderStateShard.ShaderStateShard(GameRenderer::getRendertypeEntityCutoutShader);
     private static final RenderStateShard.ShaderStateShard LIGHTMAP_ONLY_SHADER =
@@ -133,9 +130,7 @@ public enum LegacyTexturedRenderMode {
     public boolean translucent() {
         return this != CUTOUT_NO_CULL && this != CUTOUT_DOUBLE_SIDED
                 && this != CUTOUT_REVERSED_CULL && this != CUTOUT_CULL
-                && this != LIGHTMAP_ONLY_CUTOUT_NO_CULL
-                && this != RAW_LIGHTMAP_CUTOUT_CULL
-                && this != RAW_LIGHTMAP_CUTOUT_REVERSED_CULL;
+                && this != LIGHTMAP_ONLY_CUTOUT_NO_CULL;
     }
 
     public RenderModeStatePlan statePlan() {
@@ -150,10 +145,6 @@ public enum LegacyTexturedRenderMode {
                     false, false, true, true);
             case LIGHTMAP_ONLY_CUTOUT_NO_CULL -> new RenderModeStatePlan(false, BlendFunction.NONE, true,
                     DepthTest.LEQUAL, false, true, true, false);
-            case RAW_LIGHTMAP_CUTOUT_CULL -> new RenderModeStatePlan(false, BlendFunction.NONE, true, DepthTest.LEQUAL,
-                    false, false, true, true);
-            case RAW_LIGHTMAP_CUTOUT_REVERSED_CULL -> new RenderModeStatePlan(false, BlendFunction.NONE, true,
-                    DepthTest.LEQUAL, false, false, true, true);
             case TRANSLUCENT -> new RenderModeStatePlan(true, BlendFunction.NORMAL_ALPHA, true, DepthTest.LEQUAL,
                     true, true, true, true);
             case TRANSLUCENT_NO_DEPTH_WRITE -> new RenderModeStatePlan(true, BlendFunction.NORMAL_ALPHA, false, DepthTest.LEQUAL,
@@ -280,6 +271,17 @@ public enum LegacyTexturedRenderMode {
                 true, false, builder.createCompositeState(false));
     }
 
+    // Terrain crosses supply both windings with different U coordinates. Keep their original
+    // shaders, but only let the camera-facing copy of each plane write color and depth.
+    static RenderType crossedSquareAtlas(boolean lightmapOnly) {
+        return lightmapOnly ? CrossAtlas.LIGHTMAP_ONLY : CUTOUT_CULL.renderType(InventoryMenu.BLOCK_ATLAS);
+    }
+
+    private static final class CrossAtlas {
+        private static final RenderType LIGHTMAP_ONLY = createCutout("hbm_legacy_cross_lightmap_only",
+                InventoryMenu.BLOCK_ATLAS, true, false, VertexFormat.Mode.QUADS, LIGHTMAP_ONLY_SHADER);
+    }
+
     private static boolean glintTransparency(RenderStateShard.TransparencyStateShard transparency) {
         return transparency == GLINT_TRANSPARENCY;
     }
@@ -290,21 +292,14 @@ public enum LegacyTexturedRenderMode {
 
     private static boolean useWorldBlockLitShader(LegacyTexturedRenderMode mode) {
         HbmRenderFrameFlags.Snapshot flags = HbmRenderFrameFlags.current();
-        return (rawLightmapCoordinates(mode)
-                ? HbmOptimizedRenderShaders.legacyStandardItemLitStaticShader() != null
-                : worldBlockLitEligible(mode) && HbmOptimizedRenderShaders.blockLitStaticShader() != null)
-                && (rawLightmapCoordinates(mode)
-                || (HbmRenderFrameCulling.inMachineRendererScope()
+        return worldBlockLitEligible(mode) && HbmOptimizedRenderShaders.blockLitStaticShader() != null
+                && HbmRenderFrameCulling.inMachineRendererScope()
                 && !flags.shaderPackDetected()
                 && !flags.shaderShadowPass()
                 // Shadow BERs can run before the ordinary Forge frame snapshot.
                 && (flags.frameGeneration() != 0L
                 || (!HbmShaderCompatibilityDetector.isExternalShaderActive()
-                && !HbmShaderCompatibilityDetector.isRenderingShadowPass()))));
-    }
-
-    public static boolean rawLightmapCoordinates(LegacyTexturedRenderMode mode) {
-        return mode == RAW_LIGHTMAP_CUTOUT_CULL || mode == RAW_LIGHTMAP_CUTOUT_REVERSED_CULL;
+                && !HbmShaderCompatibilityDetector.isRenderingShadowPass()));
     }
 
     private static boolean worldBlockLitEligible(LegacyTexturedRenderMode mode) {
@@ -333,10 +328,6 @@ public enum LegacyTexturedRenderMode {
                         cutoutShader);
                 case LIGHTMAP_ONLY_CUTOUT_NO_CULL -> createCutout(name, texture, false, false, drawMode,
                         LIGHTMAP_ONLY_SHADER);
-                case RAW_LIGHTMAP_CUTOUT_CULL -> createCutout(name, texture, true, false, drawMode,
-                        LEGACY_STANDARD_ITEM_LIT_SHADER);
-                case RAW_LIGHTMAP_CUTOUT_REVERSED_CULL -> createCutout(name, texture, true, true, drawMode,
-                        LEGACY_STANDARD_ITEM_LIT_SHADER);
                 case TRANSLUCENT -> createCustom(name, texture, NORMAL_ALPHA_TRANSPARENCY, true, LEQUAL_DEPTH_TEST, false, drawMode, blockLitShader);
                 case TRANSLUCENT_NO_DEPTH_WRITE -> createCustom(name, texture, NORMAL_ALPHA_TRANSPARENCY, false, LEQUAL_DEPTH_TEST, false, drawMode, blockLitShader);
                 case LIGHTMAP_ONLY_TRANSLUCENT_NO_DEPTH_WRITE -> createCustom(name, texture, LEGACY_ALPHA_TRANSPARENCY,

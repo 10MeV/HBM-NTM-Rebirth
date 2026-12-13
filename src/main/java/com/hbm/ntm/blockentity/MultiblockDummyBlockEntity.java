@@ -145,12 +145,14 @@ public class MultiblockDummyBlockEntity extends BlockEntity implements HbmEnergy
 
     public void setCorePos(BlockPos corePos) {
         BlockPos newCorePos = corePos.immutable();
-        if (!newCorePos.equals(this.corePos)) {
+        boolean ownershipChanged=!newCorePos.equals(this.corePos);
+        if (ownershipChanged) {
             invalidateForwardedCapabilities();
             resistanceSourceBlock = null;
         }
         this.corePos = newCorePos;
         captureResistanceSource();
+        if (ownershipChanged) com.hbm.ntm.room.SealedRoomManager.interiorChanged(level, worldPosition);
         setChanged();
         if (level != null) {
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
@@ -160,6 +162,7 @@ public class MultiblockDummyBlockEntity extends BlockEntity implements HbmEnergy
     public void configure(BlockPos corePos, LegacyProxyMode proxyMode, boolean legacyExtra) {
         LegacyProxyMode previousProxyMode = this.proxyMode;
         BlockPos newCorePos = corePos.immutable();
+        boolean ownershipChanged=!newCorePos.equals(this.corePos);
         LegacyProxyMode newProxyMode = proxyMode == null ? LegacyProxyMode.none() : proxyMode;
         if (!newCorePos.equals(this.corePos) || !newProxyMode.equals(previousProxyMode)
                 || this.legacyExtra != legacyExtra) {
@@ -170,6 +173,7 @@ public class MultiblockDummyBlockEntity extends BlockEntity implements HbmEnergy
         captureResistanceSource();
         this.proxyMode = newProxyMode;
         this.legacyExtra = legacyExtra;
+        if (ownershipChanged) com.hbm.ntm.room.SealedRoomManager.interiorChanged(level, worldPosition);
         setChanged();
         if (level != null) {
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);

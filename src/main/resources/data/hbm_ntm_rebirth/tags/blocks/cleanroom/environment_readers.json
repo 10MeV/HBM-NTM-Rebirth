@@ -6,10 +6,15 @@
     "hbm_ntm_rebirth:machine_assembly_factory",
     "hbm_ntm_rebirth:machine_chemical_factory",
     "hbm_ntm_rebirth:machine_precass",
+    "hbm_ntm_rebirth:machine_soldering_station",
+    "hbm_ntm_rebirth:euv_lithography",
     "hbm_ntm_rebirth:machine_purex",
     "hbm_ntm_rebirth:machine_arc_welder",
     "hbm_ntm_rebirth:machine_arc_furnace",
     "hbm_ntm_rebirth:fusion_plasma_forge",
-    "hbm_ntm_rebirth:fusion_torus"
+    "hbm_ntm_rebirth:fusion_torus",
+    "hbm_ntm_rebirth:silicon_crystal_grower",
+    "hbm_ntm_rebirth:wafer_saw",
+    "hbm_ntm_rebirth:wafer_dicer"
   ]
 }

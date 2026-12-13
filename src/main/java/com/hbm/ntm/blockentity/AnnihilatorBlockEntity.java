@@ -305,15 +305,20 @@ public class AnnihilatorBlockEntity extends HbmFluidNetworkBlockEntity
         return HbmInventoryMenuHelper.clearToDrops(items);
     }
 
+    private AABB cachedRenderBounds;
+
     @Override
     public AABB getRenderBoundingBox() {
-        return new AABB(
-                worldPosition.getX() - 5.0D,
-                worldPosition.getY(),
-                worldPosition.getZ() - 5.0D,
-                worldPosition.getX() + 6.0D,
-                worldPosition.getY() + 9.0D,
-                worldPosition.getZ() + 6.0D);
+        if (cachedRenderBounds == null) {
+            cachedRenderBounds = new AABB(
+                    worldPosition.getX() - 5.0D,
+                    worldPosition.getY(),
+                    worldPosition.getZ() - 5.0D,
+                    worldPosition.getX() + 6.0D,
+                    worldPosition.getY() + 9.0D,
+                    worldPosition.getZ() + 6.0D);
+        }
+        return cachedRenderBounds;
     }
 
     @Override

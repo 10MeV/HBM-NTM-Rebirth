@@ -1,6 +1,19 @@
 package com.hbm.ntm.util;
 
 import com.hbm.ntm.util.HbmRegistryUtil;
+import com.hbm.ntm.item.BedrockOreItem;
+import com.hbm.ntm.item.ConveyorWandItem;
+import com.hbm.ntm.item.DroneItem;
+import com.hbm.ntm.item.FluidDuctVariantBlockItem;
+import com.hbm.ntm.item.FluidIconItem;
+import com.hbm.ntm.item.FluidPipeBlockItem;
+import com.hbm.ntm.item.FoundryMoldItem;
+import com.hbm.ntm.item.HbmFluidContainerItem;
+import com.hbm.ntm.item.HbmInfiniteFluidItem;
+import com.hbm.ntm.item.LegacyStateBlockItem;
+import com.hbm.ntm.item.LegacyStateMultiblockBlockItem;
+import com.hbm.ntm.item.SirenCassetteItem;
+import com.hbm.ntm.satellite.SatelliteItem;
 
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.ChatFormatting;
@@ -48,19 +61,37 @@ public final class HbmItemStackUtil {
         if (source.getDamageValue() != 0 || source.isDamageableItem()) result.setDamageValue(source.getDamageValue());
         CompoundTag tag = source.getTag();
         if (tag == null) return result;
-        if (tag.contains(com.hbm.ntm.item.LegacyStateBlockItem.TAG_VARIANT, Tag.TAG_INT)) {
-            if (source.getItem() instanceof com.hbm.ntm.item.LegacyStateBlockItem item) {
-                result = com.hbm.ntm.item.LegacyStateBlockItem.createStack(item, item.getVariant(source));
-            } else if (source.getItem() instanceof com.hbm.ntm.item.LegacyStateMultiblockBlockItem item) {
-                result = com.hbm.ntm.item.LegacyStateMultiblockBlockItem.createStack(item, item.getVariant(source));
-            } else if (source.getItem() instanceof com.hbm.ntm.satellite.SatelliteItem) {
-                result = com.hbm.ntm.satellite.SatelliteItem.stack(source.getItem(),
-                        com.hbm.ntm.satellite.SatelliteItem.variantOf(source));
+        if (tag.contains(LegacyStateBlockItem.TAG_VARIANT, Tag.TAG_INT)) {
+            if (source.getItem() instanceof LegacyStateBlockItem item) {
+                result = LegacyStateBlockItem.createStack(item, item.getVariant(source));
+            } else if (source.getItem() instanceof LegacyStateMultiblockBlockItem item) {
+                result = LegacyStateMultiblockBlockItem.createStack(item, item.getVariant(source));
+            } else if (source.getItem() instanceof SatelliteItem) {
+                result = SatelliteItem.stack(source.getItem(), SatelliteItem.variantOf(source));
+            } else if (source.getItem() instanceof FluidDuctVariantBlockItem item) {
+                result = FluidDuctVariantBlockItem.createStack(item, item.getLegacyMetadata(source));
             }
         }
-        if (source.getItem() instanceof com.hbm.ntm.item.DroneItem && tag.contains("droneType", Tag.TAG_STRING)) {
-            com.hbm.ntm.item.DroneItem.withType(result, com.hbm.ntm.item.DroneItem.typeOf(source));
+        if (source.getItem() instanceof DroneItem && tag.contains("droneType", Tag.TAG_STRING)) {
+            DroneItem.withType(result, DroneItem.typeOf(source));
+        } else if (source.getItem() instanceof ConveyorWandItem && tag.contains("Type", Tag.TAG_STRING)) {
+            result = ConveyorWandItem.createStack(source.getItem(), ConveyorWandItem.getType(source), source.getCount());
+        } else if (source.getItem() instanceof BedrockOreItem && (tag.contains("grade") || tag.contains("type"))) {
+            result = BedrockOreItem.make(BedrockOreItem.getGrade(source), BedrockOreItem.getType(source));
+        } else if (source.getItem() instanceof FoundryMoldItem && tag.contains("mold")) {
+            result = FoundryMoldItem.stackFor(FoundryMoldItem.getMold(source));
+        } else if (source.getItem() instanceof FluidIconItem) {
+            result = FluidIconItem.make(FluidIconItem.getFluidType(source), 0);
+        } else if (source.getItem() instanceof FluidPipeBlockItem item
+                && (tag.contains("hbm_fluid_type") || tag.contains("hbm_fluid_type_id"))) {
+            result = FluidPipeBlockItem.createStack(item, FluidPipeBlockItem.getFluidType(source));
+        } else if (source.getItem() instanceof SirenCassetteItem && tag.contains(SirenCassetteItem.TAG_TRACK_ID)) {
+            result = SirenCassetteItem.stackForTrack(source.getItem(), SirenCassetteItem.track(source));
+        } else if (source.getItem() instanceof HbmFluidContainerItem item && !(item instanceof HbmInfiniteFluidItem)) {
+            // Old fixed-container metadata chose the fluid, never a partial fill or custom pressure.
+            result = item.createFilledStack(item.getFirstFluidType(source));
         }
+        if (source.getDamageValue() != 0 || source.isDamageableItem()) result.setDamageValue(source.getDamageValue());
         result.setCount(source.getCount());
         return result;
     }

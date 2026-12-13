@@ -5,6 +5,7 @@ import com.hbm.ntm.client.ClientPanelData;
 import com.hbm.ntm.client.ClientPanelDataListener;
 import com.hbm.ntm.itempool.HbmItemPoolDisplaySync;
 import com.hbm.ntm.block.ParticleAcceleratorBlock;
+import com.hbm.ntm.block.SemiconductorMachineKind;
 import com.hbm.ntm.config.HbmClientConfig;
 import com.hbm.ntm.config.RtgConfig;
 import com.hbm.ntm.energy.HbmBatteryItem;
@@ -79,6 +80,7 @@ import com.hbm.ntm.recipe.PressRecipe;
 import com.hbm.ntm.recipe.PyroOvenRecipe;
 import com.hbm.ntm.registry.ModBlocks;
 import com.hbm.ntm.registry.ModItems;
+import com.hbm.ntm.registry.ModMenuTypes;
 import com.hbm.ntm.menu.AmmoPressMenu;
 import com.hbm.ntm.menu.AnnihilatorMenu;
 import com.hbm.ntm.menu.AnvilMenu;
@@ -94,6 +96,7 @@ import com.hbm.ntm.menu.CrucibleMenu;
 import com.hbm.ntm.menu.CyclotronMenu;
 import com.hbm.ntm.menu.ElectricPressMenu;
 import com.hbm.ntm.menu.ElectrolyserMenu;
+import com.hbm.ntm.menu.EuvLithographyMenu;
 import com.hbm.ntm.menu.ExposureChamberMenu;
 import com.hbm.ntm.menu.FusionPlasmaForgeMenu;
 import com.hbm.ntm.menu.MixerMenu;
@@ -109,6 +112,7 @@ import com.hbm.ntm.menu.RadGenMenu;
 import com.hbm.ntm.menu.ResearchReactorMenu;
 import com.hbm.ntm.menu.RotaryFurnaceMenu;
 import com.hbm.ntm.menu.RtgMenu;
+import com.hbm.ntm.menu.SemiconductorMachineMenu;
 import com.hbm.ntm.menu.ShredderMenu;
 import com.hbm.ntm.menu.SilexMenu;
 import com.hbm.ntm.menu.SolderingStationMenu;
@@ -160,6 +164,16 @@ public final class HbmJeiPlugin implements IModPlugin {
             RecipeType.create(HbmNtm.MOD_ID, "purex", GenericMachineRecipe.class);
     public static final RecipeType<GenericMachineRecipe> PRECASS =
             RecipeType.create(HbmNtm.MOD_ID, "precass", GenericMachineRecipe.class);
+    public static final RecipeType<GenericMachineRecipe> SILICON_CRYSTAL_GROWER =
+            RecipeType.create(HbmNtm.MOD_ID, "silicon_crystal_grower", GenericMachineRecipe.class);
+    public static final RecipeType<GenericMachineRecipe> WAFER_SAW =
+            RecipeType.create(HbmNtm.MOD_ID, "wafer_saw", GenericMachineRecipe.class);
+    public static final RecipeType<GenericMachineRecipe> EUV_LITHOGRAPHY =
+            RecipeType.create(HbmNtm.MOD_ID, "euv_lithography", GenericMachineRecipe.class);
+    public static final RecipeType<GenericMachineRecipe> WAFER_DICER =
+            RecipeType.create(HbmNtm.MOD_ID, "wafer_dicer", GenericMachineRecipe.class);
+    public static final RecipeType<GenericMachineRecipe> ULTRAPURE_WATER_MACHINE =
+            RecipeType.create(HbmNtm.MOD_ID, "ultrapure_water_machine", GenericMachineRecipe.class);
     public static final RecipeType<GenericMachineRecipe> ARC_WELDER =
             RecipeType.create(HbmNtm.MOD_ID, "arc_welder", GenericMachineRecipe.class);
     public static final RecipeType<GenericMachineRecipe> ARC_FURNACE =
@@ -391,6 +405,16 @@ public final class HbmJeiPlugin implements IModPlugin {
                         ModBlocks.MACHINE_PUREX.get(), guiHelper),
                 new HbmMachineRecipeCategory(PRECASS, GenericMachineRecipe.Machine.PRECASS,
                         ModBlocks.MACHINE_PRECASS.get(), guiHelper),
+                new HbmMachineRecipeCategory(SILICON_CRYSTAL_GROWER, GenericMachineRecipe.Machine.SILICON_CRYSTAL_GROWER,
+                        ModBlocks.SILICON_CRYSTAL_GROWER.get(), guiHelper),
+                new HbmMachineRecipeCategory(WAFER_SAW, GenericMachineRecipe.Machine.WAFER_SAW,
+                        ModBlocks.WAFER_SAW.get(), guiHelper),
+                new HbmMachineRecipeCategory(EUV_LITHOGRAPHY, GenericMachineRecipe.Machine.EUV_LITHOGRAPHY,
+                        ModBlocks.EUV_LITHOGRAPHY.get(), guiHelper),
+                new HbmMachineRecipeCategory(WAFER_DICER, GenericMachineRecipe.Machine.WAFER_DICER,
+                        ModBlocks.WAFER_DICER.get(), guiHelper),
+                new HbmMachineRecipeCategory(ULTRAPURE_WATER_MACHINE, GenericMachineRecipe.Machine.ULTRAPURE_WATER_MACHINE,
+                        ModBlocks.ULTRAPURE_WATER_MACHINE.get(), guiHelper),
                 new HbmMachineRecipeCategory(ARC_WELDER, GenericMachineRecipe.Machine.ARC_WELDER,
                         ModBlocks.MACHINE_ARC_WELDER.get(), guiHelper),
                 HbmMachineRecipeCategory.arcFurnaceSolid(ARC_FURNACE,
@@ -511,6 +535,11 @@ public final class HbmJeiPlugin implements IModPlugin {
         registration.addRecipes(CHEMICAL_PLANT, sorted(recipeManager.getAllRecipesFor(ModRecipes.CHEMICAL_PLANT.type().get())));
         registration.addRecipes(PUREX, sorted(recipeManager.getAllRecipesFor(ModRecipes.PUREX.type().get())));
         registration.addRecipes(PRECASS, sorted(recipeManager.getAllRecipesFor(ModRecipes.PRECASS.type().get())));
+        registration.addRecipes(SILICON_CRYSTAL_GROWER, sorted(recipeManager.getAllRecipesFor(ModRecipes.SILICON_CRYSTAL_GROWER.type().get())));
+        registration.addRecipes(WAFER_SAW, sorted(recipeManager.getAllRecipesFor(ModRecipes.WAFER_SAW.type().get())));
+        registration.addRecipes(EUV_LITHOGRAPHY, sorted(recipeManager.getAllRecipesFor(ModRecipes.EUV_LITHOGRAPHY.type().get())));
+        registration.addRecipes(WAFER_DICER, sorted(recipeManager.getAllRecipesFor(ModRecipes.WAFER_DICER.type().get())));
+        registration.addRecipes(ULTRAPURE_WATER_MACHINE, sorted(recipeManager.getAllRecipesFor(ModRecipes.ULTRAPURE_WATER_MACHINE.type().get())));
         registration.addRecipes(ARC_WELDER, sorted(recipeManager.getAllRecipesFor(ModRecipes.ARC_WELDER.type().get())));
         List<GenericMachineRecipe> arcFurnaceRecipes = recipeManager.getAllRecipesFor(ModRecipes.ARC_FURNACE.type().get());
         registration.addRecipes(ARC_FURNACE, sortedArcFurnaceSolid(arcFurnaceRecipes));
@@ -627,6 +656,14 @@ public final class HbmJeiPlugin implements IModPlugin {
                 slots(4, 6), 13, 36);
         HbmItemRecipeTransferHandler.register(registration, PrecassMenu.class, PRECASS,
                 slots(4, 12), 22, 36);
+        registration.addRecipeTransferHandler(new SemiconductorRecipeTransferHandler<>(SemiconductorMachineMenu.class,
+                ModMenuTypes.SEMICONDUCTOR_MACHINE.get(), SILICON_CRYSTAL_GROWER, registration.getTransferHelper()),
+                SILICON_CRYSTAL_GROWER);
+        registerSemiconductorTransfer(registration, WAFER_SAW, SemiconductorMachineKind.WAFER_SAW);
+        registerSemiconductorTransfer(registration, WAFER_DICER, SemiconductorMachineKind.WAFER_DICER);
+        registerSemiconductorTransfer(registration, ULTRAPURE_WATER_MACHINE, SemiconductorMachineKind.ULTRAPURE_WATER_MACHINE);
+        registration.addRecipeTransferHandler(new SemiconductorRecipeTransferHandler<>(EuvLithographyMenu.class,
+                ModMenuTypes.EUV_LITHOGRAPHY.get(), EUV_LITHOGRAPHY, registration.getTransferHelper()), EUV_LITHOGRAPHY);
         HbmItemRecipeTransferHandler.register(registration, ArcWelderMenu.class, ARC_WELDER,
                 slots(0, 2), 8, 36);
         HbmItemRecipeTransferHandler.register(registration, ArcFurnaceMenu.class, ARC_FURNACE,
@@ -706,6 +743,14 @@ public final class HbmJeiPlugin implements IModPlugin {
         }
     }
 
+    private static void registerSemiconductorTransfer(IRecipeTransferRegistration registration,
+            RecipeType<GenericMachineRecipe> type, SemiconductorMachineKind kind) {
+        HbmItemRecipeTransferHandler.register(registration, SemiconductorMachineMenu.class, type,
+                new int[] {0}, kind.inventorySize(), 36,
+                menu -> menu.machine().kind() == kind && !menu.machine().hasRecipeCycle()
+                        && (kind != SemiconductorMachineKind.ULTRAPURE_WATER_MACHINE || !menu.getSlot(0).hasItem()));
+    }
+
     private static int[] slots(int first, int last) {
         int[] slots = new int[last - first + 1];
         for (int index = 0; index < slots.length; index++) {
@@ -727,6 +772,11 @@ public final class HbmJeiPlugin implements IModPlugin {
         registration.addRecipeCatalyst(new ItemStack(ModBlocks.MACHINE_CHEMICAL_FACTORY.get()), CHEMICAL_PLANT);
         registration.addRecipeCatalyst(new ItemStack(ModBlocks.MACHINE_PUREX.get()), PUREX);
         registration.addRecipeCatalyst(new ItemStack(ModBlocks.MACHINE_PRECASS.get()), PRECASS);
+        registration.addRecipeCatalyst(new ItemStack(ModBlocks.SILICON_CRYSTAL_GROWER.get()), SILICON_CRYSTAL_GROWER);
+        registration.addRecipeCatalyst(new ItemStack(ModBlocks.WAFER_SAW.get()), WAFER_SAW);
+        registration.addRecipeCatalyst(new ItemStack(ModBlocks.EUV_LITHOGRAPHY.get()), EUV_LITHOGRAPHY);
+        registration.addRecipeCatalyst(new ItemStack(ModBlocks.WAFER_DICER.get()), WAFER_DICER);
+        registration.addRecipeCatalyst(new ItemStack(ModBlocks.ULTRAPURE_WATER_MACHINE.get()), ULTRAPURE_WATER_MACHINE);
         registration.addRecipeCatalyst(new ItemStack(ModBlocks.MACHINE_ARC_WELDER.get()), ARC_WELDER);
         registration.addRecipeCatalyst(new ItemStack(ModBlocks.MACHINE_ARC_FURNACE.get()), ARC_FURNACE);
         registration.addRecipeCatalyst(new ItemStack(ModBlocks.MACHINE_ARC_FURNACE.get()), ARC_FURNACE_FLUID);

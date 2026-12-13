@@ -28,7 +28,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.phys.AABB;
 import net.minecraftforge.common.capabilities.Capability;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.common.util.LazyOptional;
@@ -417,8 +416,4 @@ public class CokerBlockEntity extends LegacyRemoteFluidMachineBlockEntity {
         return tag.contains(key) || tag.contains(key + "_type") || tag.contains(key + "_type_id");
     }
 
-    @Override
-    public AABB getRenderBoundingBox() {
-        return LegacyMachineRenderBounds.visibleMultiblockOr(this, super.getRenderBoundingBox());
-    }
 }

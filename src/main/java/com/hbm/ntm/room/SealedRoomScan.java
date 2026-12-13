@@ -27,6 +27,7 @@ public final class SealedRoomScan {
     private final LongArrayList pending = new LongArrayList();
     private final LongSet inspected = new LongOpenHashSet();
     private final LongSet members = new LongOpenHashSet();
+    private final LongSet contaminants = new LongOpenHashSet();
     // Keep Direction.values() order exactly: stack order determines the first
     // failure position and when a budget slice completes.
     private static final Direction[] SEARCH_DIRECTIONS = Direction.values();
@@ -64,6 +65,7 @@ public final class SealedRoomScan {
             if (pos.distSqr(root) > (double) radius * radius) { fail(RoomStatus.OPEN, pos); break; }
             if (members.size() >= maxNodes) { fail(RoomStatus.TOO_LARGE, pos); break; }
             members.add(pos.asLong());
+            if (cell.contaminating()) contaminants.add(pos.asLong());
             if (cell.airVolume()) volume++;
             for (Direction direction : SEARCH_DIRECTIONS) {
                 enqueue(BlockPos.asLong(pos.getX() + direction.getStepX(), pos.getY() + direction.getStepY(),
@@ -83,6 +85,11 @@ public final class SealedRoomScan {
     public RoomStatus status() { return status; }
     public BlockPos failure() { return failure; }
     public int volume() { return volume; }
+    public LongSet contaminatingMembers() { return it.unimi.dsi.fastutil.longs.LongSets.unmodifiable(contaminants); }
+    void updateContaminant(BlockPos pos, boolean value) {
+        if (!members.contains(pos.asLong())) return;
+        if (value) contaminants.add(pos.asLong()); else contaminants.remove(pos.asLong());
+    }
     public boolean contains(BlockPos pos) { return status == RoomStatus.SEALED && members.contains(pos.asLong()); }
     public boolean inspected(BlockPos pos) { return inspected.contains(pos.asLong()); }
 

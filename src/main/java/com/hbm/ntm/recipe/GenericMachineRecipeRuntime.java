@@ -95,10 +95,14 @@ public final class GenericMachineRecipeRuntime {
 
     public static boolean canProcess(GenericMachineRecipe recipe, ItemStackHandler items, int[] inputSlots, int[] outputSlots,
             List<HbmFluidTank> inputTanks, List<HbmFluidTank> outputTanks) {
-        return hasItemInputs(recipe, items, inputSlots)
-                && hasFluidInputs(recipe, inputTanks)
+        return hasInputs(recipe, items, inputSlots, inputTanks)
                 && canFitItemOutputs(recipe, items, outputSlots)
                 && canFitFluidOutputs(recipe, outputTanks);
+    }
+
+    public static boolean hasInputs(GenericMachineRecipe recipe, ItemStackHandler items, int[] inputSlots,
+            List<HbmFluidTank> inputTanks) {
+        return hasItemInputs(recipe, items, inputSlots) && hasFluidInputs(recipe, inputTanks);
     }
 
     public static ProcessingResult update(Level level, GenericMachineRecipe.Machine machine, String selectedRecipe,
@@ -132,8 +136,16 @@ public final class GenericMachineRecipeRuntime {
             return new ProcessingResult(switchedRecipe.getInternalName(), 0.0D, false, true, switchedRecipe, false);
         }
 
-        boolean canProcess = extraCondition
-                && com.hbm.ntm.cleanroom.CleanroomRecipeRules.permits(level, machinePos, recipe)
+        boolean permitted = extraCondition && com.hbm.ntm.cleanroom.CleanroomRecipeRules.permits(level, machinePos, recipe);
+        if (!permitted && progress > 0 && extraCondition && machinePos != null
+                && com.hbm.ntm.cleanroom.CleanroomEnvironment.isRevalidating(level, machinePos)
+                && level.getBlockState(machinePos).is(com.hbm.ntm.cleanroom.CleanroomEnvironment.READERS)
+                && canProcess(recipe, items, inputSlots, outputSlots, inputTanks, outputTanks)
+                && hasPower(energy, recipe, factors.powerMultiplier())) {
+            return new ProcessingResult(recipe.getInternalName(), progress, false, false, recipe, false);
+        }
+
+        boolean canProcess = permitted
                 && canProcess(recipe, items, inputSlots, outputSlots, inputTanks, outputTanks)
                 && hasPower(energy, recipe, factors.powerMultiplier());
         if (!canProcess) {
@@ -142,6 +154,12 @@ public final class GenericMachineRecipeRuntime {
 
         energy.setPower(energy.getPower() - requiredPower(recipe, factors.powerMultiplier()));
         double nextProgress = progress + Math.min(factors.speedMultiplier() / recipe.getDuration(), 1.0D);
+        if (recipe.exactDuration() && recipe.getDuration() > 0) {
+            // Assembler speeds are thirds of a tick, optionally quartered by ROR or doubled in a factory.
+            // Snap paid work to those units without changing the accumulation of legacy recipes.
+            double units = recipe.getDuration() * 12.0D;
+            nextProgress = Math.rint(nextProgress * units) / units;
+        }
         boolean completed = false;
         if (nextProgress >= 1.0D) {
             previewRecipeFluidIoOrThrow(recipe, inputTanks, outputTanks);
@@ -335,10 +353,11 @@ public final class GenericMachineRecipeRuntime {
     }
 
     private static long requiredPower(GenericMachineRecipe recipe, double powerMultiplier) {
-        if (powerMultiplier == 1.0D) {
-            return recipe.getPower();
-        }
-        return (long) (recipe.getPower() * powerMultiplier);
+        return requiredPower(recipe.getPower(), powerMultiplier);
+    }
+
+    public static long requiredPower(long basePower, double powerMultiplier) {
+        return powerMultiplier == 1.0D ? basePower : (long) (basePower * powerMultiplier);
     }
 
     private static String normalize(String selectedRecipe) {
@@ -553,7 +572,7 @@ public final class GenericMachineRecipeRuntime {
     private static boolean exceedsMachineLimits(GenericMachineRecipe recipe) {
         GenericMachineRecipe.Machine machine = recipe.getMachine();
         return recipe.getItemInputs().size() > machine.inputItemLimit()
-                || recipe.getFluidInputs().size() > machine.inputFluidLimit()
+                || recipe.requiredInputTanks() > machine.inputFluidLimit()
                 || recipe.getItemOutputEntries().size() > machine.outputItemLimit()
                 || recipe.getFluidOutputs().size() > machine.outputFluidLimit();
     }

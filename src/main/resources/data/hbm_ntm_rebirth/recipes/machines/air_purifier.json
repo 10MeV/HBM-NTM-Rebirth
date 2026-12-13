@@ -3,10 +3,10 @@
   "category": "redstone",
   "pattern": ["IGI", "ICI", "IDI"],
   "key": {
-    "I": {"tag": "forge:plates/iron"},
+    "I": {"tag": "forge:plates/steel"},
     "G": {"item": "minecraft:iron_bars"},
     "C": {"item": "hbm_ntm_rebirth:tank_steel"},
-    "D": {"item": "minecraft:dispenser"}
+    "D": {"item": "hbm_ntm_rebirth:filter_coal"}
   },
   "result": {"item": "hbm_ntm_rebirth:air_purifier"}
 }

@@ -4,13 +4,12 @@ import com.hbm.ntm.HbmNtm;
 import com.hbm.ntm.blockentity.AutocrafterBlockEntity;
 import com.hbm.ntm.menu.AutocrafterMenu;
 import java.util.List;
-import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
 
 public class AutocrafterScreen extends AbstractContainerScreen<AutocrafterMenu> {
     private static final ResourceLocation TEXTURE = new ResourceLocation(HbmNtm.MOD_ID,
@@ -47,27 +46,18 @@ public class AutocrafterScreen extends AbstractContainerScreen<AutocrafterMenu> 
         if (LegacyGuiElements.isMouseOver(mouseX, mouseY, leftPos + 17, topPos + 45, 16, 52)) {
             LegacyGuiElements.renderElectricityTooltip(graphics, font, mouseX, mouseY,
                     leftPos + 17, topPos + 45, 16, 52, menu.getPower(), menu.getMaxPower());
-        } else if (menu.getCarried().isEmpty()) {
-            for (int slot = AutocrafterBlockEntity.SLOT_TEMPLATE_START;
-                    slot <= AutocrafterBlockEntity.SLOT_TEMPLATE_END; slot++) {
-                Slot screenSlot = menu.slots.get(slot);
-                if (screenSlot.hasItem() && isHovering(screenSlot.x, screenSlot.y, 16, 16, mouseX, mouseY)) {
-                    LegacyGuiElements.renderTooltip(graphics, font,
-                            List.of(Component.translatable("text.hbm_ntm_rebirth.3bee845f04ae").withStyle(ChatFormatting.RED),
-                                    menu.getModeLabel(slot)),
-                            mouseX, mouseY - 30);
-                    renderTooltip(graphics, mouseX, mouseY);
-                    return;
-                }
-            }
-            Slot preview = menu.slots.get(AutocrafterBlockEntity.SLOT_TEMPLATE_OUTPUT);
-            if (menu.hasPreviewRecipe() && isHovering(preview.x, preview.y, 16, 16, mouseX, mouseY)) {
-                LegacyGuiElements.renderTooltip(graphics, font,
-                        List.of(Component.translatable("text.hbm_ntm_rebirth.3bee845f04ae").withStyle(ChatFormatting.RED),
-                                menu.getRecipeLabel()),
-                        mouseX, mouseY - 30);
-            }
         }
         renderTooltip(graphics, mouseX, mouseY);
+    }
+
+    @Override
+    protected List<Component> getTooltipFromContainerItem(ItemStack stack) {
+        List<Component> lines = super.getTooltipFromContainerItem(stack);
+        int slot = hoveredSlot == null ? -1 : hoveredSlot.index;
+        if (slot >= AutocrafterBlockEntity.SLOT_TEMPLATE_START && slot <= AutocrafterBlockEntity.SLOT_TEMPLATE_END) {
+            return LegacyGuiElements.withPatternMode(lines, menu.getModeLabel(slot));
+        }
+        return slot == AutocrafterBlockEntity.SLOT_TEMPLATE_OUTPUT && menu.hasPreviewRecipe()
+                ? LegacyGuiElements.withPatternMode(lines, menu.getRecipeLabel()) : lines;
     }
 }

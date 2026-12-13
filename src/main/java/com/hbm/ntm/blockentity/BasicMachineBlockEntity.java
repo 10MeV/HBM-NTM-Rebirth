@@ -254,10 +254,15 @@ public class BasicMachineBlockEntity extends BlockEntity implements MenuProvider
         return burnTime / FUEL_PER_OPERATION;
     }
 
+    private AABB cachedRenderBounds;
+
     @Override
     public AABB getRenderBoundingBox() {
-        BlockPos pos = getBlockPos();
-        return new AABB(pos).inflate(0.25D, 2.0D, 0.25D);
+        if (cachedRenderBounds == null) {
+            BlockPos pos = getBlockPos();
+            cachedRenderBounds = new AABB(pos).inflate(0.25D, 2.0D, 0.25D);
+        }
+        return cachedRenderBounds;
     }
 
     public ItemStack getRenderStack() {

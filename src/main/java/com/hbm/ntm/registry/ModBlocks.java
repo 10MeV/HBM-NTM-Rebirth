@@ -596,9 +596,40 @@ public final class ModBlocks {
     public static final RegistryObject<Block> MACHINE_SHREDDER = shredderMachine("machine_shredder");
     public static final RegistryObject<Block> MACHINE_AUTOCRAFTER = autocrafterMachine("machine_autocrafter");
     public static final RegistryObject<Block> MACHINE_DETECTOR = powerDetector("machine_detector");
+    public static final RegistryObject<com.hbm.ntm.block.EuvLithographyBlock> EUV_LITHOGRAPHY =
+            registerBlockWithItem("euv_lithography", () -> new com.hbm.ntm.block.EuvLithographyBlock(
+                    BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(5F, 10F)
+                            .sound(SoundType.METAL).noOcclusion().requiresCorrectToolForDrops()),
+                    block -> new com.hbm.ntm.item.EuvLithographyBlockItem(block.get(), new Item.Properties()));
+    public static final RegistryObject<com.hbm.ntm.block.SemiconductorMachineBlock> SILICON_CRYSTAL_GROWER =
+            semiconductorMachine(com.hbm.ntm.block.SemiconductorMachineKind.SILICON_CRYSTAL_GROWER);
+    public static final RegistryObject<com.hbm.ntm.block.SemiconductorMachineBlock> WAFER_SAW =
+            semiconductorMachine(com.hbm.ntm.block.SemiconductorMachineKind.WAFER_SAW);
+    public static final RegistryObject<com.hbm.ntm.block.SemiconductorMachineBlock> WAFER_DICER =
+            semiconductorMachine(com.hbm.ntm.block.SemiconductorMachineKind.WAFER_DICER);
+    public static final RegistryObject<com.hbm.ntm.block.SemiconductorMachineBlock> ULTRAPURE_WATER_MACHINE =
+            semiconductorMachine(com.hbm.ntm.block.SemiconductorMachineKind.ULTRAPURE_WATER_MACHINE);
+
+    private static RegistryObject<com.hbm.ntm.block.SemiconductorMachineBlock> semiconductorMachine(
+            com.hbm.ntm.block.SemiconductorMachineKind kind) {
+        return registerBlockWithItem(kind.id(), () -> new com.hbm.ntm.block.SemiconductorMachineBlock(
+                BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(5F, 10F)
+                        .sound(SoundType.METAL).noOcclusion().requiresCorrectToolForDrops(), kind),
+                block -> new com.hbm.ntm.item.SemiconductorMachineBlockItem(block.get(), new Item.Properties()));
+    }
+
     public static final RegistryObject<Block> AIR_PURIFIER = registerBlockWithItem("air_purifier",
             () -> new com.hbm.ntm.block.AirPurifierBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.METAL).strength(5.0F, 10.0F).sound(SoundType.METAL).requiresCorrectToolForDrops()));
+    public static final RegistryObject<com.hbm.ntm.dyson.DysonMachineBlock> DYSON_LAUNCHER = dysonMachine(com.hbm.ntm.dyson.DysonMachineBlock.Kind.LAUNCHER);
+    public static final RegistryObject<com.hbm.ntm.dyson.DysonMachineBlock> DYSON_RECEIVER = dysonMachine(com.hbm.ntm.dyson.DysonMachineBlock.Kind.RECEIVER);
+    public static final RegistryObject<com.hbm.ntm.dyson.DysonMachineBlock> DYSON_CONVERTER_HE = dysonMachine(com.hbm.ntm.dyson.DysonMachineBlock.Kind.HE);
+    public static final RegistryObject<com.hbm.ntm.dyson.DysonMachineBlock> DYSON_CONVERTER_TU = dysonMachine(com.hbm.ntm.dyson.DysonMachineBlock.Kind.TU);
+    private static RegistryObject<com.hbm.ntm.dyson.DysonMachineBlock> dysonMachine(com.hbm.ntm.dyson.DysonMachineBlock.Kind kind) {
+        return registerBlockWithItem(kind.id, () -> new com.hbm.ntm.dyson.DysonMachineBlock(BlockBehaviour.Properties.of()
+                .mapColor(MapColor.METAL).strength(10F, 12F).sound(SoundType.METAL).noOcclusion().requiresCorrectToolForDrops(), kind),
+                block -> new com.hbm.ntm.item.MultiblockBlockItem(block.get(), new Item.Properties()));
+    }
     public static final RegistryObject<Block> CHARGER = chargerMachine("charger");
     public static final RegistryObject<Block> REFUELER = refuelerMachine("refueler");
     public static final RegistryObject<Block> RADIOBOX = radioDecoMachine("radiobox", true);
@@ -1817,6 +1848,13 @@ public final class ModBlocks {
             PNEUMATIC_STORAGE_MONO,
             PNEUMATIC_STORAGE_IMPORTER,
             PNEUMATIC_STORAGE_EXPORTER,
+            CRANE_EXTRACTOR,
+            CRANE_INSERTER,
+            CRANE_GRABBER,
+            CRANE_ROUTER,
+            CRANE_BOXER,
+            CRANE_UNBOXER,
+            CRANE_PARTITIONER,
             CRANE_SPLITTER,
             MACHINE_BATTERY_REDD,
             MACHINE_BATTERY_SOCKET,
@@ -2740,7 +2778,7 @@ public final class ModBlocks {
                 .strength(5.0F, legacyBlastResistance(name, 60.0F))
                 .sound(legacyBlockSound(name, SoundType.METAL))
                 .requiresCorrectToolForDrops()
-                .noOcclusion()));
+                .noOcclusion()), block -> new ObjMachineBlockItem(block.get(), new Item.Properties()));
     }
 
     private static RegistryObject<Block> electricFurnaceMachine(String name, boolean active) {
@@ -3472,7 +3510,9 @@ public final class ModBlocks {
             return kind == CraneLogisticsBlockEntity.Kind.PARTITIONER
                     ? new CranePartitionerBlock(properties)
                     : new CraneLogisticsBlock(properties, kind);
-        });
+        }, block -> kind == CraneLogisticsBlockEntity.Kind.PARTITIONER
+                ? new com.hbm.ntm.item.CranePartitionerBlockItem(block.get(), new Item.Properties())
+                : new BlockItem(block.get(), new Item.Properties()));
     }
 
     private static RegistryObject<Block> gasMeltdown(String name) {
@@ -7819,7 +7859,8 @@ public final class ModBlocks {
                 .requiresCorrectToolForDrops()
                 .noOcclusion()
                 .isSuffocating((state, level, pos) -> false)
-                .isViewBlocking((state, level, pos) -> false)));
+                .isViewBlocking((state, level, pos) -> false)),
+                block -> new ObjMachineBlockItem(block.get(), new Item.Properties()));
     }
 
     private static RegistryObject<Block> soyuzLauncher(String name, LegacyMachineDefinition definition) {
@@ -8104,7 +8145,6 @@ public final class ModBlocks {
                 .strength(0.1F, legacyBlastResistance(name, 0.1F))
                 .sound(legacyBlockSound(name, SoundType.GRAVEL))
                 .noOcclusion()
-                .noCollission()
                 .isSuffocating((state, level, pos) -> false)
                 .isViewBlocking((state, level, pos) -> false)));
         BLOCKS_BY_LEGACY_NAME.put(name, block);
@@ -8908,12 +8948,13 @@ public final class ModBlocks {
             case "block_waste", "block_waste_painted", "block_waste_vitrified" -> new BlockNuclearWaste(name, simpleResourceProperties(name, textureName));
             case "ore_fluorite", "deepslate_ore_fluorite", "ore_niter", "deepslate_ore_niter",
                     "ore_sulfur", "deepslate_ore_sulfur", "ore_nether_sulfur", "ore_lignite",
-                    "deepslate_ore_lignite", "ore_nether_fire", "ore_cobalt", "deepslate_ore_cobalt",
+                    "deepslate_ore_lignite", "ore_nether_fire", "ore_nether_smoldering", "ore_cobalt", "deepslate_ore_cobalt",
                     "ore_nether_cobalt", "ore_cinnebar", "deepslate_ore_cinnebar", "ore_coltan",
                     "deepslate_ore_coltan",
                     "ore_oil", "ore_oil_empty", "ore_oil_sand", "block_meteor",
                     "block_meteor_cobble", "block_meteor_broken" ->
                     new LegacyOreBlock(name, simpleResourceProperties(name, textureName));
+            case "ore_schrabidium" -> new LegacyOreBlock(name, simpleResourceProperties(name, textureName).randomTicks());
             case "deepslate_cluster_iron", "deepslate_cluster_titanium", "deepslate_cluster_aluminium", "deepslate_cluster_copper" ->
                     new RadiatingHazardBlock(name.substring("deepslate_".length()),
                             simpleResourceProperties(name.substring("deepslate_".length()), textureName));
@@ -8955,7 +8996,9 @@ public final class ModBlocks {
                     new BlockOutgas(name, simpleResourceProperties(name, textureName).randomTicks(), GAS_RADON::get, true, 1, true, true);
             case "ore_nether_coal" ->
                     new BlockNetherCoal(name, simpleResourceProperties(name, textureName), GAS_MONOXIDE::get, false, 5, true);
-            case "ore_asbestos", "deepslate_ore_asbestos", "ore_gneiss_asbestos", "stone_resource_asbestos",
+            case "stone_resource_asbestos" ->
+                    new BlockOutgas(name, simpleResourceProperties(name, textureName), GAS_ASBESTOS::get, false, 5, true);
+            case "ore_asbestos", "deepslate_ore_asbestos", "ore_gneiss_asbestos",
                     "block_asbestos", "deco_asbestos", "brick_asbestos", "tile_lab_broken" ->
                     new BlockOutgas(name, simpleResourceProperties(name, textureName).randomTicks(), GAS_ASBESTOS::get, true, 5, true, false, true);
             case "tile_lab", "tile_lab_cracked" ->

@@ -67,10 +67,9 @@ public class RBMKControlScreen extends AbstractContainerScreen<RBMKControlMenu> 
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         renderBackground(graphics);
         super.render(graphics, mouseX, mouseY, partialTick);
-        if (isHovering(71, 29, 16, 56, mouseX, mouseY)) {
+        if (LegacyGuiElements.checkClick(mouseX, mouseY, leftPos, topPos, 71, 29, 16, 56)) {
             LegacyGuiElements.renderTextTooltip(graphics, font, mouseX, mouseY, menu.getLevelPercent() + "%");
-        }
-        if (menu.isPoweredControlRod()) {
+        } else if (menu.isPoweredControlRod()) {
             LegacyGuiElements.renderElectricityTooltip(graphics, font, mouseX, mouseY,
                     leftPos + 87, topPos + 21, 16, 16, menu.getPower(), menu.getMaxPower());
         }

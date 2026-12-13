@@ -148,8 +148,13 @@ public class LegacyLanternBlockEntity extends BlockEntity implements HbmLegacyLo
         broken = data.readBoolean();
     }
 
+    private AABB cachedRenderBounds;
+
     @Override
     public AABB getRenderBoundingBox() {
-        return new AABB(worldPosition, worldPosition.offset(1, 6, 1));
+        if (cachedRenderBounds == null) {
+            cachedRenderBounds = new AABB(worldPosition, worldPosition.offset(1, 6, 1));
+        }
+        return cachedRenderBounds;
     }
 }

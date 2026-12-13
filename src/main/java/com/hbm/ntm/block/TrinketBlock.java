@@ -131,13 +131,22 @@ public class TrinketBlock extends WaterloggedDecorativeEntityBlock {
             return InteractionResult.PASS;
         }
         if (kind == TrinketVariant.Kind.PLUSHIE) {
+            if (TrinketVariant.name(kind,blockEntity.variant()).equals("TETO") && player.getItemInHand(hand).is(com.hbm.ntm.registry.ModItems.BUTTER.get())) {
+                if (!level.isClientSide) {
+                    blockEntity.setVariant(6); blockEntity.startSquish(); player.getItemInHand(hand).shrink(1);
+                    level.playSound(null,pos,com.hbm.ntm.registry.ModSounds.PLAYER_GROAN.get(),SoundSource.BLOCKS,1F,2F);
+                }
+                return InteractionResult.sidedSuccess(level.isClientSide);
+            }
             if (level.isClientSide) {
                 blockEntity.startSquish();
             } else {
                 level.playSound(null, pos,
                         blockEntity.variant() == 3 ? ModSounds.BLOCK_HUNDUNS_MAGNIFICENT_HOWL.get()
-                                : ModSounds.BLOCK_SQUEAKY_TOY.get(),
-                        SoundSource.BLOCKS, blockEntity.variant() == 3 ? 100.0F : 0.25F, 1.0F);
+                                : TrinketVariant.name(kind,blockEntity.variant()).equals("TETO") || TrinketVariant.name(kind,blockEntity.variant()).equals("FATO")
+                                    ? ModSounds.BLOCK_TETO.get() : ModSounds.BLOCK_SQUEAKY_TOY.get(),
+                        SoundSource.BLOCKS, blockEntity.variant() == 3 ? 100.0F : 0.25F,
+                        TrinketVariant.name(kind,blockEntity.variant()).equals("FATO") ? .5F : 1F);
             }
             return InteractionResult.sidedSuccess(level.isClientSide);
         }

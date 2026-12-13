@@ -17,6 +17,7 @@ import com.hbm.ntm.api.entity.RadarDisplayProjection;
 import com.hbm.ntm.api.entity.RadarGuiTargetProfile;
 import com.hbm.ntm.api.entity.RadarLaunchCommand;
 import com.hbm.ntm.api.entity.RadarLaunchLinkProfile;
+import com.hbm.ntm.api.item.HazardClass;
 import com.hbm.ntm.entity.effect.CloudTomEntity;
 import com.hbm.ntm.entity.logic.TomBlastEntity;
 import com.hbm.ntm.entity.missile.BobmazonDeliveryEntity;
@@ -286,6 +287,14 @@ import com.hbm.ntm.multiblock.MultiblockCoreBlock;
 import com.hbm.ntm.multiblock.MultiblockHelper;
 import com.hbm.ntm.multiblock.LegacyMultiblockPlaceable;
 import com.hbm.ntm.neutron.RBMKStructureDimensions;
+import com.hbm.ntm.armor.ArmorModHandler;
+import com.hbm.ntm.radiation.ArmorUtil;
+import com.hbm.ntm.radiation.HazardTooltipUtil;
+import com.hbm.ntm.radiation.HazardType;
+import com.hbm.ntm.radiation.HazmatRegistry;
+import com.hbm.ntm.radiation.RadiationData;
+import com.hbm.ntm.radiation.RadiationUtil;
+import com.hbm.ntm.radiation.RadiationUtil.ContaminationType;
 import com.hbm.ntm.recipe.AnvilConstructionRecipe;
 import com.hbm.ntm.recipe.AnvilConstructionRecipeRuntime;
 import com.hbm.ntm.recipe.GenericMachineRecipe;
@@ -297,6 +306,7 @@ import com.hbm.ntm.registry.ModBlocks;
 import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.registry.ModEntityTypes;
 import com.hbm.ntm.registry.ModCreativeTabs;
+import com.hbm.ntm.registry.ModEffects;
 import com.hbm.ntm.registry.ModItems;
 import com.hbm.ntm.turret.TurretArtyBlockEntity;
 import com.hbm.ntm.turret.TurretBlockEntityBase;
@@ -378,6 +388,8 @@ import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerListener;
@@ -2321,17 +2333,18 @@ public final class EnergyMk2GameTests {
     public static void machineRecipeRuntimeMatrixLoadsEveryDatapackBackedFamily(GameTestHelper helper) {
         List<RuntimeRecipeFamily> families = List.of(
                 runtimeFamily("chemical_plant", ModRecipes.CHEMICAL_PLANT, 74),
-                runtimeFamily("assembly_machine", ModRecipes.ASSEMBLY_MACHINE, 332),
+                runtimeFamily("assembly_machine", ModRecipes.ASSEMBLY_MACHINE, 333),
                 // Orders 45-46 are source-backed optional Naquadria-tag recipes.
                 // The default project deliberately provides no Naquadria tag, so Forge
                 // condition processing correctly omits them from the live manager.
                 runtimeFamily("purex", ModRecipes.PUREX, 53),
                 runtimeFamily("fusion_reactor", ModRecipes.FUSION_REACTOR, 10),
                 runtimeFamily("plasma_forge", ModRecipes.PLASMA_FORGE, 32),
-                runtimeFamily("press", ModRecipes.PRESS, 40),
+                // Wafer patterning now exclusively uses lithography.
+                runtimeFamily("press", ModRecipes.PRESS, 39),
                 runtimeFamily("blast_furnace", ModRecipes.BLAST_FURNACE, 14),
                 runtimeFamily("shredder", ModRecipes.SHREDDER, 302),
-                runtimeFamily("soldering_station", ModRecipes.SOLDERING_STATION, 27),
+                runtimeFamily("soldering_station", ModRecipes.SOLDERING_STATION, 29),
                 runtimeFamily("combination_oven", ModRecipes.COMBINATION_OVEN, 23),
                 runtimeFamily("centrifuge", ModRecipes.CENTRIFUGE, 56),
                 runtimeFamily("crystallizer", ModRecipes.CRYSTALLIZER, 107),
@@ -2374,7 +2387,7 @@ public final class EnergyMk2GameTests {
                 runtimeFamily("radiolysis", ModRecipes.RADIOLYSIS, 1),
                 runtimeFamily("radgen", ModRecipes.RADGEN, 28),
                 runtimeFamily("silex", ModRecipes.SILEX, 325),
-                runtimeFamily("precass", ModRecipes.PRECASS, 2));
+                runtimeFamily("precass", ModRecipes.PRECASS, 6));
 
         List<String> missingRuntimeFamilies = new ArrayList<>();
         for (RuntimeRecipeFamily family : families) {
@@ -6129,6 +6142,280 @@ public final class EnergyMk2GameTests {
     }
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "armorRuntime")
+    public static void armorRadiationResistanceContracts(GameTestHelper helper) throws ReflectiveOperationException {
+        checkRadiationConfigRows();
+        var player = gameTestPlayer(helper.getLevel());
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        player.tickCount = 200;
+        player.removeAllEffects();
+        player.getInventory().clearContent();
+        // HazmatRegistry.initDefault and the FSB setRadResist/cloneStats registrations.
+        Set<String> sealedHelmets = Set.of("t51", "steamsuit", "ajr", "ajro", "rpa", "ncrpa", "envsuit",
+                "hev", "fau", "dns", "taurun", "trenchmaster", "schrabidium", "euphemium");
+        for (var entry : Map.ofEntries(
+                Map.entry("hazmat", .6D), Map.entry("hazmat_red", 1D), Map.entry("hazmat_grey", 2D),
+                Map.entry("hazmat_paa", 1.7D), Map.entry("liquidator", 2.4D), Map.entry("security", .825D),
+                Map.entry("starmetal", 1D), Map.entry("cmb", 1.3D), Map.entry("schrabidium", 3D),
+                Map.entry("euphemium", 10D), Map.entry("steel", .045D), Map.entry("titanium", .045D),
+                Map.entry("alloy", .07D), Map.entry("cobalt", .125D), Map.entry("t51", 1D),
+                Map.entry("steamsuit", 1.3D), Map.entry("ajr", 1.3D), Map.entry("ajro", 1.3D),
+                Map.entry("rpa", 2D), Map.entry("ncrpa", 1.7D), Map.entry("bj", 1D),
+                Map.entry("envsuit", 1D), Map.entry("hev", 2.3D), Map.entry("fau", 4D),
+                Map.entry("dns", 5D), Map.entry("taurun", .125D), Map.entry("trenchmaster", 1D)).entrySet()) {
+            equipRadiationSuit(player, entry.getKey());
+            float resistance = 0.0F;
+            double[] weights = {.1D, .3D, .4D, .2D};
+            int index = 0;
+            for (ItemStack piece : player.getArmorSlots()) {
+                double expected = entry.getValue() * weights[index++];
+                assertTrue(HazmatRegistry.getResistance(piece) == expected, "registered resistance for " + piece);
+                resistance += expected;
+            }
+            assertTrue(HazmatRegistry.getResistance(player) == resistance, entry.getKey() + " exact float sum");
+            assertTrue(ArmorUtil.hasFineParticleProtection(player) == sealedHelmets.contains(entry.getKey()),
+                    entry.getKey() + " filter-free radon protection");
+            RadiationData.setRadiation(player, 0F);
+            RadiationData.setRadEnv(player, 0F);
+            RadiationUtil.contaminate(player, 100F, false);
+            assertTrue(RadiationData.getRadiation(player) == 100F * (float) Math.pow(10D, -resistance)
+                    && RadiationData.getRadEnv(player) == 100F, entry.getKey() + " effective and ambient doses");
+        }
+        player.getInventory().clearContent();
+        ItemStack plate = new ItemStack(Items.DIAMOND_CHESTPLATE);
+        plate.enchant(net.minecraft.world.item.enchantment.Enchantments.ALL_DAMAGE_PROTECTION, 4);
+        player.setItemSlot(EquipmentSlot.CHEST, plate);
+        assertTrue(HazmatRegistry.getResistance(player) == 0F, "vanilla protection does not add radiation resistance");
+        for (var entry : Map.of(ModItems.CLADDING_PAINT, .025D, ModItems.CLADDING_RUBBER, .005D,
+                ModItems.CLADDING_DESH, .2D, ModItems.CLADDING_GHIORSIUM, .5D, ModItems.CLADDING_LEAD, .1D,
+                ModItems.CLADDING_IRON, 0D, ModItems.CLADDING_OBSIDIAN, 0D).entrySet()) {
+            var mod = new ItemStack(entry.getKey().get());
+            assertTrue(ArmorModHandler.isApplicable(plate, mod), "cladding is installable " + mod);
+            ArmorModHandler.applyMod(plate, mod);
+            assertTrue(HazmatRegistry.getResistance(plate) == entry.getValue(), "cladding coefficient " + mod);
+        }
+        ArmorModHandler.applyMod(plate, new ItemStack(ModItems.CLADDING_LEAD.get()));
+        plate.getOrCreateTag().putFloat("hfr_cladding", .25F);
+        assertTrue(HazmatRegistry.getResistance(player) == .25F, "positive legacy cladding overrides module");
+        plate.getOrCreateTag().putFloat("hfr_cladding", 0F);
+        player.addEffect(new MobEffectInstance(ModEffects.RADX.get(), 100, 3));
+        assertTrue(HazmatRegistry.getResistance(player) == .1F + .2F, "Rad-X applies once alongside cladding");
+        List<Component> tooltip = new ArrayList<>();
+        HazardTooltipUtil.addHazardInformation(new ItemStack(Items.IRON_BOOTS), tooltip, player);
+        assertTrue(tooltip.stream().anyMatch(line -> line.getContents() instanceof
+                        net.minecraft.network.chat.contents.TranslatableContents text
+                        && "trait.radResistance".equals(text.getKey()) && text.getArgs()[0].toString().equals("0.002")
+                        && ChatFormatting.YELLOW.getColor().equals(line.getStyle().getColor().getValue())),
+                "iron boots display the three-place truncated coefficient");
+        player.removeAllEffects();
+        player.getInventory().clearContent();
+        helper.succeed();
+    }
+
+    private static void checkRadiationConfigRows() throws ReflectiveOperationException {
+        // Exercise the parser without replacing the live table used by other GameTests.
+        var config = com.hbm.ntm.radiation.HazmatResistanceConfig.class;
+        var type = Class.forName(config.getName() + "$ConfigStats");
+        var create = type.getDeclaredConstructor();
+        create.setAccessible(true);
+        var stats = create.newInstance();
+        var parse = config.getDeclaredMethod("readEntry", com.google.gson.JsonElement.class, type, List.class, int.class);
+        parse.setAccessible(true);
+        var values = type.getDeclaredField("entries");
+        values.setAccessible(true);
+        List<String> warnings = new ArrayList<>();
+        var rows = JsonParser.parseString("""
+                [{"item":"minecraft:iron_boots","resistance":-0.25},
+                 {"item":"minecraft:iron_boots","resistance":"bad"},
+                 {"item":"minecraft:iron_boots","resistance":"Infinity"},
+                 {"item":"minecraft:iron_boots","resistance":[]},
+                 {"item":{},"resistance":1},
+                 {"item":"hbm:hazmat_helmet","resistance":0.5}]
+                """).getAsJsonArray();
+        for (int i = 0; i < rows.size(); i++) parse.invoke(null, rows.get(i), stats, warnings, i);
+        assertTrue(warnings.size() == 4 && values.get(stats).equals(Map.of(
+                Items.IRON_BOOTS, -.25D, ModItems.HAZMAT_HELMET.get(), .5D)), "skip only bad resistance rows");
+    }
+
+    private static void equipRadiationSuit(Player player, String suit) {
+        String color = switch (suit) {
+            case "hazmat_red", "hazmat_grey" -> suit.substring("hazmat".length());
+            default -> "";
+        };
+        String prefix = color.isEmpty() ? suit : "hazmat";
+        String[] suffixes = {"boots", "legs", "plate", "helmet"};
+        for (int i = 0; i < suffixes.length; i++) {
+            String id = prefix + "_" + suffixes[i] + color;
+            player.setItemSlot(ArmorUtil.legacyEquipmentSlot(i), new ItemStack(ModItems.legacyItem(id).get()));
+        }
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "armorRuntime")
+    public static void armorRadiationProtectionGates(GameTestHelper helper) {
+        var player = gameTestPlayer(helper.getLevel());
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        player.tickCount = 200;
+        player.removeAllEffects();
+        player.getInventory().clearContent();
+        for (String suit : List.of("hazmat", "hazmat_red", "hazmat_grey", "schrabidium",
+                "hazmat_paa", "liquidator", "euphemium", "rpa", "fau", "dns")) {
+            equipRadiationSuit(player, suit);
+            boolean heavy = !Set.of("hazmat", "hazmat_red", "hazmat_grey", "schrabidium").contains(suit);
+            assertTrue(!RadiationUtil.contaminate(player, HazardType.RADIATION, ContaminationType.HAZMAT, 10F)
+                    && RadiationUtil.contaminate(player, HazardType.RADIATION, ContaminationType.HAZMAT2, 10F) != heavy,
+                    suit + " exact hazmat tier");
+            assertTrue(ArmorUtil.checkForDigamma(player) == (suit.equals("fau") || suit.equals("dns")),
+                    suit + " ordinary digamma gate");
+            player.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
+            assertTrue(!ArmorUtil.checkForHazmat(player) && !ArmorUtil.checkForDigamma(player), "incomplete " + suit);
+        }
+        equipRadiationSuit(player, "hazmat");
+        player.setItemSlot(EquipmentSlot.HEAD, new ItemStack(ModItems.HAZMAT_HELMET_GREY.get()));
+        assertTrue(!ArmorUtil.checkForHazmat(player) && ArmorUtil.checkForFaraday(player)
+                && HazmatRegistry.getResistance(player) > .6F, "mixed suit keeps individual resistance and Faraday");
+        RadiationData.setRadiation(player, 0F);
+        RadiationUtil.contaminate(player, 7F, true);
+        assertTrue(RadiationData.getRadiation(player) == 7F, "RAD_BYPASS skips ordinary resistance");
+        equipRadiationSuit(player, "robes");
+        player.addEffect(new MobEffectInstance(ModEffects.STABILITY.get(), 100, 0));
+        assertTrue(ArmorUtil.checkForDigamma(player) && !ArmorUtil.checkForDigamma2(player),
+                "stability alone does not cover stronger digamma");
+        RadiationData.setDigamma(player, 3F);
+        assertTrue(ArmorUtil.checkForDigamma2(player), "robes, stability and max health under three");
+        var chest = player.getItemBySlot(EquipmentSlot.CHEST);
+        ArmorModHandler.applyMod(chest, new ItemStack(ModItems.CLADDING_LEAD.get()));
+        assertTrue(!ArmorUtil.checkForDigamma2(player), "modified robes require iron cladding");
+        ArmorModHandler.applyMod(chest, new ItemStack(ModItems.CLADDING_IRON.get()));
+        assertTrue(!RadiationUtil.contaminate(player, HazardType.DIGAMMA, ContaminationType.DIGAMMA2, 1F),
+                "iron cladding meets stronger digamma gate");
+        RadiationData.setDigamma(player, 0F);
+        player.setHealth(player.getMaxHealth());
+        player.removeAllEffects();
+        player.getInventory().clearContent();
+
+        equipRadiationSuit(player, "bj");
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.URANIUM_235_INGOT.get(), 20));
+        RadiationData.setRadiation(player, 0F);
+        RadiationData.setRadEnv(player, 0F);
+        com.hbm.ntm.event.CommonForgeEvents.onPlayerHazardTick(new TickEvent.PlayerTickEvent(TickEvent.Phase.START, player));
+        assertTrue(player.hasEffect(ModEffects.RADX.get()) && RadiationData.getRadEnv(player) == 1F
+                && RadiationData.getRadiation(player) == (float) Math.pow(10D, -1.2F),
+                "BJ Rad-X covers the first inventory scan");
+        for (ItemStack piece : player.getArmorSlots()) {
+            var powered = (com.hbm.ntm.armor.FsbPoweredArmor) piece.getItem();
+            assertEquals(powered.getMaxCharge(piece), powered.getCharge(piece), "early effect pass does not drain energy");
+        }
+        player.removeAllEffects();
+        player.getInventory().clearContent();
+        // Keep external inputs behind spawn protection while checking the living-event order.
+        player.tickCount = 199;
+        var medalPlate = new ItemStack(Items.IRON_CHESTPLATE);
+        ArmorModHandler.applyMod(medalPlate, new ItemStack(ModItems.MEDAL_LIQUIDATOR.get()));
+        player.setItemSlot(EquipmentSlot.CHEST, medalPlate);
+        RadiationData.setRadiation(player, 1000F);
+        MinecraftForge.EVENT_BUS.post(new net.minecraftforge.event.entity.living.LivingEvent.LivingTickEvent(player));
+        assertTrue(player.isAlive() && RadiationData.getRadiation(player) == 999.5F,
+                "liquidator medal runs exactly once before lethal radiation check");
+        ArmorModHandler.applyMod(medalPlate, new ItemStack(ModItems.QUARTZ_PLUTONIUM.get()));
+        var hit = new net.minecraftforge.event.entity.living.LivingHurtEvent(player, player.damageSources().generic(), 1F);
+        com.hbm.ntm.armor.ArmorModEvents.dispatchArmorModHurt(hit);
+        assertTrue(RadiationData.getRadiation(player) == 989.5F, "plutonium quartz removes ten RAD on hit");
+        RadiationData.setRadiation(player, 3000F);
+        com.hbm.ntm.armor.ArmorModEvents.onLivingTick(
+                new net.minecraftforge.event.entity.living.LivingEvent.LivingTickEvent(player));
+        com.hbm.ntm.armor.ArmorModEvents.dispatchArmorModHurt(hit);
+        assertTrue(RadiationData.getRadiation(player) == 2989.5F, "direct dose reduction has no upper cap");
+        RadiationData.setRadiation(player, 1F);
+        com.hbm.ntm.armor.ArmorModEvents.dispatchArmorModHurt(hit);
+        assertTrue(RadiationData.getRadiation(player) == 0F, "dose reduction stops at zero");
+        player.removeAllEffects();
+        player.getInventory().clearContent();
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "armorRuntime")
+    public static void armorRadiationFilterExposureContracts(GameTestHelper helper) {
+        var player = gameTestPlayer(helper.getLevel());
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        player.tickCount = 200;
+        player.getInventory().clearContent();
+        player.removeAllEffects();
+        RadiationData.setRadiation(player, 0F);
+        RadiationData.setAsbestos(player, 0);
+        var helmet = new ItemStack(ModItems.STEEL_HELMET.get());
+        ArmorModHandler.applyMod(helmet, new ItemStack(ModItems.ATTACHMENT_MASK_MONO.get()));
+        player.setItemSlot(EquipmentSlot.HEAD, helmet);
+        var filter = new ItemStack(ModItems.GAS_MASK_FILTER_COMBO.get());
+        filter.setDamageValue(filter.getMaxDamage() - 1);
+        filter.getOrCreateTag().putBoolean("Unbreakable", true);
+        player.setItemInHand(InteractionHand.MAIN_HAND, filter);
+        filter.use(helper.getLevel(), player, InteractionHand.MAIN_HAND);
+        assertTrue(filter.isEmpty() && ArmorUtil.hasFineParticleProtection(player)
+                && !ArmorUtil.hasLungGasProtection(player) && !ArmorUtil.hasBacteriaProtection(player),
+                "mono attachment installs filter and restricts its classes");
+        assertTrue(HazmatRegistry.getProtection(player, EquipmentSlot.HEAD).equals(Set.of(
+                HazardClass.PARTICLE_COARSE, HazardClass.PARTICLE_FINE, HazardClass.GAS_MONOXIDE)),
+                "hazmat API applies the same nested mono mask blacklist");
+        java.util.function.Consumer<net.minecraftforge.event.entity.player.ItemTooltipEvent> observe = event -> {
+            if (event.getEntity() == player && event.getFlags().isAdvanced()
+                    && event.getItemStack().is(ModItems.GAS_MASK_FILTER_COMBO.get())) {
+                event.getToolTip().add(Component.literal("filter event"));
+            }
+        };
+        MinecraftForge.EVENT_BUS.addListener(observe);
+        try {
+            List<Component> tooltip = new ArrayList<>();
+            ArmorUtil.addGasMaskTooltip(ArmorModHandler.pryMod(helmet, ArmorModHandler.helmet_only),
+                    player, tooltip, TooltipFlag.ADVANCED);
+            assertTrue(tooltip.stream().anyMatch(line -> line.getString().endsWith(" (0%)"))
+                    && tooltip.stream().anyMatch(line -> line.getString().equals("  filter event")),
+                    "installed filter forwards player and tooltip flags and shows its remaining life");
+        } finally {
+            MinecraftForge.EVENT_BUS.unregister(observe);
+        }
+        var pos = helper.absolutePos(BlockPos.ZERO);
+        var radon = ModBlocks.GAS_RADON.get().defaultBlockState();
+        var dense = ModBlocks.GAS_RADON_DENSE.get().defaultBlockState();
+        radon.entityInside(helper.getLevel(), pos, player);
+        assertTrue(ArmorUtil.getWornGasMaskFilter(player).getDamageValue() == 20000, "last filter use is inclusive");
+        dense.entityInside(helper.getLevel(), pos, player);
+        assertTrue(!ArmorUtil.hasWornGasMaskFilter(player) && RadiationData.getRadiation(player) == 0F
+                && !player.hasEffect(ModEffects.RADIATION.get()), "both radon types blocked before filter removal");
+        radon.entityInside(helper.getLevel(), pos, player);
+        assertTrue(RadiationData.getRadiation(player) == .05F && RadiationData.getAsbestos(player) == 1,
+                "ordinary radon bypasses suit coefficient after filter exhaustion");
+        var hood = new ItemStack(ModItems.HAZMAT_HELMET.get());
+        player.setItemSlot(EquipmentSlot.HEAD, hood);
+        for (var candidate : List.of(ModItems.GAS_MASK_FILTER, ModItems.GAS_MASK_FILTER_COMBO,
+                ModItems.GAS_MASK_FILTER_MONO, ModItems.GAS_MASK_FILTER_RAG, ModItems.GAS_MASK_FILTER_PISS)) {
+            ArmorUtil.installGasMaskFilter(hood, new ItemStack(candidate.get()));
+            boolean fine = candidate == ModItems.GAS_MASK_FILTER || candidate == ModItems.GAS_MASK_FILTER_COMBO;
+            assertTrue(ArmorUtil.hasCoarseParticleProtection(player) && ArmorUtil.hasFineParticleProtection(player) == fine,
+                    "radon filter class for " + candidate.getId());
+        }
+        ArmorUtil.installGasMaskFilter(hood, new ItemStack(ModItems.GAS_MASK_FILTER_MONO.get()));
+        dense.entityInside(helper.getLevel(), pos, player);
+        assertTrue(player.hasEffect(ModEffects.RADIATION.get()) && RadiationData.getAsbestos(player) == 6
+                && ArmorUtil.getWornGasMaskFilter(player).getDamageValue() == 0, "coarse-only filter misses dense radon");
+        ArmorUtil.installGasMaskFilter(hood, new ItemStack(ModItems.GAS_MASK_FILTER.get()));
+        float previous = RadiationData.getRadiation(player);
+        ModBlocks.GAS_MELTDOWN.get().defaultBlockState().entityInside(helper.getLevel(), pos, player);
+        assertTrue(RadiationData.getAsbestos(player) == 6 && RadiationData.getRadiation(player) > previous
+                && ArmorUtil.getWornGasMaskFilter(player).getDamageValue() == 1
+                && player.getEffect(ModEffects.RADIATION.get()).getAmplifier() == 2,
+                "fine filter only prevents the asbestos component of meltdown gas");
+        player.addEffect(new MobEffectInstance(ModEffects.RADX.get(), 100, 0));
+        player.addEffect(new MobEffectInstance(ModEffects.RADAWAY.get(), 100, 0));
+        previous = RadiationData.getRadiation(player);
+        ModBlocks.GAS_RADON_TOMB.get().defaultBlockState().entityInside(helper.getLevel(), pos, player);
+        assertTrue(!player.hasEffect(ModEffects.RADX.get()) && !player.hasEffect(ModEffects.RADAWAY.get())
+                && RadiationData.getRadiation(player) == previous + .5F && RadiationData.getAsbestos(player) == 16
+                && ArmorUtil.getWornGasMaskFilter(player).getDamageValue() == 1, "tomb radon bypass and effect removal");
+        player.removeAllEffects();
+        player.getInventory().clearContent();
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "armorRuntime")
     public static void armorFilterAndInsertPersistenceContracts(GameTestHelper helper) {
         var player = gameTestPlayer(helper.getLevel());
         player.getInventory().clearContent();
@@ -6625,6 +6912,208 @@ public final class EnergyMk2GameTests {
             player.getInventory().clearContent();
         }
         helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "armorRuntime")
+    public static void armorEuphemiumAttackImmunityUsesCompleteSet(GameTestHelper helper) {
+        var player = armorDamageTestPlayer(helper);
+        player.getInventory().clearContent();
+        player.getAbilities().instabuild = false;
+        player.removeAllEffects();
+        equipRadiationSuit(player, "euphemium");
+        var sources = java.util.List.of(player.damageSources().generic(), player.damageSources().magic(),
+                com.hbm.ntm.radiation.ModDamageSources.digamma(helper.getLevel()));
+        for (var source : sources) {
+            var attack = new net.minecraftforge.event.entity.living.LivingAttackEvent(player, source, 40F);
+            net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(attack);
+            assertTrue(attack.isCanceled(), "full Euphemium cancels " + source.getMsgId());
+            player.invulnerableTime = 0;
+            float health = player.getHealth();
+            assertTrue(!player.hurt(source, 40F), "actual Euphemium attack is rejected " + source.getMsgId());
+            assertTrue(player.getHealth() == health, "Euphemium immunity is independent of tick potion effects");
+        }
+        for (var slot : net.minecraft.world.entity.EquipmentSlot.values()) {
+            if (slot.getType() != net.minecraft.world.entity.EquipmentSlot.Type.ARMOR) {
+                continue;
+            }
+            var piece = player.getItemBySlot(slot);
+            player.setItemSlot(slot, ItemStack.EMPTY);
+            var attack = new net.minecraftforge.event.entity.living.LivingAttackEvent(player,
+                    com.hbm.ntm.radiation.ModDamageSources.digamma(helper.getLevel()), 40F);
+            net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(attack);
+            assertTrue(!attack.isCanceled(), "missing " + slot + " disables Euphemium immunity");
+            player.setItemSlot(slot, piece);
+        }
+        player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, ItemStack.EMPTY);
+        player.invulnerableTime = 0;
+        float health = player.getHealth();
+        assertTrue(player.hurt(player.damageSources().magic(), 1F) && player.getHealth() < health,
+                "incomplete Euphemium takes actual damage");
+        player.getInventory().clearContent();
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "armorRuntime")
+    public static void armorDnsExplosionPreservesShieldModuleAndResistanceOrder(GameTestHelper helper) {
+        var player = gameTestPlayer(helper.getLevel());
+        player.getInventory().clearContent();
+        player.getAbilities().instabuild = false;
+        player.removeAllEffects();
+        equipRadiationSuit(player, "dns");
+        var plate = player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST);
+        ArmorModHandler.applyMod(plate, new ItemStack(ModItems.INSERT_STEEL.get()));
+        var source = player.damageSources().explosion(player, player);
+        com.hbm.ntm.player.HbmPlayerProperties.setShield(player, 2F);
+        var hurt = new net.minecraftforge.event.entity.living.LivingHurtEvent(player, source, 1000F);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(hurt);
+        // Source order: raw shield -2, steel *.75, DNS *.001, then DT100/DR.99.
+        assertTrue(hurt.getAmount() == 0F, "DNS residual is absorbed by DT after shield and modules");
+        assertTrue(com.hbm.ntm.player.HbmPlayerProperties.getShield(player) == 0F,
+                "DNS does not bypass shield consumption");
+        assertEquals(1, ArmorModHandler.pryMod(plate, ArmorModHandler.kevlar).getDamageValue(),
+                "DNS explosion still wears its insert");
+        var powered = (com.hbm.ntm.armor.FsbPoweredArmor) plate.getItem();
+        assertEquals(powered.getMaxCharge(plate), powered.getCharge(plate),
+                "zero DNS residual costs no armor wear");
+        var piercing = com.hbm.ntm.damage.DamageResistanceHandler.capturePiercing();
+        try {
+            com.hbm.ntm.damage.DamageResistanceHandler.setup(100F, 1F);
+            com.hbm.ntm.player.HbmPlayerProperties.setShield(player, 2F);
+            hurt = new net.minecraftforge.event.entity.living.LivingHurtEvent(player, source, 1000F);
+            net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(hurt);
+            assertTrue(Math.abs(hurt.getAmount() - (1000F - 2F) * .75F * .001F) < .000001F,
+                    "piercing leaves the source shield/insert/DNS order intact");
+            assertEquals(powered.getMaxCharge(plate) - powered.getConsumption(plate), powered.getCharge(plate),
+                    "positive DNS residual costs minimum one armor wear");
+        } finally {
+            com.hbm.ntm.damage.DamageResistanceHandler.restorePiercing(piercing);
+        }
+        var attack = new net.minecraftforge.event.entity.living.LivingAttackEvent(player,
+                com.hbm.ntm.radiation.ModDamageSources.digamma(helper.getLevel()), 10F);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(attack);
+        assertTrue(attack.isCanceled(), "DNS non-explosion gate includes absolute damage");
+        ((com.hbm.ntm.armor.FsbPoweredArmor) player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.FEET)
+                .getItem()).setCharge(player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.FEET), 0);
+        attack = new net.minecraftforge.event.entity.living.LivingAttackEvent(player,
+                com.hbm.ntm.radiation.ModDamageSources.digamma(helper.getLevel()), 10F);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(attack);
+        assertTrue(!attack.isCanceled(), "empty DNS piece disables its FSB immunity");
+        player.getInventory().clearContent();
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "armorRuntime")
+    public static void armorHurtOrderKeepsShieldModulesAndElectricWeakness(GameTestHelper helper) {
+        var player = gameTestPlayer(helper.getLevel());
+        player.getInventory().clearContent();
+        player.getAbilities().instabuild = false;
+        player.removeAllEffects();
+        equipRadiationSuit(player, "t51");
+        var plate = player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST);
+        ArmorModHandler.applyMod(plate, new ItemStack(ModItems.INSERT_XSAPI.get()));
+        com.hbm.ntm.player.HbmPlayerProperties.setShield(player, 4F);
+        var mob = new net.minecraft.world.entity.monster.Zombie(helper.getLevel());
+        var hurt = new net.minecraftforge.event.entity.living.LivingHurtEvent(player,
+                player.damageSources().mobAttack(mob), 20F);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(hurt);
+        float expected = ((20F - 4F) * .9F - 2F) * .85F;
+        assertTrue(Math.abs(hurt.getAmount() - expected) < .00001F,
+                "raw shield then XSAPI then T51 DT2/DR.15");
+        assertEquals(1, ArmorModHandler.pryMod(plate, ArmorModHandler.kevlar).getDamageValue(),
+                "ordered real event wears actual registered insert once");
+        player.getInventory().clearContent();
+        player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, plate);
+        ArmorModHandler.applyMod(plate, new ItemStack(ModItems.INSERT_YHARONITE.get()));
+        for (var type : java.util.List.of(com.hbm.ntm.radiation.ModDamageSources.ELECTRIC,
+                com.hbm.ntm.radiation.ModDamageSources.ELECTRICITY)) {
+            com.hbm.ntm.player.HbmPlayerProperties.setShield(player, 2F);
+            var source = com.hbm.ntm.radiation.ModDamageSources.source(helper.getLevel(), type);
+            hurt = new net.minecraftforge.event.entity.living.LivingHurtEvent(player, source, 10F);
+            net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(hurt);
+            expected = (10F - 2F) * .01F * (type == com.hbm.ntm.radiation.ModDamageSources.ELECTRIC ? 5F : 1F);
+            assertTrue(Math.abs(hurt.getAmount() - expected) < .00001F,
+                    "powered electric weakness follows shield and insert: " + type.location());
+        }
+        player.getInventory().clearContent();
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "armorRuntime")
+    public static void armorIdleDrainUsesLegacyFeetToHeadOrder(GameTestHelper helper) {
+        var player = gameTestPlayer(helper.getLevel());
+        player.getInventory().clearContent();
+        player.getAbilities().instabuild = false;
+        equipRadiationSuit(player, "t51");
+        var boots = player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.FEET);
+        var poweredBoots = (com.hbm.ntm.armor.FsbPoweredArmor) boots.getItem();
+        poweredBoots.setCharge(boots, poweredBoots.getDrain(boots));
+        com.hbm.ntm.event.CommonForgeEvents.onPlayerTick(new net.minecraftforge.event.TickEvent.PlayerTickEvent(
+                net.minecraftforge.event.TickEvent.Phase.END, player));
+        assertEquals(0L, poweredBoots.getCharge(boots), "boots drain first and disable the powered set");
+        for (var slot : java.util.List.of(net.minecraft.world.entity.EquipmentSlot.LEGS,
+                net.minecraft.world.entity.EquipmentSlot.CHEST, net.minecraft.world.entity.EquipmentSlot.HEAD)) {
+            var piece = player.getItemBySlot(slot);
+            var powered = (com.hbm.ntm.armor.FsbPoweredArmor) piece.getItem();
+            assertEquals(powered.getMaxCharge(piece), powered.getCharge(piece),
+                    "later " + slot + " does not drain after the set disables");
+        }
+        player.getInventory().clearContent();
+        player.removeAllEffects();
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "armorRuntime")
+    public static void armorAbsorbedHitsDoNotDrainPoweredOrFueledArmor(GameTestHelper helper) {
+        var player = armorDamageTestPlayer(helper);
+        player.getInventory().clearContent();
+        player.getAbilities().instabuild = false;
+        player.removeAllEffects();
+        // GameTest worlds are peaceful: a mob-caused source is rejected before hurt events.
+        // A standard arrow type without a living owner exercises armor without difficulty scaling.
+        var source = new net.minecraft.world.damagesource.DamageSource(helper.getLevel().registryAccess()
+                .registryOrThrow(net.minecraft.core.registries.Registries.DAMAGE_TYPE)
+                .getHolderOrThrow(net.minecraft.world.damagesource.DamageTypes.ARROW));
+        assertTrue(!source.scalesWithDifficulty(), "real armor hit must not be suppressed by peaceful mode");
+        for (String id : java.util.List.of("t51_plate", "steamsuit_plate")) {
+            var plate = new ItemStack(ModItems.legacyItem(id).get());
+            player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, plate);
+            var powered = plate.getItem() instanceof com.hbm.ntm.armor.FsbPoweredArmor battery ? battery : null;
+            var fueled = plate.getItem() instanceof com.hbm.ntm.item.FsbFueledArmorItem fuel ? fuel : null;
+            long before = powered != null ? powered.getCharge(plate) : fueled.getFill(plate);
+            player.invulnerableTime = 0;
+            player.setHealth(player.getMaxHealth());
+            com.hbm.ntm.player.HbmPlayerProperties.setShield(player, 10F);
+            float health = player.getHealth();
+            player.hurt(source, 10F);
+            assertTrue(player.getHealth() == health, id + " shield absorbs real hit");
+            assertTrue(com.hbm.ntm.player.HbmPlayerProperties.getShield(player) == 0F,
+                    id + " real shield used: remaining=" + com.hbm.ntm.player.HbmPlayerProperties.getShield(player));
+            assertEquals(before, powered != null ? powered.getCharge(plate) : fueled.getFill(plate),
+                    id + " fully absorbed hit costs no armor energy");
+            player.invulnerableTime = 0;
+            player.hurt(source, 8F);
+            assertTrue(player.getHealth() < health, id + " unshielded real hit reaches health");
+            long consumption = powered != null ? powered.getConsumption(plate) : fueled.getConsumption();
+            assertEquals(before - 2L * consumption, powered != null ? powered.getCharge(plate) : fueled.getFill(plate),
+                    id + " real positive hit uses legacy amount / 4 wear once");
+            long after = powered != null ? powered.getCharge(plate) : fueled.getFill(plate);
+            player.invulnerableTime = 0;
+            player.hurt(player.damageSources().magic(), 1F);
+            assertEquals(after, powered != null ? powered.getCharge(plate) : fueled.getFill(plate),
+                    id + " armor bypass does not consume armor energy");
+        }
+        player.getInventory().clearContent();
+        helper.succeed();
+    }
+
+    private static Player armorDamageTestPlayer(GameTestHelper helper) {
+        // Forge FakePlayer overrides isInvulnerableTo to always return true. Use the native
+        // Player hurt path without ServerPlayer's login spawn protection for real damage tests.
+        return new Player(helper.getLevel(), helper.absolutePos(BlockPos.ZERO), 0F,
+                new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "armor_damage")) {
+            @Override public boolean isSpectator() { return false; }
+            @Override public boolean isCreative() { return false; }
+        };
     }
 
     public static void main(String[] args) {

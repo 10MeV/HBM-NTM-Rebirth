@@ -1,0 +1,36 @@
+{
+  "type": "hbm_ntm_rebirth:euv_lithography",
+  "duration": 1800,
+  "input_fluids": [
+    {
+      "amount": 20,
+      "fluid": "hbm_ntm_rebirth:photoresist"
+    }
+  ],
+  "input_items": [
+    {
+      "count": 1,
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:wafer_sa326_doped"
+      }
+    },
+    {
+      "count": 1,
+      "ingredient": {
+        "item": "minecraft:gold_nugget"
+      }
+    }
+  ],
+  "internal_name": "euv.wafer_quantum_processor",
+  "minimum_light_tier": 3,
+  "output_fluids": [],
+  "output_items": [
+    {
+      "item": "hbm_ntm_rebirth:wafer_quantum_processor"
+    }
+  ],
+  "pools": [],
+  "power": 1600000,
+  "requires_cleanroom": true,
+  "ultrapure_water_per_tick": 10
+}

@@ -271,10 +271,15 @@ public class BalefireBombBlockEntity extends BlockEntity implements MenuProvider
         return ClientboundBlockEntityDataPacket.create(this);
     }
 
+    private AABB cachedRenderBounds;
+
     @Override
     public AABB getRenderBoundingBox() {
-        BlockPos pos = getBlockPos();
-        return new AABB(pos.offset(-5, -1, -5), pos.offset(5, 3, 5));
+        if (cachedRenderBounds == null) {
+            BlockPos pos = getBlockPos();
+            cachedRenderBounds = new AABB(pos.offset(-5, -1, -5), pos.offset(5, 3, 5));
+        }
+        return cachedRenderBounds;
     }
 
     @Override

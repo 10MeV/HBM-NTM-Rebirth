@@ -138,7 +138,7 @@ public class SatelliteDockBlockEntity extends BlockEntity implements MenuProvide
 
     @Override
     public AABB getRenderBoundingBox() {
-        return LegacyMachineRenderBounds.visibleMultiblockOr(this, super.getRenderBoundingBox());
+        return LegacyMachineRenderBounds.visibleMultiblockOrGet(this, super::getRenderBoundingBox);
     }
 
     private void unloadCargo(ServerLevel level, String pool) {

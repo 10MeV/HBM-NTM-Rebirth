@@ -1,6 +1,7 @@
 package com.hbm.ntm.block;
 
 import com.hbm.ntm.player.HbmLivingProperties;
+import com.hbm.ntm.radiation.RadiationUtil;
 import com.hbm.ntm.registry.ModItems;
 import com.hbm.ntm.registry.ModEffects;
 import net.minecraft.core.BlockPos;
@@ -40,6 +41,13 @@ public class FalloutLayerBlock extends Block {
     }
 
     @Override
+    public boolean collisionExtendsVertically(BlockState state, BlockGetter level, BlockPos pos, Entity entity) {
+        // getOnPosLegacy normally samples 0.2 blocks below the feet. Keep the
+        // actual supporting layer for stepOn even though it is only 0.125 high.
+        return true;
+    }
+
+    @Override
     public boolean canSurvive(BlockState state, LevelReader level, BlockPos pos) {
         BlockPos belowPos = pos.below();
         BlockState below = level.getBlockState(belowPos);
@@ -72,7 +80,7 @@ public class FalloutLayerBlock extends Block {
     @Override
     public void stepOn(Level level, BlockPos pos, BlockState state, Entity entity) {
         super.stepOn(level, pos, state, entity);
-        if (!level.isClientSide && entity instanceof LivingEntity living && !(living instanceof Player player && player.isCreative())) {
+        if (!level.isClientSide && entity instanceof LivingEntity living && !RadiationUtil.isPlayerRadiationImmune(living)) {
             MobEffectInstance effect = new MobEffectInstance(ModEffects.RADIATION.get(), 10 * 60 * 20, 0);
             effect.setCurativeItems(new java.util.ArrayList<>());
             living.addEffect(effect);

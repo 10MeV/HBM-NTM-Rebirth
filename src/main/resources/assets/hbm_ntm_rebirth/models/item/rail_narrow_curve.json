@@ -1,1 +1,22 @@
-{ "parent": "hbm_ntm_rebirth:block/rail_narrow_curve" }
+{
+  "parent": "hbm_ntm_rebirth:block/rail_narrow_curve",
+  "display": {
+    "gui": {
+      "rotation": [
+        30.0,
+        -45.0,
+        0
+      ],
+      "translation": [
+        5.65685425,
+        0.05066545,
+        1.66224487
+      ],
+      "scale": [
+        0.125,
+        0.125,
+        0.125
+      ]
+    }
+  }
+}

@@ -100,9 +100,14 @@ public class LegacyChargeBlockEntity extends BlockEntity implements HbmLegacyLoa
         return minutesDisplay() + ":" + secondsDisplay();
     }
 
+    private AABB cachedRenderBounds;
+
     @Override
     public AABB getRenderBoundingBox() {
-        return new AABB(worldPosition).inflate(1.0D);
+        if (cachedRenderBounds == null) {
+            cachedRenderBounds = new AABB(worldPosition).inflate(1.0D);
+        }
+        return cachedRenderBounds;
     }
 
     private static String twoDigits(int value) {

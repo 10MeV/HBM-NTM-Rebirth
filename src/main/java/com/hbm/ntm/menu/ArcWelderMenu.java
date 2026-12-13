@@ -100,6 +100,33 @@ public class ArcWelderMenu extends AbstractContainerMenu implements LegacyUpgrad
     }
 
     @Override
+    public void provideInfo(UpgradeType type, int level, List<Component> info, boolean extendedInfo) {
+        if (!canProvideInfo(type, level, extendedInfo)) {
+            return;
+        }
+        info.add(blockEntity.getDisplayName());
+        switch (type) {
+            case SPEED -> {
+                info.add(Component.translatable(KEY_DELAY,
+                        String.format(java.util.Locale.ROOT, "-%.1f%%", level * 100.0D / 6.0D)));
+                info.add(Component.translatable(KEY_CONSUMPTION, "+" + (level * 100) + "%"));
+            }
+            case POWER -> {
+                info.add(Component.translatable(KEY_DELAY,
+                        String.format(java.util.Locale.ROOT, "+%.1f%%", level * 100.0D / 3.0D)));
+                info.add(Component.translatable(KEY_CONSUMPTION,
+                        String.format(java.util.Locale.ROOT, "-%.1f%%", level * 100.0D / 6.0D)));
+            }
+            case OVERDRIVE -> {
+                info.add(Component.translatable(KEY_SPEED, "+" + (level * 100) + "%"));
+                info.add(Component.translatable(KEY_CONSUMPTION, "x" + (1 << level)));
+            }
+            default -> {
+            }
+        }
+    }
+
+    @Override
     public boolean stillValid(Player player) {
         return HbmInventoryMenuHelper.stillValidMultiblockMachine(player, blockEntity, HbmInventoryMenuHelper.legacyMenuUseDistanceSqr(blockEntity));
     }

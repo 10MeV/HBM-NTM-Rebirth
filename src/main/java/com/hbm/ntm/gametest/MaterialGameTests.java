@@ -6,11 +6,20 @@ import com.hbm.inventory.material.MaterialShapes;
 import com.hbm.inventory.material.NTMMaterial;
 import com.hbm.ntm.HbmNtm;
 import com.hbm.ntm.recipe.CrucibleSmeltingRecipeRuntime;
+import com.hbm.ntm.recipe.SolderingStationRecipeRuntime;
+import com.hbm.ntm.blockentity.SolderingStationBlockEntity;
+import com.hbm.ntm.fluid.HbmFluids;
 import com.hbm.ntm.blockentity.FoundryTankBlockEntity;
 import com.hbm.ntm.blockentity.FoundryOutletBlockEntity;
 import com.hbm.ntm.blockentity.FoundryCastingBlockEntity;
 import com.hbm.ntm.block.FoundryOutletBlock;
 import com.hbm.ntm.registry.ModBlocks;
+import com.hbm.ntm.registry.ModItems;
+import com.hbm.ntm.radiation.HazardExposureUtil;
+import com.hbm.ntm.radiation.HazardRegistry;
+import com.hbm.ntm.radiation.HazardType;
+import com.hbm.ntm.radiation.RadiationData;
+import com.hbm.ntm.util.HbmItemStackUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Block;
@@ -33,6 +42,61 @@ public final class MaterialGameTests {
 
     public static void register(RegisterGameTestsEvent event) {
         event.register(MaterialGameTests.class);
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "lithographyFluids")
+    public static void lithographyFluidsBridgeForgeTanksContainersAndNetwork(GameTestHelper helper) {
+        var action = net.minecraftforge.fluids.capability.IFluidHandler.FluidAction.EXECUTE;
+        var simulate = net.minecraftforge.fluids.capability.IFluidHandler.FluidAction.SIMULATE;
+        for (var type : List.of(com.hbm.ntm.fluid.HbmFluids.PHOTORESIST,
+                com.hbm.ntm.fluid.HbmFluids.ULTRAPURE_WATER, com.hbm.ntm.fluid.HbmFluids.BRINE)) {
+            var entry = com.hbm.ntm.registry.ModFluids.getEntry(type);
+            require(entry != null, "automatic Forge registration exists for " + type.getName());
+            require(com.hbm.ntm.fluid.HbmFluidForgeMappings.fromForge(entry.source().get()) == type, "source direct import");
+            require(com.hbm.ntm.fluid.HbmFluidForgeMappings.fromForge(entry.flowing().get()) == type, "flowing tag import");
+            require(com.hbm.ntm.fluid.HbmFluidForgeMappings.fromTagAlias(new ResourceLocation("forge", type.toPath())) == type, "tag alias retains identity");
+            var tag = net.minecraft.tags.FluidTags.create(new ResourceLocation("forge", type.toPath()));
+            require(entry.source().get().builtInRegistryHolder().is(tag) && entry.flowing().get().builtInRegistryHolder().is(tag), "both states in published tag");
+            require(!entry.source().get().builtInRegistryHolder().is(net.minecraft.tags.FluidTags.WATER), "distinct from ordinary water");
+            var tank = new com.hbm.ntm.fluid.HbmFluidTank(type, 4000);
+            var handler = new com.hbm.ntm.fluid.ForgeFluidHandlerAdapter(List.of(tank));
+            var resource = new net.minecraftforge.fluids.FluidStack(entry.source().get(), 2300);
+            require(handler.fill(resource, simulate) == 2300 && tank.getFill() == 0, "Forge simulation does not fill");
+            require(handler.fill(resource, action) == 2300 && tank.getFill() == 2300, "Forge execute fills HBM tank");
+            require(handler.fill(new net.minecraftforge.fluids.FluidStack(net.minecraft.world.level.material.Fluids.WATER, 100), action) == 0, "ordinary water rejected");
+            var preview = handler.drain(300, simulate);
+            require(preview.getFluid() == entry.source().get() && preview.getAmount() == 300 && tank.getFill() == 2300, "Forge drain simulation keeps identity and storage");
+            require(handler.drain(300, action).getAmount() == 300 && tank.getFill() == 2000, "Forge execute drain");
+            var saved = new net.minecraft.nbt.CompoundTag();
+            tank.writeToNbt(saved, "Tank");
+            var copy = new com.hbm.ntm.fluid.HbmFluidTank(com.hbm.ntm.fluid.HbmFluids.NONE, 4000);
+            copy.readFromNbt(saved, "Tank");
+            require(copy.getTankType() == type && copy.getFill() == 2000, "NBT roundtrip retains fluid and quantity");
+            var container = com.hbm.ntm.fluid.HbmFluidContainerRegistry.fullContainer(
+                    com.hbm.ntm.fluid.HbmFluidContainerRules.ContainerKind.FLUID_TANK, type);
+            require(!container.isEmpty() && com.hbm.ntm.fluid.HbmFluidContainerRegistry.getFluidType(container) == type, "generic container exists");
+            var capability = container.getCapability(net.minecraftforge.common.capabilities.ForgeCapabilities.FLUID_HANDLER_ITEM).orElseThrow(() -> new AssertionError("container fluid capability"));
+            require(capability.getFluidInTank(0).getFluid() == entry.source().get(), "item capability exports registered fluid");
+            require(capability.drain(1000, action).getAmount() == 1000, "item capability drains");
+
+            var destination = new com.hbm.ntm.fluid.HbmFluidTank(type, 4000);
+            var provider = new com.hbm.ntm.fluid.HbmFluidProvider() {
+                public List<com.hbm.ntm.fluid.HbmFluidTank> getAllTanks() { return List.of(tank); }
+                public long getFluidAvailable(com.hbm.ntm.fluid.FluidType request, int pressure) { return request == type && pressure == 0 ? tank.getFill() : 0; }
+                public void useUpFluid(com.hbm.ntm.fluid.FluidType request, int pressure, long amount) { tank.drain((int) amount, false); }
+            };
+            var receiver = new com.hbm.ntm.fluid.HbmFluidReceiver() {
+                public List<com.hbm.ntm.fluid.HbmFluidTank> getAllTanks() { return List.of(destination); }
+                public long getDemand(com.hbm.ntm.fluid.FluidType request, int pressure) { return request == type && pressure == 0 ? destination.getMaxFill() - destination.getFill() : 0; }
+                public long transferFluid(com.hbm.ntm.fluid.FluidType request, int pressure, long amount) { return amount - destination.fill(request, (int) amount, pressure, false); }
+            };
+            var net = new com.hbm.ntm.fluid.HbmFluidNet(type);
+            net.addProvider(provider); net.addReceiver(receiver);
+            require(net.update() == 2000 && tank.getFill() == 0 && destination.getFill() == 2000, "shared Fluid MK2 network transfers conserved quantity");
+            net.destroy();
+        }
+        require(com.hbm.ntm.fluid.HbmFluids.CORIUM_FLUID.getId() + 1 == com.hbm.ntm.fluid.HbmFluids.PHOTORESIST.getId(), "new types append after legacy IDs");
+        helper.succeed();
     }
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "materialLibrary")
@@ -383,6 +447,7 @@ public final class MaterialGameTests {
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "materialLibrary")
     public static void feedbackRadiationUsesSourceValuesAndTickExposure(GameTestHelper helper) {
+        checkLegacyRadiationMaterialForms();
         var target = net.minecraft.world.entity.EntityType.COW.create(helper.getLevel());
         for (String path : List.of("ingot_u238", "powder_yellowcake")) {
             Item item = ForgeRegistries.ITEMS.getValue(new ResourceLocation(HbmNtm.MOD_ID, path));
@@ -417,6 +482,308 @@ public final class MaterialGameTests {
         assertNear("fresh rod", 1, modifier.modify(rod, null, 1));
         rod.getOrCreateTag().putString("unrelated", "display-only");
         assertNear("fresh rod with unrelated NBT", 1, modifier.modify(rod, null, 1));
+        ((com.hbm.items.machine.ItemRBMKRod) rod.getItem()).setLegacyDefaultState(rod);
+        com.hbm.items.machine.ItemRBMKRod.setPoison(rod, 0.0052D);
+        var withXenon = new java.util.ArrayList<net.minecraft.network.chat.Component>();
+        com.hbm.ntm.radiation.HazardTooltipUtil.addHazardInformation(rod, withXenon);
+        require(withXenon.stream().anyMatch(line -> line.getString().equals("1.465RAD/s")),
+                "source xenon dose rounds after addition: " + withXenon);
+        float[] fresh = {0.35F, 0.5F, 0.1F, 1.75F, 2.5F, 4.25F, 5, 1, 5.85F, 0, 2.5F};
+        float[] spent = {172.5F, 150, 1.75F, 112.5F, 150, 187.5F, 150, 165, 225, 0.001F, 75};
+        for (var type : com.hbm.items.machine.ItemZirnoxRod.EnumZirnoxType.values()) {
+            var fuel = com.hbm.items.machine.ItemZirnoxRod.stack(type, 1);
+            int index = type.ordinal();
+            require(!fuel.isEmpty(), "mapped ZIRNOX fuel " + type);
+            for (int life : new int[]{0, 1, type.maxLife / 2, type.maxLife}) {
+                com.hbm.items.machine.ItemZirnoxRod.setLifeTime(fuel, life);
+                float expected = (float) (fresh[index] + (spent[index] - fresh[index])
+                        * Math.pow((double) life / type.maxLife, 0.4D));
+                require(HazardRegistry.getHazards(fuel).stream().filter(entry ->
+                        entry.type() == HazardType.RADIATION).count() == 1, "one ZIRNOX hazard " + type + "/" + life);
+                assertNear("ZIRNOX " + type + "/" + life, expected, HazardRegistry.getStackRadiation(fuel));
+            }
+        }
+        helper.succeed();
+    }
+
+    private static void checkLegacyRadiationMaterialForms() {
+        // OreDictManager's .rad(...) rows, with duplicate oreNether aliases folded into the same physical stack.
+        checkRadiationForms(0.35F, "nugget_uranium billet_uranium ingot_uranium powder_uranium block_uranium");
+        checkRadiationForms(5, "nugget_u233 billet_u233 ingot_u233 block_u233");
+        checkRadiationForms(1, "nugget_u235 billet_u235 ingot_u235 block_u235");
+        checkRadiationForms(0.25F, "nugget_u238 billet_u238 ingot_u238 block_u238");
+        checkRadiationForms(0.1F, "nugget_th232 billet_th232 ingot_th232 powder_thorium block_thorium");
+        checkRadiationForms(7.5F, "nugget_plutonium billet_plutonium ingot_plutonium powder_plutonium block_plutonium ore_nether_plutonium");
+        checkRadiationForms(6.25F, "nugget_pu_mix billet_pu_mix ingot_pu_mix block_pu_mix");
+        checkRadiationForms(10, "nugget_pu238 billet_pu238 ingot_pu238 block_pu238");
+        checkRadiationForms(5, "nugget_pu239 billet_pu239 ingot_pu239 block_pu239");
+        checkRadiationForms(7.5F, "nugget_pu240 billet_pu240 ingot_pu240 block_pu240");
+        checkRadiationForms(25, "nugget_pu241 billet_pu241 ingot_pu241");
+        checkRadiationForms(8.5F, "nugget_am241 billet_am241 ingot_am241");
+        checkRadiationForms(9.5F, "nugget_am242 billet_am242 ingot_am242");
+        checkRadiationForms(9, "nugget_am_mix billet_am_mix ingot_am_mix");
+        checkRadiationForms(2.5F, "nugget_neptunium billet_neptunium ingot_neptunium powder_neptunium block_neptunium");
+        checkRadiationForms(75, "nugget_polonium billet_polonium ingot_polonium powder_polonium block_polonium");
+        checkRadiationForms(2.75F, "nugget_technetium billet_technetium ingot_technetium");
+        checkRadiationForms(7.5F, "nugget_ra226 billet_ra226 ingot_ra226 powder_ra226 block_ra226");
+        checkRadiationForms(30, "nugget_actinium billet_actinium ingot_actinium powder_actinium block_actinium powder_actinium_tiny");
+        checkRadiationForms(30, "nugget_co60 billet_co60 ingot_co60 powder_co60");
+        checkRadiationForms(500, "nugget_au198 billet_au198 ingot_au198 powder_au198");
+        checkRadiationForms(10_000, "nugget_pb209 billet_pb209 ingot_pb209");
+        checkRadiationForms(15, "nugget_schrabidium billet_schrabidium ingot_schrabidium powder_schrabidium plate_schrabidium "
+                + "plate_cast_schrabidium block_schrabidium ore_schrabidium ore_gneiss_schrabidium ore_nether_schrabidium ore_sellafield_schrabidium");
+        checkRadiationForms(17.5F, "nugget_solinium billet_solinium ingot_solinium block_solinium");
+        checkRadiationForms(1.5F, "ingot_schrabidate powder_schrabidate block_schrabidate");
+        checkRadiationForms(1.5F, "ingot_schraranium block_schraranium");
+        checkRadiationForms(5, "nugget_gh336 billet_gh336 ingot_gh336");
+        checkRadiationForms(1, "ingot_mud");
+        checkRadiationForms(15, "powder_sr90_tiny powder_sr90 ingot_sr90 billet_sr90 nugget_sr90");
+        checkRadiationForms(150, "powder_i131_tiny powder_i131");
+        checkRadiationForms(1250, "powder_xe135_tiny powder_xe135");
+        checkRadiationForms(20, "powder_cs137_tiny powder_cs137");
+        checkRadiationForms(7500, "powder_at209");
+        // HazardRegistry blacklists the ore tags for uranium and thorium.
+        checkRadiationForms(0, "ore_uranium ore_uranium_scorched ore_gneiss_uranium ore_gneiss_uranium_scorched "
+                + "ore_nether_uranium ore_nether_uranium_scorched ore_sellafield_uranium_scorched ore_thorium");
+    }
+
+    private static void checkRadiationForms(float base, String paths) {
+        for (String path : paths.split(" ")) {
+            Item item = ForgeRegistries.ITEMS.getValue(new ResourceLocation(HbmNtm.MOD_ID, path));
+            require(item != null && item != net.minecraft.world.item.Items.AIR, "registered material " + path);
+            var stack = new ItemStack(item);
+            float factor = switch (path.substring(0, path.indexOf('_'))) {
+                case "nugget" -> 0.1F;
+                case "billet" -> 0.5F;
+                case "ingot", "ore" -> 1;
+                case "plate" -> path.startsWith("plate_cast_") ? 3 : 1;
+                case "powder" -> path.endsWith("_tiny") ? 0.3F : 3;
+                case "block" -> 10;
+                default -> throw new AssertionError("unknown form " + path);
+            };
+            require(HazardRegistry.isBlacklisted(stack) == (base == 0), "source blacklist " + path);
+            require(HazardRegistry.getHazards(stack).stream().filter(entry -> entry.type() == HazardType.RADIATION)
+                    .count() == (base == 0 ? 0 : 1), "radiation alias count " + path);
+            assertNear("material form " + path, base * factor, HazardRegistry.getStackRadiation(stack));
+        }
+    }
+
+    private static net.minecraftforge.common.util.FakePlayer radiationPlayer(GameTestHelper helper) {
+        var player = net.minecraftforge.common.util.FakePlayerFactory.get(helper.getLevel(),
+                new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "item_radiation"));
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        player.tickCount = 400;
+        return player;
+    }
+
+    private static float legacySquirt(double value) {
+        return (float) (Math.sqrt(value + 1 / Math.pow(value + 2, 2)) - 1 / (value + 2));
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "materialLibrary")
+    public static void tungstenReacherAndCarriedRadiation(GameTestHelper helper) {
+        var player = radiationPlayer(helper);
+        var inventory = player.getInventory();
+        ItemStack waste = new ItemStack(ModItems.legacyItem("nuclear_waste_short").get(), 4);
+        ItemStack reacher = new ItemStack(ModItems.legacyItem("reacher").get());
+        require(reacher.getMaxStackSize() == 1, "registered single tungsten reacher");
+        require(inventory.add(waste.copy()), "picked up the hot waste");
+        var start = new net.minecraftforge.event.TickEvent.PlayerTickEvent(
+                net.minecraftforge.event.TickEvent.Phase.START, player);
+        com.hbm.ntm.event.CommonForgeEvents.onPlayerHazardTick(start);
+        assertNear("unprotected stack of four at 30 RAD/s", 6, RadiationData.getRadiation(player));
+        require(player.isOnFire(), "HOT ignites an unprotected holder");
+        player.clearFire();
+
+        for (int slot : new int[]{0, 8, 9, 35, 40}) {
+            inventory.clearContent();
+            inventory.setItem(slot, reacher.copy());
+            inventory.setItem(15, waste.copy());
+            RadiationData.setRadiation(player, 0);
+            com.hbm.ntm.event.CommonForgeEvents.onPlayerHazardTick(start);
+            assertNear("reacher in slot " + slot, legacySquirt(6), RadiationData.getRadiation(player));
+            require(!player.isOnFire(), "reacher prevents HOT in slot " + slot);
+        }
+        RadiationData.setRadiation(player, 0);
+        com.hbm.hazard.HazardSystem.updatePlayerInventory(player);
+        assertNear("offhand protection via legacy facade", legacySquirt(6), RadiationData.getRadiation(player));
+        require(!player.isOnFire(), "legacy HOT honors offhand protection");
+
+        inventory.setItem(1, reacher.copy());
+        inventory.setItem(4, waste.copyWithCount(2));
+        RadiationData.setRadiation(player, 0);
+        HazardExposureUtil.updatePlayerInventory(player);
+        assertNear("two reachers attenuate each stack once", legacySquirt(6) + legacySquirt(3),
+                RadiationData.getRadiation(player));
+        RadiationData.setRadiation(player, 0);
+        com.hbm.ntm.radiation.RadiationUtil.contaminate(player, 6, false);
+        assertNear("reacher cannot reduce environmental radiation", 6, RadiationData.getRadiation(player));
+
+        inventory.clearContent();
+        inventory.setItem(35, reacher);
+        inventory.setItem(40, waste);
+        RadiationData.setRadiation(player, 0);
+        HazardExposureUtil.updatePlayerInventory(player);
+        assertNear("offhand hazard and backpack reacher", legacySquirt(6), RadiationData.getRadiation(player));
+        require(!player.isOnFire(), "reacher covers HOT in offhand");
+
+        var radX = com.hbm.ntm.registry.ModEffects.RADX.get();
+        player.addEffect(new net.minecraft.world.effect.MobEffectInstance(radX, 200));
+        RadiationData.setRadiation(player, 0);
+        com.hbm.ntm.event.CommonForgeEvents.onPlayerHazardTick(start);
+        assertNear("RAD-X applies after reacher", legacySquirt(6) * (float) Math.pow(10, -0.2F),
+                RadiationData.getRadiation(player));
+        player.removeEffect(radX);
+        ItemStack toolbox = new ItemStack(ModItems.TOOLBOX.get());
+        HbmItemStackUtil.setStacksToNbt(toolbox, new ItemStack[]{reacher.copy()}, false);
+        inventory.setItem(35, toolbox);
+        RadiationData.setRadiation(player, 0);
+        com.hbm.ntm.event.CommonForgeEvents.onPlayerHazardTick(start);
+        assertNear("packed reacher loses protection immediately", 6, RadiationData.getRadiation(player));
+        require(player.isOnFire(), "a packed reacher no longer blocks HOT");
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "materialLibrary")
+    public static void handheldAndConsumedRadiationFollowSourceModes(GameTestHelper helper) throws Exception {
+        // ItemEnergy handles Forge FakePlayer separately. Exercise the ordinary survival path.
+        var player = helper.makeMockSurvivalPlayer();
+        var level = helper.getLevel();
+        var finish = net.minecraft.world.entity.LivingEntity.class.getDeclaredMethod("completeUsingItem");
+        finish.setAccessible(true);
+        record Intake(Item item, int dose, boolean bypass) {}
+        var consumables = List.of(new Intake(ModItems.BOTTLE_NUKA.get(), 5, true),
+                new Intake(ModItems.BOTTLE_CHERRY.get(), 5, true), new Intake(ModItems.BOTTLE_QUANTUM.get(), 15, true),
+                new Intake(ModItems.BOTTLE_SPARKLE.get(), 5, true), new Intake(ModItems.BOTTLE_RAD.get(), 15, true),
+                new Intake(ModItems.COFFEE_RADIUM.get(), 500, false), new Intake(ModItems.CIGARETTE.get(), 100, false));
+        for (var hand : net.minecraft.world.InteractionHand.values()) {
+            for (int age : new int[]{199, 200}) {
+                for (Intake intake : consumables) {
+                    player.tickCount = age;
+                    player.removeAllEffects();
+                    player.getInventory().clearContent();
+                    player.getInventory().setItem(35, new ItemStack(ModItems.BOTTLE_OPENER.get()));
+                    player.addEffect(new net.minecraft.world.effect.MobEffectInstance(
+                            com.hbm.ntm.registry.ModEffects.RADX.get(), 200));
+                    var opposite = hand == net.minecraft.world.InteractionHand.MAIN_HAND
+                            ? net.minecraft.world.InteractionHand.OFF_HAND : net.minecraft.world.InteractionHand.MAIN_HAND;
+                    player.setItemInHand(opposite, new ItemStack(ModItems.legacyItem("reacher").get()));
+                    var held = new ItemStack(intake.item());
+                    held.getOrCreateTag().putFloat("hfrHazRadiation", 40);
+                    player.setItemInHand(hand, held);
+                    String subject = intake.item() + "/" + hand + "/" + age;
+                    RadiationData.setRadiation(player, 0);
+                    RadiationData.setRadEnv(player, 0);
+                    require(intake.item().use(level, player, hand).getResult() == net.minecraft.world.InteractionResult.CONSUME,
+                            "start use " + subject);
+                    held.onUseTick(level, player, player.getUseItemRemainingTicks());
+                    HazardExposureUtil.updatePlayerInventory(player);
+                    float carried = age < 200 ? 0 : legacySquirt(2) * (float) Math.pow(10, -0.2F);
+                    assertNear("protected while in use " + subject, carried, RadiationData.getRadiation(player));
+                    assertNear("one carried source " + subject, legacySquirt(2), RadiationData.getRadEnv(player));
+                    finish.invoke(player);
+                    int intakeDose = intake.bypass() && age < 200 ? 0 : intake.dose();
+                    assertNear("consumed dose " + subject, carried + intakeDose, RadiationData.getRadiation(player));
+                    assertNear("direct increments skip radEnv " + subject,
+                            legacySquirt(2) + (intake.bypass() ? intake.dose() : 0), RadiationData.getRadEnv(player));
+                }
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "materialLibrary")
+    public static void radioactiveContainerProtection(GameTestHelper helper) {
+        var player = radiationPlayer(helper);
+        assertNear("fallout dust", 30, HazardRegistry.getStackRadiation(new ItemStack(ModItems.legacyItem("fallout").get())));
+        assertNear("fallout layer", 60, HazardRegistry.getStackRadiation(new ItemStack(ModBlocks.FALLOUT.get())));
+        assertNear("fallout block", 10.5F, HazardRegistry.getStackRadiation(new ItemStack(ModBlocks.legacyBlock("block_fallout").get())));
+        assertNear("trinitite shard", 0.1F, HazardRegistry.getStackRadiation(new ItemStack(ModItems.legacyItem("trinitite").get())));
+        assertNear("trinitite block", 1, HazardRegistry.getStackRadiation(new ItemStack(ModBlocks.legacyBlock("block_trinitite").get())));
+        for (var sand : List.of(ModBlocks.WASTE_TRINITITE, ModBlocks.WASTE_TRINITITE_RED)) {
+            assertNear("trinitite sand can irradiate on contact only", 0,
+                    HazardRegistry.getStackRadiation(new ItemStack(sand.get())));
+        }
+        float[] sellafield = {0.5F, 1, 2.5F, 4, 5, 10};
+        var blockItem = (com.hbm.ntm.item.LegacyStateBlockItem) ModBlocks.SELLAFIELD.get().asItem();
+        for (int variant = 0; variant < sellafield.length; variant++) {
+            var block = com.hbm.ntm.item.LegacyStateBlockItem.createStack(blockItem, variant);
+            assertNear("sellafield variant " + variant, sellafield[variant], HazardRegistry.getStackRadiation(block));
+        }
+        assertNear("radgem ore", 25, HazardRegistry.getStackRadiation(new ItemStack(ModBlocks.ORE_SELLAFIELD_RADGEM.get())));
+        ItemStack waste = new ItemStack(ModItems.legacyItem("nuclear_waste_short").get());
+        ItemStack box = new ItemStack(ModItems.CONTAINMENT_BOX.get());
+        player.getInventory().setItem(0, box);
+        var menu = new com.hbm.ntm.menu.ContainmentBoxMenu(1, player.getInventory(),
+                net.minecraft.world.InteractionHand.MAIN_HAND);
+        menu.getSlot(0).set(waste.copy());
+        menu.getSlot(19).set(waste.copy());
+        float boxed = legacySquirt(60);
+        assertNear("lead box attenuates the full sum", boxed, HazardRegistry.getStackRadiation(box));
+        player.getInventory().setItem(40, new ItemStack(ModItems.legacyItem("reacher").get()));
+        HazardExposureUtil.updatePlayerInventory(player);
+        assertNear("reacher after lead box and tick conversion", legacySquirt(boxed / 20F),
+                RadiationData.getRadiation(player));
+        require(!player.isOnFire(), "contained HOT cannot ignite the holder");
+
+        ItemStack bag = new ItemStack(ModItems.PLASTIC_BAG.get());
+        HbmItemStackUtil.setStacksToNbt(bag, new ItemStack[]{waste.copy()}, false);
+        assertNear("bag doubles radiation", 60, HazardRegistry.getStackRadiation(bag));
+        ItemStack toolbox = new ItemStack(ModItems.TOOLBOX.get());
+        var contents = net.minecraft.core.NonNullList.withSize(24, ItemStack.EMPTY);
+        contents.set(0, bag);
+        contents.set(23, waste.copyWithCount(3));
+        HbmItemStackUtil.setStacksToNbt(toolbox, contents, false);
+        assertNear("toolbox nested contents and stack counts", 150, HazardRegistry.getStackRadiation(toolbox));
+        var crate = com.hbm.ntm.blockentity.StorageCrateBlockEntity.create(BlockPos.ZERO,
+                ModBlocks.CRATE_DESH.get().defaultBlockState());
+        crate.getItems().setStackInSlot(103, toolbox);
+        ItemStack carried = crate.createDroppedStack();
+        assertNear("last crate slot", 150, HazardRegistry.getStackRadiation(carried));
+        var mob = net.minecraft.world.entity.EntityType.COW.create(helper.getLevel());
+        mob.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, carried);
+        HazardExposureUtil.updateLivingInventory(mob);
+        assertNear("mob equipped with crate", 7.5F, RadiationData.getRadiation(mob));
+        require(!mob.isOnFire(), "only radiation propagates out of containers");
+        var tagged = new ItemStack(net.minecraft.world.item.Items.STONE, 3);
+        tagged.getOrCreateTag().putFloat("hfrHazRadiation", 20);
+        assertNear("NBT radiation multiplied by count", 60, HazardRegistry.getStackRadiation(tagged));
+        HbmItemStackUtil.setStacksToNbt(bag, new ItemStack[]{tagged}, false);
+        menu.getSlot(0).set(bag);
+        assertNear("bag inside lead box", legacySquirt(120 + 30), HazardRegistry.getStackRadiation(box));
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "materialLibrary")
+    public static void digammaParticleOnlyUsesItsOwnInventoryTick(GameTestHelper helper) {
+        var player = radiationPlayer(helper);
+        ItemStack particles = new ItemStack(ModItems.PARTICLE_DIGAMMA.get(), 4);
+        player.getInventory().setItem(1, particles);
+        player.getInventory().setItem(40, new ItemStack(ModItems.legacyItem("reacher").get()));
+        for (int tick = 0; tick < 60; tick++) {
+            HazardExposureUtil.updatePlayerInventory(player);
+            player.getInventory().tick();
+        }
+        assertNear("one digamma half-life per stack after 60 ticks", 1, RadiationData.getDigamma(player));
+        assertNear("first half-life", 10, player.getMaxHealth());
+        var mob = net.minecraft.world.entity.EntityType.COW.create(helper.getLevel());
+        mob.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, particles.copy());
+        HazardExposureUtil.updateLivingInventory(mob);
+        assertNear("particle item is player-only", 0, RadiationData.getDigamma(mob));
+        var tooltip = new java.util.ArrayList<net.minecraft.network.chat.Component>();
+        particles.getItem().appendHoverText(particles, helper.getLevel(), tooltip, net.minecraft.world.item.TooltipFlag.NORMAL);
+        com.hbm.ntm.radiation.HazardTooltipUtil.addHazardInformation(particles, tooltip, player);
+        require(tooltip.size() == 6 && tooltip.get(4).getContents() instanceof
+                net.minecraft.network.chat.contents.TranslatableContents number
+                && number.getArgs()[0].toString().equals("333.3"), "single legacy digamma tooltip for a stack");
+        require(HazardRegistry.getHazardLevel(new ItemStack(ModItems.legacyItem("holotape_damaged").get()),
+                HazardType.DIGAMMA) == 1000, "ordinary digamma items keep their registered hazard");
+        tooltip.clear();
+        com.hbm.ntm.radiation.HazardTooltipUtil.addHazardTypeInformation(
+                new ItemStack(net.minecraft.world.item.Items.STONE, 5), tooltip, HazardType.DIGAMMA, 0.01F);
+        require(tooltip.get(1).getString().equals("10.0mDRX/s") && tooltip.get(2).getContents() instanceof
+                net.minecraft.network.chat.contents.TranslatableContents total
+                && total.getArgs()[0].equals("50.0"), "source digamma stack display rounds after multiplying by 10000");
         helper.succeed();
     }
 
@@ -604,6 +971,72 @@ public final class MaterialGameTests {
         var item = com.hbm.ntm.registry.ModItems.legacyItem(name);
         if (item == null) throw new AssertionError("missing material item " + name);
         return item.get();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "basicBoardSoldering")
+    public static void basicBoardSolderingPaths(GameTestHelper helper) {
+        verifyBoardSoldering(helper, "circuit_basic", "circuit_chip", 2, 8, 200, 250);
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "advancedBoardSoldering")
+    public static void advancedBoardSolderingPaths(GameTestHelper helper) {
+        verifyBoardSoldering(helper, "circuit_advanced", "cpu_processor", 4, 32, 300, 1_000);
+    }
+
+    private static void verifyBoardSoldering(GameTestHelper helper, String board, String component, int count,
+                                              int transistors, int ticks, int power) {
+        boolean advanced = board.equals("circuit_advanced");
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(1, 160, 1));
+        var state = ModBlocks.MACHINE_SOLDERING_STATION.get().defaultBlockState();
+        level.getChunkAt(pos);
+        level.setBlock(pos, state, Block.UPDATE_ALL);
+        try {
+            var station = (SolderingStationBlockEntity) level.getBlockEntity(pos);
+            if (advanced) station.getTank().setTankType(HbmFluids.SULFURIC_ACID);
+            for (var part : List.of(new ItemStack(nuggetTestItem(component), count),
+                    new ItemStack(nuggetTestItem("transistor"), transistors))) {
+                String path = board + (part.is(nuggetTestItem("transistor")) ? "_from_transistors" : "");
+                var toppings = new ItemStack[] {part, advanced ? new ItemStack(nuggetTestItem("circuit_capacitor"), 4) : ItemStack.EMPTY};
+                var pcb = new ItemStack[] {new ItemStack(nuggetTestItem("circuit_pcb"), advanced ? 8 : 4),
+                        advanced ? new ItemStack(nuggetTestItem("ingot_rubber"), 2) : ItemStack.EMPTY};
+                var wire = new ItemStack(nuggetTestItem("wire_fine_lead"), advanced ? 8 : 4);
+                var recipe = SolderingStationRecipeRuntime.find(level, toppings, pcb, wire);
+                require(recipe != null && recipe.getId().equals(new ResourceLocation(HbmNtm.MOD_ID, "soldering_station/" + path))
+                        && recipe.duration() == ticks && recipe.consumption() == power && !recipe.requiresCleanroom()
+                        && recipe.fluid().isPresent() == advanced, "independent board recipe " + path);
+                part.shrink(1);
+                require(SolderingStationRecipeRuntime.find(level, toppings, pcb, wire) == null, "short component " + path);
+                part.grow(1);
+                if (advanced && path.equals(board)) {
+                    for (String wrong : List.of("circuit_chip", "high_performance_cpu", "silicon_chip_cpu")) {
+                        var rejected = new ItemStack(nuggetTestItem(wrong), wrong.equals("circuit_chip") ? 16 : 4);
+                        require(SolderingStationRecipeRuntime.find(level, new ItemStack[] {rejected, toppings[1]}, pcb, wire) == null,
+                                "military board must reject " + wrong);
+                    }
+                }
+                var items = station.getItems();
+                var inputs = List.of(toppings[0], toppings[1], ItemStack.EMPTY, pcb[0], pcb[1], wire);
+                for (int slot = 0; slot < inputs.size(); slot++) {
+                    if (!inputs.get(slot).isEmpty())
+                        require(items.insertItem(slot, inputs.get(slot), false).isEmpty(), "soldering input " + path + " " + slot);
+                }
+                if (advanced) station.getTank().setFill(1_000);
+                for (int tick = 0; tick < ticks; tick++) {
+                    station.setPower(power);
+                    SolderingStationBlockEntity.serverTick(level, pos, state, station);
+                    require(station.getPower() == 0, "soldering HE consumption " + path);
+                }
+                require(ItemStack.matches(items.extractItem(SolderingStationBlockEntity.SLOT_OUTPUT, 64, false),
+                        new ItemStack(nuggetTestItem(board))) && station.getTank().getFill() == 0,
+                        "one board and exact fluid consumption " + path);
+                for (int slot = 0; slot < inputs.size(); slot++)
+                    require(items.getStackInSlot(slot).isEmpty(), "soldering consumed slot " + slot + " " + path);
+            }
+        } finally {
+            level.removeBlock(pos, false);
+        }
+        helper.succeed();
     }
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "machineRecipeSourceContracts")

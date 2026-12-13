@@ -122,14 +122,14 @@ public class RBMKConsoleScreen extends AbstractContainerScreen<RBMKConsoleMenu> 
                 return true;
             }
         }
-        if (isHovering(72, 70, 10, 10, mouseX, mouseY)) {
+        if (LegacyGuiElements.checkClick(mouseX, mouseY, leftPos, topPos, 72, 70, 10, 10)) {
             for (int i = 0; i < selected.length; i++) {
                 selected[i] = false;
             }
             LegacyGuiElements.playClickSound(0.5F);
             return true;
         }
-        if (isHovering(61, 70, 10, 10, mouseX, mouseY)) {
+        if (LegacyGuiElements.checkClick(mouseX, mouseY, leftPos, topPos, 61, 70, 10, 10)) {
             selectAllManualControlRods();
             LegacyGuiElements.playClickSound(1.5F);
             return true;
@@ -140,7 +140,7 @@ public class RBMKConsoleScreen extends AbstractContainerScreen<RBMKConsoleMenu> 
             return true;
         }
         for (int color = 0; color < 5; color++) {
-            if (isHovering(6 + color * 11, 70, 10, 10, mouseX, mouseY)) {
+            if (LegacyGuiElements.checkClick(mouseX, mouseY, leftPos, topPos, 6 + color * 11, 70, 10, 10)) {
                 if (button == 0) {
                     selectManualColorGroup(color);
                 } else if (button == 1) {
@@ -161,11 +161,11 @@ public class RBMKConsoleScreen extends AbstractContainerScreen<RBMKConsoleMenu> 
         for (int row = 0; row < 3; row++) {
             for (int column = 0; column < 2; column++) {
                 int slot = row * 2 + column;
-                if (isHovering(6 + 40 * column, 8 + 21 * row, 18, 18, mouseX, mouseY)) {
+                if (LegacyGuiElements.checkClick(mouseX, mouseY, leftPos, topPos, 6 + 40 * column, 8 + 21 * row, 18, 18)) {
                     toggleScreen(slot);
                     return true;
                 }
-                if (isHovering(24 + 40 * column, 8 + 21 * row, 18, 18, mouseX, mouseY)) {
+                if (LegacyGuiElements.checkClick(mouseX, mouseY, leftPos, topPos, 24 + 40 * column, 8 + 21 * row, 18, 18)) {
                     bindSelection(slot);
                     return true;
                 }
@@ -362,11 +362,11 @@ public class RBMKConsoleScreen extends AbstractContainerScreen<RBMKConsoleMenu> 
                 return;
             }
         }
-        if (isHovering(61, 70, 10, 10, mouseX, mouseY)) {
+        if (LegacyGuiElements.checkClick(mouseX, mouseY, leftPos, topPos, 61, 70, 10, 10)) {
             graphics.renderTooltip(font, Component.translatable("text.hbm_ntm_rebirth.c2ea1357dcd9"), mouseX, mouseY);
             return;
         }
-        if (isHovering(72, 70, 10, 10, mouseX, mouseY)) {
+        if (LegacyGuiElements.checkClick(mouseX, mouseY, leftPos, topPos, 72, 70, 10, 10)) {
             graphics.renderTooltip(font, Component.translatable("text.hbm_ntm_rebirth.967549497036"), mouseX, mouseY);
             return;
         }
@@ -377,7 +377,7 @@ public class RBMKConsoleScreen extends AbstractContainerScreen<RBMKConsoleMenu> 
         ChatFormatting[] colors = {ChatFormatting.RED, ChatFormatting.YELLOW, ChatFormatting.GREEN,
                 ChatFormatting.BLUE, ChatFormatting.LIGHT_PURPLE};
         for (int color = 0; color < colors.length; color++) {
-            if (isHovering(6 + color * 11, 70, 10, 10, mouseX, mouseY)) {
+            if (LegacyGuiElements.checkClick(mouseX, mouseY, leftPos, topPos, 6 + color * 11, 70, 10, 10)) {
                 graphics.renderComponentTooltip(font, List.of(
                         Component.translatable("text.hbm_ntm_rebirth.2c992bc735db", colorName(color)).withStyle(colors[color]),
                         Component.translatable("text.hbm_ntm_rebirth.bf8cdf426eb6", colorName(color)).withStyle(colors[color])),
@@ -389,7 +389,7 @@ public class RBMKConsoleScreen extends AbstractContainerScreen<RBMKConsoleMenu> 
         for (int row = 0; row < 3; row++) {
             for (int column = 0; column < 2; column++) {
                 int id = row * 2 + column;
-                if (isHovering(6 + 40 * column, 8 + 21 * row, 18, 18, mouseX, mouseY)) {
+                if (LegacyGuiElements.checkClick(mouseX, mouseY, leftPos, topPos, 6 + 40 * column, 8 + 21 * row, 18, 18)) {
                     RBMKConsolePlanner.ScreenType type = id < screens.length
                             ? screens[id].type() : RBMKConsolePlanner.ScreenType.NONE;
                     graphics.renderTooltip(font, Component.translatable(
@@ -397,7 +397,7 @@ public class RBMKConsoleScreen extends AbstractContainerScreen<RBMKConsoleMenu> 
                             .withStyle(ChatFormatting.YELLOW), mouseX, mouseY);
                     return;
                 }
-                if (isHovering(24 + 40 * column, 8 + 21 * row, 18, 18, mouseX, mouseY)) {
+                if (LegacyGuiElements.checkClick(mouseX, mouseY, leftPos, topPos, 24 + 40 * column, 8 + 21 * row, 18, 18)) {
                     graphics.renderTooltip(font, Component.translatable("rbmk.console.assign", id + 1), mouseX, mouseY);
                     return;
                 }

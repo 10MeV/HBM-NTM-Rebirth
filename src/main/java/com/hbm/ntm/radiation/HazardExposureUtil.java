@@ -1,6 +1,7 @@
 package com.hbm.ntm.radiation;
 
 import com.hbm.ntm.api.item.HazardClass;
+import com.hbm.ntm.cleanroom.CleanroomEnvironment;
 import com.hbm.ntm.explosion.vnt.WeaponExplosionUtil;
 import com.hbm.ntm.registry.ModItems;
 import com.hbm.ntm.util.HbmMathUtil;
@@ -24,7 +25,7 @@ public final class HazardExposureUtil {
 
     public static void updatePlayerInventory(Player player) {
         HazardExposureContext context = HazardExposureContext.of(player);
-        applyMainInventoryHazards(player, context);
+        applyInventoryHazards(player, player.getInventory().items, context);
         applyInventoryHazards(player, player.getInventory().armor, context);
         applyInventoryHazards(player, player.getInventory().offhand, context);
     }
@@ -52,37 +53,41 @@ public final class HazardExposureUtil {
     }
 
     public static void applyHazards(LivingEntity entity, ItemStack stack) {
-        applyEquippedHazards(entity, stack, HazardExposureContext.of(entity));
+        replaceCarriedStack(entity, stack, applyEquippedHazards(entity, stack, HazardExposureContext.of(entity)));
     }
 
     public static void applyHazard(LivingEntity entity, ItemStack stack, HazardType type, float level) {
         applyHazard(entity, stack, type, level, HazardExposureContext.of(entity));
     }
 
-    private static void applyInventoryHazards(LivingEntity entity, Iterable<ItemStack> stacks, HazardExposureContext context) {
-        for (ItemStack stack : stacks) {
-            applyEquippedHazards(entity, stack, context);
-        }
-    }
-
-    private static void applyMainInventoryHazards(Player player, HazardExposureContext context) {
-        for (int i = 0; i < player.getInventory().items.size(); i++) {
-            ItemStack stack = player.getInventory().items.get(i);
-            applyEquippedHazards(player, stack, context);
-            if (stack.isEmpty()) {
-                player.getInventory().items.set(i, ItemStack.EMPTY);
+    private static void applyInventoryHazards(LivingEntity entity, java.util.List<ItemStack> stacks, HazardExposureContext context) {
+        for (int i = 0; i < stacks.size(); i++) {
+            ItemStack original = stacks.get(i);
+            ItemStack updated = applyEquippedHazards(entity, original, context);
+            if (updated != original) {
+                stacks.set(i, updated);
+                if (entity instanceof Player player) player.getInventory().setChanged();
+            } else if (updated.isEmpty() && original != ItemStack.EMPTY) {
+                stacks.set(i, ItemStack.EMPTY);
             }
         }
     }
 
-    private static void applyEquippedHazards(LivingEntity entity, ItemStack stack, HazardExposureContext context) {
+    private static ItemStack applyEquippedHazards(LivingEntity entity, ItemStack stack, HazardExposureContext context) {
         if (stack.isEmpty()) {
-            return;
+            return stack;
         }
 
+        ItemStack updated = stack;
         for (HazardEntry entry : HazardRegistry.getHazards(stack)) {
-            applyHazard(entity, stack, entry.type(), entry.modifiedLevel(stack, entity), context);
+            float level = entry.modifiedLevel(stack, entity);
+            if (entry.type() == HazardType.CLEANROOM_SENSITIVE) {
+                if (entity instanceof Player && entity.level() instanceof ServerLevel && level > 0 && !context.isClean(entity)) updated = scrapped(stack, level);
+            } else {
+                applyHazard(entity, stack, entry.type(), level, context);
+            }
         }
+        return updated;
     }
 
     private static void applyHazard(LivingEntity entity, ItemStack stack, HazardType type, float level, HazardExposureContext context) {
@@ -91,6 +96,11 @@ public final class HazardExposureUtil {
         }
 
         switch (type) {
+            case CLEANROOM_SENSITIVE -> {
+                if (entity instanceof Player && entity.level() instanceof ServerLevel && level > 0 && !context.isClean(entity)) {
+                    replaceCarriedStack(entity, stack, scrapped(stack, level));
+                }
+            }
             case RADIATION -> {
                 if (level <= 0.0F) {
                     return;
@@ -153,6 +163,9 @@ public final class HazardExposureUtil {
             return false;
         }
         Item reacherItem = reacher.get();
+        if (player.getOffhandItem().is(reacherItem)) {
+            return true;
+        }
         for (ItemStack stack : player.getInventory().items) {
             if (stack.is(reacherItem)) {
                 return true;
@@ -161,7 +174,17 @@ public final class HazardExposureUtil {
         return false;
     }
 
-    private record HazardExposureContext(boolean hasReacher) {
+    private static final class HazardExposureContext {
+        private final boolean hasReacher;
+        private Boolean clean;
+        private HazardExposureContext(boolean hasReacher) { this.hasReacher = hasReacher; }
+        boolean hasReacher() { return hasReacher; }
+        boolean isClean(LivingEntity entity) {
+            // Lazy, once per inventory pass, never carried across ticks/topology changes.
+            if (clean == null) clean = CleanroomEnvironment.isClean(entity.level(), entity.blockPosition())
+                    || CleanroomEnvironment.isRevalidating(entity.level(), entity.blockPosition());
+            return clean;
+        }
         private static HazardExposureContext of(LivingEntity entity) {
             if (!(entity instanceof Player player)) {
                 return new HazardExposureContext(false);
@@ -176,6 +199,12 @@ public final class HazardExposureUtil {
         }
 
         switch (type) {
+            case CLEANROOM_SENSITIVE -> {
+                if (level > 0 && itemEntity.onGround() && itemEntity.level() instanceof ServerLevel) {
+                    itemEntity.setItem(scrapped(itemEntity.getItem(), level));
+                    return true;
+                }
+            }
             case HYDROACTIVE -> {
                 if (itemEntity.level() instanceof ServerLevel levelAccessor && isDroppedHydroactiveWet(itemEntity)) {
                     itemEntity.discard();
@@ -203,6 +232,34 @@ public final class HazardExposureUtil {
     private static boolean isDroppedHydroactiveWet(ItemEntity itemEntity) {
         return itemEntity.isInWaterOrRain()
                 || itemEntity.level().getFluidState(itemEntity.blockPosition()).is(FluidTags.WATER);
+    }
+
+    private static ItemStack scrapped(ItemStack stack, float level) {
+        return copyAs(stack, ModItems.legacyItem(level >= 2 ? "silicon_chip_scrapped" : "wafer_scrapped").get());
+    }
+
+    private static ItemStack copyAs(ItemStack stack, Item item) {
+        ItemStack result = new ItemStack(item, stack.getCount());
+        if (stack.hasTag()) result.setTag(stack.getTag().copy());
+        return result;
+    }
+
+    private static void replaceCarriedStack(LivingEntity entity, ItemStack original, ItemStack updated) {
+        if (original == updated) return;
+        if (entity instanceof Player player) {
+            var inventory = player.getInventory();
+            for (int i = 0; i < inventory.getContainerSize(); i++) {
+                if (inventory.getItem(i) == original) {
+                    inventory.setItem(i, updated);
+                    inventory.setChanged();
+                    return;
+                }
+            }
+        } else {
+            for (EquipmentSlot slot : EquipmentSlot.values()) {
+                if (entity.getItemBySlot(slot) == original) { entity.setItemSlot(slot, updated); return; }
+            }
+        }
     }
 
     private HazardExposureUtil() {

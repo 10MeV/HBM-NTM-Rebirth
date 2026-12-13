@@ -7,6 +7,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraftforge.registries.RegistryObject;
 
 import java.util.Objects;
@@ -108,7 +109,8 @@ public class ExplosionBalefire {
         int worldZ = posZ + z;
         int y = WorldUtil.legacyGetHeightValue(level, worldX, worldZ);
         int maxDepth = (int) (10 + radius * 0.25D);
-        int depthOffset = (int) ((maxDepth * distance / (double) radius) + (Math.sin(distance * 0.15D + 2.0D) * 2.0D));
+        // The source divides integers before adding the sinusoidal rim detail.
+        int depthOffset = (int) ((maxDepth * distance / radius) + (Math.sin(distance * 0.15D + 2.0D) * 2.0D));
         int minBuildHeight = level.getMinBuildHeight();
         int depth = modernBottomRelativeDepth(y, depthOffset, distance);
 
@@ -127,7 +129,7 @@ public class ExplosionBalefire {
         if (level.random.nextInt(10) == 0) {
             placeBalefire(cursor.set(worldX, depth + 1, worldZ));
             if (level.getBlockState(cursor.set(worldX, y, worldZ)).is(SCHRABIDIUM_CLUSTER.get())) {
-                level.setBlock(cursor, EUPHEMIUM_CLUSTER.get().defaultBlockState(), 3);
+                convertCluster(cursor);
             }
         }
 
@@ -154,8 +156,15 @@ public class ExplosionBalefire {
     private void transmuteSchrabidiumCluster(BlockPos pos) {
         if (level.random.nextInt(10) == 0) {
             placeBalefire(pos.above());
-            level.setBlock(pos, EUPHEMIUM_CLUSTER.get().defaultBlockState(), 3);
+            convertCluster(pos);
         }
+    }
+
+    private void convertCluster(BlockPos pos) {
+        // Both clusters carry the source BlockRotatablePillar metadata as AXIS.
+        var source = level.getBlockState(pos);
+        level.setBlock(pos, EUPHEMIUM_CLUSTER.get().defaultBlockState()
+                .setValue(RotatedPillarBlock.AXIS, source.getValue(RotatedPillarBlock.AXIS)), 3);
     }
 
     private void placeBalefire(BlockPos pos) {

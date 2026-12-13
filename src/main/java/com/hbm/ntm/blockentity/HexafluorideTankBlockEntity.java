@@ -15,10 +15,15 @@ public class HexafluorideTankBlockEntity extends BlockEntity {
         super(ModBlockEntities.HEXAFLUORIDE_TANK.get(), pos, state);
     }
 
+    private AABB cachedRenderBounds;
+
     @Override
     public AABB getRenderBoundingBox() {
-        return new AABB(
-                worldPosition.offset(RENDER_MIN_XZ, 0, RENDER_MIN_XZ),
-                worldPosition.offset(RENDER_MAX_XZ, RENDER_MAX_Y, RENDER_MAX_XZ));
+        if (cachedRenderBounds == null) {
+            cachedRenderBounds = new AABB(
+                    worldPosition.offset(RENDER_MIN_XZ, 0, RENDER_MIN_XZ),
+                    worldPosition.offset(RENDER_MAX_XZ, RENDER_MAX_Y, RENDER_MAX_XZ));
+        }
+        return cachedRenderBounds;
     }
 }

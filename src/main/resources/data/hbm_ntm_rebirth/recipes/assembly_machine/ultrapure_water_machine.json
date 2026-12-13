@@ -1,0 +1,54 @@
+{
+  "type": "hbm_ntm_rebirth:assembly_machine",
+  "duration": 400,
+  "input_fluids": [],
+  "input_items": [
+    {
+      "count": 12,
+      "ingredient": {
+        "tag": "forge:plates/steel"
+      },
+      "legacy_ore": "plateSteel"
+    },
+    {
+      "count": 2,
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:tank_steel"
+      }
+    },
+    {
+      "count": 4,
+      "ingredient": {
+        "tag": "forge:pipes/copper"
+      },
+      "legacy_ore": "ntmpipeCopper"
+    },
+    {
+      "count": 2,
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:motor"
+      }
+    },
+    {
+      "count": 1,
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:circuit_basic"
+      }
+    },
+    {
+      "count": 4,
+      "ingredient": {
+        "tag": "forge:glass/colorless"
+      }
+    }
+  ],
+  "internal_name": "ass.ultrapureWaterMachine",
+  "output_fluids": [],
+  "output_items": [
+    {
+      "item": "hbm_ntm_rebirth:ultrapure_water_machine"
+    }
+  ],
+  "pools": [],
+  "power": 100
+}

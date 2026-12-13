@@ -45,6 +45,13 @@ public class SettingsToolItem extends Item {
     }
 
     @Override
+    public InteractionResult onItemUseFirst(ItemStack stack, UseOnContext context) {
+        // ItemSettingsTool ran before block activation in 1.7.10, so a
+        // machine's normal menu must not consume a settings paste first.
+        return useOn(context);
+    }
+
+    @Override
     public InteractionResult useOn(UseOnContext context) {
         Level level = context.getLevel();
         ItemStack stack = context.getItemInHand();
@@ -69,7 +76,7 @@ public class SettingsToolItem extends Item {
 
         CompoundTag tag = stack.getTag();
         if (tag == null) {
-            return InteractionResult.PASS;
+            return InteractionResult.sidedSuccess(level.isClientSide);
         }
         if (!level.isClientSide) {
             int index = tag.getInt(TAG_COPY_INDEX);

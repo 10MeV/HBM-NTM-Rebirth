@@ -2,13 +2,14 @@ package com.hbm.ntm.compat.jei;
 
 import com.hbm.inventory.material.Mats.MaterialStack;
 import com.hbm.ntm.fluid.HbmFluidStack;
+import com.hbm.ntm.fluid.HbmFluids;
 import com.hbm.ntm.item.FluidIconItem;
 import com.hbm.ntm.item.FoundryScrapsItem;
 import com.hbm.ntm.item.ItemBlueprints;
 import com.hbm.ntm.recipe.GenericMachineRecipe;
 import com.hbm.ntm.recipe.HbmIngredient;
 import com.hbm.ntm.registry.ModBlocks;
-import com.hbm.ntm.util.BobMathUtil;
+import com.hbm.ntm.registry.ModItems;
 import java.util.ArrayList;
 import java.util.List;
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
@@ -22,6 +23,7 @@ import mezz.jei.api.recipe.RecipeIngredientRole;
 import mezz.jei.api.recipe.RecipeType;
 import mezz.jei.api.recipe.category.IRecipeCategory;
 import net.minecraft.client.Minecraft;
+import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ItemLike;
@@ -92,6 +94,11 @@ public final class HbmMachineRecipeCategory implements HbmJeiRecipeCategory<Gene
     @Override
     public Component getTitle() {
         return switch (machine) {
+            case EUV_LITHOGRAPHY -> Component.translatable("block.hbm_ntm_rebirth.euv_lithography");
+            case SILICON_CRYSTAL_GROWER -> Component.translatable("block.hbm_ntm_rebirth.silicon_crystal_grower");
+            case WAFER_SAW -> Component.translatable("block.hbm_ntm_rebirth.wafer_saw");
+            case WAFER_DICER -> Component.translatable("block.hbm_ntm_rebirth.wafer_dicer");
+            case ULTRAPURE_WATER_MACHINE -> Component.translatable("block.hbm_ntm_rebirth.ultrapure_water_machine");
             case ASSEMBLY_MACHINE -> Component.translatable("block.hbm_ntm_rebirth.machine_assembly_machine");
             case CHEMICAL_PLANT -> Component.translatable("block.hbm_ntm_rebirth.machine_chemical_plant");
             case PUREX -> Component.translatable("block.hbm_ntm_rebirth.machine_purex");
@@ -143,12 +150,20 @@ public final class HbmMachineRecipeCategory implements HbmJeiRecipeCategory<Gene
 
     private void setGenericRecipe(IRecipeLayoutBuilder builder, GenericMachineRecipe recipe) {
         List<List<ItemStack>> inputs = itemInputs(recipe);
+        // The continuous feed is the left tank on the lithography machine.
+        int rate = recipe.getUltrapureWaterPerTick() + recipe.getXenonPerTick();
+        int supplySlot = inputs.size();
+        if (rate > 0) {
+            var fluid = recipe.getXenonPerTick() > 0 ? HbmFluids.XENON : HbmFluids.ULTRAPURE_WATER;
+            long total = (long) rate * recipe.getDuration();
+            inputs.add(List.of(FluidIconItem.make(fluid, total > Integer.MAX_VALUE ? 0 : (int) total)));
+        }
         for (HbmFluidStack fluid : recipe.getFluidInputs()) {
             if (!fluid.isEmpty()) {
                 inputs.add(List.of(FluidIconItem.make(fluid.type(), fluid.amount(), fluid.pressure())));
             }
         }
-        addGenericInputSlots(builder, inputs, genericInputXOffset(inputs.size()));
+        addGenericInputSlots(builder, inputs, genericInputXOffset(inputs.size()), supplySlot, rate);
 
         List<List<ItemStack>> outputs = genericOutputs(recipe);
         addGenericOutputSlots(builder, outputs, genericOutputXOffset(inputs.size()));
@@ -194,14 +209,21 @@ public final class HbmMachineRecipeCategory implements HbmJeiRecipeCategory<Gene
         return outputs;
     }
 
-    private void addGenericInputSlots(IRecipeLayoutBuilder builder, List<List<ItemStack>> inputs, int xOffset) {
+    private void addGenericInputSlots(IRecipeLayoutBuilder builder, List<List<ItemStack>> inputs, int xOffset,
+                                      int supplySlot, int rate) {
         int[][] coords = genericInputCoords(inputs.size());
         for (int i = 0; i < inputs.size(); i++) {
             List<ItemStack> stacks = inputs.get(i);
             if (!stacks.isEmpty()) {
                 int[] pos = coords[i];
-                JeiFluidSlots.addIconStacks(builder, builder.addInputSlot(pos[0] + xOffset, pos[1])
-                        .setBackground(slotBackground, -1, -1), RecipeIngredientRole.INPUT, stacks);
+                var slot = builder.addInputSlot(pos[0] + xOffset, pos[1]).setBackground(slotBackground, -1, -1);
+                if (rate > 0 && i == supplySlot)
+                    slot.addRichTooltipCallback((view, tip) -> tip.add(Component.literal(rate + " mB/t")
+                            .withStyle(ChatFormatting.AQUA)));
+                if (machine == GenericMachineRecipe.Machine.ULTRAPURE_WATER_MACHINE && i == 0)
+                    slot.addRichTooltipCallback((view, tip) -> tip.add(Component.translatable("desc.item.durability",
+                            "−1 / " + stacks.get(0).getMaxDamage()).withStyle(ChatFormatting.GRAY)));
+                JeiFluidSlots.addIconStacks(builder, slot, RecipeIngredientRole.INPUT, stacks);
             }
         }
     }
@@ -220,6 +242,15 @@ public final class HbmMachineRecipeCategory implements HbmJeiRecipeCategory<Gene
 
     private void addGenericMachineSlots(IRecipeLayoutBuilder builder, GenericMachineRecipe recipe, int xOffset) {
         int x = 75 + xOffset;
+        if (machine == GenericMachineRecipe.Machine.EUV_LITHOGRAPHY && recipe.getPools().isEmpty()) {
+            var sources = ModItems.LITHOGRAPHY_LIGHT_SOURCES.stream()
+                    .skip(Math.max(0, recipe.getMinimumLightTier() - 1))
+                    .map(source -> new ItemStack(source.get())).toList();
+            builder.addSlot(RecipeIngredientRole.CATALYST, x, 10)
+                    .setBackground(machineWithTemplateBackground, -1, -3).addItemStacks(sources);
+            builder.addSlot(RecipeIngredientRole.CATALYST, x, 38).addItemStacks(machineStacks);
+            return;
+        }
         if (recipe.getPools().isEmpty()) {
             builder.addSlot(RecipeIngredientRole.CATALYST, x, 31)
                     .setBackground(machineBackground, -1, -17)
@@ -306,6 +337,9 @@ public final class HbmMachineRecipeCategory implements HbmJeiRecipeCategory<Gene
             case 8 -> new int[][] {
                     {102, 6}, {120, 6}, {102, 24}, {120, 24}, {102, 42}, {120, 42}, {138, 24}, {138, 42}
             };
+            case 9 -> new int[][] {
+                    {102, 6}, {120, 6}, {138, 6}, {102, 24}, {120, 24}, {138, 24}, {102, 42}, {120, 42}, {138, 42}
+            };
             default -> new int[count][2];
         };
     }
@@ -340,9 +374,16 @@ public final class HbmMachineRecipeCategory implements HbmJeiRecipeCategory<Gene
 
         // GenericRecipe#printNEIExtras rendered these two lines for every generic handler.
         var font = Minecraft.getInstance().font;
-        String duration = BobMathUtil.getShortNumber(recipe.getDuration()) + " ticks";
-        String consumption = BobMathUtil.getShortNumber(recipe.getPower()) + "HE/t";
+        String duration = recipe.getRecipeTimeLabel();
+        String consumption = recipe.getRecipePowerLabel();
+        // Keep the cleanroom requirement visible beside legacy three-digit kHE/t values.
+        if (recipe.requiresCleanroom() && consumption.endsWith(".0kHE/t")) consumption = consumption.replace(".0kHE/t", "kHE/t");
         int side = 164;
+        if (recipe.requiresCleanroom()) {
+            Component cleanroom = Component.translatable("cleanroom.hbm_ntm_rebirth.required");
+            if (font.width(cleanroom) + font.width(consumption) + 6 <= side)
+                guiGraphics.drawString(font, cleanroom, 2, 57, 0x165A6E, false);
+        }
         guiGraphics.drawString(font, duration, side - font.width(duration), 45, 0x404040, false);
         guiGraphics.drawString(font, consumption, side - font.width(consumption), 57, 0x404040, false);
     }

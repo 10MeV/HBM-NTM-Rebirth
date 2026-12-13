@@ -128,8 +128,14 @@ public abstract class HbmLegacyWireNodeBlockEntity extends HbmEnergyNodeBlockEnt
         loadWireConnections(tag);
     }
 
+    private final LegacyMachineRenderBounds.PassCache renderBounds = new LegacyMachineRenderBounds.PassCache();
+
     @Override
     public AABB getRenderBoundingBox() {
+        return renderBounds.get(this, HbmLegacyWireNodeBlockEntity::computeRenderBounds);
+    }
+
+    private AABB computeRenderBounds() {
         RenderBoxBuilder box = new RenderBoxBuilder(new AABB(worldPosition).inflate(PYLON_BODY_RENDER_PADDING));
         List<Vec3> selfMounts = getWireMounts();
         for (Vec3 mount : selfMounts) {

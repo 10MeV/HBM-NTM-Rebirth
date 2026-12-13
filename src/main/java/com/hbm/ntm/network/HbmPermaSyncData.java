@@ -24,6 +24,9 @@ public final class HbmPermaSyncData {
                 PollutionManager.getPollutionData(player.level(), player.blockPosition()));
         TomImpactSavedData.appendPermaSyncData(player.serverLevel(), tag);
         appendDeathEffectEntityIds(tag, deathEffectEntityIds(player));
+        tag.putInt("dysonMembers", com.hbm.ntm.world.saveddata.WorldSavedDataHelper.getExisting(player.getServer(),
+                com.hbm.ntm.dyson.DysonWorldData.KEY, com.hbm.ntm.dyson.DysonWorldData::load)
+                .map(com.hbm.ntm.dyson.DysonWorldData::size).orElse(0));
     }
 
     public static void appendDeathEffectEntityIds(CompoundTag tag, int[] entityIds) {

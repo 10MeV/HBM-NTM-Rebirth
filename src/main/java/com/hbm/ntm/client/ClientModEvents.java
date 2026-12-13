@@ -68,7 +68,6 @@ import com.hbm.ntm.client.particle.TownAuraParticle;
 import com.hbm.ntm.client.render.HbmBlackHoleEffects;
 import com.hbm.ntm.client.render.HbmOptimizedRenderShaders;
 import com.hbm.ntm.client.render.HbmRenderEffects;
-import com.hbm.ntm.client.render.SoyuzHologramRenderer;
 import com.hbm.ntm.client.renderer.SednaRemoteMuzzleFlashLayer;
 import com.hbm.ntm.client.render.shader.HbmIrisExtendedShaderAccess;
 import com.hbm.ntm.client.particle.RocketFlameParticle;
@@ -494,7 +493,6 @@ public final class ClientModEvents {
 
     @SubscribeEvent
     public static void clientSetup(FMLClientSetupEvent event) {
-        SoyuzHologramRenderer.beginAsyncLoad();
         event.enqueueWork(() -> {
             MenuScreens.register(ModMenuTypes.BASIC_MACHINE.get(), BasicMachineScreen::new);
             MenuScreens.register(ModMenuTypes.ANVIL.get(), AnvilScreen::new);
@@ -510,6 +508,8 @@ public final class ClientModEvents {
             MenuScreens.register(ModMenuTypes.SIREN.get(), SirenScreen::new);
             MenuScreens.register(ModMenuTypes.ASSEMBLY_MACHINE.get(), AssemblyMachineScreen::new);
             MenuScreens.register(ModMenuTypes.CHEMICAL_PLANT.get(), ChemicalPlantScreen::new);
+            MenuScreens.register(ModMenuTypes.EUV_LITHOGRAPHY.get(), com.hbm.ntm.client.screen.EuvLithographyScreen::new);
+            MenuScreens.register(ModMenuTypes.SEMICONDUCTOR_MACHINE.get(), com.hbm.ntm.client.screen.SemiconductorMachineScreen::new);
             MenuScreens.register(ModMenuTypes.ASSEMBLY_FACTORY.get(), AssemblyFactoryScreen::new);
             MenuScreens.register(ModMenuTypes.CHEMICAL_FACTORY.get(), ChemicalFactoryScreen::new);
             MenuScreens.register(ModMenuTypes.COMPRESSOR.get(), CompressorScreen::new);
@@ -833,6 +833,9 @@ public final class ClientModEvents {
         event.registerBlockEntityRenderer(ModBlockEntities.CRUCIBLE.get(), LegacyVisibleMachineRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.GAS_FLARE.get(), LegacyVisibleMachineRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.CHIMNEY.get(), ChimneyRenderer::new);
+        event.registerBlockEntityRenderer(ModBlockEntities.DYSON_MACHINE.get(), com.hbm.ntm.client.renderer.DysonRenderer::new);
+        event.registerBlockEntityRenderer(ModBlockEntities.EUV_LITHOGRAPHY.get(), com.hbm.ntm.client.renderer.EuvLithographyRenderer::new);
+        event.registerBlockEntityRenderer(ModBlockEntities.SEMICONDUCTOR_MACHINE.get(), com.hbm.ntm.client.renderer.SemiconductorMachineRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.ASHPIT.get(), LegacyVisibleMachineRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.CATALYTIC_CRACKER.get(), LegacyVisibleMachineRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.CATALYTIC_REFORMER.get(), LegacyVisibleMachineRenderer::new);
@@ -1447,12 +1450,14 @@ public final class ClientModEvents {
         LegacyWavefrontModel.clearRenderBackend(RenderBackendClearReason.SHADER_RELOAD);
         HbmOptimizedRenderShaders.registerShaders(event);
         HbmRenderEffects.registerShaders(event);
+        com.hbm.ntm.dyson.client.DysonSky.registerShader(event);
         HbmBlackHoleEffects.registerShaders(event);
     }
 
     @SubscribeEvent
     public static void registerParticleProviders(RegisterParticleProvidersEvent event) {
         event.registerSpriteSet(ModParticleTypes.RADIATION_FOG.get(), RadiationFogParticle.Provider::new);
+        event.registerSpriteSet(ModParticleTypes.DYSON_GLOW.get(), com.hbm.ntm.client.particle.DysonGlowParticle.Provider::new);
         event.registerSpriteSet(ModParticleTypes.ROCKET_FLAME.get(), RocketFlameParticle.Provider::new);
         event.registerSpriteSet(ModParticleTypes.GAS_FLAME.get(), GasFlameParticle.Provider::new);
         event.registerSpriteSet(ModParticleTypes.CONTRAIL.get(), LegacyContrailParticle.Provider::new);
@@ -1477,6 +1482,7 @@ public final class ClientModEvents {
         event.registerSpriteSet(ModParticleTypes.ASHES.get(), AshesParticle.Provider::new);
         event.registerSpriteSet(ModParticleTypes.MUKE_WAVE.get(), MukeWaveParticle.Provider::new);
         event.registerSpriteSet(ModParticleTypes.TOWN_AURA.get(), TownAuraParticle.Provider::new);
+        event.registerSpriteSet(ModParticleTypes.GAS_CLOUD.get(), com.hbm.ntm.client.particle.LegacyGasCloudParticle.Provider::new);
         event.registerSpriteSet(ModParticleTypes.DECON_AURA.get(), sprites -> new TownAuraParticle.Provider(sprites, true));
         event.registerSpriteSet(ModParticleTypes.SCHRAB_FOG.get(), SchrabFogParticle.Provider::new);
         event.registerSpriteSet(ModParticleTypes.DEAD_LEAF.get(), DeadLeafParticle.Provider::new);

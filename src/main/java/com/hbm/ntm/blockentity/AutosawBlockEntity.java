@@ -708,8 +708,13 @@ public class AutosawBlockEntity extends HbmFluidNetworkBlockEntity
         return ClientboundBlockEntityDataPacket.create(this);
     }
 
+    private AABB cachedRenderBounds;
+
     @Override
     public AABB getRenderBoundingBox() {
-        return new AABB(worldPosition.offset(-12, 0, -12), worldPosition.offset(13, 10, 13));
+        if (cachedRenderBounds == null) {
+            cachedRenderBounds = new AABB(worldPosition.offset(-12, 0, -12), worldPosition.offset(13, 10, 13));
+        }
+        return cachedRenderBounds;
     }
 }

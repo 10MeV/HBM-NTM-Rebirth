@@ -36,8 +36,10 @@ public class DigammaParticleItem extends Item {
         tooltip.add(Component.translatable("item.hbm_ntm_rebirth.particle_digamma.desc.half_player",
                 String.format(java.util.Locale.ROOT, "%.1fs", digammaHalfLifeTicks / 20.0F)).withStyle(ChatFormatting.RED));
         tooltip.add(Component.empty());
-        tooltip.add(Component.translatable("item.hbm_ntm_rebirth.particle_digamma.desc.digamma",
-                String.format(java.util.Locale.ROOT, "%.1f", ((1000.0F / digammaHalfLifeTicks) * 200.0F) / 10.0F))
+        tooltip.add(Component.literal("[").append(Component.translatable("trait.digamma")).append("]")
+                .withStyle(ChatFormatting.RED));
+        float millidrxPerSecond = (int) ((1000.0F / digammaHalfLifeTicks) * 200.0F) / 10.0F;
+        tooltip.add(Component.translatable("item.hbm_ntm_rebirth.particle_digamma.desc.digamma", millidrxPerSecond)
                 .withStyle(ChatFormatting.DARK_RED));
         tooltip.add(Component.translatable("item.hbm_ntm_rebirth.trait.drop").withStyle(ChatFormatting.RED));
     }

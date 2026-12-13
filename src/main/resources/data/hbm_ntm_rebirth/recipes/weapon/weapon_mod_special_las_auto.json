@@ -2,12 +2,11 @@
     "type":  "minecraft:crafting_shaped",
     "pattern":  [
                     " C ",
-                    "RFR",
-                    " C "
+                    "RFR"
                 ],
     "key":  {
                 "C":  {
-                          "item":  "hbm_ntm_rebirth:circuit_chip_bismoid"
+                          "item":  "hbm_ntm_rebirth:high_performance_cpu"
                       },
                 "R":  {
                           "item":  "hbm_ntm_rebirth:crystal_redstone"

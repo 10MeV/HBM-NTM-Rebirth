@@ -1,0 +1,36 @@
+{
+  "type": "hbm_ntm_rebirth:silicon_crystal_grower",
+  "duration": 7200,
+  "input_fluids": [],
+  "input_items": [
+    {
+      "count": 1,
+      "ingredient": {
+        "tag": "forge:ingots/any_bismoid"
+      }
+    },
+    {
+      "count": 64,
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:ingot_silicon"
+      }
+    },
+    {
+      "count": 2,
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:powder_fire"
+      }
+    }
+  ],
+  "internal_name": "grower.silicon_monocrystal_phosphorus_doped",
+  "output_fluids": [],
+  "output_items": [
+    {
+      "item": "hbm_ntm_rebirth:silicon_monocrystal_phosphorus_doped"
+    }
+  ],
+  "pools": [],
+  "power": 100000,
+  "requires_cleanroom": true,
+  "xenon_per_tick": 1
+}

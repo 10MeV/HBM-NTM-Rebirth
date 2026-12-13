@@ -1,0 +1,17 @@
+{
+  "name": "Ultrapure Water Machine",
+  "icon": ["hbm_ntm_rebirth:ultrapure_water_machine", 1, 0],
+  "trigger": [
+    ["hbm_ntm_rebirth:ultrapure_water_machine"],
+    ["hbm_ntm_rebirth:ultrapure_water_filter"]
+  ],
+  "tutorial": "cannery.ultrapure_water_machine",
+  "title": {
+    "en_us": "Ultrapure Water Machine",
+    "zh_cn": "超纯水机"
+  },
+  "content": {
+    "en_us": "Filters ordinary water for the [[Wafer Saw]], [[EUV Lithography Machine]] and [[Wafer Dicer]]. Keep it outside the cleanroom. It runs just fine without an [[Air Purifier]] and actually lowers cleanliness if you put it inside.<br><br>There are three round ports at the bottom of each end. Any of the six can take power, water and filters or send out either product. Give the three fluids separate pipes. The gauges read water, brine and ultrapure water from left to right.<br><br>Fit a filter from the [[Assembly Machine]] in the middle slot. Every 20 s at 50 kHE/s the machine turns 8,000 mB of water into 7,800 mB of ultrapure water and 200 mB of brine. The filter loses one point of durability per completed batch and lasts 1,200 batches.<br><br>Stopped working? Check the brine tank. If the supply lines fail, filtration continues on stored power and water. If the machine lacks power for the next tick, water for the batch or space for either product, it pauses without losing progress.<br><br>Watch the tanks on the saw, lithography machine and dicer. Once work starts, a shortage of ultrapure water for even one tick ruins the entire batch.<br><br>One machine averages 390 mB/s. A saw or dicer running flat out needs 400 mB/s all by itself. Store some ultrapure water before you start, or add a second machine. See [[Lithography Recipes]].",
+    "zh_cn": "把普通水过滤成超纯水，供[[晶圆切割机|Wafer Saw]]、[[EUV光刻机|EUV Lithography Machine]]和[[晶圆划片机|Wafer Dicer]]使用。制水用不着[[空气净化器|Air Purifier]]。把水机放在超净间外，放进屋里会降低洁净度。<br><br>左右两端底部各有三个圆口，六个口都能接电、送水、装滤芯和导出两种产物。三种流体分管输送。三个罐从左到右依次是水、盐水和超纯水。<br><br>在[[装配机|Assembly Machine]]里做个滤芯，放进中间的槽里。机器耗电 50 kHE/s，每 20 秒把 8,000 mB 水变成 7,800 mB 超纯水和 200 mB 盐水。每完成一批消耗 1 点耐久，一个滤芯能用 1,200 次。<br><br>不出水了？先看看盐水罐。外部断供后，水机还能靠机内储备继续制水。机内储电不够下一刻用、原水不够一批或任一产物罐装不下时，制水只会暂停，保留进度。<br><br>留意下游机器的水罐。切割、光刻或划片过程中，罐里的超纯水一旦不够下一刻用，正在加工的那一批就会全部报废。<br><br>一台水机平均每秒产 390 mB 超纯水，光是一台切割机或划片机连续工作就要 400 mB。开工前先攒些超纯水，或者多装一台。详见[[光刻配方规则|Lithography Recipes]]。"
+  }
+}

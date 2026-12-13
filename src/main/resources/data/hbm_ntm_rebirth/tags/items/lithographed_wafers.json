@@ -1,0 +1,11 @@
+{
+  "replace": false,
+  "values": [
+    "hbm_ntm_rebirth:wafer_cpu",
+    "hbm_ntm_rebirth:wafer_nand",
+    "hbm_ntm_rebirth:wafer_ram",
+    "hbm_ntm_rebirth:wafer_soc",
+    "hbm_ntm_rebirth:wafer_quantum_processor",
+    "hbm_ntm_rebirth:silicon_wafer_high_performance_cpu"
+  ]
+}

@@ -113,7 +113,9 @@ public class LiftConveyorBlock extends ConveyorBlock {
         // BlockConveyorLift#onScrew discarded any stored bend metadata before rotating.
         // A lift is never itself a bend, even when reached through an old malformed state.
         return stateFromLegacyMetadata(ConveyorMath.legacyHorizontalDirection(baseMetadata)
-                .getClockWise().get3DDataValue());
+                .getClockWise().get3DDataValue())
+                .setValue(BOTTOM, state.getValue(BOTTOM))
+                .setValue(TOP, state.getValue(TOP));
     }
 
     @Override

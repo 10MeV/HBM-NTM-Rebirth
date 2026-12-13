@@ -47,7 +47,15 @@ final class LegacyRecipeGhostRenderer {
         if (ghosts.isEmpty()) {
             return;
         }
+        renderGhosts(graphics, guiTexture, ghosts);
+    }
 
+    static List<GhostEntry> singleGhost(int leftPos, int topPos,
+            Slot slot, ItemStack display) {
+        return List.of(new GhostEntry(display, leftPos + slot.x, topPos + slot.y, slot.x, slot.y));
+    }
+
+    static void renderGhosts(GuiGraphics graphics, ResourceLocation guiTexture, List<GhostEntry> ghosts) {
         graphics.pose().pushPose();
         graphics.pose().translate(0.0F, 0.0F, 10.0F);
         for (GhostEntry ghost : ghosts) {
@@ -79,6 +87,6 @@ final class LegacyRecipeGhostRenderer {
         return stack;
     }
 
-    private record GhostEntry(ItemStack stack, int x, int y, int u, int v) {
+    record GhostEntry(ItemStack stack, int x, int y, int u, int v) {
     }
 }

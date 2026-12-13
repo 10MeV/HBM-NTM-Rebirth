@@ -14,12 +14,10 @@ import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityDimensions;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.level.Level;
@@ -67,25 +65,22 @@ public class MistEntity extends Entity {
             spawnClientParticles();
             return;
         }
-        boolean expired = tickCount >= getMaxAge();
+        if (tickCount >= getMaxAge()) discard();
 
         FluidType type = getFluidType();
         releaseVentRadiation(type);
 
-        float intensity = 1.0F - (float) tickCount / (float) getMaxAge();
+        double intensity = 1.0D - (double) tickCount / (double) getMaxAge();
         if (type.hasTrait(FlammableFluidTrait.class) && isOnFire()) {
-            level().explode(this, getX(), getY() + getAreaHeight() / 2.0D, getZ(), intensity * 15.0F,
-                    false, Level.ExplosionInteraction.BLOCK);
+            level().explode(this, getX(), getY() + getAreaHeight() / 2.0D, getZ(), (float) intensity * 15.0F,
+                    true, Level.ExplosionInteraction.BLOCK);
             discard();
             return;
         }
 
-        List<Entity> affected = level().getEntities(this, area(), Entity::isAlive);
+        List<Entity> affected = level().getEntities(this, area());
         for (Entity entity : affected) {
             affect(type, entity, intensity);
-        }
-        if (expired) {
-            discard();
         }
     }
 
@@ -101,7 +96,19 @@ public class MistEntity extends Entity {
     public MistEntity setArea(float width, float height) {
         entityData.set(AREA_WIDTH, Math.max(0.0F, width));
         entityData.set(AREA_HEIGHT, Math.max(0.0F, height));
+        refreshDimensions();
         return this;
+    }
+
+    @Override
+    public EntityDimensions getDimensions(Pose pose) {
+        return EntityDimensions.scalable(getAreaWidth(), getAreaHeight());
+    }
+
+    @Override
+    public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
+        super.onSyncedDataUpdated(key);
+        if (AREA_WIDTH.equals(key) || AREA_HEIGHT.equals(key)) refreshDimensions();
     }
 
     public float getAreaWidth() {
@@ -135,18 +142,11 @@ public class MistEntity extends Entity {
         }
     }
 
-    private void affect(FluidType type, Entity entity, float intensity) {
-        type.affectEntity(entity, intensity);
-        if (isExtinguishing(type)) {
-            entity.clearFire();
-        }
+    private void affect(FluidType type, Entity entity, double intensity) {
+        com.hbm.ntm.fluid.HbmFluidContactEffects.affectMist(type, entity, intensity);
         if (type == HbmFluids.ENDERJUICE && entity instanceof LivingEntity living) {
             teleportRandomly(living);
         }
-    }
-
-    private boolean isExtinguishing(FluidType type) {
-        return type.getTemperature() < 50 && !type.hasTrait(FlammableFluidTrait.class);
     }
 
     @Override
@@ -168,30 +168,7 @@ public class MistEntity extends Entity {
     }
 
     private void teleportRandomly(LivingEntity living) {
-        if (!(level() instanceof ServerLevel serverLevel)) {
-            return;
-        }
-
-        double startX = living.getX();
-        double startY = living.getY();
-        double startZ = living.getZ();
-        double targetX = getX() + (random.nextDouble() - 0.5D) * 64.0D;
-        double targetY = Mth.clamp(getY() + random.nextInt(64) - 32.0D,
-                level().getMinBuildHeight() + 1.0D, level().getMaxBuildHeight() - 1.0D);
-        double targetZ = getZ() + (random.nextDouble() - 0.5D) * 64.0D;
-
-        if (living.randomTeleport(targetX, targetY, targetZ, true)) {
-            for (int i = 0; i < 32; i++) {
-                double progress = i / 31.0D;
-                double x = Mth.lerp(progress, startX, living.getX()) + (random.nextDouble() - 0.5D) * living.getBbWidth();
-                double y = Mth.lerp(progress, startY, living.getY()) + random.nextDouble() * living.getBbHeight();
-                double z = Mth.lerp(progress, startZ, living.getZ()) + (random.nextDouble() - 0.5D) * living.getBbWidth();
-                ParticleUtil.spawnPortalParticle(serverLevel, x, y, z, 0.0D, 0.0D, 0.0D);
-            }
-            level().playSound(null, startX, startY, startZ, SoundEvents.ENDERMAN_TELEPORT,
-                    SoundSource.HOSTILE, 1.0F, 1.0F);
-            living.playSound(SoundEvents.ENDERMAN_TELEPORT, 1.0F, 1.0F);
-        }
+        com.hbm.ntm.fluid.HbmFluidTeleportEffects.teleportRandomly(living, getX(), getY(), getZ(), random);
     }
 
     private void spawnClientParticles() {
@@ -200,16 +177,12 @@ public class MistEntity extends Entity {
             return;
         }
 
-        int color = type.getColor();
-        float red = ((color >> 16) & 255) / 255.0F;
-        float green = ((color >> 8) & 255) / 255.0F;
-        float blue = (color & 255) / 255.0F;
         AABB area = area();
         for (int i = 0; i < 2; i++) {
             double x = area.minX + random.nextDouble() * area.getXsize();
             double y = area.minY + random.nextDouble() * area.getYsize();
             double z = area.minZ + random.nextDouble() * area.getZsize();
-            ParticleUtil.spawnVanillaExtColoredCloud(level(), x, y, z, red, green, blue);
+            ParticleUtil.spawnFluidMist(level(), x, y, z, 50 + level().random.nextInt(10), type.getColor());
         }
     }
 

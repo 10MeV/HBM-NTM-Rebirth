@@ -1,1 +1,7 @@
-{ "parent": "hbm_ntm_rebirth:block/crane_partitioner" }
+{
+  "parent": "minecraft:builtin/entity",
+  "gui_light": "side",
+  "textures": {
+    "particle": "hbm_ntm_rebirth:block/crane_partitioner_side"
+  }
+}

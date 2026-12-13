@@ -15,7 +15,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
 
 import java.util.List;
 
@@ -67,6 +67,10 @@ public class CraneLogisticsScreen extends AbstractContainerScreen<CraneLogistics
                 graphics.blit(texture, leftPos + 187, topPos + 34, 212, 0, 18, 18);
             }
             graphics.blit(texture, leftPos + 139, topPos + (crane.isWhitelist() ? 33 : 47), 212, 18, 3, 6);
+        } else if (kind == CraneLogisticsBlockEntity.Kind.INSERTER) {
+            if (crane.isDestroyer()) {
+                graphics.blit(texture, leftPos + 151, topPos + 34, 176, 0, 18, 18);
+            }
         } else if (kind == CraneLogisticsBlockEntity.Kind.GRABBER) {
             graphics.blit(texture, leftPos + 108, topPos + (crane.isWhitelist() ? 33 : 47), 176, 0, 3, 6);
         } else if (kind == CraneLogisticsBlockEntity.Kind.ROUTER) {
@@ -94,16 +98,19 @@ public class CraneLogisticsScreen extends AbstractContainerScreen<CraneLogistics
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         renderBackground(graphics);
         super.render(graphics, mouseX, mouseY, partialTick);
-        if (menu.getCarried().isEmpty() && renderPatternTooltip(graphics, mouseX, mouseY)) {
-            renderTooltip(graphics, mouseX, mouseY);
-            return;
-        }
         renderTooltip(graphics, mouseX, mouseY);
         CraneLogisticsBlockEntity.Kind kind = menu.kind();
         if (kind == CraneLogisticsBlockEntity.Kind.EXTRACTOR
                 && isHovering(187, 34, 18, 18, mouseX, mouseY)) {
             graphics.renderComponentTooltip(font, List.of(Component.translatable("text.hbm_ntm_rebirth.a1855c155bc5", (menu.getBlockEntity().isMaxEject() ? net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.e8a01133b135").getString() : net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.38cca6bea010").getString()))),
                     mouseX, mouseY);
+        } else if (kind == CraneLogisticsBlockEntity.Kind.INSERTER
+                && isHovering(151, 34, 18, 18, mouseX, mouseY)) {
+            // GUICraneInserter uses this source-backed English tooltip directly.
+            boolean destroyer = menu.getBlockEntity().isDestroyer();
+            graphics.renderComponentTooltip(font, List.of(Component.literal("Destroy overflow: ")
+                    .append(Component.literal(destroyer ? "ON" : "OFF")
+                            .withStyle(destroyer ? ChatFormatting.GREEN : ChatFormatting.RED))), mouseX, mouseY);
         } else if (kind == CraneLogisticsBlockEntity.Kind.ROUTER) {
             renderRouterTooltips(graphics, mouseX, mouseY);
         }
@@ -118,6 +125,10 @@ public class CraneLogisticsScreen extends AbstractContainerScreen<CraneLogistics
                 return true;
             }
             if (sendIfHovered(128, 30, 14, 26, mouseX, mouseY, "whitelist")) {
+                return true;
+            }
+        } else if (kind == CraneLogisticsBlockEntity.Kind.INSERTER) {
+            if (sendIfHovered(151, 34, 18, 18, mouseX, mouseY, "destroyer")) {
                 return true;
             }
         } else if (kind == CraneLogisticsBlockEntity.Kind.GRABBER) {
@@ -144,18 +155,14 @@ public class CraneLogisticsScreen extends AbstractContainerScreen<CraneLogistics
         return handled;
     }
 
-    private boolean renderPatternTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
-        for (int slotIndex = 0; slotIndex < menu.getPatternSlotCount(); slotIndex++) {
-            Slot slot = menu.slots.get(slotIndex);
-            if (slot.hasItem() && isHovering(slot.x, slot.y, 16, 16, mouseX, mouseY)) {
-                graphics.renderComponentTooltip(font, List.of(
-                        Component.translatable("text.hbm_ntm_rebirth.3bee845f04ae").withStyle(ChatFormatting.RED),
-                        menu.getPatternModeLabel(slotIndex)), mouseX, mouseY - 30);
-                return true;
-            }
-        }
-        return false;
+    @Override
+    protected List<Component> getTooltipFromContainerItem(ItemStack stack) {
+        List<Component> lines = super.getTooltipFromContainerItem(stack);
+        int slot = hoveredSlot == null ? -1 : hoveredSlot.index;
+        return slot >= 0 && slot < menu.getPatternSlotCount()
+                ? LegacyGuiElements.withPatternMode(lines, menu.getPatternModeLabel(slot)) : lines;
     }
+
     private void renderRouterTooltips(GuiGraphics graphics, int mouseX, int mouseY) {
         for (int group = 0; group < 2; group++) {
             for (int row = 0; row < 3; row++) {

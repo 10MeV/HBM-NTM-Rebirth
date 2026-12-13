@@ -92,6 +92,7 @@ public final class GeneralConfig {
             enableVirus = com.hbm.ntm.config.HbmCommonConfig.crystalVirusSpreadingEnabled();
             enableCataclysm = com.hbm.ntm.config.HbmCommonConfig.cataclysmEnabled();
             enableCrosshairs = com.hbm.ntm.config.HbmClientConfig.customCrosshairsEnabled();
+            enableSkyboxes = com.hbm.ntm.config.HbmClientConfig.skyboxesEnabled();
             enableMOTD = com.hbm.ntm.config.HbmCommonConfig.motdEnabled();
         } catch (IllegalStateException | NullPointerException ignored) {
             // Keep legacy defaults until Forge finishes loading the modern config.
@@ -164,6 +165,7 @@ public final class GeneralConfig {
     }
 
     public static boolean enableSkyboxes() {
+        syncFromModern();
         return enableSkyboxes;
     }
 

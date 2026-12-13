@@ -5,6 +5,8 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.hbm.ntm.HbmNtm;
 import com.hbm.ntm.registry.ModBlocks;
+import com.hbm.ntm.cleanroom.CleanroomEnvironment;
+import com.hbm.ntm.blockentity.AirPurifierBlockEntity;
 import com.hbm.ntm.room.CleanroomBoundary;
 import com.hbm.ntm.room.RoomStatus;
 import com.hbm.ntm.room.SealedRoomManager;
@@ -27,6 +29,152 @@ public final class CleanroomPairedPerformanceGameTests {
     private static volatile long sink;
     private static final com.sun.management.ThreadMXBean THREADS = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
     private CleanroomPairedPerformanceGameTests() { }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "cleanroomInteriorPerformance", timeoutTicks = 1000000)
+    public static void interiorAndRecipeMinimumSamplingMeasureWithoutRoomRescans(GameTestHelper helper) throws Exception {
+        if (!THREADS.isThreadAllocatedMemoryEnabled()) THREADS.setThreadAllocatedMemoryEnabled(true);
+        var level=helper.getLevel(); long beforeTime=level.getGameTime();
+        var manager=SealedRoomManager.get(level); JsonArray metrics=new JsonArray();
+        try {
+            for(int side:new int[]{16,32}) {
+                BlockPos c=helper.absolutePos(new BlockPos(2048+side*8,150,2048));
+                for(int x=0;x<side+2;x++)for(int y=0;y<side+2;y++)for(int z=0;z<side+2;z++) {
+                    boolean wall=x==0||y==0||z==0||x==side+1||y==side+1||z==side+1;
+                    level.setBlock(c.offset(x,y,z),wall?ModBlocks.CONCRETE.get().defaultBlockState():Blocks.AIR.defaultBlockState(),2);
+                }
+                var units=new ArrayList<AirPurifierBlockEntity>();var handles=new ArrayList<SealedRoomManager.Handle>();
+                BlockPos query=c.offset(side/2,3,side/2);
+                level.setBlock(query,ModBlocks.MACHINE_PRECASS.get().defaultBlockState(),2);
+                var machine=level.getBlockEntity(query);
+                try {
+                    for(int count:new int[]{1,16,64}) {
+                        for(int i=units.size();i<count;i++) {
+                            BlockPos p=c.offset(1+i%16,2,1+i/16);
+                            level.setBlock(p,ModBlocks.AIR_PURIFIER.get().defaultBlockState(),2);
+                            units.add((AirPurifierBlockEntity)level.getBlockEntity(p));handles.add(manager.register(p,CleanroomBoundary.INSTANCE));
+                        }
+                        long scanBytes=THREADS.getThreadAllocatedBytes(Thread.currentThread().getId());
+                        var tickTimes=new ArrayList<Long>();
+                        long scanStart=System.nanoTime();
+                        long deadline=scanStart+15_000_000_000L;
+                        while(handles.stream().anyMatch(h->h.status()==RoomStatus.INVALIDATED||h.status()==RoomStatus.SCANNING)) {
+                            long tickStart=System.nanoTime();manager.tick();tickTimes.add(System.nanoTime()-tickStart);
+                            require(System.nanoTime()<deadline,"bounded scan completes");
+                            java.util.concurrent.locks.LockSupport.parkNanos(50_000);
+                        }
+                        JsonObject scan=new JsonObject();scan.addProperty("name","scan_wall_time_"+side+"_"+count);
+                        scan.addProperty("wall_ns",System.nanoTime()-scanStart);
+                        scan.addProperty("server_allocated_bytes",THREADS.getThreadAllocatedBytes(Thread.currentThread().getId())-scanBytes);
+                        scan.addProperty("air_volume",handles.get(0).volume());metrics.add(scan);
+                        tickTimes.sort(Long::compareTo);
+                        scan.addProperty("manager_calls",tickTimes.size());
+                        scan.addProperty("manager_p50_ns",tickTimes.get(tickTimes.size()/2));
+                        scan.addProperty("manager_p95_ns",tickTimes.get((tickTimes.size()-1)*95/100));
+                        scan.addProperty("manager_max_ns",tickTimes.get(tickTimes.size()-1));
+                        require(handles.get(0).volume()==side*side*side-count-1,"exact performance volume");
+                        handles.get(0).purify(1);
+                        for(var u:units) { u.setPower(u.getMaxPower()); CleanroomAsyncTestSupport.supplyAir(u); }
+                        CleanroomAsyncTestSupport.tick(level,units.toArray(AirPurifierBlockEntity[]::new));
+                        pair(metrics,"sample_"+side+"_"+count,128,
+                                ()->sampleChecksum(legacySample(level,query)),()->sampleChecksum(CleanroomEnvironment.at(level,query)));
+                        pair(metrics,"minimum_"+side+"_"+count,128,
+                                ()->Double.doubleToLongBits(Math.min(.75,legacySample(level,query).percent()/100)),
+                                ()->Double.doubleToLongBits(Math.min(.75,CleanroomEnvironment.verifiedCleanlinessFraction(machine))));
+                        pair(metrics,"cycle_"+side+"_"+count,128,
+                                ()->Double.doubleToLongBits(CleanroomEnvironment.verifiedCleanlinessFraction(machine)),
+                                ()->Double.doubleToLongBits(CleanroomEnvironment.cycleSample(machine,null).fraction()));
+                        var minimum=new com.hbm.ntm.cleanroom.CleanroomCycleMinimum();
+                        require(minimum.begin(machine),"minimum starts only at100");
+                        BlockPos dirty=c.offset(side/2,4,side/2);
+                        level.setBlock(dirty,Blocks.STONE.defaultBlockState(),2);CleanroomAsyncTestSupport.finish(manager,handles);
+                        handles.get(0).purify(1);
+                        for(var u:units) { u.setPower(u.getMaxPower()); CleanroomAsyncTestSupport.supplyAir(u); }
+                        CleanroomAsyncTestSupport.tick(level,units.toArray(AirPurifierBlockEntity[]::new));
+                        long revision=handles.get(0).revision();
+                        pair(metrics,"permission_swap_"+side+"_"+count,128,
+                                ()->{level.setBlock(dirty,ModBlocks.CRATE_IRON.get().defaultBlockState(),2);level.setBlock(dirty,Blocks.STONE.defaultBlockState(),2);return handles.get(0).revision();},
+                                ()->{level.setBlock(dirty,ModBlocks.CRATE_IRON.get().defaultBlockState(),2);level.setBlock(dirty,Blocks.STONE.defaultBlockState(),2);return handles.get(0).revision();});
+                        require(handles.get(0).revision()==revision,"same topology swaps never start a rescan");
+                        double start=handles.get(0).cleanlinessPercent();
+                        CleanroomAsyncTestSupport.advance(level,1);
+                        require(minimum.recordProgress(machine),"minimum reads current powered room");
+                        double observed=minimum.minimumFraction();
+                        require(Math.abs(observed-(start-.1)/100)<1E-8,"minimum records sub-tick exact scalar");
+                        require(Math.abs(legacySample(level,query).percent()/100
+                                -CleanroomEnvironment.verifiedCleanlinessFraction(machine))<1E-12,"dirty sample equivalence");
+                        pair(metrics,"minimum_dirty_"+side+"_"+count,128,
+                                ()->Math.round(legacySample(level,query).percent()/100*1E12),
+                                ()->Math.round(CleanroomEnvironment.verifiedCleanlinessFraction(machine)*1E12));
+                        pair(metrics,"cycle_dirty_"+side+"_"+count,128,
+                                ()->Double.doubleToLongBits(CleanroomEnvironment.verifiedCleanlinessFraction(machine)),
+                                ()->Double.doubleToLongBits(CleanroomEnvironment.cycleSample(machine,null).fraction()));
+                        handles.get(0).purify(1);
+                        require(minimum.recordProgress(machine)&&minimum.minimumFraction()==observed,"recovery never erases cycle low");
+                        var restored=new com.hbm.ntm.cleanroom.CleanroomCycleMinimum();restored.load(minimum.save());
+                        require(restored.active()&&restored.minimumFraction()==observed,"minimum save preserves in-flight low");
+                        for(var u:units)u.setPower(0);
+                        require(!minimum.recordProgress(machine)&&minimum.minimumFraction()==observed,"unavailable is not sampled as zero");
+                        minimum.reset();require(!minimum.active()&&minimum.minimumFraction()==1,"next cycle independent");
+                        level.setBlock(dirty,Blocks.AIR.defaultBlockState(),2);
+                        CleanroomAsyncTestSupport.finish(manager,handles);
+                        // All optimized samples match the old selection during known loss/power failure too.
+                        require(legacySample(level,query).equals(CleanroomEnvironment.at(level,query)),"outage sample equivalence");
+                        handles.get(0).purify(1);
+                        measurePurifierAirTicks(metrics,level,units,handles,"purifier_air_"+side+"_"+count);
+                    }
+                } finally { handles.forEach(SealedRoomManager.Handle::close);for(var u:units)level.removeBlock(u.getBlockPos(),false); }
+            }
+            JsonObject report=new JsonObject();report.add("metrics",metrics);report.addProperty("java",System.getProperty("java.runtime.version"));
+            report.addProperty("note","cycle rows compare scalar and machine samples. scan is complete async wall time, not a single tick; permission swaps are identical controls, not before/after optimization");
+            Files.writeString(Path.of("cleanroom-interior-performance.json"),new GsonBuilder().setPrettyPrinting().create().toJson(report));
+            helper.succeed();
+        } finally { ((net.minecraft.world.level.storage.ServerLevelData)level.getLevelData()).setGameTime(beforeTime); }
+    }
+
+    private static CleanroomEnvironment.Sample legacySample(net.minecraft.server.level.ServerLevel level,BlockPos pos) {
+        CleanroomEnvironment.Sample best=CleanroomEnvironment.Sample.NONE;
+        for(var room:SealedRoomManager.get(level).samplesAt(pos,CleanroomBoundary.INSTANCE)) {
+            if(!level.hasChunkAt(room.root())||!(level.getBlockEntity(room.root()) instanceof AirPurifierBlockEntity purifier))continue;
+            var sample=new CleanroomEnvironment.Sample(room.environmentVerified(),purifier.isEnvironmentPowered(),room.lastVolume(),room.cleanlinessPercent());
+            if(sample.sealed()&&!best.sealed()||sample.sealed()==best.sealed()
+                    &&(sample.percent()>best.percent()||sample.percent()==best.percent()&&sample.powered()))best=sample;
+        }
+        return best;
+    }
+    private static long sampleChecksum(CleanroomEnvironment.Sample sample) {
+        return Double.doubleToLongBits(sample.percent())^sample.volume()^(sample.sealed()?1:0)^(sample.powered()?2:0);
+    }
+
+    private static void measurePurifierAirTicks(JsonArray rows,net.minecraft.server.level.ServerLevel level,
+            List<AirPurifierBlockEntity> units,List<SealedRoomManager.Handle> handles,String name) {
+        long revision=handles.get(0).revision(),tid=Thread.currentThread().getId();
+        long[] nanos=new long[31],bytes=new long[31];
+        for(int round=-30;round<31;round++) {
+            for(var u:units) { u.setPower(u.getMaxPower());CleanroomAsyncTestSupport.supplyAir(u); }
+            long elapsed=0,allocated=0;
+            for(int tick=0;tick<20;tick++) {
+                CleanroomAsyncTestSupport.advance(level,1);
+                long beforeBytes=THREADS.getThreadAllocatedBytes(tid),start=System.nanoTime();
+                for(int i=0;i<units.size();i++) {
+                    var u=units.get(i);AirPurifierBlockEntity.serverTick(level,u.getBlockPos(),u.getBlockState(),u);
+                }
+                elapsed+=System.nanoTime()-start;allocated+=THREADS.getThreadAllocatedBytes(tid)-beforeBytes;
+            }
+            for(var u:units)require(u.getPower()==u.getMaxPower()-100&&u.getCompressedAirTank().getFill()==7000,
+                    "performance run pays exact maintenance100HE/1000mB per second per device");
+            require(handles.get(0).revision()==revision,"supply and operation never rescan room");
+            if(round>=0) { nanos[round]=elapsed;bytes[round]=allocated; }
+        }
+        Arrays.sort(nanos);Arrays.sort(bytes);
+        JsonObject row=new JsonObject();row.addProperty("name",name);
+        row.addProperty("devices",units.size());
+        row.addProperty("all_devices_tick_p50_ns",nanos[15]/20.0);
+        row.addProperty("all_devices_tick_p95_ns",nanos[29]/20.0);
+        row.addProperty("all_devices_tick_max_ns",nanos[30]/20.0);
+        row.addProperty("bytes_per_device_tick",bytes[15]/(20.0*units.size()));
+        row.addProperty("note","production ticks, includes room query/network subscriptions/normal state packets; input replenishment and clock advancement excluded; no before-after speedup claim");
+        rows.add(row);HbmNtm.LOGGER.info("CLEANROOM_AIR_TICK {}",row);
+    }
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "drone_empty", batch = "cleanroomPairedPerformance", timeoutTicks = 1200)
     public static void pairedRoomQueriesAndInvalidationMeasureSameJvm(GameTestHelper helper) throws Exception {
@@ -95,6 +243,8 @@ public final class CleanroomPairedPerformanceGameTests {
         Arrays.sort(oldNanos); Arrays.sort(newNanos); Arrays.sort(oldBytes); Arrays.sort(newBytes);
         JsonObject row = new JsonObject(); row.addProperty("name", name);
         row.addProperty("before_ns", (double) oldNanos[15] / ops); row.addProperty("after_ns", (double) newNanos[15] / ops);
+        row.addProperty("before_p95_ns", (double) oldNanos[29] / ops); row.addProperty("after_p95_ns", (double) newNanos[29] / ops);
+        row.addProperty("before_max_ns", (double) oldNanos[30] / ops); row.addProperty("after_max_ns", (double) newNanos[30] / ops);
         row.addProperty("before_bytes", (double) oldBytes[15] / ops); row.addProperty("after_bytes", (double) newBytes[15] / ops);
         rows.add(row); HbmNtm.LOGGER.info("CLEANROOM_PAIRED {}", row);
     }

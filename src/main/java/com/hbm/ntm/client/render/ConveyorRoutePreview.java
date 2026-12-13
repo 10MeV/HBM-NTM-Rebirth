@@ -3,6 +3,7 @@ package com.hbm.ntm.client.render;
 import com.hbm.ntm.api.conveyor.ConveyorRoutePlanner;
 import com.hbm.ntm.client.obj.ObjRenderUtils;
 import com.hbm.ntm.item.ConveyorWandItem;
+import com.hbm.ntm.util.HbmModelRenderDistances;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
@@ -96,6 +97,10 @@ public final class ConveyorRoutePreview {
 
         for (PreviewBlock preview : previewBlocks) {
             BlockPos pos = preview.pos();
+            if (!HbmModelRenderDistances.shouldRenderAtSqrDistance(
+                    pos.distToCenterSqr(camera.getPosition()))) {
+                continue;
+            }
             poseStack.pushPose();
             poseStack.translate(pos.getX() - camera.getPosition().x, pos.getY() - camera.getPosition().y,
                     pos.getZ() - camera.getPosition().z);

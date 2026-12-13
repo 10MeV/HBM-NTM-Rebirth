@@ -2,7 +2,6 @@ package com.hbm.ntm.client;
 
 import com.hbm.ntm.api.tile.LegacyUpgradeInfoProvider;
 import com.hbm.ntm.item.ItemMachineUpgrade;
-import com.hbm.ntm.menu.TurretMenu;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -29,10 +28,6 @@ public final class ClientMachineUpgradeTooltip {
 
     private static LegacyUpgradeInfoProvider upgradeProvider(AbstractContainerMenu menu) {
         if (menu instanceof LegacyUpgradeInfoProvider provider) {
-            return provider;
-        }
-        if (menu instanceof TurretMenu turretMenu
-                && turretMenu.getUpgradeInfoProvider() instanceof LegacyUpgradeInfoProvider provider) {
             return provider;
         }
         return null;

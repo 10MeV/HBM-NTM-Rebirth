@@ -225,7 +225,9 @@ public class PneumaticStorageClutterBlockEntity extends HbmFluidNetworkBlockEnti
         }
         ItemStack offered = current.copy();
         offered.setCount((int) Math.min(Integer.MAX_VALUE, amount));
-        return items.insertItem(index, offered, false).getCount();
+        int attempted = offered.getCount();
+        int remaining = items.insertItem(index, offered, false).getCount();
+        return amount - (attempted - remaining);
     }
 
     @Override
@@ -240,7 +242,9 @@ public class PneumaticStorageClutterBlockEntity extends HbmFluidNetworkBlockEnti
         }
         ItemStack offered = stack.copy();
         offered.setCount((int) Math.min(Integer.MAX_VALUE, amount));
-        return items.insertItem(index, offered, false).getCount();
+        int attempted = offered.getCount();
+        int remaining = items.insertItem(index, offered, false).getCount();
+        return amount - (attempted - remaining);
     }
 
     @Override

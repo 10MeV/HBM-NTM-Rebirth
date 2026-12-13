@@ -140,9 +140,14 @@ public class DfcReceiverBlockEntity extends HbmEnergyAndFluidBlockEntity
         return HbmEnergySideMode.OUTPUT;
     }
 
+    private AABB cachedRenderBounds;
+
     @Override
     public AABB getRenderBoundingBox() {
-        return new AABB(worldPosition.offset(-64, -64, -64), worldPosition.offset(65, 65, 65));
+        if (cachedRenderBounds == null) {
+            cachedRenderBounds = new AABB(worldPosition.offset(-64, -64, -64), worldPosition.offset(65, 65, 65));
+        }
+        return cachedRenderBounds;
     }
 
     @Override

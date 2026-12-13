@@ -76,7 +76,7 @@ public class MovingItemEntity extends MovingConveyorObjectEntity implements ICon
     public boolean hurt(DamageSource source, float amount) {
         if (!level().isClientSide && !isRemoved()) {
             // EntityMovingItem#hitByEntity dropped in place; only onLeaveConveyor carries motion.
-            dropAsItem(position(), Vec3.ZERO);
+            dropAsItem(position(), Vec3.ZERO, false);
             discard();
         }
         return true;
@@ -102,7 +102,7 @@ public class MovingItemEntity extends MovingConveyorObjectEntity implements ICon
 
         Vec3 motion = getDeltaMovement();
         Vec3 spawnPos = position().add(motion.scale(2.0D));
-        dropAsItem(spawnPos, new Vec3(motion.x * 2.0D, 0.1D, motion.z * 2.0D));
+        dropAsItem(spawnPos, new Vec3(motion.x * 2.0D, 0.1D, motion.z * 2.0D), true);
         discard();
         return true;
     }
@@ -128,7 +128,7 @@ public class MovingItemEntity extends MovingConveyorObjectEntity implements ICon
         }
     }
 
-    private void dropAsItem(Vec3 spawnPos, Vec3 motion) {
+    private void dropAsItem(Vec3 spawnPos, Vec3 motion, boolean leftConveyor) {
         ItemStack stack = getItemStack();
         if (stack.isEmpty()) {
             return;
@@ -136,7 +136,9 @@ public class MovingItemEntity extends MovingConveyorObjectEntity implements ICon
 
         ItemEntity item = new ItemEntity(level(), spawnPos.x, spawnPos.y, spawnPos.z, stack.copy());
         // EntityMovingItem gave off-belt drops a one-minute lifetime rather than vanilla's five minutes.
-        item.lifespan = OFF_BELT_ITEM_LIFETIME;
+        if (leftConveyor) {
+            item.lifespan = OFF_BELT_ITEM_LIFETIME;
+        }
         item.setDeltaMovement(motion);
         item.hasImpulse = true;
         level().addFreshEntity(item);

@@ -11,6 +11,9 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
@@ -28,6 +31,7 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraftforge.network.NetworkHooks;
 import org.jetbrains.annotations.Nullable;
+import java.util.List;
 
 @SuppressWarnings("deprecation")
 public class PneumaticTubeBlock extends BaseEntityBlock implements Toolable {
@@ -137,12 +141,14 @@ public class PneumaticTubeBlock extends BaseEntityBlock implements Toolable {
 
     @Override
     public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return shape(level, pos);
+        // PneumoTube#setBlockBoundsBasedOnState selected the enclosing AABB;
+        // its addCollisionBoxesToList still used the separate pipe arms.
+        return Shapes.create(shape(level, pos, true).bounds());
     }
 
     @Override
     public VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return shape(level, pos);
+        return shape(level, pos, false);
     }
 
     @Override
@@ -150,19 +156,28 @@ public class PneumaticTubeBlock extends BaseEntityBlock implements Toolable {
         return true;
     }
 
-    private static VoxelShape shape(BlockGetter level, BlockPos pos) {
+    @Override
+    public void appendHoverText(ItemStack stack, @Nullable BlockGetter level, List<Component> tooltip, TooltipFlag flag) {
+        LegacyStandardInfoTooltip.append(tooltip, pneumaticTooltipId());
+    }
+
+    protected String pneumaticTooltipId() {
+        return "pneumatic_tube";
+    }
+
+    private static VoxelShape shape(BlockGetter level, BlockPos pos, boolean includeInventoryEndpoints) {
         VoxelShape shape = CORE;
         for (Direction direction : Direction.values()) {
-            if (connects(level, pos, direction)) {
+            if (connects(level, pos, direction, includeInventoryEndpoints)) {
                 shape = Shapes.or(shape, arm(direction));
             }
         }
         return shape;
     }
 
-    private static boolean connects(BlockGetter level, BlockPos pos, Direction direction) {
+    private static boolean connects(BlockGetter level, BlockPos pos, Direction direction, boolean includeInventoryEndpoints) {
         if (level.getBlockEntity(pos) instanceof PneumaticTubeBlockEntity tube
-                && (tube.getInsertionDirection() == direction || tube.getEjectionDirection() == direction
+                && ((includeInventoryEndpoints && (tube.getInsertionDirection() == direction || tube.getEjectionDirection() == direction))
                 || tube.hasAirConnection(direction))) {
             return true;
         }

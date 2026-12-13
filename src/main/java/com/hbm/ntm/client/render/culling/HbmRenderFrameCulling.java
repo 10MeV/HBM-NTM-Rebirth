@@ -1,6 +1,7 @@
 package com.hbm.ntm.client.render.culling;
 
 import com.hbm.ntm.HbmNtm;
+import com.hbm.ntm.blockentity.LegacyMachineRenderBounds;
 import com.hbm.ntm.client.render.shader.HbmShaderCompatibilityDetector;
 import com.hbm.ntm.client.render.shader.HbmIrisExtendedShaderAccess;
 import com.hbm.ntm.client.render.HbmRenderFrameFlags;
@@ -13,6 +14,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.util.Mth;
@@ -36,6 +38,7 @@ public final class HbmRenderFrameCulling {
     private static final double OCCLUSION_CAMERA_REUSE_MAX_DIST_SQ = 0.25D;
     private static final int OCCLUSION_TTL_TICKS = 20;
     private static final int OCCLUSION_MAX_RAY_STEPS = 100;
+    private static final int OCCLUSION_MAX_PLANE_CELLS = 64;
     private static final int OCCLUSION_MAX_CACHE_ENTRIES = 16384;
     private static final int OCCLUSION_MAX_KEEP_MANHATTAN_BLOCKS = 192;
     private static final long OCCLUSION_STALE_FRAME_TTL = 600L;
@@ -68,17 +71,20 @@ public final class HbmRenderFrameCulling {
         blockEntityFrustum = event.getFrustum();
         Matrix4f projection = event.getProjectionMatrix();
         projectionCaptured = projection != null;
+        LegacyMachineRenderBounds.beginBlockEntityPass();
         pruneVisibilityEntries(frame);
         pruneOcclusionCache(minecraft);
     }
 
     public static void endFrame() {
+        LegacyMachineRenderBounds.endBlockEntityPass();
         FrameStats stats = currentStats;
         lastSnapshot = snapshotOf(stats);
         stats.publishObjInstancedHotPartSample();
     }
 
     public static void clear() {
+        LegacyMachineRenderBounds.endBlockEntityPass();
         blockEntityFrustum = null;
         cameraPosition = Vec3.ZERO;
         projectionCaptured = false;
@@ -91,19 +97,25 @@ public final class HbmRenderFrameCulling {
     }
 
     public static boolean shouldRender(AABB bounds, double maxDistanceSq) {
+        return shouldRender(bounds, maxDistanceSq, null, HbmShaderCompatibilityDetector.isRenderingShadowPass());
+    }
+
+    private static boolean shouldRender(AABB bounds, double maxDistanceSq, BlockPos origin, boolean shadowPass) {
         if (bounds == null) {
             return true;
         }
         FrameStats stats = currentStats;
         stats.visibilityQueries++;
-        if (HbmShaderCompatibilityDetector.isRenderingShadowPass()) {
+        if (shadowPass) {
             stats.shadowPassBypassQueries++;
             stats.visibleQueries++;
             return true;
         }
         // Keep BER/OBJ cutoff semantics identical to entity model culling: the
         // 512-block boundary itself is outside the renderable range.
-        if (maxDistanceSq > 0.0D && distanceToCenterSq(bounds, cameraPosition) >= maxDistanceSq) {
+        // Match the dispatcher and model fade. A changing stem or cable must not move the distance origin.
+        if (maxDistanceSq > 0.0D && (origin == null ? distanceToCenterSq(bounds, cameraPosition)
+                : origin.distToCenterSqr(cameraPosition)) >= maxDistanceSq) {
             stats.distanceCulledQueries++;
             return false;
         }
@@ -121,7 +133,63 @@ public final class HbmRenderFrameCulling {
         return true;
     }
 
+    /** Inclusive offsets below the top. A custom frustum may have holes between the endpoints. */
+    public record VisibleLayers(int first, int last, Frustum perLayer) {
+        public boolean includes(BlockPos position) {
+            return perLayer == null || perLayer.isVisible(new AABB(position));
+        }
+    }
+
+    public static VisibleLayers visibleLayers(BlockPos top, int layers) {
+        int bottom = layers - 1;
+        Frustum frustum = blockEntityFrustum;
+        if (bottom <= 0 || frustum == null || HbmShaderCompatibilityDetector.isRenderingShadowPass()) {
+            return new VisibleLayers(0, bottom, null);
+        }
+        if (frustum.getClass() != Frustum.class || layers < 5) {
+            return new VisibleLayers(0, bottom, frustum);
+        }
+        // Vanilla tests a convex set of planes. For fixed X/Z each plane bounds Y from one
+        // side, so the accepted unit boxes form one interval. Search prefixes and suffixes,
+        // never the midpoint alone (both ends of a tall column can be outside).
+        int first = 0;
+        if (!intersects(frustum, top, 0, 0)) {
+            int low = 1;
+            int high = bottom;
+            while (low < high) {
+                int mid = (low + high) >>> 1;
+                if (intersects(frustum, top, 0, mid)) high = mid;
+                else low = mid + 1;
+            }
+            first = low;
+            if (!intersects(frustum, top, first, first)) {
+                return new VisibleLayers(0, -1, null);
+            }
+        }
+        int last = bottom;
+        if (first < bottom && !intersects(frustum, top, bottom, bottom)) {
+            int low = first;
+            int high = bottom - 1;
+            while (low < high) {
+                int mid = (low + high + 1) >>> 1;
+                if (intersects(frustum, top, mid, bottom)) low = mid;
+                else high = mid - 1;
+            }
+            last = low;
+        }
+        return new VisibleLayers(first, last, null);
+    }
+
+    private static boolean intersects(Frustum frustum, BlockPos top, int first, int last) {
+        return frustum.isVisible(new AABB(top.getX(), top.getY() - last, top.getZ(),
+                top.getX() + 1, top.getY() - first + 1, top.getZ() + 1));
+    }
+
     public static boolean shouldRender(BlockEntity blockEntity, AABB bounds, double maxDistanceSq) {
+        // A shadow view may precede beginFrame. Never read or populate the main camera cache there.
+        if (HbmShaderCompatibilityDetector.isRenderingShadowPass()) {
+            return shouldRender(bounds, maxDistanceSq, null, true);
+        }
         FrameStats stats = currentStats;
         long frame = stats.frameGeneration;
         VisibilityCacheEntry cached = null;
@@ -133,7 +201,8 @@ public final class HbmRenderFrameCulling {
             }
             stats.visibilityCacheMisses++;
         }
-        boolean visible = shouldRender(bounds, maxDistanceSq) && shouldRenderOcclusion(blockEntity, bounds);
+        boolean visible = shouldRender(bounds, maxDistanceSq, blockEntity == null ? null : blockEntity.getBlockPos(), false)
+                && shouldRenderOcclusion(blockEntity, bounds);
         if (blockEntity != null && bounds != null) {
             if (cached == null) {
                 cached = new VisibilityCacheEntry();
@@ -375,10 +444,6 @@ public final class HbmRenderFrameCulling {
             stats.occlusionNoLevelQueries++;
             return true;
         }
-        if (HbmShaderCompatibilityDetector.isRenderingShadowPass()) {
-            stats.shadowPassBypassQueries++;
-            return true;
-        }
         double distSq = distanceToCenterSq(bounds, cameraPosition);
         if (distSq < OCCLUSION_NEAR_DISTANCE_SQ) {
             stats.occlusionNearBypassQueries++;
@@ -386,9 +451,12 @@ public final class HbmRenderFrameCulling {
         }
         BlockPos pos = blockEntity.getBlockPos();
         Level level = blockEntity.getLevel();
-        long key = occlusionCacheKey(pos);
+        long key = pos.asLong();
         long frame = FRAME_GENERATION.get();
         OcclusionCacheEntry cached = OCCLUSION_CACHE.get(key);
+        if (cached != null && !cached.bounds.equals(bounds)) {
+            cached = null;
+        }
         if (cached != null && cached.frame == frame) {
             stats.occlusionCacheHits++;
             if (cached.visible) {
@@ -411,7 +479,7 @@ public final class HbmRenderFrameCulling {
         }
         stats.occlusionCacheMisses++;
         boolean visible = raycastVisible(level, bounds, stats);
-        OCCLUSION_CACHE.put(key, new OcclusionCacheEntry(visible, frame, level.getGameTime(),
+        OCCLUSION_CACHE.put(key, new OcclusionCacheEntry(bounds, visible, frame, level.getGameTime(),
                 cameraPosition.x, cameraPosition.y, cameraPosition.z, geometryStamp));
         trimOcclusionCache();
         if (visible) {
@@ -427,11 +495,6 @@ public final class HbmRenderFrameCulling {
         double dy = (bounds.minY + bounds.maxY) * 0.5D - camera.y;
         double dz = (bounds.minZ + bounds.maxZ) * 0.5D - camera.z;
         return dx * dx + dy * dy + dz * dz;
-    }
-
-    private static long occlusionCacheKey(BlockPos pos) {
-        long key = pos.asLong();
-        return HbmShaderCompatibilityDetector.isRenderingShadowPass() ? key ^ (1L << 62) : key;
     }
 
     private static boolean canReuseOcclusion(OcclusionCacheEntry cached, Level level) {
@@ -457,23 +520,10 @@ public final class HbmRenderFrameCulling {
         double centerX = (bounds.minX + bounds.maxX) * 0.5D;
         double centerY = (bounds.minY + bounds.maxY) * 0.5D;
         double centerZ = (bounds.minZ + bounds.maxZ) * 0.5D;
-        if (!isRayOccluded(level, bounds, centerX, centerY, centerZ, stats)) {
+        if (!Double.isFinite(centerX) || !Double.isFinite(centerY) || !Double.isFinite(centerZ)) {
             return true;
         }
-        return !isRayOccluded(level, bounds, bounds.minX, bounds.minY, bounds.minZ, stats)
-                || !isRayOccluded(level, bounds, bounds.maxX, bounds.minY, bounds.minZ, stats)
-                || !isRayOccluded(level, bounds, bounds.minX, bounds.maxY, bounds.minZ, stats)
-                || !isRayOccluded(level, bounds, bounds.maxX, bounds.maxY, bounds.minZ, stats)
-                || !isRayOccluded(level, bounds, bounds.minX, bounds.minY, bounds.maxZ, stats)
-                || !isRayOccluded(level, bounds, bounds.maxX, bounds.minY, bounds.maxZ, stats)
-                || !isRayOccluded(level, bounds, bounds.minX, bounds.maxY, bounds.maxZ, stats)
-                || !isRayOccluded(level, bounds, bounds.maxX, bounds.maxY, bounds.maxZ, stats)
-                || !isRayOccluded(level, bounds, centerX, bounds.minY, centerZ, stats)
-                || !isRayOccluded(level, bounds, centerX, bounds.maxY, centerZ, stats)
-                || !isRayOccluded(level, bounds, bounds.minX, centerY, centerZ, stats)
-                || !isRayOccluded(level, bounds, bounds.maxX, centerY, centerZ, stats)
-                || !isRayOccluded(level, bounds, centerX, centerY, bounds.minZ, stats)
-                || !isRayOccluded(level, bounds, centerX, centerY, bounds.maxZ, stats);
+        return !isRayOccluded(level, bounds, centerX, centerY, centerZ, stats);
     }
 
     private static boolean isRayOccluded(Level level, AABB bounds, double endX, double endY, double endZ,
@@ -516,8 +566,22 @@ public final class HbmRenderFrameCulling {
             }
             if (currentX != startBlockX || currentY != startBlockY || currentZ != startBlockZ) {
                 RAYCAST_POS.set(currentX, currentY, currentZ);
-                if (!intersectsBlock(bounds, currentX, currentY, currentZ) && isOccluder(level, RAYCAST_POS)) {
-                    return true;
+                if (intersectsBlock(bounds, currentX, currentY, currentZ)) {
+                    return false;
+                }
+                if (isOccluder(level, RAYCAST_POS)) {
+                    // A handful of blocked rays cannot prove that a stem, cable or machine
+                    // is hidden through every gap. Require a continuous opaque cross-section.
+                    if (Math.abs(dx) >= Math.abs(dy) && Math.abs(dx) >= Math.abs(dz)) {
+                        return coveredPlane(level, Direction.Axis.X, currentX, startX, startY, startZ,
+                                bounds.minX, bounds.maxX, bounds.minY, bounds.maxY, bounds.minZ, bounds.maxZ);
+                    }
+                    if (Math.abs(dy) >= Math.abs(dz)) {
+                        return coveredPlane(level, Direction.Axis.Y, currentY, startY, startX, startZ,
+                                bounds.minY, bounds.maxY, bounds.minX, bounds.maxX, bounds.minZ, bounds.maxZ);
+                    }
+                    return coveredPlane(level, Direction.Axis.Z, currentZ, startZ, startX, startY,
+                            bounds.minZ, bounds.maxZ, bounds.minX, bounds.maxX, bounds.minY, bounds.maxY);
                 }
             }
             if (maxX < maxY) {
@@ -537,6 +601,39 @@ public final class HbmRenderFrameCulling {
             }
         }
         return false;
+    }
+
+    // Project all eight box corners onto the middle of the candidate wall. Both depth
+    // endpoints matter when the camera is off-axis. Any doubt or excessive work fails open.
+    private static boolean coveredPlane(Level level, Direction.Axis axis, int slice,
+            double camera, double cameraU, double cameraV, double min, double max,
+            double minU, double maxU, double minV, double maxV) {
+        double offset = slice + 0.5D - camera;
+        if (Math.abs(offset) < 1.0D || !(offset > 0 ? slice + 1 <= min : slice >= max)) {
+            return false;
+        }
+        double t0 = offset / (min - camera);
+        double t1 = offset / (max - camera);
+        int u0 = Mth.floor(cameraU + Math.min((minU - cameraU) * t0, (minU - cameraU) * t1) - 1.0E-6D);
+        int u1 = Mth.floor(cameraU + Math.max((maxU - cameraU) * t0, (maxU - cameraU) * t1) + 1.0E-6D);
+        int v0 = Mth.floor(cameraV + Math.min((minV - cameraV) * t0, (minV - cameraV) * t1) - 1.0E-6D);
+        int v1 = Mth.floor(cameraV + Math.max((maxV - cameraV) * t0, (maxV - cameraV) * t1) + 1.0E-6D);
+        if ((u1 - u0 + 1L) * (v1 - v0 + 1L) > OCCLUSION_MAX_PLANE_CELLS) {
+            return false;
+        }
+        for (int u = u0; u <= u1; u++) {
+            for (int v = v0; v <= v1; v++) {
+                switch (axis) {
+                    case X -> RAYCAST_POS.set(slice, u, v);
+                    case Y -> RAYCAST_POS.set(u, slice, v);
+                    case Z -> RAYCAST_POS.set(u, v, slice);
+                }
+                if (!isOccluder(level, RAYCAST_POS)) {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     private static boolean intersectsBlock(AABB bounds, int x, int y, int z) {
@@ -567,7 +664,8 @@ public final class HbmRenderFrameCulling {
             int py = playerPos.getY();
             int pz = playerPos.getZ();
             OCCLUSION_CACHE.entrySet().removeIf(entry -> {
-                BlockPos pos = BlockPos.of(entry.getKey() & ~(1L << 62));
+                // Bit 62 is part of signed X. Shadow views do not enter this cache.
+                BlockPos pos = BlockPos.of(entry.getKey());
                 int dist = Math.abs(pos.getX() - px) + Math.abs(pos.getY() - py) + Math.abs(pos.getZ() - pz);
                 return dist > OCCLUSION_MAX_KEEP_MANHATTAN_BLOCKS
                         || frame - entry.getValue().frame > OCCLUSION_STALE_FRAME_TTL;
@@ -875,6 +973,7 @@ public final class HbmRenderFrameCulling {
     }
 
     private static final class OcclusionCacheEntry {
+        private final AABB bounds;
         private final boolean visible;
         private long frame;
         private final long gameTime;
@@ -883,8 +982,9 @@ public final class HbmRenderFrameCulling {
         private final double cameraZ;
         private final long geometryStamp;
 
-        private OcclusionCacheEntry(boolean visible, long frame, long gameTime,
+        private OcclusionCacheEntry(AABB bounds, boolean visible, long frame, long gameTime,
                 double cameraX, double cameraY, double cameraZ, long geometryStamp) {
+            this.bounds = bounds;
             this.visible = visible;
             this.frame = frame;
             this.gameTime = gameTime;

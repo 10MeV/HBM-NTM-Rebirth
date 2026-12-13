@@ -27,11 +27,13 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 
 import java.util.Arrays;
+import java.util.List;
 
 @OnlyIn(Dist.CLIENT)
 public class SpentCasingParticle extends Particle {
@@ -160,6 +162,20 @@ public class SpentCasingParticle extends Particle {
         this.rotationYaw += this.momentumYaw;
         this.prevRotationPitch = unwrapPrevious(this.prevRotationPitch, this.rotationPitch);
         this.prevRotationYaw = unwrapPrevious(this.prevRotationYaw, this.rotationYaw);
+    }
+
+    @Override
+    public void move(double motionX, double motionY, double motionZ) {
+        // Particle.move permanently latches stoppedByCollision after landing and
+        // zeros horizontal impact velocity. Legacy casings need fresh collision
+        // checks every tick and retain that velocity for moveWithBounce below.
+        Vec3 movement = this.hasPhysics
+                ? Entity.collideBoundingBox(null, new Vec3(motionX, motionY, motionZ),
+                        this.getBoundingBox(), this.level, List.of())
+                : new Vec3(motionX, motionY, motionZ);
+        this.setBoundingBox(this.getBoundingBox().move(movement));
+        this.setLocationFromBoundingbox();
+        this.onGround = motionY != movement.y && motionY < 0.0D;
     }
 
     private void moveWithBounce(double motionX, double motionY, double motionZ) {

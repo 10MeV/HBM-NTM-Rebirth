@@ -178,6 +178,13 @@ public class CraneLogisticsBlockEntity extends BlockEntity implements MenuProvid
     }
 
     public Direction getInputSide() {
+        // TileEntityCraneBase reads the live metadata. Server-side structure
+        // rotations can replace FACING without reconstructing this block entity.
+        // Clients still use the packet snapshot, which can precede their state update.
+        if (level != null && !level.isClientSide
+                && getBlockState().hasProperty(com.hbm.ntm.block.CraneLogisticsBlock.FACING)) {
+            return getBlockState().getValue(com.hbm.ntm.block.CraneLogisticsBlock.FACING);
+        }
         return inputSide == null ? Direction.NORTH : inputSide;
     }
 
@@ -195,6 +202,7 @@ public class CraneLogisticsBlockEntity extends BlockEntity implements MenuProvid
             return false;
         }
         if (metadata == getInputSide().get3DDataValue()) {
+            inputSide = Direction.from3DDataValue(metadata);
             return true;
         }
         Direction previous = inputSide;
@@ -313,8 +321,17 @@ public class CraneLogisticsBlockEntity extends BlockEntity implements MenuProvid
      * for either the normal orientation branch or one router pattern lane.
      */
     @Override
+    public boolean supportsSettingsCopy(Level level, BlockPos pos) {
+        // CranePartitioner's TileEntityMachineBase does not implement ICopiable.
+        return kind != Kind.PARTITIONER;
+    }
+
+    @Override
     public CompoundTag getSettings(Level level, BlockPos pos) {
         CompoundTag tag = new CompoundTag();
+        if (kind == Kind.PARTITIONER) {
+            return tag;
+        }
         if (kind == Kind.ROUTER) {
             writeCopiedFilterItems(tag);
             tag.putIntArray(TAG_ROUTER_MODES, routerModes);
@@ -329,7 +346,7 @@ public class CraneLogisticsBlockEntity extends BlockEntity implements MenuProvid
 
     @Override
     public void pasteSettings(CompoundTag tag, int index, Level level, Player player, BlockPos pos) {
-        if (tag == null) {
+        if (tag == null || kind == Kind.PARTITIONER) {
             return;
         }
         if (kind == Kind.ROUTER) {
@@ -337,12 +354,16 @@ public class CraneLogisticsBlockEntity extends BlockEntity implements MenuProvid
             return;
         }
         if (index == 1) {
-            // TileEntityCraneBase first applied outputSide, then inputSide.
+            // Settings copying writes exact values. The screwdriver setters
+            // deliberately toggle matching ports and must not be used here.
             if (tag.contains(TAG_SETTINGS_OUTPUT_SIDE, Tag.TAG_ANY_NUMERIC)) {
-                setOutputOverride(Direction.from3DDataValue(tag.getInt(TAG_SETTINGS_OUTPUT_SIDE)));
+                int output = tag.getInt(TAG_SETTINGS_OUTPUT_SIDE);
+                outputOverride = output >= 0 && output < Direction.values().length
+                        ? Direction.from3DDataValue(output) : null;
+                setChangedAndUpdate();
             }
             if (tag.contains(TAG_INPUT_SIDE, Tag.TAG_ANY_NUMERIC)) {
-                setInput(Direction.from3DDataValue(tag.getInt(TAG_INPUT_SIDE)));
+                setLegacyInputSide(tag.getInt(TAG_INPUT_SIDE));
             }
             return;
         }
@@ -351,6 +372,9 @@ public class CraneLogisticsBlockEntity extends BlockEntity implements MenuProvid
 
     @Override
     public List<Component> infoForDisplay(Level level, BlockPos pos) {
+        if (kind == Kind.PARTITIONER) {
+            return List.of();
+        }
         if (kind == Kind.ROUTER) {
             List<Component> patterns = new ArrayList<>(6);
             for (int pattern = 0; pattern < 6; pattern++) {

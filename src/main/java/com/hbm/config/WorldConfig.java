@@ -58,7 +58,7 @@ public final class WorldConfig {
     public static int aluminiumClusterSpawn = 3;
     public static int copperClusterSpawn = 4;
     public static int alexandriteSpawn = 100;
-    // Recorded modern-height density adjustment (2026-06-29): five attempts per chunk.
+    // Modern baseline (2026-06-29): five; the 2026-12-13 entry multiplier makes fifteen actual attempts.
     public static int limestoneSpawn = 5;
     public static int netherUraniumuSpawn = 8;
     public static int netherTungstenSpawn = 10;

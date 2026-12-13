@@ -2,6 +2,8 @@ package com.hbm.ntm.blockentity;
 
 import com.hbm.ntm.block.LegacyVisibleMultiblockMachineBlock;
 import com.hbm.ntm.block.LegacyMachineDefinition;
+import java.util.function.Function;
+import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -16,11 +18,54 @@ public final class LegacyMachineRenderBounds {
     }
 
     public static AABB visibleMultiblockOr(BlockEntity blockEntity, AABB fallback) {
+        return visibleMultiblockOrGet(blockEntity, () -> fallback);
+    }
+
+    // Forge's fallback can resolve a collision shape and build a second layout. Only
+    // ask for it when there is no machine definition to provide the actual bounds.
+    public static AABB visibleMultiblockOrGet(BlockEntity blockEntity, Supplier<AABB> fallback) {
         BlockState state = blockEntity.getBlockState();
         if (state.getBlock() instanceof LegacyVisibleMultiblockMachineBlock block) {
             return block.definition().renderBoundingBox(state, blockEntity.getBlockPos());
         }
-        return fallback;
+        return fallback.get();
+    }
+
+    // Forge asks for bounds before dispatch. Restrict reuse to the same client BER pass,
+    // never a chunk worker, another view, a server query or even the next frame of this tick.
+    private static final ThreadLocal<Object> ACTIVE_PASS = new ThreadLocal<>();
+
+    public static void beginBlockEntityPass() {
+        ACTIVE_PASS.set(new Object());
+    }
+
+    public static void endBlockEntityPass() {
+        ACTIVE_PASS.set(null);
+    }
+
+    public static final class PassCache {
+        private Object pass;
+        private AABB bounds;
+
+        static Object activePass(BlockEntity owner) {
+            return owner.getLevel() != null && owner.getLevel().isClientSide ? ACTIVE_PASS.get() : null;
+        }
+
+        AABB currentBounds(BlockEntity owner) {
+            return pass != null && pass == activePass(owner) ? bounds : null;
+        }
+
+        public <T extends BlockEntity> AABB get(T owner, Function<T, AABB> compute) {
+            Object current = activePass(owner);
+            if (current == null) {
+                return compute.apply(owner);
+            }
+            if (pass != current) {
+                bounds = compute.apply(owner);
+                pass = current;
+            }
+            return bounds;
+        }
     }
 
     /** Entity-owned cache for explicitly fixed geometry, never for arbitrary callbacks. */

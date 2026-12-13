@@ -196,6 +196,9 @@ public class PneumaticStorageMonoBlockEntity extends HbmFluidNetworkBlockEntity 
         }
         if (!copied.isEmpty()) tag.put(TAG_SETTINGS_ITEMS, copied); return tag;
     }
+    @Override public List<Component> infoForDisplay(Level level, BlockPos pos) {
+        return List.of(Component.translatable("copytool.filter"));
+    }
     @Override public void pasteSettings(CompoundTag tag, int index, Level level, Player player, BlockPos pos) {
         if (tag == null) return;
         for (Tag raw : tag.getList(TAG_SETTINGS_ITEMS, Tag.TAG_COMPOUND)) {

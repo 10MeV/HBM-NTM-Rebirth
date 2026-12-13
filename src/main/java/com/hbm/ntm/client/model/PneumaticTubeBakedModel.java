@@ -149,15 +149,16 @@ public class PneumaticTubeBakedModel implements BakedModel {
     private void addTubeGeometry(List<BakedQuad> quads, PneumaticTubeBlockEntity.PneumaticTubeRenderData data,
             FaceSprites body) {
         int pneumaticMask = data.pneumaticMask();
+        // hasEndpoint covers both source roles: insertion is the compressor,
+        // ejection is the receiver. Collars share a pass after either body.
         if (!data.hasEndpoint() && isStraight(pneumaticMask)) {
             addStraight(quads, pneumaticMask);
-            return;
-        }
-
-        addCuboid(quads, body, 5.0F, 5.0F, 5.0F, 11.0F, 11.0F, 11.0F, FULL_MASK & ~pneumaticMask);
-        for (Direction direction : Direction.values()) {
-            if ((pneumaticMask & mask(direction)) != 0) {
-                addDirectArm(quads, body, direction, FULL_MASK & ~axisMask(direction));
+        } else {
+            addCuboid(quads, body, 5.0F, 5.0F, 5.0F, 11.0F, 11.0F, 11.0F, FULL_MASK & ~pneumaticMask);
+            for (Direction direction : Direction.values()) {
+                if ((pneumaticMask & mask(direction)) != 0) {
+                    addDirectArm(quads, body, direction, FULL_MASK & ~axisMask(direction));
+                }
             }
         }
         addEndpoint(quads, data.insertion(), body, uniformSprites(input));

@@ -156,10 +156,15 @@ public class SatelliteLinkBlockEntity extends BlockEntity
                         .withStyle(connected ? ChatFormatting.GREEN : ChatFormatting.RED)));
     }
 
+    private AABB cachedRenderBounds;
+
     @Override
     public AABB getRenderBoundingBox() {
-        return new AABB(worldPosition.getX() - 2, worldPosition.getY(), worldPosition.getZ() - 2,
-                worldPosition.getX() + 3, worldPosition.getY() + 10, worldPosition.getZ() + 3);
+        if (cachedRenderBounds == null) {
+            cachedRenderBounds = new AABB(worldPosition.getX() - 2, worldPosition.getY(), worldPosition.getZ() - 2,
+                    worldPosition.getX() + 3, worldPosition.getY() + 10, worldPosition.getZ() + 3);
+        }
+        return cachedRenderBounds;
     }
 
     private void sync() {

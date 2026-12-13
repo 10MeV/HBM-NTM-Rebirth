@@ -158,10 +158,15 @@ public class BombMultiBlockEntity extends BlockEntity implements MenuProvider {
         setChanged();
     }
 
+    private AABB cachedRenderBounds;
+
     @Override
     public AABB getRenderBoundingBox() {
-        BlockPos pos = getBlockPos();
-        return new AABB(pos.offset(-1, 0, -1), pos.offset(2, 1, 2));
+        if (cachedRenderBounds == null) {
+            BlockPos pos = getBlockPos();
+            cachedRenderBounds = new AABB(pos.offset(-1, 0, -1), pos.offset(2, 1, 2));
+        }
+        return cachedRenderBounds;
     }
 
     @Override

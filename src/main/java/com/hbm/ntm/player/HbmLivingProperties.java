@@ -3,7 +3,6 @@ package com.hbm.ntm.player;
 import com.hbm.ntm.config.ServerConfig;
 import com.hbm.ntm.network.ModMessages;
 import com.hbm.ntm.radiation.RadiationData;
-import com.hbm.ntm.radiation.RadiationUtil;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
@@ -161,9 +160,13 @@ public final class HbmLivingProperties {
     }
 
     public static SyncData writeSyncedData(LivingEntity entity, float chunkRadiation, float resistance) {
-        ContaminationSync contamination = contaminationForSync(entity);
+        return syncData(entity, chunkRadiation, resistance, contaminationForSync(entity));
+    }
+
+    private static SyncData syncData(LivingEntity entity, float chunkRadiation, float resistance,
+                                     ContaminationSync contamination) {
         return new SyncData(
-                RadiationUtil.isPlayerRadiationImmune(entity) ? 0.0F : RadiationData.getStoredRadiation(entity),
+                getRadiation(entity),
                 getDigamma(entity),
                 getRadBuf(entity),
                 chunkRadiation,
@@ -182,7 +185,13 @@ public final class HbmLivingProperties {
     }
 
     public static CompoundTag writeSyncedDataTag(LivingEntity entity, float chunkRadiation, float resistance) {
-        return writeSyncedData(entity, chunkRadiation, resistance).toTag();
+        // A standalone snapshot must neither depend on nor advance the recipient's packet state.
+        return syncData(entity, chunkRadiation, resistance,
+                new ContaminationSync(true, getContaminationEffectsForSync(entity))).toTag();
+    }
+
+    public static void resetContaminationSync(ServerPlayer player) {
+        CONTAMINATION_SYNC_STATE.remove(player);
     }
 
     public static void sync(ServerPlayer player, float chunkRadiation, float resistance) {
@@ -200,7 +209,7 @@ public final class HbmLivingProperties {
 
     public static LegacySyncData writeLegacySyncedData(LivingEntity entity) {
         return new LegacySyncData(
-                RadiationUtil.isPlayerRadiationImmune(entity) ? 0.0F : RadiationData.getStoredRadiation(entity),
+                getRadiation(entity),
                 getDigamma(entity),
                 RadiationData.getStoredAsbestos(entity),
                 getBombTimer(entity),
@@ -323,7 +332,7 @@ public final class HbmLivingProperties {
                 safeData.getInt("hfr_phosphorus"),
                 safeData.getInt("hfr_balefire"),
                 safeData.getInt("hfr_blackfire"),
-                true,
+                !safeData.contains("contaminationUpdated") || safeData.getBoolean("contaminationUpdated"),
                 contaminationEffectsFromTag(safeData.getList("contamination", Tag.TAG_COMPOUND)));
     }
 
@@ -918,6 +927,7 @@ public final class HbmLivingProperties {
             tag.putInt("hfr_phosphorus", phosphorus);
             tag.putInt("hfr_balefire", balefire);
             tag.putInt("hfr_blackfire", blackFire);
+            tag.putBoolean("contaminationUpdated", contaminationUpdated);
             tag.put("contamination", toListTag(contaminationEffects));
             return tag;
         }

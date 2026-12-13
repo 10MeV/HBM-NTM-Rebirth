@@ -370,9 +370,14 @@ public class BlastFurnaceBlockEntity extends HbmFluidBlockEntity
         this.fuel = Math.max(0, fuel);
     }
 
+    private AABB cachedRenderBounds;
+
     @Override
     public AABB getRenderBoundingBox() {
-        return new AABB(worldPosition.offset(-1, 0, -1), worldPosition.offset(2, 7, 2));
+        if (cachedRenderBounds == null) {
+            cachedRenderBounds = new AABB(worldPosition.offset(-1, 0, -1), worldPosition.offset(2, 7, 2));
+        }
+        return cachedRenderBounds;
     }
 
     private boolean tickServer(Level level, BlockPos pos, BlockState state) {

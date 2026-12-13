@@ -98,8 +98,9 @@ public final class LegacyJavaRecipeCoverageProvider implements DataProvider {
             Map.entry(14, "GeneralConfig.enable528 controller blueprint milestone is excluded by the configuration modernization rule"));
     private static final List<CountRecipeFamily> COUNT_RECIPE_FAMILIES = List.of(
             new CountRecipeFamily("press", "PressRecipes.java", "hbmPress.json", "press", 48,
-                    "source orders 40..47 are paper pages whose only source use is book_of_ assembly; excluded manual chain",
-                    Map.of(40, "page_of_ PAGE1 paper manual acquisition", 41, "page_of_ PAGE2 paper manual acquisition",
+                    "source order 39 is superseded by lithography and 40..47 belong to the excluded paper manual chain",
+                    Map.of(39, "printed silicon wafer retired with the circuit stamps",
+                            40, "page_of_ PAGE1 paper manual acquisition", 41, "page_of_ PAGE2 paper manual acquisition",
                             42, "page_of_ PAGE3 paper manual acquisition", 43, "page_of_ PAGE4 paper manual acquisition",
                             44, "page_of_ PAGE5 paper manual acquisition", 45, "page_of_ PAGE6 paper manual acquisition",
                             46, "page_of_ PAGE7 paper manual acquisition", 47, "page_of_ PAGE8 paper manual acquisition")),

@@ -16,6 +16,7 @@ import com.mojang.blaze3d.vertex.VertexFormat;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -30,6 +31,7 @@ import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 import org.lwjgl.glfw.GLFW;
 
@@ -343,7 +345,9 @@ public final class LegacyGuiElements {
     }
 
     public static boolean isMouseOver(double mouseX, double mouseY, int x, int y, int width, int height) {
-        return x <= mouseX && x + width > mouseX && y < mouseY && y + height >= mouseY;
+        // GameRenderer truncates the scaled cursor for render(), while clicks retain fractions.
+        // Use the same pixel for both so a click at y + 0.5 cannot select the next button.
+        return isMouseOver((int) mouseX, (int) mouseY, x, y, width, height);
     }
 
     public static boolean checkClick(int mouseX, int mouseY, int guiLeft, int guiTop, int left, int top, int width,
@@ -378,6 +382,22 @@ public final class LegacyGuiElements {
         renderInfoTooltip(graphics, font, mouseX, mouseY, x, y, width, height,
                 Component.literal(HbmMathUtil.getShortNumber(power) + "/" + HbmMathUtil.getShortNumber(maxPower)
                         + "HE"));
+    }
+
+    // A vanilla slot can extend one pixel into an adjacent legacy gauge.
+    public static boolean hasItemTooltip(@Nullable Slot hoveredSlot, ItemStack carried) {
+        return carried.isEmpty() && hoveredSlot != null && hoveredSlot.hasItem();
+    }
+
+    // Keep the legacy mode lines attached to the item when the tooltip wraps or moves at a screen edge.
+    public static List<Component> withPatternMode(List<Component> itemLines, Component mode) {
+        if (mode.getString().isEmpty()) {
+            return itemLines;
+        }
+        List<Component> lines = new ArrayList<>(itemLines);
+        lines.add(Component.translatable("text.hbm_ntm_rebirth.3bee845f04ae").withStyle(ChatFormatting.RED));
+        lines.add(mode.copy().withStyle(ChatFormatting.YELLOW));
+        return lines;
     }
 
     public static List<Component> getUpgradeInfo(Object provider) {
@@ -445,6 +465,15 @@ public final class LegacyGuiElements {
             int width, int height, int tooltipX, int tooltipY, String... lines) {
         renderCustomInfoTooltip(graphics, font, mouseX, mouseY, x, y, width, height, tooltipX, tooltipY,
                 textComponents(lines));
+    }
+
+    public static void renderCleanroomWarning(GuiGraphics graphics, Font font, int left, int top,
+            int mouseX, int mouseY, com.hbm.ntm.menu.CleanroomWarningSlot warning) {
+        if (!warning.visible()) return;
+        int x = left - 16, y = top + 16;
+        renderInfoPanel(graphics, x, y, 6);
+        if (mouseX >= x && mouseX < left && mouseY >= y && mouseY < y + 16)
+            graphics.renderTooltip(font, Component.translatable(warning.tooltipKey()), mouseX, mouseY);
     }
 
     public static void renderInfoPanel(GuiGraphics graphics, int x, int y, int type) {
@@ -627,37 +656,69 @@ public final class LegacyGuiElements {
         graphics.pose().popPose();
     }
 
+    static void renderStackChoices(GuiGraphics graphics, Font font, @Nullable Component title, List<ItemStack> stacks,
+            int mouseX, int mouseY) {
+        int count = stacks.size();
+        if (count == 0) {
+            return;
+        }
+        int selected = (int) (System.currentTimeMillis() / 1000L % count);
+        List<List<StackTextPart>> lines = new ArrayList<>();
+        if (title != null) {
+            lines.add(List.of(StackTextPart.text(title)));
+        }
+        List<StackTextPart> icons = stacks.stream().map(StackTextPart::stack).toList();
+        if (count < 10) {
+            lines.add(icons);
+        } else if (count < 24) {
+            lines.add(icons.subList(0, count / 2));
+            lines.add(icons.subList(count / 2, count));
+        } else {
+            int first = (int) Math.ceil(count / 3.0D);
+            int second = (int) Math.ceil(count * 2.0D / 3.0D);
+            lines.add(icons.subList(0, first));
+            lines.add(icons.subList(first, second));
+            lines.add(icons.subList(second, count));
+        }
+        lines.add(List.of(StackTextPart.text(stacks.get(selected).getHoverName())));
+        // Legacy stackSize = 0 marked the current choice. In 1.20 it also hides the item.
+        renderStackText(graphics, font, lines, mouseX, mouseY, count > 1 ? selected : -1);
+    }
+
     public static void renderStackText(GuiGraphics graphics, Font font, List<List<StackTextPart>> lines, int mouseX,
             int mouseY) {
+        renderStackText(graphics, font, lines, mouseX, mouseY, -1);
+    }
+
+    private static void renderStackText(GuiGraphics graphics, Font font, List<List<StackTextPart>> lines, int mouseX,
+            int mouseY, int highlightedItem) {
         if (lines == null || lines.isEmpty()) {
             return;
         }
 
-        int tooltipHeight = 0;
+        int tooltipHeight = lines.size() > 1 ? STANDARD_HEADER_OFFSET : 0;
         int tooltipWidth = 0;
         for (List<StackTextPart> line : lines) {
             int lineWidth = 0;
             boolean hasStack = false;
-            for (StackTextPart part : line) {
+            for (int i = 0; i < line.size(); i++) {
+                StackTextPart part = line.get(i);
                 if (part.item()) {
                     lineWidth += 18;
                     hasStack = true;
                 } else {
                     lineWidth += font.width(part.text().getVisualOrderText());
+                    if (i + 1 < line.size()) {
+                        lineWidth += 2;
+                    }
                 }
             }
             tooltipWidth = Math.max(tooltipWidth, lineWidth);
-            tooltipHeight += hasStack ? 18 : 10;
+            tooltipHeight += hasStack ? 18 : STANDARD_LINE_DIST;
         }
 
-        int boundX = mouseX + 12;
-        int boundY = mouseY - 12;
-        if (boundX + tooltipWidth > graphics.guiWidth()) {
-            boundX -= 28 + tooltipWidth;
-        }
-        if (boundY + tooltipHeight + 6 > graphics.guiHeight()) {
-            boundY = graphics.guiHeight() - tooltipHeight - 6;
-        }
+        int boundX = tooltipX(graphics, mouseX, tooltipWidth);
+        int boundY = tooltipY(graphics, mouseY, tooltipHeight);
 
         PoseStack pose = graphics.pose();
         pose.pushPose();
@@ -666,6 +727,7 @@ public final class LegacyGuiElements {
                 STANDARD_COLOR_BACKGROUND, STANDARD_COLOR_LINE0, STANDARD_COLOR_LINE1);
 
         int lineY = boundY;
+        int itemIndex = 0;
         for (int lineIndex = 0; lineIndex < lines.size(); lineIndex++) {
             List<StackTextPart> line = lines.get(lineIndex);
             boolean hasStack = line.stream().anyMatch(StackTextPart::item);
@@ -673,7 +735,7 @@ public final class LegacyGuiElements {
             for (StackTextPart part : line) {
                 if (part.item()) {
                     ItemStack stack = part.stack();
-                    if (stack.isEmpty() || stack.getCount() == 0) {
+                    if (stack.isEmpty() || itemIndex == highlightedItem) {
                         graphics.fillGradient(boundX + indent - 1, lineY - 1, boundX + indent + 17, lineY + 17,
                                 0xFFFF0000, 0xFFFF0000);
                         graphics.fillGradient(boundX + indent, lineY, boundX + indent + 16, lineY + 16,
@@ -683,6 +745,7 @@ public final class LegacyGuiElements {
                         graphics.renderItem(stack, boundX + indent, lineY);
                         graphics.renderItemDecorations(font, stack, boundX + indent, lineY);
                     }
+                    itemIndex++;
                     indent += 18;
                 } else {
                     FormattedCharSequence text = part.text().getVisualOrderText();
@@ -691,9 +754,9 @@ public final class LegacyGuiElements {
                 }
             }
             if (lineIndex == 0) {
-                lineY += 2;
+                lineY += STANDARD_HEADER_OFFSET;
             }
-            lineY += hasStack ? 18 : 10;
+            lineY += hasStack ? 18 : STANDARD_LINE_DIST;
         }
         pose.popPose();
     }
@@ -780,25 +843,13 @@ public final class LegacyGuiElements {
             tooltipWidth = Math.max(tooltipWidth, font.width(line));
         }
 
-        int boundX = mouseX + 12;
-        int boundY = mouseY - 12;
         int tooltipHeight = 6 + headerOffset;
         if (visualLines.size() > 1) {
             tooltipHeight += 2 + (visualLines.size() - 1) * lineDist;
         }
 
-        if (boundX + tooltipWidth + 4 > graphics.guiWidth()) {
-            boundX -= 28 + tooltipWidth;
-        }
-        if (boundY + tooltipHeight + 6 > graphics.guiHeight()) {
-            boundY = graphics.guiHeight() - tooltipHeight - 6;
-        }
-        if (boundX < 4) {
-            boundX = 4;
-        }
-        if (boundY < 4) {
-            boundY = 4;
-        }
+        int boundX = tooltipX(graphics, mouseX, tooltipWidth);
+        int boundY = tooltipY(graphics, mouseY, tooltipHeight);
 
         PoseStack pose = graphics.pose();
         pose.pushPose();
@@ -815,6 +866,18 @@ public final class LegacyGuiElements {
             textY += lineDist;
         }
         pose.popPose();
+    }
+
+    private static int tooltipX(GuiGraphics graphics, int mouseX, int width) {
+        int x = mouseX + 12;
+        if (x + width + 4 > graphics.guiWidth()) {
+            x -= 28 + width;
+        }
+        return Math.max(4, x);
+    }
+
+    private static int tooltipY(GuiGraphics graphics, int mouseY, int height) {
+        return Math.max(4, Math.min(mouseY - 12, graphics.guiHeight() - height - 6));
     }
 
     private static void drawTooltipFrame(GuiGraphics graphics, int x, int y, int width, int height, int background0,

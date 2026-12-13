@@ -8,5 +8,6 @@ public enum HazardType {
     ASBESTOS,
     COAL,
     HYDROACTIVE,
-    EXPLOSIVE
+    EXPLOSIVE,
+    CLEANROOM_SENSITIVE
 }

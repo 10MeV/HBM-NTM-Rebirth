@@ -86,10 +86,15 @@ public class CustomNukeBlockEntity extends BlockEntity implements MenuProvider {
         return cachedStats;
     }
 
+    private AABB cachedRenderBounds;
+
     @Override
     public AABB getRenderBoundingBox() {
-        BlockPos pos = getBlockPos();
-        return new AABB(pos.offset(-4, -1, -4), pos.offset(5, 3, 5));
+        if (cachedRenderBounds == null) {
+            BlockPos pos = getBlockPos();
+            cachedRenderBounds = new AABB(pos.offset(-4, -1, -4), pos.offset(5, 3, 5));
+        }
+        return cachedRenderBounds;
     }
 
     private static CustomNukeStats calculateStats(ItemStackHandler items) {

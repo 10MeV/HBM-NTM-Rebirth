@@ -1128,7 +1128,8 @@ public final class LegacyTileRenderPlans {
             if (dist <= 0.0D) {
                 continue;
             }
-            double pitch = Math.toDegrees(-Math.asin((target.dy() + 0.5D) / dist)) + 90.0D;
+            double pitch = Math.toDegrees(-Math.asin(Math.max(-1.0D,
+                    Math.min(1.0D, (target.dy() + 0.5D) / dist)))) + 90.0D;
             double yaw = Math.toDegrees(-Math.atan2(target.dz(), target.dx())) + 180.0D;
             beams.add(new SolarBeamPlan(target, dist, yaw, pitch,
                     additiveBlendPlan(false, 0.0F), solarBeamQuads(beams.size(), dist)));

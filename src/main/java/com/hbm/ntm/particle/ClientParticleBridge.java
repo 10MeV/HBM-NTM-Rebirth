@@ -14,6 +14,17 @@ public final class ClientParticleBridge {
                 com.hbm.ntm.client.particle.HbmParticleEffects.handleAux(data));
     }
 
+    /** Local gas visuals carry no network payload; keep the legacy aux decoder for actual packets. */
+    public static void spawnLegacyColoredGasCloud(double x, double y, double z, float red, float green, float blue) {
+        DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () ->
+                com.hbm.ntm.client.particle.HbmParticleEffects.spawnLegacyColoredGasCloud(x, y, z, red, green, blue));
+    }
+
+    public static void spawnVanilla(String mode, double x, double y, double z) {
+        DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () ->
+                com.hbm.ntm.client.particle.HbmParticleEffects.spawnVanilla(mode, x, y, z));
+    }
+
     public static void burst(BlockPos pos, BlockState state) {
         DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () ->
                 com.hbm.ntm.client.particle.HbmParticleEffects.burst(pos, state));

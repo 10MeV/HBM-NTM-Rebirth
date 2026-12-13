@@ -408,9 +408,14 @@ public class FusionPlasmaForgeBlockEntity extends HbmEnergyAndFluidBlockEntity
         return true;
     }
 
+    private AABB cachedRenderBounds;
+
     @Override
     public AABB getRenderBoundingBox() {
-        return new AABB(worldPosition.offset(-5, 0, -5), worldPosition.offset(5, 6, 6));
+        if (cachedRenderBounds == null) {
+            cachedRenderBounds = new AABB(worldPosition.offset(-5, 0, -5), worldPosition.offset(5, 6, 6));
+        }
+        return cachedRenderBounds;
     }
 
     @Override

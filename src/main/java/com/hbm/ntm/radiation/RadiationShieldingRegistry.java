@@ -10,7 +10,7 @@ public final class RadiationShieldingRegistry {
     private static final Map<Item, Float> RESISTANCE = new IdentityHashMap<>();
 
     public static void register(Item item, float resistance) {
-        RESISTANCE.put(item, Math.max(0.0F, resistance));
+        RESISTANCE.put(item, resistance);
     }
 
     public static void remove(Item item) {

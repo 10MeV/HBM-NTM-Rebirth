@@ -110,6 +110,7 @@ public abstract class Satellite extends com.hbm.ntm.satellite.Satellite {
         registerDefault(SatellitePrecisionLaser.class, LegacySatelliteType.PRECISION_LASER);
         registerDefault(SatelliteDetector.class, LegacySatelliteType.DETECTOR);
         registerDefault(SatelliteRayScan.class, LegacySatelliteType.RAY_SCAN);
+        registerDefault(SatelliteDysonRelay.class, LegacySatelliteType.DYSON_RELAY);
     }
 
     private static void registerDefault(Class<? extends Satellite> satelliteClass, LegacySatelliteType type) {
@@ -131,7 +132,8 @@ public abstract class Satellite extends com.hbm.ntm.satellite.Satellite {
                 || satelliteClass == SatelliteHorizons.class
                 || satelliteClass == SatellitePrecisionLaser.class
                 || satelliteClass == SatelliteDetector.class
-                || satelliteClass == SatelliteRayScan.class;
+                || satelliteClass == SatelliteRayScan.class
+                || satelliteClass == SatelliteDysonRelay.class;
     }
 
     private static Class<? extends Satellite> legacyClassFromType(LegacySatelliteType type) {
@@ -151,6 +153,7 @@ public abstract class Satellite extends com.hbm.ntm.satellite.Satellite {
             case PRECISION_LASER -> SatellitePrecisionLaser.class;
             case DETECTOR -> SatelliteDetector.class;
             case RAY_SCAN -> SatelliteRayScan.class;
+            case DYSON_RELAY -> SatelliteDysonRelay.class;
         };
     }
 }

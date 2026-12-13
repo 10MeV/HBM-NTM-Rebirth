@@ -1,0 +1,68 @@
+{
+  "type": "hbm_ntm_rebirth:assembly_machine",
+  "duration": 800,
+  "input_fluids": [],
+  "input_items": [
+    {
+      "count": 6,
+      "ingredient": {
+        "tag": "forge:cast_plates/steel"
+      },
+      "legacy_ore": "plateCastSteel"
+    },
+    {
+      "count": 16,
+      "ingredient": {
+        "tag": "forge:plates/titanium"
+      },
+      "legacy_ore": "plateTitanium"
+    },
+    {
+      "count": 1,
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:gear_large_steel"
+      }
+    },
+    {
+      "count": 2,
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:motor_desh"
+      }
+    },
+    {
+      "count": 1,
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:blades_desh"
+      }
+    },
+    {
+      "count": 4,
+      "ingredient": {
+        "tag": "forge:pipes/copper"
+      },
+      "legacy_ore": "ntmpipeCopper"
+    },
+    {
+      "count": 2,
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:circuit_advanced"
+      }
+    },
+    {
+      "count": 2,
+      "ingredient": {
+        "tag": "forge:dusts/diamond"
+      },
+      "legacy_ore": "dustDiamond"
+    }
+  ],
+  "internal_name": "ass.waferDicer",
+  "output_fluids": [],
+  "output_items": [
+    {
+      "item": "hbm_ntm_rebirth:wafer_dicer"
+    }
+  ],
+  "pools": [],
+  "power": 100
+}

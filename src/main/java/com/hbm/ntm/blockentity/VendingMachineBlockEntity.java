@@ -11,8 +11,13 @@ public class VendingMachineBlockEntity extends BlockEntity {
         super(ModBlockEntities.VENDING_MACHINE.get(), pos, state);
     }
 
+    private AABB cachedRenderBounds;
+
     @Override
     public AABB getRenderBoundingBox() {
-        return new AABB(worldPosition, worldPosition.offset(1, 2, 1));
+        if (cachedRenderBounds == null) {
+            cachedRenderBounds = new AABB(worldPosition, worldPosition.offset(1, 2, 1));
+        }
+        return cachedRenderBounds;
     }
 }

@@ -86,8 +86,14 @@ public class FluidPipeAnchorBlockEntity extends FluidPipeBlockEntity {
         return !remoteConnections.isEmpty();
     }
 
+    private final LegacyMachineRenderBounds.PassCache renderBounds = new LegacyMachineRenderBounds.PassCache();
+
     @Override
     public AABB getRenderBoundingBox() {
+        return renderBounds.get(this, FluidPipeAnchorBlockEntity::computeRenderBounds);
+    }
+
+    private AABB computeRenderBounds() {
         int minX = worldPosition.getX();
         int minY = worldPosition.getY();
         int minZ = worldPosition.getZ();

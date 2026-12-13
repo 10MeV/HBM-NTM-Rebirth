@@ -262,7 +262,7 @@ public class TurretScreen extends AbstractContainerScreen<TurretMenu> {
     }
 
     private void renderFluidTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
-        if (!menu.hasFluidTank() || !isHovering(134, 63, 7, 52, mouseX, mouseY)) {
+        if (!menu.hasFluidTank() || !LegacyGuiElements.checkClick(mouseX, mouseY, leftPos, topPos, 134, 63, 7, 52)) {
             return;
         }
         LegacyGuiElements.renderFluidTooltip(graphics, font, menu.getTankData(),

@@ -76,8 +76,13 @@ public class LegacyDemonLampBlockEntity extends BlockEntity {
         }
     }
 
+    private AABB cachedRenderBounds;
+
     @Override
     public AABB getRenderBoundingBox() {
-        return new AABB(worldPosition).inflate(AURA_RENDER_RADIUS);
+        if (cachedRenderBounds == null) {
+            cachedRenderBounds = new AABB(worldPosition).inflate(AURA_RENDER_RADIUS);
+        }
+        return cachedRenderBounds;
     }
 }

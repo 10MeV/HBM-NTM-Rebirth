@@ -61,7 +61,9 @@ public final class ArmorModEvents {
             new GauntletAmmo(ModItems.AMMO_STANDARD_G12_EXPLOSIVE, LegacySednaRuntimeBulletConfigs.G12_EXPLOSIVE),
             new GauntletAmmo(ModItems.AMMO_STANDARD_G12_PHOSPHORUS, LegacySednaRuntimeBulletConfigs.G12_PHOSPHORUS));
 
-    @SubscribeEvent
+    // ModEventHandler.onLivingUpdate processed worn modules before EntityEffectHandler
+    // flushed exposure and checked the lethal dose. Keep this order across subscribers.
+    @SubscribeEvent(priority = EventPriority.HIGH)
     public static void onLivingTick(LivingEvent.LivingTickEvent event) {
         LivingEntity entity = event.getEntity();
         if (entity.level().isClientSide || entity.isDeadOrDying()) {
@@ -199,6 +201,7 @@ public final class ArmorModEvents {
             for (ItemStack mod : ArmorModHandler.pryMods(armor)) {
                 if (mod.getItem() instanceof ArmorModItem armorMod) {
                     armorMod.onArmorModTick(entity, armor, mod);
+                    // This includes the polonium insert's 100 RAD/s. Do not add a second dose in modUpdate.
                     HazardExposureUtil.applyHazards(entity, mod);
                 }
             }

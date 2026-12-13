@@ -128,8 +128,11 @@ public class ConveyorWandItem extends Item implements LegacyLookOverlayItemProvi
 
     @Override
     public void inventoryTick(ItemStack stack, Level level, Entity entity, int slot, boolean selected) {
-        if (!selected && hasStart(stack)) {
-            clearStart(stack);
+        if (!selected && hasStart(stack) && entity instanceof Player player) {
+            ItemStack held = player.getMainHandItem();
+            if (!held.is(this) || getType(held) != getType(stack)) {
+                clearStart(stack);
+            }
         }
     }
 

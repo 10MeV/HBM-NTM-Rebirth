@@ -1,0 +1,39 @@
+{
+  "type": "hbm_ntm_rebirth:precass",
+  "duration": 400,
+  "input_fluids": [],
+  "input_items": [
+    {
+      "count": 16,
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:silicon_chip_soc"
+      }
+    },
+    {
+      "count": 1,
+      "ingredient": {
+        "tag": "forge:ingots/any_plastic"
+      },
+      "legacy_ore": "ingotAnyPlastic"
+    },
+    {
+      "count": 1,
+      "ingredient": {
+        "tag": "forge:wires/gold"
+      },
+      "legacy_ore": "wireFineGold"
+    }
+  ],
+  "internal_name": "precass.microchip",
+  "output_fluids": [],
+  "output_items": [
+    {
+      "count": 16,
+      "item": "hbm_ntm_rebirth:circuit_chip"
+    }
+  ],
+  "pools": [],
+  "power": 200,
+  "requires_cleanroom": true,
+  "source_order": 2
+}

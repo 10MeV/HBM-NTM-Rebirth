@@ -249,9 +249,14 @@ public class FusionMHDTBlockEntity extends HbmEnergyAndFluidBlockEntity
         return HbmEnergySideMode.OUTPUT;
     }
 
+    private AABB cachedRenderBounds;
+
     @Override
     public AABB getRenderBoundingBox() {
-        return new AABB(worldPosition.offset(-7, 0, -7), worldPosition.offset(8, 4, 8));
+        if (cachedRenderBounds == null) {
+            cachedRenderBounds = new AABB(worldPosition.offset(-7, 0, -7), worldPosition.offset(8, 4, 8));
+        }
+        return cachedRenderBounds;
     }
 
     @Override

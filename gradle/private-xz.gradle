@@ -1,0 +1,78 @@
+import org.objectweb.asm.ClassReader
+import org.objectweb.asm.ClassWriter
+import org.objectweb.asm.commons.ClassRemapper
+import org.objectweb.asm.commons.Remapper
+import java.util.jar.JarEntry
+import java.util.jar.JarFile
+import java.util.jar.JarOutputStream
+
+buildscript {
+    repositories {
+        maven { url = 'https://maven.aliyun.com/repository/public' }
+        mavenCentral()
+    }
+    dependencies {
+        classpath 'org.ow2.asm:asm-commons:9.7'
+    }
+}
+
+// ASM is a build-time tool only, using the already cached Forge tooling version.
+// The upstream library is a build
+// input only: neither development nor production exposes its public packages.
+configurations {
+    xzDecoder {
+        canBeConsumed = false
+        canBeResolved = true
+        transitive = false
+    }
+}
+dependencies {
+    xzDecoder 'org.tukaani:xz:1.10'
+}
+
+def privateXzJar = layout.buildDirectory.file('private-libraries/hbm-private-xz-1.10.jar')
+def relocateXzDecoder = tasks.register('relocateXzDecoder') {
+    inputs.files(configurations.xzDecoder)
+    outputs.file(privateXzJar)
+    doLast {
+        def target = privateXzJar.get().asFile
+        target.parentFile.mkdirs()
+        def remapper = new Remapper() {
+            @Override
+            String map(String name) {
+                return name.startsWith('org/tukaani/xz/')
+                        ? 'com/hbm/ntm/internal/xz/' + name.substring('org/tukaani/xz/'.length()) : name
+            }
+        }
+        // XZ is multi-release. Select exactly the implementations used by our
+        // minimum Java 17 runtime, including its Java 9 CRC64/array helpers.
+        // Do not carry its module-info or Automatic-Module-Name into the mod.
+        new JarFile(configurations.xzDecoder.singleFile, true, JarFile.OPEN_READ,
+                Runtime.Version.parse('17')).withCloseable { source ->
+            new JarOutputStream(new FileOutputStream(target)).withCloseable { output ->
+                source.versionedStream().filter { entry ->
+                    entry.name.startsWith('org/tukaani/xz/') && entry.name.endsWith('.class')
+                }.sorted(Comparator.comparing { entry -> entry.name }).forEach { entry ->
+                    def writer = new ClassWriter(0)
+                    source.getInputStream(entry).withCloseable { input ->
+                        new ClassReader(input).accept(new ClassRemapper(writer, remapper), 0)
+                    }
+                    def relocated = new JarEntry(remapper.map(entry.name))
+                    relocated.time = 0L
+                    output.putNextEntry(relocated)
+                    output.write(writer.toByteArray())
+                    output.closeEntry()
+                }
+            }
+        }
+    }
+}
+
+def privateXzFiles = files(privateXzJar).builtBy(relocateXzDecoder)
+dependencies {
+    minecraftLibrary privateXzFiles
+}
+tasks.named('jar', Jar).configure {
+    dependsOn relocateXzDecoder
+    from({ zipTree(privateXzJar.get().asFile) })
+}

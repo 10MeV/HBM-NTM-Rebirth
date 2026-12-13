@@ -30,7 +30,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 
-public class GenericMachineRecipe implements Recipe<Container> {
+public class GenericMachineRecipe implements Recipe<Container>, com.hbm.ntm.cleanroom.CleanroomRecipeRequirement {
     public static final int UNSPECIFIED_SOURCE_ORDER = Integer.MAX_VALUE;
     public static final Comparator<GenericMachineRecipe> LEGACY_ORDER =
             Comparator.comparingInt(GenericMachineRecipe::getSourceOrder)
@@ -40,6 +40,8 @@ public class GenericMachineRecipe implements Recipe<Container> {
     private final Machine machine;
     private final String internalName;
     private final int duration;
+    @Nullable private final String semiconductorDuration;
+    @Nullable private final String semiconductorPower;
     private final long power;
     private final List<HbmIngredient> itemInputs;
     private final List<HbmFluidStack> fluidInputs;
@@ -55,8 +57,19 @@ public class GenericMachineRecipe implements Recipe<Container> {
     private final String nameWrapper;
     private final int sourceOrder;
     private boolean requiresCleanroom;
+    private boolean exactDuration;
+    private int minimumLightTier;
+    private int ultrapureWaterPerTick;
+    private int xenonPerTick;
 
     public boolean requiresCleanroom() { return requiresCleanroom; }
+    public boolean exactDuration() { return exactDuration; }
+    public int getMinimumLightTier() { return minimumLightTier; }
+    public int getUltrapureWaterPerTick() { return ultrapureWaterPerTick; }
+    public int getXenonPerTick() { return xenonPerTick; }
+    int requiredInputTanks() {
+        return fluidInputs.size() + (ultrapureWaterPerTick > 0 || xenonPerTick > 0 ? 1 : 0);
+    }
 
     public GenericMachineRecipe(ResourceLocation id, Machine machine, String internalName, int duration, long power,
             List<HbmIngredient> itemInputs, List<HbmFluidStack> fluidInputs,
@@ -77,7 +90,13 @@ public class GenericMachineRecipe implements Recipe<Container> {
         this.machine = machine;
         this.internalName = internalName.isBlank() ? id.toString() : internalName;
         this.duration = Math.max(0, duration);
+        this.semiconductorDuration = switch (machine) {
+            case EUV_LITHOGRAPHY, SILICON_CRYSTAL_GROWER, WAFER_SAW, WAFER_DICER, ULTRAPURE_WATER_MACHINE ->
+                    this.duration % 20 == 0 ? (this.duration / 20) + "s" : secondsLabel(this.duration);
+            default -> null;
+        };
         this.power = Math.max(0L, power);
+        this.semiconductorPower = semiconductorDuration == null ? null : perSecondPowerLabel(this.power);
         this.itemInputs = List.copyOf(itemInputs);
         this.fluidInputs = List.copyOf(fluidInputs);
         this.itemOutputs = List.copyOf(itemOutputs);
@@ -103,8 +122,26 @@ public class GenericMachineRecipe implements Recipe<Container> {
         return duration;
     }
 
+    /** Preserve legacy JEI units for other machines. Processing and network data always use ticks. */
+    public String getRecipeTimeLabel() {
+        return semiconductorDuration != null ? semiconductorDuration : BobMathUtil.getShortNumber(duration) + " ticks";
+    }
+
     public long getPower() {
         return power;
+    }
+
+    /** Display only. Recipes, packets and machines store and consume HE per tick. */
+    public String getRecipePowerLabel() {
+        return semiconductorPower != null ? semiconductorPower : BobMathUtil.getShortNumber(power) + "HE/t";
+    }
+
+    private static String perSecondPowerLabel(long perTick) {
+        if (perTick > Long.MAX_VALUE / 20L) {
+            return java.math.BigInteger.valueOf(perTick).multiply(java.math.BigInteger.valueOf(20)) + "HE/s";
+        }
+        String amount = BobMathUtil.getShortNumber(perTick * 20L);
+        return amount.replaceFirst("\\.0(?=[kMGTPE]$)", "") + "HE/s";
     }
 
     public List<HbmIngredient> getItemInputs() {
@@ -204,20 +241,33 @@ public class GenericMachineRecipe implements Recipe<Container> {
         }
         if (duration > 0) {
             lines.add(Component.translatable("gui.recipe.duration")
-                    .append(Component.literal(": " + secondsLabel(duration))).withStyle(ChatFormatting.RED));
+                    .append(Component.literal(": " + (semiconductorDuration != null ? semiconductorDuration : secondsLabel(duration))))
+                    .withStyle(ChatFormatting.RED));
         }
         if (power > 0) {
             lines.add(Component.translatable("gui.recipe.consumption")
-                    .append(Component.literal(": " + BobMathUtil.getShortNumber(power) + "HE/t"))
+                    .append(Component.literal(": " + getRecipePowerLabel()))
                     .withStyle(ChatFormatting.RED));
         }
         addExtraDisplayLines(lines);
         if (requiresCleanroom) lines.add(Component.translatable("cleanroom.hbm_ntm_rebirth.required").withStyle(ChatFormatting.AQUA));
+        if (minimumLightTier > 0) {
+            lines.add(Component.literal("≥ ").append(ModItems.LITHOGRAPHY_LIGHT_SOURCES.get(minimumLightTier - 1).get().getDescription())
+                    .withStyle(ChatFormatting.AQUA));
+        }
 
         lines.add(Component.translatable("gui.recipe.input")
                 .append(Component.literal(":")).withStyle(ChatFormatting.BOLD));
         for (HbmIngredient input : itemInputs) {
             lines.add(Component.literal("  ").append(inputDisplayName(input)).withStyle(ChatFormatting.GRAY));
+        }
+        if (ultrapureWaterPerTick > 0) {
+            lines.add(Component.literal("  " + ultrapureWaterPerTick + "mB/t ")
+                    .append(HbmFluids.ULTRAPURE_WATER.getDisplayName()).withStyle(ChatFormatting.BLUE));
+        }
+        if (xenonPerTick > 0) {
+            lines.add(Component.literal("  " + xenonPerTick + "mB/t ")
+                    .append(HbmFluids.XENON.getDisplayName()).withStyle(ChatFormatting.BLUE));
         }
         for (HbmFluidStack fluid : fluidInputs) {
             lines.add(Component.literal("  ").append(fluidDisplayName(fluid)).withStyle(ChatFormatting.BLUE));
@@ -337,6 +387,11 @@ public class GenericMachineRecipe implements Recipe<Container> {
             case ARC_FURNACE -> new ItemStack(ModBlocks.MACHINE_ARC_FURNACE.get());
             case FUSION_REACTOR -> new ItemStack(ModBlocks.FUSION_TORUS.get());
             case PLASMA_FORGE -> new ItemStack(ModBlocks.FUSION_PLASMA_FORGE.get());
+            case EUV_LITHOGRAPHY -> new ItemStack(ModBlocks.EUV_LITHOGRAPHY.get());
+            case SILICON_CRYSTAL_GROWER -> new ItemStack(ModBlocks.SILICON_CRYSTAL_GROWER.get());
+            case WAFER_SAW -> new ItemStack(ModBlocks.WAFER_SAW.get());
+            case WAFER_DICER -> new ItemStack(ModBlocks.WAFER_DICER.get());
+            case ULTRAPURE_WATER_MACHINE -> new ItemStack(ModBlocks.ULTRAPURE_WATER_MACHINE.get());
         };
     }
 
@@ -361,6 +416,8 @@ public class GenericMachineRecipe implements Recipe<Container> {
     }
 
     public enum Machine {
+        // One wafer inlet and seven utility slots. The lamp and battery are equipment.
+        EUV_LITHOGRAPHY(8, 2, 1, 2),
         CHEMICAL_PLANT(3, 3, 3, 3),
         ASSEMBLY_MACHINE(12, 1, 1, 1),
         PUREX(3, 3, 6, 1),
@@ -368,7 +425,11 @@ public class GenericMachineRecipe implements Recipe<Container> {
         ARC_WELDER(3, 1, 1, 0),
         ARC_FURNACE(1, 0, 1, 0),
         FUSION_REACTOR(0, 3, 1, 11),
-        PLASMA_FORGE(12, 1, 1, 0);
+        PLASMA_FORGE(12, 1, 1, 0),
+        SILICON_CRYSTAL_GROWER(4, 1, 1, 0),
+        WAFER_SAW(1, 1, 9, 0),
+        WAFER_DICER(1, 1, 9, 0),
+        ULTRAPURE_WATER_MACHINE(1, 1, 0, 2);
 
         private final int inputItemLimit;
         private final int inputFluidLimit;
@@ -408,6 +469,11 @@ public class GenericMachineRecipe implements Recipe<Container> {
                 case ARC_FURNACE -> ModRecipes.ARC_FURNACE.serializer().getId();
                 case FUSION_REACTOR -> ModRecipes.FUSION_REACTOR.serializer().getId();
                 case PLASMA_FORGE -> ModRecipes.PLASMA_FORGE.serializer().getId();
+                case EUV_LITHOGRAPHY -> ModRecipes.EUV_LITHOGRAPHY.serializer().getId();
+                case SILICON_CRYSTAL_GROWER -> ModRecipes.SILICON_CRYSTAL_GROWER.serializer().getId();
+                case WAFER_SAW -> ModRecipes.WAFER_SAW.serializer().getId();
+                case WAFER_DICER -> ModRecipes.WAFER_DICER.serializer().getId();
+                case ULTRAPURE_WATER_MACHINE -> ModRecipes.ULTRAPURE_WATER_MACHINE.serializer().getId();
             };
         }
 
@@ -416,6 +482,27 @@ public class GenericMachineRecipe implements Recipe<Container> {
             validateLimit(id, "fluid inputs", fluidInputs, inputFluidLimit);
             validateLimit(id, "item outputs", itemOutputs, outputItemLimit);
             validateLimit(id, "fluid outputs", fluidOutputs, outputFluidLimit);
+        }
+
+        void validateRecipeLimits(ResourceLocation id, int itemInputs, int fluidInputs,
+                                  List<HbmItemOutput> itemOutputs, int fluidOutputs) {
+            validateRecipeLimits(id, itemInputs, fluidInputs, itemOutputs.size(), fluidOutputs);
+            if (this != EUV_LITHOGRAPHY && this != SILICON_CRYSTAL_GROWER && this != WAFER_SAW && this != WAFER_DICER) {
+                return;
+            }
+            // Each output occupies one physical slot and every alternative is synced as an ItemStack.
+            for (int i = 0; i < itemOutputs.size(); i++) {
+                HbmItemOutput output = itemOutputs.get(i);
+                for (int j = 0; j < output.entries().size(); j++) {
+                    ItemStack stack = output.entries().get(j).stack();
+                    int limit = Math.min(64, stack.getMaxStackSize());
+                    if (stack.getCount() > limit) {
+                        String path = "output_items[" + i + "]" + (output.oneOf() ? ".entries[" + j + "]" : "") + ".count";
+                        throw new JsonSyntaxException("HBM machine recipe " + id + " has " + path + " = " + stack.getCount()
+                                + " above the stack limit " + limit + ". Reduce the count or split it across available output slots.");
+                    }
+                }
+            }
         }
 
         public RecipeType<GenericMachineRecipe> type() {
@@ -428,6 +515,11 @@ public class GenericMachineRecipe implements Recipe<Container> {
                 case ARC_FURNACE -> ModRecipes.ARC_FURNACE.type().get();
                 case FUSION_REACTOR -> ModRecipes.FUSION_REACTOR.type().get();
                 case PLASMA_FORGE -> ModRecipes.PLASMA_FORGE.type().get();
+                case EUV_LITHOGRAPHY -> ModRecipes.EUV_LITHOGRAPHY.type().get();
+                case SILICON_CRYSTAL_GROWER -> ModRecipes.SILICON_CRYSTAL_GROWER.type().get();
+                case WAFER_SAW -> ModRecipes.WAFER_SAW.type().get();
+                case WAFER_DICER -> ModRecipes.WAFER_DICER.type().get();
+                case ULTRAPURE_WATER_MACHINE -> ModRecipes.ULTRAPURE_WATER_MACHINE.type().get();
             };
         }
 
@@ -441,6 +533,11 @@ public class GenericMachineRecipe implements Recipe<Container> {
                 case ARC_FURNACE -> ModRecipes.ARC_FURNACE.serializer().get();
                 case FUSION_REACTOR -> ModRecipes.FUSION_REACTOR.serializer().get();
                 case PLASMA_FORGE -> ModRecipes.PLASMA_FORGE.serializer().get();
+                case EUV_LITHOGRAPHY -> ModRecipes.EUV_LITHOGRAPHY.serializer().get();
+                case SILICON_CRYSTAL_GROWER -> ModRecipes.SILICON_CRYSTAL_GROWER.serializer().get();
+                case WAFER_SAW -> ModRecipes.WAFER_SAW.serializer().get();
+                case WAFER_DICER -> ModRecipes.WAFER_DICER.serializer().get();
+                case ULTRAPURE_WATER_MACHINE -> ModRecipes.ULTRAPURE_WATER_MACHINE.serializer().get();
             };
         }
 
@@ -483,6 +580,13 @@ public class GenericMachineRecipe implements Recipe<Container> {
     }
 
     public static class Serializer implements RecipeSerializer<GenericMachineRecipe> {
+        // Keep the old boolean byte unchanged for recipes without extra process requirements.
+        private static final int CLEANROOM = 1;
+        private static final int LIGHT_TIER_SHIFT = 1;
+        private static final int LIGHT_TIER_MASK = 3;
+        private static final int WATER_PER_TICK = 8;
+        private static final int XENON_PER_TICK = 16;
+        private static final int EXACT_DURATION = 32;
         private final Machine machine;
 
         public Serializer(Machine machine) {
@@ -509,12 +613,47 @@ public class GenericMachineRecipe implements Recipe<Container> {
                 throw new JsonSyntaxException("HBM machine recipe " + id
                         + " has arc_material_outputs but is not an arc furnace recipe");
             }
-            machine.validateRecipeLimits(id, itemInputs.size(), fluidInputs.size(), itemOutputs.size(), fluidOutputs.size());
             validateItemInputStackLimits(id, itemInputs);
             GenericMachineRecipe recipe = new GenericMachineRecipe(id, machine, internalName, duration, power, itemInputs, fluidInputs, itemOutputs, fluidOutputs,
                     pools, icon, customLocalization, extraData, autoSwitchGroup, nameWrapper, sourceOrder);
             recipe.requiresCleanroom = net.minecraft.util.GsonHelper.getAsBoolean(json, "requires_cleanroom", false);
+            recipe.exactDuration = net.minecraft.util.GsonHelper.getAsBoolean(json, "exact_duration", false);
+            if (recipe.exactDuration && machine != Machine.ASSEMBLY_MACHINE)
+                throw new JsonSyntaxException("exact_duration requires assembly machine timing: " + id);
+            ProcessRequirements process = readProcessRequirements(machine, id, json);
+            recipe.minimumLightTier = process.lightTier();
+            recipe.ultrapureWaterPerTick = process.water();
+            recipe.xenonPerTick = process.xenon();
+            // The continuous supply reserves its own input tank, separately from the batch inputs.
+            machine.validateRecipeLimits(id, itemInputs.size(), recipe.requiredInputTanks(),
+                    itemOutputs, fluidOutputs.size());
             return recipe;
+        }
+
+        record ProcessRequirements(int lightTier, int water, int xenon) { }
+
+        static ProcessRequirements readProcessRequirements(Machine machine, ResourceLocation id, JsonObject json) {
+            int maxWater = switch (machine) {
+                case EUV_LITHOGRAPHY, WAFER_SAW, WAFER_DICER -> Integer.MAX_VALUE;
+                default -> 0;
+            };
+            return new ProcessRequirements(
+                    readRequirement(id, json, "minimum_light_tier", machine == Machine.EUV_LITHOGRAPHY ? 3 : 0),
+                    readRequirement(id, json, "ultrapure_water_per_tick", maxWater),
+                    readRequirement(id, json, "xenon_per_tick", machine == Machine.SILICON_CRYSTAL_GROWER ? Integer.MAX_VALUE : 0));
+        }
+
+        private static int readRequirement(ResourceLocation id, JsonObject json, String key, int max) {
+            if (!json.has(key)) return 0;
+            if (json.get(key).isJsonPrimitive() && json.getAsJsonPrimitive(key).isNumber()) {
+                try {
+                    int value = json.get(key).getAsBigDecimal().intValueExact();
+                    if (value >= 0 && value <= max) return value;
+                } catch (ArithmeticException | NumberFormatException ignored) {
+                    // Fractions and out-of-range numbers must not truncate to a lower requirement.
+                }
+            }
+            throw new JsonSyntaxException("HBM machine recipe " + id + " requires integer " + key + " in [0, " + max + "]");
         }
 
         private static void validateItemInputStackLimits(ResourceLocation id, List<HbmIngredient> itemInputs) {
@@ -546,7 +685,12 @@ public class GenericMachineRecipe implements Recipe<Container> {
             int sourceOrder = buffer.readVarInt();
             GenericMachineRecipe recipe = new GenericMachineRecipe(id, machine, internalName, duration, power, itemInputs, fluidInputs, itemOutputs, fluidOutputs,
                     pools, icon, customLocalization, extraData, autoSwitchGroup, nameWrapper, sourceOrder);
-            recipe.requiresCleanroom = buffer.readBoolean();
+            int requirements = buffer.readUnsignedByte();
+            recipe.requiresCleanroom = (requirements & CLEANROOM) != 0;
+            recipe.exactDuration = (requirements & EXACT_DURATION) != 0;
+            recipe.minimumLightTier = (requirements >> LIGHT_TIER_SHIFT) & LIGHT_TIER_MASK;
+            if ((requirements & WATER_PER_TICK) != 0) recipe.ultrapureWaterPerTick = buffer.readVarInt();
+            if ((requirements & XENON_PER_TICK) != 0) recipe.xenonPerTick = buffer.readVarInt();
             return recipe;
         }
 
@@ -572,7 +716,13 @@ public class GenericMachineRecipe implements Recipe<Container> {
                 buffer.writeUtf(recipe.nameWrapper);
             }
             buffer.writeVarInt(recipe.sourceOrder);
-            buffer.writeBoolean(recipe.requiresCleanroom);
+            buffer.writeByte((recipe.requiresCleanroom ? CLEANROOM : 0)
+                    | (recipe.exactDuration ? EXACT_DURATION : 0)
+                    | (recipe.minimumLightTier << LIGHT_TIER_SHIFT)
+                    | (recipe.ultrapureWaterPerTick > 0 ? WATER_PER_TICK : 0)
+                    | (recipe.xenonPerTick > 0 ? XENON_PER_TICK : 0));
+            if (recipe.ultrapureWaterPerTick > 0) buffer.writeVarInt(recipe.ultrapureWaterPerTick);
+            if (recipe.xenonPerTick > 0) buffer.writeVarInt(recipe.xenonPerTick);
         }
 
         private static HbmFluidStack readFluidStack(FriendlyByteBuf buffer) {

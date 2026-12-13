@@ -1,5 +1,6 @@
 package com.hbm.ntm.client.guide;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.hbm.ntm.HbmNtm;
@@ -9,6 +10,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.ItemStack;
+import org.joml.Matrix4fc;
+import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
@@ -21,11 +24,41 @@ final class JarPanelRenderer {
     private final Map<JsonObject, Layout> layouts = new IdentityHashMap<>();
     private final Font font;
     JarPanelRenderer(Font font) { this.font = font; }
-    void draw(GuiGraphics graphics, JsonObject data, int width, int height) {
+    void draw(GuiGraphics graphics, JsonObject data, int width, int height, Matrix4fc view) {
         Layout layout = layouts.computeIfAbsent(data, this::layout);
-        int x = width / 2 + data.get("x").getAsInt(), y = height / 2 + data.get("y").getAsInt();
-        int anchorX = x, anchorY = y;
+        int anchorX, anchorY;
         String orientation = data.get("orientation").getAsString();
+        var colors = data.getAsJsonArray("colors");
+        int bright = colors.get(0).getAsInt(), frame = colors.get(1).getAsInt(), dark = colors.get(2).getAsInt(), bg = colors.get(3).getAsInt();
+        if (data.has("highlight")) {
+            // Opposite corners on a face shown head-on. Point to the outline, not over the opening.
+            var box = data.getAsJsonArray("highlight");
+            var a = project(view, box, 0);
+            var b = project(view, box, 3);
+            int left = Math.round(Math.min(a.x, b.x)), right = Math.round(Math.max(a.x, b.x));
+            int top = Math.round(Math.min(a.y, b.y)), bottom = Math.round(Math.max(a.y, b.y));
+            graphics.renderOutline(left - 1, top - 1, right - left + 3, bottom - top + 3, bg);
+            graphics.renderOutline(left, top, right - left + 1, bottom - top + 1, frame);
+            anchorX = switch (orientation) {
+                case "LEFT" -> right + 1;
+                case "RIGHT" -> left - 1;
+                default -> (left + right) / 2;
+            };
+            anchorY = switch (orientation) {
+                case "TOP" -> bottom + 1;
+                case "BOTTOM" -> top - 1;
+                default -> (top + bottom) / 2;
+            };
+        } else if (data.has("anchor")) {
+            // Project the coupling face through the very same camera used for the machine.
+            var projected = project(view, data.getAsJsonArray("anchor"), 0);
+            anchorX = Math.round(projected.x);
+            anchorY = Math.round(projected.y);
+        } else {
+            anchorX = width / 2 + data.get("x").getAsInt();
+            anchorY = height / 2 + data.get("y").getAsInt();
+        }
+        int x = anchorX, y = anchorY;
         switch (orientation) {
             case "TOP" -> { x -= layout.width / 2; y += 15; }
             case "BOTTOM" -> { x -= layout.width / 2; y -= layout.height + 15; }
@@ -36,11 +69,11 @@ final class JarPanelRenderer {
         int w = layout.width, h = layout.height;
         // Keep localized text inside the viewport while retaining the source pointer anchor.
         if (width >= w + 10) x = Math.max(5, Math.min(x, width - w - 5));
-        if (height >= h + 10) y = Math.max(5, Math.min(y, height - h - 5));
+        int bottomMargin = data.has("anchor") || data.has("highlight") ? 46 : 5;
+        if (height >= h + 5 + bottomMargin) y = Math.max(5, Math.min(y, height - h - bottomMargin));
+        else if (height >= h + 10) y = Math.max(5, Math.min(y, height - h - 5));
         int pointerX = Math.max(x, Math.min(anchorX - 7, x + w - 14));
         int pointerY = Math.max(y, Math.min(anchorY - 7, y + h - 14));
-        var colors = data.getAsJsonArray("colors");
-        int bright = colors.get(0).getAsInt(), frame = colors.get(1).getAsInt(), dark = colors.get(2).getAsInt(), bg = colors.get(3).getAsInt();
         graphics.fill(x - 5, y - 5, x + w + 5, y + h + 5, frame);
         graphics.fill(x - 5, y - 5, x - 4, y + h + 4, bright);
         graphics.fill(x - 5, y - 5, x + w + 4, y - 4, bright);
@@ -75,6 +108,10 @@ final class JarPanelRenderer {
             }
             y += lineHeight + 2;
         }
+    }
+    private static Vector3f project(Matrix4fc view, JsonArray points, int offset) {
+        return view.transformPosition(points.get(offset).getAsFloat(), points.get(offset + 1).getAsFloat(),
+                points.get(offset + 2).getAsFloat(), new Vector3f());
     }
     private void arrow(GuiGraphics g, int x, int y, int u, int v, int w, int h, int... colors) {
         for (int i = 0; i < colors.length; i++) {

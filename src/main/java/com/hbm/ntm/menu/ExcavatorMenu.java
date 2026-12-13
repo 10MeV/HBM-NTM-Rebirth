@@ -1,5 +1,6 @@
 package com.hbm.ntm.menu;
 
+import com.hbm.ntm.api.tile.LegacyUpgradeInfoMenu;
 import com.hbm.ntm.blockentity.ExcavatorBlockEntity;
 import com.hbm.ntm.fluid.HbmFluidGuiHelper;
 import com.hbm.ntm.item.DrillbitItem;
@@ -19,7 +20,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraftforge.items.ItemStackHandler;
 
-public class ExcavatorMenu extends AbstractContainerMenu {
+public class ExcavatorMenu extends AbstractContainerMenu implements LegacyUpgradeInfoMenu {
     private static final int MACHINE_SLOT_COUNT = ExcavatorBlockEntity.SLOT_COUNT;
     private static final int PLAYER_INVENTORY_START = MACHINE_SLOT_COUNT;
     private static final int PLAYER_SLOT_END = PLAYER_INVENTORY_START + 36;
@@ -58,6 +59,11 @@ public class ExcavatorMenu extends AbstractContainerMenu {
         HbmMenuDataSlots.addInt(this::addDataSlot, blockEntity::getTargetDepth, value -> targetDepth = value);
         HbmMenuDataSlots.addInt(this::addDataSlot, this::readFlags, value -> flags = value);
         this.tank = HbmFluidGuiHelper.watchTank(this::addDataSlot, blockEntity.getTank());
+    }
+
+    @Override
+    public ExcavatorBlockEntity getUpgradeInfoProvider() {
+        return blockEntity;
     }
 
     public ExcavatorBlockEntity getBlockEntity() {

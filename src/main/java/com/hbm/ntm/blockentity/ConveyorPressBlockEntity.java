@@ -145,9 +145,8 @@ public class ConveyorPressBlockEntity extends HbmEnergyBlockEntity implements co
         ItemStack stamp = held.copy();
         stamp.setCount(1);
         items.setStackInSlot(SLOT_STAMP, stamp);
-        if (!creative) {
-            held.shrink(1);
-        }
+        // MachineConveyorPress consumes one held stamp even in creative mode.
+        held.shrink(1);
         setChangedAndSync();
         return true;
     }
@@ -159,7 +158,8 @@ public class ConveyorPressBlockEntity extends HbmEnergyBlockEntity implements co
         }
         items.setStackInSlot(SLOT_STAMP, ItemStack.EMPTY);
         if (!player.getInventory().add(stamp)) {
-            Block.popResource(level, clickedPos, stamp);
+            com.hbm.ntm.util.HbmInventoryUtil.dropStack(level,
+                    clickedPos.getX() + 0.5D, clickedPos.getY() + 1.0D, clickedPos.getZ() + 0.5D, stamp);
         } else {
             player.containerMenu.broadcastChanges();
         }
@@ -208,11 +208,16 @@ public class ConveyorPressBlockEntity extends HbmEnergyBlockEntity implements co
                                 : stamp.getHoverName())));
     }
 
+    private AABB cachedRenderBounds;
+
     @Override
     public AABB getRenderBoundingBox() {
-        BlockPos pos = getBlockPos();
-        return new AABB(pos.getX() - 1.0D, pos.getY(), pos.getZ() - 1.0D,
-                pos.getX() + 2.0D, pos.getY() + 3.0D, pos.getZ() + 2.0D);
+        if (cachedRenderBounds == null) {
+            BlockPos pos = getBlockPos();
+            cachedRenderBounds = new AABB(pos.getX() - 1.0D, pos.getY(), pos.getZ() - 1.0D,
+                    pos.getX() + 2.0D, pos.getY() + 3.0D, pos.getZ() + 2.0D);
+        }
+        return cachedRenderBounds;
     }
 
     @Override
@@ -402,8 +407,10 @@ public class ConveyorPressBlockEntity extends HbmEnergyBlockEntity implements co
 
     private void damageStamp() {
         ItemStack stamp = getStamp();
-        if (!stamp.isEmpty() && stamp.isDamageableItem()) {
-            stamp.hurt(1, level.random, null);
+        if (!stamp.isEmpty() && stamp.getMaxDamage() != 0) {
+            // The legacy machine increments raw stamp wear once per stroke;
+            // tool enchantments and Unbreakable do not alter machine wear.
+            stamp.setDamageValue(stamp.getDamageValue() + 1);
             if (stamp.getDamageValue() >= stamp.getMaxDamage()) {
                 items.setStackInSlot(SLOT_STAMP, ItemStack.EMPTY);
             } else {

@@ -47,6 +47,11 @@ public class PneumaticTubePaintableBlock extends PneumaticTubeBlock {
         return Shapes.block();
     }
 
+    @Override
+    protected String pneumaticTooltipId() {
+        return "pneumatic_tube_paintable";
+    }
+
     @Nullable
     @Override
     public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {

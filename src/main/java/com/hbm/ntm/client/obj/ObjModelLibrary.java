@@ -270,7 +270,6 @@ public final class ObjModelLibrary {
     public static final LegacyWavefrontModel LAUNCH_TABLE_SMALL_SCAFFOLD_EMPTY_LEGACY = ObjLaunchModels.LAUNCH_TABLE_SMALL_SCAFFOLD_EMPTY_LEGACY;
     public static final LegacyWavefrontModel SOYUZ = ObjSoyuzModels.SOYUZ;
     public static final LegacyWavefrontModel SOYUZ_LANDER = ObjSoyuzModels.LANDER;
-    public static final LegacyWavefrontModel SOYUZ_MODULE = ObjSoyuzModels.MODULE;
 
     public static final ObjPartModel FUSION_TORUS = ObjFusionModels.TORUS_PARTS;
     public static final ObjPartModel FUSION_KLYSTRON = ObjFusionModels.KLYSTRON_PARTS;

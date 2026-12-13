@@ -3189,6 +3189,11 @@ public final class CompatRecipeRegistry {
     private static String genericMachineFolder(GenericMachineRecipe.Machine machine) {
         Objects.requireNonNull(machine, "machine");
         return switch (machine) {
+            case EUV_LITHOGRAPHY -> "euv_lithography";
+            case SILICON_CRYSTAL_GROWER -> "silicon_crystal_grower";
+            case WAFER_SAW -> "wafer_saw";
+            case WAFER_DICER -> "wafer_dicer";
+            case ULTRAPURE_WATER_MACHINE -> "ultrapure_water_machine";
             case ASSEMBLY_MACHINE -> "assembly_machine";
             case CHEMICAL_PLANT -> "chemical_plant";
             case PUREX -> "purex";

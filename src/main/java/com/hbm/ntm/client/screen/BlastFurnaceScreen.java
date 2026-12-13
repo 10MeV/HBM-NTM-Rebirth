@@ -56,7 +56,9 @@ public class BlastFurnaceScreen extends AbstractContainerScreen<BlastFurnaceMenu
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         renderBackground(graphics);
         super.render(graphics, mouseX, mouseY, partialTick);
-        if (menu.getCarried().isEmpty() && !menu.getSlot(0).hasItem()
+        if (LegacyGuiElements.hasItemTooltip(hoveredSlot, menu.getCarried())) {
+            renderTooltip(graphics, mouseX, mouseY);
+        } else if (menu.getCarried().isEmpty() && !menu.getSlot(0).hasItem()
                 && isHovering(80, 81, 16, 16, mouseX, mouseY)) {
             List<Component> bonuses = BlastFurnaceBlockEntity.burnModule().getHeatDescription();
             if (!bonuses.isEmpty()) {
@@ -73,7 +75,6 @@ public class BlastFurnaceScreen extends AbstractContainerScreen<BlastFurnaceMenu
             LegacyGuiElements.renderFluidTooltip(graphics, font, menu.getFlueTank(),
                     menu.getFlueTooltip(hasShiftDown()), mouseX, mouseY);
         }
-        renderTooltip(graphics, mouseX, mouseY);
     }
 
     private static double tankRatio(com.hbm.ntm.fluid.HbmFluidGuiHelper.TankData tank) {

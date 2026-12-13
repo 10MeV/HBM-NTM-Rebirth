@@ -11,10 +11,13 @@ public final class ModParticleTypes {
     public static final DeferredRegister<ParticleType<?>> PARTICLE_TYPES =
             DeferredRegister.create(ForgeRegistries.PARTICLE_TYPES, HbmNtm.MOD_ID);
 
+    public static final RegistryObject<SimpleParticleType> DYSON_GLOW = PARTICLE_TYPES.register("dyson_glow", () -> new SimpleParticleType(false));
     public static final RegistryObject<SimpleParticleType> RADIATION_FOG =
             PARTICLE_TYPES.register("radiation_fog", () -> new SimpleParticleType(false));
     public static final RegistryObject<SimpleParticleType> TOWN_AURA =
             PARTICLE_TYPES.register("town_aura", () -> new SimpleParticleType(false));
+    public static final RegistryObject<SimpleParticleType> GAS_CLOUD =
+            PARTICLE_TYPES.register("gas_cloud", () -> new SimpleParticleType(false));
     public static final RegistryObject<SimpleParticleType> DECON_AURA =
             PARTICLE_TYPES.register("decon_aura", () -> new SimpleParticleType(false));
     public static final RegistryObject<SimpleParticleType> SCHRAB_FOG =

@@ -15,7 +15,7 @@
     "zh_cn": "粉碎机"
   },
   "content": {
-    "en_us": "Allows ores to be shredded into powder, which doubles the yield. Any item that has no recipe will be shredded anyway, and turned to scrap. Requires two shredder blades to work, blades made from [[desh|Desh]] will never break. Will process one item from every slot at the same time, so filling all slots will make it run more efficiently.",
-    "zh_cn": "可将矿物粉碎为粉，以得到双倍产量。任何没有粉碎配方的物品也可以被粉碎， 粉碎后产出废料。需要两个粉碎机刀片才能工作，[[Desh]]制的粉碎机刀片永不损坏。 每次能够同时处理内部所有槽位中的一个物品，因此填满所有的槽位可以使效 率最大化。"
+    "en_us": "Each iron, gold or copper ore block yields two piles of powder. For raw iron, raw gold or raw copper, put two pieces of the same metal in one slot to get three piles of the corresponding powder. An odd piece stays in the slot until you add another. The shredder requires two blades. Blades made from [[desh|Desh]] never break. Each cycle processes one batch from every ready slot at once, so spread complete batches across the input slots to work faster.",
+    "zh_cn": "每个铁矿石、金矿石或铜矿石可粉碎成 2 份对应的粉末。处理粗铁、粗金或粗铜时，在同一槽位放入 2 个同种粗矿，即可得到 3 份对应的粉末。多出的 1 个会留在槽内，补齐后再加工。粉碎机需要两个粉碎机刀片才能工作，[[Desh]] 制的刀片永不损坏。每轮可同时处理各个槽位中的一批原料，把凑齐的原料分批放入多个槽位就能加快加工速度。"
   }
 }

@@ -1,4 +1,5 @@
 {
+  "parent": "minecraft:block/block",
   "loader": "hbm_ntm_rebirth:crane_router_loader",
   "base": "hbm_ntm_rebirth:block/crane_in",
   "overlay": "hbm_ntm_rebirth:block/crane_router_overlay"

@@ -48,6 +48,9 @@ public final class CleanroomPerformanceGameTests {
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "drone_empty", batch = "cleanroomPerformance", timeoutTicks = 1200)
     public static void cleanroomProductionPerformanceBaseline(GameTestHelper helper) throws Exception {
+        long testStartTime = helper.getLevel().getGameTime();
+        try {
+
         if (!THREADS.isThreadAllocatedMemoryEnabled()) THREADS.setThreadAllocatedMemoryEnabled(true);
         if (!THREADS.isThreadCpuTimeEnabled()) THREADS.setThreadCpuTimeEnabled(true);
         JsonObject report = new JsonObject();
@@ -75,6 +78,8 @@ public final class CleanroomPerformanceGameTests {
         report.addProperty("sink", sink);
         Files.writeString(Path.of("cleanroom-performance.json"), new GsonBuilder().setPrettyPrinting().create().toJson(report));
         helper.succeed();
+
+        } finally { ((net.minecraft.world.level.storage.ServerLevelData)helper.getLevel().getLevelData()).setGameTime(testStartTime); }
     }
 
     private static long geometry(int side) {
@@ -113,10 +118,9 @@ public final class CleanroomPerformanceGameTests {
         });
         List<BlockPos> queries = new ArrayList<>();
         for (int i = 0; i < 256; i++) queries.add(corner.offset(1 + (i & 15), 2 + ((i >> 4) & 3), 1 + ((i >> 6) & 3)));
-        for (int i = 0; i < 1700; i++) {
-            purifier.setPower(10_000);
-            AirPurifierBlockEntity.serverTick(level, root, purifier.getBlockState(), purifier);
-        }
+        handle.purify(1);
+        purifier.setPower(purifier.getMaxPower()); CleanroomAsyncTestSupport.supplyAir(purifier);
+        CleanroomAsyncTestSupport.tick(level, purifier);
         require(CleanroomEnvironment.isClean(level, queries.get(0)), "warm clean room");
         measure(metrics, "clean_query_single_provider", 8, 8192, i -> CleanroomEnvironment.isClean(level, queries.get(i & 255)) ? 1 : 0);
         measure(metrics, "sample_query_single_provider", 5, 4096, i -> {
@@ -163,15 +167,15 @@ public final class CleanroomPerformanceGameTests {
             for (var room : handles) room.requestRescan();
             return finish(manager, handles);
         });
-        for (int i = 0; i < 220; i++) for (var unit : purifiers) {
-            unit.setPower(10_000);
-            AirPurifierBlockEntity.serverTick(level, unit.getBlockPos(), unit.getBlockState(), unit);
-        }
+        handles.get(0).purify(1);
+        for (var unit : purifiers) { unit.setPower(unit.getMaxPower()); CleanroomAsyncTestSupport.supplyAir(unit); }
+        CleanroomAsyncTestSupport.tick(level, purifiers.toArray(AirPurifierBlockEntity[]::new));
         measure(metrics, "clean_query_16_providers", 8, 8192, i -> CleanroomEnvironment.isClean(level, queries.get(i & 255)) ? 1 : 0);
         measure(metrics, "purifier_tick_16", 5, 64, i -> {
             long total = 0;
+            CleanroomAsyncTestSupport.advance(level, 1);
             for (var unit : purifiers) {
-                unit.setPower(10_000);
+                unit.setPower(unit.getMaxPower()); CleanroomAsyncTestSupport.supplyAir(unit);
                 AirPurifierBlockEntity.serverTick(level, unit.getBlockPos(), unit.getBlockState(), unit);
                 total += unit.getPower();
             }

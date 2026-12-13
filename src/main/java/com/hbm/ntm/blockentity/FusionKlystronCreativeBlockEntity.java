@@ -158,9 +158,14 @@ public class FusionKlystronCreativeBlockEntity extends BlockEntity
         connected = data.readBoolean();
     }
 
+    private AABB cachedRenderBounds;
+
     @Override
     public AABB getRenderBoundingBox() {
-        return new AABB(worldPosition.offset(-4, 0, -4), worldPosition.offset(5, 5, 5));
+        if (cachedRenderBounds == null) {
+            cachedRenderBounds = new AABB(worldPosition.offset(-4, 0, -4), worldPosition.offset(5, 5, 5));
+        }
+        return cachedRenderBounds;
     }
 
     @Override

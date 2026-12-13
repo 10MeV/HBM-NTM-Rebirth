@@ -142,8 +142,13 @@ public class SolarMirrorBlockEntity extends BlockEntity implements HbmTileSyncab
         handleClientSyncTag(tag);
     }
 
+    private AABB cachedRenderBounds;
+
     @Override
     public AABB getRenderBoundingBox() {
-        return new AABB(worldPosition.offset(-25, -25, -25), worldPosition.offset(25, 25, 25));
+        if (cachedRenderBounds == null) {
+            cachedRenderBounds = new AABB(worldPosition.offset(-25, -25, -25), worldPosition.offset(25, 25, 25));
+        }
+        return cachedRenderBounds;
     }
 }

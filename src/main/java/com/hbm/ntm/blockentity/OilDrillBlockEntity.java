@@ -231,13 +231,21 @@ public class OilDrillBlockEntity extends HbmEnergyAndFluidBlockEntity
     }
 
     public int getPowerReqEff() {
+        return upgradePowerRequirement(speedLevel, energyLevel, overLevel);
+    }
+
+    private int upgradePowerRequirement(int speed, int power, int overdrive) {
         int req = kind.consumption();
-        return Math.max(0, (req + (req / 4 * speedLevel) - (req / 4 * energyLevel)) * overLevel);
+        return Math.max(0, (req + (req / 4 * speed) - (req / 4 * power)) * overdrive);
     }
 
     public int getDelayEff() {
+        return upgradeDelay(speedLevel, energyLevel, overLevel);
+    }
+
+    private int upgradeDelay(int speed, int power, int overdrive) {
         int delay = kind.delay();
-        return Math.max((delay - (delay / 4 * speedLevel) + (delay / 10 * energyLevel)) / overLevel, 1);
+        return Math.max((delay - (delay / 4 * speed) + (delay / 10 * power)) / overdrive, 1);
     }
 
     @Override
@@ -599,6 +607,24 @@ public class OilDrillBlockEntity extends HbmEnergyAndFluidBlockEntity
     @Override
     public Map<UpgradeType, Integer> getValidUpgrades() {
         return VALID_UPGRADES;
+    }
+
+    @Override
+    public void provideInfo(UpgradeType type, int level, List<Component> info, boolean extendedInfo) {
+        if (!canProvideInfo(type, level, extendedInfo)) {
+            return;
+        }
+        info.add(Component.translatable(kind.containerKey()));
+        if (type == UpgradeType.AFTERBURN) {
+            info.add(Component.translatable(KEY_BURN, level * 10, level * 50));
+            return;
+        }
+        int speed = type == UpgradeType.SPEED ? level : 0;
+        int power = type == UpgradeType.POWER ? level : 0;
+        int overdrive = type == UpgradeType.OVERDRIVE ? level + 1 : 1;
+        info.add(Component.translatable(KEY_DELAY, upgradeDelay(speed, power, overdrive) + "t"));
+        info.add(Component.translatable(KEY_CONSUMPTION,
+                upgradePowerRequirement(speed, power, overdrive) + " HE/t"));
     }
 
     private boolean runAfterburner() {

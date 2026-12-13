@@ -76,7 +76,15 @@ public final class HbmParticleEffects {
         double y = data.getDouble("posY");
         double z = data.getDouble("posZ");
         String type = data.getString("type");
-        if (ParticleUtil.TYPE_GAS_FLAME.equals(type)) {
+        if ("spinlaunch".equals(type)) {
+            for(int i=0;i<data.getInt("count");i++) {
+                double ox=level.random.nextDouble()*2-1,oy=level.random.nextDouble()*2-1,oz=level.random.nextDouble()*2-1;
+                double mult=1-level.random.nextDouble()*.1;
+                var fx=RocketFlameParticle.createLegacy(level,x+ox,y+oy,z+oz,data.getDouble("moX")*mult+ox,
+                        data.getDouble("moY")*mult+oy,data.getDouble("moZ")*mult+oz,data.getFloat("scale"),data.getInt("maxAge")+level.random.nextInt(5));
+                if(fx!=null) Minecraft.getInstance().particleEngine.add(fx);
+            }
+        } else if (ParticleUtil.TYPE_GAS_FLAME.equals(type)) {
             spawnGasFlame(level, data, x, y, z);
         } else if (ParticleUtil.TYPE_DEBUG_DRONE.equals(type)) {
             if (isHoldingDroneDebugItem()) {
@@ -180,8 +188,6 @@ public final class HbmParticleEffects {
             spawnBnuuy(level, data);
         } else if (ParticleUtil.TYPE_JETPACK_BJ.equals(type) || ParticleUtil.TYPE_JETPACK_DNS.equals(type)) {
             spawnColoredJetpack(level, data, ParticleUtil.TYPE_JETPACK_DNS.equals(type));
-        } else if (ParticleUtil.TYPE_RADIATION.equals(type)) {
-            spawnRadiationAura(level, data);
         } else if (ParticleUtil.TYPE_VANISH.equals(type)) {
             ClientForgeEvents.vanishEntity(data.getInt("ent"));
         } else if (ParticleUtil.TYPE_MARKER.equals(type)) {
@@ -431,26 +437,6 @@ public final class HbmParticleEffects {
         Vec3 motion = entity.getDeltaMovement();
         ParticleOptions dust = dns ? DNS_JETPACK_DUST : BJ_JETPACK_DUST;
         spawnDual(level, dust, centerX, centerY, centerZ, sideX, sideZ, motion.x, motion.y, motion.z);
-    }
-
-    private static void spawnRadiationAura(ClientLevel level, CompoundTag data) {
-        if (!legacyVisibleParticleSetting(level)) {
-            return;
-        }
-        Entity player = Minecraft.getInstance().player;
-        if (player == null) {
-            return;
-        }
-        int count = Math.max(1, data.getInt("count"));
-        RandomSource random = level.random;
-        for (int i = 0; i < count; i++) {
-            addLegacyAura(level,
-                    player.getX() + random.nextGaussian() * 4.0D,
-                    player.getY() + random.nextGaussian() * 2.0D,
-                    player.getZ() + random.nextGaussian() * 4.0D,
-                    random.nextGaussian(), random.nextGaussian(), random.nextGaussian(),
-                    0.0F, 0.75F, 1.0F);
-        }
     }
 
     private static void addLegacyAura(ClientLevel level, double x, double y, double z,
@@ -731,16 +717,16 @@ public final class HbmParticleEffects {
 
     private static void spawnEntitySweat(ClientLevel level, CompoundTag data) {
         Entity entity = level.getEntity(data.getInt("entity"));
-        if (!(entity instanceof LivingEntity living)) {
+        if (!(entity instanceof LivingEntity)) {
             return;
         }
         BlockState state = LegacyBlockStateMappings.fromParticleData(data);
-        int count = Math.max(1, data.getInt("count"));
+        int count = data.getInt("count");
         for (int i = 0; i < count; i++) {
             double x = entity.getBoundingBox().minX - 0.2D + (entity.getBoundingBox().getXsize() + 0.4D) * level.random.nextDouble();
             double y = entity.getBoundingBox().minY + (entity.getBoundingBox().getYsize() + 0.2D) * level.random.nextDouble();
             double z = entity.getBoundingBox().minZ - 0.2D + (entity.getBoundingBox().getZsize() + 0.4D) * level.random.nextDouble();
-            Particle particle = new TerrainParticle(level, x, y, z, 0.0D, 0.0D, 0.0D, state);
+            Particle particle = new LegacyVanillaExtTerrainParticle(level, x, y, z, 0.0D, 0.0D, 0.0D, state);
             addWithLifetime(particle, 150 + level.random.nextInt(50));
         }
     }
@@ -750,20 +736,18 @@ public final class HbmParticleEffects {
         if (!(entity instanceof LivingEntity living)) {
             return;
         }
-        int count = Math.max(1, data.getInt("count")) / (particleSettingDivisor());
+        int count = data.getInt("count") / particleSettingDivisor();
         String mode = data.getString("mode");
-        if (count <= 0) {
+        if (count <= 0 || !(ParticleUtil.VOMIT_NORMAL.equals(mode) || ParticleUtil.VOMIT_BLOOD.equals(mode)
+                || ParticleUtil.VOMIT_SMOKE.equals(mode))) {
             return;
         }
 
         Vec3 look = living.getLookAngle();
-        if (look.lengthSqr() < 1.0E-7D) {
-            look = Vec3.directionFromRotation(living.getXRot(), living.getYRot());
-        }
-        Vec3 forward = look.normalize();
-        double x = living.getX() + forward.x * 0.35D;
-        double y = living.getEyeY() + forward.y * 0.35D;
-        double z = living.getZ() + forward.z * 0.35D;
+        // The old player's yOffset correction is already included in getEyeY().
+        double x = living.getX();
+        double y = living.getEyeY();
+        double z = living.getZ();
         for (int i = 0; i < count; i++) {
             double randomX = level.random.nextGaussian();
             double randomY = level.random.nextGaussian();
@@ -787,10 +771,8 @@ public final class HbmParticleEffects {
                 double motionX = (look.x + randomX * 0.2D) * 0.2D;
                 double motionY = (look.y + randomY * 0.2D) * 0.2D;
                 double motionZ = (look.z + randomZ * 0.2D) * 0.2D;
-                Particle particle = new TerrainParticle(level, x, y, z,
-                        motionX, motionY, motionZ,
-                        state);
-                particle.setParticleSpeed(motionX, motionY, motionZ);
+                Particle particle = new LegacyVanillaExtTerrainParticle(level, x, y, z,
+                        motionX, motionY, motionZ, state);
                 addWithLifetime(particle, 150 + level.random.nextInt(50));
             }
         }
@@ -905,7 +887,9 @@ public final class HbmParticleEffects {
             return;
         }
         int lifetime = Math.max(1, getInt(data, "life", 80) / particleSettingDivisor());
-        Particle particle = CoolingTowerParticle.create(level, x, y, z,
+        Particle particle = data.getBoolean("fluidMist")
+                ? CoolingTowerParticle.createFluidMist(level, x, y, z, lifetime, data.getInt("color"))
+                : CoolingTowerParticle.create(level, x, y, z,
                 getFloat(data, "lift", 0.3F),
                 getFloat(data, "base", 1.0F),
                 getFloat(data, "max", 1.0F),
@@ -1450,6 +1434,25 @@ public final class HbmParticleEffects {
         return entity instanceof Player || type == EntityType.PIGLIN || type == EntityType.PIGLIN_BRUTE;
     }
 
+    public static void spawnVanilla(String mode, double x, double y, double z) {
+        ClientLevel level = Minecraft.getInstance().level;
+        if (level != null) spawnNamedVanilla(level, mode, x, y, z, 0, 0, 0);
+    }
+
+    public static void spawnLegacyColoredGasCloud(double x, double y, double z, float red, float green, float blue) {
+        ClientLevel level = Minecraft.getInstance().level;
+        if (level == null) return;
+        Particle particle = createColoredGasCloud(level, x, y, z, red, green, blue);
+        if (particle != null) Minecraft.getInstance().particleEngine.add(particle);
+        else spawnNamedVanilla(level, ParticleUtil.VANILLA_CLOUD, x, y, z, 0, 0, 0);
+    }
+
+    private static Particle createColoredGasCloud(ClientLevel level, double x, double y, double z,
+            float red, float green, float blue) {
+        float rng = level.random.nextFloat() * 0.1F;
+        return LegacyGasCloudParticle.create(level, x, y, z, red + rng, green + rng, blue + rng);
+    }
+
     private static Particle spawnNamedVanilla(ClientLevel level, String mode, double x, double y, double z, double motionX, double motionY, double motionZ) {
         if (ParticleUtil.VANILLA_EXPLODE.equals(mode)) {
             Particle particle = LargeExplodeParticle.explode(level, x, y, z, motionX, motionY, motionZ);
@@ -1501,9 +1504,7 @@ public final class HbmParticleEffects {
             double motionX, double motionY, double motionZ) {
         String mode = data.getString("mode");
         if (ParticleUtil.VANILLA_CLOUD.equals(mode) && data.contains("r")) {
-            float rng = level.random.nextFloat() * 0.1F;
-            return createExSmoke(level, x, y, z, 0.0D, 0.0D, 0.0D, 7.5F, 100 + level.random.nextInt(40),
-                    data.getFloat("r") + rng, data.getFloat("g") + rng, data.getFloat("b") + rng);
+            return createColoredGasCloud(level, x, y, z, data.getFloat("r"), data.getFloat("g"), data.getFloat("b"));
         }
         if (ParticleUtil.VANILLA_SMOKE.equals(mode) && data.contains("overrideAge") && HbmSmokeParticle.exSmokeSprites() != null) {
             Particle particle = new HbmSmokeParticle(level, x, y, z, motionX, motionY, motionZ,

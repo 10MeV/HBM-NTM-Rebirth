@@ -59,10 +59,21 @@ public final class HazardRegistry {
         registerLegacyReactorComponentHazards();
         registerLegacyBreedingRodHazards();
         registerLegacyBalefireAndReactorDebrisHazards();
+        // Only the user-supplied unsealed wafers/dies; legacy packaged circuits stay unchanged.
+        for (var item : ModItems.LITHOGRAPHY_ITEMS) {
+            String name = item.getId().getPath();
+            if (name.endsWith("_scrapped")) continue;
+            if (name.startsWith("wafer_") || name.startsWith("silicon_wafer")) {
+                register(item.get(), HazardType.CLEANROOM_SENSITIVE, 1);
+            } else if (name.startsWith("silicon_chip_")) {
+                register(item.get(), HazardType.CLEANROOM_SENSITIVE, 2);
+            }
+        }
 
+        // Keep particle_digamma out of this registry. DigammaParticleItem applies
+        // its own player-only 1/60 tick dose and supplies the tooltip.
         register(ModBlocks.NUKE_FSTBMB.get().asItem(), HazardType.DIGAMMA, 0.01F);
         registerBlockByName("lamp_demon", HazardType.RADIATION, 100_000.0F);
-        register(ModItems.PARTICLE_DIGAMMA.get(), HazardType.DIGAMMA, 1000.0F / 60.0F);
     }
 
     public static void registerTransformer(HazardTransformer transformer) {
@@ -133,6 +144,8 @@ public final class HazardRegistry {
         registerForgeTag("ores/lithium", legacyOreDictData(
                 new HazardEntry(HazardType.HYDROACTIVE, RadiationConstants.INGOT)));
         registerForgeTag("asbestos", legacyOreDictData(
+                new HazardEntry(HazardType.ASBESTOS, RadiationConstants.INGOT)));
+        registerForgeTag("ores/asbestos", legacyOreDictData(
                 new HazardEntry(HazardType.ASBESTOS, RadiationConstants.INGOT)));
         registerForgeTag("ingots/asbestos", legacyOreDictData(
                 new HazardEntry(HazardType.ASBESTOS, RadiationConstants.INGOT)));
@@ -605,8 +618,6 @@ public final class HazardRegistry {
     private static void registerRadioactiveBlocks() {
         registerBlockRad("ore_sellafield_radgem", 25.0F);
         registerSellafieldItemHazards();
-        registerBlockRad("waste_trinitite", RadiationConstants.TRINITITE * RadiationConstants.BLOCK);
-        registerBlockRad("waste_trinitite_red", RadiationConstants.TRINITITE * RadiationConstants.BLOCK);
 
         registerBlockRad("block_uranium_fuel", RadiationConstants.U_FUEL * RadiationConstants.BLOCK);
         registerBlockRad("block_thorium_fuel", RadiationConstants.TH_FUEL * RadiationConstants.BLOCK);
@@ -638,9 +649,6 @@ public final class HazardRegistry {
         registerBlockRad("block_yellowcake", RadiationConstants.YELLOWCAKE * RadiationConstants.BLOCK * RadiationConstants.POWDER_MULTIPLIER);
         registerBlockRad("block_fallout", RadiationConstants.YELLOWCAKE * RadiationConstants.BLOCK * RadiationConstants.POWDER_MULTIPLIER);
         registerBlockByName("yellow_barrel", HazardType.RADIATION, RadiationConstants.WASTE * RadiationConstants.INGOT * 10.0F);
-        registerBlockByName("ore_asbestos", HazardType.ASBESTOS, 1.0F);
-        registerBlockByName("ore_gneiss_asbestos", HazardType.ASBESTOS, 1.0F);
-        registerBlockByName("stone_resource_asbestos", HazardType.ASBESTOS, 1.0F);
         registerLegacyStateBlockVariant("ore_basalt", 2, HazardType.ASBESTOS, 1.0F);
         registerBlockByName("brick_asbestos", HazardType.ASBESTOS, 1.0F);
         registerBlockByName("tile_lab_broken", HazardType.ASBESTOS, 1.0F);
@@ -672,6 +680,8 @@ public final class HazardRegistry {
         registerByName("gem_rad", HazardType.RADIATION, 25.0F);
         registerByName("powder_yellowcake", HazardType.RADIATION, RadiationConstants.YELLOWCAKE * RadiationConstants.POWDER_MULTIPLIER);
         registerByName("fallout", HazardType.RADIATION, RadiationConstants.FALLOUT * RadiationConstants.POWDER_MULTIPLIER);
+        // The legacy block and dust shared a name. The layer's BlockItem is now fallout_layer.
+        registerBlockRad("fallout", RadiationConstants.FALLOUT * RadiationConstants.POWDER_MULTIPLIER * 2.0F);
         registerByName("powder_caesium",
                 new HazardEntry(HazardType.HYDROACTIVE, 1.0F),
                 new HazardEntry(HazardType.HOT, 3.0F));
@@ -1180,8 +1190,14 @@ public final class HazardRegistry {
     }
 
     public static void registerLegacyFuelMeta(ResourceLocation legacyId, int legacyMeta, float base, float target, boolean blinding) {
-        LegacyMetaItemMappings.stack(legacyId, legacyMeta, 1)
-                .ifPresent(stack -> registerFuelRadiation(stack, base, target, blinding));
+        LegacyMetaItemMappings.stack(legacyId, legacyMeta, 1).ifPresent(stack -> {
+            if (LegacyMetaItemMappings.isDamageValueBacked(legacyId)) {
+                registerFuelRadiation(stack, base, target, blinding);
+            } else {
+                // Split ZIRNOX rods use Damage for burnup, not for the legacy fuel type.
+                registerFuelRadiation(stack.getItem(), base, target, blinding);
+            }
+        });
     }
 
     private static void registerMk2PileRodRadiation(Mk2PileRodItem.RodType type, float level) {

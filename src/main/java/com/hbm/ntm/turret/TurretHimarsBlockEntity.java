@@ -324,7 +324,7 @@ public class TurretHimarsBlockEntity extends TurretBlockEntityBase implements Ar
     public void handleClientControl(ServerPlayer player, CompoundTag tag) {
         if ("cycle_artillery_mode".equals(tag.getString("Action"))) {
             mode = mode == MODE_AUTO ? MODE_MANUAL : MODE_AUTO;
-            clearTargetPosition();
+            clearTarget();
             targetQueue.clear();
             syncRuntimeToTracking();
             return;

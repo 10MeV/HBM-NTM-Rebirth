@@ -30,7 +30,7 @@ public class RbmkRadiationModifier implements HazardModifier {
         double poison = state.xenonLevel();
 
         float modified = (float) (level + (target - level) * depletion);
-        return modified + (float) (RadiationConstants.XE135 * poison);
+        return (float) (modified + RadiationConstants.XE135 * poison);
     }
 
 }

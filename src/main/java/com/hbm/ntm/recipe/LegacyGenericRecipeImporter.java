@@ -30,6 +30,8 @@ public final class LegacyGenericRecipeImporter {
             "precass.upgrade_power_ii", "precass.upgrade_power_iii",
             "precass.upgrade_speed_ii", "precass.upgrade_speed_iii");
 
+    private static final Set<String> RETIRED_CHIP_ASSEMBLY = Set.of("ass.chip", "ass.chipBismoid", "ass.chipQuantum");
+
     private LegacyGenericRecipeImporter() {
     }
 
@@ -126,11 +128,18 @@ public final class LegacyGenericRecipeImporter {
                 && EXCLUDED_528_PRECASS_DEFAULTS.contains(manufacturingName)) {
             throw new JsonSyntaxException("Excluded 528-only legacy PrecAss default: " + internalName);
         }
+        // Do not let the old assembly defaults bypass lithography through remapped circuit outputs.
+        if (machine == GenericMachineRecipe.Machine.ASSEMBLY_MACHINE
+                && RETIRED_CHIP_ASSEMBLY.contains(internalName)) {
+            throw new JsonSyntaxException("Retired legacy chip assembly recipe: " + internalName);
+        }
         List<HbmIngredient> itemInputs = LegacyGenericRecipeFormat.readItemInputs(legacy);
         List<HbmFluidStack> fluidInputs = LegacyGenericRecipeFormat.readFluidInputs(legacy);
         List<HbmItemOutput> itemOutputs = LegacyGenericRecipeFormat.readItemOutputs(legacy);
         List<HbmFluidStack> fluidOutputs = LegacyGenericRecipeFormat.readFluidOutputs(legacy);
-        machine.validateRecipeLimits(id, itemInputs.size(), fluidInputs.size(), itemOutputs.size(), fluidOutputs.size());
+        var process = GenericMachineRecipe.Serializer.readProcessRequirements(machine, id, legacy);
+        int supplyTanks = process.water() > 0 || process.xenon() > 0 ? 1 : 0;
+        machine.validateRecipeLimits(id, itemInputs.size(), fluidInputs.size() + supplyTanks, itemOutputs, fluidOutputs.size());
         validateItemInputStackLimits(id, itemInputs);
 
         JsonObject modern = new JsonObject();
@@ -141,6 +150,9 @@ public final class LegacyGenericRecipeImporter {
         }
         if (legacy.has("power")) {
             modern.addProperty("power", legacy.get("power").getAsLong());
+        }
+        for (String key : List.of("requires_cleanroom", "exact_duration", "minimum_light_tier", "ultrapure_water_per_tick", "xenon_per_tick")) {
+            if (legacy.has(key)) modern.add(key, legacy.get(key).deepCopy());
         }
 
         JsonArray inputItems = new JsonArray();

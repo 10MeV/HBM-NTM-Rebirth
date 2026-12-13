@@ -1,10 +1,8 @@
 package com.hbm.ntm.client.renderer;
 
 import com.hbm.ntm.HbmNtm;
-import com.hbm.ntm.block.PhosphorVineBlock;
 import com.hbm.ntm.blockentity.PhosphorVineBlockEntity;
 import com.hbm.ntm.client.obj.LegacyTexturedQuadRenderer;
-import com.hbm.ntm.client.obj.LegacyTexturedRenderMode;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.renderer.BiomeColors;
 import net.minecraft.client.renderer.LightTexture;
@@ -23,7 +21,6 @@ public final class PhosphorVineRenderer implements BlockEntityRenderer<PhosphorV
     private static final ResourceLocation HANG = texture("vine_phosphor_hang");
     private static final ResourceLocation SPOTS = texture("vine_phosphor_spots");
     private static final ResourceLocation HANG_SPOTS = texture("vine_phosphor_spots_hang");
-    private static final double FACTOR = 0.45D;
 
     public PhosphorVineRenderer(BlockEntityRendererProvider.Context context) {
     }
@@ -47,47 +44,21 @@ public final class PhosphorVineRenderer implements BlockEntityRenderer<PhosphorV
         }
         try (var scope = LegacyBlockEntityRenderCulling.recordMachineSubmissionScope(vine)) {
             Level level = vine.getLevel();
-            BlockState below = level.getBlockState(vine.getBlockPos().below());
-            ResourceLocation base = below.isFaceSturdy(level, vine.getBlockPos().below(), net.minecraft.core.Direction.UP)
+            var belowPos = vine.getBlockPos().below();
+            BlockState below = level.getBlockState(belowPos);
+            ResourceLocation base = below.isFaceSturdy(level, belowPos, net.minecraft.core.Direction.UP)
                     ? GROUND : below.is(vine.getBlockState().getBlock()) ? BASE : HANG;
             ResourceLocation spots = below.isAir() ? HANG_SPOTS : SPOTS;
             int biomeColor = BiomeColors.getAverageFoliageColor(level, vine.getBlockPos());
-            drawCrossedSquares(base, poseStack, buffer, packedLight, packedOverlay, biomeColor);
-            drawCrossedSquares(spots, poseStack, buffer, LightTexture.FULL_BRIGHT, packedOverlay, 0xFFFFFF);
+            var consumer = LegacyTexturedQuadRenderer.crossedSquareConsumer(buffer, false);
+            LegacyTexturedQuadRenderer.crossedSquares(LegacyTexturedQuadRenderer.blockSprite(base), consumer,
+                    poseStack.last(), 0, packedLight, packedOverlay, biomeColor);
+            LegacyTexturedQuadRenderer.crossedSquares(LegacyTexturedQuadRenderer.blockSprite(spots), consumer,
+                    poseStack.last(), 0, LightTexture.FULL_BRIGHT, packedOverlay, 0xFFFFFF);
         }
     }
 
-    private static void drawCrossedSquares(ResourceLocation texture, PoseStack poseStack, MultiBufferSource buffer,
-            int packedLight, int packedOverlay, int color) {
-        double min = 0.5D - FACTOR;
-        double max = 0.5D + FACTOR;
-        draw(texture, poseStack, buffer, packedLight, packedOverlay, color,
-                min, 0.0D, min, 1.0D, 1.0D, min, 1.0D, min, 1.0D, 0.0D,
-                max, 1.0D, max, 0.0D, 0.0D, max, 0.0D, max, 0.0D, 1.0D);
-        draw(texture, poseStack, buffer, packedLight, packedOverlay, color,
-                max, 0.0D, max, 1.0D, 1.0D, max, 1.0D, max, 1.0D, 0.0D,
-                min, 1.0D, min, 0.0D, 0.0D, min, 0.0D, min, 0.0D, 1.0D);
-        draw(texture, poseStack, buffer, packedLight, packedOverlay, color,
-                max, 0.0D, min, 1.0D, 1.0D, max, 1.0D, min, 1.0D, 0.0D,
-                min, 1.0D, max, 0.0D, 0.0D, min, 0.0D, max, 0.0D, 1.0D);
-        draw(texture, poseStack, buffer, packedLight, packedOverlay, color,
-                min, 0.0D, max, 1.0D, 1.0D, min, 1.0D, max, 1.0D, 0.0D,
-                max, 1.0D, min, 0.0D, 0.0D, max, 0.0D, min, 0.0D, 1.0D);
-    }
-
-    private static void draw(ResourceLocation texture, PoseStack poseStack, MultiBufferSource buffer, int packedLight,
-            int packedOverlay, int color,
-            double x0, double y0, double z0, double u0, double v0,
-            double x1, double y1, double z1, double u1, double v1,
-            double x2, double y2, double z2, double u2, double v2,
-            double x3, double y3, double z3, double u3, double v3) {
-        LegacyTexturedQuadRenderer.quadWithComputedNormalDirect(texture, poseStack, buffer, packedLight,
-                packedOverlay, LegacyTexturedRenderMode.CUTOUT_NO_CULL,
-                x0, y0, z0, u0, v0, 255, x1, y1, z1, u1, v1, 255,
-                x2, y2, z2, u2, v2, 255, x3, y3, z3, u3, v3, 255, color);
-    }
-
     private static ResourceLocation texture(String name) {
-        return new ResourceLocation(HbmNtm.MOD_ID, "textures/block/" + name + ".png");
+        return new ResourceLocation(HbmNtm.MOD_ID, "block/" + name);
     }
 }

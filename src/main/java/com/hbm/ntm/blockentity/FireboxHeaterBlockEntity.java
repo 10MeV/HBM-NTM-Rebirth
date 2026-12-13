@@ -422,7 +422,7 @@ public class FireboxHeaterBlockEntity extends BlockEntity
 
     @Override
     public net.minecraft.world.phys.AABB getRenderBoundingBox() {
-        return LegacyMachineRenderBounds.visibleMultiblockOr(this, super.getRenderBoundingBox());
+        return LegacyMachineRenderBounds.visibleMultiblockOrGet(this, super::getRenderBoundingBox);
     }
 
     private void tryConsumeFuel(Level level, BlockPos pos) {

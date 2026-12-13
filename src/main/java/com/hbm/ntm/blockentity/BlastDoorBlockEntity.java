@@ -385,9 +385,14 @@ public class BlastDoorBlockEntity extends BlockEntity implements HbmClientTileEv
         }
     }
 
+    private AABB cachedRenderBounds;
+
     @Override
     public AABB getRenderBoundingBox() {
-        return new AABB(worldPosition, worldPosition.offset(1, 7, 1));
+        if (cachedRenderBounds == null) {
+            cachedRenderBounds = new AABB(worldPosition, worldPosition.offset(1, 7, 1));
+        }
+        return cachedRenderBounds;
     }
 
     private static int clampState(int state) {

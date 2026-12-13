@@ -1,0 +1,98 @@
+{
+  "type": "hbm_ntm_rebirth:assembly_machine",
+  "duration": 1200,
+  "input_fluids": [],
+  "input_items": [
+    {
+      "count": 12,
+      "ingredient": {
+        "tag": "forge:cast_plates/steel"
+      },
+      "legacy_ore": "plateCastSteel"
+    },
+    {
+      "count": 32,
+      "ingredient": {
+        "tag": "forge:plates/titanium"
+      },
+      "legacy_ore": "plateTitanium"
+    },
+    {
+      "count": 8,
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:motor_desh"
+      }
+    },
+    {
+      "count": 8,
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:coil_gold"
+      }
+    },
+    {
+      "count": 16,
+      "ingredient": {
+        "tag": "forge:dense_wires/gold"
+      },
+      "legacy_ore": "wireDenseGold"
+    },
+    {
+      "count": 4,
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:circuit_advanced"
+      }
+    },
+    {
+      "count": 16,
+      "ingredient": {
+        "tag": "forge:ingots/beryllium"
+      },
+      "legacy_ore": "ingotBeryllium"
+    },
+    {
+      "count": 32,
+      "ingredient": [
+        {
+          "tag": "forge:plates/aluminium"
+        },
+        {
+          "tag": "forge:plates/aluminum"
+        }
+      ],
+      "legacy_ore": "plateAluminum"
+    },
+    {
+      "count": 1,
+      "ingredient": {
+        "item": "minecraft:spyglass"
+      }
+    },
+    {
+      "count": 1,
+      "ingredient": {
+        "item": "minecraft:spyglass"
+      }
+    },
+    {
+      "count": 8,
+      "ingredient": {
+        "item": "minecraft:tinted_glass"
+      }
+    },
+    {
+      "count": 4,
+      "ingredient": {
+        "tag": "forge:storage_blocks/quartz"
+      }
+    }
+  ],
+  "internal_name": "ass.euvLithography",
+  "output_fluids": [],
+  "output_items": [
+    {
+      "item": "hbm_ntm_rebirth:euv_lithography"
+    }
+  ],
+  "pools": [],
+  "power": 100
+}

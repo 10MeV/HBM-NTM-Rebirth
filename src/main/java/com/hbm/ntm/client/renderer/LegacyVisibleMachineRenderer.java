@@ -56,6 +56,7 @@ import com.hbm.ntm.blockentity.RefineryBlockEntity;
 import com.hbm.ntm.blockentity.RotaryFurnaceBlockEntity;
 import com.hbm.ntm.blockentity.RtgBlockEntity;
 import com.hbm.ntm.blockentity.SawmillBlockEntity;
+import com.hbm.ntm.blockentity.SmallCoolingTowerBlockEntity;
 import com.hbm.ntm.blockentity.SolarBoilerBlockEntity;
 import com.hbm.ntm.blockentity.StrandCasterBlockEntity;
 import com.hbm.ntm.blockentity.StirlingBlockEntity;
@@ -324,9 +325,12 @@ public class LegacyVisibleMachineRenderer<T extends BlockEntity> implements Bloc
         // FEL owns a beam that can remain in the frustum after the core's render
         // section leaves it. Keep that BE in the global submission set; render()
         // still applies its finite beam bounds and the shared 512-block cutoff.
+        // The small cooling tower also extends above its core's render section.
+        // Submit it globally, then cull against the whole tower's finite bounds.
         return blockEntity instanceof FelBlockEntity
                 || blockEntity instanceof BatteryReddBlockEntity
                 || blockEntity instanceof com.hbm.ntm.blockentity.BlastFurnaceBlockEntity
+                || blockEntity instanceof SmallCoolingTowerBlockEntity
                 || HbmShaderCompatibilityDetector.shouldRenderBlockEntityOffScreen();
     }
 

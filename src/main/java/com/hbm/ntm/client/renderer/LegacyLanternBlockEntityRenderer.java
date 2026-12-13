@@ -20,14 +20,22 @@ public class LegacyLanternBlockEntityRenderer<T extends LegacyLanternBlockEntity
             {0.3183F, 4.0625F, 0.3125F},
             {0.1933F, 4.8125F, 0.1875F}
     };
+    // Follow each perimeter so the 0-2 diagonal reproduces the two Light triangles
+    // from models/trinkets/lantern.obj. Crossing the diagonal twice leaves a bow tie.
     private static final int[][] LIGHT_FACES = {
-            {1, 4, 3, 2},
-            {7, 6, 5, 8},
-            {3, 8, 4, 7},
-            {1, 2, 6, 5}
+            {2, 6, 5, 1},
+            {7, 5, 6, 8},
+            {3, 7, 8, 4},
+            {1, 3, 4, 2}
     };
 
     public LegacyLanternBlockEntityRenderer(BlockEntityRendererProvider.Context context) {
+    }
+
+    @Override
+    public boolean shouldRenderOffScreen(T blockEntity) {
+        // The entire animated Light part is in the fifth cell of the column (Y 4.0625..4.8125).
+        return (blockEntity.getBlockPos().getY() & 15) + 4 >= 16;
     }
 
     @Override
@@ -55,13 +63,13 @@ public class LegacyLanternBlockEntityRenderer<T extends LegacyLanternBlockEntity
             int green = Math.round(LegacyTileRenderPlans.LANTERN_LIGHT_GREEN * multiplier);
             int blue = Math.round(LegacyTileRenderPlans.LANTERN_LIGHT_BLUE * multiplier);
             int color = red << 16 | green << 8 | blue;
+            // The untextured Light part uses the same color on both sides. Draw it once with culling off.
             LegacyUntexturedQuadRenderer.DirectQuadBatch batch =
                     LegacyUntexturedQuadRenderer.directQuadBatch(poseStack, buffer,
                             LegacyTexturedRenderMode.CUTOUT_NO_CULL);
 
             for (int[] face : LIGHT_FACES) {
                 renderFace(batch, face[0], face[1], face[2], face[3], color, 255);
-                renderFace(batch, face[3], face[2], face[1], face[0], color, 255);
             }
         }
     }

@@ -12,6 +12,7 @@ import com.hbm.ntm.sound.LegacySoundPlayer;
 import com.hbm.ntm.util.HbmMathUtil;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundSource;
@@ -73,6 +74,24 @@ public class TurretMaxwellBlockEntity extends TurretBlockEntityBase implements L
         stacks.add(new ItemStack(ModItems.UPGRADE_OVERDRIVE_3.get()));
         stacks.add(new ItemStack(ModItems.UPGRADE_SCREM.get()));
         return stacks;
+    }
+
+    @Override
+    protected void onInventoryChanged(int slot) {
+        if (slot >= SLOT_AMMO_START && slot <= SLOT_AMMO_END) {
+            invalidateUpgrades();
+        }
+    }
+
+    @Override
+    public void load(CompoundTag tag) {
+        super.load(tag);
+        invalidateUpgrades();
+    }
+
+    private void invalidateUpgrades() {
+        checkDelay = 0;
+        upgradeSlotCache.invalidate();
     }
 
     @Override
@@ -227,7 +246,8 @@ public class TurretMaxwellBlockEntity extends TurretBlockEntityBase implements L
                     "-" + (level * 3) + "%").withStyle(ChatFormatting.GREEN));
             case EFFECT -> info.add(Component.translatableWithFallback(KEY_RANGE, "Range %s",
                     "+" + (level * 3) + "m").withStyle(ChatFormatting.GREEN));
-            case AFTERBURN -> info.add(Component.translatable("text.hbm_ntm_rebirth.7e6c5f17ea34").withStyle(ChatFormatting.GREEN));
+            case AFTERBURN -> info.add(Component.translatable("text.hbm_ntm_rebirth.7e6c5f17ea34", level * 3)
+                    .withStyle(ChatFormatting.GREEN));
             case OVERDRIVE -> info.add(Component.translatable("text.hbm_ntm_rebirth.f91711645937")
                     .withStyle(HbmMathUtil.getBlink() ? ChatFormatting.RED : ChatFormatting.DARK_GRAY));
         }

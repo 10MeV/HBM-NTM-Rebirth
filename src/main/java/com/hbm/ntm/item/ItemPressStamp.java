@@ -24,7 +24,6 @@ public class ItemPressStamp extends Item {
         FLAT("flat"),
         PLATE("plate"),
         WIRE("wire"),
-        CIRCUIT("circuit"),
         C357("357"),
         C44("44"),
         C50("50"),

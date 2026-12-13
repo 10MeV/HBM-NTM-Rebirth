@@ -138,6 +138,16 @@ public class ForceFieldBlockEntity extends HbmEnergyBlockEntity
     }
 
     private void recalculateUpgrades() {
+        updateUpgradeValues();
+        if (blink > 0) {
+            blink--;
+            color = 0xFF0000;
+        } else {
+            color = 0x00FF00;
+        }
+    }
+
+    private void updateUpgradeValues() {
         int radiusStack = 0;
         int healthStack = 0;
         radius = BASE_RADIUS;
@@ -153,12 +163,7 @@ public class ForceFieldBlockEntity extends HbmEnergyBlockEntity
             maxHealth += healthStack * SHIELD_UPGRADE;
         }
         powerCons = BASE_CONSUMPTION + radiusStack * RADIUS_CONSUMPTION + healthStack * SHIELD_CONSUMPTION;
-        if (blink > 0) {
-            blink--;
-            color = 0xFF0000;
-        } else {
-            color = 0x00FF00;
-        }
+        health = Mth.clamp(health, 0, maxHealth);
     }
 
     private void tickShield(Level level) {
@@ -403,6 +408,7 @@ public class ForceFieldBlockEntity extends HbmEnergyBlockEntity
         radius = tag.contains(TAG_RADIUS) ? tag.getFloat(TAG_RADIUS) : BASE_RADIUS;
         on = tag.getBoolean(TAG_ON);
         customName = tag.contains(TAG_NAME, Tag.TAG_STRING) ? tag.getString(TAG_NAME) : null;
+        updateUpgradeValues();
     }
 
     private void loadInventory(CompoundTag tag) {

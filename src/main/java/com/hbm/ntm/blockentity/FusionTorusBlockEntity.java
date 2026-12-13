@@ -426,9 +426,14 @@ public class FusionTorusBlockEntity extends HbmEnergyAndFluidBlockEntity
         return HbmEnergySideMode.INPUT;
     }
 
+    private AABB cachedRenderBounds;
+
     @Override
     public AABB getRenderBoundingBox() {
-        return new AABB(worldPosition.offset(-8, 0, -8), worldPosition.offset(9, 5, 9));
+        if (cachedRenderBounds == null) {
+            cachedRenderBounds = new AABB(worldPosition.offset(-8, 0, -8), worldPosition.offset(9, 5, 9));
+        }
+        return cachedRenderBounds;
     }
 
     @Override

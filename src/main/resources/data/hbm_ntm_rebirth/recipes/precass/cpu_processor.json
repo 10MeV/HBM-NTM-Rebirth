@@ -1,0 +1,51 @@
+{
+  "type": "hbm_ntm_rebirth:precass",
+  "duration": 800,
+  "input_fluids": [],
+  "input_items": [
+    {
+      "count": 4,
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:silicon_chip_cpu"
+      }
+    },
+    {
+      "count": 32,
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:silicon_chip_ram"
+      }
+    },
+    {
+      "count": 8,
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:silicon_chip_soc"
+      }
+    },
+    {
+      "count": 8,
+      "ingredient": {
+        "tag": "forge:wires/gold"
+      },
+      "legacy_ore": "wireFineGold"
+    },
+    {
+      "count": 1,
+      "ingredient": {
+        "tag": "forge:ingots/any_plastic"
+      },
+      "legacy_ore": "ingotAnyPlastic"
+    }
+  ],
+  "internal_name": "precass.cpu_processor",
+  "output_fluids": [],
+  "output_items": [
+    {
+      "count": 4,
+      "item": "hbm_ntm_rebirth:cpu_processor"
+    }
+  ],
+  "pools": [],
+  "power": 400,
+  "requires_cleanroom": true,
+  "source_order": 3
+}

@@ -96,7 +96,8 @@ public class FusionPlasmaForgeScreen extends AbstractContainerScreen<FusionPlasm
         } else if (isHovering(98, 116, 16, 16, mouseX, mouseY)
                 && menu.getSlot(FusionPlasmaForgeBlockEntity.SLOT_BOOSTER).getItem().isEmpty()
                 && menu.getCarried().isEmpty()) {
-            renderBoosterTooltip(graphics, mouseX, mouseY);
+            LegacyGuiElements.renderStackChoices(graphics, font,
+                    Component.translatable("text.hbm_ntm_rebirth.66db46f6f8fe"), boosterStacks(), mouseX, mouseY);
         }
         renderTooltip(graphics, mouseX, mouseY);
     }
@@ -130,39 +131,6 @@ public class FusionPlasmaForgeScreen extends AbstractContainerScreen<FusionPlasm
         LegacyGuiElements.renderTooltip(graphics, font, List.of(line), mouseX, mouseY);
     }
 
-    private void renderBoosterTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
-        List<ItemStack> boosters = boosterStacks();
-        if (boosters.isEmpty()) {
-            return;
-        }
-        int selectedIndex = 0;
-        Component selectedName = boosters.get(0).getHoverName();
-        if (boosters.size() > 1) {
-            selectedIndex = (int) ((System.currentTimeMillis() % (1000L * boosters.size())) / 1000L);
-            selectedName = boosters.get(selectedIndex).getHoverName();
-            ItemStack selected = boosters.get(selectedIndex).copy();
-            selected.setCount(0);
-            boosters.set(selectedIndex, selected);
-        }
-
-        List<List<LegacyGuiElements.StackTextPart>> lines = new ArrayList<>();
-        lines.add(List.of(LegacyGuiElements.StackTextPart.text(net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.66db46f6f8fe").getString())));
-        if (boosters.size() < 10) {
-            lines.add(stackLine(boosters));
-        } else if (boosters.size() < 24) {
-            lines.add(stackLine(boosters.subList(0, boosters.size() / 2)));
-            lines.add(stackLine(boosters.subList(boosters.size() / 2, boosters.size())));
-        } else {
-            int bound0 = (int) Math.ceil(boosters.size() / 3.0D);
-            int bound1 = (int) Math.ceil(boosters.size() / 3.0D * 2.0D);
-            lines.add(stackLine(boosters.subList(0, bound0)));
-            lines.add(stackLine(boosters.subList(bound0, bound1)));
-            lines.add(stackLine(boosters.subList(bound1, boosters.size())));
-        }
-        lines.add(List.of(LegacyGuiElements.StackTextPart.text(selectedName)));
-        LegacyGuiElements.renderStackText(graphics, font, lines, mouseX, mouseY);
-    }
-
     private static List<ItemStack> boosterStacks() {
         List<ItemStack> result = new ArrayList<>(BOOSTER_ITEMS.size());
         for (String name : BOOSTER_ITEMS) {
@@ -172,14 +140,6 @@ public class FusionPlasmaForgeScreen extends AbstractContainerScreen<FusionPlasm
             }
         }
         return result;
-    }
-
-    private static List<LegacyGuiElements.StackTextPart> stackLine(List<ItemStack> stacks) {
-        List<LegacyGuiElements.StackTextPart> parts = new ArrayList<>(stacks.size());
-        for (ItemStack stack : stacks) {
-            parts.add(LegacyGuiElements.StackTextPart.stack(stack));
-        }
-        return parts;
     }
 
     private boolean isLegacyHovering(int x, int y, int width, int height, double mouseX, double mouseY) {

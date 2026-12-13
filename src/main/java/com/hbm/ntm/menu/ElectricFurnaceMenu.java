@@ -1,5 +1,6 @@
 package com.hbm.ntm.menu;
 
+import com.hbm.ntm.api.tile.LegacyUpgradeInfoMenu;
 import com.hbm.ntm.blockentity.ElectricFurnaceBlockEntity;
 import com.hbm.ntm.item.ItemMachineUpgrade;
 import com.hbm.ntm.multiblock.MultiblockHelper;
@@ -16,7 +17,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraftforge.items.ItemStackHandler;
 
-public class ElectricFurnaceMenu extends AbstractContainerMenu {
+public class ElectricFurnaceMenu extends AbstractContainerMenu implements LegacyUpgradeInfoMenu {
     private static final int MACHINE_SLOT_COUNT = ElectricFurnaceBlockEntity.SLOT_COUNT;
     private static final int PLAYER_INVENTORY_START = MACHINE_SLOT_COUNT;
     private static final int PLAYER_INVENTORY_END = PLAYER_INVENTORY_START + 27;
@@ -39,6 +40,11 @@ public class ElectricFurnaceMenu extends AbstractContainerMenu {
         this.blockEntity = blockEntity;
         addMachineSlots(playerInventory, blockEntity.getItems());
         addDataSlots();
+    }
+
+    @Override
+    public ElectricFurnaceBlockEntity getUpgradeInfoProvider() {
+        return blockEntity;
     }
 
     public long getPower() {

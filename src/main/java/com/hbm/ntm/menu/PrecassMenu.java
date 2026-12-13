@@ -27,6 +27,9 @@ public class PrecassMenu extends AbstractContainerMenu {
     private static final int HOTBAR_END = PLAYER_INVENTORY_END + 9;
 
     private final LegacyGenericSelectorMachineBlockEntity blockEntity;
+    private final CleanroomWarningSlot cleanroomWarning;
+
+    public CleanroomWarningSlot cleanroomWarning() { return cleanroomWarning; }
     private long power;
     private long maxPower;
     private int progress;
@@ -40,6 +43,8 @@ public class PrecassMenu extends AbstractContainerMenu {
     public PrecassMenu(int containerId, Inventory playerInventory, LegacyGenericSelectorMachineBlockEntity blockEntity) {
         super(ModMenuTypes.PRECASS.get(), containerId);
         this.blockEntity = blockEntity;
+        cleanroomWarning = new CleanroomWarningSlot(blockEntity, blockEntity::needsCleanroomIndicator);
+        addDataSlot(cleanroomWarning);
 
         addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(), 0, 152, 81));
         addSlot(HbmInventoryMenuHelper.legacyMachineSlot(blockEntity.getItems(), 1, 35, 126));

@@ -1,5 +1,6 @@
 package com.hbm.ntm.menu;
 
+import com.hbm.ntm.api.tile.LegacyUpgradeInfoMenu;
 import com.hbm.ntm.blockentity.OilDrillBlockEntity;
 import com.hbm.ntm.fluid.HbmFluidGuiHelper;
 import com.hbm.ntm.item.ItemMachineUpgrade;
@@ -19,7 +20,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraftforge.items.ItemStackHandler;
 
-public class OilDrillMenu extends AbstractContainerMenu {
+public class OilDrillMenu extends AbstractContainerMenu implements LegacyUpgradeInfoMenu {
     private static final int MACHINE_SLOT_COUNT = OilDrillBlockEntity.ITEM_COUNT;
     private static final int PLAYER_INVENTORY_START = MACHINE_SLOT_COUNT;
     private static final int PLAYER_SLOT_END = PLAYER_INVENTORY_START + 36;
@@ -47,6 +48,11 @@ public class OilDrillMenu extends AbstractContainerMenu {
         addSlot(HbmInventoryMenuHelper.plainMachineSlot(items, OilDrillBlockEntity.SLOT_UPGRADE_END, 156, 54));
         HbmInventoryMenuHelper.addPlayerInventoryAndHotbar(this::addSlot, playerInventory, 12, 108, 166);
         addDataSlots();
+    }
+
+    @Override
+    public OilDrillBlockEntity getUpgradeInfoProvider() {
+        return blockEntity;
     }
 
     public OilDrillBlockEntity getBlockEntity() {

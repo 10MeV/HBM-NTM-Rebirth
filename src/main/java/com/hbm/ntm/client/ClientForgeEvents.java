@@ -22,7 +22,6 @@ import com.hbm.ntm.client.render.HbmThermalVisionRenderer;
 import com.hbm.ntm.client.render.HbmVatsRenderer;
 import com.hbm.ntm.client.render.HbmRenderEffects;
 import com.hbm.ntm.client.renderer.RebarFillRenderBudget;
-import com.hbm.ntm.client.render.SoyuzHologramRenderer;
 import com.hbm.ntm.client.render.HbmRenderFrameLight;
 import com.hbm.ntm.client.render.HbmRenderFrameFlags;
 import com.hbm.ntm.client.render.ConveyorRoutePreview;
@@ -44,6 +43,7 @@ import com.hbm.ntm.client.renderer.LegacyObjArmorRenderer;
 import com.hbm.ntm.client.renderer.LegacySpecialAccessoryRenderer;
 import com.hbm.ntm.client.renderer.LegacyRenderLighting;
 import com.hbm.ntm.client.renderer.LegacyScreenQuadRenderer;
+import com.hbm.ntm.client.renderer.LegacySkyboxRenderer;
 import com.hbm.ntm.client.renderer.NukeTorexRenderer;
 import com.hbm.ntm.client.screen.ArmorTableScreen;
 import com.hbm.ntm.client.screen.WeaponTableScreen;
@@ -55,6 +55,7 @@ import com.hbm.ntm.client.sound.LegacyMovingEntitySound;
 import com.hbm.ntm.client.sound.LegacyNullSoundRedirects;
 import com.hbm.ntm.client.sound.SoundLoopSiren;
 import com.hbm.ntm.blockentity.CustomNukeBlockEntity;
+import com.hbm.ntm.blockentity.LegacyMachineRenderBounds;
 import com.hbm.ntm.config.HbmClientConfig;
 import com.hbm.ntm.config.RadiationConfig;
 import com.hbm.ntm.damage.DamageResistanceTooltipUtil;
@@ -77,6 +78,8 @@ import com.hbm.ntm.radiation.ArmorRegistry;
 import com.hbm.ntm.radiation.ArmorUtil;
 import com.hbm.ntm.radiation.CraterBiomeUtil;
 import com.hbm.ntm.radiation.HazardTooltipUtil;
+import com.hbm.ntm.registry.ModParticleTypes;
+import com.hbm.ntm.util.HbmShadyUtil;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -102,6 +105,7 @@ import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RenderGuiEvent;
 import net.minecraftforge.client.event.RenderLivingEvent;
@@ -126,12 +130,17 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
+import java.util.UUID;
 
 @Mod.EventBusSubscriber(modid = HbmNtm.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
 public final class ClientForgeEvents {
     private static final ResourceLocation OVERLAY_MISC_TEXTURE =
             new ResourceLocation(HbmNtm.MOD_ID, "textures/gui/overlay_misc.png");
+    private static final UUID PU_238 = UUID.fromString(HbmShadyUtil.PU_238);
+    private static final Random PU_AURA_RANDOM = new Random();
     private static boolean hadLevel;
+    private static boolean renderDeepReeds;
     private static boolean pushedNukeHudShake;
     private static float renderSoot;
     private static final float DEG_TO_RAD = (float) (Math.PI / 180.0D);
@@ -323,10 +332,16 @@ public final class ClientForgeEvents {
             renderSednaCrosshair(event, minecraft);
         }
 
-        if (event.getOverlay().id().equals(VanillaGuiOverlay.HOTBAR.id()) && NukeHudEffects.hasShake()) {
-            event.getGuiGraphics().pose().pushPose();
-            pushedNukeHudShake = true;
-            NukeHudEffects.translateShake(event.getGuiGraphics());
+        if (event.getOverlay().id().equals(VanillaGuiOverlay.HOTBAR.id())) {
+            if (NukeHudEffects.hasShake()) {
+                event.getGuiGraphics().pose().pushPose();
+                pushedNukeHudShake = true;
+                NukeHudEffects.translateShake(event.getGuiGraphics());
+            }
+            if (RadiationHud.hasGeigerCounter(minecraft.player)) {
+                RadiationHud.render(event.getGuiGraphics(), event.getWindow().getGuiScaledWidth(),
+                        event.getWindow().getGuiScaledHeight());
+            }
         }
     }
 
@@ -350,9 +365,6 @@ public final class ClientForgeEvents {
         }
         if (!ClientHbmPlayerProperties.shouldRenderHud()) {
             return;
-        }
-        if (RadiationHud.hasGeigerCounter(player)) {
-            RadiationHud.render(event.getGuiGraphics(), event.getWindow().getGuiScaledWidth(), event.getWindow().getGuiScaledHeight());
         }
         SednaGunHudRenderer.render(event.getGuiGraphics(), event.getWindow().getGuiScaledWidth(),
                 event.getWindow().getGuiScaledHeight(), player);
@@ -416,6 +428,11 @@ public final class ClientForgeEvents {
 
         boolean endBackendFrame = event.getStage() == RenderLevelStageEvent.Stage.AFTER_LEVEL;
 
+        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_SKY
+                && !HbmShaderCompatibilityDetector.isRenderingShadowPass()) {
+            LegacySkyboxRenderer.renderDigammaStar(minecraft, event);
+        }
+
         if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_CUTOUT_BLOCKS) {
             HbmRenderFrameLight.beginFrame();
             HbmRenderFrameFlags.beginEntityFrame(minecraft, event);
@@ -433,6 +450,7 @@ public final class ClientForgeEvents {
 
         if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) {
             LegacyMachineEffectPresenter.presentAfterBlockEntities(event.getProjectionMatrix());
+            LegacyMachineRenderBounds.endBlockEntityPass();
             LegacyLightSampleCache.endBlockEntityPass();
             LegacyRenderLighting.endBlockEntityPass();
         }
@@ -447,16 +465,22 @@ public final class ClientForgeEvents {
         if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_WEATHER) {
             ConveyorRoutePreview.render(event);
             HbmRenderEffects.render(event);
-            SoyuzHologramRenderer.render(event);
             HbmOverheadMarkers.render(event);
             HbmThermalVisionRenderer.render(event);
             return;
         }
 
         if (endBackendFrame) {
-            LegacyMachineEffectPresenter.present(PresentStage.AFTER_LEVEL);
-            HbmDeferredParticleRenderer.renderAfterLevel(event.getCamera(), event.getPartialTick(),
-                    minecraft.renderBuffers().bufferSource());
+            Runnable particles = () -> {
+                LegacyMachineEffectPresenter.present(PresentStage.AFTER_LEVEL);
+                HbmDeferredParticleRenderer.renderAfterLevel(event.getCamera(), event.getPartialTick(),
+                        minecraft.renderBuffers().bufferSource());
+            };
+            if (HbmDeferredParticleRenderer.requiresTerrainDepth()) {
+                LegacyMachineEffectPresenter.presentLateWorldEffects(particles);
+            } else {
+                particles.run();
+            }
             PoseStack torexPoseStack = resetTorexCloudletPose();
             LegacyPoseRotations.rotateXDegrees(torexPoseStack, event.getCamera().getXRot());
             LegacyPoseRotations.rotateYDegrees(torexPoseStack, event.getCamera().getYRot() + 180.0F);
@@ -510,10 +534,19 @@ public final class ClientForgeEvents {
     }
 
     @SubscribeEvent
-    public static void onSpeedyPlayerTick(TickEvent.PlayerTickEvent event) {
-        if (event.phase != TickEvent.Phase.START || !event.player.level().isClientSide
-                || event.player.getAbilities().flying) return;
+    public static void onClientPlayerTick(TickEvent.PlayerTickEvent event) {
+        if (event.phase != TickEvent.Phase.START || !event.player.level().isClientSide) return;
         Player player = event.player;
+        if (PU_238.equals(player.getUUID()) && !player.isInvisible() && !player.isShiftKeyDown()) {
+            Vec3 offset = new Vec3(3.0D * PU_AURA_RANDOM.nextDouble(), 0.0D, 0.0D)
+                    .zRot((float) (PU_AURA_RANDOM.nextDouble() * Math.PI))
+                    .yRot((float) (PU_AURA_RANDOM.nextDouble() * Math.PI * 2.0D));
+            double baseY = player.isLocalPlayer() ? player.getEyeY() : player.getY();
+            player.level().addParticle(ModParticleTypes.TOWN_AURA.get(),
+                    player.getX() + offset.x, baseY + 1.0D + offset.y, player.getZ() + offset.z,
+                    0.0D, 0.0D, 0.0D);
+        }
+        if (player.getAbilities().flying) return;
         var pos = net.minecraft.core.BlockPos.containing(player.getX(), player.getY() - 0.01D, player.getZ());
         var state = player.level().getBlockState(pos);
         if (state.getBlock() instanceof com.hbm.ntm.block.LegacySpeedyBlock
@@ -572,6 +605,12 @@ public final class ClientForgeEvents {
             }
             return;
         }
+        // Forge stores local/global BER membership when compiling each section.
+        boolean deep = HbmClientConfig.renderReeds();
+        if (hadLevel && renderDeepReeds != deep) {
+            minecraft.levelRenderer.allChanged();
+        }
+        renderDeepReeds = deep;
         hadLevel = true;
         ClientHbmPlayerProperties.mirrorToPlayer(minecraft.player);
         HbmPlayerProperties.tickClientRuntime(minecraft.player);
@@ -579,7 +618,6 @@ public final class ClientForgeEvents {
         ClientBlockLightOverrides.tickNo9(minecraft.level, minecraft.player);
         tickClientFsbArmor(minecraft.player);
         tickClientArmorMods(minecraft);
-        spawnRadiationAura(minecraft);
         spawnCraterTownAura(minecraft);
     }
 
@@ -731,16 +769,6 @@ public final class ClientForgeEvents {
         event.setBlue(Mth.lerp(interpolation, event.getBlue(), sootColor));
     }
 
-    private static void spawnRadiationAura(Minecraft minecraft) {
-        if (minecraft.player == null) {
-            return;
-        }
-        float radiation = ClientHbmLivingProperties.getRadiation();
-        if (radiation > 600.0F) {
-            ParticleUtil.spawnRadiationAura(minecraft.level, radiation > 900.0F ? 4 : radiation > 800.0F ? 2 : 1);
-        }
-    }
-
     private static void spawnCraterTownAura(Minecraft minecraft) {
         Player player = minecraft.player;
         if (player == null || minecraft.level == null) {
@@ -861,6 +889,8 @@ public final class ClientForgeEvents {
         ClientTomImpactData.clearAll();
         ClientHbmPlayerProperties.clearAll();
         ClientHbmLivingProperties.clearAll();
+        RadiationHud.clearSamples();
+        LegacyHevHudRenderer.clearSamples();
         if (disconnected) {
             ClientPanelData.clearAll();
         } else {

@@ -432,9 +432,14 @@ public class RBMKAutoloaderBlockEntity extends BlockEntity implements MenuProvid
         cycle = tag.contains(TAG_CYCLE) ? clampCycle(tag.getInt(TAG_CYCLE)) : RBMKAutoloaderPlanner.DEFAULT_CYCLE;
     }
 
+    private AABB cachedRenderBounds;
+
     @Override
     public AABB getRenderBoundingBox() {
-        return new AABB(worldPosition, worldPosition.offset(1, 9, 1)).inflate(1.0D);
+        if (cachedRenderBounds == null) {
+            cachedRenderBounds = new AABB(worldPosition, worldPosition.offset(1, 9, 1)).inflate(1.0D);
+        }
+        return cachedRenderBounds;
     }
 
     @Override

@@ -52,6 +52,18 @@ public final class LegacyBeamRenderer {
         solidBeam(poseStack, buffer, true, x, y, z, wave, outerColor, innerColor, start, segments, size, layers, thickness);
     }
 
+    /** Source BeamPronter alpha overload, sharing the same geometry and render type. */
+    public static void solidBeamWithDepth(PoseStack poseStack, MultiBufferSource buffer,
+                                 double x, double y, double z,
+                                 WaveType wave, int outerColor, int innerColor,
+                                 int start, int segments, float size, int layers, float thickness, float alpha) {
+        if (!solidBeamRenderable(x, y, z, segments, layers)) return;
+        var consumer = LegacyUntexturedQuadRenderer.consumer(buffer, solidBeamRenderMode(true),
+                Math.max(0, Math.min(255, (int) (alpha * 255))));
+        solidBeam(consumer, poseStack.last().pose(), x, y, z, wave, outerColor, innerColor,
+                start, segments, size, layers, thickness, Math.max(0, Math.min(255, (int) (alpha * 255))));
+    }
+
     public static void solidBeam(PoseStack poseStack, MultiBufferSource buffer, boolean depthWrite,
                                  double x, double y, double z,
                                  WaveType wave, int outerColor, int innerColor,
@@ -89,6 +101,12 @@ public final class LegacyBeamRenderer {
                                   double x, double y, double z,
                                   WaveType wave, int outerColor, int innerColor,
                                   int start, int segments, float size, int layers, float thickness) {
+        solidBeam(consumer, pose, x, y, z, wave, outerColor, innerColor, start, segments, size, layers, thickness, 255);
+    }
+
+    private static void solidBeam(VertexConsumer consumer, Matrix4f pose,
+                                  double x, double y, double z, WaveType wave, int outerColor, int innerColor,
+                                  int start, int segments, float size, int layers, float thickness, int alpha) {
         if (segments <= 0 || layers <= 0) {
             return;
         }
@@ -138,7 +156,7 @@ public final class LegacyBeamRenderer {
                 emitSegmentQuads(consumer, pose,
                         points[prevOffset], points[prevOffset + 1], points[prevOffset + 2],
                         points[currentOffset], points[currentOffset + 1], points[currentOffset + 2],
-                        xOffsetX, xOffsetY, xOffsetZ, zOffsetX, zOffsetY, zOffsetZ, color);
+                        xOffsetX, xOffsetY, xOffsetZ, zOffsetX, zOffsetY, zOffsetZ, color, alpha);
             }
         }
     }
@@ -354,31 +372,31 @@ public final class LegacyBeamRenderer {
     private static void emitSegmentQuads(VertexConsumer consumer, Matrix4f pose,
             double lastX, double lastY, double lastZ, double nextX, double nextY, double nextZ,
             double xOffsetX, double xOffsetY, double xOffsetZ, double zOffsetX, double zOffsetY, double zOffsetZ,
-            int color) {
+            int color, int alpha) {
         LegacyUntexturedQuadRenderer.quad(consumer, pose,
                 lastX + xOffsetX + zOffsetX, lastY + xOffsetY + zOffsetY, lastZ + xOffsetZ + zOffsetZ,
                 lastX + xOffsetX - zOffsetX, lastY + xOffsetY - zOffsetY, lastZ + xOffsetZ - zOffsetZ,
                 nextX + xOffsetX - zOffsetX, nextY + xOffsetY - zOffsetY, nextZ + xOffsetZ - zOffsetZ,
                 nextX + xOffsetX + zOffsetX, nextY + xOffsetY + zOffsetY, nextZ + xOffsetZ + zOffsetZ,
-                color, 255, 255, 255, 255);
+                color, alpha, alpha, alpha, alpha);
         LegacyUntexturedQuadRenderer.quad(consumer, pose,
                 lastX - xOffsetX + zOffsetX, lastY - xOffsetY + zOffsetY, lastZ - xOffsetZ + zOffsetZ,
                 lastX - xOffsetX - zOffsetX, lastY - xOffsetY - zOffsetY, lastZ - xOffsetZ - zOffsetZ,
                 nextX - xOffsetX - zOffsetX, nextY - xOffsetY - zOffsetY, nextZ - xOffsetZ - zOffsetZ,
                 nextX - xOffsetX + zOffsetX, nextY - xOffsetY + zOffsetY, nextZ - xOffsetZ + zOffsetZ,
-                color, 255, 255, 255, 255);
+                color, alpha, alpha, alpha, alpha);
         LegacyUntexturedQuadRenderer.quad(consumer, pose,
                 lastX + xOffsetX + zOffsetX, lastY + xOffsetY + zOffsetY, lastZ + xOffsetZ + zOffsetZ,
                 lastX - xOffsetX + zOffsetX, lastY - xOffsetY + zOffsetY, lastZ - xOffsetZ + zOffsetZ,
                 nextX - xOffsetX + zOffsetX, nextY - xOffsetY + zOffsetY, nextZ - xOffsetZ + zOffsetZ,
                 nextX + xOffsetX + zOffsetX, nextY + xOffsetY + zOffsetY, nextZ + xOffsetZ + zOffsetZ,
-                color, 255, 255, 255, 255);
+                color, alpha, alpha, alpha, alpha);
         LegacyUntexturedQuadRenderer.quad(consumer, pose,
                 lastX + xOffsetX - zOffsetX, lastY + xOffsetY - zOffsetY, lastZ + xOffsetZ - zOffsetZ,
                 lastX - xOffsetX - zOffsetX, lastY - xOffsetY - zOffsetY, lastZ - xOffsetZ - zOffsetZ,
                 nextX - xOffsetX - zOffsetX, nextY - xOffsetY - zOffsetY, nextZ - xOffsetZ - zOffsetZ,
                 nextX + xOffsetX - zOffsetX, nextY + xOffsetY - zOffsetY, nextZ + xOffsetZ - zOffsetZ,
-                color, 255, 255, 255, 255);
+                color, alpha, alpha, alpha, alpha);
     }
 
     public static BeamPlan beamPlan(double x, double y, double z,

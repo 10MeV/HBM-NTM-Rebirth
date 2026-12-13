@@ -102,8 +102,9 @@ public final class HbmBlockStateUtil {
         return -1;
     }
 
+    /** Without a position, use the block getter. Forge state hooks may read a block entity. */
     public static float explosionResistance(BlockState state) {
-        return state.getExplosionResistance(null, null, null);
+        return state.getBlock().getExplosionResistance();
     }
 
     /**
@@ -126,15 +127,18 @@ public final class HbmBlockStateUtil {
             Block source = dummy.resistanceSourceBlock();
             if (source != null) return source.getExplosionResistance();
         }
-        return state.getBlock().getExplosionResistance();
+        return explosionResistance(state);
     }
 
-    public static float explosionResistance(BlockState state, BlockGetter level, BlockPos pos) {
+    public static float explosionResistance(BlockState state, @Nullable BlockGetter level, @Nullable BlockPos pos) {
         return explosionResistance(state, level, pos, null);
     }
 
-    public static float explosionResistance(BlockState state, BlockGetter level, BlockPos pos,
+    public static float explosionResistance(BlockState state, @Nullable BlockGetter level, @Nullable BlockPos pos,
             @Nullable Explosion explosion) {
+        if (level == null || pos == null) {
+            return explosionResistance(state);
+        }
         return state.getExplosionResistance(level, pos, explosion);
     }
 }

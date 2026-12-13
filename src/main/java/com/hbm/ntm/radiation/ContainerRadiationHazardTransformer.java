@@ -3,6 +3,7 @@ package com.hbm.ntm.radiation;
 import com.hbm.ntm.block.CrateBlock;
 import com.hbm.ntm.registry.ModItems;
 import com.hbm.ntm.util.HbmItemStackUtil;
+import com.hbm.ntm.util.HbmMathUtil;
 import net.minecraft.core.NonNullList;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
@@ -58,10 +59,6 @@ public class ContainerRadiationHazardTransformer implements HazardTransformer {
         return radiation;
     }
 
-    private static float squirt(float value) {
-        return (float) (Math.sqrt(value + 1.0D / ((value + 2.0D) * (value + 2.0D))) - 1.0D / (value + 2.0D));
-    }
-
     private enum ContainerKind {
         STORAGE_CRATE(STORAGE_CRATE_SCAN_SLOTS),
         TOOLBOX(TOOLBOX_SCAN_SLOTS),
@@ -99,7 +96,7 @@ public class ContainerRadiationHazardTransformer implements HazardTransformer {
 
         private float transform(float radiation) {
             return switch (this) {
-                case LEAD_BOX -> squirt(radiation);
+                case LEAD_BOX -> (float) HbmMathUtil.squirt(radiation);
                 case PLASTIC_BAG -> radiation * 2.0F;
                 case STORAGE_CRATE, TOOLBOX -> radiation;
             };

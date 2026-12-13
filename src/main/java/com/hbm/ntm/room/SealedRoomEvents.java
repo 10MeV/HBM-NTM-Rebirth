@@ -19,10 +19,12 @@ public final class SealedRoomEvents {
         if (event.getLevel() instanceof ServerLevel level) SealedRoomManager.unload(level);
     }
     @SubscribeEvent public static void chunkUnload(ChunkEvent.Unload event) {
-        if (event.getLevel() instanceof ServerLevel level) SealedRoomManager.chunkChanged(level, event.getChunk().getPos());
+        if (event.getLevel() instanceof ServerLevel level) SealedRoomManager.chunkUnloaded(level, event.getChunk().getPos());
     }
     @SubscribeEvent public static void chunkLoad(ChunkEvent.Load event) {
-        if (event.getLevel() instanceof ServerLevel level) SealedRoomManager.chunkChanged(level, event.getChunk().getPos());
+        if (event.getLevel() instanceof ServerLevel level) SealedRoomManager.chunkLoaded(level, event.getChunk().getPos());
     }
-    @SubscribeEvent public static void tags(TagsUpdatedEvent event) { SealedRoomManager.invalidateAll(); }
+    @SubscribeEvent public static void tags(TagsUpdatedEvent event) {
+        if (event.getUpdateCause() == TagsUpdatedEvent.UpdateCause.SERVER_DATA_LOAD) SealedRoomManager.invalidateAll();
+    }
 }

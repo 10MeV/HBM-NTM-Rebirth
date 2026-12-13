@@ -1,6 +1,6 @@
 {
-  "parent": "minecraft:item/generated",
+  "parent": "minecraft:block/cube_all",
   "textures": {
-    "layer0": "hbm_ntm_rebirth:block/slag"
+    "all": "hbm_ntm_rebirth:block/slag"
   }
 }

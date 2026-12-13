@@ -5,7 +5,6 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonSyntaxException;
 import com.hbm.ntm.HbmNtm;
-import com.hbm.ntm.recipe.GenericMachineRecipe;
 import java.util.Map;
 import java.util.Set;
 import java.util.HashSet;
@@ -58,8 +57,10 @@ public final class CleanroomRecipeRules extends SimpleJsonResourceReloadListener
         Set<ResourceLocation> result = new HashSet<>();
         if (json.has(field)) {
             for (JsonElement element : GsonHelper.getAsJsonArray(json, field)) {
+                if (!element.isJsonPrimitive() || !element.getAsJsonPrimitive().isString())
+                    throw new JsonSyntaxException("Expected a string " + field + " ID: " + element);
                 ResourceLocation id = ResourceLocation.tryParse(element.getAsString());
-                if (id == null) throw new JsonSyntaxException("Invalid " + field + " ID: " + element);
+                if (id == null || id.getPath().isEmpty()) throw new JsonSyntaxException("Invalid " + field + " ID: " + element);
                 result.add(id);
             }
         }
@@ -87,7 +88,7 @@ public final class CleanroomRecipeRules extends SimpleJsonResourceReloadListener
     }
 
     public static boolean required(Recipe<?> recipe, net.minecraft.world.level.block.state.BlockState machine) {
-        if (recipe instanceof GenericMachineRecipe generic && generic.requiresCleanroom()) return true;
+        if (recipe instanceof CleanroomRecipeRequirement demand && demand.requiresCleanroom()) return true;
         Requirement requirement = rules.recipes().get(recipe.getId());
         if (requirement == null) return false;
         if (machine == null || requirement.anyMachine()) return true;
@@ -102,7 +103,11 @@ public final class CleanroomRecipeRules extends SimpleJsonResourceReloadListener
     }
 
     public static boolean permits(net.minecraft.world.level.Level level, net.minecraft.core.BlockPos pos, Recipe<?> recipe) {
-        return recipe != null && CleanroomEnvironment.permits(level, pos,
-                required(recipe, pos != null && level.hasChunkAt(pos) ? level.getBlockState(pos) : null));
+        if (recipe == null) return false;
+        // Ordinary recipes need no world access. Resolve scoped rules only on the server thread.
+        if (!required(recipe, null)) return true;
+        if (!(level instanceof net.minecraft.server.level.ServerLevel server) || !server.getServer().isSameThread()
+                || pos == null || !server.hasChunkAt(pos)) return false;
+        return CleanroomEnvironment.permits(server, pos, required(recipe, server.getBlockState(pos)));
     }
 }

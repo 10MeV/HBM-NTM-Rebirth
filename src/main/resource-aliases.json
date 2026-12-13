@@ -787,13 +787,6 @@
       ]
     },
     {
-      "source": "assets/hbm_ntm_rebirth/models/item/fluid_duct.json",
-      "sha256": "3510906737ee2b2ca3ae8b587a965de640bc1a4f40f48956130fb6708a875cb7",
-      "aliases": [
-        "assets/hbm_ntm_rebirth/models/item/fluid_duct_paintable.json"
-      ]
-    },
-    {
       "source": "assets/hbm_ntm_rebirth/models/item/fluid_duct_box_0.json",
       "sha256": "e644a453ffab84b5e53109f11801d53c30ceda1614b002efe188c2d29920f946",
       "aliases": [
@@ -1552,13 +1545,6 @@
         "assets/hbm_ntm_rebirth/models/item/deco_computer.json",
         "assets/hbm_ntm_rebirth/models/item/solar_mirror.json",
         "assets/hbm_ntm_rebirth/models/item/stopsign.json"
-      ]
-    },
-    {
-      "source": "assets/hbm_ntm_rebirth/models/item/soyuz_capsule.json",
-      "sha256": "52d9d762bbe6eeca33c90e2e42fb61dd5bbfb317b90c99a975b4eb407b4c982c",
-      "aliases": [
-        "assets/hbm_ntm_rebirth/models/item/missile_soyuz_lander.json"
       ]
     },
     {
@@ -10127,7 +10113,7 @@
     },
     {
       "source": "assets/hbm_ntm_rebirth/textures/block/ore_tikite_alt.png",
-      "sha256": "3643afabae1c6ce5cb6c546ad38d87023caf83221f282affdc30e367c115557d",
+      "sha256": "d7fdc9a9e0366126c076becf0a721e6aa62f62fb7f62c47ffd22d0c251ea98da",
       "aliases": [
         "assets/hbm_ntm_rebirth/textures/block/legacy_blocks/ore_tikite_alt.png"
       ]
@@ -17148,13 +17134,6 @@
       ]
     },
     {
-      "source": "assets/hbm_ntm_rebirth/textures/item/bismoid_chip.png",
-      "sha256": "babefe501ad32d2c0384fcbe0f041669f771e890094e4469c1af3c678fea1280",
-      "aliases": [
-        "assets/hbm_ntm_rebirth/textures/item/circuit.chip_bismoid.png"
-      ]
-    },
-    {
       "source": "assets/hbm_ntm_rebirth/textures/item/bismoid_circuit.png",
       "sha256": "afdf0ba7eb56a99724ca50aa6b9be09d5e651f250e099e9c03c0bef7bc8bb4ee",
       "aliases": [
@@ -17322,13 +17301,6 @@
       "sha256": "72517417dd3181475f7460d24f259003f962fbbdf064224f66f073ce0a27437d",
       "aliases": [
         "assets/hbm_ntm_rebirth/textures/item/quantum_circuit.png"
-      ]
-    },
-    {
-      "source": "assets/hbm_ntm_rebirth/textures/item/circuit.silicon.png",
-      "sha256": "5933fee6504491db7546f0663d0cdcc6ef317adf268bf114b0f751cdf94769d2",
-      "aliases": [
-        "assets/hbm_ntm_rebirth/textures/item/silicon_circuit.png"
       ]
     },
     {
@@ -20696,13 +20668,6 @@
       "sha256": "28ce4548333a799e0f8f386984867ab64d57c8bdbc7da3f8ccd2c8f877eee2c9",
       "aliases": [
         "assets/hbm_ntm_rebirth/textures/item/pwr_fuel_base.png"
-      ]
-    },
-    {
-      "source": "assets/hbm_ntm_rebirth/textures/item/quantum_chip.png",
-      "sha256": "2119ac4aa8bb92745898b1bdda69fe62ec1fc98df0725a22e347445b8ef6a269",
-      "aliases": [
-        "assets/hbm_ntm_rebirth/textures/item/circuit.chip_quantum.png"
       ]
     },
     {

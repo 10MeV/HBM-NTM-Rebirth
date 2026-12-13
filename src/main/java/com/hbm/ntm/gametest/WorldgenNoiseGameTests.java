@@ -8,14 +8,21 @@ import com.hbm.ntm.worldgen.LegacyOreSetFeature;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Random;
+import java.util.Set;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.WorldGenLevel;
+import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.feature.FeaturePlaceContext;
@@ -25,6 +32,219 @@ import net.minecraftforge.gametest.PrefixGameTestTemplate;
 @PrefixGameTestTemplate(false)
 public final class WorldgenNoiseGameTests {
     private WorldgenNoiseGameTests() { }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "worldgenNoise", timeoutTicks = 400)
+    public static void ordinaryOverworldDensityTriplesAttemptsAndKeepsModernHostsAndHeight(GameTestHelper helper)
+            throws Exception {
+        String[] names = {"ore_uranium", "ore_thorium", "ore_titanium", "ore_sulfur", "ore_aluminium",
+                "ore_fluorite", "ore_niter", "ore_tungsten", "ore_lead", "ore_beryllium", "ore_rare",
+                "ore_lignite", "ore_asbestos", "ore_cinnebar", "ore_cobalt", "cluster_iron",
+                "cluster_titanium", "cluster_aluminium", "cluster_copper"};
+        String[] configs = {"uraniumSpawn", "thoriumSpawn", "titaniumSpawn", "sulfurSpawn", "aluminiumSpawn",
+                "fluoriteSpawn", "niterSpawn", "tungstenSpawn", "leadSpawn", "berylliumSpawn", "rareSpawn",
+                "ligniteSpawn", "asbestosSpawn", "cinnebarSpawn", "cobaltSpawn", "ironClusterSpawn",
+                "titaniumClusterSpawn", "aluminiumClusterSpawn", "copperClusterSpawn"};
+        // Source table tuples: count, WorldGenMinable size, old minimum, variance.
+        int[][] tuples = {{6,5,5,20}, {7,5,5,25}, {8,6,5,30}, {5,8,5,30}, {7,6,5,40},
+                {6,4,5,45}, {6,6,5,30}, {10,8,5,30}, {6,9,5,30}, {6,4,5,30}, {6,5,5,20},
+                {2,24,35,25}, {4,4,16,16}, {1,4,8,16}, {2,4,4,8}, {4,6,15,45},
+                {2,6,15,30}, {3,6,15,35}, {4,6,15,20}};
+        var field = LegacyOreSetFeature.class.getDeclaredField("OVERWORLD"); field.setAccessible(true);
+        List<?> entries = (List<?>) field.get(null);
+        Class<?> type = entries.get(0).getClass();
+        Method name = method(type, "blockName");
+        Method place = method(LegacyOreSetFeature.class, "placeEntry", FeaturePlaceContext.class, type);
+        Method count = method(LegacyOreSetFeature.class, "densityAdjustedVeinCount", type);
+        Method geometry = method(AlexandriteWorldgenGameTests.class, "legacyMinableCells", Random.class,
+                BlockPos.class, int.class);
+        int cases = 0;
+        long baselineBlocks = 0, compensatedBlocks = 0;
+        for (int index = 0; index < names.length; index++) {
+            Object entry = null;
+            for (Object candidate : entries) if (names[index].equals(name.invoke(candidate))) entry = candidate;
+            check(entry != null, "missing ordinary ore " + names[index]);
+            int[] tuple = tuples[index];
+            check((int) method(type, "size").invoke(entry) == tuple[1]
+                            && (int) method(type, "oldMinY").invoke(entry) == tuple[2]
+                            && (int) method(type, "oldVariance").invoke(entry) == tuple[3],
+                    "source size and recorded height band remain intact for " + names[index]);
+            var config = WorldConfig.class.getField(configs[index]); int saved = config.getInt(null);
+            try {
+                config.setInt(null, tuple[0]);
+                check((int) count.invoke(null, entry) == tuple[0] * 3, "exact triple ordinary attempts");
+                for (BlockState host : new BlockState[] {Blocks.STONE.defaultBlockState(),
+                        Blocks.DEEPSLATE.defaultBlockState(), Blocks.BEDROCK.defaultBlockState()}) {
+                    for (long seed = 0; seed < 32; seed++) {
+                        Map<BlockPos, BlockState> cells = new HashMap<>();
+                        WorldGenLevel level = controlledLevel(host, cells);
+                        Random oracle = new Random(seed);
+                        Set<BlockPos> expected = new HashSet<>();
+                        int baseline = 0;
+                        for (int attempt = 0; attempt < tuple[0] * 3; attempt++) {
+                            int x = oracle.nextInt(16);
+                            int oldY = tuple[2] + oracle.nextInt(tuple[3]);
+                            int z = oracle.nextInt(16);
+                            int y = -64 + (int) Math.floor(oldY / 127.0D * 383.0D);
+                            @SuppressWarnings("unchecked") Set<BlockPos> vein = (Set<BlockPos>) geometry.invoke(null,
+                                    oracle, new BlockPos(x, y, z), tuple[1]);
+                            expected.addAll(vein);
+                            if (attempt + 1 == tuple[0]) baseline = expected.size();
+                        }
+                        if (host.is(Blocks.BEDROCK)) expected.clear();
+                        RandomSource random = RandomSource.create(seed);
+                        boolean generated = (boolean) place.invoke(ModFeatures.LEGACY_ORE_SET.get(),
+                                new FeaturePlaceContext<>(Optional.empty(), level, helper.getLevel().getChunkSource().getGenerator(),
+                                        random, BlockPos.ZERO, new LegacyOreSetFeature.Configuration("overworld")), entry);
+                        check(cells.keySet().equals(expected) && generated == !expected.isEmpty(),
+                                "actual tripled coordinate set and host exclusion " + names[index] + " seed=" + seed + " host=" + host);
+                        check(random.nextLong() == oracle.nextLong(), "exact tripled source random stream " + names[index]);
+                        String result = host.is(Blocks.DEEPSLATE) && !names[index].equals("ore_lignite")
+                                ? "deepslate_" + names[index] : names[index];
+                        var ore = ModBlocks.legacyBlock(result).get();
+                        check(cells.values().stream().allMatch(state -> state.is(ore)), "modern host variant " + result);
+                        if (host.is(Blocks.STONE)) { baselineBlocks += baseline; compensatedBlocks += cells.size(); }
+                        cases++;
+                    }
+                }
+                for (int live : new int[] {1, 3, 0, -1}) {
+                    config.setInt(null, live);
+                    check((int) count.invoke(null, entry) == (live > 0 ? live * 3 : live), "live count compensation");
+                    if (live <= 0) {
+                        RandomSource random = RandomSource.create(74), oracle = RandomSource.create(74);
+                        Map<BlockPos, BlockState> cells = new HashMap<>();
+                        check(!(boolean) place.invoke(ModFeatures.LEGACY_ORE_SET.get(), new FeaturePlaceContext<>(Optional.empty(),
+                                        controlledLevel(Blocks.STONE.defaultBlockState(), cells), helper.getLevel().getChunkSource().getGenerator(),
+                                        random, BlockPos.ZERO, new LegacyOreSetFeature.Configuration("overworld")), entry)
+                                        && cells.isEmpty() && random.nextLong() == oracle.nextLong(), "disabled ore has no writes or random draws");
+                    }
+                }
+            } finally { config.setInt(null, saved); }
+        }
+        // Guard the scope through the production consumer, including unchanged special-gate entries.
+        for (String table : List.of("OVERWORLD", "NETHER", "END")) {
+            var tableField = LegacyOreSetFeature.class.getDeclaredField(table); tableField.setAccessible(true);
+            for (Object entry : (List<?>) tableField.get(null)) {
+                String id = (String) name.invoke(entry);
+                int raw = (int) method(LegacyOreSetFeature.class, "configuredVeinCount", type).invoke(null, entry);
+                boolean compensated = List.of(names).contains(id) || id.equals("stone_resource_limestone");
+                check((int) count.invoke(null, entry) == (compensated ? raw * 3 : raw),
+                        "compensation is limited to nineteen ordinary entries and the requested limestone: " + id);
+            }
+        }
+        var gneiss = LegacyOreSetFeature.class.getDeclaredField("GNEISS_ORES"); gneiss.setAccessible(true);
+        for (Object entry : (List<?>) gneiss.get(null)) {
+            String id = (String) method(entry.getClass(), "blockName").invoke(entry);
+            int expected = switch (id) {
+                case "ore_gneiss_iron" -> 25; case "ore_gneiss_gold" -> 10;
+                case "ore_gneiss_uranium" -> WorldConfig.uraniumSpawn * 3;
+                case "ore_gneiss_asbestos" -> WorldConfig.asbestosSpawn * 3;
+                case "ore_gneiss_lithium" -> WorldConfig.lithiumSpawn;
+                case "ore_gneiss_rare" -> WorldConfig.rareSpawn;
+                case "ore_gneiss_gas" -> WorldConfig.gassshaleSpawn * 3;
+                default -> throw new AssertionError("Unexpected gneiss entry " + id);
+            };
+            check((int) method(LegacyOreSetFeature.class, "configuredGneissVeinCount", entry.getClass()).invoke(null, entry)
+                    == expected, "shared source counts do not multiply gneiss twice " + id);
+        }
+        check(compensatedBlocks > baselineBlocks * 2.5 && compensatedBlocks < baselineBlocks * 3.5,
+                "controlled source geometry gives approximately three times the aggregate blocks");
+        HbmNtm.LOGGER.info("ORDINARY_ORE_DENSITY entries=19 seeds=32 hosts=3 cases={} mappedBaselineBlocks={} compensatedBlocks={}",
+                cases, baselineBlocks, compensatedBlocks);
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "worldgenNoise", timeoutTicks = 400)
+    public static void limestoneDensityTriplesWithModernRangeAndBaseStoneHosts(GameTestHelper helper) throws Exception {
+        var field = LegacyOreSetFeature.class.getDeclaredField("OVERWORLD"); field.setAccessible(true);
+        Object entry = null;
+        for (Object candidate : (List<?>) field.get(null)) {
+            if (method(candidate.getClass(), "blockName").invoke(candidate).equals("stone_resource_limestone")) entry = candidate;
+        }
+        check(entry != null, "limestone remains in the real overworld entry table");
+        Class<?> type = entry.getClass();
+        check((boolean) method(type, "baseStoneTarget").invoke(entry)
+                        && (boolean) method(type, "limestoneDeepExtension").invoke(entry)
+                        && (int) method(type, "size").invoke(entry) == 16,
+                "limestone retains its modern extended range, full base-stone host and source size");
+        Method place = method(LegacyOreSetFeature.class, "placeEntry", FeaturePlaceContext.class, type);
+        Method count = method(LegacyOreSetFeature.class, "densityAdjustedVeinCount", type);
+        Method geometry = method(AlexandriteWorldgenGameTests.class, "legacyMinableCells", Random.class, BlockPos.class, int.class);
+        int saved = WorldConfig.limestoneSpawn, cases = 0;
+        long baselineBlocks = 0, compensatedBlocks = 0;
+        try {
+            check(saved == 5 && (int) count.invoke(null, entry) == 15, "five baseline attempts become fifteen actual attempts");
+            for (int configured : new int[] {1, 3, 5}) {
+                WorldConfig.limestoneSpawn = configured;
+                for (var host : List.of(Blocks.STONE, Blocks.DEEPSLATE, Blocks.GRANITE, Blocks.AIR, Blocks.BEDROCK)) {
+                    for (long seed = 0; seed < 32; seed++) {
+                        Map<BlockPos, BlockState> cells = new HashMap<>();
+                        WorldGenLevel level = controlledLevel(host.defaultBlockState(), cells);
+                        Random oracle = new Random(seed);
+                        Set<BlockPos> expected = new HashSet<>();
+                        int baseline = 0;
+                        for (int attempt = 0; attempt < configured * 3; attempt++) {
+                            int x = oracle.nextInt(16);
+                            oracle.nextInt(30); // Existing oldY draw precedes the modern limestone height draw.
+                            int z = oracle.nextInt(16);
+                            int y = -40 + oracle.nextInt(139); // Recorded inclusive modern origin range -40..98.
+                            @SuppressWarnings("unchecked") Set<BlockPos> vein = (Set<BlockPos>) geometry.invoke(null,
+                                    oracle, new BlockPos(x, y, z), 16);
+                            expected.addAll(vein);
+                            if (attempt + 1 == configured) baseline = expected.size();
+                        }
+                        if (host == Blocks.AIR || host == Blocks.BEDROCK) expected.clear();
+                        RandomSource random = RandomSource.create(seed);
+                        boolean generated = (boolean) place.invoke(ModFeatures.LEGACY_ORE_SET.get(), new FeaturePlaceContext<>(Optional.empty(),
+                                level, helper.getLevel().getChunkSource().getGenerator(), random, BlockPos.ZERO,
+                                new LegacyOreSetFeature.Configuration("overworld")), entry);
+                        check(cells.keySet().equals(expected) && generated == !expected.isEmpty(),
+                                "real limestone coordinates match source geometry in modern range, count=" + configured + " host=" + host + " seed=" + seed);
+                        check(random.nextLong() == oracle.nextLong(), "exact limestone attempt count and random stream");
+                        var limestone = ModBlocks.legacyBlock("stone_resource_limestone").get();
+                        check(cells.values().stream().allMatch(state -> state.is(limestone)), "all eligible hosts use the same limestone block");
+                        if (configured == 5 && host == Blocks.STONE) { baselineBlocks += baseline; compensatedBlocks += cells.size(); }
+                        cases++;
+                    }
+                }
+            }
+            for (int disabled : new int[] {0, -1}) {
+                WorldConfig.limestoneSpawn = disabled;
+                check((int) count.invoke(null, entry) == disabled, "nonpositive limestone counts remain disabled");
+            }
+        } finally { WorldConfig.limestoneSpawn = saved; }
+        check(compensatedBlocks > baselineBlocks * 2.5 && compensatedBlocks < baselineBlocks * 3.5,
+                "controlled limestone total increases approximately threefold");
+        HbmNtm.LOGGER.info("LIMESTONE_DENSITY cases={} seeds=32 hosts=5 baselineBlocks={} compensatedBlocks={}",
+                cases, baselineBlocks, compensatedBlocks);
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "worldgenNoise", timeoutTicks = 600)
+    public static void tikiteGeneratesOnlyOnEndMainIsland(GameTestHelper helper) {
+        var end = helper.getLevel().getServer().getLevel(Level.END);
+        check(end != null, "Missing End dimension");
+        var registries = end.registryAccess();
+        var feature = registries.registryOrThrow(Registries.PLACED_FEATURE)
+                .get(new ResourceLocation(HbmNtm.MOD_ID, "legacy_end_ores"));
+        check(feature != null, "Missing placed feature legacy_end_ores");
+        var biomes = registries.registryOrThrow(Registries.BIOME);
+        for (var biome : biomes.entrySet()) {
+            boolean injected = biome.getValue().getGenerationSettings().hasFeature(feature);
+            check(injected == biome.getKey().equals(Biomes.THE_END), "Wrong Tikite injection in " + biome.getKey());
+        }
+
+        // Read freshly decorated chunks without placing the feature or changing its spawn rate.
+        var ore = ModBlocks.legacyBlock("ore_tikite").get();
+        int[] count = {0};
+        for (int x = -2; x <= 2; x++) {
+            for (int z = -2; z <= 2; z++) {
+                end.getChunk(x, z).findBlocks(state -> state.is(ore), (pos, state) -> count[0]++);
+            }
+        }
+        check(count[0] > 0, "No natural Tikite in 25 central End chunks");
+        HbmNtm.LOGGER.info("Natural Tikite in 25 central End chunks: {}", count[0]);
+        helper.succeed();
+    }
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "worldgenNoise")
     public static void legacyPointNoiseMatchesSourceGoldenValues(GameTestHelper helper) throws Exception {

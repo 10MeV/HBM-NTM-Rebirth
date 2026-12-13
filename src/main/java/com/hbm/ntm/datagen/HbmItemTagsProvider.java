@@ -35,6 +35,7 @@ public class HbmItemTagsProvider extends ItemTagsProvider {
 
     @Override
     protected void addTags(HolderLookup.Provider provider) {
+        addLithographyMaterialTags();
         copy(HbmBlockTagsProvider.forgeBlockTag("ores"), forgeItemTag("ores"));
         copy(HbmBlockTagsProvider.forgeBlockTag("ores/iron"), forgeItemTag("ores/iron"));
         copy(HbmBlockTagsProvider.forgeBlockTag("ores/gold"), forgeItemTag("ores/gold"));
@@ -147,9 +148,8 @@ public class HbmItemTagsProvider extends ItemTagsProvider {
         addLegacyForgeTag("circuits/capacitor", "circuit_capacitor");
         addLegacyForgeTag("circuits/capacitor_tantalium", "circuit_capacitor_tantalium");
         addLegacyForgeTag("circuits/pcb", "circuit_pcb");
-        addLegacyForgeTag("circuits/silicon", "circuit_silicon");
         addLegacyForgeTag("circuits/chip", "circuit_chip");
-        addLegacyForgeTag("circuits/chip_bismoid", "circuit_chip_bismoid");
+        addLegacyForgeTag("circuits/chip_bismoid", "high_performance_cpu");
         addLegacyForgeTag("circuits/analog", "circuit_analog");
         addLegacyForgeTag("circuits/basic", "circuit_basic");
         addLegacyForgeTag("circuits/advanced", "circuit_advanced");
@@ -159,11 +159,12 @@ public class HbmItemTagsProvider extends ItemTagsProvider {
         addLegacyForgeTag("circuits/controller", "circuit_controller");
         addLegacyForgeTag("circuits/controller_advanced", "circuit_controller_advanced");
         addLegacyForgeTag("circuits/quantum", "circuit_quantum");
-        addLegacyForgeTag("circuits/chip_quantum", "circuit_chip_quantum");
+        addLegacyForgeTag("circuits/chip_quantum", "quantum_computing_unit");
         addLegacyForgeTag("circuits/controller_quantum", "circuit_controller_quantum");
         addLegacyForgeTag("circuits/atomic_clock", "circuit_atomic_clock");
         addLegacyForgeTag("circuits/numitron", "circuit_numitron");
-        tag(forgeItemTag("circuits")).add(ModItems.CIRCUIT_ITEMS.stream()
+        tag(forgeItemTag("circuits")).add(ModItems.legacyItem("high_performance_cpu").get(),
+                ModItems.legacyItem("quantum_computing_unit").get()).add(ModItems.CIRCUIT_ITEMS.stream()
                 .map(RegistryObject::get)
                 .toArray(Item[]::new));
         // OreDictManager.COAL.gem(Items.coal) registers metadata zero only.
@@ -858,6 +859,33 @@ public class HbmItemTagsProvider extends ItemTagsProvider {
             addLegacyForgeTag("any/concrete", concrete);
             addLegacyForgeTag("storage_blocks/any_concrete", concrete);
         }
+    }
+
+    private void addLithographyMaterialTags() {
+        for (String type : List.of("near_uv", "duv", "euv")) {
+            tag(ItemTags.create(new ResourceLocation(HbmNtm.MOD_ID, "light_sources/" + type)))
+                    .add(ModItems.legacyItem("light_source_" + type).get());
+            tag(ItemTags.create(new ResourceLocation(HbmNtm.MOD_ID, "light_sources")))
+                    .addTag(ItemTags.create(new ResourceLocation(HbmNtm.MOD_ID, "light_sources/" + type)));
+        }
+        tag(ItemTags.create(new ResourceLocation(HbmNtm.MOD_ID, "wafers"))).add(
+                ModItems.legacyItem("silicon_wafer").get(),
+                ModItems.legacyItem("silicon_wafer_phosphorus_doped").get(),
+                ModItems.legacyItem("wafer_sa326_doped").get());
+        tag(ItemTags.create(new ResourceLocation(HbmNtm.MOD_ID, "lithographed_wafers"))).add(
+                ModItems.legacyItem("wafer_cpu").get(),
+                ModItems.legacyItem("wafer_nand").get(),
+                ModItems.legacyItem("wafer_ram").get(),
+                ModItems.legacyItem("wafer_soc").get(),
+                ModItems.legacyItem("wafer_quantum_processor").get(),
+                ModItems.legacyItem("silicon_wafer_high_performance_cpu").get());
+        tag(ItemTags.create(new ResourceLocation(HbmNtm.MOD_ID, "silicon_chips"))).add(
+                ModItems.legacyItem("silicon_chip_cpu").get(),
+                ModItems.legacyItem("silicon_chip_nand").get(),
+                ModItems.legacyItem("silicon_chip_ram").get(),
+                ModItems.legacyItem("silicon_chip_soc").get(),
+                ModItems.legacyItem("silicon_chip_quantum_processor").get(),
+                ModItems.legacyItem("silicon_chip_high_performance_cpu").get());
     }
 
     private void addLegacyMaterialAliases(String legacyPrefix, String aggregatePath, String itemName, String... legacyMaterials) {

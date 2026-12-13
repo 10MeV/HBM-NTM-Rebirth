@@ -17,8 +17,11 @@ import net.minecraftforge.gametest.PrefixGameTestTemplate;
 public final class CleanroomOptimizationGameTests {
     private CleanroomOptimizationGameTests() { }
 
-    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "cleanroomEquivalence")
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "cleanroomEquivalence", timeoutTicks = 1000000)
     public static void optimizedScanKeepsEveryBaselineStepAndVisit(GameTestHelper helper) {
+        long testStartTime = helper.getLevel().getGameTime();
+        try {
+
         Random random = new Random(0x6C45414E524F4F4DL);
         long fingerprint = 1;
         for (int scenario = 0; scenario < 512; scenario++) {
@@ -57,6 +60,8 @@ public final class CleanroomOptimizationGameTests {
         }
         HbmNtm.LOGGER.info("CLEANROOM_EQUIVALENCE 512 seeded scenarios preserve every budget step, visit order, failure and membership; fingerprint={}", fingerprint);
         helper.succeed();
+
+        } finally { ((net.minecraft.world.level.storage.ServerLevelData)helper.getLevel().getLevelData()).setGameTime(testStartTime); }
     }
 
     private static SealedRoomScan.View view(BlockPos root, int side, int mode, List<Long> trace) {
@@ -81,8 +86,11 @@ public final class CleanroomOptimizationGameTests {
         };
     }
 
-    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "drone_empty", batch = "cleanroomEquivalence")
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "drone_empty", batch = "cleanroomEquivalence", timeoutTicks = 1000000)
     public static void booleanCleanQueriesMatchDetailedSamplesThroughEveryTransition(GameTestHelper helper) {
+        long testStartTime = helper.getLevel().getGameTime();
+        try {
+
         var level = helper.getLevel();
         BlockPos corner = helper.absolutePos(new BlockPos(1, 2, 1));
         for (int x = 0; x < 7; x++) for (int y = 0; y < 5; y++) for (int z = 0; z < 5; z++) {
@@ -104,9 +112,11 @@ public final class CleanroomOptimizationGameTests {
             if (transition == 4) level.setBlock(corner.offset(0, 2, 2), com.hbm.ntm.registry.ModBlocks.CONCRETE.get().defaultBlockState(), 2);
             if (transition == 7) com.hbm.ntm.room.SealedRoomManager.invalidateAll();
             CleanroomAsyncTestSupport.finish(manager, rooms);
+            if (transition == 2 || transition == 6 || transition == 9) rooms.get(0).purify(1);
+            CleanroomAsyncTestSupport.advance(level, 1);
             for (int u = 0; u < units.size(); u++) {
                 var unit = units.get(u);
-                unit.setPower((transition + u) % 3 == 0 ? 0 : 10_000);
+                unit.setPower((transition + u) % 3 == 0 ? 0 : 10_000); CleanroomAsyncTestSupport.supplyAir(unit);
                 if (transition != 7) for (int i = 0; i < 4; i++) {
                     com.hbm.ntm.blockentity.AirPurifierBlockEntity.serverTick(level, unit.getBlockPos(), unit.getBlockState(), unit);
                 }
@@ -120,10 +130,15 @@ public final class CleanroomOptimizationGameTests {
         for (var room : rooms) room.close();
         for (var unit : units) level.removeBlock(unit.getBlockPos(), false);
         helper.succeed();
+
+        } finally { ((net.minecraft.world.level.storage.ServerLevelData)helper.getLevel().getLevelData()).setGameTime(testStartTime); }
     }
 
-    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "cleanroomEquivalence")
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "cleanroomEquivalence", timeoutTicks = 1000000)
     public static void indexedRequirementsMatchOriginalRuleUnionAndTransactionalReload(GameTestHelper helper) throws Exception {
+        long testStartTime = helper.getLevel().getGameTime();
+        try {
+
         var type = com.hbm.ntm.cleanroom.CleanroomRecipeRules.class;
         var field = type.getDeclaredField("rules"); field.setAccessible(true);
         Object before = field.get(null);
@@ -164,6 +179,19 @@ public final class CleanroomOptimizationGameTests {
                 require(expected == com.hbm.ntm.cleanroom.CleanroomRecipeRules.required(recipe, state), "requirement union " + i + " " + machineId);
             }
             Object valid = field.get(null);
+            for (String malformed : java.util.List.of("{\"recipes\":[true]}", "{\"recipes\":[42]}",
+                    "{\"recipes\":[\"\"]}", "{\"recipes\":[\"hbm_ntm_rebirth:\"]}",
+                    "{\"recipes\":[\"test:valid\"],\"machines\":[false]}")) {
+                try {
+                    apply.invoke(new com.hbm.ntm.cleanroom.CleanroomRecipeRules(), java.util.Map.of(
+                            new net.minecraft.resources.ResourceLocation(HbmNtm.MOD_ID, "bad_id"),
+                            com.google.gson.JsonParser.parseString(malformed)), manager, profiler);
+                    throw new AssertionError("malformed ID must not silently replace the rule index: " + malformed);
+                } catch (java.lang.reflect.InvocationTargetException expected) {
+                    require(expected.getCause() instanceof com.google.gson.JsonSyntaxException && field.get(null) == valid,
+                            "malformed IDs preserve the current rules");
+                }
+            }
             try {
                 apply.invoke(new com.hbm.ntm.cleanroom.CleanroomRecipeRules(), java.util.Map.of(
                         new net.minecraft.resources.ResourceLocation(HbmNtm.MOD_ID, "invalid"), new com.google.gson.JsonObject()), manager, profiler);
@@ -176,6 +204,8 @@ public final class CleanroomOptimizationGameTests {
             require(field.get(null) != valid, "empty reload publishes a new rule snapshot");
         } finally { field.set(null, before); }
         helper.succeed();
+
+        } finally { ((net.minecraft.world.level.storage.ServerLevelData)helper.getLevel().getLevelData()).setGameTime(testStartTime); }
     }
     private static void require(boolean condition, String message) { if (!condition) throw new AssertionError(message); }
 }

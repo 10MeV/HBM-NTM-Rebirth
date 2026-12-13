@@ -42,10 +42,11 @@ public class RBMKOutgasserScreen extends AbstractContainerScreen<RBMKOutgasserMe
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         renderBackground(graphics);
         super.render(graphics, mouseX, mouseY, partialTick);
-        if (isHovering(112, 21, 16, 48, mouseX, mouseY)) {
+        if (LegacyGuiElements.hasItemTooltip(hoveredSlot, menu.getCarried())) {
+            renderTooltip(graphics, mouseX, mouseY);
+        } else if (LegacyGuiElements.checkClick(mouseX, mouseY, leftPos, topPos, 112, 21, 16, 48)) {
             LegacyGuiElements.renderFluidTooltip(graphics, font, menu.getGasTank(),
                     menu.getGasTankTooltip(hasShiftDown()), mouseX, mouseY);
         }
-        renderTooltip(graphics, mouseX, mouseY);
     }
 }

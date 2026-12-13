@@ -511,13 +511,17 @@ public final class LegacyIsbrhBlockPlans {
                 true, List.copyOf(cuboids));
     }
 
+    public static String reedIconRole(int layer, int layerCount) {
+        return layer == 0 ? "top" : layer == layerCount - 1 ? "bottom" : "middle";
+    }
+
     public static PlantCrossRenderPlan reedsWorldPlan(int colorMultiplier, boolean renderDeepReeds, int waterDepth,
             double x, double y, double z) {
         int depth = renderDeepReeds ? Math.max(0, waterDepth) : 1;
         ColorPlan color = scaledColorPlan(colorMultiplier, 0.75F);
         List<CrossedSquareLayerPlan> layers = new ArrayList<>();
         for (int i = 0; i < depth; i++) {
-            String iconRole = i == 0 ? "top" : i == depth - 1 ? "bottom" : "middle";
+            String iconRole = reedIconRole(i, depth);
             double yOffset = -i;
             layers.add(new CrossedSquareLayerPlan("reed_" + i, iconRole, yOffset,
                     color, false, 1.0D, 0.45D, crossedSquareQuads(x, y + yOffset, z, 1.0D)));
@@ -1665,7 +1669,7 @@ public final class LegacyIsbrhBlockPlans {
         };
     }
 
-    private static List<LegacyQuadPlan> crossedSquareQuads(double x, double y, double z, double height) {
+    static List<LegacyQuadPlan> crossedSquareQuads(double x, double y, double z, double height) {
         double factor = 0.45D * height;
         double minX = x + 0.5D - factor;
         double maxX = x + 0.5D + factor;

@@ -15,6 +15,7 @@ import com.hbm.ntm.item.BedrockOreItem.BedrockOreGrade;
 import com.hbm.ntm.item.BedrockOreItem.BedrockOreType;
 import com.hbm.ntm.item.LegacyArtilleryAmmoItem;
 import com.hbm.ntm.item.LegacyBigSwordItem;
+import com.hbm.ntm.item.LegacyChainsawItem;
 import com.hbm.ntm.item.LegacyCrayonItem;
 import com.hbm.ntm.item.RBMKPelletItem;
 import com.hbm.ntm.item.SednaGunItem;
@@ -56,6 +57,13 @@ public class HbmItemModelProvider extends ItemModelProvider {
         itemModel(ModItems.CONVEYOR_WAND.get());
         itemModel(ModItems.MEMORY.get());
         fluidDuctVariantItemModels();
+
+        // Explicit variant/spawn-egg helpers also bypass itemModel's early guard.
+        // Keep authored resources and aliases authoritative for every output path,
+        // while still generating variants that have not been published yet.
+        generatedModels.keySet().removeIf(id -> id.getNamespace().equals(HbmNtm.MOD_ID)
+                && id.getPath().startsWith("item/")
+                && hasManualItemModel(id.getPath().substring("item/".length())));
     }
 
     private void bedrockOreModels() {
@@ -112,6 +120,10 @@ public class HbmItemModelProvider extends ItemModelProvider {
     private void itemModel(Item item) {
         String path = ForgeRegistries.ITEMS.getKey(item).getPath();
         if (hasManualItemModel(path)) {
+            return;
+        }
+        if (item instanceof LegacyChainsawItem) {
+            builtinEntityItem(path);
             return;
         }
         if (usesLegacyObjArmorItemRenderer(path)) {
@@ -624,18 +636,24 @@ public class HbmItemModelProvider extends ItemModelProvider {
             builtinEntityItem(path);
             return;
         }
-        if (path.equals("fluid_duct") || path.equals("fluid_valve") || path.equals("fluid_switch")
-                || path.equals("fluid_counter_valve")
-                || path.equals("fluid_duct_gauge") || path.equals("fluid_duct_paintable")) {
+        if (path.equals("fluid_duct")) {
             getBuilder(path)
                     .parent(new ModelFile.UncheckedModelFile("minecraft:item/generated"))
                     .texture("layer0", modLoc("item/duct"))
                     .texture("layer1", modLoc("item/duct_overlay"));
             return;
         }
-        if (path.equals("fluid_duct_paintable_block_exhaust")) {
+        if (path.equals("fluid_valve") || path.equals("fluid_switch") || path.equals("fluid_counter_valve")) {
+            getBuilder(path).parent(new ModelFile.UncheckedModelFile(modLoc("block/" + path + "_off")));
+            return;
+        }
+        if (path.equals("fluid_duct_gauge")) {
+            getBuilder(path).parent(new ModelFile.UncheckedModelFile(modLoc("block/fluid_duct_gauge_down")));
+            return;
+        }
+        if (path.equals("fluid_duct_paintable") || path.equals("fluid_duct_paintable_block_exhaust")) {
             getBuilder(path)
-                    .parent(new ModelFile.UncheckedModelFile(modLoc("block/fluid_duct_paintable_block_exhaust")));
+                    .parent(new ModelFile.UncheckedModelFile(modLoc("block/" + path)));
             return;
         }
         if (path.equals("pipe_anchor")) {
@@ -673,7 +691,7 @@ public class HbmItemModelProvider extends ItemModelProvider {
         getBuilder(path).parent(new ModelFile.UncheckedModelFile("minecraft:item/template_spawn_egg"));
     }
 
-    private static boolean hasManualItemModel(String path) {
+    static boolean hasManualItemModel(String path) {
         String relative = "assets/" + HbmNtm.MOD_ID + "/models/item/" + path + ".json";
         return Files.isRegularFile(projectRoot()
                 .resolve("src/main/resources/assets")

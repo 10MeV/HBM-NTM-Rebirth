@@ -45,7 +45,9 @@ public class PneumaticNetwork extends HbmNodeNet<Object, Object, PneumaticNode> 
             // The legacy HashMap was keyed by IInventory, so an endpoint that
             // registered the same destination later replaced its direction,
             // lease and filter carrier instead of creating a second target.
-            receivers.keySet().removeIf(existing -> Objects.equals(existing.handler(), receiver.handler()));
+            receivers.keySet().removeIf(existing -> receiver.access().owner() != null
+                    && existing.access().owner() == receiver.access().owner()
+                    || Objects.equals(existing.handler(), receiver.handler()));
             receivers.put(receiver, System.currentTimeMillis());
         }
     }
@@ -129,7 +131,7 @@ public class PneumaticNetwork extends HbmNodeNet<Object, Object, PneumaticNode> 
     }
 
     public boolean send(PneumaticItemAccess source, PneumaticEndpoint sender, int sendOrder, int receiveOrder, int maxRange, int nextReceiver) {
-        if (source == null || source.handler() == null || sender == null) {
+        if (source == null || source.handler() == null || !source.isLive() || sender == null) {
             return false;
         }
 
@@ -151,7 +153,7 @@ public class PneumaticNetwork extends HbmNodeNet<Object, Object, PneumaticNode> 
         }
 
         int attempts = 0;
-        int maxAttempts = receiverList.size();
+        int maxAttempts = Math.min(receiverList.size(), 5);
         while (attempts < maxAttempts && !receiverList.isEmpty()) {
             int index = receiveOrder == RECEIVE_ROBIN ? Math.floorMod(nextReceiver + attempts, receiverList.size()) : attempts;
             PneumaticReceiver receiver = receiverList.get(index).getKey();
@@ -311,6 +313,7 @@ public class PneumaticNetwork extends HbmNodeNet<Object, Object, PneumaticNode> 
     private static boolean isValidReceiver(PneumaticReceiver receiver) {
         return receiver != null
                 && receiver.handler() != null
+                && receiver.access().isLive()
                 // 1.7.10 only applied NodeNet#isBadLink to the receiver
                 // inventory.  The endpoint tube was retained for its filter,
                 // not as a second loaded-state gate on the receiver lease.

@@ -32,14 +32,19 @@ public final class LegacyModelReloadListener implements PreparableReloadListener
         // The vanilla prepare/barrier/apply sequence, with ownership of decoded native images on failure too.
         return CompletableFuture.supplyAsync(() -> {
             LegacyModelResources.Snapshot declared = LegacyModelResources.collect();
+            LegacyModelResources.Snapshot animated = ObjAnimatedScenes.resources(resources);
+            Set<ResourceLocation> allModels = new LinkedHashSet<>(declared.models());
+            allModels.addAll(animated.models());
+            Set<ResourceLocation> allTextures = new LinkedHashSet<>(declared.textures());
+            allTextures.addAll(animated.textures());
             var textures = Minecraft.getInstance().getTextureManager();
             Set<ResourceLocation> missingTextures = new LinkedHashSet<>();
-            for (ResourceLocation location : declared.textures()) {
+            for (ResourceLocation location : allTextures) {
                 var texture = textures.getTexture(location, null);
                 if (texture == null || texture == MissingTextureAtlasSprite.getTexture()) missingTextures.add(location);
             }
             // Inspect TextureManager only on its owning executor. Existing textures already reload themselves.
-            return new LegacyModelResources.Snapshot(declared.models(), Set.copyOf(missingTextures));
+            return new LegacyModelResources.Snapshot(Set.copyOf(allModels), Set.copyOf(missingTextures));
         }, gameExecutor).thenApplyAsync(declared -> {
             Prepared prepared = prepare(resources, preparationProfiler, declared);
             pending.set(prepared);
@@ -58,9 +63,11 @@ public final class LegacyModelReloadListener implements PreparableReloadListener
             // Initialize the door mesh handles before the OBJ prepare snapshot, so
             // first-load parsing stays in prepare rather than the apply fallback.
             LegacyColladaModel.Prepared transitionSeal = ObjDoorModels.TRANSITION_SEAL.prepare(resourceManager);
-            return new Prepared(LegacyWavefrontModel.prepareReload(resourceManager, resources.models()),
+            var models = LegacyWavefrontModel.prepareReload(resourceManager, resources.models());
+            var scenes = ObjAnimatedScenes.prepare(resourceManager, models);
+            return new Prepared(models,
                     HbmBakedObjModelDiagnostics.prepare(resourceManager),
-                    transitionSeal, LegacyModelTexturePreload.prepare(resourceManager, resources.textures()));
+                    transitionSeal, scenes, LegacyModelTexturePreload.prepare(resourceManager, resources.textures()));
         } catch (java.io.IOException exception) {
             throw new IllegalStateException("Unable to prepare legacy door Collada model", exception);
         }
@@ -76,9 +83,11 @@ public final class LegacyModelReloadListener implements PreparableReloadListener
         ObjDoorModels.TRANSITION_SEAL.apply(prepared.transitionSeal());
         HbmBakedObjModelDiagnostics.apply(prepared.diagnostics());
         LegacyModelTexturePreload.apply(prepared.textures(), Minecraft.getInstance().getTextureManager());
+        ObjAnimatedScenes.apply(prepared.scenes());
     }
 
     public record Prepared(LegacyWavefrontModel.PreparedReload models,
             HbmBakedObjModelDiagnostics.Snapshot diagnostics, LegacyColladaModel.Prepared transitionSeal,
+            Map<ResourceLocation, ObjAnimatedScene> scenes,
             Map<ResourceLocation, LegacyModelTexturePreload.PreparedTexture> textures) { }
 }

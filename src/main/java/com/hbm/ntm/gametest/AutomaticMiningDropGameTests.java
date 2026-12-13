@@ -75,6 +75,10 @@ public final class AutomaticMiningDropGameTests {
         var pos = helper.absolutePos(new BlockPos(3, 4, 3));
         var excavator = new ExcavatorBlockEntity(pos, ModBlocks.legacyBlock("machine_excavator").get().defaultBlockState());
         var crush = ExcavatorBlockEntity.class.getDeclaredMethod("crushDrops", net.minecraft.server.level.ServerLevel.class, List.class); crush.setAccessible(true);
+        var raw = (List<ItemStack>) crush.invoke(excavator, level,
+                List.of(new ItemStack(Items.RAW_IRON), new ItemStack(Items.RAW_COPPER, 5)));
+        helper.assertTrue(same(raw, List.of(new ItemStack(Items.RAW_IRON), new ItemStack(ModItems.COPPER_POWDER.get(), 6),
+                new ItemStack(Items.RAW_COPPER))), "Crusher processes only complete pairs and keeps leftover raw metals");
         try {
             var recipes = new ArrayList<Recipe<?>>(before);
             recipes.add(new ItemProcessingRecipe(new ResourceLocation(HbmNtm.MOD_ID, "audit_excavator_dust"),

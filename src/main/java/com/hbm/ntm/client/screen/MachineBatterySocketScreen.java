@@ -56,11 +56,11 @@ public class MachineBatterySocketScreen extends AbstractContainerScreen<MachineB
 
         if (isHovering(62, 17, 34, 52, mouseX, mouseY)) {
             graphics.renderTooltip(font, splitTooltip(energyTooltip()), mouseX, mouseY);
-        } else if (isHovering(106, 16, 18, 18, mouseX, mouseY)) {
+        } else if (LegacyGuiElements.checkClick(mouseX, mouseY, leftPos, topPos, 106, 16, 18, 18)) {
             graphics.renderTooltip(font, splitTooltip(modeTooltip("container.hbm_ntm_rebirth.battery.red_low", menu.getRedLow())), mouseX, mouseY);
-        } else if (isHovering(106, 52, 18, 18, mouseX, mouseY)) {
+        } else if (LegacyGuiElements.checkClick(mouseX, mouseY, leftPos, topPos, 106, 52, 18, 18)) {
             graphics.renderTooltip(font, splitTooltip(modeTooltip("container.hbm_ntm_rebirth.battery.red_high", menu.getRedHigh())), mouseX, mouseY);
-        } else if (isHovering(125, 35, 16, 16, mouseX, mouseY)) {
+        } else if (LegacyGuiElements.checkClick(mouseX, mouseY, leftPos, topPos, 125, 35, 16, 16)) {
             graphics.renderTooltip(font, splitTooltip(priorityTooltip()), mouseX, mouseY);
         }
 
@@ -70,13 +70,13 @@ public class MachineBatterySocketScreen extends AbstractContainerScreen<MachineB
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         boolean handled = super.mouseClicked(mouseX, mouseY, button);
-        if (isHovering(106, 16, 18, 18, mouseX, mouseY)) {
+        if (LegacyGuiElements.checkClick(mouseX, mouseY, leftPos, topPos, 106, 16, 18, 18)) {
             sendButton(MachineBatterySocketBlockEntity.CONTROL_RED_LOW);
             return true;
-        } else if (isHovering(106, 52, 18, 18, mouseX, mouseY)) {
+        } else if (LegacyGuiElements.checkClick(mouseX, mouseY, leftPos, topPos, 106, 52, 18, 18)) {
             sendButton(MachineBatterySocketBlockEntity.CONTROL_RED_HIGH);
             return true;
-        } else if (isHovering(125, 35, 16, 16, mouseX, mouseY)) {
+        } else if (LegacyGuiElements.checkClick(mouseX, mouseY, leftPos, topPos, 125, 35, 16, 16)) {
             sendButton(MachineBatterySocketBlockEntity.CONTROL_PRIORITY);
             return true;
         }

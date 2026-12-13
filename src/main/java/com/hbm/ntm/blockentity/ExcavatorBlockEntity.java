@@ -468,7 +468,7 @@ public class ExcavatorBlockEntity extends HbmEnergyAndFluidBlockEntity
         for (ItemStack stack : drops) {
             ItemProcessingRecipe recipe = ItemProcessingRecipeRuntime.find(level,
                     ItemProcessingRecipe.Machine.SHREDDER, stack);
-            if (recipe == null) {
+            if (recipe == null || stack.getCount() < recipe.input().count()) {
                 crushed.add(stack);
                 continue;
             }
@@ -478,10 +478,14 @@ public class ExcavatorBlockEntity extends HbmEnergyAndFluidBlockEntity
                 crushed.add(stack);
                 continue;
             }
+            int batchSize = recipe.input().count();
+            int batches = stack.getCount() / batchSize;
             for (ItemStack output : outputs) {
-                ItemStack copy = output.copy();
-                copy.setCount(copy.getCount() * stack.getCount());
-                crushed.add(copy);
+                crushed.add(output.copyWithCount(output.getCount() * batches));
+            }
+            int remainder = stack.getCount() % batchSize;
+            if (remainder > 0) {
+                crushed.add(stack.copyWithCount(remainder));
             }
         }
         return crushed;
@@ -902,7 +906,7 @@ public class ExcavatorBlockEntity extends HbmEnergyAndFluidBlockEntity
 
     @Override
     public boolean canProvideInfo(UpgradeType type, int level, boolean extendedInfo) {
-        return type == UpgradeType.SPEED || type == UpgradeType.POWER;
+        return VALID_UPGRADES.containsKey(type) && level >= 1 && level <= VALID_UPGRADES.get(type);
     }
 
     @Override
@@ -917,6 +921,10 @@ public class ExcavatorBlockEntity extends HbmEnergyAndFluidBlockEntity
         if (type == UpgradeType.POWER) {
             info.add(Component.translatable("tooltip.hbm_ntm_rebirth.upgrade.consumption",
                     "-" + (100 - 100 / (level + 1)) + "%").withStyle(ChatFormatting.GREEN));
+        }
+        if (type == UpgradeType.EFFECT) {
+            info.add(Component.translatable(KEY_RANGE, "+" + (level * 2) + "m")
+                    .withStyle(ChatFormatting.GREEN));
         }
     }
 

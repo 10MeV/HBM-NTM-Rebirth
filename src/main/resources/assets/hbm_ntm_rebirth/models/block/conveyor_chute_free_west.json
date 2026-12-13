@@ -1,0 +1,226 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "hbm_ntm_rebirth:block/conveyor",
+    "belt": "hbm_ntm_rebirth:block/conveyor",
+    "side": "hbm_ntm_rebirth:block/conveyor_side",
+    "concrete": "hbm_ntm_rebirth:block/concrete",
+    "iron": "minecraft:block/iron_block",
+    "grate": "hbm_ntm_rebirth:block/grate_top"
+  },
+  "elements": [
+    {
+      "from": [
+        4,
+        0,
+        0
+      ],
+      "to": [
+        12,
+        4,
+        16
+      ],
+      "faces": {
+        "down": {
+          "texture": "#belt",
+          "uv": [
+            0,
+            12,
+            16,
+            4
+          ],
+          "rotation": 90
+        },
+        "up": {
+          "texture": "#belt",
+          "uv": [
+            0,
+            4,
+            16,
+            12
+          ],
+          "rotation": 90
+        },
+        "north": {
+          "texture": "#side",
+          "uv": [
+            4,
+            12,
+            12,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#side",
+          "uv": [
+            4,
+            12,
+            12,
+            16
+          ]
+        },
+        "west": {
+          "texture": "#belt",
+          "uv": [
+            0,
+            12,
+            16,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#belt",
+          "uv": [
+            0,
+            0,
+            16,
+            4
+          ],
+          "rotation": 180
+        }
+      }
+    },
+    {
+      "from": [
+        0,
+        0,
+        4
+      ],
+      "to": [
+        4,
+        4,
+        12
+      ],
+      "faces": {
+        "down": {
+          "texture": "#belt",
+          "uv": [
+            4,
+            4,
+            12,
+            0
+          ],
+          "rotation": 90
+        },
+        "up": {
+          "texture": "#belt",
+          "uv": [
+            4,
+            12,
+            12,
+            16
+          ],
+          "rotation": 90
+        },
+        "north": {
+          "texture": "#side",
+          "uv": [
+            12,
+            12,
+            16,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#side",
+          "uv": [
+            0,
+            12,
+            4,
+            16
+          ]
+        },
+        "west": {
+          "texture": "#belt",
+          "uv": [
+            4,
+            12,
+            12,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#belt",
+          "uv": [
+            4,
+            0,
+            12,
+            4
+          ],
+          "rotation": 180
+        }
+      }
+    },
+    {
+      "from": [
+        12,
+        0,
+        4
+      ],
+      "to": [
+        16,
+        4,
+        12
+      ],
+      "faces": {
+        "down": {
+          "texture": "#belt",
+          "uv": [
+            4,
+            16,
+            12,
+            12
+          ],
+          "rotation": 90
+        },
+        "up": {
+          "texture": "#belt",
+          "uv": [
+            4,
+            0,
+            12,
+            4
+          ],
+          "rotation": 90
+        },
+        "north": {
+          "texture": "#side",
+          "uv": [
+            0,
+            12,
+            4,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#side",
+          "uv": [
+            12,
+            12,
+            16,
+            16
+          ]
+        },
+        "west": {
+          "texture": "#belt",
+          "uv": [
+            4,
+            12,
+            12,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#belt",
+          "uv": [
+            4,
+            0,
+            12,
+            4
+          ],
+          "rotation": 180
+        }
+      }
+    }
+  ]
+}

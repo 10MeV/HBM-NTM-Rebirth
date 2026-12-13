@@ -2,7 +2,11 @@ package com.hbm.ntm.client.particle;
 
 import com.hbm.ntm.client.render.LegacyPoseRotations;
 import com.hbm.ntm.client.obj.LegacyBillboardRenderer;
+import com.hbm.ntm.client.obj.LegacyTexturedQuadRenderer;
+import com.hbm.ntm.client.obj.LegacyTexturedRenderMode;
 import com.hbm.ntm.client.render.HbmOptimizedRenderShaders;
+import com.hbm.ntm.client.render.HbmRenderFrameFlags;
+import com.hbm.ntm.client.render.shader.HbmShaderCompatibilityDetector;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
@@ -10,6 +14,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.particle.ParticleRenderType;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -86,6 +91,7 @@ public final class HbmDeferredParticleRenderer {
     private static final List<Entry> QUEUE = new ArrayList<>();
     private static final List<Entry> DRAIN = new ArrayList<>();
     private static final List<Entry> ENTRY_POOL = new ArrayList<>();
+    private static final List<TexturedQuad> QUAD_POOL = new ArrayList<>();
     private static final Comparator<Entry> DISTANCE_DESCENDING =
             Comparator.comparingDouble(Entry::distanceToCameraSqr).reversed();
     private static final Set<DeferredParticle> SEEN =
@@ -113,6 +119,48 @@ public final class HbmDeferredParticleRenderer {
     private static long directTexturedAdditiveNoDepthWriteQuads;
 
     private HbmDeferredParticleRenderer() {
+    }
+
+    /** Entity billboards share the nuclear-particle queue, without directional lighting or depth writes. */
+    public static void submitTranslucentQuad(ResourceLocation texture, PoseStack poseStack, MultiBufferSource buffer,
+            int packedLight, int packedOverlay,
+            double x0, double y0, double z0, float u0, float v0,
+            double x1, double y1, double z1, float u1, float v1,
+            double x2, double y2, double z2, float u2, float v2,
+            double x3, double y3, double z3, float u3, float v3,
+            int color, int alpha) {
+        int last = QUAD_POOL.size() - 1;
+        TexturedQuad quad = last >= 0 ? QUAD_POOL.remove(last) : new TexturedQuad();
+        quad.texture = texture;
+        quad.packedLight = packedLight;
+        quad.packedOverlay = packedOverlay;
+        quad.color = color;
+        quad.alpha = alpha;
+        quad.pose.pose().set(poseStack.last().pose());
+        quad.setVertex(0, x0, y0, z0, u0, v0);
+        quad.setVertex(1, x1, y1, z1, u1, v1);
+        quad.setVertex(2, x2, y2, z2, u2, v2);
+        quad.setVertex(3, x3, y3, z3, u3, v3);
+        if (!HbmRenderFrameFlags.canDefer(buffer) || HbmShaderCompatibilityDetector.isRenderingShadowPass()) {
+            try {
+                quad.emit(buffer);
+            } finally {
+                quad.release();
+            }
+            return;
+        }
+        Camera camera = Minecraft.getInstance().gameRenderer.getMainCamera();
+        // The entity pose already contains the view rotation. Undo exactly the
+        // rotation renderAfterLevel reapplies, retaining caller transforms/bobbing.
+        quad.pose.pose().rotationY(-(camera.getYRot() + 180.0F) * Mth.DEG_TO_RAD)
+                .rotateX(-camera.getXRot() * Mth.DEG_TO_RAD).mul(poseStack.last().pose());
+        Vector3f center = quad.pose.pose().transformPosition(
+                (float) ((x0 + x1 + x2 + x3) * 0.25D),
+                (float) ((y0 + y1 + y2 + y3) * 0.25D),
+                (float) ((z0 + z1 + z2 + z3) * 0.25D), quad.center);
+        QUEUE.add(acquireEntry(quad, center.lengthSquared()));
+        enqueuedParticles++;
+        recordPeakQueueSize(QUEUE.size());
     }
 
     public static void enqueue(DeferredParticle particle, Camera camera, double x, double y, double z) {
@@ -169,6 +217,22 @@ public final class HbmDeferredParticleRenderer {
 
     public static RenderType particleSheetDepthWrite() {
         return PARTICLE_SHEET_DEPTH_WRITE;
+    }
+
+    public static boolean requiresTerrainDepth() {
+        for (Entry entry : QUEUE) {
+            if (entry.particle.requiresTerrainDepth()) return true;
+        }
+        return false;
+    }
+
+    /** Soft, lightmapped alpha billboards use the same non-cutout material as entity mist. */
+    public static VertexConsumer particleSheetTranslucentNoDepthWriteConsumer(MultiBufferSource buffer) {
+        RenderType type = LegacyTexturedRenderMode.LIGHTMAP_ONLY_TRANSLUCENT_NO_DEPTH_WRITE
+                .renderType(TextureAtlas.LOCATION_PARTICLES);
+        RenderPassParticleSheetConsumers consumers = RENDER_PASS_PARTICLE_SHEET_CONSUMERS.get();
+        if (consumers.valid && consumers.buffer == buffer) consumers.entityQuadTypes.add(type);
+        return buffer.getBuffer(type);
     }
 
     public static VertexConsumer particleSheetDepthWriteConsumer(MultiBufferSource buffer) {
@@ -543,6 +607,7 @@ public final class HbmDeferredParticleRenderer {
     private static void releaseEntries(List<Entry> entries) {
         for (int i = 0; i < entries.size(); i++) {
             Entry entry = entries.get(i);
+            if (entry.particle instanceof TexturedQuad quad) quad.release();
             entry.clear();
             ENTRY_POOL.add(entry);
         }
@@ -556,6 +621,7 @@ public final class HbmDeferredParticleRenderer {
         buffer.endBatch(PARTICLE_SHEET_ADDITIVE);
         buffer.endBatch(PARTICLE_SHEET_ADDITIVE_NO_FOG);
         consumers.endUsedTexturedBatches(buffer);
+        for (RenderType type : consumers.entityQuadTypes) buffer.endBatch(type);
     }
 
     private static void emitParticleSheetVertex(VertexConsumer consumer, int packedLight,
@@ -612,6 +678,54 @@ public final class HbmDeferredParticleRenderer {
 
     public interface DeferredParticle {
         void renderDeferred(MultiBufferSource.BufferSource buffer, Camera camera, float partialTick);
+
+        default boolean requiresTerrainDepth() {
+            return false;
+        }
+    }
+
+    private static final class TexturedQuad implements DeferredParticle {
+        private final PoseStack.Pose pose = new PoseStack().last();
+        private final Vector3f center = new Vector3f();
+        private final double[] vertices = new double[20];
+        private ResourceLocation texture;
+        private int packedLight, packedOverlay, color, alpha;
+
+        private void setVertex(int index, double x, double y, double z, float u, float v) {
+            int offset = index * 5;
+            vertices[offset] = x;
+            vertices[offset + 1] = y;
+            vertices[offset + 2] = z;
+            vertices[offset + 3] = u;
+            vertices[offset + 4] = v;
+        }
+
+        @Override
+        public boolean requiresTerrainDepth() {
+            return true;
+        }
+
+        @Override
+        public void renderDeferred(MultiBufferSource.BufferSource buffer, Camera camera, float partialTick) {
+            emit(buffer);
+        }
+
+        private void emit(MultiBufferSource buffer) {
+            RenderType type = LegacyTexturedRenderMode.LIGHTMAP_ONLY_TRANSLUCENT_NO_DEPTH_WRITE.renderType(texture);
+            RenderPassParticleSheetConsumers consumers = RENDER_PASS_PARTICLE_SHEET_CONSUMERS.get();
+            if (consumers.valid && consumers.buffer == buffer) consumers.entityQuadTypes.add(type);
+            VertexConsumer consumer = buffer.getBuffer(type);
+            LegacyTexturedQuadRenderer.quadWithVertexAlpha(consumer, pose, packedLight, packedOverlay, 0, 1, 0,
+                    vertices[0], vertices[1], vertices[2], vertices[3], vertices[4], alpha,
+                    vertices[5], vertices[6], vertices[7], vertices[8], vertices[9], alpha,
+                    vertices[10], vertices[11], vertices[12], vertices[13], vertices[14], alpha,
+                    vertices[15], vertices[16], vertices[17], vertices[18], vertices[19], alpha, color);
+        }
+
+        private void release() {
+            texture = null;
+            QUAD_POOL.add(this);
+        }
     }
 
     public record DeferredParticleSnapshot(
@@ -647,6 +761,7 @@ public final class HbmDeferredParticleRenderer {
 
     private static final class RenderPassParticleSheetConsumers {
         private MultiBufferSource buffer;
+        private final Set<RenderType> entityQuadTypes = new HashSet<>();
         private final Set<ResourceLocation> texturedDepthWriteTextures = new HashSet<>();
         private final Set<ResourceLocation> texturedNoDepthWriteTextures = new HashSet<>();
         private final Set<ResourceLocation> texturedAdditiveNoDepthWriteTextures = new HashSet<>();
@@ -655,6 +770,7 @@ public final class HbmDeferredParticleRenderer {
 
         private void begin(MultiBufferSource buffer) {
             this.buffer = buffer;
+            this.entityQuadTypes.clear();
             this.texturedDepthWriteTextures.clear();
             this.texturedNoDepthWriteTextures.clear();
             this.texturedAdditiveNoDepthWriteTextures.clear();
@@ -664,6 +780,7 @@ public final class HbmDeferredParticleRenderer {
 
         private void end() {
             this.buffer = null;
+            this.entityQuadTypes.clear();
             this.texturedDepthWriteTextures.clear();
             this.texturedNoDepthWriteTextures.clear();
             this.texturedAdditiveNoDepthWriteTextures.clear();

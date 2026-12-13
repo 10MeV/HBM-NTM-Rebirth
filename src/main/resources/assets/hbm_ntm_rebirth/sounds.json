@@ -1,5 +1,12 @@
 {
-  "block.flesh": {"sounds": ["hbm_ntm_rebirth:block/flesh1", "hbm_ntm_rebirth:block/flesh2", "hbm_ntm_rebirth:block/flesh4", "hbm_ntm_rebirth:block/flesh5"]},
+  "block.flesh": {
+    "sounds": [
+      "hbm_ntm_rebirth:block/flesh1",
+      "hbm_ntm_rebirth:block/flesh2",
+      "hbm_ntm_rebirth:block/flesh4",
+      "hbm_ntm_rebirth:block/flesh5"
+    ]
+  },
   "block.press_operate": {
     "subtitle": "subtitles.hbm_ntm_rebirth.block.press_operate",
     "sounds": [
@@ -193,6 +200,18 @@
     "subtitle": "subtitles.hbm_ntm_rebirth.block.assembler_cut",
     "sounds": [
       "hbm_ntm_rebirth:block/assemblercut"
+    ]
+  },
+  "block.wafer_cut": {
+    "subtitle": "subtitles.hbm_ntm_rebirth.block.wafer_cut",
+    "sounds": [
+      "hbm_ntm_rebirth:block/assemblercut"
+    ]
+  },
+  "block.lithography_alarm": {
+    "subtitle": "subtitles.hbm_ntm_rebirth.block.lithography_alarm",
+    "sounds": [
+      "hbm_ntm_rebirth:alarm/klaxon"
     ]
   },
   "block.chemplant_operate": {
@@ -2665,7 +2684,9 @@
   },
   "step.platemetal": {
     "subtitle": "subtitles.hbm_ntm_rebirth.block.platemetal",
-    "sounds": ["hbm_ntm_rebirth:block/platemetal_step"]
+    "sounds": [
+      "hbm_ntm_rebirth:block/platemetal_step"
+    ]
   },
   "entity.ufo_blast": {
     "sounds": [
@@ -2680,6 +2701,42 @@
     "sounds": [
       {
         "name": "hbm_ntm_rebirth:block/door/metal_stop1",
+        "stream": false
+      }
+    ]
+  },
+  "block.dysonbeam": {
+    "sounds": [
+      {
+        "name": "hbm_ntm_rebirth:block/dysonbeam",
+        "stream": false
+      }
+    ]
+  },
+  "misc.spincharge": {
+    "sounds": [
+      {
+        "name": "hbm_ntm_rebirth:misc/spincharge",
+        "stream": false
+      }
+    ]
+  },
+  "misc.spinshot": {
+    "sounds": [
+      {
+        "name": "hbm_ntm_rebirth:misc/spinshot1",
+        "stream": false
+      },
+      {
+        "name": "hbm_ntm_rebirth:misc/spinshot2",
+        "stream": false
+      }
+    ]
+  },
+  "block.teto": {
+    "sounds": [
+      {
+        "name": "hbm_ntm_rebirth:block/teto",
         "stream": false
       }
     ]

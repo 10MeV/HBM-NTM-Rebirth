@@ -79,6 +79,7 @@ public class PrecassScreen extends AbstractContainerScreen<PrecassMenu> {
             LegacyGuiElements.renderFluidTooltip(graphics, font, menu.getOutputTankData(),
                     menu.getOutputTankTooltip(hasShiftDown()), mouseX, mouseY);
         }
+        LegacyGuiElements.renderCleanroomWarning(graphics, font, leftPos, topPos, mouseX, mouseY, menu.cleanroomWarning());
         renderTooltip(graphics, mouseX, mouseY);
     }
 

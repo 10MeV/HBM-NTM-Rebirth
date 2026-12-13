@@ -266,7 +266,7 @@ public class HbmBlockStateProvider extends BlockStateProvider {
         legacyCapacitorWithItem(ModBlocks.CAPACITOR_SCHRABIDATE, "capacitor_schrabidate_block", "schrabidate");
         legacyMachineStatic(ModBlocks.MACHINE_FENSU, "machine_fensu",
                 facing -> inverseLegacyYaw(solidifierRotation(facing)));
-        generatedBlockItem(ModBlocks.MACHINE_FENSU, "block/machine_fensu");
+        customBlockItem(ModBlocks.MACHINE_FENSU);
         legacyMachineStaticWithCustomItem(ModBlocks.MACHINE_BATTERY_REDD, "machine_battery_redd",
                 facing -> inverseLegacyYaw(bat9000Rotation(facing)));
         batterySocketWithItemRenderer();
@@ -285,7 +285,6 @@ public class HbmBlockStateProvider extends BlockStateProvider {
         legacyMachineStaticWithCustomItem(ModBlocks.LAUNCH_PAD_RUSTED, "launch_pad_rusted",
                 facing -> inverseLegacyYaw(cargoElevatorRotation(facing)));
         visibleMachineWithItemRenderer(ModBlocks.MACHINE_RADAR_LARGE, "machines/radar_large");
-        visibleMachineWithItemRenderer(ModBlocks.MACHINE_SATLINK, "machines/satlink");
         legacyMachineStaticWithCustomItem(ModBlocks.MACHINE_RADAR_SCREEN, "radar_screen",
                 HbmBlockStateProvider::radarScreenChunkRotation);
         vendingMachineWithItemRenderer();
@@ -343,9 +342,6 @@ public class HbmBlockStateProvider extends BlockStateProvider {
         simpleCubeWithItem(ModBlocks.STRUCT_LAUNCHER_CORE, "struct_launcher_core");
         simpleCubeWithItem(ModBlocks.STRUCT_LAUNCHER_CORE_LARGE, "struct_launcher_core_large");
         simpleCubeWithItem(ModBlocks.STRUCT_SOYUZ_CORE, "struct_soyuz_core");
-        existingModelWithCustomItem(ModBlocks.LAUNCH_PAD, "launch_pad");
-        existingModelWithCustomItem(ModBlocks.LAUNCH_PAD_LARGE, "launch_pad_large");
-        existingModelWithCustomItem(ModBlocks.LAUNCH_PAD_RUSTED, "launch_pad_rusted");
         existingModelWithCustomItem(ModBlocks.LAUNCH_TABLE, "launch_table/launch_table_base");
         existingModelWithCustomItem(ModBlocks.COMPACT_LAUNCHER, "launch_table/compact_launcher");
         missileAssemblyWithCustomItem();
@@ -605,7 +601,7 @@ public class HbmBlockStateProvider extends BlockStateProvider {
         simpleCubeWithItem(ModBlocks.GAS_MONOXIDE, "gas_monoxide");
         simpleCubeWithItem(ModBlocks.GAS_ASBESTOS, "gas_asbestos");
         simpleCubeWithItem(ModBlocks.GAS_COAL, "gas_coal");
-        simpleCubeWithItem(ModBlocks.CHLORINE_GAS, "chlorine_gas");
+        translucentCubeWithItem(ModBlocks.CHLORINE_GAS, "chlorine_gas");
         simpleCubeWithItem(ModBlocks.GAS_FLAMMABLE, "gas_flammable");
         simpleCubeWithItem(ModBlocks.GAS_EXPLOSIVE, "gas_explosive");
         ventWithItem(ModBlocks.VENT_CHLORINE, "vent_chlorine");
@@ -651,7 +647,9 @@ public class HbmBlockStateProvider extends BlockStateProvider {
                 "dummy_plate_launch_table", "dummy_port_launch_table", "dummy_plate_cargo")) {
             var block = ModBlocks.legacyBlock(name).get();
             simpleBlock(block, models().withExistingParent(name, modLoc("block/empty")).texture("particle", modLoc("block/block_steel")));
-            itemModels().withExistingParent(name, modLoc("block/" + name));
+            // DummyOldBase renders invisibly in-world, but its ordinary ItemBlock uses the steel icon.
+            itemModels().withExistingParent(name, mcLoc("item/generated"))
+                    .texture("layer0", modLoc("block/block_steel"));
         }
         steelScaffoldWithItem();
         getVariantBuilder(ModBlocks.STEEL_POLES.get()).forAllStates(state -> {
@@ -749,7 +747,13 @@ public class HbmBlockStateProvider extends BlockStateProvider {
         existingModelWithCustomItem(ModBlocks.NUKE_SOLINIUM, "nuke_solinium");
         existingModelWithCustomItem(ModBlocks.NUKE_N2, "nuke_n2");
         existingModelWithCustomItem(ModBlocks.NUKE_CUSTOM, "nuke_custom");
-        existingModelWithItem(ModBlocks.NUKE_FSTBMB, "nuke_fstbmb");
+        legacyMachineStaticWithCustomItem(ModBlocks.NUKE_FSTBMB, "nuke_fstbmb", facing -> switch (facing) {
+            case NORTH -> 270;
+            case EAST -> 0;
+            case SOUTH -> 90;
+            case WEST -> 180;
+            default -> 0;
+        });
         existingModelWithItem(ModBlocks.BOMB_MULTI, "bomb_multi");
         empBombWithItem();
         floatBombWithItem();
@@ -774,6 +778,13 @@ public class HbmBlockStateProvider extends BlockStateProvider {
         barrelWithItem(ModBlocks.TAINT_BARREL, "barrel_taint");
         barrelWithItem(ModBlocks.YELLOW_BARREL, "barrel_yellow");
         barrelWithItem(ModBlocks.VITRIFIED_BARREL, "barrel_vitrified");
+
+        // Authored item models (including source aliases) own inventory routing,
+        // transforms, metadata overrides and BEWLR dispatch. Never publish a
+        // helper's generic replacement over these reviewed resources.
+        itemModels().generatedModels.keySet().removeIf(id -> id.getNamespace().equals(HbmNtm.MOD_ID)
+                && id.getPath().startsWith("item/")
+                && HbmItemModelProvider.hasManualItemModel(id.getPath().substring("item/".length())));
     }
 
     private void tntBaseWithItem(RegistryObject<Block> block, String textureName) {
@@ -1911,7 +1922,7 @@ public class HbmBlockStateProvider extends BlockStateProvider {
                         .modelFile(base)
                         .rotationY(180)
                         .build());
-        generatedBlockItem(ModBlocks.MACHINE_FORCEFIELD, "block/machine_forcefield");
+        customBlockItem(ModBlocks.MACHINE_FORCEFIELD);
     }
 
     private void generatedBlockItem(RegistryObject<Block> block, String texturePath) {
@@ -1926,7 +1937,7 @@ public class HbmBlockStateProvider extends BlockStateProvider {
         getVariantBuilder(ModBlocks.SOYUZ_CAPSULE.get()).forAllStates(state -> ConfiguredModel.builder()
                 .modelFile(state.getValue(SoyuzCapsuleBlock.RUSTED) ? rusted : normal)
                 .build());
-        generatedBlockItem(ModBlocks.SOYUZ_CAPSULE, "item/soyuz_lander");
+        customBlockItem(ModBlocks.SOYUZ_CAPSULE);
     }
 
     private void fluidBarrelWithItem(RegistryObject<Block> block, String textureName) {
@@ -2970,9 +2981,7 @@ public class HbmBlockStateProvider extends BlockStateProvider {
                     .condition(FluidValveBlock.OPEN, true)
                     .end();
         itemModels().getBuilder(block.getId().getPath())
-                .parent(new ModelFile.UncheckedModelFile(new ResourceLocation("minecraft", "item/generated")))
-                .texture("layer0", new ResourceLocation(HbmNtm.MOD_ID, "item/duct"))
-                .texture("layer1", new ResourceLocation(HbmNtm.MOD_ID, "item/duct_overlay"));
+                .parent(off);
     }
 
     private void fluidDuctBoxWithItem(RegistryObject<Block> block) {
@@ -3043,29 +3052,19 @@ public class HbmBlockStateProvider extends BlockStateProvider {
                     .end();
         }
         itemModels().getBuilder(ModBlocks.FLUID_DUCT_GAUGE.getId().getPath())
-                .parent(new ModelFile.UncheckedModelFile(new ResourceLocation("minecraft", "item/generated")))
-                .texture("layer0", new ResourceLocation(HbmNtm.MOD_ID, "item/duct"))
-                .texture("layer1", new ResourceLocation(HbmNtm.MOD_ID, "item/duct_overlay"));
+                .parent(models[Direction.DOWN.ordinal()]);
     }
 
     private void fluidDuctPaintableWithItem(RegistryObject<Block> block, String baseTexture) {
         String blockName = block.getId().getPath();
-        boolean exhaust = block == ModBlocks.FLUID_DUCT_PAINTABLE_BLOCK_EXHAUST;
         ModelFile model = new ModelFile.UncheckedModelFile(block.getId().withPrefix("block/"));
         getMultipartBuilder(block.get())
                 .part()
                 .modelFile(model)
                 .addModel()
                 .end();
-        if (exhaust) {
-            itemModels().getBuilder(blockName)
-                    .parent(new ModelFile.UncheckedModelFile(modLoc("block/" + blockName)));
-        } else {
-            itemModels().getBuilder(blockName)
-                    .parent(new ModelFile.UncheckedModelFile(new ResourceLocation("minecraft", "item/generated")))
-                    .texture("layer0", new ResourceLocation(HbmNtm.MOD_ID, "item/duct"))
-                    .texture("layer1", new ResourceLocation(HbmNtm.MOD_ID, "item/duct_overlay"));
-        }
+        itemModels().getBuilder(blockName)
+                .parent(new ModelFile.UncheckedModelFile(modLoc("block/" + blockName)));
     }
 
     private ModelFile fluidDuctPaintableBaseModel(String modelName, String baseTexture) {
@@ -3103,6 +3102,7 @@ public class HbmBlockStateProvider extends BlockStateProvider {
 
     private ModelFile fluidDuctGaugeModel(String modelName, Direction gaugeFace) {
         return models().withExistingParent(modelName, new ResourceLocation("block/block"))
+                .renderType("cutout")
                 .texture("particle", new ResourceLocation(HbmNtm.MOD_ID, "block/deco_steel"))
                 .texture("base", new ResourceLocation(HbmNtm.MOD_ID, "block/deco_steel"))
                 .texture("overlay", new ResourceLocation(HbmNtm.MOD_ID, "block/fluid_duct_paintable_overlay"))
@@ -3185,20 +3185,11 @@ public class HbmBlockStateProvider extends BlockStateProvider {
     }
 
     private void conveyorWithItem(RegistryObject<Block> block, String textureName) {
-        ModelFile straight = models().withExistingParent(block.getId().getPath(), new ResourceLocation("block/block"))
-                .texture("particle", new ResourceLocation(HbmNtm.MOD_ID, "block/" + textureName))
-                .texture("top", new ResourceLocation(HbmNtm.MOD_ID, "block/" + textureName))
-                .texture("side", new ResourceLocation(HbmNtm.MOD_ID, "block/conveyor_side"))
-                .element()
-                    .from(0.0F, 0.0F, 0.0F)
-                    .to(16.0F, 4.0F, 16.0F)
-                    .face(Direction.DOWN).texture("#side").cullface(Direction.DOWN).end()
-                    .face(Direction.UP).texture("#top").rotation(net.minecraftforge.client.model.generators.ModelBuilder.FaceRotation.UPSIDE_DOWN).end()
-                    .face(Direction.NORTH).texture("#side").cullface(Direction.NORTH).end()
-                    .face(Direction.SOUTH).texture("#side").cullface(Direction.SOUTH).end()
-                    .face(Direction.WEST).texture("#side").cullface(Direction.WEST).end()
-                    .face(Direction.EAST).texture("#side").cullface(Direction.EAST).end()
-                    .end();
+        // Share the published source-backed face/UV mapping with datagen.
+        ModelFile straight = models().withExistingParent(block.getId().getPath(), modLoc("block/template_conveyor"))
+                .texture("particle", modLoc("block/" + textureName))
+                .texture("top", modLoc("block/" + textureName))
+                .texture("side", modLoc("block/conveyor_side"));
         ModelFile left = conveyorCurveModel(block.getId().getPath() + "_curve_left", textureName + "_curve_left");
         ModelFile right = conveyorCurveModel(block.getId().getPath() + "_curve_right", textureName + "_curve_right");
 
@@ -3219,29 +3210,17 @@ public class HbmBlockStateProvider extends BlockStateProvider {
     }
 
     private ModelFile conveyorCurveModel(String modelName, String textureName) {
-        return models().withExistingParent(modelName, new ResourceLocation("block/block"))
-                .texture("particle", new ResourceLocation(HbmNtm.MOD_ID, "block/" + textureName))
-                .texture("top", new ResourceLocation(HbmNtm.MOD_ID, "block/" + textureName))
-                .texture("side", new ResourceLocation(HbmNtm.MOD_ID, "block/conveyor_side"))
-                .element()
-                    .from(0.0F, 0.0F, 0.0F)
-                    .to(16.0F, 4.0F, 16.0F)
-                    .face(Direction.DOWN).texture("#side").cullface(Direction.DOWN).end()
-                    .face(Direction.UP).texture("#top").rotation(net.minecraftforge.client.model.generators.ModelBuilder.FaceRotation.UPSIDE_DOWN).end()
-                    .face(Direction.NORTH).texture("#side").cullface(Direction.NORTH).end()
-                    .face(Direction.SOUTH).texture("#side").cullface(Direction.SOUTH).end()
-                    .face(Direction.WEST).texture("#side").cullface(Direction.WEST).end()
-                    .face(Direction.EAST).texture("#side").cullface(Direction.EAST).end()
-                    .end();
+        return models().withExistingParent(modelName, modLoc("block/template_conveyor_curve"))
+                .texture("particle", modLoc("block/" + textureName))
+                .texture("top", modLoc("block/" + textureName))
+                .texture("side", modLoc("block/conveyor_side"));
     }
 
     private void verticalConveyorWithItem(RegistryObject<Block> block, String textureName) {
-        ModelFile model = models().cubeAll(block.getId().getPath(), new ResourceLocation(HbmNtm.MOD_ID, "block/" + textureName));
-        getVariantBuilder(block.get()).forAllStates(state -> ConfiguredModel.builder()
-                .modelFile(model)
-                .rotationY(((int) state.getValue(ConveyorBlock.FACING).toYRot() + 180) % 360)
-                .build());
-        simpleBlockItem(block.get(), model);
+        // The source lift/chute have neighbor-dependent multipart geometry.
+        // Their authored main-resource states/models are authoritative; a
+        // generic cube here would replace them the next time data is generated.
+        customBlockItem(block);
     }
 
     private void storageCrateWithItem(RegistryObject<Block> block, String texturePrefix) {

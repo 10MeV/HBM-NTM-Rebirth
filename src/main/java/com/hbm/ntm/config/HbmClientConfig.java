@@ -27,6 +27,7 @@ public final class HbmClientConfig {
     public static final ForgeConfigSpec.IntValue NUKE_WARP_SHOCKWAVE_MESH_SEGMENTS;
     public static final ForgeConfigSpec.BooleanValue DEBUG_NUKE_WARP_SHOCKWAVE_WIREFRAME;
     public static final ForgeConfigSpec.BooleanValue COOLING_TOWER_PARTICLES;
+    public static final ForgeConfigSpec.BooleanValue ENABLE_SKYBOXES;
     public static final ForgeConfigSpec.IntValue RENDER_MODEL_UPDATE_DISTANCE;
     public static final ForgeConfigSpec.IntValue RENDER_MODEL_STATIC_RENDER_DISTANCE;
     public static final ForgeConfigSpec.BooleanValue RENDER_USE_SLICED_LIGHT;
@@ -128,6 +129,9 @@ public final class HbmClientConfig {
         builder.pop();
 
         builder.push("rendering");
+        ENABLE_SKYBOXES = builder
+                .comment("Legacy GeneralConfig 1.31_enableSkyboxes: show the NTM skybox effects in the Overworld.")
+                .define("enableSkyboxes", true);
         RENDER_MODEL_UPDATE_DISTANCE = builder
                 .comment("Modernized render pipeline: fixed 512-block culling distance (32 chunks) for animated/dynamic OBJ machine model parts.")
                 .defineInRange("modelUpdateDistance", 32, 32, 32);
@@ -261,6 +265,10 @@ public final class HbmClientConfig {
 
     public static boolean coolingTowerParticles() {
         return COOLING_TOWER_PARTICLES == null || COOLING_TOWER_PARTICLES.get();
+    }
+
+    public static boolean skyboxesEnabled() {
+        return booleanValue(ENABLE_SKYBOXES, true);
     }
 
     public static int modelStaticRenderDistanceChunks() {

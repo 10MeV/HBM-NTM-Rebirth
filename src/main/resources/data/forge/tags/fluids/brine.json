@@ -1,0 +1,7 @@
+{
+  "replace": false,
+  "values": [
+    "hbm_ntm_rebirth:brine",
+    "hbm_ntm_rebirth:brine_flowing"
+  ]
+}

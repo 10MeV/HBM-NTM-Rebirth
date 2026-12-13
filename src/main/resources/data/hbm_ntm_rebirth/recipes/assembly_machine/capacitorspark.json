@@ -28,9 +28,9 @@
       }
     },
     {
-      "count": 16,
+      "count": 8,
       "ingredient": {
-        "item": "hbm_ntm_rebirth:circuit_chip_quantum"
+        "item": "hbm_ntm_rebirth:quantum_computing_unit"
       },
       "legacy_id": "hbm:circuit",
       "legacy_meta": 16

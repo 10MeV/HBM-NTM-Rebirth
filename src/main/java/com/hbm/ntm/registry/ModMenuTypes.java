@@ -156,6 +156,12 @@ public final class ModMenuTypes {
     public static final DeferredRegister<MenuType<?>> MENUS =
             DeferredRegister.create(ForgeRegistries.MENU_TYPES, HbmNtm.MOD_ID);
 
+    public static final RegistryObject<MenuType<com.hbm.ntm.menu.EuvLithographyMenu>> EUV_LITHOGRAPHY =
+            MENUS.register("euv_lithography", () -> IForgeMenuType.create(com.hbm.ntm.menu.EuvLithographyMenu::new));
+
+    public static final RegistryObject<MenuType<com.hbm.ntm.menu.SemiconductorMachineMenu>> SEMICONDUCTOR_MACHINE =
+            MENUS.register("semiconductor_machine", () -> IForgeMenuType.create(com.hbm.ntm.menu.SemiconductorMachineMenu::new));
+
     public static final RegistryObject<MenuType<BasicMachineMenu>> BASIC_MACHINE =
             MENUS.register("basic_machine", () -> IForgeMenuType.create(BasicMachineMenu::new));
 

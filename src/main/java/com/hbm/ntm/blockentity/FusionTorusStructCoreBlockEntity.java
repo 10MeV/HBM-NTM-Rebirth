@@ -113,9 +113,14 @@ public class FusionTorusStructCoreBlockEntity extends BlockEntity {
         return LEGACY_LAYOUT[layerIndex][x][z];
     }
 
+    private AABB cachedRenderBounds;
+
     @Override
     public AABB getRenderBoundingBox() {
-        return new AABB(worldPosition.offset(-7, 0, -7), worldPosition.offset(8, 5, 8));
+        if (cachedRenderBounds == null) {
+            cachedRenderBounds = new AABB(worldPosition.offset(-7, 0, -7), worldPosition.offset(8, 5, 8));
+        }
+        return cachedRenderBounds;
     }
 
     private boolean isCompleteStructure(Level level, BlockPos pos) {

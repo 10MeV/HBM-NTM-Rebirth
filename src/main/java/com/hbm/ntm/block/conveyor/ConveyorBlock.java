@@ -70,7 +70,12 @@ public class ConveyorBlock extends Block implements IConveyorBelt, Toolable {
 
     @Override
     public Vec3 getTravelLocation(Level level, BlockPos pos, Vec3 itemPos, double speed) {
-        return ConveyorMath.travelLocation(legacyMetadata(level.getBlockState(pos)), pos, itemPos, speed);
+        int metadata = legacyMetadata(level.getBlockState(pos));
+        // BlockConveyorBase dispatched through the subtype's snapping method.
+        // Double/triple lanes must retain that dispatch during movement as well as spawning.
+        Vec3 snap = getClosestSnappingPosition(level, pos, itemPos);
+        return ConveyorMath.travelLocation(pos, itemPos,
+                ConveyorMath.travelDirection(metadata, pos, itemPos), snap, speed);
     }
 
     @Override

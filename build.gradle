@@ -211,8 +211,11 @@ minecraft {
 
         data {
             workingDirectory project.file('run-data')
-            def hbmDataGenScope = project.hasProperty('hbmDataGenServerOnly') ? '--server' : '--all'
-            args '--mod', mod_id, hbmDataGenScope, '--output', file('src/generated/resources/'),
+            def hbmDataGenScope = project.hasProperty('hbmDataGenClientOnly') ? '--client' :
+                    project.hasProperty('hbmDataGenServerOnly') ? '--server' : '--all'
+            def hbmDataGenOutput = project.hasProperty('hbmDataGenOutput')
+                    ? file(project.property('hbmDataGenOutput')) : file('src/generated/resources/')
+            args '--mod', mod_id, hbmDataGenScope, '--output', hbmDataGenOutput,
                     '--existing', file('src/main/resources/'), '--existing', hbmResourceAliasOutput.get().asFile,
                     '--existing', hbmObjModelViewOutput.get().asFile
         }
@@ -275,6 +278,10 @@ configurations {
     }
 }
 
+// Keep the asset decoder private; exposing org.tukaani.xz as a Forge module
+// conflicts with mods such as Distant Horizons that embed the same package.
+apply from: 'gradle/private-xz.gradle'
+
 dependencies {
     minecraft "net.minecraftforge:forge:${mc_version}-${forge_version}"
 
@@ -308,15 +315,17 @@ tasks.register('resolvePerformanceMods') {
 // published release artifact so launchers cannot pick up that transient jar
 // while a build is still running.
 def publishedReleaseJar = layout.buildDirectory.file("release/${mod_id}-${mod_version}.jar")
+def mappedModJar = tasks.named('jar', Jar)
+def bundledModJar = mappedModJar.flatMap { it.archiveFile }
 def publishReleaseJar = tasks.register('publishReleaseJar') {
     group = 'build'
     description = 'Publishes the production-mapped HBM jar after reobfuscation completes.'
-    dependsOn tasks.named('reobfJar')
-    inputs.file(tasks.named('jar').flatMap { it.archiveFile })
+    dependsOn 'reobfJar'
+    inputs.file(bundledModJar)
     outputs.file(publishedReleaseJar)
 
     doLast {
-        def source = tasks.named('jar').get().archiveFile.get().asFile.toPath()
+        def source = bundledModJar.get().asFile.toPath()
         def target = publishedReleaseJar.get().asFile.toPath()
         java.nio.file.Files.createDirectories(target.parent)
         def staged = target.resolveSibling(target.fileName.toString() + '.tmp')

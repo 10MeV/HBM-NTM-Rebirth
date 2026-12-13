@@ -250,6 +250,10 @@ public final class LegacyGenericRecipeFormat {
         }
         recipe.getExtraData().writeToJson(object);
         if (recipe.requiresCleanroom()) object.addProperty("requires_cleanroom", true);
+        if (recipe.exactDuration()) object.addProperty("exact_duration", true);
+        if (recipe.getMinimumLightTier() > 0) object.addProperty("minimum_light_tier", recipe.getMinimumLightTier());
+        if (recipe.getUltrapureWaterPerTick() > 0) object.addProperty("ultrapure_water_per_tick", recipe.getUltrapureWaterPerTick());
+        if (recipe.getXenonPerTick() > 0) object.addProperty("xenon_per_tick", recipe.getXenonPerTick());
         return object;
     }
 

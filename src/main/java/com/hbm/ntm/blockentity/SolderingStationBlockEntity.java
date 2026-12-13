@@ -124,6 +124,9 @@ public class SolderingStationBlockEntity extends HbmEnergyAndFluidBlockEntity
     private int processTime = 1;
     private boolean collisionPrevention;
     private boolean isOn;
+    private boolean needsCleanroom;
+
+    public boolean needsCleanroomIndicator() { return needsCleanroom; }
     private ItemStack displayStack = ItemStack.EMPTY;
 
     public SolderingStationBlockEntity(BlockPos pos, BlockState state) {
@@ -157,7 +160,10 @@ public class SolderingStationBlockEntity extends HbmEnergyAndFluidBlockEntity
         SolderingStationRecipe recipe = station.findRecipe(level);
         station.displayStack = recipe == null ? ItemStack.EMPTY : recipe.output();
         station.updateRecipeState(recipe);
-        boolean processing = recipe != null && station.canProcess(recipe);
+        station.needsCleanroom = recipe != null && com.hbm.ntm.cleanroom.CleanroomRecipeRules.required(recipe, state);
+        boolean processing = recipe != null
+                && com.hbm.ntm.cleanroom.CleanroomEnvironment.permits(station, station.needsCleanroom)
+                && station.canProcessResources(recipe);
         station.isOn = processing;
         if (processing) {
             int overdrive = station.upgradeLevels().getLevel(UpgradeType.OVERDRIVE);
@@ -172,7 +178,9 @@ public class SolderingStationBlockEntity extends HbmEnergyAndFluidBlockEntity
                 Vec3 particlePos = station.solderParticlePos();
                 ParticleUtil.spawnTau(level, particlePos.x, particlePos.y, particlePos.z, 3, false);
             }
-        } else {
+        } else if (!(station.needsCleanroom
+                && com.hbm.ntm.cleanroom.CleanroomEnvironment.isRevalidating(level, pos)
+                && station.canProcessResources(recipe))) {
             station.progress = 0;
         }
 
@@ -278,7 +286,7 @@ public class SolderingStationBlockEntity extends HbmEnergyAndFluidBlockEntity
         return upgradeSlotCache.get(items, SLOT_UPGRADE_0, SLOT_UPGRADE_1, VALID_UPGRADES);
     }
 
-    private boolean canProcess(SolderingStationRecipe recipe) {
+    private boolean canProcessResources(SolderingStationRecipe recipe) {
         if (energy.getPower() < consumption) {
             return false;
         }

@@ -439,9 +439,14 @@ public class StrandCasterBlockEntity extends HbmFluidBlockEntity
         LegacyFluidTankPacket.read(data, steamTank);
     }
 
+    private AABB cachedRenderBounds;
+
     @Override
     public AABB getRenderBoundingBox() {
-        return new AABB(worldPosition.offset(-7, 0, -7), worldPosition.offset(7, 3, 7));
+        if (cachedRenderBounds == null) {
+            cachedRenderBounds = new AABB(worldPosition.offset(-7, 0, -7), worldPosition.offset(7, 3, 7));
+        }
+        return cachedRenderBounds;
     }
 
     private boolean tickServer(Level level) {

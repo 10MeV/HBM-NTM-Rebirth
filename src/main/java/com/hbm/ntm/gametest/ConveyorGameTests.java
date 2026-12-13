@@ -1,6 +1,7 @@
 package com.hbm.ntm.gametest;
 
 import com.hbm.ntm.HbmNtm;
+import com.hbm.ntm.api.block.Toolable;
 import com.hbm.ntm.api.conveyor.ConveyorMath;
 import com.hbm.ntm.api.conveyor.ConveyorPathType;
 import com.hbm.ntm.api.conveyor.ConveyorRoutePlanner;
@@ -606,6 +607,148 @@ public final class ConveyorGameTests {
         assertEquals(1, wandStack.getCount(), "chute conversion and extension consume one conveyor item");
         player.setShiftKeyDown(false);
         player.getInventory().clearContent();
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "energy_workspace", batch = "conveyorLibrary")
+    public static void doubleAndTripleConveyorMovementRetainsSourceLaneSnapping(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(new BlockPos(3, 2, 3));
+        for (var registered : List.of(ModBlocks.CONVEYOR_DOUBLE, ModBlocks.CONVEYOR_TRIPLE)) {
+            ConveyorBlock block = (ConveyorBlock) registered.get();
+            boolean triple = block == ModBlocks.CONVEYOR_TRIPLE.get();
+            for (int metadata = 2; metadata <= 13; metadata++) {
+                level.setBlock(pos, block.stateFromLegacyMetadata(metadata), Block.UPDATE_ALL);
+                for (double x : new double[] {0.2D, 0.5D, 0.8D}) {
+                    for (double z : new double[] {0.2D, 0.5D, 0.8D}) {
+                        Vec3 item = new Vec3(pos.getX() + x, pos.getY() + 0.25D, pos.getZ() + z);
+                        Direction direction = ConveyorMath.travelDirection(metadata, pos, item);
+                        // Source BlockConveyorDouble/Triple clamps the travel axis and picks the
+                        // perpendicular lane; do not reuse the production snapping helper as oracle.
+                        double laneX = triple ? (x > 0.65D ? 0.8125D : x < 0.35D ? 0.1875D : 0.5D)
+                                : (x > 0.5D ? 0.75D : 0.25D);
+                        double laneZ = triple ? (z > 0.65D ? 0.8125D : z < 0.35D ? 0.1875D : 0.5D)
+                                : (z > 0.5D ? 0.75D : 0.25D);
+                        Vec3 snap = new Vec3(pos.getX() + (direction.getStepX() != 0 ? x : laneX), item.y,
+                                pos.getZ() + (direction.getStepZ() != 0 ? z : laneZ));
+                        Vec3 delta = snap.subtract(direction.getStepX() * 0.0625D,
+                                direction.getStepY() * 0.0625D, direction.getStepZ() * 0.0625D).subtract(item);
+                        Vec3 expected = item.add(delta.normalize().scale(0.0625D));
+                        assertVec3(expected.x, expected.y, expected.z,
+                                block.getTravelLocation(level, pos, item, 0.0625D),
+                                "source lane movement " + registered.getId() + "/" + metadata + "/" + x + "/" + z);
+                    }
+                }
+            }
+            level.setBlock(pos, block.stateFromLegacyMetadata(2), Block.UPDATE_ALL);
+            double laneX = pos.getX() + (triple ? 0.8125D : 0.75D);
+            MovingItemEntity moving = new MovingItemEntity(level, new ItemStack(Items.IRON_INGOT));
+            moving.setPos(laneX, pos.getY() + 0.25D, pos.getZ() + 0.2D);
+            level.addFreshEntity(moving);
+            try {
+                for (int tick = 6; tick < 14; tick++) {
+                    moving.tickCount = tick;
+                    moving.tick();
+                    assertTrue(!moving.isRemoved(), "source lane item stays on belt while moving");
+                    assertVec3(laneX, pos.getY() + 0.25D,
+                            pos.getZ() + 0.2D + (tick - 5) * 0.0625D, moving.position(),
+                            "actual moving entity retains the selected outer lane");
+                }
+            } finally {
+                moving.discard();
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "energy_workspace", batch = "conveyorLibrary")
+    public static void verticalConveyorRotationPreservesSourceNeighborDerivedVisuals(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        var player = FakePlayerFactory.getMinecraft(level);
+        boolean wasSneaking = player.isShiftKeyDown();
+        player.setShiftKeyDown(false);
+        BlockPos pos = helper.absolutePos(new BlockPos(4, 3, 4));
+        try {
+            ConveyorBlock lift = (ConveyorBlock) ModBlocks.CONVEYOR_LIFT.get();
+            level.setBlock(pos.below(), ModBlocks.CONVEYOR.get().defaultBlockState(), Block.UPDATE_ALL);
+            level.setBlock(pos.above(), Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+            level.setBlock(pos, lift.stateFromLegacyMetadata(2), Block.UPDATE_ALL);
+            assertTrue(level.getBlockState(pos).getValue(LiftConveyorBlock.TOP), "fixture is actual lift top");
+            for (int turn = 0; turn < 4; turn++) {
+                lift.onToolUse(level, player, pos, Direction.UP, pos.getCenter(), Toolable.ToolType.SCREWDRIVER);
+                BlockState state = level.getBlockState(pos);
+                assertTrue(state.getValue(LiftConveyorBlock.TOP) && !state.getValue(LiftConveyorBlock.BOTTOM),
+                        "rotating lift preserves its top exit geometry");
+            }
+            level.setBlock(pos.below(), Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
+            level.setBlock(pos.west(), ModBlocks.CONVEYOR_DOUBLE.get().defaultBlockState(), Block.UPDATE_ALL);
+            level.setBlock(pos.south(), ModBlocks.CONVEYOR_TRIPLE.get().defaultBlockState(), Block.UPDATE_ALL);
+            ConveyorBlock chute = (ConveyorBlock) ModBlocks.CONVEYOR_CHUTE.get();
+            level.setBlock(pos, chute.stateFromLegacyMetadata(2), Block.UPDATE_ALL);
+            for (int turn = 0; turn < 4; turn++) {
+                chute.onToolUse(level, player, pos, Direction.UP, pos.getCenter(), Toolable.ToolType.SCREWDRIVER);
+                BlockState state = level.getBlockState(pos);
+                assertTrue(state.getValue(ChuteConveyorBlock.FREE_BOTTOM)
+                                && state.getValue(ChuteConveyorBlock.WEST_BELT)
+                                && state.getValue(ChuteConveyorBlock.SOUTH_BELT),
+                        "rotating chute retains actual free bottom and connected belt openings");
+            }
+        } finally {
+            player.setShiftKeyDown(wasSneaking);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "energy_workspace", batch = "conveyorLibrary")
+    public static void conveyorItemAttackAndExitKeepDistinctLegacyDropLifetimes(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(new BlockPos(3, 3, 3));
+        Vec3 center = pos.getCenter();
+        ItemStack cargo = new ItemStack(Items.GOLD_INGOT, 7);
+        cargo.getOrCreateTag().putString("conveyor_lifetime", "source");
+        MovingItemEntity attacked = new MovingItemEntity(level, cargo);
+        attacked.setPos(center);
+        attacked.hurt(level.damageSources().generic(), 1.0F);
+        List<ItemEntity> drops = level.getEntitiesOfClass(ItemEntity.class, new AABB(pos).inflate(1));
+        assertEquals(1, drops.size(), "attacked moving item creates one drop");
+        ItemEntity normal = new ItemEntity(level, center.x, center.y, center.z, cargo.copy());
+        assertEquals(normal.lifespan, drops.get(0).lifespan, "hitByEntity retains ordinary ItemEntity lifetime");
+        assertTrue(ItemStack.matches(cargo, drops.get(0).getItem()), "attacked drop preserves cargo/NBT");
+        drops.get(0).discard();
+        MovingItemEntity leaving = new MovingItemEntity(level, cargo);
+        leaving.setPos(center);
+        leaving.onLeaveConveyor();
+        drops = level.getEntitiesOfClass(ItemEntity.class, new AABB(pos).inflate(1));
+        assertEquals(1, drops.size(), "off-belt item creates one drop");
+        assertEquals(1200, drops.get(0).lifespan, "only automatic off-belt drop has one-minute lifetime");
+        drops.get(0).discard();
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "energy_workspace", batch = "conveyorLibrary")
+    public static void conveyorWandSelectionSurvivesSameSubtypeHeldStack(GameTestHelper helper) {
+        var player = FakePlayerFactory.getMinecraft(helper.getLevel());
+        player.getInventory().clearContent();
+        boolean wasSneaking = player.isShiftKeyDown();
+        player.setShiftKeyDown(false);
+        try {
+            ItemStack selected = ConveyorWandItem.createStack(ModItems.CONVEYOR_WAND.get(), ConveyorWandType.DOUBLE, 1);
+            player.setItemInHand(InteractionHand.MAIN_HAND, selected);
+            ConveyorWandItem wand = (ConveyorWandItem) selected.getItem();
+            wand.useOn(useOn(player, helper.absolutePos(new BlockPos(3, 2, 3)), Direction.EAST));
+            assertTrue(ConveyorWandItem.hasStart(selected), "first use stores route start");
+            player.setItemInHand(InteractionHand.MAIN_HAND,
+                    ConveyorWandItem.createStack(wand, ConveyorWandType.DOUBLE, 1));
+            wand.inventoryTick(selected, helper.getLevel(), player, 1, false);
+            assertTrue(ConveyorWandItem.hasStart(selected), "same subtype held preserves another stack's start");
+            player.setItemInHand(InteractionHand.MAIN_HAND,
+                    ConveyorWandItem.createStack(wand, ConveyorWandType.TRIPLE, 1));
+            wand.inventoryTick(selected, helper.getLevel(), player, 1, false);
+            assertTrue(!ConveyorWandItem.hasStart(selected), "different subtype held cancels the start");
+        } finally {
+            player.setShiftKeyDown(wasSneaking);
+            player.getInventory().clearContent();
+        }
         helper.succeed();
     }
 

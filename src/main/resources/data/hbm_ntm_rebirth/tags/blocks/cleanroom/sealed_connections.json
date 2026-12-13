@@ -2,6 +2,7 @@
   "replace": false,
   "values": [
     "hbm_ntm_rebirth:red_cable_paintable",
-    "hbm_ntm_rebirth:fluid_duct_paintable"
+    "hbm_ntm_rebirth:fluid_duct_paintable",
+    "hbm_ntm_rebirth:pneumatic_tube_paintable"
   ]
 }

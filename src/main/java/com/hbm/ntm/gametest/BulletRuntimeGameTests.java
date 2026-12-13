@@ -257,6 +257,7 @@ public final class BulletRuntimeGameTests {
                 default -> 0.99F;
             };
             var chemical = new com.hbm.ntm.entity.projectile.ChemicalProjectileEntity(level).setFluid(fluid);
+            if (!chemical.noCulling) throw new AssertionError("Chemical cloud clipped by projectile-sized frustum box");
             chemical.setPos(start);
             Vec3 expectedPosition = start;
             Vec3 expectedMotion = new Vec3(0.5D, 0.0D, 0.5D);
@@ -275,6 +276,104 @@ public final class BulletRuntimeGameTests {
         }
         if (styles.size() != 7) throw new AssertionError("Missing chemical styles: " + styles);
         com.hbm.ntm.HbmNtm.LOGGER.info("Chemical audit: {} source-backed styles, {} full entity ticks passed.", styles.size(), ticks);
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "bulletRuntime")
+    public static void chemthrowerHudKeepsEveryFluidTypeAndColor(GameTestHelper helper) {
+        var gun = (com.hbm.ntm.item.ChemthrowerItem) com.hbm.ntm.registry.ModItems.GUN_CHEMTHROWER.get();
+        var mode = gun.gunConfig().configs().get(0);
+        var scratch = new com.hbm.ntm.item.SednaGunItem.LegacyHudAmmoScratch();
+        int cases = 0;
+        for (var fluid : com.hbm.ntm.fluid.HbmFluids.all()) {
+            for (int fill : new int[] {0, 3, 3000}) {
+                var stack = new net.minecraft.world.item.ItemStack(gun);
+                stack.getOrCreateTag().putInt("magtype0", fluid.getId());
+                stack.getOrCreateTag().putInt("magcount0", fill);
+                if (!gun.fillLegacyHudAmmo(stack, null, mode, 0, scratch)) throw new AssertionError("Missing fluid HUD");
+                if (com.hbm.ntm.item.FluidIconItem.getFluidType(scratch.ammoIcon()) != fluid)
+                    throw new AssertionError("HUD lost " + fluid.getName());
+                int expectedColor = fluid == com.hbm.ntm.fluid.HbmFluids.NONE ? 0xFFFFFF : fluid.getColor();
+                if (com.hbm.ntm.item.FluidIconItem.getTintColor(scratch.ammoIcon(), 0) != expectedColor
+                        || !scratch.ammoText().equals(fill + "mB")) throw new AssertionError("Wrong fluid HUD " + fluid.getName());
+                cases++;
+            }
+        }
+        for (var fluid : java.util.List.of(com.hbm.ntm.fluid.HbmFluids.HYDROGEN,
+                com.hbm.ntm.fluid.HbmFluids.DEUTERIUM, com.hbm.ntm.fluid.HbmFluids.TRITIUM)) {
+            if (com.hbm.ntm.entity.projectile.ChemicalProjectileEntity.styleFromType(fluid)
+                    != com.hbm.ntm.entity.projectile.ChemicalProjectileEntity.ChemicalStyle.GASFLAME)
+                throw new AssertionError("Missing source gas flame " + fluid.getName());
+            if (fluid.getTrait(com.hbm.ntm.fluid.trait.FlammableFluidTrait.class).getHeatEnergyPerBucket() != 5000
+                    || fluid.getTrait(com.hbm.ntm.fluid.trait.CombustibleFluidTrait.class).getCombustionEnergyPerBucket() != 10000)
+                throw new AssertionError("Wrong hydrogen-isotope source fuel energy");
+        }
+        assertNear(com.hbm.ntm.fluid.HbmFluids.TRITIUM
+                .getTrait(com.hbm.ntm.fluid.trait.VentRadiationFluidTrait.class).getRadiationPerMb(),
+                (double) 0.001F, "source tritium radiation");
+        HbmNtm.LOGGER.info("Chemical HUD audit: {} actual registered-fluid cases passed.", cases);
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "bulletRuntime")
+    public static void fluidMistAndChemicalContactKeepDistinctSourceEffects(GameTestHelper helper) {
+        var level = helper.getLevel();
+        int cases = 0;
+        for (var fluid : com.hbm.ntm.fluid.HbmFluids.all()) {
+            if (fluid == com.hbm.ntm.fluid.HbmFluids.NONE) continue;
+            var style = com.hbm.ntm.entity.projectile.ChemicalProjectileEntity.styleFromType(fluid);
+            for (boolean mist : new boolean[] {false, true}) {
+                if (!mist && (style == com.hbm.ntm.entity.projectile.ChemicalProjectileEntity.ChemicalStyle.AMAT
+                        || style == com.hbm.ntm.entity.projectile.ChemicalProjectileEntity.ChemicalStyle.LIGHTNING)) continue;
+                var target = net.minecraft.world.entity.EntityType.PIG.create(level);
+                if (target == null) throw new AssertionError("No contact target");
+                target.setPos(helper.absolutePos(new BlockPos(1, 2, 1)).getCenter());
+                com.hbm.ntm.player.HbmLivingProperties.setOil(target, 600);
+                var report = mist ? com.hbm.ntm.fluid.HbmFluidContactEffects.affectMist(fluid, target, 0.375D)
+                        : com.hbm.ntm.fluid.HbmFluidContactEffects.affectChemicalProjectile(fluid, target, 0.375D,
+                                com.hbm.ntm.fluid.HbmFluidContactEffects.ChemicalContactStyle.valueOf(style.name()), null, null);
+                int temperature = fluid.getTemperature();
+                float heatDamage = temperature >= 100 ? mist ? 0.2F + (temperature - 100) * 0.02F
+                        : Math.min(0.25F + (temperature - 100) * 0.001F, 15.0F) : 0;
+                float actualHeat = report.getDirectDamage().stream().filter(d -> d.source().equals("temperature_hot"))
+                        .map(com.hbm.ntm.fluid.HbmFluidContactEffects.DamageApplication::amount).findFirst().orElse(0.0F);
+                assertNear(actualHeat, heatDamage, fluid.getName() + " mist=" + mist + " heat");
+                boolean oil = fluid.hasTrait(com.hbm.ntm.fluid.trait.FlammableFluidTrait.class)
+                        && fluid.hasTrait(com.hbm.ntm.fluid.trait.SimpleFluidTraits.Liquid.class)
+                        && (mist || style == com.hbm.ntm.entity.projectile.ChemicalProjectileEntity.ChemicalStyle.LIQUID);
+                int oilTicks = oil ? mist ? 200 : 300 : 0;
+                if (report.getOilTicks() != oilTicks) throw new AssertionError("Wrong oil duration " + fluid.getName());
+                if (oil && com.hbm.ntm.player.HbmLivingProperties.getOil(target) != oilTicks)
+                    throw new AssertionError("Oil duration incorrectly preserved longer old coating");
+                var acid = fluid.getTrait(com.hbm.ntm.fluid.trait.CorrosiveFluidTrait.class);
+                float acidDamage = acid == null ? 0.0F : acid.getRating() / (mist ? 60.0F : 50.0F);
+                float actualAcid = report.getDirectDamage().stream().filter(d -> d.source().equals("acid"))
+                        .map(com.hbm.ntm.fluid.HbmFluidContactEffects.DamageApplication::amount).findFirst().orElse(0.0F);
+                assertNear(actualAcid, acidDamage, fluid.getName() + " acid");
+                var radiation = fluid.getTrait(com.hbm.ntm.fluid.trait.VentRadiationFluidTrait.class);
+                assertNear(report.getRadiation(), radiation == null ? 0.0F : radiation.getRadiationPerMb() * 5,
+                        fluid.getName() + " contact radiation");
+                target.discard();
+                cases++;
+            }
+        }
+        var center = helper.absolutePos(new BlockPos(8, 3, 8));
+        var mist = com.hbm.ntm.entity.effect.MistEntity.create(level, center.getX(), center.getY(), center.getZ(),
+                com.hbm.ntm.fluid.HbmFluids.MUG, 6, 3, 100);
+        assertNear(mist.getBoundingBox().getXsize(), 6, "mist actual width");
+        assertNear(mist.getBoundingBox().getYsize(), 3, "mist actual height");
+        var inside = net.minecraft.world.entity.EntityType.PIG.create(level);
+        var outside = net.minecraft.world.entity.EntityType.PIG.create(level);
+        if (inside == null || outside == null) throw new AssertionError("No area targets");
+        inside.setPos(center.getX() - 2, center.getY(), center.getZ() - 2);
+        outside.setPos(center.getX() + 2, center.getY(), center.getZ() + 2);
+        inside.setHealth(4); outside.setHealth(4);
+        level.addFreshEntity(inside); level.addFreshEntity(outside);
+        mist.tickCount = 1; mist.tick();
+        if (inside.getHealth() <= 4 || outside.getHealth() != 4)
+            throw new AssertionError("Mist source offset area: inside=" + inside.getHealth() + " outside=" + outside.getHealth());
+        inside.discard(); outside.discard(); mist.discard();
+        HbmNtm.LOGGER.info("Chemical/mist contact audit: {} actual entity contact cases and source offset area passed.", cases);
         helper.succeed();
     }
 

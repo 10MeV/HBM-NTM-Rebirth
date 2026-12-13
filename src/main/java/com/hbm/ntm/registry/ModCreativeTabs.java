@@ -54,6 +54,7 @@ public final class ModCreativeTabs {
                     .icon(() -> ModItems.URANIUM_INGOT.get().getDefaultInstance())
                     .displayItems((parameters, output) -> {
                         CreativeModeTab.Output dedupedOutput = deduplicating(output);
+                        dedupedOutput.accept(ModItems.SWARM_MEMBER.get());
                         ModItems.PARTS_TAB_ITEMS.forEach(item -> {
                             if (item.get() instanceof DepletedFuelItem depletedFuel) {
                                 DepletedFuelItem.addCreativeStacks(dedupedOutput, depletedFuel);
@@ -78,6 +79,12 @@ public final class ModCreativeTabs {
                     .icon(() -> ModBlocks.MACHINE_PRESS.get().asItem().getDefaultInstance())
                     .displayItems((parameters, output) -> {
                         CreativeModeTab.Output dedupedOutput = deduplicating(output);
+                          dedupedOutput.accept(ModBlocks.EUV_LITHOGRAPHY.get());
+                          java.util.List.of(ModBlocks.SILICON_CRYSTAL_GROWER, ModBlocks.WAFER_SAW,
+                                  ModBlocks.WAFER_DICER, ModBlocks.ULTRAPURE_WATER_MACHINE)
+                                  .forEach(block -> dedupedOutput.accept(block.get()));
+                          java.util.List.of(ModBlocks.DYSON_LAUNCHER, ModBlocks.DYSON_RECEIVER, ModBlocks.DYSON_CONVERTER_HE, ModBlocks.DYSON_CONVERTER_TU)
+                                  .forEach(block -> dedupedOutput.accept(block.get()));
                           ModBlocks.MACHINE_TAB_BLOCKS.forEach(block -> acceptBlockItem(dedupedOutput, block.get().asItem()));
                           ModBlocks.MACHINE_TAB_EXTRA_BLOCKS.forEach(block -> acceptBlockItem(dedupedOutput, block.get().asItem()));
                           ModBlocks.TRANSPORT_TAB_BLOCKS.forEach(block -> acceptBlockItem(dedupedOutput, block.get().asItem()));
@@ -100,6 +107,7 @@ public final class ModCreativeTabs {
                     .icon(() -> ModItems.GEIGER_COUNTER.get().getDefaultInstance())
                     .displayItems((parameters, output) -> {
                         CreativeModeTab.Output dedupedOutput = deduplicating(output);
+                        dedupedOutput.accept(ModItems.BUTTER.get());
                         ModItems.CONSUMABLE_TAB_ITEMS.forEach(item -> {
                             if (item.get() instanceof HbmBatteryItem battery) {
                                 battery.addCreativeStacks(dedupedOutput, item.get().getDefaultInstance());
@@ -172,6 +180,7 @@ public final class ModCreativeTabs {
      */
     public static void populateMissileTabContents(CreativeModeTab.Output output) {
         CreativeModeTab.Output dedupedOutput = deduplicating(output);
+        dedupedOutput.accept(ModItems.SAT_DYSON_RELAY.get());
         ModItems.MISSILE_TAB_ITEMS.forEach(item -> acceptItem(dedupedOutput, item));
         ModItems.SATELLITE_TAB_ITEMS.forEach(item -> acceptItem(dedupedOutput, item));
         ModBlocks.SATELLITE_TAB_BLOCKS.forEach(block -> acceptBlockItem(dedupedOutput, block.get().asItem()));

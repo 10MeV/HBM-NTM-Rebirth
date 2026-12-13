@@ -135,7 +135,27 @@ public final class LegacyMetaItemMappings {
                 ModItems.BATTERY_SC_AU198,
                 ModItems.BATTERY_SC_PB209,
                 ModItems.BATTERY_SC_AM241);
-        registerList(CIRCUIT, ModItems.CIRCUIT_ITEMS);
+        // The retired pressed wafer leaves a gap at 4. Keep every later legacy circuit ID stable.
+        registerSparse(CIRCUIT, sparseMap(
+                0, requireLegacyItem("circuit_vacuum_tube"),
+                1, requireLegacyItem("circuit_capacitor"),
+                2, requireLegacyItem("circuit_capacitor_tantalium"),
+                3, requireLegacyItem("circuit_pcb"),
+                5, requireLegacyItem("circuit_chip"),
+                6, requireLegacyItem("high_performance_cpu"),
+                7, requireLegacyItem("circuit_analog"),
+                8, requireLegacyItem("circuit_basic"),
+                9, requireLegacyItem("circuit_advanced"),
+                10, requireLegacyItem("circuit_capacitor_board"),
+                11, requireLegacyItem("circuit_bismoid"),
+                12, requireLegacyItem("circuit_controller_chassis"),
+                13, requireLegacyItem("circuit_controller"),
+                14, requireLegacyItem("circuit_controller_advanced"),
+                15, requireLegacyItem("circuit_quantum"),
+                16, requireLegacyItem("quantum_computing_unit"),
+                17, requireLegacyItem("circuit_controller_quantum"),
+                18, requireLegacyItem("circuit_atomic_clock"),
+                19, requireLegacyItem("circuit_numitron")));
         registerList(CIRCUIT_STAR_PIECE, ModItems.CIRCUIT_STAR_PIECE_ITEMS);
         registerList(CIRCUIT_STAR_COMPONENT, ModItems.CIRCUIT_STAR_COMPONENT_ITEMS);
         registerList(INGOT_METAL, ModItems.INGOT_METAL_ITEMS);

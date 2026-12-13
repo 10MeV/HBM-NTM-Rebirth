@@ -105,6 +105,7 @@ public abstract class TurretBlockEntityBase extends HbmEnergyBlockEntity impleme
         @Override
         protected void onContentsChanged(int slot) {
             setChanged();
+            onInventoryChanged(slot);
         }
 
         @Override
@@ -265,6 +266,9 @@ public abstract class TurretBlockEntityBase extends HbmEnergyBlockEntity impleme
         return items;
     }
 
+    protected void onInventoryChanged(int slot) {
+    }
+
     public List<ItemStack> getDrops() {
         return HbmInventoryMenuHelper.clearToDrops(items);
     }
@@ -381,7 +385,7 @@ public abstract class TurretBlockEntityBase extends HbmEnergyBlockEntity impleme
             targetPos = null;
             stattrak++;
         }
-        if (target != null && !canKeepCurrentTarget(target)) {
+        if (target != null && (!entityAcceptableTarget(target) || !canKeepCurrentTarget(target))) {
             target = null;
             targetPos = null;
         }

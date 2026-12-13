@@ -83,6 +83,7 @@ public final class LegacyFluidTankRenderHelper {
         LegacyUvAnimation.Range u = LegacyUvAnimation.bigAssTankFluidU(animation);
         double fluidV = LegacyUvAnimation.bigAssTankFluidV(height);
         ResourceLocation texture = type == null ? HbmFluids.NONE.getTexture() : type.getTexture();
+        int tint = tankModelTint(type);
         double off = LegacyTileRenderPlans.BIG_ASS_TANK_FLUID_SIDE_OFFSET;
         double base = LegacyTileRenderPlans.BIG_ASS_TANK_FLUID_BASE_Y;
         double half = LegacyTileRenderPlans.BIG_ASS_TANK_FLUID_HALF_WIDTH;
@@ -96,14 +97,14 @@ public final class LegacyFluidTankRenderHelper {
                 -off, base + height, -half, u.min(), fluidV, alpha,
                 -off, base + height, half, u.max(), fluidV, alpha,
                 -off, base, half, u.max(), 0.0D, alpha,
-                0xFFFFFF);
+                tint);
         LegacyTexturedQuadRenderer.quadWithVertexAlpha(consumer, pose, packedLight, packedOverlay,
                 -1.0F, 0.0F, 0.0F,
                 off, base, -half, u.max(), 0.0D, alpha,
                 off, base + height, -half, u.max(), fluidV, alpha,
                 off, base + height, half, u.min(), fluidV, alpha,
                 off, base, half, u.min(), 0.0D, alpha,
-                0xFFFFFF);
+                tint);
     }
 
     public static void renderBat9000Fluid(HbmFluidTank tank, BlockState state, PoseStack poseStack,

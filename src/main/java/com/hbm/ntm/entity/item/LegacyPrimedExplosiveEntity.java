@@ -161,7 +161,7 @@ public class LegacyPrimedExplosiveEntity extends Entity {
 
     @Override
     protected void readAdditionalSaveData(CompoundTag tag) {
-        fuse = tag.getByte("Fuse");
+        fuse = tag.getInt("Fuse");
         entityData.set(FUSE, fuse);
         detonateOnCollision = tag.getBoolean("DetonateOnCollision");
         if (tag.contains("Block")) {
@@ -175,7 +175,8 @@ public class LegacyPrimedExplosiveEntity extends Entity {
 
     @Override
     protected void addAdditionalSaveData(CompoundTag tag) {
-        tag.putByte("Fuse", (byte) fuse);
+        // Barrel chain fuses range from 50 to 149 ticks, beyond a signed byte.
+        tag.putInt("Fuse", fuse);
         tag.putBoolean("DetonateOnCollision", detonateOnCollision);
         if (bombBlock != null) {
             tag.putString("Block", HbmRegistryUtil.blockKey(bombBlock).toString());

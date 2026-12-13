@@ -1,5 +1,7 @@
 package com.hbm.ntm.menu;
 
+import com.hbm.ntm.api.tile.LegacyUpgradeInfoMenu;
+import com.hbm.ntm.api.tile.LegacyUpgradeInfoProvider;
 import com.hbm.ntm.fluid.HbmFluidGuiHelper;
 import com.hbm.ntm.registry.ModItems;
 import com.hbm.ntm.registry.ModMenuTypes;
@@ -27,7 +29,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
-public class TurretMenu extends AbstractContainerMenu {
+public class TurretMenu extends AbstractContainerMenu implements LegacyUpgradeInfoMenu {
     private static final int PLAYER_INVENTORY_START = TurretBlockEntityBase.SLOT_COUNT;
     private static final int PLAYER_INVENTORY_END = PLAYER_INVENTORY_START + 27;
     private static final int HOTBAR_END = PLAYER_INVENTORY_END + 9;
@@ -63,8 +65,10 @@ public class TurretMenu extends AbstractContainerMenu {
         return blockEntity;
     }
 
-    public Object getUpgradeInfoProvider() {
-        return blockEntity;
+    @Nullable
+    @Override
+    public LegacyUpgradeInfoProvider getUpgradeInfoProvider() {
+        return blockEntity instanceof LegacyUpgradeInfoProvider provider ? provider : null;
     }
 
     public long getPower() {

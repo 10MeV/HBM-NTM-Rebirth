@@ -4,9 +4,11 @@ import com.hbm.ntm.blockentity.LegacyReedsBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.BaseEntityBlock;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -37,11 +39,31 @@ public final class LegacyReedsBlock extends BaseEntityBlock {
     }
 
     @Override
+    public void neighborChanged(BlockState state, Level level, BlockPos pos, Block block, BlockPos fromPos, boolean moving) {
+        super.neighborChanged(state, level, pos, block, fromPos, moving);
+        if (!level.isClientSide && !state.canSurvive(level, pos)) {
+            clearUnsupported(level, pos);
+        }
+    }
+
+    @Override
     public BlockState updateShape(BlockState state, Direction direction, BlockState neighbourState,
             LevelAccessor level, BlockPos pos, BlockPos neighbourPos) {
-        // Legacy checkAndDropBlock replaced invalid reeds with air directly, with no item drop.
-        return state.canSurvive(level, pos) ? super.updateShape(state, direction, neighbourState, level, pos, neighbourPos)
-                : Blocks.AIR.defaultBlockState();
+        if (direction == Direction.DOWN && !neighbourState.is(Blocks.WATER)) {
+            // Shape-only changes skip neighborChanged. Returning air alone lets vanilla's
+            // updateOrDestroy harvest a stick, unlike BlockReeds.checkAndDropBlock.
+            if (!level.isClientSide() && !state.canSurvive(level, pos)) {
+                clearUnsupported(level, pos);
+            }
+            return Blocks.AIR.defaultBlockState();
+        }
+        return super.updateShape(state, direction, neighbourState, level, pos, neighbourPos);
+    }
+
+    private void clearUnsupported(LevelAccessor level, BlockPos pos) {
+        if (level.getBlockState(pos).is(this)) {
+            level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+        }
     }
 
     @Override

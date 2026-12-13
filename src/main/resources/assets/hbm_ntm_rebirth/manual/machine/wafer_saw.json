@@ -1,0 +1,14 @@
+{
+  "name": "Wafer Saw",
+  "icon": ["hbm_ntm_rebirth:wafer_saw", 1, 0],
+  "trigger": [["hbm_ntm_rebirth:wafer_saw"]],
+  "tutorial": "cannery.wafer_saw",
+  "title": {
+    "en_us": "Wafer Saw",
+    "zh_cn": "晶圆切割机"
+  },
+  "content": {
+    "en_us": "Slices a crystal from the [[Silicon Crystal Grower]] into up to 16 blank wafers for the [[EUV Lithography Machine]]. All three kinds of crystal work, and the wafers keep their doping.<br><br>Feed the crystal into the slot on the left and collect the wafers from the nine slots on the right. Each of the four round ports around the base handles power, ultrapure water and items. The front and rear ports are offset by one block.<br><br>Wait for the [[Air Purifier]] to reach 100% and keep the [[Ultrapure Water Machine]] running. A cut takes 360 s at 1 MHE/s and uses 400 mB/s of ultrapure water, or 144,000 mB per crystal. The default 16,000 mB tank buys you just 40 seconds.<br><br>If the supply lines fail, the saw keeps cutting on its reserves. A shortage before startup only delays the cut. Once cutting starts, each tick needs 50,000 HE and 20 mB of ultrapure water. If either reserve is short when the saw checks, all 16 wafers go to scrap.<br><br>A Silicon Slice crafted from [[silicon boules|Silicon]] is for transistors. Only wafers cut from a crystal fit the lithography machine. Keep them in a 100% cleanroom and never drop them. See [[Lithography Recipes]] for yield and handling.",
+    "zh_cn": "把[[提拉机|Silicon Crystal Grower]]拉出的单晶硅切成晶圆，送去[[EUV光刻机|EUV Lithography Machine]]。三种单晶硅都能切，每根最多出 16 片，掺杂种类不变。<br><br>左边放单晶硅，右边九格收晶圆。底座四面的圆口都能接电、输入超纯水和收发物品。注意前后两个圆口横向错开了一格。<br><br>等[[空气净化器|Air Purifier]]把洁净度提到 100% 再开工，别忘了让[[超纯水机|Ultrapure Water Machine]]继续供水。切一根要 360 秒，耗电 1 MHE/s，每秒用掉 400 mB 超纯水，共 144,000 mB。默认的 16,000 mB 水罐装满也只够用 40 秒。<br><br>开工前缺电或缺水，切割机会等。开工后即使外部断供，机器也能靠储电和存水继续切割。每刻检查时，机内储电低于 50,000 HE 或超纯水少于 20 mB，16 片晶圆就全部报废。<br><br>别拿错了！用[[硅晶|Silicon]]合成的硅晶片用来做晶体管。光刻机只收从单晶硅切出的硅晶圆。随身携带晶圆时要保持 100% 洁净度，落地就会报废。良率和搬运方法见[[光刻配方规则|Lithography Recipes]]。"
+  }
+}

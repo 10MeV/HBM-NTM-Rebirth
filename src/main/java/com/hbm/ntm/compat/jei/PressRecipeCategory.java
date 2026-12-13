@@ -115,13 +115,6 @@ public final class PressRecipeCategory implements HbmJeiRecipeCategory<PressReci
                     new ItemStack(ModItems.TITANIUM_WIRE_STAMP.get()),
                     new ItemStack(ModItems.OBSIDIAN_WIRE_STAMP.get()),
                     new ItemStack(ModItems.DESH_WIRE_STAMP.get()));
-            case CIRCUIT -> List.of(
-                    new ItemStack(ModItems.STONE_CIRCUIT_STAMP.get()),
-                    new ItemStack(ModItems.IRON_CIRCUIT_STAMP.get()),
-                    new ItemStack(ModItems.STEEL_CIRCUIT_STAMP.get()),
-                    new ItemStack(ModItems.TITANIUM_CIRCUIT_STAMP.get()),
-                    new ItemStack(ModItems.OBSIDIAN_CIRCUIT_STAMP.get()),
-                    new ItemStack(ModItems.DESH_CIRCUIT_STAMP.get()));
             case C357 -> List.of(new ItemStack(ModItems.STAMP_357.get()),
                     new ItemStack(ModItems.DESH_STAMP_357.get()));
             case C44 -> List.of(new ItemStack(ModItems.STAMP_44.get()),

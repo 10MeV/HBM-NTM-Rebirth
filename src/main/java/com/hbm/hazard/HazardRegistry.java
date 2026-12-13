@@ -119,6 +119,7 @@ public final class HazardRegistry {
     public static final HazardTypeBase COAL = new HazardTypeCoal();
     public static final HazardTypeBase HYDROACTIVE = new HazardTypeHydroactive();
     public static final HazardTypeBase EXPLOSIVE = new HazardTypeExplosive();
+    public static final HazardTypeBase CLEANROOM_SENSITIVE = new com.hbm.hazard.type.HazardTypeCleanroomSensitive();
 
     public static void registerItems() {
         com.hbm.ntm.radiation.HazardRegistry.registerDefaults();

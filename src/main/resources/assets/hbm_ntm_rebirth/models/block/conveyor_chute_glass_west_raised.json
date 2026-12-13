@@ -1,0 +1,83 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "hbm_ntm_rebirth:block/conveyor",
+    "belt": "hbm_ntm_rebirth:block/conveyor",
+    "side": "hbm_ntm_rebirth:block/conveyor_side",
+    "concrete": "hbm_ntm_rebirth:block/concrete",
+    "iron": "minecraft:block/iron_block",
+    "grate": "hbm_ntm_rebirth:block/grate_top"
+  },
+  "elements": [
+    {
+      "from": [
+        2,
+        4,
+        4
+      ],
+      "to": [
+        2,
+        16,
+        12
+      ],
+      "faces": {
+        "down": {
+          "texture": "#grate",
+          "uv": [
+            2,
+            4,
+            2,
+            12
+          ],
+          "rotation": 180
+        },
+        "up": {
+          "texture": "#grate",
+          "uv": [
+            2,
+            4,
+            2,
+            12
+          ]
+        },
+        "north": {
+          "texture": "#grate",
+          "uv": [
+            14,
+            0,
+            14,
+            12
+          ]
+        },
+        "south": {
+          "texture": "#grate",
+          "uv": [
+            2,
+            0,
+            2,
+            12
+          ]
+        },
+        "west": {
+          "texture": "#grate",
+          "uv": [
+            4,
+            0,
+            12,
+            12
+          ]
+        },
+        "east": {
+          "texture": "#grate",
+          "uv": [
+            4,
+            0,
+            12,
+            12
+          ]
+        }
+      }
+    }
+  ],
+  "render_type": "minecraft:cutout"
+}

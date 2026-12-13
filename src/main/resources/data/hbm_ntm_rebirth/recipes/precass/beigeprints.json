@@ -19,9 +19,9 @@
     },
     {
       "ingredient": {
-        "tag": "forge:raw_fishes/pufferfish"
+        "item": "minecraft:lapis_lazuli"
       },
-      "count": 8
+      "count": 2
     }
   ],
   "input_fluids": [],

@@ -2,14 +2,14 @@ package com.hbm.ntm.client.overlay;
 
 import com.hbm.ntm.HbmNtm;
 import com.hbm.ntm.client.renderer.LegacyScreenQuadRenderer;
-import java.util.Locale;
+import com.hbm.ntm.registry.ModItems;
+import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.client.event.RenderGuiOverlayEvent;
-import net.minecraftforge.registries.ForgeRegistries;
 
 public final class LegacyHelmetOverlayRenderer {
     private static final ResourceLocation OVERLAY_ASBESTOS = texture("overlay_asbestos");
@@ -19,8 +19,9 @@ public final class LegacyHelmetOverlayRenderer {
     private static final ResourceLocation[] OVERLAY_GASMASK = overlaySet("overlay_gasmask");
 
     public static void render(RenderGuiOverlayEvent.Post event) {
-        Player player = net.minecraft.client.Minecraft.getInstance().player;
-        if (player == null) {
+        Minecraft minecraft = Minecraft.getInstance();
+        Player player = minecraft.player;
+        if (player == null || !minecraft.options.getCameraType().isFirstPerson()) {
             return;
         }
 
@@ -40,17 +41,19 @@ public final class LegacyHelmetOverlayRenderer {
         if (stack.isEmpty()) {
             return null;
         }
-        ResourceLocation id = ForgeRegistries.ITEMS.getKey(stack.getItem());
-        String path = id == null ? "" : id.getPath().toLowerCase(Locale.ROOT);
-        return switch (path) {
-            case "goggles", "gas_mask_m65", "hazmat_helmet_red", "hazmat_helmet_grey" ->
-                    OVERLAY_GOGGLES[damageIndex(stack)];
-            case "gas_mask" -> OVERLAY_GASMASK[damageIndex(stack)];
-            case "hazmat_helmet", "hazmat_paa_helmet" -> OVERLAY_HAZMAT;
-            case "asbestos_helmet" -> OVERLAY_ASBESTOS;
-            case "liquidator_helmet" -> OVERLAY_DARK;
-            default -> null;
-        };
+        if (stack.is(ModItems.GOGGLES.get()) || stack.is(ModItems.GAS_MASK_M65.get())) {
+            return OVERLAY_GOGGLES[damageIndex(stack)];
+        }
+        if (stack.is(ModItems.GAS_MASK.get())) {
+            return OVERLAY_GASMASK[damageIndex(stack)];
+        }
+        if (stack.is(ModItems.HAZMAT_HELMET.get()) || stack.is(ModItems.HAZMAT_PAA_HELMET.get())) {
+            return OVERLAY_HAZMAT;
+        }
+        if (stack.is(ModItems.ASBESTOS_HELMET.get())) {
+            return OVERLAY_ASBESTOS;
+        }
+        return stack.is(ModItems.LIQUIDATOR_HELMET.get()) ? OVERLAY_DARK : null;
     }
 
     private static int damageIndex(ItemStack stack) {

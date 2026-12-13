@@ -135,6 +135,7 @@ public final class LegacySolderingRecipeExportProvider implements DataProvider {
         object.add("output", LegacyGenericRecipeFormat.writeLegacyItemStack(recipe.output()));
         object.addProperty("duration", recipe.duration());
         object.addProperty("consumption", recipe.consumption());
+        if (recipe.requiresCleanroom()) object.addProperty("requires_cleanroom", true);
         return object;
     }
 

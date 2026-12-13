@@ -610,9 +610,14 @@ public class CyclotronBlockEntity extends HbmFluidNetworkBlockEntity implements 
         return new CyclotronMenu(containerId, inventory, this);
     }
 
+    private AABB cachedRenderBounds;
+
     @Override
     public AABB getRenderBoundingBox() {
-        return new AABB(worldPosition.offset(-2, 0, -2), worldPosition.offset(3, 4, 3));
+        if (cachedRenderBounds == null) {
+            cachedRenderBounds = new AABB(worldPosition.offset(-2, 0, -2), worldPosition.offset(3, 4, 3));
+        }
+        return cachedRenderBounds;
     }
 
     @Override

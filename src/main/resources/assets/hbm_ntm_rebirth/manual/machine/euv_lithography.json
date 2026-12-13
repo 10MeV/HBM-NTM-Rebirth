@@ -1,0 +1,19 @@
+{
+  "name": "EUV Lithography Machine",
+  "icon": ["hbm_ntm_rebirth:euv_lithography", 1, 0],
+  "trigger": [
+    ["hbm_ntm_rebirth:euv_lithography"],
+    ["hbm_ntm_rebirth:light_source_near_uv"],
+    ["hbm_ntm_rebirth:light_source_duv"],
+    ["hbm_ntm_rebirth:light_source_euv"]
+  ],
+  "tutorial": "cannery.euv_lithography",
+  "title": {
+    "en_us": "EUV Lithography Machine",
+    "zh_cn": "EUV光刻机"
+  },
+  "content": {
+    "en_us": "Connect item pipes straight to the two openings below the front window. Only the front faces accept connections, and only for wafers.<br>Right opening (second block from the right) — feed in blanks from the [[Wafer Saw]].<br>Left opening (third block from the right) — extract patterned wafers and scrap. Send good wafers to the [[Wafer Dicer]].<br><br>The six round ports on the right end are interchangeable. Any of them takes power, ultrapure water and photoresist. Item pipes there can only access the seven bottom slots. Install batteries and light sources by hand.<br><br>Fit a reusable light source at top left. While the machine is idle, click the folder or current design to choose a mask before filling from JEI. A barrier marks masks your source can't use. Higher grades also work for all earlier designs.<br>Near-UV on plain silicon makes CPU, RAM or SoC wafers at 2 MHE/s.<br>DUV on phosphorus-doped silicon makes NAND or high-performance CPU wafers at 8 MHE/s.<br>EUV on Sa326-doped silicon makes quantum processor wafers at 32 MHE/s. To make the crystal for the EUV light source, process one Schrabidium Ore with 500 mB of sulfuric acid in the Ore Acidizer.<br><br>Match one blank to the faint image at lower right. Put a gold nugget in any bottom material slot. Both are consumed at startup along with 20 mB of photoresist from the right tank. A [[Chemical Plant]] makes enough for five wafers per batch.<br><br>Keep the left tank supplied from an [[Ultrapure Water Machine]]. At 200 mB/s for 90 s per wafer, you'll need 18,000 mB. The default tank holds only 16,000 mB. Both tanks can be filled in advance and stay filled when you change masks.<br><br>If the supply lines fail, exposure continues on stored power and water. A shortage before startup only delays the run. During exposure, the machine checks both reserves each tick. If it lacks the power for one tick of the selected mask or the left tank holds less than 10 mB of ultrapure water, the current wafer is lost. Even 9 mB is too little.<br><br>Watch the [[Air Purifier]]. Even a moment below 100% during exposure ruins the wafer. If the run is interrupted, the red light flashes once a second and the alarm sounds every four seconds. Both stop when the next wafer starts. See [[Lithography Recipes]].",
+    "zh_cn": "面对光刻机，看观察窗下的两个开口。物品管道只能从正面接上这两个口，而且只走晶圆。<br>右口（从右数第二格）只进[[晶圆切割机|Wafer Saw]]切出的裸晶圆。<br>左口（从右数第三格）只出光刻晶圆和报废晶圆。把合格的送去[[晶圆划片机|Wafer Dicer]]。<br><br>右端上下两排共六个通用口。任意一口都能接电、输入超纯水和光刻胶。物品管线接到这里，只能存取下排七格的材料。光源和电池要手动装。<br><br>左上角放可重复使用的光源。机器空闲时，点配方册或当前图案选择掩模。用 JEI 填料前也要选好掩模。图案上有屏障，说明没装光源或等级不够。每升一级光源，之前能用的掩模照样能用。<br>近紫外，普通硅晶圆，2 MHE/s，可刻 CPU、RAM 或 SoC。<br>DUV，磷掺杂硅晶圆，8 MHE/s，可刻 NAND 或高性能 CPU。<br>EUV，Sa326掺杂晶圆，32 MHE/s，可刻量子处理器。组装 EUV 光源需要 1 个 Sa326 晶体。把 1 个 Sa326 矿石和 500 mB 硫酸放入矿物酸化器即可制取。<br><br>右下角的虚影告诉你该放哪种裸晶圆。下排七格任选一格放金粒。开工时扣 1 片裸晶圆、1 颗金粒和右罐的 20 mB 光刻胶。[[化工厂|Chemical Plant]]做一批光刻胶正好够刻 5 片。<br><br>左罐接[[超纯水机|Ultrapure Water Machine]]，每秒用水 200 mB。刻一片要 90 秒，共用 18,000 mB。默认的水罐只能装 16,000 mB。两个罐都能提前灌满，换掩模也不会把液体清掉。<br><br>外部断电或断水后，光刻机还能靠机内储备继续曝光。开工前电或水不够，只会等。曝光时每刻检查一次。机内储电低于所选掩模每刻的耗电量，或左罐里的超纯水少于 10 mB，当前晶圆就会报废。哪怕还剩 9 mB 也不行。<br><br>留意[[空气净化器|Air Purifier]]。曝光时哪怕只有一刻低于 100% 洁净度，这片晶圆也会报废。加工中断后，红灯每秒闪一次，警报每 4 秒响一次。下一片开工时，红灯和警报一起停止。详见[[光刻配方规则|Lithography Recipes]]。"
+  }
+}

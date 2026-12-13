@@ -25,6 +25,12 @@ public class HbmBlockTagsProvider extends BlockTagsProvider {
     protected void addTags(HolderLookup.Provider provider) {
         addSourceHarvestToolTags();
         addSourceHarvestMaterialTags();
+        // User-supplied modern machines retain their published tool requirements;
+        // these are separate from the audited legacy harvest-tier list below.
+        Block[] semiconductorMachines = {ModBlocks.SILICON_CRYSTAL_GROWER.get(), ModBlocks.WAFER_SAW.get(),
+                ModBlocks.WAFER_DICER.get(), ModBlocks.ULTRAPURE_WATER_MACHINE.get()};
+        tag(BlockTags.MINEABLE_WITH_PICKAXE).add(semiconductorMachines);
+        tag(BlockTags.NEEDS_IRON_TOOL).add(semiconductorMachines);
         // Vanilla pickaxe recursively includes #rails; source wooden rail declares only axe.
         tag(BlockTags.MINEABLE_WITH_PICKAXE).remove(ModBlocks.RAIL_WOOD.get());
         tag(BlockTags.RAILS).add(ModBlocks.RAIL_WOOD.get(), ModBlocks.RAIL_NARROW.get(),

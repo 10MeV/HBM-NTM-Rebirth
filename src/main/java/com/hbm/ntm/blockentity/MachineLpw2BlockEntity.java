@@ -11,10 +11,15 @@ public class MachineLpw2BlockEntity extends BlockEntity {
         super(ModBlockEntities.MACHINE_LPW2.get(), pos, state);
     }
 
+    private AABB cachedRenderBounds;
+
     @Override
     public AABB getRenderBoundingBox() {
-        BlockPos pos = getBlockPos();
-        return new AABB(pos.getX() - 10, pos.getY(), pos.getZ() - 10,
-                pos.getX() + 11, pos.getY() + 7, pos.getZ() + 11);
+        if (cachedRenderBounds == null) {
+            BlockPos pos = getBlockPos();
+            cachedRenderBounds = new AABB(pos.getX() - 10, pos.getY(), pos.getZ() - 10,
+                    pos.getX() + 11, pos.getY() + 7, pos.getZ() + 11);
+        }
+        return cachedRenderBounds;
     }
 }

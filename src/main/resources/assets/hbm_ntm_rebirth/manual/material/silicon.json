@@ -14,14 +14,15 @@
     ],
     [
       "hbm:item.nugget_silicon"
-    ]
+    ],
+    ["hbm_ntm_rebirth:transistor"]
   ],
   "title": {
     "en_us": "Silicon",
     "zh_cn": "硅"
   },
   "content": {
-    "en_us": "Important material for producing integrated circuits, and any electronics more sophisticated than an analog circuit. Created in an [[electric arc furnace|Electric Arc Furnace]] using things that contain silicon dioxide, like regular sand, nether quartz, fiberglass, flint or [[asbestos|Asbestos]]. Used primarily as wafers (i.e. billets) which are [[pressed|Burner Press]] using a circuit stamp, and then crafted into different types of microchips. Due to requiring an arc furnace, silicon is available after obtaining [[polymer|Polymer]], requiring [[oil|Crude Oil]] processing.",
-    "zh_cn": "生产集成电路以及其他比模拟电路更加复杂的电路的重要材料。可通过使用[[电弧炉|Electric Arc Furnace]]冶炼含二氧化硅的物品（如普通沙子、下界石英、玻璃纤维、燧石和[[石棉|Asbestos]]）获取。主要的应用形式为在[[锻压机|Burner Press]]中经电路板锻模锻压的晶圆（即坯料），这些晶圆随后被用来制作多种微处理器。 因为其制作需要电弧炉，硅只能在获得[[聚合物|Polymer]]后制作，因此需要[[原油处理|Crude Oil]]。"
+    "en_us": "Important material for producing integrated circuits, and any electronics more sophisticated than an analog circuit. Created in an electric arc furnace using things that contain silicon dioxide, like regular sand, nether quartz, fiberglass, flint or asbestos.<br><br>Two silicon boules make three Silicon Slices. Combine one slice, four insulators and two fine copper wires in the Assembly Machine to make a transistor. At the Soldering Station, use 8 transistors in place of 2 microchips for an integrated circuit board, or 32 transistors in place of 4 CPU Processors for a military grade circuit board.<br><br>For [[lithography|Lithography Recipes]], feed silicon boules and xenon into a [[Silicon Crystal Grower]]. Cut the crystal into wafers with a [[Wafer Saw]], pattern them in an [[EUV Lithography Machine]], then use a [[Wafer Dicer]] to separate the dies.<br><br>Due to requiring an arc furnace, silicon is available after obtaining [[polymer|Polymer]], requiring [[oil|Crude Oil]] processing.",
+    "zh_cn": "生产集成电路以及其他比模拟电路更加复杂的电路的重要材料。可通过使用电弧炉冶炼含二氧化硅的物品（如普通沙子、下界石英、玻璃纤维、燧石和石棉）获取。<br><br>用两个硅晶合成三片硅晶片。在装配机里放入 1 片硅晶片、4 个绝缘体和 2 根细铜线，就能做出 1 个晶体管。焊接台制作集成电路板时，8 个晶体管可以替代 2 个微芯片。制作军用级电路板时，32 个晶体管可以替代 4 个 CPU 处理器。<br><br>[[光刻|Lithography Recipes]]用的硅晶圆来自单晶硅。先向[[提拉机|Silicon Crystal Grower]]投入硅晶并供应氙气，制得单晶硅。用[[晶圆切割机|Wafer Saw]]将单晶硅切成晶圆，再用[[EUV光刻机|EUV Lithography Machine]]曝光，最后用[[晶圆划片机|Wafer Dicer]]分割成硅芯片。<br><br>因为其制作需要电弧炉，硅只能在获得[[聚合物|Polymer]]后制作，因此需要[[原油处理|Crude Oil]]。"
   }
 }

@@ -42,7 +42,7 @@ public class VentCloudRenderer extends EntityRenderer<LegacyVentCloudEntity> {
             poseStack.mulPose(entityRenderDispatcher.cameraOrientation());
             LegacyPoseRotations.rotateYDegrees(poseStack, 180.0F);
             LegacyTexturedQuadRenderer.spriteQuad(sprite, poseStack, buffer, packedLight, OverlayTexture.NO_OVERLAY,
-                    LegacyTexturedRenderMode.TRANSLUCENT, 0.0F, 1.0F, 0.0F,
+                    LegacyTexturedRenderMode.CUTOUT_NO_CULL, 0.0F, 1.0F, 0.0F,
                     LegacyTexturedQuadRenderer.spriteUnitVertex(-0.5D, -0.25D, 0.0D, 0.0F, 1.0F,
                             LegacyTexturedQuadRenderer.rgb(shade, shade, shade), 255),
                     LegacyTexturedQuadRenderer.spriteUnitVertex(0.5D, -0.25D, 0.0D, 1.0F, 1.0F,

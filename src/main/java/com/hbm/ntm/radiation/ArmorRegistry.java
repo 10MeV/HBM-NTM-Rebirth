@@ -230,7 +230,8 @@ public final class ArmorRegistry {
         if (entity == null || slot == null) {
             return new ArrayList<>();
         }
-        return new ArrayList<>(getProtectionFromItem(entity.getItemBySlot(slot), entity));
+        syncCurrentHazardsToHazmatRegistry();
+        return getProtectionFromItem(entity.getItemBySlot(slot), entity, 0);
     }
 
     public static boolean hasAllProtection(LivingEntity entity, int slot, HazardClass... hazards) {
@@ -676,16 +677,31 @@ public final class ArmorRegistry {
         if (hazardClasses == null || item == null) {
             return new ArrayList<>();
         }
+        if (usesBackedHazardMap()) {
+            EnumSet<HazardClass> protections = HazmatRegistry.protectionSnapshot(item);
+            return protections == null ? new ArrayList<>() : new ArrayList<>(protections);
+        }
         ArrayList<HazardClass> protections = hazardClasses.get(item);
         return protections == null ? new ArrayList<>() : new ArrayList<>(protections);
     }
 
-    private static List<HazardClass> getProtectionFromItem(ItemStack stack, LivingEntity entity, int depth) {
-        List<HazardClass> protections = new ArrayList<>();
+    private static ArrayList<HazardClass> getProtectionFromItem(ItemStack stack, LivingEntity entity, int depth) {
+        ArrayList<HazardClass> protections = new ArrayList<>();
+        collectProtectionFromItem(stack, entity, depth, protections);
+        return protections;
+    }
+
+    private static void collectProtectionFromItem(ItemStack stack, LivingEntity entity, int depth,
+            ArrayList<HazardClass> protections) {
         if (stack == null || stack.isEmpty()) {
-            return protections;
+            return;
         }
-        protections.addAll(copyProtection(stack.getItem()));
+        if (usesBackedHazardMap()) {
+            EnumSet<HazardClass> registered = HazmatRegistry.protectionSnapshot(stack.getItem());
+            if (registered != null) for (HazardClass hazard : registered) protections.add(hazard);
+        } else {
+            protections.addAll(copyProtection(stack.getItem()));
+        }
 
         if (stack.getItem() instanceof GasMask mask) {
             ItemStack filter = mask.getFilter(stack, entity);
@@ -701,11 +717,10 @@ public final class ArmorRegistry {
         if (depth < MAX_ARMOR_MOD_PROTECTION_DEPTH && ArmorModHandler.hasMods(stack)) {
             for (ItemStack mod : ArmorModHandler.pryMods(stack)) {
                 if (!mod.isEmpty()) {
-                    protections.addAll(getProtectionFromItem(mod, entity, depth + 1));
+                    collectProtectionFromItem(mod, entity, depth + 1, protections);
                 }
             }
         }
-        return protections;
     }
 
     private static EnumSet<HazardClass> enumSet(Collection<HazardClass> protections) {
@@ -726,23 +741,23 @@ public final class ArmorRegistry {
             if (!(key instanceof Item item)) {
                 return null;
             }
-            EnumSet<HazardClass> protections = HazmatRegistry.protectionSnapshot().get(item);
+            EnumSet<HazardClass> protections = HazmatRegistry.protectionSnapshot(item);
             return protections == null ? null : new BackedHazardClassList(item, protections);
         }
 
         @Override
         public boolean containsKey(Object key) {
-            return key instanceof Item item && HazmatRegistry.protectionSnapshot().containsKey(item);
+            return key instanceof Item item && HazmatRegistry.protectionSnapshot(item) != null;
         }
 
         @Override
         public int size() {
-            return HazmatRegistry.protectionSnapshot().size();
+            return HazmatRegistry.registrySnapshot().protectionEntries();
         }
 
         @Override
         public boolean isEmpty() {
-            return HazmatRegistry.protectionSnapshot().isEmpty();
+            return size() == 0;
         }
 
         @Override
@@ -1001,7 +1016,7 @@ public final class ArmorRegistry {
 
         @Override
         public ArrayList<HazardClass> getValue() {
-            EnumSet<HazardClass> protections = HazmatRegistry.protectionSnapshot().get(item);
+            EnumSet<HazardClass> protections = HazmatRegistry.protectionSnapshot(item);
             return protections == null ? null : new BackedHazardClassList(item, protections);
         }
 

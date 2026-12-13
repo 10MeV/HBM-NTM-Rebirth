@@ -3,10 +3,17 @@ package com.hbm.ntm.gametest;
 import com.hbm.ntm.HbmNtm;
 import com.hbm.ntm.api.block.HbmPersistentBlockState;
 import com.hbm.ntm.blockentity.*;
+import com.hbm.ntm.config.PotionConfig;
+import com.hbm.ntm.config.RadiationConfig;
 import com.hbm.ntm.entity.mob.EntityPigeon;
 import com.hbm.ntm.entity.projectile.DynamiteStickEntity;
+import com.hbm.ntm.event.CommonForgeEvents;
 import com.hbm.ntm.fluid.HbmFluids;
 import com.hbm.ntm.item.UniversalGrenadeItem;
+import com.hbm.ntm.player.HbmLivingProperties;
+import com.hbm.ntm.radiation.HazmatRegistry;
+import com.hbm.ntm.radiation.RadiationData;
+import com.hbm.ntm.radiation.RadiationUtil;
 import com.hbm.ntm.recipe.ModRecipes;
 import com.hbm.ntm.registry.*;
 import java.lang.reflect.Field;
@@ -19,11 +26,18 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.TagKey;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.*;
 import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -33,11 +47,169 @@ import net.minecraft.world.level.storage.loot.parameters.*;
 import net.minecraft.world.phys.*;
 import net.minecraftforge.common.util.FakePlayer;
 import net.minecraftforge.common.util.FakePlayerFactory;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.living.LivingEvent;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
 /** Source-contract tests for the bounded December parity repair, using the actual shipped datapack. */
 @PrefixGameTestTemplate(false)
 public final class ParityRepairGameTests {
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "fluorescentConnections", timeoutTicks = 200)
+    public static void fluorescentModularConnectionsMatchSourceOrderOnEveryFace(GameTestHelper helper) {
+        var world=helper.getLevel();var center=helper.absolutePos(new BlockPos(20,150,20)).atY(world.getMaxBuildHeight()-16);
+        world.getChunkAt(center);
+        var light=ModBlocks.legacyBlock("spotlight_fluoro").get();var off=ModBlocks.legacyBlock("spotlight_fluoro_off").get();
+        for(var face:Direction.values()) {
+            world.setBlock(center,Blocks.AIR.defaultBlockState(),2);
+            for(var d:Direction.values())world.setBlock(center.relative(d),Blocks.AIR.defaultBlockState(),2);
+            // Beam updates can notify nearby lamps. Give every lamp its actual mounting surface.
+            var backing=center.relative(face.getOpposite());
+            world.setBlock(backing,Blocks.STONE.defaultBlockState(),2);
+            for(var d:Direction.values())if(d.getAxis()!=face.getAxis())
+                world.setBlock(backing.relative(d),Blocks.STONE.defaultBlockState(),2);
+            var state=light.defaultBlockState().setValue(com.hbm.ntm.block.LegacyDirectionalShapeBlock.FACE,face);
+            world.setBlock(center,state,2);
+            var single=com.hbm.ntm.block.LegacyFluorescentConnections.at(world,center,state);
+            check(single.count()==0&&single.part().equals("FluoroSingle"),"single model for "+face);
+            world.setBlock(center.relative(face),state,2);
+            check(com.hbm.ntm.block.LegacyFluorescentConnections.at(world,center,state).count()==0,"mount axis never connects");
+            world.setBlock(center.relative(face),Blocks.AIR.defaultBlockState(),2);
+            for(var d:Direction.values()) {
+                if(d.getAxis()==face.getAxis())continue;
+                world.setBlock(center.relative(d),state,2);
+                check(world.getBlockState(center).is(light)&&world.getBlockState(center.relative(d)).is(light),
+                        "both fluorescent lamps mounted at "+center+" "+face+" "+d);
+                var cap=com.hbm.ntm.block.LegacyFluorescentConnections.at(world,center,state);
+                check(cap.count()==1&&cap.direction()==d&&cap.part().equals("FluoroCap"),"end cap follows source axis "+face+" "+d);
+                float flip=face==Direction.DOWN||face==Direction.NORTH||face==Direction.WEST?-.5F:.5F;
+                float add=face==Direction.NORTH||face==Direction.SOUTH?-.5F:0;
+                float expected=switch(d){case NORTH->face==Direction.WEST?(float)Math.PI:0;case SOUTH->face!=Direction.WEST?(float)Math.PI:0;
+                    case EAST->(float)Math.PI*(flip+add);case WEST->(float)Math.PI*(-flip+add);case UP->(float)Math.PI*-.5F;case DOWN->(float)Math.PI*.5F;};
+                check(Math.abs(cap.rollRadians()-expected)<1E-6,"source roll "+face+" "+d);
+                world.setBlock(center.relative(d.getOpposite()),state,2);
+                var mid=com.hbm.ntm.block.LegacyFluorescentConnections.at(world,center,state);
+                check(mid.count()==2&&mid.part().equals("FluoroMid"),"middle uses connected model");
+                world.setBlock(center.relative(d),Blocks.AIR.defaultBlockState(),2);
+                world.setBlock(center.relative(d.getOpposite()),Blocks.AIR.defaultBlockState(),2);
+                // Freeze the source off ID: an ordinary unpowered off lamp immediately turns on in onPlace.
+                world.setBlock(center.relative(d),off.defaultBlockState().setValue(com.hbm.ntm.block.LegacySpotlightBlock.BROKEN,true),2);
+                check(com.hbm.ntm.block.LegacyFluorescentConnections.at(world,center,state).count()==0,"old on/off IDs do not connect");
+                world.setBlock(center.relative(d),Blocks.AIR.defaultBlockState(),2);
+            }
+            var eligible=Arrays.stream(Direction.values()).filter(d->d.getAxis()!=face.getAxis()).toList();
+            for(var d:eligible)world.setBlock(center.relative(d),state,2);
+            var cross=com.hbm.ntm.block.LegacyFluorescentConnections.at(world,center,state);
+            check(cross.count()==2&&cross.direction()==eligible.get(0),"cross selects first source axis, not a four-way joint");
+            for(var d:eligible)world.setBlock(center.relative(d),Blocks.AIR.defaultBlockState(),2);
+            world.setBlock(center,Blocks.AIR.defaultBlockState(),2);
+            for(var d:eligible)world.setBlock(backing.relative(d),Blocks.AIR.defaultBlockState(),2);
+            world.setBlock(backing,Blocks.AIR.defaultBlockState(),2);
+        }
+        helper.succeed();
+    }
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "creeperSpawns")
+    public static void specialCreepersRequireDarkGroundSpawns(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(3, 3, 3));
+        var types = List.of(ModEntityTypes.PHOSGENE_CREEPER.get(),
+                ModEntityTypes.VOLATILE_CREEPER.get(), ModEntityTypes.GOLD_CREEPER.get());
+        level.setBlock(pos.below(), Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
+        level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+        level.setBlock(pos.above(), Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+        for (var type : types) {
+            check(net.minecraft.world.entity.SpawnPlacements.getPlacementType(type)
+                            == net.minecraft.world.entity.SpawnPlacements.Type.ON_GROUND,
+                    "special creeper must register ground placement: " + type);
+            check(net.minecraft.world.level.NaturalSpawner.isSpawnPositionOk(
+                            net.minecraft.world.entity.SpawnPlacements.getPlacementType(type), level, pos, type),
+                    "solid ground with two air blocks accepts creeper: " + type);
+            for (int blockLight : new int[] {0, 1, 15}) {
+                var controlled = creeperSpawnLevel(level, net.minecraft.world.Difficulty.NORMAL, blockLight);
+                boolean allowed = net.minecraft.world.entity.SpawnPlacements.checkSpawnRules(type, controlled,
+                        net.minecraft.world.entity.MobSpawnType.NATURAL, pos, net.minecraft.util.RandomSource.create(42));
+                check(allowed == (blockLight == 0), "registered creeper predicate obeys modern block light limit: "
+                        + type + " light=" + blockLight);
+            }
+            check(!net.minecraft.world.entity.SpawnPlacements.checkSpawnRules(type,
+                            creeperSpawnLevel(level, net.minecraft.world.Difficulty.PEACEFUL, 0),
+                            net.minecraft.world.entity.MobSpawnType.NATURAL, pos, net.minecraft.util.RandomSource.create(42)),
+                    "peaceful rejects special creeper before constructing entity: " + type);
+        }
+        level.setBlock(pos.below(), Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+        for (var type : types) {
+            check(!net.minecraft.world.level.NaturalSpawner.isSpawnPositionOk(
+                            net.minecraft.world.entity.SpawnPlacements.getPlacementType(type), level, pos, type),
+                    "unsupported air cannot naturally spawn creepers: " + type);
+            check(!net.minecraft.world.entity.SpawnPlacements.checkSpawnRules(type,
+                            creeperSpawnLevel(level, net.minecraft.world.Difficulty.NORMAL, 0),
+                            net.minecraft.world.entity.MobSpawnType.NATURAL, pos, net.minecraft.util.RandomSource.create(42)),
+                    "darkness alone cannot spawn a creeper without ground: " + type);
+        }
+        helper.succeed();
+    }
+
+    private static net.minecraft.world.level.ServerLevelAccessor creeperSpawnLevel(
+            ServerLevel level, net.minecraft.world.Difficulty difficulty, int blockLight) {
+        return (net.minecraft.world.level.ServerLevelAccessor) java.lang.reflect.Proxy.newProxyInstance(
+                ParityRepairGameTests.class.getClassLoader(),
+                new Class<?>[] {net.minecraft.world.level.ServerLevelAccessor.class}, (proxy, method, args) -> {
+                    return switch (method.getName()) {
+                        case "getDifficulty" -> difficulty;
+                        case "getBrightness" -> args[0] == net.minecraft.world.level.LightLayer.BLOCK ? blockLight : 0;
+                        case "getMaxLocalRawBrightness" -> blockLight;
+                        case "getPathfindingCostFromLightLevels" -> 0.0F;
+                        default -> method.invoke(level, args);
+                    };
+                });
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "creeperSpawns")
+    public static void specialCreepersKeepSourceBiomesHeightAndDimensions(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var expected = Map.<EntityType<?>, Integer>of(ModEntityTypes.PHOSGENE_CREEPER.get(), 5,
+                ModEntityTypes.VOLATILE_CREEPER.get(), 10, ModEntityTypes.GOLD_CREEPER.get(), 1);
+        var biomes = level.registryAccess().registryOrThrow(Registries.BIOME);
+        for (var key : List.of(net.minecraft.world.level.biome.Biomes.PLAINS,
+                net.minecraft.world.level.biome.Biomes.MUSHROOM_FIELDS,
+                net.minecraft.world.level.biome.Biomes.NETHER_WASTES,
+                net.minecraft.world.level.biome.Biomes.THE_END)) {
+            var spawns = biomes.getHolderOrThrow(key).value().getMobSettings()
+                    .getMobs(net.minecraft.world.entity.MobCategory.MONSTER).unwrap();
+            for (var entry : expected.entrySet()) {
+                var matches = spawns.stream().filter(spawn -> spawn.type == entry.getKey()).toList();
+                if (key.equals(net.minecraft.world.level.biome.Biomes.PLAINS)) {
+                    check(matches.size() == 1 && matches.get(0).getWeight().asInt() == entry.getValue()
+                                    && matches.get(0).minCount == 1 && matches.get(0).maxCount == 1,
+                            "published biome modifier preserves source weight and solitary group: " + entry.getKey());
+                } else {
+                    check(matches.isEmpty(), "excluded biome must not gain special creepers: " + key);
+                }
+            }
+            check(spawns.stream().noneMatch(spawn -> spawn.type == ModEntityTypes.NUCLEAR_CREEPER.get()
+                            || spawn.type == ModEntityTypes.TAINTED_CREEPER.get()),
+                    "conversion-only creepers must stay out of natural spawn tables");
+        }
+        for (var dimension : List.of(net.minecraft.world.level.Level.OVERWORLD,
+                net.minecraft.world.level.Level.NETHER, net.minecraft.world.level.Level.END)) {
+            var world = level.getServer().getLevel(dimension);
+            check(world != null, "vanilla dimension exists: " + dimension);
+            for (var type : expected.keySet()) {
+                var mob = (net.minecraft.world.entity.Mob) type.create(world);
+                check(mob != null, "registered creeper constructs: " + type);
+                for (int y : new int[] {-60, 40, 41, 80}) {
+                    mob.setPos(0.5D, y, 0.5D);
+                    boolean allowed = dimension.equals(net.minecraft.world.level.Level.OVERWORLD)
+                            && (type == ModEntityTypes.PHOSGENE_CREEPER.get() || y <= 40);
+                    check(mob.checkSpawnRules(creeperSpawnLevel(world, net.minecraft.world.Difficulty.NORMAL, 0),
+                                    net.minecraft.world.entity.MobSpawnType.NATURAL) == allowed,
+                            "source dimension/height gate: " + type + " " + dimension + " y=" + y);
+                }
+                mob.discard();
+            }
+        }
+        helper.succeed();
+    }
+
     // Source ModBlocks: these rock/iron blocks never set an extra harvest tier.
     private static final List<String> CONCRETE_SOURCE_BLOCKS = List.of(
             "rebar", "concrete_smooth", "concrete", "concrete_asbestos", "concrete_rebar",
@@ -1394,13 +1566,21 @@ public final class ParityRepairGameTests {
         float[][] materials = {{84,84,90,300,300,72}, {84,84,90,300,300,72}, {96,96,36,27,450}, {96,96,36,27,450},
                 {60,180,72,12,240,600,21}, {60,180,72,12,240,600,21}, {9,9}, {9,9}};
         int slabStates = 0, stairStates = 0;
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(3, 4, 3));
         for (int family = 0; family < slabNames.length; family++) {
             var block = ModBlocks.legacyBlock(slabNames[family]).get();
             check(block.getExplosionResistance() == 0F, "source no-coordinate slab getter is zero: " + slabNames[family]);
             for (var state : block.getStateDefinition().getPossibleStates()) {
                 int variant = state.getValue(com.hbm.ntm.block.LegacyMultiSlabBlock.VARIANT) % materials[family].length;
-                float actual = state.getExplosionResistance(helper.getLevel(), helper.absolutePos(new BlockPos(3, 4, 3)), null);
+                check(com.hbm.ntm.util.HbmBlockStateUtil.explosionResistance(state) == 0F
+                        && com.hbm.ntm.util.HbmBlockStateUtil.explosionResistance(state, null, pos) == 0F
+                        && com.hbm.ntm.util.HbmBlockStateUtil.explosionResistance(state, level, null, null) == 0F,
+                        "incomplete context must bypass the coordinate material hook: " + state);
+                float actual = state.getExplosionResistance(level, pos, null);
                 check(actual == materials[family][variant], "source coordinate getter follows slab material independent of half/double/water: " + state);
+                check(com.hbm.ntm.util.HbmBlockStateUtil.explosionResistance(state, level, pos) == actual,
+                        "complete context keeps the coordinate hook even without an Explosion: " + state);
                 slabStates++;
             }
         }
@@ -1997,6 +2177,464 @@ public final class ParityRepairGameTests {
         var player = FakePlayerFactory.getMinecraft(level);
         var menu = new net.minecraft.world.inventory.CraftingMenu(0, player.getInventory());
         return (net.minecraft.world.inventory.CraftingContainer) menu.getSlot(1).container;
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "radiationModes")
+    public static void poloniumInsertAppliesOneHundredRadPerSecondOnce(GameTestHelper helper) {
+        var player = helper.makeMockSurvivalPlayer();
+        var chest = new ItemStack(Items.IRON_CHESTPLATE);
+        var insert = new ItemStack(ModItems.INSERT_POLONIUM.get());
+        com.hbm.ntm.armor.ArmorModHandler.applyMod(chest, insert);
+        player.setItemSlot(EquipmentSlot.CHEST, chest);
+        var tick = new LivingEvent.LivingTickEvent(player);
+        player.tickCount = 199;
+        com.hbm.ntm.armor.ArmorModEvents.onLivingTick(tick);
+        check(RadiationData.getRadEnv(player) == 5F && RadiationData.getRadiation(player) == 0F,
+                "installed insert respects spawn protection");
+        for (boolean reacher : new boolean[] {false, true}) {
+            RadiationData.setRadEnv(player, 0F);
+            RadiationData.setRadiation(player, 0F);
+            if (reacher) {
+                player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(ModItems.legacyItem("reacher").get()));
+                player.addEffect(new MobEffectInstance(ModEffects.RADX.get(), 3600));
+            }
+            float rate = reacher ? (float) com.hbm.ntm.util.HbmMathUtil.squirt(5D) : 5F;
+            float modifier = HazmatRegistry.calculateRadiationModifier(player);
+            for (int i = 1; i <= 20; i++) {
+                player.tickCount++;
+                com.hbm.ntm.radiation.HazardExposureUtil.updatePlayerInventory(player);
+                com.hbm.ntm.armor.ArmorModEvents.onLivingTick(tick);
+                check(Math.abs(RadiationData.getRadEnv(player) - rate * i) < .001F
+                        && Math.abs(RadiationData.getRadiation(player) - rate * i * modifier) < .001F,
+                        "one ordinary insert dose per tick, reacher=" + reacher + ", tick=" + i);
+            }
+        }
+        player.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
+        player.setItemInHand(InteractionHand.OFF_HAND, insert);
+        player.removeEffect(ModEffects.RADX.get());
+        RadiationData.setRadiation(player, 0F);
+        for (int i = 0; i < 20; i++) {
+            com.hbm.ntm.radiation.HazardExposureUtil.updatePlayerInventory(player);
+            com.hbm.ntm.armor.ArmorModEvents.onLivingTick(tick);
+        }
+        check(RadiationData.getRadiation(player) == 100F, "loose insert still gives 100 RAD/s");
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "radiationModes")
+    public static void radiationContactSnapshotsAndDeltasStayDistinct(GameTestHelper helper) {
+        var player = new FakePlayer(helper.getLevel(), new com.mojang.authlib.GameProfile(UUID.randomUUID(), "rad_sync"));
+        player.tickCount = 300;
+        RadiationData.addContamination(player, 2F, 60, 57, true);
+        var tag = com.hbm.ntm.player.HbmExtendedProperties.writeSyncedDataTag(player, 0F, 0F);
+        check(com.hbm.ntm.player.HbmExtendedProperties.readSyncedData(tag).living().contaminationEffects().size() == 1
+                && HbmLivingProperties.writeSyncedData(player, 0F, 0F).contaminationUpdated(),
+                "extended snapshot does not consume first packet");
+        RadiationData.tickContamination(player);
+        player.tickCount += 19;
+        var delta = HbmLivingProperties.writeSyncedData(player, 0F, 0F);
+        check(!delta.contaminationUpdated() && !HbmLivingProperties.readSyncedData(delta.toTag()).contaminationUpdated(),
+                "unchanged definition is not a list deletion");
+        var snapshot = HbmLivingProperties.writeSyncedDataTag(player, 0F, 0F);
+        snapshot.remove("contaminationUpdated");
+        check(HbmLivingProperties.readSyncedData(snapshot).contaminationEffects().get(0).time == 56,
+                "standalone snapshots remain complete and old snapshots remain readable");
+        player.tickCount++;
+        check(HbmLivingProperties.writeSyncedData(player, 0F, 0F).contaminationUpdated(), "20 tick refresh");
+        HbmLivingProperties.resetContaminationSync(player);
+        check(HbmLivingProperties.writeSyncedData(player, 0F, 0F).contaminationEffects().size() == 1,
+                "same player receives full contact list on dimension resync");
+        RadiationData.clearContamination(player);
+        var clear = HbmLivingProperties.writeSyncedData(player, 0F, 0F);
+        check(clear.contaminationUpdated() && clear.contaminationEffects().isEmpty(), "explicit clear sent immediately");
+        for (int i = 0; i < 129; i++) RadiationData.addContamination(player, 1F, 20, 20, false);
+        check(HbmLivingProperties.writeSyncedData(player, 0F, 0F).contaminationEffects().size() == 128
+                && RadiationData.writePersistentData(player).getInt("hfr_cont_count") == 129, "limit is network only");
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "radiationModes")
+    public static void radiationChunkDoseRespectsTickOrderAndProtection(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(2, 3, 2));
+        var chunks = com.hbm.handler.radiation.ChunkRadiationManager.proxy;
+        float previous = chunks.getRadiation(level, pos);
+        try {
+            chunks.setRadiation(level, pos, 20F);
+            var player = helper.makeMockSurvivalPlayer();
+            player.setPos(Vec3.atCenterOf(pos));
+            player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(ModItems.legacyItem("reacher").get()));
+            player.tickCount = 201;
+            player.addEffect(new MobEffectInstance(ModEffects.RADX.get(), 3600));
+            CommonForgeEvents.onLivingTick(new LivingEvent.LivingTickEvent(player));
+            check(RadiationData.getRadEnv(player) == 1F
+                    && Math.abs(RadiationData.getRadiation(player) - Math.pow(10, -.2)) < .00001,
+                    "Rad-X protects against the chunk, the reacher does not");
+            var pig = EntityType.PIG.create(level);
+            pig.setPos(Vec3.atCenterOf(pos));
+            RadiationData.setRadiation(pig, 999.5F);
+            CommonForgeEvents.onLivingTick(new LivingEvent.LivingTickEvent(pig));
+            check(pig.isAlive() && RadiationData.getRadiation(pig) == 1000.5F,
+                    "chunk dose is applied after symptoms");
+            CommonForgeEvents.onLivingTick(new LivingEvent.LivingTickEvent(pig));
+            check(!pig.isAlive(), "crossing the threshold kills on the next symptom check");
+            var cat = EntityType.CAT.create(level);
+            cat.setPos(Vec3.atCenterOf(pos));
+            CommonForgeEvents.onLivingTick(new LivingEvent.LivingTickEvent(cat));
+            check(RadiationData.getRadEnv(cat) == 0F && RadiationData.getRadiation(cat) == 0F,
+                    "immune species skip the chunk path");
+        } finally {
+            chunks.setRadiation(level, pos, previous);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "radiationModes")
+    public static void radiationExposurePersistsOnlyDoseAndLiveContamination(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = helper.makeMockSurvivalPlayer();
+        player.setPos(Vec3.atCenterOf(helper.absolutePos(new BlockPos(2, 3, 2))));
+        player.tickCount = 199;
+        RadiationUtil.contaminate(player, 3F, false);
+        check(RadiationData.getRadiation(player) == 0F && RadiationData.getRadEnv(player) == 3F,
+                "spawn protection still counts raw exposure");
+        player.addEffect(new MobEffectInstance(ModEffects.RADX.get(), 3600));
+        player.tickCount = 200;
+        RadiationData.addContamination(player, 2F, 2, 2, false);
+        RadiationData.addContamination(player, 4F, 2, 2, true);
+        CommonForgeEvents.onLivingTick(new LivingEvent.LivingTickEvent(player));
+        float first = 2F * (float) Math.pow(10D, -.2F) + 4F;
+        check(Math.abs(RadiationData.getRadiation(player) - first) < 1E-5F
+                && RadiationData.getRadEnv(player) == 6F && RadiationData.getRadBuf(player) == 3F,
+                "flush precedes contamination, and only the ordinary entry uses Rad-X");
+        check(RadiationData.getContaminationEffects(player).stream().allMatch(e -> e.time() == 1),
+                "remaining time decrements after applying the current dose");
+        player.tickCount++;
+        CommonForgeEvents.onLivingTick(new LivingEvent.LivingTickEvent(player));
+        check(Math.abs(RadiationData.getRadiation(player) - first * 1.5F) < 1E-5F
+                && RadiationData.getContaminationCount(player) == 0 && RadiationData.getRadEnv(player) == 9F
+                && RadiationData.getRadBuf(player) == 3F, "last half-dose applied once before expiry");
+        RadiationData.incrementRadiation(player, 3000F);
+        check(RadiationData.getRadiation(player) == 2500F, "increment upper bound");
+        RadiationData.incrementRadiation(player, -3000F);
+        check(RadiationData.getRadiation(player) == 0F, "increment lower bound");
+
+        var pig = EntityType.PIG.create(level);
+        RadiationData.setRadiation(pig, 75.5F);
+        RadiationData.setDigamma(pig, 1.5F);
+        RadiationData.setRadEnv(pig, 5F);
+        RadiationData.setRadBuf(pig, 6F);
+        RadiationData.addContamination(pig, 10F, 40, 7, true);
+        var save = pig.saveWithoutId(new CompoundTag());
+        var persisted = save.getCompound("ForgeData").getCompound("HbmLivingProps");
+        check(persisted.getFloat("hfr_radiation") == 75.5F && persisted.getFloat("hfr_digamma") == 1.5F
+                && !persisted.contains("hfr_rad_buf") && !persisted.contains("hfr_rad_env"),
+                "native Forge save persists the doses but neither runtime sample");
+        persisted.putFloat("hfr_rad_env", 999F);
+        persisted.putFloat("hfr_rad_buf", 1000F);
+        persisted.put("cont_99", new CompoundTag());
+        var loaded = EntityType.PIG.create(level);
+        loaded.load(save);
+        check(loaded.getUUID().equals(pig.getUUID()) && RadiationData.getRadiation(loaded) == 75.5F
+                && RadiationData.getDigamma(loaded) == 1.5F && RadiationData.getRadEnv(loaded) == 0F
+                && RadiationData.getRadBuf(loaded) == 0F && RadiationData.getRadBuf(pig) == 6F
+                && RadiationData.getContaminationEffects(loaded).equals(RadiationData.getContaminationEffects(pig)),
+                "same UUID reload ignores stale samples and preserves contact queue");
+        check(!loaded.getPersistentData().getCompound("HbmLivingProps").contains("cont_99"),
+                "old runtime sample migration clears obsolete queue entries");
+        loaded.getPersistentData().getCompound("HbmLivingProps").getCompound("cont_0").putFloat("maxRad", Float.NaN);
+        check(RadiationData.getContamination(loaded).getCompound(0).getFloat("maxRad") == 0F
+                && RadiationData.writePersistentData(loaded).getCompound("cont_0").getFloat("maxRad") == 0F,
+                "non-finite contact dose is sanitized on read and save");
+        try (var config = new CommonConfigScope()) {
+            RadiationConfig.ENABLE_CONTAMINATION.set(false);
+            RadiationUtil.contaminate(loaded, 10F, false);
+            check(HbmLivingProperties.writeSyncedData(loaded, 0F, 0F).radiation() == 0F
+                    && HbmLivingProperties.writeLegacySyncedData(loaded).radiation() == 0F
+                    && RadiationData.getStoredRadiation(loaded) == 75.5F, "disabled contamination masks both packets");
+        }
+        RadiationData.setRadBuf(loaded, 5F);
+        RadiationData.copyForRespawn(pig, loaded);
+        check(RadiationData.getRadiation(loaded) == 0F && RadiationData.getDigamma(loaded) == 0F
+                && RadiationData.getContaminationCount(loaded) == 0 && RadiationData.getRadBuf(loaded) == 0F,
+                "respawn clears doses, queue and samples");
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "radiationModes")
+    public static void radiationSicknessWindowsAreMutuallyExclusive(GameTestHelper helper) throws Exception {
+        var emit = CommonForgeEvents.class.getDeclaredMethod("handleRadiationParticles", LivingEntity.class, float.class);
+        emit.setAccessible(true);
+        var pig = EntityType.PIG.create(helper.getLevel());
+        var fish = EntityType.COD.create(helper.getLevel());
+        long tick = helper.getLevel().getGameTime();
+        // Detached entities allow selecting both offsets without changing the level clock.
+        for (boolean blood : new boolean[] {false, true}) {
+            int id = 1;
+            for (; id < 100000; id++) {
+                Random random = new Random(id);
+                long red = (tick + random.nextInt(600)) % 600;
+                long normal = (tick + random.nextInt(1200)) % 1200;
+                if (blood ? red == 1 && normal >= 20 : normal == 1 && red >= 20) break;
+            }
+            check(id < 100000, "isolated phase chosen for " + blood);
+            pig.setId(id);
+            fish.setId(id);
+            for (float dose : new float[] {200F, 200.1F, 600F, 600.1F, 901F}) {
+                pig.removeAllEffects();
+                emit.invoke(null, pig, dose);
+                emit.invoke(null, fish, dose);
+                var hunger = pig.getEffect(MobEffects.HUNGER);
+                boolean expected = dose > 200F && (dose > 600F) == blood;
+                check(expected ? hunger != null && hunger.getAmplifier() == 19 && hunger.getDuration() == 60
+                        : hunger == null, "only selected vomit window can cause hunger at " + dose + ", blood=" + blood);
+                check(!fish.hasEffect(MobEffects.HUNGER), "water animals cannot vomit");
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "radiationModes")
+    public static void radiationTransformationsRespectExactDoseAndClass(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = Vec3.atCenterOf(helper.absolutePos(new BlockPos(2, 2, 2)));
+        var area = AABB.ofSize(pos, 2, 2, 2);
+        for (var type : List.of(EntityType.COW, EntityType.CREEPER, EntityType.VILLAGER)) {
+            var mob = type.create(level);
+            mob.setPos(pos);
+            float threshold = type == EntityType.COW ? 50F : type == EntityType.CREEPER ? 200F : 500F;
+            RadiationData.setRadiation(mob, threshold - .01F);
+            CommonForgeEvents.onLivingTick(new LivingEvent.LivingTickEvent(mob));
+            check(mob.isAlive(), "below conversion threshold " + type);
+            if (type == EntityType.COW) mob.addEffect(new MobEffectInstance(ModEffects.MUTATION.get(), 200));
+            RadiationData.setRadiation(mob, threshold);
+            CommonForgeEvents.onLivingTick(new LivingEvent.LivingTickEvent(mob));
+            EntityType<?> expected = type == EntityType.COW ? EntityType.MOOSHROOM
+                    : type == EntityType.CREEPER ? ModEntityTypes.NUCLEAR_CREEPER.get() : EntityType.ZOMBIE;
+            var spawned = level.getEntitiesOfClass(LivingEntity.class, area, e -> e.getType() == expected);
+            try {
+                check(!mob.isAlive() && (mob.isRemoved() ? spawned.size() == 1 && spawned.get(0).position().equals(pos)
+                        : type == EntityType.CREEPER && spawned.isEmpty()), "threshold replacement or creeper death " + type);
+            } finally {
+                spawned.forEach(LivingEntity::discard);
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "radiationModes")
+    public static void highDoseAndDigammaRespectImmunityAndDeath(GameTestHelper helper) {
+        var level = helper.getLevel();
+        for (var type : List.of(EntityType.SKELETON, EntityType.WITHER_SKELETON, EntityType.STRAY,
+                EntityType.OCELOT, EntityType.CAT, EntityType.MOOSHROOM, EntityType.ZOMBIE,
+                ModEntityTypes.NUCLEAR_CREEPER.get())) {
+            var immune = type.create(level);
+            RadiationUtil.contaminate(immune, 1000F, true);
+            check(RadiationData.getRadiation(immune) == 0F && RadiationData.getRadEnv(immune) == 1000F
+                    && RadiationUtil.isRadImmune(immune, new HashSet<>()), "legacy class immunity " + type);
+            if (type == EntityType.CAT || type == EntityType.OCELOT) {
+                RadiationUtil.applyDigammaData(immune, 2F);
+                check(RadiationData.getDigamma(immune) == 0F, "both descendants of the old ocelot reject data DRX");
+            }
+        }
+        var pig = EntityType.PIG.create(level);
+        RadiationData.setRadiation(pig, 999.99F);
+        CommonForgeEvents.onLivingTick(new LivingEvent.LivingTickEvent(pig));
+        check(pig.isAlive(), "just below lethal RAD");
+        RadiationData.setRadiation(pig, 1000F);
+        pig.addEffect(new MobEffectInstance(ModEffects.MUTATION.get(), 200));
+        CommonForgeEvents.onLivingTick(new LivingEvent.LivingTickEvent(pig));
+        check(pig.isAlive() && RadiationData.getRadiation(pig) == 1000F, "mutation skips lethal symptoms");
+        pig.removeEffect(ModEffects.MUTATION.get());
+        pig.setInvulnerable(true);
+        CommonForgeEvents.onLivingTick(new LivingEvent.LivingTickEvent(pig));
+        check(!pig.isAlive() && RadiationData.getRadiation(pig) == 0F, "forced radiation death clears dose");
+        var victim = EntityType.PIG.create(level);
+        RadiationData.setRadiation(victim, 48F);
+        victim.hurt(victim.damageSources().generic(), 100F);
+        check(!victim.isAlive() && RadiationData.getRadiation(victim) == 0F, "ordinary death clears dose");
+
+        var duck = ModEntityTypes.DUCK.get().create(level);
+        RadiationData.setDigamma(duck, 10F);
+        check(duck.isAlive() && RadiationData.getDigamma(duck) == 0F, "ducks reject DRX");
+        var target = EntityType.PIG.create(level);
+        float original = target.getMaxHealth();
+        RadiationData.setDigamma(target, .7F);
+        var health = target.getAttribute(Attributes.MAX_HEALTH);
+        var modifier = health.getModifier(RadiationData.DIGAMMA_UUID);
+        RadiationData.applyDigammaModifier(target);
+        check(modifier != null && modifier == health.getModifier(RadiationData.DIGAMMA_UUID)
+                && modifier.getAmount() == (float) Math.pow(.5D, .7F) - 1F
+                && target.getHealth() == target.getMaxHealth(), "one stable, source-precision DRX modifier");
+        RadiationData.setDigamma(target, 0F);
+        check(health.getModifier(RadiationData.DIGAMMA_UUID) == null && target.getMaxHealth() == original,
+                "clearing DRX restores the original max");
+        RadiationData.setDigamma(target, 9.99F);
+        check(target.isAlive(), "just below lethal DRX");
+        target.setAbsorptionAmount(50F);
+        RadiationData.incrementDigamma(target, 1F);
+        check(!target.isAlive() && target.getAbsorptionAmount() == 0F && RadiationData.getDigamma(target) == 10F,
+                "lethal DRX caps, strips absorption and kills");
+        helper.succeed();
+    }
+
+    private static void takeRadiationPill(FakePlayer player, Item pill) {
+        player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(pill, 2));
+        var stack = player.getOffhandItem();
+        var result = pill.use(player.level(), player, InteractionHand.OFF_HAND);
+        check(result.getResult().consumesAction() && player.isUsingItem() && stack.getUseDuration() == 10,
+                "start ten-tick pill use " + pill);
+        stack.finishUsingItem(player.level(), player);
+        player.stopUsingItem();
+        check(stack.getCount() == 1, "one pill consumed " + pill);
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "radiationModes")
+    public static void radiationMedicinesAndSicknessUseActualItemGates(GameTestHelper helper) {
+        var player = new FakePlayer(helper.getLevel(), new com.mojang.authlib.GameProfile(UUID.randomUUID(), "rad_medicine"));
+        player.setGameMode(GameType.SURVIVAL);
+        player.tickCount = 400;
+        try (var config = new CommonConfigScope()) {
+            PotionConfig.POTION_SICKNESS.set(PotionConfig.PotionSicknessMode.NORMAL);
+            var symptoms = List.of(MobEffects.BLINDNESS, MobEffects.CONFUSION, MobEffects.DIG_SLOWDOWN,
+                    MobEffects.HUNGER, MobEffects.MOVEMENT_SLOWDOWN, MobEffects.POISON, MobEffects.WEAKNESS,
+                    MobEffects.WITHER, ModEffects.RADIATION.get());
+            symptoms.forEach(effect -> player.addEffect(new MobEffectInstance(effect, 200)));
+            player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 200));
+            RadiationData.setRadiation(player, 250F);
+            takeRadiationPill(player, ModItems.PILL_IODINE.get());
+            check(symptoms.stream().noneMatch(player::hasEffect) && player.hasEffect(MobEffects.REGENERATION)
+                    && RadiationData.getRadiation(player) == 250F
+                    && player.getEffect(ModEffects.POTION_SICKNESS.get()).getDuration() == 100,
+                    "iodine clears only symptoms, not accumulated dose");
+            for (var pill : List.of(ModItems.PILL_IODINE, ModItems.PILL_HERBAL, ModItems.RADX,
+                    ModItems.XANAX, ModItems.FMN, ModItems.FIVE_HTP)) {
+                player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(pill.get()));
+                var result = pill.get().use(player.level(), player, InteractionHand.OFF_HAND);
+                check(!result.getResult().consumesAction() && !player.isUsingItem() && player.getOffhandItem().getCount() == 1,
+                        "sickness rejects pill before use " + pill.getId());
+            }
+            player.removeAllEffects();
+            PotionConfig.POTION_SICKNESS.set(PotionConfig.PotionSicknessMode.TERRARIA);
+            takeRadiationPill(player, ModItems.RADX.get());
+            check(player.getEffect(ModEffects.RADX.get()).getDuration() == 3600 && HazmatRegistry.getResistance(player) == .2F
+                    && player.getEffect(ModEffects.POTION_SICKNESS.get()).getDuration() == 1200, "Rad-X plus long sickness");
+            player.removeAllEffects();
+            PotionConfig.POTION_SICKNESS.set(PotionConfig.PotionSicknessMode.OFF);
+            takeRadiationPill(player, ModItems.PILL_HERBAL.get());
+            check(RadiationData.getRadiation(player) == 150F && player.getEffect(MobEffects.POISON).getAmplifier() == 2
+                    && player.getEffect(ModEffects.POTION_SICKNESS.get()).getDuration() == 12000
+                    && player.getEffect(ModEffects.POTION_SICKNESS.get()).getCurativeItems().isEmpty(),
+                    "herbal dose reduction retains its mandatory sickness");
+            player.removeAllEffects();
+            ModEffects.RADAWAY.get().applyEffectTick(player, 1);
+            check(RadiationData.getRadiation(player) == 148F, "RadAway subtracts amplifier plus one per tick");
+            ModEffects.RADIATION.get().applyEffectTick(player, 2);
+            check(RadiationData.getRadiation(player) == 148.15F, "radiation III adds 0.15 per tick");
+            RadiationData.setDigamma(player, 3F);
+            takeRadiationPill(player, ModItems.FMN.get());
+            check(RadiationData.getDigamma(player) == 2F && player.getEffect(MobEffects.BLINDNESS).getDuration() == 60,
+                    "FMN caps DRX with blindness");
+            takeRadiationPill(player, ModItems.XANAX.get());
+            check(RadiationData.getDigamma(player) == 1.5F, "Xanax reduces DRX by half a unit");
+            takeRadiationPill(player, ModItems.FIVE_HTP.get());
+            RadiationUtil.applyDigammaData(player, 1F);
+            check(RadiationData.getDigamma(player) == 0F && player.getMaxHealth() == 20F
+                    && player.getEffect(ModEffects.STABILITY.get()).getDuration() == 12000,
+                    "5-HTP clears DRX and blocks the data hazard for ten minutes");
+            RadiationUtil.applyDigammaDirect(player, .5F);
+            check(RadiationData.getDigamma(player) == .5F, "stability does not block the direct path");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "radiationModes")
+    public static void radiationMetersTruncateBeforeDisplayingLimits(GameTestHelper helper) {
+        var lines = new ArrayList<String>();
+        var player = new FakePlayer(helper.getLevel(), new com.mojang.authlib.GameProfile(UUID.randomUUID(), "rad_meter")) {
+            @Override public void displayClientMessage(net.minecraft.network.chat.Component message, boolean overlay) {
+                lines.add(message.getString());
+            }
+        };
+        player.setGameMode(GameType.SURVIVAL);
+        var helmet = new ItemStack(Items.LEATHER_HELMET);
+        helmet.getOrCreateTag().putFloat("hfr_cladding", 8F);
+        player.setItemSlot(EquipmentSlot.HEAD, helmet);
+        RadiationData.setRadBuf(player, 3.6F);
+        RadiationData.setRadiation(player, 3.6F);
+        RadiationUtil.printGeigerData(player);
+        check(lines.size() == 5 && lines.get(2).endsWith(" 3.5 RAD/s") && lines.get(3).endsWith(" 3.6 RAD")
+                && lines.get(4).endsWith(" 99.99% (8.0)"), "legacy float/double truncation and high resistance " + lines);
+        lines.clear();
+        RadiationData.setRadBuf(player, 3.69F);
+        RadiationUtil.printDosimeterData(player);
+        RadiationData.setRadBuf(player, 3.71F);
+        RadiationUtil.printDosimeterData(player);
+        check(lines.get(1).endsWith(" 3.6 RAD/s") && lines.get(3).endsWith(" >3.6 RAD/s"),
+                "dosimeter clamps only after truncation " + lines);
+        lines.clear();
+        RadiationData.setDigamma(player, 2.009F);
+        RadiationUtil.printDiagnosticData(player);
+        check(lines.get(1).endsWith(" 2.0 DRX") && lines.get(2).endsWith(" 75.0%"),
+                "diagnostics calculate loss from the truncated dose " + lines);
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "radiationModes")
+    public static void radiationSpecialPlayerExposureAndModeGuards(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = Vec3.atCenterOf(helper.absolutePos(new BlockPos(2, 3, 2)));
+        var emitter = new FakePlayer(level, new com.mojang.authlib.GameProfile(
+                UUID.fromString(com.hbm.ntm.util.HbmShadyUtil.PU_238), "rad_source"));
+        emitter.setGameMode(GameType.SURVIVAL);
+        emitter.setPos(pos);
+        var ordinary = new FakePlayer(level, new com.mojang.authlib.GameProfile(UUID.randomUUID(), "ordinary"));
+        ordinary.setPos(pos);
+        var near = EntityType.PIG.create(level);
+        var outside = EntityType.PIG.create(level);
+        near.setPos(pos.add(2.9D, 0D, 2.9D));
+        outside.setPos(pos.add(4D, 0D, 0D));
+        try {
+            check(level.addFreshEntity(near) && level.addFreshEntity(outside), "nearby mobs spawned");
+            CommonForgeEvents.onPlayerHazardTick(new TickEvent.PlayerTickEvent(TickEvent.Phase.START, ordinary));
+            CommonForgeEvents.onPlayerHazardTick(new TickEvent.PlayerTickEvent(TickEvent.Phase.END, emitter));
+            check(!near.hasEffect(ModEffects.RADIATION.get()), "ordinary players and END cannot emit");
+            CommonForgeEvents.onPlayerHazardTick(new TickEvent.PlayerTickEvent(TickEvent.Phase.START, emitter));
+            var applied = near.getEffect(ModEffects.RADIATION.get());
+            check(applied != null && applied.getDuration() == 300 && applied.getAmplifier() == 2
+                    && !outside.hasEffect(ModEffects.RADIATION.get()) && !emitter.hasEffect(ModEffects.RADIATION.get())
+                    && HazmatRegistry.getResistance(emitter) == .4F, "legacy UUID only, three-block expanded box");
+        } finally {
+            near.discard();
+            outside.discard();
+        }
+        for (var mode : List.of(GameType.CREATIVE, GameType.SPECTATOR, GameType.SURVIVAL, GameType.ADVENTURE)) {
+            ordinary.setGameMode(mode);
+            ordinary.removeAllEffects();
+            RadiationUtil.addRadiationPoisoning(ordinary, 300, 2);
+            check(ordinary.hasEffect(ModEffects.RADIATION.get()) == (mode == GameType.SURVIVAL || mode == GameType.ADVENTURE),
+                    "radiation potion gate " + mode);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "radiationModes")
+    public static void falloutThinLayerReceivesRealFootsteps(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(2, 2, 2));
+        level.setBlock(pos.below(), Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
+        level.setBlock(pos, ModBlocks.FALLOUT.get().defaultBlockState(), Block.UPDATE_ALL);
+        for (var entity : List.of(EntityType.PIG.create(level), helper.makeMockSurvivalPlayer(), helper.makeMockPlayer())) {
+            entity.setPos(Vec3.atCenterOf(pos));
+            entity.move(MoverType.SELF, new Vec3(.05D, -.6D, 0D));
+            check(entity.onGround() && entity.getY() == pos.getY() + .125D,
+                    "fallout retains its eighth-block collision shape");
+            var effect = entity.getEffect(ModEffects.RADIATION.get());
+            check(RadiationUtil.isPlayerRadiationImmune(entity) ? effect == null
+                    : effect != null && effect.getDuration() == 12000 && effect.getCurativeItems().isEmpty(),
+                    "real movement reaches the fallout layer's step callback " + entity.getType());
+        }
+        helper.succeed();
     }
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "radiationModes")
@@ -11955,6 +12593,684 @@ public final class ParityRepairGameTests {
             check(level.getBlockState(pos).isAir(), "source mud still consumes an actual adjacent water block");
         } finally { level.setBlock(pos, previous, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE); }
         helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "oreGasHazards")
+    public static void everyOreHazardMatchesSourceMaterialAndVariant(GameTestHelper helper) {
+        var asbestos = Set.of("ore_asbestos", "deepslate_ore_asbestos", "ore_gneiss_asbestos", "stone_resource_asbestos");
+        int checked = 0;
+        for (var id : net.minecraftforge.registries.ForgeRegistries.BLOCKS.getKeys()) {
+            String name = id.getPath();
+            if (!id.getNamespace().equals(HbmNtm.MOD_ID) || !(name.startsWith("ore_")
+                    || name.startsWith("deepslate_ore_") || name.startsWith("cluster_")
+                    || name.startsWith("deepslate_cluster_") || name.startsWith("stone_resource_"))) continue;
+            var block = net.minecraftforge.registries.ForgeRegistries.BLOCKS.getValue(id);
+            var stack = block.asItem().getDefaultInstance();
+            int variants = block instanceof com.hbm.ntm.block.LegacyBasaltOreBlock ? 5 : 1;
+            for (int variant = 0; variant < variants; variant++) {
+                if (block.asItem() instanceof com.hbm.ntm.item.LegacyStateBlockItem item) {
+                    stack = com.hbm.ntm.item.LegacyStateBlockItem.createStack(item, variant);
+                }
+                float rad = switch (name) {
+                    case "ore_schrabidium", "ore_nether_schrabidium", "ore_gneiss_schrabidium", "ore_sellafield_schrabidium" -> 15F;
+                    case "ore_nether_plutonium" -> 7.5F;
+                    case "ore_sellafield_radgem" -> 25F;
+                    default -> 0F;
+                };
+                float asb = asbestos.contains(name) || name.equals("ore_basalt") && variant == 2 ? 1F : 0F;
+                float hydro = name.equals("ore_gneiss_lithium") ? 1F : 0F;
+                float blinding = name.contains("schrabidium") ? 50F : 0F;
+                var hazards = com.hbm.ntm.radiation.HazardRegistry.getHazards(stack);
+                for (var type : com.hbm.ntm.radiation.HazardType.values()) {
+                    float expected = switch (type) {
+                        case RADIATION -> rad;
+                        case ASBESTOS -> asb;
+                        case HYDROACTIVE -> hydro;
+                        case BLINDING -> blinding;
+                        default -> 0F;
+                    };
+                    float actual = com.hbm.ntm.radiation.HazardRegistry.getTotalHazardLevel(stack, type);
+                    check(Math.abs(actual - expected) < 1E-5F, name + " variant=" + variant + " " + type + ": " + actual + " expected " + expected);
+                    check(hazards.stream().filter(entry -> entry.type() == type).count() == (expected == 0 ? 0 : 1),
+                            name + " has exactly one source hazard of each applicable type: " + type);
+                }
+                checked++;
+            }
+        }
+        check(checked > 80, "full registered ore/cluster/resource-stone coverage");
+        HbmNtm.LOGGER.info("ORE_GAS_HAZARD_MATERIAL_CASES={}", checked);
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "oreGasHazards")
+    public static void placedOreRadiationKeepsSourceEmissionSeparateFromItems(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(3, 5, 3));
+        var handler = com.hbm.handler.radiation.ChunkRadiationManager.proxy;
+        float previous = handler.getRadiation(level, pos);
+        int checked = 0;
+        try {
+            for (var id : net.minecraftforge.registries.ForgeRegistries.BLOCKS.getKeys()) {
+                String name = id.getPath();
+                if (!id.getNamespace().equals(HbmNtm.MOD_ID) || !(name.startsWith("ore_") || name.startsWith("deepslate_ore_"))) continue;
+                var block = net.minecraftforge.registries.ForgeRegistries.BLOCKS.getValue(id);
+                var state = block.defaultBlockState();
+                handler.setRadiation(level, pos, 0F);
+                state.tick(level, pos, net.minecraft.util.RandomSource.create(19));
+                check(Math.abs(handler.getRadiation(level, pos) - (name.equals("ore_schrabidium") ? .1F : 0F)) < 1E-6F,
+                        "placed emission is source-defined independently of carried hazards: " + name);
+                if (name.equals("ore_schrabidium")) {
+                    check(state.isRandomlyTicking(), "deprecated source BlockOre rad constructor also enables random radiation ticks");
+                    state.randomTick(level, pos, net.minecraft.util.RandomSource.create(19));
+                    check(Math.abs(handler.getRadiation(level, pos) - .2F) < 1E-6F, "schrabidium ore random tick shares its source radiation path");
+                }
+                checked++;
+            }
+        } finally { handler.setRadiation(level, pos, previous); }
+        check(checked > 60, "all ore block tick implementations covered");
+        HbmNtm.LOGGER.info("ORE_GAS_HAZARD_BLOCK_TICKS={}", checked);
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "oreGasHazards")
+    public static void oreRemovalReleasesOnlyItsSourceGasAndBasaltVariant(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var origin = helper.absolutePos(new BlockPos(512, 0, 512)).atY(level.getMaxBuildHeight() - 20);
+        var emitted = new LinkedHashMap<BlockPos, Block>();
+        int index = 0;
+        var radon = List.of("ore_uranium", "deepslate_ore_uranium", "ore_uranium_scorched", "ore_nether_uranium",
+                "ore_nether_uranium_scorched", "ore_gneiss_uranium", "ore_gneiss_uranium_scorched");
+        var asbestos = List.of("ore_asbestos", "deepslate_ore_asbestos", "ore_gneiss_asbestos", "stone_resource_asbestos");
+        for (String name : java.util.stream.Stream.concat(radon.stream(), asbestos.stream()).toList()) {
+            var pos = origin.offset(index++ * 4, 0, 0);
+            level.setBlock(pos, Blocks.STONE.defaultBlockState(), Block.UPDATE_NONE);
+            level.setBlock(pos, ModBlocks.legacyBlock(name).get().defaultBlockState(), Block.UPDATE_NONE);
+            check(level.destroyBlock(pos, true), "drop-producing removal must succeed for " + name);
+            emitted.put(pos, radon.contains(name) ? ModBlocks.GAS_RADON.get() : ModBlocks.GAS_ASBESTOS.get());
+        }
+        var basalt = (com.hbm.ntm.block.LegacyBasaltOreBlock) ModBlocks.ORE_BASALT.get();
+        for (int variant = 0; variant < 5; variant++) {
+            var pos = origin.offset(index++ * 4, 0, 0);
+            level.setBlock(pos, basalt.stateForVariant(variant), Block.UPDATE_NONE);
+            check(level.destroyBlock(pos, true), "basalt removal succeeds for variant " + variant);
+            emitted.put(pos, variant == 2 ? ModBlocks.GAS_ASBESTOS.get() : Blocks.AIR);
+        }
+        var pos = origin.south(8);
+        var resource = ModBlocks.legacyBlock("stone_resource_asbestos").get().defaultBlockState();
+        check(!resource.isRandomlyTicking() && ModBlocks.legacyBlock("ore_asbestos").get().defaultBlockState().isRandomlyTicking(),
+                "resource stone does not inherit ore random outgassing");
+        level.setBlock(pos, resource, Block.UPDATE_NONE);
+        level.setBlock(pos.above(), Blocks.AIR.defaultBlockState(), Block.UPDATE_NONE);
+        var entity = EntityType.PIG.create(level);
+        for (int i = 0; i < 100; i++) resource.getBlock().stepOn(level, pos, resource, entity);
+        check(level.isEmptyBlock(pos.above()), "resource stone has no source walking release");
+        level.setBlock(pos, Blocks.STONE.defaultBlockState(), Block.UPDATE_NONE);
+        level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_NONE);
+        emitted.put(pos, Blocks.AIR);
+        var noDrops = pos.south(4);
+        level.setBlock(noDrops, ModBlocks.legacyBlock("ore_uranium").get().defaultBlockState(), Block.UPDATE_NONE);
+        check(level.destroyBlock(noDrops, false), "non-harvest removal still returns success");
+        emitted.put(noDrops, Blocks.AIR);
+        var protectedPlacement = noDrops.south(4);
+        level.setBlock(protectedPlacement, ModBlocks.legacyBlock("ore_asbestos").get().defaultBlockState(), Block.UPDATE_NONE);
+        check(level.destroyBlock(protectedPlacement, true), "queued release starts from a successful removal");
+        level.setBlock(protectedPlacement, Blocks.STONE.defaultBlockState(), Block.UPDATE_NONE);
+        emitted.put(protectedPlacement, Blocks.STONE);
+        var player = new FakePlayer(level, new com.mojang.authlib.GameProfile(UUID.randomUUID(), "OreHarvest"));
+        player.gameMode.changeGameModeForPlayer(GameType.SURVIVAL);
+        for (String name : List.of("ore_uranium", "ore_asbestos")) for (boolean silk : List.of(false, true)) {
+            var target = origin.offset(index++ * 4, 0, 0);
+            var tool = new ItemStack(Items.DIAMOND_PICKAXE);
+            if (silk) tool.enchant(Enchantments.SILK_TOUCH, 1);
+            player.setItemInHand(InteractionHand.MAIN_HAND, tool);
+            player.setPos(Vec3.atCenterOf(target).add(0, 0, 2));
+            var ore = ModBlocks.legacyBlock(name).get();
+            level.setBlock(target, ore.defaultBlockState(), Block.UPDATE_NONE);
+            check(player.gameMode.destroyBlock(target), "actual player harvest completes for " + name);
+            Item expected = silk || name.equals("ore_uranium") ? ore.asItem() : ModItems.legacyItem("ingot_asbestos").get();
+            check(level.getEntitiesOfClass(ItemEntity.class, new AABB(target).inflate(1), item -> item.getItem().is(expected)).size() > 0,
+                    "actual player mining retains datapack drops: " + name + " silk=" + silk);
+            emitted.put(target, silk ? Blocks.AIR : name.equals("ore_uranium") ? ModBlocks.GAS_RADON.get() : ModBlocks.GAS_ASBESTOS.get());
+        }
+        helper.runAfterDelay(2, () -> {
+            for (var entry : emitted.entrySet()) {
+                check(level.getBlockState(entry.getKey()).is(entry.getValue()),
+                        "post-removal gas respects source drop/silk and a later placement at " + entry.getKey()
+                                + ": " + level.getBlockState(entry.getKey()) + " expected " + entry.getValue());
+            }
+            helper.succeed();
+        });
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "oreGasHazards")
+    public static void ancientScrapVolumeSurvivesSolidReplacementWithoutBreakingRemoval(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(512, 0, 640)).atY(level.getMaxBuildHeight() - 20);
+        for (var cell : BlockPos.betweenClosed(pos.offset(-2, -2, -2), pos.offset(2, 2, 2))) {
+            level.setBlock(cell, Blocks.STONE.defaultBlockState(), Block.UPDATE_NONE);
+            level.setBlock(cell, Blocks.AIR.defaultBlockState(), Block.UPDATE_NONE);
+        }
+        level.setBlock(pos, ModBlocks.legacyBlock("ancient_scrap").get().defaultBlockState(), Block.UPDATE_NONE);
+        check(level.setBlock(pos, Blocks.STONE.defaultBlockState(), Block.UPDATE_NONE), "solid replacement remains a successful removal transaction");
+        helper.runAfterDelay(2, () -> {
+            check(level.getBlockState(pos).is(Blocks.STONE), "volume release preserves the replacement at its origin");
+            for (int x = -2; x <= 2; x++) for (int y = -2; y <= 2; y++) for (int z = -2; z <= 2; z++) {
+                if (x == 0 && y == 0 && z == 0) continue;
+                int sum = Math.abs(x + y + z);
+                check(level.getBlockState(pos.offset(x, y, z)).is(sum > 0 && sum < 5 ? ModBlocks.GAS_RADON_TOMB.get() : Blocks.AIR),
+                        "ancient volume retains source abs-of-sum mask at " + x + "," + y + "," + z);
+            }
+            helper.succeed();
+        });
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "oreGasHazards")
+    public static void bothCoalOreHostsReleaseSourceCoalDustOnMining(GameTestHelper helper) throws Exception {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(3, 5, 3));
+        var player = new FakePlayer(level, new com.mojang.authlib.GameProfile(UUID.randomUUID(), "CoalMine"));
+        var handler = CommonForgeEvents.class.getDeclaredMethod("handleCoalGasOnBlockBreak",
+                net.minecraftforge.event.level.BlockEvent.BreakEvent.class, ServerLevel.class);
+        handler.setAccessible(true);
+        var sources = List.of(Blocks.COAL_ORE, Blocks.DEEPSLATE_COAL_ORE, Blocks.COAL_BLOCK,
+                ModBlocks.legacyBlock("ore_lignite").get(), ModBlocks.legacyBlock("deepslate_ore_lignite").get(), Blocks.IRON_ORE);
+        for (var block : sources) {
+            for (var direction : Direction.values()) level.setBlock(pos.relative(direction), Blocks.AIR.defaultBlockState(), Block.UPDATE_NONE);
+            level.setBlock(pos, block.defaultBlockState(), Block.UPDATE_NONE);
+            long seed = 713;
+            level.random.setSeed(seed);
+            var expected = net.minecraft.util.RandomSource.create(seed);
+            handler.invoke(null, new net.minecraftforge.event.level.BlockEvent.BreakEvent(level, pos, block.defaultBlockState(), player), level);
+            int gas = 0;
+            for (var direction : Direction.values()) {
+                boolean release = block != Blocks.IRON_ORE && expected.nextInt(2) == 0;
+                check(level.getBlockState(pos.relative(direction)).is(ModBlocks.GAS_COAL.get()) == release,
+                        "six independent source rolls for " + block + " " + direction);
+                if (release) gas++;
+            }
+            check(block == Blocks.IRON_ORE || gas > 0, "chosen deterministic seed exercises actual emissions");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "oreGasHazards")
+    public static void carriedCoalAndAsbestosReachPlayerDiseaseAndFilterPaths(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = new FakePlayer(level, new com.mojang.authlib.GameProfile(UUID.randomUUID(), "DustExposure"));
+        player.gameMode.changeGameModeForPlayer(GameType.SURVIVAL);
+        player.tickCount = 201;
+        player.setPos(Vec3.atCenterOf(helper.absolutePos(new BlockPos(3, 4, 3))));
+        var coal = ModItems.legacyItem("powder_coal").get();
+        player.getInventory().setItem(0, new ItemStack(coal));
+        CommonForgeEvents.onPlayerHazardTick(new TickEvent.PlayerTickEvent(TickEvent.Phase.START, player));
+        check(RadiationData.getBlackLung(player) == 3, "one carried coal powder adds three via actual player tick");
+        player.getInventory().setItem(0, new ItemStack(coal, 64));
+        CommonForgeEvents.onPlayerHazardTick(new TickEvent.PlayerTickEvent(TickEvent.Phase.START, player));
+        check(RadiationData.getBlackLung(player) == 13, "coal stack exposure capped at ten per tick");
+        player.getInventory().clearContent();
+        player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(coal));
+        CommonForgeEvents.onPlayerHazardTick(new TickEvent.PlayerTickEvent(TickEvent.Phase.START, player));
+        check(RadiationData.getBlackLung(player) == 16, "modern offhand uses the same coal pipeline");
+        player.getInventory().clearContent();
+        CommonForgeEvents.onLivingTick(new LivingEvent.LivingTickEvent(player));
+        check(RadiationData.getBlackLung(player) == 15, "mild black lung clears by one per living tick");
+        player.getInventory().setItem(0, new ItemStack(ModItems.legacyItem("powder_coal_tiny").get()));
+        CommonForgeEvents.onPlayerHazardTick(new TickEvent.PlayerTickEvent(TickEvent.Phase.START, player));
+        check(RadiationData.getBlackLung(player) == 15, "single tiny dust retains legacy integer truncation");
+        player.getInventory().setItem(0, new ItemStack(ModItems.legacyItem("powder_asbestos").get(), 64));
+        CommonForgeEvents.onPlayerHazardTick(new TickEvent.PlayerTickEvent(TickEvent.Phase.START, player));
+        check(RadiationData.getAsbestos(player) == 3, "asbestos powder does not scale with stack count");
+        var hood = new ItemStack(ModItems.HAZMAT_HELMET.get());
+        com.hbm.ntm.radiation.ArmorUtil.installGasMaskFilter(hood, new ItemStack(ModItems.GAS_MASK_FILTER.get()));
+        player.setItemSlot(EquipmentSlot.HEAD, hood);
+        player.getInventory().setItem(0, new ItemStack(coal, 64));
+        CommonForgeEvents.onPlayerHazardTick(new TickEvent.PlayerTickEvent(TickEvent.Phase.START, player));
+        check(RadiationData.getBlackLung(player) == 15
+                && com.hbm.ntm.radiation.ArmorUtil.getWornGasMaskFilter(player).getDamageValue() == 3,
+                "coarse filter blocks carried full coal stack and consumes three durability");
+        player.getInventory().clearContent();
+        RadiationData.setBlackLung(player, RadiationData.MAX_BLACK_LUNG * 4 / 5);
+        CommonForgeEvents.onLivingTick(new LivingEvent.LivingTickEvent(player));
+        check(player.hasEffect(MobEffects.WEAKNESS) && player.getEffect(MobEffects.WEAKNESS).getAmplifier() == 2,
+                "established coal disease reaches the real weakness handler even after masking");
+        RadiationData.setBlackLung(player, RadiationData.MAX_BLACK_LUNG * 49 / 50);
+        CommonForgeEvents.onLivingTick(new LivingEvent.LivingTickEvent(player));
+        check(player.hasEffect(MobEffects.CONFUSION), "late lung disease reaches nausea handler");
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "oreGasHazards")
+    public static void toxicGasExposureAndChlorineRenderingMatchSource(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(3, 4, 3));
+        // FakePlayer and ServerPlayer have separate invulnerability gates; use the
+        // existing survival Player fixture to exercise actual respiratory damage.
+        var player = helper.makeMockSurvivalPlayer();
+        player.setPos(Vec3.atCenterOf(pos));
+        player.tickCount = 201;
+        ModBlocks.GAS_COAL.get().defaultBlockState().entityInside(level, pos, player);
+        ModBlocks.GAS_ASBESTOS.get().defaultBlockState().entityInside(level, pos, player);
+        check(RadiationData.getBlackLung(player) == 10 && RadiationData.getAsbestos(player) == 1,
+                "coal and asbestos gas use source ten/one increments");
+        var hood = new ItemStack(ModItems.HAZMAT_HELMET.get());
+        com.hbm.ntm.radiation.ArmorUtil.installGasMaskFilter(hood, new ItemStack(ModItems.GAS_MASK_FILTER_COMBO.get()));
+        player.setItemSlot(EquipmentSlot.HEAD, hood);
+        ModBlocks.GAS_COAL.get().defaultBlockState().entityInside(level, pos, player);
+        ModBlocks.GAS_ASBESTOS.get().defaultBlockState().entityInside(level, pos, player);
+        check(RadiationData.getBlackLung(player) == 10 && RadiationData.getAsbestos(player) == 1
+                && com.hbm.ntm.radiation.ArmorUtil.getWornGasMaskFilter(player).getDamageValue() == 0,
+                "particle gases retain source protection without filter damage");
+        float health = player.getHealth();
+        ModBlocks.GAS_MONOXIDE.get().defaultBlockState().entityInside(level, pos, player);
+        var chlorine = ModBlocks.CHLORINE_GAS.get().defaultBlockState();
+        chlorine.entityInside(level, pos, player);
+        check(player.getHealth() == health && !player.hasEffect(MobEffects.POISON)
+                && com.hbm.ntm.radiation.ArmorUtil.getWornGasMaskFilter(player).getDamageValue() == 2,
+                "monoxide and lung gas consume one filter point each");
+        player.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
+        ModBlocks.GAS_MONOXIDE.get().defaultBlockState().entityInside(level, pos, player);
+        check(player.getHealth() == health - 1, "unfiltered monoxide deals its source damage");
+        chlorine.entityInside(level, pos, player);
+        check(player.getEffect(MobEffects.BLINDNESS).getDuration() == 100
+                && player.getEffect(MobEffects.POISON).getAmplifier() == 2
+                && player.getEffect(MobEffects.WITHER).getAmplifier() == 1
+                && player.getEffect(MobEffects.MOVEMENT_SLOWDOWN).getDuration() == 600
+                && player.getEffect(MobEffects.DIG_SLOWDOWN).getAmplifier() == 2,
+                "unfiltered chlorine applies all five source effects");
+        check(chlorine.getRenderShape() == RenderShape.MODEL
+                && !chlorine.getBlock().skipRendering(chlorine, chlorine, Direction.UP), "chlorine retains visible transparent faces");
+        for (var gas : List.of(ModBlocks.GAS_RADON, ModBlocks.GAS_RADON_DENSE, ModBlocks.GAS_RADON_TOMB,
+                ModBlocks.GAS_MELTDOWN, ModBlocks.GAS_MONOXIDE, ModBlocks.GAS_ASBESTOS, ModBlocks.GAS_COAL,
+                ModBlocks.GAS_FLAMMABLE, ModBlocks.GAS_EXPLOSIVE)) {
+            var state = gas.get().defaultBlockState();
+            check(state.getRenderShape() == RenderShape.INVISIBLE && state.getCollisionShape(level, pos).isEmpty(),
+                    "other source gases remain invisible and passable: " + gas.getId());
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "oreGasHazards")
+    public static void gasWorldEffectsCoverVegetationFalloutAndBothIgnitionTypes(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(3, 5, 3));
+        for (String name : List.of("ore_nether_coal", "ore_nether_smoldering", "ore_nether_fire")) {
+            var pig = EntityType.PIG.create(level);
+            var state = ModBlocks.legacyBlock(name).get().defaultBlockState();
+            state.getBlock().stepOn(level, pos, state, pig);
+            check(name.equals("ore_nether_fire") ? !pig.isOnFire() : pig.getRemainingFireTicks() == 60,
+                    "source ore walking heat remains independent of gas hazards: " + name);
+        }
+        var tomb = ModBlocks.GAS_RADON_TOMB.get();
+        long vegetationSeed = 0;
+        while (net.minecraft.util.RandomSource.create(vegetationSeed).nextInt(10) != 0) vegetationSeed++;
+        for (var plant : List.of(Blocks.DANDELION, Blocks.WHEAT, Blocks.DEAD_BUSH, Blocks.TALL_GRASS,
+                Blocks.OAK_SAPLING, Blocks.SUGAR_CANE, Blocks.VINE, Blocks.OAK_LEAVES)) {
+            for (var direction : Direction.values()) level.setBlock(pos.relative(direction), Blocks.STONE.defaultBlockState(), Block.UPDATE_NONE);
+            level.setBlock(pos.below(), plant.defaultBlockState(), Block.UPDATE_NONE);
+            level.setBlock(pos, tomb.defaultBlockState(), Block.UPDATE_NONE);
+            tomb.tick(tomb.defaultBlockState(), level, pos, net.minecraft.util.RandomSource.create(vegetationSeed));
+            check(!level.getBlockState(pos.below()).is(plant), "tomb gas clears the full source plant-material family: " + plant);
+        }
+        for (var solid : List.of(Blocks.STONE, Blocks.CACTUS, Blocks.RED_MUSHROOM_BLOCK)) {
+            for (var direction : Direction.values()) level.setBlock(pos.relative(direction), Blocks.STONE.defaultBlockState(), Block.UPDATE_NONE);
+            level.setBlock(pos.below(), solid.defaultBlockState(), Block.UPDATE_NONE);
+            level.setBlock(pos, tomb.defaultBlockState(), Block.UPDATE_NONE);
+            tomb.tick(tomb.defaultBlockState(), level, pos, net.minecraft.util.RandomSource.create(vegetationSeed));
+            check(level.getBlockState(pos.below()).is(solid), "source non-plant/opaque control survives tomb gas: " + solid);
+        }
+        long falloutSeed = 0;
+        while (true) {
+            var random = net.minecraft.util.RandomSource.create(falloutSeed);
+            random.nextInt(20);
+            if (random.nextInt(30) == 0) break;
+            falloutSeed++;
+        }
+        var dense = ModBlocks.GAS_RADON_DENSE.get();
+        level.setBlock(pos.below(), Blocks.STONE.defaultBlockState(), Block.UPDATE_NONE);
+        level.setBlock(pos, dense.defaultBlockState(), Block.UPDATE_NONE);
+        dense.tick(dense.defaultBlockState(), level, pos, net.minecraft.util.RandomSource.create(falloutSeed));
+        check(level.getBlockState(pos).is(ModBlocks.FALLOUT.get()), "dense gas deposits supported fallout on its source dissipation roll");
+        for (var gas : List.of(ModBlocks.GAS_FLAMMABLE.get(), ModBlocks.GAS_EXPLOSIVE.get())) {
+            for (var source : List.of(Blocks.FIRE, Blocks.LAVA, Blocks.TORCH, Blocks.JACK_O_LANTERN)) {
+                for (var direction : Direction.values()) level.setBlock(pos.relative(direction), Blocks.STONE.defaultBlockState(), Block.UPDATE_NONE);
+                level.setBlock(pos.east().below(), Blocks.STONE.defaultBlockState(), Block.UPDATE_NONE);
+                level.setBlock(pos.east(), source.defaultBlockState(), Block.UPDATE_NONE);
+                level.setBlock(pos, gas.defaultBlockState(), Block.UPDATE_NONE);
+                gas.tick(gas.defaultBlockState(), level, pos, net.minecraft.util.RandomSource.create(713));
+                check(level.getBlockState(pos).is(Blocks.FIRE) && level.getBlockState(pos.above()).is(Blocks.STONE),
+                        "source ignition preserves terrain for " + gas + " beside " + source);
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "oreGasHazards")
+    public static void gasMovementCannotEraseItselfAtModernHeightLimits(GameTestHelper helper) throws Exception {
+        var level = helper.getLevel();
+        var move = com.hbm.ntm.block.LegacyGasBlock.class.getDeclaredMethod("tryMove", ServerLevel.class, BlockPos.class, Direction.class);
+        move.setAccessible(true);
+        var gas = ModBlocks.GAS_MONOXIDE.get();
+        for (var direction : List.of(Direction.DOWN, Direction.UP)) {
+            var pos = helper.absolutePos(new BlockPos(3, 0, 3)).atY(direction == Direction.DOWN ? level.getMinBuildHeight() : level.getMaxBuildHeight() - 1);
+            var old = level.getBlockState(pos);
+            try {
+                level.setBlock(pos, gas.defaultBlockState(), Block.UPDATE_NONE);
+                check(!(boolean) move.invoke(gas, level, pos, direction) && level.getBlockState(pos).is(gas),
+                        "out-of-height move preserves the gas at " + pos);
+                var horizontal = pos.east();
+                var adjacent = level.getBlockState(horizontal);
+                try {
+                    level.setBlock(horizontal, Blocks.AIR.defaultBlockState(), Block.UPDATE_NONE);
+                    check((boolean) move.invoke(gas, level, pos, Direction.EAST) && level.getBlockState(horizontal).is(gas)
+                            && level.isEmptyBlock(pos), "legal horizontal movement still works at height boundary");
+                } finally { level.setBlock(horizontal, adjacent, Block.UPDATE_NONE); }
+            } finally { level.setBlock(pos, old, Block.UPDATE_NONE); }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "gasLivingEffects")
+    public static void allToxicGasesApplySourceEffectsToAnimalsMonstersAndPlayers(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(3, 4, 3));
+        int cases = 0;
+        var types = List.of(EntityType.PIG, EntityType.COW, EntityType.CHICKEN, EntityType.VILLAGER,
+                EntityType.CREEPER, EntityType.SPIDER, EntityType.ZOMBIE, EntityType.SKELETON,
+                EntityType.MOOSHROOM, EntityType.OCELOT, EntityType.CAT);
+        for (int index = 0; index <= types.size(); index++) {
+            LivingEntity living = index == types.size() ? helper.makeMockSurvivalPlayer() : types.get(index).create(level);
+            living.tickCount = 201;
+            living.setPos(Vec3.atCenterOf(pos));
+            boolean radImmune = living instanceof net.minecraft.world.entity.monster.Zombie
+                    || living instanceof net.minecraft.world.entity.monster.AbstractSkeleton
+                    || living instanceof net.minecraft.world.entity.animal.MushroomCow
+                    || living instanceof net.minecraft.world.entity.animal.Ocelot
+                    || living instanceof net.minecraft.world.entity.animal.Cat;
+            check(RadiationUtil.isRadImmune(living) == radImmune, "source radiation immunity for " + living.getType());
+            for (var gas : List.of(ModBlocks.GAS_COAL, ModBlocks.GAS_ASBESTOS, ModBlocks.GAS_MONOXIDE,
+                    ModBlocks.CHLORINE_GAS, ModBlocks.GAS_RADON, ModBlocks.GAS_RADON_DENSE,
+                    ModBlocks.GAS_RADON_TOMB, ModBlocks.GAS_MELTDOWN)) {
+                living.removeAllEffects();
+                living.invulnerableTime = 0;
+                living.setHealth(living.getMaxHealth());
+                RadiationData.setRadiation(living, 0);
+                RadiationData.setAsbestos(living, 0);
+                RadiationData.setBlackLung(living, 0);
+                if (gas == ModBlocks.GAS_RADON_TOMB) {
+                    living.addEffect(new MobEffectInstance(ModEffects.RADX.get(), 200));
+                    living.addEffect(new MobEffectInstance(ModEffects.RADAWAY.get(), 200));
+                }
+                float previous = living.getHealth();
+                gas.get().defaultBlockState().entityInside(level, pos, living);
+                String context = living.getType() + " in " + gas.getId();
+                float expectedRad = gas == ModBlocks.GAS_RADON ? .05F
+                        : gas == ModBlocks.GAS_RADON_DENSE || gas == ModBlocks.GAS_RADON_TOMB || gas == ModBlocks.GAS_MELTDOWN ? .5F : 0;
+                int expectedAsbestos = gas == ModBlocks.GAS_ASBESTOS || gas == ModBlocks.GAS_RADON ? 1
+                        : gas == ModBlocks.GAS_RADON_DENSE || gas == ModBlocks.GAS_MELTDOWN ? 5
+                        : gas == ModBlocks.GAS_RADON_TOMB ? 10 : 0;
+                check(Math.abs(RadiationData.getRadiation(living) - (radImmune ? 0 : expectedRad)) < 1E-6F,
+                        "direct dose respects only source radiation immunity: " + context);
+                check(RadiationData.getAsbestos(living) == expectedAsbestos
+                        && RadiationData.getBlackLung(living) == (gas == ModBlocks.GAS_COAL ? 10 : 0),
+                        "lung load applies independently of radiation immunity: " + context);
+                check(living.getHealth() == previous - (gas == ModBlocks.GAS_MONOXIDE ? 1 : 0),
+                        "direct damage applies equally to mobs and survival player: " + context);
+                if (gas == ModBlocks.CHLORINE_GAS) {
+                    check(living.hasEffect(MobEffects.BLINDNESS) && living.hasEffect(MobEffects.WITHER)
+                            && living.hasEffect(MobEffects.MOVEMENT_SLOWDOWN) && living.hasEffect(MobEffects.DIG_SLOWDOWN),
+                            "chlorine effects reach all living targets: " + context);
+                    check(living.hasEffect(MobEffects.POISON) == !(living.isInvertedHealAndHarm()
+                            || living instanceof net.minecraft.world.entity.monster.Spider),
+                            "vanilla undead/spider poison immunity remains active: " + context);
+                }
+                if (gas == ModBlocks.GAS_RADON_DENSE || gas == ModBlocks.GAS_MELTDOWN) {
+                    var effect = living.getEffect(ModEffects.RADIATION.get());
+                    check(effect != null && effect.getDuration() == (gas == ModBlocks.GAS_MELTDOWN ? 1200 : 300)
+                            && effect.getAmplifier() == (gas == ModBlocks.GAS_MELTDOWN ? 2 : 0),
+                            "radiation status uses the source duration/amplifier for " + context);
+                    ModEffects.RADIATION.get().applyEffectTick(living, effect.getAmplifier());
+                    check(Math.abs(RadiationData.getRadiation(living) - (radImmune ? 0 : expectedRad + (effect.getAmplifier() + 1) * .05F)) < 1E-6F,
+                            "radiation status continues ticking on mobs with source immunity: " + context);
+                }
+                if (gas == ModBlocks.GAS_RADON_TOMB) check(!living.hasEffect(ModEffects.RADX.get()) && !living.hasEffect(ModEffects.RADAWAY.get()),
+                        "tomb gas removes medicines on mobs too: " + context);
+                cases++;
+            }
+        }
+        HbmNtm.LOGGER.info("GAS_LIVING_EFFECT_CASES={}", cases);
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "gasLivingEffects")
+    public static void mobsWearingFiltersUseTheSameGasProtectionAndLungDisease(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(3, 4, 3));
+        var cow = EntityType.COW.create(level);
+        cow.setPos(Vec3.atCenterOf(pos));
+        var mask = new ItemStack(ModItems.HAZMAT_HELMET.get());
+        com.hbm.ntm.radiation.ArmorUtil.installGasMaskFilter(mask, new ItemStack(ModItems.GAS_MASK_FILTER_COMBO.get()));
+        cow.setItemSlot(EquipmentSlot.HEAD, mask);
+        float health = cow.getHealth();
+        for (var gas : List.of(ModBlocks.GAS_COAL, ModBlocks.GAS_ASBESTOS, ModBlocks.GAS_MONOXIDE,
+                ModBlocks.CHLORINE_GAS, ModBlocks.GAS_RADON, ModBlocks.GAS_RADON_DENSE)) {
+            gas.get().defaultBlockState().entityInside(level, pos, cow);
+        }
+        check(RadiationData.getAsbestos(cow) == 0 && RadiationData.getBlackLung(cow) == 0
+                && RadiationData.getRadiation(cow) == 0 && cow.getHealth() == health && !cow.hasEffect(MobEffects.POISON),
+                "the same actual mask/filter protects a non-player living entity");
+        check(com.hbm.ntm.radiation.ArmorUtil.getWornGasMaskFilter(cow).getDamageValue() == 4,
+                "only monoxide/chlorine/radon/dense-radon consume their four filter points");
+        ModBlocks.GAS_MELTDOWN.get().defaultBlockState().entityInside(level, pos, cow);
+        check(RadiationData.getAsbestos(cow) == 0 && RadiationData.getRadiation(cow) == .5F
+                && cow.hasEffect(ModEffects.RADIATION.get()), "meltdown still irradiates a masked mob");
+        cow.removeAllEffects();
+        ModBlocks.GAS_RADON_TOMB.get().defaultBlockState().entityInside(level, pos, cow);
+        check(RadiationData.getAsbestos(cow) == 10 && RadiationData.getRadiation(cow) == 1F,
+                "tomb gas bypasses mob masks too");
+        cow.removeAllEffects();
+        RadiationData.setRadiation(cow, 0);
+        RadiationData.setBlackLung(cow, RadiationData.MAX_BLACK_LUNG * 49 / 50);
+        CommonForgeEvents.onLivingTick(new LivingEvent.LivingTickEvent(cow));
+        check(cow.hasEffect(MobEffects.WEAKNESS) && cow.hasEffect(MobEffects.CONFUSION),
+                "mob black lung reaches the actual disease event just like player black lung");
+        cow.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
+        cow.invulnerableTime = 0;
+        RadiationData.setAsbestos(cow, RadiationData.MAX_ASBESTOS - 1);
+        ModBlocks.GAS_ASBESTOS.get().defaultBlockState().entityInside(level, pos, cow);
+        check(cow.isDeadOrDying() && RadiationData.getAsbestos(cow) == 0, "terminal asbestos exposure kills a mob and resets its load");
+        var pig = EntityType.PIG.create(level);
+        RadiationData.setBlackLung(pig, RadiationData.MAX_BLACK_LUNG - 10);
+        ModBlocks.GAS_COAL.get().defaultBlockState().entityInside(level, pos, pig);
+        check(pig.isDeadOrDying() && RadiationData.getBlackLung(pig) == 0, "terminal coal gas exposure kills a mob");
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "gasLivingEffects", timeoutTicks = 1000)
+    public static void realMobMovementInvokesGasContactWithoutManualEffectCalls(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var origin = helper.absolutePos(new BlockPos(900, 0, 900)).atY(level.getMaxBuildHeight() - 25);
+        record Exposure(net.minecraft.world.entity.Mob mob, net.minecraft.world.level.block.Block gas) {}
+        var cases = new ArrayList<Exposure>();
+        var forced = new HashSet<net.minecraft.world.level.ChunkPos>();
+        int index = 0;
+        for (var type : List.of(EntityType.PIG, EntityType.ZOMBIE)) {
+            for (var gas : List.of(ModBlocks.GAS_COAL, ModBlocks.GAS_ASBESTOS, ModBlocks.GAS_MONOXIDE,
+                    ModBlocks.CHLORINE_GAS, ModBlocks.GAS_RADON, ModBlocks.GAS_RADON_DENSE, ModBlocks.GAS_RADON_TOMB, ModBlocks.GAS_MELTDOWN)) {
+                var pos = origin.offset(index++ * 5, 0, 0);
+                var chunk = new net.minecraft.world.level.ChunkPos(pos);
+                if (!level.getForcedChunks().contains(chunk.toLong())) {
+                    forced.add(chunk);
+                    level.setChunkForced(chunk.x, chunk.z, true);
+                }
+                for (int y = -1; y <= 2; y++) for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) {
+                    level.setBlock(pos.offset(x, y, z), Blocks.STONE.defaultBlockState(), Block.UPDATE_NONE);
+                }
+                level.setBlock(pos, gas.get().defaultBlockState(), Block.UPDATE_NONE);
+                level.setBlock(pos.above(), gas.get().defaultBlockState(), Block.UPDATE_NONE);
+                for (var previous : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new AABB(pos).inflate(2))) previous.discard();
+                var mob = type.create(level);
+                // NoAI also disables travel()/inside-block callbacks in vanilla.
+                // Keep the normal mob tick and immobilize only horizontal walking.
+                mob.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0);
+                mob.setInvulnerable(false);
+                mob.setPos(pos.getX() + .5D, pos.getY(), pos.getZ() + .5D);
+                level.addFreshEntity(mob);
+                cases.add(new Exposure(mob, gas.get()));
+            }
+        }
+        helper.succeedWhen(() -> {
+            for (var exposure : cases) {
+                var mob = exposure.mob(); var gas = exposure.gas();
+                String context = mob.getType() + " in actual world gas " + gas + " ticks=" + mob.tickCount
+                        + " pos=" + mob.position() + " block=" + level.getBlockState(mob.blockPosition());
+                helper.assertTrue(mob.tickCount > 0, "remote test chunk must actually tick its entity: " + context);
+                if (gas == ModBlocks.GAS_COAL.get()) helper.assertTrue(RadiationData.getBlackLung(mob) > 0, context);
+                else if (gas == ModBlocks.GAS_MONOXIDE.get()) helper.assertTrue(mob.getHealth() < mob.getMaxHealth(), context);
+                else if (gas == ModBlocks.CHLORINE_GAS.get()) helper.assertTrue(mob.hasEffect(MobEffects.MOVEMENT_SLOWDOWN), context);
+                else {
+                    helper.assertTrue(RadiationData.getAsbestos(mob) > 0, context);
+                    if (gas != ModBlocks.GAS_ASBESTOS.get()) helper.assertTrue(mob instanceof net.minecraft.world.entity.monster.Zombie
+                            ? RadiationData.getRadiation(mob) == 0 : RadiationData.getRadiation(mob) > 0, context + " radiation");
+                }
+            }
+            for (var exposure : cases) exposure.mob().discard();
+            for (var chunk : forced) level.setChunkForced(chunk.x, chunk.z, false);
+        });
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "gasPerformance", timeoutTicks = 200)
+    public static void denseGasExposureReportsServerCpuAndAllocationCost(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(3, 4, 3));
+        var gases = List.of(ModBlocks.GAS_COAL.get().defaultBlockState(), ModBlocks.GAS_ASBESTOS.get().defaultBlockState(),
+                ModBlocks.GAS_MONOXIDE.get().defaultBlockState(), ModBlocks.CHLORINE_GAS.get().defaultBlockState(),
+                ModBlocks.GAS_RADON.get().defaultBlockState(), ModBlocks.GAS_RADON_DENSE.get().defaultBlockState(),
+                ModBlocks.GAS_RADON_TOMB.get().defaultBlockState(), ModBlocks.GAS_MELTDOWN.get().defaultBlockState());
+        var targets = new ArrayList<LivingEntity>();
+        for (int i = 0; i < 64; i++) {
+            LivingEntity target = i < 32 ? helper.makeMockSurvivalPlayer() : EntityType.COW.create(level);
+            target.tickCount = 201;
+            target.setPos(Vec3.atCenterOf(pos));
+            if ((i & 1) != 0) {
+                var mask = new ItemStack(ModItems.HAZMAT_HELMET.get());
+                com.hbm.ntm.radiation.ArmorUtil.installGasMaskFilter(mask, new ItemStack(ModItems.GAS_MASK_FILTER_COMBO.get()));
+                target.setItemSlot(EquipmentSlot.HEAD, mask);
+            }
+            targets.add(target);
+        }
+        var bean = java.lang.management.ManagementFactory.getThreadMXBean();
+        var allocation = bean instanceof com.sun.management.ThreadMXBean meter && meter.isThreadAllocatedMemorySupported() ? meter : null;
+        if (allocation != null && !allocation.isThreadAllocatedMemoryEnabled()) allocation.setThreadAllocatedMemoryEnabled(true);
+        long thread = Thread.currentThread().getId();
+        long[] samples = new long[60];
+        long allocated = 0;
+        boolean cpuSupported = bean.isCurrentThreadCpuTimeSupported();
+        if (cpuSupported && !bean.isThreadCpuTimeEnabled()) bean.setThreadCpuTimeEnabled(true);
+        long sampleStartCpu = 0;
+        for (int pass = -20; pass < samples.length; pass++) {
+            if (pass == 0 && cpuSupported) sampleStartCpu = bean.getCurrentThreadCpuTime();
+            long beforeBytes = allocation == null ? 0 : allocation.getThreadAllocatedBytes(thread);
+            long before = System.nanoTime();
+            for (var target : targets) for (var gas : gases) gas.entityInside(level, pos, target);
+            long elapsed = System.nanoTime() - before;
+            if (pass >= 0) {
+                samples[pass] = elapsed;
+                if (allocation != null) allocated += allocation.getThreadAllocatedBytes(thread) - beforeBytes;
+            }
+        }
+        long sampleCpu = cpuSupported ? bean.getCurrentThreadCpuTime() - sampleStartCpu : 0;
+        Arrays.sort(samples);
+        int calls = targets.size() * gases.size();
+        HbmNtm.LOGGER.info("GAS_EXPOSURE_PERF callbacks_per_sample={} samples={} median_us={} p95_us={} cpu_mean_us={} allocated_bytes_per_callback={}",
+                calls, samples.length, samples[samples.length / 2] / 1000.0, samples[56] / 1000.0,
+                cpuSupported ? sampleCpu / (1000.0 * samples.length) : -1, allocation == null ? -1 : (double) allocated / (samples.length * calls));
+        for (var target : targets) {
+            check(target.isAlive() && RadiationData.getAsbestos(target) > 0 && RadiationData.getBlackLung(target) >= 0,
+                    "performance sampling preserves active lung exposure, masks and living targets");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "gasProtectionParity")
+    public static void optimizedGasProtectionQueriesPreserveSnapshotsCallbacksAndMutableViews(GameTestHelper helper) {
+        var player = helper.makeMockSurvivalPlayer();
+        int checked = 0;
+        var snapshot = com.hbm.ntm.radiation.HazmatRegistry.protectionSnapshot();
+        var original = com.hbm.ntm.radiation.ArmorRegistry.hazardClasses;
+        try {
+            for (String name : List.of("hazmat_helmet", "gas_mask", "gas_mask_m65", "steel_helmet", "ashglasses", "schrabidium_helmet")) {
+                var item = ModItems.legacyItem(name);
+                if (item == null) continue;
+                for (var filter : List.of(ModItems.GAS_MASK_FILTER, ModItems.GAS_MASK_FILTER_COMBO,
+                        ModItems.GAS_MASK_FILTER_MONO, ModItems.GAS_MASK_FILTER_RAG, ModItems.GAS_MASK_FILTER_PISS)) {
+                    var helmet = new ItemStack(item.get());
+                    if (helmet.getItem() instanceof com.hbm.ntm.api.item.GasMask) {
+                        com.hbm.ntm.radiation.ArmorUtil.installGasMaskFilter(helmet, new ItemStack(filter.get()));
+                    } else if (helmet.is(ModItems.STEEL_HELMET.get())) {
+                        com.hbm.ntm.armor.ArmorModHandler.applyMod(helmet, new ItemStack(ModItems.ATTACHMENT_MASK_MONO.get()));
+                        var mod = com.hbm.ntm.armor.ArmorModHandler.pryMod(helmet, com.hbm.ntm.armor.ArmorModHandler.helmet_only);
+                        com.hbm.ntm.radiation.ArmorUtil.installGasMaskFilter(mod, new ItemStack(filter.get()));
+                        com.hbm.ntm.armor.ArmorModHandler.applyMod(helmet, mod);
+                    }
+                    player.setItemSlot(EquipmentSlot.HEAD, helmet);
+                    var expected = originalProtectionQuery(helmet, player, 0);
+                    var first = com.hbm.ntm.radiation.ArmorRegistry.getProtection(player, EquipmentSlot.HEAD);
+                    var second = com.hbm.ntm.radiation.ArmorRegistry.getProtectionFromItem(helmet, player);
+                    check(first.equals(expected) && second.equals(expected), "source ordered protection list for " + name + "/" + filter.getId());
+                    first.clear(); second.add(com.hbm.ntm.api.item.HazardClass.SAND);
+                    check(com.hbm.ntm.radiation.ArmorRegistry.getProtectionFromItem(helmet, player).equals(expected),
+                            "returned protection lists stay mutable and detached from the registry and other calls");
+                    checked++;
+                }
+            }
+            var coarse = com.hbm.ntm.api.item.HazardClass.PARTICLE_COARSE;
+            var fine = com.hbm.ntm.api.item.HazardClass.PARTICLE_FINE;
+            var helmet = new ItemStack(ModItems.HAZMAT_HELMET.get());
+            player.setItemSlot(EquipmentSlot.HEAD, helmet);
+            var custom = new HashMap<Item, ArrayList<com.hbm.ntm.api.item.HazardClass>>();
+            custom.put(helmet.getItem(), new ArrayList<>(List.of(coarse, fine, coarse)));
+            com.hbm.ntm.radiation.ArmorRegistry.hazardClasses = custom;
+            check(com.hbm.ntm.radiation.ArmorRegistry.getProtectionFromItem(helmet, player).equals(List.of(coarse, fine, coarse)),
+                    "replacing the public map preserves custom order and duplicate entries");
+            custom.get(helmet.getItem()).remove(fine);
+            check(com.hbm.ntm.radiation.ArmorRegistry.getProtectionFromItem(helmet, player).equals(List.of(coarse, coarse)),
+                    "in-place custom-map list edits take effect immediately");
+            com.hbm.ntm.radiation.ArmorRegistry.hazardClasses = original;
+            com.hbm.ntm.radiation.HazmatRegistry.replaceProtections(snapshot);
+            var backed = original.get(ModItems.GAS_MASK_FILTER.get());
+            check(backed != null, "the old default facade remains backed");
+            backed.remove(fine);
+            com.hbm.ntm.radiation.ArmorUtil.installGasMaskFilter(helmet, new ItemStack(ModItems.GAS_MASK_FILTER.get()));
+            check(!com.hbm.ntm.radiation.ArmorUtil.hasFineParticleProtection(player), "backed list removal bypasses no cache");
+            backed.add(fine);
+            check(com.hbm.ntm.radiation.ArmorUtil.hasFineParticleProtection(player), "backed list addition is visible in the same tick");
+        } finally {
+            com.hbm.ntm.radiation.ArmorRegistry.hazardClasses = original;
+            com.hbm.ntm.radiation.HazmatRegistry.replaceProtections(snapshot);
+        }
+        check(checked >= 25, "mask/filter/module query matrix exercised");
+        HbmNtm.LOGGER.info("GAS_PROTECTION_SNAPSHOT_CASES={}", checked);
+        helper.succeed();
+    }
+
+    private static List<com.hbm.ntm.api.item.HazardClass> originalProtectionQuery(ItemStack stack, LivingEntity holder, int depth) {
+        var result = new ArrayList<com.hbm.ntm.api.item.HazardClass>();
+        if (stack == null || stack.isEmpty()) return result;
+        result.addAll(com.hbm.ntm.radiation.ArmorRegistry.getProtection(stack));
+        if (stack.getItem() instanceof com.hbm.ntm.api.item.GasMask mask) {
+            var filter = mask.getFilter(stack, holder);
+            if (filter != null && !filter.isEmpty()) {
+                var protections = com.hbm.ntm.radiation.ArmorRegistry.getProtection(filter);
+                for (var blocked : mask.getBlacklist(stack, holder)) protections.remove(blocked);
+                result.addAll(protections);
+            }
+        }
+        if (depth < 8 && com.hbm.ntm.armor.ArmorModHandler.hasMods(stack)) {
+            for (var mod : com.hbm.ntm.armor.ArmorModHandler.pryMods(stack)) {
+                if (!mod.isEmpty()) result.addAll(originalProtectionQuery(mod, holder, depth + 1));
+            }
+        }
+        return result;
     }
 
     private ParityRepairGameTests() { }

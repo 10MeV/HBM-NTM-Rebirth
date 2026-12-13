@@ -77,6 +77,8 @@ public final class HbmCommonConfig {
         SteamEngineConfig.define(builder);
         CoolingTowerConfig.define(builder);
         CondenserConfig.define(builder);
+        EuvLithographyConfig.define(builder);
+        SemiconductorMachineConfig.register(builder);
         PoweredCondenserConfig.define(builder);
         SteamTurbineConfig.define(builder);
         OilDrillConfig.define(builder);

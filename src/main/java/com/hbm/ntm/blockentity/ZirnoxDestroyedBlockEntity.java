@@ -115,9 +115,14 @@ public class ZirnoxDestroyedBlockEntity extends BlockEntity {
         load(tag);
     }
 
+    private AABB cachedRenderBounds;
+
     @Override
     public AABB getRenderBoundingBox() {
-        return new AABB(worldPosition.offset(-3, 0, -3), worldPosition.offset(4, 3, 4));
+        if (cachedRenderBounds == null) {
+            cachedRenderBounds = new AABB(worldPosition.offset(-3, 0, -3), worldPosition.offset(4, 3, 4));
+        }
+        return cachedRenderBounds;
     }
 
     private void radiate(Level level, BlockPos pos) {

@@ -5,6 +5,7 @@ import com.hbm.ntm.config.HbmCommonConfig;
 import com.hbm.ntm.explosion.ExplosionBalefire;
 import com.hbm.ntm.explosion.ExplosionNukeGeneric;
 import com.hbm.ntm.registry.ModEntityTypes;
+import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Level;
@@ -77,7 +78,8 @@ public class BalefireExplosionEntity extends ExplosionChunkLoadingEntity {
             HbmNtm.LOGGER.info("[NUKE] Initialized BF explosion at {} / {} / {} with strength {}!",
                     getX(), getY(), getZ(), destructionRange);
         }
-        explosion = new ExplosionBalefire((int) getX(), (int) getY(), (int) getZ(), level(), destructionRange);
+        BlockPos center = blockPosition();
+        explosion = new ExplosionBalefire(center.getX(), center.getY(), center.getZ(), level(), destructionRange);
         initialized = true;
     }
 

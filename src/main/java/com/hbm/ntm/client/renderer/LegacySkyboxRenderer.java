@@ -1,15 +1,40 @@
 package com.hbm.ntm.client.renderer;
 
 import com.hbm.ntm.HbmNtm;
+import com.hbm.ntm.client.ClientHbmLivingProperties;
+import com.hbm.ntm.client.ClientTomImpactData;
+import com.hbm.ntm.client.render.LegacyPoseRotations;
 import com.hbm.ntm.client.render.LegacyRenderRandom;
+import com.hbm.ntm.config.HbmClientConfig;
+import com.hbm.ntm.radiation.RadiationUtil;
+import com.mojang.blaze3d.platform.GlStateManager;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.BufferUploader;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.Tesselator;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.DimensionSpecialEffects;
+import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.material.FogType;
+import net.minecraftforge.client.event.RenderLevelStageEvent;
+import org.joml.Matrix4f;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 
 /**
- * Formula-only helpers for RenderNTMSkyboxChainloader and RenderNTMSkyboxImpact.
+ * Sky effects shared by RenderNTMSkyboxChainloader and RenderNTMSkyboxImpact.
  */
 public final class LegacySkyboxRenderer {
     public static final ResourceLocation SUN_TEXTURE =
@@ -42,6 +67,90 @@ public final class LegacySkyboxRenderer {
         return brightness * brightness;
     }
 
+    public static void renderDigammaStar(Minecraft minecraft, RenderLevelStageEvent event) {
+        ClientLevel level = minecraft.level;
+        if (level == null || level.dimension() != Level.OVERWORLD || !HbmClientConfig.skyboxesEnabled()
+                || !canSeeSky(minecraft, level, event.getCamera())) {
+            return;
+        }
+        float angle = level.getTimeOfDay(event.getPartialTick());
+        float brightness = celestialBrightness(angle);
+        float dust = ClientTomImpactData.getDustForClient(level);
+        float alpha = impactDust(dust);
+        if (brightness <= 0.0F || alpha <= 0.0F) {
+            return;
+        }
+        float digamma = RadiationUtil.isPlayerRadiationImmune(minecraft.player)
+                ? 0.0F : ClientHbmLivingProperties.getDigamma();
+        float size = digammaHalfSize(digamma);
+        float distance = (float) digammaDistance(digamma);
+
+        PoseStack poses = event.getPoseStack();
+        ShaderInstance shader = RenderSystem.getShader();
+        int texture = RenderSystem.getShaderTexture(0);
+        float[] color = RenderSystem.getShaderColor();
+        float red = color[0], green = color[1], blue = color[2], opacity = color[3];
+        poses.pushPose();
+        try {
+            // The impact renderer drew this star inside the sun/moon transform.
+            if (dust > 0.0F || ClientTomImpactData.getFireForClient(level) > 0.0F) {
+                rotateSky(poses, angle);
+            }
+            rotateSky(poses, angle);
+            LegacyPoseRotations.rotateXDegrees(poses, 140.0F);
+            LegacyPoseRotations.rotateZDegrees(poses, -40.0F);
+            Matrix4f matrix = poses.last().pose();
+            RenderSystem.depthMask(false);
+            RenderSystem.enableBlend();
+            RenderSystem.blendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE,
+                    GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ZERO);
+            RenderSystem.setShader(GameRenderer::getPositionTexShader);
+            RenderSystem.setShaderTexture(0, DIGAMMA_STAR_TEXTURE);
+            RenderSystem.setShaderColor(brightness, brightness, brightness, alpha);
+            BufferBuilder buffer = Tesselator.getInstance().getBuilder();
+            buffer.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
+            buffer.vertex(matrix, -size, distance, -size).uv(0.0F, 0.0F).endVertex();
+            buffer.vertex(matrix, size, distance, -size).uv(0.0F, 1.0F).endVertex();
+            buffer.vertex(matrix, size, distance, size).uv(1.0F, 1.0F).endVertex();
+            buffer.vertex(matrix, -size, distance, size).uv(1.0F, 0.0F).endVertex();
+            BufferUploader.drawWithShader(buffer.end());
+        } finally {
+            RenderSystem.setShaderColor(red, green, blue, opacity);
+            RenderSystem.setShaderTexture(0, texture);
+            RenderSystem.setShader(() -> shader);
+            RenderSystem.defaultBlendFunc();
+            RenderSystem.disableBlend();
+            RenderSystem.depthMask(true);
+            poses.popPose();
+        }
+    }
+
+    private static boolean canSeeSky(Minecraft minecraft, ClientLevel level, Camera camera) {
+        // Forge fires AFTER_SKY even when LevelRenderer.renderSky skipped the sky.
+        FogType fluid = camera.getFluidInCamera();
+        if (fluid == FogType.POWDER_SNOW || fluid == FogType.LAVA
+                || level.effects().skyType() != DimensionSpecialEffects.SkyType.NORMAL
+                || level.effects().isFoggyAt(camera.getBlockPosition().getX(), camera.getBlockPosition().getY())
+                || minecraft.gui.getBossOverlay().shouldCreateWorldFog()) {
+            return false;
+        }
+        return !(camera.getEntity() instanceof LivingEntity living)
+                || !(living.hasEffect(MobEffects.BLINDNESS) || living.hasEffect(MobEffects.DARKNESS));
+    }
+
+    private static void rotateSky(PoseStack poses, float celestialAngle) {
+        LegacyPoseRotations.rotateYDegrees(poses, -90.0F);
+        LegacyPoseRotations.rotateXDegrees(poses, celestialAngle * 360.0F);
+    }
+
+    private static float digammaHalfSize(float digamma) {
+        return 1.0F + digamma * 0.25F;
+    }
+
+    private static double digammaDistance(float digamma) {
+        return SKY_BODY_DISTANCE - digamma * 2.5D;
+    }
+
     public static SkyBodyPlan lodeStarPlan(float randomUnit) {
         float size = 0.5F + randomUnit * 0.25F;
         return new SkyBodyPlan(LODE_STAR_TEXTURE, size, SKY_BODY_DISTANCE, 1.0F,
@@ -50,9 +159,7 @@ public final class LegacySkyboxRenderer {
     }
 
     public static SkyBodyPlan digammaStarPlan(float celestialAngle, float digamma, float alpha) {
-        float size = 1.0F + digamma * 0.25F;
-        double distance = SKY_BODY_DISTANCE - digamma * 2.5D;
-        return new SkyBodyPlan(DIGAMMA_STAR_TEXTURE, size, distance, alpha,
+        return new SkyBodyPlan(DIGAMMA_STAR_TEXTURE, digammaHalfSize(digamma), digammaDistance(digamma), alpha,
                 List.of(new Rotation(-90.0F, 0.0F, 1.0F, 0.0F),
                         new Rotation(celestialAngle * 360.0F, 1.0F, 0.0F, 0.0F),
                         new Rotation(140.0F, 1.0F, 0.0F, 0.0F),

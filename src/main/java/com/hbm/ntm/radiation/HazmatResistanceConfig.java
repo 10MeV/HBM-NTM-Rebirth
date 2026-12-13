@@ -134,9 +134,10 @@ public final class HazmatResistanceConfig {
         }
 
         JsonObject object = element.getAsJsonObject();
-        if (!object.has("item") || !object.has("resistance")) {
+        if (!object.has("item") || !object.get("item").isJsonPrimitive()
+                || !object.has("resistance") || !object.get("resistance").isJsonPrimitive()) {
             stats.skippedEntries++;
-            warnings.add("Hazmat resistance entry #" + index + " is missing item or resistance.");
+            warnings.add("Hazmat resistance entry #" + index + " has no valid item or resistance.");
             return;
         }
 
@@ -148,8 +149,18 @@ public final class HazmatResistanceConfig {
             return;
         }
 
-        double resistance = object.get("resistance").getAsDouble();
-        stats.entries.put(item, Math.max(0.0D, resistance));
+        // A bad coefficient must not invalidate the other rows in the replacement table.
+        try {
+            double resistance = object.get("resistance").getAsDouble();
+            if (Double.isFinite(resistance)) {
+                stats.entries.put(item, resistance);
+                return;
+            }
+        } catch (NumberFormatException ignored) {
+            // Invalid numbers use the same per-entry warning as non-finite values.
+        }
+        stats.skippedEntries++;
+        warnings.add("Invalid hazmat resistance for " + itemName + " at entry #" + index);
     }
 
     private static Item item(String id) {

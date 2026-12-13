@@ -538,43 +538,31 @@ public final class ModItems {
             () -> new ItemPressStamp(new Item.Properties().durability(64), ItemPressStamp.StampType.FLAT));
     public static final RegistryObject<Item> IRON_WIRE_STAMP = registerLegacy("stamp_iron_wire",
             () -> new ItemPressStamp(new Item.Properties().durability(64), ItemPressStamp.StampType.WIRE));
-    public static final RegistryObject<Item> IRON_CIRCUIT_STAMP = registerLegacy("stamp_iron_circuit",
-            () -> new ItemPressStamp(new Item.Properties().durability(64), ItemPressStamp.StampType.CIRCUIT));
     public static final RegistryObject<Item> STONE_FLAT_STAMP = flatStamp("stamp_stone_flat", 32);
     public static final RegistryObject<Item> STONE_PLATE_STAMP = pressStamp("stamp_stone_plate", 32,
             ItemPressStamp.StampType.PLATE);
     public static final RegistryObject<Item> STONE_WIRE_STAMP = pressStamp("stamp_stone_wire", 32,
             ItemPressStamp.StampType.WIRE);
-    public static final RegistryObject<Item> STONE_CIRCUIT_STAMP = pressStamp("stamp_stone_circuit", 32,
-            ItemPressStamp.StampType.CIRCUIT);
     public static final RegistryObject<Item> STEEL_FLAT_STAMP = flatStamp("stamp_steel_flat", 192);
     public static final RegistryObject<Item> STEEL_PLATE_STAMP = pressStamp("stamp_steel_plate", 192,
             ItemPressStamp.StampType.PLATE);
     public static final RegistryObject<Item> STEEL_WIRE_STAMP = pressStamp("stamp_steel_wire", 192,
             ItemPressStamp.StampType.WIRE);
-    public static final RegistryObject<Item> STEEL_CIRCUIT_STAMP = pressStamp("stamp_steel_circuit", 192,
-            ItemPressStamp.StampType.CIRCUIT);
     public static final RegistryObject<Item> TITANIUM_FLAT_STAMP = flatStamp("stamp_titanium_flat", 256);
     public static final RegistryObject<Item> TITANIUM_PLATE_STAMP = pressStamp("stamp_titanium_plate", 256,
             ItemPressStamp.StampType.PLATE);
     public static final RegistryObject<Item> TITANIUM_WIRE_STAMP = pressStamp("stamp_titanium_wire", 256,
             ItemPressStamp.StampType.WIRE);
-    public static final RegistryObject<Item> TITANIUM_CIRCUIT_STAMP = pressStamp("stamp_titanium_circuit", 256,
-            ItemPressStamp.StampType.CIRCUIT);
     public static final RegistryObject<Item> OBSIDIAN_FLAT_STAMP = flatStamp("stamp_obsidian_flat", 512);
     public static final RegistryObject<Item> OBSIDIAN_PLATE_STAMP = pressStamp("stamp_obsidian_plate", 512,
             ItemPressStamp.StampType.PLATE);
     public static final RegistryObject<Item> OBSIDIAN_WIRE_STAMP = pressStamp("stamp_obsidian_wire", 512,
             ItemPressStamp.StampType.WIRE);
-    public static final RegistryObject<Item> OBSIDIAN_CIRCUIT_STAMP = pressStamp("stamp_obsidian_circuit", 512,
-            ItemPressStamp.StampType.CIRCUIT);
     public static final RegistryObject<Item> DESH_FLAT_STAMP = flatStamp("stamp_desh_flat", 0);
     public static final RegistryObject<Item> DESH_PLATE_STAMP = pressStamp("stamp_desh_plate", 0,
             ItemPressStamp.StampType.PLATE);
     public static final RegistryObject<Item> DESH_WIRE_STAMP = pressStamp("stamp_desh_wire", 0,
             ItemPressStamp.StampType.WIRE);
-    public static final RegistryObject<Item> DESH_CIRCUIT_STAMP = pressStamp("stamp_desh_circuit", 0,
-            ItemPressStamp.StampType.CIRCUIT);
     public static final RegistryObject<Item> STAMP_357 = registerLegacy("stamp_357",
             () -> new ItemPressStamp(new Item.Properties().durability(1_000), ItemPressStamp.StampType.C357));
     public static final RegistryObject<Item> STAMP_44 = registerLegacy("stamp_44",
@@ -595,23 +583,18 @@ public final class ModItems {
             STONE_FLAT_STAMP,
             STONE_PLATE_STAMP,
             STONE_WIRE_STAMP,
-            STONE_CIRCUIT_STAMP,
             STEEL_FLAT_STAMP,
             STEEL_PLATE_STAMP,
             STEEL_WIRE_STAMP,
-            STEEL_CIRCUIT_STAMP,
             TITANIUM_FLAT_STAMP,
             TITANIUM_PLATE_STAMP,
             TITANIUM_WIRE_STAMP,
-            TITANIUM_CIRCUIT_STAMP,
             OBSIDIAN_FLAT_STAMP,
             OBSIDIAN_PLATE_STAMP,
             OBSIDIAN_WIRE_STAMP,
-            OBSIDIAN_CIRCUIT_STAMP,
             DESH_FLAT_STAMP,
             DESH_PLATE_STAMP,
             DESH_WIRE_STAMP,
-            DESH_CIRCUIT_STAMP,
             DESH_STAMP_357,
             DESH_STAMP_44,
             DESH_STAMP_9,
@@ -2339,14 +2322,34 @@ public final class ModItems {
             BATTERY_SC_AM241
     );
 
+    public static final List<RegistryObject<Item>> LITHOGRAPHY_ITEMS = simpleParts(
+            "silicon_monocrystal", "silicon_monocrystal_phosphorus_doped", "silicon_monocrystal_sa326_doped",
+            "silicon_wafer", "silicon_wafer_phosphorus_doped", "wafer_sa326_doped",
+            "wafer_cpu", "silicon_chip_cpu", "wafer_nand", "silicon_chip_nand",
+            "wafer_ram", "silicon_chip_ram", "wafer_soc", "silicon_chip_soc",
+            "wafer_quantum_processor", "silicon_chip_quantum_processor",
+            "silicon_wafer_high_performance_cpu", "silicon_chip_high_performance_cpu",
+            "transistor", "wafer_scrapped", "silicon_chip_scrapped"
+    );
+
+    public static final List<RegistryObject<Item>> PROCESSOR_AND_LIGHT_SOURCE_ITEMS = simpleParts(
+            "cpu_processor", "high_performance_cpu", "quantum_processor", "quantum_computing_unit",
+            "light_source_near_uv", "light_source_duv", "light_source_euv"
+    );
+    /** Ordered by exposure capability. The machine, selector and JEI share this exact equipment list. */
+    public static final List<RegistryObject<Item>> LITHOGRAPHY_LIGHT_SOURCES = List.of(
+            requireRegisteredLegacyItem("light_source_near_uv"), requireRegisteredLegacyItem("light_source_duv"),
+            requireRegisteredLegacyItem("light_source_euv"));
+
+    public static final RegistryObject<Item> ULTRAPURE_WATER_FILTER = registerLegacy("ultrapure_water_filter",
+            () -> new Item(new Item.Properties().durability(1_200)));
+
     public static final List<RegistryObject<Item>> CIRCUIT_ITEMS = simpleParts(
             "circuit_vacuum_tube",
             "circuit_capacitor",
             "circuit_capacitor_tantalium",
             "circuit_pcb",
-            "circuit_silicon",
             "circuit_chip",
-            "circuit_chip_bismoid",
             "circuit_analog",
             "circuit_basic",
             "circuit_advanced",
@@ -2356,7 +2359,6 @@ public final class ModItems {
             "circuit_controller",
             "circuit_controller_advanced",
             "circuit_quantum",
-            "circuit_chip_quantum",
             "circuit_controller_quantum",
             "circuit_atomic_clock",
             "circuit_numitron"
@@ -2593,6 +2595,10 @@ public final class ModItems {
     public static final RegistryObject<Item> SAT_GERALD = registerLegacy("sat_gerald",
             () -> new SatelliteChipItem(new Item.Properties().stacksTo(1), LegacySatelliteType.HORIZONS,
                     "satchip.gerald.desc.0", "satchip.gerald.desc.1", "satchip.gerald.desc.2"));
+    public static final RegistryObject<Item> BUTTER = registerLegacy("butter", () -> new Item(new Item.Properties()));
+    public static final RegistryObject<Item> SWARM_MEMBER = registerLegacy("swarm_member", () -> new Item(new Item.Properties()));
+    public static final RegistryObject<Item> SAT_DYSON_RELAY = registerLegacy("sat_dyson_relay",
+            () -> new SatelliteChipItem(new Item.Properties().stacksTo(1), LegacySatelliteType.DYSON_RELAY, "item.sat.desc.dyson_relay"));
     public static final RegistryObject<Item> SAT_CHIP = registerLegacy("sat_chip",
             () -> new SatelliteChipItem(new Item.Properties().stacksTo(1)));
     public static final RegistryObject<Item> SAT_INTERFACE = registerLegacy("sat_interface",
@@ -4118,7 +4124,8 @@ public final class ModItems {
         registerControlTabLegacyMappings();
     }
 
-    public static final List<RegistryObject<Item>> PARTS_TAB_ITEMS = Stream.concat(CRAYON_ITEMS.stream(), Stream.concat(Stream.of(
+    public static final List<RegistryObject<Item>> PARTS_TAB_ITEMS = Stream.concat(Stream.of(LITHOGRAPHY_ITEMS, PROCESSOR_AND_LIGHT_SOURCE_ITEMS, CRAYON_ITEMS).flatMap(List::stream), Stream.concat(Stream.of(
+            ULTRAPURE_WATER_FILTER,
             URANIUM_INGOT,
             URANIUM_233_INGOT,
             URANIUM_235_INGOT,
@@ -4182,7 +4189,6 @@ public final class ModItems {
             IRON_PLATE_STAMP,
             IRON_FLAT_STAMP,
             IRON_WIRE_STAMP,
-            IRON_CIRCUIT_STAMP,
             STAMP_357,
             STAMP_44,
             STAMP_9,
@@ -5894,6 +5900,9 @@ public final class ModItems {
     }
 
     private static Item createSimpleItem(String name) {
+        if ("undefined".equals(name)) {
+            return new com.hbm.ntm.item.UndefinedMatterItem(new Item.Properties());
+        }
         if ("ingot_arsenic".equals(name)) {
             return new ItemCustomLore(new Item.Properties());
         }

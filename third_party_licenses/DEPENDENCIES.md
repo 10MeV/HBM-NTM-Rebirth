@@ -14,3 +14,9 @@ Project pages:
 - FerriteCore: https://github.com/malte0811/FerriteCore
 
 When redistributing any of those separate artifacts, preserve the license and notice files shipped by that artifact. Their presence on a build or runtime classpath does not relicense them under Rebirth's GPLv3 notice.
+
+The mod JAR embeds XZ for Java 1.10 under the private package
+`com.hbm.ntm.internal.xz` for mesh frame resource loading. Its Java 17 runtime
+classes are relocated during the build, without publishing a separate XZ
+module or the original `org.tukaani.xz` packages. XZ for Java is distributed under the Zero-Clause BSD
+license. See [the bundled license](XZ_FOR_JAVA.txt) and [the upstream project](https://tukaani.org/xz/java.html).

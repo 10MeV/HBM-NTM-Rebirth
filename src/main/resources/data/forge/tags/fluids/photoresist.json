@@ -1,0 +1,7 @@
+{
+  "replace": false,
+  "values": [
+    "hbm_ntm_rebirth:photoresist",
+    "hbm_ntm_rebirth:photoresist_flowing"
+  ]
+}

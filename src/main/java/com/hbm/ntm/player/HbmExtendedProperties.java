@@ -16,7 +16,10 @@ public final class HbmExtendedProperties {
     }
 
     public static CompoundTag writeSyncedDataTag(ServerPlayer player, float chunkRadiation, float resistance) {
-        return writeSyncedData(player, chunkRadiation, resistance).toTag();
+        CompoundTag tag = new CompoundTag();
+        tag.put("living", HbmLivingProperties.writeSyncedDataTag(player, chunkRadiation, resistance));
+        tag.put("player", HbmPlayerProperties.writePlayerSyncData(player).toTag());
+        return tag;
     }
 
     public static SyncData emptySyncedData() {

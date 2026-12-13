@@ -1,0 +1,56 @@
+{
+  "type": "hbm_ntm_rebirth:assembly_machine",
+  "duration": 800,
+  "exact_duration": true,
+  "input_fluids": [],
+  "input_items": [
+    {
+      "count": 1,
+      "ingredient": {
+        "tag": "forge:dense_wires/bscco"
+      },
+      "legacy_ore": "wireDenseBSCCO"
+    },
+    {
+      "count": 1,
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:quantum_processor"
+      }
+    },
+    {
+      "count": 2,
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:high_performance_cpu"
+      }
+    },
+    {
+      "count": 2,
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:circuit_pcb"
+      }
+    },
+    {
+      "count": 2,
+      "ingredient": {
+        "tag": "forge:ingots/any_hardplastic"
+      },
+      "legacy_ore": "ingotAnyHardPlastic"
+    },
+    {
+      "count": 8,
+      "ingredient": {
+        "tag": "forge:wires/gold"
+      },
+      "legacy_ore": "wireFineGold"
+    }
+  ],
+  "internal_name": "ass.quantumComputingUnit",
+  "output_fluids": [],
+  "output_items": [
+    {
+      "item": "hbm_ntm_rebirth:quantum_computing_unit"
+    }
+  ],
+  "pools": [],
+  "power": 800
+}

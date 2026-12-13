@@ -15,6 +15,10 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Random;
+import java.util.concurrent.Callable;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -30,6 +34,68 @@ import net.minecraftforge.gametest.PrefixGameTestTemplate;
 @PrefixGameTestTemplate(false)
 public final class ColtanWorldgenGameTests {
     private ColtanWorldgenGameTests() { }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "coltanWorldgen")
+    public static void coltanCentersAndRingsPreserveLegacyResultsUnderConcurrentLoad(GameTestHelper helper) throws Exception {
+        var seeds = new ArrayList<Long>();
+        for (long seed : new long[] {0, 1, -1, 42, Long.MIN_VALUE, Long.MAX_VALUE, Long.MAX_VALUE - 4, Long.MIN_VALUE + 4})
+            seeds.add(seed);
+        Random samples = new Random(0xC017A);
+        for (int i = 0; i < 256; i++) seeds.add(samples.nextLong());
+        int comparisons = 0;
+        // Includes eviction/reload and seed+5 overflow, with an independent copy
+        // of the original formula as the oracle rather than the cached method.
+        for (int pass = 0; pass < 2; pass++) for (long seed : seeds) {
+            Random legacy = new Random(seed + 5L);
+            int cx = (int) (legacy.nextGaussian() * 1500.0D);
+            int cz = (int) (legacy.nextGaussian() * 1500.0D);
+            BlockPos expected = new BlockPos(cx, 0, cz);
+            check(ColtanDepositUtil.center(seed).equals(expected), "center preserves original Gaussian sequence for " + seed);
+            for (int ring : new int[] {Integer.MIN_VALUE, -1, 0, 1, 2, 3, 4, 5, 750, 751, Integer.MAX_VALUE}) {
+                int range = 750 / Math.max(1, ring);
+                for (int[] point : new int[][] {
+                        {cx, cz}, {cx - range, cz - range}, {cx + range, cz + range},
+                        {cx - range - 1, cz}, {cx + range + 1, cz},
+                        {cx, cz - range - 1}, {cx, cz + range + 1},
+                        {Integer.MIN_VALUE, Integer.MAX_VALUE}, {Integer.MAX_VALUE, Integer.MIN_VALUE}}) {
+                    int x = point[0], z = point[1];
+                    boolean inside = x <= cx + range && x >= cx - range && z <= cz + range && z >= cz - range;
+                    check(ColtanDepositUtil.isInsideDepositRing(seed, x, z, ring) == inside,
+                            "ring keeps inclusive source bounds for seed=" + seed + " ring=" + ring);
+                    if (ring == 1) check(ColtanDepositUtil.isInsideDeposit(seed, x, z) == inside, "default ring stays identical");
+                    comparisons++;
+                }
+            }
+        }
+        var workers = Executors.newFixedThreadPool(8);
+        try {
+            var jobs = new ArrayList<Callable<Integer>>();
+            for (int worker = 0; worker < 8; worker++) {
+                final long seed = seeds.get(worker);
+                Random legacy = new Random(seed + 5L);
+                final BlockPos expected = new BlockPos((int) (legacy.nextGaussian() * 1500.0D), 0,
+                        (int) (legacy.nextGaussian() * 1500.0D));
+                jobs.add(() -> {
+                    for (int i = 0; i < 100000; i++) {
+                        check(ColtanDepositUtil.center(seed).equals(expected), "parallel lookup does not mix seeds");
+                        int ring = i % 5 + 1, range = 750 / ring;
+                        check(ColtanDepositUtil.isInsideDepositRing(seed, expected.getX() + range, expected.getZ(), ring),
+                                "parallel ring includes boundary");
+                        check(!ColtanDepositUtil.isInsideDepositRing(seed, expected.getX() + range + 1, expected.getZ(), ring),
+                                "parallel ring excludes next block");
+                    }
+                    return 100000;
+                });
+            }
+            int lookups = 0;
+            for (var result : workers.invokeAll(jobs, 30, TimeUnit.SECONDS)) lookups += result.get();
+            HbmNtm.LOGGER.info("COLTAN_CENTER_PARITY={} CONCURRENT_ITERATIONS={} JAVA={}", comparisons, lookups,
+                    System.getProperty("java.runtime.version"));
+        } finally {
+            workers.shutdownNow();
+        }
+        helper.succeed();
+    }
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "coltanWorldgen")
     public static void coltanDepositGeneratesBothHostsAndRespectsLocationAndDisable(GameTestHelper helper) throws Exception {

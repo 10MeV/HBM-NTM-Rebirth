@@ -214,7 +214,7 @@ public final class GenericDoorRenderer implements BlockEntityRenderer<GenericDoo
         stack.popPose();
     }
 
-    private static void renderSeal(double progress, PoseStack stack, net.minecraft.client.renderer.MultiBufferSource buffer,
+    public static void renderSeal(double progress, PoseStack stack, net.minecraft.client.renderer.MultiBufferSource buffer,
             int light, int activityLight, int overlay) {
         stack.pushPose();
         stack.translate(0.5D, 0.0D, 0.0D);

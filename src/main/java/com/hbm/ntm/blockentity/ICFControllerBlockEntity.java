@@ -365,12 +365,17 @@ public class ICFControllerBlockEntity extends HbmEnergyBlockEntity
         return signature;
     }
 
+    private AABB cachedRenderBounds;
+
     @Override
     public AABB getRenderBoundingBox() {
-        return new AABB(worldPosition.getX() + 0.5D - 50.0D, worldPosition.getY(),
-                worldPosition.getZ() + 0.5D - 50.0D,
-                worldPosition.getX() + 0.5D + 50.0D, worldPosition.getY() + 1.0D,
-                worldPosition.getZ() + 0.5D + 50.0D);
+        if (cachedRenderBounds == null) {
+            cachedRenderBounds = new AABB(worldPosition.getX() + 0.5D - 50.0D, worldPosition.getY(),
+                    worldPosition.getZ() + 0.5D - 50.0D,
+                    worldPosition.getX() + 0.5D + 50.0D, worldPosition.getY() + 1.0D,
+                    worldPosition.getZ() + 0.5D + 50.0D);
+        }
+        return cachedRenderBounds;
     }
 
     @Override

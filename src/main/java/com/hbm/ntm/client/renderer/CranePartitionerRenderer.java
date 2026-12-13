@@ -3,6 +3,7 @@ package com.hbm.ntm.client.renderer;
 import com.hbm.ntm.block.CranePartitionerBlock;
 import com.hbm.ntm.blockentity.CraneLogisticsBlockEntity;
 import com.hbm.ntm.client.obj.LegacyTexturedQuadRenderer;
+import com.hbm.ntm.client.obj.LegacyTexturedRenderMode;
 import com.hbm.ntm.client.obj.LegacyWavefrontModel;
 import com.hbm.ntm.client.obj.ObjBlockModels;
 import com.hbm.ntm.client.render.LegacyPoseRotations;
@@ -10,18 +11,18 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
-import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 /** Direct modern equivalent of legacy RenderPartitioner. */
 public class CranePartitionerRenderer implements BlockEntityRenderer<CraneLogisticsBlockEntity> {
-    private static final TextureAtlasSprite SIDE = sprite("crane_partitioner_side");
-    private static final TextureAtlasSprite BACK = sprite("crane_partitioner_back");
-    private static final TextureAtlasSprite TOP = sprite("crane_top");
-    private static final TextureAtlasSprite INNER = sprite("crane_splitter_inner");
-    private static final TextureAtlasSprite INNER_SIDE = sprite("crane_splitter_inner_side");
-    private static final TextureAtlasSprite BELT = sprite("crane_splitter_belt");
+    private static final ResourceLocation SIDE = sprite("crane_partitioner_side");
+    private static final ResourceLocation BACK = sprite("crane_partitioner_back");
+    private static final ResourceLocation TOP = sprite("crane_top");
+    private static final ResourceLocation INNER = sprite("crane_splitter_inner");
+    private static final ResourceLocation INNER_SIDE = sprite("crane_splitter_inner_side");
+    private static final ResourceLocation BELT = sprite("crane_splitter_belt");
     private static final LegacyWavefrontModel.SelectionHandle SIDE_PART =
             ObjBlockModels.CRANE_BUFFER.prepareRenderOnlyInCallOrder("Side");
     private static final LegacyWavefrontModel.SelectionHandle BACK_PART =
@@ -63,23 +64,28 @@ public class CranePartitionerRenderer implements BlockEntityRenderer<CraneLogist
             poseStack.pushPose();
             poseStack.translate(0.5D, 0.0D, 0.5D);
             LegacyPoseRotations.rotateYDegrees(poseStack, CranePartitionerBlock.legacyRenderRotationDegrees(state));
-            renderPart(SIDE_PART, SIDE, poseStack, buffer, modelLight, packedOverlay);
-            renderPart(BACK_PART, BACK, poseStack, buffer, modelLight, packedOverlay);
-            renderPart(TOP_PART, TOP, poseStack, buffer, modelLight, packedOverlay);
-            renderPart(INNER_PART, INNER, poseStack, buffer, modelLight, packedOverlay);
-            renderPart(INNER_SIDE_PART, INNER_SIDE, poseStack, buffer, modelLight, packedOverlay);
-            renderPart(BELT_PART, BELT, poseStack, buffer, modelLight, packedOverlay);
+            renderModel(poseStack, buffer, modelLight, packedOverlay, true);
             poseStack.popPose();
         }
     }
 
-    private static void renderPart(LegacyWavefrontModel.SelectionHandle handle, TextureAtlasSprite sprite,
-            PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay) {
-        ObjBlockModels.CRANE_BUFFER.renderOnlyInCallOrderWithSprite(sprite, poseStack, buffer, packedLight,
-                packedOverlay, handle);
+    static void renderModel(PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay,
+            boolean shadeNormals) {
+        renderPart(SIDE_PART, SIDE, poseStack, buffer, packedLight, packedOverlay, shadeNormals);
+        renderPart(BACK_PART, BACK, poseStack, buffer, packedLight, packedOverlay, shadeNormals);
+        renderPart(TOP_PART, TOP, poseStack, buffer, packedLight, packedOverlay, shadeNormals);
+        renderPart(INNER_PART, INNER, poseStack, buffer, packedLight, packedOverlay, shadeNormals);
+        renderPart(INNER_SIDE_PART, INNER_SIDE, poseStack, buffer, packedLight, packedOverlay, shadeNormals);
+        renderPart(BELT_PART, BELT, poseStack, buffer, packedLight, packedOverlay, shadeNormals);
     }
 
-    private static TextureAtlasSprite sprite(String name) {
-        return LegacyTexturedQuadRenderer.blockSprite(ObjBlockModels.texture(name));
+    private static void renderPart(LegacyWavefrontModel.SelectionHandle handle, ResourceLocation sprite,
+            PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay, boolean shadeNormals) {
+        ObjBlockModels.CRANE_BUFFER.renderOnlyInCallOrderWithSprite(LegacyTexturedQuadRenderer.blockSprite(sprite), poseStack, buffer, packedLight,
+                packedOverlay, handle, shadeNormals, LegacyTexturedRenderMode.CUTOUT_CULL);
+    }
+
+    private static ResourceLocation sprite(String name) {
+        return new ResourceLocation(com.hbm.ntm.HbmNtm.MOD_ID, "block/" + name);
     }
 }

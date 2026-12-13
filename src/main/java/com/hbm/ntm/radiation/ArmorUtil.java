@@ -19,6 +19,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraftforge.event.ForgeEventFactory;
 import net.minecraftforge.registries.RegistryObject;
 
 import javax.annotation.Nullable;
@@ -699,7 +700,8 @@ public final class ArmorUtil {
             }
             return;
         }
-        if (filter.isEmpty() || !filter.isDamageableItem()) {
+        // Filter life is consumed directly, independently of vanilla Unbreakable and enchantments.
+        if (filter.isEmpty() || filter.getMaxDamage() <= 0) {
             return;
         }
         filter.setDamageValue(filter.getDamageValue() + damage);
@@ -730,6 +732,8 @@ public final class ArmorUtil {
 
         List<Component> filterLore = new ArrayList<>();
         filter.getItem().appendHoverText(filter, null, filterLore, flag);
+        // Protection classes are provided by the tooltip event, including the Shift view.
+        ForgeEventFactory.onItemTooltip(filter, entity instanceof Player player ? player : null, filterLore, flag);
         for (Component line : filterLore) {
             tooltip.add(Component.literal("  ").withStyle(ChatFormatting.YELLOW).append(line));
         }
@@ -768,7 +772,7 @@ public final class ArmorUtil {
     }
 
     private static Component filterDurabilitySuffix(ItemStack filter) {
-        if (!filter.isDamageableItem() || filter.getMaxDamage() <= 0) {
+        if (filter.getMaxDamage() <= 0) {
             return Component.empty();
         }
         int remaining = Math.max(0, filter.getMaxDamage() - filter.getDamageValue());

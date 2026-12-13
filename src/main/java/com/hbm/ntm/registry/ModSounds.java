@@ -17,6 +17,10 @@ public final class ModSounds {
     public static final DeferredRegister<SoundEvent> SOUNDS =
             DeferredRegister.create(ForgeRegistries.SOUND_EVENTS, HbmNtm.MOD_ID);
 
+    public static final RegistryObject<SoundEvent> BLOCK_TETO = register("block.teto");
+    public static final RegistryObject<SoundEvent> DYSON_BEAM = register("block.dysonbeam");
+    public static final RegistryObject<SoundEvent> DYSON_SPINCHARGE = register("misc.spincharge");
+    public static final RegistryObject<SoundEvent> DYSON_SPINSHOT = register("misc.spinshot");
     public static final RegistryObject<SoundEvent> BLOCK_PRESS_OPERATE = register("block.press_operate");
     public static final RegistryObject<SoundEvent> BLOCK_MOTOR = register("block.motor");
     public static final RegistryObject<SoundEvent> BLOCK_ENGINE = register("block.engine");
@@ -41,6 +45,8 @@ public final class ModSounds {
     public static final RegistryObject<SoundEvent> BLOCK_ASSEMBLER_START = register("block.assembler_start");
     public static final RegistryObject<SoundEvent> BLOCK_ASSEMBLER_STOP = register("block.assembler_stop");
     public static final RegistryObject<SoundEvent> BLOCK_ASSEMBLER_CUT = register("block.assembler_cut");
+    public static final RegistryObject<SoundEvent> BLOCK_WAFER_CUT = register("block.wafer_cut");
+    public static final RegistryObject<SoundEvent> BLOCK_LITHOGRAPHY_ALARM = register("block.lithography_alarm");
     public static final RegistryObject<SoundEvent> BLOCK_CHEMPLANT_OPERATE = register("block.chemplant_operate");
     public static final RegistryObject<SoundEvent> BLOCK_CHEMICAL_PLANT = register("block.chemical_plant");
     public static final RegistryObject<SoundEvent> BLOCK_PIPE_PLACED = register("block.pipe_placed");

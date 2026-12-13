@@ -1,0 +1,14 @@
+{
+  "name": "Wafer Dicer",
+  "icon": ["hbm_ntm_rebirth:wafer_dicer", 1, 0],
+  "trigger": [["hbm_ntm_rebirth:wafer_dicer"]],
+  "tutorial": "cannery.wafer_dicer",
+  "title": {
+    "en_us": "Wafer Dicer",
+    "zh_cn": "晶圆划片机"
+  },
+  "content": {
+    "en_us": "Cuts a patterned wafer from the [[EUV Lithography Machine]] into individual silicon dies. Put the wafer in the left slot and collect the dies from the nine slots on the right. Blank wafers still need to be exposed first.<br><br>All four round ports around the base handle power, ultrapure water and items. Connect an [[Ultrapure Water Machine]] and keep a reserve. One wafer takes 90 s at 1 MHE/s and uses 400 mB/s of ultrapure water, or 36,000 mB in all.<br><br>If the supply lines fail, the dicer keeps working on its reserves. A shortage before startup only delays the run. Once dicing starts, each tick needs 50,000 HE and 20 mB of ultrapure water. If either reserve is short on the next tick, the entire batch goes to scrap, including all 128 dies if you're dicing a RAM wafer.<br><br>For a full yield, keep the room at 100% cleanliness with an [[Air Purifier]].<br>CPU and high-performance CPU give 16 dies each.<br>RAM gives 128, SoC 64, NAND 48 and quantum processor 8.<br><br>Leave room for scrap, too. Yield is calculated once for both stacks of RAM dies. See [[Lithography Recipes]].<br><br>Mind where you put the dies. Carry them only at 100% cleanliness. Drop them on the floor and the entire stack is scrap, even in a spotless cleanroom.",
+    "zh_cn": "把[[EUV光刻机|EUV Lithography Machine]]刻好的晶圆分成一颗颗硅芯片。左边放晶圆，右边九格收芯片。裸晶圆还得先送去光刻。<br><br>底座四面的圆口都能接电、输入超纯水和收发物品。接上[[超纯水机|Ultrapure Water Machine]]，先存些水再开工。划一片要 90 秒，耗电 1 MHE/s，每秒用掉 400 mB 超纯水，共 36,000 mB。<br><br>开工前缺电或缺水，划片机会等。开工后即使外部断供，机器也能靠储电和存水继续划片。每刻检查时，机内储电低于 50,000 HE 或超纯水少于 20 mB，整批芯片就会报废。划的是 RAM 晶圆？那就是 128 颗全废。<br><br>用[[空气净化器|Air Purifier]]全程维持 100% 洁净度，就能拿到每片晶圆的全部芯片。<br>CPU 和高性能 CPU 各 16 颗。<br>RAM 有 128 颗，SoC 有 64 颗，NAND 有 48 颗，量子处理器有 8 颗。<br><br>别忘了给废品留位置。RAM 芯片分成两组，良率却是按整批算的。详见[[光刻配方规则|Lithography Recipes]]。<br><br>只有在 100% 洁净度下才能随身携带硅芯片。千万别往地上扔，再干净的超净间也救不了落地的那一整组。"
+  }
+}

@@ -18,12 +18,21 @@ public final class RadiationHud {
     private static float previousRadiation;
     private static float lastRadiation;
 
+    static void clearSamples() {
+        lastSurveyMs = 0L;
+        previousRadiation = 0.0F;
+        lastRadiation = 0.0F;
+    }
+
     public static boolean hasGeigerCounter(Player player) {
         if (player == null) {
             return false;
         }
         if (FsbArmorItem.hasCustomGeigerHud(player)) {
             return false;
+        }
+        if (player.getOffhandItem().is(ModItems.GEIGER_COUNTER.get())) {
+            return true;
         }
         for (ItemStack stack : player.getInventory().items) {
             if (stack.is(ModItems.GEIGER_COUNTER.get())) {

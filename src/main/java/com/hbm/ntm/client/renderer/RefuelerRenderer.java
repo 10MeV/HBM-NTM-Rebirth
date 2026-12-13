@@ -106,7 +106,7 @@ public class RefuelerRenderer implements BlockEntityRenderer<RefuelerBlockEntity
         double clipD = LegacyTileRenderPlans.REFUELER_FLUID_CLIP_D + translateY;
         poseStack.pushPose();
         poseStack.translate(0.0D, translateY, 0.0D);
-        LegacyMachineEffectPresenter.enqueue(PresentStage.AFTER_BLOCK_ENTITIES, poseStack,
+        LegacyMachineEffectPresenter.enqueue(PresentStage.AFTER_BLOCK_ENTITIES, poseStack, buffer,
                 replay -> MODEL.renderPartClipped("Fluid", WHITE_TEXTURE, replay, buffer,
                         packedLight, packedOverlay, red(color), green(color), blue(color), FLUID_ALPHA,
                         false, LegacyTexturedRenderMode.ADDITIVE_NO_DEPTH_WRITE,

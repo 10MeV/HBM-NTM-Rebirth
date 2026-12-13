@@ -58,6 +58,13 @@ public class BatteryReddScreen extends AbstractContainerScreen<BatteryReddMenu> 
     }
 
     @Override
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        renderBackground(graphics);
+        super.render(graphics, mouseX, mouseY, partialTick);
+        renderTooltip(graphics, mouseX, mouseY);
+    }
+
+    @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         boolean handled = super.mouseClicked(mouseX, mouseY, button);
         if (LegacyGuiElements.checkClick(mouseX, mouseY, leftPos, topPos, 133, 16, 18, 18)) {

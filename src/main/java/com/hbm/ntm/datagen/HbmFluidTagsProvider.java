@@ -21,6 +21,9 @@ public class HbmFluidTagsProvider extends FluidTagsProvider {
 
     @Override
     protected void addTags(HolderLookup.Provider provider) {
+        addForgeTag("photoresist", HbmFluids.PHOTORESIST);
+        addForgeTag("ultrapure_water", HbmFluids.ULTRAPURE_WATER);
+        addForgeTag("brine", HbmFluids.BRINE);
         addForgeTag("water", HbmFluids.WATER);
         addForgeTag("air", HbmFluids.AIR, HbmFluids.AIRBLAST);
         addForgeTag("lava", HbmFluids.LAVA);

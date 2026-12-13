@@ -24,9 +24,14 @@ public class WatzStructCoreBlockEntity extends BlockEntity {
         super(ModBlockEntities.WATZ_STRUCT_CORE.get(), pos, state);
     }
 
+    private AABB cachedRenderBounds;
+
     @Override
     public AABB getRenderBoundingBox() {
-        return new AABB(worldPosition.offset(-3, 0, -3), worldPosition.offset(4, 3, 4));
+        if (cachedRenderBounds == null) {
+            cachedRenderBounds = new AABB(worldPosition.offset(-3, 0, -3), worldPosition.offset(4, 3, 4));
+        }
+        return cachedRenderBounds;
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, WatzStructCoreBlockEntity blockEntity) {

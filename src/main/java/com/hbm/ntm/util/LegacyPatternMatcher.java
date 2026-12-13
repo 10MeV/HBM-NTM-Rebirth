@@ -1,6 +1,9 @@
 package com.hbm.ntm.util;
 
+import com.hbm.ntm.api.conveyor.ConveyorRoutePlanner.ConveyorWandType;
+import com.hbm.ntm.fluid.HbmFluids;
 import com.hbm.ntm.item.BedrockOreItem;
+import com.hbm.ntm.item.ConveyorWandItem;
 import com.hbm.ntm.item.DroneItem;
 import com.hbm.ntm.item.FluidDuctVariantBlockItem;
 import com.hbm.ntm.item.FluidIconItem;
@@ -9,14 +12,18 @@ import com.hbm.ntm.item.FoundryMoldItem;
 import com.hbm.ntm.item.HbmFluidContainerItem;
 import com.hbm.ntm.item.HbmInfiniteFluidItem;
 import com.hbm.ntm.item.LegacyStateBlockItem;
+import com.hbm.ntm.item.LegacyStateMultiblockBlockItem;
+import com.hbm.ntm.satellite.SatelliteItem;
 import com.hbm.ntm.item.NuclearWasteItem;
 import com.hbm.ntm.item.RBMKPelletItem;
 import com.hbm.ntm.item.SirenCassetteItem;
+import com.hbm.ntm.sound.LegacySirenTrack;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
 public class LegacyPatternMatcher {
@@ -144,6 +151,9 @@ public class LegacyPatternMatcher {
             return false;
         }
         return stack.getItem() instanceof LegacyStateBlockItem
+                || stack.getItem() instanceof LegacyStateMultiblockBlockItem
+                || stack.getItem() instanceof ConveyorWandItem
+                || stack.getItem() instanceof SatelliteItem
                 || stack.getItem() instanceof DroneItem
                 || stack.getItem() instanceof FluidDuctVariantBlockItem
                 || stack.getItem() instanceof NuclearWasteItem
@@ -163,7 +173,68 @@ public class LegacyPatternMatcher {
                 && legacyMetadata(input) == legacyMetadata(filter);
     }
 
+    /**
+     * Runtime inverse of legacy metadata for a current registered item. Used by
+     * source numeric-item-id interfaces such as RoR, whose subtype argument can
+     * no longer be represented by modern durability. This does not resolve old
+     * registry IDs or migrate saved inventories.
+     */
+    public static ItemStack stackWithLegacyMetadata(Item item, int metadata, int count) {
+        if (item == null || count <= 0) return ItemStack.EMPTY;
+        ItemStack result;
+        if (item instanceof ConveyorWandItem) {
+            ConveyorWandType[] types = ConveyorWandType.values();
+            result = ConveyorWandItem.createStack(item, types[metadata >= 0 && metadata < types.length ? metadata : 0], count);
+        } else if (item instanceof LegacyStateBlockItem stateItem) {
+            ItemStack encoded = LegacyStateBlockItem.createStack(stateItem, metadata);
+            result = LegacyStateBlockItem.createStack(stateItem, stateItem.getVariant(encoded));
+        } else if (item instanceof LegacyStateMultiblockBlockItem stateItem) {
+            ItemStack encoded = LegacyStateMultiblockBlockItem.createStack(stateItem, metadata);
+            result = LegacyStateMultiblockBlockItem.createStack(stateItem, stateItem.getVariant(encoded));
+        } else if (item instanceof SatelliteItem) {
+            result = SatelliteItem.stack(item, SatelliteItem.Variant.byOrdinal(metadata));
+        } else if (item instanceof DroneItem) {
+            DroneItem.DroneType[] types = DroneItem.DroneType.values();
+            result = DroneItem.withType(new ItemStack(item), types[metadata >= 0 && metadata < types.length ? metadata : 0]);
+        } else if (item instanceof FluidDuctVariantBlockItem ductItem) {
+            result = FluidDuctVariantBlockItem.createStack(ductItem, metadata);
+        } else if (item instanceof BedrockOreItem) {
+            // ItemBedrockOreNew encoded grade << 4 | type, with EnumUtil's safe modulo lookup.
+            var grades = BedrockOreItem.BedrockOreGrade.values();
+            var types = BedrockOreItem.BedrockOreType.values();
+            result = BedrockOreItem.make(grades[Math.abs((metadata >> 4) % grades.length)],
+                    types[(metadata & 15) % types.length]);
+        } else if (item instanceof FoundryMoldItem) {
+            ItemStack encoded = new ItemStack(item);
+            encoded.getOrCreateTag().putInt("mold", metadata);
+            result = FoundryMoldItem.stackFor(FoundryMoldItem.getMold(encoded));
+        } else if (item instanceof FluidIconItem) {
+            result = FluidIconItem.make(HbmFluids.fromId(metadata), 0);
+        } else if (item instanceof FluidPipeBlockItem pipeItem) {
+            result = FluidPipeBlockItem.createStack(pipeItem, HbmFluids.fromId(metadata));
+        } else if (item instanceof SirenCassetteItem) {
+            result = SirenCassetteItem.stackForTrack(item, LegacySirenTrack.byId(metadata));
+        } else if (item instanceof HbmFluidContainerItem container && !(container instanceof HbmInfiniteFluidItem)) {
+            result = container.createFilledStack(HbmFluids.fromId(metadata));
+        } else {
+            // Waste, RBMK pellets and ordinary durability still use raw damage.
+            result = new ItemStack(item);
+            if (metadata != 0 || result.isDamageableItem()) result.setDamageValue(metadata);
+        }
+        result.setCount(count);
+        return result;
+    }
+
     private static int legacyMetadata(ItemStack stack) {
+        if (stack.getItem() instanceof ConveyorWandItem) {
+            return ConveyorWandItem.getType(stack).ordinal();
+        }
+        if (stack.getItem() instanceof LegacyStateMultiblockBlockItem stateItem) {
+            return stateItem.getVariant(stack);
+        }
+        if (stack.getItem() instanceof SatelliteItem) {
+            return SatelliteItem.variantOf(stack).ordinal();
+        }
         if (stack.getItem() instanceof DroneItem) {
             return DroneItem.typeOf(stack).ordinal();
         }

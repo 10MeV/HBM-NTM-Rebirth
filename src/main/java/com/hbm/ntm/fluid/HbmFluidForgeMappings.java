@@ -186,6 +186,9 @@ public final class HbmFluidForgeMappings {
     }
 
     private static void registerDefaultTagAliases() {
+        tagAlias("photoresist", HbmFluids.PHOTORESIST);
+        tagAlias("ultrapure_water", HbmFluids.ULTRAPURE_WATER);
+        tagAlias("brine", HbmFluids.BRINE);
         tagAlias("water", HbmFluids.WATER);
         tagAlias("lava", HbmFluids.LAVA);
         tagAlias("steam", HbmFluids.STEAM);

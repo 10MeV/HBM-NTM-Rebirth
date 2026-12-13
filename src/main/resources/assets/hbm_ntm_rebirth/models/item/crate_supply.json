@@ -1,3 +1,22 @@
 {
-  "parent": "hbm_ntm_rebirth:block/crate_supply"
+  "parent": "hbm_ntm_rebirth:block/crate_supply",
+  "display": {
+    "gui": {
+      "rotation": [
+        30.0,
+        -45.0,
+        0
+      ],
+      "translation": [
+        0,
+        -3.53553391,
+        6.12372436
+      ],
+      "scale": [
+        0.625,
+        0.625,
+        0.625
+      ]
+    }
+  }
 }

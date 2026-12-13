@@ -1,0 +1,78 @@
+{
+  "title": "cannery.euv_lithography",
+  "icon": {"id": "hbm_ntm_rebirth:euv_lithography", "count": 1, "meta": 0},
+  "triggers": [{"id": "hbm_ntm_rebirth:euv_lithography", "count": 1, "meta": 0}],
+  "see_also": ["cannery.wafer_saw", "cannery.wafer_dicer", "cannery.ultrapure_water_machine", "cannery.air_purifier", "cannery.silicon_crystal_grower"],
+  "world": [8, 3, 3],
+  "reference_size": [400, 270],
+  "scenes": [
+    [
+      {"kind": "zoom", "args": [3.27, 0]},
+      {"kind": "offset", "args": [0.58, 0.44, 0, 0]},
+      {"kind": "rotate", "args": [45, 30, 0]},
+      {"kind": "create", "args": [0, {"renderer": "semiconductor", "data": {"machine": "EUV_LITHOGRAPHY", "x": 0, "y": 0, "z": 0}}]},
+      {"kind": "create", "args": [1, {
+        "renderer": "panel", "highlight": [1.14, 0.14, 0, 1.86, 0.86, 0], "orientation": "LEFT", "wrap": 88,
+        "colors": [-5907969, -12997377, -15045465, -15065310],
+        "lines": [[{"translate": "cannery.lithography.euv.right"}], [{"id": "hbm_ntm_rebirth:silicon_wafer", "count": 1, "meta": 0}]]
+      }]},
+      {"kind": "create", "args": [2, {
+        "renderer": "panel", "highlight": [2.14, 0.14, 0, 2.86, 0.86, 0], "orientation": "RIGHT", "wrap": 95,
+        "colors": [-544, -338358, -2320877, -15065310],
+        "lines": [[{"translate": "cannery.lithography.euv.left"}], [{"id": "hbm_ntm_rebirth:wafer_cpu", "count": 1, "meta": 0}, {"id": "hbm_ntm_rebirth:wafer_scrapped", "count": 1, "meta": 0}]]
+      }]},
+      {"kind": "wait", "args": [88]},
+      {"kind": "remove", "args": [1]},
+      {"kind": "remove", "args": [2]},
+      {"kind": "offset", "args": [1.42, 0.56, 0, 12]},
+      {"kind": "zoom", "args": [3.1, 13]},
+      {"kind": "wait", "args": [2]}
+    ],
+    [
+      {"kind": "create", "args": [1, {
+        "renderer": "panel", "highlight": [1.14, 0.14, 0, 1.86, 0.86, 0], "orientation": "LEFT", "wrap": 110,
+        "colors": [-5907969, -12997377, -15045465, -15065310],
+        "lines": [[{"translate": "cannery.lithography.euv.in"}], [{"id": "hbm_ntm_rebirth:silicon_wafer", "count": 1, "meta": 0}, {"id": "hbm_ntm_rebirth:silicon_wafer_phosphorus_doped", "count": 1, "meta": 0}, {"id": "hbm_ntm_rebirth:wafer_sa326_doped", "count": 1, "meta": 0}]]
+      }]},
+      {"kind": "wait", "args": [105]},
+      {"kind": "remove", "args": [1]}
+    ],
+    [
+      {"kind": "create", "args": [1, {
+        "renderer": "panel", "highlight": [2.14, 0.14, 0, 2.86, 0.86, 0], "orientation": "RIGHT", "wrap": 105,
+        "colors": [-544, -338358, -2320877, -15065310],
+        "lines": [[{"translate": "cannery.lithography.euv.out"}], [{"id": "hbm_ntm_rebirth:wafer_cpu", "count": 1, "meta": 0}, {"id": "hbm_ntm_rebirth:wafer_scrapped", "count": 1, "meta": 0}]]
+      }]},
+      {"kind": "wait", "args": [105]},
+      {"kind": "remove", "args": [1]},
+      {"kind": "zoom", "args": [-3.1, 13]},
+      {"kind": "offset", "args": [-2, -0.75, 0, 10]},
+      {"kind": "rotate", "args": [-90, 0, 28]},
+      {"kind": "offset", "args": [0, 0, 1.6, 10]},
+      {"kind": "zoom", "args": [1.18, 8]},
+      {"kind": "wait", "args": [2]}
+    ],
+    [
+      {"kind": "create", "args": [1, {
+        "renderer": "panel", "highlight": [0, 0.205, 0.205, 0, 0.795, 0.795], "orientation": "RIGHT", "wrap": 120,
+        "colors": [-144760, -2786225, -5553629, -15065310],
+        "lines": [[{"translate": "cannery.lithography.euv.six"}], [{"id": "hbm_ntm_rebirth:red_cable", "count": 1, "meta": 0}, {"id": "hbm_ntm_rebirth:fluid_duct_neo", "count": 1, "meta": 0}, {"id": "minecraft:gold_nugget", "count": 1, "meta": 0}]]
+      }]},
+      {"kind": "wait", "args": [145]},
+      {"kind": "remove", "args": [1]},
+      {"kind": "zoom", "args": [-1.18, 8]},
+      {"kind": "offset", "args": [0, 0, -1.6, 10]},
+      {"kind": "rotate", "args": [90, 0, 24]},
+      {"kind": "wait", "args": [2]}
+    ],
+    [
+      {"kind": "create", "args": [0, {"renderer": "semiconductor", "data": {"machine": "EUV_LITHOGRAPHY", "x": 0, "y": 0, "z": 0, "interrupted": true}}]},
+      {"kind": "create", "args": [1, {
+        "renderer": "panel", "highlight": [3.575, 1.95, 0.09375, 3.8, 2.175, 0.09375], "orientation": "BOTTOM", "wrap": 188,
+        "colors": [-144760, -2786225, -5553629, -15065310],
+        "lines": [[{"translate": "cannery.lithography.euv.fault"}]]
+      }]},
+      {"kind": "wait", "args": [116]}
+    ]
+  ]
+}

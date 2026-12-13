@@ -24,7 +24,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
 import java.util.ArrayList;
@@ -166,7 +166,6 @@ public class RadioTorchScreen extends AbstractContainerScreen<RadioTorchMenu> {
         super.render(graphics, mouseX, mouseY, partialTick);
         renderTooltip(graphics, mouseX, mouseY);
         renderControlTooltips(graphics, mouseX, mouseY);
-        renderCounterFilterTooltip(graphics, mouseX, mouseY);
         renderLegacyRorInfoTooltip(graphics, mouseX, mouseY);
     }
 
@@ -463,19 +462,13 @@ public class RadioTorchScreen extends AbstractContainerScreen<RadioTorchMenu> {
         };
     }
 
-    private void renderCounterFilterTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
-        RadioTorchBlockEntity torch = menu.getBlockEntity();
-        if (!(torch instanceof RadioTorchCounterBlockEntity counter) || !menu.getCarried().isEmpty()) {
-            return;
-        }
-        Slot slot = hoveredSlot;
-        int menuSlot = slot == null ? -1 : menu.slots.indexOf(slot);
-        if (menuSlot < 0 || menuSlot >= RadioTorchCounterBlockEntity.FILTER_SLOT_COUNT || !slot.hasItem()) {
-            return;
-        }
-        graphics.renderComponentTooltip(font, List.of(
-                Component.translatable("text.hbm_ntm_rebirth.3bee845f04ae"),
-                Component.literal(counter.filterModeLabel(menuSlot))), mouseX, mouseY);
+    @Override
+    protected List<Component> getTooltipFromContainerItem(ItemStack stack) {
+        List<Component> lines = super.getTooltipFromContainerItem(stack);
+        int slot = hoveredSlot == null ? -1 : hoveredSlot.index;
+        return menu.getBlockEntity() instanceof RadioTorchCounterBlockEntity counter
+                && slot >= 0 && slot < RadioTorchCounterBlockEntity.FILTER_SLOT_COUNT
+                ? LegacyGuiElements.withPatternMode(lines, Component.literal(counter.filterModeLabel(slot))) : lines;
     }
 
     /**

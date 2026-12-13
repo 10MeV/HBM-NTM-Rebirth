@@ -220,14 +220,16 @@ public class IndustrialSteamTurbineBlockEntity extends LegacySteamTurbineBlockEn
     }
 
     private static int steamCompressionDivisor(FluidType type) {
+        // Modern balance: both fluid buffers and their 20%-of-fill throughput
+        // shrink by five per steam grade (see 2026-12-13 balance record).
         if (type == HbmFluids.HOTSTEAM) {
-            return 10;
+            return 5;
         }
         if (type == HbmFluids.SUPERHOTSTEAM) {
-            return 100;
+            return 25;
         }
         if (type == HbmFluids.ULTRAHOTSTEAM) {
-            return 1000;
+            return 125;
         }
         return 1;
     }

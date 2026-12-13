@@ -369,7 +369,8 @@ public class PneumaticTubeBlockEntity extends HbmFluidNetworkBlockEntity impleme
         // world-time % 10 branch. Do not let the generic dirty/signature
         // policy subscribe this remote endpoint ahead of that source-backed
         // cadence.
-        return level != null && Math.floorMod(level.getGameTime(), RECEIVER_INTERVAL_TICKS) == 0L;
+        return level != null && isCompressor() && !isRedstoneBlocked()
+                && Math.floorMod(level.getGameTime(), RECEIVER_INTERVAL_TICKS) == 0L;
     }
 
     @Override

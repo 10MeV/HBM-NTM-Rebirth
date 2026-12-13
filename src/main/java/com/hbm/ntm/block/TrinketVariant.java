@@ -51,7 +51,9 @@ public final class TrinketVariant {
             "YOMI",
             "NUMBERNINE",
             "HUNDUN",
-            "DERG"
+            "DERG",
+            "TETO",
+            "FATO"
     };
 
     public static int variantCount(Kind kind) {

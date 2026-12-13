@@ -1,5 +1,5 @@
 {
-  "parent": "hbm_ntm_rebirth:block/template_conveyor",
+  "parent": "hbm_ntm_rebirth:block/template_conveyor_curve",
   "textures": {
     "top": "hbm_ntm_rebirth:block/conveyor_curve_left",
     "side": "hbm_ntm_rebirth:block/conveyor_side",

@@ -1,0 +1,53 @@
+{
+  "type": "hbm_ntm_rebirth:assembly_machine",
+  "duration": 400,
+  "input_fluids": [
+    {
+      "amount": 100,
+      "fluid": "hbm_ntm_rebirth:xenon"
+    }
+  ],
+  "input_items": [
+    {
+      "count": 2,
+      "ingredient": {
+        "tag": "forge:bolts/tungsten"
+      },
+      "legacy_ore": "boltTungsten"
+    },
+    {
+      "count": 2,
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:circuit_advanced"
+      }
+    },
+    {
+      "count": 8,
+      "ingredient": {
+        "tag": "forge:ingots/any_plastic"
+      },
+      "legacy_ore": "ingotAnyPlastic"
+    },
+    {
+      "count": 4,
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:glass_quartz"
+      }
+    },
+    {
+      "count": 1,
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:crystal_diamond"
+      }
+    }
+  ],
+  "internal_name": "ass.lightSourceNearUv",
+  "output_fluids": [],
+  "output_items": [
+    {
+      "item": "hbm_ntm_rebirth:light_source_near_uv"
+    }
+  ],
+  "pools": [],
+  "power": 100
+}

@@ -48,6 +48,17 @@ public class LegacyLightBlockEntity extends BlockEntity {
         return isFloodlight(state) ? new FloodlightBlockEntity(pos, state) : new LegacyLightBlockEntity(pos, state);
     }
 
+    @Override
+    public net.minecraft.world.phys.AABB getRenderBoundingBox() {
+        // Finite envelope of the source OBJ around its attachment/pivot, including modular roll.
+        if (isFloodlight(getBlockState()))
+            return new net.minecraft.world.phys.AABB(worldPosition).inflate(1.5);
+        Direction face=getBlockState().getValue(LegacyDirectionalShapeBlock.FACE);
+        Vec3 anchor=Vec3.atCenterOf(worldPosition).add(-face.getStepX()*.5,-face.getStepY()*.5,-face.getStepZ()*.5);
+        // Largest spotlight vertex: fluorescent (.125, .3125, .5), radius < .603.
+        return new net.minecraft.world.phys.AABB(anchor,anchor).inflate(.603);
+    }
+
     public static void tick(Level level, BlockPos pos, BlockState state, LegacyLightBlockEntity blockEntity) {
         if (level.isClientSide || !isFloodlight(state) || !(blockEntity instanceof HbmEnergyReceiver receiver)) {
             return;

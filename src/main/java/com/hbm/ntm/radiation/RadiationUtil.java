@@ -11,9 +11,10 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.animal.Cat;
 import net.minecraft.world.entity.animal.MushroomCow;
 import net.minecraft.world.entity.animal.Ocelot;
-import net.minecraft.world.entity.monster.Skeleton;
+import net.minecraft.world.entity.monster.AbstractSkeleton;
 import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.entity.player.Player;
 
@@ -226,6 +227,7 @@ public final class RadiationUtil {
     private static boolean isDigammaDataImmune(LivingEntity entity) {
         return entity.hasEffect(ModEffects.STABILITY.get())
                 || entity instanceof Ocelot
+                || entity instanceof Cat
                 || hasLegacyClassName(entity, "EntityDuck");
     }
 
@@ -266,8 +268,10 @@ public final class RadiationUtil {
         immuneEntities.add(EntityCreeperNuclear.class);
         immuneEntities.add(MushroomCow.class);
         immuneEntities.add(Zombie.class);
-        immuneEntities.add(Skeleton.class);
+        // Legacy EntitySkeleton included the wither variant, and EntityOcelot included cats.
+        immuneEntities.add(AbstractSkeleton.class);
         immuneEntities.add(Ocelot.class);
+        immuneEntities.add(Cat.class);
         immuneEntities.add(api.hbm.entity.IRadiationImmune.class);
         immuneEntities.add(RadiationImmune.class);
     }
@@ -353,13 +357,15 @@ public final class RadiationUtil {
     }
 
     public static void printGeigerData(Player player) {
-        float playerRad = truncate1(RadiationData.getRadiation(player));
-        float envRad = truncate1(RadiationData.getRadBuf(player));
-        float chunkRad = truncate1(com.hbm.handler.radiation.ChunkRadiationManager.proxy.getRadiation(
-                player.level(), player.blockPosition()));
-        float resistanceCoefficient = truncate2(HazmatRegistry.getResistance(player));
-        float resistance = truncate2(100.0F - RadiationResistance.calculateRadiationModifier(player) * 100.0F);
-        ChatFormatting resistancePrefix = resistanceCoefficient > 0.0F ? ChatFormatting.GREEN : ChatFormatting.WHITE;
+        // ContaminationUtil used float multiplication for stored/chunk dose, double for the
+        // environment and resistance. Rounding a percentage to float first can show a false 100%.
+        double playerRad = (int) (RadiationData.getRadiation(player) * 10) / 10.0D;
+        double envRad = environmentReading(player);
+        double chunkRad = (int) (com.hbm.handler.radiation.ChunkRadiationManager.proxy.getRadiation(
+                player.level(), player.blockPosition()) * 10) / 10.0D;
+        double resistanceCoefficient = (int) (HazmatRegistry.getResistance(player) * 100.0D) / 100.0D;
+        double resistance = (int) (10000.0D - calculateRadiationMod(player) * 10000.0D) / 100.0D;
+        ChatFormatting resistancePrefix = resistanceCoefficient > 0.0D ? ChatFormatting.GREEN : ChatFormatting.WHITE;
 
         player.displayClientMessage(geigerTitle("geiger.title"), false);
         player.displayClientMessage(geigerLine("geiger.chunkRad", chunkRad + " RAD/s", radiationPrefix(chunkRad)), false);
@@ -370,9 +376,9 @@ public final class RadiationUtil {
     }
 
     public static void printDosimeterData(Player player) {
-        float envRad = truncate1(RadiationData.getRadBuf(player));
-        boolean limited = envRad > 3.6F;
-        float displayed = limited ? 3.6F : envRad;
+        double envRad = environmentReading(player);
+        boolean limited = envRad > 3.6D;
+        double displayed = limited ? 3.6D : envRad;
 
         player.displayClientMessage(geigerTitle("geiger.title.dosimeter"), false);
         player.displayClientMessage(geigerLine("geiger.envRad",
@@ -422,8 +428,8 @@ public final class RadiationUtil {
     }
 
     public static void printDiagnosticData(Player player) {
-        float digamma = truncate2(getDigamma(player));
-        float healthInfluence = truncate2((1.0F - (float) Math.pow(0.5D, digamma)) * 100.0F);
+        double digamma = (int) (getDigamma(player) * 100) / 100.0D;
+        double healthInfluence = (int) ((1.0D - Math.pow(0.5D, digamma)) * 10000.0D) / 100.0D;
 
         player.displayClientMessage(digammaTitle(), false);
         player.displayClientMessage(digammaLine("digamma.playerDigamma", digamma + " DRX", ChatFormatting.RED), false);
@@ -461,12 +467,8 @@ public final class RadiationUtil {
         entity.addEffect(new MobEffectInstance(ModEffects.RADIATION.get(), durationTicks, amplifier));
     }
 
-    private static float truncate1(float value) {
-        return (int) (value * 10.0F) / 10.0F;
-    }
-
-    private static float truncate2(float value) {
-        return (int) (value * 100.0F) / 100.0F;
+    private static double environmentReading(Player player) {
+        return (int) (RadiationData.getRadBuf(player) * 10.0D) / 10.0D;
     }
 
     private RadiationUtil() {

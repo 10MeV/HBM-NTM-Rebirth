@@ -621,8 +621,8 @@ public class ChemicalFactoryBlockEntity extends BlockEntity implements MenuProvi
 
     @Override
     public AABB getRenderBoundingBox() {
-        return LegacyMachineRenderBounds.visibleMultiblockOr(this,
-                new AABB(worldPosition.offset(-2, 0, -2), worldPosition.offset(3, 3, 3)));
+        return LegacyMachineRenderBounds.visibleMultiblockOrGet(this,
+                () -> new AABB(worldPosition.offset(-2, 0, -2), worldPosition.offset(3, 3, 3)));
     }
 
     @Override

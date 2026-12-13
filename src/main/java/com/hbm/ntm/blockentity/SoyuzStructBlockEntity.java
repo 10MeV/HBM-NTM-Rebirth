@@ -113,8 +113,13 @@ public class SoyuzStructBlockEntity extends BlockEntity {
         }
     }
 
+    private AABB cachedRenderBounds;
+
     @Override
     public AABB getRenderBoundingBox() {
-        return new AABB(worldPosition.offset(-8, 0, -8), worldPosition.offset(8, 52, 10));
+        if (cachedRenderBounds == null) {
+            cachedRenderBounds = new AABB(worldPosition.offset(-8, 0, -8), worldPosition.offset(8, 52, 10));
+        }
+        return cachedRenderBounds;
     }
 }

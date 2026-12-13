@@ -188,8 +188,14 @@ public class TeslaBlockEntity extends HbmEnergyBlockEntity implements com.hbm.nt
         return true;
     }
 
+    private final LegacyMachineRenderBounds.PassCache renderBounds = new LegacyMachineRenderBounds.PassCache();
+
     @Override
     public AABB getRenderBoundingBox() {
+        return renderBounds.get(this, TeslaBlockEntity::computeRenderBounds);
+    }
+
+    private AABB computeRenderBounds() {
         double sourceX = sourceX();
         double sourceY = sourceY();
         double sourceZ = sourceZ();

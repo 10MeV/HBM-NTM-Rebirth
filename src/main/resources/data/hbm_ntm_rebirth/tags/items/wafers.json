@@ -1,0 +1,8 @@
+{
+  "replace": false,
+  "values": [
+    "hbm_ntm_rebirth:silicon_wafer",
+    "hbm_ntm_rebirth:silicon_wafer_phosphorus_doped",
+    "hbm_ntm_rebirth:wafer_sa326_doped"
+  ]
+}

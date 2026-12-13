@@ -3,9 +3,9 @@
   "toppings": [
     {
       "ingredient": {
-        "item": "hbm_ntm_rebirth:circuit_chip"
+        "item": "hbm_ntm_rebirth:cpu_processor"
       },
-      "count": 16
+      "count": 4
     },
     {
       "ingredient": {

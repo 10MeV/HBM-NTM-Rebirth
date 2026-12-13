@@ -107,6 +107,9 @@ public final class LegacyToolItemRenderer extends BlockEntityWithoutLevelRendere
                 renderChainsawModel(stack, saw, poseStack, buffer, light, overlay);
             }
             case GUI -> {
+                // Legacy inventory coordinates are pixels, with Y/Z opposite to the modern GUI item pose.
+                poseStack.translate(0.0D, 1.0D, 0.0D);
+                poseStack.scale(0.0625F, -0.0625F, -0.0625F);
                 poseStack.translate(8.0D, 10.0D, 0.0D);
                 LegacyPoseRotations.rotateYDegrees(poseStack, -90.0F);
                 LegacyPoseRotations.rotateXDegrees(poseStack, -135.0F);

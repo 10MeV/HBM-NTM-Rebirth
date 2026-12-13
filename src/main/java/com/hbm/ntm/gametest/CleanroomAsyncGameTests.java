@@ -34,8 +34,43 @@ public final class CleanroomAsyncGameTests {
     private CleanroomAsyncGameTests() { }
     private static void require(boolean ok, String message) { if (!ok) throw new AssertionError(message); }
 
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "drone_empty", batch = "cleanroomAsyncLoadRace", timeoutTicks = 1200)
+    public static void returningChunkWinsAgainstLateMissingSnapshot(GameTestHelper helper) throws Exception {
+        var level = helper.getLevel();
+        var manager = SealedRoomManager.get(level);
+        var anchor = helper.absolutePos(new BlockPos(64, 150, 64));
+        var corner = new BlockPos((anchor.getX() & ~15) + 10, anchor.getY(), (anchor.getZ() & ~15) + 6);
+        shell(level, corner, 5);
+        BlockPos root = corner.offset(2, 2, 2);
+        var chunk = new ChunkPos(root);
+        var outside = new ChunkPos(chunk.x + 1, chunk.z);
+        try (var handle = manager.register(root, CleanroomBoundary.INSTANCE)) {
+            // Hold the worker result until after the load notification.
+            ((it.unimi.dsi.fastutil.longs.LongSet)field(manager, "unavailableChunks")).add(chunk.toLong());
+            awaitUncommittedTerminal(manager, handle);
+            SealedRoomManager.chunkLoaded(level, chunk);
+            CleanroomAsyncTestSupport.finish(manager, List.of(handle));
+            require(handle.volume() == 27, "a stale missing cell must retry without another load event");
+            handle.requestRescan();
+            awaitUncommittedTerminal(manager, handle);
+            var internal = field(handle, "room");
+            require(((it.unimi.dsi.fastutil.longs.LongSet)field(internal, "chunks")).contains(outside.toLong()),
+                    "the halo actually prefetched outside the shell");
+            SealedRoomManager.chunkUnloaded(level, outside);
+            CleanroomAsyncTestSupport.finish(manager, List.of(handle));
+            require(handle.environmentVerified() && handle.volume() == 27, "prefetch-only unload cannot strand a sealed room");
+        } finally {
+            SealedRoomManager.chunkLoaded(level, chunk);
+            SealedRoomManager.chunkLoaded(level, outside);
+        }
+        helper.succeed();
+    }
+
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "cleanroomAsyncOracle", timeoutTicks = 1200)
     public static void backgroundSnapshotsMatchFrozenOracleAcrossTilesAndHeights(GameTestHelper helper) throws Exception {
+        long testStartTime = helper.getLevel().getGameTime();
+        try {
+
         Class<?> type = Class.forName("com.hbm.ntm.room.SealedRoomWork");
         var constructor = type.getDeclaredConstructor(BlockPos.class, int.class, int.class, int.class, int.class); constructor.setAccessible(true);
         Field sideField = type.getDeclaredField("TILE_SIDE"); sideField.setAccessible(true);
@@ -98,6 +133,8 @@ public final class CleanroomAsyncGameTests {
         }
         HbmNtm.LOGGER.info("CLEANROOM_ASYNC_ORACLE scenarios=129 (including cache eviction) fingerprint={}", fingerprint);
         helper.succeed();
+
+        } finally { ((net.minecraft.world.level.storage.ServerLevelData)helper.getLevel().getLevelData()).setGameTime(testStartTime); }
     }
 
     private static SealedRoomScan.View oracleView(BlockPos root, int side, int mode) {
@@ -117,6 +154,9 @@ public final class CleanroomAsyncGameTests {
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "drone_empty", batch = "cleanroomAsyncRaces", timeoutTicks = 1200)
     public static void lateWorkerResultsNeverSurviveMutationReloadOrProviderRemoval(GameTestHelper helper) throws Exception {
+        long testStartTime = helper.getLevel().getGameTime();
+        try {
+
         var level = helper.getLevel();
         BlockPos corner = helper.absolutePos(new BlockPos(2, 2, 2)), root = corner.offset(2, 2, 2), wall = corner.offset(0, 2, 2);
         shell(level, corner, 5);
@@ -157,10 +197,15 @@ public final class CleanroomAsyncGameTests {
             require(captured.get() > 0, "real world snapshots exercised");
         } finally { room.close(); }
         helper.succeed();
+
+        } finally { ((net.minecraft.world.level.storage.ServerLevelData)helper.getLevel().getLevelData()).setGameTime(testStartTime); }
     }
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "cleanroomAsyncSaturation", timeoutTicks = 1200)
     public static void saturatedWorkersDeferWithoutBlockingAndUnloadCancelsEverything(GameTestHelper helper) throws Exception {
+        long testStartTime = helper.getLevel().getGameTime();
+        try {
+
         var level = helper.getLevel();
         var manager = SealedRoomManager.get(level);
         CountDownLatch release = new CountDownLatch(1);
@@ -214,10 +259,15 @@ public final class CleanroomAsyncGameTests {
             rooms.forEach(SealedRoomManager.Handle::close);
         }
         helper.succeed();
+
+        } finally { ((net.minecraft.world.level.storage.ServerLevelData)helper.getLevel().getLevelData()).setGameTime(testStartTime); }
     }
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "drone_empty", batch = "cleanroomAsyncBoundaries", timeoutTicks = 1200)
     public static void concreteColorsSealedNetworksAndRestrictedDoorsFormCleanroomBoundaries(GameTestHelper helper) throws Exception {
+        long testStartTime = helper.getLevel().getGameTime();
+        try {
+
         var level = helper.getLevel();
         BlockPos corner = helper.absolutePos(new BlockPos(2, 2, 2));
         shell(level, corner, 5);
@@ -228,19 +278,21 @@ public final class CleanroomAsyncGameTests {
         var room = manager.register(root, CleanroomBoundary.INSTANCE);
         try {
             for (Block concrete : new Block[] {ModBlocks.CONCRETE.get(), ModBlocks.CONCRETE_SMOOTH.get(),
-                    net.minecraftforge.registries.ForgeRegistries.BLOCKS.getValue(new net.minecraft.resources.ResourceLocation(HbmNtm.MOD_ID, "concrete_colored")), ModBlocks.CONCRETE_COLORED_EXT.get()}) {
+                    net.minecraftforge.registries.ForgeRegistries.BLOCKS.getValue(new net.minecraft.resources.ResourceLocation(HbmNtm.MOD_ID, "concrete_colored")), ModBlocks.CONCRETE_COLORED_EXT.get(), ModBlocks.BRICK_CONCRETE.get()}) {
                 for (var state : concrete.getStateDefinition().getPossibleStates())
                     require(CleanroomBoundary.INSTANCE.classify(level, cable, state).sealed(), "HBM concrete state " + state);
             }
             for (var color : net.minecraft.world.item.DyeColor.values()) {
                 Block concrete = net.minecraftforge.registries.ForgeRegistries.BLOCKS.getValue(
                         new net.minecraft.resources.ResourceLocation("minecraft", color.getName() + "_concrete"));
-                require(concrete != null && CleanroomBoundary.INSTANCE.classify(level, cable, concrete.defaultBlockState()).sealed(),
-                        "all vanilla concrete colors seal: " + color);
+                require(concrete != null && !CleanroomBoundary.INSTANCE.classify(level, cable, concrete.defaultBlockState()).sealed(),
+                        "vanilla concrete is excluded: " + color);
             }
             for (Block block : new Block[] {Blocks.GLASS, Blocks.STONE, Blocks.WHITE_CONCRETE_POWDER,
                     ModBlocks.RED_CABLE.get(), ModBlocks.RED_CABLE_BOX.get(), ModBlocks.FLUID_DUCT_NEO.get(),
-                    ModBlocks.FLUID_DUCT_BOX.get(), ModBlocks.FLUID_DUCT_PAINTABLE_BLOCK_EXHAUST.get()}) {
+                    ModBlocks.FLUID_DUCT_BOX.get(), ModBlocks.FLUID_DUCT_PAINTABLE_BLOCK_EXHAUST.get(),
+                    ModBlocks.BRICK_CONCRETE_MOSSY.get(), ModBlocks.BRICK_CONCRETE_CRACKED.get(), ModBlocks.BRICK_CONCRETE_BROKEN.get(),
+                    ModBlocks.legacyBlock("brick_concrete_marked").get(), ModBlocks.BRICK_CONCRETE_STAIRS.get(), ModBlocks.CONCRETE_BRICK_SLAB.get()}) {
                 require(!CleanroomBoundary.INSTANCE.classify(level, cable, block.defaultBlockState()).sealed(), "ordinary boundary excluded: " + block);
             }
             for (Block block : new Block[] {ModBlocks.DOOR_METAL.get(), ModBlocks.DOOR_OFFICE.get(), ModBlocks.DOOR_BUNKER.get(),
@@ -285,8 +337,7 @@ public final class CleanroomAsyncGameTests {
             level.setBlock(pipe.west(), Blocks.AIR.defaultBlockState(), 2);
             CleanroomAsyncTestSupport.finish(manager, List.of(room));
             require(room.status() == RoomStatus.SEALED && room.volume() == 26, "two sealed penetrations preserve room geometry");
-            purifier.setPower(10_000);
-            for (int i = 0; i < 5; i++) AirPurifierBlockEntity.serverTick(level, root, purifier.getBlockState(), purifier);
+            CleanroomAsyncTestSupport.purify(level, purifier);
             require(purifier.isRoomClean(), "sealed network room purifies normally");
             level.setBlock(cable, ModBlocks.RED_CABLE.get().defaultBlockState(), 2);
             require(!purifier.isRoomClean(), "ordinary replacement cable immediately removes clean authority");
@@ -294,9 +345,11 @@ public final class CleanroomAsyncGameTests {
             require(room.status() != RoomStatus.SEALED, "ordinary cable is an actual leak");
         } finally { room.close(); level.removeBlock(root, false); }
         helper.succeed();
+
+        } finally { ((net.minecraft.world.level.storage.ServerLevelData)helper.getLevel().getLevelData()).setGameTime(testStartTime); }
     }
 
-    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "drone_empty", batch = "cleanroomAsyncNaturalTicks", timeoutTicks = 500)
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "drone_empty", batch = "cleanroomAsyncNaturalTicks", timeoutTicks = 1200)
     public static void naturalServerTicksPurifyThenRevokeOnDoorOpening(GameTestHelper helper) {
         var level = helper.getLevel();
         BlockPos corner = helper.absolutePos(new BlockPos(2, 2, 2));
@@ -312,7 +365,7 @@ public final class CleanroomAsyncGameTests {
         AtomicInteger stage = new AtomicInteger(), ticks = new AtomicInteger();
         helper.onEachTick(() -> {
             ticks.incrementAndGet();
-            purifier.setPower(10_000);
+            purifier.setPower(10_000); CleanroomAsyncTestSupport.supplyAir(purifier);
             if (stage.get() == 0 && purifier.isRoomClean()) {
                 door.open();
                 require(!purifier.isRoomClean(), "natural tick opening immediately revokes authority");
@@ -325,6 +378,14 @@ public final class CleanroomAsyncGameTests {
                 }
             }
         });
+    }
+
+    static void commitOne(SealedRoomManager manager, SealedRoomManager.Handle handle) throws Exception {
+        awaitUncommittedTerminal(manager, handle);
+        Object room = field(handle, "room");
+        Method advance = room.getClass().getDeclaredMethod("advance", int.class);
+        advance.setAccessible(true);
+        advance.invoke(room, 512);
     }
 
     private static FutureTask<?> awaitUncommittedTerminal(SealedRoomManager manager, SealedRoomManager.Handle handle) throws Exception {

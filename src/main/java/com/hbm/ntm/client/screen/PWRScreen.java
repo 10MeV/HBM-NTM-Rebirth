@@ -90,7 +90,7 @@ public class PWRScreen extends AbstractContainerScreen<PWRMenu> {
         } else if (isHovering(151, 31, 18, 18, mouseX, mouseY)) {
             LegacyGuiElements.renderTooltip(graphics, font, List.of(Component.translatable("text.hbm_ntm_rebirth.65471353f489", String.format(Locale.US, "%,d", menu.getHullHeat()), String.format(Locale.US, "%,d", PWRControllerHeat.HULL_CAPACITY))),
                     mouseX, mouseY);
-        } else if (isHovering(52, 31, 36, 18, mouseX, mouseY)) {
+        } else if (LegacyGuiElements.checkClick(mouseX, mouseY, leftPos, topPos, 52, 31, 36, 18)) {
             LegacyGuiElements.renderTooltip(graphics, font,
                     List.of(Component.literal(menu.getDepletionPercent() + "%")), mouseX, mouseY);
         } else if (isHovering(52, 53, 54, 4, mouseX, mouseY)) {

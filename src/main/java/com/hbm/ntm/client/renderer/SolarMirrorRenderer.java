@@ -65,7 +65,9 @@ public class SolarMirrorRenderer implements BlockEntityRenderer<SolarMirrorBlock
         double yaw = -Math.atan2(dz, dx) - Math.PI / 2.0D;
         poseStack.translate(0.0D, 1.0D, 0.0D);
         LegacyPoseRotations.rotateYRadians(poseStack, (float) yaw);
-        LegacyPoseRotations.rotateXRadians(poseStack, (float) pitch);
+        // Legacy Vec3.rotateAroundX uses the opposite sign to a matrix X rotation.
+        // Its Y rotation already agrees with the matrix convention.
+        LegacyPoseRotations.rotateXRadians(poseStack, (float) -pitch);
         poseStack.translate(0.0D, -1.0D, 0.0D);
     }
 }

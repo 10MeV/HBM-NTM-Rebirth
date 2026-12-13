@@ -14,9 +14,6 @@ public final class ObjSoyuzModels {
     public static final LegacyWavefrontModel LANDER = new LegacyWavefrontModel(
             model("soyuz_lander"),
             texture("capsule/soyuz_lander")).asVBO();
-    public static final LegacyWavefrontModel MODULE = new LegacyWavefrontModel(
-            model("soyuz_module"),
-            texture("capsule/module_dome")).asVBO();
     private static final LegacyWavefrontModel.SelectionHandle SOYUZ_ENGINE_BLOCK =
             SOYUZ.prepareRenderOnly("EngineBlock");
     private static final LegacyWavefrontModel.SelectionHandle SOYUZ_BOTTOM_STAGE =
@@ -48,14 +45,6 @@ public final class ObjSoyuzModels {
             LANDER.prepareRenderOnlyInCallOrder("Capsule");
     private static final LegacyWavefrontModel.SelectionHandle LANDER_CHUTE =
             LANDER.prepareRenderOnlyInCallOrder("Chute");
-    private static final LegacyWavefrontModel.SelectionHandle MODULE_DOME =
-            MODULE.prepareRenderOnlyInCallOrder("Dome");
-    private static final LegacyWavefrontModel.SelectionHandle MODULE_CAPSULE =
-            MODULE.prepareRenderOnlyInCallOrder("Capsule");
-    private static final LegacyWavefrontModel.SelectionHandle MODULE_PROPULSION =
-            MODULE.prepareRenderOnlyInCallOrder("Propulsion");
-    private static final LegacyWavefrontModel.SelectionHandle MODULE_SOLAR =
-            MODULE.prepareRenderOnlyInCallOrder("Solar");
 
     public static final SoyuzTextureSet SOYUZ_TEXTURES = textureSet("soyuz");
     public static final SoyuzTextureSet LUNA_TEXTURES = textureSet("soyuz_luna");
@@ -65,21 +54,15 @@ public final class ObjSoyuzModels {
     public static final ResourceLocation LANDER_TEXTURE = texture("capsule/soyuz_lander");
     public static final ResourceLocation LANDER_RUST_TEXTURE = texture("capsule/soyuz_lander_rust");
     public static final ResourceLocation CHUTE_TEXTURE = texture("capsule/soyuz_chute");
-    public static final ResourceLocation MODULE_DOME_TEXTURE = texture("capsule/module_dome");
-    public static final ResourceLocation MODULE_LANDER_TEXTURE = texture("capsule/module_lander");
-    public static final ResourceLocation MODULE_PROPULSION_TEXTURE = texture("capsule/module_propulsion");
-    public static final ResourceLocation MODULE_SOLAR_TEXTURE = texture("capsule/module_solar");
 
     public static final SoyuzRenderStatePlan MAIN_RENDER_STATE = new SoyuzRenderStatePlan(true, true, false, true);
     public static final SoyuzRenderStatePlan BOOSTER_RENDER_STATE = new SoyuzRenderStatePlan(true, true, false, true);
-    public static final SoyuzRenderStatePlan MODULE_RENDER_STATE = new SoyuzRenderStatePlan(true, true, true, true);
     private static final List<SoyuzPartPlan> SOYUZ_MAIN_PART_PLAN = buildMainPartPlan(SOYUZ_TEXTURES);
     private static final List<SoyuzPartPlan> LUNA_MAIN_PART_PLAN = buildMainPartPlan(LUNA_TEXTURES);
     private static final List<SoyuzPartPlan> AUTHENTIC_MAIN_PART_PLAN = buildMainPartPlan(AUTHENTIC_TEXTURES);
     private static final List<SoyuzPartPlan> SOYUZ_BOOSTER_PART_PLAN = buildBoosterPartPlan(SOYUZ_TEXTURES);
     private static final List<SoyuzPartPlan> LUNA_BOOSTER_PART_PLAN = buildBoosterPartPlan(LUNA_TEXTURES);
     private static final List<SoyuzPartPlan> AUTHENTIC_BOOSTER_PART_PLAN = buildBoosterPartPlan(AUTHENTIC_TEXTURES);
-    private static final List<SoyuzPartPlan> MODULE_PART_PLAN = buildModulePartPlan();
 
     public static void renderSoyuz(SoyuzTextureSet textures, PoseStack poseStack, MultiBufferSource buffer,
             int packedLight, int packedOverlay) {
@@ -119,30 +102,11 @@ public final class ObjSoyuzModels {
                 LegacyTexturedRenderMode.CUTOUT_CULL);
     }
 
-    public static void renderModule(PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay) {
-        renderModulePart(MODULE_DOME_TEXTURE, MODULE_DOME, poseStack, buffer, packedLight, packedOverlay);
-        renderModulePart(MODULE_LANDER_TEXTURE, MODULE_CAPSULE, poseStack, buffer, packedLight, packedOverlay);
-        renderModulePart(MODULE_PROPULSION_TEXTURE, MODULE_PROPULSION, poseStack, buffer, packedLight, packedOverlay);
-        renderModulePart(MODULE_SOLAR_TEXTURE, MODULE_SOLAR, poseStack, buffer, packedLight, packedOverlay);
-    }
-
-    public static void renderModuleRawLightmap(PoseStack poseStack, MultiBufferSource buffer,
-            LegacyRawLightmapCoordinates rawLightmap, int packedOverlay) {
-        renderModuleRawLightmapPart(MODULE_DOME_TEXTURE, MODULE_DOME, poseStack, buffer, rawLightmap, packedOverlay);
-        renderModuleRawLightmapPart(MODULE_LANDER_TEXTURE, MODULE_CAPSULE, poseStack, buffer, rawLightmap, packedOverlay);
-        renderModuleRawLightmapPart(MODULE_PROPULSION_TEXTURE, MODULE_PROPULSION, poseStack, buffer, rawLightmap, packedOverlay);
-        renderModuleRawLightmapPart(MODULE_SOLAR_TEXTURE, MODULE_SOLAR, poseStack, buffer, rawLightmap, packedOverlay);
-    }
-
     public static SoyuzRenderPlan soyuzRenderPlan(int skin) {
         SoyuzTextureSet textures = textureSetForSkin(skin);
         return new SoyuzRenderPlan(skin, textures,
                 new SoyuzSectionPlan("main", MAIN_RENDER_STATE, mainPartPlan(textures)),
                 new SoyuzSectionPlan("boosters", BOOSTER_RENDER_STATE, boosterPartPlan(textures)));
-    }
-
-    public static SoyuzSectionPlan moduleRenderPlan() {
-        return new SoyuzSectionPlan("module", MODULE_RENDER_STATE, modulePartPlan());
     }
 
     public static SoyuzTextureSet textureSetForSkin(int skin) {
@@ -205,34 +169,10 @@ public final class ObjSoyuzModels {
                         "BoosterSide.003"));
     }
 
-    public static List<SoyuzPartPlan> modulePartPlan() {
-        return MODULE_PART_PLAN;
-    }
-
-    private static List<SoyuzPartPlan> buildModulePartPlan() {
-        return List.of(
-                part(MODULE_DOME_TEXTURE, MODULE_DOME, "Dome"),
-                part(MODULE_LANDER_TEXTURE, MODULE_CAPSULE, "Capsule"),
-                part(MODULE_PROPULSION_TEXTURE, MODULE_PROPULSION, "Propulsion"),
-                part(MODULE_SOLAR_TEXTURE, MODULE_SOLAR, "Solar"));
-    }
-
     private static void renderSoyuzPart(ResourceLocation texture, LegacyWavefrontModel.SelectionHandle selection,
             PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay) {
         SOYUZ.renderOnlyInCallOrder(texture, poseStack, buffer, packedLight, packedOverlay, selection,
                 LegacyTexturedRenderMode.CUTOUT_CULL);
-    }
-
-    private static void renderModulePart(ResourceLocation texture, LegacyWavefrontModel.SelectionHandle selection,
-            PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay) {
-        MODULE.renderOnlyInCallOrder(texture, poseStack, buffer, packedLight, packedOverlay, selection,
-                LegacyTexturedRenderMode.CUTOUT_CULL);
-    }
-
-    private static void renderModuleRawLightmapPart(ResourceLocation texture,
-            LegacyWavefrontModel.SelectionHandle selection, PoseStack poseStack, MultiBufferSource buffer,
-            LegacyRawLightmapCoordinates rawLightmap, int packedOverlay) {
-        MODULE.renderOnlyInCallOrderRawLightmap(texture, poseStack, buffer, rawLightmap, packedOverlay, selection);
     }
 
     private static SoyuzPartPlan part(ResourceLocation texture, LegacyWavefrontModel.SelectionHandle selection,

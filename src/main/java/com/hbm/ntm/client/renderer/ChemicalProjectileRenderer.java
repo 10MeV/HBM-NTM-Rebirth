@@ -2,14 +2,15 @@ package com.hbm.ntm.client.renderer;
 
 import com.hbm.ntm.client.render.LegacyPoseRotations;
 import com.hbm.ntm.HbmNtm;
-import com.hbm.ntm.client.obj.LegacyTexturedQuadRenderer;
+import com.hbm.ntm.client.particle.HbmDeferredParticleRenderer;
 import com.hbm.ntm.client.obj.LegacyTexturedRenderMode;
 import com.hbm.ntm.client.obj.LegacyUntexturedQuadRenderer;
 import com.hbm.ntm.client.render.LegacyRenderRandom;
+import com.hbm.ntm.client.render.LegacyMachineEffectPresenter;
+import com.hbm.ntm.client.render.LegacyMachineEffectPresenter.PresentStage;
 import com.hbm.ntm.entity.projectile.ChemicalProjectileEntity;
 import com.hbm.ntm.entity.projectile.ChemicalProjectileEntity.ChemicalStyle;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.EntityRenderer;
@@ -60,8 +61,8 @@ public class ChemicalProjectileRenderer extends EntityRenderer<ChemicalProjectil
 
         poseStack.pushPose();
         poseStack.mulPose(entityRenderDispatcher.cameraOrientation());
-        LegacyTexturedQuadRenderer.quadDirect(PARTICLE, poseStack, buffer, LightTexture.FULL_BRIGHT,
-                OverlayTexture.NO_OVERLAY, LegacyTexturedRenderMode.TRANSLUCENT, 0.0F, 0.0F, 1.0F,
+        HbmDeferredParticleRenderer.submitTranslucentQuad(PARTICLE, poseStack, buffer, LightTexture.FULL_BRIGHT,
+                OverlayTexture.NO_OVERLAY,
                 -size, -size, 0.0F, 1 - uMirror, 1 - vMirror,
                 size, -size, 0.0F, uMirror, 1 - vMirror,
                 size, size, 0.0F, uMirror, vMirror,
@@ -83,19 +84,20 @@ public class ChemicalProjectileRenderer extends EntityRenderer<ChemicalProjectil
         LegacyPoseRotations.rotateYDegrees(poseStack, yaw);
         LegacyPoseRotations.rotateXDegrees(poseStack, -pitch - 90.0F);
         int nearAlpha = LegacyUntexturedQuadRenderer.alpha(alpha);
-        VertexConsumer consumer = LegacyUntexturedQuadRenderer.consumer(buffer,
-                LegacyTexturedRenderMode.ADDITIVE_NO_DEPTH_WRITE, 0);
-        PoseStack.Pose pose = poseStack.last();
-        beamFace(consumer, pose, -size, -size, size, -size, length, nearAlpha);
-        beamFace(consumer, pose, -size, size, size, size, length, nearAlpha);
-        beamFace(consumer, pose, -size, -size, -size, size, length, nearAlpha);
-        beamFace(consumer, pose, size, -size, size, size, length, nearAlpha);
+        LegacyMachineEffectPresenter.enqueueUntexturedQuadGroup(PresentStage.AFTER_LEVEL, poseStack, buffer,
+                LegacyTexturedRenderMode.ADDITIVE_NO_DEPTH_WRITE, quads -> {
+                    beamFace(quads, -size, -size, size, -size, length, nearAlpha);
+                    beamFace(quads, -size, size, size, size, length, nearAlpha);
+                    beamFace(quads, -size, -size, -size, size, length, nearAlpha);
+                    beamFace(quads, size, -size, size, size, length, nearAlpha);
+                });
         poseStack.popPose();
     }
 
-    private static void beamFace(VertexConsumer consumer, PoseStack.Pose pose, double x0, double z0, double x1, double z1,
+    private static void beamFace(LegacyMachineEffectPresenter.UntexturedQuadGroup quads,
+            double x0, double z0, double x1, double z1,
             double length, int nearAlpha) {
-        LegacyUntexturedQuadRenderer.quad(consumer, pose,
+        quads.add(
                 x0, 0.0D, z0,
                 x1, 0.0D, z1,
                 x1, length, z1,

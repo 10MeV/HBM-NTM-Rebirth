@@ -1,1 +1,22 @@
-{ "parent": "hbm_ntm_rebirth:block/rail_large_curve" }
+{
+  "parent": "hbm_ntm_rebirth:block/rail_large_curve",
+  "display": {
+    "gui": {
+      "rotation": [
+        90.0,
+        0,
+        0
+      ],
+      "translation": [
+        6.0,
+        -6.0,
+        1.5
+      ],
+      "scale": [
+        0.1875,
+        0.1875,
+        0.1875
+      ]
+    }
+  }
+}

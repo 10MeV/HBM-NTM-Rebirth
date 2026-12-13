@@ -1,17 +1,281 @@
 {
   "multipart": [
-    { "when": { "free_bottom": "true", "facing": "north" }, "apply": { "model": "hbm_ntm_rebirth:block/conveyor_chute_free" } },
-    { "when": { "free_bottom": "true", "facing": "east" }, "apply": { "model": "hbm_ntm_rebirth:block/conveyor_chute_free", "y": 90 } },
-    { "when": { "free_bottom": "true", "facing": "south" }, "apply": { "model": "hbm_ntm_rebirth:block/conveyor_chute_free", "y": 180 } },
-    { "when": { "free_bottom": "true", "facing": "west" }, "apply": { "model": "hbm_ntm_rebirth:block/conveyor_chute_free", "y": 270 } },
-    { "when": { "free_bottom": "false" }, "apply": { "model": "hbm_ntm_rebirth:block/conveyor_chute_frame" } },
-    { "when": { "free_bottom": "false", "north_belt": "true" }, "apply": { "model": "hbm_ntm_rebirth:block/conveyor_chute_stub_north" } },
-    { "when": { "free_bottom": "false", "east_belt": "true" }, "apply": { "model": "hbm_ntm_rebirth:block/conveyor_chute_stub_north", "y": 90 } },
-    { "when": { "free_bottom": "false", "south_belt": "true" }, "apply": { "model": "hbm_ntm_rebirth:block/conveyor_chute_stub_north", "y": 180 } },
-    { "when": { "free_bottom": "false", "west_belt": "true" }, "apply": { "model": "hbm_ntm_rebirth:block/conveyor_chute_stub_north", "y": 270 } },
-    { "when": { "free_bottom": "false", "north_belt": "false" }, "apply": { "model": "hbm_ntm_rebirth:block/conveyor_chute_glass_north" } },
-    { "when": { "free_bottom": "false", "east_belt": "false" }, "apply": { "model": "hbm_ntm_rebirth:block/conveyor_chute_glass_north", "y": 90 } },
-    { "when": { "free_bottom": "false", "south_belt": "false" }, "apply": { "model": "hbm_ntm_rebirth:block/conveyor_chute_glass_north", "y": 180 } },
-    { "when": { "free_bottom": "false", "west_belt": "false" }, "apply": { "model": "hbm_ntm_rebirth:block/conveyor_chute_glass_north", "y": 270 } }
+    {
+      "when": {
+        "free_bottom": "true",
+        "facing": "north"
+      },
+      "apply": {
+        "model": "hbm_ntm_rebirth:block/conveyor_chute_free"
+      }
+    },
+    {
+      "when": {
+        "free_bottom": "true",
+        "facing": "south"
+      },
+      "apply": {
+        "model": "hbm_ntm_rebirth:block/conveyor_chute_free_south"
+      }
+    },
+    {
+      "when": {
+        "free_bottom": "true",
+        "facing": "west"
+      },
+      "apply": {
+        "model": "hbm_ntm_rebirth:block/conveyor_chute_free_west"
+      }
+    },
+    {
+      "when": {
+        "free_bottom": "true",
+        "facing": "east"
+      },
+      "apply": {
+        "model": "hbm_ntm_rebirth:block/conveyor_chute_free_east"
+      }
+    },
+    {
+      "when": {
+        "free_bottom": "false",
+        "facing": "north",
+        "west_belt": "true"
+      },
+      "apply": {
+        "model": "hbm_ntm_rebirth:block/conveyor_chute_stub_west"
+      }
+    },
+    {
+      "when": {
+        "free_bottom": "false",
+        "facing": "north",
+        "east_belt": "true"
+      },
+      "apply": {
+        "model": "hbm_ntm_rebirth:block/conveyor_chute_stub_east"
+      }
+    },
+    {
+      "when": {
+        "free_bottom": "false",
+        "facing": "north",
+        "north_belt": "true"
+      },
+      "apply": {
+        "model": "hbm_ntm_rebirth:block/conveyor_chute_stub_north"
+      }
+    },
+    {
+      "when": {
+        "free_bottom": "false",
+        "facing": "north",
+        "south_belt": "true"
+      },
+      "apply": {
+        "model": "hbm_ntm_rebirth:block/conveyor_chute_stub_south"
+      }
+    },
+    {
+      "when": {
+        "free_bottom": "false",
+        "facing": "south",
+        "west_belt": "true"
+      },
+      "apply": {
+        "model": "hbm_ntm_rebirth:block/conveyor_chute_stub_west_facing_south"
+      }
+    },
+    {
+      "when": {
+        "free_bottom": "false",
+        "facing": "south",
+        "east_belt": "true"
+      },
+      "apply": {
+        "model": "hbm_ntm_rebirth:block/conveyor_chute_stub_east_facing_south"
+      }
+    },
+    {
+      "when": {
+        "free_bottom": "false",
+        "facing": "south",
+        "north_belt": "true"
+      },
+      "apply": {
+        "model": "hbm_ntm_rebirth:block/conveyor_chute_stub_north_facing_south"
+      }
+    },
+    {
+      "when": {
+        "free_bottom": "false",
+        "facing": "south",
+        "south_belt": "true"
+      },
+      "apply": {
+        "model": "hbm_ntm_rebirth:block/conveyor_chute_stub_south_facing_south"
+      }
+    },
+    {
+      "when": {
+        "free_bottom": "false",
+        "facing": "west",
+        "west_belt": "true"
+      },
+      "apply": {
+        "model": "hbm_ntm_rebirth:block/conveyor_chute_stub_west_facing_west"
+      }
+    },
+    {
+      "when": {
+        "free_bottom": "false",
+        "facing": "west",
+        "east_belt": "true"
+      },
+      "apply": {
+        "model": "hbm_ntm_rebirth:block/conveyor_chute_stub_east_facing_west"
+      }
+    },
+    {
+      "when": {
+        "free_bottom": "false",
+        "facing": "west",
+        "north_belt": "true"
+      },
+      "apply": {
+        "model": "hbm_ntm_rebirth:block/conveyor_chute_stub_north_facing_west"
+      }
+    },
+    {
+      "when": {
+        "free_bottom": "false",
+        "facing": "west",
+        "south_belt": "true"
+      },
+      "apply": {
+        "model": "hbm_ntm_rebirth:block/conveyor_chute_stub_south_facing_west"
+      }
+    },
+    {
+      "when": {
+        "free_bottom": "false",
+        "facing": "east",
+        "west_belt": "true"
+      },
+      "apply": {
+        "model": "hbm_ntm_rebirth:block/conveyor_chute_stub_west_facing_east"
+      }
+    },
+    {
+      "when": {
+        "free_bottom": "false",
+        "facing": "east",
+        "east_belt": "true"
+      },
+      "apply": {
+        "model": "hbm_ntm_rebirth:block/conveyor_chute_stub_east_facing_east"
+      }
+    },
+    {
+      "when": {
+        "free_bottom": "false",
+        "facing": "east",
+        "north_belt": "true"
+      },
+      "apply": {
+        "model": "hbm_ntm_rebirth:block/conveyor_chute_stub_north_facing_east"
+      }
+    },
+    {
+      "when": {
+        "free_bottom": "false",
+        "facing": "east",
+        "south_belt": "true"
+      },
+      "apply": {
+        "model": "hbm_ntm_rebirth:block/conveyor_chute_stub_south_facing_east"
+      }
+    },
+    {
+      "apply": {
+        "model": "hbm_ntm_rebirth:block/conveyor_chute_frame"
+      }
+    },
+    {
+      "when": {
+        "free_bottom": "false",
+        "west_belt": "false"
+      },
+      "apply": {
+        "model": "hbm_ntm_rebirth:block/conveyor_chute_glass_west"
+      }
+    },
+    {
+      "when": {
+        "free_bottom": "true",
+        "west_belt": "false",
+        "facing": "north|south|west"
+      },
+      "apply": {
+        "model": "hbm_ntm_rebirth:block/conveyor_chute_glass_west_raised"
+      }
+    },
+    {
+      "when": {
+        "free_bottom": "false",
+        "east_belt": "false"
+      },
+      "apply": {
+        "model": "hbm_ntm_rebirth:block/conveyor_chute_glass_east"
+      }
+    },
+    {
+      "when": {
+        "free_bottom": "true",
+        "east_belt": "false",
+        "facing": "north|south|east"
+      },
+      "apply": {
+        "model": "hbm_ntm_rebirth:block/conveyor_chute_glass_east_raised"
+      }
+    },
+    {
+      "when": {
+        "free_bottom": "false",
+        "north_belt": "false"
+      },
+      "apply": {
+        "model": "hbm_ntm_rebirth:block/conveyor_chute_glass_north"
+      }
+    },
+    {
+      "when": {
+        "free_bottom": "true",
+        "north_belt": "false",
+        "facing": "north|west|east"
+      },
+      "apply": {
+        "model": "hbm_ntm_rebirth:block/conveyor_chute_glass_north_raised"
+      }
+    },
+    {
+      "when": {
+        "free_bottom": "false",
+        "south_belt": "false"
+      },
+      "apply": {
+        "model": "hbm_ntm_rebirth:block/conveyor_chute_glass_south"
+      }
+    },
+    {
+      "when": {
+        "free_bottom": "true",
+        "south_belt": "false",
+        "facing": "south|west|east"
+      },
+      "apply": {
+        "model": "hbm_ntm_rebirth:block/conveyor_chute_glass_south_raised"
+      }
+    }
   ]
 }

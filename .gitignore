@@ -4,6 +4,7 @@
 /build/
 /build-*/
 /build-codex*.png
+/build-codex*
 /bin/
 /out/
 /target/

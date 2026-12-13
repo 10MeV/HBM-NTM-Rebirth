@@ -175,7 +175,7 @@ public class DnsArmorItem extends FsbPoweredArmorItem {
         return true;
     }
 
-    public static float applyLegacyPreResistanceHurt(Player player, DamageSource source, float amount) {
+    public static float applyLegacyFsbHurt(Player player, DamageSource source, float amount) {
         if (!hasDnsFullSet(player)) {
             return amount;
         }

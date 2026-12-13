@@ -28,7 +28,6 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
 
 public class PoweredCondenserBlockEntity extends HbmEnergyAndFluidBlockEntity
@@ -360,8 +359,4 @@ public class PoweredCondenserBlockEntity extends HbmEnergyAndFluidBlockEntity
                 HbmFluidPortLayouts.LegacyPort.of(-2, 1, 1, facing.getOpposite()));
     }
 
-    @Override
-    public AABB getRenderBoundingBox() {
-        return LegacyMachineRenderBounds.visibleMultiblockOr(this, super.getRenderBoundingBox());
-    }
 }

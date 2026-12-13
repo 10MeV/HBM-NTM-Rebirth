@@ -14,7 +14,6 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.ArrayDeque;
@@ -707,13 +706,7 @@ public class ExplosionNukeRayParallelized extends ExplosionNukeRayBatched {
         if (LegacyExplosionFluidCleanup.isLegacyLiquidBlock(state)) {
             return 0.1F;
         }
-        if (state.is(Blocks.SANDSTONE)) {
-            return HbmBlockStateUtil.explosionResistance(Blocks.STONE.defaultBlockState());
-        }
-        if (state.is(Blocks.OBSIDIAN)) {
-            return HbmBlockStateUtil.explosionResistance(Blocks.STONE.defaultBlockState()) * 3.0F;
-        }
-        return state.getBlock().getExplosionResistance();
+        return masqueradeResistance(state);
     }
 
     private double energyLoss(float resistance, double currentRayPosition) {

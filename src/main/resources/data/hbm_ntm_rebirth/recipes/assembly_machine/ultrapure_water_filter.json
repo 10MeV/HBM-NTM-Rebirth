@@ -1,0 +1,44 @@
+{
+  "type": "hbm_ntm_rebirth:assembly_machine",
+  "duration": 200,
+  "input_fluids": [],
+  "input_items": [
+    {
+      "count": 16,
+      "ingredient": {
+        "tag": "forge:ingots/polymer"
+      },
+      "legacy_ore": "ingotPolymer"
+    },
+    {
+      "count": 8,
+      "ingredient": {
+        "tag": "forge:ingots/fiberglass"
+      },
+      "legacy_ore": "ingotFiberglass"
+    },
+    {
+      "count": 16,
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:filter_coal"
+      }
+    },
+    {
+      "count": 8,
+      "ingredient": {
+        "tag": "forge:ingots/rubber"
+      },
+      "legacy_ore": "ingotRubber"
+    }
+  ],
+  "internal_name": "ass.ultrapureWaterFilter",
+  "output_fluids": [],
+  "output_items": [
+    {
+      "item": "hbm_ntm_rebirth:ultrapure_water_filter",
+      "nbt": "{Damage:0}"
+    }
+  ],
+  "pools": [],
+  "power": 100
+}

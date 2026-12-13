@@ -1,0 +1,22 @@
+{
+  "title": "cannery.silicon_crystal_grower",
+  "icon": {"id": "hbm_ntm_rebirth:silicon_crystal_grower", "count": 1, "meta": 0},
+  "triggers": [{"id": "hbm_ntm_rebirth:silicon_crystal_grower", "count": 1, "meta": 0}],
+  "see_also": ["cannery.wafer_saw", "cannery.air_purifier", "cannery.euv_lithography"],
+  "world": [3, 6, 3],
+  "reference_size": [400, 270],
+  "scenes": [
+    [
+      {"kind": "zoom", "args": [2.85, 0]},
+      {"kind": "offset", "args": [1.25, 0.88, -1.25, 0]},
+      {"kind": "create", "args": [0, {"renderer": "semiconductor", "data": {"machine": "SILICON_CRYSTAL_GROWER", "x": 0, "y": 0, "z": 0}}]},
+      {"kind": "create", "args": [1, {
+        "renderer": "panel", "anchor": [0, 0.5, 1.5], "orientation": "LEFT", "wrap": 118,
+        "colors": [-144760, -2786225, -5553629, -15065310],
+        "lines": [[{"translate": "cannery.lithography.silicon_crystal_grower"}], [{"id": "hbm_ntm_rebirth:ingot_silicon", "count": 64, "meta": 0}, "→", {"id": "hbm_ntm_rebirth:silicon_monocrystal", "count": 1, "meta": 0}]]
+      }]},
+      {"kind": "rotate", "args": [-9, 12, 12]},
+      {"kind": "wait", "args": [140]}
+    ]
+  ]
+}

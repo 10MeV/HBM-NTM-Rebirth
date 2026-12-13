@@ -556,9 +556,14 @@ public class RotaryFurnaceBlockEntity extends HbmFluidBlockEntity
         }
     }
 
+    private AABB cachedRenderBounds;
+
     @Override
     public AABB getRenderBoundingBox() {
-        return new AABB(worldPosition.offset(-4, 0, -4), worldPosition.offset(4, 6, 4));
+        if (cachedRenderBounds == null) {
+            cachedRenderBounds = new AABB(worldPosition.offset(-4, 0, -4), worldPosition.offset(4, 6, 4));
+        }
+        return cachedRenderBounds;
     }
 
     private boolean tickServer(Level level, BlockPos pos, BlockState state) {

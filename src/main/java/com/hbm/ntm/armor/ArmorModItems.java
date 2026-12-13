@@ -14,6 +14,7 @@ import com.hbm.ntm.player.HbmLivingProperties;
 import com.hbm.ntm.player.HbmPlayerProperties;
 import com.hbm.ntm.radiation.ArmorUtil;
 import com.hbm.ntm.radiation.ModDamageSources;
+import com.hbm.ntm.radiation.RadiationUtil;
 import com.hbm.ntm.registry.ModBlocks;
 import com.hbm.ntm.registry.ModEffects;
 import com.hbm.ntm.registry.ModItems;
@@ -956,6 +957,13 @@ public final class ArmorModItems {
         }
     }
 
+    private static void removeRadiation(LivingEntity entity, float dose) {
+        if (!entity.level().isClientSide && !RadiationUtil.isPlayerRadiationImmune(entity)) {
+            // Both callbacks used the direct setter, with only a lower bound.
+            HbmLivingProperties.setRadiation(entity, Math.max(0.0F, HbmLivingProperties.getRadiation(entity) - dose));
+        }
+    }
+
     public static class Quartz extends ArmorModItem {
         public Quartz(Item.Properties properties) {
             super(properties, ArmorModHandler.ArmorModSlot.EXTRA, true, true, true, true);
@@ -976,7 +984,7 @@ public final class ArmorModItems {
 
         @Override
         public void onArmorModHurt(LivingHurtEvent event, ItemStack armor, ItemStack mod) {
-            HbmLivingProperties.incrementRadiation(event.getEntity(), -10.0F);
+            removeRadiation(event.getEntity(), 10.0F);
         }
     }
 
@@ -1575,7 +1583,7 @@ public final class ArmorModItems {
 
         @Override
         public void onArmorModTick(LivingEntity entity, ItemStack armor, ItemStack mod) {
-            HbmLivingProperties.incrementRadiation(entity, -0.5F);
+            removeRadiation(entity, 0.5F);
         }
     }
 
@@ -1917,13 +1925,6 @@ public final class ArmorModItems {
             tooltip.add(installedLine(mod, ChatFormatting.DARK_PURPLE,
                     " (" + String.join(" / ", desc) + " / "
                             + (mod.getMaxDamage() - mod.getDamageValue()) + "HP)"));
-        }
-
-        @Override
-        public void onArmorModTick(LivingEntity entity, ItemStack armor, ItemStack mod) {
-            if (polonium && !entity.level().isClientSide) {
-                HbmLivingProperties.incrementRadiation(entity, 100.0F);
-            }
         }
 
         @Override

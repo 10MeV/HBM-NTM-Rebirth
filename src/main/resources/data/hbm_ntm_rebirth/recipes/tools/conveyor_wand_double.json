@@ -6,9 +6,8 @@
   ],
   "key": {
     "C": {
-      "type": "forge:nbt",
-      "item": "hbm_ntm_rebirth:conveyor_wand",
-      "nbt": "{Type:\"REGULAR\"}"
+      "type": "hbm_ntm_rebirth:conveyor_variant",
+      "variant": "REGULAR"
     },
     "P": {
       "tag": "forge:plates/iron"

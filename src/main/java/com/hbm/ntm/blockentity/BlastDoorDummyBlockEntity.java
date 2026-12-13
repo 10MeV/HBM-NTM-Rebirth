@@ -19,7 +19,9 @@ public class BlastDoorDummyBlockEntity extends BlockEntity {
     }
 
     public void setCorePos(BlockPos corePos) {
+        if (this.corePos.equals(corePos)) return;
         this.corePos = corePos.immutable();
+        com.hbm.ntm.room.SealedRoomManager.interiorChanged(level, worldPosition);
         setChanged();
     }
 

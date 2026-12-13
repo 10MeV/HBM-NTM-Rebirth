@@ -21,6 +21,7 @@ import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraftforge.client.model.data.ModelData;
 import net.minecraftforge.client.model.pipeline.VertexConsumerWrapper;
+import org.joml.Matrix4fc;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -28,6 +29,7 @@ import java.util.List;
 /** Legacy World in a Jar screen: scene controls and related tutorials around a scripted orthographic world. */
 public final class JarTutorialScreen extends Screen {
     private final JarTutorialLibrary.Tutorial tutorial;
+    private final QmawScreen article;
     public final JarTimeline timeline;
     private final JarDisplayWorld world;
     private JarPanelRenderer panels;
@@ -35,8 +37,12 @@ public final class JarTutorialScreen extends Screen {
     private final List<JsonObject> titles = new ArrayList<>();
 
     public JarTutorialScreen(JarTutorialLibrary.Tutorial tutorial) {
+        this(tutorial, null);
+    }
+    JarTutorialScreen(JarTutorialLibrary.Tutorial tutorial, QmawScreen article) {
         super(Component.translatable(tutorial.title()));
         this.tutorial = tutorial;
+        this.article = article;
         timeline = new JarTimeline(tutorial.data());
         world = new JarDisplayWorld(timeline);
         for (String key : tutorial.seeAlso()) {
@@ -58,16 +64,24 @@ public final class JarTutorialScreen extends Screen {
         RenderSystem.enableDepthTest();
         Lighting.setupFor3DItems();
         PoseStack pose = graphics.pose();
+        Matrix4fc view;
         pose.pushPose();
         try (var context = LegacyModelViewRenderContext.enterGuiProjection()) {
             pose.translate(width / 2D, height / 2D, 400);
             LegacyPoseRotations.scaleUniform(pose, -10);
             pose.scale(1, 1, .5F);
-            float zoom = (float) timeline.zoom(); pose.scale(zoom, zoom, zoom);
+            float zoom = (float) timeline.zoom();
+            // Opt-in for model-space callouts only. Legacy panels have fixed screen coordinates.
+            if (tutorial.data().has("reference_size")) {
+                var size = tutorial.data().getAsJsonArray("reference_size");
+                zoom *= Math.min(width / size.get(0).getAsFloat(), height / size.get(1).getAsFloat());
+            }
+            pose.scale(zoom, zoom, zoom);
             LegacyPoseRotations.rotateXDegrees(pose, (float) timeline.pitch());
             LegacyPoseRotations.rotateYDegrees(pose, (float) timeline.yaw());
             pose.translate(timeline.sizeX / -2D, timeline.sizeY / -2D, timeline.sizeZ / -2D);
             pose.translate(timeline.offsetX(), timeline.offsetY(), timeline.offsetZ());
+            view = pose.last().pose();
             for (int x = 0; x < timeline.sizeX; x++) for (int y = 0; y < timeline.sizeY; y++) for (int z = 0; z < timeline.sizeZ; z++) {
                 BlockPos pos = new BlockPos(x, y, z); BlockState state = world.getBlockState(pos);
                 if (state.isAir()) continue;
@@ -126,7 +140,7 @@ public final class JarTutorialScreen extends Screen {
         pose.translate(0, 0, 1000);
         try {
             RenderSystem.disableDepthTest();
-            for (var actor : timeline.actors.values()) if (actor.renderer.equals("panel")) panels.draw(graphics, actor.definition, width, height);
+            for (var actor : timeline.actors.values()) if (actor.renderer.equals("panel")) panels.draw(graphics, actor.definition, width, height, view);
             if (hasAltDown()) graphics.renderTooltip(font, Component.literal((mx - width / 2) + " / " + (my - height / 2)), mx, my);
             drawControl(graphics, mx, my, width / 2 - 12, timeline.paused() ? 64 : 40, false);
             drawControl(graphics, mx, my, width / 2 - 48, 88, timeline.scene() == 0);
@@ -136,7 +150,7 @@ public final class JarTutorialScreen extends Screen {
                 graphics.blit(JarPanelRenderer.UTILITY, 15, y, 136, i == 0 ? 48 : 72, 24, 24);
                 var icon = i == 0 ? tutorial.icon() : related.get(i - 1).icon();
                 graphics.renderItem(icon, 19, y + 4); graphics.renderItemDecorations(font, icon, 19, y + 4);
-                if (inside(mx, my, 15, y)) panels.draw(graphics, titles.get(i), 0, 0);
+                if (inside(mx, my, 15, y)) panels.draw(graphics, titles.get(i), 0, 0, view);
             }
             graphics.flush();
         } finally { pose.popPose(); }
@@ -153,9 +167,13 @@ public final class JarTutorialScreen extends Screen {
         if (inside(x, y, width / 2 - 48, height - 36) && timeline.scene() > 0) { timeline.skip(false); LegacyGuiElements.playClickSound(); return true; }
         if (inside(x, y, width / 2 + 24, height - 36) && timeline.scene() < timeline.sceneCount()) { timeline.skip(true); LegacyGuiElements.playClickSound(); return true; }
         for (int i = 0; i < related.size(); i++) if (inside(x, y, 15, 51 + 36 * i)) {
-            LegacyGuiElements.playClickSound(); minecraft.setScreen(new JarTutorialScreen(related.get(i))); return true;
+            LegacyGuiElements.playClickSound(); minecraft.setScreen(new JarTutorialScreen(related.get(i), article)); return true;
         }
         return super.mouseClicked(x, y, button);
+    }
+    @Override public void onClose() {
+        if (article != null) minecraft.setScreen(article);
+        else super.onClose();
     }
     @Override public boolean keyPressed(int key, int scan, int mods) {
         if (minecraft.options.keyInventory.matches(key, scan)) { onClose(); return true; }

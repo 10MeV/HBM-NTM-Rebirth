@@ -23,9 +23,11 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import net.minecraft.world.inventory.InventoryMenu;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
@@ -56,9 +58,11 @@ public final class LegacyMachineEffectPresenter {
     private static final Map<PresentStage, List<QueuedTask>> QUEUES = new EnumMap<>(PresentStage.class);
     private static final Map<PresentStage, List<QueuedTask>> PRESENTING = new EnumMap<>(PresentStage.class);
     private static final List<QueuedTask> TASK_POOL = new ArrayList<>();
-    private static final PresentContext PRESENT_CONTEXT = new PresentContext();
+    private static final PresentContext PRESENT_CONTEXT = new PresentContext(true);
+    private static final PresentContext BORROWED_CONTEXT = new PresentContext(false);
     private static TextureTarget lateWorldEffectTarget;
     private static boolean lateWorldDepthCaptured;
+    private static boolean lateWorldTargetActive;
     private static long frameGeneration;
     private static long presentCalls;
     private static long afterBlockEntitiesPresents;
@@ -97,7 +101,8 @@ public final class LegacyMachineEffectPresenter {
      * AFTER_LEVEL effects can then remain occluded by world geometry without being punched out by clouds.
      */
     public static void captureLateWorldDepth() {
-        if (QUEUES.get(PresentStage.AFTER_LEVEL).isEmpty()) {
+        if (QUEUES.get(PresentStage.AFTER_LEVEL).isEmpty()
+                && !com.hbm.ntm.client.particle.HbmDeferredParticleRenderer.requiresTerrainDepth()) {
             return;
         }
         Minecraft minecraft = Minecraft.getInstance();
@@ -111,6 +116,7 @@ public final class LegacyMachineEffectPresenter {
         lateWorldDepthCaptured = true;
     }
 
+    /** For callbacks without a borrowed buffer. Use the buffer-aware overload for renderer callbacks. */
     public static void enqueue(PresentStage stage, Runnable task) {
         if (task == null) {
             return;
@@ -121,6 +127,7 @@ public final class LegacyMachineEffectPresenter {
         queuedTasks++;
     }
 
+    /** Only for callbacks that do not capture a renderer's buffer or vertex consumer. */
     public static void enqueue(PresentStage stage, PoseStack poseStack, Consumer<PoseStack> task) {
         if (poseStack == null || task == null) {
             return;
@@ -129,6 +136,36 @@ public final class LegacyMachineEffectPresenter {
         QUEUES.get(resolvedStage).add(obtainTask().init(poseStack, task,
                 HbmRenderFrameCulling.currentMachineRendererSubmissionScope()));
         queuedTasks++;
+    }
+
+    public static void enqueue(PresentStage stage, PoseStack poseStack, MultiBufferSource buffer,
+            Consumer<PoseStack> task) {
+        if (poseStack == null || buffer == null || task == null) return;
+        submitSingle(stage, buffer, obtainTask().init(poseStack, task,
+                HbmRenderFrameCulling.currentMachineRendererSubmissionScope()));
+    }
+
+    private static void submitSingle(PresentStage stage, MultiBufferSource buffer, QueuedTask task) {
+        boolean queued = false;
+        try {
+            queued = submit(stage, buffer, task);
+        } finally {
+            if (!queued) releaseTask(task);
+        }
+    }
+
+    /** Returns true only when the queue takes ownership. The caller releases all other tasks. */
+    private static boolean submit(PresentStage stage, MultiBufferSource buffer, QueuedTask task) {
+        if (HbmRenderFrameFlags.canDefer(buffer)) {
+            QUEUES.get(stage == null ? PresentStage.AFTER_BLOCK_ENTITIES : stage).add(task);
+            queuedTasks++;
+            return true;
+        }
+        // LevelRenderer's breaking overlay captures a live decal consumer. Reacquiring from
+        // that wrapper later only refreshes the base consumer. Emit both sides now, without
+        // touching the stage context or ending any caller-owned batch.
+        runTask(task, BORROWED_CONTEXT);
+        return false;
     }
 
     public static void enqueueTexturedQuad(PresentStage stage, PoseStack poseStack, MultiBufferSource buffer,
@@ -142,15 +179,13 @@ public final class LegacyMachineEffectPresenter {
         if (poseStack == null || buffer == null || texture == null || renderMode == null) {
             return;
         }
-        PresentStage resolvedStage = stage == null ? PresentStage.AFTER_BLOCK_ENTITIES : stage;
-        QUEUES.get(resolvedStage).add(obtainTask().initTexturedQuad(poseStack, buffer, texture, renderMode,
+        submitSingle(stage, buffer, obtainTask().initTexturedQuad(poseStack, buffer, texture, renderMode,
                 packedLight, packedOverlay, normalX, normalY, normalZ,
                 x0, y0, z0, u0, v0, alpha,
                 x1, y1, z1, u1, v1, alpha,
                 x2, y2, z2, u2, v2, alpha,
                 x3, y3, z3, u3, v3, alpha,
                 color, HbmRenderFrameCulling.currentMachineRendererSubmissionScope()));
-        queuedTasks++;
     }
 
     public static void enqueueDangerDiamond(PresentStage stage, PoseStack poseStack, MultiBufferSource buffer,
@@ -159,11 +194,9 @@ public final class LegacyMachineEffectPresenter {
         if (poseStack == null || buffer == null || renderMode == null) {
             return;
         }
-        PresentStage resolvedStage = stage == null ? PresentStage.AFTER_BLOCK_ENTITIES : stage;
-        QUEUES.get(resolvedStage).add(obtainTask().initDangerDiamond(poseStack, buffer, packedLight, packedOverlay,
+        submitSingle(stage, buffer, obtainTask().initDangerDiamond(poseStack, buffer, packedLight, packedOverlay,
                 renderMode, poison, flammability, reactivity, symbol,
                 HbmRenderFrameCulling.currentMachineRendererSubmissionScope()));
-        queuedTasks++;
     }
 
     public static void enqueueSolidBeamGroup(PresentStage stage, PoseStack poseStack, MultiBufferSource buffer,
@@ -178,9 +211,7 @@ public final class LegacyMachineEffectPresenter {
         try {
             beams.accept(task);
             if (task.hasBeamSpecs()) {
-                QUEUES.get(resolvedStage).add(task);
-                queuedTasks++;
-                queued = true;
+                queued = submit(resolvedStage, buffer, task);
             }
         } finally {
             if (!queued) {
@@ -203,9 +234,7 @@ public final class LegacyMachineEffectPresenter {
         try {
             task.add(x, y, z, wave, outerColor, innerColor, start, segments, size, layers, thickness);
             if (task.hasBeamSpecs()) {
-                QUEUES.get(resolvedStage).add(task);
-                queuedTasks++;
-                queued = true;
+                queued = submit(resolvedStage, buffer, task);
             }
         } finally {
             if (!queued) {
@@ -234,9 +263,7 @@ public final class LegacyMachineEffectPresenter {
                         start, (int) (length * 5.0D), size, layers, thickness);
             }
             if (task.hasBeamSpecs()) {
-                QUEUES.get(resolvedStage).add(task);
-                queuedTasks++;
-                queued = true;
+                queued = submit(resolvedStage, buffer, task);
             }
         } finally {
             if (!queued) {
@@ -262,9 +289,7 @@ public final class LegacyMachineEffectPresenter {
                         start, segments, size, layers, thickness);
             }
             if (task.hasBeamSpecs()) {
-                QUEUES.get(resolvedStage).add(task);
-                queuedTasks++;
-                queued = true;
+                queued = submit(resolvedStage, buffer, task);
             }
         } finally {
             if (!queued) {
@@ -293,9 +318,7 @@ public final class LegacyMachineEffectPresenter {
                     LegacyBeamRenderer.WaveType.RANDOM, 0x202060, 0x202060, randomStartB, 6, beamScale, 2,
                     0.0625F * beamScale);
             if (task.hasBeamSpecs()) {
-                QUEUES.get(resolvedStage).add(task);
-                queuedTasks++;
-                queued = true;
+                queued = submit(resolvedStage, buffer, task);
             }
         } finally {
             if (!queued) {
@@ -335,9 +358,7 @@ public final class LegacyMachineEffectPresenter {
                 }
             }
             if (task.hasBeamSpecs()) {
-                QUEUES.get(resolvedStage).add(task);
-                queuedTasks++;
-                queued = true;
+                queued = submit(resolvedStage, buffer, task);
             }
         } finally {
             if (!queued) {
@@ -360,9 +381,7 @@ public final class LegacyMachineEffectPresenter {
             addDualRandomSolidBeam(task, x, y, z, outerColor, innerColor, start,
                     longSegments, longSize, shortSegments, shortSize, layers, thickness);
             if (task.hasBeamSpecs()) {
-                QUEUES.get(resolvedStage).add(task);
-                queuedTasks++;
-                queued = true;
+                queued = submit(resolvedStage, buffer, task);
             }
         } finally {
             if (!queued) {
@@ -392,9 +411,7 @@ public final class LegacyMachineEffectPresenter {
                     LegacyTileRenderPlans.DFC_EMITTER_RANDOM_COLOR, randomStart + 1, range * 2, 0.125F, 4,
                     0.0625F);
             if (task.hasBeamSpecs()) {
-                QUEUES.get(resolvedStage).add(task);
-                queuedTasks++;
-                queued = true;
+                queued = submit(resolvedStage, buffer, task);
             }
         } finally {
             if (!queued) {
@@ -424,9 +441,7 @@ public final class LegacyMachineEffectPresenter {
                         LegacyTileRenderPlans.DFC_INJECTOR_INNER_COLOR, randomStart + 1, range, 0.0625F);
             }
             if (task.hasBeamSpecs()) {
-                QUEUES.get(resolvedStage).add(task);
-                queuedTasks++;
-                queued = true;
+                queued = submit(resolvedStage, buffer, task);
             }
         } finally {
             if (!queued) {
@@ -456,9 +471,7 @@ public final class LegacyMachineEffectPresenter {
                     LegacyBeamRenderer.WaveType.SPIRAL, LegacyTileRenderPlans.DFC_STABILIZER_OUTER_COLOR,
                     LegacyTileRenderPlans.DFC_STABILIZER_INNER_COLOR, slowStart, segments, 0.125F);
             if (task.hasBeamSpecs()) {
-                QUEUES.get(resolvedStage).add(task);
-                queuedTasks++;
-                queued = true;
+                queued = submit(resolvedStage, buffer, task);
             }
         } finally {
             if (!queued) {
@@ -484,9 +497,7 @@ public final class LegacyMachineEffectPresenter {
                     LegacyBeamRenderer.WaveType.RANDOM, color, color, randomStart, length / 2 + 1, 0.0625F, 2,
                     0.0625F);
             if (task.hasBeamSpecs()) {
-                QUEUES.get(resolvedStage).add(task);
-                queuedTasks++;
-                queued = true;
+                queued = submit(resolvedStage, buffer, task);
             }
         } finally {
             if (!queued) {
@@ -507,9 +518,7 @@ public final class LegacyMachineEffectPresenter {
         try {
             LegacyEmitterBeamRenderer.emitBeamPlans(beam, girth, effect, rawColor, worldTime, partialTick, task);
             if (task.hasBeamSpecs()) {
-                QUEUES.get(resolvedStage).add(task);
-                queuedTasks++;
-                queued = true;
+                queued = submit(resolvedStage, buffer, task);
             }
         } finally {
             if (!queued) {
@@ -531,9 +540,7 @@ public final class LegacyMachineEffectPresenter {
         try {
             task.add(x, y, z, wave, outerColor, innerColor, start, segments, size);
             if (task.hasBeamSpecs()) {
-                QUEUES.get(resolvedStage).add(task);
-                queuedTasks++;
-                queued = true;
+                queued = submit(resolvedStage, buffer, task);
             }
         } finally {
             if (!queued) {
@@ -577,9 +584,7 @@ public final class LegacyMachineEffectPresenter {
                     LegacyBeamRenderer.WaveType.SPIRAL, 0xFF8080, 0xFFFFFF, (int) (currentMillis % 360L) + 180,
                     15, 0.125F);
             if (task.hasBeamSpecs()) {
-                QUEUES.get(resolvedStage).add(task);
-                queuedTasks++;
-                queued = true;
+                queued = submit(resolvedStage, buffer, task);
             }
         } finally {
             if (!queued) {
@@ -600,9 +605,7 @@ public final class LegacyMachineEffectPresenter {
         try {
             beams.accept(task);
             if (task.hasBeamSpecs()) {
-                QUEUES.get(resolvedStage).add(task);
-                queuedTasks++;
-                queued = true;
+                queued = submit(resolvedStage, buffer, task);
             }
         } finally {
             if (!queued) {
@@ -623,9 +626,7 @@ public final class LegacyMachineEffectPresenter {
         try {
             sparks.accept(task);
             if (task.hasSparkSpecs()) {
-                QUEUES.get(resolvedStage).add(task);
-                queuedTasks++;
-                queued = true;
+                queued = submit(resolvedStage, buffer, task);
             }
         } finally {
             if (!queued) {
@@ -663,9 +664,7 @@ public final class LegacyMachineEffectPresenter {
         try {
             quads.accept(task);
             if (task.hasUntexturedQuads()) {
-                QUEUES.get(resolvedStage).add(task);
-                queuedTasks++;
-                queued = true;
+                queued = submit(resolvedStage, buffer, task);
             }
         } finally {
             if (!queued) {
@@ -690,9 +689,7 @@ public final class LegacyMachineEffectPresenter {
                 task.add(offsets[i], offsets[i + 1], offsets[i + 2]);
             }
             if (task.hasSolarBoilerBeams()) {
-                QUEUES.get(resolvedStage).add(task);
-                queuedTasks++;
-                queued = true;
+                queued = submit(resolvedStage, buffer, task);
             }
         } finally {
             if (!queued) {
@@ -715,9 +712,7 @@ public final class LegacyMachineEffectPresenter {
         try {
             beams.accept(task);
             if (task.hasSolarBoilerBeams()) {
-                QUEUES.get(resolvedStage).add(task);
-                queuedTasks++;
-                queued = true;
+                queued = submit(resolvedStage, buffer, task);
             }
         } finally {
             if (!queued) {
@@ -747,9 +742,7 @@ public final class LegacyMachineEffectPresenter {
         try {
             quads.accept(task);
             if (task.hasTexturedQuadGroupQuads()) {
-                QUEUES.get(resolvedStage).add(task);
-                queuedTasks++;
-                queued = true;
+                queued = submit(resolvedStage, buffer, task);
             }
         } finally {
             if (!queued) {
@@ -773,9 +766,7 @@ public final class LegacyMachineEffectPresenter {
                 if (presentObjPartInShadow(resolvedStage, task)) {
                     return;
                 }
-                QUEUES.get(resolvedStage).add(task);
-                queuedTasks++;
-                queued = true;
+                queued = submit(resolvedStage, buffer, task);
             }
         } finally {
             if (!queued) {
@@ -799,9 +790,7 @@ public final class LegacyMachineEffectPresenter {
                 if (presentObjPartInShadow(resolvedStage, task)) {
                     return;
                 }
-                QUEUES.get(resolvedStage).add(task);
-                queuedTasks++;
-                queued = true;
+                queued = submit(resolvedStage, buffer, task);
             }
         } finally {
             if (!queued) {
@@ -826,9 +815,7 @@ public final class LegacyMachineEffectPresenter {
                 if (presentObjPartInShadow(resolvedStage, task)) {
                     return;
                 }
-                QUEUES.get(resolvedStage).add(task);
-                queuedTasks++;
-                queued = true;
+                queued = submit(resolvedStage, buffer, task);
             }
         } finally {
             if (!queued) {
@@ -844,11 +831,15 @@ public final class LegacyMachineEffectPresenter {
         }
         // A shadow-space pose must be consumed in that pass, never replayed with the main projection.
         // OBJ part tasks submit to the shared backend/caller buffer and do not use PresentContext.
+        runTask(task, BORROWED_CONTEXT);
+        return true;
+    }
+
+    private static void runTask(QueuedTask task, PresentContext context) {
         try {
-            task.run();
+            task.run(context);
             presentedTasks++;
             currentFramePresentedTasks++;
-            return true;
         } catch (RuntimeException exception) {
             failedTasks++;
             throw exception;
@@ -867,9 +858,7 @@ public final class LegacyMachineEffectPresenter {
         try {
             quads.accept(task);
             if (task.hasAtlasSpriteQuads()) {
-                QUEUES.get(resolvedStage).add(task);
-                queuedTasks++;
-                queued = true;
+                queued = submit(resolvedStage, buffer, task);
             }
         } finally {
             if (!queued) {
@@ -914,14 +903,7 @@ public final class LegacyMachineEffectPresenter {
         try {
             lateWorldTargetBound = resolvedStage == PresentStage.AFTER_LEVEL && beginLateWorldEffects();
             for (QueuedTask task : tasks) {
-                try {
-                    task.run(context);
-                    presentedTasks++;
-                    currentFramePresentedTasks++;
-                } catch (RuntimeException exception) {
-                    failedTasks++;
-                    throw exception;
-                }
+                runTask(task, context);
             }
             if (flushBlockEntityBackend) {
                 LegacyWavefrontModel.flushRenderBackend(
@@ -957,11 +939,12 @@ public final class LegacyMachineEffectPresenter {
             lateWorldEffectTarget = null;
         }
         lateWorldDepthCaptured = false;
+        lateWorldTargetActive = false;
         clears++;
     }
 
     private static boolean beginLateWorldEffects() {
-        if (!lateWorldDepthCaptured || lateWorldEffectTarget == null) {
+        if (lateWorldTargetActive || !lateWorldDepthCaptured || lateWorldEffectTarget == null) {
             return false;
         }
         RenderTarget mainTarget = Minecraft.getInstance().getMainRenderTarget();
@@ -972,7 +955,18 @@ public final class LegacyMachineEffectPresenter {
         blit(mainTarget, lateWorldEffectTarget, GlConst.GL_COLOR_BUFFER_BIT);
         lateWorldEffectTarget.bindWrite(false);
         RenderSystem.viewport(0, 0, lateWorldEffectTarget.viewWidth, lateWorldEffectTarget.viewHeight);
+        lateWorldTargetActive = true;
         return true;
+    }
+
+    /** All late particles share terrain depth saved before the vanilla cloud pass. */
+    public static void presentLateWorldEffects(Runnable effects) {
+        boolean bound = beginLateWorldEffects();
+        try {
+            effects.run();
+        } finally {
+            if (bound) finishLateWorldEffects();
+        }
     }
 
     private static void finishLateWorldEffects() {
@@ -981,6 +975,7 @@ public final class LegacyMachineEffectPresenter {
         mainTarget.bindWrite(false);
         RenderSystem.viewport(0, 0, mainTarget.viewWidth, mainTarget.viewHeight);
         lateWorldDepthCaptured = false;
+        lateWorldTargetActive = false;
     }
 
     private static void ensureLateWorldEffectTarget(RenderTarget mainTarget) {
@@ -1135,113 +1130,62 @@ public final class LegacyMachineEffectPresenter {
     }
 
     private static final class PresentContext {
-        private final List<TexturedQuadConsumerEntry> texturedQuadConsumers = new ArrayList<>();
-        private final List<TexturedQuadConsumerEntry> texturedQuadConsumerPool = new ArrayList<>();
-        private final List<UntexturedConsumerEntry> untexturedConsumers = new ArrayList<>();
-        private final List<UntexturedConsumerEntry> untexturedConsumerPool = new ArrayList<>();
-        private final List<MultiBufferSource> lightmappedQuadBuffers = new ArrayList<>();
-        private final List<LineConsumerEntry> lineConsumers = new ArrayList<>();
-        private final List<LineConsumerEntry> lineConsumerPool = new ArrayList<>();
-        private final List<AtlasSpriteConsumerEntry> atlasSpriteConsumers = new ArrayList<>();
-        private final List<AtlasSpriteConsumerEntry> atlasSpriteConsumerPool = new ArrayList<>();
+        // Only the shared world source participates in stage flushing. The borrowed context
+        // stays stateless, including when a renderer submits another task during replay.
+        private final boolean ownsBatches;
+        private final List<RenderType> textured = new ArrayList<>();
+        private final List<RenderType> untextured = new ArrayList<>();
+        private final List<RenderType> atlas = new ArrayList<>();
+        private MultiBufferSource.BufferSource source;
+        private boolean lightmapped;
+
+        private PresentContext(boolean ownsBatches) {
+            this.ownsBatches = ownsBatches;
+        }
+
+        private VertexConsumer consumer(MultiBufferSource buffer, RenderType type, List<RenderType> types) {
+            // Resolve the exact type inside the machine's lighting scope. Never cache its
+            // consumer: switching materials can end and reuse the same fallback builder.
+            if (ownsBatches) {
+                source = (MultiBufferSource.BufferSource) buffer;
+                if (!types.contains(type)) types.add(type);
+            }
+            return buffer.getBuffer(type);
+        }
 
         private VertexConsumer texturedQuadConsumer(MultiBufferSource buffer, ResourceLocation texture,
                 LegacyTexturedRenderMode renderMode) {
-            for (TexturedQuadConsumerEntry entry : texturedQuadConsumers) {
-                if (entry.matches(buffer, texture, renderMode)) {
-                    // Another task may have switched this BufferSource to a different material.
-                    entry.consumer = LegacyTexturedQuadRenderer.vertexAlphaConsumer(texture, buffer, renderMode);
-                    return entry.consumer;
-                }
-            }
-            TexturedQuadConsumerEntry entry = obtainTexturedQuadConsumer().init(buffer, texture, renderMode,
-                    LegacyTexturedQuadRenderer.vertexAlphaConsumer(texture, buffer, renderMode));
-            texturedQuadConsumers.add(entry);
-            return entry.consumer;
+            return consumer(buffer, renderMode.renderType(texture), textured);
         }
 
         private VertexConsumer untexturedConsumer(MultiBufferSource buffer, LegacyTexturedRenderMode renderMode,
                 int alpha) {
-            for (UntexturedConsumerEntry entry : untexturedConsumers) {
-                if (entry.matches(buffer, renderMode, alpha)) {
-                    entry.consumer = LegacyUntexturedQuadRenderer.consumer(buffer, renderMode, alpha);
-                    return entry.consumer;
-                }
-            }
-            UntexturedConsumerEntry entry = obtainUntexturedConsumer().init(buffer, renderMode, alpha,
-                    LegacyUntexturedQuadRenderer.consumer(buffer, renderMode, alpha));
-            untexturedConsumers.add(entry);
-            return entry.consumer;
+            return consumer(buffer, LegacyUntexturedQuadRenderer.type(renderMode, alpha), untextured);
         }
 
         private VertexConsumer lightmappedQuadConsumer(MultiBufferSource buffer) {
-            if (!lightmappedQuadBuffers.contains(buffer)) lightmappedQuadBuffers.add(buffer);
-            return buffer.getBuffer(LegacyUntexturedQuadRenderer.lightmappedNoCullType());
-        }
-
-        private VertexConsumer lineConsumer(MultiBufferSource buffer, float lineWidth,
-                LegacyTexturedRenderMode renderMode, int alpha) {
-            for (LineConsumerEntry entry : lineConsumers) {
-                if (entry.matches(buffer, lineWidth, renderMode, alpha)) {
-                    entry.consumer = LegacyLineRenderer.consumer(buffer, lineWidth, renderMode, alpha);
-                    return entry.consumer;
-                }
+            if (ownsBatches) {
+                source = (MultiBufferSource.BufferSource) buffer;
+                lightmapped = true;
             }
-            LineConsumerEntry entry = obtainLineConsumer().init(buffer, lineWidth, renderMode, alpha,
-                    LegacyLineRenderer.consumer(buffer, lineWidth, renderMode, alpha));
-            lineConsumers.add(entry);
-            return entry.consumer;
+            return buffer.getBuffer(LegacyUntexturedQuadRenderer.lightmappedNoCullType());
         }
 
         private VertexConsumer atlasSpriteConsumer(MultiBufferSource buffer, LegacyTexturedRenderMode renderMode,
                 int alpha) {
-            for (AtlasSpriteConsumerEntry entry : atlasSpriteConsumers) {
-                if (entry.matches(buffer, renderMode, alpha)) {
-                    // The fallback BufferBuilder is shared across RenderTypes.
-                    // Reacquire after another group may have changed its mode.
-                    entry.consumer = LegacyTexturedQuadRenderer.spriteAtlasConsumer(buffer, renderMode, alpha);
-                    return entry.consumer;
-                }
-            }
-            AtlasSpriteConsumerEntry entry = obtainAtlasSpriteConsumer().init(buffer, renderMode, alpha,
-                    LegacyTexturedQuadRenderer.spriteAtlasConsumer(buffer, renderMode, alpha));
-            atlasSpriteConsumers.add(entry);
-            return entry.consumer;
+            return consumer(buffer, renderMode.withAlpha(alpha).renderType(InventoryMenu.BLOCK_ATLAS), atlas);
         }
 
-        private TexturedQuadConsumerEntry obtainTexturedQuadConsumer() {
-            int lastIndex = texturedQuadConsumerPool.size() - 1;
-            if (lastIndex < 0) {
-                return new TexturedQuadConsumerEntry();
+        private void finish(List<RenderType> types) {
+            for (int i = 0; i < types.size(); i++) {
+                // Resynchronize cached blend state before additive draws (oven fire, molten highlights).
+                RenderSystem.disableBlend();
+                source.endBatch(types.get(i));
             }
-            return texturedQuadConsumerPool.remove(lastIndex);
-        }
-
-        private UntexturedConsumerEntry obtainUntexturedConsumer() {
-            int lastIndex = untexturedConsumerPool.size() - 1;
-            if (lastIndex < 0) {
-                return new UntexturedConsumerEntry();
-            }
-            return untexturedConsumerPool.remove(lastIndex);
-        }
-
-        private LineConsumerEntry obtainLineConsumer() {
-            int lastIndex = lineConsumerPool.size() - 1;
-            if (lastIndex < 0) {
-                return new LineConsumerEntry();
-            }
-            return lineConsumerPool.remove(lastIndex);
-        }
-
-        private AtlasSpriteConsumerEntry obtainAtlasSpriteConsumer() {
-            int lastIndex = atlasSpriteConsumerPool.size() - 1;
-            if (lastIndex < 0) {
-                return new AtlasSpriteConsumerEntry();
-            }
-            return atlasSpriteConsumerPool.remove(lastIndex);
         }
 
         private void flushPresenterBatches() {
+            if (source == null) return;
             float[] shaderColor = RenderSystem.getShaderColor();
             float red = shaderColor[0];
             float green = shaderColor[1];
@@ -1249,178 +1193,21 @@ public final class LegacyMachineEffectPresenter {
             float alpha = shaderColor[3];
             RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
             try {
-                for (TexturedQuadConsumerEntry entry : texturedQuadConsumers) {
-                    if (entry.buffer instanceof MultiBufferSource.BufferSource bufferSource) {
-                        // Presenter-created textured batches must draw while their RenderType still owns the
-                        // stage. In particular, the Combination Oven fire relies on SRC_ALPHA/ONE so the
-                        // opaque black background in the original 1.7.10 texture contributes no color.
-                        RenderSystem.disableBlend();
-                        bufferSource.endBatch(entry.renderMode.renderType(entry.texture));
-                    }
-                }
-                for (UntexturedConsumerEntry entry : untexturedConsumers) {
-                    if (entry.buffer instanceof MultiBufferSource.BufferSource bufferSource) {
-                        // Re-synchronize Blaze3D's cached blend flag with the actual GL state before the
-                        // RenderType setup enables additive/alpha blending for this late batch.
-                        RenderSystem.disableBlend();
-                        bufferSource.endBatch(LegacyUntexturedQuadRenderer.type(entry.renderMode, entry.alpha));
-                    }
-                }
-                for (MultiBufferSource buffer : lightmappedQuadBuffers) {
-                    if (buffer instanceof MultiBufferSource.BufferSource bufferSource) {
-                        bufferSource.endBatch(LegacyUntexturedQuadRenderer.lightmappedNoCullType());
-                    }
-                }
-                for (AtlasSpriteConsumerEntry entry : atlasSpriteConsumers) {
-                    if (entry.buffer instanceof MultiBufferSource.BufferSource bufferSource) {
-                        // Atlas effects have the same draw ownership as direct textures.
-                        // Leaving foundry's white additive highlight to a later pass
-                        // replaces the material color with an opaque gray surface.
-                        RenderSystem.disableBlend();
-                        bufferSource.endBatch(entry.renderMode.withAlpha(entry.alpha)
-                                .renderType(net.minecraft.world.inventory.InventoryMenu.BLOCK_ATLAS));
-                    }
-                }
+                finish(textured);
+                finish(untextured);
+                if (lightmapped) source.endBatch(LegacyUntexturedQuadRenderer.lightmappedNoCullType());
+                finish(atlas);
             } finally {
                 RenderSystem.setShaderColor(red, green, blue, alpha);
             }
         }
 
         private void clear() {
-            lightmappedQuadBuffers.clear();
-            for (TexturedQuadConsumerEntry entry : texturedQuadConsumers) {
-                entry.release();
-                texturedQuadConsumerPool.add(entry);
-            }
-            texturedQuadConsumers.clear();
-            for (UntexturedConsumerEntry entry : untexturedConsumers) {
-                entry.release();
-                untexturedConsumerPool.add(entry);
-            }
-            untexturedConsumers.clear();
-            for (LineConsumerEntry entry : lineConsumers) {
-                entry.release();
-                lineConsumerPool.add(entry);
-            }
-            lineConsumers.clear();
-            for (AtlasSpriteConsumerEntry entry : atlasSpriteConsumers) {
-                entry.release();
-                atlasSpriteConsumerPool.add(entry);
-            }
-            atlasSpriteConsumers.clear();
-        }
-    }
-
-    private static final class TexturedQuadConsumerEntry {
-        private MultiBufferSource buffer;
-        private ResourceLocation texture;
-        private LegacyTexturedRenderMode renderMode;
-        private VertexConsumer consumer;
-
-        private TexturedQuadConsumerEntry init(MultiBufferSource buffer, ResourceLocation texture,
-                LegacyTexturedRenderMode renderMode, VertexConsumer consumer) {
-            this.buffer = buffer;
-            this.texture = texture;
-            this.renderMode = renderMode;
-            this.consumer = consumer;
-            return this;
-        }
-
-        private boolean matches(MultiBufferSource buffer, ResourceLocation texture, LegacyTexturedRenderMode renderMode) {
-            return this.buffer == buffer && this.renderMode == renderMode && this.texture.equals(texture);
-        }
-
-        private void release() {
-            buffer = null;
-            texture = null;
-            renderMode = null;
-            consumer = null;
-        }
-    }
-
-    private static final class UntexturedConsumerEntry {
-        private MultiBufferSource buffer;
-        private LegacyTexturedRenderMode renderMode;
-        private int alpha;
-        private VertexConsumer consumer;
-
-        private UntexturedConsumerEntry init(MultiBufferSource buffer, LegacyTexturedRenderMode renderMode,
-                int alpha, VertexConsumer consumer) {
-            this.buffer = buffer;
-            this.renderMode = renderMode;
-            this.alpha = alpha;
-            this.consumer = consumer;
-            return this;
-        }
-
-        private boolean matches(MultiBufferSource buffer, LegacyTexturedRenderMode renderMode, int alpha) {
-            return this.buffer == buffer && this.renderMode == renderMode && this.alpha == alpha;
-        }
-
-        private void release() {
-            buffer = null;
-            renderMode = null;
-            alpha = 0;
-            consumer = null;
-        }
-    }
-
-    private static final class LineConsumerEntry {
-        private MultiBufferSource buffer;
-        private float lineWidth;
-        private LegacyTexturedRenderMode renderMode;
-        private int alpha;
-        private VertexConsumer consumer;
-
-        private LineConsumerEntry init(MultiBufferSource buffer, float lineWidth,
-                LegacyTexturedRenderMode renderMode, int alpha, VertexConsumer consumer) {
-            this.buffer = buffer;
-            this.lineWidth = lineWidth;
-            this.renderMode = renderMode;
-            this.alpha = alpha;
-            this.consumer = consumer;
-            return this;
-        }
-
-        private boolean matches(MultiBufferSource buffer, float lineWidth,
-                LegacyTexturedRenderMode renderMode, int alpha) {
-            return this.buffer == buffer && this.lineWidth == lineWidth
-                    && this.renderMode == renderMode && this.alpha == alpha;
-        }
-
-        private void release() {
-            buffer = null;
-            lineWidth = 0.0F;
-            renderMode = null;
-            alpha = 0;
-            consumer = null;
-        }
-    }
-
-    private static final class AtlasSpriteConsumerEntry {
-        private MultiBufferSource buffer;
-        private LegacyTexturedRenderMode renderMode;
-        private int alpha;
-        private VertexConsumer consumer;
-
-        private AtlasSpriteConsumerEntry init(MultiBufferSource buffer, LegacyTexturedRenderMode renderMode,
-                int alpha, VertexConsumer consumer) {
-            this.buffer = buffer;
-            this.renderMode = renderMode;
-            this.alpha = alpha;
-            this.consumer = consumer;
-            return this;
-        }
-
-        private boolean matches(MultiBufferSource buffer, LegacyTexturedRenderMode renderMode, int alpha) {
-            return this.buffer == buffer && this.renderMode == renderMode && this.alpha == alpha;
-        }
-
-        private void release() {
-            buffer = null;
-            renderMode = null;
-            alpha = 0;
-            consumer = null;
+            source = null;
+            textured.clear();
+            untextured.clear();
+            lightmapped = false;
+            atlas.clear();
         }
     }
 
@@ -2088,7 +1875,9 @@ public final class LegacyMachineEffectPresenter {
                 return;
             }
             ensureSolarBeamCapacity(solarBeamCount + 1);
-            double pitch = -Math.asin((dy + 0.5D) / distance) + Math.PI * 0.5D;
+            // The legacy half-block offset can exceed asin's domain for vertical beams.
+            double pitch = -Math.asin(Math.max(-1.0D, Math.min(1.0D, (dy + 0.5D) / distance)))
+                    + Math.PI * 0.5D;
             double yaw = -Math.atan2(dz, dx) + Math.PI;
             solarBeamPose.set(pose)
                     .translate(0.5F, 0.0F, 0.5F)
@@ -2522,7 +2311,7 @@ public final class LegacyMachineEffectPresenter {
                 }
                 return;
             }
-            VertexConsumer consumer = context.lineConsumer(beamBuffer, LegacyLineRenderer.DEFAULT_LINE_WIDTH,
+            VertexConsumer consumer = LegacyLineRenderer.consumer(beamBuffer, LegacyLineRenderer.DEFAULT_LINE_WIDTH,
                     LegacyTexturedRenderMode.CUTOUT_NO_CULL, 255);
             for (int index = 0; index < beamCount; index++) {
                 int doubleOffset = index * BEAM_DOUBLE_STRIDE;
@@ -2539,9 +2328,9 @@ public final class LegacyMachineEffectPresenter {
         }
 
         private void runSparkGroupTask() {
-            VertexConsumer outer = context.lineConsumer(sparkBuffer, LegacySparkRenderer.OUTER_LINE_WIDTH,
+            VertexConsumer outer = LegacyLineRenderer.consumer(sparkBuffer, LegacySparkRenderer.OUTER_LINE_WIDTH,
                     sparkRenderMode, 255);
-            VertexConsumer inner = context.lineConsumer(sparkBuffer, LegacySparkRenderer.INNER_LINE_WIDTH,
+            VertexConsumer inner = LegacyLineRenderer.consumer(sparkBuffer, LegacySparkRenderer.INNER_LINE_WIDTH,
                     sparkRenderMode, 255);
             for (int index = 0; index < sparkCount; index++) {
                 int doubleOffset = index * SPARK_DOUBLE_STRIDE;

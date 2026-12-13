@@ -17,6 +17,7 @@ import com.hbm.ntm.bullet.SednaWeaponModEvaluator;
 import com.hbm.ntm.config.WeaponConfig;
 import com.hbm.ntm.damage.EntityDamageUtil;
 import com.hbm.ntm.entity.projectile.BulletProjectileEntity;
+import com.hbm.ntm.fluid.HbmFluids;
 import com.hbm.ntm.network.HbmKeybind;
 import com.hbm.ntm.network.HbmKeybindReceiver;
 import com.hbm.ntm.network.HbmLegacyItemAnimationReceiver;
@@ -313,7 +314,7 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
         int amount = magazine.kind() == SednaMagazineConfig.Kind.BELT
                 ? (bulletConfig == null ? 0 : beltAmmoCount(player, bulletConfig))
                 : magazine.kind() == SednaMagazineConfig.Kind.INFINITE ? 9999 : magazineCount(stack, magazine);
-        scratch.set(hudIconStack(magazine, bulletConfig), hudAmmoText(magazine, amount));
+        scratch.set(hudIconStack(stack, magazine, bulletConfig), hudAmmoText(magazine, amount));
         return true;
     }
 
@@ -744,7 +745,7 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
         BulletConfig bullet = player == null ? tooltipBulletConfig(stack, gun.magazine()).orElse(null)
                 : hudBulletConfigOrNull(stack, player, gun.magazine());
         if (gun.magazine().kind() != SednaMagazineConfig.Kind.INFINITE) {
-            ItemStack icon = hudIconStack(gun.magazine(), bullet);
+            ItemStack icon = hudIconStack(stack, gun.magazine(), bullet);
             String amount = player == null ? hudAmmoText(gun.magazine(), magazineCount(stack, gun.magazine()))
                     : hudAmmoText(stack, player, gun.magazine());
             tooltip.add(Component.translatable("gui.weapon.ammo").append(": ")
@@ -3293,13 +3294,17 @@ public class SednaGunItem extends Item implements HbmKeybindReceiver, HbmLegacyI
     }
 
     private ItemStack hudIconStack(ItemStack stack, Player player, SednaMagazineConfig magazine) {
-        return hudIconStack(magazine, hudBulletConfigOrNull(stack, player, magazine));
+        return hudIconStack(stack, magazine, hudBulletConfigOrNull(stack, player, magazine));
     }
 
-    private ItemStack hudIconStack(SednaMagazineConfig magazine, BulletConfig bulletConfig) {
-        if (magazine.kind() == SednaMagazineConfig.Kind.FLUID
-                || magazine.kind() == SednaMagazineConfig.Kind.LIQUID_ENGINE) {
-            return new ItemStack(ModItems.FLUID_ICON.get());
+    private ItemStack hudIconStack(ItemStack stack, SednaMagazineConfig magazine, BulletConfig bulletConfig) {
+        if (magazine.kind() == SednaMagazineConfig.Kind.FLUID) {
+            int fluidId = stack.hasTag() ? stack.getTag().getInt(magazine.nbtTypeKey()) : 0;
+            return FluidIconItem.make(HbmFluids.fromId(fluidId), 0);
+        }
+        if (magazine.kind() == SednaMagazineConfig.Kind.LIQUID_ENGINE) {
+            String fluidName = magazine.acceptedFluidNames().isEmpty() ? "" : magazine.acceptedFluidNames().get(0);
+            return FluidIconItem.make(HbmFluids.fromName(fluidName), 0);
         }
         if (magazine.kind() == SednaMagazineConfig.Kind.ELECTRIC_ENGINE) {
             return new ItemStack(ModItems.BATTERY_CREATIVE.get());

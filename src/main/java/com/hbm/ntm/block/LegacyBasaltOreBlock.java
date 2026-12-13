@@ -4,9 +4,12 @@ import com.hbm.ntm.registry.ModBlocks;
 import com.hbm.ntm.registry.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -36,13 +39,23 @@ public class LegacyBasaltOreBlock extends Block {
     }
 
     @Override
+    public void spawnAfterBreak(BlockState state, ServerLevel level, BlockPos pos, ItemStack tool, boolean dropExperience) {
+        super.spawnAfterBreak(state, level, pos, tool, dropExperience);
+        if (Variant.byLegacyMeta(state.getValue(VARIANT)) == Variant.ASBESTOS
+                && EnchantmentHelper.getItemEnchantmentLevel(Enchantments.SILK_TOUCH, tool) == 0) {
+            LegacyOutgasBlock.scheduleGasRelease(level, pos, ModBlocks.GAS_ASBESTOS::get, true, false);
+        }
+    }
+
+    @Override
     public void stepOn(Level level, BlockPos pos, BlockState state, Entity entity) {
         super.stepOn(level, pos, state, entity);
         if (!level.isClientSide && Variant.byLegacyMeta(state.getValue(VARIANT)) == Variant.ASBESTOS
                 && level.getBlockState(pos.above()).isAir() && level.random.nextInt(10) == 0) {
             level.setBlock(pos.above(), ModBlocks.GAS_ASBESTOS.get().defaultBlockState(), Block.UPDATE_ALL);
         }
-        if (level.isClientSide && Variant.byLegacyMeta(state.getValue(VARIANT)) == Variant.ASBESTOS) {
+        if (level.isClientSide && Variant.byLegacyMeta(state.getValue(VARIANT)) == Variant.ASBESTOS
+                && level.isEmptyBlock(pos.above())) {
             for (int i = 0; i < 5; i++) {
                 level.addParticle(ParticleTypes.MYCELIUM,
                         pos.getX() + level.random.nextFloat(),

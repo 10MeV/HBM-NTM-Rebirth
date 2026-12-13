@@ -19,12 +19,16 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.feature.ConfiguredFeature;
+import net.minecraft.world.level.levelgen.placement.BiomeFilter;
+import net.minecraft.world.level.levelgen.placement.HeightmapPlacement;
+import net.minecraft.world.level.levelgen.placement.PlacementContext;
 import net.minecraftforge.event.RegisterGameTestsEvent;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
@@ -75,9 +79,24 @@ public final class LegacySurfacePlantGameTests {
         level.setBlock(reedsPos, ModBlocks.PLANT_REEDS.get().defaultBlockState(), Block.UPDATE_ALL);
         assertTrue(level.getBlockState(reedsPos).is(ModBlocks.PLANT_REEDS.get()),
                 "a valid water surface accepts legacy reeds");
+        assertTrue(!level.getBlockState(reedsPos).isRandomlyTicking(), "reeds have no random regrowth");
+        level.setBlock(reedsPos.below(), Blocks.WATER.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.LiquidBlock.LEVEL, 3), Block.UPDATE_ALL);
+        assertTrue(level.getBlockState(reedsPos).is(ModBlocks.PLANT_REEDS.get()), "flowing water is valid support");
         level.setBlock(reedsPos.below(), Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
         assertTrue(level.getBlockState(reedsPos).isAir(),
                 "legacy reeds must clear without a support block instead of surviving on stone, deepslate, or y=0 assumptions");
+        assertTrue(level.getBlockEntity(reedsPos) == null, "drained reeds must release their renderer");
+        assertNoReedLoot(level, reedsPos);
+        for (int flags : new int[]{Block.UPDATE_CLIENTS, Block.UPDATE_ALL | Block.UPDATE_KNOWN_SHAPE}) {
+            level.setBlock(reedsPos.below(), Blocks.WATER.defaultBlockState(), Block.UPDATE_ALL);
+            assertTrue(level.getBlockState(reedsPos).isAir(), "refilling water cannot respawn reeds");
+            level.setBlock(reedsPos, ModBlocks.PLANT_REEDS.get().defaultBlockState(), Block.UPDATE_ALL);
+            level.setBlock(reedsPos.below(), Blocks.OAK_SLAB.defaultBlockState()
+                    .setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED, true), flags);
+            assertTrue(level.getBlockState(reedsPos).isAir(), "waterlogged block cannot support reeds, flags=" + flags);
+            assertNoReedLoot(level, reedsPos);
+        }
 
         helper.succeed();
     }
@@ -250,7 +269,31 @@ public final class LegacySurfacePlantGameTests {
         level.setBlock(pos.below(12), Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
         assertTrue(reeds.waterDepth() == 11 && reeds.getRenderBoundingBox().minY == pos.getY() - 11,
                 "render bounds track changed water depth");
+        level.setBlock(pos.below(12), Blocks.WATER.defaultBlockState(), Block.UPDATE_ALL);
+        assertTrue(reeds.crossesSection() && reeds.waterDepth() == 35, "restored stem crosses section");
+        BlockPos flowingPos = pos.below(17);
+        var flowing = Blocks.WATER.defaultBlockState().setValue(net.minecraft.world.level.block.LiquidBlock.LEVEL, 5);
+        level.setBlock(flowingPos, flowing, Block.UPDATE_CLIENTS);
+        assertTrue(reeds.waterDepth() == 35 && reeds.waterStateForLight(flowingPos) == flowing,
+                "flowing water keeps its own light state and does not interrupt the stem");
+        level.setBlock(flowingPos, Blocks.WATER.defaultBlockState(), Block.UPDATE_CLIENTS);
+        assertTrue(reeds.waterStateForLight(flowingPos) == Blocks.WATER.defaultBlockState(),
+                "water state must follow a change even if the column length stays fixed");
+        int boundary = (pos.getY() & 15) + 1;
+        if (boundary > 1) {
+            level.setBlock(pos.below(boundary), Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
+            assertTrue(!reeds.crossesSection() && reeds.waterDepth() == boundary - 1,
+                    "a stem ending at the section floor remains local");
+            level.setBlock(pos.below(boundary), Blocks.WATER.defaultBlockState(), Block.UPDATE_ALL);
+            assertTrue(reeds.crossesSection(), "water across the first border restores global membership");
+        }
         helper.succeed();
+    }
+
+    private static void assertNoReedLoot(ServerLevel level, BlockPos pos) {
+        assertTrue(level.getEntitiesOfClass(ItemEntity.class, new AABB(pos).inflate(0.5D),
+                item -> item.getItem().is(net.minecraft.world.item.Items.STICK)).isEmpty(),
+                "loss of reed support must not harvest a stick");
     }
 
     private static int count(List<ItemStack> drops, net.minecraft.world.item.Item item) {
@@ -311,7 +354,32 @@ public final class LegacySurfacePlantGameTests {
                     level.setBlock(cell, (reeds ? Blocks.WATER : Blocks.DIRT).defaultBlockState(), 2);
                     level.setBlock(cell.above(), Blocks.AIR.defaultBlockState(), 2);
                 }
-                var feature = registry.get(new ResourceLocation(HbmNtm.MOD_ID, id));
+                var key = new ResourceLocation(HbmNtm.MOD_ID, id);
+                var feature = registry.get(key);
+                var placed = level.registryAccess().registryOrThrow(Registries.PLACED_FEATURE).get(key);
+                assertTrue(placed != null && placed.feature().value() == feature && placed.placement().size() == 2
+                                && placed.placement().get(0) instanceof HeightmapPlacement
+                                && placed.placement().get(1) instanceof BiomeFilter,
+                        "biome must be checked at the surface before legacy scatter: " + id);
+                var context = new PlacementContext(level, level.getChunkSource().getGenerator(), java.util.Optional.of(placed));
+                var random = RandomSource.create(41L);
+                var surface = placed.placement().get(0).getPositions(context, random,
+                        origin.atY(level.getMinBuildHeight())).toList();
+                assertTrue(surface.equals(List.of(origin)) && random.nextLong() == RandomSource.create(41L).nextLong(),
+                        "surface biome lookup preserves origin X/Z and random stream: " + id);
+                if (reeds) {
+                    var biomes = level.registryAccess().registryOrThrow(Registries.BIOME);
+                    boolean river = id.endsWith("_river");
+                    for (var biome : List.of(Biomes.RIVER,
+                            Biomes.FROZEN_RIVER, Biomes.BEACH,
+                            Biomes.SNOWY_BEACH, Biomes.PLAINS)) {
+                        boolean eligible = river
+                                ? biome == Biomes.RIVER || biome == Biomes.FROZEN_RIVER
+                                : biome == Biomes.BEACH || biome == Biomes.SNOWY_BEACH;
+                        assertTrue(biomes.getOrThrow(biome).getGenerationSettings().hasFeature(placed) == eligible,
+                                "registered reed biome membership " + id + " / " + biome.location());
+                    }
+                }
                 int chance = switch (id) {
                     case "legacy_flower_foxglove" -> 16;
                     case "legacy_flower_weed" -> 64;
@@ -324,8 +392,27 @@ public final class LegacySurfacePlantGameTests {
                 assertTrue(!feature.place(level, level.getChunkSource().getGenerator(), RandomSource.create(seed), origin),
                         "TOM impact suppresses shipped surface feature " + id);
                 data.impact = false;
-                assertTrue(feature.place(level, level.getChunkSource().getGenerator(), RandomSource.create(seed), origin),
+                if (reeds) {
+                    assertTrue(!feature.place(level, level.getChunkSource().getGenerator(), RandomSource.create(0L), origin),
+                            "failed river/beach chance must not plant reeds");
+                    var config = (com.hbm.ntm.worldgen.LegacyReedPatchFeature.Configuration) feature.config();
+                    assertTrue(config.chance() == chance, "reed chance denominator " + id);
+                }
+                var scatter = RandomSource.create(seed);
+                assertTrue(feature.place(level, level.getChunkSource().getGenerator(), scatter, origin),
                         "shipped configured feature really places a surface plant: " + id);
+                if (reeds) {
+                    java.util.Random reference = new java.util.Random(seed);
+                    reference.nextInt(chance);
+                    reference.nextInt(16);
+                    reference.nextInt(16);
+                    for (int attempt = 0; attempt < 64; attempt++) {
+                        reference.nextInt(8); reference.nextInt(8);
+                        reference.nextInt(4); reference.nextInt(4);
+                        reference.nextInt(8); reference.nextInt(8);
+                    }
+                    assertTrue(scatter.nextLong() == reference.nextLong(), "legacy reed patch runs 64 scatter attempts");
+                }
                 int planted = 0;
                 for (BlockPos cell : BlockPos.betweenClosed(origin, origin.offset(39, 0, 39))) {
                     BlockState state = level.getBlockState(cell);

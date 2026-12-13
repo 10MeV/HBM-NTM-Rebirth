@@ -139,8 +139,10 @@ public final class LegacySolderingRecipeImportProvider implements DataProvider {
         HbmFluidStack fluid = legacy.has("fluid") ? fluidStack(legacy.getAsJsonArray("fluid")) : null;
         int duration = legacy.get("duration").getAsInt();
         long consumption = legacy.get("consumption").getAsLong();
-        return CompatRecipeRegistry.createSoldering(output, duration, consumption, fluid, toppings, pcb, solder,
+        JsonObject modern = CompatRecipeRegistry.createSoldering(output, duration, consumption, fluid, toppings, pcb, solder,
                 sourceIndex);
+        if (legacy.has("requires_cleanroom")) modern.add("requires_cleanroom", legacy.get("requires_cleanroom").deepCopy());
+        return modern;
     }
 
     private static List<HbmIngredient> inputs(JsonArray legacyInputs, String name, int maxSlots) {

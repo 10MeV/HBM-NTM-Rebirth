@@ -928,6 +928,17 @@ public final class ModBlockEntities {
                             ModBlocks.CHIMNEY_BRICK.get(),
                             ModBlocks.CHIMNEY_INDUSTRIAL.get()).build(null));
 
+    public static final RegistryObject<BlockEntityType<com.hbm.ntm.blockentity.EuvLithographyBlockEntity>> EUV_LITHOGRAPHY =
+            BLOCK_ENTITIES.register("euv_lithography", () -> BlockEntityType.Builder.of(
+                    com.hbm.ntm.blockentity.EuvLithographyBlockEntity::new, ModBlocks.EUV_LITHOGRAPHY.get()).build(null));
+    public static final RegistryObject<BlockEntityType<com.hbm.ntm.blockentity.SemiconductorMachineBlockEntity>> SEMICONDUCTOR_MACHINE =
+            BLOCK_ENTITIES.register("semiconductor_machine", () -> BlockEntityType.Builder.of(
+                    com.hbm.ntm.blockentity.SemiconductorMachineBlockEntity::new,
+                    ModBlocks.SILICON_CRYSTAL_GROWER.get(), ModBlocks.WAFER_SAW.get(), ModBlocks.WAFER_DICER.get(),
+                    ModBlocks.ULTRAPURE_WATER_MACHINE.get()).build(null));
+    public static final RegistryObject<BlockEntityType<com.hbm.ntm.dyson.DysonMachineBlockEntity>> DYSON_MACHINE =
+            BLOCK_ENTITIES.register("dyson_machine", () -> BlockEntityType.Builder.of(com.hbm.ntm.dyson.DysonMachineBlockEntity::new,
+                    ModBlocks.DYSON_LAUNCHER.get(), ModBlocks.DYSON_RECEIVER.get(), ModBlocks.DYSON_CONVERTER_HE.get(), ModBlocks.DYSON_CONVERTER_TU.get()).build(null));
     public static final RegistryObject<BlockEntityType<AshpitBlockEntity>> ASHPIT =
             BLOCK_ENTITIES.register("ashpit", () ->
                     BlockEntityType.Builder.of(AshpitBlockEntity::new,

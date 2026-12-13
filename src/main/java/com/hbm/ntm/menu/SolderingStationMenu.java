@@ -29,6 +29,9 @@ public class SolderingStationMenu extends AbstractContainerMenu {
     private static final int HOTBAR_END = PLAYER_INVENTORY_END + 9;
 
     private final SolderingStationBlockEntity blockEntity;
+    private final CleanroomWarningSlot cleanroomWarning;
+
+    public CleanroomWarningSlot cleanroomWarning() { return cleanroomWarning; }
     private long power;
     private long maxPower;
     private long consumption;
@@ -45,6 +48,8 @@ public class SolderingStationMenu extends AbstractContainerMenu {
     public SolderingStationMenu(int containerId, Inventory playerInventory, SolderingStationBlockEntity blockEntity) {
         super(ModMenuTypes.SOLDERING_STATION.get(), containerId);
         this.blockEntity = blockEntity;
+        cleanroomWarning = new CleanroomWarningSlot(blockEntity, blockEntity::needsCleanroomIndicator);
+        addDataSlot(cleanroomWarning);
         addMachineSlots(playerInventory);
         tank = HbmFluidGuiHelper.watchTank(this::addDataSlot, blockEntity.getTank());
         addDataSlots();

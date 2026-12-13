@@ -38,6 +38,13 @@ import net.minecraft.world.level.Level;
 public final class HbmFluidContactEffects {
     private static final ContactContext MIST_CONTEXT =
             new ContactContext(ContactProfile.MIST, ChemicalContactStyle.NULL, null, null);
+    private static final ContactContext MIST_ENTITY_CONTEXT =
+            new ContactContext(ContactProfile.MIST_ENTITY, ChemicalContactStyle.NULL, null, null);
+
+    /** EntityMist's source contract uses double decay, exact oil duration and ordinary toxin hits. */
+    public static ContactReport affectMist(FluidType fluid, Entity entity, double intensity) {
+        return collectContact(fluid, entity, intensity, true, MIST_ENTITY_CONTEXT);
+    }
 
     public static ContactReport previewContact(FluidType fluid, Entity entity, float intensity) {
         return collectContact(fluid, entity, Mth.clamp(intensity, 0.0F, 1.0F), false, MIST_CONTEXT);
@@ -67,7 +74,7 @@ public final class HbmFluidContactEffects {
         FluidType type = fluid == null ? HbmFluids.NONE : fluid;
         ContactReport report = new ContactReport(type, (float) intensity);
         if (type == HbmFluids.NONE || entity == null
-                || (intensity <= 0.0F && context.profile != ContactProfile.CHEMICAL_PROJECTILE)) {
+                || (intensity <= 0.0F && context.profile == ContactProfile.MIST)) {
             return report;
         }
 
@@ -78,8 +85,9 @@ public final class HbmFluidContactEffects {
         if (context.profile == ContactProfile.CHEMICAL_PROJECTILE && context.style == ChemicalContactStyle.LIQUID) {
             applyDelicious(type, living, intensity, apply, report, context);
         }
-        if (apply && context.profile == ContactProfile.CHEMICAL_PROJECTILE
-                && context.style == ChemicalContactStyle.LIQUID && type.getTemperature() < 50
+        if (apply && (context.profile == ContactProfile.MIST_ENTITY
+                || context.profile == ContactProfile.CHEMICAL_PROJECTILE && context.style == ChemicalContactStyle.LIQUID)
+                && type.getTemperature() < 50
                 && !type.hasTrait(FlammableFluidTrait.class)) {
             entity.clearFire();
         }
@@ -113,7 +121,7 @@ public final class HbmFluidContactEffects {
                     ? Math.min(0.25F + (-temperature) * 0.01F, 2.0F)
                     : 0.2F + (temperature + 20) * -0.05F;
             report.addDirectDamage("temperature_cold", damage);
-            if (context.profile == ContactProfile.MIST) {
+            if (context.profile != ContactProfile.CHEMICAL_PROJECTILE) {
                 report.addEffect(MobEffects.MOVEMENT_SLOWDOWN, 100, 2);
                 report.addEffect(MobEffects.DIG_SLOWDOWN, 100, 4);
             }
@@ -121,7 +129,7 @@ public final class HbmFluidContactEffects {
                 EntityDamageUtil.attackEntityFromIgnoreIFrame(living,
                         damageSource(living, context.profile == ContactProfile.CHEMICAL_PROJECTILE
                                 ? ModDamageSources.BOIL : ModDamageSources.ICE, context), damage);
-                if (context.profile == ContactProfile.MIST) {
+                if (context.profile != ContactProfile.CHEMICAL_PROJECTILE) {
                     living.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 100, 2));
                     living.addEffect(new MobEffectInstance(MobEffects.DIG_SLOWDOWN, 100, 4));
                 }
@@ -130,7 +138,7 @@ public final class HbmFluidContactEffects {
     }
 
     private static boolean coldApplies(ContactContext context) {
-        return context.profile == ContactProfile.MIST
+        return context.profile != ContactProfile.CHEMICAL_PROJECTILE
                 || context.style == ChemicalContactStyle.LIQUID
                 || context.style == ChemicalContactStyle.GAS;
     }
@@ -163,7 +171,7 @@ public final class HbmFluidContactEffects {
         int oilTicks = context.profile == ContactProfile.CHEMICAL_PROJECTILE ? 300 : 200;
         report.oilTicks = Math.max(report.oilTicks, oilTicks);
         if (apply) {
-            if (context.profile == ContactProfile.CHEMICAL_PROJECTILE) {
+            if (context.profile != ContactProfile.MIST) {
                 HbmLivingProperties.setOil(living, oilTicks);
             } else {
                 HbmLivingProperties.ensureOil(living, oilTicks);
@@ -292,13 +300,13 @@ public final class HbmFluidContactEffects {
                 continue;
             }
             if (entry instanceof ToxinFluidTrait.DirectDamage damage) {
-                int delay = context.profile == ContactProfile.CHEMICAL_PROJECTILE
+                int delay = context.profile != ContactProfile.MIST
                         ? damage.getDelayTicks() : Math.max(0, damage.getDelayTicks());
                 if (delay == 0 || living.level().getGameTime() % delay == 0) {
-                    float amount = context.profile == ContactProfile.CHEMICAL_PROJECTILE
+                    float amount = context.profile != ContactProfile.MIST
                             ? (float) (damage.getAmount() * intensity) : damage.getAmount() * (float) intensity;
                     report.addDirectDamage(damage.getDamageType().toString(), amount);
-                    if (apply && (context.profile == ContactProfile.CHEMICAL_PROJECTILE || amount > 0.0F)) {
+                    if (apply && (context.profile != ContactProfile.MIST || amount > 0.0F)) {
                         applyToxinDamage(living, resolveDamage(living.level(), damage.getDamageType()), amount, context);
                     }
                 }
@@ -320,13 +328,13 @@ public final class HbmFluidContactEffects {
                     }
                 }
             } else if (entry instanceof com.hbm.inventory.fluid.trait.FT_Toxin.ToxinDirectDamage damage) {
-                int delay = context.profile == ContactProfile.CHEMICAL_PROJECTILE
+                int delay = context.profile != ContactProfile.MIST
                         ? damage.getDelayTicks() : Math.max(0, damage.getDelayTicks());
                 if (delay == 0 || living.level().getGameTime() % delay == 0) {
-                    float amount = context.profile == ContactProfile.CHEMICAL_PROJECTILE
+                    float amount = context.profile != ContactProfile.MIST
                             ? (float) (damage.getAmount() * intensity) : damage.getAmount() * (float) intensity;
                     report.addDirectDamage(damage.getDamageType().toString(), amount);
-                    if (apply && (context.profile == ContactProfile.CHEMICAL_PROJECTILE || amount > 0.0F)) {
+                    if (apply && (context.profile != ContactProfile.MIST || amount > 0.0F)) {
                         applyToxinDamage(living, resolveDamage(living.level(), damage.getDamageType()), amount, context);
                     }
                 }
@@ -425,12 +433,12 @@ public final class HbmFluidContactEffects {
     }
 
     private static int scaleDuration(int durationTicks, double intensity, ContactContext context) {
-        return context.profile == ContactProfile.CHEMICAL_PROJECTILE
+        return context.profile != ContactProfile.MIST
                 ? (int) (durationTicks * intensity) : (int) (durationTicks * (float) intensity);
     }
 
     private static void applyToxinDamage(LivingEntity living, DamageSource source, float amount, ContactContext context) {
-        if (context.profile == ContactProfile.CHEMICAL_PROJECTILE) {
+        if (context.profile != ContactProfile.MIST) {
             living.hurt(source, amount);
         } else {
             EntityDamageUtil.attackEntityFromNt(living, source, amount);
@@ -526,6 +534,7 @@ public final class HbmFluidContactEffects {
 
     private enum ContactProfile {
         MIST,
+        MIST_ENTITY,
         CHEMICAL_PROJECTILE
     }
 

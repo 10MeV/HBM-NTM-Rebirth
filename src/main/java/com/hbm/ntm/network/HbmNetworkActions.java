@@ -7,6 +7,7 @@ public final class HbmNetworkActions {
     public static final ResourceLocation DESIGNATOR = hbm("designator");
     public static final ResourceLocation BOBMAZON_OFFER = hbm("bobmazon_offer");
     public static final ResourceLocation ANVIL_CRAFT = hbm("anvil_craft");
+    public static final ResourceLocation SEMICONDUCTOR_TRANSFER = hbm("semiconductor_transfer");
     public static final ResourceLocation SATELLITE_COORDINATE = hbm("satellite_coordinate");
     public static final ResourceLocation SATELLITE_LASER = hbm("satellite_laser");
     public static final ResourceLocation SATELLITE_PANEL = hbm("satellite_panel");

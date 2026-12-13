@@ -4,13 +4,14 @@ import com.hbm.ntm.HbmNtm;
 import com.hbm.ntm.blockentity.LegacyReedsBlockEntity;
 import com.hbm.ntm.client.obj.LegacyIsbrhBlockPlans;
 import com.hbm.ntm.client.obj.LegacyTexturedQuadRenderer;
-import com.hbm.ntm.client.obj.LegacyTexturedRenderMode;
+import com.hbm.ntm.client.render.culling.HbmRenderFrameCulling;
 import com.hbm.ntm.config.HbmClientConfig;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
@@ -22,6 +23,8 @@ public final class LegacyReedsRenderer implements BlockEntityRenderer<LegacyReed
     private static final ResourceLocation MIDDLE = texture("reeds_mid");
     private static final ResourceLocation BOTTOM = texture("reeds_bottom");
 
+    private static final int COLOR = LegacyTexturedQuadRenderer.rgb(0.75F, 0.75F, 0.75F);
+
     public LegacyReedsRenderer(BlockEntityRendererProvider.Context context) {
     }
 
@@ -32,8 +35,7 @@ public final class LegacyReedsRenderer implements BlockEntityRenderer<LegacyReed
 
     @Override
     public boolean shouldRenderOffScreen(LegacyReedsBlockEntity reeds) {
-        // Water stems cross section boundaries; the shared finite bounds/frustum still applies.
-        return true;
+        return HbmClientConfig.renderReeds() && reeds.crossesSection();
     }
 
     @Override
@@ -50,47 +52,40 @@ public final class LegacyReedsRenderer implements BlockEntityRenderer<LegacyReed
             return;
         }
 
-        boolean renderDeepReeds = HbmClientConfig.renderReeds();
-        int waterDepth = reeds.waterDepth();
-        LegacyIsbrhBlockPlans.PlantCrossRenderPlan plan = LegacyIsbrhBlockPlans.reedsWorldPlan(0xFFFFFF,
-                renderDeepReeds, waterDepth + 1, 0.0D, 0.0D, 0.0D);
-        BlockPos.MutableBlockPos lightPos = new BlockPos.MutableBlockPos();
+        BlockPos top = reeds.getBlockPos();
+        int layers = top.getY() - (int) reeds.getRenderBoundingBox().minY + 1;
+        var visible = HbmRenderFrameCulling.visibleLayers(top, layers);
+        if (visible.last() < visible.first()) {
+            return;
+        }
+        BlockPos.MutableBlockPos lightPos = top.mutable();
+        TextureAtlasSprite middle = null;
         try (var scope = LegacyBlockEntityRenderCulling.recordMachineSubmissionScope(reeds)) {
-            for (LegacyIsbrhBlockPlans.CrossedSquareLayerPlan layer : plan.layers()) {
-                lightPos.set(reeds.getBlockPos()).move(0, (int) layer.yOffset(), 0);
-                int layerLight = LevelRenderer.getLightColor(level, lightPos);
-                ResourceLocation texture = switch (layer.iconRole()) {
-                    case "top" -> TOP;
-                    case "middle" -> MIDDLE;
-                    case "bottom" -> BOTTOM;
-                    default -> throw new IllegalStateException("Unexpected legacy reeds texture role: " + layer.iconRole());
+            var consumer = LegacyTexturedQuadRenderer.crossedSquareConsumer(buffer, true);
+            for (int i = visible.first(); i <= visible.last(); i++) {
+                lightPos.setY(top.getY() - i);
+                if (!visible.includes(lightPos)) {
+                    continue;
+                }
+                int light = i == 0 ? packedLight
+                        : LevelRenderer.getLightColor(level, reeds.waterStateForLight(lightPos), lightPos);
+                TextureAtlasSprite sprite = switch (LegacyIsbrhBlockPlans.reedIconRole(i, layers)) {
+                    case "top" -> LegacyTexturedQuadRenderer.blockSprite(TOP);
+                    case "middle" -> {
+                        if (middle == null) {
+                            middle = LegacyTexturedQuadRenderer.blockSprite(MIDDLE);
+                        }
+                        yield middle;
+                    }
+                    case "bottom" -> LegacyTexturedQuadRenderer.blockSprite(BOTTOM);
+                    default -> throw new IllegalStateException("Unexpected legacy reeds texture role");
                 };
-                drawLayer(layer, texture, poseStack, buffer, layerLight, packedOverlay);
+                LegacyTexturedQuadRenderer.crossedSquares(sprite, consumer, poseStack.last(), -i, light, packedOverlay, COLOR);
             }
         }
     }
 
-    private static void drawLayer(LegacyIsbrhBlockPlans.CrossedSquareLayerPlan layer, ResourceLocation texture,
-            PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay) {
-        var batch = LegacyTexturedQuadRenderer.texturedQuadBatch(texture, poseStack, buffer,
-                LegacyTexturedRenderMode.LIGHTMAP_ONLY_CUTOUT_NO_CULL, 255);
-        // ColorPlan.color retains the unscaled input; RenderReeds submits the scaled float channels.
-        int color = LegacyTexturedQuadRenderer.rgb((int) (layer.color().red() * 255.0F),
-                (int) (layer.color().green() * 255.0F), (int) (layer.color().blue() * 255.0F));
-        for (LegacyIsbrhBlockPlans.LegacyQuadPlan quad : layer.quads()) {
-            LegacyIsbrhBlockPlans.LegacyVertex v0 = quad.vertices().get(0);
-            LegacyIsbrhBlockPlans.LegacyVertex v1 = quad.vertices().get(1);
-            LegacyIsbrhBlockPlans.LegacyVertex v2 = quad.vertices().get(2);
-            LegacyIsbrhBlockPlans.LegacyVertex v3 = quad.vertices().get(3);
-            LegacyTexturedQuadRenderer.quadWithComputedNormalDirect(batch, packedLight, packedOverlay,
-                    v0.x(), v0.y(), v0.z(), v0.u(), v0.v(),
-                    v1.x(), v1.y(), v1.z(), v1.u(), v1.v(),
-                    v2.x(), v2.y(), v2.z(), v2.u(), v2.v(),
-                    v3.x(), v3.y(), v3.z(), v3.u(), v3.v(), color, 255);
-        }
-    }
-
     private static ResourceLocation texture(String name) {
-        return new ResourceLocation(HbmNtm.MOD_ID, "textures/block/" + name + ".png");
+        return new ResourceLocation(HbmNtm.MOD_ID, "block/" + name);
     }
 }

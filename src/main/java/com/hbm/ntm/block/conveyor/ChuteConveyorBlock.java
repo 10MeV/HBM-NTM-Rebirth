@@ -122,7 +122,12 @@ public class ChuteConveyorBlock extends ConveyorBlock {
         }
         // BlockConveyorChute#onScrew likewise reset bend metadata before rotating.
         return stateFromLegacyMetadata(ConveyorMath.legacyHorizontalDirection(baseMetadata)
-                .getClockWise().get3DDataValue());
+                .getClockWise().get3DDataValue())
+                .setValue(FREE_BOTTOM, state.getValue(FREE_BOTTOM))
+                .setValue(WEST_BELT, state.getValue(WEST_BELT))
+                .setValue(EAST_BELT, state.getValue(EAST_BELT))
+                .setValue(NORTH_BELT, state.getValue(NORTH_BELT))
+                .setValue(SOUTH_BELT, state.getValue(SOUTH_BELT));
     }
 
     @Override

@@ -3,15 +3,15 @@
   "toppings": [
     {
       "ingredient": {
-        "item": "hbm_ntm_rebirth:circuit_chip_quantum"
+        "item": "hbm_ntm_rebirth:quantum_computing_unit"
       },
-      "count": 4
+      "count": 2
     },
     {
       "ingredient": {
-        "item": "hbm_ntm_rebirth:circuit_chip_bismoid"
+        "item": "hbm_ntm_rebirth:high_performance_cpu"
       },
-      "count": 16
+      "count": 8
     },
     {
       "ingredient": {

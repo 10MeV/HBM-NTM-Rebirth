@@ -48,6 +48,7 @@ public class TrinketBlockItem extends BlockItem {
     public static void addCreativeStacks(CreativeModeTab.Output output, TrinketBlockItem item) {
         int count = TrinketVariant.variantCount(item.kind);
         for (int variant = TrinketVariant.firstCreativeVariant(item.kind); variant < count; variant++) {
+            if (item.kind == TrinketVariant.Kind.PLUSHIE && TrinketVariant.name(item.kind, variant).equals("FATO")) continue;
             output.accept(createStack(item, variant));
         }
     }

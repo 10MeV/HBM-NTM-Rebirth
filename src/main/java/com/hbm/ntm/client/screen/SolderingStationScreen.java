@@ -76,6 +76,7 @@ public class SolderingStationScreen extends AbstractContainerScreen<SolderingSta
                     leftPos + 78, topPos + 67, 8, 8, leftPos + 78, topPos + 67,
                     LegacyGuiElements.getUpgradeInfo(menu.getBlockEntity()));
         }
+        LegacyGuiElements.renderCleanroomWarning(graphics, font, leftPos, topPos, mouseX, mouseY, menu.cleanroomWarning());
         renderTooltip(graphics, mouseX, mouseY);
     }
 

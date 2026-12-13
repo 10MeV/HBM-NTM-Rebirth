@@ -1,0 +1,8 @@
+{
+  "replace": false,
+  "values": [
+    "#hbm_ntm_rebirth:light_sources/near_uv",
+    "#hbm_ntm_rebirth:light_sources/duv",
+    "#hbm_ntm_rebirth:light_sources/euv"
+  ]
+}

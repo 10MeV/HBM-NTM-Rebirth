@@ -14,7 +14,8 @@
       ],
       "faces": {
         "down": {
-          "texture": "#side",
+          "texture": "#top",
+          "uv": [0, 16, 16, 0],
           "cullface": "down"
         },
         "up": {
@@ -22,11 +23,13 @@
           "rotation": 180
         },
         "north": {
-          "texture": "#side",
+          "texture": "#top",
           "cullface": "north"
         },
         "south": {
-          "texture": "#side",
+          "texture": "#top",
+          "uv": [0, 0, 16, 4],
+          "rotation": 180,
           "cullface": "south"
         },
         "west": {

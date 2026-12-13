@@ -1,0 +1,37 @@
+{
+  "type": "hbm_ntm_rebirth:assembly_machine",
+  "duration": 80,
+  "exact_duration": true,
+  "input_fluids": [],
+  "input_items": [
+    {
+      "count": 4,
+      "ingredient": {
+        "tag": "forge:plates/polymer"
+      }
+    },
+    {
+      "count": 2,
+      "ingredient": {
+        "tag": "forge:wires/copper"
+      },
+      "legacy_ore": "wireFineCopper"
+    },
+    {
+      "count": 1,
+      "ingredient": {
+        "tag": "forge:billets/silicon"
+      },
+      "legacy_ore": "billetSilicon"
+    }
+  ],
+  "internal_name": "ass.transistor",
+  "output_fluids": [],
+  "output_items": [
+    {
+      "item": "hbm_ntm_rebirth:transistor"
+    }
+  ],
+  "pools": [],
+  "power": 100
+}

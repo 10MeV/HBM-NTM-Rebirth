@@ -8,6 +8,10 @@ import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Rarity;
 import net.minecraft.world.level.Level;
+import com.hbm.ntm.player.HbmPlayerProperties;
+import com.hbm.ntm.registry.ModItems;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraftforge.event.entity.living.LivingAttackEvent;
 
 public class EuphemiumArmorItem extends ArmorItem {
     public EuphemiumArmorItem(Type type, Properties properties) {
@@ -40,13 +44,20 @@ public class EuphemiumArmorItem extends ArmorItem {
         return Rarity.EPIC;
     }
 
-    private static boolean hasFullSet(Player player) {
-        for (EquipmentSlot slot : new EquipmentSlot[] {
-                EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
-            if (!(player.getItemBySlot(slot).getItem() instanceof EuphemiumArmorItem)) {
-                return false;
-            }
+    public static boolean tryCancelIncomingAttack(LivingAttackEvent event) {
+        if (!(event.getEntity() instanceof Player player) || !hasFullSet(player)) {
+            return false;
         }
+        HbmPlayerProperties.plink(player, SoundEvents.ITEM_BREAK, 0.5F,
+                1.0F + player.getRandom().nextFloat() * 0.5F);
+        event.setCanceled(true);
         return true;
+    }
+
+    private static boolean hasFullSet(Player player) {
+        return player.getItemBySlot(EquipmentSlot.HEAD).is(ModItems.EUPHEMIUM_HELMET.get())
+                && player.getItemBySlot(EquipmentSlot.CHEST).is(ModItems.EUPHEMIUM_PLATE.get())
+                && player.getItemBySlot(EquipmentSlot.LEGS).is(ModItems.EUPHEMIUM_LEGS.get())
+                && player.getItemBySlot(EquipmentSlot.FEET).is(ModItems.EUPHEMIUM_BOOTS.get());
     }
 }

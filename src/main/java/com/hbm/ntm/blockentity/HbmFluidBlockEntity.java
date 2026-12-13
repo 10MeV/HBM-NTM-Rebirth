@@ -85,7 +85,7 @@ public abstract class HbmFluidBlockEntity extends BlockEntity implements HbmFlui
 
     @Override
     public AABB getRenderBoundingBox() {
-        return LegacyMachineRenderBounds.visibleMultiblockOr(this, super.getRenderBoundingBox());
+        return LegacyMachineRenderBounds.visibleMultiblockOrGet(this, super::getRenderBoundingBox);
     }
 
     public List<HbmFluidTank> getAllTanks() {

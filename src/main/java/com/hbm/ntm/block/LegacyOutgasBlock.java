@@ -5,8 +5,12 @@ import com.hbm.ntm.registry.ModBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.TickTask;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
@@ -60,14 +64,32 @@ public class LegacyOutgasBlock extends RadiatingHazardBlock {
     @Override
     public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
         super.onRemove(state, level, pos, newState, movedByPiston);
-        if (level.isClientSide || !onBreak || state.getBlock() == newState.getBlock() || !newState.isAir()) {
-            return;
+        if (volumeReleaseOnBreak && state.getBlock() != newState.getBlock()) {
+            scheduleGasRelease(level, pos, gas, false, true);
         }
+    }
 
-        level.setBlock(pos, gas.get().defaultBlockState(), Block.UPDATE_ALL);
-        if (volumeReleaseOnBreak) {
-            releaseGasVolume(level, pos);
+    @Override
+    public void spawnAfterBreak(BlockState state, ServerLevel level, BlockPos pos, ItemStack tool, boolean dropExperience) {
+        super.spawnAfterBreak(state, level, pos, tool, dropExperience);
+        // The old dropBlockAsItemWithChance hook was bypassed by silk harvests.
+        if (onBreak && EnchantmentHelper.getItemEnchantmentLevel(Enchantments.SILK_TOUCH, tool) == 0) {
+            scheduleGasRelease(level, pos, gas, true, false);
         }
+    }
+
+    /** Finish the normal removal/drop transaction before replacing its cell with gas. */
+    public static void scheduleGasRelease(Level level, BlockPos pos, Supplier<? extends Block> gas,
+            boolean atCenter, boolean volume) {
+        if (!(level instanceof ServerLevel serverLevel)) return;
+        BlockPos origin = pos.immutable();
+        // execute() may run inline on the server thread; tell() always queues this operation.
+        serverLevel.getServer().tell(new TickTask(serverLevel.getServer().getTickCount(), () -> {
+            if (!serverLevel.hasChunkAt(origin)) return;
+            Block gasBlock = gas.get();
+            if (atCenter) placeGas(serverLevel, origin, gasBlock);
+            if (volume) releaseGasVolume(serverLevel, origin, gasBlock);
+        }));
     }
 
     @Override
@@ -77,24 +99,28 @@ public class LegacyOutgasBlock extends RadiatingHazardBlock {
         if (!level.isClientSide && walkingRelease && level.isEmptyBlock(above) && level.random.nextInt(10) == 0) {
             level.setBlock(above, gas.get().defaultBlockState(), Block.UPDATE_ALL);
         }
-        if (level.isClientSide && walkingRelease && gas.get() == ModBlocks.GAS_ASBESTOS.get()) {
+        if (level.isClientSide && walkingRelease && level.isEmptyBlock(above) && gas.get() == ModBlocks.GAS_ASBESTOS.get()) {
             ParticleUtil.spawnOutgasTownAuraBurst(level, pos, level.random, 5);
         }
     }
 
     private void placeGas(Level level, BlockPos pos) {
-        if (level.isEmptyBlock(pos)) {
-            level.setBlock(pos, gas.get().defaultBlockState(), Block.UPDATE_ALL);
+        placeGas(level, pos, gas.get());
+    }
+
+    private static void placeGas(Level level, BlockPos pos, Block gas) {
+        if (!level.isOutsideBuildHeight(pos) && level.hasChunkAt(pos) && level.isEmptyBlock(pos)) {
+            level.setBlock(pos, gas.defaultBlockState(), Block.UPDATE_ALL);
         }
     }
 
-    private void releaseGasVolume(Level level, BlockPos pos) {
+    private static void releaseGasVolume(Level level, BlockPos pos, Block gas) {
         for (int ix = -2; ix <= 2; ix++) {
             for (int iy = -2; iy <= 2; iy++) {
                 for (int iz = -2; iz <= 2; iz++) {
                     int legacySum = Math.abs(ix + iy + iz);
                     if (legacySum > 0 && legacySum < 5) {
-                        placeGas(level, pos.offset(ix, iy, iz));
+                        placeGas(level, pos.offset(ix, iy, iz), gas);
                     }
                 }
             }

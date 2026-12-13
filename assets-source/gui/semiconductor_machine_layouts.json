@@ -1,0 +1,410 @@
+{
+  "format": 1,
+  "texture_size": [
+    256,
+    256
+  ],
+  "coordinates": "Native pixels from the untouched source PNG. Rectangles are x,y,width,height; slot item coordinates are the vanilla 16x16 item top-left, not the frame top-left.",
+  "note": "This file records source layouts. The grower uses the replacement GUI from Downloads/贴图更新/贴图更新.",
+  "machines": {
+    "silicon_crystal_grower": {
+      "source_file": "C:\\Users\\wwl\\Downloads\\贴图更新\\贴图更新\\提拉机.png",
+      "sha256": "d305b8196ab3e7ac9ef3671e372f03a95f5c38b8726315cc8537021ad7356c74",
+      "published_texture": "hbm_ntm_rebirth:textures/gui/processing/gui_silicon_crystal_grower.png",
+      "gui_size": [
+        176,
+        202
+      ],
+      "machine_art_horizontal_offset": 19,
+      "battery_item_xy": [
+        134,
+        72
+      ],
+      "gauge_rects": [
+        [
+          100,
+          7,
+          16,
+          52
+        ]
+      ],
+      "energy": {
+        "source": [
+          176,
+          0,
+          16,
+          52
+        ],
+        "destination": [
+          134,
+          18,
+          16,
+          52
+        ],
+        "fill_direction": "bottom_up"
+      },
+      "progress": {
+        "source": [
+          192,
+          0,
+          11,
+          35
+        ],
+        "destination": [
+          64,
+          27,
+          11,
+          35
+        ],
+        "status": "The crystal fills from bottom to top with recipe progress. Its pixel mask matches the destination.",
+        "fill_direction": "bottom_up"
+      },
+      "player_main_origin": [
+        8,
+        122
+      ],
+      "player_hotbar_origin": [
+        8,
+        180
+      ],
+      "player_slot_step": [
+        18,
+        18
+      ],
+      "source_revision": "2026-12-12 replacement GUI with unchanged slot and progress coordinates. Previous image saved as silicon_crystal_grower_superseded_20261212.png.",
+      "input_item_xy": [
+        [
+          24,
+          9
+        ],
+        [
+          24,
+          27
+        ],
+        [
+          24,
+          45
+        ],
+        [
+          24,
+          63
+        ]
+      ],
+      "output_item_xy": [
+        [
+          100,
+          63
+        ]
+      ]
+    },
+    "wafer_saw": {
+      "source_file": "C:\\Users\\wwl\\Downloads\\晶圆切割机..png",
+      "sha256": "11bb2e33ae59a84f8f710d6b4aa07fee6fd7c0b87435ae87518d6529a6c0ad51",
+      "published_texture": "hbm_ntm_rebirth:textures/gui/processing/gui_wafer_saw.png",
+      "gui_size": [
+        176,
+        166
+      ],
+      "input_frame": [
+        36,
+        29,
+        26,
+        26
+      ],
+      "input_item_xy": [
+        [
+          41,
+          34
+        ]
+      ],
+      "output_item_xy": [
+        [
+          91,
+          17
+        ],
+        [
+          109,
+          17
+        ],
+        [
+          127,
+          17
+        ],
+        [
+          91,
+          35
+        ],
+        [
+          109,
+          35
+        ],
+        [
+          127,
+          35
+        ],
+        [
+          91,
+          53
+        ],
+        [
+          109,
+          53
+        ],
+        [
+          127,
+          53
+        ]
+      ],
+      "battery_item_xy": [
+        147,
+        53
+      ],
+      "gauge_rects": [
+        [
+          13,
+          17,
+          16,
+          52
+        ]
+      ],
+      "energy": {
+        "source": [
+          176,
+          19,
+          16,
+          34
+        ],
+        "destination": [
+          147,
+          17,
+          16,
+          34
+        ],
+        "fill_direction": "bottom_up"
+      },
+      "progress": {
+        "source": [
+          176,
+          0,
+          24,
+          19
+        ],
+        "destination": [
+          64,
+          33,
+          24,
+          19
+        ],
+        "status": "Source white strips align exactly with the four gray strips; no current processing progress is drawn."
+      },
+      "player_main_origin": [
+        8,
+        84
+      ],
+      "player_hotbar_origin": [
+        8,
+        142
+      ],
+      "player_slot_step": [
+        18,
+        18
+      ],
+      "source_revision": "2026-12-12 corrected 15 transparent pixels at x11,y16..30; native layout and progress sprites unchanged"
+    },
+    "wafer_dicer": {
+      "source_file": "C:\\Users\\wwl\\Downloads\\wafer划片机..png",
+      "sha256": "af9a303a87e67a4fed574ce34993260e7d3411d33f5a6f8cc8d266dedfb8c513",
+      "published_texture": "hbm_ntm_rebirth:textures/gui/processing/gui_wafer_dicer.png",
+      "gui_size": [
+        176,
+        166
+      ],
+      "input_frame": [
+        36,
+        29,
+        26,
+        26
+      ],
+      "input_item_xy": [
+        [
+          41,
+          34
+        ]
+      ],
+      "output_item_xy": [
+        [
+          91,
+          17
+        ],
+        [
+          109,
+          17
+        ],
+        [
+          127,
+          17
+        ],
+        [
+          91,
+          35
+        ],
+        [
+          109,
+          35
+        ],
+        [
+          127,
+          35
+        ],
+        [
+          91,
+          53
+        ],
+        [
+          109,
+          53
+        ],
+        [
+          127,
+          53
+        ]
+      ],
+      "battery_item_xy": [
+        147,
+        53
+      ],
+      "gauge_rects": [
+        [
+          13,
+          17,
+          16,
+          52
+        ]
+      ],
+      "energy": {
+        "source": [
+          176,
+          24,
+          16,
+          34
+        ],
+        "destination": [
+          147,
+          17,
+          16,
+          34
+        ],
+        "fill_direction": "bottom_up"
+      },
+      "progress": {
+        "source": [
+          176,
+          0,
+          23,
+          24
+        ],
+        "destination": [
+          64,
+          31,
+          23,
+          24
+        ],
+        "status": "Source includes a 1px neutral border above/below the 23x22 checkerboard; checkerboard pixel mask matches destination exactly. No current processing progress is drawn."
+      },
+      "player_main_origin": [
+        8,
+        84
+      ],
+      "player_hotbar_origin": [
+        8,
+        142
+      ],
+      "player_slot_step": [
+        18,
+        18
+      ],
+      "source_revision": "2026-12-12 corrected 15 transparent pixels at x11,y16..30; native layout and progress sprites unchanged"
+    },
+    "ultrapure_water_machine": {
+      "source_file": "water.png",
+      "sha256": "47bbbdbc5d80ff6b6b505abcbc8d5fdfaa27bf1d30b9e7523f46d74d5b5a4342",
+      "published_texture": "hbm_ntm_rebirth:textures/gui/processing/gui_ultrapure_water_machine.png",
+      "gui_size": [
+        176,
+        202
+      ],
+      "filter_item_xy": [
+        [
+          53,
+          38
+        ]
+      ],
+      "battery_item_xy": [
+        152,
+        72
+      ],
+      "gauge_rects": [
+        [
+          9,
+          20,
+          16,
+          52
+        ],
+        [
+          97,
+          20,
+          16,
+          52
+        ],
+        [
+          115,
+          20,
+          16,
+          52
+        ]
+      ],
+      "energy": {
+        "source": [
+          176,
+          12,
+          16,
+          52
+        ],
+        "destination": [
+          152,
+          18,
+          16,
+          52
+        ],
+        "fill_direction": "bottom_up"
+      },
+      "progress": {
+        "source": [
+          176,
+          0,
+          18,
+          12
+        ],
+        "destination": [
+          52,
+          57,
+          18,
+          12
+        ],
+        "status": "Source arrow silhouette pixel mask matches destination exactly. No current processing progress is drawn."
+      },
+      "player_main_origin": [
+        8,
+        122
+      ],
+      "player_hotbar_origin": [
+        8,
+        180
+      ],
+      "player_slot_step": [
+        18,
+        18
+      ]
+    }
+  }
+}

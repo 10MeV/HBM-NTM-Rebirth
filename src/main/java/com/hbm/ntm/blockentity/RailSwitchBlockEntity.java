@@ -78,9 +78,14 @@ public final class RailSwitchBlockEntity extends BlockEntity {
         readClientStateTag(tag);
     }
 
+    private AABB cachedRenderBounds;
+
     @Override
     public AABB getRenderBoundingBox() {
-        return new AABB(worldPosition.offset(-16, 0, -16), worldPosition.offset(17, 3, 17));
+        if (cachedRenderBounds == null) {
+            cachedRenderBounds = new AABB(worldPosition.offset(-16, 0, -16), worldPosition.offset(17, 3, 17));
+        }
+        return cachedRenderBounds;
     }
 
     private CompoundTag clientStateTag() {

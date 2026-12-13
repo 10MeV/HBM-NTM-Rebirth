@@ -1,1 +1,22 @@
-{ "parent": "hbm_ntm_rebirth:block/rail_large_switch_flipped_south" }
+{
+  "parent": "hbm_ntm_rebirth:block/rail_large_switch_flipped_south",
+  "display": {
+    "gui": {
+      "rotation": [
+        30.0,
+        45.0,
+        0
+      ],
+      "translation": [
+        0.35355339,
+        0.06852352,
+        -0.36868622
+      ],
+      "scale": [
+        0.0625,
+        0.0625,
+        0.0625
+      ]
+    }
+  }
+}

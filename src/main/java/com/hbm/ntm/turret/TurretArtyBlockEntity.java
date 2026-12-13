@@ -363,7 +363,7 @@ public class TurretArtyBlockEntity extends TurretBlockEntityBase implements Arti
     public void handleClientControl(ServerPlayer player, CompoundTag tag) {
         if ("cycle_artillery_mode".equals(tag.getString("Action"))) {
             mode = (mode + 1) % 3;
-            clearTargetPosition();
+            clearTarget();
             targetQueue.clear();
             syncRuntimeToTracking();
             return;

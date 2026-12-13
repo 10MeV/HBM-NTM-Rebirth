@@ -2,7 +2,6 @@ package com.hbm.items.armor;
 
 import com.google.common.collect.HashMultimap;
 import com.google.common.collect.Multimap;
-import com.hbm.extprop.HbmLivingProps;
 import com.hbm.handler.ArmorModHandler;
 import com.hbm.ntm.registry.ModItems;
 import java.util.ArrayList;
@@ -118,13 +117,6 @@ public class ItemModInsert extends ItemArmorMod {
             ArmorModHandler.removeMod(armor, ArmorModHandler.kevlar);
         } else {
             ArmorModHandler.applyMod(armor, insert);
-        }
-    }
-
-    @Override
-    public void modUpdate(LivingEntity entity, ItemStack armor) {
-        if (!entity.level().isClientSide && this == ModItems.INSERT_POLONIUM.get()) {
-            HbmLivingProps.incrementRadiation(entity, 100.0F);
         }
     }
 

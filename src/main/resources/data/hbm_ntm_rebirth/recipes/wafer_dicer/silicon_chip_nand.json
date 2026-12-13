@@ -1,0 +1,25 @@
+{
+  "type": "hbm_ntm_rebirth:wafer_dicer",
+  "duration": 1800,
+  "input_fluids": [],
+  "input_items": [
+    {
+      "count": 1,
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:wafer_nand"
+      }
+    }
+  ],
+  "internal_name": "dicer.silicon_chip_nand",
+  "output_fluids": [],
+  "output_items": [
+    {
+      "count": 48,
+      "item": "hbm_ntm_rebirth:silicon_chip_nand"
+    }
+  ],
+  "pools": [],
+  "power": 50000,
+  "requires_cleanroom": true,
+  "ultrapure_water_per_tick": 20
+}

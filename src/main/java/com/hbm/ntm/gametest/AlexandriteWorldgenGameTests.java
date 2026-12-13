@@ -218,9 +218,11 @@ public final class AlexandriteWorldgenGameTests {
             var name = candidate.getClass().getDeclaredMethod("blockName"); name.setAccessible(true);
             if ("stone_resource_limestone".equals(name.invoke(candidate))) entry = candidate;
         }
-        check(entry != null && WorldConfig.limestoneSpawn == 5, "recorded modern default is five limestone veins per chunk");
+        check(entry != null && WorldConfig.limestoneSpawn == 5, "recorded modern baseline is five limestone attempts before compensation");
         var count = LegacyOreSetFeature.class.getDeclaredMethod("configuredVeinCount", entry.getClass());
         count.setAccessible(true);
+        var actualCount = LegacyOreSetFeature.class.getDeclaredMethod("densityAdjustedVeinCount", entry.getClass());
+        actualCount.setAccessible(true);
         var place = LegacyOreSetFeature.class.getDeclaredMethod("placeEntry", FeaturePlaceContext.class, entry.getClass());
         place.setAccessible(true);
         int previous = WorldConfig.limestoneSpawn;
@@ -228,6 +230,8 @@ public final class AlexandriteWorldgenGameTests {
             for (int value : new int[] {1, 3, 5, 0, -1}) {
                 WorldConfig.limestoneSpawn = value;
                 check((int) count.invoke(null, entry) == value, "limestone consumer reads live facade count=" + value);
+                check((int) actualCount.invoke(null, entry) == (value > 0 ? value * 3 : value),
+                        "limestone actual count applies compensation once to the live baseline=" + value);
                 if (value <= 0) {
                     var random = RandomSource.create(74); var oracle = new Random(74);
                     var level = helper.getLevel();

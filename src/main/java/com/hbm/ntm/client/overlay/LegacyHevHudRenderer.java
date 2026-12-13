@@ -23,6 +23,12 @@ public final class LegacyHevHudRenderer {
     private static float previousRadiation;
     private static float lastRadiation;
 
+    public static void clearSamples() {
+        lastSurveyMs = 0L;
+        previousRadiation = 0.0F;
+        lastRadiation = 0.0F;
+    }
+
     public static boolean handlePre(RenderGuiOverlayEvent.Pre event) {
         Player player = Minecraft.getInstance().player;
         if (!shouldRender(player)) {
@@ -102,7 +108,7 @@ public final class LegacyHevHudRenderer {
     }
 
     private static String radiationBar(float radiation) {
-        StringBuilder builder = new StringBuilder("\u2622[");
+        StringBuilder builder = new StringBuilder("\u2622 [");
         for (int i = 0; i < 10; i++) {
             if (radiation / 100.0F > i) {
                 int mid = (int) (radiation - i * 100.0F);

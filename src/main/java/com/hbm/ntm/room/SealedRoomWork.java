@@ -10,7 +10,7 @@ import net.minecraft.core.BlockPos;
 final class SealedRoomWork {
     static final int TILE_SIDE = 4;
     static final int TILE_CELLS = 64;
-    static final byte UNLOADED = 0, WALL = 1, AIR = 2, INTERIOR = 3;
+    static final byte UNLOADED = 0, WALL = 1, AIR = 2, INTERIOR = 3, CONTAMINATING = 4;
     private static final int SEARCH_BUDGET = 8192;
     private static final int PREFETCH_TILES = 16;
     private static final int CACHED_TILES = 1024;
@@ -38,6 +38,7 @@ final class SealedRoomWork {
                         return switch (value(pos)) {
                             case WALL -> RoomBoundaryPolicy.Cell.WALL;
                             case AIR -> RoomBoundaryPolicy.Cell.AIR;
+                            case CONTAMINATING -> RoomBoundaryPolicy.Cell.CONTAMINATING;
                             default -> RoomBoundaryPolicy.Cell.INTERIOR;
                         };
                     }

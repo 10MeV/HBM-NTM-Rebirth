@@ -24,3 +24,14 @@ their source contract in comments and the engineering trace. No original
 Reused assets: `vent_chlorine_seal_top.png` and `vent_chlorine_seal_side.png`,
 already present in this project from HBM. Both were verified byte-identical to
 the specified space fork. They provide the original Air Vent appearance.
+
+The Dyson suite also adapts `CBT_Dyson`, `MachineDysonLauncher`,
+`MachineDysonReceiver`, `MachineDysonConverterHE/TU`, their tile entities and
+renderers, `SatelliteDysonRelay`, `SkyProviderCelestial#renderSwarm`, the
+`swarm.vert/frag` formulas, `ParticleGlow`, and the FATO overdrive dependency
+from `BlockPlushie`. Reused assets include the four Dyson machine OBJ/PNG
+pairs, the Teto OBJ and two textures, satellite/item textures, Dyson beam and
+spinlauncher sounds, and the Teto sound. English and Chinese names and
+descriptions retain the supplied source text. The modern shader and API
+bridges are Rebirth modifications; planetary atmosphere conversion is omitted
+at the user's request.

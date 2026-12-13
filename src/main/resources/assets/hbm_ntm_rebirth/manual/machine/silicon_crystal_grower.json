@@ -1,0 +1,19 @@
+{
+  "name": "Silicon Crystal Grower",
+  "icon": ["hbm_ntm_rebirth:silicon_crystal_grower", 1, 0],
+  "trigger": [
+    ["hbm_ntm_rebirth:silicon_crystal_grower"],
+    ["hbm_ntm_rebirth:silicon_monocrystal"],
+    ["hbm_ntm_rebirth:silicon_monocrystal_phosphorus_doped"],
+    ["hbm_ntm_rebirth:silicon_monocrystal_sa326_doped"]
+  ],
+  "tutorial": "cannery.silicon_crystal_grower",
+  "title": {
+    "en_us": "Silicon Crystal Grower",
+    "zh_cn": "提拉机"
+  },
+  "content": {
+    "en_us": "Grows single crystals for the [[Wafer Saw]]. Once the [[Air Purifier]] brings the room to 100%, a stack of 64 [[Silicon Boules|Silicon]] alone will start a plain crystal.<br><br>Want a doped crystal? Put the other ingredients in first! Use one of the four left slots per ingredient, in any order.<br>For phosphorus doping, add 2 piles of Red Phosphorus and a Bismuth or Arsenic Ingot.<br>For Sa326 doping, add 4 Ionized Particles, 4 piles of Red Phosphorus and 2 piles of Schrabidium Powder.<br><br>All four round ports around the base handle power, xenon gas and items. Collect the crystal below the xenon gauge. One pull takes 360 s at 2 MHE/s and uses 20 mB/s of xenon, or 7,200 mB in all.<br><br>If the supply lines fail, the grower keeps working on its reserves. A shortage before startup only delays the pull. Each tick of growth needs 100,000 HE and 1 mB of xenon. If either reserve is short on the next tick, the pull stops.<br><br>The grower consumes the item ingredients only when the recipe succeeds. It checks for success once at the end, using the lowest cleanliness during the pull as the chance of success. If the run fails or stops early, you keep the ingredients but lose the power and xenon already used. See [[Lithography Recipes]].",
+    "zh_cn": "拉出单晶硅，送去[[晶圆切割机|Wafer Saw]]切片。等[[空气净化器|Air Purifier]]把洁净度提到 100%，单放 64 个[[硅晶|Silicon]]就会开始提拉普通单晶硅。<br><br>想要掺杂单晶硅？记得先放掺杂料！左边四格不讲顺序，每种原料各占一格。<br>磷掺杂要加 2 份红磷粉，再加 1 个铋锭或砷锭。<br>Sa326 掺杂要加 4 份电离粒子、4 份红磷粉和 2 份 Sa326粉。<br><br>底座四面的圆口都能接电、送入氙气和原料，也能取出单晶硅。界面里的成品槽就在氙气槽下方。提拉一根需要 360 秒，耗电 2 MHE/s，每秒用掉 20 mB 氙气，共 7,200 mB。<br><br>外部断电或断气后，提拉机还能靠机内储备继续工作。开工前储备不够，只会等。提拉时每刻检查一次。机内储电低于 100,000 HE 或氙气少于 1 mB，提拉就会中断。<br><br>配方执行成功才会扣除物品原料。提拉结束时判定一次成败，成功率等于提拉期间的最低洁净度。失败或中断时保留原料，已消耗的电力和氙气不返还。详见[[光刻配方规则|Lithography Recipes]]。"
+  }
+}

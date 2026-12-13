@@ -1,0 +1,11 @@
+{
+  "replace": false,
+  "values": [
+    "hbm_ntm_rebirth:silicon_chip_cpu",
+    "hbm_ntm_rebirth:silicon_chip_nand",
+    "hbm_ntm_rebirth:silicon_chip_ram",
+    "hbm_ntm_rebirth:silicon_chip_soc",
+    "hbm_ntm_rebirth:silicon_chip_quantum_processor",
+    "hbm_ntm_rebirth:silicon_chip_high_performance_cpu"
+  ]
+}

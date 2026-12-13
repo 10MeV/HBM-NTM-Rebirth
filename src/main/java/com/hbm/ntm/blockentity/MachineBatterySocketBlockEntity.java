@@ -62,10 +62,15 @@ import java.util.function.Supplier;
 
 public class MachineBatterySocketBlockEntity extends HbmEnergyNetworkBlockEntity implements com.hbm.ntm.energy.HbmEnergyProvider, HbmEnergyReceiver, MenuProvider, RORValueProvider,
         RORInteractive, LegacyLookOverlayProvider, ControlReceiver, CopiableSettings {
+    private net.minecraft.world.phys.AABB cachedRenderBounds;
+
     @Override
     public net.minecraft.world.phys.AABB getRenderBoundingBox() {
-        // TileEntityBatterySocket: the frame and battery extend beyond the core.
-        return new net.minecraft.world.phys.AABB(-1, 0, -1, 2, 2, 2).move(worldPosition);
+        if (cachedRenderBounds == null) {
+            // TileEntityBatterySocket: the frame and battery extend beyond the core.
+            cachedRenderBounds = new net.minecraft.world.phys.AABB(-1, 0, -1, 2, 2, 2).move(worldPosition);
+        }
+        return cachedRenderBounds;
     }
 
     private static final String TAG_INVENTORY = "Inventory";

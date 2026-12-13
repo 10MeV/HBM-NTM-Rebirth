@@ -335,9 +335,14 @@ public class LargeLaunchPadBlockEntity extends LaunchPadBlockEntity {
         return namedDisplayName(net.minecraft.network.chat.Component.translatable("container.hbm_ntm_rebirth.launch_pad_large"));
     }
 
+    private AABB cachedRenderBounds;
+
     @Override
     public AABB getRenderBoundingBox() {
-        return new AABB(worldPosition.offset(-10, 0, -10), worldPosition.offset(11, 15, 11));
+        if (cachedRenderBounds == null) {
+            cachedRenderBounds = new AABB(worldPosition.offset(-10, 0, -10), worldPosition.offset(11, 15, 11));
+        }
+        return cachedRenderBounds;
     }
 
     public int getFormFactor() {

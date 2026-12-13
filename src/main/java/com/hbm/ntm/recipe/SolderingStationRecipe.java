@@ -23,7 +23,7 @@ import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
 
-public class SolderingStationRecipe implements Recipe<Container> {
+public class SolderingStationRecipe implements Recipe<Container>, com.hbm.ntm.cleanroom.CleanroomRecipeRequirement {
     private final ResourceLocation id;
     private final List<HbmIngredient> toppings;
     private final List<HbmIngredient> pcb;
@@ -33,6 +33,10 @@ public class SolderingStationRecipe implements Recipe<Container> {
     private final int duration;
     private final long consumption;
     private final int sourceOrder;
+    private boolean requiresCleanroom;
+
+    @Override
+    public boolean requiresCleanroom() { return requiresCleanroom; }
 
     public SolderingStationRecipe(ResourceLocation id, List<HbmIngredient> toppings, List<HbmIngredient> pcb,
             List<HbmIngredient> solder, Optional<HbmFluidStack> fluid, ItemStack output, int duration,
@@ -161,8 +165,10 @@ public class SolderingStationRecipe implements Recipe<Container> {
             if (output.isEmpty()) {
                 throw new JsonSyntaxException("Soldering station recipe " + id + " has no output");
             }
-            return new SolderingStationRecipe(id, toppings, pcb, solder, fluid, output, duration, consumption,
+            SolderingStationRecipe recipe = new SolderingStationRecipe(id, toppings, pcb, solder, fluid, output, duration, consumption,
                     sourceOrder);
+            recipe.requiresCleanroom = GsonHelper.getAsBoolean(json, "requires_cleanroom", false);
+            return recipe;
         }
 
         @Nullable
@@ -178,8 +184,10 @@ public class SolderingStationRecipe implements Recipe<Container> {
             int duration = buffer.readVarInt();
             long consumption = buffer.readVarLong();
             int sourceOrder = buffer.readVarInt();
-            return new SolderingStationRecipe(id, toppings, pcb, solder, fluid, output, duration, consumption,
+            SolderingStationRecipe recipe = new SolderingStationRecipe(id, toppings, pcb, solder, fluid, output, duration, consumption,
                     sourceOrder);
+            recipe.requiresCleanroom = buffer.readBoolean();
+            return recipe;
         }
 
         @Override
@@ -193,6 +201,7 @@ public class SolderingStationRecipe implements Recipe<Container> {
             buffer.writeVarInt(recipe.duration);
             buffer.writeVarLong(recipe.consumption);
             buffer.writeVarInt(recipe.sourceOrder);
+            buffer.writeBoolean(recipe.requiresCleanroom);
         }
 
         private static List<HbmIngredient> readIngredients(JsonArray array, String name) {

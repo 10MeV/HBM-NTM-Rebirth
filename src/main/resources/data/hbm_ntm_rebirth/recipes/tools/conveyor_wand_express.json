@@ -8,9 +8,8 @@
   ],
   "key": {
     "C": {
-      "type": "forge:nbt",
-      "item": "hbm_ntm_rebirth:conveyor_wand",
-      "nbt": "{Type:\"REGULAR\"}"
+      "type": "hbm_ntm_rebirth:conveyor_variant",
+      "variant": "REGULAR"
     },
     "L": {
       "type": "hbm_ntm_rebirth:fluid_container",

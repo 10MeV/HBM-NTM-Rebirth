@@ -164,9 +164,14 @@ public class DfcInjectorBlockEntity extends HbmFluidNetworkBlockEntity
         return HbmFluidSideMode.INPUT;
     }
 
+    private AABB cachedRenderBounds;
+
     @Override
     public AABB getRenderBoundingBox() {
-        return new AABB(worldPosition.offset(-RANGE, -RANGE, -RANGE), worldPosition.offset(RANGE + 1, RANGE + 1, RANGE + 1));
+        if (cachedRenderBounds == null) {
+            cachedRenderBounds = new AABB(worldPosition.offset(-RANGE, -RANGE, -RANGE), worldPosition.offset(RANGE + 1, RANGE + 1, RANGE + 1));
+        }
+        return cachedRenderBounds;
     }
 
     @Override

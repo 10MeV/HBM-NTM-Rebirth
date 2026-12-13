@@ -90,6 +90,12 @@ public final class JarTimeline {
                 BlockPos pos = pos(a);
                 if (inBounds(pos)) blocks.put(pos, new DisplayBlock(a.get(3).getAsString(), a.get(4).getAsInt()));
             }
+            case "fill" -> {
+                BlockPos from = pos(a), to = new BlockPos(a.get(3).getAsInt(), a.get(4).getAsInt(), a.get(5).getAsInt());
+                if (!inBounds(from) || !inBounds(to)) throw new IllegalArgumentException("Tutorial fill outside world");
+                DisplayBlock block = new DisplayBlock(a.get(6).getAsString(), a.get(7).getAsInt());
+                for (BlockPos cell : BlockPos.betweenClosed(from, to)) blocks.put(cell.immutable(), block);
+            }
             case "tile" -> {
                 BlockPos pos = pos(a);
                 if (inBounds(pos)) {
@@ -98,7 +104,11 @@ public final class JarTimeline {
                 }
             }
             // Legacy ActionCreateActor owns its actor instance; NBT persists across rewinds.
-            case "create" -> actors.put(a.get(0).getAsInt(), actorInstances.computeIfAbsent(a.get(1).getAsJsonObject(), Actor::new));
+            case "create" -> {
+                Actor actor = actorInstances.computeIfAbsent(a.get(1).getAsJsonObject(), Actor::new);
+                actor.createdAt = ticks;
+                actors.put(a.get(0).getAsInt(), actor);
+            }
             case "remove" -> actors.remove(a.get(0).getAsInt());
             case "update" -> {
                 Actor actor = requireActor(a.get(0).getAsInt());
@@ -108,6 +118,7 @@ public final class JarTimeline {
             case "rotate" -> {
                 yaw += a.get(0).getAsDouble() / (duration + 1);
                 pitch += a.get(1).getAsDouble() / (duration + 1);
+                if (duration == 0) { lastYaw = yaw; lastPitch = pitch; }
             }
             case "offset" -> {
                 offsetX += a.get(0).getAsDouble() / (duration + 1);
@@ -153,7 +164,8 @@ public final class JarTimeline {
         try {
             int iterations = 0;
             while (scene < target && scene < scenes.size() && iterations < 10_000) { run(); iterations++; }
-            if (iterations > 0) run();
+            // A paused rewind to scene zero has no subsequent tick to create its actors.
+            if (iterations > 0 || paused) run();
             if (iterations == 10_000 && scene < target) throw new IllegalStateException("Tutorial exceeds legacy replay limit");
         } finally { freeRun = false; }
     }
@@ -163,6 +175,8 @@ public final class JarTimeline {
         public final String renderer;
         public final JsonObject definition;
         public JsonObject data;
+        private int createdAt;
+        public float age(JarTimeline timeline) { return timeline.ticks - createdAt + timeline.interpolation; }
         private Actor(JsonObject source) {
             definition = source.deepCopy();
             renderer = source.get("renderer").getAsString();

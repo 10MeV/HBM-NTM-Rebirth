@@ -1,4 +1,6 @@
 {
+  "mtl_override": "hbm_ntm_rebirth:models/hbm_default.mtl",
+  "legacy_default_material": "default",
   "loader": "hbm_ntm_rebirth:legacy_lit_obj",
   "shade_quads": false,
   "emissive_ambient": false,

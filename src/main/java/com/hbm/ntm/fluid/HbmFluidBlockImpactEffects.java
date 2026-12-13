@@ -173,7 +173,7 @@ public final class HbmFluidBlockImpactEffects {
     }
 
     private static boolean hasGrassLight(Level level, BlockPos above) {
-        return level.getRawBrightness(above, 0) >= 9
+        return level.getMaxLocalRawBrightness(above) >= 9
                 && level.getBlockState(above).getLightBlock(level, above) <= 2;
     }
 

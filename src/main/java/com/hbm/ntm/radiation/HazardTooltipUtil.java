@@ -21,16 +21,21 @@ public final class HazardTooltipUtil {
             addHazardEntryInformation(stack, tooltip, entry, holder);
         }
 
-        double resistance = HazmatRegistry.getResistance(stack);
+        double resistance = (int) (HazmatRegistry.getResistance(stack) * 1000.0D) / 1000.0D;
         if (resistance > 0.0D) {
-            double blocked = (1.0D - Math.pow(10.0D, -resistance)) * 100.0D;
-            tooltip.add(Component.translatable("tooltip.hbm_ntm_rebirth.radiation.resistance", format(resistance), format(blocked))
-                    .withStyle(ChatFormatting.GREEN));
+            tooltip.add(Component.translatable("trait.radResistance", resistance).withStyle(ChatFormatting.YELLOW));
         }
     }
 
     public static void addHazardTypeInformation(ItemStack stack, List<Component> tooltip,
                                                 HazardType type, float level) {
+        if (type == HazardType.CLEANROOM_SENSITIVE) {
+            tooltip.add(Component.translatable("tooltip.hbm_ntm_rebirth.cleanroom_sensitive.inventory")
+                    .withStyle(ChatFormatting.GOLD));
+            tooltip.add(Component.translatable("tooltip.hbm_ntm_rebirth.cleanroom_sensitive.ground")
+                    .withStyle(ChatFormatting.RED));
+            return;
+        }
         if (type == HazardType.RADIATION) {
             addRadiationInformation(stack, tooltip, level);
             return;
@@ -78,10 +83,13 @@ public final class HazardTooltipUtil {
                 .append(Component.translatable("trait.digamma"))
                 .append(Component.literal("]"))
                 .withStyle(ChatFormatting.RED));
-        tooltip.add(Component.literal(formatLegacyDigamma(digamma) + "mDRX/s")
+        float single = (float) Math.floor(digamma * 10000F) / 10F;
+        tooltip.add(Component.literal(single + "mDRX/s")
                 .withStyle(ChatFormatting.DARK_RED));
         if (stack.getCount() > 1) {
-            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.f6cb1aa36a93", formatLegacyDigamma(digamma * stack.getCount()))
+            // Match HazardTypeDigamma's multiplication order. 0.01F * 5 * 10000F floors to 499.
+            double total = Math.floor(digamma * 10000F * stack.getCount()) / 10D;
+            tooltip.add(Component.translatable("text.hbm_ntm_rebirth.f6cb1aa36a93", Double.toString(total))
                     .withStyle(ChatFormatting.DARK_RED));
         }
     }
@@ -107,6 +115,7 @@ public final class HazardTooltipUtil {
             case COAL -> "trait.coal";
             case HYDROACTIVE -> "trait.hydro";
             case EXPLOSIVE -> "trait.explosive";
+            case CLEANROOM_SENSITIVE -> "trait.hbm_ntm_rebirth.cleanroom_sensitive";
         };
     }
 
@@ -118,17 +127,6 @@ public final class HazardTooltipUtil {
         // HazardTypeRadiation multiplies floats before Math.floor promotes to
         // double. Premature double arithmetic displays yellowcake's 1.05F as 1.049.
         return Double.toString(Math.floor(value * 1000 * count) / 1000.0D);
-    }
-
-    private static String formatLegacyDigamma(float value) {
-        return Double.toString(Math.floor(value * 10000) / 10.0D);
-    }
-
-    private static String format(double value) {
-        if (value >= 100.0D) {
-            return Integer.toString((int) Math.round(value));
-        }
-        return Double.toString(Math.round(value * 100.0D) / 100.0D);
     }
 
     private HazardTooltipUtil() {

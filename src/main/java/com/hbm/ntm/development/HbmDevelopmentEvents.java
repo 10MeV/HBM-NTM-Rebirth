@@ -49,12 +49,18 @@ public final class HbmDevelopmentEvents {
                     .collect(java.util.stream.Collectors.toSet());
             java.util.Set<String> registered = new java.util.HashSet<>();
             for (Class<?> suite : java.util.List.of(EnergyMk2GameTests.class, ConveyorGameTests.class,
+                    com.hbm.ntm.gametest.CraneCompletionGameTests.class,
+                    com.hbm.ntm.gametest.ConveyorConsumerCompletionGameTests.class,
+                    com.hbm.ntm.gametest.PneumaticStorageCompletionGameTests.class,
+                    com.hbm.ntm.gametest.PneumaticLibraryCompletionGameTests.class,
+                    com.hbm.ntm.gametest.PneumaticMetadataCompletionGameTests.class,
                     BulletRuntimeGameTests.class, MaterialGameTests.class, LemegetonGameTests.class,
                     DroneLogisticsGameTests.class, AbilityGameTests.class, com.hbm.ntm.gametest.AbilityAreaGameTests.class,
                     com.hbm.ntm.gametest.AbilityWeaponGameTests.class,
                     com.hbm.ntm.gametest.AbilityToolGameTests.class,
                     com.hbm.ntm.gametest.DepthRockGameTests.class,
                     com.hbm.ntm.gametest.DepthRockExplosionGameTests.class,
+                    com.hbm.ntm.gametest.NuclearConversionGameTests.class,
                     com.hbm.ntm.gametest.AlexandriteWorldgenGameTests.class,
                     com.hbm.ntm.gametest.WorldgenNoiseGameTests.class,
                     com.hbm.ntm.gametest.NaturalOreCaveGameTests.class,
@@ -70,7 +76,21 @@ public final class HbmDevelopmentEvents {
                     com.hbm.ntm.gametest.SteamPowerIoGameTests.class,
                     com.hbm.ntm.gametest.MetallurgyIoGameTests.class,
                     com.hbm.ntm.gametest.ProductionProcessingIoGameTests.class,
+                    com.hbm.ntm.gametest.MachineUpgradeRegressionGameTests.class,
+                    com.hbm.ntm.gametest.MachineUpgradeCoverageGameTests.class,
                     com.hbm.ntm.gametest.CleanroomGameTests.class,
+                    com.hbm.ntm.gametest.DysonGameTests.class,
+                    com.hbm.ntm.gametest.EuvLithographyGameTests.class,
+                    com.hbm.ntm.gametest.SemiconductorMachineGameTests.class,
+                    com.hbm.ntm.gametest.SemiconductorSlotGameTests.class,
+                    com.hbm.ntm.gametest.SemiconductorTransferGameTests.class,
+                    com.hbm.ntm.gametest.SemiconductorCycleGameTests.class,
+                    com.hbm.ntm.gametest.SemiconductorProductionGameTests.class,
+                    com.hbm.ntm.gametest.UltrapureWaterGameTests.class,
+                    com.hbm.ntm.gametest.CleanroomPercentageGameTests.class,
+                    com.hbm.ntm.gametest.CleanroomLifecycleGameTests.class,
+                    com.hbm.ntm.gametest.ConcreteBrickGameTests.class,
+                    com.hbm.ntm.gametest.CleanroomDoorStressGameTests.class,
                     com.hbm.ntm.gametest.CleanroomPerformanceGameTests.class,
                     com.hbm.ntm.gametest.CleanroomOptimizationGameTests.class,
                     com.hbm.ntm.gametest.CleanroomAsyncGameTests.class,
@@ -155,7 +175,22 @@ public final class HbmDevelopmentEvents {
         }
 
         EnergyMk2GameTests.register(event);
+        event.register(com.hbm.ntm.gametest.NuclearConversionGameTests.class);
+        event.register(com.hbm.ntm.gametest.CraneCompletionGameTests.class);
+        event.register(com.hbm.ntm.gametest.ConveyorConsumerCompletionGameTests.class);
+        event.register(com.hbm.ntm.gametest.PneumaticStorageCompletionGameTests.class);
+        event.register(com.hbm.ntm.gametest.PneumaticLibraryCompletionGameTests.class);
+        event.register(com.hbm.ntm.gametest.PneumaticMetadataCompletionGameTests.class);
         event.register(com.hbm.ntm.gametest.CleanroomGameTests.class);
+        event.register(com.hbm.ntm.gametest.DysonGameTests.class);
+        event.register(com.hbm.ntm.gametest.SemiconductorMachineGameTests.class);
+        event.register(com.hbm.ntm.gametest.SemiconductorSlotGameTests.class);
+        event.register(com.hbm.ntm.gametest.SemiconductorTransferGameTests.class);
+        event.register(com.hbm.ntm.gametest.SemiconductorCycleGameTests.class);
+        event.register(com.hbm.ntm.gametest.SemiconductorProductionGameTests.class);
+        event.register(com.hbm.ntm.gametest.UltrapureWaterGameTests.class);
+        event.register(com.hbm.ntm.gametest.CleanroomPercentageGameTests.class);
+        event.register(com.hbm.ntm.gametest.CleanroomLifecycleGameTests.class);
         event.register(com.hbm.ntm.gametest.AllBlockMiningGameTests.class);
         event.register(com.hbm.ntm.gametest.AutomaticMiningDropGameTests.class);
         event.register(com.hbm.ntm.gametest.AllBlockLootGameTests.class);
@@ -197,6 +232,8 @@ public final class HbmDevelopmentEvents {
         event.register(com.hbm.ntm.gametest.NuclearProductionIoGameTests.class);
         event.register(com.hbm.ntm.gametest.MetallurgyIoGameTests.class);
         event.register(com.hbm.ntm.gametest.ProductionProcessingIoGameTests.class);
+        event.register(com.hbm.ntm.gametest.MachineUpgradeRegressionGameTests.class);
+        event.register(com.hbm.ntm.gametest.MachineUpgradeCoverageGameTests.class);
     }
 
 }

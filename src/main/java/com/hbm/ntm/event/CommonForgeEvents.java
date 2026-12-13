@@ -101,7 +101,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.entity.animal.WaterAnimal;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.animal.Cow;
 import net.minecraft.world.entity.animal.Animal;
@@ -130,6 +130,7 @@ import net.minecraftforge.event.entity.living.LivingDropsEvent;
 import net.minecraftforge.event.entity.living.LivingFallEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.minecraftforge.event.entity.living.LivingEntityUseItemEvent;
+import net.minecraftforge.event.entity.living.MobEffectEvent;
 import net.minecraftforge.event.entity.living.MobSpawnEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.AnvilUpdateEvent;
@@ -146,9 +147,12 @@ import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.common.ForgeHooks;
 import net.minecraftforge.common.util.FakePlayer;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.eventbus.api.Event;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraftforge.registries.MissingMappingsEvent;
 import net.minecraftforge.registries.RegistryObject;
 
 import java.util.ArrayList;
@@ -156,9 +160,21 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 
 @Mod.EventBusSubscriber(modid = HbmNtm.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class CommonForgeEvents {
+    /** Keep stored processors in existing 1.20.1 worlds when their item IDs are retired. */
+    @SubscribeEvent
+    public static void remapRetiredProcessors(MissingMappingsEvent event) {
+        for (var mapping : event.getMappings(ForgeRegistries.Keys.ITEMS, HbmNtm.MOD_ID)) {
+            switch (mapping.getKey().getPath()) {
+                case "circuit_chip_quantum" -> mapping.remap(ModItems.legacyItem("quantum_computing_unit").get());
+                case "circuit_chip_bismoid" -> mapping.remap(ModItems.legacyItem("high_performance_cpu").get());
+            }
+        }
+    }
+
     @SubscribeEvent
     public static void onLegacySoundCategory(net.minecraftforge.event.PlayLevelSoundEvent event) {
         var sound = event.getSound();
@@ -168,13 +184,14 @@ public final class CommonForgeEvents {
     }
 
     private static final EquipmentSlot[] ARMOR_TICK_SLOTS = {
-            EquipmentSlot.HEAD,
-            EquipmentSlot.CHEST,
+            EquipmentSlot.FEET,
             EquipmentSlot.LEGS,
-            EquipmentSlot.FEET
+            EquipmentSlot.CHEST,
+            EquipmentSlot.HEAD
     };
 
     private static final String CONTAGION_ITEM_TAG = "ntmContagion";
+    private static final UUID PU_238 = UUID.fromString(HbmShadyUtil.PU_238);
     private static final int CRATER_MELT_INTERVAL_TICKS = 4;
     private static final int CRATER_MELT_RADIUS = 64;
     private static final int CRATER_MELT_SAMPLES_PER_PLAYER = 32;
@@ -193,19 +210,18 @@ public final class CommonForgeEvents {
             event.setCanceled(true);
             return;
         }
+        if (EuphemiumArmorItem.tryCancelIncomingAttack(event)) {
+            return;
+        }
         if (TrenchmasterArmorItem.tryCancelIncomingAttack(event)) {
             return;
         }
         if (DnsArmorItem.tryCancelIncomingAttack(event)) {
             return;
         }
-        if (DamageResistanceHandler.isAbsolute(event.getSource())) {
-            return;
-        }
-
         LivingEntity entity = event.getEntity();
         dispatchLegacyArmorAttackHandlers(event, entity);
-        if (event.isCanceled()) {
+        if (event.isCanceled() || DamageResistanceHandler.isAbsolute(event.getSource())) {
             return;
         }
         float amount = event.getAmount();
@@ -219,12 +235,8 @@ public final class CommonForgeEvents {
     @SubscribeEvent
     public static void onLivingHurt(LivingHurtEvent event) {
         LivingEntity entity = event.getEntity();
-        float amount = DamageResistanceHandler.applyLegacyPreResistanceDamageModifiers(entity, event.getSource(),
-                event.getAmount());
-        if (entity instanceof Player player) {
-            amount = DnsArmorItem.applyLegacyPreResistanceHurt(player, event.getSource(), amount);
-        }
-        amount = DamageResistanceHandler.calculateDamage(entity, event.getSource(), amount);
+        // MainRegistry registered ModEventHandler before DamageResistanceHandler in 1.7.10.
+        float amount = event.getAmount();
 
         if (entity instanceof Player player) {
             amount = HbmPlayerProperties.absorbShieldDamage(player, amount);
@@ -233,13 +245,19 @@ public final class CommonForgeEvents {
         if (HbmLivingProperties.getContagion(entity) > 0 && amount < 100.0F) {
             amount *= 2.0F;
         }
-        if (entity instanceof Player player && TrenchmasterArmorItem.ignoresSelfExplosion(player, event.getSource())) {
-            amount = 0.0F;
-        }
-
         event.setAmount(amount);
         ArmorModEvents.dispatchArmorModHurt(event);
+        // ModEventHandler ran the chest's FSB handleHurt after all installed modules.
+        if (entity instanceof Player player) {
+            event.setAmount(DnsArmorItem.applyLegacyFsbHurt(player, event.getSource(), event.getAmount()));
+            if (TrenchmasterArmorItem.ignoresSelfExplosion(player, event.getSource())) {
+                event.setAmount(0.0F);
+            }
+        }
         dispatchLegacyArmorDamageHandlers(event, entity);
+        amount = DamageResistanceHandler.applyLegacyPreResistanceDamageModifiers(entity, event.getSource(),
+                event.getAmount());
+        event.setAmount(DamageResistanceHandler.calculateDamage(entity, event.getSource(), amount));
         if (!event.isCanceled() && entity instanceof Player player) {
             FsbArmorItem.applyLegacyPoweredArmorWear(player, event.getSource(), event.getAmount());
         }
@@ -249,6 +267,8 @@ public final class CommonForgeEvents {
     @SubscribeEvent
     public static void onLivingDeath(LivingDeathEvent event) {
         LivingEntity entity = event.getEntity();
+        // Revive/shackles have already had their chance to cancel at HIGHEST.
+        HbmLivingProperties.clearRadiation(entity);
         if (entity.level() instanceof ServerLevel level && HbmCommonConfig.cataclysmEnabled()) {
             BurningFoeqEntity foeq = new BurningFoeqEntity(level);
             foeq.setPos(entity.getX(), 500.0D, entity.getZ());
@@ -448,7 +468,24 @@ public final class CommonForgeEvents {
     @SubscribeEvent
     public static void onPlayerHazardTick(TickEvent.PlayerTickEvent event) {
         if (event.phase == TickEvent.Phase.START && !event.player.level().isClientSide) {
-            HazardExposureUtil.updatePlayerInventory(event.player);
+            Player player = event.player;
+            FsbArmorItem.applyFullSetEffects(player);
+            if (PU_238.equals(player.getUUID())) {
+                for (LivingEntity nearby : player.level().getEntitiesOfClass(
+                        LivingEntity.class, player.getBoundingBox().inflate(3.0D), other -> other != player)) {
+                    RadiationUtil.addRadiationPoisoning(nearby, 300, 2);
+                }
+            }
+            HazardExposureUtil.updatePlayerInventory(player);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onRadiationEffectApplicable(MobEffectEvent.Applicable event) {
+        // Do not leave a fresh exposure ticking after a return to survival.
+        if (RadiationUtil.isPlayerRadiationImmune(event.getEntity())
+                && event.getEffectInstance().getEffect() == ModEffects.RADIATION.get()) {
+            event.setResult(Event.Result.DENY);
         }
     }
 
@@ -652,7 +689,8 @@ public final class CommonForgeEvents {
         if (!event.getState().is(Blocks.COAL_ORE)
                 && !event.getState().is(Blocks.DEEPSLATE_COAL_ORE)
                 && !event.getState().is(Blocks.COAL_BLOCK)
-                && block != legacyBlockOrNull("ore_lignite")) {
+                && block != legacyBlockOrNull("ore_lignite")
+                && block != legacyBlockOrNull("deepslate_ore_lignite")) {
             return;
         }
 
@@ -969,6 +1007,8 @@ public final class CommonForgeEvents {
     }
 
     private static void syncRadiation(ServerPlayer player) {
+        // Login, respawn and dimension changes may have cleared the client's previous list.
+        HbmLivingProperties.resetContaminationSync(player);
         HbmExtendedProperties.sync(player,
                 com.hbm.handler.radiation.ChunkRadiationManager.proxy.getRadiation(
                         player.level(), player.blockPosition()),
@@ -1267,7 +1307,7 @@ public final class CommonForgeEvents {
     }
 
     private static void handleRadiationParticles(LivingEntity entity, float radiation) {
-        if (!(entity.level() instanceof ServerLevel level) || (entity instanceof Player player && player.isCreative())) {
+        if (radiation <= 200.0F || !(entity.level() instanceof ServerLevel level) || RadiationUtil.isPlayerRadiationImmune(entity)) {
             return;
         }
 
@@ -1279,14 +1319,12 @@ public final class CommonForgeEvents {
         long r1200Step = legacyNextInt(randomSeed, 1200);
         randomSeed = legacyStepSeed(r1200Step);
         int r1200 = legacyStepValue(r1200Step);
-        if (radiation > 600.0F && (time + r600) % 600 < 20) {
-            spawnVomit(entity, ParticleUtil.VOMIT_BLOOD, 25);
-            if ((time + r600) % 600 == 1) {
-                playRadiationVomit(level, entity);
-            }
-        } else if (radiation > 200.0F && (time + r1200) % 1200 < 20) {
-            spawnVomit(entity, ParticleUtil.VOMIT_NORMAL, 15);
-            if ((time + r1200) % 1200 == 1) {
+        // Select the dose band first. The blood window never falls back to normal vomit.
+        boolean blood = radiation > 600.0F;
+        long phase = blood ? (time + r600) % 600 : (time + r1200) % 1200;
+        if (phase < 20 && canVomit(entity)) {
+            ParticleUtil.spawnVomit(entity, blood ? ParticleUtil.VOMIT_BLOOD : ParticleUtil.VOMIT_NORMAL, blood ? 25 : 15);
+            if (phase == 1) {
                 playRadiationVomit(level, entity);
             }
         }
@@ -1585,13 +1623,11 @@ public final class CommonForgeEvents {
     }
 
     private static boolean canVomit(LivingEntity entity) {
-        return entity.getType().getCategory() != MobCategory.WATER_CREATURE;
+        // Forge 1.7.10 waterCreature tested EntityWaterMob, now split across spawn categories.
+        return !(entity instanceof WaterAnimal);
     }
 
     private static void playRadiationVomit(ServerLevel level, LivingEntity entity) {
-        if (!canVomit(entity)) {
-            return;
-        }
         LegacySoundPlayer.playSoundEffect(level, Mth.floor(entity.getX()), Mth.floor(entity.getY()), Mth.floor(entity.getZ()),
                 "hbm:player.vomit", SoundSource.HOSTILE, 1.0F, 1.0F);
         entity.addEffect(new MobEffectInstance(MobEffects.HUNGER, 60, 19));

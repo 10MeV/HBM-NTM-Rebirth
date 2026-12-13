@@ -4,6 +4,7 @@ import com.hbm.ntm.api.block.LegacyLookOverlay;
 import com.hbm.ntm.api.block.LegacyLookOverlayProvider;
 import com.hbm.ntm.api.redstoneoverradio.RORDispatcher;
 import com.hbm.ntm.api.redstoneoverradio.RORValueProvider;
+import com.hbm.ntm.cleanroom.CleanroomRecipeRules;
 import com.hbm.ntm.energy.ForgeEnergyAdapter;
 import com.hbm.ntm.energy.HbmEnergyPortInspectable;
 import com.hbm.ntm.energy.HbmEnergyReceiver;
@@ -46,6 +47,7 @@ import net.minecraft.network.Connection;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.MenuProvider;
@@ -105,6 +107,7 @@ public class LegacyGenericSelectorMachineBlockEntity extends BlockEntity impleme
     private final List<HbmFluidTank> inputTankList;
     private final List<HbmFluidTank> outputTankList;
     private final List<HbmFluidTank> allTankList;
+    @Nullable private final PrecassCleanroomCycle cleanroomCycle;
     private final LazyOptional<IItemHandler> internalItemHandler;
     private final LazyOptional<IItemHandler> externalItemHandler;
     private final LazyOptional<IEnergyStorage> energyHandler;
@@ -152,6 +155,7 @@ public class LegacyGenericSelectorMachineBlockEntity extends BlockEntity impleme
         this.inputTankList = Arrays.asList(inputTanks);
         this.outputTankList = Arrays.asList(outputTanks);
         this.allTankList = java.util.stream.Stream.concat(inputTankList.stream(), outputTankList.stream()).toList();
+        this.cleanroomCycle = kind == Kind.PRECASS ? new PrecassCleanroomCycle(this, inputTankList, outputTankList) : null;
         this.internalItemHandler = LazyOptional.of(() -> items);
         this.externalItemHandler = LazyOptional.of(() -> new AccessibleItemHandler());
         this.energyHandler = LazyOptional.of(() -> new ForgeEnergyAdapter(energy, true, false));
@@ -194,6 +198,7 @@ public class LegacyGenericSelectorMachineBlockEntity extends BlockEntity impleme
                 if (slot >= SLOT_UPGRADE_START && slot <= SLOT_UPGRADE_END) {
                     invalidateUpgradeFactors();
                 }
+                if (cleanroomCycle != null && kind.isOutputSlot(slot)) cleanroomCycle.outputsChanged();
                 setChanged();
             }
 
@@ -410,9 +415,37 @@ public class LegacyGenericSelectorMachineBlockEntity extends BlockEntity impleme
         long oldPower = energy.getPower();
         didProcess = false;
 
+        // A paid batch owns its inputs and rolled outputs independently of recipe reloads.
+        if (cleanroomCycle != null && cleanroomCycle.busy() && level instanceof ServerLevel server) {
+            didProcess = cleanroomCycle.tick(server, null, upgradeFactors());
+            progress = cleanroomCycle.progress();
+            return didProcess || wasProcessing || oldProgress != progress;
+        }
+
         GenericMachineRecipe recipe = GenericMachineRecipeRuntime.findByInternalName(
                 level, kind.recipeMachine, selectedRecipe);
         updateDynamicCapacity(recipe);
+
+        if (cleanroomCycle != null && recipe != null && level instanceof ServerLevel server
+                && CleanroomRecipeRules.required(recipe, getBlockState())) {
+            progress = 0;
+            if (!GenericMachineRecipeSelector.isAllowedByBlueprint(recipe, items.getStackInSlot(SLOT_BLUEPRINT))) {
+                selectedRecipe = GenericMachineRecipeRuntime.NULL_RECIPE;
+                return true;
+            }
+            GenericMachineRecipe switched = GenericMachineRecipeRuntime.findAutoSwitchRecipe(
+                    level, kind.recipeMachine, recipe, items.getStackInSlot(kind.inputSlots[0]));
+            if (switched != null) {
+                selectedRecipe = switched.getInternalName();
+                GenericMachineRecipeRuntime.setupTanks(switched, inputTankList, outputTankList, kind.tankCapacity);
+                updateDynamicCapacity(switched);
+                return true;
+            }
+            GenericMachineRecipeRuntime.setupTanks(recipe, inputTankList, outputTankList, kind.tankCapacity);
+            didProcess = cleanroomCycle.tick(server, recipe, upgradeFactors());
+            progress = cleanroomCycle.progress();
+            return didProcess || wasProcessing || oldProgress != progress;
+        }
 
         ProcessingResult result = GenericMachineRecipeRuntime.update(level, kind.recipeMachine, selectedRecipe,
                 progress, items.getStackInSlot(SLOT_BLUEPRINT), energy, items, kind.inputSlots, kind.outputSlots,
@@ -535,11 +568,13 @@ public class LegacyGenericSelectorMachineBlockEntity extends BlockEntity impleme
     }
 
     public void setSelectedRecipe(String selectedRecipe) {
+        if (cleanroomCycle != null && cleanroomCycle.busy()) return;
         this.selectedRecipe = GenericMachineRecipeSelector.normalize(selectedRecipe);
         setChanged();
     }
 
     public boolean selectRecipe(String selectedRecipe) {
+        if (cleanroomCycle != null && cleanroomCycle.busy()) return false;
         if (level == null || GenericMachineRecipeSelector.isNullSelection(selectedRecipe)) {
             setSelectedRecipe(GenericMachineRecipeRuntime.NULL_RECIPE);
             return true;
@@ -562,6 +597,13 @@ public class LegacyGenericSelectorMachineBlockEntity extends BlockEntity impleme
     public GenericMachineRecipe getSelectedRecipeDefinition() {
         return level == null ? null : GenericMachineRecipeRuntime.findByInternalName(level, kind.recipeMachine,
                 selectedRecipe);
+    }
+
+    public boolean needsCleanroomIndicator() {
+        if (cleanroomCycle == null) return false;
+        if (cleanroomCycle.busy()) return true;
+        var recipe = getSelectedRecipeDefinition();
+        return recipe != null && CleanroomRecipeRules.required(recipe, getBlockState());
     }
 
     public boolean isProcessing() {
@@ -603,7 +645,9 @@ public class LegacyGenericSelectorMachineBlockEntity extends BlockEntity impleme
     }
 
     public List<ItemStack> getDrops() {
-        return HbmInventoryMenuHelper.clearToDrops(items);
+        var drops = HbmInventoryMenuHelper.clearToDrops(items);
+        if (cleanroomCycle != null) cleanroomCycle.addDrops(drops);
+        return drops;
     }
 
     public static CompoundTag recipeSelectionTag(String selection) {
@@ -682,7 +726,8 @@ public class LegacyGenericSelectorMachineBlockEntity extends BlockEntity impleme
 
     @Override
     public boolean canReceiveClientControl(ServerPlayer player, CompoundTag tag) {
-        return HbmGuiControlSecurity.hasLegacyMachineUsePermission(player, this)
+        return (cleanroomCycle == null || !cleanroomCycle.busy())
+                && HbmGuiControlSecurity.hasLegacyMachineUsePermission(player, this)
                 && GenericMachineRecipeSelector.isSelectionTag(tag)
                 && GenericMachineRecipeSelector.canSelect(level, kind.recipeMachine,
                 GenericMachineRecipeSelector.readSelection(tag), items.getStackInSlot(SLOT_BLUEPRINT));
@@ -707,6 +752,7 @@ public class LegacyGenericSelectorMachineBlockEntity extends BlockEntity impleme
         writeTanks(tag);
         tag.putDouble(TAG_PROGRESS, progress);
         tag.putString(TAG_RECIPE, selectedRecipe);
+        if (cleanroomCycle != null) cleanroomCycle.save(tag);
     }
 
     @Override
@@ -727,6 +773,10 @@ public class LegacyGenericSelectorMachineBlockEntity extends BlockEntity impleme
         readTanks(tag);
         progress = tag.getDouble(TAG_PROGRESS);
         selectedRecipe = GenericMachineRecipeSelector.normalize(tag.getString(TAG_RECIPE));
+        if (cleanroomCycle != null) {
+            cleanroomCycle.load(tag);
+            if (cleanroomCycle.busy()) progress = cleanroomCycle.progress();
+        }
         invalidateUpgradeFactors();
         appliedMaxPower = Long.MIN_VALUE;
         updateDynamicCapacity(getSelectedRecipeDefinition());

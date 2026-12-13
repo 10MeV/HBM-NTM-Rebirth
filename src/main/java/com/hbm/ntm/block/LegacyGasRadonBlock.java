@@ -76,9 +76,10 @@ public class LegacyGasRadonBlock extends BlockGasBase {
                     level.setBlock(pos.below(), random.nextInt(5) == 0
                             ? Blocks.COARSE_DIRT.defaultBlockState()
                             : ModBlocks.WASTE_EARTH.get().defaultBlockState(), Block.UPDATE_ALL);
-                } else if ((below.is(Blocks.GRASS)
-                        || below.is(Blocks.FERN)
-                        || below.is(Blocks.LARGE_FERN)
+                } else if ((below.getBlock() instanceof net.minecraft.world.level.block.BushBlock
+                        || below.is(Blocks.SUGAR_CANE)
+                        || below.getBlock() instanceof LegacyReedsBlock
+                        || below.getBlock() instanceof LegacyLeavesLayerBlock
                         || below.is(Blocks.VINE)
                         || below.getBlock() instanceof net.minecraft.world.level.block.LeavesBlock)
                         && !below.isSolidRender(level, pos.below())) {

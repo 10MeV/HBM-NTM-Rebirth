@@ -1,1 +1,22 @@
-{ "parent": "hbm_ntm_rebirth:block/rail_narrow_straight" }
+{
+  "parent": "hbm_ntm_rebirth:block/rail_narrow_straight",
+  "display": {
+    "gui": {
+      "rotation": [
+        30.0,
+        -45.0,
+        0
+      ],
+      "translation": [
+        0,
+        3.78886114,
+        2.1875
+      ],
+      "scale": [
+        0.625,
+        0.625,
+        0.625
+      ]
+    }
+  }
+}

@@ -254,9 +254,14 @@ public class BreedingReactorBlockEntity extends BlockEntity implements MenuProvi
         if (tag.contains(TAG_PROGRESS)) progress = tag.getFloat(TAG_PROGRESS);
     }
 
+    private AABB cachedRenderBounds;
+
     @Override
     public AABB getRenderBoundingBox() {
-        return new AABB(worldPosition.offset(-1, 0, -1), worldPosition.offset(2, 4, 2));
+        if (cachedRenderBounds == null) {
+            cachedRenderBounds = new AABB(worldPosition.offset(-1, 0, -1), worldPosition.offset(2, 4, 2));
+        }
+        return cachedRenderBounds;
     }
 
     @Override

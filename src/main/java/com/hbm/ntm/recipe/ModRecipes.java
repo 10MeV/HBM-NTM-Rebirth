@@ -45,6 +45,8 @@ public final class ModRecipes {
     public static final RegistryObject<RecipeSerializer<HotSmeltingRecipe>> HOT_SMELTING =
             SERIALIZERS.register("hot_smelting", HotSmeltingRecipe.Serializer::new);
     public static final RecipeHolder<PressRecipe> PRESS = register("press", PressRecipe.Serializer::new);
+    public static final RecipeHolder<GenericMachineRecipe> EUV_LITHOGRAPHY =
+            register("euv_lithography", () -> new GenericMachineRecipe.Serializer(GenericMachineRecipe.Machine.EUV_LITHOGRAPHY));
     public static final RecipeHolder<GenericMachineRecipe> CHEMICAL_PLANT =
             register("chemical_plant", () -> new GenericMachineRecipe.Serializer(GenericMachineRecipe.Machine.CHEMICAL_PLANT));
     public static final RecipeHolder<GenericMachineRecipe> ASSEMBLY_MACHINE =
@@ -61,6 +63,14 @@ public final class ModRecipes {
             register("fusion_reactor", () -> new GenericMachineRecipe.Serializer(GenericMachineRecipe.Machine.FUSION_REACTOR));
     public static final RecipeHolder<GenericMachineRecipe> PLASMA_FORGE =
             register("plasma_forge", () -> new GenericMachineRecipe.Serializer(GenericMachineRecipe.Machine.PLASMA_FORGE));
+    public static final RecipeHolder<GenericMachineRecipe> SILICON_CRYSTAL_GROWER =
+            register("silicon_crystal_grower", () -> new GenericMachineRecipe.Serializer(GenericMachineRecipe.Machine.SILICON_CRYSTAL_GROWER));
+    public static final RecipeHolder<GenericMachineRecipe> WAFER_SAW =
+            register("wafer_saw", () -> new GenericMachineRecipe.Serializer(GenericMachineRecipe.Machine.WAFER_SAW));
+    public static final RecipeHolder<GenericMachineRecipe> WAFER_DICER =
+            register("wafer_dicer", () -> new GenericMachineRecipe.Serializer(GenericMachineRecipe.Machine.WAFER_DICER));
+    public static final RecipeHolder<GenericMachineRecipe> ULTRAPURE_WATER_MACHINE =
+            register("ultrapure_water_machine", () -> new GenericMachineRecipe.Serializer(GenericMachineRecipe.Machine.ULTRAPURE_WATER_MACHINE));
     public static final RecipeHolder<LiquefactionRecipe> LIQUEFACTION = register("liquefaction", LiquefactionRecipe.Serializer::new);
     public static final RecipeHolder<CompressorRecipe> COMPRESSOR =
             register("compressor", CompressorRecipe.Serializer::new);

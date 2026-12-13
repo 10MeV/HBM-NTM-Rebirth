@@ -103,6 +103,11 @@ public class LegacyBusAnimationSequence {
         return copy;
     }
 
+    /** Package-local immutable sampler owns the sequence copy passed to this accessor. */
+    LegacyBusAnimationKeyframe[] keyframesForSampler(int dimension) {
+        return transformKeyframes.get(dimension).toArray(LegacyBusAnimationKeyframe[]::new);
+    }
+
     /** The legacy keyframe constructor applies the gun speed before recording originalDuration. */
     void prepareTimeBase(double speed) {
         if (timeBasePrepared) return;

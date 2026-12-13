@@ -19,7 +19,9 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.chunk.ChunkGenerator;
@@ -46,7 +48,7 @@ public class LegacyOreSetFeature extends Feature<LegacyOreSetFeature.Configurati
     private static final RuleTest STONE_REPLACEABLES = new TagMatchTest(BlockTags.STONE_ORE_REPLACEABLES);
     private static final RuleTest DEEPSLATE_REPLACEABLES = new TagMatchTest(BlockTags.DEEPSLATE_ORE_REPLACEABLES);
     private static final RuleTest NETHERRACK = new BlockMatchTest(Blocks.NETHERRACK);
-    private static final RuleTest END_STONE = new BlockMatchTest(Blocks.END_STONE);
+    private static final RuleTest MAIN_ISLAND_END_STONE = new BlockMatchTest(Blocks.END_STONE);
     private static final RuleTest VANILLA_STONE = new BlockMatchTest(Blocks.STONE);
     private static final double SCHIST_SCALE = 0.01D;
     private static final double ORE_CAVE_SCALE = 0.01D;
@@ -56,6 +58,7 @@ public class LegacyOreSetFeature extends Feature<LegacyOreSetFeature.Configurati
     private static final int BEDROCK_ORE_COLOR = 0xD78A16;
     private static final int BEDROCK_COLTAN_COLOR = 0xA0A000;
     private static final int LIMESTONE_MODERN_MIN_Y = -40;
+    private static final int ORDINARY_ORE_DENSITY_MULTIPLIER = 3;
     private static final long OIL_BUBBLE_RANDOM_SALT = 0x48424d4f494c31L;
     private static final long OIL_SAND_RANDOM_SALT = 0x48424d4f494c32L;
     private static final long BEDROCK_OIL_RANDOM_SALT = 0x48424d4f494c33L;
@@ -96,7 +99,7 @@ public class LegacyOreSetFeature extends Feature<LegacyOreSetFeature.Configurati
     );
 
     private static final List<OreEntry> END = List.of(
-            ore("ore_tikite", END_STONE, 8, 6, 0, 127)
+            ore("ore_tikite", MAIN_ISLAND_END_STONE, 8, 6, 0, 127)
     );
 
     private static final List<GneissOreEntry> GNEISS_ORES = List.of(
@@ -557,7 +560,7 @@ public class LegacyOreSetFeature extends Feature<LegacyOreSetFeature.Configurati
 
     private boolean placeEntry(FeaturePlaceContext<Configuration> context, OreEntry entry) {
         RegistryObject<? extends Block> ore = ModBlocks.legacyBlock(entry.blockName());
-        int veinCount = configuredVeinCount(entry);
+        int veinCount = densityAdjustedVeinCount(entry);
         if (ore == null || veinCount <= 0) {
             return false;
         }
@@ -1290,6 +1293,20 @@ public class LegacyOreSetFeature extends Feature<LegacyOreSetFeature.Configurati
         return new BedrockBoreRequirement(1, HbmFluids.NONE, 0);
     }
 
+    private static int densityAdjustedVeinCount(OreEntry entry) {
+        int count = configuredVeinCount(entry);
+        // Compensate ordinary stone/deepslate veins for the modern, three-times
+        // wider height band. Keep shared source counts intact: gneiss veins have
+        // an unscaled physical band and consume those same configuration fields.
+        // Limestone explicitly joins the multiplier on its modern five-attempt
+        // baseline, retaining its separate height range and base-stone host.
+        if (count <= 0 || entry.rarity() != 1
+                || (entry.target() != STONE_REPLACEABLES && !entry.limestoneDeepExtension())) {
+            return count;
+        }
+        return (int) Math.min(Integer.MAX_VALUE, (long) count * ORDINARY_ORE_DENSITY_MULTIPLIER);
+    }
+
     /**
      * Keeps the 1.7.10 {@code HbmWorldGen} frequency fields live instead of
      * baking their defaults into the feature table. Copper deliberately has no
@@ -1470,6 +1487,11 @@ public class LegacyOreSetFeature extends Feature<LegacyOreSetFeature.Configurati
         boolean test(WorldGenLevel level, BlockPos pos, BlockState target, RandomSource random) {
             if (baseStoneOverworld) {
                 return target.is(BlockTags.BASE_STONE_OVERWORLD) && target.isCollisionShapeFullBlock(level, pos);
+            }
+            // The placement biome filter only sees the origin. A vein can cross into another biome.
+            if (rule == MAIN_ISLAND_END_STONE) {
+                return rule.test(target, random) && level.getLevel().dimension() == Level.END
+                        && level.getBiome(pos).is(Biomes.THE_END);
             }
             return rule.test(target, random);
         }

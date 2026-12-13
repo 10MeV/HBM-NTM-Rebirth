@@ -67,6 +67,10 @@ import com.hbm.ntm.recipe.DroneVariantIngredient;
 import com.mojang.logging.LogUtils;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.event.entity.EntityAttributeCreationEvent;
+import net.minecraftforge.event.entity.SpawnPlacementRegisterEvent;
+import net.minecraft.world.entity.SpawnPlacements;
+import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraftforge.fml.ModLoadingContext;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.config.ModConfig;
@@ -112,6 +116,7 @@ public class HbmNtm {
 
         modBus.addListener(this::commonSetup);
         modBus.addListener(this::registerEntityAttributes);
+        modBus.addListener(this::registerSpawnPlacements);
 
         ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, HbmCommonConfig.SPEC, "hbm_ntm_rebirth-common.toml");
         ModLoadingContext.get().registerConfig(ModConfig.Type.CLIENT, HbmClientConfig.SPEC, "hbm_ntm_rebirth-client.toml");
@@ -180,6 +185,21 @@ public class HbmNtm {
         if (HbmCommonConfig.startupLoggingEnabled()) {
             LOGGER.info("HBM NTM migration scaffold loaded. Source semantics: 1.7.10 first, 1.20.1 reference second.");
         }
+    }
+
+    private void registerSpawnPlacements(SpawnPlacementRegisterEvent event) {
+        // 1.7.10 getCanSpawnHere inherited the monster light/ground checks. In
+        // 1.20.1 these static predicates are registered per type, not inherited.
+        // The entities retain their source dimension and Y <= 40 checks.
+        event.register(ModEntityTypes.PHOSGENE_CREEPER.get(), SpawnPlacements.Type.ON_GROUND,
+                Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Monster::checkMonsterSpawnRules,
+                SpawnPlacementRegisterEvent.Operation.REPLACE);
+        event.register(ModEntityTypes.VOLATILE_CREEPER.get(), SpawnPlacements.Type.ON_GROUND,
+                Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Monster::checkMonsterSpawnRules,
+                SpawnPlacementRegisterEvent.Operation.REPLACE);
+        event.register(ModEntityTypes.GOLD_CREEPER.get(), SpawnPlacements.Type.ON_GROUND,
+                Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Monster::checkMonsterSpawnRules,
+                SpawnPlacementRegisterEvent.Operation.REPLACE);
     }
 
     private void registerEntityAttributes(EntityAttributeCreationEvent event) {

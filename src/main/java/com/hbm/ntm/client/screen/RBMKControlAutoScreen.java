@@ -60,12 +60,12 @@ public class RBMKControlAutoScreen extends AbstractContainerScreen<RBMKControlAu
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         boolean handled = super.mouseClicked(mouseX, mouseY, button);
-        if (isHovering(28, 70, 30, 10, mouseX, mouseY)) {
+        if (LegacyGuiElements.checkClick(mouseX, mouseY, leftPos, topPos, 28, 70, 30, 10)) {
             saveFields();
             return true;
         }
         for (int k = 0; k < 3; k++) {
-            if (isHovering(61, 48 + k * 11, 22, 10, mouseX, mouseY)) {
+            if (LegacyGuiElements.checkClick(mouseX, mouseY, leftPos, topPos, 61, 48 + k * 11, 22, 10)) {
                 CompoundTag tag = new CompoundTag();
                 tag.putInt(RBMKColumnKeys.FUNCTION, k);
                 send(tag);
@@ -79,12 +79,13 @@ public class RBMKControlAutoScreen extends AbstractContainerScreen<RBMKControlAu
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         renderBackground(graphics);
         super.render(graphics, mouseX, mouseY, partialTick);
-        if (isHovering(124, 29, 16, 56, mouseX, mouseY)) {
-            LegacyGuiElements.renderTextTooltip(graphics, font, mouseX, mouseY, menu.getLevelPercent() + "%");
-        }
-        if (menu.isPoweredControlRod()) {
+        // The legacy power icon overlaps the right edge of the level hitbox by four pixels.
+        if (menu.isPoweredControlRod()
+                && LegacyGuiElements.checkClick(mouseX, mouseY, leftPos, topPos, 136, 21, 16, 16)) {
             LegacyGuiElements.renderElectricityTooltip(graphics, font, mouseX, mouseY,
                     leftPos + 136, topPos + 21, 16, 16, menu.getPower(), menu.getMaxPower());
+        } else if (LegacyGuiElements.checkClick(mouseX, mouseY, leftPos, topPos, 124, 29, 16, 56)) {
+            LegacyGuiElements.renderTextTooltip(graphics, font, mouseX, mouseY, menu.getLevelPercent() + "%");
         }
         renderLegacyTooltips(graphics, mouseX, mouseY);
         renderTooltip(graphics, mouseX, mouseY);

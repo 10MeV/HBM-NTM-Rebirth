@@ -5,6 +5,8 @@ import com.hbm.ntm.api.conveyor.IConveyorItem;
 import com.hbm.ntm.api.conveyor.IConveyorPackage;
 import com.hbm.ntm.api.conveyor.IEnterableBlock;
 import com.hbm.ntm.blockentity.CraneLogisticsBlockEntity;
+import com.hbm.ntm.item.ConveyorWandItem;
+import com.hbm.ntm.item.LegacyToolItem;
 import com.hbm.ntm.registry.ModBlockEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -66,10 +68,22 @@ public class CraneLogisticsBlock extends Block implements EntityBlock, IEnterabl
 
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
-        Direction facing = context.getNearestLookingDirection().getOpposite();
-        if ((kind == CraneLogisticsBlockEntity.Kind.ROUTER || kind == CraneLogisticsBlockEntity.Kind.PARTITIONER)
-                && facing.getAxis().isVertical()) {
-            facing = context.getHorizontalDirection().getOpposite();
+        Direction facing = context.getHorizontalDirection().getOpposite();
+        // CranePartitioner is yaw-only. The five BlockCraneBase machines
+        // instead delegate to 1.7.10 BlockPistonBase.determineOrientation.
+        if (kind != CraneLogisticsBlockEntity.Kind.ROUTER && kind != CraneLogisticsBlockEntity.Kind.PARTITIONER) {
+            Player player = context.getPlayer();
+            BlockPos pos = context.getClickedPos();
+            if (player != null && Math.abs((float) player.getX() - (float) pos.getX()) < 2.0F
+                    && Math.abs((float) player.getZ() - (float) pos.getZ()) < 2.0F) {
+                // Modern Y is already feet position; the legacy player yOffset is gone.
+                double referenceHeight = player.getY() + 1.82D;
+                if (referenceHeight - pos.getY() > 2.0D) {
+                    facing = Direction.UP;
+                } else if (pos.getY() - referenceHeight > 0.0D) {
+                    facing = Direction.DOWN;
+                }
+            }
         }
         return defaultBlockState().setValue(FACING, facing);
     }
@@ -98,6 +112,13 @@ public class CraneLogisticsBlock extends Block implements EntityBlock, IEnterabl
         // only open when not sneaking; their legacy sneaking branch returns
         // false so held-item interactions remain available.
         if (kind == CraneLogisticsBlockEntity.Kind.PARTITIONER || player.isShiftKeyDown()) {
+            return InteractionResult.PASS;
+        }
+        ItemStack held = player.getItemInHand(hand);
+        if (held.getItem() instanceof ConveyorWandItem
+                || kind != CraneLogisticsBlockEntity.Kind.ROUTER && held.getItem() instanceof LegacyToolItem) {
+            // BlockCraneBase yields to ItemTooling and ItemConveyorWand;
+            // CraneRouter only has the wand exception in its own activation method.
             return InteractionResult.PASS;
         }
         if (!level.isClientSide && player instanceof ServerPlayer serverPlayer

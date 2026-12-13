@@ -36,10 +36,16 @@ public final class RoomDoors {
             BlockPos core = dummy.getCorePos();
             if (!level.hasChunkAt(core)) return null;
             BlockEntity owner = level.getBlockEntity(core);
-            if (owner instanceof GenericDoorBlockEntity || owner instanceof BlastDoorBlockEntity) return core;
+            if (owner instanceof GenericDoorBlockEntity
+                    && com.hbm.ntm.multiblock.MultiblockHelper.findCore(level, pos) != null) return core;
         }
         // The original blast-door's dummy has its own carrier.
-        if (entity instanceof com.hbm.ntm.blockentity.BlastDoorDummyBlockEntity dummy) return dummy.corePos();
+        if (entity instanceof com.hbm.ntm.blockentity.BlastDoorDummyBlockEntity dummy) {
+            BlockPos core = dummy.corePos();
+            if (core.getX() == pos.getX() && core.getZ() == pos.getZ()
+                    && pos.getY() > core.getY() && pos.getY() <= core.getY() + 6
+                    && level.hasChunkAt(core) && level.getBlockEntity(core) instanceof BlastDoorBlockEntity) return core;
+        }
         return null;
     }
 

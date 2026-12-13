@@ -170,6 +170,11 @@ public class TrinketBlockEntityRenderer implements BlockEntityRenderer<TrinketBl
         };
         poseStack.scale(scale, scale, scale);
 
+        if (suffix.equals("teto") || suffix.equals("fato")) {
+            poseStack.scale(suffix.equals("fato")?1F:.5F,.5F,suffix.equals("fato")?1F:.5F);
+            com.hbm.ntm.dyson.client.DysonPlushie.MODEL.renderAll(squishTimer>6 ? com.hbm.ntm.dyson.client.DysonPlushie.SQUISHED : com.hbm.ntm.dyson.client.DysonPlushie.TEXTURE,
+                    poseStack,buffer,packedLight,packedOverlay);
+        }
         ObjModelPart model = PLUSHIE_MODELS.get(suffix);
         if (model != null) {
             renderPart(model, poseStack, buffer, state, packedLight, packedOverlay);

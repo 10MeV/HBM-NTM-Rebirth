@@ -1,0 +1,253 @@
+{
+  "format": 1,
+  "source_sha256": "f94e553cbf8bdd5c847aad2f1e02a6fe5ad61c285f9ec7d041e5060f8e5f346d",
+  "fps": 24.0,
+  "frame_start": 1,
+  "frame_end": 250,
+  "duration_ms": 10417,
+  "model": "hbm_ntm_rebirth:models/machines/ultrapure_water_machine.obj",
+  "animation": "hbm_ntm_rebirth:models/machines/ultrapure_water_machine.animation.json",
+  "materials": {
+    "m_upw_hbm_native_texels": {
+      "frames": [
+        [
+          0,
+          {
+            "texture": "hbm_ntm_rebirth:textures/models/machines/ultrapure_water_machine/atlas.png",
+            "emissive": false,
+            "translucent": false
+          }
+        ]
+      ]
+    },
+    "m_hbm_chemicalplant_originalport": {
+      "frames": [
+        [
+          0,
+          {
+            "texture": "hbm_ntm_rebirth:textures/models/machines/ultrapure_water_machine/atlas.png",
+            "emissive": false,
+            "translucent": false
+          }
+        ]
+      ]
+    }
+  },
+  "parts": [
+    {
+      "name": "part_000",
+      "bus": null,
+      "material": "m_upw_hbm_native_texels",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "Skid_Rail_0.1875",
+        "Skid_Rail_2.6875",
+        "Skid_Cross_0.25",
+        "Skid_Cross_1.25",
+        "Skid_Cross_3.75",
+        "Skid_Cross_4.625",
+        "RO_Upright_(0.875, 1.5)",
+        "RO_Upright_(0.875, 2.625)",
+        "RO_Upright_(4.125, 1.5)",
+        "RO_Upright_(4.125, 2.625)",
+        "RO_First_Shell",
+        "RO_First_Band_1.1875",
+        "RO_First_Band_3.6875",
+        "RO_First_End_1",
+        "RO_First_End_4",
+        "RO_Second_Shell",
+        "RO_Second_Band_1.1875",
+        "RO_Second_Band_3.6875",
+        "RO_Second_End_1",
+        "RO_Second_End_4",
+        "Feed_Prefilter",
+        "Feed_Prefilter_Cap",
+        "Terminal_Filter",
+        "Terminal_Filter_Cap",
+        "Booster_Motor",
+        "Booster_WetHead",
+        "EDI_Rib_2.3125",
+        "EDI_Rib_2.5",
+        "EDI_Rib_2.6875",
+        "EDI_Rib_2.875",
+        "EDI_Stand",
+        "UV_Polisher",
+        "UV_Bracket",
+        "Control_Pedestal",
+        "Control_Cabinet",
+        "Control_Door",
+        "Control_Display",
+        "Control_Button_4.0625",
+        "Control_Button_4.25",
+        "Control_Button_4.4375",
+        "Port_W_1_Mount",
+        "Port_W_2_Mount",
+        "Port_W_3_Mount",
+        "Port_E_1_Mount",
+        "Port_E_2_Mount",
+        "Port_E_3_Mount",
+        "RO_Crown_0.875",
+        "RO_Crown_4.125",
+        "RO_Longitudinal_1.5",
+        "RO_Longitudinal_2.625",
+        "EDI_Core",
+        "EDI_End_2.125",
+        "EDI_End_3.0625",
+        "Booster_Foot",
+        "Terminal_Filter_Foot",
+        "Feed_Prefilter_Foot",
+        "RO_First_Seat_0.9375",
+        "RO_First_Seat_4.0625",
+        "RO_Second_Seat_0.9375",
+        "RO_Second_Seat_4.0625",
+        "Feed_To_Pump",
+        "Pump_To_RO1",
+        "RO_Crossover",
+        "RO2_To_EDI",
+        "EDI_To_UV",
+        "UV_To_Final",
+        "Port_W_1_Throat",
+        "Port_W_2_Throat",
+        "Port_W_3_Throat",
+        "Port_E_1_Throat",
+        "Port_E_2_Throat",
+        "Port_E_3_Throat",
+        "Feed_Pipe_Assembly",
+        "Product_Pipe_Assembly",
+        "Concentrate_Pipe_Assembly"
+      ]
+    },
+    {
+      "name": "part_001",
+      "bus": null,
+      "material": "m_hbm_chemicalplant_originalport",
+      "visible": [
+        [
+          0,
+          true
+        ]
+      ],
+      "sources": [
+        "Port_W_1",
+        "Port_W_2",
+        "Port_W_3",
+        "Port_E_1",
+        "Port_E_2",
+        "Port_E_3"
+      ]
+    }
+  ],
+  "ports": [
+    {
+      "name": "Port_W_1",
+      "center": [
+        0.0,
+        0.5,
+        0.5
+      ],
+      "outward": [
+        -1,
+        0,
+        0
+      ],
+      "role": "Port_W_1"
+    },
+    {
+      "name": "Port_W_2",
+      "center": [
+        0.0,
+        0.5,
+        1.5
+      ],
+      "outward": [
+        -1,
+        0,
+        0
+      ],
+      "role": "Port_W_2"
+    },
+    {
+      "name": "Port_W_3",
+      "center": [
+        0.0,
+        0.5,
+        2.5
+      ],
+      "outward": [
+        -1,
+        0,
+        0
+      ],
+      "role": "Port_W_3"
+    },
+    {
+      "name": "Port_E_1",
+      "center": [
+        5.0,
+        0.5,
+        0.5
+      ],
+      "outward": [
+        1,
+        0,
+        0
+      ],
+      "role": "Port_E_1"
+    },
+    {
+      "name": "Port_E_2",
+      "center": [
+        5.0,
+        0.5,
+        1.5
+      ],
+      "outward": [
+        1,
+        0,
+        0
+      ],
+      "role": "Port_E_2"
+    },
+    {
+      "name": "Port_E_3",
+      "center": [
+        5.0,
+        0.5,
+        2.5
+      ],
+      "outward": [
+        1,
+        0,
+        0
+      ],
+      "role": "Port_E_3"
+    }
+  ],
+  "footprint": [
+    5,
+    3,
+    3
+  ],
+  "bounds": [
+    [
+      0.0,
+      0.0,
+      0.0
+    ],
+    [
+      5.0,
+      2.8125,
+      3.0
+    ]
+  ],
+  "material_bake": {
+    "radial_resolution": 512,
+    "interpolation": "nearest",
+    "lighting": "Minecraft lightmap; positive source emission uses fullbright"
+  }
+}

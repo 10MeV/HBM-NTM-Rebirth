@@ -457,9 +457,14 @@ public class CrucibleBlockEntity extends BlockEntity
         HbmInventoryMenuHelper.loadLegacyOrForgeItems(tag, items);
     }
 
+    private AABB cachedRenderBounds;
+
     @Override
     public AABB getRenderBoundingBox() {
-        return new AABB(worldPosition.offset(-2, 0, -2), worldPosition.offset(3, 3, 3));
+        if (cachedRenderBounds == null) {
+            cachedRenderBounds = new AABB(worldPosition.offset(-2, 0, -2), worldPosition.offset(3, 3, 3));
+        }
+        return cachedRenderBounds;
     }
 
     private boolean tickServer(Level level, BlockPos pos, BlockState state) {

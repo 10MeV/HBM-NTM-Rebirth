@@ -1,0 +1,50 @@
+{
+  "type": "hbm_ntm_rebirth:chemical_plant",
+  "internal_name": "chem.photoresist",
+  "duration": 400,
+  "power": 100,
+  "input_items": [
+    {
+      "ingredient": {
+        "tag": "forge:dusts/gold"
+      },
+      "count": 5,
+      "legacy_ore": "dustGold"
+    },
+    {
+      "ingredient": {
+        "item": "minecraft:slime_ball"
+      },
+      "count": 1
+    },
+    {
+      "ingredient": {
+        "tag": "forge:dusts/fluorite"
+      },
+      "count": 2,
+      "legacy_ore": "dustFluorite"
+    }
+  ],
+  "input_fluids": [
+    {
+      "fluid": "hbm_ntm_rebirth:ultrapure_water",
+      "amount": 1000
+    },
+    {
+      "fluid": "hbm_ntm_rebirth:nitric_acid",
+      "amount": 1000
+    },
+    {
+      "fluid": "hbm_ntm_rebirth:chlorine",
+      "amount": 200
+    }
+  ],
+  "output_items": [],
+  "output_fluids": [
+    {
+      "fluid": "hbm_ntm_rebirth:photoresist",
+      "amount": 100
+    }
+  ],
+  "pools": []
+}

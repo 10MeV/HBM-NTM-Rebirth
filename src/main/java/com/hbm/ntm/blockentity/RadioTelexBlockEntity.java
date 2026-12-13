@@ -133,11 +133,16 @@ public class RadioTelexBlockEntity extends BlockEntity implements MenuProvider, 
         sendControl(tag);
     }
 
+    private AABB cachedRenderBounds;
+
     @Override
     public AABB getRenderBoundingBox() {
-        BlockPos pos = getBlockPos();
-        return new AABB(pos.getX() - 1.0D, pos.getY(), pos.getZ() - 1.0D, pos.getX() + 2.0D,
-                pos.getY() + 2.0D, pos.getZ() + 2.0D);
+        if (cachedRenderBounds == null) {
+            BlockPos pos = getBlockPos();
+            cachedRenderBounds = new AABB(pos.getX() - 1.0D, pos.getY(), pos.getZ() - 1.0D, pos.getX() + 2.0D,
+                    pos.getY() + 2.0D, pos.getZ() + 2.0D);
+        }
+        return cachedRenderBounds;
     }
 
     private void setChangedAndSync() {

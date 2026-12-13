@@ -23,9 +23,11 @@ public class DroneCrateScreen extends AbstractContainerScreen<DroneCrateMenu> {
     @Override public void render(GuiGraphics graphics, int mouseX, int mouseY, float partial) {
         renderBackground(graphics);
         super.render(graphics, mouseX, mouseY, partial);
-        if (isHovering(125, 17, 16, 34, mouseX, mouseY)) {
+        if (LegacyGuiElements.checkClick(mouseX, mouseY, leftPos, topPos, 125, 17, 16, 34)) {
             LegacyGuiElements.renderFluidTooltip(graphics, font, menu.getTankData(),
                     menu.getTankTooltip(hasShiftDown()), mouseX, mouseY);
+        } else {
+            renderTooltip(graphics, mouseX, mouseY);
         }
     }
     @Override public boolean mouseClicked(double mouseX, double mouseY, int button) {

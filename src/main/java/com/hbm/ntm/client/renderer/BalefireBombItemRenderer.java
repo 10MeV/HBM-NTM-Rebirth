@@ -15,13 +15,11 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
 
 public class BalefireBombItemRenderer extends BlockEntityWithoutLevelRenderer {
-    private static final float LEGACY_GUI_SLOT_PIXELS = 16.0F;
-    private static final float LEGACY_GUI_MAX_OCCUPANCY = 0.86F;
+    private static final float GUI_OCCUPANCY = 0.86F;
     private static final float LEGACY_INVENTORY_SCALE = 2.25F;
-    private static final RenderSpec INVENTORY_SPEC =
-            renderSpec(transformedInventoryBounds(ObjBombModels.FSTBMB.boundsAll()), true);
-    private static final RenderSpec COMMON_SPEC =
-            renderSpec(transformedCommonBounds(ObjBombModels.FSTBMB.boundsAll()), false);
+    private static int geometryGeneration = -1;
+    private static AABB guiBounds;
+    private static RenderSpec commonSpec;
 
     public static final BalefireBombItemRenderer INSTANCE = new BalefireBombItemRenderer(
             Minecraft.getInstance().getBlockEntityRenderDispatcher(),
@@ -39,30 +37,46 @@ public class BalefireBombItemRenderer extends BlockEntityWithoutLevelRenderer {
             return;
         }
 
-        boolean gui = displayContext == ItemDisplayContext.GUI;
-        RenderSpec spec = gui ? INVENTORY_SPEC : COMMON_SPEC;
-
+        refreshGeometryCaches();
         poseStack.pushPose();
-        applyBaseDisplay(displayContext, poseStack, spec, gui);
-        if (gui) {
-            poseStack.scale(LEGACY_INVENTORY_SCALE, LEGACY_INVENTORY_SCALE, LEGACY_INVENTORY_SCALE);
+        if (displayContext == ItemDisplayContext.GUI) {
+            var center = guiBounds.getCenter();
+            float fit = (float) (GUI_OCCUPANCY / Math.max(guiBounds.getXsize(), guiBounds.getYsize()));
+            poseStack.translate(0.5D, 0.5D, 0.5D);
+            poseStack.scale(fit, fit, fit);
+            poseStack.translate(-center.x, -center.y, -center.z);
+            applyGuiModelTransform(poseStack);
+        } else {
+            applyBaseDisplay(displayContext, poseStack, commonSpec);
+            BalefireBombRenderer.applyLegacyItemCommon(poseStack);
         }
-        BalefireBombRenderer.applyLegacyItemCommon(poseStack);
         BalefireBombRenderer.renderModel(poseStack, buffer, packedLight, packedOverlay);
         poseStack.popPose();
     }
 
-    private static void applyBaseDisplay(ItemDisplayContext displayContext, PoseStack poseStack, RenderSpec spec,
-            boolean gui) {
-        poseStack.translate(0.5D, 0.5D, 0.5D);
-        if (displayContext == ItemDisplayContext.GUI) {
-            LegacyPoseRotations.rotateXDegrees(poseStack, 30.0F);
-            LegacyPoseRotations.rotateYDegrees(poseStack, 45.0F);
-            poseStack.scale(spec.fitScale(), spec.fitScale(), spec.fitScale());
-            poseStack.translate(-spec.centerX(), -spec.centerY(), -spec.centerZ());
+    private static void applyGuiModelTransform(PoseStack poseStack) {
+        LegacyPoseRotations.rotateXDegrees(poseStack, 30.0F);
+        LegacyPoseRotations.rotateYDegrees(poseStack, 45.0F);
+        poseStack.scale(LEGACY_INVENTORY_SCALE, LEGACY_INVENTORY_SCALE, LEGACY_INVENTORY_SCALE);
+        BalefireBombRenderer.applyLegacyItemCommon(poseStack);
+    }
+
+    private static void refreshGeometryCaches() {
+        int generation = ObjBombModels.FSTBMB.geometryGeneration();
+        if (generation == geometryGeneration && guiBounds != null) {
             return;
         }
+        PoseStack pose = new PoseStack();
+        applyGuiModelTransform(pose);
+        guiBounds = ObjBombModels.FSTBMB.boundsOnlyTransformed(pose.last().pose(), "Body", "Balefire");
+        pose.setIdentity();
+        BalefireBombRenderer.applyLegacyItemCommon(pose);
+        commonSpec = renderSpec(ObjBombModels.FSTBMB.boundsOnlyTransformed(pose.last().pose(), "Body", "Balefire"));
+        geometryGeneration = generation;
+    }
 
+    private static void applyBaseDisplay(ItemDisplayContext displayContext, PoseStack poseStack, RenderSpec spec) {
+        poseStack.translate(0.5D, 0.5D, 0.5D);
         LegacyPoseRotations.rotateYDegrees(poseStack, 180.0F);
         float worldScale = spec.fitScale() * 0.82F;
         poseStack.scale(worldScale, worldScale, worldScale);
@@ -77,41 +91,13 @@ public class BalefireBombItemRenderer extends BlockEntityWithoutLevelRenderer {
         }
     }
 
-    private static double targetDisplaySize(boolean gui, double maxSize) {
-        if (gui) {
-            return Math.min(LEGACY_GUI_MAX_OCCUPANCY, maxSize / LEGACY_GUI_SLOT_PIXELS);
-        }
-        return LEGACY_GUI_MAX_OCCUPANCY;
-    }
-
-    private static RenderSpec renderSpec(AABB bounds, boolean gui) {
+    private static RenderSpec renderSpec(AABB bounds) {
         double maxSize = Math.max(bounds.getXsize(), Math.max(bounds.getYsize(), bounds.getZsize()));
         return new RenderSpec(
                 (bounds.minX + bounds.maxX) * 0.5D,
                 (bounds.minY + bounds.maxY) * 0.5D,
                 (bounds.minZ + bounds.maxZ) * 0.5D,
-                (float) Math.max(0.035D, Math.min(0.32D,
-                        targetDisplaySize(gui, maxSize) / Math.max(1.0D, maxSize))));
-    }
-
-    private static AABB transformedInventoryBounds(AABB bounds) {
-        double sin = LegacyTransformedBounds.sinDeg(90.0F);
-        double cos = LegacyTransformedBounds.cosDeg(90.0F);
-        return LegacyTransformedBounds.transform(bounds, (x, y, z, accumulator) -> {
-            double rotatedX = LegacyTransformedBounds.rotateYX(x + 1.0D, z, sin, cos);
-            double rotatedZ = LegacyTransformedBounds.rotateYZ(x + 1.0D, z, sin, cos);
-            accumulator.include(rotatedX * LEGACY_INVENTORY_SCALE,
-                    y * LEGACY_INVENTORY_SCALE,
-                    rotatedZ * LEGACY_INVENTORY_SCALE);
-        });
-    }
-
-    private static AABB transformedCommonBounds(AABB bounds) {
-        double sin = LegacyTransformedBounds.sinDeg(90.0F);
-        double cos = LegacyTransformedBounds.cosDeg(90.0F);
-        return LegacyTransformedBounds.transform(bounds,
-                (x, y, z, accumulator) -> LegacyTransformedBounds.includeRotatedY(accumulator,
-                        x + 1.0D, y, z, sin, cos));
+                (float) Math.max(0.035D, Math.min(0.32D, GUI_OCCUPANCY / Math.max(1.0D, maxSize))));
     }
 
     private record RenderSpec(double centerX, double centerY, double centerZ, float fitScale) {

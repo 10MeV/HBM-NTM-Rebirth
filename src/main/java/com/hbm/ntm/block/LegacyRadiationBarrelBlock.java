@@ -56,6 +56,12 @@ public class LegacyRadiationBarrelBlock extends Block implements ChainExplodable
     }
 
     @Override
+    public boolean canDropFromExplosion(BlockState state, BlockGetter level, BlockPos pos, Explosion explosion) {
+        // Both legacy YellowBarrel variants inherit BlockDetonatable's consumed-on-explosion contract.
+        return false;
+    }
+
+    @Override
     public void onBlockExploded(BlockState state, Level level, BlockPos pos, Explosion explosion) {
         level.removeBlock(pos, false);
         if (!level.isClientSide && this == ModBlocks.YELLOW_BARREL.get()) {
@@ -74,7 +80,7 @@ public class LegacyRadiationBarrelBlock extends Block implements ChainExplodable
         if (level.random.nextInt(3) == 0) {
             level.setBlock(pos, ModBlocks.TOXIC_BLOCK.get().defaultBlockState(), Block.UPDATE_ALL);
         } else {
-            level.explode(source, position.x, position.y, position.z, 12.0F, true, Level.ExplosionInteraction.BLOCK);
+            level.explode(source, position.x, position.y, position.z, 12.0F, false, Level.ExplosionInteraction.BLOCK);
         }
         ExplosionNukeGeneric.waste(level, pos.getX(), pos.getY(), pos.getZ(), 35);
         spawnDenseRadon(level, pos);

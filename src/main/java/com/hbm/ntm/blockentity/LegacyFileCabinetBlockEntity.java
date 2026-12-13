@@ -298,9 +298,14 @@ public class LegacyFileCabinetBlockEntity extends BlockEntity implements MenuPro
         playersUsing = tag.getInt("playersUsing");
     }
 
+    private AABB cachedRenderBounds;
+
     @Override
     public AABB getRenderBoundingBox() {
-        return new AABB(worldPosition.offset(-1, 0, -1), worldPosition.offset(1, 1, 1));
+        if (cachedRenderBounds == null) {
+            cachedRenderBounds = new AABB(worldPosition.offset(-1, 0, -1), worldPosition.offset(1, 1, 1));
+        }
+        return cachedRenderBounds;
     }
 
     private void syncVisualState() {

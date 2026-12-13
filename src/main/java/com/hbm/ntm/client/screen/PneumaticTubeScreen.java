@@ -1,6 +1,7 @@
 package com.hbm.ntm.client.screen;
 
 import com.hbm.ntm.HbmNtm;
+import com.hbm.ntm.blockentity.PneumaticTubeBlockEntity;
 import com.hbm.ntm.menu.PneumaticTubeMenu;
 import com.hbm.ntm.network.ModMessages;
 import com.hbm.ntm.network.packet.TileControlPacket;
@@ -15,7 +16,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
 
 import java.util.List;
 
@@ -131,20 +132,14 @@ public class PneumaticTubeScreen extends AbstractContainerScreen<PneumaticTubeMe
                 return;
             }
         }
-        if (minecraft != null && minecraft.player != null && minecraft.player.containerMenu.getCarried().isEmpty()) {
-            for (int slotIndex = 0; slotIndex < 15; slotIndex++) {
-                Slot slot = menu.slots.get(slotIndex);
-                if (isHovering(slot.x, slot.y, 16, 16, mouseX, mouseY) && slot.hasItem()) {
-                    Component mode = menu.getModeLabel(slotIndex);
-                    if (!mode.getString().isEmpty()) {
-                        graphics.renderComponentTooltip(font,
-                                List.of(Component.translatable("text.hbm_ntm_rebirth.3bee845f04ae").withStyle(ChatFormatting.RED), mode),
-                                mouseX, mouseY);
-                    }
-                    return;
-                }
-            }
-        }
+    }
+
+    @Override
+    protected List<Component> getTooltipFromContainerItem(ItemStack stack) {
+        List<Component> lines = super.getTooltipFromContainerItem(stack);
+        int slot = hoveredSlot == null ? -1 : hoveredSlot.index;
+        return slot >= 0 && slot < PneumaticTubeBlockEntity.FILTER_SLOTS
+                ? LegacyGuiElements.withPatternMode(lines, menu.getModeLabel(slot)) : lines;
     }
 
     private boolean sendIfHovered(int x, int y, int width, int height, double mouseX, double mouseY, String key) {

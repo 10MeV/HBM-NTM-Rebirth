@@ -167,8 +167,8 @@ public class SteamEngineBlockEntity extends HbmEnergyAndFluidBlockEntity
     @Override
     public net.minecraft.world.phys.AABB getRenderBoundingBox() {
         // Replace the legacy infinite box with this machine's finite full layout.
-        return LegacyMachineRenderBounds.visibleMultiblockOr(this,
-                new net.minecraft.world.phys.AABB(worldPosition.offset(-3, 0, -3),
+        return LegacyMachineRenderBounds.visibleMultiblockOrGet(this,
+                () -> new net.minecraft.world.phys.AABB(worldPosition.offset(-3, 0, -3),
                         worldPosition.offset(4, 4, 4)));
     }
 

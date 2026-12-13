@@ -53,6 +53,7 @@ public abstract class HazardTypeBase {
             case COAL -> HazardRegistry.COAL;
             case HYDROACTIVE -> HazardRegistry.HYDROACTIVE;
             case EXPLOSIVE -> HazardRegistry.EXPLOSIVE;
+            case CLEANROOM_SENSITIVE -> HazardRegistry.CLEANROOM_SENSITIVE;
         };
     }
 }

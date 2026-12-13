@@ -1,5 +1,7 @@
 package com.hbm.ntm.client.obj;
 
+import com.hbm.ntm.client.render.shader.HbmShaderCompatibilityDetector;
+import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
@@ -12,6 +14,7 @@ import net.minecraft.world.inventory.InventoryMenu;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
+import org.joml.Vector4f;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -435,6 +438,75 @@ public final class LegacyTexturedQuadRenderer {
     public static SpriteQuadBatch spriteQuadBatch(PoseStack poseStack, MultiBufferSource buffer,
             LegacyTexturedRenderMode renderMode, int alpha) {
         return new SpriteQuadBatch(poseStack, buffer, renderMode, clampAlpha(alpha));
+    }
+
+    // Both RenderReeds and RenderHangingVine use the same four faces. Keep their original
+    // winding and UVs, but stream successive layers to a single atlas consumer.
+    private record CrossFace(LegacyIsbrhBlockPlans.LegacyQuadPlan quad, float nx, float ny, float nz) {
+        private static final ThreadLocal<Vector3f> TRANSFORMED_NORMAL = ThreadLocal.withInitial(Vector3f::new);
+        private static final CrossFace[] FACES = LegacyIsbrhBlockPlans.crossedSquareQuads(0, 0, 0, 1)
+                .stream().map(CrossFace::of).toArray(CrossFace[]::new);
+
+        private static CrossFace of(LegacyIsbrhBlockPlans.LegacyQuadPlan quad) {
+            var a = quad.vertices().get(0);
+            var b = quad.vertices().get(1);
+            var c = quad.vertices().get(2);
+            float[] normal = computedNormalScratch(a.x(), a.y(), a.z(), b.x(), b.y(), b.z(), c.x(), c.y(), c.z());
+            return new CrossFace(quad, normal[0], normal[1], normal[2]);
+        }
+    }
+
+    /** Acquire once for all layers. A no-cull material would also draw the mirrored reverse faces. */
+    public static VertexConsumer crossedSquareConsumer(MultiBufferSource buffer, boolean lightmapOnly) {
+        return buffer.getBuffer(LegacyTexturedRenderMode.crossedSquareAtlas(lightmapOnly));
+    }
+
+    public static void crossedSquares(TextureAtlasSprite sprite, VertexConsumer consumer, PoseStack.Pose pose,
+            int yOffset, int packedLight, int packedOverlay, int color) {
+        int overlay = resolvedOverlay(packedOverlay);
+        if (consumer.getClass() == BufferBuilder.class && !HbmShaderCompatibilityDetector.isExternalShaderActive()
+                && !HbmShaderCompatibilityDetector.isRenderingShadowPass()) {
+            // All four source faces share the same unit UV corners. Use the current atlas,
+            // including its interpolation at 16 pixels, even immediately after a reload.
+            float u0 = sprite.getU(0), u1 = sprite.getU(16);
+            float v0 = sprite.getV(0), v1 = sprite.getV(16);
+            Vector4f point = new Vector4f();
+            Vector3f normal = CrossFace.TRANSFORMED_NORMAL.get();
+            for (CrossFace face : CrossFace.FACES) {
+                normal.set(face.nx(), face.ny(), face.nz()).mul(pose.normal());
+                var vertices = face.quad().vertices();
+                for (int i = 0; i < 4; i++) {
+                    var vertex = vertices.get(i);
+                    emitWorldVertex(consumer, pose.pose(), point, normal, packedLight, overlay, color,
+                            vertex.x(), vertex.y() + yOffset, vertex.z(),
+                            vertex.u() == 0 ? u0 : u1, vertex.v() == 0 ? v0 : v1);
+                }
+            }
+            return;
+        }
+        for (CrossFace face : CrossFace.FACES) {
+            var vertices = face.quad().vertices();
+            var a = vertices.get(0);
+            var b = vertices.get(1);
+            var c = vertices.get(2);
+            var d = vertices.get(3);
+            emitPrimitiveSpriteQuad(consumer, pose, sprite, face.nx(), face.ny(), face.nz(), true,
+                    packedLight, overlay,
+                    a.x(), a.y() + yOffset, a.z(), a.u(), a.v(),
+                    b.x(), b.y() + yOffset, b.z(), b.u(), b.v(),
+                    c.x(), c.y() + yOffset, c.z(), c.u(), c.v(),
+                    d.x(), d.y() + yOffset, d.z(), d.u(), d.v(), color, 255);
+        }
+    }
+
+    // The ordinary NEW_ENTITY world buffer accepts a complete vertex in one call. Keep
+    // matrix multiplication and byte conversion identical to the prepared CPU emitter.
+    static void emitWorldVertex(VertexConsumer consumer, Matrix4f position, Vector4f point, Vector3f normal,
+            int light, int overlay, int color, double x, double y, double z, float u, float v) {
+        point.set((float) x, (float) y, (float) z, 1.0F).mul(position);
+        consumer.vertex(point.x, point.y, point.z, (color >> 16 & 255) / 255.0F,
+                (color >> 8 & 255) / 255.0F, (color & 255) / 255.0F, 1.0F, u, v,
+                overlay, light, normal.x, normal.y, normal.z);
     }
 
     public static VertexConsumer spriteAtlasConsumer(MultiBufferSource buffer,

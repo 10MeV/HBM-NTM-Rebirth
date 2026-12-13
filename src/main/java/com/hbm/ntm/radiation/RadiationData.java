@@ -1,5 +1,6 @@
 package com.hbm.ntm.radiation;
 
+import com.google.common.collect.MapMaker;
 import com.hbm.ntm.config.RadiationConfig;
 import com.hbm.ntm.config.ServerConfig;
 import com.hbm.ntm.network.ModMessages;
@@ -21,6 +22,7 @@ import net.minecraft.world.level.block.Blocks;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentMap;
 
 public final class RadiationData {
     public static final UUID DIGAMMA_UUID = UUID.fromString("2a3d8aec-5ab9-4218-9b8b-ca812bdf378b");
@@ -49,6 +51,14 @@ public final class RadiationData {
     private static final String TAG_CONTAMINATION_MAX_TIME = "maxTime";
     private static final String TAG_CONTAMINATION_TIME = "time";
     private static final String TAG_CONTAMINATION_IGNORE_ARMOR = "ignoreArmor";
+    // Forge serializes the entity's persistent data directly. These one-second samples
+    // belong to the live instance only, including when the same UUID reconnects.
+    private static final ConcurrentMap<LivingEntity, ExposureBuffer> EXPOSURE = new MapMaker().weakKeys().makeMap();
+
+    private static final class ExposureBuffer {
+        float current;
+        float previous;
+    }
 
     public static float getRadiation(LivingEntity entity) {
         if (RadiationUtil.isPlayerRadiationImmune(entity) || !RadiationConfig.contaminationEnabled()) {
@@ -105,15 +115,24 @@ public final class RadiationData {
         if (maxHealth == null) {
             return;
         }
-        maxHealth.removeModifier(DIGAMMA_UUID);
-
         float digamma = getDigamma(entity);
+        AttributeModifier previous = maxHealth.getModifier(DIGAMMA_UUID);
         if (digamma == 0.0F) {
+            if (previous != null) {
+                maxHealth.removeModifier(DIGAMMA_UUID);
+            }
             return;
         }
 
-        double healthModifier = Math.pow(0.5D, digamma) - 1.0D;
-        maxHealth.addTransientModifier(new AttributeModifier(DIGAMMA_UUID, "digamma", healthModifier, AttributeModifier.Operation.MULTIPLY_TOTAL));
+        float healthModifier = (float) Math.pow(0.5D, digamma) - 1.0F;
+        if (previous == null || previous.getAmount() != healthModifier
+                || previous.getOperation() != AttributeModifier.Operation.MULTIPLY_TOTAL) {
+            if (previous != null) {
+                maxHealth.removeModifier(DIGAMMA_UUID);
+            }
+            maxHealth.addTransientModifier(new AttributeModifier(DIGAMMA_UUID, "digamma", healthModifier,
+                    AttributeModifier.Operation.MULTIPLY_TOTAL));
+        }
         if (entity.getHealth() > entity.getMaxHealth() && entity.getMaxHealth() > 0.0F) {
             entity.setHealth(entity.getMaxHealth());
         }
@@ -135,7 +154,7 @@ public final class RadiationData {
         if (needsDeathCallback) {
             entity.die(source);
         }
-        ParticleUtil.spawnSweat(entity, Blocks.SOUL_SAND, 50);
+        ParticleUtil.spawnSweat(entity, Blocks.SOUL_SAND, 0, 50, 50.0D);
     }
 
     private static void awardDigammaAchievements(LivingEntity entity, float digamma) {
@@ -154,24 +173,29 @@ public final class RadiationData {
     }
 
     public static float getRadEnv(LivingEntity entity) {
-        return finiteOrZero(getTag(entity).getFloat(TAG_RAD_ENV));
+        ExposureBuffer buffer = EXPOSURE.get(entity);
+        return buffer == null ? 0.0F : buffer.current;
     }
 
     public static void setRadEnv(LivingEntity entity, float radiation) {
-        getTag(entity).putFloat(TAG_RAD_ENV, finiteOrZero(radiation));
+        EXPOSURE.computeIfAbsent(entity, ignored -> new ExposureBuffer()).current = finiteOrZero(radiation);
     }
 
     public static float getRadBuf(LivingEntity entity) {
-        return finiteOrZero(getTag(entity).getFloat(TAG_RAD_BUF));
+        ExposureBuffer buffer = EXPOSURE.get(entity);
+        return buffer == null ? 0.0F : buffer.previous;
     }
 
     public static void setRadBuf(LivingEntity entity, float radiation) {
-        getTag(entity).putFloat(TAG_RAD_BUF, finiteOrZero(radiation));
+        EXPOSURE.computeIfAbsent(entity, ignored -> new ExposureBuffer()).previous = finiteOrZero(radiation);
     }
 
     public static void flushEnvironmentBuffer(LivingEntity entity) {
-        setRadBuf(entity, getRadEnv(entity));
-        setRadEnv(entity, 0.0F);
+        ExposureBuffer buffer = EXPOSURE.get(entity);
+        if (buffer != null) {
+            buffer.previous = buffer.current;
+            buffer.current = 0.0F;
+        }
     }
 
     public static int getAsbestos(LivingEntity entity) {
@@ -314,7 +338,7 @@ public final class RadiationData {
         CompoundTag tag = getTag(entity);
         tag.putFloat(TAG_RADIATION, finiteOrZero(radiation));
         tag.putFloat(TAG_DIGAMMA, finiteOrZero(digamma));
-        tag.putFloat(TAG_RAD_BUF, finiteOrZero(radBuf));
+        setRadBuf(entity, radBuf);
         tag.putInt(TAG_ASBESTOS, asbestos);
         tag.putInt(TAG_BLACK_LUNG, blackLung);
         tag.putInt(TAG_BOMB_TIMER, bombTimer);
@@ -349,7 +373,7 @@ public final class RadiationData {
         effect.putInt(TAG_CONTAMINATION_MAX_TIME, safeMaxTime);
         effect.putInt(TAG_CONTAMINATION_TIME, time);
         effect.putBoolean(TAG_CONTAMINATION_IGNORE_ARMOR, ignoreArmor);
-        ListTag effects = getContamination(entity).copy();
+        ListTag effects = getContamination(entity);
         effects.add(effect);
         setContamination(entity, effects);
     }
@@ -373,7 +397,7 @@ public final class RadiationData {
     }
 
     public static boolean removeContamination(LivingEntity entity, int index) {
-        ListTag contamination = getContamination(entity).copy();
+        ListTag contamination = getContamination(entity);
         if (index < 0 || index >= contamination.size()) {
             return false;
         }
@@ -397,7 +421,7 @@ public final class RadiationData {
         List<ContaminationEffect> active = new ArrayList<>(contamination.size());
         ListTag next = new ListTag();
         for (int i = 0; i < contamination.size(); i++) {
-            CompoundTag effect = contamination.getCompound(i).copy();
+            CompoundTag effect = contamination.getCompound(i);
             int time = effect.getInt(TAG_CONTAMINATION_TIME);
 
             int maxTime = Math.max(1, effect.getInt(TAG_CONTAMINATION_MAX_TIME));
@@ -419,12 +443,14 @@ public final class RadiationData {
     }
 
     public static void copyForRespawn(LivingEntity original, LivingEntity replacement) {
+        EXPOSURE.remove(replacement);
         replacement.getPersistentData().remove(TAG_ROOT);
         replacement.getPersistentData().remove(TAG_PREVIOUS_ROOT);
     }
 
     public static CompoundTag writePersistentData(LivingEntity entity) {
         CompoundTag tag = getTag(entity).copy();
+        normalizeLegacyContamination(tag);
         sanitizeFiniteFloats(tag);
         removeRuntimeBuffers(tag);
         applyLegacyMkuPersistenceGate(tag);
@@ -432,6 +458,7 @@ public final class RadiationData {
     }
 
     public static void readPersistentData(LivingEntity entity, CompoundTag data) {
+        EXPOSURE.remove(entity);
         CompoundTag tag = data == null ? new CompoundTag() : data.copy();
         migrateTemporaryContaminationList(tag);
         removeRuntimeBuffers(tag);
@@ -470,10 +497,17 @@ public final class RadiationData {
             removeRuntimeBuffers(tag);
             normalizeLegacyContamination(tag);
             persistentData.put(TAG_ROOT, tag);
+            persistentData.remove(TAG_PREVIOUS_ROOT);
         } else {
             CompoundTag tag = persistentData.getCompound(TAG_ROOT);
             migrateTemporaryContaminationList(tag);
-            normalizeLegacyContamination(tag);
+            // Native ForgeData loads bypass readPersistentData. Discard samples left by
+            // earlier builds, but do not copy and rewrite the entire queue on every getter.
+            if (tag.contains(TAG_RAD_ENV) || tag.contains(TAG_RAD_BUF)) {
+                removeRuntimeBuffers(tag);
+                normalizeLegacyContamination(tag);
+                sanitizeFiniteFloats(tag);
+            }
         }
         return persistentData.getCompound(TAG_ROOT);
     }
@@ -498,7 +532,9 @@ public final class RadiationData {
         for (int i = 0; i < count; i++) {
             String key = "cont_" + i;
             if (tag.contains(key, Tag.TAG_COMPOUND)) {
-                contamination.add(tag.getCompound(key).copy());
+                CompoundTag effect = tag.getCompound(key).copy();
+                sanitizeFiniteFloat(effect, TAG_CONTAMINATION_MAX_RAD);
+                contamination.add(effect);
             }
         }
         return contamination;

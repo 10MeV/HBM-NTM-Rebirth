@@ -316,9 +316,14 @@ public class RustedLaunchPadBlockEntity extends BlockEntity implements MenuProvi
         missileLoaded = data.readBoolean();
     }
 
+    private net.minecraft.world.phys.AABB cachedRenderBounds;
+
     @Override
     public net.minecraft.world.phys.AABB getRenderBoundingBox() {
-        return new net.minecraft.world.phys.AABB(worldPosition.offset(-2, 0, -2), worldPosition.offset(3, 15, 3));
+        if (cachedRenderBounds == null) {
+            cachedRenderBounds = new net.minecraft.world.phys.AABB(worldPosition.offset(-2, 0, -2), worldPosition.offset(3, 15, 3));
+        }
+        return cachedRenderBounds;
     }
 
     @Override

@@ -32,6 +32,11 @@ public final class LegacyBusAnimationLoader {
     }
 
     public static Map<String, LegacyBusAnimation> load(JsonObject json) {
+        return load(json, HbmClientConfig.legacyGunAnimationSpeed());
+    }
+
+    /** Machine timelines use source real time, independently of the gun animation preference. */
+    public static Map<String, LegacyBusAnimation> load(JsonObject json, double speed) {
         Map<String, LegacyBusAnimation> animations = new LinkedHashMap<>();
         Map<String, double[]> offsets = loadVec3Map(json.getAsJsonObject("offset"));
 
@@ -50,7 +55,7 @@ public final class LegacyBusAnimationLoader {
                 double[] rotMode = new double[] { 0.0D, 1.0D, 2.0D };
                 animation.addBus(modelName, loadSequence(model.getValue().getAsJsonObject(), offset, rotMode));
             }
-            animation.prepareTimeBase(HbmClientConfig.legacyGunAnimationSpeed());
+            animation.prepareTimeBase(speed);
             animations.put(root.getKey(), animation);
         }
 

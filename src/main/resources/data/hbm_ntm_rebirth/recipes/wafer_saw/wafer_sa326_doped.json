@@ -1,0 +1,25 @@
+{
+  "type": "hbm_ntm_rebirth:wafer_saw",
+  "duration": 7200,
+  "input_fluids": [],
+  "input_items": [
+    {
+      "count": 1,
+      "ingredient": {
+        "item": "hbm_ntm_rebirth:silicon_monocrystal_sa326_doped"
+      }
+    }
+  ],
+  "internal_name": "saw.wafer_sa326_doped",
+  "output_fluids": [],
+  "output_items": [
+    {
+      "count": 16,
+      "item": "hbm_ntm_rebirth:wafer_sa326_doped"
+    }
+  ],
+  "pools": [],
+  "power": 50000,
+  "requires_cleanroom": true,
+  "ultrapure_water_per_tick": 20
+}

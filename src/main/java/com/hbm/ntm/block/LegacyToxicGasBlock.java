@@ -16,6 +16,7 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
 
 @SuppressWarnings("deprecation")
@@ -25,6 +26,17 @@ public class LegacyToxicGasBlock extends BlockGasBase {
     public LegacyToxicGasBlock(Properties properties, Kind kind) {
         super(properties, kind.red, kind.green, kind.blue);
         this.kind = kind;
+    }
+
+    @Override
+    public RenderShape getRenderShape(BlockState state) {
+        return kind == Kind.CHLORINE ? RenderShape.MODEL : super.getRenderShape(state);
+    }
+
+    @Override
+    public boolean skipRendering(BlockState state, BlockState adjacentState, Direction direction) {
+        // Legacy chlorine renders against non-opaque neighbours, including itself.
+        return kind != Kind.CHLORINE && super.skipRendering(state, adjacentState, direction);
     }
 
     @Override

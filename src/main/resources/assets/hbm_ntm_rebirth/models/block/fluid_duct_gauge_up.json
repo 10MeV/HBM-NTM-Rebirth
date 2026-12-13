@@ -1,5 +1,6 @@
 {
   "parent": "minecraft:block/block",
+  "render_type": "minecraft:cutout",
   "textures": {
     "particle": "hbm_ntm_rebirth:block/deco_steel",
     "base": "hbm_ntm_rebirth:block/deco_steel",

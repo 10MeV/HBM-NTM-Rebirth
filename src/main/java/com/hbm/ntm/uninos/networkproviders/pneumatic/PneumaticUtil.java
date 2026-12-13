@@ -33,7 +33,7 @@ public final class PneumaticUtil {
         int itemHardCap = blockEntity instanceof AutocrafterBlockEntity
                 ? 1
                 : PneumaticNetwork.ITEMS_PER_TRANSFER;
-        return handler.map(itemHandler -> new PneumaticItemAccess(itemHandler, pos.immutable(), itemHardCap));
+        return handler.map(itemHandler -> new PneumaticItemAccess(itemHandler, pos.immutable(), itemHardCap, blockEntity));
     }
 
     public static Optional<PneumaticItemAccess> sourceAccess(Level level, BlockPos tubePos, Direction insertionDirection) {

@@ -1,0 +1,142 @@
+{
+  "title": "cannery.air_purifier",
+  "icon": {"id": "hbm_ntm_rebirth:air_purifier", "count": 1, "meta": 0},
+  "triggers": [{"id": "hbm_ntm_rebirth:air_purifier", "count": 1, "meta": 0}],
+  "see_also": ["cannery.silicon_crystal_grower", "cannery.ultrapure_water_machine", "cannery.euv_lithography"],
+  "world": [11, 5, 5],
+  "reference_size": [400, 270],
+  "scenes": [
+    [
+      {"kind": "zoom", "args": [8.2, 0]},
+      {"kind": "offset", "args": [0.42, 0.12, -0.42, 0]},
+      {"kind": "block", "args": [5, 2, 2, "hbm_ntm_rebirth:air_purifier", 0]},
+      {"kind": "create", "args": [1, {
+        "renderer": "panel", "anchor": [5, 2.5, 2.5], "orientation": "LEFT", "wrap": 115,
+        "colors": [-144760, -2786225, -5553629, -15065310],
+        "lines": [[{"translate": "cannery.lithography.air"}], [{"id": "hbm_ntm_rebirth:red_cable", "count": 1, "meta": 0}, {"id": "hbm_ntm_rebirth:fluid_duct_neo", "count": 1, "meta": 0}]]
+      }]},
+      {"kind": "rotate", "args": [-10, 7, 12]},
+      {"kind": "wait", "args": [110]}
+    ],
+    [
+      {"kind": "remove", "args": [1]},
+      {"kind": "block", "args": [5, 2, 2, "minecraft:air", 0]},
+      {"kind": "zoom", "args": [2.1, 0]},
+      {"kind": "offset", "args": [-2.02, 1.72, 0.42, 0]},
+      {"kind": "rotate", "args": [81, -7, 0]},
+      {"kind": "fill", "args": [0, 0, 0, 10, 0, 4, "hbm_ntm_rebirth:concrete_smooth", 0]},
+      {"kind": "fill", "args": [7, 0, 1, 9, 0, 3, "hbm_ntm_rebirth:brick_concrete", 0]},
+      {"kind": "create", "args": [1, {
+        "renderer": "panel", "anchor": [8.5, 1, 1.35], "orientation": "TOP", "wrap": 202,
+        "colors": [-144760, -2786225, -5553629, -15065310],
+        "lines": [[{"translate": "cannery.airlock.floor"}], [{"id": "hbm_ntm_rebirth:concrete_smooth", "count": 1, "meta": 0}, {"id": "hbm_ntm_rebirth:brick_concrete", "count": 1, "meta": 0}]]
+      }]},
+      {"kind": "wait", "args": [132]}
+    ],
+    [
+      {"kind": "remove", "args": [1]},
+      {"kind": "fill", "args": [0, 1, 4, 10, 3, 4, "hbm_ntm_rebirth:concrete_smooth", 0]},
+      {"kind": "fill", "args": [0, 1, 1, 0, 3, 3, "hbm_ntm_rebirth:concrete_smooth", 0]},
+      {"kind": "fill", "args": [10, 1, 1, 10, 3, 3, "hbm_ntm_rebirth:concrete_smooth", 0]},
+      {"kind": "fill", "args": [6, 1, 1, 6, 3, 3, "hbm_ntm_rebirth:concrete", 0]},
+      {"kind": "fill", "args": [6, 1, 2, 6, 2, 2, "minecraft:air", 0]},
+      {"kind": "fill", "args": [10, 1, 2, 10, 2, 2, "minecraft:air", 0]},
+      {"kind": "create", "args": [1, {
+        "renderer": "panel", "anchor": [6.5, 1, 1], "orientation": "TOP", "wrap": 202,
+        "colors": [-544, -338358, -2320877, -15065310],
+        "lines": [[{"translate": "cannery.airlock.partition"}]]
+      }]},
+      {"kind": "wait", "args": [136]}
+    ],
+    [
+      {"kind": "remove", "args": [1]},
+      {"kind": "create", "args": [10, {"renderer": "sliding_seal_door", "data": {"x": 10, "y": 1, "z": 2}}]},
+      {"kind": "create", "args": [6, {"renderer": "sliding_seal_door", "data": {"x": 6, "y": 1, "z": 2}}]},
+      {"kind": "create", "args": [1, {
+        "renderer": "panel", "anchor": [11, 1.08, 2.5], "orientation": "TOP", "wrap": 164,
+        "colors": [-144760, -2786225, -5553629, -15065310],
+        "lines": [[{"translate": "cannery.airlock.doors"}], [{"id": "hbm_ntm_rebirth:sliding_seal_door", "count": 1, "meta": 0}]]
+      }]},
+      {"kind": "wait", "args": [130]}
+    ],
+    [
+      {"kind": "remove", "args": [1]},
+      {"kind": "block", "args": [7, 0, 3, "hbm_ntm_rebirth:red_cable_paintable", 0]},
+      {"kind": "block", "args": [7, 1, 4, "hbm_ntm_rebirth:fluid_duct_paintable", 0]},
+      {"kind": "block", "args": [2, 0, 3, "hbm_ntm_rebirth:red_cable_paintable", 0]},
+      {"kind": "block", "args": [2, 1, 4, "hbm_ntm_rebirth:fluid_duct_paintable", 0]},
+      {"kind": "create", "args": [1, {
+        "renderer": "panel", "anchor": [7.5, 1, 3.1], "orientation": "TOP", "wrap": 202,
+        "colors": [-5907969, -12997377, -15045465, -15065310],
+        "lines": [[{"translate": "cannery.airlock.utilities"}], [{"id": "hbm_ntm_rebirth:red_cable_paintable", "count": 1, "meta": 0}, {"id": "hbm_ntm_rebirth:fluid_duct_paintable", "count": 1, "meta": 0}]]
+      }]},
+      {"kind": "wait", "args": [164]}
+    ],
+    [
+      {"kind": "remove", "args": [1]},
+      {"kind": "block", "args": [7, 1, 3, "hbm_ntm_rebirth:air_purifier", 0]},
+      {"kind": "block", "args": [2, 1, 3, "hbm_ntm_rebirth:air_purifier", 0]},
+      {"kind": "create", "args": [1, {
+        "renderer": "panel", "anchor": [7.5, 1.08, 3], "orientation": "TOP", "wrap": 202,
+        "colors": [-5907969, -12997377, -15045465, -15065310],
+        "lines": [[{"translate": "cannery.airlock.supply"}], [{"id": "hbm_ntm_rebirth:air_purifier", "count": 1, "meta": 0}]]
+      }]},
+      {"kind": "wait", "args": [124]}
+    ],
+    [
+      {"kind": "remove", "args": [1]},
+      {"kind": "offset", "args": [0, -0.62, 0, 0]},
+      {"kind": "fill", "args": [0, 1, 0, 10, 3, 0, "hbm_ntm_rebirth:concrete_smooth", 0]},
+      {"kind": "fill", "args": [0, 4, 0, 10, 4, 4, "hbm_ntm_rebirth:concrete_smooth", 0]},
+      {"kind": "create", "args": [1, {
+        "renderer": "panel", "anchor": [5.5, 2, 0], "orientation": "TOP", "wrap": 202,
+        "colors": [-144760, -2786225, -5553629, -15065310],
+        "lines": [[{"translate": "cannery.airlock.roof"}]]
+      }]},
+      {"kind": "wait", "args": [118]}
+    ],
+    [
+      {"kind": "remove", "args": [1]},
+      {"kind": "offset", "args": [0, 0.62, 0, 0]},
+      {"kind": "fill", "args": [0, 1, 0, 10, 3, 0, "minecraft:air", 0]},
+      {"kind": "fill", "args": [0, 4, 0, 10, 4, 4, "minecraft:air", 0]},
+      {"kind": "create", "args": [10, {"renderer": "sliding_seal_door", "data": {"x": 10, "y": 1, "z": 2, "opening": true}}]},
+      {"kind": "create", "args": [1, {
+        "renderer": "panel", "anchor": [11, 1.08, 2.5], "orientation": "TOP", "wrap": 164,
+        "colors": [-144760, -2786225, -5553629, -15065310],
+        "lines": [[{"translate": "cannery.airlock.enter"}]]
+      }]},
+      {"kind": "wait", "args": [115]}
+    ],
+    [
+      {"kind": "remove", "args": [1]},
+      {"kind": "create", "args": [10, {"renderer": "sliding_seal_door", "data": {"x": 10, "y": 1, "z": 2, "closing": true}}]},
+      {"kind": "create", "args": [1, {
+        "renderer": "panel", "anchor": [7.5, 1.08, 3], "orientation": "TOP", "wrap": 202,
+        "colors": [-5907969, -12997377, -15045465, -15065310],
+        "lines": [[{"translate": "cannery.airlock.clean"}]]
+      }]},
+      {"kind": "wait", "args": [136]}
+    ],
+    [
+      {"kind": "remove", "args": [1]},
+      {"kind": "create", "args": [6, {"renderer": "sliding_seal_door", "data": {"x": 6, "y": 1, "z": 2, "opening": true}}]},
+      {"kind": "create", "args": [1, {
+        "renderer": "panel", "anchor": [7, 1.03, 2.5], "orientation": "TOP", "wrap": 202,
+        "colors": [-544, -338358, -2320877, -15065310],
+        "lines": [[{"translate": "cannery.airlock.inside"}]]
+      }]},
+      {"kind": "wait", "args": [115]}
+    ],
+    [
+      {"kind": "remove", "args": [1]},
+      {"kind": "create", "args": [6, {"renderer": "sliding_seal_door", "data": {"x": 6, "y": 1, "z": 2, "closing": true}}]},
+      {"kind": "create", "args": [1, {
+        "renderer": "panel", "anchor": [7, 1.03, 2.5], "orientation": "TOP", "wrap": 202,
+        "colors": [-544, -338358, -2320877, -15065310],
+        "lines": [[{"translate": "cannery.airlock.leave"}]]
+      }]},
+      {"kind": "wait", "args": [144]}
+    ]
+  ]
+}

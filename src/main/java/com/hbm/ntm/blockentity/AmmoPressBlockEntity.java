@@ -342,9 +342,14 @@ public class AmmoPressBlockEntity extends BlockEntity implements MenuProvider, H
         handleClientSyncTag(tag);
     }
 
+    private AABB cachedRenderBounds;
+
     @Override
     public AABB getRenderBoundingBox() {
-        return new AABB(worldPosition.offset(-1, 0, -1), worldPosition.offset(2, 2, 2));
+        if (cachedRenderBounds == null) {
+            cachedRenderBounds = new AABB(worldPosition.offset(-1, 0, -1), worldPosition.offset(2, 2, 2));
+        }
+        return cachedRenderBounds;
     }
 
     @Override

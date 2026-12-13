@@ -18,6 +18,11 @@ import org.jetbrains.annotations.Nullable;
 public class AirPurifierBlock extends BaseEntityBlock implements LegacyLookOverlayBlockProvider {
     public AirPurifierBlock(Properties properties) { super(properties); }
     @Override public BlockEntity newBlockEntity(BlockPos pos, BlockState state) { return new AirPurifierBlockEntity(pos, state); }
+    @Override public void onRemove(BlockState state, Level level, BlockPos pos, BlockState replacement, boolean moving) {
+        if (!state.is(replacement.getBlock()) && level instanceof net.minecraft.server.level.ServerLevel server)
+            com.hbm.ntm.room.SealedRoomManager.get(server).purifierRemoved(pos);
+        super.onRemove(state, level, pos, replacement, moving);
+    }
     @Override public RenderShape getRenderShape(BlockState state) { return RenderShape.MODEL; }
     @Override public <T extends BlockEntity> @Nullable BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
         return level.isClientSide ? null : createTickerHelper(type, ModBlockEntities.AIR_PURIFIER.get(), AirPurifierBlockEntity::serverTick);

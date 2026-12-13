@@ -6,17 +6,15 @@
   ],
   "key": {
     "D": {
-      "type": "forge:nbt",
-      "item": "hbm_ntm_rebirth:conveyor_wand",
-      "nbt": "{Type:\"DOUBLE\"}"
+      "type": "hbm_ntm_rebirth:conveyor_variant",
+      "variant": "DOUBLE"
     },
     "P": {
       "tag": "forge:plates/steel"
     },
     "C": {
-      "type": "forge:nbt",
-      "item": "hbm_ntm_rebirth:conveyor_wand",
-      "nbt": "{Type:\"REGULAR\"}"
+      "type": "hbm_ntm_rebirth:conveyor_variant",
+      "variant": "REGULAR"
     }
   },
   "result": {

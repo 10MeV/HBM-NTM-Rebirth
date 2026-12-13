@@ -74,7 +74,6 @@ public final class ParticleUtil {
     public static final String TYPE_BNUUY = "bnuuy";
     public static final String TYPE_JETPACK_BJ = "jetpack_bj";
     public static final String TYPE_JETPACK_DNS = "jetpack_dns";
-    public static final String TYPE_RADIATION = "radiation";
     public static final String TYPE_RADIATION_FOG = "radiationfog";
     public static final String TYPE_RADIATION_FOG_SNAKE = "radiation_fog";
     public static final String TYPE_RAD_FOG = "radFog";
@@ -330,6 +329,10 @@ public final class ParticleUtil {
 
     public static void spawnLegacyColoredGasCloud(Level level, BlockPos pos, float red, float green, float blue) {
         if (level == null || pos == null) {
+            return;
+        }
+        if (level.isClientSide()) {
+            ClientParticleBridge.spawnLegacyColoredGasCloud(pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D, red, green, blue);
             return;
         }
         CompoundTag data = new CompoundTag();
@@ -606,13 +609,6 @@ public final class ParticleUtil {
         spawnPlayerBackpackEffect(level, player, TYPE_JETPACK_DNS);
     }
 
-    public static void spawnRadiationAura(Level level, int count) {
-        CompoundTag data = new CompoundTag();
-        data.putString("type", TYPE_RADIATION);
-        data.putInt("count", count);
-        spawnAux(level, 0.0D, 0.0D, 0.0D, data, 0.0D);
-    }
-
     public static void spawnRadiationFog(Level level, double x, double y, double z) {
         CompoundTag data = new CompoundTag();
         data.putString("type", TYPE_RAD_FOG);
@@ -634,10 +630,15 @@ public final class ParticleUtil {
         if (level == null || pos == null || rand == null) {
             return;
         }
-        spawnTownAura(level,
+        if (level.isClientSide()) {
+            ClientParticleBridge.spawnVanilla(VANILLA_TOWN_AURA, pos.getX() + rand.nextFloat(),
+                    pos.getY() + rand.nextFloat(), pos.getZ() + rand.nextFloat());
+            return;
+        }
+        spawnVanilla(level,
                 pos.getX() + rand.nextFloat(),
                 pos.getY() + rand.nextFloat(),
-                pos.getZ() + rand.nextFloat());
+                pos.getZ() + rand.nextFloat(), VANILLA_TOWN_AURA, 0.0D, 0.0D, 0.0D);
     }
 
     public static void spawnRandomTownAuraAboveBlock(Level level, BlockPos pos, RandomSource random) {
@@ -665,6 +666,11 @@ public final class ParticleUtil {
     public static void spawnRandomSmokeInBlock(Level level, BlockPos pos, RandomSource random) {
         RandomSource rand = randomOrLevel(level, random);
         if (level == null || pos == null || rand == null) {
+            return;
+        }
+        if (level.isClientSide()) {
+            ClientParticleBridge.spawnVanilla(VANILLA_SMOKE, pos.getX() + rand.nextFloat(),
+                    pos.getY() + rand.nextFloat(), pos.getZ() + rand.nextFloat());
             return;
         }
         spawnVanillaSmoke(level,
@@ -1583,6 +1589,16 @@ public final class ParticleUtil {
         if (color >= 0) {
             data.putInt("color", color);
         }
+        spawnAux(level, x, y, z, data, 150.0D);
+    }
+
+    /** EntityMist's source tower plume; its translucent rendering is opt-in. */
+    public static void spawnFluidMist(Level level, double x, double y, double z, int lifetime, int color) {
+        CompoundTag data = new CompoundTag();
+        data.putString("type", TYPE_COOLING_TOWER);
+        data.putBoolean("fluidMist", true);
+        data.putInt("life", lifetime);
+        data.putInt("color", color);
         spawnAux(level, x, y, z, data, 150.0D);
     }
 

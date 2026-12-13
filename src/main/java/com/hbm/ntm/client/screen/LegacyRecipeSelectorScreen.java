@@ -51,6 +51,12 @@ public abstract class LegacyRecipeSelectorScreen<R> extends Screen {
 
     protected final String currentSelection() { return selection; }
 
+    protected boolean canChoose(R recipe) { return true; }
+
+    protected void drawRecipeIcon(GuiGraphics graphics, R recipe, int x, int y) {
+        graphics.renderItem(recipeIcon(recipe), x, y);
+    }
+
     protected abstract String recipeName(R recipe);
     protected abstract ItemStack recipeIcon(R recipe);
     protected abstract List<Component> recipeTooltip(R recipe);
@@ -107,7 +113,9 @@ public abstract class LegacyRecipeSelectorScreen<R> extends Screen {
         }
         int index = hoveredRecipeIndex(mouseX, mouseY);
         if (index >= 0 && index < visibleRecipes.size()) {
-            String clicked = recipeName(visibleRecipes.get(index));
+            R recipe = visibleRecipes.get(index);
+            if (!canChoose(recipe)) return true;
+            String clicked = recipeName(recipe);
             LegacyGuiElements.playClickSound();
             selection = clicked.equals(selection) ? nullRecipe : clicked;
             return true;
@@ -195,11 +203,11 @@ public abstract class LegacyRecipeSelectorScreen<R> extends Screen {
             if (recipeName(recipe).equals(selection)) {
                 graphics.blit(TEXTURE, leftPos + x, topPos + y, 192, 0, 18, 18);
             }
-            graphics.renderItem(recipeIcon(recipe), leftPos + x + 1, topPos + y + 1);
+            drawRecipeIcon(graphics, recipe, leftPos + x + 1, topPos + y + 1);
         }
         R selectedRecipe = selectedRecipe();
         if (selectedRecipe != null) {
-            graphics.renderItem(recipeIcon(selectedRecipe), leftPos + 153, topPos + 72);
+            drawRecipeIcon(graphics, selectedRecipe, leftPos + 153, topPos + 72);
         }
     }
 

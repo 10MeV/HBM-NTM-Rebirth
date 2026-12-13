@@ -1,6 +1,7 @@
 {
   "feature": "hbm_ntm_rebirth:legacy_reeds_river",
   "placement": [
+    { "type": "minecraft:heightmap", "heightmap": "WORLD_SURFACE" },
     { "type": "minecraft:biome" }
   ]
 }

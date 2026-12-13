@@ -7,6 +7,14 @@ public final class ClientItemRendererBridges {
     private ClientItemRendererBridges() {
     }
 
+    public static void acceptEuvLithography(Consumer<IClientItemExtensions> consumer) {
+        LegacyItemRendererBridge.accept(consumer, () -> EuvLithographyItemRenderer.INSTANCE);
+    }
+
+    public static void acceptSemiconductorMachine(Consumer<IClientItemExtensions> consumer) {
+        LegacyItemRendererBridge.accept(consumer, () -> SemiconductorMachineItemRenderer.INSTANCE);
+    }
+
     public static void acceptBalefireBomb(Consumer<IClientItemExtensions> consumer) {
         LegacyItemRendererBridge.accept(consumer, () -> BalefireBombItemRenderer.INSTANCE);
     }
@@ -45,6 +53,10 @@ public final class ClientItemRendererBridges {
 
     public static void acceptPistonInserter(Consumer<IClientItemExtensions> consumer) {
         LegacyItemRendererBridge.accept(consumer, () -> PistonInserterItemRenderer.INSTANCE);
+    }
+
+    public static void acceptCranePartitioner(Consumer<IClientItemExtensions> consumer) {
+        LegacyItemRendererBridge.accept(consumer, () -> CranePartitionerItemRenderer.INSTANCE);
     }
 
     public static void acceptCableDiode(Consumer<IClientItemExtensions> consumer) {

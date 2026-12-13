@@ -7,6 +7,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import java.util.concurrent.atomic.AtomicLong;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.ParticleStatus;
+import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraftforge.client.event.RenderLevelStageEvent;
 
 public final class HbmRenderFrameFlags {
@@ -14,13 +15,20 @@ public final class HbmRenderFrameFlags {
     private static volatile Snapshot current = Snapshot.initial();
     private static Snapshot immediateShadow;
     private static Snapshot entityFrame;
+    private static MultiBufferSource.BufferSource worldBuffer;
     private static final ThreadLocal<Boolean> ENTITY_MODEL_SCOPE = ThreadLocal.withInitial(() -> false);
     private static final EntityModelScope ENTITY_SCOPE = new EntityModelScope();
 
     private HbmRenderFrameFlags() {
     }
 
+    /** Only the world source is known to outlive its caller. A mod can also wrap or subclass BufferSource. */
+    public static boolean canDefer(MultiBufferSource buffer) {
+        return buffer != null && buffer == worldBuffer;
+    }
+
     public static Snapshot beginFrame(Minecraft minecraft, RenderLevelStageEvent event) {
+        worldBuffer = minecraft.renderBuffers().bufferSource();
         immediateShadow = null;
         current = capture(minecraft, event.getPartialTick(),
                 HbmShaderCompatibilityDetector.isRenderingShadowPass());
@@ -29,6 +37,7 @@ public final class HbmRenderFrameFlags {
 
     /** Entity models precede the BER frame; only opted-in world models use this queue. */
     public static void beginEntityFrame(Minecraft minecraft, RenderLevelStageEvent event) {
+        worldBuffer = minecraft.renderBuffers().bufferSource();
         Snapshot snapshot = capture(minecraft, event.getPartialTick(),
                 HbmShaderCompatibilityDetector.isRenderingShadowPass());
         // The companion currently carries BER shaders, not the entity shader
@@ -131,6 +140,7 @@ public final class HbmRenderFrameFlags {
     }
 
     public static void endFrame() {
+        worldBuffer = null;
         immediateShadow = null;
         entityFrame = null;
         current = Snapshot.initial();

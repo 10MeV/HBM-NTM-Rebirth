@@ -205,13 +205,24 @@ public final class HbmFluids {
     public static final FluidType AIRBLAST = register("AIRBLAST", 0xFFDADA, 0, 3, 0, FluidSymbol.NONE, GASEOUS).setTemperature(1200);
     public static final FluidType FLUE = register("FLUE", 0x131313, 1, 4, 1, FluidSymbol.NONE, GASEOUS);
     public static final FluidType CORIUM_FLUID = register("CORIUM_FLUID", 0x7D3F19, 4, 0, 0, FluidSymbol.RADIATION, NO_CONTAINER, LIQUID, VISCOUS).setTemperature(1500);
+    // Append modern materials so all pre-existing numeric fluid IDs stay stable.
+    private static final int PHOTORESIST_GOLD = 0xFFD34D;
+    public static final FluidType PHOTORESIST = register("PHOTORESIST", PHOTORESIST_GOLD, 0, 0, 0, FluidSymbol.NONE,
+            "water_opaque_base", PHOTORESIST_GOLD, LIQUID).renderTankWithTint();
+    public static final FluidType ULTRAPURE_WATER = register("ULTRAPURE_WATER", 0x9BDAFF, 0, 0, 0, FluidSymbol.NONE, LIQUID);
+    public static final FluidType BRINE = register("BRINE", 0xE1F0FA, 0, 0, 0, FluidSymbol.NONE, LIQUID);
 
     static {
         registerLegacyBehaviorTraits();
     }
 
     private static FluidType register(String name, int color, int poison, int flammability, int reactivity, FluidSymbol symbol, FluidTrait... traits) {
-        FluidType type = new FluidType(nextId++, name, color, poison, flammability, reactivity, symbol);
+        return register(name, color, poison, flammability, reactivity, symbol, null, 0xFFFFFF, traits);
+    }
+
+    private static FluidType register(String name, int color, int poison, int flammability, int reactivity,
+            FluidSymbol symbol, String texture, int tint, FluidTrait... traits) {
+        FluidType type = new FluidType(nextId++, name, color, poison, flammability, reactivity, symbol, texture, tint, null, false);
         type.addTraits(traits);
         BY_ID.put(type.getId(), type);
         BY_NAME.put(normalize(name), type);
@@ -451,6 +462,7 @@ public final class HbmFluids {
     }
 
     private static void addCorrosionAndSpecialTraits() {
+        TRITIUM.addTraits(new com.hbm.ntm.fluid.trait.VentRadiationFluidTrait(0.001F));
         UF6.addTraits(new com.hbm.ntm.fluid.trait.VentRadiationFluidTrait(0.2F), new CorrosiveFluidTrait(15));
         PUF6.addTraits(new com.hbm.ntm.fluid.trait.VentRadiationFluidTrait(0.1F), new CorrosiveFluidTrait(15));
         SAS3.addTraits(new com.hbm.ntm.fluid.trait.VentRadiationFluidTrait(1.0F), new CorrosiveFluidTrait(30));
@@ -473,7 +485,8 @@ public final class HbmFluids {
         SOURGAS.addTraits(new CorrosiveFluidTrait(10), new PoisonFluidTrait(false, 1));
         PHOSGENE.addTraits(new PollutingFluidTrait().release(PollutionKind.POISON, poisonExtreme()));
         MUSTARDGAS.addTraits(new PollutingFluidTrait().release(PollutionKind.POISON, poisonExtreme()));
-        REDMUD.addTraits(new CorrosiveFluidTrait(60), new PollutingFluidTrait().release(PollutionKind.POISON, poisonExtreme()));
+        REDMUD.addTraits(new CorrosiveFluidTrait(60), new FlammableFluidTrait(1_000),
+                new PollutingFluidTrait().release(PollutionKind.POISON, poisonExtreme()));
         CHLOROCALCITE_SOLUTION.addTraits(new CorrosiveFluidTrait(60));
         CHLOROCALCITE_MIX.addTraits(new CorrosiveFluidTrait(60));
         CHLOROCALCITE_CLEANED.addTraits(new CorrosiveFluidTrait(60));
@@ -520,6 +533,9 @@ public final class HbmFluids {
     }
 
     private static void addLegacyFuelTraits() {
+        HYDROGEN.addTraits(new FlammableFluidTrait(5_000), new CombustibleFluidTrait(FuelGrade.HIGH, 10_000));
+        DEUTERIUM.addTraits(new FlammableFluidTrait(5_000), new CombustibleFluidTrait(FuelGrade.HIGH, 10_000));
+        TRITIUM.addTraits(new FlammableFluidTrait(5_000), new CombustibleFluidTrait(FuelGrade.HIGH, 10_000));
         long baseline = 100_000L;
         double demandVeryLow = 0.5D;
         double demandLow = 1.0D;
@@ -586,7 +602,7 @@ public final class HbmFluids {
         long coaloil = heatEnergy(COALOIL);
         registerCalculatedFuel(COALGAS, coaloil / 0.3D * flammabilityNormal * demandMedium * complexityChemplant * complexityFraction, 1.5D, FuelGrade.MEDIUM, pollutingFuel());
         registerCalculatedFuel(COALGAS_LEADED, coaloil / 0.3D * flammabilityNormal * demandMedium * complexityChemplant * complexityFraction * complexityLeaded, 1.5D, FuelGrade.MEDIUM, pollutingLeadedFuel());
-        FLUE.addTraits(new FlammableFluidTrait(10_000),
+        FLUE.addTraits(new FlammableFluidTrait(25_000),
                 new PollutingFluidTrait().burn(PollutionKind.SOOT, sootGas()).release(PollutionKind.SOOT, sootGas() * 25.0F));
         registerCalculatedFuel(ETHANOL, 275_000.0D, 2.5D, FuelGrade.HIGH, pollutingFuel());
         registerCalculatedFuel(BIOGAS, 250_000.0D * flammabilityLow, 1.25D, FuelGrade.GAS, pollutingGas());

@@ -62,6 +62,9 @@ import com.hbm.ntm.client.obj.ObjFusionModels;
 import com.hbm.ntm.client.obj.ObjRbmkModels;
 import com.hbm.ntm.client.obj.ObjLaunchModels;
 import com.hbm.ntm.client.obj.ObjMachineModels;
+import com.hbm.ntm.client.obj.ObjModelLibrary;
+import com.hbm.ntm.client.obj.ObjSoyuzModels;
+import com.hbm.ntm.client.obj.ObjUtilityModels;
 import com.hbm.ntm.client.obj.ObjNetworkModels;
 import com.hbm.ntm.client.render.LegacyPoseRotations;
 import com.hbm.ntm.client.obj.ObjParticleAcceleratorModels;
@@ -109,6 +112,10 @@ public class LegacyVisibleMachineItemRenderer extends BlockEntityWithoutLevelRen
             ObjMachineModels.RADAR_LEGACY.prepareRenderOnlyInCallOrder("Base");
     private static final LegacyWavefrontModel.SelectionHandle RADAR_ITEM_DISH =
             ObjMachineModels.RADAR_LEGACY.prepareRenderOnlyInCallOrder("Dish");
+    private static final LegacyWavefrontModel.SelectionHandle FENSU_ITEM_BODY =
+            ObjMachineModels.FENSU_LEGACY.prepareRenderOnlyInCallOrder("Base", "Disc");
+    private static final LegacyWavefrontModel.SelectionHandle FENSU_ITEM_LIGHTS =
+            ObjMachineModels.FENSU_LEGACY.prepareRenderOnlyInCallOrder("Lights");
     private static final LegacyWavefrontModel.SelectionHandle HEPHAESTUS_ITEM_MAIN =
             ObjMachineModels.HEPHAESTUS_LEGACY.prepareRenderOnlyInCallOrder("Main");
     private static final LegacyWavefrontModel.SelectionHandle HEPHAESTUS_ITEM_ROTOR =
@@ -235,6 +242,10 @@ public class LegacyVisibleMachineItemRenderer extends BlockEntityWithoutLevelRen
     @Override
     public void renderByItem(ItemStack stack, ItemDisplayContext displayContext, PoseStack poseStack,
             MultiBufferSource buffer, int packedLight, int packedOverlay) {
+        if (stack.getItem() instanceof BlockItem dysonItem && dysonItem.getBlock() instanceof com.hbm.ntm.dyson.DysonMachineBlock dyson) {
+            com.hbm.ntm.client.renderer.DysonRenderer.renderItem(dyson.kind, poseStack, buffer, packedLight, packedOverlay, displayContext);
+            return;
+        }
         if (stack.getItem() instanceof com.hbm.ntm.item.Mk2PileDeviceBlockItem) {
             renderPileDeviceItem(stack, displayContext, poseStack, buffer, packedLight, packedOverlay);
             return;
@@ -262,6 +273,9 @@ public class LegacyVisibleMachineItemRenderer extends BlockEntityWithoutLevelRen
                 || blockItem.getBlock() instanceof TeslaBlock
                 || blockItem.getBlock() instanceof MicrowaveBlock
                 || blockItem.getBlock() instanceof RadarBlock
+                || blockItem.getBlock() instanceof com.hbm.ntm.block.FensuBlock
+                || blockItem.getBlock() instanceof com.hbm.ntm.block.ForceFieldBlock
+                || blockItem.getBlock() instanceof com.hbm.ntm.block.SoyuzCapsuleBlock
                 || blockItem.getBlock() instanceof RBMKColumnBlock
                 || blockItem.getBlock() instanceof RBMKAutoloaderBlock
                 || blockItem.getBlock() instanceof RBMKConsoleBlock
@@ -302,6 +316,12 @@ public class LegacyVisibleMachineItemRenderer extends BlockEntityWithoutLevelRen
             }
             com.hbm.ntm.client.obj.LegacyDoorItemModels.renderCommon(id, poseStack, buffer, packedLight, packedOverlay);
             poseStack.popPose();
+        } else if (blockItem.getBlock() instanceof com.hbm.ntm.block.FensuBlock) {
+            renderFensuItem(displayContext, poseStack, buffer, packedLight, packedOverlay);
+        } else if (blockItem.getBlock() instanceof com.hbm.ntm.block.ForceFieldBlock) {
+            renderForceFieldItem(displayContext, poseStack, buffer, packedLight, packedOverlay);
+        } else if (blockItem.getBlock() instanceof com.hbm.ntm.block.SoyuzCapsuleBlock) {
+            renderSoyuzCapsuleItem(displayContext, poseStack, buffer, packedLight, packedOverlay);
         } else if (blockItem.getBlock() instanceof com.hbm.ntm.block.DfcMachineBlock block) {
             renderDfcItem(block.kind(), displayContext, poseStack, buffer, packedLight, packedOverlay);
         } else if (blockItem.getBlock() instanceof FusionMachineBlock block) {
@@ -1055,6 +1075,56 @@ public class LegacyVisibleMachineItemRenderer extends BlockEntityWithoutLevelRen
         poseStack.popPose();
     }
 
+    /** ItemRenderLibrary's dedicated FEnSU model, independent of animated world state. */
+    private static void renderFensuItem(ItemDisplayContext context, PoseStack poseStack,
+            MultiBufferSource buffer, int packedLight, int packedOverlay) {
+        poseStack.pushPose();
+        if (context == ItemDisplayContext.GUI) {
+            applyCenteredLegacyInventoryObjTransform(poseStack, 0.0D, 0.0D, 0.0D, 1.0D);
+            LegacyPoseRotations.rotateYDegrees(poseStack, 90.0F);
+            poseStack.translate(0.0D, -2.0D, 0.0D);
+            poseStack.scale(2.5F, 2.5F, 2.5F);
+        } else {
+            applyLegacyItemBaseNonInventoryTransform(context, poseStack);
+        }
+        var model = ObjMachineModels.FENSU_LEGACY;
+        model.renderOnlyInCallOrder(ObjMachineModels.FENSU_TEXTURE, poseStack, buffer,
+                packedLight, packedOverlay, FENSU_ITEM_BODY, LegacyTexturedRenderMode.CUTOUT_CULL);
+        model.renderOnlyInCallOrder(ObjMachineModels.FENSU_TEXTURE, poseStack, buffer,
+                LightTexture.FULL_BRIGHT, packedOverlay, 255, 255, 255, 255, false,
+                LegacyTexturedRenderMode.CUTOUT_NO_CULL, LegacyWavefrontModel.UvTransform.DEFAULT,
+                FENSU_ITEM_LIGHTS);
+        poseStack.popPose();
+    }
+
+    private static void renderForceFieldItem(ItemDisplayContext context, PoseStack poseStack,
+            MultiBufferSource buffer, int packedLight, int packedOverlay) {
+        poseStack.pushPose();
+        if (context == ItemDisplayContext.GUI) {
+            applyCenteredLegacyInventoryObjTransform(poseStack, -4.0D, 6.0D);
+        } else {
+            applyLegacyItemBaseNonInventoryTransform(context, poseStack);
+        }
+        ObjModelLibrary.MACHINE_RADAR_BODY_LEGACY.renderAll(ObjUtilityModels.FORCEFIELD_BASE_TEXTURE,
+                poseStack, buffer, packedLight, packedOverlay, LegacyTexturedRenderMode.CUTOUT_CULL);
+        poseStack.translate(0.0D, 1.0D, 0.0D);
+        ObjUtilityModels.FORCEFIELD_TOP.renderAll(ObjUtilityModels.FORCEFIELD_TOP_TEXTURE,
+                poseStack, buffer, packedLight, packedOverlay, LegacyTexturedRenderMode.CUTOUT_CULL);
+        poseStack.popPose();
+    }
+
+    private static void renderSoyuzCapsuleItem(ItemDisplayContext context, PoseStack poseStack,
+            MultiBufferSource buffer, int packedLight, int packedOverlay) {
+        poseStack.pushPose();
+        if (context == ItemDisplayContext.GUI) {
+            applyCenteredLegacyInventoryObjTransform(poseStack, -4.0D, 5.0D);
+        } else {
+            applyLegacyItemBaseNonInventoryTransform(context, poseStack);
+        }
+        ObjSoyuzModels.renderLanderCapsule(false, poseStack, buffer, packedLight, packedOverlay);
+        poseStack.popPose();
+    }
+
     private static void renderRadarItem(ItemDisplayContext context, PoseStack poseStack,
             MultiBufferSource buffer, int packedLight, int packedOverlay) {
         var model = ObjMachineModels.RADAR_LEGACY;
@@ -1618,7 +1688,17 @@ public class LegacyVisibleMachineItemRenderer extends BlockEntityWithoutLevelRen
     private static void renderConveyorPressItem(ItemDisplayContext context, PoseStack poseStack,
             MultiBufferSource buffer, int light, int overlay) {
         poseStack.pushPose();
-        applyDisplayTransform(context, poseStack, ObjMachineModels.CONVEYOR_PRESS.boundsAll(), 0.75F, 0.0F);
+        if (context == ItemDisplayContext.GUI) {
+            // ItemRenderBase's GUI caller, then RenderConveyorPress#renderInventory.
+            poseStack.translate(0.5D, 0.375D, 0.5D);
+            LegacyPoseRotations.rotateXDegrees(poseStack, 30.0F);
+            LegacyPoseRotations.rotateYDegrees(poseStack, 225.0F);
+            poseStack.scale(0.0625F, 0.0625F, 0.0625F);
+            poseStack.translate(0.0D, -4.0D, 0.0D);
+            poseStack.scale(4.5F, 4.5F, 4.5F);
+        } else {
+            applyDisplayTransform(context, poseStack, ObjMachineModels.CONVEYOR_PRESS.boundsAll(), 0.75F, 0.0F);
+        }
         ObjMachineModels.CONVEYOR_PRESS.renderOnlyInCallOrder(ObjMachineModels.CONVEYOR_PRESS_TEXTURE,
                 poseStack, buffer, light, overlay,
                 ObjMachineModels.CONVEYOR_PRESS.prepareRenderOnlyInCallOrder("Press", "Piston"));
@@ -1628,7 +1708,7 @@ public class LegacyVisibleMachineItemRenderer extends BlockEntityWithoutLevelRen
         poseStack.popPose();
     }
 
-    private static void applyDisplayTransform(ItemDisplayContext displayContext, PoseStack poseStack, AABB bounds,
+    static void applyDisplayTransform(ItemDisplayContext displayContext, PoseStack poseStack, AABB bounds,
             float targetSize, float legacyItemScale) {
         Vec3 center = bounds.getCenter();
         double maxSize = Math.max(bounds.getXsize(), Math.max(bounds.getYsize(), bounds.getZsize()));

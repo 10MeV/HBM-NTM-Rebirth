@@ -4,7 +4,6 @@ import com.google.gson.Gson;
 import com.hbm.items.armor.ItemModCladding;
 import com.hbm.ntm.armor.ArmorModHandler;
 import com.hbm.ntm.armor.ArmorModItems;
-import com.hbm.ntm.api.item.GasMask;
 import com.hbm.ntm.api.item.HazardClass;
 import com.hbm.ntm.registry.ModEffects;
 import com.hbm.ntm.registry.ModItems;
@@ -22,6 +21,7 @@ import net.minecraftforge.fml.loading.FMLPaths;
 import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.registries.RegistryObject;
 
+import javax.annotation.Nullable;
 import java.util.AbstractList;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -50,7 +50,6 @@ public final class HazmatRegistry {
     private static final Map<Item, EnumSet<HazardClass>> EXTERNAL_PROTECTION_DEFAULTS = new IdentityHashMap<>();
     private static final Set<Item> EXTERNAL_RESISTANCE_LIST_ITEMS =
             Collections.newSetFromMap(new IdentityHashMap<>());
-    private static final int MAX_ARMOR_MOD_PROTECTION_DEPTH = 8;
 
     public static void initDefault() {
         registerDefaults();
@@ -140,8 +139,8 @@ public final class HazmatRegistry {
         if (item == null || item == Items.AIR) {
             return;
         }
-        RESISTANCE.put(item, Math.max(0.0D, resistance));
-        RadiationShieldingRegistry.register(item, (float) Math.max(0.0D, resistance));
+        RESISTANCE.put(item, resistance);
+        RadiationShieldingRegistry.register(item, (float) resistance);
     }
 
     public static boolean registerHazmat(ResourceLocation itemId, double resistance) {
@@ -166,7 +165,7 @@ public final class HazmatRegistry {
         if (item == null || item == Items.AIR) {
             return;
         }
-        EXTERNAL_RESISTANCE_DEFAULTS.put(item, Math.max(0.0D, resistance));
+        EXTERNAL_RESISTANCE_DEFAULTS.put(item, resistance);
         registerHazmat(item, resistance);
     }
 
@@ -320,7 +319,7 @@ public final class HazmatRegistry {
 
     private static boolean resistanceMatches(Item item, double resistance) {
         Double active = RESISTANCE.get(item);
-        return active != null && Double.compare(active, Math.max(0.0D, resistance)) == 0;
+        return active != null && Double.compare(active, resistance) == 0;
     }
 
     private static boolean protectionMatches(Item item, EnumSet<HazardClass> protections) {
@@ -408,6 +407,12 @@ public final class HazmatRegistry {
             snapshot.put(entry.getKey(), EnumSet.copyOf(entry.getValue()));
         }
         return Map.copyOf(snapshot);
+    }
+
+    @Nullable
+    static EnumSet<HazardClass> protectionSnapshot(Item item) {
+        EnumSet<HazardClass> protections = PROTECTION.get(item);
+        return protections == null ? null : EnumSet.copyOf(protections);
     }
 
     public static Map<Item, EnumSet<HazardClass>> externalProtectionDefaultsSnapshot() {
@@ -505,7 +510,8 @@ public final class HazmatRegistry {
             resistance += 0.4F;
         }
         for (ItemStack stack : entity.getArmorSlots()) {
-            resistance += (float) getResistance(stack);
+            // The original compound assignment narrowed the sum, not each piece.
+            resistance += getResistance(stack);
         }
         if (entity.hasEffect(ModEffects.RADX.get())) {
             resistance += 0.2F;
@@ -517,15 +523,13 @@ public final class HazmatRegistry {
         if (stack == null || stack.isEmpty()) {
             return EnumSet.noneOf(HazardClass.class);
         }
-        EnumSet<HazardClass> protections = PROTECTION.get(stack.getItem());
-        if (protections == null) {
-            return EnumSet.noneOf(HazardClass.class);
-        }
-        return EnumSet.copyOf(protections);
+        EnumSet<HazardClass> protections = protectionSnapshot(stack.getItem());
+        return protections == null ? EnumSet.noneOf(HazardClass.class) : protections;
     }
 
     public static Set<HazardClass> getProtectionFromItem(ItemStack stack, LivingEntity entity) {
-        return getProtectionFromItem(stack, entity, 0);
+        // The same mask blacklist and installed-module rules apply to every caller.
+        return ArmorUtil.getProtectionFromItem(stack, entity);
     }
 
     public static Set<HazardClass> getProtection(LivingEntity entity, EquipmentSlot slot) {
@@ -563,31 +567,6 @@ public final class HazmatRegistry {
             }
         }
         return false;
-    }
-
-    private static Set<HazardClass> getProtectionFromItem(ItemStack stack, LivingEntity entity, int depth) {
-        Set<HazardClass> protections = getProtection(stack);
-        if (stack == null || stack.isEmpty()) {
-            return protections;
-        }
-        if (stack.getItem() instanceof GasMask mask) {
-            ItemStack filter = mask.getFilter(stack, entity);
-            if (filter != null && !filter.isEmpty() && mask.isFilterApplicable(stack, entity, filter)) {
-                Set<HazardClass> filterProtection = getProtection(filter);
-                for (HazardClass blacklisted : mask.getBlacklist(stack, entity)) {
-                    filterProtection.remove(blacklisted);
-                }
-                protections.addAll(filterProtection);
-            }
-        }
-        if (depth < MAX_ARMOR_MOD_PROTECTION_DEPTH && ArmorModHandler.hasMods(stack)) {
-            for (ItemStack mod : ArmorModHandler.pryMods(stack)) {
-                if (!mod.isEmpty()) {
-                    protections.addAll(getProtectionFromItem(mod, entity, depth + 1));
-                }
-            }
-        }
-        return protections;
     }
 
     public static float calculateRadiationModifier(LivingEntity entity) {

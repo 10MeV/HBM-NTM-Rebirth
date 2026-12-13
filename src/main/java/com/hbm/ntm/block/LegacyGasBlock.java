@@ -61,7 +61,7 @@ public abstract class LegacyGasBlock extends Block {
 
     protected boolean tryMove(ServerLevel level, BlockPos pos, Direction direction) {
         BlockPos target = pos.relative(direction);
-        if (!level.isEmptyBlock(target)) {
+        if (level.isOutsideBuildHeight(target) || !level.isEmptyBlock(target)) {
             return false;
         }
         level.removeBlock(pos, false);

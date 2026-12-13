@@ -109,6 +109,8 @@ public class TrinketItemRenderer extends BlockEntityWithoutLevelRenderer {
                 poseStack.scale(1.25F, 1.25F, 1.25F);
             }
             case "derg" -> poseStack.scale(1.5F, 1.5F, 1.5F);
+            case "teto" -> {poseStack.translate(0,.25,0);poseStack.scale(3,3,3);}
+            case "fato" -> {poseStack.translate(0,.25,0);poseStack.scale(3,3,3);}
         }
     }
 }

@@ -143,9 +143,14 @@ public class PABeamlineBlockEntity extends PABlockEntity implements PAParticleUs
         }
     }
 
+    private AABB cachedRenderBounds;
+
     @Override
     public AABB getRenderBoundingBox() {
-        return new AABB(worldPosition).inflate(1.0D, 0.0D, 1.0D);
+        if (cachedRenderBounds == null) {
+            cachedRenderBounds = new AABB(worldPosition).inflate(1.0D, 0.0D, 1.0D);
+        }
+        return cachedRenderBounds;
     }
 
     private void syncWindowBlockState(boolean forcePacket) {
