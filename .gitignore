@@ -88,6 +88,20 @@ __pycache__/
 /CON
 /*-scan.txt
 
+# Local review notes and source artwork
+/docs/reviews/
+/assets-source/
+
+# Local development tools and audit outputs
+/audit.json
+/tools/blender/
+/tools/textures/
+/tools/localization/
+/tools/audit_creative_tab_reachability.py
+/tools/legacy-autogen-texture-sources.json
+/tools/materialize-legacy-autogen-textures.py
+/tools/materialize-x5896-nuggets.py
+
 # Local/generated audit tooling and output
 /scripts/*
 !/scripts/build-release.ps1
