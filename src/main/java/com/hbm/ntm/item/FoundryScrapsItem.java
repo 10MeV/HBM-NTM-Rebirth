@@ -110,7 +110,7 @@ public class FoundryScrapsItem extends Item {
     public Component getName(ItemStack stack) {
         MaterialStack material = getMaterial(stack);
         if (material == null) {
-            return super.getName(stack);
+            return Component.translatable("item.hbm_ntm_rebirth.scraps.generic");
         }
         if (isLiquid(stack)) {
             return Component.translatable(material.material.getUnlocalizedName());

@@ -13,6 +13,12 @@ public final class LegacyMachineAudio {
     private LegacyMachineAudio() {
     }
 
+    public static boolean hasSoundOrSubtitles() {
+        // SoundEngine notifies subtitle listeners before rejecting a muted master channel.
+        var options = Minecraft.getInstance().options;
+        return options.getSoundSourceVolume(SoundSource.MASTER) > 0.0F || options.showSubtitles().get();
+    }
+
     public static Object updateLoop(Object current, BlockEntity blockEntity, ResourceLocation sound,
             boolean active, double maxDistance, float range) {
         return updateLoop(current, blockEntity, sound, active, maxDistance, range, 1.0F, 1.0F);

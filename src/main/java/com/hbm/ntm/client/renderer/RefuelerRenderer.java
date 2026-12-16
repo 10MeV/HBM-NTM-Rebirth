@@ -78,12 +78,7 @@ public class RefuelerRenderer implements BlockEntityRenderer<RefuelerBlockEntity
         AABB bounds = MODEL.boundsOnly("Fueler");
         poseStack.pushPose();
         if (displayContext == net.minecraft.world.item.ItemDisplayContext.GUI) {
-            poseStack.translate(0.5D, 0.5D, 0.5D);
-            LegacyPoseRotations.rotateXDegrees(poseStack, 30.0F);
-            LegacyPoseRotations.rotateYDegrees(poseStack, 45.0F);
-            float fit = (float) (0.75D / Math.max(bounds.getXsize(), Math.max(bounds.getYsize(), bounds.getZsize())));
-            poseStack.scale(fit, fit, fit);
-            poseStack.translate(-bounds.getCenter().x, -bounds.getCenter().y, -bounds.getCenter().z);
+            DedicatedMachineItemLayout.apply(DedicatedMachineItemLayout.Kind.REFUELER, MODEL, poseStack);
         } else {
             poseStack.translate(0.5D, 0.5D, 0.5D);
             LegacyPoseRotations.rotateYDegrees(poseStack, 180.0F);

@@ -167,8 +167,10 @@ public final class SemiconductorProductionGameTests {
             room.ticks(1);
             long start = room.level.getGameTime();
             var totals = new Usage();
+            // The four stages plus packaging outlast a purifier's 16,000 maintenance ticks.
+            // Keep the room supplied independently of the measured production buffers.
             for (int tick = 1; tick <= 7200; tick++) {
-                room.ticks(1);
+                room.suppliedTicks(1);
                 for (int i = 0; i < colors.size(); i++) {
                     var grower = growers.get(i);
                     totals.run(grower, tick, 7200, 100_000, HbmFluids.XENON, 1);
@@ -189,7 +191,7 @@ public final class SemiconductorProductionGameTests {
                 feed(saws.get(i).inventory(), 0, crystal);
             }
             for (int tick = 1; tick <= 7200; tick++) {
-                room.ticks(1);
+                room.suppliedTicks(1);
                 for (var saw : saws) totals.run(saw, tick, 7200, 50_000, HbmFluids.ULTRAPURE_WATER, 20);
             }
             for (int i = 0; i < colors.size(); i++)
@@ -208,7 +210,7 @@ public final class SemiconductorProductionGameTests {
                 empty(slots);
             }
             for (int tick = 1; tick <= 1800; tick++) {
-                room.ticks(1);
+                room.suppliedTicks(1);
                 for (int i = 0; i < designs.size(); i++) {
                     var unit = exposures.get(i);
                     var resist = unit.getAllTanks().get(1);
@@ -228,7 +230,7 @@ public final class SemiconductorProductionGameTests {
                 feed(dicers.get(i).inventory(), 0, etched);
             }
             for (int tick = 1; tick <= 1800; tick++) {
-                room.ticks(1);
+                room.suppliedTicks(1);
                 for (var dicer : dicers) totals.run(dicer, tick, 1800, 50_000, HbmFluids.ULTRAPURE_WATER, 20);
             }
             int chips = 0;
@@ -261,7 +263,7 @@ public final class SemiconductorProductionGameTests {
             for (int batch = 1; batch <= 4; batch++) {
                 assembly.setPower(80_000);
                 for (int tick = 1; tick <= 400; tick++) {
-                    room.ticks(1);
+                    room.suppliedTicks(1);
                     LegacyGenericSelectorMachineBlockEntity.serverTick(room.level, assemblyPos, assembly.getBlockState(), assembly);
                     if (tick == 1) {
                         check(slots.getStackInSlot(4).getCount() == 16 * (4 - batch)

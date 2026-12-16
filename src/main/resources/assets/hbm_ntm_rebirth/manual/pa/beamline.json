@@ -15,7 +15,7 @@
     "zh_cn": "束流管"
   },
   "content": {
-    "en_us": "Passive component of the [[particle accelerator|Particle Accelerator]]. Does not need cooling or electricity, simply allows the particle to travel. Each pass adds 3 to the distance counted between bends, making beamlines useful for meeting the minimum side length of higher [[coil tiers|Large Coil]], as well as for arranging the accelerator.<br><br>This component is one-way only, make sure the particle follows the red arrows!",
-    "zh_cn": "[[粒子加速器|Particle Accelerator]]的被动部件。其不需要冷却和电力，只作为粒子的通路。粒子每次通过会增加 3 点用于转弯判定的累计距离，因此除了调整外观和连接部件，也可用它满足[[高等级线圈|Large Coil]]的边长需求。<br><br>此部件只允许粒子单向通过，请确保粒子运行方向与红色箭头方向一致！"
+    "en_us": "Passive component of the [[particle accelerator|Particle Accelerator]]. Does not need cooling or electricity, simply allows the particle to travel. Each pass adds 3 to the distance counted between bends, making beamlines useful for meeting the minimum side length of higher [[coil tiers|Large Coil]], as well as for arranging the accelerator.<br><br>This component is one-way only, make sure the particle follows the red arrows! Right-click the beamline with a screwdriver to open a viewing window. It flashes each time a particle passes through. Use the screwdriver again to close it.",
+    "zh_cn": "[[粒子加速器|Particle Accelerator]]的被动部件。其不需要冷却和电力，只作为粒子的通路。粒子每次通过会增加 3 点用于转弯判定的累计距离，因此除了调整外观和连接部件，也可用它满足[[高等级线圈|Large Coil]]的边长需求。<br><br>此部件只允许粒子单向通过，请确保粒子运行方向与红色箭头方向一致！手持螺丝刀右击束流管可打开观察窗。每当粒子通过时，观察窗就会闪光。再次用螺丝刀右击即可关闭观察窗。"
   }
 }

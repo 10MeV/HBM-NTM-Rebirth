@@ -195,7 +195,7 @@ public class NuclearDeviceBlockEntity extends BlockEntity implements MenuProvide
     }
 
     public static int slotLimit(NuclearDeviceBlock.Kind kind) {
-        return kind == NuclearDeviceBlock.Kind.PROTOTYPE ? 64 : 1;
+        return kind == NuclearDeviceBlock.Kind.PROTOTYPE || kind == NuclearDeviceBlock.Kind.N2 ? 64 : 1;
     }
 
     private static boolean isValidComponent(NuclearDeviceBlock.Kind kind, int slot, ItemStack stack) {
@@ -330,6 +330,8 @@ public class NuclearDeviceBlockEntity extends BlockEntity implements MenuProvide
             HbmItemStackUtil.loadLegacyItems(tag, TAG_ITEMS, items);
         } else if (tag.contains(TAG_MODERN_INVENTORY)) {
             HbmItemStackUtil.loadLegacyOrForgeItemsCompound(tag, TAG_MODERN_INVENTORY, items);
+        } else {
+            clearSlots();
         }
         customName = tag.contains(TAG_CUSTOM_NAME, Tag.TAG_STRING) ? tag.getString(TAG_CUSTOM_NAME) : null;
     }

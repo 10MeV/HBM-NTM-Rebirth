@@ -2,6 +2,7 @@ package com.hbm.ntm.block;
 
 import com.hbm.ntm.energy.HbmEnergyNodeHost;
 import com.hbm.ntm.energy.HbmLegacyWireNode;
+import com.hbm.ntm.util.HbmRegistryUtil;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -68,7 +69,10 @@ public abstract class HbmLegacyWireNodeBlock extends BaseEntityBlock {
             return;
         }
         for (Direction direction : Direction.values()) {
-            refreshNode(level, pos.relative(direction));
+            BlockPos neighbor = pos.relative(direction);
+            if (HbmRegistryUtil.isBlockLoaded(level, neighbor)) {
+                refreshNode(level, neighbor);
+            }
         }
     }
 

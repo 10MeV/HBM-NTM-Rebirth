@@ -1,0 +1,7 @@
+{
+  "type": "hbm_ntm_rebirth:zirnox_reactor",
+  "input": "hbm_ntm_rebirth:rod_zirnox_les_fuel",
+  "output": {
+    "item": "hbm_ntm_rebirth:rod_zirnox_les_fuel_depleted"
+  }
+}

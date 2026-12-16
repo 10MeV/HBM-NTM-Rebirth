@@ -16,7 +16,7 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
-public class FusionPlasmaForgeMenu extends AbstractContainerMenu {
+public class FusionPlasmaForgeMenu extends AbstractContainerMenu implements IndustrialRecipeTransfer {
     private static final double LEGACY_USE_DISTANCE_SQR = 128.0D;
     private static final int MACHINE_SLOT_COUNT = FusionPlasmaForgeBlockEntity.SLOT_COUNT;
     private static final int PLAYER_START = MACHINE_SLOT_COUNT;

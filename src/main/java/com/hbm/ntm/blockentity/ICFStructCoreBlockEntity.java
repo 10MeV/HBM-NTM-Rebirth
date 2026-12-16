@@ -1,14 +1,14 @@
 package com.hbm.ntm.blockentity;
 
 import com.hbm.ntm.block.HorizontalMachineBlock;
+import com.hbm.ntm.block.ICFReactorBlock;
 import com.hbm.ntm.multiblock.LegacyMultiblockLayout;
 import com.hbm.ntm.multiblock.LegacyProxyMode;
 import com.hbm.ntm.multiblock.MultiblockHelper;
 import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.registry.ModBlocks;
-import java.util.LinkedHashSet;
+import com.hbm.ntm.util.HbmRegistryUtil;
 import java.util.List;
-import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
@@ -32,13 +32,67 @@ public class ICFStructCoreBlockEntity extends BlockEntity {
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, ICFStructCoreBlockEntity blockEntity) {
-        if (level.getGameTime() % 20L != 0L || !state.hasProperty(HorizontalMachineBlock.FACING)) {
+        if (level.isClientSide || level.getGameTime() % 20L != 0L || blockEntity.isRemoved()
+                || !HbmRegistryUtil.isBlockLoaded(level, pos) || level.getBlockEntity(pos) != blockEntity
+                || !state.hasProperty(HorizontalMachineBlock.FACING)) {
             return;
         }
         Direction facing = state.getValue(HorizontalMachineBlock.FACING);
-        if (blockEntity.isCompleteStructure(level, pos, facing)) {
-            assemble(level, pos, facing);
+        ICFReactorBlock reactor = (ICFReactorBlock) ModBlocks.ICF.get();
+        BlockState coreState = reactor.defaultBlockState().setValue(HorizontalMachineBlock.FACING, facing);
+        LegacyMultiblockLayout layout = reactor.getMultiblockLayout(coreState, level, pos);
+        for (BlockPos offset : layout.offsets()) {
+            if (offset.equals(BlockPos.ZERO)) continue;
+            BlockPos target = pos.offset(offset);
+            if (!HbmRegistryUtil.isBlockLoaded(level, target)
+                    || !level.getBlockState(target).is(requiredComponent(offset, facing))) {
+                return;
+            }
         }
+
+        // Match TileEntityICFStruct's safeRem scope, including the initial core replacement.
+        // Do not let a neighbor callback clear our partial layout before we can restore its parts.
+        MultiblockHelper.withClearing(level, pos, () -> {
+            if (!level.setBlock(pos, coreState, Block.UPDATE_ALL)
+                    || !(level.getBlockEntity(pos) instanceof ICFReactorBlockEntity core)) {
+                return;
+            }
+            boolean filled = MultiblockHelper.fillOffsetsWithLegacySourceOverwrite(level, pos, layout.offsets(),
+                    offset -> reactor.getMultiblockDummyState(coreState, offset),
+                    layout::proxyMode, layout::isLegacyExtraOffset, offset -> {
+                        BlockPos target = pos.offset(offset);
+                        return !core.isRemoved() && HbmRegistryUtil.isBlockLoaded(level, target)
+                                && level.getBlockState(target).is(requiredComponent(offset, facing));
+                    });
+            if (filled && !core.isRemoved() && MultiblockHelper.isLayoutComplete(level, pos, layout)) {
+                return;
+            }
+            // All three processed ICF components are plain blocks. Only restore owned dummies.
+            for (BlockPos offset : layout.offsets()) {
+                if (offset.equals(BlockPos.ZERO)) continue;
+                BlockPos target = pos.offset(offset);
+                if (HbmRegistryUtil.isBlockLoaded(level, target)
+                        && level.getBlockEntity(target) instanceof MultiblockDummyBlockEntity dummy
+                        && pos.equals(dummy.getCorePos())) {
+                    level.setBlock(target, requiredComponent(offset, facing).defaultBlockState(), Block.UPDATE_ALL);
+                }
+            }
+            if (HbmRegistryUtil.isBlockLoaded(level, pos) && level.getBlockEntity(pos) == core) {
+                level.setBlock(pos, state, Block.UPDATE_ALL);
+            }
+        });
+    }
+
+    private static Block requiredComponent(BlockPos offset, Direction facing) {
+        Direction rot = facing.getClockWise();
+        int width = offset.getX() * facing.getStepX() + offset.getZ() * facing.getStepZ();
+        int length = offset.getX() * rot.getStepX() + offset.getZ() * rot.getStepZ();
+        return switch (legacyPreviewComponent(width, offset.getY(), length)) {
+            case PREVIEW_META_SCAFFOLD -> ModBlocks.ICF_COMPONENT_SCAFFOLD.get();
+            case PREVIEW_META_VESSEL_WELDED -> ModBlocks.ICF_COMPONENT_VESSEL_WELDED.get();
+            case PREVIEW_META_STRUCTURE_BOLTED -> ModBlocks.ICF_COMPONENT_STRUCTURE_BOLTED.get();
+            default -> throw new IllegalStateException("ICF layout outside the preview at " + offset);
+        };
     }
 
     public static LegacyMultiblockLayout icfLayout(Direction facing) {
@@ -93,112 +147,10 @@ public class ICFStructCoreBlockEntity extends BlockEntity {
         };
     }
 
-    private boolean isCompleteStructure(Level level, BlockPos pos, Direction facing) {
-        Direction rot = facing.getClockWise();
-        for (int i = PREVIEW_LENGTH_MIN; i <= PREVIEW_LENGTH_MAX; i++) {
-            if (!matches(level, relative(pos, facing, rot, 1, 0, i), ModBlocks.ICF_COMPONENT_SCAFFOLD.get())) {
-                return false;
-            }
-            if (i != 0 && !matches(level, relative(pos, facing, rot, 0, 0, i),
-                    ModBlocks.ICF_COMPONENT_SCAFFOLD.get())) {
-                return false;
-            }
-            if (!matches(level, relative(pos, facing, rot, -1, 0, i), ModBlocks.ICF_COMPONENT_SCAFFOLD.get())) {
-                return false;
-            }
-            if (!matches(level, relative(pos, facing, rot, 0, 3, i), ModBlocks.ICF_COMPONENT_VESSEL_WELDED.get())) {
-                return false;
-            }
-
-            Block structureBlock = Math.abs(i) <= 2
-                    ? ModBlocks.ICF_COMPONENT_VESSEL_WELDED.get()
-                    : ModBlocks.ICF_COMPONENT_STRUCTURE_BOLTED.get();
-            for (int j = -1; j <= 1; j++) {
-                if (!matches(level, relative(pos, facing, rot, j, 1, i), structureBlock)) return false;
-            }
-            for (int j = -2; j <= 2; j++) {
-                if (!matches(level, relative(pos, facing, rot, j, 2, i), structureBlock)) return false;
-            }
-            for (int j = -2; j <= 2; j++) {
-                if (j != 0 && !matches(level, relative(pos, facing, rot, j, 3, i), structureBlock)) return false;
-            }
-            for (int j = -2; j <= 2; j++) {
-                if (!matches(level, relative(pos, facing, rot, j, 4, i), structureBlock)) return false;
-            }
-            for (int j = -1; j <= 1; j++) {
-                if (!matches(level, relative(pos, facing, rot, j, 5, i), structureBlock)) return false;
-            }
-        }
-        return true;
-    }
-
-    private static boolean matches(Level level, BlockPos pos, Block block) {
-        return level.getBlockState(pos).is(block);
-    }
-
-    private static void assemble(Level level, BlockPos corePos, Direction facing) {
-        for (BlockPos pos : structurePositions(corePos, facing)) {
-            if (!pos.equals(corePos)) {
-                level.removeBlock(pos, false);
-            }
-        }
-        BlockState reactorState = ModBlocks.ICF.get().defaultBlockState().setValue(HorizontalMachineBlock.FACING, facing);
-        level.setBlock(corePos, reactorState, Block.UPDATE_ALL);
-        MultiblockHelper.fillLayout(level, corePos, icfLayout(facing));
-    }
-
-    private static Set<BlockPos> structurePositions(BlockPos corePos, Direction facing) {
-        Direction rot = facing.getClockWise();
-        Set<BlockPos> positions = new LinkedHashSet<>();
-        positions.add(corePos);
-        for (int i = PREVIEW_LENGTH_MIN; i <= PREVIEW_LENGTH_MAX; i++) {
-            positions.add(relative(corePos, facing, rot, 1, 0, i));
-            if (i != 0) positions.add(relative(corePos, facing, rot, 0, 0, i));
-            positions.add(relative(corePos, facing, rot, -1, 0, i));
-            positions.add(relative(corePos, facing, rot, 0, 3, i));
-            for (int j = -1; j <= 1; j++) positions.add(relative(corePos, facing, rot, j, 1, i));
-            for (int j = -2; j <= 2; j++) positions.add(relative(corePos, facing, rot, j, 2, i));
-            for (int j = -2; j <= 2; j++) {
-                if (j != 0) positions.add(relative(corePos, facing, rot, j, 3, i));
-            }
-            for (int j = -2; j <= 2; j++) positions.add(relative(corePos, facing, rot, j, 4, i));
-            for (int j = -1; j <= 1; j++) positions.add(relative(corePos, facing, rot, j, 5, i));
-        }
-        return positions;
-    }
-
     public static AABB previewRenderBoundingBox(BlockPos corePos, Direction facing) {
-        Direction rot = facing.getClockWise();
-        int minX = corePos.getX();
-        int minY = corePos.getY();
-        int minZ = corePos.getZ();
-        int maxX = corePos.getX() + 1;
-        int maxY = corePos.getY() + 1;
-        int maxZ = corePos.getZ() + 1;
-        for (int y = 0; y < PREVIEW_HEIGHT; y++) {
-            for (int width = PREVIEW_WIDTH_MIN; width <= PREVIEW_WIDTH_MAX; width++) {
-                for (int length = PREVIEW_LENGTH_MIN; length <= PREVIEW_LENGTH_MAX; length++) {
-                    if (legacyPreviewComponent(width, y, length) < 0) {
-                        continue;
-                    }
-                    BlockPos block = relative(corePos, facing, rot, width, y, length);
-                    minX = Math.min(minX, block.getX());
-                    minY = Math.min(minY, block.getY());
-                    minZ = Math.min(minZ, block.getZ());
-                    maxX = Math.max(maxX, block.getX() + 1);
-                    maxY = Math.max(maxY, block.getY() + 1);
-                    maxZ = Math.max(maxZ, block.getZ() + 1);
-                }
-            }
-        }
-        return new AABB(minX, minY, minZ, maxX, maxY, maxZ);
-    }
-
-    private static BlockPos relative(BlockPos origin, Direction facing, Direction rot, int widthwiseOffset, int y,
-            int lengthwiseOffset) {
-        return origin.offset(
-                facing.getStepX() * widthwiseOffset + rot.getStepX() * lengthwiseOffset,
-                y,
-                facing.getStepZ() * widthwiseOffset + rot.getStepZ() * lengthwiseOffset);
+        // The widest and longest layers reach both extrema of the preview.
+        int x = facing.getAxis() == Direction.Axis.X ? PREVIEW_WIDTH_MAX : PREVIEW_LENGTH_MAX;
+        int z = facing.getAxis() == Direction.Axis.Z ? PREVIEW_WIDTH_MAX : PREVIEW_LENGTH_MAX;
+        return new AABB(corePos.offset(-x, 0, -z), corePos.offset(x + 1, PREVIEW_HEIGHT, z + 1));
     }
 }

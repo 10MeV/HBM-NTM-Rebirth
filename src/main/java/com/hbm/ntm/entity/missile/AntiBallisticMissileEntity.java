@@ -39,6 +39,9 @@ public class AntiBallisticMissileEntity extends Entity implements LegacyMissileR
     private Entity tracking;
     private double velocity;
     private int activationTimer;
+    private int turnProgress;
+    private double syncPosX, syncPosY, syncPosZ, syncYaw, syncPitch;
+    private double velocityX, velocityY, velocityZ;
     private final Set<Long> forcedChunks = new HashSet<>();
 
     public AntiBallisticMissileEntity(EntityType<? extends AntiBallisticMissileEntity> type, Level level) {
@@ -68,8 +71,11 @@ public class AntiBallisticMissileEntity extends Entity implements LegacyMissileR
     public void tick() {
         super.tick();
         if (level().isClientSide) {
-            // EntityThrowableInterp leaves client movement to entity interpolation;
-            // it only emits the local trail after receiving the server position.
+            // EntityThrowableInterp advances the network position before the ABM trail.
+            xo = xOld = getX();
+            yo = yOld = getY();
+            zo = zOld = getZ();
+            tickClientInterpolation();
             spawnContrail();
             updateRotationFromMotion(getDeltaMovement());
             return;
@@ -91,6 +97,10 @@ public class AntiBallisticMissileEntity extends Entity implements LegacyMissileR
         }
         setPos(getX() + move.x, getY() + move.y, getZ() + move.z);
         tickServerGuidance();
+        // The source height expiry also runs before activation has completed.
+        if (getY() > LEGACY_VOID_HEIGHT && (tracking == null || tracking.isRemoved())) {
+            discard();
+        }
         if (!isRemoved()) {
             loadNeighboringChunks();
         }
@@ -112,7 +122,8 @@ public class AntiBallisticMissileEntity extends Entity implements LegacyMissileR
 
         if (activationTimer < ACTIVATION_TICKS) {
             activationTimer++;
-            setDeltaMovement(0.0D, BASE_SPEED, 0.0D);
+            // After NBT reload the source resets activation, but only overwrites Y.
+            setDeltaMovement(getDeltaMovement().x, BASE_SPEED, getDeltaMovement().z);
             return;
         }
 
@@ -126,7 +137,7 @@ public class AntiBallisticMissileEntity extends Entity implements LegacyMissileR
 
         if (tracking != null && !tracking.isRemoved()) {
             aimAtTarget();
-        } else if (tickCount > MAX_NO_TARGET_AGE || getY() > LEGACY_VOID_HEIGHT) {
+        } else if (tickCount > MAX_NO_TARGET_AGE) {
             discard();
         }
     }
@@ -222,6 +233,36 @@ public class AntiBallisticMissileEntity extends Entity implements LegacyMissileR
         Vec3 motion = getDeltaMovement();
         Vec3 offset = motion.lengthSqr() > 1.0E-7D ? motion.normalize() : Vec3.ZERO;
         ParticleUtil.spawnAbmContrail(level(), getX() - offset.x, getY() - offset.y, getZ() - offset.z);
+    }
+
+    @Override
+    public void lerpMotion(double x, double y, double z) {
+        velocityX = x;
+        velocityY = y;
+        velocityZ = z;
+        setDeltaMovement(x, y, z);
+    }
+
+    @Override
+    public void lerpTo(double x, double y, double z, float yaw, float pitch, int steps, boolean teleport) {
+        syncPosX = x;
+        syncPosY = y;
+        syncPosZ = z;
+        syncYaw = yaw;
+        syncPitch = pitch;
+        turnProgress = steps;
+        setDeltaMovement(velocityX, velocityY, velocityZ);
+    }
+
+    private void tickClientInterpolation() {
+        if (turnProgress <= 0) return;
+        double x = getX() + (syncPosX - getX()) / turnProgress;
+        double y = getY() + (syncPosY - getY()) / turnProgress;
+        double z = getZ() + (syncPosZ - getZ()) / turnProgress;
+        setYRot((float) (getYRot() + Mth.wrapDegrees(syncYaw - getYRot()) / turnProgress));
+        setXRot((float) (getXRot() + (syncPitch - getXRot()) / turnProgress));
+        turnProgress--;
+        setPos(x, y, z);
     }
 
     private void updateRotationFromMotion(Vec3 motion) {

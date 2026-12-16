@@ -7,11 +7,10 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.TextColor;
 
-import java.util.Comparator;
-import java.util.Iterator;
 import java.util.ArrayList;
-import java.util.List;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 public final class ClientInformMessages {
@@ -37,6 +36,14 @@ public final class ClientInformMessages {
         }
     }
 
+    /** Like RenderInfoSystem, expire notices even while the game UI is hidden. */
+    public static void tick() {
+        if (!NOTICES.isEmpty()) {
+            long now = System.currentTimeMillis();
+            NOTICES.values().removeIf(notice -> notice.expiresAtMillis() <= now);
+        }
+    }
+
     public static void render(GuiGraphics graphics, int width, int height) {
         if (NOTICES.isEmpty()) {
             return;
@@ -46,12 +53,8 @@ public final class ClientInformMessages {
         Font font = Minecraft.getInstance().font;
         RENDER_NOTICES.clear();
 
-        Iterator<Map.Entry<Integer, Notice>> iterator = NOTICES.entrySet().iterator();
-        while (iterator.hasNext()) {
-            Notice notice = iterator.next().getValue();
-            if (notice.expiresAtMillis <= now) {
-                iterator.remove();
-            } else {
+        for (Notice notice : NOTICES.values()) {
+            if (notice.expiresAtMillis() > now) {
                 RENDER_NOTICES.add(notice);
             }
         }

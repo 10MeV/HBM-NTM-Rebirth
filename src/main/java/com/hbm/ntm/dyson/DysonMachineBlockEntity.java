@@ -232,17 +232,23 @@ public final class DysonMachineBlockEntity extends HbmEnergyNetworkBlockEntity i
         for(int i=0;i<2;i++) {Block.popResource(level,worldPosition,inventory.getStackInSlot(i));inventory.setStackInSlot(i,ItemStack.EMPTY);}
     }
     public LegacyLookOverlay overlay() {
-        List<Component> lines=new ArrayList<>();
-        if(kind()==Kind.LAUNCHER||kind()==Kind.RECEIVER) {
-            if(swarmId<=0) lines.add(Component.literal("No Satellite ID-Chip installed!"));
-            else {lines.add(Component.literal("ID: "+swarmId));lines.add(Component.literal("Swarm: "+swarmCount+" members"));}
-            if(kind()==Kind.RECEIVER) {
-                lines.add(Component.literal("Consumers: "+swarmConsumers+" consumers"));
-                lines.add(Component.literal("Power: " + HbmTextUtil.formatEnergyPerSecond(
+        List<Component> lines = new ArrayList<>();
+        if (kind() == Kind.LAUNCHER || kind() == Kind.RECEIVER) {
+            if (swarmId <= 0) {
+                lines.add(Component.translatable("display.hbm_ntm_rebirth.dyson.no_chip"));
+            } else {
+                lines.add(Component.translatable("display.hbm_ntm_rebirth.dyson.id", swarmId));
+                lines.add(Component.translatable("display.hbm_ntm_rebirth.dyson.swarm", swarmCount));
+            }
+            if (kind() == Kind.RECEIVER) {
+                lines.add(Component.translatable("display.hbm_ntm_rebirth.dyson.consumers", swarmConsumers));
+                lines.add(Component.translatable("display.hbm_ntm_rebirth.dyson.power", HbmTextUtil.formatEnergyPerSecond(
                         receiving && swarmConsumers > 0 ? DysonWorldData.energyOutput(swarmCount) / swarmConsumers : 0)));
-            } else lines.add(Component.literal("Power: "+getPower()+"HE"));
+            } else {
+                lines.add(Component.translatable("display.hbm_ntm_rebirth.dyson.stored", getPower()));
+            }
         }
-        return LegacyLookOverlay.forBlock(this,lines);
+        return LegacyLookOverlay.forBlock(this, lines);
     }
     private void clientTick() {
         if(kind()==Kind.LAUNCHER) {

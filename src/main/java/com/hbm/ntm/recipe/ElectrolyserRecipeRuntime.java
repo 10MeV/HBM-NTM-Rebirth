@@ -12,6 +12,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeManager;
@@ -27,6 +28,7 @@ public final class ElectrolyserRecipeRuntime {
     private static final List<FluidRecipe> DEFAULT_FLUID_RECIPES = List.of(
             fluid(HbmFluids.WATER, 2_000, HbmFluids.HYDROGEN, 200, HbmFluids.OXYGEN, 200, 10),
             fluid(HbmFluids.HEAVYWATER, 2_000, HbmFluids.DEUTERIUM, 200, HbmFluids.OXYGEN, 200, 10),
+            fluid(HbmFluids.BRINE, 1_000, HbmFluids.CHLORINE, 500, HbmFluids.LYE, 500, 10),
             fluid(HbmFluids.VITRIOL, 1_000, HbmFluids.SULFURIC_ACID, 500, HbmFluids.CHLORINE, 500, 20,
                     stack("powder_iron"), stack("ingot_mercury")),
             fluid(HbmFluids.SLOP, 1_000, HbmFluids.MERCURY, 250, HbmFluids.NONE, 0, 20,
@@ -274,7 +276,7 @@ public final class ElectrolyserRecipeRuntime {
 
     private static MetalRecipe fromDatapack(ElectrolyserMetalRecipe recipe) {
         return new MetalRecipe("", recipe.input(), recipe.output1(), recipe.output2(), recipe.duration(),
-                recipe.byproducts());
+                recipe.byproducts(), recipe.getId());
     }
 
     private static ItemStack stack(String legacyName) {
@@ -321,7 +323,13 @@ public final class ElectrolyserRecipeRuntime {
     }
 
     public record MetalRecipe(String inputName, @Nullable HbmIngredient input, MaterialStack output1,
-                              @Nullable MaterialStack output2, int duration, List<ItemStack> byproducts) {
+                              @Nullable MaterialStack output2, int duration, List<ItemStack> byproducts,
+                              @Nullable ResourceLocation recipeId) {
+        public MetalRecipe(String inputName, @Nullable HbmIngredient input, MaterialStack output1,
+                           @Nullable MaterialStack output2, int duration, List<ItemStack> byproducts) {
+            this(inputName, input, output1, output2, duration, byproducts, null);
+        }
+
         public MetalRecipe {
             inputName = inputName == null ? "" : inputName;
             output1 = output1 == null ? null : output1.copy();
@@ -337,6 +345,10 @@ public final class ElectrolyserRecipeRuntime {
             }
             RegistryObject<Item> item = ModItems.legacyItem(inputName);
             return item == null ? ItemStack.EMPTY : new ItemStack(item.get());
+        }
+
+        public int inputCount() {
+            return input == null ? 1 : input.count();
         }
 
         private boolean matches(ItemStack stack) {

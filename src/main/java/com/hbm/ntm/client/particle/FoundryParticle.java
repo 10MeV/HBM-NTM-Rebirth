@@ -30,6 +30,7 @@ public class FoundryParticle extends Particle {
     private static final ParticleRenderType RENDER_TYPE = new ParticleRenderType() {
         @Override
         public void begin(BufferBuilder builder, net.minecraft.client.renderer.texture.TextureManager textureManager) {
+            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
             RenderSystem.depthMask(true);
             RenderSystem.disableCull();
             RenderSystem.disableBlend();
@@ -40,6 +41,7 @@ public class FoundryParticle extends Particle {
 
         @Override
         public void end(Tesselator tesselator) {
+            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
             tesselator.end();
             RenderSystem.enableCull();
             RenderSystem.defaultBlendFunc();

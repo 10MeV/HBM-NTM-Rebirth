@@ -5,6 +5,9 @@ import com.hbm.ntm.block.PWRAssembledBlock;
 import com.hbm.ntm.energy.HbmEnergyConnector;
 import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.registry.ModBlocks;
+import com.hbm.ntm.util.HbmRegistryUtil;
+import java.util.EnumMap;
+import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -19,6 +22,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraftforge.common.capabilities.Capability;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.common.util.LazyOptional;
+import net.minecraftforge.common.util.NonNullConsumer;
 import net.minecraftforge.energy.IEnergyStorage;
 import net.minecraftforge.registries.ForgeRegistries;
 import org.jetbrains.annotations.NotNull;
@@ -34,7 +38,7 @@ public class ICFAssembledBlockEntity extends BlockEntity implements HbmEnergyCon
      * currently reaches. This keeps a cached external optional from surviving
      * a port replacement or chunk unload.
      */
-    private final java.util.Map<PortCapabilityKey, LazyOptional<?>> forwardedCapabilities = new java.util.HashMap<>();
+    private final Map<Direction, LazyOptional<IEnergyStorage>> forwardedCapabilities = new EnumMap<>(Direction.class);
 
     public ICFAssembledBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.ICF_BLOCK.get(), pos, state);
@@ -47,12 +51,12 @@ public class ICFAssembledBlockEntity extends BlockEntity implements HbmEnergyCon
      */
     public static void serverTick(Level level, BlockPos pos, BlockState state,
             ICFAssembledBlockEntity blockEntity) {
-        if (level.getGameTime() % 20L != 0L || blockEntity.corePos == null
-                || !level.hasChunk(blockEntity.corePos.getX() >> 4, blockEntity.corePos.getZ() >> 4)) {
+        if (level.isClientSide || blockEntity.isRemoved() || level.getGameTime() % 20L != 0L
+                || blockEntity.corePos == null || !HbmRegistryUtil.isBlockLoaded(level, blockEntity.corePos)) {
             return;
         }
         BlockEntity core = level.getBlockEntity(blockEntity.corePos);
-        if (!(core instanceof ICFControllerBlockEntity controller) || !controller.isAssembled()) {
+        if (!(core instanceof ICFControllerBlockEntity controller) || !controller.ownsPart(pos, blockEntity.port)) {
             blockEntity.restoreOriginalBlock();
         }
     }
@@ -75,8 +79,8 @@ public class ICFAssembledBlockEntity extends BlockEntity implements HbmEnergyCon
     }
 
     public void invalidateController() {
-        if (level != null && corePos != null && level.hasChunk(corePos.getX() >> 4, corePos.getZ() >> 4)
-                && level.getBlockEntity(corePos) instanceof ICFControllerBlockEntity controller) {
+        ICFControllerBlockEntity controller = core();
+        if (controller != null && controller.ownsPart(worldPosition, port)) {
             controller.setAssembled(false);
         }
     }
@@ -87,6 +91,10 @@ public class ICFAssembledBlockEntity extends BlockEntity implements HbmEnergyCon
 
     public boolean isLinkedTo(BlockPos pos) {
         return corePos != null && corePos.equals(pos);
+    }
+
+    boolean isShell() {
+        return port || ModBlocks.ICF_LASER_CASING.getId().equals(originalBlockId);
     }
 
     public void suppressRestore() {
@@ -165,43 +173,43 @@ public class ICFAssembledBlockEntity extends BlockEntity implements HbmEnergyCon
 
     @Override
     public @NotNull <T> LazyOptional<T> getCapability(@NotNull Capability<T> capability, @Nullable Direction side) {
-        if (capability == ForgeCapabilities.ENERGY && side != null && getPortCore() != null) {
-            return forwardedEnergyCapability(side).cast();
+        if (capability == ForgeCapabilities.ENERGY && side != null) {
+            ICFControllerBlockEntity controller = getPortCore();
+            return controller == null ? LazyOptional.empty() : forwardedEnergyCapability(controller, side).cast();
         }
         return super.getCapability(capability, side);
     }
 
-    private LazyOptional<IEnergyStorage> forwardedEnergyCapability(Direction side) {
-        PortCapabilityKey key = new PortCapabilityKey(ForgeCapabilities.ENERGY, side);
-        LazyOptional<?> cached = forwardedCapabilities.get(key);
-        if (cached != null) {
-            if (cached.isPresent()) {
-                return cached.cast();
-            }
-            forwardedCapabilities.remove(key, cached);
+    private LazyOptional<IEnergyStorage> forwardedEnergyCapability(ICFControllerBlockEntity controller, Direction side) {
+        LazyOptional<IEnergyStorage> cached = forwardedCapabilities.get(side);
+        if (cached != null && cached.isPresent()) {
+            return cached;
         }
-
-        ICFControllerBlockEntity controller = getPortCore();
-        LazyOptional<IEnergyStorage> controllerCapability = controller == null
-                ? LazyOptional.empty()
-                : controller.getCapability(ForgeCapabilities.ENERGY, side);
+        LazyOptional<IEnergyStorage> controllerCapability = controller.getCapability(ForgeCapabilities.ENERGY, side);
         if (!controllerCapability.isPresent()) {
             return LazyOptional.empty();
         }
         LazyOptional<IEnergyStorage> forwarded = LazyOptional.of(() -> new PortEnergyStorage(side));
-        forwardedCapabilities.put(key, forwarded);
-        controllerCapability.addListener(ignored -> invalidateForwardedCapability(key, forwarded));
+        forwardedCapabilities.put(side, forwarded);
+        NonNullConsumer<LazyOptional<IEnergyStorage>> onControllerRemoved = ignored -> {
+            forwardedCapabilities.remove(side, forwarded);
+            forwarded.invalidate();
+        };
+        controllerCapability.addListener(onControllerRemoved);
+        forwarded.addListener(ignored -> {
+            // The port chunk can unload repeatedly while the controller remains loaded.
+            if (controllerCapability.isPresent()) {
+                controllerCapability.removeListener(onControllerRemoved);
+            }
+        });
         return forwarded;
     }
 
-    private void invalidateForwardedCapability(PortCapabilityKey key, LazyOptional<?> capability) {
-        capability.invalidate();
-        forwardedCapabilities.remove(key, capability);
-    }
-
     private void invalidateForwardedCapabilities() {
-        forwardedCapabilities.values().forEach(LazyOptional::invalidate);
+        if (forwardedCapabilities.isEmpty()) return;
+        var previous = java.util.List.copyOf(forwardedCapabilities.values());
         forwardedCapabilities.clear();
+        previous.forEach(LazyOptional::invalidate);
     }
 
     @Override
@@ -227,7 +235,7 @@ public class ICFAssembledBlockEntity extends BlockEntity implements HbmEnergyCon
 
     @Nullable
     private ICFControllerBlockEntity core() {
-        if (level == null || corePos == null || !level.hasChunk(corePos.getX() >> 4, corePos.getZ() >> 4)) {
+        if (corePos == null || !HbmRegistryUtil.isBlockLoaded(level, corePos)) {
             return null;
         }
         return level.getBlockEntity(corePos) instanceof ICFControllerBlockEntity controller ? controller : null;
@@ -235,18 +243,18 @@ public class ICFAssembledBlockEntity extends BlockEntity implements HbmEnergyCon
 
     @Nullable
     private ICFControllerBlockEntity getPortCore() {
+        if (!isActivePort()) {
+            return null;
+        }
         ICFControllerBlockEntity controller = core();
-        return isActivePort() && controller != null && controller.isAssembled() ? controller : null;
+        return controller != null && controller.ownsPart(worldPosition, true) ? controller : null;
     }
 
     private boolean isActivePort() {
         BlockState state = getBlockState();
-        return !isRemoved() && port && hasOriginalBlock() && state.is(ModBlocks.ICF_BLOCK.get())
+        return !isRemoved() && port && ModBlocks.ICF_LASER_PORT.getId().equals(originalBlockId)
+                && state.is(ModBlocks.ICF_BLOCK.get())
                 && state.hasProperty(ICFAssembledBlock.PORT) && state.getValue(ICFAssembledBlock.PORT);
-    }
-
-    private boolean hasOriginalBlock() {
-        return originalBlockId != null || originalState != null;
     }
 
     private static BlockState legacyLaserComponentState(int meta) {
@@ -279,6 +287,11 @@ public class ICFAssembledBlockEntity extends BlockEntity implements HbmEnergyCon
 
         @Nullable
         private IEnergyStorage current() {
+            // Resolved handlers may outlive their LazyOptional across a controller-only reload.
+            LazyOptional<IEnergyStorage> live = forwardedCapabilities.get(side);
+            if (live == null || live.resolve().orElse(null) != this) {
+                return null;
+            }
             ICFControllerBlockEntity controller = getPortCore();
             return controller == null
                     ? null
@@ -320,8 +333,5 @@ public class ICFAssembledBlockEntity extends BlockEntity implements HbmEnergyCon
             IEnergyStorage storage = current();
             return storage != null && storage.canReceive();
         }
-    }
-
-    private record PortCapabilityKey(Capability<?> capability, Direction side) {
     }
 }

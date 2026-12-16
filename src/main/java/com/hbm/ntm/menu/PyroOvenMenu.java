@@ -19,7 +19,7 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
-public class PyroOvenMenu extends AbstractContainerMenu {
+public class PyroOvenMenu extends AbstractContainerMenu implements IndustrialRecipeTransfer {
     private static final int MACHINE_SLOT_COUNT = PyroOvenBlockEntity.ITEM_COUNT;
     private static final int PLAYER_INVENTORY_START = MACHINE_SLOT_COUNT;
     private static final int PLAYER_SLOT_END = PLAYER_INVENTORY_START + 36;

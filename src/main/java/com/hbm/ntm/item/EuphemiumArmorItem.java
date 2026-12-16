@@ -1,5 +1,6 @@
 package com.hbm.ntm.item;
 
+import com.hbm.ntm.damage.HbmArmorDamageCompatibility;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -45,6 +46,9 @@ public class EuphemiumArmorItem extends ArmorItem {
     }
 
     public static boolean tryCancelIncomingAttack(LivingAttackEvent event) {
+        if (HbmArmorDamageCompatibility.isKill(event.getSource())) {
+            return false;
+        }
         if (!(event.getEntity() instanceof Player player) || !hasFullSet(player)) {
             return false;
         }

@@ -75,7 +75,7 @@ public final class RBMKBoilerRuntime {
             }
             case ULTRAHOTSTEAM -> {
                 state.setSteamGrade(SteamGrade.STEAM);
-                state.setSteamFill(Math.min(state.steamFill() * 1000, state.steamMax()));
+                state.setSteamFill((int) Math.min(state.steamFill() * 1000L, state.steamMax()));
             }
         }
     }

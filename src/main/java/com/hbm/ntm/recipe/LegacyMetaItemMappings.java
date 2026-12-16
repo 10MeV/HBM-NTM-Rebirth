@@ -532,6 +532,10 @@ public final class LegacyMetaItemMappings {
                 requireLegacyItem("rod_zirnox_les_fuel"),
                 requireLegacyItem("rod_zirnox_lithium"),
                 requireLegacyItem("rod_zirnox_zfb_mox"));
+        // ItemDepletedFuel keeps both temperatures on the same item. ComparableStack checks meta 0 for PUREX.
+        for (String name : FuelPoolRecipes.LEGACY_DEPLETED_WASTE_ITEMS) {
+            registerDamageBacked(name, 2);
+        }
         registerList(PWR_FUEL, ModItems.PWR_FUEL_ITEMS);
         registerList(PWR_FUEL_HOT, ModItems.PWR_FUEL_HOT_ITEMS);
         registerList(PWR_FUEL_DEPLETED, ModItems.PWR_FUEL_DEPLETED_ITEMS);

@@ -28,6 +28,7 @@ import net.minecraftforge.network.NetworkHooks;
 import java.util.List;
 
 public class MistEntity extends Entity {
+    private boolean remoteChunkLoading;
     private static final EntityDataAccessor<Integer> FLUID_ID =
             SynchedEntityData.defineId(MistEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Float> AREA_WIDTH =
@@ -59,6 +60,27 @@ public class MistEntity extends Entity {
     }
 
     @Override
+    public void onAddedToWorld() {
+        super.onAddedToWorld();
+        if (remoteChunkLoading) com.hbm.ntm.entity.logic.ExplosionChunkLoading.keepEntityChunkLoaded(this);
+    }
+
+    public MistEntity enableRemoteChunkLoading() {
+        remoteChunkLoading = true;
+        return this;
+    }
+
+    public boolean isRemoteChunkLoading() {
+        return remoteChunkLoading;
+    }
+
+    @Override
+    public void remove(RemovalReason reason) {
+        com.hbm.ntm.entity.logic.ExplosionChunkLoading.releaseEntityChunk(this);
+        super.remove(reason);
+    }
+
+    @Override
     public void tick() {
         super.tick();
         if (level().isClientSide()) {
@@ -66,6 +88,7 @@ public class MistEntity extends Entity {
             return;
         }
         if (tickCount >= getMaxAge()) discard();
+        if (remoteChunkLoading) com.hbm.ntm.entity.logic.ExplosionChunkLoading.keepEntityChunkLoaded(this);
 
         FluidType type = getFluidType();
         releaseVentRadiation(type);
@@ -218,6 +241,7 @@ public class MistEntity extends Entity {
 
     @Override
     protected void readAdditionalSaveData(CompoundTag tag) {
+        remoteChunkLoading = tag.getBoolean("remoteChunkLoading");
         setFluidType(HbmFluids.fromId(tag.getInt("type")));
         setArea(tag.getFloat("width"), tag.getFloat("height"));
         if (tag.contains("maxAge")) {
@@ -228,6 +252,7 @@ public class MistEntity extends Entity {
 
     @Override
     protected void addAdditionalSaveData(CompoundTag tag) {
+        if (remoteChunkLoading) tag.putBoolean("remoteChunkLoading", true);
         tag.putInt("type", getFluidType().getId());
         tag.putFloat("width", getAreaWidth());
         tag.putFloat("height", getAreaHeight());

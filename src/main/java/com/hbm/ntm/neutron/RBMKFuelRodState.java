@@ -1,6 +1,7 @@
 package com.hbm.ntm.neutron;
 
 import net.minecraft.nbt.CompoundTag;
+import org.jetbrains.annotations.Nullable;
 
 public class RBMKFuelRodState {
     public static final String TAG_YIELD = "yield";
@@ -62,11 +63,21 @@ public class RBMKFuelRodState {
         return spec.totalYield() <= 0.0D ? 0.0D : remainingYield / spec.totalYield();
     }
 
+    /** A missing yield field denotes a fresh rod, even when it has a custom name or other data. */
+    public static double readRemainingYield(@Nullable CompoundTag tag, double totalYield) {
+        return tag != null && tag.contains(TAG_YIELD) ? tag.getDouble(TAG_YIELD) : totalYield;
+    }
+
     public void load(CompoundTag tag, RBMKFuelRodSpec spec) {
-        setRemainingYield(tag.contains(TAG_YIELD) ? tag.getDouble(TAG_YIELD) : spec.totalYield());
+        setRemainingYield(readRemainingYield(tag, spec.totalYield()));
         setXenon(tag.getDouble(TAG_XENON));
-        setCoreHeat(tag.contains(TAG_CORE_HEAT) ? tag.getDouble(TAG_CORE_HEAT) : DEFAULT_HEAT);
-        setHullHeat(tag.contains(TAG_HULL_HEAT) ? tag.getDouble(TAG_HULL_HEAT) : DEFAULT_HEAT);
+        loadHeat(tag);
+    }
+
+    /** Reads both temperatures without needing a fuel specification or changing yield or xenon. */
+    public void loadHeat(@Nullable CompoundTag tag) {
+        setCoreHeat(tag != null && tag.contains(TAG_CORE_HEAT) ? tag.getDouble(TAG_CORE_HEAT) : DEFAULT_HEAT);
+        setHullHeat(tag != null && tag.contains(TAG_HULL_HEAT) ? tag.getDouble(TAG_HULL_HEAT) : DEFAULT_HEAT);
     }
 
     public void save(CompoundTag tag) {

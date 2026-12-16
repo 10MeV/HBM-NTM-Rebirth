@@ -12,12 +12,13 @@ import com.hbm.ntm.fluid.HbmFluidTank;
 import com.hbm.ntm.fluid.HbmFluidUtil;
 import com.hbm.ntm.fluid.HbmFluidUtil.FluidPort;
 import com.hbm.ntm.fluid.HbmFluids;
-import com.hbm.ntm.fluid.HbmStandardFluidTransceiver;
+import com.hbm.ntm.fluid.MachineFluidTransceiver;
 import com.hbm.ntm.fluid.HbmFluidConnector;
 import com.hbm.ntm.fluid.LegacyFluidTankPacket;
 import com.hbm.ntm.fuel.LegacyBurnTimeModule;
 import com.hbm.ntm.menu.RotaryFurnaceMenu;
 import com.hbm.ntm.multiblock.LegacyProxyDelegateProvider;
+import com.hbm.ntm.multiblock.LegacyProxyInventory;
 import com.hbm.ntm.particle.ParticleUtil;
 import com.hbm.ntm.pollution.PollutionManager;
 import com.hbm.ntm.pollution.PollutionType;
@@ -61,7 +62,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 public class RotaryFurnaceBlockEntity extends HbmFluidBlockEntity
-        implements MenuProvider, HbmStandardFluidTransceiver, LegacyProxyDelegateProvider {
+        implements MenuProvider, MachineFluidTransceiver, LegacyProxyDelegateProvider, LegacyProxyInventory,
+        ProductionMachineHost {
     public static final int SLOT_INPUT_0 = 0;
     public static final int SLOT_INPUT_1 = 1;
     public static final int SLOT_INPUT_2 = 2;
@@ -440,20 +442,8 @@ public class RotaryFurnaceBlockEntity extends HbmFluidBlockEntity
     }
 
     @Override
-    public long transferFluid(FluidType type, int pressure, long amount) {
-        long leftover = HbmStandardFluidTransceiver.super.transferFluid(type, pressure, amount);
-        if (leftover != amount) {
-            onFluidContentsChanged();
-        }
-        return leftover;
-    }
-
-    @Override
-    public void useUpFluid(FluidType type, int pressure, long amount) {
-        HbmStandardFluidTransceiver.super.useUpFluid(type, pressure, amount);
-        if (amount > 0L) {
-            onFluidContentsChanged();
-        }
+    public void onMachineFluidTransfer() {
+        onFluidContentsChanged();
     }
 
     @Override
@@ -477,6 +467,11 @@ public class RotaryFurnaceBlockEntity extends HbmFluidBlockEntity
             return side == null ? coreItemHandler.cast() : LazyOptional.empty();
         }
         return super.getCapability(capability, side);
+    }
+
+    @Override
+    public LazyOptional<IItemHandler> getProxyInventory() {
+        return LazyOptional.empty();
     }
 
     @Nullable
@@ -595,36 +590,40 @@ public class RotaryFurnaceBlockEntity extends HbmFluidBlockEntity
 
         pourOutput(level, pos, state);
 
-        RotaryFurnaceRecipeRuntime.Recipe recipe = RotaryFurnaceRecipeRuntime.find(level,
-                items.getStackInSlot(SLOT_INPUT_0),
-                items.getStackInSlot(SLOT_INPUT_1),
-                items.getStackInSlot(SLOT_INPUT_2));
         isProgressing = false;
         isVenting = false;
-        if (recipe != null) {
+        for (var recipe : RotaryFurnaceRecipeRuntime.recipes(level.getRecipeManager())) {
+            // Keep the first matching recipe's slot assignment through completion.
+            int[] slots = HbmIngredient.matchUnordered(recipe.ingredients(), SLOT_INPUT_2 - SLOT_INPUT_0 + 1,
+                    i -> items.getStackInSlot(SLOT_INPUT_0 + i));
+            if (slots == null) {
+                continue;
+            }
             loadFuel();
             float processSpeed = Math.max((float) burnHeat, 1.0F);
-            float steamUseMult = (float) (10.0D * Math.log10(processSpeed) + 1.0D);
-            if (canProcess(recipe, steamUseMult)) {
+            float steamUse = recipe.steam() * (float) (10.0D * Math.log10(processSpeed) + 1.0D);
+            if (canProcess(recipe, steamUse)) {
                 progress += processSpeed / recipe.duration();
-                int steamUse = Math.max(0, (int) (recipe.steam() * steamUseMult));
-                steamTank.setFill(steamTank.getFill() - steamUse);
+                // The source truncates the remaining fill and the return accumulator separately.
+                steamTank.setFill((int) (steamTank.getFill() - steamUse));
                 steamUsed += steamUse;
                 isProgressing = true;
-                while (steamUsed >= 100 && spentSteamTank.getSpace() > 0) {
-                    spentSteamTank.fill(HbmFluids.SPENTSTEAM, 1, spentSteamTank.getPressure(), false);
-                    steamUsed -= 100;
-                }
                 if (progress >= 1.0F) {
-                    progress = 0.0F;
-                    process(recipe);
+                    progress -= 1.0F;
+                    process(recipe, slots);
                 }
                 pollute(PollutionType.SOOT, PollutionManager.SOOT_PER_SECOND / 10.0F);
-                if (burnTime > 0) {
-                    burnTime--;
-                }
+                burnTime--;
             }
-        } else {
+            // A newly drained tank must also release a pending return while the furnace is blocked.
+            if (steamUsed >= 100) {
+                int returned = spentSteamTank.fill(HbmFluids.SPENTSTEAM, steamUsed / 100,
+                        spentSteamTank.getPressure(), false);
+                steamUsed -= returned * 100;
+            }
+            break;
+        }
+        if (!isProgressing) {
             progress = 0.0F;
         }
 
@@ -645,7 +644,7 @@ public class RotaryFurnaceBlockEntity extends HbmFluidBlockEntity
             return;
         }
         ItemStack stack = items.getStackInSlot(SLOT_FUEL);
-        int burn = BURN_MODULE.getBurnTime(stack, 0.0D);
+        int burn = BURN_MODULE.getBurnTime(stack);
         if (stack.isEmpty() || burn <= 0 || ForgeHooks.getBurnTime(stack, RecipeType.SMELTING) <= 0) {
             return;
         }
@@ -658,7 +657,7 @@ public class RotaryFurnaceBlockEntity extends HbmFluidBlockEntity
         }
     }
 
-    private boolean canProcess(RotaryFurnaceRecipeRuntime.Recipe recipe, float steamUseMult) {
+    private boolean canProcess(RotaryFurnaceRecipeRuntime.Recipe recipe, float steamUse) {
         if (burnTime <= 0) {
             return false;
         }
@@ -670,11 +669,10 @@ public class RotaryFurnaceBlockEntity extends HbmFluidBlockEntity
                 return false;
             }
         }
-        int steamUse = Math.max(0, (int) (recipe.steam() * steamUseMult));
         if (steamTank.getFill() < steamUse) {
             return false;
         }
-        if (spentSteamTank.getSpace() < steamUse / 100) {
+        if (spentSteamTank.getSpace() < steamUse / 100.0F) {
             return false;
         }
         if (steamUsed > 100) {
@@ -684,14 +682,14 @@ public class RotaryFurnaceBlockEntity extends HbmFluidBlockEntity
             if (output.material != recipe.output().material) {
                 return false;
             }
-            return output.amount + recipe.output().amount <= MAX_OUTPUT;
+            return recipe.output().amount <= MAX_OUTPUT - output.amount;
         }
         return recipe.output().amount <= MAX_OUTPUT;
     }
 
-    private void process(RotaryFurnaceRecipeRuntime.Recipe recipe) {
-        for (HbmIngredient ingredient : recipe.ingredients()) {
-            consumeIngredient(ingredient);
+    private void process(RotaryFurnaceRecipeRuntime.Recipe recipe, int[] slots) {
+        for (int i = 0; i < slots.length; i++) {
+            consumeStack(SLOT_INPUT_0 + slots[i], recipe.ingredients().get(i).count());
         }
         if (recipe.fluid() != null) {
             inputTank.setFill(inputTank.getFill() - recipe.fluid().amount());
@@ -700,16 +698,6 @@ public class RotaryFurnaceBlockEntity extends HbmFluidBlockEntity
             output = recipe.output().copy();
         } else {
             output.amount = Math.min(MAX_OUTPUT, output.amount + recipe.output().amount);
-        }
-    }
-
-    private void consumeIngredient(HbmIngredient ingredient) {
-        for (int slot = SLOT_INPUT_0; slot <= SLOT_INPUT_2; slot++) {
-            ItemStack stack = items.getStackInSlot(slot);
-            if (ingredient.test(stack)) {
-                consumeStack(slot, ingredient.count());
-                return;
-            }
         }
     }
 
@@ -844,7 +832,7 @@ public class RotaryFurnaceBlockEntity extends HbmFluidBlockEntity
         }
     }
 
-    private final class ItemDelegate implements ICapabilityProvider, HbmStandardFluidTransceiver, HbmFluidConnector {
+    private final class ItemDelegate implements ICapabilityProvider, MachineFluidTransceiver, HbmFluidConnector {
         private final LazyOptional<IItemHandler> handler;
 
         private ItemDelegate(IItemHandler handler) {
@@ -872,12 +860,8 @@ public class RotaryFurnaceBlockEntity extends HbmFluidBlockEntity
         @Override public List<HbmFluidTank> getAllTanks() { return RotaryFurnaceBlockEntity.this.getAllTanks(); }
         @Override public List<HbmFluidTank> getReceivingTanks() { return receivingTanks; }
         @Override public List<HbmFluidTank> getSendingTanks() { return sendingTanks; }
-        @Override public long transferFluid(FluidType type, int pressure, long amount) {
-            return RotaryFurnaceBlockEntity.this.transferFluid(type, pressure, amount);
-        }
-        @Override public void useUpFluid(FluidType type, int pressure, long amount) {
-            RotaryFurnaceBlockEntity.this.useUpFluid(type, pressure, amount);
-        }
+        @Override public boolean canAccessMachineFluids() { return RotaryFurnaceBlockEntity.this.canAccessMachineFluids(); }
+        @Override public void onMachineFluidTransfer() { RotaryFurnaceBlockEntity.this.onMachineFluidTransfer(); }
         @Override public boolean canConnectFluid(FluidType type, Direction side) {
             return type != null && type != HbmFluids.NONE && side != null;
         }

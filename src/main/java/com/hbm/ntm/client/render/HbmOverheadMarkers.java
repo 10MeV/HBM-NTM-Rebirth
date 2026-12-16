@@ -2,6 +2,7 @@ package com.hbm.ntm.client.render;
 
 import com.hbm.ntm.client.ClientHbmPlayerProperties;
 import com.hbm.ntm.client.obj.LegacyLineRenderer;
+import com.hbm.ntm.client.render.shader.HbmShaderCompatibilityDetector;
 import com.hbm.ntm.client.renderer.LegacyOverheadRenderer;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
@@ -15,11 +16,13 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.core.BlockPos;
+import net.minecraft.locale.Language;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 import net.minecraftforge.client.event.RenderLevelStageEvent;
+import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 
 import java.util.HashMap;
@@ -32,10 +35,22 @@ public final class HbmOverheadMarkers {
     private static final Map<BlockPos, Marker> ACTIVE = new HashMap<>();
     private static final PoseStack MARKER_POSE = new PoseStack();
     private static final PoseStack LABEL_POSE = new PoseStack();
+    private static final Matrix4f LABEL_CLIP = new Matrix4f();
 
     public static void queue(double x, double y, double z, int color, int expiresMillis, double maxDistance, String label) {
+        queue(x, y, z, color, expiresMillis, maxDistance, label, null);
+    }
+
+    public static void queue(double x, double y, double z, int color, int expiresMillis, double maxDistance,
+            String label, long[] extraPositions) {
         long expireAt = expiresMillis > 0 ? System.currentTimeMillis() + expiresMillis : 0L;
-        QUEUED.put(BlockPos.containing(x, y, z), new Marker(color, expireAt, maxDistance, label == null || label.isEmpty() ? null : label));
+        Marker marker = new Marker(color, expireAt, maxDistance, label == null || label.isEmpty() ? null : label);
+        QUEUED.put(BlockPos.containing(x, y, z), marker);
+        if (extraPositions != null) {
+            for (long packed : extraPositions) {
+                QUEUED.put(BlockPos.of(packed), marker);
+            }
+        }
     }
 
     public static void tick() {
@@ -79,7 +94,8 @@ public final class HbmOverheadMarkers {
 
         Tesselator tesselator = Tesselator.getInstance();
         BufferBuilder builder = tesselator.getBuilder();
-        builder.begin(VertexFormat.Mode.LINES, DefaultVertexFormat.POSITION_COLOR);
+        // POSITION_COLOR needs actual GL_LINES. LINES expands vertices for the normal-based line shader.
+        builder.begin(VertexFormat.Mode.DEBUG_LINES, DefaultVertexFormat.POSITION_COLOR);
         PoseStack.Pose markerPoseEntry = markerPose.last();
         for (Map.Entry<BlockPos, Marker> entry : ACTIVE.entrySet()) {
             emitBox(builder, markerPoseEntry, cameraPos, entry.getKey(), entry.getValue());
@@ -141,16 +157,19 @@ public final class HbmOverheadMarkers {
         Vec3 cameraPos = camera.getPosition();
         Quaternionf cameraRotation = camera.rotation();
         Vec3 look = player.getLookAngle();
+        MultiBufferSource.BufferSource buffer = minecraft.renderBuffers().bufferSource();
+        boolean clipLabels = ACTIVE.size() > 1 && !HbmShaderCompatibilityDetector.isExternalShaderActive();
+        if (clipLabels) {
+            RenderSystem.getProjectionMatrix().mul(RenderSystem.getModelViewMatrix(), LABEL_CLIP);
+        }
         for (Map.Entry<BlockPos, Marker> entry : ACTIVE.entrySet()) {
-            BlockPos pos = entry.getKey();
-            Marker marker = entry.getValue();
-            poseStack.setIdentity();
-            renderLabel(minecraft, cameraPos, cameraRotation, look, poseStack, pos, marker);
+            renderLabel(minecraft.font, buffer, cameraPos, cameraRotation, look, poseStack,
+                    entry.getKey(), entry.getValue(), clipLabels);
         }
     }
 
-    private static void renderLabel(Minecraft minecraft, Vec3 cameraPos, Quaternionf cameraRotation, Vec3 look,
-            PoseStack poseStack, BlockPos pos, Marker marker) {
+    private static void renderLabel(Font font, MultiBufferSource.BufferSource buffer, Vec3 cameraPos,
+            Quaternionf cameraRotation, Vec3 look, PoseStack poseStack, BlockPos pos, Marker marker, boolean clipLabels) {
         double centerX = markerCenterX(pos);
         double centerY = markerCenterY(pos);
         double centerZ = markerCenterZ(pos);
@@ -163,7 +182,7 @@ public final class HbmOverheadMarkers {
         }
 
         String label = marker.label == null ? "" : marker.label.startsWith("text.hbm_ntm_rebirth.")
-                ? net.minecraft.network.chat.Component.translatable(marker.label).getString() : marker.label;
+                ? Language.getInstance().getOrDefault(marker.label) : marker.label;
         double lookDelta = Math.abs(look.x - deltaX / distance)
                 + Math.abs(look.y - deltaY / distance)
                 + Math.abs(look.z - deltaZ / distance);
@@ -175,10 +194,20 @@ public final class HbmOverheadMarkers {
         }
 
         double labelScale = Math.min(distance, LegacyOverheadRenderer.LABEL_MAX_DISTANCE) / distance;
-        Font font = minecraft.font;
-        MultiBufferSource.BufferSource buffer = minecraft.renderBuffers().bufferSource();
+        float x = (float) (deltaX * labelScale);
+        float y = (float) (deltaY * labelScale);
+        float z = (float) (deltaZ * labelScale);
+        // Test the clamped billboard, not the block. Keep partially visible text, its background
+        // and a full line of padding even when the center is outside the viewport.
+        if (clipLabels && !LABEL_CLIP.testPoint(x, y, z)) {
+            float radius = (font.width(label) * 0.5F + 2 * font.lineHeight) * LegacyOverheadRenderer.TAG_SCALE;
+            if (!LABEL_CLIP.testSphere(x, y, z, radius)) {
+                return;
+            }
+        }
+        poseStack.setIdentity();
         LegacyOverheadRenderer.legacyDualPassLabel(font, buffer, poseStack, cameraRotation,
-                deltaX * labelScale, deltaY * labelScale, deltaZ * labelScale, label, marker.color);
+                x, y, z, label, marker.color);
         buffer.endBatch();
     }
 

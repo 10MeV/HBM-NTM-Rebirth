@@ -3,7 +3,6 @@ package com.hbm.ntm.fluid;
 import com.hbm.ntm.HbmNtm;
 import com.hbm.ntm.fluid.trait.SimpleFluidTraits;
 import java.util.function.Consumer;
-import net.minecraft.resources.FileToIdConverter;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.client.extensions.common.IClientFluidTypeExtensions;
 
@@ -15,10 +14,8 @@ public class HbmForgeFluidType extends net.minecraftforge.fluids.FluidType {
     public HbmForgeFluidType(FluidType hbmType) {
         super(propertiesFor(hbmType));
         this.hbmType = hbmType;
-        this.sprite = hbmType == HbmFluids.PHOTORESIST
-                ? new FileToIdConverter("textures", ".png").fileToId(hbmType.getTexture())
-                : new ResourceLocation(HbmNtm.MOD_ID, hbmType == HbmFluids.CORIUM_FLUID
-                        ? "block/corium_still" : "block/fluid/" + hbmType.toPath());
+        this.sprite = new ResourceLocation(HbmNtm.MOD_ID, hbmType == HbmFluids.CORIUM_FLUID
+                ? "block/corium_still" : "block/fluid/" + hbmType.toPath());
         this.flowingSprite = hbmType == HbmFluids.CORIUM_FLUID
                 ? new ResourceLocation(HbmNtm.MOD_ID, "block/corium_flowing") : sprite;
     }
@@ -42,7 +39,7 @@ public class HbmForgeFluidType extends net.minecraftforge.fluids.FluidType {
 
             @Override
             public int getTintColor() {
-                return 0xFF000000 | (hbmType == HbmFluids.PHOTORESIST ? hbmType.getGuiTint() : 0xFFFFFF);
+                return 0xFFFFFFFF;
             }
         });
     }

@@ -7,7 +7,9 @@
     {
       "ingredient": {
         "item": "hbm_ntm_rebirth:waste_natural_uranium"
-      }
+      },
+      "legacy_id": "hbm:waste_natural_uranium",
+      "legacy_meta": 0
     }
   ],
   "input_fluids": [

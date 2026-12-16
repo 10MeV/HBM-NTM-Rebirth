@@ -29,7 +29,7 @@ public final class RBMKControlRodPlanner {
     }
 
     public static ColorTogglePlan planColorToggle(RBMKColor currentColor, int rawColor) {
-        int index = Math.abs(rawColor) % RBMKColor.values().length;
+        int index = Math.abs(rawColor % RBMKColor.values().length);
         RBMKColor selected = RBMKColor.values()[index];
         return selected == currentColor
                 ? new ColorTogglePlan(null, true)
@@ -79,7 +79,7 @@ public final class RBMKControlRodPlanner {
     }
 
     public static AutoFunctionPlan planAutoFunctionPacket(int rawFunction) {
-        int legacyModulo = Math.abs(rawFunction) % RBMKColor.values().length;
+        int legacyModulo = Math.abs(rawFunction % RBMKColor.values().length);
         if (legacyModulo >= RBMKFunction.values().length) {
             return new AutoFunctionPlan(false, null, legacyModulo);
         }

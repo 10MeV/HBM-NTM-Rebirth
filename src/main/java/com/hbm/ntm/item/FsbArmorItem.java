@@ -4,6 +4,7 @@ import com.hbm.ntm.HbmNtm;
 import com.hbm.ntm.api.item.ArmorDashProvider;
 import com.hbm.ntm.armor.FsbPoweredArmor;
 import com.hbm.ntm.client.renderer.LegacyObjArmorRenderer;
+import com.hbm.ntm.damage.HbmArmorDamageCompatibility;
 import com.hbm.ntm.radiation.HazmatRegistry;
 import com.hbm.ntm.radiation.ModDamageSources;
 import com.hbm.ntm.radiation.RadiationData;
@@ -19,6 +20,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
@@ -32,8 +34,6 @@ import net.minecraft.world.item.ArmorMaterial;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
-import net.minecraft.tags.DamageTypeTags;
-import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.client.extensions.common.IClientItemExtensions;
@@ -232,25 +232,12 @@ public class FsbArmorItem extends ArmorItem implements ArmorDashProvider {
         chestplate.fullSetTraits.playFall(player);
     }
 
-    /**
-     * Replays the 1.7.10 vanilla armor-wear callback used by the powered and fueled FSB variants.
-     * Modern vanilla's armor durability calculation is different, while these items deliberately do
-     * not take ordinary durability damage.
-     */
+    /** Compatibility entry for callers requesting only powered/fueled wear.
+     * The Forge event path already includes these pieces in its single pass. */
     public static void applyLegacyPoweredArmorWear(Player player, DamageSource source, float amount) {
-        if (player == null || player.getAbilities().instabuild || amount <= 0.0F || source == null
-                || source.is(DamageTypeTags.BYPASSES_ARMOR)) {
-            return;
-        }
-
-        int wear = Math.max(1, (int) (amount / 4.0F));
-        for (EquipmentSlot slot : ARMOR_SLOTS) {
-            ItemStack armor = player.getItemBySlot(slot);
-            if (armor.getItem() instanceof FsbPoweredArmor powered) {
-                powered.applyLegacyDamage(armor, wear);
-            } else if (armor.getItem() instanceof FsbFueledArmorItem fueled) {
-                fueled.applyLegacyDamage(armor, wear);
-            }
+        if (player != null) {
+            HbmArmorDamageCompatibility.wearArmor(player, source, amount, stack ->
+                    stack.getItem() instanceof FsbPoweredArmor || stack.getItem() instanceof FsbFueledArmorItem);
         }
     }
 
@@ -295,13 +282,6 @@ public class FsbArmorItem extends ArmorItem implements ArmorDashProvider {
         }
         return true;
     }
-
-    private static final EquipmentSlot[] ARMOR_SLOTS = {
-            EquipmentSlot.HEAD,
-            EquipmentSlot.CHEST,
-            EquipmentSlot.LEGS,
-            EquipmentSlot.FEET
-    };
 
     public static boolean hasSameFsbMaterial(FsbArmorItem first, FsbArmorItem second) {
         return first != null && second != null && first.fsbMaterial == second.fsbMaterial;

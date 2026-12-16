@@ -1,12 +1,7 @@
 {
   "type": "hbm_ntm_rebirth:assembly_machine",
   "duration": 200,
-  "input_fluids": [
-    {
-      "amount": 4000,
-      "fluid": "hbm_ntm_rebirth:perfluoromethyl"
-    }
-  ],
+  "input_fluids": [],
   "input_items": [
     {
       "count": 4,

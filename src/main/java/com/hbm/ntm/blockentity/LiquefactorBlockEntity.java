@@ -11,8 +11,8 @@ import com.hbm.ntm.fluid.HbmFluidStack;
 import com.hbm.ntm.fluid.HbmFluidTank;
 import com.hbm.ntm.fluid.HbmFluidUtil.FluidPort;
 import com.hbm.ntm.fluid.HbmFluids;
-import com.hbm.ntm.fluid.HbmStandardFluidSender;
 import com.hbm.ntm.fluid.LegacyFluidTankPacket;
+import com.hbm.ntm.fluid.MachineFluidSender;
 import com.hbm.ntm.item.ItemMachineUpgrade;
 import com.hbm.ntm.item.ItemMachineUpgrade.UpgradeType;
 import com.hbm.ntm.menu.LiquefactorMenu;
@@ -21,6 +21,7 @@ import com.hbm.ntm.recipe.LiquefactionRecipe;
 import com.hbm.ntm.recipe.ModRecipes;
 import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.util.HbmInventoryMenuHelper;
+import com.hbm.ntm.util.HbmInventoryUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
@@ -29,7 +30,6 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.world.MenuProvider;
-import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.food.FoodProperties;
@@ -51,7 +51,8 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 
-public class LiquefactorBlockEntity extends HbmEnergyAndFluidBlockEntity implements com.hbm.ntm.energy.HbmEnergyReceiver, MenuProvider, HbmStandardFluidSender {
+public class LiquefactorBlockEntity extends HbmEnergyAndFluidBlockEntity
+        implements com.hbm.ntm.energy.HbmEnergyReceiver, MenuProvider, MachineFluidSender, ProductionMachineHost {
     private static final String TAG_INVENTORY = HbmInventoryMenuHelper.LEGACY_ITEMS_TAG;
     private static final String TAG_MODERN_INVENTORY = "Inventory";
     private static final String TAG_CUSTOM_NAME = "name";
@@ -125,6 +126,7 @@ public class LiquefactorBlockEntity extends HbmEnergyAndFluidBlockEntity impleme
 
     private LiquefactorBlockEntity(BlockPos pos, BlockState state, HbmEnergyStorage energy, HbmFluidTank tank) {
         super(ModBlockEntities.LIQUEFACTOR.get(), pos, state, energy, List.of(tank));
+        energy.bindMachineReceiver(this);
         this.tank = tank;
     }
 
@@ -133,15 +135,17 @@ public class LiquefactorBlockEntity extends HbmEnergyAndFluidBlockEntity impleme
             return;
         }
         HbmEnergyAndFluidBlockEntity.serverTick(level, pos, state, blockEntity);
-        HbmEnergyUtil.chargeStorageFromItem(blockEntity.items.getStackInSlot(SLOT_BATTERY), blockEntity.energy, blockEntity.energy.getReceiverSpeed());
-
-        boolean changed = blockEntity.updateUpgrades();
-        if (blockEntity.canProcess(level)) {
+        // The machine's charge is transient but a discharged battery must be saved even while idle.
+        boolean changed = HbmEnergyUtil.chargeStorageFromItem(blockEntity.items.getStackInSlot(SLOT_BATTERY),
+                blockEntity.energy, blockEntity.energy.getReceiverSpeed()) != 0L;
+        changed |= blockEntity.updateUpgrades();
+        Batch batch = blockEntity.readyBatch(level);
+        if (batch != null) {
             blockEntity.energy.setPower(blockEntity.energy.getPower() - blockEntity.usage);
             blockEntity.progress++;
             changed = true;
             if (blockEntity.progress >= blockEntity.processTime) {
-                blockEntity.finishProcess(level);
+                blockEntity.finishProcess(batch);
             }
         } else if (blockEntity.progress != 0) {
             blockEntity.progress = 0;
@@ -220,18 +224,26 @@ public class LiquefactorBlockEntity extends HbmEnergyAndFluidBlockEntity impleme
     }
 
     public boolean canProcess(Level level) {
+        return readyBatch(level) != null;
+    }
+
+    @Nullable
+    private Batch readyBatch(Level level) {
         if (energy.getPower() < usage) {
-            return false;
+            return null;
         }
         ItemStack input = items.getStackInSlot(SLOT_INPUT);
-        if (input.isEmpty()) {
-            return false;
+        Batch batch = findBatch(level, input);
+        if (batch == null || input.getCount() < batch.inputCount()) {
+            return null;
         }
-        HbmFluidStack output = findOutput(level, input);
-        if (output == null) {
-            return false;
+        HbmFluidStack output = batch.output();
+        // An emptied tank retains its last type until a new batch finishes.
+        if (output.isEmpty() || output.amount() > tank.getSpace() || output.pressure() != tank.getPressure()
+                || tank.getFill() > 0 && tank.getTankType() != output.type()) {
+            return null;
         }
-        return tank.fill(output.type(), output.amount(), output.pressure(), true) == output.amount();
+        return batch;
     }
 
     public List<ItemStack> getDrops() {
@@ -244,12 +256,13 @@ public class LiquefactorBlockEntity extends HbmEnergyAndFluidBlockEntity impleme
     }
 
     @Override
-    public void useUpFluid(FluidType type, int pressure, long amount) {
-        HbmStandardFluidSender.super.useUpFluid(type, pressure, amount);
-        setChanged();
-        if (level != null && !level.isClientSide) {
-            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
-        }
+    public void onMachineFluidTransfer() {
+        onFluidContentsChanged();
+    }
+
+    @Override
+    public long transferPower(long power) {
+        return energy.transferPower(power);
     }
 
     @Override
@@ -384,15 +397,14 @@ public class LiquefactorBlockEntity extends HbmEnergyAndFluidBlockEntity impleme
         externalItemHandler.invalidate();
     }
 
-    private void finishProcess(Level level) {
-        HbmFluidStack output = findOutput(level, items.getStackInSlot(SLOT_INPUT));
-        if (output == null) {
-            progress = 0;
-            return;
+    private void finishProcess(Batch batch) {
+        HbmFluidStack output = batch.output();
+        if (tank.getFill() == 0) {
+            tank.setTankType(output.type());
         }
         int filled = tank.fill(output.type(), output.amount(), output.pressure(), false);
         if (filled == output.amount()) {
-            items.extractItem(SLOT_INPUT, 1, false);
+            HbmInventoryUtil.consumeMatchedInput(items, SLOT_INPUT, batch.inputCount());
         }
         progress = 0;
     }
@@ -435,32 +447,30 @@ public class LiquefactorBlockEntity extends HbmEnergyAndFluidBlockEntity impleme
         return oldUsage != usage || oldProcessTime != processTime;
     }
 
+    private record Batch(int inputCount, HbmFluidStack output) {}
+
     @Nullable
-    private static LiquefactionRecipe findRecipe(Level level, ItemStack stack) {
+    private static Batch findBatch(Level level, ItemStack stack) {
         if (stack.isEmpty()) {
             return null;
         }
-        SimpleContainer container = new SimpleContainer(stack);
-        return level.getRecipeManager().getAllRecipesFor(ModRecipes.LIQUEFACTION.type().get()).stream()
-                .filter(recipe -> recipe.matches(container, level))
+        // matchPriority puts incomplete recipes last. Keep their identity so that a
+        // partial food ingredient waits for the batch instead of turning into SALIENT.
+        LiquefactionRecipe selected = level.getRecipeManager().getAllRecipesFor(ModRecipes.LIQUEFACTION.type().get()).stream()
+                .filter(recipe -> recipe.input().test(stack, true))
                 .min(Comparator.comparingInt((LiquefactionRecipe recipe) -> recipe.matchPriority(stack))
                         .thenComparingInt(LiquefactionRecipe::sourceOrder)
                         .thenComparing(recipe -> recipe.getId().toString()))
                 .orElse(null);
-    }
-
-    @Nullable
-    private static HbmFluidStack findOutput(Level level, ItemStack stack) {
-        LiquefactionRecipe recipe = findRecipe(level, stack);
-        if (recipe != null) {
-            return recipe.getOutputFluid();
+        if (selected != null) {
+            return new Batch(selected.input().count(), selected.getOutputFluid());
         }
         FoodProperties food = stack.getFoodProperties(null);
         if (food == null) {
             return null;
         }
         int amount = (int) (food.getNutrition() * food.getSaturationModifier() * 20.0F);
-        return new HbmFluidStack(HbmFluids.SALIENT, amount);
+        return new Batch(1, new HbmFluidStack(HbmFluids.SALIENT, amount));
     }
 
     private static final class LiquefactorExternalItemHandler implements IItemHandler {
@@ -507,6 +517,11 @@ public class LiquefactorBlockEntity extends HbmEnergyAndFluidBlockEntity impleme
     }
 
     private boolean isValidAutomatedInput(ItemStack stack) {
-        return !stack.isEmpty() && (level == null || findOutput(level, stack) != null);
+        if (stack.isEmpty()) return false;
+        if (level == null) return true;
+        // A single unit may start a batch only if this particular ingredient can fill it.
+        int limit = Math.min(items.getSlotLimit(SLOT_INPUT), stack.getMaxStackSize());
+        Batch batch = findBatch(level, stack.copyWithCount(limit));
+        return batch != null && batch.inputCount() <= limit;
     }
 }

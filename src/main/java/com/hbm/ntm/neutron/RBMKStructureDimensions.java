@@ -4,7 +4,9 @@ import com.hbm.ntm.block.RBMKColumnBlock;
 import com.hbm.ntm.multiblock.DummyBlock;
 import com.hbm.ntm.multiblock.LegacyMultiblockLayout;
 import com.hbm.ntm.multiblock.MultiblockHelper;
+import com.hbm.ntm.util.HbmRegistryUtil;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
@@ -26,6 +28,15 @@ public final class RBMKStructureDimensions {
         return Math.max(MIN_COLUMN_HEIGHT_ABOVE_CORE, RBMKNeutronHandler.settings().columnHeight() - 1);
     }
 
+    public static int columnHeightAboveCore(@Nullable BlockGetter level) {
+        if (level instanceof ServerLevel serverLevel) return RBMKDialRuntime.columnHeightAbove(serverLevel);
+        return level == null ? columnHeightAboveCore() : RBMKDialRuntime.clientColumnHeightAbove();
+    }
+
+    public static int neutronScanSegments(BlockGetter level) {
+        return columnHeightAboveCore(level) + 1;
+    }
+
     public static int neutronScanSegments() {
         return Math.max(MIN_NEUTRON_SCAN_SEGMENTS, RBMKNeutronHandler.settings().columnHeight());
     }
@@ -34,16 +45,21 @@ public final class RBMKStructureDimensions {
         return corePos.above(columnHeightAboveCore());
     }
 
+    public static BlockPos columnTop(BlockGetter level, BlockPos corePos) {
+        return corePos.above(columnHeightAboveCore(level));
+    }
+
     public static BlockPos topFluidPort(BlockPos corePos) {
         return corePos.above(neutronScanSegments());
     }
 
     @Nullable
     public static MultiblockHelper.CoreLookup findVerticalColumnCore(BlockGetter level, BlockPos segmentPos) {
-        if (!(level.getBlockState(segmentPos).getBlock() instanceof DummyBlock)) {
+        if (!HbmRegistryUtil.isBlockLoaded(level, segmentPos)
+                || !(level.getBlockState(segmentPos).getBlock() instanceof DummyBlock)) {
             return null;
         }
-        int heightAbove = columnHeightAboveCore();
+        int heightAbove = columnHeightAboveCore(level);
         for (int segment = 1; segment <= heightAbove; segment++) {
             BlockPos corePos = segmentPos.below(segment);
             BlockState coreState = level.getBlockState(corePos);

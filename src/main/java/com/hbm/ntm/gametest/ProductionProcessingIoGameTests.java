@@ -3,20 +3,29 @@ package com.hbm.ntm.gametest;
 import com.hbm.ntm.HbmNtm;
 import com.hbm.ntm.blockentity.*;
 import com.hbm.ntm.energy.HbmEnergyHandler;
+import com.hbm.ntm.energy.HbmEnergyReceiver;
 import com.hbm.ntm.fluid.*;
+import com.hbm.ntm.network.HbmLegacyLoadedTile;
+import com.hbm.ntm.recipe.HbmIngredient;
+import com.hbm.ntm.recipe.HbmItemOutput;
+import com.hbm.ntm.recipe.ItemProcessingRecipe;
+import com.hbm.ntm.recipe.ParticleAcceleratorRecipeRegistry;
 import com.hbm.ntm.registry.ModBlocks;
 import com.hbm.ntm.registry.ModItems;
+import com.hbm.ntm.util.HbmMachinePerformanceCounters;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
+import net.minecraftforge.fluids.capability.IFluidHandler.FluidAction;
 import net.minecraftforge.items.IItemHandler;
 import net.minecraftforge.items.ItemStackHandler;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
@@ -66,7 +75,7 @@ public final class ProductionProcessingIoGameTests {
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "noncoreBombTriggerOwnership")
     public static void noncoreBombTriggersClearOwnedComponentsAndPassExactParametersToExistingEffects(GameTestHelper helper) {
         var level=helper.getLevel();var pos=helper.absolutePos(new BlockPos(5,6,5));var bounds=new net.minecraft.world.phys.AABB(pos).inflate(10);var block=(com.hbm.ntm.block.BalefireBombBlock)ModBlocks.NUKE_FSTBMB.get();level.setBlock(pos,block.defaultBlockState(),Block.UPDATE_ALL);var bale=(BalefireBombBlockEntity)level.getBlockEntity(pos);check(block.detonateFromRemote(level,pos)==com.hbm.ntm.block.RemoteDetonatableBlock.BombReturnCode.ERROR_MISSING_COMPONENT&&level.getBlockState(pos).is(block),"source empty balefire remote refused without removing host");bale.getItems().setStackInSlot(0,new ItemStack(ModItems.legacyItem("egg_balefire").get()));bale.getItems().setStackInSlot(1,new ItemStack(ModItems.legacyItem("battery_spark").get()));check(block.detonateFromRemote(level,pos)==com.hbm.ntm.block.RemoteDetonatableBlock.BombReturnCode.DETONATED,"source loaded balefire remote triggers");check(level.getBlockState(pos).isAir()&&bale.getItems().getStackInSlot(0).isEmpty()&&bale.getItems().getStackInSlot(1).isEmpty(),"source all balefire components consumed before host removal");var explosions=level.getEntitiesOfClass(com.hbm.ntm.entity.logic.BalefireExplosionEntity.class,bounds);equal(1,explosions.size(),"balefire device spawns existing logic once");equal(250,explosions.get(0).saveWithoutId(new net.minecraft.nbt.CompoundTag()).getInt("destructionRange"),"source balefire device exact250range");for(var entity:level.getEntities(null,bounds))if(entity instanceof com.hbm.ntm.entity.logic.BalefireExplosionEntity||entity instanceof com.hbm.ntm.entity.effect.NukeTorexEntity)entity.discard();
-        var custom=(com.hbm.ntm.block.CustomNukeBlock)ModBlocks.NUKE_CUSTOM.get();level.setBlock(pos,custom.defaultBlockState(),Block.UPDATE_ALL);var host=(CustomNukeBlockEntity)level.getBlockEntity(pos);check(custom.detonateFromRemote(level,pos)==com.hbm.ntm.block.RemoteDetonatableBlock.BombReturnCode.ERROR_MISSING_COMPONENT,"source empty custom cannot trigger");host.getItems().setStackInSlot(0,new ItemStack(net.minecraft.world.level.block.Blocks.TNT,4));host.getItems().setStackInSlot(1,new ItemStack(ModItems.legacyItem("custom_fall").get()));var stats=host.getStats();check(custom.detonateFromRemote(level,pos)==com.hbm.ntm.block.RemoteDetonatableBlock.BombReturnCode.TRIGGERED,"source custom_fall remote selects falling effect");check(level.getBlockState(pos).isAir()&&host.getItems().getStackInSlot(0).isEmpty(),"source custom falling consumes original owned inventory");var falling=level.getEntitiesOfClass(com.hbm.ntm.entity.projectile.FallingNukeEntity.class,bounds);equal(1,falling.size(),"source custom one falling carrier");var saved=falling.get(0).saveWithoutId(new net.minecraft.nbt.CompoundTag());check(saved.getFloat("tnt")==16F,"falling carrier preserves source TNT16 stage parameter");for(var entity:falling)entity.discard();helper.succeed();
+        var custom=(com.hbm.ntm.block.CustomNukeBlock)ModBlocks.NUKE_CUSTOM.get();level.setBlock(pos,custom.defaultBlockState(),Block.UPDATE_ALL);var host=(CustomNukeBlockEntity)level.getBlockEntity(pos);check(custom.detonateFromRemote(level,pos)==com.hbm.ntm.block.RemoteDetonatableBlock.BombReturnCode.DETONATED,"source empty custom consumes casing without explosion");level.setBlock(pos,custom.defaultBlockState(),Block.UPDATE_ALL);host=(CustomNukeBlockEntity)level.getBlockEntity(pos);host.getItems().setStackInSlot(0,new ItemStack(net.minecraft.world.level.block.Blocks.TNT,4));host.getItems().setStackInSlot(1,new ItemStack(ModItems.legacyItem("custom_fall").get()));var stats=host.getStats();check(custom.detonateFromRemote(level,pos)==com.hbm.ntm.block.RemoteDetonatableBlock.BombReturnCode.TRIGGERED,"source custom_fall remote selects falling effect");check(level.getBlockState(pos).isAir()&&host.getItems().getStackInSlot(0).isEmpty(),"source custom falling consumes original owned inventory");var falling=level.getEntitiesOfClass(com.hbm.ntm.entity.projectile.FallingNukeEntity.class,bounds);equal(1,falling.size(),"source custom one falling carrier");var saved=falling.get(0).saveWithoutId(new net.minecraft.nbt.CompoundTag());check(saved.getFloat("tnt")==16F,"falling carrier preserves source TNT16 stage parameter");for(var entity:falling)entity.discard();helper.succeed();
     }
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "noncoreFieldCrossingAndDud")
@@ -196,6 +205,118 @@ public final class ProductionProcessingIoGameTests {
         }finally{manager.replaceRecipes(original);}check(failures.isEmpty(),"source cyclotron finite metadata/accounting: "+failures);helper.succeed();
     }
 
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "processingFixedBatchSlots")
+    public static void processingBatchesKeepInputCountsFixedOutputSlotsAndCrystalPressure(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var manager = level.getRecipeManager();
+        var original = List.copyOf(manager.getRecipes());
+        var centrifuge = com.hbm.ntm.recipe.ItemProcessingRecipe.Machine.CENTRIFUGE;
+        var crystal = com.hbm.ntm.recipe.ItemProcessingRecipe.Machine.CRYSTALLIZER;
+        var batch = centrifuge.serializer().fromJson(new net.minecraft.resources.ResourceLocation(HbmNtm.MOD_ID, "io_fixed_batch"),
+                com.google.gson.JsonParser.parseString("""
+                        {"input":{"ingredient":{"item":"minecraft:iron_ingot"},"count":2},
+                         "outputs":[{"item":"minecraft:dirt","chance":0},
+                                    {"item":"minecraft:gold_ingot","count":2},
+                                    {"type":"one_of","entries":[{"item":"minecraft:stone","weight":0},
+                                                                   {"item":"minecraft:emerald","weight":1,"count":2}]},
+                                    {"item":"minecraft:diamond"}]}
+                        """).getAsJsonObject());
+        var acid = crystal.serializer().fromJson(new net.minecraft.resources.ResourceLocation(HbmNtm.MOD_ID, "io_crystal_pressure"),
+                com.google.gson.JsonParser.parseString("""
+                        {"input":{"ingredient":{"item":"minecraft:iron_ingot"},"count":2},
+                         "fluid":{"fluid":"WATER","amount":7,"pressure":1},"duration":1,
+                         "output":{"type":"one_of","entries":[{"item":"minecraft:emerald"},
+                                                               {"item":"minecraft:diamond"}]}}
+                        """).getAsJsonObject());
+        var oversized = crystal.serializer().fromJson(new net.minecraft.resources.ResourceLocation(HbmNtm.MOD_ID, "io_crystal_oversized"),
+                com.google.gson.JsonParser.parseString("""
+                        {"input":{"ingredient":{"item":"minecraft:copper_ingot"}},
+                         "fluid":{"fluid":"WATER","amount":7,"pressure":1},"duration":1,
+                         "output":{"type":"one_of","entries":[{"item":"minecraft:stone","weight":1},
+                                                               {"item":"minecraft:ender_pearl","count":17,"weight":1}]}}
+                        """).getAsJsonObject());
+        var pos = helper.absolutePos(new BlockPos(137150, 200, 123000));
+        for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) level.getChunkAt(pos.offset(x * 16, 0, z * 16));
+        try {
+            manager.replaceRecipes(List.of(batch, acid, oversized));
+            for (var block : List.of(ModBlocks.MACHINE_CENTRIFUGE.get(), ModBlocks.MACHINE_CRYSTALLIZER.get())) {
+                var state = block.defaultBlockState();
+                level.setBlock(pos, state, Block.UPDATE_ALL);
+                var host = (ProcessingMachineBlockEntity) level.getBlockEntity(pos);
+                var items = host.getItems();
+                var external = host.getCapability(ForgeCapabilities.ITEM_HANDLER, Direction.EAST).orElseThrow(AssertionError::new);
+                Runnable tick = () -> ProcessingMachineBlockEntity.serverTick(level, pos, state, host);
+                try {
+                    var tank = host.getCrystallizerTank();
+                    tank.setTankType(HbmFluids.WATER);
+                    tank.withPressure(1).setFill(18);
+                    host.setPower(100_000);
+                    check(external.insertItem(0, new ItemStack(Items.IRON_INGOT), false).isEmpty(), "first single item accepted");
+                    tick.run();
+                    equal(0, host.getProgress(), "partial batch cannot start");
+                    equal(1, items.getStackInSlot(0).getCount(), "partial input is retained");
+                    equal(100_000, host.getPower(), "partial batch spends no power");
+                    check(external.insertItem(0, new ItemStack(Items.IRON_INGOT), false).isEmpty(), "second single item accepted");
+                    if (block == ModBlocks.MACHINE_CENTRIFUGE.get()) {
+                        items.setStackInSlot(4, new ItemStack(Items.STONE));
+                        tick.run();
+                        equal(0, host.getProgress(), "a zero-weight representative cannot authorize a different product");
+                        items.setStackInSlot(4, new ItemStack(Items.EMERALD, 63));
+                        tick.run();
+                        equal(0, host.getProgress(), "candidate quantity must fit its assigned slot");
+                        equal(2, items.getStackInSlot(0).getCount(), "blocked batch spends no material");
+                        var named = new ItemStack(Items.EMERALD, 62);
+                        named.getOrCreateTag().putString("io_batch", "keep");
+                        items.setStackInSlot(4, named.copy());
+                        for (int i = 0; i < 200; i++) tick.run();
+                        check(items.getStackInSlot(0).isEmpty(), "centrifuge spends both input items exactly once");
+                        check(items.getStackInSlot(2).isEmpty() || items.getStackInSlot(2).is(Items.DIRT),
+                                "a missed first product cannot shift later outputs");
+                        check(ItemStack.matches(new ItemStack(Items.GOLD_INGOT, 2), items.getStackInSlot(3)),
+                                "second result stays at slot 3");
+                        check(ItemStack.matches(named.copyWithCount(64), items.getStackInSlot(4)),
+                                "weighted choice merges into its own slot preserving existing metadata");
+                        check(items.getStackInSlot(5).is(Items.DIAMOND), "fourth result stays at slot 5");
+                        equal(100_000 - 199 * 200, host.getPower(), "one complete centrifuge power debit");
+                    } else {
+                        tank.withPressure(0).setFill(18);
+                        tick.run();
+                        equal(0, host.getProgress(), "mismatched pressure blocks crystallization");
+                        equal(18, tank.getFill(), "pressure mismatch preserves fluid");
+                        tank.withPressure(1).setFill(18);
+                        var mirror = new ProcessingMachineBlockEntity(pos, state);
+                        mirror.handleUpdateTag(host.getUpdateTag());
+                        check(tank.snapshot().equals(mirror.getCrystallizerTank().snapshot()), "initial state keeps fluid, fill and pressure");
+                        items.setStackInSlot(2, new ItemStack(Items.EMERALD));
+                        tick.run();
+                        equal(0, host.getProgress(), "all-zero weights permit either result and require room for either");
+                        equal(100_000, host.getPower(), "blocked crystallizer spends no power");
+                        items.setStackInSlot(2, ItemStack.EMPTY);
+                        tick.run();
+                        tick.run();
+                        check(items.getStackInSlot(2).is(Items.EMERALD) || items.getStackInSlot(2).is(Items.DIAMOND),
+                                "uniform choice deposits a single result");
+                        equal(11, tank.getFill(), "one crystal batch consumes exactly seven mB");
+                        equal(98_000, host.getPower(), "one crystal batch uses two paid ticks");
+                        check(items.getStackInSlot(0).isEmpty(), "crystallizer spends both inputs");
+                        items.setStackInSlot(2, ItemStack.EMPTY);
+                        items.setStackInSlot(0, new ItemStack(Items.COPPER_INGOT));
+                        tick.run();
+                        equal(98_000, host.getPower(), "oversized weighted candidate blocks even in an empty slot");
+                        equal(11, tank.getFill(), "oversized candidate keeps the tank intact");
+                        check(items.getStackInSlot(0).is(Items.COPPER_INGOT), "oversized candidate keeps the input intact");
+                    }
+                } finally {
+                    for (int i = 0; i < items.getSlots(); i++) items.setStackInSlot(i, ItemStack.EMPTY);
+                    level.removeBlock(pos, false);
+                }
+            }
+        } finally {
+            manager.replaceRecipes(original);
+        }
+        helper.succeed();
+    }
+
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "logicProcessingTwoAlgorithms")
     public static void centrifugeAndCrystallizerKeepIndependentTickDebitsCapacityRecoveryAndUpgradeFormulas(GameTestHelper helper) {
         var level=helper.getLevel();var manager=level.getRecipeManager();var original=List.copyOf(manager.getRecipes());var recipes=new ArrayList<net.minecraft.world.item.crafting.Recipe<?>>();for(var machine:List.of(com.hbm.ntm.recipe.ItemProcessingRecipe.Machine.CENTRIFUGE,com.hbm.ntm.recipe.ItemProcessingRecipe.Machine.CRYSTALLIZER))recipes.add(new com.hbm.ntm.recipe.ItemProcessingRecipe(new net.minecraft.resources.ResourceLocation(HbmNtm.MOD_ID,"logic_"+machine.name().toLowerCase()),machine,com.hbm.ntm.recipe.HbmIngredient.of(Items.BARRIER,1),List.of(com.hbm.ntm.recipe.HbmItemOutput.of(new ItemStack(Items.DIAMOND,2))),machine==com.hbm.ntm.recipe.ItemProcessingRecipe.Machine.CRYSTALLIZER?java.util.Optional.of(new HbmFluidStack(HbmFluids.WATER,7)):java.util.Optional.empty(),2,0F,-100));manager.replaceRecipes(recipes);var pos=helper.absolutePos(new BlockPos(137100,200,123000));for(int x=-1;x<=1;x++)for(int z=-1;z<=1;z++)level.getChunkAt(pos.offset(x*16,0,z*16));
@@ -238,7 +359,46 @@ public final class ProductionProcessingIoGameTests {
         var mixer=new MixerBlockEntity(pos,ModBlocks.MACHINE_MIXER.get().defaultBlockState());mixer.setLevel(level);var mixRuntime=mixer.getClientSyncTag();mixRuntime.putLong("power",7123);mixRuntime.putInt("progress",70001);mixRuntime.putInt("processTime",80003);mixRuntime.putInt("recipe",7);mixRuntime.putBoolean("wasOn",true);mixer.handleClientSyncTag(mixRuntime);mixer.setPower(7123);mixer.getInputTank1().setFill(371);mixer.getItems().setStackInSlot(0,new ItemStack(Items.DIRT,3));var mixDisk=mixer.saveWithoutMetadata();for(var key:List.of("wasOn","rotation"))if(mixDisk.contains(key))failures.add("mixer source disk has transient "+key);var mixFresh=new MixerBlockEntity(pos,mixer.getBlockState());mixFresh.setLevel(level);mixFresh.load(mixDisk);if(mixFresh.wasOn()||mixFresh.getRotation(1)!=0)failures.add("mixer fresh disk derived state must restart");equal(7123,mixFresh.getPower(),"mixer saved power");equal(371,mixFresh.getInputTank1().getFill(),"mixer saved tank");equal(70001,mixFresh.getProgress(),"mixer saved progress");equal(7,mixFresh.getRecipeIndex(),"mixer saved selected recipe");var mixClient=new MixerBlockEntity(pos,mixer.getBlockState());mixClient.handleUpdateTag(mixer.getUpdateTag());check(mixClient.wasOn(),"mixer runtime active retained");
         var player=net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(level);var serverMenu=new com.hbm.ntm.menu.SolderingStationMenu(0,player.getInventory(),station);var clientMenu=new com.hbm.ntm.menu.SolderingStationMenu(1,player.getInventory(),client);mirrorActualMenuData(serverMenu,clientMenu);equal(7_123_456_789L,clientMenu.getPower(),"solder actual DataSlot long HE");equal(9_000_000_007L,clientMenu.getMaxPower(),"solder actual DataSlot dynamic capacity");equal(77777,clientMenu.getConsumption(),"solder actual DataSlot consumption");equal(87,clientMenu.getProgressWidth(100),"solder actual DataSlot progress");var mixServerMenu=new com.hbm.ntm.menu.MixerMenu(0,player.getInventory(),mixer);var mixClientMenu=new com.hbm.ntm.menu.MixerMenu(1,player.getInventory(),mixClient);mirrorActualMenuData(mixServerMenu,mixClientMenu);equal(7123,mixClientMenu.getPower(),"mixer actual DataSlot HE");equal(7,mixClientMenu.getRecipeIndex(),"mixer actual DataSlot selection");equal(87,mixClientMenu.getProgressWidth(100),"mixer actual DataSlot int progress");check(mixClientMenu.wasOn(),"mixer actual DataSlot active");
         var manager=level.getRecipeManager();var original=List.copyOf(manager.getRecipes());try{manager.replaceRecipes(List.of());SolderingStationBlockEntity.serverTick(level,pos,station.getBlockState(),station);if(station.getPower()!=7_123_456_789L||station.getMaxPower()!=7_123_456_789L)failures.add("source no-recipe solder capacity must keep all stored HE");if(station.getProcessTime()!=80003)failures.add("source no-recipe solder keeps last processTime");}finally{manager.replaceRecipes(original);}
+        verifyMixerDiskTanks(mixFresh);
         check(failures.isEmpty(),"source solder/mixer disk and snapshot: "+failures);helper.succeed();
+    }
+
+    private static void verifyMixerDiskTanks(MixerBlockEntity source) {
+        source.getInputTank1().setTankType(HbmFluids.WATER);
+        source.getInputTank1().withPressure(2).setFill(371);
+        source.getInputTank2().setTankType(HbmFluids.OIL);
+        source.getInputTank2().withPressure(1);
+        source.getOutputTank().setTankType(HbmFluids.STEAM);
+        source.getOutputTank().withPressure(3).setFill(9100);
+        var indexed = source.saveWithoutMetadata();
+        for (String key : List.of("0", "1", "2")) {
+            for (String suffix : List.of("", "_max", "_type", "_type_id", "_p")) indexed.remove(key + suffix);
+        }
+        var restored = new MixerBlockEntity(source.getBlockPos(), source.getBlockState());
+        restored.load(indexed);
+        for (int i = 0; i < 3; i++) {
+            check(source.getAllTanks().get(i).snapshot().equals(restored.getAllTanks().get(i).snapshot()),
+                    "indexed mixer tank survives without a flat key " + i);
+        }
+        indexed.putInt("0", 0);
+        indexed.putString("0_type", "WATER");
+        indexed.putShort("0_p", (short) 4);
+        indexed.putInt("2_type", HbmFluids.OIL.getId());
+        restored.load(indexed);
+        check(restored.getInputTank1().getFill() == 0 && restored.getInputTank1().getPressure() == 4,
+                "explicit flat zero overrides an older indexed amount");
+        check(restored.getOutputTank().snapshot().equals(source.getOutputTank().snapshot()),
+                "a partial flat type cannot erase the indexed product");
+        var flat = restored.saveWithoutMetadata();
+        flat.remove("hbm_fluids");
+        flat.remove("1");
+        flat.remove("2_max");
+        var fresh = new MixerBlockEntity(source.getBlockPos(), source.getBlockState());
+        fresh.load(flat);
+        for (int i = 0; i < 3; i++) {
+            check(restored.getAllTanks().get(i).snapshot().equals(fresh.getAllTanks().get(i).snapshot()),
+                    "flat mixer tank restores the saved type, pressure and amount " + i);
+        }
     }
 
     private static void mirrorActualMenuData(net.minecraft.world.inventory.AbstractContainerMenu server,net.minecraft.world.inventory.AbstractContainerMenu client) {
@@ -266,6 +426,20 @@ public final class ProductionProcessingIoGameTests {
             if(host instanceof PABeamlineBlockEntity beam){if(!((PABeamlineBlockEntity)client).hasWindow()||!client.getClientSyncTag().getBoolean("didPass"))failures.add("Beamline source binary window/didPass missing");}
             else {if(client.getPower()!=712345||client.getColdCoolant().getFill()!=371||client.getHotCoolant().getFill()!=51||Float.compare(150.25F,client.getTemperature())!=0)failures.add(block+" cooled source binary missing");if(host instanceof PASourceBlockEntity&&(((PASourceBlockEntity)client).getLastSpeed()!=77777||((PASourceBlockEntity)client).getDebugSpeed()!=88888))failures.add("source binary speeds/state missing");if(host instanceof PADipoleBlockEntity&&((PADipoleBlockEntity)client).getThreshold()!=999999999)failures.add("dipole binary routes/threshold missing");}
             var sync=host.getLegacyNetworkPackNtSyncState(host);sync.reset();host.serverTick();if(!sync.hasPayload())failures.add(block+" real server ticker never invokes source networkPackNT");
+            if (host instanceof PABeamlineBlockEntity beam) {
+                var source = new PASourceBlockEntity(pos, ModBlocks.PA_SOURCE.get().defaultBlockState());
+                var direction = state.getValue(com.hbm.ntm.block.HorizontalMachineBlock.FACING).getCounterClockWise();
+                var particle = new PASourceBlockEntity.Particle(source, pos.relative(direction.getOpposite()), direction,
+                        ItemStack.EMPTY, ItemStack.EMPTY);
+                long before = com.hbm.ntm.network.ThreadedPacketDispatcher.snapshot().totalQueued();
+                for (int pass = 0; pass < 2; pass++) {
+                    beam.onParticleEnter(particle, direction);
+                    beam.serverTick();
+                    check(!beam.getClientSyncTag().getBoolean("didPass"), "pass consumed by server tick");
+                }
+                equal(2, com.hbm.ntm.network.ThreadedPacketDispatcher.snapshot().totalQueued() - before,
+                        "two consecutive beamline passes each send a flash");
+            }
         }}finally{level.removePlayerImmediately(player,net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);}check(failures.isEmpty(),"source PA binary/ticker path: "+failures);helper.succeed();
     }
 
@@ -440,6 +614,62 @@ public final class ProductionProcessingIoGameTests {
         helper.succeed();
     }
 
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "fluidMachineRecovery")
+    public static void fluidMachineRecoveryPreservesContentsAndRetypesOnlyEmptyProducts(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(1, 1, 1));
+        var host = new ElectrolyserBlockEntity(pos, ModBlocks.MACHINE_ELECTROLYSER.get().defaultBlockState());
+        var crystal = new ProcessingMachineBlockEntity(pos, ModBlocks.MACHINE_CRYSTALLIZER.get().defaultBlockState());
+        var storage = new com.hbm.ntm.blockentity.FluidTankBlockEntity(pos, ModBlocks.MACHINE_FLUIDTANK.get().defaultBlockState());
+        storage.setIdentifiedType(HbmFluids.WATER);
+        storage.getTank().setFill(1234);
+        crystal.getCrystallizerTank().setFill(567);
+        host.getInputTank().setFill(100);
+        for (var machine : List.<net.minecraft.world.level.block.entity.BlockEntity>of(host, crystal, storage)) {
+            machine.setLevel(level);
+            var itemCap = net.minecraftforge.common.capabilities.ForgeCapabilities.ITEM_HANDLER;
+            var old = machine.getCapability(itemCap, net.minecraft.core.Direction.DOWN);
+            check(old.isPresent(), "initial item capability");
+            machine.invalidateCaps();
+            machine.reviveCaps();
+            check(!old.isPresent() && machine.getCapability(itemCap, net.minecraft.core.Direction.DOWN).isPresent(),
+                    "revived machine exposes a fresh item capability");
+            check(machine.getCapability(net.minecraftforge.common.capabilities.ForgeCapabilities.FLUID_HANDLER).isPresent(),
+                    "fluid capability available after revival");
+            if (machine != storage) {
+                check(machine.getCapability(net.minecraftforge.common.capabilities.ForgeCapabilities.ENERGY).isPresent(),
+                        "energy capability available after revival");
+            }
+        }
+        equal(1234, storage.getTank().getFill(), "storage survives revival");
+        equal(567, crystal.getCrystallizerTank().getFill(), "acid survives revival");
+        host.handleLegacyButton(null, 0, ElectrolyserBlockEntity.CONTROL_FLUID_MODE);
+        equal(100, host.getInputTank().getFill(), "same page does not reset input");
+        var manager = level.getRecipeManager();
+        var original = List.copyOf(manager.getRecipes());
+        var recipe = new com.hbm.ntm.recipe.ElectrolyserFluidRecipe(
+                new net.minecraft.resources.ResourceLocation(HbmNtm.MOD_ID, "fluid_recovery"),
+                new HbmFluidStack(HbmFluids.WATER, 100), new HbmFluidStack(HbmFluids.OXYGEN, 40),
+                new HbmFluidStack(HbmFluids.HYDROGEN, 60), List.of(), 1);
+        try {
+            manager.replaceRecipes(List.of(recipe));
+            host.setPower(10000);
+            host.getOutputTank2().setFill(1);
+            ElectrolyserBlockEntity.serverTick(level, pos, host.getBlockState(), host);
+            equal(10000, host.getPower(), "incompatible residue blocks energy debit");
+            equal(1, host.getOutputTank2().getFill(), "residue preserved");
+            host.getOutputTank2().drain(1, false);
+            ElectrolyserBlockEntity.serverTick(level, pos, host.getBlockState(), host);
+            equal(0, host.getInputTank().getFill(), "input consumed once");
+            check(host.getOutputTank1().getTankType() == HbmFluids.OXYGEN && host.getOutputTank1().getFill() == 40
+                    && host.getOutputTank2().getTankType() == HbmFluids.HYDROGEN && host.getOutputTank2().getFill() == 60,
+                    "empty tanks adopt both new recipe products");
+        } finally {
+            manager.replaceRecipes(original);
+        }
+        helper.succeed();
+    }
+
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "logicElectrolyserIndependentCycles")
     public static void electrolyserIndependentFluidAndMetalCyclesKeepSourceOrderMaterialLimitsAndNitricDebits(GameTestHelper helper) {
         var level=helper.getLevel();var manager=level.getRecipeManager();var original=List.copyOf(manager.getRecipes());var fixtures=new ArrayList<net.minecraft.world.item.crafting.Recipe<?>>(original.stream().filter(r->!(r instanceof com.hbm.ntm.recipe.ElectrolyserFluidRecipe)&&!(r instanceof com.hbm.ntm.recipe.ElectrolyserMetalRecipe)).toList());fixtures.add(new com.hbm.ntm.recipe.ElectrolyserFluidRecipe(new net.minecraft.resources.ResourceLocation(HbmNtm.MOD_ID,"logic_dual_fluid"),new HbmFluidStack(HbmFluids.WATER,100),null,null,List.of(new ItemStack(Items.DIAMOND,2)),1));fixtures.add(new com.hbm.ntm.recipe.ElectrolyserMetalRecipe(new net.minecraft.resources.ResourceLocation(HbmNtm.MOD_ID,"logic_dual_metal"),com.hbm.ntm.recipe.HbmIngredient.of(Items.DIRT,1),new com.hbm.inventory.material.Mats.MaterialStack(com.hbm.inventory.material.Mats.MAT_IRON,5),new com.hbm.inventory.material.Mats.MaterialStack(com.hbm.inventory.material.Mats.MAT_COPPER,7),List.of(new ItemStack(Items.EMERALD,2),new ItemStack(Items.REDSTONE,3)),1));manager.replaceRecipes(fixtures);var pos=helper.absolutePos(new BlockPos(136100,200,123000));for(int x=-1;x<=1;x++)for(int z=-1;z<=1;z++)level.getChunkAt(pos.offset(x*16,0,z*16));
@@ -535,6 +765,773 @@ public final class ProductionProcessingIoGameTests {
         var level=helper.getLevel();var manager=level.getRecipeManager();var original=List.copyOf(manager.getRecipes());var recipes=new ArrayList<net.minecraft.world.item.crafting.Recipe<?>>(original);recipes.add(new net.minecraft.world.item.crafting.SmeltingRecipe(new net.minecraft.resources.ResourceLocation(HbmNtm.MOD_ID,"logic_microwave_cycle"),"",net.minecraft.world.item.crafting.CookingBookCategory.FOOD,net.minecraft.world.item.crafting.Ingredient.of(Items.PORKCHOP),new ItemStack(Items.COOKED_PORKCHOP),0,10));manager.replaceRecipes(recipes);var pos=helper.absolutePos(new BlockPos(135000,200,123000));level.getChunkAt(pos);var state=ModBlocks.MACHINE_MICROWAVE.get().defaultBlockState();level.setBlock(pos,state,Block.UPDATE_ALL);var host=(MicrowaveBlockEntity)level.getBlockEntity(pos);var items=host.getItems();
         try {items.setStackInSlot(0,new ItemStack(Items.PORKCHOP,2));var output=new ItemStack(Items.COOKED_PORKCHOP,63);output.getOrCreateTag().putString("ordinary","keep-existing");items.setStackInSlot(1,output);host.setPower(20_000);host.handleLegacyButton(null,0,MicrowaveBlockEntity.CONTROL_SPEED_UP);for(int tick=0;tick<150;tick++)MicrowaveBlockEntity.serverTick(level,pos,state,host);equal(300,host.getTime(),"source accepts item+metadata matching output despite ordinary NBT");equal(12_500,host.getPower(),"150 ticks exact7500HE debit");MicrowaveBlockEntity.serverTick(level,pos,state,host);equal(64,items.getStackInSlot(1).getCount(),"source output commit adds one");equal(1,items.getStackInSlot(0).getCount(),"source commit consumes exactly one input");equal(0,host.getTime(),"output saturation resets completed cycle progress");equal(12_500,host.getPower(),"completion tick with full output spends no next-cycle HE");check(items.getStackInSlot(1).getTag().getString("ordinary").equals("keep-existing"),"source merge retains existing output metadata");MicrowaveBlockEntity.serverTick(level,pos,state,host);equal(12_500,host.getPower(),"full output blocks and does not spend HE");items.extractItem(1,1,false);MicrowaveBlockEntity.serverTick(level,pos,state,host);equal(2,host.getTime(),"freed output resumes next source cycle");equal(12_450,host.getPower(),"resumed cycle spends one source50HE tick");var disk=host.saveWithoutMetadata();check(!disk.contains("cookTime"),"microwave cook progress is source transient");var fresh=new MicrowaveBlockEntity(pos,state);fresh.setLevel(level);fresh.load(disk);equal(0,fresh.getTime(),"fresh microwave disk progress restarts");equal(host.getPower(),fresh.getPower(),"fresh microwave disk energy exact");fresh.handleClientSyncTag(host.getClientSyncTag());equal(2,fresh.getTime(),"runtime microwave snapshot restores time");equal(1,fresh.getSpeed(),"runtime microwave snapshot restores speed");}
         finally{for(int slot=0;slot<items.getSlots();slot++)items.setStackInSlot(slot,ItemStack.EMPTY);level.removeBlock(pos,false);manager.replaceRecipes(original);}helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "paPortRefresh")
+    public static void paRotatedPortsKeepLiveSubscriptionsAndSkipDuplicateUpdates(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = new BlockPos(168808, 200, 168808);
+        var chunk = level.getChunkAt(pos);
+        var player = net.minecraftforge.common.util.FakePlayerFactory.get(level,
+                new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "pa_ports"));
+        player.moveTo(pos.getX(), pos.getY(), pos.getZ(), 0, 0);
+        level.addNewPlayer(player);
+        boolean enabled = HbmMachinePerformanceCounters.isEnabled();
+        try {
+            HbmMachinePerformanceCounters.setEnabled(true);
+            var facing = com.hbm.ntm.block.HorizontalMachineBlock.FACING;
+            for (var block : List.of(ModBlocks.PA_SOURCE.get(), ModBlocks.PA_RFC.get(), ModBlocks.PA_QUADRUPOLE.get(),
+                    ModBlocks.PA_DIPOLE.get(), ModBlocks.PA_DETECTOR.get(), ModBlocks.PA_BEAMLINE.get())) {
+                var state = block.defaultBlockState().setValue(facing, Direction.NORTH);
+                level.setBlock(pos, state, Block.UPDATE_ALL);
+                var host = (PABlockEntity) level.getBlockEntity(pos);
+                if (!(host instanceof PABeamlineBlockEntity)) host.getHotCoolant().setFill(80);
+                for (int turn = 0; turn < 4; turn++) {
+                    var previous = host.fluidPorts();
+                    state = state.setValue(facing, state.getValue(facing).getClockWise());
+                    level.setBlock(pos, state, Block.UPDATE_ALL);
+                    check(host == level.getBlockEntity(pos), "rotation preserves the PA host");
+                    var fluids = host.fluidPorts();
+                    var energy = host.energyPorts();
+                    equal(previous.size(), fluids.size(), "rotation preserves port count");
+                    equal(fluids.size(), energy.size(), "same number of coolant and HE ports");
+                    for (int i = 0; i < fluids.size(); i++) {
+                        var old = previous.get(i);
+                        var side = old.direction();
+                        check(fluids.contains(new HbmFluidUtil.FluidPort(
+                                old.offset().rotate(net.minecraft.world.level.block.Rotation.CLOCKWISE_90),
+                                side.getAxis().isVertical() ? side : side.getClockWise())), "rotated coolant port");
+                        check(fluids.get(i).offset().equals(energy.get(i).offset())
+                                && fluids.get(i).direction() == energy.get(i).direction(), "HE and coolant alignment");
+                    }
+                    var sync = host.getLegacyNetworkPackNtSyncState(host);
+                    sync.reset();
+                    host.serverTick();
+                    var before = HbmMachinePerformanceCounters.snapshot();
+                    chunk.setUnsaved(false);
+                    host.serverTick();
+                    var after = HbmMachinePerformanceCounters.snapshot();
+                    check(energy == host.energyPorts() && fluids == host.fluidPorts(),
+                            "unchanged orientation reuses both port lists");
+                    equal(energy.size(), after.energyPortChecks() - before.energyPortChecks(), "all HE ports checked");
+                    equal(2L * fluids.size(), after.fluidPortChecks() - before.fluidPortChecks(),
+                            "all cold and hot ports checked again");
+                    equal(1, sync.totalSent(), "one initial snapshot in range");
+                    equal(1, sync.skippedDuplicates(), "unchanged snapshot suppressed");
+                    check(!chunk.isUnsaved(), "unchanged running state does not dirty the chunk");
+                }
+            }
+        } finally {
+            HbmMachinePerformanceCounters.setEnabled(enabled);
+            level.removeBlock(pos, false);
+            level.removePlayerImmediately(player, net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "paSustainedRing", timeoutTicks = 1200)
+    public static void paSustainedRingKeepsTenStepsPerTickAndExactNetworkDebits(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var corner = new BlockPos(168014, 200, 168005);
+        var hosts = new ArrayList<PABlockEntity>();
+        level.getChunkAt(corner);
+        level.getChunkAt(corner.east(6));
+        try {
+            // Four short sides span two chunks. A 15,000-momentum particle takes ten steps each tick.
+            var pos = corner;
+            var direction = Direction.EAST;
+            for (int i = 0; i < 9; i++) {
+                var block = i == 8 ? ModBlocks.PA_SOURCE.get()
+                        : i % 2 == 0 ? ModBlocks.PA_DIPOLE.get() : ModBlocks.PA_BEAMLINE.get();
+                if (i == 8) pos = corner.west(6);
+                var state = block.defaultBlockState().setValue(com.hbm.ntm.block.HorizontalMachineBlock.FACING,
+                        direction.getClockWise());
+                level.setBlock(pos, state, Block.UPDATE_ALL);
+                ((com.hbm.ntm.multiblock.LegacyMultiblockPlaceable) block)
+                        .completeDirectMultiblockPlacement(level, pos, state, null, new ItemStack(block));
+                var host = (PABlockEntity) level.getBlockEntity(pos);
+                hosts.add(host);
+                if (host instanceof PADipoleBlockEntity) {
+                    var settings = host.saveWithoutMetadata();
+                    settings.putFloat("temperature", 123);
+                    settings.putInt("threshold", i == 0 ? 0 : 16000);
+                    settings.putInt("dirLower", (i / 2 + 1) % 4);
+                    settings.putInt("dirUpper", 1);
+                    host.load(settings);
+                    host.getItems().setStackInSlot(1, new ItemStack(ModItems.PA_COIL_CHLOROPHYTE.get()));
+                    host.setPower(host.getMaxPower());
+                }
+                pos = pos.relative(direction, 3);
+                if (i % 2 == 1) direction = direction.getClockWise();
+            }
+            var source = (PASourceBlockEntity) hosts.get(8);
+            var hydrogen = new ItemStack(ModItems.PARTICLE_HYDROGEN.get());
+            var copper = new ItemStack(ModItems.PARTICLE_COPPER.get());
+            var particle = new PASourceBlockEntity.Particle(source, corner.south(), Direction.NORTH, hydrogen, copper);
+            particle.addMomentum(15000);
+            particle.addDistance(3); // Arriving from the northbound beamline.
+            var disk = source.saveWithoutMetadata();
+            measurePaCost("idle_source", source::serverTick);
+            var unloaded = corner.east(12000);
+            particle.move(unloaded);
+            disk.put("particle", particle.write());
+            source.load(disk);
+            measurePaCost("paused_source", source::serverTick);
+            check(source.getState() == PASourceBlockEntity.PAState.PAUSE_UNLOADED && !level.hasChunkAt(unloaded),
+                    "ten-step source waits without a chunk ticket");
+            particle.move(corner.south());
+            disk.put("particle", particle.write());
+            source.load(disk);
+            measurePaCost("running_ring", () -> {
+                for (int i = 0; i < 8; i += 2) {
+                    var magnet = hosts.get(i);
+                    magnet.transferFluid(HbmFluids.PERFLUOROMETHYL_COLD, 0, 5);
+                    magnet.serverTick();
+                    magnet.useUpFluid(HbmFluids.PERFLUOROMETHYL, 0, 5);
+                    hosts.get(i + 1).serverTick();
+                }
+                source.serverTick();
+                long spent = 0;
+                for (int i = 0; i < 8; i += 2) {
+                    var magnet = hosts.get(i);
+                    spent += magnet.getMaxPower() - magnet.transferPower(magnet.getMaxPower());
+                }
+                equal(50_000_000L, spent, "five bends at tenfold short-side cost each tick");
+            });
+            check(source.getState() == PASourceBlockEntity.PAState.RUNNING, "ring keeps running");
+            check(particle.write().equals(source.saveWithoutMetadata().getCompound("particle")),
+                    "whole laps retain both inputs and return to the initial trajectory");
+            for (int i = 0; i < 8; i += 2) {
+                var magnet = hosts.get(i);
+                check(magnet.isCool() && magnet.getHotCoolant().getFill() == 0 && magnet.getColdCoolant().getFill() == 0,
+                        "sustained cooling remains balanced");
+            }
+            measurePaCost("recipe_hit_miss", () -> {
+                equal(300, ParticleAcceleratorRecipeRegistry.getOutput(level, copper, hydrogen).momentum(), "PA hit");
+                check(ParticleAcceleratorRecipeRegistry.getOutput(level, copper, copper) == null, "PA miss");
+            });
+            // Recheck the same idle source after all the shared tick paths have warmed up.
+            disk.remove("particle");
+            source.load(disk);
+            measurePaCost("warmed_idle_source", source::serverTick);
+            check(disk.equals(source.saveWithoutMetadata()), "steady idle leaves saved state unchanged");
+        } finally {
+            for (var host : hosts) level.removeBlock(host.getBlockPos(), false);
+        }
+        helper.succeed();
+    }
+
+    private static void measurePaCost(String phase, Runnable work) {
+        // Reserve the long sampling loop for a dedicated run of this test.
+        String selected = System.getProperty("hbm_ntm.gametest.names", "");
+        if (selected.isBlank() || selected.contains(",")) {
+            for (int i = 0; i < 64; i++) work.run();
+            return;
+        }
+        var bean = java.lang.management.ManagementFactory.getThreadMXBean();
+        var meter = bean instanceof com.sun.management.ThreadMXBean m && m.isThreadAllocatedMemoryEnabled() ? m : null;
+        int count = 512;
+        long[] times = new long[15];
+        long[] allocations = new long[times.length];
+        for (int batch = -12; batch < times.length; batch++) {
+            long bytes = meter == null ? 0 : meter.getCurrentThreadAllocatedBytes();
+            long start = System.nanoTime();
+            for (int i = 0; i < count; i++) work.run();
+            long elapsed = System.nanoTime() - start;
+            if (batch >= 0) {
+                times[batch] = elapsed;
+                allocations[batch] = meter == null ? -1 : (meter.getCurrentThreadAllocatedBytes() - bytes) / count;
+            }
+        }
+        java.util.Arrays.sort(times);
+        java.util.Arrays.sort(allocations);
+        HbmNtm.LOGGER.info("PA_COST phase={} median_ns={} median_bytes={} batches={} calls_per_batch={}",
+                phase, times[times.length / 2] / count, allocations[allocations.length / 2], times.length, count);
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "paRecipeReload")
+    public static void paBothRecipeLookupsFollowDatapackRemovalAndRestore(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var manager = level.getRecipeManager();
+        var original = List.copyOf(manager.getRecipes());
+        var copper = new ItemStack(ModItems.PARTICLE_COPPER.get());
+        var hydrogen = new ItemStack(ModItems.PARTICLE_HYDROGEN.get());
+        var recipe = ParticleAcceleratorRecipeRegistry.getOutput(level, copper, hydrogen);
+        check(recipe != null && recipe.output1Stack().is(ModItems.PARTICLE_AMAT.get()), "published PA recipe");
+        try {
+            var replacements = new ArrayList<net.minecraft.world.item.crafting.Recipe<?>>(original);
+            for (String suffix : List.of("z", "a")) {
+                replacements.add(new com.hbm.ntm.recipe.ParticleAcceleratorRecipe(
+                        new net.minecraft.resources.ResourceLocation(HbmNtm.MOD_ID, "pa_priority_" + suffix),
+                        recipe.input1(), recipe.input2(), suffix.equals("a") ? 111 : 222,
+                        new ItemStack(Items.DIAMOND), ItemStack.EMPTY, -1));
+            }
+            manager.replaceRecipes(replacements);
+            equal(111, ParticleAcceleratorRecipeRegistry.getOutput(level, copper, hydrogen).momentum(),
+                    "first match by source order then id, independent of insertion and input order");
+            var marked = copper.copy();
+            marked.getOrCreateTag().putString("sample", "marked");
+            var tagged = new com.hbm.ntm.recipe.ParticleAcceleratorRecipe(
+                    new net.minecraft.resources.ResourceLocation(HbmNtm.MOD_ID, "pa_tag_and_nbt"),
+                    com.hbm.ntm.recipe.HbmIngredient.exact(marked),
+                    com.hbm.ntm.recipe.HbmIngredient.of(net.minecraft.tags.ItemTags.PLANKS, 1),
+                    125, new ItemStack(Items.DIAMOND), ItemStack.EMPTY, 0);
+            var planks = new ItemStack(Items.OAK_PLANKS);
+            check(tagged.matches(marked, planks) && tagged.matches(planks, marked)
+                    && !tagged.matches(copper, planks) && !tagged.matches(marked, hydrogen),
+                    "fixed-item prefilter preserves exact NBT and tag matching in either order");
+            manager.replaceRecipes(original.stream().filter(row -> !row.getId().equals(recipe.id())).toList());
+            check(ParticleAcceleratorRecipeRegistry.getOutput(level, copper, hydrogen) == null
+                    && ParticleAcceleratorRecipeRegistry.getOutput(hydrogen, copper) == null
+                    && ParticleAcceleratorRecipeRegistry.recipes().stream().noneMatch(row -> row.id().equals(recipe.id())),
+                    "no hard-coded fallback after removing the recipe");
+        } finally {
+            manager.replaceRecipes(original);
+        }
+        equal(300, ParticleAcceleratorRecipeRegistry.getOutput(hydrogen, copper).momentum(), "recipe restored");
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "idleProductionPower")
+    public static void productionReceiversSaveCommittedHeAndFeAndRejectRetiredReferences(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = new BlockPos(163208, 200, 162408);
+        var chunk = level.getChunkAt(pos);
+        for (var block : List.of(ModBlocks.MACHINE_ARC_WELDER.get(), ModBlocks.MACHINE_ASSEMBLY_MACHINE.get(),
+                ModBlocks.MACHINE_CHEMICAL_PLANT.get(), ModBlocks.MACHINE_ASSEMBLY_FACTORY.get(),
+                ModBlocks.MACHINE_CHEMICAL_FACTORY.get(), ModBlocks.MACHINE_PRECASS.get(), ModBlocks.MACHINE_PUREX.get(),
+                ModBlocks.MACHINE_CYCLOTRON.get(), ModBlocks.MACHINE_MIXER.get(), ModBlocks.MACHINE_SOLDERING_STATION.get(),
+                ModBlocks.MACHINE_ARC_FURNACE.get(), ModBlocks.MACHINE_ELECTROLYSER.get(),
+                ModBlocks.MACHINE_CENTRIFUGE.get(), ModBlocks.MACHINE_CRYSTALLIZER.get(),
+                ModBlocks.MACHINE_INTAKE.get(), ModBlocks.MACHINE_MINING_LASER.get())) {
+            var state = block.defaultBlockState();
+            level.setBlock(pos, state, Block.UPDATE_ALL);
+            try {
+                var host = level.getBlockEntity(pos);
+                var receiver = (HbmEnergyReceiver) host;
+                var side = host instanceof IntakeBlockEntity ? Direction.NORTH : Direction.UP;
+                var fe = host.getCapability(ForgeCapabilities.ENERGY, side).orElseThrow(AssertionError::new);
+                receiver.setPower(0);
+                chunk.setUnsaved(false);
+                equal(80, fe.receiveEnergy(80, true), "FE preview " + block);
+                equal(0, receiver.transferPower(0), "zero HE " + block);
+                check(!chunk.isUnsaved() && receiver.getPower() == 0, "preview and zero leave idle core clean " + block);
+                equal(80, fe.receiveEnergy(80, false), "FE accepted " + block);
+                check(chunk.isUnsaved() && receiver.getPower() == 80, "idle FE receipt is saved " + block);
+                chunk.setUnsaved(false);
+                equal(0, receiver.transferPower(25), "HE accepted " + block);
+                check(chunk.isUnsaved() && receiver.getPower() == 105, "idle HE receipt is saved " + block);
+                var saved = host.saveWithoutMetadata();
+                receiver.setPower(receiver.getMaxPower() - 3);
+                chunk.setUnsaved(false);
+                equal(4, receiver.transferPower(7), "native remainder " + block);
+                check(chunk.isUnsaved() && receiver.getPower() == receiver.getMaxPower(), "partial credit " + block);
+                chunk.setUnsaved(false);
+                equal(7, receiver.transferPower(7), "full native receiver " + block);
+                equal(0, fe.receiveEnergy(7, false), "full FE receiver " + block);
+                check(!chunk.isUnsaved(), "rejected offers stay clean " + block);
+
+                receiver.setPower(11);
+                var fresh = ((net.minecraft.world.level.block.EntityBlock) block).newBlockEntity(pos, state);
+                boolean dynamicCapacity = host instanceof ArcWelderBlockEntity || host instanceof AssemblyMachineBlockEntity;
+                if (dynamicCapacity) {
+                    saved.putLong("maxPower", receiver.getMaxPower() * 2);
+                }
+                fresh.load(saved);
+                var restored = (HbmEnergyReceiver) fresh;
+                equal(105, restored.getPower(), "stored HE and FE survive reload " + block);
+                if (dynamicCapacity) {
+                    equal(saved.getLong("maxPower"), restored.getMaxPower(), "saved capacity restored " + block);
+                }
+                equal(restored.getMaxPower(), restored.getReceiverSpeed(), "receive rate restored before first tick " + block);
+                level.removeBlockEntity(pos);
+                level.setBlockEntity(fresh);
+                check(host.isRemoved() && level.getBlockEntity(pos) == fresh, "same-position replacement " + block);
+                chunk.setUnsaved(false);
+                equal(7, receiver.transferPower(7), "removed receiver " + block);
+                equal(0, fe.receiveEnergy(7, false), "removed FE " + block);
+                host.clearRemoved();
+                check(!((HbmLegacyLoadedTile) host).isLoaded() && ((HbmLegacyLoadedTile) fresh).isLoaded(),
+                        "only the installed machine serves sided automation " + block);
+                equal(7, receiver.transferPower(7), "superseded receiver " + block);
+                equal(0, fe.receiveEnergy(7, true), "superseded FE preview " + block);
+                equal(0, fe.receiveEnergy(7, false), "superseded FE commit " + block);
+                check(!chunk.isUnsaved() && receiver.getPower() == 11 && restored.getPower() == 105,
+                        "retired receiver cannot change either store " + block);
+                host.setRemoved();
+                equal(0, restored.transferPower(7), "live replacement accepts HE " + block);
+                check(chunk.isUnsaved() && restored.getPower() == 112, "replacement saves only new credit " + block);
+            } finally {
+                chunk.setUnsaved(true);
+                level.removeBlock(pos, false);
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "idleProductionPower")
+    public static void outputOnlyMachinesPersistDrainsAndRejectReplacedPorts(GameTestHelper helper) throws Exception {
+        var level = helper.getLevel();
+        var pos = new BlockPos(163272, 200, 162408);
+        var chunk = level.getChunkAt(pos);
+        for (var block : List.of(ModBlocks.FURNACE_COMBINATION.get(), ModBlocks.MACHINE_INTAKE.get(),
+                ModBlocks.MACHINE_MINING_LASER.get(), ModBlocks.MACHINE_STORAGE_DRUM.get())) {
+            var state = block.defaultBlockState();
+            level.setBlock(pos, state, Block.UPDATE_ALL);
+            try {
+                var old = level.getBlockEntity(pos);
+                var sender = (HbmStandardFluidSender) old;
+                check(!(old instanceof HbmFluidReceiver), "sender has no native input " + block);
+                var fluid = old.getCapability(ForgeCapabilities.FLUID_HANDLER, Direction.NORTH).orElseThrow(AssertionError::new);
+                var items = old.getCapability(ForgeCapabilities.ITEM_HANDLER, Direction.NORTH).orElse(null);
+                int productSlot = 0;
+                MachinePollutionBuffers smoke = null;
+                if (old instanceof CombinationOvenBlockEntity oven) {
+                    oven.getTank().setTankType(HbmFluids.WATER);
+                    oven.getItems().setStackInSlot(CombinationOvenBlockEntity.SLOT_OUTPUT, new ItemStack(Items.COAL, 2));
+                    productSlot = 1;
+                    // The separate smoke subscriber must notify the same owner as the public machine facade.
+                    var field = CombinationOvenBlockEntity.class.getDeclaredField("pollution");
+                    field.setAccessible(true);
+                    smoke = (MachinePollutionBuffers) field.get(oven);
+                } else if (old instanceof MiningLaserBlockEntity laser) {
+                    laser.getItems().setStackInSlot(MiningLaserBlockEntity.SLOT_OUTPUT_START, new ItemStack(Items.DIAMOND, 2));
+                } else if (old instanceof StorageDrumBlockEntity drum) {
+                    drum.getItems().setStackInSlot(0, new ItemStack(ModItems.legacyItem("ingot_mercury").get()));
+                } else {
+                    check(items == null && !old.getCapability(ForgeCapabilities.FLUID_HANDLER, Direction.UP).isPresent()
+                            && !old.getCapability(ForgeCapabilities.ENERGY, Direction.UP).isPresent(),
+                            "intake exposes only horizontal resource ports and no inventory");
+                }
+                if (!(old instanceof IntakeBlockEntity)) {
+                    check(items != null && items.extractItem(productSlot, 1, true).getCount() == 1, "live output " + block);
+                }
+                var tanks = sender.getSendingTanks();
+                for (int i = 0; i < tanks.size(); i++) {
+                    var tank = tanks.get(i);
+                    var type = tank.getTankType();
+                    int pressure = tank.getPressure();
+                    HbmStandardFluidSender port = smoke != null && i > 0 ? smoke : sender;
+                    var id = block + " tank " + i;
+                    // The smoke buffers expose a legacy FluidTank through the modern tank API.
+                    var preview = tank.fillReport(type, 50, pressure, true);
+                    check(preview.movedMb() == 50 && !preview.changed() && preview.before().equals(preview.after())
+                            && tank.getFill() == 0, "fill preview " + id);
+                    var filled = tank.fillReport(type, 50, pressure, false);
+                    check(filled.changed() && filled.movedMb() == 50 && filled.before().fillMb() == 0
+                            && filled.after().equals(tank.snapshot()) && tank.getFill() == 50, "fill snapshot " + id);
+                    var drainPreview = tank.drainReport(10, true);
+                    check(drainPreview.movedMb() == 10 && !drainPreview.changed()
+                            && drainPreview.before().equals(drainPreview.after()) && tank.getFill() == 50, "drain preview " + id);
+                    var drained = tank.drainReport(10, false);
+                    check(drained.changed() && drained.movedMb() == 10 && drained.before().equals(filled.after())
+                            && drained.after().equals(tank.snapshot()) && tank.getFill() == 40, "drain snapshot " + id);
+                    chunk.setUnsaved(false);
+                    equal(0, fluid.fill(HbmFluidForgeMappings.toForge(HbmFluids.WATER, 3), FluidAction.EXECUTE),
+                            "no Forge input " + block);
+                    equal(40, port.getFluidAvailable(type, pressure), "correct output identity " + block);
+                    equal(7, port.previewUseUpFluid(type, pressure, 7).movedMb(), "native drain preview " + block);
+                    port.useUpFluid(type, pressure == 0 ? 1 : 0, 7);
+                    check(!chunk.isUnsaved() && tank.getFill() == 40, "wrong pressure and preview stay clean " + block);
+                    equal(7, port.useUpFluidReport(type, pressure, 7).movedMb(), "reported drain " + block);
+                    equal(33, tank.getFill(), "reported drain debits the physical tank " + id);
+                    check(chunk.isUnsaved(), "reported drain persisted " + id);
+                    chunk.setUnsaved(false);
+                    port.useUpFluid(type, pressure, 3);
+                    equal(30, tank.getFill(), "direct drain debits the physical tank " + id);
+                    check(chunk.isUnsaved(), "direct drain persisted " + id);
+                }
+                var fresh = ((net.minecraft.world.level.block.EntityBlock) block).newBlockEntity(pos, state);
+                var saved = old.saveWithoutMetadata();
+                if (smoke != null) {
+                    for (int i = 0; i < 3; i++) {
+                        equal(30, saved.getInt("smoke" + i), "legacy smoke NBT " + i);
+                    }
+                }
+                fresh.load(saved);
+                level.removeBlockEntity(pos);
+                level.setBlockEntity(fresh);
+                old.clearRemoved();
+                chunk.setUnsaved(false);
+                if (items != null) check(items.extractItem(productSlot, 1, false).isEmpty(), "retired output " + block);
+                check(fluid.drain(7, FluidAction.SIMULATE).isEmpty() && fluid.drain(7, FluidAction.EXECUTE).isEmpty(),
+                        "retired Forge tank " + block);
+                var live = ((HbmStandardFluidSender) fresh).getSendingTanks();
+                equal(tanks.size(), live.size(), "preserved output count " + block);
+                for (int i = 0; i < tanks.size(); i++) {
+                    var tank = tanks.get(i);
+                    var type = tank.getTankType();
+                    int pressure = tank.getPressure();
+                    HbmStandardFluidSender port = smoke != null && i > 0 ? smoke : sender;
+                    equal(0, port.getFluidAvailable(type, pressure), "retired output unavailable " + block);
+                    equal(0, port.useUpFluidReport(type, pressure, 7).movedMb(), "retired report " + block);
+                    port.useUpFluid(type, pressure, 3);
+                    check(tank.getFill() == 30 && live.get(i).getFill() == 30 && live.get(i).getTankType() == type
+                            && live.get(i).getPressure() == pressure, "replacement preserves type, pressure and amount " + block);
+                }
+                check(!chunk.isUnsaved(), "retired references leave the replacement clean " + block);
+                old.setRemoved();
+                var first = live.get(0);
+                if (HbmForgeFluidInterop.canExposeToForge(first)) {
+                    var forge = fresh.getCapability(ForgeCapabilities.FLUID_HANDLER, Direction.NORTH).orElseThrow(AssertionError::new);
+                    equal(3, forge.drain(HbmFluidForgeMappings.toForge(first.getTankType(), 3), FluidAction.EXECUTE).getAmount(),
+                            "replacement sends through Forge " + block);
+                } else {
+                    ((HbmStandardFluidSender) fresh).useUpFluid(first.getTankType(), first.getPressure(), 3);
+                }
+                check(chunk.isUnsaved() && first.getFill() == 27, "live replacement pays exactly once " + block);
+            } finally {
+                chunk.setUnsaved(true);
+                level.removeBlock(pos, false);
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "idleProductionPower")
+    public static void liquefactorKeepsBatteryAndOutputDebitsAndLocksRetiredHandles(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = new BlockPos(163240, 200, 162408);
+        var chunk = level.getChunkAt(pos);
+        var state = ModBlocks.MACHINE_LIQUEFACTOR.get().defaultBlockState();
+        level.setBlock(pos, state, Block.UPDATE_ALL);
+        try {
+            var old = (LiquefactorBlockEntity) level.getBlockEntity(pos);
+            var battery = new ItemStack(ModItems.BATTERY_REDSTONE.get());
+            var chargeable = (com.hbm.ntm.energy.HbmChargeableItem) battery.getItem();
+            chargeable.setCharge(battery, 100);
+            old.getItems().setStackInSlot(LiquefactorBlockEntity.SLOT_BATTERY, battery);
+            chunk.setUnsaved(false);
+            LiquefactorBlockEntity.serverTick(level, pos, state, old);
+            check(chunk.isUnsaved() && old.getPower() == 100 && chargeable.getCharge(battery) == 0,
+                    "idle machine saves the battery debit");
+            var fe = old.getCapability(ForgeCapabilities.ENERGY, Direction.UP).orElseThrow(AssertionError::new);
+            var item = old.getCapability(ForgeCapabilities.ITEM_HANDLER, Direction.UP).orElseThrow(AssertionError::new);
+            var fluid = old.getCapability(ForgeCapabilities.FLUID_HANDLER, Direction.UP).orElseThrow(AssertionError::new);
+            var offer = new ItemStack(Items.ENDER_PEARL);
+            check(item.insertItem(0, offer.copy(), true).isEmpty(), "live input accepts a liquefaction ingredient");
+            chunk.setUnsaved(false);
+            equal(7, fe.receiveEnergy(7, true), "FE preview");
+            check(!chunk.isUnsaved() && old.getPower() == 100, "preview does not credit or dirty");
+            equal(7, fe.receiveEnergy(7, false), "FE commit");
+            check(chunk.isUnsaved() && old.getPower() == 107, "received FE");
+            chunk.setUnsaved(false);
+            equal(0, old.transferPower(9), "HE commit");
+            check(chunk.isUnsaved() && old.getPower() == 116, "received HE");
+            old.getTank().setTankType(HbmFluids.WATER);
+            old.getTank().setFill(40);
+            var water = HbmFluidForgeMappings.toForge(HbmFluids.WATER, 7);
+            chunk.setUnsaved(false);
+            equal(0, fluid.fill(water, FluidAction.EXECUTE), "output remains drain-only");
+            equal(7, fluid.drain(water, FluidAction.SIMULATE).getAmount(), "Forge drain preview");
+            equal(7, old.previewUseUpFluid(HbmFluids.WATER, 0, 7).movedMb(), "native drain preview");
+            old.useUpFluid(HbmFluids.NONE, 0, 7);
+            check(!chunk.isUnsaved() && old.getTank().getFill() == 40, "preview and incompatible drain stay clean");
+            equal(7, old.useUpFluidReport(HbmFluids.WATER, 0, 7).movedMb(), "reported drain");
+            check(chunk.isUnsaved() && old.getTank().getFill() == 33, "reported drain persists");
+            chunk.setUnsaved(false);
+            old.useUpFluid(HbmFluids.WATER, 0, 3);
+            check(chunk.isUnsaved() && old.getTank().getFill() == 30, "native drain persists");
+            var disk = old.saveWithoutMetadata();
+            var fresh = new LiquefactorBlockEntity(pos, state);
+            fresh.load(disk);
+            check(!disk.contains("Energy") && fresh.getPower() == 0, "source liquefactor charge is transient");
+            var restored = fresh.getItems().getStackInSlot(LiquefactorBlockEntity.SLOT_BATTERY);
+            check(restored.is(battery.getItem()) && chargeable.getCharge(restored) == 0
+                    && fresh.getTank().getFill() == 30, "battery and output debits survive reload");
+            level.removeBlockEntity(pos);
+            level.setBlockEntity(fresh);
+            chunk.setUnsaved(false);
+            for (boolean revive : List.of(false, true)) {
+                if (revive) old.clearRemoved();
+                equal(7, old.transferPower(7), "retired HE remainder");
+                equal(0, fe.receiveEnergy(7, true), "retired FE preview");
+                equal(0, fe.receiveEnergy(7, false), "retired FE commit");
+                check(!item.isItemValid(0, offer) && ItemStack.matches(offer, item.insertItem(0, offer.copy(), false)),
+                        "retired item handler returns the whole stack");
+                equal(0, old.getFluidAvailable(HbmFluids.WATER, 0), "retired availability");
+                equal(0, old.previewUseUpFluid(HbmFluids.WATER, 0, 7).movedMb(), "retired preview");
+                equal(0, old.useUpFluidReport(HbmFluids.WATER, 0, 7).movedMb(), "retired reported drain");
+                old.useUpFluid(HbmFluids.WATER, 0, 3);
+                check(fluid.drain(7, FluidAction.SIMULATE).isEmpty()
+                        && fluid.drain(water, FluidAction.EXECUTE).isEmpty(), "retired Forge drain");
+            }
+            check(!chunk.isUnsaved() && old.getPower() == 116 && fresh.getPower() == 0
+                    && old.getTank().getFill() == 30 && fresh.getTank().getFill() == 30,
+                    "retired operations cannot spend either machine's resources");
+            old.setRemoved();
+            equal(7, fresh.getCapability(ForgeCapabilities.FLUID_HANDLER, Direction.UP).orElseThrow(AssertionError::new)
+                    .drain(water, FluidAction.EXECUTE).getAmount(), "replacement drains through Forge");
+            check(chunk.isUnsaved() && fresh.getTank().getFill() == 23, "only the live machine pays the drain");
+        } finally {
+            chunk.setUnsaved(true);
+            level.removeBlock(pos, false);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "idleProductionPower")
+    public static void welderSidedHandlersRejectRevivedCoreAfterReplacement(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(1, 5, 1));
+        var state = ModBlocks.MACHINE_ARC_WELDER.get().defaultBlockState();
+        level.setBlock(pos, state, Block.UPDATE_ALL);
+        try {
+            var old = (ArcWelderBlockEntity) level.getBlockEntity(pos);
+            old.getItems().setStackInSlot(ArcWelderBlockEntity.SLOT_OUTPUT, new ItemStack(Items.GOLD_INGOT, 3));
+            old.getInputTank().setTankType(HbmFluids.WATER);
+            old.getInputTank().setFill(11);
+            old.setPower(17);
+            var item = old.getCapability(ForgeCapabilities.ITEM_HANDLER, Direction.NORTH).orElseThrow(AssertionError::new);
+            var fluid = old.getCapability(ForgeCapabilities.FLUID_HANDLER, Direction.NORTH).orElseThrow(AssertionError::new);
+            var fe = old.getCapability(ForgeCapabilities.ENERGY, Direction.NORTH).orElseThrow(AssertionError::new);
+            var input = new ItemStack(Items.IRON_INGOT, 2);
+            var water = HbmFluidForgeMappings.toForge(HbmFluids.WATER, 5);
+            check(item.isItemValid(0, input) && item.insertItem(0, input.copy(), true).isEmpty()
+                    && item.extractItem(1, 1, true).is(Items.GOLD_INGOT), "live welder accepts input and exposes output");
+            equal(5, fluid.fill(water, FluidAction.SIMULATE), "live fluid simulation");
+            equal(7, fe.receiveEnergy(7, true), "live FE simulation");
+            var saved = old.saveWithoutMetadata();
+            var fresh = new ArcWelderBlockEntity(pos, state);
+            fresh.load(saved);
+            level.removeBlockEntity(pos);
+            level.setBlockEntity(fresh);
+            old.clearRemoved();
+            try {
+                check(!item.isItemValid(0, input) && !fluid.isFluidValid(0, water), "retired handlers reject offers");
+                for (boolean simulate : List.of(true, false)) {
+                    check(ItemStack.matches(input, item.insertItem(0, input.copy(), simulate))
+                            && item.extractItem(1, 1, simulate).isEmpty(), "retired inventory cannot take or deliver items");
+                    equal(0, fluid.fill(water, simulate ? FluidAction.SIMULATE : FluidAction.EXECUTE), "retired fluid input");
+                    equal(0, fe.receiveEnergy(7, simulate), "retired FE input");
+                }
+                equal(7, old.transferPower(7), "retired HE remainder");
+                equal(5, old.transferFluid(HbmFluids.WATER, 0, 5), "retired fluid remainder");
+                check(saved.equals(old.saveWithoutMetadata()) && saved.equals(fresh.saveWithoutMetadata()),
+                        "cached handles leave both inventories, tanks and energy intact");
+            } finally {
+                old.setRemoved();
+            }
+            var live = fresh.getCapability(ForgeCapabilities.ITEM_HANDLER, Direction.NORTH).orElseThrow(AssertionError::new);
+            check(live.insertItem(0, input.copy(), false).isEmpty()
+                    && ItemStack.matches(input, fresh.getItems().getStackInSlot(ArcWelderBlockEntity.SLOT_INPUT_1))
+                    && live.extractItem(1, 1, false).is(Items.GOLD_INGOT), "replacement still uses yellow input and common output");
+            equal(5, fresh.getCapability(ForgeCapabilities.FLUID_HANDLER, Direction.NORTH).orElseThrow(AssertionError::new)
+                    .fill(water, FluidAction.EXECUTE), "replacement accepts fluid");
+            equal(7, fresh.getCapability(ForgeCapabilities.ENERGY, Direction.NORTH).orElseThrow(AssertionError::new)
+                    .receiveEnergy(7, false), "replacement accepts FE");
+            equal(0, fresh.transferPower(7), "replacement accepts HE");
+            equal(31, fresh.getPower(), "HE and FE credit the replacement once each");
+            equal(16, fresh.getInputTank().getFill(), "fluid credited once");
+            check(saved.equals(old.saveWithoutMetadata()), "replacement does not share mutable inventory with old core");
+        } finally {
+            level.removeBlock(pos, false);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "paResourceChanges")
+    public static void paIdleCoreSavesExternalChangesOnlyOnCommit(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = new BlockPos(162408, 200, 162408);
+        var chunk = level.getChunkAt(pos);
+        level.setBlock(pos, ModBlocks.PA_RFC.get().defaultBlockState(), Block.UPDATE_ALL);
+        try {
+            var host = (PARfcBlockEntity) level.getBlockEntity(pos);
+            var fe = host.getCapability(ForgeCapabilities.ENERGY, Direction.UP)
+                    .orElseThrow(() -> new AssertionError("RFC energy capability"));
+            host.getHotCoolant().setFill(100);
+            chunk.setUnsaved(false);
+            equal(80, fe.receiveEnergy(80, true), "FE preview");
+            host.previewTransferFluid(HbmFluids.PERFLUOROMETHYL_COLD, 0, 16);
+            host.previewUseUpFluid(HbmFluids.PERFLUOROMETHYL, 0, 17);
+            host.useUpFluid(HbmFluids.PERFLUOROMETHYL_COLD, 0, 5);
+            check(!chunk.isUnsaved(), "previews and rejected transfers leave the chunk clean");
+            equal(80, fe.receiveEnergy(80, false), "FE accepted");
+            check(chunk.isUnsaved(), "FE persisted");
+            chunk.setUnsaved(false);
+            equal(0, host.transferPower(25), "HE accepted");
+            check(chunk.isUnsaved(), "HE persisted");
+            chunk.setUnsaved(false);
+            equal(0, host.transferFluid(HbmFluids.PERFLUOROMETHYL_COLD, 0, 16), "cold accepted");
+            check(chunk.isUnsaved(), "cold persisted");
+            chunk.setUnsaved(false);
+            host.useUpFluid(HbmFluids.PERFLUOROMETHYL, 0, 17);
+            check(chunk.isUnsaved(), "hot persisted");
+            var fresh = new PARfcBlockEntity(pos, host.getBlockState());
+            fresh.load(host.saveWithoutMetadata());
+            equal(105, fresh.getPower(), "saved HE");
+            equal(16, fresh.getColdCoolant().getFill(), "saved cold");
+            equal(83, fresh.getHotCoolant().getFill(), "saved hot");
+            chunk.setUnsaved(false);
+            equal(8, host.transferFluidReport(HbmFluids.PERFLUOROMETHYL_COLD, 0, 8).movedMb(), "cold report");
+            check(chunk.isUnsaved(), "reported cold transfer persisted");
+            chunk.setUnsaved(false);
+            equal(9, host.useUpFluidReport(HbmFluids.PERFLUOROMETHYL, 0, 9).movedMb(), "hot report");
+            check(chunk.isUnsaved(), "reported hot transfer persisted");
+            host.setRemoved();
+            equal(7, host.transferPower(7), "removed receiver rejects HE");
+            equal(7, host.transferFluid(HbmFluids.PERFLUOROMETHYL_COLD, 0, 7), "removed receiver rejects coolant");
+            host.useUpFluid(HbmFluids.PERFLUOROMETHYL, 0, 7);
+            equal(74, host.getHotCoolant().getFill(), "removed provider retains coolant");
+        } finally {
+            level.removeBlock(pos, false);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "paSplitChunk")
+    public static void paLoadedEntranceWaitsForUnavailableCore(GameTestHelper helper) {
+        var level = helper.getLevel();
+        // Leave two blocks for neighbor updates so setup never reads the next chunk.
+        var entry = new BlockPos(160013, 200, 160008);
+        var core = entry.east(4);
+        level.getChunkAt(entry);
+        level.setBlock(entry, ModBlocks.DUMMY_BLOCK.get().defaultBlockState(), Block.UPDATE_CLIENTS);
+        try {
+            ((MultiblockDummyBlockEntity) level.getBlockEntity(entry)).setCorePos(core);
+            check(!level.hasChunkAt(core), "adjacent core chunk starts unloaded");
+            var source = new PASourceBlockEntity(entry.west(5), ModBlocks.PA_SOURCE.get().defaultBlockState());
+            source.setLevel(level);
+            var seed = source.saveWithoutMetadata();
+            var particle = new PASourceBlockEntity.Particle(source, entry, Direction.EAST,
+                    new ItemStack(Items.CHICKEN), new ItemStack(Items.CHICKEN));
+            particle.addMomentum(3200);
+            seed.put("particle", particle.write());
+            source.load(seed);
+            var chunk = level.getChunkAt(entry);
+            chunk.setUnsaved(false);
+            source.serverTick();
+            check(!chunk.isUnsaved(), "stationary paused particle does not dirty its chunk");
+            check(source.getState() == PASourceBlockEntity.PAState.PAUSE_UNLOADED
+                    && particle.write().equals(source.saveWithoutMetadata().getCompound("particle"))
+                    && !level.hasChunkAt(core), "split entrance pauses without loading the core or losing the particle");
+            level.getChunkAt(core);
+            source.serverTick();
+            check(source.getState() == PASourceBlockEntity.PAState.CRASH_DERAIL
+                    && !source.saveWithoutMetadata().contains("particle"), "loaded missing core still derails");
+            var rfcState = ModBlocks.PA_RFC.get().defaultBlockState()
+                    .setValue(com.hbm.ntm.block.HorizontalMachineBlock.FACING, Direction.SOUTH);
+            level.setBlock(core, rfcState, Block.UPDATE_ALL);
+            var rfc = (PARfcBlockEntity) level.getBlockEntity(core);
+            var cold = rfc.saveWithoutMetadata();
+            cold.putFloat("temperature", 123);
+            rfc.load(cold);
+            rfc.setPower(PARfcBlockEntity.USAGE);
+            source.load(seed);
+            source.stepParticle();
+            var resumed = source.saveWithoutMetadata().getCompound("particle");
+            equal(3300, resumed.getInt("momentum"), "saved paused particle resumes when the core is available");
+            equal(core.getX() + 5, resumed.getInt("x"), "resumed exit");
+            equal(0, rfc.getPower(), "resumed RFC paid once");
+        } finally {
+            if (level.hasChunkAt(core)) level.removeBlock(core, false);
+            level.removeBlock(entry, false);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "paLiveLine")
+    public static void paRealLineSavesEveryPassAndConsumesCapsulesOnce(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var start = new BlockPos(161610, 200, 161608);
+        var blocks = List.of(ModBlocks.PA_SOURCE.get(), ModBlocks.PA_RFC.get(), ModBlocks.PA_QUADRUPOLE.get(),
+                ModBlocks.PA_RFC.get(), ModBlocks.PA_QUADRUPOLE.get(), ModBlocks.PA_RFC.get(),
+                ModBlocks.PA_QUADRUPOLE.get(), ModBlocks.PA_BEAMLINE.get(), ModBlocks.PA_DIPOLE.get(),
+                ModBlocks.PA_DETECTOR.get());
+        int[] centers = {0, 9, 15, 21, 27, 33, 39, 42, 45, 51};
+        var hosts = new ArrayList<PABlockEntity>();
+        for (int i = -1; i <= 5; i++) level.getChunkAt(start.east(i * 16));
+        try {
+            for (int i = 0; i < blocks.size(); i++) {
+                var pos = start.east(centers[i]);
+                var block = blocks.get(i);
+                var state = block.defaultBlockState().setValue(com.hbm.ntm.block.HorizontalMachineBlock.FACING, Direction.SOUTH);
+                level.setBlock(pos, state, Block.UPDATE_ALL);
+                ((com.hbm.ntm.multiblock.LegacyMultiblockPlaceable) block)
+                        .completeDirectMultiblockPlacement(level, pos, state, null, new ItemStack(block));
+                var host = (PABlockEntity) level.getBlockEntity(pos);
+                hosts.add(host);
+                var seed = host.saveWithoutMetadata();
+                seed.putFloat("temperature", 123);
+                if (host instanceof PADipoleBlockEntity) seed.putInt("dirUpper", 1);
+                host.load(seed);
+                host.setPower(host.getUsage());
+                if (host instanceof PAQuadrupoleBlockEntity || host instanceof PADipoleBlockEntity) {
+                    host.getItems().setStackInSlot(1, new ItemStack(ModItems.PA_COIL_GOLD.get()));
+                }
+            }
+            var source = (PASourceBlockEntity) hosts.get(0);
+            var detector = (PADetectorBlockEntity) hosts.get(9);
+            var beamline = (PABeamlineBlockEntity) hosts.get(7);
+            var beamPos = beamline.getBlockPos();
+            var player = new net.minecraftforge.common.util.FakePlayer(level,
+                    new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "pa_window"));
+            var hand = net.minecraft.world.InteractionHand.MAIN_HAND;
+            player.setItemInHand(hand, new ItemStack(ModItems.SCREWDRIVER.get()));
+            var entrance = new net.minecraft.world.phys.BlockHitResult(
+                    net.minecraft.world.phys.Vec3.atCenterOf(beamPos.west()), Direction.UP, beamPos.west(), false);
+            check(ModItems.SCREWDRIVER.get().useOn(new net.minecraft.world.item.context.UseOnContext(player, hand, entrance))
+                    .consumesAction() && beamline.hasWindow() && level.getBlockEntity(beamPos) == beamline
+                    && level.getBlockState(beamPos).getValue(com.hbm.ntm.block.ParticleAcceleratorBlock.WINDOW),
+                    "screwdriver opens the window from the entrance without replacing the beamline");
+            var mirror = new PABeamlineBlockEntity(beamPos, beamline.getBlockState());
+            mirror.handleUpdateTag(beamline.getUpdateTag());
+            check(mirror.hasWindow() && mirror.getFlash(1) == 0, "open window starts dark");
+            source.getItems().setStackInSlot(1, new ItemStack(ModItems.PARTICLE_COPPER.get()));
+            source.getItems().setStackInSlot(2, new ItemStack(ModItems.PARTICLE_HYDROGEN.get()));
+            detector.getItems().setStackInSlot(1, new ItemStack(ModItems.PARTICLE_EMPTY.get(), 2));
+            source.serverTick();
+            check(source.getItems().getStackInSlot(3).is(ModItems.PARTICLE_EMPTY.get())
+                    && source.getItems().getStackInSlot(4).is(ModItems.PARTICLE_EMPTY.get()), "two source remainders");
+            var chunk = level.getChunkAt(start);
+            // No ongoing cooling/heating to mask missing dirty notifications for the trajectory.
+            var launched = source.saveWithoutMetadata();
+            launched.putFloat("temperature", 293);
+            source.load(launched);
+            for (int i = 1; i < hosts.size(); i++) {
+                var host = hosts.get(i);
+                var target = level.getChunkAt(host.getBlockPos());
+                chunk.setUnsaved(false);
+                target.setUnsaved(false);
+                source.serverTick();
+                check(chunk.isUnsaved(), "source saves particle movement or removal at " + i);
+                check(host.getUsage() == 0 || target.isUnsaved(), "remote component saves debit at " + i);
+                equal(0, host.getPower(), "exact debit at " + i);
+                if (i == 3) source.load(source.saveWithoutMetadata());
+            }
+            check(source.getState() == PASourceBlockEntity.PAState.SUCCESS
+                    && !source.saveWithoutMetadata().contains("particle"), "one completed particle");
+            equal(300, source.getLastSpeed(), "three RFC passes");
+            var packet = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+            try {
+                beamline.serializeLegacyBufPacket(packet);
+                mirror.deserializeLegacyBufPacket(packet);
+            } finally {
+                packet.release();
+            }
+            check(mirror.hasWindow() && mirror.getFlash(1) == 2, "real pass lights the open window");
+            for (int i = 0; i < 8; i++) {
+                mirror.clientTick();
+                check(mirror.getFlash(0.5F) == 2.0F - (i + 0.5F) * 0.25F, "window flash interpolation");
+            }
+            check(mirror.getFlash(1) == 0 && mirror.hasWindow(), "window stays open after the flash");
+            var exit = new net.minecraft.world.phys.BlockHitResult(
+                    net.minecraft.world.phys.Vec3.atCenterOf(beamPos.east()), Direction.UP, beamPos.east(), false);
+            check(ModItems.SCREWDRIVER.get().useOn(new net.minecraft.world.item.context.UseOnContext(player, hand, exit))
+                    .consumesAction() && !beamline.hasWindow()
+                    && !level.getBlockState(beamPos).getValue(com.hbm.ntm.block.ParticleAcceleratorBlock.WINDOW),
+                    "screwdriver closes the window from the exit");
+            mirror.handleUpdateTag(beamline.getUpdateTag());
+            check(!mirror.hasWindow(), "closed window syncs");
+            equal(1, detector.getItems().getStackInSlot(1).getCount(), "one empty capsule consumed");
+            check(detector.getItems().getStackInSlot(3).is(ModItems.PARTICLE_AMAT.get()), "published unordered recipe");
+            source.serverTick();
+            equal(1, detector.getItems().getStackInSlot(3).getCount(), "no repeated product");
+        } finally {
+            for (var host : hosts) level.removeBlock(host.getBlockPos(), false);
+        }
+        helper.succeed();
     }
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "logicPaSourceRemainder")
@@ -1059,6 +2056,181 @@ public final class ProductionProcessingIoGameTests {
         if(host instanceof FelBlockEntity machine)return machine.getItems();
         if(host instanceof LegacyGenericSelectorMachineBlockEntity machine)return machine.getItems();
         return null;
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "productionShredderSlots")
+    public static void shredderSlotLimitsSelectAchievableBatchesAndPreserveOversizedInputs(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(2, 5, 2));
+        var manager = level.getRecipeManager();
+        var saved = List.copyOf(manager.getRecipes());
+        var alternatives = net.minecraft.world.item.crafting.Ingredient.of(Items.ENDER_PEARL, Items.IRON_INGOT);
+        var large = shredderRecipe("large", HbmIngredient.of(alternatives, 17), new ItemStack(Items.GOLD_INGOT), 0);
+        var small = shredderRecipe("small", HbmIngredient.of(Items.ENDER_PEARL, 2), new ItemStack(Items.GOLD_NUGGET), 1);
+        level.setBlock(pos, ModBlocks.MACHINE_SHREDDER.get().defaultBlockState(), Block.UPDATE_ALL);
+        var host = (ShredderBlockEntity) level.getBlockEntity(pos);
+        var items = host.getItems();
+        try {
+            manager.replaceRecipes(List.of(large));
+            var pipe = host.getCapability(ForgeCapabilities.ITEM_HANDLER, Direction.NORTH).orElseThrow(AssertionError::new);
+            items.setStackInSlot(27, new ItemStack(ModItems.SHREDDER_BLADES_STEEL.get()));
+            items.setStackInSlot(28, new ItemStack(ModItems.SHREDDER_BLADES_STEEL.get()));
+            host.setPower(296);
+            for (int slot = 0; slot < 9; slot++) {
+                var pearl = new ItemStack(Items.ENDER_PEARL);
+                check(!items.isItemValid(slot, pearl) && !pipe.isItemValid(slot, pearl)
+                        && ItemStack.matches(pearl, pipe.insertItem(slot, pearl.copy(), true))
+                        && ItemStack.matches(pearl, pipe.insertItem(slot, pearl.copy(), false))
+                        && items.getStackInSlot(slot).isEmpty(), "a 16-stack cannot start a 17-item batch in slot " + slot);
+            }
+            for (int n = 0; n < 16; n++) {
+                check(pipe.insertItem(7, new ItemStack(Items.IRON_INGOT), false).isEmpty(),
+                        "the alternative with a larger stack limit can arrive singly");
+            }
+            ShredderBlockEntity.serverTick(level, pos, host.getBlockState(), host);
+            equal(296, host.getPower(), "sixteen ingots leave the incomplete batch idle");
+            check(pipe.insertItem(7, new ItemStack(Items.IRON_INGOT), false).isEmpty(), "complete the large batch");
+            manager.replaceRecipes(List.of(large, small));
+            for (int slot = 0; slot < 7; slot++) {
+                var pearl = new ItemStack(Items.ENDER_PEARL);
+                check(pipe.isItemValid(slot, pearl) && pipe.insertItem(slot, pearl.copy(), true).isEmpty()
+                        && items.getStackInSlot(slot).isEmpty(), "reachable second recipe allows a partial delivery");
+                check(pipe.insertItem(slot, pearl.copy(), false).isEmpty()
+                        && pipe.insertItem(slot, pearl.copy(), false).isEmpty(), "complete the reachable pair");
+                check(ItemStack.matches(pearl, pipe.insertItem(slot, pearl.copy(), false))
+                        && items.getStackInSlot(slot).getCount() == 2,
+                        "a complete pair yields to empty slots despite the overlapping 17-item recipe");
+            }
+            var old = new ItemStack(Items.ENDER_PEARL, 19);
+            old.getOrCreateTag().putString("source_batch", "keep");
+            items.setStackInSlot(8, old.copy());
+            host.load(host.saveWithoutMetadata());
+            check(ItemStack.matches(old, items.getStackInSlot(8)), "the old oversized stack survives disk loading");
+            for (int tick = 1; tick < ShredderBlockEntity.PROCESSING_SPEED; tick++) {
+                ShredderBlockEntity.serverTick(level, pos, host.getBlockState(), host);
+            }
+            equal(1, host.getPower(), "source starts the final tick with one HE");
+            equal(59, host.getProgress(), "nine inputs share one cycle");
+            ShredderBlockEntity.serverTick(level, pos, host.getBlockState(), host);
+            equal(0, host.getPower(), "one positive HE completes the last tick");
+            for (int slot = 0; slot < 8; slot++) check(items.getStackInSlot(slot).isEmpty(), "paid input " + slot);
+            check(ItemStack.matches(old.copyWithCount(2), items.getStackInSlot(8)),
+                    "the saved stack pays all seventeen and retains the tagged remainder");
+            check(ItemStack.matches(new ItemStack(Items.GOLD_NUGGET, 7), pipe.extractItem(9, 64, false))
+                    && ItemStack.matches(new ItemStack(Items.GOLD_INGOT, 2), pipe.extractItem(10, 64, false)),
+                    "all nine independent batches settle once in source order");
+            for (int slot : new int[] {27, 28}) {
+                equal(1, items.getStackInSlot(slot).getDamageValue(), "one blade wear per shared cycle");
+            }
+        } finally {
+            manager.replaceRecipes(saved);
+            for (int i = 0; i < items.getSlots(); i++) items.setStackInSlot(i, ItemStack.EMPTY);
+            level.removeBlock(pos, false);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "productionShredderOutputLimit")
+    public static void shredderRefusesOversizedWholeProductsBeforeUsingPowerOrBlades(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(2, 5, 2));
+        var manager = level.getRecipeManager();
+        var saved = List.copyOf(manager.getRecipes());
+        level.setBlock(pos, ModBlocks.MACHINE_SHREDDER.get().defaultBlockState(), Block.UPDATE_ALL);
+        var host = (ShredderBlockEntity) level.getBlockEntity(pos);
+        var items = host.getItems();
+        try {
+            manager.replaceRecipes(List.of(
+                    shredderRecipe("over_item", HbmIngredient.of(Items.DIAMOND, 1), new ItemStack(Items.ENDER_PEARL, 17), 0),
+                    shredderRecipe("over_slot", HbmIngredient.of(Items.COPPER_INGOT, 1), new ItemStack(Items.IRON_INGOT, 65), 1),
+                    shredderRecipe("exact", HbmIngredient.of(Items.EMERALD, 1), new ItemStack(Items.ENDER_PEARL, 16), 2)));
+            items.setStackInSlot(27, new ItemStack(ModItems.SHREDDER_BLADES_STEEL.get()));
+            items.setStackInSlot(28, new ItemStack(ModItems.SHREDDER_BLADES_STEEL.get()));
+            items.setStackInSlot(0, new ItemStack(Items.DIAMOND));
+            items.setStackInSlot(1, new ItemStack(Items.COPPER_INGOT));
+            host.setPower(600);
+            for (int tick = 0; tick < ShredderBlockEntity.PROCESSING_SPEED; tick++) {
+                ShredderBlockEntity.serverTick(level, pos, host.getBlockState(), host);
+            }
+            equal(600, host.getPower(), "oversized products cannot use an empty output slot");
+            equal(0, host.getProgress(), "blocked batches never begin");
+            for (int slot : new int[] {27, 28}) {
+                equal(0, items.getStackInSlot(slot).getDamageValue(), "blocked batches preserve blades");
+            }
+            items.setStackInSlot(8, new ItemStack(Items.EMERALD));
+            for (int tick = 0; tick < ShredderBlockEntity.PROCESSING_SPEED; tick++) {
+                ShredderBlockEntity.serverTick(level, pos, host.getBlockState(), host);
+            }
+            equal(300, host.getPower(), "only the valid batch enables a cycle");
+            check(items.getStackInSlot(0).is(Items.DIAMOND) && items.getStackInSlot(1).is(Items.COPPER_INGOT)
+                    && items.getStackInSlot(8).isEmpty(), "an active neighboring slot cannot spend blocked inputs");
+            check(ItemStack.matches(new ItemStack(Items.ENDER_PEARL, 16), items.getStackInSlot(9)),
+                    "exactly one legal whole output reaches the first free slot");
+            for (int slot = 10; slot <= 26; slot++) check(items.getStackInSlot(slot).isEmpty(), "no split overflow");
+        } finally {
+            manager.replaceRecipes(saved);
+            for (int i = 0; i < items.getSlots(); i++) items.setStackInSlot(i, ItemStack.EMPTY);
+            level.removeBlock(pos, false);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "productionShredderRolls")
+    public static void shredderReservesEveryPossibleProductAndRollsOnceOnCompletion(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(2, 5, 2));
+        var manager = level.getRecipeManager();
+        var saved = List.copyOf(manager.getRecipes());
+        level.setBlock(pos, ModBlocks.MACHINE_SHREDDER.get().defaultBlockState(), Block.UPDATE_ALL);
+        var host = (ShredderBlockEntity) level.getBlockEntity(pos);
+        var items = host.getItems();
+        try {
+            var product = HbmItemOutput.oneOf(List.of(
+                    new HbmItemOutput.Entry(new ItemStack(Items.IRON_INGOT), 1, 1),
+                    new HbmItemOutput.Entry(new ItemStack(Items.COPPER_INGOT, 2), 1, 1),
+                    new HbmItemOutput.Entry(new ItemStack(Items.DIAMOND, 65), 1, 0)));
+            int[] rolls = {0};
+            var recipe = new ItemProcessingRecipe(new ResourceLocation("test", "shredder_weighted"),
+                    ItemProcessingRecipe.Machine.SHREDDER, HbmIngredient.of(Items.CLAY_BALL, 2),
+                    List.of(product), java.util.Optional.empty(), 60, 0) {
+                @Override
+                public List<ItemStack> rollOutputStacks(net.minecraft.util.RandomSource random) {
+                    rolls[0]++;
+                    return super.rollOutputStacks(random);
+                }
+            };
+            manager.replaceRecipes(List.of(recipe));
+            items.setStackInSlot(27, new ItemStack(ModItems.SHREDDER_BLADES_STEEL.get()));
+            items.setStackInSlot(28, new ItemStack(ModItems.SHREDDER_BLADES_STEEL.get()));
+            items.setStackInSlot(0, new ItemStack(Items.CLAY_BALL, 3));
+            for (int slot = 9; slot <= 26; slot++) items.setStackInSlot(slot, new ItemStack(Items.IRON_INGOT, 63));
+            items.setStackInSlot(26, new ItemStack(Items.COPPER_INGOT, 63));
+            host.setPower(300);
+            ShredderBlockEntity.serverTick(level, pos, host.getBlockState(), host);
+            check(rolls[0] == 0 && host.getPower() == 300 && host.getProgress() == 0,
+                    "one insufficient copper slot blocks both outcomes without rolling");
+            items.setStackInSlot(26, new ItemStack(Items.COPPER_INGOT, 62));
+            for (int tick = 1; tick <= ShredderBlockEntity.PROCESSING_SPEED; tick++) {
+                ShredderBlockEntity.serverTick(level, pos, host.getBlockState(), host);
+                equal(tick == ShredderBlockEntity.PROCESSING_SPEED ? 1 : 0, rolls[0], "only roll at settlement");
+            }
+            int iron = items.getStackInSlot(9).getCount();
+            int copper = items.getStackInSlot(26).getCount();
+            check(host.getPower() == 0 && items.getStackInSlot(0).getCount() == 1
+                    && (iron == 64 && copper == 62 || iron == 63 && copper == 64),
+                    "exactly one legal product and one paid batch");
+        } finally {
+            manager.replaceRecipes(saved);
+            for (int i = 0; i < items.getSlots(); i++) items.setStackInSlot(i, ItemStack.EMPTY);
+            level.removeBlock(pos, false);
+        }
+        helper.succeed();
+    }
+
+    private static ItemProcessingRecipe shredderRecipe(String name, HbmIngredient input, ItemStack output, int order) {
+        return new ItemProcessingRecipe(new ResourceLocation(HbmNtm.MOD_ID, "test_shredder_" + name),
+                ItemProcessingRecipe.Machine.SHREDDER, input, List.of(HbmItemOutput.of(output)),
+                java.util.Optional.empty(), ShredderBlockEntity.PROCESSING_SPEED, 0F, order);
     }
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "productionShredderRaw")

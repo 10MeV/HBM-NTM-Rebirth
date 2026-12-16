@@ -63,6 +63,7 @@ public final class HbmDevelopmentEvents {
                     com.hbm.ntm.gametest.NuclearConversionGameTests.class,
                     com.hbm.ntm.gametest.AlexandriteWorldgenGameTests.class,
                     com.hbm.ntm.gametest.WorldgenNoiseGameTests.class,
+                    com.hbm.ntm.gametest.DudWorldgenGameTests.class,
                     com.hbm.ntm.gametest.NaturalOreCaveGameTests.class,
                     com.hbm.ntm.gametest.NetherOreGameTests.class,
                     com.hbm.ntm.gametest.NetherDepthGameTests.class,
@@ -75,6 +76,8 @@ public final class HbmDevelopmentEvents {
                     com.hbm.ntm.gametest.NuclearProductionIoGameTests.class,
                     com.hbm.ntm.gametest.SteamPowerIoGameTests.class,
                     com.hbm.ntm.gametest.MetallurgyIoGameTests.class,
+                    com.hbm.ntm.gametest.ArcWelderLifecycleGameTests.class,
+                    com.hbm.ntm.gametest.IndustrialRecipeTransferGameTests.class,
                     com.hbm.ntm.gametest.ProductionProcessingIoGameTests.class,
                     com.hbm.ntm.gametest.MachineUpgradeRegressionGameTests.class,
                     com.hbm.ntm.gametest.MachineUpgradeCoverageGameTests.class,
@@ -213,6 +216,7 @@ public final class HbmDevelopmentEvents {
         event.register(com.hbm.ntm.gametest.DepthRockExplosionGameTests.class);
         event.register(com.hbm.ntm.gametest.AlexandriteWorldgenGameTests.class);
         event.register(com.hbm.ntm.gametest.WorldgenNoiseGameTests.class);
+        event.register(com.hbm.ntm.gametest.DudWorldgenGameTests.class);
         event.register(com.hbm.ntm.gametest.NaturalOreCaveGameTests.class);
         event.register(com.hbm.ntm.gametest.NetherOreGameTests.class);
         event.register(com.hbm.ntm.gametest.NetherDepthGameTests.class);
@@ -231,6 +235,8 @@ public final class HbmDevelopmentEvents {
         event.register(com.hbm.ntm.gametest.SteamPowerIoGameTests.class);
         event.register(com.hbm.ntm.gametest.NuclearProductionIoGameTests.class);
         event.register(com.hbm.ntm.gametest.MetallurgyIoGameTests.class);
+        event.register(com.hbm.ntm.gametest.ArcWelderLifecycleGameTests.class);
+        event.register(com.hbm.ntm.gametest.IndustrialRecipeTransferGameTests.class);
         event.register(com.hbm.ntm.gametest.ProductionProcessingIoGameTests.class);
         event.register(com.hbm.ntm.gametest.MachineUpgradeRegressionGameTests.class);
         event.register(com.hbm.ntm.gametest.MachineUpgradeCoverageGameTests.class);

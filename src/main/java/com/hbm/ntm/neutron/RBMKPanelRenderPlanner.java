@@ -48,7 +48,8 @@ public final class RBMKPanelRenderPlanner {
     public static final double GRAPH_Z_SPAN = 0.75D;
 
     public static final double TERMINAL_LOCAL_X = 0.25D;
-    public static final double TERMINAL_TEXT_X = 0.0635D;
+    // The model pose is popped before the text pass. Both offsets are relative to the panel.
+    public static final double TERMINAL_TEXT_X = TERMINAL_LOCAL_X + 0.0635D;
     public static final double TERMINAL_TEXT_Y = 0.125D;
     public static final double TERMINAL_TEXT_Z = 0.0625D * 5.5D;
     public static final float TERMINAL_TEXT_SCALE = 1.0F / 250.0F;
@@ -208,7 +209,7 @@ public final class RBMKPanelRenderPlanner {
             boolean hasPrefix = i == 0 || !safeString(label).isEmpty();
             lines.add(new TerminalLine(i, hasPrefix ? "> " + safeString(label) : "", i == 0 ? suffix : ""));
         }
-        int color = safe.repeatCommand().isEmpty() ? TERMINAL_NORMAL_COLOR : TERMINAL_REPEAT_COLOR;
+        int color = safe.doesRepeat() ? TERMINAL_REPEAT_COLOR : TERMINAL_NORMAL_COLOR;
         return new TerminalRenderPlan(TERMINAL_TEXT_X, TERMINAL_TEXT_Y, TERMINAL_TEXT_Z, TERMINAL_TEXT_SCALE,
                 TERMINAL_MAX_TEXT_WIDTH, color, List.copyOf(lines));
     }

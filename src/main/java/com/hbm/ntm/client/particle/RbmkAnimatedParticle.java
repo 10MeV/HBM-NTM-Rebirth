@@ -10,6 +10,7 @@ import net.minecraft.client.particle.TextureSheetParticle;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.core.particles.SimpleParticleType;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
@@ -18,6 +19,8 @@ import org.joml.Quaternionf;
 
 @OnlyIn(Dist.CLIENT)
 public class RbmkAnimatedParticle extends TextureSheetParticle implements HbmDeferredParticleRenderer.DeferredParticle {
+    private static final ResourceLocation STEAM_TEXTURE =
+            new ResourceLocation("hbm_ntm_rebirth", "textures/particle/rbmk_jet_steam.png");
     private static SpriteSet flameSprites;
     private static SpriteSet steamSprites;
     private static SpriteSet mushSprites;
@@ -93,7 +96,9 @@ public class RbmkAnimatedParticle extends TextureSheetParticle implements HbmDef
         if (alpha <= 0.0F) {
             return;
         }
-        VertexConsumer consumer = HbmDeferredParticleRenderer.particleSheetAdditiveNoFogConsumer(buffer);
+        VertexConsumer consumer = mode == Mode.STEAM
+                ? HbmDeferredParticleRenderer.texturedAdditiveNoFogConsumer(STEAM_TEXTURE, buffer)
+                : HbmDeferredParticleRenderer.particleSheetAdditiveNoFogConsumer(buffer);
         Vec3 cameraPos = camera.getPosition();
         float x = (float) (Mth.lerp(partialTick, this.xo, this.x) - cameraPos.x());
         float y = (float) (Mth.lerp(partialTick, this.yo, this.y) - cameraPos.y());
@@ -102,6 +107,8 @@ public class RbmkAnimatedParticle extends TextureSheetParticle implements HbmDef
         float height = mode == Mode.FLAME ? this.baseScale * 2.0F : mode == Mode.STEAM ? this.baseScale : this.baseScale;
         float offsetX = mode == Mode.STEAM ? -0.9375F : mode == Mode.FLAME ? -1.0F : 0.0F;
         float offsetY = mode == Mode.STEAM ? -0.25F : mode == Mode.MUSH ? this.baseScale : 0.0F;
+        // ParticleRBMKSteam is anchored at its bottom, not centered vertically.
+        float bottomY = mode == Mode.STEAM ? offsetY : -height + offsetY;
         Quaternionf rotation = HbmDeferredParticleRenderer.scratchRotation().rotateY(-camera.getYRot() * Mth.DEG_TO_RAD);
         float u0 = this.cachedU0;
         float u1 = this.cachedU1;
@@ -113,10 +120,14 @@ public class RbmkAnimatedParticle extends TextureSheetParticle implements HbmDef
             u1 = u0 + widthStep * (frame + 1);
             u0 += widthStep * frame;
         } else if (mode == Mode.STEAM) {
-            int frame = ((int) (renderAge / (float) this.lifetime * 20.0F) % 20 + 19) % 20;
-            float widthStep = (u1 - u0) / 20.0F;
-            u1 = u0 + widthStep * (frame + 1);
-            u0 += widthStep * frame;
+            // Legacy animation uses integer age, including frame -1 at both
+            // endpoints. Direct texture UVs preserve its repeat sampling.
+            int frame = (int) ((double) Math.min(this.age, this.lifetime) / this.lifetime * 20) % 20 - 1;
+            float widthStep = 1.0F / 20.0F;
+            u0 = frame * widthStep;
+            u1 = u0 + widthStep;
+            v0 = 0.0F;
+            v1 = 1.0F;
         } else {
             int frame = Mth.clamp((int) (renderAge / (float) this.lifetime * 30.0F), 0, 29);
             float heightStep = (v1 - v0) / 30.0F;
@@ -124,10 +135,10 @@ public class RbmkAnimatedParticle extends TextureSheetParticle implements HbmDef
             v0 += heightStep * frame;
         }
         HbmDeferredParticleRenderer.emitLocalUnlitBillboardQuad(consumer, LightTexture.FULL_BRIGHT, rotation, x, y, z,
-                -width + offsetX, -height + offsetY, 0.0F, u1, v1,
+                -width + offsetX, bottomY, 0.0F, u1, v1,
                 -width + offsetX, height + offsetY, 0.0F, u1, v0,
                 width + offsetX, height + offsetY, 0.0F, u0, v0,
-                width + offsetX, -height + offsetY, 0.0F, u0, v1,
+                width + offsetX, bottomY, 0.0F, u0, v1,
                 1.0F, 1.0F, 1.0F, alpha);
     }
 

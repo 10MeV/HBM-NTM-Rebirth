@@ -4,6 +4,7 @@ import com.hbm.ntm.energy.HbmEnergyReceiver;
 import com.hbm.ntm.fluid.FluidType;
 import com.hbm.ntm.fluid.HbmFluidConnector;
 import com.hbm.ntm.fluid.HbmFluidTank;
+import com.hbm.ntm.fluid.HbmFluidTankSet.TankTransferReport;
 import com.hbm.ntm.fluid.HbmFluids;
 import com.hbm.ntm.fluid.HbmStandardFluidTransceiver;
 import java.util.List;
@@ -87,6 +88,32 @@ public final class MachineCapabilityDelegate implements ICapabilityProvider, Hbm
 
     @Override
     public void useUpFluid(FluidType type, int pressure, long amount) { nativeFluid.useUpFluid(type, pressure, amount); }
+
+    @Override
+    public long getDemand(FluidType type, int pressure) { return nativeFluid.getDemand(type, pressure); }
+
+    @Override
+    public long getFluidAvailable(FluidType type, int pressure) { return nativeFluid.getFluidAvailable(type, pressure); }
+
+    @Override
+    public TankTransferReport previewTransferFluid(FluidType type, int pressure, long amount) {
+        return nativeFluid.previewTransferFluid(type, pressure, amount);
+    }
+
+    @Override
+    public TankTransferReport transferFluidReport(FluidType type, int pressure, long amount) {
+        return nativeFluid.transferFluidReport(type, pressure, amount);
+    }
+
+    @Override
+    public TankTransferReport previewUseUpFluid(FluidType type, int pressure, long amount) {
+        return nativeFluid.previewUseUpFluid(type, pressure, amount);
+    }
+
+    @Override
+    public TankTransferReport useUpFluidReport(FluidType type, int pressure, long amount) {
+        return nativeFluid.useUpFluidReport(type, pressure, amount);
+    }
 
     @Override
     public @NotNull <T> LazyOptional<T> getCapability(@NotNull Capability<T> capability, @Nullable Direction side) {

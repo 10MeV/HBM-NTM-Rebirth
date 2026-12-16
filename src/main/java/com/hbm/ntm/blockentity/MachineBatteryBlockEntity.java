@@ -134,7 +134,16 @@ public class MachineBatteryBlockEntity extends HbmEnergyNetworkBlockEntity imple
         super(type, pos, state, energy);
         this.batteryEnergy = energy;
         this.batteryEnergy.bindModeSupplier(this::getCurrentMode);
+        this.batteryEnergy.onTransfer = this::markTransferredPowerForSave;
         this.ror = createRorDispatcher();
+    }
+
+    private void markTransferredPowerForSave() {
+        // The power network settles after the battery tick, outside its previousPower comparison.
+        // Only mark the battery's own chunk. An ICF controller can be in a different chunk.
+        if (level != null && !level.isClientSide && !isRemoved()) {
+            level.blockEntityChanged(worldPosition);
+        }
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, MachineBatteryBlockEntity blockEntity) {
@@ -869,6 +878,7 @@ public class MachineBatteryBlockEntity extends HbmEnergyNetworkBlockEntity imple
     protected static class BatteryEnergyStorage extends HbmEnergyStorage {
         private HbmEnergyReceiver.ConnectionPriority priority = HbmEnergyReceiver.ConnectionPriority.LOW;
         private IntSupplier modeSupplier = () -> MODE_NONE;
+        private Runnable onTransfer = () -> {};
 
         protected BatteryEnergyStorage(long maxPower, long maxReceive, long maxExtract) {
             super(maxPower, maxReceive, maxExtract);
@@ -882,7 +892,10 @@ public class MachineBatteryBlockEntity extends HbmEnergyNetworkBlockEntity imple
         public long transferPower(long offered) {
             if (offered <= 0L) return 0L;
             long accepted = Math.min(offered, Math.max(0L, getMaxPower() - getPower()));
-            setPower(getPower() + accepted);
+            if (accepted > 0L) {
+                setPower(getPower() + accepted);
+                onTransfer.run();
+            }
             return offered - accepted;
         }
 
@@ -890,7 +903,10 @@ public class MachineBatteryBlockEntity extends HbmEnergyNetworkBlockEntity imple
         public long usePower(long requested) {
             if (requested <= 0L) return 0L;
             long used = Math.min(requested, getPower());
-            setPower(getPower() - used);
+            if (used > 0L) {
+                setPower(getPower() - used);
+                onTransfer.run();
+            }
             return used;
         }
 

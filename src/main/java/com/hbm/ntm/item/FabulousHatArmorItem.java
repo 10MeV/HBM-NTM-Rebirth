@@ -1,12 +1,12 @@
 package com.hbm.ntm.item;
 
+import com.hbm.ntm.damage.HbmArmorDamageCompatibility;
 import com.hbm.items.armor.IAttackHandler;
 import com.hbm.items.armor.IDamageHandler;
 import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ArmorMaterial;
 import net.minecraft.world.item.ItemStack;
@@ -29,7 +29,7 @@ public class FabulousHatArmorItem extends ObjArmorItem implements IAttackHandler
 
     @Override
     public void handleAttack(LivingAttackEvent event, ItemStack armor) {
-        if (!event.getSource().is(DamageTypeTags.BYPASSES_ARMOR) && event.getAmount() <= 2.0F) {
+        if (!HbmArmorDamageCompatibility.isKill(event.getSource()) && event.getAmount() <= 2.0F) {
             event.getEntity().level().playSound(null, event.getEntity().getX(), event.getEntity().getY(),
                     event.getEntity().getZ(), SoundEvents.ITEM_BREAK, SoundSource.PLAYERS, 5.0F,
                     1.0F + event.getEntity().getRandom().nextFloat() * 0.5F);
@@ -39,7 +39,7 @@ public class FabulousHatArmorItem extends ObjArmorItem implements IAttackHandler
 
     @Override
     public void handleDamage(LivingHurtEvent event, ItemStack armor) {
-        if (!event.getSource().is(DamageTypeTags.BYPASSES_ARMOR)) {
+        if (!HbmArmorDamageCompatibility.isKill(event.getSource())) {
             event.setAmount(Math.max(0.0F, event.getAmount() - 2.0F));
         }
     }

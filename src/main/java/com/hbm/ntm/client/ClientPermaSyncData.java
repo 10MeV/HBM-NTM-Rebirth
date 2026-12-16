@@ -1,6 +1,7 @@
 package com.hbm.ntm.client;
 
 import com.hbm.ntm.network.HbmPermaSyncData;
+import com.hbm.ntm.neutron.RBMKDialRuntime;
 import net.minecraft.nbt.CompoundTag;
 
 import java.util.ArrayList;
@@ -12,6 +13,7 @@ public final class ClientPermaSyncData {
 
     public static void update(CompoundTag tag) {
         data = tag == null ? new CompoundTag() : tag.copy();
+        RBMKDialRuntime.readClientDials(data);
         for (ClientPermaSyncDataListener listener : List.copyOf(LISTENERS)) {
             listener.onClientPermaSyncData(data.copy());
         }
@@ -70,6 +72,7 @@ public final class ClientPermaSyncData {
 
     public static void clearAll() {
         data = new CompoundTag();
+        RBMKDialRuntime.readClientDials(null);
         LISTENERS.clear();
     }
 

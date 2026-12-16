@@ -76,12 +76,18 @@ public class NuclearDeviceMenu extends AbstractContainerMenu {
     }
 
     public boolean hasComponent(int slot) {
-        return slot >= 0 && slot < items.getSlots() && !items.getStackInSlot(slot).isEmpty();
+        if (slot < 0 || slot >= items.getSlots()) {
+            return false;
+        }
+        ItemStack stack = items.getStackInSlot(slot);
+        return !stack.isEmpty() && (kind != NuclearDeviceBlock.Kind.N2
+                || stack.is(com.hbm.ntm.registry.ModItems.legacyItem("n2_charge").get()));
     }
 
     @Override
     public boolean stillValid(Player player) {
-        if (blockEntity != null && blockEntity.getLevel() != null && blockEntity.isRemoved()) {
+        if (blockEntity == null || blockEntity.isRemoved()
+                || blockEntity.getLevel() != null && blockEntity.getLevel().getBlockEntity(blockPos) != blockEntity) {
             return false;
         }
         return player.distanceToSqr(

@@ -15,7 +15,7 @@
     "zh_cn": "RBMK冷却器"
   },
   "content": {
-    "en_us": "The cooler is an optional component that can be used to cool an [[RBMK]], however unlike the [[steam channel|RBMK Steam Channel]], the cooler does not allow the heat to be extracted and used. The RBMK cooler uses up cold perfluoromethyl and outputs regular PFM at a constant rate of 50mB/t, and rapidly cools down all RBMK components in a 5x5 area by 200°C/t.",
-    "zh_cn": "冷却器是可选的 [[RBMK]] 散热部件。与[[蒸汽通道|RBMK Steam Channel]]不同，它无法将热量导出利用。RBMK 冷却器以固定 50 mB/t 的速率消耗冷四氟甲烷并输出普通四氟甲烷，以 200°C/t 的速率快速冷却 5×5 范围内的所有 RBMK 部件。"
+    "en_us": "The cooler is an optional component for cooling an [[RBMK]]. Unlike the [[steam channel|RBMK Steam Channel]], it cannot recover the heat for other uses. Each tick, the cooler consumes 50 mB of cold perfluoromethyl and outputs 50 mB of regular PFM if there is room for the full amount. This cools each RBMK column in the surrounding 5×5 area by up to 200°C, down to a minimum of 20°C. The bases of the columns must be level with the base of the cooler.",
+    "zh_cn": "冷却器是可选的 [[RBMK]] 散热部件。与[[蒸汽管道|RBMK Steam Channel]]不同，它无法将热量导出利用。每刻有足够的原料和输出空间时，冷却器消耗 50 mB 冷四氟甲烷，输出 50 mB 普通四氟甲烷，并使周围 5×5 范围内的每根 RBMK 柱最多降温 200°C，最低降至 20°C。柱底须与冷却器底部在同一高度。"
   }
 }

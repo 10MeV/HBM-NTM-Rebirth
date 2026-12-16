@@ -73,6 +73,12 @@ public class C130Entity extends Entity {
     }
 
     @Override
+    public void onAddedToWorld() {
+        super.onAddedToWorld();
+        forceCurrentChunk();
+    }
+
+    @Override
     public void tick() {
         if (level().isClientSide()) health = entityData.get(HEALTH);
         else entityData.set(HEALTH, health);

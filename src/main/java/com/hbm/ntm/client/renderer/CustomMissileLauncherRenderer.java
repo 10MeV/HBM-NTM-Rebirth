@@ -169,9 +169,7 @@ public class CustomMissileLauncherRenderer implements BlockEntityRenderer<Custom
     }
 
     private static boolean isValidForPad(CustomMissilePartProfile.Assembly assembly, PartSize padSize) {
-        return assembly != null && assembly.isCompleteForLaunch()
-                && assembly.fuselage() != null
-                && assembly.fuselage().profile().top() == padSize;
+        return assembly != null && assembly.isVisibleOnPad(padSize);
     }
 
     private static double missileHeight(CustomMissilePartProfile.Assembly assembly) {

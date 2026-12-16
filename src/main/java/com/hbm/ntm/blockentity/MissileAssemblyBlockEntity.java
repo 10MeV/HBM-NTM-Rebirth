@@ -247,15 +247,15 @@ public class MissileAssemblyBlockEntity extends BlockEntity implements MenuProvi
 
     @Nullable
     public CustomMissilePartProfile.Assembly assemblyForPreview() {
-        if (level != null && level.isClientSide && !clientMultipart.isEmpty()) {
+        if (level != null && level.isClientSide) {
             return assemblyFromSnapshot(clientMultipart);
         }
         return assemblyFromInputs();
     }
 
     public boolean hasPreviewParts() {
-        if (level != null && level.isClientSide && !clientMultipart.isEmpty()) {
-            return true;
+        if (level != null && level.isClientSide) {
+            return !clientMultipart.isEmpty();
         }
         return !items.getStackInSlot(SLOT_WARHEAD).isEmpty()
                 || !items.getStackInSlot(SLOT_FUSELAGE).isEmpty()

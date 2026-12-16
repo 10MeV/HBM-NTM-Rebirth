@@ -1,8 +1,6 @@
 package com.hbm.ntm.blockentity;
 
 import com.hbm.ntm.block.ParticleAcceleratorBlock;
-import com.hbm.ntm.energy.HbmEnergyUtil.EnergyPort;
-import com.hbm.ntm.fluid.HbmFluidUtil.FluidPort;
 import com.hbm.ntm.registry.ModBlockEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -16,6 +14,7 @@ import java.util.List;
 public class PABeamlineBlockEntity extends PABlockEntity implements PAParticleUser, com.hbm.ntm.fluid.HbmFluidConnector {
     private static final String TAG_WINDOW = "window";
     private static final String TAG_DID_PASS = "didPass";
+    private static final PortLayout PORTS = new PortLayout(List.of());
 
     private boolean window;
     private boolean didPass;
@@ -29,7 +28,12 @@ public class PABeamlineBlockEntity extends PABlockEntity implements PAParticleUs
     @Override
     public void serverTick() {
         if (level != null && !level.isClientSide) {
-            networkPackNT(150);
+            // Consecutive passes have identical bytes but each must restart the window flash.
+            if (window && didPass) {
+                sendBufPacketThreaded(150);
+            } else {
+                networkPackNT(150);
+            }
         }
     }
 
@@ -79,13 +83,8 @@ public class PABeamlineBlockEntity extends PABlockEntity implements PAParticleUs
     }
 
     @Override
-    public List<EnergyPort> energyPorts() {
-        return List.of();
-    }
-
-    @Override
-    public List<FluidPort> fluidPorts() {
-        return List.of();
+    protected PortLayout portLayout() {
+        return PORTS;
     }
 
     @Override

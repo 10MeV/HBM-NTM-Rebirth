@@ -155,7 +155,9 @@ public class HbmDynamicSound extends AbstractSoundInstance implements TickableSo
     }
 
     public boolean isPlaying() {
-        return Minecraft.getInstance().getSoundManager().isActive(this);
+        // SoundEngine retains a stopped channel until its asynchronous cleanup.
+        // It can still report isActive while this instance can no longer be kept alive.
+        return !stopped && Minecraft.getInstance().getSoundManager().isActive(this);
     }
 
     private float volumeForDistance(float distance) {

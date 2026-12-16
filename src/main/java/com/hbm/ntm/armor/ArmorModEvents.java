@@ -1,5 +1,6 @@
 package com.hbm.ntm.armor;
 
+import com.hbm.ntm.damage.HbmArmorDamageCompatibility;
 import com.google.common.collect.HashMultimap;
 import com.google.common.collect.Multimap;
 import com.hbm.items.armor.ItemModObsidian;
@@ -81,6 +82,9 @@ public final class ArmorModEvents {
      * ordered call from its single hurt event path.
      */
     public static void dispatchArmorModHurt(LivingHurtEvent event) {
+        if (HbmArmorDamageCompatibility.isKill(event.getSource())) {
+            return;
+        }
         LivingEntity entity = event.getEntity();
         if (entity.level().isClientSide) {
             return;
@@ -130,6 +134,9 @@ public final class ArmorModEvents {
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onLivingDeath(LivingDeathEvent event) {
+        if (HbmArmorDamageCompatibility.isKill(event.getSource())) {
+            return;
+        }
         LivingEntity entity = event.getEntity();
         if (entity.level().isClientSide) {
             return;

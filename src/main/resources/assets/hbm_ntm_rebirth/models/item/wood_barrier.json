@@ -1,3 +1,123 @@
 {
-  "parent": "hbm_ntm_rebirth:block/wood_barrier"
+  "textures": {
+    "particle": "hbm_ntm_rebirth:block/wood_barrier",
+    "barrier": "hbm_ntm_rebirth:block/wood_barrier"
+  },
+  "elements": [
+    {
+      "from": [
+        7,
+        0,
+        7
+      ],
+      "to": [
+        9,
+        16,
+        9
+      ],
+      "faces": {
+        "down": {
+          "texture": "#barrier"
+        },
+        "up": {
+          "texture": "#barrier"
+        },
+        "north": {
+          "texture": "#barrier"
+        },
+        "south": {
+          "texture": "#barrier"
+        },
+        "west": {
+          "texture": "#barrier"
+        },
+        "east": {
+          "texture": "#barrier"
+        }
+      }
+    },
+    {
+      "from": [
+        8,
+        1,
+        0
+      ],
+      "to": [
+        9,
+        7.56,
+        16
+      ],
+      "faces": {
+        "down": {
+          "texture": "#barrier"
+        },
+        "up": {
+          "texture": "#barrier"
+        },
+        "north": {
+          "texture": "#barrier"
+        },
+        "south": {
+          "texture": "#barrier"
+        },
+        "west": {
+          "texture": "#barrier"
+        },
+        "east": {
+          "texture": "#barrier"
+        }
+      }
+    },
+    {
+      "from": [
+        8,
+        9,
+        0
+      ],
+      "to": [
+        9,
+        15,
+        16
+      ],
+      "faces": {
+        "down": {
+          "texture": "#barrier"
+        },
+        "up": {
+          "texture": "#barrier"
+        },
+        "north": {
+          "texture": "#barrier"
+        },
+        "south": {
+          "texture": "#barrier"
+        },
+        "west": {
+          "texture": "#barrier"
+        },
+        "east": {
+          "texture": "#barrier"
+        }
+      }
+    }
+  ],
+  "display": {
+    "gui": {
+      "rotation": [
+        30,
+        135,
+        0
+      ],
+      "translation": [
+        0.27450216245481385,
+        -0.13725108122740676,
+        0
+      ],
+      "scale": [
+        0.7764093620886813,
+        0.7764093620886813,
+        0.7764093620886813
+      ]
+    }
+  }
 }

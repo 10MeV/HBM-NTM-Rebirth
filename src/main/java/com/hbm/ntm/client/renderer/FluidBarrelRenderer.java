@@ -5,8 +5,7 @@ import com.hbm.ntm.block.FluidBarrelBlock;
 import com.hbm.ntm.blockentity.FluidBarrelBlockEntity;
 import com.hbm.ntm.client.obj.LegacyBarrelObjRenderer;
 import com.hbm.ntm.fluid.FluidType;
-import com.hbm.ntm.fluid.HbmFluidPortLayouts;
-import com.hbm.ntm.fluid.HbmFluidUtil;
+import com.hbm.ntm.fluid.HbmFluidConnectionUtil;
 import com.hbm.ntm.fluid.HbmFluids;
 import com.hbm.ntm.client.render.LegacyMachineEffectPresenter.PresentStage;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -79,12 +78,8 @@ public class FluidBarrelRenderer implements BlockEntityRenderer<FluidBarrelBlock
     private static void renderConnectorIfConnected(FluidBarrelBlockEntity barrel, Direction direction, float yawDegrees,
             ResourceLocation barrelTexture, PoseStack poseStack, MultiBufferSource buffer, int packedLight,
             int packedOverlay) {
-        if (barrel.getLevel() == null) {
-            return;
-        }
-        HbmFluidUtil.PortSnapshot snapshot = HbmFluidUtil.inspectPort(barrel.getLevel(), barrel.getBlockPos(),
-                HbmFluidPortLayouts.adjacent(direction), barrel.getTank().getTankType());
-        if (!snapshot.connectable()) {
+        if (!HbmFluidConnectionUtil.canRenderConnection(barrel.getLevel(), barrel.getBlockPos(),
+                direction, barrel.getTank().getTankType())) {
             return;
         }
 

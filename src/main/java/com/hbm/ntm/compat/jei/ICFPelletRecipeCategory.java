@@ -76,7 +76,7 @@ public final class ICFPelletRecipeCategory implements IRecipeCategory<ICFPelletR
     @Override
     public void draw(ICFPelletRecipeRuntime.DisplayPellet recipe, IRecipeSlotsView recipeSlotsView,
             net.minecraft.client.gui.GuiGraphics guiGraphics, double mouseX, double mouseY) {
-        arrow.draw(guiGraphics, 62, 20);
+        arrow.draw(guiGraphics, 78, 20);
     }
 
     @Override

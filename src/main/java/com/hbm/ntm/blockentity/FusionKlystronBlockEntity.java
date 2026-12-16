@@ -72,6 +72,9 @@ public class FusionKlystronBlockEntity extends HbmEnergyAndFluidBlockEntity
         }
     };
     private KlystronNode klystronNode;
+    private Direction cachedPortFacing;
+    private List<FluidPort> fluidPorts;
+    private List<EnergyPort> energyPorts;
     private long outputTarget;
     private long output;
     private long maxPower = 1_000_000L;
@@ -85,8 +88,13 @@ public class FusionKlystronBlockEntity extends HbmEnergyAndFluidBlockEntity
     }
 
     private FusionKlystronBlockEntity(BlockPos pos, BlockState state, HbmFluidTank airTank) {
-        super(ModBlockEntities.FUSION_KLYSTRON.get(), pos, state, new HbmEnergyStorage(1_000_000L),
-                List.of(airTank));
+        super(ModBlockEntities.FUSION_KLYSTRON.get(), pos, state, new HbmEnergyStorage(1_000_000L) {
+            @Override
+            public long clampPower(long power) {
+                // The target controls intake, not the charge already owned when the player lowers it.
+                return Math.max(0L, power);
+            }
+        }, List.of(airTank));
         this.airTank = airTank;
     }
 
@@ -165,7 +173,7 @@ public class FusionKlystronBlockEntity extends HbmEnergyAndFluidBlockEntity
 
     @Override
     public List<HbmFluidTank> getReceivingTanks() {
-        return List.of(airTank);
+        return getAllTanks();
     }
 
     @Override
@@ -184,21 +192,28 @@ public class FusionKlystronBlockEntity extends HbmEnergyAndFluidBlockEntity
 
     @Override
     protected Iterable<FluidPort> getFluidPorts() {
-        Direction facing = facing();
-        Direction rot = facing.getClockWise();
-        return List.of(
-                FluidPort.of(facing.getStepX() * 4, 2, facing.getStepZ() * 4, facing),
-                FluidPort.of(rot.getStepX() * 3, 0, rot.getStepZ() * 3, rot),
-                FluidPort.of(-rot.getStepX() * 3, 0, -rot.getStepZ() * 3, rot.getOpposite()));
+        ensurePorts();
+        return fluidPorts;
     }
 
     @Override
     protected Iterable<EnergyPort> getEnergyPorts() {
+        ensurePorts();
+        return energyPorts;
+    }
+
+    private void ensurePorts() {
         Direction facing = facing();
+        if (facing == cachedPortFacing) {
+            return;
+        }
         Direction rot = facing.getClockWise();
-        return List.of(EnergyPort.of(facing.getStepX() * 4, 2, facing.getStepZ() * 4, facing),
-                EnergyPort.of(rot.getStepX() * 3, 0, rot.getStepZ() * 3, rot),
-                EnergyPort.of(-rot.getStepX() * 3, 0, -rot.getStepZ() * 3, rot.getOpposite()));
+        fluidPorts = List.of(
+                FluidPort.of(facing.getStepX() * 4, 2, facing.getStepZ() * 4, facing),
+                FluidPort.of(rot.getStepX() * 3, 0, rot.getStepZ() * 3, rot),
+                FluidPort.of(-rot.getStepX() * 3, 0, -rot.getStepZ() * 3, rot.getOpposite()));
+        energyPorts = fluidPorts.stream().map(port -> new EnergyPort(port.offset(), port.direction())).toList();
+        cachedPortFacing = facing;
     }
 
     @Override
@@ -360,12 +375,16 @@ public class FusionKlystronBlockEntity extends HbmEnergyAndFluidBlockEntity
     }
 
     private boolean tickServer(Level level) {
+        long oldPower = energy.getPower();
+        int oldAir = airTank.getFill();
         long oldOutput = output;
         long oldMax = maxPower;
         maxPower = Math.max(1_000_000L, outputTarget * 100L);
         energy.setMaxPower(maxPower);
         energy.setTransferRates(maxPower, 0L);
-        HbmBatteryTransfer.chargeStorageFromItem(items.getStackInSlot(SLOT_BATTERY), energy, maxPower);
+        if (energy.getPower() < maxPower) {
+            HbmBatteryTransfer.chargeStorageFromItem(items.getStackInSlot(SLOT_BATTERY), energy, maxPower);
+        }
         output = 0L;
         double powerFactor = FusionTorusBlockEntity.getSpeedScaled(maxPower, energy.getPower());
         double airFactor = FusionTorusBlockEntity.getSpeedScaled(airTank.getMaxFill(), airTank.getFill());
@@ -381,13 +400,18 @@ public class FusionKlystronBlockEntity extends HbmEnergyAndFluidBlockEntity
             output = 0L;
         }
         ensureNode(level);
-        return oldOutput != output || oldMax != maxPower;
+        boolean outputChanged = oldOutput != output || oldMax != maxPower;
+        if (!outputChanged && (oldPower != energy.getPower() || oldAir != airTank.getFill())) {
+            // The legacy packet already carries both stores. Only mark the chunk for saving.
+            level.blockEntityChanged(worldPosition);
+        }
+        return outputChanged;
     }
 
     private void ensureNode(Level level) {
-        Direction direction = facing().getOpposite();
-        BlockPos nodePos = worldPosition.relative(direction, 4).above(2);
         if (klystronNode == null || klystronNode.isExpired()) {
+            Direction direction = facing().getOpposite();
+            BlockPos nodePos = worldPosition.relative(direction, 4).above(2);
             KlystronNode existing = KlystronNodespace.getNode(level, nodePos);
             klystronNode = existing == null
                     ? KlystronNodespace.createNode(level, new KlystronNode(nodePos, Set.of(direction)))

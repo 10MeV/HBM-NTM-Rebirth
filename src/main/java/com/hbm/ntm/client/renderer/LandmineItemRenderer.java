@@ -18,6 +18,7 @@ import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.EnumMap;
 import java.util.Map;
@@ -30,6 +31,8 @@ public final class LandmineItemRenderer extends BlockEntityWithoutLevelRenderer 
     private static final float GUI_X_ROTATION_DEGREES = 30.0F;
     private static final double GUI_TARGET_OCCUPANCY = 0.90D;
     private static final Map<MineKind, GuiSpec> GUI_SPECS = buildGuiSpecs();
+    private static Vec3 fatGuiCenter;
+    private static int fatGuiGeometryGeneration = -1;
 
     public static final LandmineItemRenderer INSTANCE = new LandmineItemRenderer(
             Minecraft.getInstance().getBlockEntityRenderDispatcher(), Minecraft.getInstance().getEntityModels());
@@ -66,6 +69,11 @@ public final class LandmineItemRenderer extends BlockEntityWithoutLevelRenderer 
     private static void applyCenteredGuiBase(MineKind kind, PoseStack poseStack) {
         GuiSpec spec = GUI_SPECS.get(kind);
         poseStack.translate(0.5D, 0.5D, 0.5D);
+        if (kind == MineKind.FAT) {
+            Vec3 center = fatGuiCenter(spec);
+            // Center the actual projected silhouette while preserving scale and GUI depth.
+            poseStack.translate(-center.x * spec.scale(), -center.y * spec.scale(), 0.0D);
+        }
         // The legacy -30 degree pitch was followed by scale(-1, -1, -1). Once the
         // old GUI mirror is removed for the modern BEWLR frame, the equivalent
         // upright inventory view uses the opposite pitch sign.
@@ -73,6 +81,22 @@ public final class LandmineItemRenderer extends BlockEntityWithoutLevelRenderer 
         LegacyPoseRotations.rotateYDegrees(poseStack, 45.0F);
         poseStack.scale(spec.scale(), spec.scale(), spec.scale());
         poseStack.translate(-spec.centerX(), -spec.centerY(), -spec.centerZ());
+    }
+
+    private static Vec3 fatGuiCenter(GuiSpec spec) {
+        int generation = ObjBombModels.MINE_FAT.geometryGeneration();
+        if (fatGuiCenter == null || fatGuiGeometryGeneration != generation) {
+            PoseStack projection = new PoseStack();
+            LegacyPoseRotations.rotateXDegrees(projection, GUI_X_ROTATION_DEGREES);
+            LegacyPoseRotations.rotateYDegrees(projection, 45.0F);
+            projection.translate(-spec.centerX(), -spec.centerY(), -spec.centerZ());
+            applyInventory(MineKind.FAT, projection);
+            applyCommon(MineKind.FAT, projection);
+            // Rotating the 3D AABB includes empty corners of the asymmetric FAT model.
+            fatGuiCenter = ObjBombModels.MINE_FAT.boundsOnlyTransformed(projection.last().pose()).getCenter();
+            fatGuiGeometryGeneration = generation;
+        }
+        return fatGuiCenter;
     }
 
     private static void applyLegacyNonInventoryBase(ItemDisplayContext context, PoseStack poseStack) {

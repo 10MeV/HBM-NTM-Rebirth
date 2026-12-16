@@ -231,6 +231,15 @@ public final class ConveyorGameTests {
         assertEquals(ConveyorRoutePlanner.Status.NOT_ENOUGH_CONVEYORS, insufficient.status(),
                 "wand insufficient conveyor status");
         assertEquals(3, insufficient.placements().size(), "wand retains planned partial route");
+        ConveyorRoutePlanner.RouteResult blockedPrefix = ConveyorRoutePlanner.plan(routeContext(8,
+                pos -> pos.equals(new BlockPos(1, 0, 0))));
+        assertEquals(ConveyorRoutePlanner.Status.OBSTRUCTED, blockedPrefix.status(), "blocked prefix status");
+        assertEquals(1, blockedPrefix.placements().size(), "obstructed preview retains its visible prefix");
+        ConveyorRoutePlanner.RouteResult emptySingle = ConveyorRoutePlanner.plan(
+                new ConveyorRoutePlanner.RouteContext(ConveyorWandType.REGULAR, BlockPos.ZERO, Direction.UP,
+                        BlockPos.ZERO, Direction.UP, 0, 0.0F, pos -> true, pos -> ConveyorBlockKind.OTHER));
+        assertEquals(ConveyorRoutePlanner.Status.NOT_ENOUGH_CONVEYORS, emptySingle.status(),
+                "same-point placement also requires one available conveyor");
         helper.succeed();
     }
 
@@ -749,6 +758,240 @@ public final class ConveyorGameTests {
             player.setShiftKeyDown(wasSneaking);
             player.getInventory().clearContent();
         }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "energy_workspace", batch = "conveyorLibrary")
+    public static void wandRechecksInventoryBeforePreviewAndPlacement(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos start = helper.absolutePos(new BlockPos(1, 2, 8));
+        BlockPos end = start.east(3);
+        var player = FakePlayerFactory.get(level, new com.mojang.authlib.GameProfile(
+                java.util.UUID.randomUUID(), "ConveyorStock"));
+        player.getInventory().clearContent();
+        player.getAbilities().instabuild = false;
+        player.setShiftKeyDown(false);
+        player.setYRot(0.0F);
+        ItemStack stack = ConveyorWandItem.createStack(ModItems.CONVEYOR_WAND.get(), ConveyorWandType.REGULAR, 8);
+        player.setItemInHand(InteractionHand.MAIN_HAND, stack);
+        ConveyorWandItem wand = (ConveyorWandItem) stack.getItem();
+        try {
+            wand.useOn(useOn(player, start, Direction.EAST));
+            stack.setCount(2);
+            player.getInventory().setItem(1,
+                    ConveyorWandItem.createStack(wand, ConveyorWandType.DOUBLE, 64));
+            assertEquals(ConveyorRoutePlanner.Status.NOT_ENOUGH_CONVEYORS,
+                    ConveyorWandItem.planRoute(level, player, stack, end, Direction.EAST).status(),
+                    "preview checks current matching subtype stock after selection");
+            wand.useOn(useOn(player, end, Direction.EAST));
+            for (int x = 1; x <= 4; x++) {
+                assertTrue(level.isEmptyBlock(start.east(x)), "insufficient stock leaves route untouched");
+            }
+            assertEquals(2, stack.getCount(), "failed route consumes nothing");
+            assertTrue(!ConveyorWandItem.hasStart(stack), "failed route clears selection");
+
+            stack.setCount(8);
+            wand.useOn(useOn(player, start, Direction.EAST));
+            stack.setCount(2);
+            player.getInventory().setItem(1, ConveyorWandItem.createStack(wand, ConveyorWandType.REGULAR, 2));
+            assertEquals(ConveyorRoutePlanner.Status.SUCCESS,
+                    ConveyorWandItem.planRoute(level, player, stack, end, Direction.EAST).status(),
+                    "current matching stacks can supply the route");
+            wand.useOn(useOn(player, end, Direction.EAST));
+            for (int x = 1; x <= 4; x++) {
+                assertSame(ModBlocks.CONVEYOR.get(), level.getBlockState(start.east(x)).getBlock(),
+                        "replenished route places conveyor " + x);
+            }
+            assertTrue(player.getInventory().getItem(0).isEmpty() && player.getInventory().getItem(1).isEmpty(),
+                    "successful route consumes exactly four real items across stacks");
+        } finally {
+            player.getInventory().clearContent();
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "energy_workspace", batch = "conveyorLibrary")
+    public static void wandRejectsOutOfBoundsRoutesWithoutConsumingItems(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        var player = FakePlayerFactory.get(level, new com.mojang.authlib.GameProfile(
+                java.util.UUID.randomUUID(), "ConveyorHeight"));
+        ItemStack stack = ConveyorWandItem.createStack(ModItems.CONVEYOR_WAND.get(), ConveyorWandType.REGULAR, 8);
+        player.setItemInHand(InteractionHand.MAIN_HAND, stack);
+        ConveyorWandItem wand = (ConveyorWandItem) stack.getItem();
+        BlockPos local = helper.absolutePos(new BlockPos(2, 2, 2));
+        BlockPos[] starts = {new BlockPos(local.getX(), level.getMaxBuildHeight() - 1, local.getZ()),
+                new BlockPos(local.getX(), level.getMinBuildHeight(), local.getZ()),
+                new BlockPos(29999999, local.getY(), local.getZ())};
+        Direction[] sides = {Direction.UP, Direction.DOWN, Direction.EAST};
+        try {
+            for (int i = 0; i < starts.length; i++) {
+                wand.useOn(useOn(player, starts[i], sides[i]));
+                assertEquals(ConveyorRoutePlanner.Status.OBSTRUCTED,
+                        ConveyorWandItem.planRoute(level, player, stack, starts[i], sides[i]).status(),
+                        "invalid world position is rejected during planning " + i);
+                wand.useOn(useOn(player, starts[i], sides[i]));
+                assertEquals(8, stack.getCount(), "failed boundary placement consumes nothing " + i);
+                assertTrue(!ConveyorWandItem.hasStart(stack), "boundary failure clears selection " + i);
+            }
+        } finally {
+            player.getInventory().clearContent();
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "energy_workspace", batch = "conveyorLibrary")
+    public static void wandStopsAtNeighborObstructionAndChargesOnlyPlacedBlocks(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos start = helper.absolutePos(new BlockPos(1, 2, 8));
+        BlockPos end = start.east(3);
+        var player = FakePlayerFactory.get(level, new com.mojang.authlib.GameProfile(
+                java.util.UUID.randomUUID(), "ConveyorRace"));
+        ItemStack stack = ConveyorWandItem.createStack(ModItems.CONVEYOR_WAND.get(), ConveyorWandType.REGULAR, 8);
+        player.setItemInHand(InteractionHand.MAIN_HAND, stack);
+        ConveyorWandItem wand = (ConveyorWandItem) stack.getItem();
+        wand.useOn(useOn(player, start, Direction.EAST));
+        assertEquals(ConveyorRoutePlanner.Status.SUCCESS,
+                ConveyorWandItem.planRoute(level, player, stack, end, Direction.EAST).status(), "route starts clear");
+        boolean[] obstructed = {false};
+        java.util.function.Consumer<net.minecraftforge.event.level.BlockEvent.NeighborNotifyEvent> callback = event -> {
+            if (!obstructed[0] && event.getLevel() == level && event.getPos().equals(start.east())
+                    && event.getState().is(ModBlocks.CONVEYOR.get())) {
+                obstructed[0] = true;
+                level.setBlock(start.east(2), Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
+            }
+        };
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(callback);
+        try {
+            wand.useOn(useOn(player, end, Direction.EAST));
+            assertTrue(obstructed[0], "real placement notification changes the next route position");
+            assertSame(ModBlocks.CONVEYOR.get(), level.getBlockState(start.east()).getBlock(), "first placement remains");
+            assertTrue(level.getBlockState(start.east(2)).is(Blocks.STONE), "new obstruction is never overwritten");
+            assertTrue(level.isEmptyBlock(start.east(3)) && level.isEmptyBlock(start.east(4)), "route stops at obstruction");
+            assertEquals(7, stack.getCount(), "only the one successful placement is charged");
+        } finally {
+            net.minecraftforge.common.MinecraftForge.EVENT_BUS.unregister(callback);
+            player.getInventory().clearContent();
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "energy_workspace", batch = "conveyorLibrary")
+    public static void wandOffhandSelectionPreviewAndStockRemainConsistent(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos start = helper.absolutePos(new BlockPos(1, 2, 8));
+        BlockPos end = start.east(3);
+        var player = FakePlayerFactory.get(level, new com.mojang.authlib.GameProfile(
+                java.util.UUID.randomUUID(), "ConveyorOffhand"));
+        ItemStack stack = ConveyorWandItem.createStack(ModItems.CONVEYOR_WAND.get(), ConveyorWandType.DOUBLE, 4);
+        player.setItemInHand(InteractionHand.OFF_HAND, stack);
+        ConveyorWandItem wand = (ConveyorWandItem) stack.getItem();
+        try {
+            wand.useOn(new UseOnContext(player, InteractionHand.OFF_HAND,
+                    new BlockHitResult(start.getCenter(), Direction.EAST, start, false)));
+            wand.inventoryTick(stack, level, player, 40, false);
+            assertTrue(ConveyorWandItem.hasStart(stack), "offhand selection survives an actual inventory tick");
+            assertSame(stack, ConveyorWandItem.heldWand(player), "preview chooses the same offhand wand");
+            assertEquals(ConveyorRoutePlanner.Status.SUCCESS,
+                    ConveyorWandItem.planRoute(level, player, stack, end, Direction.EAST).status(), "offhand stock is counted");
+            wand.useOn(new UseOnContext(player, InteractionHand.OFF_HAND,
+                    new BlockHitResult(end.getCenter(), Direction.EAST, end, false)));
+            for (int x = 1; x <= 4; x++) {
+                assertSame(ModBlocks.CONVEYOR_DOUBLE.get(), level.getBlockState(start.east(x)).getBlock(),
+                        "offhand route keeps its subtype " + x);
+            }
+            assertTrue(player.getOffhandItem().isEmpty(), "four offhand conveyors are charged exactly");
+        } finally {
+            player.getInventory().clearContent();
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "energy_workspace", batch = "conveyorLibrary")
+    public static void wandAllTypesHandsAndGameModesConservePlacementStock(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos start = helper.absolutePos(new BlockPos(1, 2, 8));
+        BlockPos end = start.east(3);
+        var player = FakePlayerFactory.get(level, new com.mojang.authlib.GameProfile(
+                java.util.UUID.randomUUID(), "ConveyorMatrix"));
+        Block[] types = {ModBlocks.CONVEYOR.get(), ModBlocks.CONVEYOR_EXPRESS.get(),
+                ModBlocks.CONVEYOR_DOUBLE.get(), ModBlocks.CONVEYOR_TRIPLE.get()};
+        try {
+            for (ConveyorWandType type : ConveyorWandType.values()) {
+                for (InteractionHand hand : InteractionHand.values()) {
+                    for (boolean creative : new boolean[] {false, true}) {
+                        player.getInventory().clearContent();
+                        player.getAbilities().instabuild = creative;
+                        player.setShiftKeyDown(false);
+                        for (int x = 1; x <= 4; x++) level.setBlock(start.east(x), Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+                        ItemStack selected = ConveyorWandItem.createStack(ModItems.CONVEYOR_WAND.get(), type, 1);
+                        player.setItemInHand(hand, selected);
+                        player.getInventory().setItem(8, ConveyorWandItem.createStack(ModItems.CONVEYOR_WAND.get(), type, 3));
+                        player.getInventory().setItem(7, ConveyorWandItem.createStack(ModItems.CONVEYOR_WAND.get(),
+                                ConveyorWandType.values()[(type.ordinal() + 1) % 4], 5));
+                        ConveyorWandItem wand = (ConveyorWandItem) selected.getItem();
+                        wand.useOn(new UseOnContext(player, hand, new BlockHitResult(start.getCenter(), Direction.EAST, start, false)));
+                        wand.inventoryTick(selected, level, player, hand == InteractionHand.MAIN_HAND ? 0 : 40,
+                                hand == InteractionHand.MAIN_HAND);
+                        var planned = ConveyorWandItem.planRoute(level, player, selected, end, Direction.EAST);
+                        assertEquals(ConveyorRoutePlanner.Status.SUCCESS, planned.status(), "matrix route succeeds");
+                        var preview = ConveyorWandItem.blockStatesForPreview(level, planned.placements());
+                        wand.useOn(new UseOnContext(player, hand, new BlockHitResult(end.getCenter(), Direction.EAST, end, false)));
+                        for (int x = 1; x <= 4; x++) {
+                            assertSame(types[type.ordinal()], level.getBlockState(start.east(x)).getBlock(), "matrix preserves subtype");
+                            assertEquals(preview.get(x - 1), level.getBlockState(start.east(x)), "planned preview equals actual placed state");
+                        }
+                        int remaining = 0;
+                        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
+                            ItemStack actual = player.getInventory().getItem(slot);
+                            if (actual.is(ModItems.CONVEYOR_WAND.get()) && ConveyorWandItem.getType(actual) == type) {
+                                remaining += actual.getCount();
+                            }
+                        }
+                        assertEquals(creative ? 4 : 0, remaining, "matrix exact survival/creative stock");
+                        assertEquals(5, player.getInventory().getItem(7).getCount(), "other subtype is never charged");
+                        assertTrue(!ConveyorWandItem.hasStart(selected), "matrix clears completed selection");
+                    }
+                }
+            }
+        } finally {
+            player.getInventory().clearContent();
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "energy_workspace", batch = "conveyorLibrary")
+    public static void movingPayloadReloadAndRepeatedExitConserveItems(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(new BlockPos(6, 2, 6));
+        ItemStack named = new ItemStack(Items.GOLD_INGOT, 7);
+        named.setHoverName(net.minecraft.network.chat.Component.literal("Conveyor payload"));
+        MovingItemEntity original = new MovingItemEntity(level, named);
+        original.setPos(pos.getX() + 0.5D, pos.getY() + 0.25D, pos.getZ() + 0.5D);
+        MovingItemEntity loaded = new MovingItemEntity(level, ItemStack.EMPTY);
+        loaded.load(original.saveWithoutId(new CompoundTag()));
+        assertTrue(ItemStack.matches(named, loaded.getItemStack()), "moving item reload retains count and NBT");
+        loaded.onLeaveConveyor();
+        loaded.onLeaveConveyor();
+        loaded.hurt(level.damageSources().generic(), 1.0F);
+        int droppedGold = level.getEntitiesOfClass(ItemEntity.class, new AABB(pos).inflate(1.0D)).stream()
+                .filter(item -> item.getItem().is(Items.GOLD_INGOT)).mapToInt(item -> item.getItem().getCount()).sum();
+        assertEquals(7, droppedGold, "repeated item exit/hurt produces payload once");
+
+        BlockPos packagePos = pos.east(4);
+        ItemStack[] payload = {new ItemStack(Items.DIAMOND, 3), ItemStack.EMPTY, new ItemStack(Items.IRON_INGOT, 11)};
+        MovingPackageEntity parcel = new MovingPackageEntity(level, payload);
+        parcel.setPos(packagePos.getX() + 0.5D, packagePos.getY() + 0.25D, packagePos.getZ() + 0.5D);
+        MovingPackageEntity reloaded = new MovingPackageEntity(level, new ItemStack[0]);
+        reloaded.load(parcel.saveWithoutId(new CompoundTag()));
+        ItemStack[] actual = reloaded.getItemStacks();
+        assertEquals(3, actual.length, "package reload retains slot count");
+        for (int slot = 0; slot < 3; slot++) assertTrue(ItemStack.matches(payload[slot], actual[slot]), "package reload retains ordered contents");
+        reloaded.onLeaveConveyor();
+        reloaded.onLeaveConveyor();
+        reloaded.hurt(level.damageSources().generic(), 1.0F);
+        var drops = level.getEntitiesOfClass(ItemEntity.class, new AABB(packagePos).inflate(1.0D));
+        assertEquals(3, drops.stream().filter(item -> item.getItem().is(Items.DIAMOND)).mapToInt(item -> item.getItem().getCount()).sum(), "package diamonds drop once");
+        assertEquals(11, drops.stream().filter(item -> item.getItem().is(Items.IRON_INGOT)).mapToInt(item -> item.getItem().getCount()).sum(), "package iron drops once");
         helper.succeed();
     }
 

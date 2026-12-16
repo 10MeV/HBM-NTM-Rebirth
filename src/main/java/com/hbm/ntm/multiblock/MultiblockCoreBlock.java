@@ -2,6 +2,8 @@ package com.hbm.ntm.multiblock;
 
 import com.hbm.ntm.blockentity.MultiblockDummyBlockEntity;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
@@ -14,6 +16,13 @@ import org.jetbrains.annotations.Nullable;
  * Marker for blocks that own dummy blocks placed by {@link MultiblockHelper}.
  */
 public interface MultiblockCoreBlock {
+    /** Only owners whose legacy blocks scheduled individual cells opt in. Ordinary dummies never tick. */
+    interface ScheduledCells {
+        void onCellPlaced(ServerLevel level, BlockPos pos);
+
+        void tickCell(ServerLevel level, BlockPos pos, RandomSource random);
+    }
+
     /** Native carrier for a cell; shared placement and repair must use the same source contract. */
     default BlockState getMultiblockDummyState(BlockState coreState, BlockPos offset) {
         return com.hbm.ntm.registry.ModBlocks.DUMMY_BLOCK.get().defaultBlockState();

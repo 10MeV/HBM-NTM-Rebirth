@@ -68,7 +68,8 @@ public class WatzReactorBlock extends LegacyVisibleMultiblockMachineBlock {
     @Override
     protected void onCoreRemoved(Level level, BlockPos pos, BlockState state) {
         if (level.getBlockEntity(pos) instanceof WatzReactorBlockEntity watz) {
-            if (level instanceof net.minecraft.server.level.ServerLevel server) {
+            // Failed in-place assembly restores the actual components under the core's clearing guard.
+            if (!MultiblockHelper.isClearingCore(level, pos) && level instanceof net.minecraft.server.level.ServerLevel server) {
                 // Watz#breakBlock emits its structural parts independently of
                 // ordinary block loot and of the existing reactor inventory.
                 var table = new net.minecraft.resources.ResourceLocation(com.hbm.ntm.HbmNtm.MOD_ID,

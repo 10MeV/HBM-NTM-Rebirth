@@ -49,6 +49,7 @@ public class HbmItemModelProvider extends ItemModelProvider {
         ModItems.CONTROL_FLUID_ITEMS.forEach(item -> itemModel(item.get()));
         ModItems.NUKE_TAB_ITEMS.forEach(item -> itemModel(item.get()));
         ModItems.WEAPON_TAB_ITEMS.forEach(item -> itemModel(item.get()));
+        ModItems.VANILLA_COMBAT_ITEMS.forEach(item -> itemModel(item.get()));
         ModItems.MISSILE_TAB_ITEMS.forEach(item -> itemModel(item.get()));
         ModItems.SATELLITE_TAB_ITEMS.forEach(item -> itemModel(item.get()));
         ModItems.CONSUMABLE_TAB_ITEMS.forEach(item -> itemModel(item.get()));
@@ -212,6 +213,12 @@ public class HbmItemModelProvider extends ItemModelProvider {
         }
         if (path.equals("blueprints")) {
             generatedItem(path, "blueprints");
+            generatedItem("blueprints_discover", "blueprints_discover");
+            generatedItem("blueprints_secret", "blueprints_secret");
+            getBuilder(path).override().predicate(modLoc("blueprint_kind"), 0.5F)
+                    .model(getBuilder("blueprints_discover")).end()
+                    .override().predicate(modLoc("blueprint_kind"), 1.0F)
+                    .model(getBuilder("blueprints_secret")).end();
             return;
         }
         if (path.equals("blueprint_folder")) {
@@ -283,12 +290,10 @@ public class HbmItemModelProvider extends ItemModelProvider {
             return;
         }
         if (path.equals("ingot_redstone") || path.equals("ingot_borax")
-                || path.equals("ingot_sodium") || path.equals("ingot_slag")) {
-            generatedItem(path, "ingot_raw");
-            return;
-        }
-        if (path.equals("plate_cast_ferrouranium")) {
-            generatedItem(path, "ferrouranium_plate");
+                || path.equals("ingot_sodium") || path.equals("ingot_slag")
+                || path.equals("ingot_neodymium") || path.equals("ingot_strontium")
+                || path.equals("plate_cast_ferrouranium")) {
+            generatedItem(path, "autogen/" + path);
             return;
         }
         if (path.equals("disperser_canister_empty")) {
@@ -661,7 +666,7 @@ public class HbmItemModelProvider extends ItemModelProvider {
                     .parent(new ModelFile.UncheckedModelFile(modLoc("block/network/pipe_anchor")));
             return;
         }
-        if (path.equals("shimmer_sledge") || path.equals("shimmer_axe")
+        if (path.equals("crucible") || path.equals("shimmer_sledge") || path.equals("shimmer_axe")
                 || path.equals("stopsign") || path.equals("sopsign") || path.equals("chernobylsign")) {
             builtinEntityItem(path);
             return;

@@ -1,5 +1,6 @@
 package com.hbm.ntm.neutron;
 
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.GameRules;
@@ -10,6 +11,11 @@ import java.util.WeakHashMap;
 
 public final class RBMKDialRuntime {
     private static final int DOUBLE_SCALE = 1_000_000;
+    private static final String CLIENT_HEIGHT = "rbmkHeight";
+    private static final String CLIENT_SURGE = "rbmkSurge";
+    private static final RBMKDialSettings DEFAULTS = RBMKDialSettings.legacyDefaults();
+    private static volatile int clientColumnHeightAbove = DEFAULTS.columnHeightAbove();
+    private static volatile double clientSurge = DEFAULTS.surgeModifier();
     private static final RBMKDialPlanner.DialKey[] DIAL_KEYS = RBMKDialPlanner.DialKey.values();
     private static final EnumMap<RBMKDialPlanner.DialKey, GameRules.Key<?>> RULES =
             new EnumMap<>(RBMKDialPlanner.DialKey.class);
@@ -33,6 +39,48 @@ public final class RBMKDialRuntime {
 
     public static RBMKDialSettings settings(ServerLevel level) {
         return snapshot(level).settings;
+    }
+
+    // Layout checks run for every column and proxy. Read only this typed rule,
+    // even when no neutron stream has run in this world yet.
+    static int columnHeightAbove(ServerLevel level) {
+        var key = RBMKDialPlanner.DialKey.COLUMN_HEIGHT;
+        return RBMKDialPlanner.columnHeightAbove(rawRule(level.getGameRules(), key, RULES.get(key)));
+    }
+
+    public static double surgeModifier(ServerLevel level) {
+        var key = RBMKDialPlanner.DialKey.SURGE_MOD;
+        return Math.max(0, rawRule(level.getGameRules(), key, RULES.get(key))) / (double) DOUBLE_SCALE;
+    }
+
+    public static int clientColumnHeightAbove() {
+        return clientColumnHeightAbove;
+    }
+
+    public static double clientSurgeModifier() {
+        return clientSurge;
+    }
+
+    public static void appendClientDials(CompoundTag tag, ServerLevel level) {
+        int height = columnHeightAbove(level);
+        double surge = surgeModifier(level);
+        if (height != DEFAULTS.columnHeightAbove()) {
+            tag.putByte(CLIENT_HEIGHT, (byte) (height + 1));
+        } else {
+            tag.remove(CLIENT_HEIGHT);
+        }
+        if (surge != DEFAULTS.surgeModifier()) {
+            tag.putDouble(CLIENT_SURGE, surge);
+        } else {
+            tag.remove(CLIENT_SURGE);
+        }
+    }
+
+    public static void readClientDials(CompoundTag tag) {
+        clientColumnHeightAbove = tag != null && tag.contains(CLIENT_HEIGHT)
+                ? RBMKDialPlanner.columnHeightAbove(tag.getInt(CLIENT_HEIGHT)) : DEFAULTS.columnHeightAbove();
+        clientSurge = tag != null && tag.contains(CLIENT_SURGE)
+                ? Math.max(0.0D, tag.getDouble(CLIENT_SURGE)) : DEFAULTS.surgeModifier();
     }
 
     private static synchronized DialSnapshot snapshot(ServerLevel level) {

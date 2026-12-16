@@ -2,6 +2,7 @@ package com.hbm.ntm.blockentity;
 
 import com.hbm.ntm.block.HorizontalMachineBlock;
 import com.hbm.ntm.energy.ForgeEnergyAdapter;
+import com.hbm.ntm.energy.HbmEnergyNodespace;
 import com.hbm.ntm.energy.HbmEnergyPortInspectable;
 import com.hbm.ntm.energy.HbmEnergyReceiver;
 import com.hbm.ntm.energy.HbmEnergyStorage;
@@ -9,24 +10,22 @@ import com.hbm.ntm.energy.HbmEnergyUtil;
 import com.hbm.ntm.energy.HbmEnergyUtil.EnergyPort;
 import com.hbm.ntm.fluid.FluidType;
 import com.hbm.ntm.fluid.ForgeRecipeFluidHandlerAdapter;
+import com.hbm.ntm.fluid.HbmFluidCopiable;
 import com.hbm.ntm.fluid.HbmFluidItemTransfer;
 import com.hbm.ntm.fluid.HbmFluidPortSubscriptionTracker;
 import com.hbm.ntm.fluid.HbmFluidTank;
 import com.hbm.ntm.fluid.HbmFluidUtil.FluidPort;
 import com.hbm.ntm.fluid.HbmFluids;
-import com.hbm.ntm.fluid.HbmStandardFluidReceiver;
+import com.hbm.ntm.fluid.MachineFluidReceiver;
 import com.hbm.ntm.fluid.LegacyFluidTankPacket;
 import com.hbm.ntm.item.ItemMachineUpgrade;
 import com.hbm.ntm.item.ItemMachineUpgrade.UpgradeType;
 import com.hbm.ntm.menu.ArcWelderMenu;
-import com.hbm.ntm.network.HbmLegacyLoadedTile;
 import com.hbm.ntm.network.HbmLegacyLoadedTileState;
 import com.hbm.ntm.particle.ParticleUtil;
 import com.hbm.ntm.recipe.GenericMachineRecipe;
 import com.hbm.ntm.recipe.GenericMachineRecipeRuntime;
-import com.hbm.ntm.recipe.GenericMachineRecipeRuntime.ProcessingFactors;
-import com.hbm.ntm.recipe.GenericMachineRecipeRuntime.ProcessingResult;
-import com.hbm.ntm.recipe.HbmIngredient;
+import com.hbm.ntm.recipe.GenericMachineRecipeSelector;
 import com.hbm.ntm.recipe.LegacyMachineUpgradeManager;
 import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.util.HbmInventoryMenuHelper;
@@ -59,6 +58,7 @@ import net.minecraftforge.energy.IEnergyStorage;
 import net.minecraftforge.fluids.capability.IFluidHandler;
 import net.minecraftforge.items.IItemHandler;
 import net.minecraftforge.items.ItemStackHandler;
+import net.minecraftforge.items.wrapper.RangedWrapper;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -68,7 +68,7 @@ import java.util.Map;
 
 public class ArcWelderBlockEntity extends BlockEntity implements MenuProvider, HbmEnergyReceiver,
         HbmEnergyPortInspectable,
-        HbmStandardFluidReceiver, HbmLegacyLoadedTile, LegacyProxyDelegateProvider {
+        MachineFluidReceiver, HbmFluidCopiable, ProductionMachineHost, LegacyProxyDelegateProvider {
     private static final String TAG_INVENTORY = "items";
     private static final String TAG_CUSTOM_NAME = "name";
     private static final String TAG_ENERGY = "Energy";
@@ -132,24 +132,15 @@ public class ArcWelderBlockEntity extends BlockEntity implements MenuProvider, H
     private final HbmEnergyStorage energy = new HbmEnergyStorage(DEFAULT_MAX_POWER, DEFAULT_MAX_POWER, 0L);
     private final HbmFluidTank inputTank = new HbmFluidTank(HbmFluids.NONE, TANK_CAPACITY);
     private final List<HbmFluidTank> inputTankList = List.of(inputTank);
-    /** Full inventory capability for menu/internal callers (side == null only). */
-    private final LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(() -> items);
-    /** Core's legacy ISidedInventory view: middle input and product output only. */
-    private final LazyOptional<IItemHandler> externalItemHandler = LazyOptional.of(() ->
-            new ArcWelderAccessibleItemHandler(SLOT_INPUT_1, SLOT_OUTPUT));
-    private final LazyOptional<IEnergyStorage> energyHandler = LazyOptional.of(() -> new ForgeEnergyAdapter(energy, true, false));
-    private final LazyOptional<IFluidHandler> fluidHandler = LazyOptional.of(() ->
-            ForgeRecipeFluidHandlerAdapter.create(inputTankList, NO_TANKS, 0, this::onFluidContentsChanged, this::isLoaded));
+    private InputCapabilities inputs = new InputCapabilities();
+    private boolean chunkUnloaded;
+    private List<EnergyPort> subscribedEnergyPorts = List.of();
     private final HbmFluidPortSubscriptionTracker fluidPortSubscriptions = new HbmFluidPortSubscriptionTracker();
-    private final ProxyCapabilityDelegate redProxyDelegate = new ProxyCapabilityDelegate(SLOT_INPUT_0);
-    private final ProxyCapabilityDelegate yellowProxyDelegate = new ProxyCapabilityDelegate(SLOT_INPUT_1);
-    private final ProxyCapabilityDelegate greenProxyDelegate = new ProxyCapabilityDelegate(SLOT_INPUT_2);
 
     private int progress;
     private int processTime = 1;
     private long consumption = 100L;
     private boolean didProcess;
-    private String selectedRecipe = GenericMachineRecipeRuntime.NULL_RECIPE;
     private ItemStack displayStack = ItemStack.EMPTY;
     private String customName;
     private boolean upgradeLevelsDirty = true;
@@ -160,7 +151,8 @@ public class ArcWelderBlockEntity extends BlockEntity implements MenuProvider, H
 
     public ArcWelderBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.ARC_WELDER.get(), pos, state);
-        energy.setLoadedCheck(this::isLoaded);
+        energy.bindMachineReceiver(this);
+        energy.setLoadedCheck(() -> !chunkUnloaded);
     }
 
     @Override
@@ -169,6 +161,9 @@ public class ArcWelderBlockEntity extends BlockEntity implements MenuProvider, H
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, ArcWelderBlockEntity arcWelder) {
+        if (arcWelder.chunkUnloaded || arcWelder.isRemoved()) {
+            return;
+        }
         long oldPower = arcWelder.energy.getPower();
         int oldProgress = arcWelder.progress;
         int oldProcessTime = arcWelder.processTime;
@@ -182,12 +177,16 @@ public class ArcWelderBlockEntity extends BlockEntity implements MenuProvider, H
         HbmFluidItemTransfer.setTankTypeFromIdentifierSlot(arcWelder.items, SLOT_FLUID_IDENTIFIER,
                 arcWelder.inputTank, level, pos);
         if (level.getGameTime() % 20L == 0L) {
-            HbmEnergyUtil.subscribeReceiverToPorts(level, pos, arcWelder.connectionEnergyPorts(state), arcWelder);
-            arcWelder.fluidPortSubscriptions.refreshReceiver(level, pos, arcWelder.connectionFluidPorts(state),
+            arcWelder.subscribedEnergyPorts = arcWelder.connectionEnergyPorts(state);
+            HbmEnergyUtil.subscribeReceiverToPorts(level, pos, arcWelder.subscribedEnergyPorts, arcWelder);
+            arcWelder.fluidPortSubscriptions.refreshReceiverNoReport(level, pos, arcWelder.connectionFluidPorts(state),
                     arcWelder.inputTank, arcWelder);
+        } else if (oldType != arcWelder.inputTank.getTankType()) {
+            arcWelder.fluidPortSubscriptions.detachAllTracked(level, pos, arcWelder, null);
         }
 
         boolean changed = arcWelder.tickRecipe(level);
+        arcWelder.restoreInputCapacity();
         if (arcWelder.didProcess && level.getGameTime() % 2L == 0L) {
             arcWelder.spawnWeldingParticles(level, state);
         }
@@ -238,10 +237,7 @@ public class ArcWelderBlockEntity extends BlockEntity implements MenuProvider, H
 
     @Nullable
     public GenericMachineRecipe getSelectedRecipeDefinition() {
-        if (level == null) {
-            return null;
-        }
-        return GenericMachineRecipeRuntime.findByInternalName(level, GenericMachineRecipe.Machine.ARC_WELDER, selectedRecipe);
+        return findInputRecipe();
     }
 
     public ItemStack getDisplayOutput() {
@@ -249,7 +245,7 @@ public class ArcWelderBlockEntity extends BlockEntity implements MenuProvider, H
     }
 
     private ItemStack computeDisplayOutput() {
-        GenericMachineRecipe recipe = getDisplayRecipeDefinition();
+        GenericMachineRecipe recipe = findInputRecipe();
         if (recipe == null || recipe.getItemOutputs().isEmpty()) {
             return ItemStack.EMPTY;
         }
@@ -257,47 +253,18 @@ public class ArcWelderBlockEntity extends BlockEntity implements MenuProvider, H
     }
 
     @Nullable
-    private GenericMachineRecipe getDisplayRecipeDefinition() {
+    private GenericMachineRecipe findInputRecipe() {
         if (level == null) {
             return null;
         }
         for (GenericMachineRecipe recipe : GenericMachineRecipeRuntime.recipes(level, GenericMachineRecipe.Machine.ARC_WELDER)) {
-            if (matchesDisplayInputs(recipe)) {
+            // The old welder requires a product. Ignore incomplete entries before they mask a usable recipe.
+            if (recipe.getItemOutputEntries().size() == 1
+                    && GenericMachineRecipeRuntime.hasItemInputs(recipe, items, INPUT_SLOTS)) {
                 return recipe;
             }
         }
         return null;
-    }
-
-    private boolean matchesDisplayInputs(GenericMachineRecipe recipe) {
-        List<HbmIngredient> inputs = recipe.getItemInputs();
-        if (inputs.size() > INPUT_SLOTS.length) {
-            return false;
-        }
-        boolean[] usedSlots = new boolean[INPUT_SLOTS.length];
-        return matchesDisplayInputsRecursive(inputs, usedSlots, 0);
-    }
-
-    private boolean matchesDisplayInputsRecursive(List<HbmIngredient> inputs, boolean[] usedSlots, int inputIndex) {
-        if (inputIndex >= inputs.size()) {
-            return true;
-        }
-        HbmIngredient input = inputs.get(inputIndex);
-        for (int slotIndex = 0; slotIndex < INPUT_SLOTS.length; slotIndex++) {
-            if (usedSlots[slotIndex]) {
-                continue;
-            }
-            ItemStack stack = items.getStackInSlot(INPUT_SLOTS[slotIndex]);
-            if (stack.isEmpty() || !input.test(stack)) {
-                continue;
-            }
-            usedSlots[slotIndex] = true;
-            if (matchesDisplayInputsRecursive(inputs, usedSlots, inputIndex + 1)) {
-                return true;
-            }
-            usedSlots[slotIndex] = false;
-        }
-        return false;
     }
 
     public List<ItemStack> getDrops() {
@@ -306,9 +273,8 @@ public class ArcWelderBlockEntity extends BlockEntity implements MenuProvider, H
 
     private boolean tickRecipe(Level level) {
         didProcess = false;
-        GenericMachineRecipe recipe = selectCurrentRecipe(level);
+        GenericMachineRecipe recipe = findInputRecipe();
         if (recipe == null) {
-            selectedRecipe = GenericMachineRecipeRuntime.NULL_RECIPE;
             progress = 0;
             processTime = 1;
             consumption = 100L;
@@ -316,23 +282,43 @@ public class ArcWelderBlockEntity extends BlockEntity implements MenuProvider, H
             return false;
         }
 
-        selectedRecipe = recipe.getInternalName();
         UpgradeFactors factors = upgradeFactors(recipe);
         processTime = factors.processTime();
         consumption = factors.consumption();
         updateDynamicCapacity(recipe);
 
-        ProcessingResult result = GenericMachineRecipeRuntime.update(level, GenericMachineRecipe.Machine.ARC_WELDER,
-                selectedRecipe, progress / (double) Math.max(processTime, 1), ItemStack.EMPTY, energy, items,
-                INPUT_SLOTS, OUTPUT_SLOTS, inputTanksFor(recipe), NO_TANKS,
-                new ProcessingFactors(factors.progressPerTick(), factors.powerMultiplier()), true, TANK_CAPACITY, worldPosition);
-        selectedRecipe = result.selectedRecipe();
-        didProcess = result.didProcess();
-        progress = (int) Math.round(result.progress() * Math.max(processTime, 1));
-        if (result.recipe() == null) {
+        // The welder matches the actual inputs, has no recipe selector and owns a fixed identifier tank.
+        // Retain the chosen recipe through settlement, even if another datapack entry shares its name.
+        var inputs = inputTanksFor(recipe);
+        if (energy.getPower() < consumption || !GenericMachineRecipeSelector.isAllowedByBlueprint(recipe, ItemStack.EMPTY)
+                || !GenericMachineRecipeRuntime.canProcess(recipe, items, INPUT_SLOTS, OUTPUT_SLOTS, inputs, NO_TANKS)) {
             progress = 0;
+            return false;
         }
-        return result.changed();
+        if (!com.hbm.ntm.cleanroom.CleanroomRecipeRules.permits(level, worldPosition, recipe)) {
+            if (!com.hbm.ntm.cleanroom.CleanroomEnvironment.isRevalidating(level, worldPosition)
+                    || !getBlockState().is(com.hbm.ntm.cleanroom.CleanroomEnvironment.READERS)) {
+                progress = 0;
+            }
+            return false;
+        }
+        didProcess = true;
+        energy.setPower(energy.getPower() - consumption);
+        progress += factors.progressPerTick();
+        if (progress >= processTime) {
+            progress = 0;
+            GenericMachineRecipeRuntime.consumeInputs(recipe, items, INPUT_SLOTS, inputs);
+            GenericMachineRecipeRuntime.produceOutputs(recipe, items, OUTPUT_SLOTS, NO_TANKS);
+        }
+        return true;
+    }
+
+    private void restoreInputCapacity() {
+        // Earlier saves could contain more than 24 buckets. Keep that fluid until a recipe uses it.
+        int capacity = Math.max(TANK_CAPACITY, inputTank.getFill());
+        if (inputTank.getMaxFill() != capacity) {
+            inputTank.changeTankSize(capacity);
+        }
     }
 
     private void spawnWeldingParticles(Level level, BlockState state) {
@@ -340,22 +326,7 @@ public class ArcWelderBlockEntity extends BlockEntity implements MenuProvider, H
         double x = worldPosition.getX() + 0.5D - dir.getStepX() * 0.5D;
         double y = worldPosition.getY() + 1.25D;
         double z = worldPosition.getZ() + 0.5D - dir.getStepZ() * 0.5D;
-        if (level.getGameTime() % 20L == 0L) {
-            ParticleUtil.spawnTau(level, x, y, z, 5, false);
-        } else {
-            ParticleUtil.spawnHadron(level, x, y, z);
-        }
-    }
-
-    @Nullable
-    private GenericMachineRecipe selectCurrentRecipe(Level level) {
-        for (GenericMachineRecipe recipe : GenericMachineRecipeRuntime.recipes(level, GenericMachineRecipe.Machine.ARC_WELDER)) {
-            if (GenericMachineRecipeRuntime.canProcess(recipe, items, INPUT_SLOTS, OUTPUT_SLOTS,
-                    inputTanksFor(recipe), NO_TANKS)) {
-                return recipe;
-            }
-        }
-        return null;
+        ParticleUtil.spawnMachineFlash(level, worldPosition, x, y, z, level.getGameTime() % 20L == 0L ? 5 : 0);
     }
 
     private List<HbmFluidTank> inputTanksFor(GenericMachineRecipe recipe) {
@@ -377,9 +348,7 @@ public class ArcWelderBlockEntity extends BlockEntity implements MenuProvider, H
                 - (recipe.getPower() * blueLevel / 6);
         legacyConsumption = Math.max(0L, legacyConsumption);
         legacyConsumption = legacyConsumption << blackLevel;
-        double speed = (1.0D + blackLevel) * recipe.getDuration() / (double) legacyProcessTime;
-        double power = recipe.getPower() <= 0L ? 0.0D : legacyConsumption / (double) recipe.getPower();
-        return new UpgradeFactors(legacyProcessTime, legacyConsumption, speed, power);
+        return new UpgradeFactors(legacyProcessTime, legacyConsumption, 1 + blackLevel);
     }
 
     private void refreshUpgradeLevels() {
@@ -488,6 +457,7 @@ public class ArcWelderBlockEntity extends BlockEntity implements MenuProvider, H
                 : tag.getLong(TAG_LEGACY_POWER);
         energy.setMaxPower(Math.max(DEFAULT_MAX_POWER,
                 Math.max(tag.getLong(TAG_LEGACY_MAX_POWER), savedPower)));
+        energy.setTransferRates(energy.getMaxPower(), 0L);
         if (tag.contains(TAG_ENERGY)) {
             energy.deserializeNBT(tag.getCompound(TAG_ENERGY));
         } else if (tag.contains(TAG_LEGACY_POWER)) {
@@ -496,8 +466,15 @@ public class ArcWelderBlockEntity extends BlockEntity implements MenuProvider, H
         progress = tag.getInt(TAG_PROGRESS);
         processTime = Math.max(1, tag.getInt(TAG_PROCESS_TIME));
         didProcess = false;
-        if (tag.contains(TAG_TANK)) {
+        if (tag.contains(TAG_TANK) || tag.contains(TAG_TANK + "_type") || tag.contains(TAG_TANK + "_type_id")) {
+            // An older recipe-sized tank can have more than 24 buckets even if its capacity is missing.
+            // Make room before readFromNbt clamps the amount. An explicit positive limit still applies.
+            int savedFill = tag.getInt(TAG_TANK);
+            if (tag.getInt(TAG_TANK + "_max") <= 0 && savedFill > inputTank.getMaxFill()) {
+                inputTank.changeTankSize(savedFill);
+            }
             inputTank.readFromNbt(tag, TAG_TANK);
+            restoreInputCapacity();
         }
         invalidateUpgradeLevels();
         appliedMaxPower = Long.MIN_VALUE;
@@ -638,39 +615,85 @@ public class ArcWelderBlockEntity extends BlockEntity implements MenuProvider, H
     }
 
     @Override
+    public void setBlockState(BlockState state) {
+        BlockState previous = getBlockState();
+        super.setBlockState(state);
+        if (previous != state && previous.hasProperty(HorizontalMachineBlock.FACING)
+                && (!state.hasProperty(HorizontalMachineBlock.FACING)
+                || previous.getValue(HorizontalMachineBlock.FACING) != state.getValue(HorizontalMachineBlock.FACING))) {
+            detachRemoteInputs();
+        }
+    }
+
+    private void detachRemoteInputs() {
+        // Look up the current net after any merges, even if the old machine-side chunk
+        // is already gone. The nodespace lookup never requests a chunk.
+        for (EnergyPort port : subscribedEnergyPorts) {
+            var node = HbmEnergyNodespace.getNode(level, port.conductorPos(worldPosition));
+            if (node != null && node.getPowerNet() != null) {
+                node.getPowerNet().removeReceiver(this);
+            }
+        }
+        subscribedEnergyPorts = List.of();
+        fluidPortSubscriptions.detachAllTracked(level, worldPosition, this, null);
+    }
+
+    @Override
     public void setRemoved() {
-        fluidPortSubscriptions.detachAllTrackedDetailed(level, worldPosition, this, null);
+        detachRemoteInputs();
         super.setRemoved();
     }
 
     @Override
     public void onChunkUnloaded() {
-        fluidPortSubscriptions.detachAllTrackedDetailed(level, worldPosition, this, null);
+        chunkUnloaded = true;
+        detachRemoteInputs();
         super.onChunkUnloaded();
     }
 
     @Override
+    public void onLoad() {
+        super.onLoad();
+        chunkUnloaded = false;
+        if (!inputs.active) {
+            reviveCaps();
+        }
+    }
+
+    @Override
+    public boolean isLoaded() {
+        return !chunkUnloaded && ProductionMachineHost.super.isLoaded();
+    }
+
+    @Override
+    public boolean canAccessMachineFluids() {
+        return !chunkUnloaded && MachineFluidReceiver.super.canAccessMachineFluids();
+    }
+
+    @Override
     public void invalidateCaps() {
+        inputs.invalidate();
         super.invalidateCaps();
-        internalItemHandler.invalidate();
-        externalItemHandler.invalidate();
-        energyHandler.invalidate();
-        fluidHandler.invalidate();
-        redProxyDelegate.invalidate();
-        yellowProxyDelegate.invalidate();
-        greenProxyDelegate.invalidate();
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        if (!inputs.active) {
+            inputs = new InputCapabilities();
+        }
     }
 
     @Override
     public @NotNull <T> LazyOptional<T> getCapability(@NotNull Capability<T> capability, @Nullable Direction side) {
         if (capability == ForgeCapabilities.ITEM_HANDLER) {
-            return (side == null ? internalItemHandler : externalItemHandler).cast();
+            return (side == null ? inputs.internalItemHandler : inputs.externalItemHandler).cast();
         }
         if (capability == ForgeCapabilities.ENERGY) {
-            return energyHandler.cast();
+            return inputs.energyHandler.cast();
         }
         if (capability == ForgeCapabilities.FLUID_HANDLER) {
-            return fluidHandler.cast();
+            return inputs.fluidHandler.cast();
         }
         return super.getCapability(capability, side);
     }
@@ -683,6 +706,15 @@ public class ArcWelderBlockEntity extends BlockEntity implements MenuProvider, H
     }
 
     @Override
+    public void onFluidSettingsPasted() {
+        if (!fluidPortSubscriptions.getTrackedReceiverTypes().contains(inputTank.getTankType())) {
+            fluidPortSubscriptions.detachAllTracked(level, worldPosition, this, null);
+        }
+        restoreInputCapacity();
+        onFluidContentsChanged();
+    }
+
+    @Override
     public long getPower() {
         return energy.getPower();
     }
@@ -690,6 +722,11 @@ public class ArcWelderBlockEntity extends BlockEntity implements MenuProvider, H
     @Override
     public void setPower(long power) {
         energy.setPower(power);
+    }
+
+    @Override
+    public long transferPower(long power) {
+        return energy.transferPower(power);
     }
 
     @Override
@@ -713,17 +750,17 @@ public class ArcWelderBlockEntity extends BlockEntity implements MenuProvider, H
     }
 
     @Override
-    public long transferFluid(FluidType type, int pressure, long amount) {
-        long leftover = HbmStandardFluidReceiver.super.transferFluid(type, pressure, amount);
-        if (leftover != amount) {
-            onFluidContentsChanged();
-        }
-        return leftover;
+    public void onMachineFluidTransfer() {
+        onFluidContentsChanged();
     }
 
     @Nullable
     @Override
     public ICapabilityProvider getLegacyProxyDelegate(BlockPos proxyPos) {
+        // A null delegate would expose the core's yellow slot on the unmarked upper layer.
+        if (proxyPos.getY() != worldPosition.getY()) {
+            return inputs.upperProxyDelegate;
+        }
         Direction dir = getBlockState().hasProperty(HorizontalMachineBlock.FACING)
                 ? getBlockState().getValue(HorizontalMachineBlock.FACING)
                 : Direction.SOUTH;
@@ -731,23 +768,79 @@ public class ArcWelderBlockEntity extends BlockEntity implements MenuProvider, H
         BlockPos core = getBlockPos();
         if (proxyPos.equals(core.relative(rot))
                 || proxyPos.equals(core.relative(rot.getOpposite()).relative(dir.getOpposite()))) {
-            return redProxyDelegate;
+            return inputs.redProxyDelegate;
         }
         if (proxyPos.equals(core.relative(dir.getOpposite()))) {
-            return yellowProxyDelegate;
+            return inputs.yellowProxyDelegate;
         }
         if (proxyPos.equals(core.relative(rot.getOpposite()))
                 || proxyPos.equals(core.relative(rot).relative(dir.getOpposite()))) {
-            return greenProxyDelegate;
+            return inputs.greenProxyDelegate;
         }
         return null;
     }
 
+    /** Resolved Forge handlers can outlive their LazyOptional, including across same-instance reloads. */
+    private final class InputCapabilities {
+        private boolean active = true;
+        private final LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(() ->
+                new RangedWrapper(items, 0, items.getSlots()) {
+                    @Override public boolean isItemValid(int slot, @NotNull ItemStack stack) {
+                        return available() && super.isItemValid(slot, stack);
+                    }
+                    @Override public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
+                        return available() ? super.insertItem(slot, stack, simulate) : stack;
+                    }
+                    @Override public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
+                        return available() ? super.extractItem(slot, amount, simulate) : ItemStack.EMPTY;
+                    }
+                    @Override public void setStackInSlot(int slot, @NotNull ItemStack stack) {
+                        if (available()) super.setStackInSlot(slot, stack);
+                    }
+                });
+        private final LazyOptional<IItemHandler> externalItemHandler = LazyOptional.of(() ->
+                new ArcWelderAccessibleItemHandler(this, SLOT_INPUT_1, SLOT_OUTPUT));
+        private final LazyOptional<IEnergyStorage> energyHandler = LazyOptional.of(() ->
+                new ForgeEnergyAdapter(energy, true, false) {
+                    @Override public boolean canReceive() {
+                        return active && super.canReceive();
+                    }
+                    @Override public int receiveEnergy(int amount, boolean simulate) {
+                        return active ? super.receiveEnergy(amount, simulate) : 0;
+                    }
+                });
+        private final LazyOptional<IFluidHandler> fluidHandler = LazyOptional.of(() ->
+                ForgeRecipeFluidHandlerAdapter.create(inputTankList, NO_TANKS, 0,
+                        ArcWelderBlockEntity.this::onFluidContentsChanged, this::available));
+        private final ProxyCapabilityDelegate redProxyDelegate = new ProxyCapabilityDelegate(this, SLOT_INPUT_0);
+        private final ProxyCapabilityDelegate yellowProxyDelegate = new ProxyCapabilityDelegate(this, SLOT_INPUT_1);
+        private final ProxyCapabilityDelegate greenProxyDelegate = new ProxyCapabilityDelegate(this, SLOT_INPUT_2);
+        private final ProxyCapabilityDelegate upperProxyDelegate = new ProxyCapabilityDelegate(this, -1);
+
+        private boolean available() {
+            return active && isLoaded();
+        }
+
+        private void invalidate() {
+            active = false;
+            internalItemHandler.invalidate();
+            externalItemHandler.invalidate();
+            energyHandler.invalidate();
+            fluidHandler.invalidate();
+            redProxyDelegate.invalidate();
+            yellowProxyDelegate.invalidate();
+            greenProxyDelegate.invalidate();
+            upperProxyDelegate.invalidate();
+        }
+    }
+
     private class ArcWelderAccessibleItemHandler implements IItemHandler {
+        private final InputCapabilities owner;
         private final int inputSlot;
         private final int outputSlot;
 
-        private ArcWelderAccessibleItemHandler(int inputSlot, int outputSlot) {
+        private ArcWelderAccessibleItemHandler(InputCapabilities owner, int inputSlot, int outputSlot) {
+            this.owner = owner;
             this.inputSlot = inputSlot;
             this.outputSlot = outputSlot;
         }
@@ -766,7 +859,7 @@ public class ArcWelderBlockEntity extends BlockEntity implements MenuProvider, H
         @Override
         public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
             int mapped = mapExternalSlot(slot);
-            if (!isLoaded() || mapped != inputSlot) {
+            if (!owner.available() || mapped != inputSlot) {
                 return stack;
             }
             return items.insertItem(mapped, stack, simulate);
@@ -775,7 +868,7 @@ public class ArcWelderBlockEntity extends BlockEntity implements MenuProvider, H
         @Override
         public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
             int mapped = mapExternalSlot(slot);
-            return isLoaded() && mapped == outputSlot ? items.extractItem(mapped, amount, simulate) : ItemStack.EMPTY;
+            return owner.available() && mapped == outputSlot ? items.extractItem(mapped, amount, simulate) : ItemStack.EMPTY;
         }
 
         @Override
@@ -787,7 +880,7 @@ public class ArcWelderBlockEntity extends BlockEntity implements MenuProvider, H
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
             int mapped = mapExternalSlot(slot);
-            return isLoaded() && mapped == inputSlot && items.isItemValid(mapped, stack);
+            return owner.available() && mapped == inputSlot && items.isItemValid(mapped, stack);
         }
 
         private int mapExternalSlot(int slot) {
@@ -799,11 +892,14 @@ public class ArcWelderBlockEntity extends BlockEntity implements MenuProvider, H
         }
     }
 
-    private class ProxyCapabilityDelegate implements ICapabilityProvider, HbmEnergyReceiver {
+    private class ProxyCapabilityDelegate implements ICapabilityProvider, HbmEnergyReceiver, MachineFluidReceiver {
+        private final InputCapabilities owner;
         private final LazyOptional<IItemHandler> proxyItemHandler;
 
-        private ProxyCapabilityDelegate(int inputSlot) {
-            this.proxyItemHandler = LazyOptional.of(() -> new ArcWelderAccessibleItemHandler(inputSlot, SLOT_OUTPUT));
+        private ProxyCapabilityDelegate(InputCapabilities owner, int inputSlot) {
+            this.owner = owner;
+            this.proxyItemHandler = inputSlot < 0 ? LazyOptional.empty()
+                    : LazyOptional.of(() -> new ArcWelderAccessibleItemHandler(owner, inputSlot, SLOT_OUTPUT));
         }
 
         private void invalidate() {
@@ -817,7 +913,7 @@ public class ArcWelderBlockEntity extends BlockEntity implements MenuProvider, H
 
         @Override
         public void setPower(long power) {
-            ArcWelderBlockEntity.this.setPower(power);
+            if (owner.available()) ArcWelderBlockEntity.this.setPower(power);
         }
 
         @Override
@@ -827,7 +923,7 @@ public class ArcWelderBlockEntity extends BlockEntity implements MenuProvider, H
 
         @Override
         public long transferPower(long power) {
-            return ArcWelderBlockEntity.this.transferPower(power);
+            return owner.active ? ArcWelderBlockEntity.this.transferPower(power) : power;
         }
 
         @Override
@@ -841,21 +937,41 @@ public class ArcWelderBlockEntity extends BlockEntity implements MenuProvider, H
         }
 
         @Override
+        public List<HbmFluidTank> getAllTanks() {
+            return ArcWelderBlockEntity.this.getAllTanks();
+        }
+
+        @Override
+        public List<HbmFluidTank> getReceivingTanks() {
+            return ArcWelderBlockEntity.this.getReceivingTanks();
+        }
+
+        @Override
+        public boolean canAccessMachineFluids() {
+            return owner.active && ArcWelderBlockEntity.this.canAccessMachineFluids();
+        }
+
+        @Override
+        public void onMachineFluidTransfer() {
+            ArcWelderBlockEntity.this.onMachineFluidTransfer();
+        }
+
+        @Override
         public @NotNull <T> LazyOptional<T> getCapability(@NotNull Capability<T> capability, @Nullable Direction side) {
             if (capability == ForgeCapabilities.ITEM_HANDLER) {
                 return proxyItemHandler.cast();
             }
             if (capability == ForgeCapabilities.ENERGY) {
-                return energyHandler.cast();
+                return owner.energyHandler.cast();
             }
             if (capability == ForgeCapabilities.FLUID_HANDLER) {
-                return fluidHandler.cast();
+                return owner.fluidHandler.cast();
             }
             return LazyOptional.empty();
         }
     }
 
-    private record UpgradeFactors(int processTime, long consumption, double progressPerTick, double powerMultiplier) {
+    private record UpgradeFactors(int processTime, long consumption, int progressPerTick) {
     }
 
     private record PortOffset(int x, int z, Direction direction) {

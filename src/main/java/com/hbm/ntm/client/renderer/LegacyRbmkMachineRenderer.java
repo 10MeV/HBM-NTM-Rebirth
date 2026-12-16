@@ -6,6 +6,7 @@ import com.hbm.ntm.client.obj.ObjRbmkModels;
 import com.hbm.ntm.client.render.LegacyPoseRotations;
 import com.hbm.ntm.neutron.RBMKCranePlanner;
 import com.hbm.ntm.neutron.RBMKPanelPlanner;
+import com.hbm.ntm.neutron.RBMKPanelRenderPlanner;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.LightTexture;
@@ -13,8 +14,8 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.util.Mth;
 
 public final class LegacyRbmkMachineRenderer {
-    public static final double TERMINAL_MODEL_X = 0.25D;
-    public static final double TERMINAL_TEXT_X = 0.0635D;
+    public static final double TERMINAL_MODEL_X = RBMKPanelRenderPlanner.TERMINAL_LOCAL_X;
+    public static final double TERMINAL_TEXT_X = RBMKPanelRenderPlanner.TERMINAL_TEXT_X;
     public static final double TERMINAL_TEXT_Y = 0.125D;
     public static final double TERMINAL_TEXT_Z = 0.0625D * 5.5D;
     public static final float TERMINAL_TEXT_SCALE = 1.0F / 250.0F;
@@ -67,7 +68,7 @@ public final class LegacyRbmkMachineRenderer {
             return;
         }
         String[] history = state == null ? EMPTY_TERMINAL_HISTORY : state.history();
-        int color = state != null && !state.repeatCommand().isEmpty() ? TERMINAL_COLOR_REPEAT : TERMINAL_COLOR_NORMAL;
+        int color = state != null && state.doesRepeat() ? TERMINAL_COLOR_REPEAT : TERMINAL_COLOR_NORMAL;
         poseStack.pushPose();
         poseStack.translate(TERMINAL_TEXT_X, TERMINAL_TEXT_Y, TERMINAL_TEXT_Z);
         for (int i = 0; i < TERMINAL_LINE_COUNT; i++) {
@@ -108,7 +109,7 @@ public final class LegacyRbmkMachineRenderer {
     public static TerminalLine[] terminalLines(StringWidth stringWidth, CharWidth charWidth,
             RBMKPanelPlanner.TerminalState state, String workingLine, boolean cursor) {
         String[] history = state == null ? EMPTY_TERMINAL_HISTORY : state.history();
-        boolean repeating = state != null && !state.repeatCommand().isEmpty();
+        boolean repeating = state != null && state.doesRepeat();
         TerminalLine[] lines = new TerminalLine[TERMINAL_LINE_COUNT];
         int color = repeating ? TERMINAL_COLOR_REPEAT : TERMINAL_COLOR_NORMAL;
         for (int i = 0; i < lines.length; i++) {
@@ -160,9 +161,12 @@ public final class LegacyRbmkMachineRenderer {
                 break;
             }
         }
-        int cursorWidth = font == null ? TERMINAL_CURSOR.length() * 6 : font.width(TERMINAL_CURSOR);
-        if (workingLine && cursor && width + cursorWidth <= TERMINAL_MAX_WIDTH) {
-            builder.append(TERMINAL_CURSOR);
+        if (workingLine && cursor) {
+            int clippedWidth = font == null ? builder.length() * 6 : font.width(builder.toString());
+            int cursorWidth = font == null ? TERMINAL_CURSOR.length() * 6 : font.width(TERMINAL_CURSOR);
+            if (clippedWidth + cursorWidth <= TERMINAL_MAX_WIDTH) {
+                builder.append(TERMINAL_CURSOR);
+            }
         }
         return builder.toString();
     }

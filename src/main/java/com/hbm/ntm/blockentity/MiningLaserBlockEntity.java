@@ -10,8 +10,8 @@ import com.hbm.ntm.fluid.HbmFluidStack;
 import com.hbm.ntm.fluid.HbmFluidTank;
 import com.hbm.ntm.fluid.HbmFluidUtil.FluidPort;
 import com.hbm.ntm.fluid.HbmFluids;
-import com.hbm.ntm.fluid.HbmStandardFluidSender;
 import com.hbm.ntm.fluid.LegacyFluidTankPacket;
+import com.hbm.ntm.fluid.MachineFluidSender;
 import com.hbm.ntm.item.ItemMachineUpgrade;
 import com.hbm.ntm.item.ItemMachineUpgrade.UpgradeType;
 import com.hbm.ntm.menu.MiningLaserMenu;
@@ -71,7 +71,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 public class MiningLaserBlockEntity extends HbmEnergyAndFluidBlockEntity
-        implements com.hbm.ntm.energy.HbmEnergyReceiver, MenuProvider, HbmStandardFluidSender, HbmLegacyButtonReceiver {
+        implements com.hbm.ntm.energy.HbmEnergyReceiver, MenuProvider, MachineFluidSender, HbmLegacyButtonReceiver,
+        ProductionMachineHost {
     public static final int SLOT_BATTERY = 0;
     public static final int SLOT_UPGRADE_START = 1;
     public static final int SLOT_UPGRADE_END = 8;
@@ -172,6 +173,7 @@ public class MiningLaserBlockEntity extends HbmEnergyAndFluidBlockEntity
 
     private MiningLaserBlockEntity(BlockPos pos, BlockState state, HbmEnergyStorage energy, HbmFluidTank oilTank) {
         super(ModBlockEntities.MINING_LASER.get(), pos, state, energy, List.of(oilTank));
+        energy.bindMachineReceiver(this);
         this.oilTank = oilTank;
         this.oilTank.conform(new HbmFluidStack(HbmFluids.OIL, 0));
         this.targetX = pos.getX();
@@ -680,6 +682,16 @@ public class MiningLaserBlockEntity extends HbmEnergyAndFluidBlockEntity
     @Override
     public List<HbmFluidTank> getSendingTanks() {
         return List.of(oilTank);
+    }
+
+    @Override
+    public void onMachineFluidTransfer() {
+        onFluidContentsChanged();
+    }
+
+    @Override
+    public long transferPower(long power) {
+        return energy.transferPower(power);
     }
 
     @Override

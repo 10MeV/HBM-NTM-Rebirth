@@ -12,6 +12,7 @@ import com.hbm.ntm.neutron.NeutronHandler;
 import com.hbm.ntm.neutron.RBMKIOPlanner;
 import com.hbm.ntm.neutron.RBMKThermalState;
 import com.hbm.ntm.registry.ModBlockEntities;
+import com.hbm.ntm.util.HbmRegistryUtil;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
@@ -38,7 +39,7 @@ public class RBMKSteamInletBlockEntity extends HbmFluidNetworkBlockEntity implem
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, RBMKSteamInletBlockEntity blockEntity) {
-        if (level.isClientSide) {
+        if (level.isClientSide || !HbmRegistryUtil.isCurrentBlockEntity(level, pos, blockEntity)) {
             return;
         }
         blockEntity.waterTank.setTankType(HbmFluids.WATER);
@@ -56,9 +57,11 @@ public class RBMKSteamInletBlockEntity extends HbmFluidNetworkBlockEntity implem
     }
 
     private boolean transferWaterToAdjacentColumns(Level level, BlockPos pos) {
-        List<RBMKIOPlanner.ReaSimColumnFluidState> states = adjacentColumnStates(level, pos);
+        if (!NeutronHandler.rbmkRuntimeSettings(level).reasimBoilers()) {
+            return false;
+        }
         RBMKIOPlanner.InletTransferPlan plan = RBMKIOPlanner.planInletTransfer(
-                waterTank.getFill(), states, NeutronHandler.rbmkRuntimeSettings(level).reasimBoilers());
+                waterTank.getFill(), waterTank.getMaxFill(), adjacentColumnStates(level, pos));
         int moved = 0;
         for (RBMKIOPlanner.ColumnTransfer transfer : plan.toColumns()) {
             RBMKColumnBlockEntity column = columnAt(level, transfer.columnPos());
@@ -92,8 +95,14 @@ public class RBMKSteamInletBlockEntity extends HbmFluidNetworkBlockEntity implem
     }
 
     @Override
+    public boolean isLoaded() {
+        // Forge handlers keep tank references and recheck this on each fill or drain.
+        return HbmRegistryUtil.isCurrentBlockEntity(this);
+    }
+
+    @Override
     public List<HbmFluidTank> getReceivingTanks() {
-        return List.of(waterTank);
+        return isLoaded() ? List.of(waterTank) : List.of();
     }
 
     @Override
@@ -103,6 +112,9 @@ public class RBMKSteamInletBlockEntity extends HbmFluidNetworkBlockEntity implem
 
     @Override
     public long transferFluid(FluidType type, int pressure, long amount) {
+        if (!isLoaded()) {
+            return amount;
+        }
         long leftover = HbmStandardFluidReceiver.super.transferFluid(type, pressure, amount);
         if (leftover != amount) {
             onFluidContentsChanged();

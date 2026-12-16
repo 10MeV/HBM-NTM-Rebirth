@@ -4,6 +4,7 @@ import com.hbm.ntm.item.FluidIconItem;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.IntStream;
 import mezz.jei.api.gui.ingredient.IRecipeSlotView;
@@ -20,6 +21,8 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * JEI's default transfer implementation, with HBM's display-only fluid icons removed first.
@@ -50,7 +53,17 @@ final class HbmItemRecipeTransferHandler<C extends AbstractContainerMenu, R>
             Class<C> menuClass, RecipeType<R> recipeType, int[] recipeSlotIndexes,
             int inventorySlotStart, int inventorySlotCount, Predicate<C> canHandle) {
         SlotMapping<C, R> mapping = new SlotMapping<>(menuClass, recipeType, recipeSlotIndexes,
-                inventorySlotStart, inventorySlotCount, canHandle);
+                inventorySlotStart, inventorySlotCount, canHandle, null);
+        registration.addRecipeTransferHandler(new HbmItemRecipeTransferHandler<>(registration, mapping), recipeType);
+    }
+
+    // JEI clears the whole supplied grid. A page describing one independent
+    // charge has only one target, even if the machine has many parallel slots.
+    static <C extends AbstractContainerMenu, R> void registerIndependent(IRecipeTransferRegistration registration,
+            Class<C> menuClass, RecipeType<R> recipeType, int[] candidates, int inventorySlotStart,
+            Function<R, List<ItemStack>> input) {
+        SlotMapping<C, R> mapping = new SlotMapping<>(menuClass, recipeType, candidates,
+                inventorySlotStart, 36, menu -> true, input);
         registration.addRecipeTransferHandler(new HbmItemRecipeTransferHandler<>(registration, mapping), recipeType);
     }
 
@@ -94,7 +107,8 @@ final class HbmItemRecipeTransferHandler<C extends AbstractContainerMenu, R>
 
     private record SlotMapping<C extends AbstractContainerMenu, R>(Class<C> menuClass,
             RecipeType<R> recipeType, int[] recipeSlotIndexes, int inventorySlotStart,
-            int inventorySlotCount, Predicate<C> canHandle) implements IRecipeTransferInfo<C, R> {
+            int inventorySlotCount, Predicate<C> canHandle,
+            @Nullable Function<R, List<ItemStack>> independentInput) implements IRecipeTransferInfo<C, R> {
         @Override
         public Class<? extends C> getContainerClass() {
             return menuClass;
@@ -116,13 +130,18 @@ final class HbmItemRecipeTransferHandler<C extends AbstractContainerMenu, R>
                     && recipeSlotIndexes.length > 0
                     && inventorySlotStart >= 0
                     && inventorySlotCount > 0
-                    && Arrays.stream(recipeSlotIndexes).allMatch(index -> index >= 0 && index < container.slots.size())
-                    && inventorySlotStart + inventorySlotCount <= container.slots.size();
+                    && Arrays.stream(recipeSlotIndexes).allMatch(index -> index >= 0 && index < inventorySlotStart)
+                    && inventorySlotStart + inventorySlotCount <= container.slots.size()
+                    && (independentInput == null || !getRecipeSlots(container, recipe).isEmpty());
         }
 
         @Override
         public List<Slot> getRecipeSlots(C container, R recipe) {
-            return Arrays.stream(recipeSlotIndexes).mapToObj(container::getSlot).toList();
+            var slots = Arrays.stream(recipeSlotIndexes).mapToObj(container::getSlot);
+            if (independentInput == null) return slots.toList();
+            var inputs = independentInput.apply(recipe);
+            return slots.filter(slot -> slot.isActive() && !slot.hasItem()
+                    && inputs.stream().anyMatch(slot::mayPlace)).limit(1).toList();
         }
 
         @Override

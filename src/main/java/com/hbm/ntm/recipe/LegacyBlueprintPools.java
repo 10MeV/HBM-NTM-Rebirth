@@ -1,5 +1,9 @@
 package com.hbm.ntm.recipe;
 
+import java.util.Comparator;
+import java.util.List;
+import net.minecraft.world.item.crafting.RecipeManager;
+
 public final class LegacyBlueprintPools {
     public static final String PREFIX_ALT = "alt.";
     public static final String PREFIX_DISCOVER = "discover.";
@@ -30,6 +34,20 @@ public final class LegacyBlueprintPools {
 
     public static boolean is528(String pool) {
         return kind(pool) == Kind.MODE_528;
+    }
+
+    /** ItemBlueprints#getSubItems enumerated each non-secret recipe pool once. */
+    public static List<String> creativePools(RecipeManager recipes) {
+        return recipes.getRecipes().stream()
+                .filter(GenericMachineRecipe.class::isInstance)
+                .map(GenericMachineRecipe.class::cast)
+                .filter(recipe -> !recipe.getPools().isEmpty())
+                .sorted(Comparator.comparing(GenericMachineRecipe::getMachine)
+                        .thenComparing(GenericMachineRecipe.LEGACY_ORDER))
+                .flatMap(recipe -> recipe.getPools().stream())
+                .filter(pool -> !pool.isBlank() && kind(pool) != Kind.SECRET && !is528(pool))
+                .distinct()
+                .toList();
     }
 
     public enum Kind {

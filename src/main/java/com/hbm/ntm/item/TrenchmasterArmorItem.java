@@ -1,5 +1,6 @@
 package com.hbm.ntm.item;
 
+import com.hbm.ntm.damage.HbmArmorDamageCompatibility;
 import com.hbm.ntm.armor.ArmorModHandler;
 import com.hbm.ntm.player.HbmPlayerProperties;
 import com.hbm.ntm.registry.ModItems;
@@ -64,6 +65,9 @@ public class TrenchmasterArmorItem extends ArmorFSB {
     }
 
     public static boolean tryCancelIncomingAttack(LivingAttackEvent event) {
+        if (HbmArmorDamageCompatibility.isKill(event.getSource())) {
+            return false;
+        }
         if (!(event.getEntity() instanceof Player player) || !hasTrenchmasterFullSet(player)) {
             return false;
         }

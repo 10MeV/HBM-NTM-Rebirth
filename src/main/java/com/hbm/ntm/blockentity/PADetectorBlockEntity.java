@@ -5,7 +5,6 @@ import com.hbm.saveddata.satellites.SatelliteDetector.BurstIntensity;
 import com.hbm.saveddata.satellites.SatelliteRayScan;
 import com.hbm.saveddata.satellites.SatelliteRayScan.RayEvent;
 import com.hbm.ntm.block.ParticleAcceleratorBlock;
-import com.hbm.ntm.energy.HbmEnergyUtil.EnergyPort;
 import com.hbm.ntm.fluid.HbmFluidUtil.FluidPort;
 import com.hbm.ntm.recipe.ParticleAcceleratorRecipeRegistry;
 import com.hbm.ntm.registry.ModBlockEntities;
@@ -16,8 +15,11 @@ import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
+import java.util.Map;
 
 public class PADetectorBlockEntity extends PABlockEntity implements PAParticleUser {
     public static final int SLOT_CONTAINER_1 = 1;
@@ -26,6 +28,7 @@ public class PADetectorBlockEntity extends PABlockEntity implements PAParticleUs
     public static final int SLOT_OUTPUT_2 = 4;
     public static final long USAGE = 1_000_000L;
     public static final long MAX_POWER = 10_000_000L;
+    private static final Map<Direction, PortLayout> PORTS = horizontalPorts(PADetectorBlockEntity::createPorts);
 
     public PADetectorBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.PA_DETECTOR.get(), pos, state, ParticleAcceleratorBlock.Variant.DETECTOR,
@@ -43,13 +46,11 @@ public class PADetectorBlockEntity extends PABlockEntity implements PAParticleUs
     }
 
     @Override
-    public List<EnergyPort> energyPorts() {
-        return fluidPorts().stream().map(port -> energyPort(port.offset(), port.direction())).toList();
+    protected PortLayout portLayout() {
+        return PORTS.get(facing());
     }
 
-    @Override
-    public List<FluidPort> fluidPorts() {
-        Direction facing = facing();
+    private static List<FluidPort> createPorts(Direction facing) {
         Direction side = facing.getClockWise();
         Direction out = side.getOpposite();
         BlockPos far = rel(side, -5);
@@ -106,7 +107,7 @@ public class PADetectorBlockEntity extends PABlockEntity implements PAParticleUs
         }
         if (output1.is(ModItems.PARTICLE_DIGAMMA.get()) || output2.is(ModItems.PARTICLE_DIGAMMA.get())) {
             for (ServerPlayer player : level.getEntitiesOfClass(ServerPlayer.class,
-                    new net.minecraft.world.phys.AABB(worldPosition).inflate(100.0D, 50.0D, 100.0D))) {
+                    AABB.ofSize(Vec3.atCenterOf(worldPosition), 200.0D, 100.0D, 200.0D))) {
                 AchievementHandler.award(player, AchievementHandler.OMEGA12);
             }
         }

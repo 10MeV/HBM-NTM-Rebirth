@@ -3,6 +3,7 @@ package com.hbm.ntm.menu;
 import com.hbm.ntm.blockentity.RBMKColumnBlockEntity;
 import com.hbm.ntm.multiblock.MultiblockHelper;
 import com.hbm.ntm.neutron.RBMKControlState;
+import com.hbm.ntm.neutron.RBMKMenuScreenPlanner;
 import com.hbm.ntm.registry.ModMenuTypes;
 import com.hbm.ntm.util.HbmInventoryMenuHelper;
 import com.hbm.ntm.util.HbmMenuDataSlots;
@@ -33,15 +34,24 @@ public class RBMKControlAutoMenu extends AbstractContainerMenu {
     public RBMKControlAutoMenu(int containerId, Inventory inventory, RBMKColumnBlockEntity blockEntity) {
         super(ModMenuTypes.RBMK_CONTROL_AUTO.get(), containerId);
         this.blockEntity = blockEntity;
+        levelPercent = (int) (blockEntity.controlState().level() * 100.0D);
+        // Screen.init creates the edit boxes before the initial menu data arrives.
+        // GUIRBMKControlAuto seeded them from the synchronized column itself.
+        var settings = blockEntity.autoSettings();
+        levelLower = (int) settings.levelLower();
+        levelUpper = (int) settings.levelUpper();
+        heatLower = (int) settings.heatLower();
+        heatUpper = (int) settings.heatUpper();
+        function = settings.function().ordinal();
         HbmInventoryMenuHelper.addPlayerInventoryAndHotbar(this::addSlot, inventory, 8, 104, 162);
         HbmMenuDataSlots.addInt(this::addDataSlot,
-                () -> (int) Math.round(blockEntity.autoSettings().levelLower()), value -> levelLower = value);
+                () -> (int) blockEntity.autoSettings().levelLower(), value -> levelLower = value);
         HbmMenuDataSlots.addInt(this::addDataSlot,
-                () -> (int) Math.round(blockEntity.autoSettings().levelUpper()), value -> levelUpper = value);
+                () -> (int) blockEntity.autoSettings().levelUpper(), value -> levelUpper = value);
         HbmMenuDataSlots.addInt(this::addDataSlot,
-                () -> (int) Math.round(blockEntity.autoSettings().heatLower()), value -> heatLower = value);
+                () -> (int) blockEntity.autoSettings().heatLower(), value -> heatLower = value);
         HbmMenuDataSlots.addInt(this::addDataSlot,
-                () -> (int) Math.round(blockEntity.autoSettings().heatUpper()), value -> heatUpper = value);
+                () -> (int) blockEntity.autoSettings().heatUpper(), value -> heatUpper = value);
         addDataSlot(new net.minecraft.world.inventory.DataSlot() {
             @Override
             public int get() {
@@ -55,7 +65,7 @@ public class RBMKControlAutoMenu extends AbstractContainerMenu {
         });
         HbmMenuDataSlots.addInt(this::addDataSlot,
                 () -> blockEntity.hasOperationalLayout()
-                        ? (int) Math.round(blockEntity.controlState().level() * 100.0D)
+                        ? (int) (blockEntity.controlState().level() * 100.0D)
                         : 0,
                 value -> levelPercent = value);
         HbmMenuDataSlots.addLong(this::addDataSlot, blockEntity::getPower, () -> power, value -> power = value);
@@ -90,6 +100,11 @@ public class RBMKControlAutoMenu extends AbstractContainerMenu {
 
     public int getLevelPercent() {
         return levelPercent;
+    }
+
+    public int getLevelHeight() {
+        // The column packet carries the full fraction, including movement below one percent.
+        return RBMKMenuScreenPlanner.controlLevelHeight(blockEntity.controlState().level());
     }
 
     public long getPower() {

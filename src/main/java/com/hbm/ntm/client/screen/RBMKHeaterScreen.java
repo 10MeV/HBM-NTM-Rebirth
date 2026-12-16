@@ -40,11 +40,11 @@ public class RBMKHeaterScreen extends AbstractContainerScreen<RBMKHeaterMenu> {
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         renderBackground(graphics);
         super.render(graphics, mouseX, mouseY, partialTick);
-        if (isHovering(68, 24, 16, 58, mouseX, mouseY)) {
+        if (LegacyGuiElements.checkClick(mouseX, mouseY, leftPos, topPos, 68, 24, 16, 58)) {
             LegacyGuiElements.renderFluidTooltip(graphics, font, menu.getFeedTank(),
                     menu.getFeedTankTooltip(hasShiftDown()), mouseX, mouseY);
         }
-        if (isHovering(126, 24, 16, 58, mouseX, mouseY)) {
+        if (LegacyGuiElements.checkClick(mouseX, mouseY, leftPos, topPos, 126, 24, 16, 58)) {
             LegacyGuiElements.renderFluidTooltip(graphics, font, menu.getOutputTank(),
                     menu.getOutputTankTooltip(hasShiftDown()), mouseX, mouseY);
         }

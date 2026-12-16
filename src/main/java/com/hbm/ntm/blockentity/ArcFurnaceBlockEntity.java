@@ -56,7 +56,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 public class ArcFurnaceBlockEntity extends HbmEnergyBlockEntity
-        implements com.hbm.ntm.energy.HbmEnergyReceiver, MenuProvider, HbmLegacyButtonReceiver {
+        implements com.hbm.ntm.energy.HbmEnergyReceiver, MenuProvider, HbmLegacyButtonReceiver, ProductionMachineHost {
     public static final int SLOT_ELECTRODE_0 = 0;
     public static final int SLOT_ELECTRODE_1 = 1;
     public static final int SLOT_ELECTRODE_2 = 2;
@@ -127,6 +127,14 @@ public class ArcFurnaceBlockEntity extends HbmEnergyBlockEntity
             }
             return super.getSlotLimit(slot);
         }
+
+        @Override
+        protected int getStackLimit(int slot, @NotNull ItemStack stack) {
+            if (slot >= SLOT_GRID_START && slot <= SLOT_GRID_END && !getStackInSlot(slot).isEmpty()) {
+                return gridInputLimit(stack);
+            }
+            return super.getStackLimit(slot, stack);
+        }
     };
     /** Full inventory capability for menu/internal callers (side == null only). */
     private final LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(() -> items);
@@ -153,6 +161,7 @@ public class ArcFurnaceBlockEntity extends HbmEnergyBlockEntity
     public ArcFurnaceBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.ARC_FURNACE.get(), pos, state,
                 new HbmEnergyStorage(MAX_POWER, MAX_POWER, 0L));
+        energy.bindMachineReceiver(this);
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, ArcFurnaceBlockEntity furnace) {
@@ -331,7 +340,7 @@ public class ArcFurnaceBlockEntity extends HbmEnergyBlockEntity
             if (input.isEmpty()) {
                 continue;
             }
-            GenericMachineRecipe recipe = findRecipe(level, input);
+            GenericMachineRecipe recipe = processableRecipe(level, input);
             if (recipe == null) {
                 continue;
             }
@@ -352,12 +361,8 @@ public class ArcFurnaceBlockEntity extends HbmEnergyBlockEntity
                 }
                 items.setStackInSlot(slot, input);
             } else {
-                if (recipe.getItemOutputs().isEmpty()) {
-                    continue;
-                }
-                ItemStack output = recipe.getItemOutputs().get(0).copy();
-                int count = input.getCount() * output.getCount();
-                output.setCount(Math.min(count, output.getMaxStackSize()));
+                ItemStack output = recipe.getItemOutputEntries().get(0).representativeStack();
+                output.setCount(input.getCount() * output.getCount());
                 items.setStackInSlot(slot, output);
             }
         }
@@ -388,7 +393,7 @@ public class ArcFurnaceBlockEntity extends HbmEnergyBlockEntity
                     if (!liquidOutputs(recipe).isEmpty()) {
                         return recipe;
                     }
-                } else if (!recipe.getItemOutputs().isEmpty()) {
+                } else if (solidInputLimit(recipe) > 0) {
                     return recipe;
                 }
             }
@@ -418,9 +423,23 @@ public class ArcFurnaceBlockEntity extends HbmEnergyBlockEntity
         return fallback == null ? List.of() : List.of(fallback);
     }
 
+    private static int solidInputLimit(GenericMachineRecipe recipe) {
+        if (recipe.getItemOutputEntries().isEmpty()) return 0;
+        ItemStack output = recipe.getItemOutputEntries().get(0).representativeStack();
+        return output.getMaxStackSize() / output.getCount();
+    }
+
+    @Nullable
+    private GenericMachineRecipe processableRecipe(Level level, ItemStack input) {
+        GenericMachineRecipe recipe = findRecipe(level, input);
+        // A mode change can leave a molten batch too large for one solid output stack.
+        // Keep it as feed in the grid, even when other slots finish in the same tick.
+        return recipe != null && (liquidMode || input.getCount() <= solidInputLimit(recipe)) ? recipe : null;
+    }
+
     private boolean hasIngredients(Level level) {
         for (int slot = SLOT_GRID_START; slot <= SLOT_GRID_END; slot++) {
-            if (findRecipe(level, items.getStackInSlot(slot)) != null) {
+            if (processableRecipe(level, items.getStackInSlot(slot)) != null) {
                 return true;
             }
         }
@@ -502,25 +521,19 @@ public class ArcFurnaceBlockEntity extends HbmEnergyBlockEntity
     }
 
     private int maxInputSizeFor(GenericMachineRecipe recipe, ItemStack input) {
-        if (liquidMode) {
-            return getMaxInputSize();
-        }
-        ItemStack output = recipe.getItemOutputs().isEmpty() ? ItemStack.EMPTY : recipe.getItemOutputs().get(0);
-        if (output.isEmpty()) {
-            return getMaxInputSize();
-        }
-        int recipeMax = Math.max(1, output.getMaxStackSize() / Math.max(1, output.getCount()));
-        return Math.min(getMaxInputSize(), Math.min(input.getMaxStackSize(), recipeMax));
+        int limit = Math.min(getMaxInputSize(), input.getMaxStackSize());
+        return liquidMode ? limit : Math.min(limit, solidInputLimit(recipe));
+    }
+
+    public int gridInputLimit(ItemStack stack) {
+        if (liquidMode) return Math.min(getMaxInputSize(), stack.getMaxStackSize());
+        GenericMachineRecipe recipe = level == null ? null : findRecipe(level, stack);
+        return recipe == null ? 0 : maxInputSizeFor(recipe, stack);
     }
 
     /** ContainerMachineArcFurnaceLarge.SlotArcFurnace has its own manual rule. */
     public boolean isValidManualGridInput(ItemStack stack) {
-        if (liquidMode) return true;
-        GenericMachineRecipe recipe = level == null ? null : findRecipe(level, stack);
-        if (recipe == null || recipe.getItemOutputs().isEmpty()) return false;
-        ItemStack output = recipe.getItemOutputs().get(0);
-        return (long) output.getCount() * stack.getCount() <= output.getMaxStackSize()
-                && stack.getCount() <= getMaxInputSize();
+        return liquidMode || !stack.isEmpty() && stack.getCount() <= gridInputLimit(stack);
     }
 
     private float lidStep() {
@@ -697,6 +710,11 @@ public class ArcFurnaceBlockEntity extends HbmEnergyBlockEntity
     protected boolean isEnergyPortKeepalive() {
         // TileEntityMachineArcFurnaceLarge re-subscribes all six remote ports every server tick.
         return true;
+    }
+
+    @Override
+    public long transferPower(long power) {
+        return energy.transferPower(power);
     }
 
     @Override

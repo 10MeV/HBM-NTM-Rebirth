@@ -220,6 +220,14 @@ public final class MultiblockHelper {
     public static boolean fillOffsetsWithLegacySourceOverwrite(Level level, BlockPos corePos, Iterable<BlockPos> offsets,
             Function<BlockPos, BlockState> dummyStates, Function<BlockPos, LegacyProxyMode> proxyModes,
             Predicate<BlockPos> legacyExtraOffsets) {
+        return fillOffsetsWithLegacySourceOverwrite(level, corePos, offsets, dummyStates, proxyModes,
+                legacyExtraOffsets, offset -> true);
+    }
+
+    /** Checked structures can lose a material to a neighbor callback between preflight and placement. */
+    public static boolean fillOffsetsWithLegacySourceOverwrite(Level level, BlockPos corePos, Iterable<BlockPos> offsets,
+            Function<BlockPos, BlockState> dummyStates, Function<BlockPos, LegacyProxyMode> proxyModes,
+            Predicate<BlockPos> legacyExtraOffsets, Predicate<BlockPos> canOverwrite) {
         if (level.isClientSide) {
             return false;
         }
@@ -232,6 +240,10 @@ public final class MultiblockHelper {
             for (BlockPos offset : fillOffsets) {
                 if (offset.equals(BlockPos.ZERO)) {
                     continue;
+                }
+                if (!canOverwrite.test(offset)) {
+                    complete[0] = false;
+                    break;
                 }
                 BlockPos pos = corePos.offset(offset);
                 if (!level.setBlock(pos, dummyStates.apply(offset), Block.UPDATE_ALL)
@@ -331,6 +343,9 @@ public final class MultiblockHelper {
     }
 
     public static BlockState resolveCoreState(BlockGetter level, BlockPos pos) {
+        if (!isLoaded(level, pos)) {
+            return Blocks.AIR.defaultBlockState();
+        }
         CoreLookup core = findCore(level, pos);
         return core == null ? level.getBlockState(pos) : core.state();
     }
@@ -351,6 +366,9 @@ public final class MultiblockHelper {
 
     @Nullable
     public static BlockState resolveOperationalCoreState(Level level, BlockPos pos) {
+        if (!isLoaded(level, pos)) {
+            return null;
+        }
         CoreLookup core = findCore(level, pos);
         if (core == null) {
             return level.getBlockState(pos);
@@ -457,7 +475,8 @@ public final class MultiblockHelper {
     }
 
     public static boolean makeLegacyExtra(Level level, BlockPos pos, LegacyProxyMode proxyMode) {
-        if (level.isClientSide || !(level.getBlockEntity(pos) instanceof MultiblockDummyBlockEntity dummy)) {
+        if (level.isClientSide || !isLoaded(level, pos)
+                || !(level.getBlockEntity(pos) instanceof MultiblockDummyBlockEntity dummy)) {
             return false;
         }
         if (dummy.isLegacyExtra() && dummy.getProxyMode().equals(proxyMode)) {
@@ -480,7 +499,8 @@ public final class MultiblockHelper {
     }
 
     public static boolean removeLegacyExtra(Level level, BlockPos pos, LegacyProxyMode restoredProxyMode) {
-        if (level.isClientSide || !(level.getBlockEntity(pos) instanceof MultiblockDummyBlockEntity dummy)) {
+        if (level.isClientSide || !isLoaded(level, pos)
+                || !(level.getBlockEntity(pos) instanceof MultiblockDummyBlockEntity dummy)) {
             return false;
         }
         if (!dummy.isLegacyExtra()) {
@@ -504,7 +524,8 @@ public final class MultiblockHelper {
     }
 
     public static boolean isLegacyExtra(Level level, BlockPos pos) {
-        return level.getBlockEntity(pos) instanceof MultiblockDummyBlockEntity dummy && dummy.isLegacyExtra();
+        return isLoaded(level, pos)
+                && level.getBlockEntity(pos) instanceof MultiblockDummyBlockEntity dummy && dummy.isLegacyExtra();
     }
 
     public static boolean isLegacyExtra(Level level, BlockPos corePos, BlockPos pos) {
@@ -513,12 +534,14 @@ public final class MultiblockHelper {
 
     @Nullable
     public static CoreLookup findCore(BlockGetter level, @Nullable BlockPos pos) {
+        // A failed direct lookup can mean an unavailable chunk, not a dummy.
+        // Keep the fallback under the same guard so scans never load it again.
+        if (pos == null || !isLoaded(level, pos)) {
+            return null;
+        }
         CoreLookup directCore = findCoreAt(level, pos);
         if (directCore != null) {
             return directCore;
-        }
-        if (pos == null) {
-            return null;
         }
         if (!(level.getBlockEntity(pos) instanceof MultiblockDummyBlockEntity dummy) || dummy.getCorePos() == null) {
             return null;
@@ -529,10 +552,7 @@ public final class MultiblockHelper {
 
     @Nullable
     public static CoreLookup findCoreAt(BlockGetter level, @Nullable BlockPos corePos) {
-        if (corePos == null) {
-            return null;
-        }
-        if (level instanceof Level worldLevel && !HbmRegistryUtil.hasChunkAt(worldLevel, corePos)) {
+        if (corePos == null || !isLoaded(level, corePos)) {
             return null;
         }
         BlockState coreState = level.getBlockState(corePos);
@@ -540,7 +560,8 @@ public final class MultiblockHelper {
     }
 
     public static boolean ownsDummy(BlockGetter level, @Nullable CoreLookup core, BlockPos dummyPos) {
-        if (core == null || !(core.state().getBlock() instanceof MultiblockCoreBlock coreBlock)) {
+        if (core == null || !isLoaded(level, dummyPos)
+                || !(core.state().getBlock() instanceof MultiblockCoreBlock coreBlock)) {
             return false;
         }
         return coreBlock.ownsMultiblockDummy(core.state(), level, core.pos(), dummyPos);
@@ -556,12 +577,13 @@ public final class MultiblockHelper {
 
     @Nullable
     public static BlockEntity resolveCoreBlockEntity(BlockGetter level, @Nullable BlockPos pos) {
-        return resolveCoreBlockEntity(level, pos, pos == null ? null : level.getBlockEntity(pos));
+        return pos == null || !isLoaded(level, pos) ? null
+                : resolveCoreBlockEntity(level, pos, level.getBlockEntity(pos));
     }
 
     @Nullable
     public static BlockEntity resolveCompleteCoreBlockEntity(Level level, @Nullable BlockPos pos) {
-        if (pos == null) {
+        if (pos == null || !isLoaded(level, pos)) {
             return null;
         }
         CoreLookup core = findCore(level, pos);
@@ -573,7 +595,7 @@ public final class MultiblockHelper {
 
     @Nullable
     public static BlockEntity resolveOperationalCoreBlockEntity(Level level, @Nullable BlockPos pos) {
-        if (pos == null) {
+        if (pos == null || !isLoaded(level, pos)) {
             return null;
         }
         CoreLookup core = findCore(level, pos);
@@ -588,7 +610,7 @@ public final class MultiblockHelper {
 
     @Nullable
     public static BlockEntity resolveOperationalCoreBlockEntity(BlockGetter level, @Nullable BlockPos pos) {
-        if (pos == null) {
+        if (pos == null || !isLoaded(level, pos)) {
             return null;
         }
         CoreLookup core = findCore(level, pos);
@@ -616,8 +638,7 @@ public final class MultiblockHelper {
     }
 
     private static boolean isReplaceableOrTemporary(Level level, BlockPos pos, @Nullable BlockPos temporaryPos) {
-        return (pos.equals(temporaryPos) && HbmRegistryUtil.hasChunkAt(level, pos))
-                || (HbmRegistryUtil.hasChunkAt(level, pos) && level.getBlockState(pos).canBeReplaced());
+        return isLoaded(level, pos) && (pos.equals(temporaryPos) || level.getBlockState(pos).canBeReplaced());
     }
 
     @Nullable
@@ -630,6 +651,9 @@ public final class MultiblockHelper {
 
     private static boolean isExpectedLayoutBlock(BlockGetter level, BlockPos corePos, LegacyMultiblockLayout layout,
             BlockPos offset) {
+        if (!isLoaded(level, corePos.offset(offset))) {
+            return false;
+        }
         if (offset.equals(BlockPos.ZERO)) {
             return findCoreAt(level, corePos) != null;
         }
@@ -692,7 +716,7 @@ public final class MultiblockHelper {
     }
 
     private static boolean canReplaceForRepair(Level level, BlockPos corePos, BlockPos pos) {
-        if (!HbmRegistryUtil.hasChunkAt(level, pos)) {
+        if (!isLoaded(level, pos)) {
             return false;
         }
         BlockState state = level.getBlockState(pos);
@@ -716,11 +740,11 @@ public final class MultiblockHelper {
     }
 
     private static boolean isLoaded(BlockGetter level, BlockPos pos) {
-        return !(level instanceof Level worldLevel) || HbmRegistryUtil.hasChunkAt(worldLevel, pos);
+        return HbmRegistryUtil.isBlockLoaded(level, pos);
     }
 
     private static boolean isOwnedDummy(Level level, BlockPos corePos, BlockPos pos) {
-        return level.getBlockState(pos).getBlock() instanceof DummyBlock
+        return isLoaded(level, pos) && level.getBlockState(pos).getBlock() instanceof DummyBlock
                 && level.getBlockEntity(pos) instanceof MultiblockDummyBlockEntity dummy
                 && corePos.equals(dummy.getCorePos());
     }
@@ -772,7 +796,8 @@ public final class MultiblockHelper {
             if (offset.equals(BlockPos.ZERO)) {
                 continue;
             }
-            if (level.getBlockEntity(corePos.offset(offset)) instanceof MultiblockDummyBlockEntity dummy) {
+            BlockPos pos = corePos.offset(offset);
+            if (isLoaded(level, pos) && level.getBlockEntity(pos) instanceof MultiblockDummyBlockEntity dummy) {
                 dummy.refreshAdjacentEnergyConnections();
                 dummy.refreshAdjacentFluidConnections();
             }
@@ -797,10 +822,16 @@ public final class MultiblockHelper {
     }
 
     public static boolean isClearing(Level level, BlockPos dummyPos) {
-        if (!(level.getBlockEntity(dummyPos) instanceof MultiblockDummyBlockEntity dummy) || dummy.getCorePos() == null) {
+        if (!isLoaded(level, dummyPos)
+                || !(level.getBlockEntity(dummyPos) instanceof MultiblockDummyBlockEntity dummy) || dummy.getCorePos() == null) {
             return false;
         }
-        return CLEARING.get().contains(new ClearingKey(level, dummy.getCorePos()));
+        return isClearingCore(level, dummy.getCorePos());
+    }
+
+    /** True inside the scoped bulk operation for this specific world and core. */
+    public static boolean isClearingCore(Level level, BlockPos corePos) {
+        return CLEARING.get().contains(new ClearingKey(level, corePos));
     }
 
     /** Whether a source-backed legacy multiblock fill is replacing a dummy block. */

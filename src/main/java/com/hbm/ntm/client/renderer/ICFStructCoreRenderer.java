@@ -20,11 +20,11 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 public class ICFStructCoreRenderer implements BlockEntityRenderer<ICFStructCoreBlockEntity> {
-    private static final TextureAtlasSprite SCAFFOLD = sprite("legacy_blocks/icf_component");
-    private static final TextureAtlasSprite VESSEL_WELDED =
-            sprite("legacy_blocks/icf_component.vessel_welded");
-    private static final TextureAtlasSprite STRUCTURE_BOLTED =
-            sprite("legacy_blocks/icf_component.structure_bolted");
+    private static final ResourceLocation SCAFFOLD = new ResourceLocation(HbmNtm.MOD_ID, "block/legacy_blocks/icf_component");
+    private static final ResourceLocation VESSEL_WELDED =
+            new ResourceLocation(HbmNtm.MOD_ID, "block/legacy_blocks/icf_component.vessel_welded");
+    private static final ResourceLocation STRUCTURE_BOLTED =
+            new ResourceLocation(HbmNtm.MOD_ID, "block/legacy_blocks/icf_component.structure_bolted");
 
     public ICFStructCoreRenderer(BlockEntityRendererProvider.Context context) {
     }
@@ -72,6 +72,10 @@ public class ICFStructCoreRenderer implements BlockEntityRenderer<ICFStructCoreB
 
     private static void renderPreview(Direction facing, Direction rot,
             LegacyTexturedQuadRenderer.SpritePixelQuadSink quads, int light, int alpha) {
+        // Only the shared sprite cache follows atlas reloads.
+        TextureAtlasSprite scaffold = LegacyTexturedQuadRenderer.blockSprite(SCAFFOLD);
+        TextureAtlasSprite vessel = LegacyTexturedQuadRenderer.blockSprite(VESSEL_WELDED);
+        TextureAtlasSprite structure = LegacyTexturedQuadRenderer.blockSprite(STRUCTURE_BOLTED);
         for (int y = 0; y < ICFStructCoreBlockEntity.PREVIEW_HEIGHT; y++) {
             for (int width = ICFStructCoreBlockEntity.PREVIEW_WIDTH_MIN;
                     width <= ICFStructCoreBlockEntity.PREVIEW_WIDTH_MAX; width++) {
@@ -83,23 +87,15 @@ public class ICFStructCoreRenderer implements BlockEntityRenderer<ICFStructCoreB
                     }
                     double x = facing.getStepX() * width + rot.getStepX() * length;
                     double z = facing.getStepZ() * width + rot.getStepZ() * length;
-                    TextureAtlasSprite sprite = textureFor(component);
+                    TextureAtlasSprite sprite = switch (component) {
+                        case ICFStructCoreBlockEntity.PREVIEW_META_VESSEL_WELDED -> vessel;
+                        case ICFStructCoreBlockEntity.PREVIEW_META_STRUCTURE_BOLTED -> structure;
+                        default -> scaffold;
+                    };
                     LegacyAtlasCuboidRenderer.smallBlock(sprite, sprite, sprite, sprite, sprite, sprite,
                             quads, light, OverlayTexture.NO_OVERLAY, 0xFFFFFF, alpha, x, y, z);
                 }
             }
         }
-    }
-
-    private static TextureAtlasSprite textureFor(int component) {
-        return switch (component) {
-            case ICFStructCoreBlockEntity.PREVIEW_META_VESSEL_WELDED -> VESSEL_WELDED;
-            case ICFStructCoreBlockEntity.PREVIEW_META_STRUCTURE_BOLTED -> STRUCTURE_BOLTED;
-            default -> SCAFFOLD;
-        };
-    }
-
-    private static TextureAtlasSprite sprite(String name) {
-        return LegacyTexturedQuadRenderer.blockSprite(HbmNtm.MOD_ID, "block/" + name);
     }
 }

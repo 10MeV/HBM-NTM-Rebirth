@@ -7,21 +7,39 @@ import com.hbm.ntm.blockentity.TurbineGasBlockEntity;
 import com.hbm.ntm.fluid.FluidType;
 import com.hbm.ntm.fluid.HbmFluids;
 import com.hbm.ntm.fluid.trait.CombustibleFluidTrait;
+import com.hbm.ntm.network.ModMessages;
+import com.hbm.ntm.network.packet.ClientInformPacket;
+import com.hbm.ntm.player.HbmPlayerProperties;
 import com.hbm.ntm.registry.ModBlocks;
+import com.hbm.ntm.registry.ModItems;
 import com.hbm.ntm.api.redstoneoverradio.RTTYDeviceState;
 import com.hbm.ntm.api.redstoneoverradio.RTTYSystem;
 import com.hbm.ntm.entity.logic.NukeExplosionMk3Entity;
 import com.hbm.ntm.util.BufferUtil;
 import com.hbm.ntm.world.BlockMigrationHelper;
 import io.netty.buffer.Unpooled;
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.network.Connection;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.network.protocol.game.ClientboundCustomPayloadPacket;
+import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraftforge.event.RegisterGameTestsEvent;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
@@ -113,9 +131,117 @@ public final class RuntimeLifecycleGameTests {
         throw new AssertionError("missing missile assembly fixture");
     }
 
-    private static net.minecraft.server.level.ServerPlayer packetAuditPlayer(GameTestHelper helper) {
+    private static ServerPlayer packetAuditPlayer(GameTestHelper helper) {
         return net.minecraftforge.common.util.FakePlayerFactory.get(helper.getLevel(),
                 new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "packet_audit"));
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "energy_workspace", batch = "packetSync")
+    public static void oilDetectorSendsPrivateTranslatedResults(GameTestHelper helper) {
+        ServerPlayer player = packetAuditPlayer(helper);
+        List<ClientInformPacket> notices = captureNotices(player);
+        // Keep all 13 sample columns inside this test's own workspace.
+        BlockPos origin = helper.absolutePos(new BlockPos(14, 6, 14));
+        player.moveTo(origin.getX() + 0.5D, origin.getY(), origin.getZ() + 0.5D, 0, 0);
+        HbmPlayerProperties.toggleHud(player);
+        assertEquals(false, HbmPlayerProperties.isHudEnabled(player), "equipment HUD disabled");
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.OIL_DETECTOR.get()));
+        BlockPos direct = origin.below(2);
+        BlockPos nearby = direct.offset(5, 0, 5);
+        var oil = ModBlocks.legacyBlock("ore_oil").get().defaultBlockState();
+        var level = helper.getLevel();
+        var previousDirect = level.getBlockState(direct);
+        var previousNearby = level.getBlockState(nearby);
+        try {
+            level.setBlockAndUpdate(direct, ModBlocks.legacyBlock("ore_oil_sand").get().defaultBlockState());
+            new ServerboundUseItemPacket(InteractionHand.MAIN_HAND, 1).handle(player.connection);
+            level.setBlockAndUpdate(nearby, oil);
+            new ServerboundUseItemPacket(InteractionHand.MAIN_HAND, 2).handle(player.connection);
+            level.setBlockAndUpdate(direct, oil);
+            player.setItemInHand(InteractionHand.OFF_HAND, player.getMainHandItem());
+            player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            new ServerboundUseItemPacket(InteractionHand.OFF_HAND, 3).handle(player.connection);
+            var hudOff = Component.translatable("gui.hbm_ntm_rebirth.toggle_off",
+                    Component.translatable("gui.hbm_ntm_rebirth.hud")).withStyle(ChatFormatting.RED);
+            assertEquals(List.of(new ClientInformPacket(hudOff, 7, 1000), oilNotice("noOil", ChatFormatting.RED),
+                    oilNotice("detected", ChatFormatting.GOLD), oilNotice("bullseye", ChatFormatting.DARK_GREEN)),
+                    notices, "one reply per scan, direct beats nearby and oil sand does not count");
+        } finally {
+            level.setBlockAndUpdate(direct, previousDirect);
+            level.setBlockAndUpdate(nearby, previousNearby);
+        }
+        helper.succeed();
+    }
+
+    private static ClientInformPacket oilNotice(String result, ChatFormatting color) {
+        return new ClientInformPacket(Component.translatable("item.hbm_ntm_rebirth.oil_detector." + result)
+                .withStyle(color), 8, 1000);
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "energy_workspace", batch = "packetSync")
+    public static void rangefinderSendsTimedMeasurement(GameTestHelper helper) {
+        ServerPlayer player = packetAuditPlayer(helper);
+        List<ClientInformPacket> notices = captureNotices(player);
+        BlockPos origin = helper.absolutePos(new BlockPos(8, 6, 8));
+        player.moveTo(origin.getX() + 0.5D, origin.getY(), origin.getZ() + 0.5D, 0, 0);
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.RANGEFINDER.get()));
+        BlockPos target = origin.above().south(4);
+        var level = helper.getLevel();
+        var previous = level.getBlockState(target);
+        try {
+            level.setBlockAndUpdate(target, Blocks.STONE.defaultBlockState());
+            new ServerboundUseItemPacket(InteractionHand.MAIN_HAND, 1).handle(player.connection);
+            assertEquals(List.of(new ClientInformPacket(Component.literal("3.5m"), 8, 5000)),
+                    notices, "rangefinder measurement on the shared player notice channel");
+        } finally {
+            level.setBlockAndUpdate(target, previous);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "packetSync")
+    public static void passiveScannersKeepSeparateNoticeRows(GameTestHelper helper) {
+        ServerPlayer player = packetAuditPlayer(helper);
+        List<ClientInformPacket> notices = captureNotices(player);
+        HbmPlayerProperties.setHudEnabled(player, false);
+        player.getInventory().setItem(9, new ItemStack(ModItems.POLLUTION_DETECTOR.get()));
+        player.getInventory().setItem(10, new ItemStack(ModItems.ORE_DENSITY_SCANNER.get()));
+        // Both scanners update on multiples of ten. Use the normal inventory path off the hotbar.
+        helper.runAfterDelay(10L - helper.getLevel().getGameTime() % 10L, () -> {
+            player.getInventory().tick();
+            assertEquals(List.of(100, 101, 102, 777, 778, 779, 780, 781, 782, 783),
+                    notices.stream().map(ClientInformPacket::id).toList(), "pollution, ore types and bore requirement");
+            for (var notice : notices) {
+                assertEquals(4000, notice.millis(), "scanner row duration");
+            }
+            helper.succeed();
+        });
+    }
+
+    // Inspect the addressed player's actual SimpleChannel output, including the wire discriminator.
+    private static List<ClientInformPacket> captureNotices(ServerPlayer player) {
+        var notices = new ArrayList<ClientInformPacket>();
+        int id = ModMessages.packetRegistration(ClientInformPacket.class).orElseThrow().id();
+        Connection connection = new Connection(PacketFlow.SERVERBOUND) {
+            @Override
+            public void send(Packet<?> packet) {
+                if (!(packet instanceof ClientboundCustomPayloadPacket payload)
+                        || !payload.getIdentifier().equals(ModMessages.channelName())) {
+                    return;
+                }
+                FriendlyByteBuf buffer = payload.getData();
+                try {
+                    if (buffer.readVarInt() == id) {
+                        notices.add(ClientInformPacket.decode(buffer));
+                        assertEquals(0, buffer.readableBytes(), "trailing player notice bytes");
+                    }
+                } finally {
+                    buffer.release();
+                }
+            }
+        };
+        player.connection = new ServerGamePacketListenerImpl(player.serverLevel().getServer(), connection, player);
+        return notices;
     }
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "runtimeLifecycle")

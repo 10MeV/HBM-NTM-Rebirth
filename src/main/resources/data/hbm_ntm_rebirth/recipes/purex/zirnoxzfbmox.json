@@ -7,7 +7,9 @@
     {
       "ingredient": {
         "item": "hbm_ntm_rebirth:waste_zfb_mox"
-      }
+      },
+      "legacy_id": "hbm:waste_zfb_mox",
+      "legacy_meta": 0
     }
   ],
   "input_fluids": [

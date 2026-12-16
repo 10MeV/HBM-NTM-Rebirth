@@ -52,8 +52,8 @@ public class ICFReactorMenu extends AbstractContainerMenu {
         coolantTank = HbmFluidGuiHelper.watchTank(this::addDataSlot, blockEntity.getCoolantTank());
         hotCoolantTank = HbmFluidGuiHelper.watchTank(this::addDataSlot, blockEntity.getHotCoolantTank());
         stellarFluxTank = HbmFluidGuiHelper.watchTank(this::addDataSlot, blockEntity.getStellarFluxTank());
-        HbmMenuDataSlots.addLong(this::addDataSlot, blockEntity::getLaser, () -> laser, value -> laser = value);
-        HbmMenuDataSlots.addLong(this::addDataSlot, blockEntity::getMaxLaser, () -> maxLaser, value -> maxLaser = value);
+        HbmMenuDataSlots.addLong(this::addDataSlot, blockEntity::getDisplayLaser, () -> laser, value -> laser = value);
+        HbmMenuDataSlots.addLong(this::addDataSlot, blockEntity::getDisplayMaxLaser, () -> maxLaser, value -> maxLaser = value);
         HbmMenuDataSlots.addLong(this::addDataSlot, blockEntity::getHeat, () -> heat, value -> heat = value);
         HbmMenuDataSlots.addLong(this::addDataSlot, blockEntity::getHeatup, () -> heatup, value -> heatup = value);
         HbmMenuDataSlots.addInt(this::addDataSlot, blockEntity::getConsumption, value -> consumption = value);

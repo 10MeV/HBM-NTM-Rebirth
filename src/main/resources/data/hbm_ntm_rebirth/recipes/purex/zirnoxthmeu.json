@@ -7,7 +7,9 @@
     {
       "ingredient": {
         "item": "hbm_ntm_rebirth:waste_thorium"
-      }
+      },
+      "legacy_id": "hbm:waste_thorium",
+      "legacy_meta": 0
     }
   ],
   "input_fluids": [

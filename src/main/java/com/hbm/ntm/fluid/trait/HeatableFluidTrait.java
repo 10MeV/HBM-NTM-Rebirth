@@ -26,7 +26,8 @@ public class HeatableFluidTrait extends FluidTrait {
     }
 
     public double getEfficiency(HeatingType type) {
-        return efficiencies.getOrDefault(type, 0.0D);
+        Double efficiency = efficiencies.get(type);
+        return efficiency == null ? 0.0D : efficiency;
     }
 
     public List<HeatingStep> getSteps() {

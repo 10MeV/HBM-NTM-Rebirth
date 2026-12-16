@@ -39,7 +39,8 @@ public class PoweredRedCableBlock extends HbmEnergyNodeBlock {
     @Nullable
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
-        boolean active = kind == Kind.DETECTOR && context.getLevel().hasNeighborSignal(context.getClickedPos());
+        boolean active = kind == Kind.DETECTOR
+                && NetworkBlockUpdates.hasNeighborSignal(context.getLevel(), context.getClickedPos());
         return getConnectionState(defaultBlockState().setValue(ACTIVE, active), context.getLevel(), context.getClickedPos());
     }
 
@@ -87,7 +88,7 @@ public class PoweredRedCableBlock extends HbmEnergyNodeBlock {
     public void neighborChanged(BlockState state, Level level, BlockPos pos, Block block, BlockPos neighborPos,
             boolean movedByPiston) {
         if (kind == Kind.DETECTOR) {
-            boolean powered = level.hasNeighborSignal(pos);
+            boolean powered = NetworkBlockUpdates.hasNeighborSignal(level, pos);
             if (state.getValue(ACTIVE) != powered) {
                 setActive(level, pos, state, powered, true);
                 return;
@@ -131,7 +132,7 @@ public class PoweredRedCableBlock extends HbmEnergyNodeBlock {
             return;
         }
         BlockState updated = state.setValue(ACTIVE, active);
-        level.setBlock(pos, updated, Block.UPDATE_CLIENTS | Block.UPDATE_NEIGHBORS);
+        level.setBlock(pos, updated, NetworkBlockUpdates.flags(level, pos));
         if (playSound) {
             LegacySoundPlayer.playSoundEffect(level, pos.getX(), pos.getY(), pos.getZ(),
                     "hbm:block.reactorStart", 1.0F, active ? 1.0F : 0.85F);

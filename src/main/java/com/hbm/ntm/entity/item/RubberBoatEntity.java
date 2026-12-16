@@ -325,17 +325,23 @@ public class RubberBoatEntity extends Entity {
     }
 
     private void clearLegacySurfaceBlocks() {
-        for (int index = 0; index < 4; ++index) {
-            int x = Mth.floor(getX() + ((index % 2) - 0.5D) * 0.8D);
-            int z = Mth.floor(getZ() + ((index / 2) - 0.5D) * 0.8D);
-            for (int yOff = 0; yOff < 2; ++yOff) {
-                BlockPos pos = new BlockPos(x, Mth.floor(getY()) + yOff, z);
-                if (level().getBlockState(pos).is(Blocks.SNOW)) {
-                    level().removeBlock(pos, false);
-                    horizontalCollision = false;
-                } else if (level().getBlockState(pos).is(Blocks.LILY_PAD)) {
-                    level().destroyBlock(pos, true);
-                    horizontalCollision = false;
+        Iterable<BlockPos> soundPositions = () -> java.util.stream.StreamSupport.stream(
+                BlockPos.betweenClosed(BlockPos.containing(getX() - 0.4D, getY(), getZ() - 0.4D),
+                        BlockPos.containing(getX() + 0.4D, getY() + 1.0D, getZ() + 0.4D)).spliterator(), false)
+                .filter(pos -> level().hasChunkAt(pos) && level().getBlockState(pos).is(Blocks.LILY_PAD)).iterator();
+        try (var ignored = com.hbm.ntm.sound.BlockBreakSoundBatch.begin(level(), soundPositions)) {
+            for (int index = 0; index < 4; ++index) {
+                int x = Mth.floor(getX() + ((index % 2) - 0.5D) * 0.8D);
+                int z = Mth.floor(getZ() + ((index / 2) - 0.5D) * 0.8D);
+                for (int yOff = 0; yOff < 2; ++yOff) {
+                    BlockPos pos = new BlockPos(x, Mth.floor(getY()) + yOff, z);
+                    if (level().getBlockState(pos).is(Blocks.SNOW)) {
+                        level().removeBlock(pos, false);
+                        horizontalCollision = false;
+                    } else if (level().getBlockState(pos).is(Blocks.LILY_PAD)) {
+                        level().destroyBlock(pos, true);
+                        horizontalCollision = false;
+                    }
                 }
             }
         }

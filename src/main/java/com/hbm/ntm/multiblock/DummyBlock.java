@@ -18,7 +18,9 @@ import com.hbm.ntm.registry.ModItems;
 import net.minecraft.client.particle.ParticleEngine;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
@@ -86,6 +88,14 @@ public class DummyBlock extends Block implements EntityBlock, DummyPart, IConvey
                 coreBlock.onMultiblockDummyNeighborChanged(core.state(), level, core.pos(), pos, block, fromPos,
                         movedByPiston);
             }
+        }
+    }
+
+    @Override
+    public void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
+        MultiblockHelper.CoreLookup core = operationalCore(level, pos);
+        if (core != null && core.state().getBlock() instanceof MultiblockCoreBlock.ScheduledCells cells) {
+            cells.tickCell(level, pos, random);
         }
     }
 

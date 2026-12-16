@@ -1,4 +1,4 @@
-"""Materialize ItemAutogen's legacy RGB remap as publishable item textures.
+"""Materialize the legacy ItemAutogen and ItemBedrockOreNew RGB remaps.
 
 Requires Pillow. Reads only source palettes and existing shared texture models;
 explicit legacy texture overrides are preserved. Run from the clean port root.
@@ -25,8 +25,20 @@ def main():
     for line in legacy_mats.splitlines():
         material = re.search(r"NTMMaterial\s+(MAT_\w+)\s*=", line)
         colors = re.findall(r"0x([0-9A-Fa-f]{6})\b", line)
+        if material and len(colors) == 1 and "makeSmeltable(" in line:
+            # Mats.makeSmeltable(id, dict, color) sets light, dark and molten to the same color.
+            # Keep the exact override: missing IDs inherit the preceding model's threshold.
+            colors *= 3
         if material and len(colors) >= 3:
             palettes[material[1]] = tuple(int(c, 16) for c in colors[-3:])
+    # Every material listed by FoundryScrapsItem.addCreativeStacks needs a
+    # matching model threshold. Catch unrecognized source palettes before writing.
+    creative_scraps = set(re.findall(
+        r"^\s*public static final NTMMaterial\s+(MAT_\w+)\s*=\s*make(?:Smeltable|Additive)\(",
+        modern_mats, re.MULTILINE))
+    missing = creative_scraps - palettes.keys()
+    if missing:
+        raise ValueError(f"Missing creative scrap palettes: {', '.join(sorted(missing))}")
     aliases = {}
     for material, names in re.findall(r"registerModernMaterial\((MAT_\w+),\s*([^;]+)\);", modern_mats):
         for name in re.findall(r'"([^"]+)"', names):
@@ -98,7 +110,28 @@ def main():
             remap(legacy, "bedrock_ore_fragment", output / f"fragment_{material_id}.png", *palettes[match[1]], resources)
         write_model(root, f"bedrock_ore_fragment_variant_{fragment_index}", texture, resources)
         fragment_index += 1
-    print(f"Materialized {count} split items, {len(records)} solid scraps and {fragment_index - 1} fragments")
+    ore_count = materialize_bedrock_ore(legacy, root, resources)
+    print(f"Materialized {count} split items, {len(records)} solid scraps, "
+          f"{fragment_index - 1} fragments and {ore_count} bedrock ore textures")
+
+
+def materialize_bedrock_ore(legacy, root, resources):
+    # ItemBedrockOreNew.registerIcons remaps each base sprite once. The grade
+    # tint is applied in-game, and the processing overlays keep their own RGB.
+    source = (legacy / "src/main/java/com/hbm/items/special/ItemBedrockOreNew.java").read_text(encoding="utf-8")
+    palettes = re.findall(
+        r'^\s*[A-Z_]+\(\s*0x([0-9a-fA-F]{6}),\s*0x([0-9a-fA-F]{6}),\s*"([a-z]+)"',
+        source.split("enum BedrockOreType {", 1)[1].split(";", 1)[0], re.MULTILINE)
+    grades = source.split("enum BedrockOreGrade {", 1)[1].split(";", 1)[0]
+    prefixes = sorted(set(re.findall(r'^\s*[A-Z_]+\(\w+,\s*"([a-z]+)"', grades, re.MULTILINE)))
+    if len(palettes) != 6 or len({suffix for _, _, suffix in palettes}) != 6 or len(prefixes) != 6:
+        raise ValueError("Expected six bedrock ore palettes and six texture prefixes")
+    for light, dark, suffix in palettes:
+        for prefix in prefixes:
+            texture = f"bedrock_ore_{prefix}_{suffix}"
+            remap(legacy, texture, root / f"textures/item/{texture}.png",
+                  int(light, 16), int(dark, 16), 0xFFFFFF, resources)
+    return len(palettes) * len(prefixes)
 
 
 def write_model(root, name, texture, resources):
@@ -108,8 +141,8 @@ def write_model(root, name, texture, resources):
         "layer0": "hbm_ntm_rebirth:item/" + texture}}, indent=2) + "\n")
 
 
-def remap(legacy, texture, output, light, dark, molten, resources):
-    image = Image.open(legacy / f"src/main/resources/assets/hbm/textures/items/{texture}.png").convert("RGBA")
+def remap(legacy, texture, output, light, dark, molten, resources, folder="items"):
+    image = Image.open(legacy / f"src/main/resources/assets/hbm/textures/{folder}/{texture}.png").convert("RGBA")
     pixels = []
     for r, g, b, a in image.getdata():
         if light != dark:

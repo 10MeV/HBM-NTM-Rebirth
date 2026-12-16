@@ -12,7 +12,7 @@ import com.hbm.ntm.fluid.HbmFluidSideMode;
 import com.hbm.ntm.fluid.HbmFluidTank;
 import com.hbm.ntm.fluid.HbmFluidUtil.FluidPort;
 import com.hbm.ntm.fluid.HbmFluids;
-import com.hbm.ntm.fluid.HbmStandardFluidTransceiver;
+import com.hbm.ntm.fluid.MachineFluidTransceiver;
 import com.hbm.ntm.fluid.LegacyFluidTankPacket;
 import com.hbm.ntm.item.ItemMachineUpgrade;
 import com.hbm.ntm.item.ItemMachineUpgrade.UpgradeType;
@@ -25,6 +25,7 @@ import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.registry.ModItems;
 import com.hbm.ntm.sound.LegacySoundPlayer;
 import com.hbm.ntm.util.HbmInventoryMenuHelper;
+import com.hbm.ntm.util.MachineCapabilityDelegate;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -57,8 +58,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 public class CyclotronBlockEntity extends HbmFluidNetworkBlockEntity implements MenuProvider, HbmEnergyReceiver,
-        HbmStandardFluidTransceiver, LegacyUpgradeInfoProvider, LegacyProxyDelegateProvider,
-        HbmEnergyPortInspectable {
+        MachineFluidTransceiver, LegacyUpgradeInfoProvider, LegacyProxyDelegateProvider,
+        HbmEnergyPortInspectable, ProductionMachineHost {
     public static final int SLOT_PARTICLE_START = 0;
     public static final int SLOT_TARGET_START = 3;
     public static final int SLOT_OUTPUT_START = 6;
@@ -121,17 +122,13 @@ public class CyclotronBlockEntity extends HbmFluidNetworkBlockEntity implements 
     // block face continues through the legacy-shaped external delegates below.
     private final LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(() -> items);
     private final LazyOptional<IItemHandler> itemHandler = LazyOptional.of(CoreItemHandler::new);
-    private final LazyOptional<IItemHandler>[] laneItemHandlers;
     private final LazyOptional<IEnergyStorage> energyHandler =
             LazyOptional.of(() -> new ForgeEnergyAdapter(energy, true, false));
-    private final IFluidHandler proxyFluidHandler;
-    private final LazyOptional<IFluidHandler> proxyFluidCapability;
-    private final ICapabilityProvider[] proxyDelegates = new ICapabilityProvider[3];
+    private final MachineCapabilityDelegate[] proxyDelegates = new MachineCapabilityDelegate[3];
 
     private int progress;
     private byte plugs;
 
-    @SuppressWarnings("unchecked")
     public CyclotronBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.CYCLOTRON.get(), pos, state,
                 List.of(new HbmFluidTank(HbmFluids.WATER, 32_000),
@@ -140,20 +137,17 @@ public class CyclotronBlockEntity extends HbmFluidNetworkBlockEntity implements 
         getAllTanks().get(0).setTankType(HbmFluids.WATER);
         getAllTanks().get(1).setTankType(HbmFluids.SPENTSTEAM);
         getAllTanks().get(2).setTankType(HbmFluids.AMAT);
-        energy.setLoadedCheck(this::isLoaded);
-        proxyFluidHandler = new ForgeFluidHandlerAdapter(List.of(water()), List.of(spentSteam(), amat()), 0, true, true,
+        energy.bindMachineReceiver(this);
+        IFluidHandler proxyFluidHandler = new ForgeFluidHandlerAdapter(List.of(water()), List.of(spentSteam(), amat()), 0, true, true,
                 this::onFluidContentsChanged) {
             @Override
             protected boolean canFillNow() { return super.canFillNow() && isLoaded(); }
             @Override
             protected boolean canDrainNow() { return super.canDrainNow() && isLoaded(); }
         };
-        proxyFluidCapability = LazyOptional.of(() -> proxyFluidHandler);
-        laneItemHandlers = new LazyOptional[3];
-        for (int lane = 0; lane < 3; lane++) {
-            int captured = lane;
-            laneItemHandlers[lane] = LazyOptional.of(() -> new LaneItemHandler(captured));
-            proxyDelegates[lane] = new ProxyCapabilityDelegate(lane);
+        for (int lane = 0; lane < proxyDelegates.length; lane++) {
+            proxyDelegates[lane] = new MachineCapabilityDelegate(this, this, energyHandler,
+                    new LaneItemHandler(lane), proxyFluidHandler);
         }
     }
 
@@ -519,20 +513,8 @@ public class CyclotronBlockEntity extends HbmFluidNetworkBlockEntity implements 
     }
 
     @Override
-    public long transferFluid(FluidType type, int pressure, long amount) {
-        long leftover = HbmStandardFluidTransceiver.super.transferFluid(type, pressure, amount);
-        if (leftover != amount) {
-            onFluidContentsChanged();
-        }
-        return leftover;
-    }
-
-    @Override
-    public void useUpFluid(FluidType type, int pressure, long amount) {
-        HbmStandardFluidTransceiver.super.useUpFluid(type, pressure, amount);
-        if (amount > 0L) {
-            onFluidContentsChanged();
-        }
+    public void onMachineFluidTransfer() {
+        onFluidContentsChanged();
     }
 
     @Override
@@ -574,6 +556,11 @@ public class CyclotronBlockEntity extends HbmFluidNetworkBlockEntity implements 
     @Override
     public void setPower(long power) {
         energy.setPower(power);
+    }
+
+    @Override
+    public long transferPower(long power) {
+        return energy.transferPower(power);
     }
 
     @Override
@@ -657,9 +644,8 @@ public class CyclotronBlockEntity extends HbmFluidNetworkBlockEntity implements 
         internalItemHandler.invalidate();
         itemHandler.invalidate();
         energyHandler.invalidate();
-        proxyFluidCapability.invalidate();
-        for (LazyOptional<IItemHandler> laneHandler : laneItemHandlers) {
-            laneHandler.invalidate();
+        for (MachineCapabilityDelegate delegate : proxyDelegates) {
+            delegate.invalidate();
         }
     }
 
@@ -681,28 +667,6 @@ public class CyclotronBlockEntity extends HbmFluidNetworkBlockEntity implements 
             return;
         }
         HbmInventoryMenuHelper.loadLegacyOrForgeItemsCompound(tag, TAG_ITEMS, items);
-    }
-
-    private class ProxyCapabilityDelegate implements ICapabilityProvider {
-        private final int lane;
-
-        private ProxyCapabilityDelegate(int lane) {
-            this.lane = lane;
-        }
-
-        @Override
-        public @NotNull <T> LazyOptional<T> getCapability(@NotNull Capability<T> capability, @Nullable Direction side) {
-            if (capability == ForgeCapabilities.ITEM_HANDLER) {
-                return laneItemHandlers[lane].cast();
-            }
-            if (capability == ForgeCapabilities.ENERGY) {
-                return energyHandler.cast();
-            }
-            if (capability == ForgeCapabilities.FLUID_HANDLER) {
-                return proxyFluidCapability.cast();
-            }
-            return LazyOptional.empty();
-        }
     }
 
     private class LaneItemHandler implements IItemHandler {

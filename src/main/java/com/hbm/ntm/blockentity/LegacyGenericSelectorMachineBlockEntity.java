@@ -17,7 +17,7 @@ import com.hbm.ntm.fluid.HbmFluidPortSubscriptionTracker;
 import com.hbm.ntm.fluid.HbmFluidTank;
 import com.hbm.ntm.fluid.HbmFluidUtil.FluidPort;
 import com.hbm.ntm.fluid.HbmFluids;
-import com.hbm.ntm.fluid.HbmStandardFluidTransceiver;
+import com.hbm.ntm.fluid.MachineFluidTransceiver;
 import com.hbm.ntm.fluid.LegacyFluidTankPacket;
 import com.hbm.ntm.item.ItemBlueprints;
 import com.hbm.ntm.item.ItemMachineUpgrade;
@@ -25,7 +25,6 @@ import com.hbm.ntm.item.ItemMachineUpgrade.UpgradeType;
 import com.hbm.ntm.menu.PrecassMenu;
 import com.hbm.ntm.menu.PurexMenu;
 import com.hbm.ntm.multiblock.LegacyMultiblockPorts;
-import com.hbm.ntm.network.HbmLegacyLoadedTile;
 import com.hbm.ntm.network.HbmGuiControlSecurity;
 import com.hbm.ntm.network.HbmLegacyLoadedTileState;
 import com.hbm.ntm.recipe.GenericMachineRecipe;
@@ -75,7 +74,7 @@ import java.util.List;
 import java.util.Map;
 
 public class LegacyGenericSelectorMachineBlockEntity extends BlockEntity implements MenuProvider, HbmEnergyReceiver,
-        HbmEnergyPortInspectable, HbmStandardFluidTransceiver, HbmLegacyLoadedTile, LegacyLookOverlayProvider,
+        HbmEnergyPortInspectable, MachineFluidTransceiver, ProductionMachineHost, LegacyLookOverlayProvider,
         RORValueProvider {
     private static final String TAG_KIND = "kind";
     private static final String TAG_INVENTORY = "Inventory";
@@ -149,7 +148,7 @@ public class LegacyGenericSelectorMachineBlockEntity extends BlockEntity impleme
         this.ror = createRorDispatcher();
         this.items = createItemHandler(kind);
         this.energy = new HbmEnergyStorage(kind.defaultMaxPower, kind.defaultMaxPower, 0L);
-        this.energy.setLoadedCheck(this::isLoaded);
+        this.energy.bindMachineReceiver(this);
         this.inputTanks = createTanks(kind.inputTankCount, kind.tankCapacity);
         this.outputTanks = createTanks(kind.outputTankCount, kind.tankCapacity);
         this.inputTankList = Arrays.asList(inputTanks);
@@ -216,7 +215,7 @@ public class LegacyGenericSelectorMachineBlockEntity extends BlockEntity impleme
                 if (kind.isInputSlot(slot)) {
                     GenericMachineRecipe recipe = getSelectedRecipeDefinition();
                     return level != null && GenericMachineRecipeRuntime.isItemValidForCurrentRecipe(
-                            recipe, kind.recipeMachine, level, slot, stack, kind.inputSlots);
+                            recipe, kind.recipeMachine, level, slot, stack, kind.inputSlots, getStackInSlot(SLOT_BLUEPRINT));
                 }
                 return false;
             }
@@ -434,7 +433,8 @@ public class LegacyGenericSelectorMachineBlockEntity extends BlockEntity impleme
                 return true;
             }
             GenericMachineRecipe switched = GenericMachineRecipeRuntime.findAutoSwitchRecipe(
-                    level, kind.recipeMachine, recipe, items.getStackInSlot(kind.inputSlots[0]));
+                    level, kind.recipeMachine, recipe, items.getStackInSlot(kind.inputSlots[0]),
+                    items.getStackInSlot(SLOT_BLUEPRINT));
             if (switched != null) {
                 selectedRecipe = switched.getInternalName();
                 GenericMachineRecipeRuntime.setupTanks(switched, inputTankList, outputTankList, kind.tankCapacity);
@@ -675,20 +675,8 @@ public class LegacyGenericSelectorMachineBlockEntity extends BlockEntity impleme
     }
 
     @Override
-    public long transferFluid(FluidType type, int pressure, long amount) {
-        long leftover = HbmStandardFluidTransceiver.super.transferFluid(type, pressure, amount);
-        if (leftover != amount) {
-            onFluidContentsChanged();
-        }
-        return leftover;
-    }
-
-    @Override
-    public void useUpFluid(FluidType type, int pressure, long amount) {
-        HbmStandardFluidTransceiver.super.useUpFluid(type, pressure, amount);
-        if (amount > 0L) {
-            onFluidContentsChanged();
-        }
+    public void onMachineFluidTransfer() {
+        onFluidContentsChanged();
     }
 
     @Override
@@ -699,6 +687,11 @@ public class LegacyGenericSelectorMachineBlockEntity extends BlockEntity impleme
     @Override
     public void setPower(long power) {
         energy.setPower(power);
+    }
+
+    @Override
+    public long transferPower(long power) {
+        return energy.transferPower(power);
     }
 
     @Override

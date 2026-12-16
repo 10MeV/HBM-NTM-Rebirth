@@ -20,6 +20,7 @@ import org.jetbrains.annotations.Nullable;
 public class FuelPoolRecipe implements Recipe<Container> {
     private final ResourceLocation id;
     private final HbmIngredient input;
+    private final boolean singleItem;
     private final HbmItemOutput output;
     private final int sourceOrder;
 
@@ -33,6 +34,7 @@ public class FuelPoolRecipe implements Recipe<Container> {
         }
         this.id = id;
         this.input = input;
+        this.singleItem = input.ingredient().isVanilla() && input.isSingleItemIngredient();
         this.output = output;
         this.sourceOrder = sourceOrder;
     }
@@ -50,7 +52,9 @@ public class FuelPoolRecipe implements Recipe<Container> {
     }
 
     public boolean matches(ItemStack stack) {
-        return input.test(stack, true);
+        // Reject unrelated fixed items before HbmIngredient inspects tag alternatives.
+        // Leave live tags and custom ingredients entirely to their normal matcher.
+        return (!singleItem || input.ingredient().test(stack)) && input.test(stack, true);
     }
 
     public ItemStack cool() {

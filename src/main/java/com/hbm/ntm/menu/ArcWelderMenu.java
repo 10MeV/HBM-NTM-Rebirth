@@ -23,7 +23,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import java.util.List;
 import java.util.Map;
 
-public class ArcWelderMenu extends AbstractContainerMenu implements LegacyUpgradeInfoProvider {
+public class ArcWelderMenu extends AbstractContainerMenu implements LegacyUpgradeInfoProvider, IndustrialRecipeTransfer {
     private static final int MACHINE_SLOT_COUNT = 8;
     private static final int PLAYER_INVENTORY_START = MACHINE_SLOT_COUNT;
     private static final int PLAYER_INVENTORY_END = PLAYER_INVENTORY_START + 27;

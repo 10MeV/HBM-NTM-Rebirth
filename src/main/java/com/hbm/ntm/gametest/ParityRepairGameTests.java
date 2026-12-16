@@ -768,6 +768,7 @@ public final class ParityRepairGameTests {
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "glyphidAudit")
     public static void glyphidArmorThresholdPiercingAndSingleBreak(GameTestHelper helper) {
         var level = helper.getLevel(); var source = level.damageSources().playerAttack(FakePlayerFactory.getMinecraft(level));
+        var mobAttack = level.damageSources().mobAttack(EntityType.ZOMBIE.create(level));
         int checks = 0;
         for (var type : List.of(ModEntityTypes.GLYPHID.get(), ModEntityTypes.GLYPHID_BOMBARDIER.get(),
                 ModEntityTypes.GLYPHID_BRAWLER.get(), ModEntityTypes.GLYPHID_DIGGER.get(),
@@ -775,8 +776,8 @@ public final class ParityRepairGameTests {
                 ModEntityTypes.GLYPHID_BRENDA.get(), ModEntityTypes.GLYPHID_NUCLEAR.get(), ModEntityTypes.GLYPHID_SCOUT.get())) {
             var mob = type.create(level);
             mob.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(1024); mob.setHealth(1024);
-            check(!mob.hurt(source,.25F) && mob.getHealth() == 1024 && mob.getArmorBits() == 31,
-                    "source low melee blocked without armor-break callback " + type); checks++;
+            check(!mob.hurt(mobAttack,.25F) && mob.getHealth() == 1024 && mob.getArmorBits() == 31,
+                    "low non-player melee blocked without armor-break callback " + type); checks++;
             check(com.hbm.ntm.damage.EntityDamageUtil.attackEntityFromNt(mob, source, 5, 1000, 1)
                     && Math.abs(mob.getHealth()-1019) < .001F, "central piercing bypasses Glyphid armor once " + type); checks++;
             mob.setHealth(1024); mob.setArmorBits((byte)31); mob.invulnerableTime=0;
@@ -896,7 +897,6 @@ public final class ParityRepairGameTests {
                 pos.getX(), pos.getZ()) + 8, pos.getZ());
         try {
             player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY);
-            damage.setBaseValue(30);
             attackSpeed.setBaseValue(1024);
             for (var type : List.of(ModEntityTypes.GLYPHID.get(), ModEntityTypes.GLYPHID_BOMBARDIER.get(),
                     ModEntityTypes.GLYPHID_BRAWLER.get(), ModEntityTypes.GLYPHID_DIGGER.get(),
@@ -910,10 +910,14 @@ public final class ParityRepairGameTests {
                     mob.setNoGravity(true);
                     player.setPos(mob.getX() + 2, mob.getY(), mob.getZ());
                     player.setOnGround(true);
-                    float before = mob.getHealth();
-                    player.attack(mob);
-                    if (mob.getHealth() >= before) problems.add(type + " player.attack no damage health=" + before
-                            + " attackable=" + mob.isAttackable() + " pickable=" + mob.isPickable());
+                    for (int strength : new int[] {1, 30}) {
+                        damage.setBaseValue(strength);
+                        mob.invulnerableTime = 0;
+                        float before = mob.getHealth();
+                        player.attack(mob);
+                        if (mob.getHealth() >= before) problems.add(type + " player.attack strength=" + strength
+                                + " health=" + before + " attackable=" + mob.isAttackable() + " pickable=" + mob.isPickable());
+                    }
                 } finally { mob.discard(); }
             }
         } finally {
@@ -943,6 +947,14 @@ public final class ParityRepairGameTests {
             if (Math.abs(mob.getMaxHealth() - health[i]) > .001F || Math.abs(mob.getHealth() - health[i]) > .001F)
                 problems.add(name + " fresh health=" + mob.getHealth() + "/" + mob.getMaxHealth());
             var source = level.damageSources().playerAttack(player);
+            var weak = com.hbm.ntm.damage.DamageResistanceHandler.breakdown(mob, source, .25F);
+            check(!weak.fullyAbsorbed(.25F) && Math.abs(weak.rawDt() - dt[i]) < .00001F
+                    && Math.abs(weak.effectiveDt() - .225F) < .00001F
+                    && Math.abs(weak.finalDamage() - .025F * (1 - dr[i])) < .00001F,
+                    "weak direct melee keeps raw DT and applies DR after the cap " + name);
+            var partial = com.hbm.ntm.damage.DamageResistanceHandler.breakdown(mob, source, .25F, dt[i] - .125F, .5F);
+            check(Math.abs(partial.finalDamage() - .125F * (1 - dr[i] * .5F)) < .00001F,
+                    "subtract penetration before limiting DT " + name);
             boolean hit = mob.hurt(source, 12);
             float expected = health[i] - (12 - dt[i]) * (1 - dr[i]);
             if (!hit || Math.abs(mob.getHealth() - expected) > .001F)
@@ -4799,6 +4811,63 @@ public final class ParityRepairGameTests {
             if (!state.getValue(property).equals(expected.getValue(property))) return false;
         }
         return true;
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "rbmkRegistryNames")
+    public static void rbmkSourceNamesKeepEveryRegisteredStateAndOutput(GameTestHelper helper) throws Exception {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(3, 4, 3));
+        var rows = new ArrayList<com.google.gson.JsonObject>();
+        var inputs = new ArrayList<com.google.gson.JsonObject>();
+        var outputs = new ArrayList<com.google.gson.JsonObject>();
+        for (var value : com.google.gson.JsonParser.parseString(FalloutRegistryNameFixtures.DATA).getAsJsonArray()) {
+            var row = value.getAsJsonObject();
+            String path = new ResourceLocation(row.get("modern").getAsString()).getPath();
+            if (!path.contains("rbmk") && !path.startsWith("pribris")) continue;
+            String source = row.get("source").getAsString();
+            rows.add(row);
+            inputs.add(falloutLogRule(source, null, "minecraft:barrier"));
+            outputs.add(falloutLogRule("minecraft:stone", null, source));
+        }
+        check(!rows.isEmpty(), "fixture contains source RBMK names");
+        int states = 0;
+        try (var scope = new FalloutLogConfigScope()) {
+            scope.custom(inputs.toArray(com.google.gson.JsonObject[]::new));
+            var entries = falloutLoadedEntries();
+            check(entries.size() == rows.size()
+                    && com.hbm.ntm.radiation.LegacyFalloutConversions.loadReport().warnings().isEmpty(),
+                    "all RBMK input names load in order");
+            for (int i = 0; i < rows.size(); i++) {
+                var row = rows.get(i);
+                var key = new ResourceLocation(row.get("modern").getAsString());
+                var block = net.minecraftforge.registries.ForgeRegistries.BLOCKS.getValue(key);
+                check(block != null && net.minecraftforge.registries.ForgeRegistries.BLOCKS.containsKey(key)
+                                && block.getStateDefinition().getPossibleStates().size() == row.get("states").getAsInt(),
+                        "registered RBMK state count for " + key);
+                var predicate = falloutLoadedPredicate(entries.get(i));
+                for (var state : block.getStateDefinition().getPossibleStates()) {
+                    check(predicate.test(falloutLoadedContext(level, pos, state)), "RBMK source input " + state);
+                    states++;
+                }
+                check(!predicate.test(falloutLoadedContext(level, pos, Blocks.STONE.defaultBlockState())),
+                        "RBMK input excludes unrelated stone " + key);
+            }
+            scope.custom(outputs.toArray(com.google.gson.JsonObject[]::new));
+            var loaded = falloutLoadedEntries();
+            check(loaded.size() == rows.size()
+                            && com.hbm.ntm.radiation.LegacyFalloutConversions.loadReport().warnings().isEmpty(),
+                    "all RBMK output names load in order: "
+                            + com.hbm.ntm.radiation.LegacyFalloutConversions.loadReport().warnings());
+            var context = falloutLoadedContext(level, pos, Blocks.STONE.defaultBlockState());
+            for (int i = 0; i < rows.size(); i++) {
+                var key = new ResourceLocation(rows.get(i).get("modern").getAsString());
+                var expected = net.minecraftforge.registries.ForgeRegistries.BLOCKS.getValue(key);
+                var actual = falloutLoadedPrimaryStates(loaded.get(i), context);
+                check(actual.size() == 1 && actual.get(0).is(expected), "RBMK source output " + key);
+            }
+        }
+        HbmNtm.LOGGER.info("RBMK_REGISTRY_NAMES rows={} states={}", rows.size(), states);
+        helper.succeed();
     }
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "falloutSourceRegistryInputs")

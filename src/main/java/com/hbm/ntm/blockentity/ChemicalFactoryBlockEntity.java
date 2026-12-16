@@ -20,6 +20,7 @@ import com.hbm.ntm.fluid.HbmFluidTank;
 import com.hbm.ntm.fluid.HbmFluidUtil.FluidPort;
 import com.hbm.ntm.fluid.HbmFluids;
 import com.hbm.ntm.fluid.HbmStandardFluidTransceiver;
+import com.hbm.ntm.fluid.MachineFluidTransceiver;
 import com.hbm.ntm.fluid.LegacyFluidTankPacket;
 import com.hbm.ntm.item.ItemBlueprints;
 import com.hbm.ntm.item.ItemMachineUpgrade;
@@ -27,7 +28,7 @@ import com.hbm.ntm.item.ItemMachineUpgrade.UpgradeType;
 import com.hbm.ntm.menu.ChemicalFactoryMenu;
 import com.hbm.ntm.multiblock.LegacyMultiblockPorts;
 import com.hbm.ntm.multiblock.LegacyProxyDelegateProvider;
-import com.hbm.ntm.network.HbmLegacyLoadedTile;
+import com.hbm.ntm.multiblock.LegacyProxyInventory;
 import com.hbm.ntm.network.HbmGuiControlSecurity;
 import com.hbm.ntm.network.HbmLegacyLoadedTileState;
 import com.hbm.ntm.recipe.GenericMachineRecipe;
@@ -79,8 +80,8 @@ import java.util.List;
 import java.util.Map;
 
 public class ChemicalFactoryBlockEntity extends BlockEntity implements MenuProvider, HbmEnergyReceiver,
-        HbmEnergyPortInspectable, HbmStandardFluidTransceiver, HbmLegacyLoadedTile, LegacyLookOverlayProvider,
-        LegacyProxyDelegateProvider, RORValueProvider {
+        HbmEnergyPortInspectable, MachineFluidTransceiver, ProductionMachineHost, LegacyLookOverlayProvider,
+        LegacyProxyDelegateProvider, LegacyProxyInventory, RORValueProvider {
     private static final String TAG_INVENTORY = HbmInventoryMenuHelper.LEGACY_ITEMS_TAG;
     private static final String TAG_MODERN_INVENTORY = "Inventory";
     private static final String TAG_CUSTOM_NAME = "name";
@@ -113,7 +114,7 @@ public class ChemicalFactoryBlockEntity extends BlockEntity implements MenuProvi
 
     private final HbmStandardFluidTransceiver coolingFluidNetwork = new NotifyingFluidTankView(
             this::getAllTanks, () -> this.coolingReceivingTankList,
-            () -> this.coolingSendingTankList, this::onFluidContentsChanged);
+            () -> this.coolingSendingTankList, this::onFluidContentsChanged, this::canAccessMachineFluids);
     private final HbmFluidPortSubscriptionTracker recipeFluidPortSubscriptions = new HbmFluidPortSubscriptionTracker();
     private final HbmFluidPortSubscriptionTracker coolingFluidPortSubscriptions = new HbmFluidPortSubscriptionTracker();
     private final LegacyMachineUpgradeManager.SlotCache upgradeSlotCache =
@@ -142,7 +143,8 @@ public class ChemicalFactoryBlockEntity extends BlockEntity implements MenuProvi
             if (module >= 0 && slot >= inputStart(module) && slot <= inputEnd(module)) {
                 GenericMachineRecipe recipe = getSelectedRecipeDefinition(module);
                 return level != null && GenericMachineRecipeRuntime.isItemValidForCurrentRecipe(
-                        recipe, GenericMachineRecipe.Machine.CHEMICAL_PLANT, level, slot, stack, inputSlotsFor(module));
+                        recipe, GenericMachineRecipe.Machine.CHEMICAL_PLANT, level, slot, stack, inputSlotsFor(module),
+                        getStackInSlot(blueprintSlot(module)));
             }
             return false;
         }
@@ -198,7 +200,7 @@ public class ChemicalFactoryBlockEntity extends BlockEntity implements MenuProvi
     @SuppressWarnings("unchecked")
     public ChemicalFactoryBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.CHEMICAL_FACTORY.get(), pos, state);
-        energy.setLoadedCheck(this::isLoaded);
+        energy.bindMachineReceiver(this);
         moduleInputTankLists = (List<HbmFluidTank>[]) new List<?>[MODULES];
         moduleOutputTankLists = (List<HbmFluidTank>[]) new List<?>[MODULES];
         for (int i = 0; i < inputTanks.length; i++) {
@@ -321,7 +323,7 @@ public class ChemicalFactoryBlockEntity extends BlockEntity implements MenuProvi
     public boolean canProcessSelectedRecipe(int module) {
         GenericMachineRecipe recipe = getSelectedRecipeDefinition(module);
         return recipe != null && canCool()
-                && energy.getPower() >= recipe.getPower()
+                && GenericMachineRecipeRuntime.hasPower(energy, recipe, upgradeFactors().powerMultiplier())
                 && GenericMachineRecipeRuntime.canProcess(recipe, items, inputSlotsFor(module), outputSlotsFor(module),
                 moduleInputTanks(module), moduleOutputTanks(module));
     }
@@ -390,20 +392,13 @@ public class ChemicalFactoryBlockEntity extends BlockEntity implements MenuProvi
     }
 
     @Override
-    public long transferFluid(FluidType type, int pressure, long amount) {
-        long leftover = HbmStandardFluidTransceiver.super.transferFluid(type, pressure, amount);
-        if (leftover != amount) {
-            onFluidContentsChanged();
-        }
-        return leftover;
+    public void onMachineFluidTransfer() {
+        onFluidContentsChanged();
     }
 
     @Override
-    public void useUpFluid(FluidType type, int pressure, long amount) {
-        HbmStandardFluidTransceiver.super.useUpFluid(type, pressure, amount);
-        if (amount > 0L) {
-            onFluidContentsChanged();
-        }
+    public LazyOptional<IItemHandler> getProxyInventory() {
+        return itemHandler;
     }
 
     @Nullable
@@ -664,6 +659,11 @@ public class ChemicalFactoryBlockEntity extends BlockEntity implements MenuProvi
     @Override
     public void setPower(long power) {
         energy.setPower(power);
+    }
+
+    @Override
+    public long transferPower(long power) {
+        return energy.transferPower(power);
     }
 
     @Override

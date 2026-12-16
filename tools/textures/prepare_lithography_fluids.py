@@ -24,7 +24,9 @@ def main():
     target = PORT / 'src/main/resources/assets/hbm_ntm_rebirth/textures'
     for directory in ['gui/fluids', 'block/fluid']:
         (target / directory).mkdir(parents=True, exist_ok=True)
-    for name, dark, light in [('ultrapure_water', '#65B7E8', '#C6EEFF'),
+    # Photoresist keeps its first palette and uses the original HBM water tile.
+    for name, dark, light in [('photoresist', '#6B4108', '#FFE477'),
+                              ('ultrapure_water', '#65B7E8', '#C6EEFF'),
                               ('brine', '#BDDAEB', '#F7FCFF')]:
         water = recolor(source / 'gui/fluids/water_base.png', dark, light)
         water.save(target / 'gui/fluids' / (name + '.png'))

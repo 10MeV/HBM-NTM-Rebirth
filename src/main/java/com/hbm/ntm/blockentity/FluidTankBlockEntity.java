@@ -110,8 +110,8 @@ public class FluidTankBlockEntity extends HbmFluidNetworkBlockEntity
             return isValidForInternalItemSlot(slot, stack);
         }
     };
-    private final LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(() -> items);
-    private final LazyOptional<IItemHandler> externalItemHandler = LazyOptional.of(this::getExternalItemHandler);
+    private LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(() -> items);
+    private LazyOptional<IItemHandler> externalItemHandler = LazyOptional.of(this::getExternalItemHandler);
 
     private int mode = MODE_INPUT;
     private boolean exploded;
@@ -839,6 +839,13 @@ public class FluidTankBlockEntity extends HbmFluidNetworkBlockEntity
     @Override
     public ClientboundBlockEntityDataPacket getUpdatePacket() {
         return ClientboundBlockEntityDataPacket.create(this);
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        internalItemHandler = LazyOptional.of(() -> items);
+        externalItemHandler = LazyOptional.of(this::getExternalItemHandler);
     }
 
     @Override

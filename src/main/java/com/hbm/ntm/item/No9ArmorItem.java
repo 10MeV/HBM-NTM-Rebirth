@@ -1,12 +1,12 @@
 package com.hbm.ntm.item;
 
+import com.hbm.ntm.damage.HbmArmorDamageCompatibility;
 import com.hbm.items.armor.IAttackHandler;
 import com.hbm.items.armor.IDamageHandler;
 import com.hbm.ntm.player.HbmLivingProperties;
 import com.hbm.ntm.player.HbmPlayerProperties;
 import java.util.List;
 import net.minecraft.ChatFormatting;
-import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.player.Player;
@@ -48,14 +48,14 @@ public class No9ArmorItem extends ObjArmorItem implements IAttackHandler, IDamag
 
     @Override
     public void handleAttack(LivingAttackEvent event, ItemStack armor) {
-        if (!event.getSource().is(DamageTypeTags.BYPASSES_ARMOR) && event.getAmount() <= 0.5F) {
+        if (!HbmArmorDamageCompatibility.isKill(event.getSource()) && event.getAmount() <= 0.5F) {
             event.setCanceled(true);
         }
     }
 
     @Override
     public void handleDamage(LivingHurtEvent event, ItemStack armor) {
-        if (!event.getSource().is(DamageTypeTags.BYPASSES_ARMOR)) {
+        if (!HbmArmorDamageCompatibility.isKill(event.getSource())) {
             event.setAmount(Math.max(0.0F, event.getAmount() - 0.5F));
         }
     }

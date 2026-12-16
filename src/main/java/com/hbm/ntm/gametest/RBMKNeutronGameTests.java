@@ -4,7 +4,9 @@ import com.hbm.ntm.HbmNtm;
 import com.hbm.ntm.block.RBMKColumnBlock;
 import com.hbm.ntm.blockentity.RBMKColumnBlockEntity;
 import com.hbm.ntm.neutron.NeutronNodeWorld;
+import com.hbm.ntm.neutron.RBMKControlRodPlanner;
 import com.hbm.ntm.neutron.RBMKFluxReceiver;
+import com.hbm.ntm.neutron.RBMKItemPlanner;
 import com.hbm.ntm.neutron.RBMKNeutronHandler;
 import com.hbm.ntm.neutron.RBMKStructureDimensions;
 import com.hbm.ntm.registry.ModBlocks;
@@ -213,6 +215,508 @@ public final class RBMKNeutronGameTests {
         helper.succeed();
     }
 
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "rbmkInventory")
+    public static void rodAutomationPreservesOccupiedOrdinaryStacksAndExactRemainders(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = helper.makeMockSurvivalPlayer();
+        var capability = net.minecraftforge.common.capabilities.ForgeCapabilities.ITEM_HANDLER;
+        var rod = new ItemStack(com.hbm.ntm.registry.ModItems.RBMK_FUEL_ROD_ITEMS.get(0).get());
+        rod.getOrCreateTag().putString("rod", "retained");
+        var pos = helper.absolutePos(new BlockPos(1, 8, 1));
+        for (var block : List.of(ModBlocks.RBMK_ROD, ModBlocks.RBMK_ROD_MOD,
+                ModBlocks.RBMK_ROD_REASIM, ModBlocks.RBMK_ROD_REASIM_MOD)) {
+            var column = placeColumn(level, pos, block);
+            var menu = new com.hbm.ntm.menu.RBMKRodMenu(1, player.getInventory(), column);
+            var ordinary = new ItemStack(net.minecraft.world.item.Items.DIAMOND, 17);
+            ordinary.getOrCreateTag().putString("column", block.getId().toString());
+            menu.setCarried(ordinary.copy());
+            menu.clicked(0, 0, net.minecraft.world.inventory.ClickType.PICKUP, player);
+            var view = column.getCapability(capability, null).orElseThrow(AssertionError::new);
+            for (var side : net.minecraft.core.Direction.values()) {
+                assertTrue(!column.getCapability(capability, side).isPresent(), "no sided fuel-channel inventory");
+            }
+            assertTrue(menu.getCarried().isEmpty() && ItemStack.matches(ordinary, view.getStackInSlot(0)),
+                    "manual and unsided handlers observe the same ordinary inventory");
+            var simulated = view.insertItem(0, rod.copy(), true);
+            var rejected = view.insertItem(0, rod.copy(), false);
+            assertTrue(ItemStack.matches(rod, simulated) && ItemStack.matches(rod, rejected)
+                            && ItemStack.matches(ordinary, column.fuelRod()),
+                    "neither simulated nor actual insertion may overwrite an ordinary stack: " + block.getId());
+            assertTrue(ItemStack.matches(ordinary.copyWithCount(1), view.extractItem(0, 1, true))
+                            && ItemStack.matches(ordinary, column.fuelRod()), "extraction simulation leaves all items");
+            assertTrue(ItemStack.matches(ordinary.copyWithCount(1), view.extractItem(0, 1, false))
+                            && ItemStack.matches(ordinary.copyWithCount(16), menu.getSlot(0).getItem()),
+                    "returning one item must debit only one item");
+            column.load(column.saveWithoutMetadata());
+            menu.clicked(0, 0, net.minecraft.world.inventory.ClickType.PICKUP, player);
+            assertTrue(ItemStack.matches(ordinary.copyWithCount(16), menu.getCarried()) && column.fuelRod().isEmpty(),
+                    "the remaining named stack survives reload and can be retrieved by hand");
+            menu.setCarried(ItemStack.EMPTY);
+            assertTrue(view.insertItem(0, rod.copy(), false).isEmpty() && column.hasFuelRod()
+                            && ItemStack.matches(rod, view.extractItem(0, 1, false)) && !column.hasFuelRod(),
+                    "empty unsided slot still accepts and returns a real rod exactly once");
+            level.removeBlock(pos, false);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "rbmkInventory")
+    public static void storageCraneRejectsOrdinaryStacksWithoutTakingOwnership(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = helper.makeMockSurvivalPlayer();
+        var pos = helper.absolutePos(new BlockPos(1, 8, 1));
+        var storage = placeColumn(level, pos, ModBlocks.RBMK_STORAGE);
+        var menu = new com.hbm.ntm.menu.RBMKStorageMenu(1, player.getInventory(), storage);
+        var ordinary = new ItemStack(net.minecraft.world.item.Items.DIAMOND, 17);
+        ordinary.getOrCreateTag().putString("storage", "manual");
+        menu.setCarried(ordinary.copy());
+        menu.clicked(0, 0, net.minecraft.world.inventory.ClickType.PICKUP, player);
+        assertTrue(menu.getCarried().isEmpty() && ItemStack.matches(ordinary, storage.storageItems().getStackInSlot(0)),
+                "queue head accepts ordinary manual items");
+        assertTrue(!storage.canCraneUnload() && !storage.canUnload() && !storage.canUnloadStorageRod()
+                        && storage.provideNext().isEmpty() && storage.provideNextStorageRod().isEmpty()
+                        && storage.craneUnload().isEmpty(), "crane cannot take ordinary items that it cannot put back");
+        storage.unload();
+        storage.unloadStorageRod();
+        assertTrue(!storage.loadStorageRod(ordinary) && !storage.craneLoad(ordinary)
+                        && storage.storageItems().getStackInSlot(11).isEmpty(),
+                "all storage crane entries keep the existing fuel-only contract");
+        menu.clicked(0, 0, net.minecraft.world.inventory.ClickType.PICKUP, player);
+        assertTrue(ItemStack.matches(ordinary, menu.getCarried()), "manual withdrawal still returns the exact stack");
+        var rod = new ItemStack(com.hbm.ntm.registry.ModItems.RBMK_FUEL_ROD_ITEMS.get(0).get());
+        rod.getOrCreateTag().putString("storage", "rod");
+        menu.getSlot(0).set(rod.copy());
+        assertTrue(storage.canCraneUnload() && ItemStack.matches(rod, storage.craneUnload())
+                        && storage.craneUnload().isEmpty() && storage.craneLoad(rod)
+                        && ItemStack.matches(rod, storage.storageItems().getStackInSlot(11)),
+                "real rods still move from slot 0 to slot 11 with one owner");
+        level.removeBlock(pos, false);
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "rbmkSavedInventory")
+    public static void storageRestoresForgeSlotsWithoutOverridingCurrentListsOrOtherColumns(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(1, 8, 1));
+        var storage = placeColumn(level, pos, ModBlocks.RBMK_STORAGE);
+        var legacy = new net.minecraftforge.items.ItemStackHandler(12);
+        var ordinary = new ItemStack(net.minecraft.world.item.Items.DIAMOND, 17);
+        ordinary.getOrCreateTag().putString("storage_owner", "forge");
+        legacy.setStackInSlot(7, ordinary.copy());
+        var forge = legacy.serializeNBT();
+        storage.load(forge);
+        assertTrue(ItemStack.matches(ordinary, storage.storageItems().getStackInSlot(7)),
+                "restore the original slot, count and tags from Forge Items/Slot");
+        var converted = storage.saveWithoutMetadata();
+        storage.load(converted);
+        assertTrue(ItemStack.matches(ordinary, storage.storageItems().getStackInSlot(7)),
+                "a migrated stack survives the existing lowercase save format");
+        var current = ordinary.copyWithCount(5);
+        current.getOrCreateTag().putString("storage_owner", "current");
+        var lists = new net.minecraftforge.items.ItemStackHandler(12);
+        lists.setStackInSlot(2, current.copy());
+        var both = forge.copy();
+        both.put("items", com.hbm.ntm.util.HbmItemStackUtil.saveSlottedItems(lists, "slot"));
+        storage.load(both);
+        assertTrue(ItemStack.matches(current, storage.storageItems().getStackInSlot(2))
+                        && storage.storageItems().getStackInSlot(7).isEmpty(),
+                "a current list wins as a whole and cannot merge stale Forge stacks");
+        for (var kind : List.of(ModBlocks.RBMK_ROD, ModBlocks.RBMK_HEATER, ModBlocks.RBMK_OUTGASSER)) {
+            var other = RBMKColumnBlockEntity.create(pos, kind.get().defaultBlockState());
+            for (var data : List.of(forge, both)) {
+                other.load(data);
+                assertTrue(other.storageItems().getStackInSlot(2).isEmpty()
+                                && other.storageItems().getStackInSlot(7).isEmpty(),
+                        "only storage owns the twelve-slot queue: " + kind.getId());
+            }
+        }
+        both.put("items", new net.minecraft.nbt.ListTag());
+        storage.load(both);
+        assertTrue(storage.storageItems().getStackInSlot(2).isEmpty() && storage.storageItems().getStackInSlot(7).isEmpty(),
+                "an explicitly empty current list must not resurrect an earlier Forge stack");
+        storage.load(converted);
+        com.hbm.ntm.multiblock.MultiblockHelper.withClearing(level, pos, () ->
+                level.setBlock(pos.above(), Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL));
+        assertTrue(!storage.hasOperationalLayout(), "broken column must not expose live inventory");
+        level.removeBlock(pos, false);
+        int dropped = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+                new net.minecraft.world.phys.AABB(pos).inflate(2D)).stream()
+                .map(net.minecraft.world.entity.item.ItemEntity::getItem)
+                .filter(stack -> ItemStack.isSameItemSameTags(ordinary, stack)).mapToInt(ItemStack::getCount).sum();
+        assertEquals(17, dropped, "the broken core drops the recovered stack exactly once");
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "rbmkSavedInventory")
+    public static void craneKeepsSavedStackUntilStorageCanAcceptItWhole(GameTestHelper helper) throws Exception {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(2, 6, 2));
+        var state = ModBlocks.RBMK_CRANE_CONSOLE.get().defaultBlockState();
+        RBMKConsoleGameTests.placeFormedConsole(level, pos, state);
+        var crane = (com.hbm.ntm.blockentity.RBMKCraneConsoleBlockEntity) level.getBlockEntity(pos);
+        var target = pos.east(12);
+        for (var direction : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+            level.getChunkAt(target.relative(direction, com.hbm.ntm.neutron.RBMKCranePlanner.MAX_ROOM_EXTENT - 1));
+        }
+        var down = crane.getClass().getDeclaredField("goesDown");
+        down.setAccessible(true);
+        var rods = new ItemStack(com.hbm.ntm.registry.ModItems.RBMK_FUEL_ROD_ITEMS.get(0).get(), 2);
+        rods.getOrCreateTag().putString("owner", "saved_crane");
+        try {
+            var channel = placeColumn(level, target, ModBlocks.RBMK_ROD);
+            assertTrue(crane.setTarget(target), "bind actual crane to an empty channel");
+            var saved = crane.saveWithoutMetadata();
+            saved.put("held", rods.save(new net.minecraft.nbt.CompoundTag()));
+            crane.load(saved);
+            var sync = crane.getClientSyncTag();
+            sync.putDouble("progress", 0D);
+            crane.handleClientSyncTag(sync);
+            down.setBoolean(crane, true);
+            com.hbm.ntm.blockentity.RBMKCraneConsoleBlockEntity.serverTick(level, pos, state, crane);
+            assertTrue(channel.isFuelSlotEmpty()
+                            && ItemStack.matches(rods, ItemStack.of(crane.saveWithoutMetadata().getCompound("held"))),
+                    "the single-rod channel must leave an oversized saved stack on the crane");
+            assertTrue(!channel.canLoad(rods) && !channel.craneLoad(rods) && channel.isFuelSlotEmpty(),
+                    "the direct and legacy crane interfaces reject the same stack");
+            var storage = placeColumn(level, target, ModBlocks.RBMK_STORAGE);
+            assertTrue(crane.setTarget(target), "bind actual crane to storage");
+            sync = crane.getClientSyncTag();
+            sync.putDouble("progress", 0D);
+            crane.handleClientSyncTag(sync);
+            down.setBoolean(crane, true);
+            com.hbm.ntm.blockentity.RBMKCraneConsoleBlockEntity.serverTick(level, pos, state, crane);
+            storage.load(storage.saveWithoutMetadata());
+            assertTrue(ItemStack.matches(rods, storage.storageItems().getStackInSlot(11))
+                            && !crane.saveWithoutMetadata().contains("held"),
+                    "storage takes the whole saved stack once and retains it across reload");
+        } finally {
+            level.removeBlock(target, false);
+            level.removeBlock(pos, false);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "rbmkSavedInventory")
+    public static void outgasserRestoresForgeItemsOnlyWhenBothNewerListsAreAbsent(GameTestHelper helper) {
+        var column = RBMKColumnBlockEntity.create(BlockPos.ZERO, ModBlocks.RBMK_OUTGASSER.get().defaultBlockState());
+        var legacy = new net.minecraftforge.items.ItemStackHandler(2);
+        var saved = new ItemStack(net.minecraft.world.item.Items.DIAMOND, 17);
+        saved.getOrCreateTag().putString("owner", "forge_output");
+        legacy.setStackInSlot(1, saved.copy());
+        var disk = legacy.serializeNBT();
+        column.load(disk);
+        assertTrue(ItemStack.matches(saved, column.outgasserItems().getStackInSlot(1))
+                        && column.storageItems().getStackInSlot(1).isEmpty(),
+                "the old Forge output belongs to the outgasser alone");
+        column.load(column.saveWithoutMetadata());
+        assertTrue(ItemStack.matches(saved, column.outgasserItems().getStackInSlot(1)),
+                "the current outgasser list retains the full recovered output");
+        disk.put("items", new net.minecraft.nbt.ListTag());
+        column.load(disk);
+        assertTrue(column.outgasserItems().getStackInSlot(1).isEmpty(), "an empty lowercase fallback suppresses Forge items");
+        disk.put("items", com.hbm.ntm.util.HbmItemStackUtil.saveSlottedItems(legacy, "slot"));
+        disk.put("outgasserItems", new net.minecraft.nbt.ListTag());
+        column.load(disk);
+        assertTrue(column.outgasserItems().getStackInSlot(1).isEmpty() && column.storageItems().getStackInSlot(1).isEmpty(),
+                "an empty machine-specific list suppresses both legacy formats");
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "rbmkSavedInventory")
+    public static void partialShiftMarksEachMachineForSavingWithoutWaitingForTicks(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(1, 8, 1));
+        var player = helper.makeMockSurvivalPlayer();
+        var inventory = player.getInventory();
+        var chunk = level.getChunkAt(pos);
+        var ordinary = new ItemStack(net.minecraft.world.item.Items.DIAMOND, 17);
+        ordinary.getOrCreateTag().putString("owner", "partial_shift");
+        var missingSaves = new java.util.ArrayList<String>();
+        try {
+            for (var kind : List.of(ModBlocks.RBMK_ROD, ModBlocks.RBMK_STORAGE, ModBlocks.RBMK_AUTOLOADER,
+                    ModBlocks.RBMK_HEATER, ModBlocks.RBMK_OUTGASSER)) {
+                net.minecraft.world.inventory.AbstractContainerMenu menu;
+                int output = 0;
+                if (kind == ModBlocks.RBMK_AUTOLOADER) {
+                    var block = kind.get();
+                    var state = block.defaultBlockState();
+                    for (int i = 0; i < 9; i++) {
+                        level.setBlock(pos.above(i), Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+                    }
+                    level.setBlock(pos, state, Block.UPDATE_ALL);
+                    ((com.hbm.ntm.multiblock.LegacyMultiblockPlaceable) block).completeDirectMultiblockPlacement(
+                            level, pos, state, null, new ItemStack(block));
+                    var loader = (com.hbm.ntm.blockentity.RBMKAutoloaderBlockEntity) level.getBlockEntity(pos);
+                    menu = new com.hbm.ntm.menu.RBMKAutoloaderMenu(1, inventory, loader);
+                    output = 9;
+                } else {
+                    var column = placeColumn(level, pos, kind);
+                    menu = switch (column.kind()) {
+                        case STORAGE -> new com.hbm.ntm.menu.RBMKStorageMenu(1, inventory, column);
+                        case HEATER -> new com.hbm.ntm.menu.RBMKHeaterMenu(1, inventory, column);
+                        case OUTGASSER -> new com.hbm.ntm.menu.RBMKOutgasserMenu(1, inventory, column);
+                        default -> new com.hbm.ntm.menu.RBMKRodMenu(1, inventory, column);
+                    };
+                }
+                menu.getSlot(output).set(ordinary.copy());
+                chunk.setUnsaved(false);
+                menu.clicked(output, 1, net.minecraft.world.inventory.ClickType.PICKUP, player);
+                assertTrue(chunk.isUnsaved() && ItemStack.matches(ordinary.copyWithCount(9), menu.getCarried())
+                                && ItemStack.matches(ordinary.copyWithCount(8), menu.getSlot(output).getItem()),
+                        "right-click takes half and marks the real source: " + kind.getId());
+                if (kind != ModBlocks.RBMK_AUTOLOADER) {
+                    chunk.setUnsaved(false);
+                    menu.clicked(output, 1, net.minecraft.world.inventory.ClickType.PICKUP, player);
+                    assertTrue(chunk.isUnsaved() && ItemStack.matches(ordinary.copyWithCount(8), menu.getCarried())
+                                    && ItemStack.matches(ordinary.copyWithCount(9), menu.getSlot(output).getItem()),
+                            "right-click deposits one and marks the real target: " + kind.getId());
+                }
+                menu.setCarried(ItemStack.EMPTY);
+                menu.getSlot(output).set(ordinary.copy());
+                for (int slot = 0; slot < 36; slot++) {
+                    inventory.setItem(slot, new ItemStack(net.minecraft.world.item.Items.STONE, 64));
+                }
+                inventory.setItem(8, ordinary.copyWithCount(63));
+                chunk.setUnsaved(false);
+                assertTrue(ItemStack.matches(ordinary, menu.quickMoveStack(player, output))
+                                && ItemStack.matches(ordinary.copyWithCount(16), menu.getSlot(output).getItem())
+                                && ItemStack.matches(ordinary.copyWithCount(64), inventory.getItem(8)),
+                        "partial transfer debits exactly one matching item from " + kind.getId());
+                if (!chunk.isUnsaved()) missingSaves.add(kind.getId() + "/withdraw");
+                chunk.setUnsaved(false);
+                assertTrue(menu.quickMoveStack(player, output).isEmpty() && !chunk.isUnsaved(),
+                        "a full player inventory rejects the remainder without writing the machine");
+                if (kind != ModBlocks.RBMK_AUTOLOADER) {
+                    int firstPlayerSlot = menu.slots.size() - 36;
+                    if (kind == ModBlocks.RBMK_STORAGE) {
+                        for (int slot = 1; slot < firstPlayerSlot; slot++) {
+                            menu.getSlot(slot).set(new ItemStack(net.minecraft.world.item.Items.STONE, 64));
+                        }
+                    }
+                    menu.getSlot(0).set(ordinary.copyWithCount(63));
+                    inventory.setItem(9, ordinary.copy());
+                    chunk.setUnsaved(false);
+                    assertTrue(ItemStack.matches(ordinary, menu.quickMoveStack(player, firstPlayerSlot))
+                                    && ItemStack.matches(ordinary.copyWithCount(16), inventory.getItem(9))
+                                    && ItemStack.matches(ordinary.copyWithCount(64), menu.getSlot(0).getItem()),
+                            "partial deposit targets the real stack in " + kind.getId());
+                    if (!chunk.isUnsaved()) missingSaves.add(kind.getId() + "/deposit");
+                }
+                level.removeBlock(pos, false);
+            }
+            assertTrue(missingSaves.isEmpty(), "partial Shift did not mark the actual machines for saving: " + missingSaves);
+        } finally {
+            level.removeBlock(pos, false);
+            chunk.setUnsaved(true);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "rbmkAutoloaderInventory")
+    public static void autoloaderRequiresActualEmptySlotsAndPreservesOccupiedOutputs(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var core = helper.absolutePos(new BlockPos(2, 10, 2));
+        var column = placeColumn(level, core, ModBlocks.RBMK_ROD);
+        var pos = core.above(RBMKStructureDimensions.columnHeightAboveCore() + 1);
+        var block = ModBlocks.RBMK_AUTOLOADER.get();
+        var state = block.defaultBlockState();
+        for (int i = 0; i < 9; i++) {
+            level.setBlock(pos.above(i), Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+        }
+        level.setBlock(pos, state, Block.UPDATE_ALL);
+        ((com.hbm.ntm.multiblock.LegacyMultiblockPlaceable) block).completeDirectMultiblockPlacement(
+                level, pos, state, null, new ItemStack(block));
+        var loader = (com.hbm.ntm.blockentity.RBMKAutoloaderBlockEntity) level.getBlockEntity(pos);
+        var items = (net.minecraftforge.items.IItemHandlerModifiable) loader.items();
+        var ordinary = new ItemStack(net.minecraft.world.item.Items.DIAMOND, 17);
+        ordinary.getOrCreateTag().putString("owner", "manual");
+        var item = (com.hbm.ntm.item.RBMKFuelRodItem) com.hbm.ntm.registry.ModItems.RBMK_FUEL_ROD_ITEMS.get(0).get();
+        var fresh = new ItemStack(item);
+        item.setLegacyDefaultState(fresh);
+        var old = fresh.copy();
+        var spent = item.getState(old);
+        spent.setRemainingYield(item.getSpec().totalYield() * 0.49D);
+        item.setState(old, spent);
+        old.getOrCreateTag().putString("owner", "used");
+        assertTrue(column.autoloaderLoadFuelRod(old), "seed depleted rod");
+        items.setStackInSlot(0, fresh.copyWithCount(2));
+        for (int slot = 9; slot < 18; slot++) {
+            items.setStackInSlot(slot, ordinary.copy());
+        }
+        var disk = loader.saveWithoutMetadata();
+        disk.putDouble("piston", 1D);
+        disk.putBoolean("ret", false);
+        loader.load(disk);
+        com.hbm.ntm.blockentity.RBMKAutoloaderBlockEntity.serverTick(level, pos, state, loader);
+        assertTrue(ItemStack.matches(old, column.fuelRod())
+                        && disk.get("items").equals(loader.saveWithoutMetadata().get("items")),
+                "a full saved output buffer must not displace fuel or consume input");
+        var player = helper.makeMockSurvivalPlayer();
+        var menu = new com.hbm.ntm.menu.RBMKAutoloaderMenu(1, player.getInventory(), loader);
+        menu.clicked(10, 0, net.minecraft.world.inventory.ClickType.PICKUP, player);
+        assertTrue(ItemStack.matches(ordinary, menu.getCarried()) && !menu.getSlot(10).mayPlace(ordinary),
+                "the player can recover a saved output stack but cannot insert it again");
+        disk = loader.saveWithoutMetadata();
+        disk.putBoolean("ret", false);
+        loader.load(disk);
+        com.hbm.ntm.blockentity.RBMKAutoloaderBlockEntity.serverTick(level, pos, state, loader);
+        assertTrue(ItemStack.matches(ordinary, items.getStackInSlot(9)) && ItemStack.matches(old, items.getStackInSlot(10))
+                        && ItemStack.matches(fresh, column.fuelRod()) && ItemStack.matches(fresh, items.getStackInSlot(0)),
+                "only the empty output receives old fuel and exactly one rod leaves a saved oversized input stack");
+
+        for (int slot = 0; slot < 36; slot++) {
+            player.getInventory().setItem(slot, new ItemStack(net.minecraft.world.item.Items.STONE, 64));
+        }
+        player.getInventory().setItem(8, ordinary.copyWithCount(63));
+        assertTrue(ItemStack.matches(ordinary, menu.quickMoveStack(player, 9))
+                        && ItemStack.matches(ordinary.copyWithCount(64), player.getInventory().getItem(8))
+                        && ItemStack.matches(ordinary.copyWithCount(16), items.getStackInSlot(9)),
+                "partial Shift transfer preserves the exact named remainder in the output slot");
+        items.setStackInSlot(1, column.autoloaderUnloadFuelRod());
+        assertTrue(ItemStack.matches(ordinary, menu.getSlot(11).remove(ordinary.getCount())) && !menu.getSlot(11).hasItem(),
+                "leave a free output so that only the occupied fuel channel prevents the next cycle");
+        column.rodMenuItems().setStackInSlot(0, ordinary.copy());
+        disk = loader.saveWithoutMetadata();
+        disk.putDouble("piston", 0D);
+        disk.putBoolean("ret", true);
+        disk.putInt("delay", 0);
+        loader.load(disk);
+        assertTrue(!column.shouldAutoloaderReplaceFuelRod(50), "an ordinary item is not an empty fuel slot");
+        helper.runAfterDelay(21, () -> {
+            assertTrue(loader.piston() == 0D && loader.saveWithoutMetadata().getBoolean("ret")
+                            && ItemStack.matches(ordinary, column.fuelRod()) && ItemStack.matches(fresh, items.getStackInSlot(0))
+                            && ItemStack.matches(ordinary.copyWithCount(16), items.getStackInSlot(9)),
+                    "a full 20-tick check must not start a stroke against an ordinary item");
+            level.removeBlock(pos, false);
+            level.removeBlock(core, false);
+            helper.succeed();
+        });
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "rbmkAutoloaderInventory")
+    public static void autoloaderRestartsAfterTheReturnStepAndKeepsSourceSlotCoordinates(GameTestHelper helper) {
+        var player = helper.makeMockSurvivalPlayer();
+        var loader = new com.hbm.ntm.blockentity.RBMKAutoloaderBlockEntity(
+                helper.absolutePos(BlockPos.ZERO), ModBlocks.RBMK_AUTOLOADER.get().defaultBlockState());
+        var menu = new com.hbm.ntm.menu.RBMKAutoloaderMenu(1, player.getInventory(), loader);
+        var expected = com.hbm.ntm.neutron.RBMKMenuScreenPlanner.menuLayout(
+                com.hbm.ntm.neutron.RBMKMenuScreenPlanner.ScreenKind.AUTOLOADER).slots();
+        assertTrue(menu.slots.size() == expected.size(), "18 autoloader and 36 player slots");
+        for (int i = 0; i < expected.size(); i++) {
+            var slot = menu.getSlot(i);
+            assertTrue(slot.x == expected.get(i).x() && slot.y == expected.get(i).y(),
+                    "slot " + i + " aligns with the source autoloader grid");
+        }
+        var reversal = com.hbm.ntm.neutron.RBMKAutoloaderPlanner.tickMotion(0.5D, true, 0, true);
+        assertTrue(!reversal.isRetracting() && reversal.piston() == 0.5D && reversal.delay() == 0,
+                "a restart on the polling tick first retracts, then extends by the same amount");
+        var limit = com.hbm.ntm.neutron.RBMKAutoloaderPlanner.tickMotion(0.005D, true, 1, true);
+        assertTrue(!limit.isRetracting() && limit.piston() == 0D && limit.delay() == 40,
+                "a restart at the return limit preserves the source pause");
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "rbmkOccupiedFuelUse")
+    public static void heldFuelOnlyQuickLoadsEmptyChannelsAndOpensOccupiedMenus(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = new net.minecraftforge.common.util.FakePlayer(level,
+                new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "rbmk_rod_use"));
+        var hand = net.minecraft.world.InteractionHand.MAIN_HAND;
+        var pos = helper.absolutePos(new BlockPos(2, 6, 2));
+        var rod = new ItemStack(com.hbm.ntm.registry.ModItems.RBMK_FUEL_ROD_ITEMS.get(0).get());
+        rod.getOrCreateTag().putString("owner", "held");
+        var ordinary = new ItemStack(net.minecraft.world.item.Items.DIAMOND, 19);
+        ordinary.getOrCreateTag().putString("owner", "stored");
+        for (var kind : List.of(ModBlocks.RBMK_ROD, ModBlocks.RBMK_ROD_MOD,
+                ModBlocks.RBMK_ROD_REASIM, ModBlocks.RBMK_ROD_REASIM_MOD)) {
+            var column = placeColumn(level, pos, kind);
+            for (var clicked : List.of(pos, RBMKStructureDimensions.columnTop(pos))) {
+                var hit = new net.minecraft.world.phys.BlockHitResult(Vec3.atCenterOf(clicked),
+                        net.minecraft.core.Direction.UP, clicked, false);
+                player.setItemInHand(hand, rod.copy());
+                assertTrue(level.getBlockState(clicked).use(level, player, hand, hit).consumesAction()
+                                && player.getItemInHand(hand).isEmpty() && ItemStack.matches(rod, column.fuelRod())
+                                && player.containerMenu == player.inventoryMenu, "quick load deposits one rod only in an empty channel");
+                player.setItemInHand(hand, rod.copy());
+                for (var existing : List.of(rod, ordinary)) {
+                    column.rodMenuItems().setStackInSlot(0, existing.copy());
+                    player.setShiftKeyDown(true);
+                    level.getBlockState(clicked).use(level, player, hand, hit);
+                    assertTrue(player.containerMenu == player.inventoryMenu, "sneaking keeps the menu closed");
+                    player.setShiftKeyDown(false);
+                    level.getBlockState(clicked).use(level, player, hand, hit);
+                    assertTrue(player.containerMenu instanceof com.hbm.ntm.menu.RBMKRodMenu menu
+                                    && menu.getBlockEntity() == column && ItemStack.matches(existing, menu.getSlot(0).getItem())
+                                    && ItemStack.matches(rod, player.getItemInHand(hand)),
+                            "holding a rod at an occupied channel must open its menu without exchanging items: " + kind.getId());
+                    player.closeContainer();
+                }
+                column.rodMenuItems().setStackInSlot(0, ItemStack.EMPTY);
+            }
+            level.removeBlock(pos, false);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "rbmkRetiredAutoloader")
+    public static void retiredAutoloaderMenuCannotOverwriteSavedStacks(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var core = helper.absolutePos(new BlockPos(2, 10, 2));
+        var column = placeColumn(level, core, ModBlocks.RBMK_ROD);
+        var pos = core.above(RBMKStructureDimensions.columnHeightAboveCore() + 1);
+        var block = ModBlocks.RBMK_AUTOLOADER.get();
+        var state = block.defaultBlockState();
+        for (int i = 0; i < 9; i++) {
+            level.setBlock(pos.above(i), Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+        }
+        level.setBlock(pos, state, Block.UPDATE_ALL);
+        ((com.hbm.ntm.multiblock.LegacyMultiblockPlaceable) block).completeDirectMultiblockPlacement(
+                level, pos, state, null, new ItemStack(block));
+        var loader = (com.hbm.ntm.blockentity.RBMKAutoloaderBlockEntity) level.getBlockEntity(pos);
+        var inventory = helper.makeMockSurvivalPlayer().getInventory();
+        var menu = new com.hbm.ntm.menu.RBMKAutoloaderMenu(1, inventory, loader);
+        var rod = new ItemStack(com.hbm.ntm.registry.ModItems.RBMK_FUEL_ROD_ITEMS.get(0).get());
+        rod.getOrCreateTag().putString("owner", "original");
+        menu.getSlot(0).set(rod.copy());
+        assertTrue(ItemStack.matches(rod, loader.items().getStackInSlot(0)), "active menu writes a real input");
+        var disk = loader.saveWithoutMetadata();
+        disk.putDouble("piston", 1D);
+        disk.putBoolean("ret", false);
+        loader.load(disk);
+        var before = loader.saveWithoutMetadata();
+        level.removeBlockEntity(pos);
+        var replacement = new com.hbm.ntm.blockentity.RBMKAutoloaderBlockEntity(pos, state);
+        level.setBlockEntity(replacement);
+        assertTrue(replacement.hasCompleteLayout() && replacement == level.getBlockEntity(pos),
+                "replacement has a working layout at the old location");
+        menu.getSlot(0).set(ItemStack.EMPTY);
+        menu.getSlot(9).set(rod.copy());
+        assertTrue(loader.isRemoved() && before.equals(loader.saveWithoutMetadata()),
+                "a retired server menu must not move, remove or replace saved inventory");
+        loader.clearRemoved();
+        assertTrue(!loader.hasCompleteLayout(), "a retired menu cannot acquire a replacement's inventory");
+        com.hbm.ntm.blockentity.RBMKAutoloaderBlockEntity.serverTick(level, pos, state, loader);
+        assertTrue(column.isFuelSlotEmpty() && before.equals(loader.saveWithoutMetadata()),
+                "a stale tick cannot use the replacement's structure even after the removal flag is cleared");
+        loader.setRemoved();
+        replacement.load(disk);
+        com.hbm.ntm.blockentity.RBMKAutoloaderBlockEntity.serverTick(level, pos, state, replacement);
+        assertTrue(ItemStack.matches(rod, column.fuelRod()) && replacement.items().getStackInSlot(0).isEmpty(),
+                "the actual replacement can resume and exchange the saved input once");
+        var remote = new BlockPos(7_913_640, 160, 7_913_640);
+        var detached = new com.hbm.ntm.blockentity.RBMKAutoloaderBlockEntity(remote, state);
+        detached.load(disk);
+        detached.setLevel(level);
+        assertTrue(!com.hbm.ntm.util.HbmRegistryUtil.isBlockLoaded(level, remote), "distant fixture is unloaded");
+        com.hbm.ntm.blockentity.RBMKAutoloaderBlockEntity.serverTick(level, remote, state, detached);
+        assertTrue(!com.hbm.ntm.util.HbmRegistryUtil.isBlockLoaded(level, remote)
+                        && before.equals(detached.saveWithoutMetadata()),
+                "a stale tick must not request an unloaded chunk or touch saved cargo");
+        level.removeBlock(pos, false);
+        level.removeBlock(core, false);
+        helper.succeed();
+    }
+
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "rbmkShielding")
     public static void shieldingSegmentsUseOpacityAndLinearHeightLeakage(GameTestHelper helper) throws Exception {
         var level = helper.getLevel(); var previous = RBMKNeutronHandler.settings(); double[] leaked = {0D};
@@ -244,6 +748,138 @@ public final class RBMKNeutronGameTests {
         helper.succeed();
     }
 
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "rbmkWorldDials")
+    public static void pelletAndControlIndicesKeepAbsoluteRemainders(GameTestHelper helper) {
+        for (int raw : new int[] {Integer.MIN_VALUE, -11, -9, -4, -2, 0, 1, 2, 3, 4, 5, 9, 10, Integer.MAX_VALUE}) {
+            int index = (int) (Math.abs((long) raw) % 10);
+            var pellet = RBMKItemPlanner.pelletMeta(raw, true);
+            assertTrue(pellet.rectifiedMeta() == index && pellet.depletionMeta() == index % 5
+                            && pellet.metadataHasXenon() == (index >= 5),
+                    "a signed metadata value must always select a real pellet variant");
+            var color = RBMKControlRodPlanner.planColorToggle(null, raw);
+            assertTrue(color.color().ordinal() == index % 5, "manual color keeps the legacy absolute index");
+            var function = RBMKControlRodPlanner.planAutoFunctionPacket(raw);
+            assertTrue(function.legacyModuloIndex() == index % 5 && function.accepted() == (index % 5 < 3),
+                    "only the three defined curves can be selected");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "rbmkNodeLifecycle")
+    public static void inactiveRodCleanupOnlyReadsDamagedColumns(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var root = helper.absolutePos(new BlockPos(1, 8, 1));
+        var world = new NeutronNodeWorld.StreamWorld();
+        for (int i = 0; i < 3; i++) {
+            var rod = placeColumn(level, root.south(i), ModBlocks.RBMK_ROD);
+            var target = placeColumn(level, root.south(i).east(), ModBlocks.RBMK_MODERATOR);
+            var pos = target.getBlockPos();
+            com.hbm.ntm.multiblock.MultiblockHelper.withClearing(level, pos, () ->
+                    level.setBlock(pos.above(), Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL));
+            assertTrue(!target.hasOperationalLayout(), "blocked column stays incomplete");
+            world.addNode(RBMKNeutronHandler.makeNode(world, rod));
+            world.addNode(RBMKNeutronHandler.makeNode(world, target));
+        }
+        var hole = root.east();
+        var scan = new RBMKNeutronHandler.RBMKNeutronStream(world.getNode(root), new Vec3(1, 0, 0));
+        world.cleanNodes();
+        // The three inactive rods can see each other along the north/south axis.
+        assertEquals(0, world.getDiagnostics().nodes(), "adjacent idle rods and unused targets are evicted");
+        level.setBlock(hole.above(), Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+        assertTrue(scan.getNodes(world, false)[0] == null && level.isEmptyBlock(hole.above())
+                        && world.getNode(hole) == null,
+                "a cleanup scan cannot repair a missing part or publish a new node");
+        assertTrue(scan.getNodes(world, true)[0] != null && !level.isEmptyBlock(hole.above())
+                        && world.getNode(hole) != null,
+                "normal interaction can still restore a repairable column");
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "rbmkNodeLifecycle")
+    public static void queuedFluxCannotRunAfterSourceLosesItsLayout(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(1, 8, 1));
+        NeutronNodeWorld.unloadLevel(level);
+        try {
+            var origin = placeColumn(level, pos, ModBlocks.RBMK_ROD);
+            var absorber = placeColumn(level, pos.east(), ModBlocks.RBMK_ABSORBER);
+            var world = NeutronNodeWorld.getOrAddWorld(level);
+            RBMKNeutronHandler.spreadCardinalFlux(origin, TEST_FLUX, 1);
+            assertEquals(4, world.getDiagnostics().streams(), "intact source queues four directions");
+            com.hbm.ntm.multiblock.MultiblockHelper.withClearing(level, pos, () ->
+                    level.setBlock(pos.above(), Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL));
+            double heatBefore = absorber.heat();
+            world.runStreamInteractions(level);
+            world.removeAllStreams();
+            assertTrue(absorber.heat() == heatBefore && level.getBlockState(pos.above()).is(Blocks.STONE),
+                    "a broken origin cannot heat its neighbors from a pending stream");
+            world.cleanNodes();
+            assertTrue(world.getNode(pos) == null, "incomplete origins leave the cache on cleanup");
+            level.removeBlock(pos.above(), false);
+            RBMKNeutronHandler.spreadCardinalFlux(origin, TEST_FLUX, 1);
+            world.runStreamInteractions(level);
+            assertTrue(origin.hasOperationalLayout() && absorber.heat() > heatBefore,
+                    "normal source operation resumes when the obstruction is removed");
+        } finally {
+            NeutronNodeWorld.unloadLevel(level);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "rbmkNodeLifecycle")
+    public static void retiredColumnCannotTickOrReplaceCurrentNeutronNode(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(1, 8, 1));
+        NeutronNodeWorld.unloadLevel(level);
+        try {
+            var retired = placeColumn(level, pos, ModBlocks.RBMK_CONTROL);
+            retired.setCraneIndicator(5);
+            var state = retired.getBlockState();
+            var replacement = RBMKColumnBlockEntity.create(pos, state);
+            level.setBlockEntity(replacement);
+            var world = NeutronNodeWorld.getOrAddWorld(level);
+            var node = RBMKNeutronHandler.makeNode(world, replacement);
+            world.addNode(node);
+            retired.clearRemoved();
+            RBMKColumnBlockEntity.serverTick(level, pos, state, retired);
+            assertTrue(!retired.hasOperationalLayout() && retired.craneIndicator() == 5,
+                    "a retired column must not tick against a replacement's structure");
+            RBMKNeutronHandler.spreadCardinalFlux(retired, 0, 1);
+            RBMKNeutronHandler.spreadReaSimFlux(retired, TEST_FLUX, 1);
+            retired.setRemoved();
+            assertTrue(world.getNode(pos) == node && world.getDiagnostics().streams() == 0,
+                    "stale emissions and removal cannot replace or evict a live source");
+            replacement.setCraneIndicator(5);
+            RBMKColumnBlockEntity.serverTick(level, pos, state, replacement);
+            assertTrue(replacement.craneIndicator() == 4, "the real replacement still ticks");
+        } finally {
+            NeutronNodeWorld.unloadLevel(level);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "rbmkNodeLifecycle")
+    public static void dismantlingLowerColumnPreservesUpperCoreCache(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(1, 8, 1));
+        NeutronNodeWorld.unloadLevel(level);
+        try {
+            var lower = placeColumn(level, pos, ModBlocks.RBMK_BLANK);
+            var upper = placeColumn(level, RBMKStructureDimensions.columnTop(level, pos).above(), ModBlocks.RBMK_ROD);
+            var world = NeutronNodeWorld.getOrAddWorld(level);
+            world.addNode(RBMKNeutronHandler.makeNode(world, lower));
+            var upperNode = RBMKNeutronHandler.makeNode(world, upper);
+            world.addNode(upperNode);
+            level.removeBlock(pos, false);
+            assertTrue(world.getNode(pos) == null && upper.hasOperationalLayout()
+                            && world.getNode(upper.getBlockPos()) == upperNode,
+                    "removing one column must not evict another core at a different height");
+        } finally {
+            NeutronNodeWorld.unloadLevel(level);
+        }
+        helper.succeed();
+    }
+
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "rbmkPerformance")
     public static void cachedColumnLayoutStillRejectsChangedOrMissingDummy(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
@@ -270,6 +906,235 @@ public final class RBMKNeutronGameTests {
         assertTrue(column.hasOperationalLayout(), "reloaded dummy must be checked live rather than cached invalid");
         assertTrue(column.getReceivingTanks().isEmpty() && column.getSendingTanks().isEmpty(),
                 "legacy control column has no fluid tank ports");
+        helper.succeed();
+    }
+
+    @SuppressWarnings("unchecked")
+    private static net.minecraft.world.level.GameRules.IntegerValue integerDial(ServerLevel level,
+            com.hbm.ntm.neutron.RBMKDialPlanner.DialKey dial) throws ReflectiveOperationException {
+        var field = com.hbm.ntm.neutron.RBMKDialRuntime.class.getDeclaredField("RULES");
+        field.setAccessible(true);
+        var keys = (java.util.Map<com.hbm.ntm.neutron.RBMKDialPlanner.DialKey,
+                net.minecraft.world.level.GameRules.Key<?>>) field.get(null);
+        return level.getGameRules().getRule(
+                (net.minecraft.world.level.GameRules.Key<net.minecraft.world.level.GameRules.IntegerValue>) keys.get(dial));
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "rbmkWorldDials")
+    public static void controlMenusKeepFractionalBarMotionAndTruncatedPercent(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(4, 12, 3));
+        var inventory = helper.makeMockSurvivalPlayer().getInventory();
+        for (var type : List.of(ModBlocks.RBMK_CONTROL, ModBlocks.RBMK_CONTROL_AUTO,
+                ModBlocks.RBMK_CONTROL_REASIM, ModBlocks.RBMK_CONTROL_REASIM_AUTO)) {
+            var column = placeColumn(level, pos, type);
+            try {
+                column.controlState().setLevel(.00277D);
+                if (column.kind().automatic()) {
+                    var server = new com.hbm.ntm.menu.RBMKControlAutoMenu(1, inventory, column);
+                    var client = new com.hbm.ntm.menu.RBMKControlAutoMenu(1, inventory, column);
+                    assertTrue(client.getLevelPercent() == 0 && client.getLevelHeight() == 55,
+                            "auto bar responds to the first step even below one percent");
+                    column.controlState().setLevel(.2599D);
+                    SteamPowerIoGameTests.bridgeActualMenuWords(server, client);
+                    assertTrue(client.getLevelPercent() == 25 && client.getLevelHeight() == 41,
+                            "auto menu truncates percentage but uses the exact level for pixels");
+                } else {
+                    var server = new com.hbm.ntm.menu.RBMKControlMenu(1, inventory, column);
+                    var client = new com.hbm.ntm.menu.RBMKControlMenu(1, inventory, column);
+                    assertTrue(client.getLevelPercent() == 0 && client.getLevelHeight() == 55,
+                            "manual bar responds to the first step even below one percent");
+                    column.controlState().setLevel(.2599D);
+                    SteamPowerIoGameTests.bridgeActualMenuWords(server, client);
+                    assertTrue(client.getLevelPercent() == 25 && client.getLevelHeight() == 41,
+                            "manual menu truncates percentage but uses the exact level for pixels");
+                }
+            } finally {
+                level.removeBlock(pos, false);
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "rbmkWorldDials")
+    public static void autoControlFieldsOpenWithSavedValuesBeforeMenuPackets(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(5, 15, 2));
+        var player = helper.makeMockSurvivalPlayer();
+        for (var type : List.of(ModBlocks.RBMK_CONTROL_AUTO, ModBlocks.RBMK_CONTROL_REASIM_AUTO)) {
+            var column = placeColumn(level, pos, type);
+            var tag = column.saveWithoutMetadata();
+            tag.putDouble(RBMKColumnBlockEntity.TAG_LEVEL_LOWER, 85);
+            tag.putDouble(RBMKColumnBlockEntity.TAG_LEVEL_UPPER, 15);
+            tag.putDouble(RBMKColumnBlockEntity.TAG_HEAT_LOWER, 340);
+            tag.putDouble(RBMKColumnBlockEntity.TAG_HEAT_UPPER, 1800);
+            tag.putInt(RBMKColumnBlockEntity.TAG_FUNCTION, 2);
+            column.load(tag);
+            var menu = new com.hbm.ntm.menu.RBMKControlAutoMenu(23, player.getInventory(), column);
+            assertTrue(menu.getLevelLower() == 85 && menu.getLevelUpper() == 15
+                            && menu.getHeatLower() == 340 && menu.getHeatUpper() == 1800 && menu.getFunction() == 2,
+                    "before the first slot sync the editor must show the column's existing settings");
+            menu.setData(0, 65);
+            menu.setData(6, 1600);
+            assertTrue(menu.getLevelLower() == 65 && menu.getHeatUpper() == 1600
+                            && menu.getLevelUpper() == 15 && menu.getHeatLower() == 340,
+                    "later synchronized values still replace the menu snapshot");
+            level.removeBlock(pos, false);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "rbmkWorldDials")
+    public static void columnDialsReachClientWithoutChangingWorldOrLeakingAcrossSessions(GameTestHelper helper) throws Exception {
+        var level = helper.getLevel();
+        var height = integerDial(level, com.hbm.ntm.neutron.RBMKDialPlanner.DialKey.COLUMN_HEIGHT);
+        var surge = integerDial(level, com.hbm.ntm.neutron.RBMKDialPlanner.DialKey.SURGE_MOD);
+        int initialHeight = height.get();
+        int initialSurge = surge.get();
+        try {
+            height.set(11, level.getServer());
+            surge.set(250_000, level.getServer());
+            var player = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(level);
+            var packet = com.hbm.ntm.network.ModMessages.permaSyncPacket(player);
+            var buffer = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+            try {
+                com.hbm.ntm.network.packet.PermaSyncPacket.encode(packet, buffer);
+                var decoded = com.hbm.ntm.network.packet.PermaSyncPacket.decode(buffer);
+                com.hbm.ntm.client.ClientPermaSyncData.update(decoded.data());
+                assertTrue(!buffer.isReadable(), "complete perma sync payload consumed");
+            } finally {
+                buffer.release();
+            }
+            assertTrue(com.hbm.ntm.neutron.RBMKDialRuntime.clientColumnHeightAbove() == 10,
+                    "client uses ten upper segments for an eleven-block column");
+            assertNear(0.25D, com.hbm.ntm.neutron.RBMKDialRuntime.clientSurgeModifier(), "client surge dial");
+            com.hbm.ntm.client.ClientPermaSyncData.clearAll();
+            assertTrue(com.hbm.ntm.neutron.RBMKDialRuntime.clientColumnHeightAbove() == 3
+                            && RBMKStructureDimensions.columnHeightAboveCore(level) == 10,
+                    "client reset cannot change the server's column height");
+            assertNear(1.0D, com.hbm.ntm.neutron.RBMKDialRuntime.clientSurgeModifier(), "client reset");
+            var update = new net.minecraft.nbt.CompoundTag();
+            update.putBoolean("unrelated", true);
+            com.hbm.ntm.neutron.RBMKDialRuntime.appendClientDials(update, level);
+            assertTrue(update.size() == 3, "non-default overrides are present");
+            height.set(4, level.getServer());
+            surge.set(1_000_000, level.getServer());
+            com.hbm.ntm.neutron.RBMKDialRuntime.appendClientDials(update, level);
+            assertTrue(update.size() == 1 && update.getBoolean("unrelated"),
+                    "returning to default clears only the two RBMK overrides");
+        } finally {
+            height.set(initialHeight, level.getServer());
+            surge.set(initialSurge, level.getServer());
+            com.hbm.ntm.client.ClientPermaSyncData.clearAll();
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "rbmkWorldDials")
+    public static void manualControlSurgeUsesCurrentWorldDialForFluxAndSave(GameTestHelper helper) throws Exception {
+        var level = helper.getLevel();
+        var rule = integerDial(level, com.hbm.ntm.neutron.RBMKDialPlanner.DialKey.SURGE_MOD);
+        int original = rule.get();
+        var pos = helper.absolutePos(new BlockPos(2, 12, 2));
+        try {
+            for (var type : List.of(ModBlocks.RBMK_CONTROL, ModBlocks.RBMK_CONTROL_MOD, ModBlocks.RBMK_CONTROL_REASIM,
+                    ModBlocks.RBMK_CONTROL_AUTO, ModBlocks.RBMK_CONTROL_REASIM_AUTO)) {
+                var column = placeColumn(level, pos, type);
+                column.controlState().setLevel(1.0D);
+                column.setControlTarget(0.0D);
+                column.controlState().setLevel(0.05D);
+                for (int raw : new int[] {0, 500_000, 2_000_000, 1_000_000}) {
+                    rule.set(raw, level.getServer());
+                    double surge = column.kind().automatic() ? 0.0D
+                            : Math.sin(Math.pow(0.95D, 15) * Math.PI) * (raw / 1_000_000.0D);
+                    double expected = 0.05D + surge;
+                    assertNear(expected, column.controlMultiplier(), type.getId() + " current surge dial " + raw);
+                    assertNear(expected, column.saveWithoutMetadata().getDouble("mult"), "saved multiplier");
+                }
+                level.removeBlock(pos, false);
+            }
+        } finally {
+            rule.set(original, level.getServer());
+            level.removeBlock(pos, false);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "rbmkWorldDials")
+    public static void resizingExistingColumnKeepsCargoAndForeignBlocks(GameTestHelper helper) throws Exception {
+        var level = helper.getLevel();
+        var rule = integerDial(level, com.hbm.ntm.neutron.RBMKDialPlanner.DialKey.COLUMN_HEIGHT);
+        int original = rule.get();
+        var pos = helper.absolutePos(new BlockPos(1, 15, 1));
+        var cargo = new ItemStack(net.minecraft.world.item.Items.DIAMOND, 23);
+        cargo.getOrCreateTag().putString("owner", "resize");
+        try {
+            rule.set(4, level.getServer());
+            var column = placeColumn(level, pos, ModBlocks.RBMK_STORAGE);
+            column.storageItems().setStackInSlot(0, cargo.copy());
+            level.setBlock(pos.above(4), Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
+            level.removeBlock(pos.above(5), false);
+            level.setBlock(pos.above(6), Blocks.GLASS.defaultBlockState(), Block.UPDATE_ALL);
+            rule.set(6, level.getServer());
+            assertTrue(RBMKColumnBlockEntity.resolveOperationalColumn(level, pos) == null
+                            && level.getBlockState(pos.above(4)).is(Blocks.STONE)
+                            && level.isEmptyBlock(pos.above(5))
+                            && ItemStack.matches(column.storageItems().getStackInSlot(0), cargo),
+                    "a blocked extension cannot partially rebuild or discard the inventory");
+            level.removeBlock(pos.above(4), false);
+            assertTrue(RBMKColumnBlockEntity.resolveOperationalColumn(level, pos) == column
+                            && RBMKColumnBlockEntity.resolveOperationalColumn(level, pos.above(5)) == column,
+                    "freeing the extension restores the same storage column and top");
+            rule.set(2, level.getServer());
+            assertTrue(RBMKColumnBlockEntity.resolveOperationalColumn(level, pos) == column,
+                    "the short layout reassigns the top proxy");
+            for (int y = 2; y < 6; y++) {
+                var cell = pos.above(y);
+                if (level.getBlockEntity(cell) instanceof com.hbm.ntm.blockentity.MultiblockDummyBlockEntity dummy) {
+                    com.hbm.ntm.blockentity.MultiblockDummyBlockEntity.serverTick(
+                            level, cell, level.getBlockState(cell), dummy);
+                }
+                assertTrue(level.isEmptyBlock(cell), "unused segment is retired at height " + y);
+            }
+            assertTrue(level.getBlockEntity(pos) == column && column.hasOperationalLayout()
+                            && ItemStack.matches(column.storageItems().getStackInSlot(0), cargo)
+                            && level.getBlockState(pos.above(6)).is(Blocks.GLASS),
+                    "retiring old segments preserves cargo, core identity and the block above");
+        } finally {
+            rule.set(original, level.getServer());
+            level.removeBlock(pos, false);
+            level.removeBlock(pos.above(6), false);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "rbmkWorldDials")
+    public static void columnLayoutUsesWorldHeightBeforeAnyFluxIsEmitted(GameTestHelper helper) throws Exception {
+        var level = helper.getLevel();
+        var rule = integerDial(level, com.hbm.ntm.neutron.RBMKDialPlanner.DialKey.COLUMN_HEIGHT);
+        int original = rule.get();
+        var pos = helper.absolutePos(new BlockPos(5, 16, 5));
+        var block = (RBMKColumnBlock) ModBlocks.RBMK_BOILER.get();
+        try {
+            for (int raw : new int[] {6, 2, 1, 4, 16, 17, 3}) {
+                rule.set(raw, level.getServer());
+                int height = Math.max(2, Math.min(16, raw));
+                var layout = block.getMultiblockLayout(block.defaultBlockState(), level, pos);
+                assertTrue(layout.containsOffset(new BlockPos(0, height - 1, 0))
+                                && !layout.containsOffset(new BlockPos(0, height, 0)),
+                        "layout must reflect the current world dial before neutron tick, raw=" + raw);
+                for (int y = 0; y <= height; y++) level.removeBlock(pos.above(y), false);
+                var column = placeColumn(level, pos, ModBlocks.RBMK_BOILER);
+                var top = pos.above(height - 1);
+                assertTrue(column.hasOperationalLayout() && RBMKColumnBlockEntity.resolveOperationalColumn(level, top) == column
+                                && level.isEmptyBlock(top.above()), "one core and exactly " + (height - 1) + " owned segments");
+                level.removeBlock(pos, false);
+                assertTrue(level.isEmptyBlock(top), "removing a column must clear its actual top");
+            }
+        } finally {
+            level.removeBlock(pos, false);
+            rule.set(original, level.getServer());
+        }
         helper.succeed();
     }
 
@@ -430,6 +1295,57 @@ public final class RBMKNeutronGameTests {
             player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, originalHeld);
             RBMKNeutronHandler.setSettings(previous);
             NeutronNodeWorld.unloadLevel(level);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "rbmkLidRadiation")
+    public static void lidsRespectIntegralControlCoversAndRemovableColumns(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        var player = net.minecraftforge.common.util.FakePlayerFactory.get(level,
+                new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "rbmk_cover"));
+        var hand = net.minecraft.world.InteractionHand.MAIN_HAND;
+        var variants = List.of(ModBlocks.RBMK_CONTROL, ModBlocks.RBMK_CONTROL_MOD,
+                ModBlocks.RBMK_CONTROL_AUTO, ModBlocks.RBMK_CONTROL_REASIM, ModBlocks.RBMK_CONTROL_REASIM_AUTO,
+                ModBlocks.RBMK_BLANK, ModBlocks.RBMK_MODERATOR, ModBlocks.RBMK_REFLECTOR, ModBlocks.RBMK_ABSORBER,
+                ModBlocks.RBMK_ROD, ModBlocks.RBMK_ROD_MOD, ModBlocks.RBMK_ROD_REASIM, ModBlocks.RBMK_ROD_REASIM_MOD,
+                ModBlocks.RBMK_BOILER, ModBlocks.RBMK_HEATER, ModBlocks.RBMK_COOLER,
+                ModBlocks.RBMK_OUTGASSER, ModBlocks.RBMK_STORAGE);
+        BlockPos pos = helper.absolutePos(new BlockPos(2, 5, 2));
+        for (var variant : variants) {
+            for (boolean topDummy : List.of(false, true)) {
+                for (var lid : List.of(RBMKColumnBlock.LidType.STANDARD, RBMKColumnBlock.LidType.GLASS)) {
+                    var column = placeColumn(level, pos, variant);
+                    var block = (RBMKColumnBlock) column.getBlockState().getBlock();
+                    BlockPos clicked = topDummy ? RBMKStructureDimensions.columnTop(pos) : pos;
+                    var hit = new net.minecraft.world.phys.BlockHitResult(Vec3.atCenterOf(clicked),
+                            net.minecraft.core.Direction.UP, clicked, false);
+                    var held = new ItemStack(lid == RBMKColumnBlock.LidType.GLASS
+                            ? com.hbm.ntm.registry.ModItems.RBMK_LID_GLASS.get()
+                            : com.hbm.ntm.registry.ModItems.RBMK_LID.get(), 2);
+                    player.setItemInHand(hand, held);
+                    var result = level.getBlockState(clicked).use(level, player, hand, hit);
+                    String context = variant.getId() + "/" + topDummy + "/" + lid;
+                    if (block.kind().control()) {
+                        assertTrue(!result.consumesAction(), "integral cover rejects extra lid: " + context);
+                        assertEquals(2, held.getCount(), "rejected lid is not consumed: " + context);
+                        assertTrue(column.getBlockState().getValue(RBMKColumnBlock.LID) == RBMKColumnBlock.LidType.NONE
+                                && column.hasRBMKLid(), "integral cover stays intact: " + context);
+                    } else {
+                        assertTrue(result.consumesAction(), "removable column accepts lid: " + context);
+                        assertEquals(1, held.getCount(), "one accepted lid consumed: " + context);
+                        assertTrue(column.getBlockState().getValue(RBMKColumnBlock.LID) == lid,
+                                "requested lid installed: " + context);
+                        assertTrue(!level.getBlockState(clicked).use(level, player, hand, hit).consumesAction(),
+                                "existing lid rejects another: " + context);
+                        assertEquals(1, held.getCount(), "duplicate lid not consumed: " + context);
+                        assertTrue(block.onToolUse(level, player, clicked, net.minecraft.core.Direction.UP,
+                                Vec3.atCenterOf(clicked), com.hbm.ntm.api.block.Toolable.ToolType.SCREWDRIVER),
+                                "removable lid still detaches: " + context);
+                        assertTrue(!column.hasRBMKLid(), "removable column reopens: " + context);
+                    }
+                }
+            }
         }
         helper.succeed();
     }
@@ -1222,6 +2138,373 @@ public final class RBMKNeutronGameTests {
             } catch (Exception exception) { throw new RuntimeException(exception); }
             finally { for (var chunk : chunks) level.setChunkForced(chunk.x, chunk.z, false); }
         }).thenSucceed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "rbmkFuelRecovery")
+    public static void everyFuelRodBarTracksRemainingFuel(GameTestHelper helper) {
+        for (var entry : com.hbm.ntm.neutron.RBMKFuelRodRegistry.all()) {
+            var item = (com.hbm.ntm.item.RBMKFuelRodItem) com.hbm.ntm.registry.ModItems.legacyItem(entry.legacyRodId()).get();
+            var stack = new ItemStack(item);
+            assertTrue(!item.isBarVisible(stack), "fresh rod has no depletion bar");
+            assertEquals(13, item.getBarWidth(stack), "fresh rod has full yield");
+            assertTrue(stack.getTag() == null, "rendering a fresh rod must not initialize NBT");
+            stack.setHoverName(net.minecraft.network.chat.Component.literal("Named fuel"));
+            var customTag = stack.getTag().copy();
+            assertTrue(!item.isBarVisible(stack), "unrelated NBT does not deplete a fresh rod");
+            assertEquals(13, item.getBarWidth(stack), "named rod with no yield field has full yield");
+            assertTrue(customTag.equals(stack.getTag()), "rendering preserves unrelated NBT without adding defaults");
+            for (double remaining : new double[] {0.99D, 0.8D, 0.5D, 0.2D, 0.0D}) {
+                var state = com.hbm.ntm.neutron.RBMKFuelRodState.fresh(item.getSpec());
+                state.setRemainingYield(item.getSpec().totalYield() * remaining);
+                item.setState(stack, state);
+                assertTrue(item.isBarVisible(stack), "partial and explicitly exhausted rods have a bar");
+                assertEquals(Math.round((float) (13.0D * remaining)), item.getBarWidth(stack),
+                        "remaining fuel bar " + entry.legacyRodId() + "/" + remaining);
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "rbmkFuelRecovery")
+    public static void coldPoolRodsNeverConsumeWasteCoolingRandomness(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(2, 6, 2));
+        var block = com.hbm.ntm.registry.ModBlocks.MACHINE_WASTE_DRUM.get();
+        level.setBlock(pos, block.defaultBlockState(), Block.UPDATE_ALL);
+        var drum = (com.hbm.ntm.blockentity.WasteDrumBlockEntity) level.getBlockEntity(pos);
+        for (var direction : net.minecraft.core.Direction.values()) {
+            level.setBlock(pos.relative(direction), Blocks.WATER.defaultBlockState(), Block.UPDATE_ALL);
+        }
+        try {
+            var item = (com.hbm.ntm.item.RBMKFuelRodItem) com.hbm.ntm.registry.ModItems.RBMK_FUEL_ROD_ITEMS.get(0).get();
+            var stack = new ItemStack(item);
+            var state = item.getState(stack); state.setRemainingYield(item.getSpec().totalYield() * .173D);
+            state.setXenon(77D); item.setState(stack, state);
+            stack.getOrCreateTag().putString("pool_owner", "single");
+            drum.getItems().setStackInSlot(0, stack.copy());
+            level.random.setSeed(173L);
+            var expectedRandom = net.minecraft.util.RandomSource.create(173L);
+            com.hbm.ntm.blockentity.WasteDrumBlockEntity.serverTick(level, pos, drum.getBlockState(), drum);
+            assertEquals(expectedRandom.nextInt(), level.random.nextInt(),
+                    "source RBMK branch never rolls the non-RBMK waste cooling chance, including a cold rod");
+            assertTrue(ItemStack.matches(stack, drum.getItems().getStackInSlot(0)),
+                    "pool cooling keeps exact depletion/xenon/custom data on a cold rod");
+        } finally {
+            drum.getItems().setStackInSlot(0, ItemStack.EMPTY); level.removeBlock(pos, false);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "rbmkFuelRecovery")
+    public static void craneRecoversHotFuelWithoutApplyingManualOrAutoloaderHeatLimits(GameTestHelper helper) throws Exception {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(2, 6, 2));
+        var block = ModBlocks.RBMK_CRANE_CONSOLE.get(); var state = block.defaultBlockState();
+        level.setBlock(pos, state, Block.UPDATE_ALL);
+        ((com.hbm.ntm.multiblock.LegacyMultiblockPlaceable) block).completeDirectMultiblockPlacement(
+                level, pos, state, null, new ItemStack(block));
+        var crane = (com.hbm.ntm.blockentity.RBMKCraneConsoleBlockEntity) level.getBlockEntity(pos);
+        var target = pos.east(12);
+        for (var direction : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+            level.getChunkAt(target.relative(direction, com.hbm.ntm.neutron.RBMKCranePlanner.MAX_ROOM_EXTENT - 1));
+        }
+        var down = crane.getClass().getDeclaredField("goesDown"); down.setAccessible(true);
+        try {
+            for (var kind : List.of(ModBlocks.RBMK_ROD, ModBlocks.RBMK_ROD_MOD,
+                    ModBlocks.RBMK_ROD_REASIM, ModBlocks.RBMK_ROD_REASIM_MOD)) {
+                var column = placeColumn(level, target, kind);
+                assertTrue(crane.setTarget(target), "crane links actual fuel column");
+                for (double hullHeat : new double[] {20D, 200D, 200.001D, 1000D, 1000.001D, 1499D}) {
+                    var item = (com.hbm.ntm.item.RBMKFuelRodItem) com.hbm.ntm.registry.ModItems.RBMK_FUEL_ROD_ITEMS.get(0).get();
+                    var rod = new ItemStack(item); var fuel = item.getState(rod);
+                    fuel.setRemainingYield(item.getSpec().totalYield() * .173D); fuel.setXenon(77D);
+                    fuel.setHullHeat(hullHeat); fuel.setCoreHeat(1800D); item.setState(rod, fuel);
+                    rod.getOrCreateTag().putString("hot_recovery", "one_owner");
+                    assertTrue(column.loadFuelRod(rod), "load hot recovery fixture");
+                    assertTrue(column.canManualUnloadFuelRod() == (hullHeat <= 200D), "manual heat limit stays intact");
+                    assertTrue(column.coldEnoughForAutoloader() == (hullHeat <= 1000D), "autoloader heat limit stays intact");
+                    assertTrue(column.canCraneUnload() && column.canUnload(), "source crane can lift hot fuel " + kind.getId() + "/" + hullHeat);
+                    var tag = crane.getClientSyncTag(); tag.putDouble("progress", 0D);
+                    crane.handleClientSyncTag(tag); down.setBoolean(crane, true);
+                    com.hbm.ntm.blockentity.RBMKCraneConsoleBlockEntity.serverTick(level, pos, state, crane);
+                    assertTrue(column.fuelRod().isEmpty() && ItemStack.matches(rod,
+                            ItemStack.of(crane.saveWithoutMetadata().getCompound("held"))), "crane takes exact hot rod once");
+                    tag = crane.getClientSyncTag(); tag.putDouble("progress", 0D);
+                    crane.handleClientSyncTag(tag); down.setBoolean(crane, true);
+                    com.hbm.ntm.blockentity.RBMKCraneConsoleBlockEntity.serverTick(level, pos, state, crane);
+                    assertTrue(ItemStack.matches(rod, column.fuelRod()) && !crane.saveWithoutMetadata().contains("held"),
+                            "crane returns hot rod with exact yield/xenon/temperatures/NBT");
+                    assertTrue(ItemStack.matches(rod, column.craneUnload()), "direct crane API also lifts hot rod");
+                    assertTrue(column.craneUnload().isEmpty(), "repeated unload cannot duplicate fuel");
+                    column.load(keepRodTag(column, rod));
+                    assertTrue(ItemStack.matches(rod, column.provideNext()), "legacy loadable provides exact hot rod");
+                    column.unload(); assertTrue(column.fuelRod().isEmpty(), "legacy loadable unload also ignores manual heat limit");
+                }
+                column.rodMenuItems().setStackInSlot(0, new ItemStack(net.minecraft.world.item.Items.DIRT));
+                assertTrue(!column.canCraneUnload() && column.craneUnload().isEmpty(), "modern non-fuel crane guard stays intact");
+                column.rodMenuItems().setStackInSlot(0, ItemStack.EMPTY);
+            }
+        } finally {
+            if (level.getBlockEntity(target) instanceof RBMKColumnBlockEntity column)
+                column.rodMenuItems().setStackInSlot(0, ItemStack.EMPTY);
+            level.removeBlock(target, false); level.removeBlock(pos, false);
+        }
+        helper.succeed();
+    }
+
+    private static net.minecraft.nbt.CompoundTag keepRodTag(RBMKColumnBlockEntity column, ItemStack rod) {
+        var tag = column.saveWithoutMetadata(); tag.put("rod", rod.save(new net.minecraft.nbt.CompoundTag()));
+        return tag;
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "rbmkFuelRecovery")
+    public static void everyFuelDisassemblyPreservesDepletionPoisonAndEmptyCasing(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = net.minecraftforge.common.util.FakePlayerFactory.get(level,
+                new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "rbmk_recovery"));
+        var grid = new net.minecraft.world.inventory.TransientCraftingContainer(player.inventoryMenu, 3, 3);
+        var recipe = (com.hbm.ntm.recipe.RBMKFuelDisassemblyRecipe) level.getRecipeManager()
+                .byKey(new net.minecraft.resources.ResourceLocation(HbmNtm.MOD_ID, "rbmk/rbmk_fuel_disassembly")).orElseThrow();
+        for (var entry : com.hbm.ntm.neutron.RBMKFuelRodRegistry.all()) {
+            var item = (com.hbm.ntm.item.RBMKFuelRodItem) com.hbm.ntm.registry.ModItems.legacyItem(entry.legacyRodId()).get();
+            for (double remaining : new double[] {1D, .990001D, .99D, .800001D, .8D, .799999D,
+                    .600001D, .6D, .599999D, .400001D, .4D, .399999D, .200001D, .2D, .199999D, 0D}) {
+                for (double poison : new double[] {0D, 49.999D, 50D, 100D}) {
+                    // These five source fuels cannot generate xenon in normal use.
+                    if (!entry.pelletXenonOverlay() && poison != 0D) continue;
+                    for (int temperatureCase = 0; temperatureCase < 5; temperatureCase++) {
+                        var stack = new ItemStack(item);
+                        var state = com.hbm.ntm.neutron.RBMKFuelRodState.fresh(item.getSpec());
+                        state.setRemainingYield(item.getSpec().totalYield() * remaining);
+                        state.setXenon(poison);
+                        state.setCoreHeat(temperatureCase == 1 ? 49.999D : temperatureCase == 2 ? 50D : 20D);
+                        state.setHullHeat(temperatureCase == 3 ? 49.999D : temperatureCase == 4 ? 50D : 20D);
+                        item.setState(stack, state);
+                        stack.getOrCreateTag().putString("recovery_owner", "preserved");
+                        grid.clearContent(); grid.setItem(4, stack);
+                        var snapshot = stack.copy();
+                        var result = recipe.assemble(grid, level.registryAccess());
+                        double enrichment = state.remainingYield() / item.getSpec().totalYield();
+                        boolean accepted = entry.craftable() && enrichment <= .99D
+                                && state.coreHeat() < 50D && state.hullHeat() < 50D;
+                        String context = entry.legacyRodId() + "/" + remaining + "/" + poison + "/" + temperatureCase;
+                        assertTrue(recipe.matches(grid, level) == accepted && result.isEmpty() != accepted,
+                                "source temperature/depletion gates " + context);
+                        if (accepted) {
+                            int meta = 4 - Math.max(0, Math.min(4, (int) Math.ceil(enrichment * 5 - 1)))
+                                    + (poison >= 50D ? 5 : 0);
+                            assertTrue(result.is(com.hbm.ntm.registry.ModItems.legacyItem(entry.legacyPelletId()).get())
+                                    && result.getCount() == 8 && result.getDamageValue() == meta,
+                                    "source pellet identity/count/meta " + context + ", got " + result);
+                            var remainders = recipe.getRemainingItems(grid);
+                            assertTrue(remainders.get(4).is(com.hbm.ntm.registry.ModItems.RBMK_FUEL_EMPTY.get())
+                                    && remainders.stream().filter(s -> !s.isEmpty()).count() == 1,
+                                    "exactly one empty casing " + context);
+                            var restored = ItemStack.of(result.save(new net.minecraft.nbt.CompoundTag()));
+                            var buffer = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+                            try {
+                                buffer.writeItem(restored);
+                                assertTrue(ItemStack.matches(result, buffer.readItem()), "pellet meta survives network " + context);
+                            } finally { buffer.release(); }
+                            grid.setItem(8, new ItemStack(net.minecraft.world.item.Items.DIRT));
+                            assertTrue(!recipe.matches(grid, level), "extra stack rejects disassembly " + context);
+                        }
+                        assertTrue(ItemStack.matches(snapshot, stack), "recipe preview never mutates the rod " + context);
+                    }
+                }
+            }
+        }
+        grid.clearContent(); grid.setItem(0, new ItemStack(com.hbm.ntm.registry.ModItems.RBMK_FUEL_EMPTY.get()));
+        assertTrue(!recipe.matches(grid, level), "empty casing cannot be disassembled");
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "rbmkFuelRecovery")
+    public static void pelletRecoveryRecipesUseExactMetaAndSurviveNetwork(GameTestHelper helper) {
+        var level = helper.getLevel();
+        int checked = 0;
+        for (var recipe : level.getRecipeManager().getAllRecipesFor(com.hbm.ntm.recipe.ModRecipes.SILEX.type().get())) {
+            if (recipe.itemSource() == null || recipe.itemSource().legacyId() == null
+                    || !recipe.itemSource().legacyId().getPath().startsWith("rbmk_pellet_")) continue;
+            var source = recipe.itemSource();
+            var item = com.hbm.ntm.registry.ModItems.legacyItem(source.legacyId().getPath()).get();
+            for (int meta = 0; meta < 10; meta++) {
+                var stack = new ItemStack(item); stack.setDamageValue(meta);
+                assertTrue(recipe.matches(stack) == (meta == source.legacyMeta()),
+                        "SILEX must not mix pellet depletion/xenon " + recipe.getId() + "/" + meta);
+            }
+            var buffer = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+            try {
+                var serializer = com.hbm.ntm.recipe.ModRecipes.SILEX.serializer().get();
+                serializer.toNetwork(buffer, recipe);
+                var synced = serializer.fromNetwork(recipe.getId(), buffer);
+                assertTrue(synced != null && synced.fluidProduced() == recipe.fluidProduced()
+                        && synced.fluidConsumed() == recipe.fluidConsumed() && synced.laserStrength() == recipe.laserStrength(),
+                        "SILEX processing contract survives sync");
+                var input = new ItemStack(item); input.setDamageValue(source.legacyMeta());
+                assertTrue(synced.matches(input), "synced pellet source matches");
+                for (int index = 0; index < recipe.totalWeight(); index++) {
+                    assertTrue(ItemStack.matches(recipe.selectOutput(index), synced.selectOutput(index)),
+                            "every isotope/count/meta and weight survives sync " + recipe.getId());
+                }
+            } finally { buffer.release(); }
+            checked++;
+        }
+        assertEquals(255, checked, "complete source pellet recovery recipe coverage");
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "rbmkFuelRecovery")
+    public static void jeiDisassemblyExamplesProduceTheirAdvertisedPellets(GameTestHelper helper) throws Exception {
+        var category = Class.forName("com.hbm.ntm.compat.jei.RBMKFuelDisassemblyRecipeCategory");
+        var recipes = category.getDeclaredMethod("recipes"); recipes.setAccessible(true);
+        var player = net.minecraftforge.common.util.FakePlayerFactory.get(helper.getLevel(),
+                new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "rbmk_jei"));
+        var grid = new net.minecraft.world.inventory.TransientCraftingContainer(player.inventoryMenu, 3, 3);
+        var actual = (com.hbm.ntm.recipe.RBMKFuelDisassemblyRecipe) helper.getLevel().getRecipeManager()
+                .byKey(new net.minecraft.resources.ResourceLocation(HbmNtm.MOD_ID, "rbmk/rbmk_fuel_disassembly")).orElseThrow();
+        var displays = (List<?>) recipes.invoke(null);
+        assertEquals(295, displays.size(), "all source disassembly displays");
+        for (Object display : displays) {
+            var input = (ItemStack) display.getClass().getMethod("input").invoke(display);
+            var output = (ItemStack) display.getClass().getMethod("output").invoke(display);
+            grid.setItem(0, input);
+            assertTrue(ItemStack.matches(output, actual.assemble(grid, helper.getLevel().registryAccess())),
+                    "JEI example must produce its advertised pellet: " + input + " -> " + output);
+        }
+        var aliases = category.getDeclaredMethod("coldLookupStacks", com.hbm.ntm.item.RBMKFuelRodItem.class);
+        aliases.setAccessible(true);
+        int coldStates = 0;
+        for (var page : com.hbm.ntm.recipe.FuelPoolRecipes.displayRecipes(helper.getLevel())) {
+            if (!(page.input().getItem() instanceof com.hbm.ntm.item.RBMKFuelRodItem rod)) continue;
+            var states = new java.util.HashSet<Integer>();
+            for (Object alias : (List<?>) aliases.invoke(null, rod)) {
+                var stack = (ItemStack) alias;
+                assertTrue(stack.is(rod) && com.hbm.ntm.neutron.RBMKFuelRodRegistry.isColdForCrafting(rod.getState(stack)),
+                        "fuel pool output lookup uses only cold rods of this type");
+                grid.setItem(0, stack);
+                var result = actual.assemble(grid, helper.getLevel().registryAccess());
+                assertTrue(states.add(result.isEmpty() ? -1 : result.getDamageValue()), "unique cold JEI subtype");
+                coldStates++;
+            }
+            assertTrue(states.contains(-1), "cold fresh rod remains searchable");
+        }
+        assertEquals(295 + 32, coldStates, "every disassembly grade and fresh cold rod can find its pool page");
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "rbmkFuelRecovery")
+    public static void actualSilexProcessesEveryPelletStateWithoutMixingSourcesOrDuplicatingOutputs(GameTestHelper helper) {
+        var level = helper.getLevel(); var pos = helper.absolutePos(new BlockPos(2, 7, 2));
+        var block = ModBlocks.MACHINE_SILEX.get(); var state = block.defaultBlockState();
+        level.setBlock(pos, state, Block.UPDATE_ALL);
+        var machine = (com.hbm.ntm.blockentity.SilexBlockEntity) level.getBlockEntity(pos);
+        try {
+            int checked = 0;
+            for (var recipe : level.getRecipeManager().getAllRecipesFor(com.hbm.ntm.recipe.ModRecipes.SILEX.type().get())) {
+                var source = recipe.itemSource();
+                if (source == null || source.legacyId() == null || !source.legacyId().getPath().startsWith("rbmk_pellet_")) continue;
+                var input = source.displayStacks().get(0).copyWithCount(2);
+                for (int slot = 0; slot < 11; slot++) machine.getItems().setStackInSlot(slot, ItemStack.EMPTY);
+                machine.voidContents(); machine.getTank().setFill(16000);
+                var data = machine.saveWithoutMetadata(); data.putInt("recipeIndex", 0); machine.load(data);
+                machine.getItems().setStackInSlot(0, input.copy());
+                for (int tick = 0; tick < 21; tick++)
+                    com.hbm.ntm.blockentity.SilexBlockEntity.serverTick(level, pos, state, machine);
+                assertTrue(machine.getCurrentFill() == recipe.fluidProduced()
+                                && machine.getItems().getStackInSlot(0).getCount() == 1
+                                && machine.getTank().getFill() == 16000 - recipe.fluidProduced()
+                                && machine.getCurrentStack().getDamageValue() == source.legacyMeta(),
+                        "one actual pellet loads its exact source and peroxide amount " + recipe.getId());
+                // Stop further loading while testing six/four weighted processing cycles.
+                machine.getItems().setStackInSlot(0, ItemStack.EMPTY);
+                var disk = machine.saveWithoutMetadata();
+                var copy = new com.hbm.ntm.blockentity.SilexBlockEntity(pos, state); copy.load(disk);
+                assertTrue(ItemStack.matches(machine.getCurrentStack(), copy.getCurrentStack())
+                        && machine.getCurrentFill() == copy.getCurrentFill(), "active pellet isotope survives disk");
+                var packet = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+                try {
+                    machine.serializeLegacyBufPacket(packet); copy.deserializeLegacyBufPacket(packet);
+                    assertTrue(machine.getCurrentStack().is(copy.getCurrentStack().getItem())
+                            && machine.getCurrentStack().getDamageValue() == copy.getCurrentStack().getDamageValue()
+                            && packet.readableBytes() == 0, "active pellet isotope survives actual machine binary packet");
+                } finally { packet.release(); }
+                int index = 0;
+                for (int cycle = 0; cycle < recipe.fluidProduced() / recipe.fluidConsumed(); cycle++) {
+                    for (int tick = 0; tick < 100; tick++) {
+                        machine.acceptLaser(state.getValue(com.hbm.ntm.block.HorizontalMachineBlock.FACING), recipe.laserStrength());
+                        com.hbm.ntm.blockentity.SilexBlockEntity.serverTick(level, pos, state, machine);
+                    }
+                    var output = recipe.selectOutput(index); int total = 0;
+                    for (int slot = 4; slot < 11; slot++) {
+                        var actual = machine.getItems().getStackInSlot(slot);
+                        if (!actual.isEmpty()) {
+                            assertTrue(ItemStack.isSameItemSameTags(output, actual), "actual SILEX weighted isotope " + recipe.getId());
+                            total += actual.getCount(); machine.getItems().setStackInSlot(slot, ItemStack.EMPTY);
+                        }
+                    }
+                    assertEquals(output.getCount(), total, "actual SILEX exact per-cycle count " + recipe.getId());
+                    index = index % recipe.totalWeight() + 137;
+                }
+                assertTrue(machine.getCurrentFill() == 0 && machine.getCurrentStack().isEmpty(),
+                        "fully processed pellet cannot make additional output " + recipe.getId());
+                checked++;
+            }
+            assertEquals(255, checked, "actual SILEX all source pellet recipes");
+        } finally {
+            for (int slot = 0; slot < 11; slot++) machine.getItems().setStackInSlot(slot, ItemStack.EMPTY);
+            level.removeBlock(pos, false);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "rbmkFuelRecovery")
+    public static void allFuelKindsDebitActualFluxAndPersistRecoveryState(GameTestHelper helper) {
+        var level = helper.getLevel(); var pos = helper.absolutePos(new BlockPos(2, 8, 2));
+        NeutronNodeWorld.unloadLevel(level);
+        try {
+            for (var kind : List.of(ModBlocks.RBMK_ROD, ModBlocks.RBMK_ROD_MOD,
+                    ModBlocks.RBMK_ROD_REASIM, ModBlocks.RBMK_ROD_REASIM_MOD)) {
+                for (var entry : com.hbm.ntm.neutron.RBMKFuelRodRegistry.all()) {
+                    var column = placeColumn(level, pos, kind);
+                    var item = (com.hbm.ntm.item.RBMKFuelRodItem) com.hbm.ntm.registry.ModItems.legacyItem(entry.legacyRodId()).get();
+                    var rod = new ItemStack(item); var fuel = item.getState(rod); var spec = item.getSpec();
+                    fuel.setRemainingYield(spec.totalYield() * .173D); fuel.setXenon(25D); item.setState(rod, fuel);
+                    rod.getOrCreateTag().putString("burn_owner", "single");
+                    column.loadFuelRod(rod);
+                    var world = NeutronNodeWorld.getOrAddWorld(level);
+                    var node = RBMKNeutronHandler.makeNode(world, column); world.addNode(node);
+                    var type = spec.inputType() == com.hbm.ntm.neutron.RBMKFluxReceiver.NType.FAST ? 1D : 0D;
+                    // Direct receiveFlux is after stream moderation. Use pure
+                    // matching flux here; the stream tests cover moderation.
+                    double acceptedFlux = 100D;
+                    column.receiveFlux(new RBMKNeutronHandler.RBMKNeutronStream(node, new Vec3(1, 0, 0), 100D, type));
+                    var settings = com.hbm.ntm.neutron.NeutronHandler.rbmkRuntimeSettings(level);
+                    double input = acceptedFlux + spec.selfRate();
+                    double expectedYield = Math.max(0D, fuel.remainingYield() - (settings.xenonEnabled() ? input * .75D : input));
+                    if (!settings.depletionEnabled()) expectedYield = fuel.remainingYield();
+                    double expectedPoison = settings.xenonEnabled()
+                            ? Math.max(0D, Math.min(100D, 25D - input * input / spec.xenonBurnDivisor() + input * .75D * spec.xenonGeneration())) : 25D;
+                    RBMKColumnBlockEntity.serverTick(level, pos, column.getBlockState(), column);
+                    var actual = item.getState(column.fuelRod());
+                    assertNear(expectedYield, actual.remainingYield(), "source debit " + kind.getId() + "/" + entry.legacyRodId());
+                    assertNear(expectedPoison, actual.xenon(), "source xenon burn then generation " + entry.legacyRodId());
+                    var disk = column.saveWithoutMetadata();
+                    var copy = RBMKColumnBlockEntity.create(pos, column.getBlockState()); copy.load(disk); copy.setLevel(level);
+                    assertTrue(ItemStack.matches(column.fuelRod(), ItemStack.of(copy.saveWithoutMetadata().getCompound("rod"))),
+                            "disk keeps exact used fuel for recovery");
+                    var buffer = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+                    try {
+                        column.serializeLegacyBufPacket(buffer); copy.deserializeLegacyBufPacket(buffer);
+                        assertTrue(ItemStack.matches(column.fuelRod(), ItemStack.of(copy.saveWithoutMetadata().getCompound("rod")))
+                                && buffer.readableBytes() == 0, "binary keeps exact used fuel for recovery");
+                    } finally { buffer.release(); }
+                    column.rodMenuItems().setStackInSlot(0, ItemStack.EMPTY);
+                    NeutronNodeWorld.unloadLevel(level);
+                }
+            }
+        } finally { NeutronNodeWorld.unloadLevel(level); level.removeBlock(pos, false); }
+        helper.succeed();
     }
 
     private static void assertEquals(double expected, double actual, String message) {

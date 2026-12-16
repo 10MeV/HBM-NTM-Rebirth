@@ -17,6 +17,7 @@ import com.hbm.ntm.fluid.HbmFluidStack;
 import com.hbm.ntm.fluid.HbmFluidItemTransfer;
 import com.hbm.ntm.fluid.HbmFluidSideMode;
 import com.hbm.ntm.fluid.HbmFluidTank;
+import com.hbm.ntm.fluid.HbmFluidUtil;
 import com.hbm.ntm.fluid.HbmFluidUtil.FluidPort;
 import com.hbm.ntm.fluid.HbmFluids;
 import com.hbm.ntm.fluid.HbmStandardFluidTransceiver;
@@ -27,13 +28,15 @@ import com.hbm.ntm.network.HbmLegacyControlReceiver;
 import com.hbm.ntm.neutron.RBMKDebrisPlanner.ZirnoxDebrisType;
 import com.hbm.ntm.player.HbmPlayerProperties;
 import com.hbm.ntm.recipe.ZirnoxFuelRuntime;
+import com.hbm.ntm.recipe.ZirnoxRecipe;
 import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.registry.ModBlocks;
-import com.hbm.ntm.registry.ModItems;
 import com.hbm.ntm.registry.ModSounds;
 import com.hbm.ntm.util.AchievementHandler;
 import com.hbm.ntm.util.HbmInventoryMenuHelper;
+import com.hbm.ntm.util.HbmRegistryUtil;
 import java.util.List;
+import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
@@ -59,7 +62,6 @@ import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.common.util.LazyOptional;
 import net.minecraftforge.items.IItemHandler;
 import net.minecraftforge.items.ItemStackHandler;
-import net.minecraftforge.registries.RegistryObject;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -75,11 +77,13 @@ public class ZirnoxReactorBlockEntity extends HbmFluidNetworkBlockEntity
     public static final int MAX_HEAT = 100_000;
     public static final int MAX_PRESSURE = 100_000;
     private static final int FLOOR_COUNT = 9;
+    private static final List<FluidPort> NORTH_PORTS = fluidPorts(Direction.NORTH);
+    private static final List<FluidPort> EAST_PORTS = fluidPorts(Direction.EAST);
+    private static final List<FluidPort> SOUTH_PORTS = fluidPorts(Direction.SOUTH);
+    private static final List<FluidPort> WEST_PORTS = fluidPorts(Direction.WEST);
     private static final String LEGACY_STEAM_TANK = "steam";
     private static final String LEGACY_CARBON_DIOXIDE_TANK = "carbondioxide";
     private static final String LEGACY_WATER_TANK = "water";
-    private static final String METEORITE_SWORD_BRED = "meteorite_sword_bred";
-    private static final String METEORITE_SWORD_IRRADIATED = "meteorite_sword_irradiated";
 
     private static final String TAG_ITEMS = "items";
     private static final String[] ROR = {
@@ -140,6 +144,7 @@ public class ZirnoxReactorBlockEntity extends HbmFluidNetworkBlockEntity
     private int tiltBlocksValid;
     private boolean on;
     private boolean redstonePowered;
+    private boolean needsRedstoneSample = true;
 
     public ZirnoxReactorBlockEntity(BlockPos pos, BlockState state) {
         this(pos, state, new HbmFluidTank(HbmFluids.SUPERHOTSTEAM, 8_000),
@@ -162,9 +167,16 @@ public class ZirnoxReactorBlockEntity extends HbmFluidNetworkBlockEntity
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, ZirnoxReactorBlockEntity reactor) {
+        if (level.isClientSide || reactor.isRemoved()) {
+            return;
+        }
+        if (reactor.needsRedstoneSample) {
+            reactor.refreshRedstone(level);
+        }
         boolean changed = reactor.checkTiltAgainstFoundation(level);
-        if (changed || !reactor.isTilted() && level.getGameTime() % 20L == 0L) {
-            HbmFluidNetworkBlockEntity.serverTick(level, pos, state, reactor);
+        // The source refreshes receivers on world boundaries, but offers steam after every production pass.
+        if (!reactor.isTilted() && level.getGameTime() % 20L == 0L) {
+            reactor.refreshTrackedReceiverFluidPorts(reactor.receivingTanks, reactor);
         }
         changed |= reactor.tickServer(level);
         reactor.networkPackNT(150);
@@ -173,8 +185,28 @@ public class ZirnoxReactorBlockEntity extends HbmFluidNetworkBlockEntity
         }
     }
 
+    public void refreshRedstone(Level level) {
+        // Shell radius two, plus a neighbour and its possible strong-power source. Never load a chunk to scan.
+        var chunks = level.getChunkSource();
+        int maxX = (worldPosition.getX() + 4) >> 4;
+        int maxZ = (worldPosition.getZ() + 4) >> 4;
+        for (int x = (worldPosition.getX() - 4) >> 4; x <= maxX; x++) {
+            for (int z = (worldPosition.getZ() - 4) >> 4; z <= maxZ; z++) {
+                if (chunks.getChunkNow(x, z) == null) {
+                    needsRedstoneSample = true;
+                    return;
+                }
+            }
+        }
+        setRedstonePowered(ZirnoxReactorBlock.scanRedstone(level, worldPosition));
+    }
+
     public void setRedstonePowered(boolean powered) {
-        if (!powered && redstonePowered) {
+        needsRedstoneSample = false;
+        if (powered == redstonePowered) {
+            return;
+        }
+        if (!powered) {
             on = false;
         }
         redstonePowered = powered;
@@ -319,28 +351,21 @@ public class ZirnoxReactorBlockEntity extends HbmFluidNetworkBlockEntity
     }
 
     @Override
-    protected Iterable<FluidPort> getFluidPorts() {
-        return fluidPorts(getBlockState());
-    }
-
-    @Override
-    protected boolean shouldUseRemotePortFluidNode(FluidType type) {
-        return true;
+    protected List<FluidPort> getFluidPorts() {
+        BlockState state = getBlockState();
+        Direction facing = state.hasProperty(HorizontalMachineBlock.FACING)
+                ? state.getValue(HorizontalMachineBlock.FACING) : Direction.NORTH;
+        return switch (facing) {
+            case EAST -> EAST_PORTS;
+            case SOUTH -> SOUTH_PORTS;
+            case WEST -> WEST_PORTS;
+            default -> NORTH_PORTS;
+        };
     }
 
     @Override
     protected boolean shouldCreateFluidNode() {
         return false;
-    }
-
-    @Override
-    protected boolean shouldSubscribeAsFluidReceiver(FluidType type) {
-        return !isTilted() && (type == waterTank.getTankType() || type == carbonDioxideTank.getTankType());
-    }
-
-    @Override
-    protected boolean shouldSubscribeAsFluidProvider(FluidType type) {
-        return !isTilted() && type == steamTank.getTankType() && steamTank.getFill() > 0;
     }
 
     @Override
@@ -355,7 +380,7 @@ public class ZirnoxReactorBlockEntity extends HbmFluidNetworkBlockEntity
 
     @Override
     protected HbmFluidSideMode getFluidSideMode(@Nullable Direction side) {
-        return HbmFluidSideMode.BOTH;
+        return isTilted() ? HbmFluidSideMode.NONE : HbmFluidSideMode.BOTH;
     }
 
     @Override
@@ -364,7 +389,8 @@ public class ZirnoxReactorBlockEntity extends HbmFluidNetworkBlockEntity
         HbmInventoryMenuHelper.saveLegacyItemsCompoundToTag(tag, TAG_ITEMS, items);
         tag.putInt("heat", heat);
         tag.putInt("pressure", pressure);
-        tag.putBoolean("isOn", on);
+        // Only manual operation latches. Powered operation resumes from the first live shell sample.
+        tag.putBoolean("isOn", on && !redstonePowered);
         steamTank.writeToNbt(tag, LEGACY_STEAM_TANK);
         carbonDioxideTank.writeToNbt(tag, LEGACY_CARBON_DIOXIDE_TANK);
         waterTank.writeToNbt(tag, LEGACY_WATER_TANK);
@@ -378,6 +404,7 @@ public class ZirnoxReactorBlockEntity extends HbmFluidNetworkBlockEntity
         pressure = tag.getInt("pressure");
         on = tag.getBoolean("isOn");
         redstonePowered = false;
+        needsRedstoneSample = true;
         output = 0;
         readLegacyTank(tag, LEGACY_STEAM_TANK, steamTank);
         readLegacyTank(tag, LEGACY_CARBON_DIOXIDE_TANK, carbonDioxideTank);
@@ -508,6 +535,7 @@ public class ZirnoxReactorBlockEntity extends HbmFluidNetworkBlockEntity
         int oldCo2 = carbonDioxideTank.getFill();
         int oldWater = waterTank.getFill();
         boolean oldOn = on;
+        boolean fuelChanged = false;
 
         if (redstonePowered) {
             on = true;
@@ -516,17 +544,24 @@ public class ZirnoxReactorBlockEntity extends HbmFluidNetworkBlockEntity
         processFluidItemTransfers(items, fluidItemTransfers);
 
         if (on) {
+            Map<Item, ZirnoxRecipe> recipes = null;
             for (int slot = 0; slot < ROD_SLOT_COUNT; slot++) {
                 ItemStack stack = items.getStackInSlot(slot);
-                if (ZirnoxFuelRuntime.isRod(stack)) {
-                    decay(slot, stack);
-                } else {
-                    irradiateMeteoriteSword(slot, stack);
+                if (stack.isEmpty()) {
+                    continue;
                 }
-            }
-            if (level.getGameTime() % 100L == 0L) {
-                SatelliteRayScan.reportEvent(level, worldPosition.getX(), worldPosition.getY(), worldPosition.getZ(),
-                        RayEvent.INFO_NUCLEAR, 200);
+                if (recipes == null) {
+                    recipes = ZirnoxFuelRuntime.recipes(level.getRecipeManager());
+                }
+                ZirnoxRecipe recipe = recipes.get(stack.getItem());
+                if (recipe == null) {
+                    continue;
+                }
+                if (stack.getItem() instanceof ItemZirnoxRod rod) {
+                    fuelChanged |= decay(slot, stack, rod, recipe, recipes);
+                } else {
+                    items.setStackInSlot(slot, recipe.output().representativeStack());
+                }
             }
         }
 
@@ -540,16 +575,32 @@ public class ZirnoxReactorBlockEntity extends HbmFluidNetworkBlockEntity
             } else {
                 heat -= 10;
             }
+            if (level.getGameTime() % 100L == 0L) {
+                SatelliteRayScan.reportEvent(level, worldPosition.getX(), worldPosition.getY(), worldPosition.getZ(),
+                        RayEvent.INFO_NUCLEAR, 200);
+            }
         }
-        if (!isTilted() && steamTank.getFill() > 0) {
-            tryProvideFluidToPorts(steamTank.getTankType(), steamTank.getPressure(), this);
+        if (!isTilted()) {
+            List<FluidPort> ports = getFluidPorts();
+            // A direct receiver can consume this tick's entire output. In that case joining and
+            // immediately leaving a different duct would rebuild the graph twice per tick.
+            for (int i = 0; steamTank.getFill() > 0 && i < ports.size(); i++) {
+                HbmFluidUtil.tryProvideDirectlyToPort(level, worldPosition, ports.get(i),
+                        steamTank.getTankType(), steamTank.getPressure(), this);
+            }
+            refreshTrackedProviderAfterDirectTransfer(ports, steamTank, this);
         }
         if (pressure > MAX_PRESSURE || heat > MAX_HEAT) {
             meltdown(level);
             return true;
         }
-        return oldHeat != heat || oldPressure != pressure || oldSteam != steamTank.getFill()
+        boolean changed = oldHeat != heat || oldPressure != pressure || oldSteam != steamTank.getFill()
                 || oldCo2 != carbonDioxideTank.getFill() || oldWater != waterTank.getFill() || oldOn != on;
+        if (fuelChanged && !changed) {
+            // In-place lifetime changes need saving but do not change comparator output.
+            level.blockEntityChanged(worldPosition);
+        }
+        return changed;
     }
 
     private boolean checkTiltAgainstFoundation(Level level) {
@@ -571,6 +622,9 @@ public class ZirnoxReactorBlockEntity extends HbmFluidNetworkBlockEntity
         changed = syncTiltedBlockState(level, isTilted()) || changed;
 
         BlockPos floor = getFloorPosFromIndex(tiltBlocksChecked);
+        if (!HbmRegistryUtil.isBlockLoaded(level, floor)) {
+            return changed;
+        }
         tiltBlocksChecked++;
         if (isValidHeavyFoundation(level, floor)) {
             tiltBlocksValid++;
@@ -583,10 +637,10 @@ public class ZirnoxReactorBlockEntity extends HbmFluidNetworkBlockEntity
             return syncTiltedBlockState(level, tilted);
         }
         if (tilted) {
+            detachTrackedTransceiverFluidPortsReport(this);
             level.playSound(null, worldPosition, ModSounds.BLOCK_METAL_IMPACT.get(), SoundSource.BLOCKS, 3.0F, 1.0F);
         }
         setTilted(tilted);
-        markFluidSubscriptionDirty();
         invalidateFluidHandlers();
         setChanged();
         if (!syncTiltedBlockState(level, tilted)) {
@@ -667,8 +721,9 @@ public class ZirnoxReactorBlockEntity extends HbmFluidNetworkBlockEntity
         MultiblockHelper.fillLayout(level, worldPosition, ModBlocks.zirnoxDestroyedLayout(facing));
         level.playSound(null, worldPosition.getX(), worldPosition.getY() + 2.0D, worldPosition.getZ(),
                 ModSounds.BLOCK_RBMK_EXPLOSION.get(), SoundSource.BLOCKS, 10.0F, 1.0F);
+        // World.createExplosion(..., true) destroyed blocks without igniting them. The remnant owns its flames.
         level.explode(null, worldPosition.getX(), worldPosition.getY() + 3.0D, worldPosition.getZ(),
-                12.0F, true, Level.ExplosionInteraction.BLOCK);
+                12.0F, false, Level.ExplosionInteraction.BLOCK);
         spawnZirnoxDebris(level);
         ExplosionNukeGeneric.waste(level, worldPosition.getX(), worldPosition.getY(), worldPosition.getZ(), 35);
         awardZirnoxBoom(level);
@@ -743,44 +798,41 @@ public class ZirnoxReactorBlockEntity extends HbmFluidNetworkBlockEntity
         }
     }
 
-    private void decay(int slot, ItemStack stack) {
-        int decay = neighborFuelCount(slot);
-        if (!ZirnoxFuelRuntime.isBreeding(stack)) {
+    private boolean decay(int slot, ItemStack stack, ItemZirnoxRod rod, ZirnoxRecipe recipe,
+            Map<Item, ZirnoxRecipe> recipes) {
+        int decay = neighborFuelCount(slot, recipes);
+        if (!rod.breeding()) {
             decay++;
         }
-        for (int i = 0; i < decay; i++) {
-            heat += ZirnoxFuelRuntime.heat(stack);
-            ItemZirnoxRod.incrementLifeTime(stack);
-            if (ItemZirnoxRod.getLifeTime(stack) > stack.getMaxDamage()) {
-                ItemStack product = ZirnoxFuelRuntime.product(stack);
-                items.setStackInSlot(slot, product.isEmpty() ? ItemStack.EMPTY : product.copy());
-                break;
-            }
+        if (decay == 0) {
+            return false;
         }
+        // Stop at the first step past max life, just as in the source loop. Commit this slot
+        // before counting the next slot's neighbours, but only write its two NBT fields once.
+        int life = ItemZirnoxRod.getLifeTime(stack);
+        int maxLife = stack.getMaxDamage();
+        int steps = (int) Math.min(decay, Math.max(1L, (long) maxLife - life + 1L));
+        int nextLife = (int) Math.min(Integer.MAX_VALUE, (long) life + steps);
+        heat += rod.heat() * steps;
+        ItemZirnoxRod.setLifeTime(stack, nextLife);
+        if (nextLife > maxLife) {
+            items.setStackInSlot(slot, recipe.output().representativeStack());
+        }
+        return true;
     }
 
-    private void irradiateMeteoriteSword(int slot, ItemStack stack) {
-        RegistryObject<Item> bred = ModItems.legacyItem(METEORITE_SWORD_BRED);
-        RegistryObject<Item> irradiated = ModItems.legacyItem(METEORITE_SWORD_IRRADIATED);
-        if (bred != null && irradiated != null && stack.is(bred.get())) {
-            items.setStackInSlot(slot, new ItemStack(irradiated.get()));
-        }
-    }
-
-    private int neighborFuelCount(int slot) {
+    private int neighborFuelCount(int slot, Map<Item, ZirnoxRecipe> recipes) {
         int count = 0;
         for (int neighbor : NEIGHBORS[slot]) {
-            if (ZirnoxFuelRuntime.isFuelRod(items.getStackInSlot(neighbor))) {
+            ItemStack stack = items.getStackInSlot(neighbor);
+            if (ZirnoxFuelRuntime.isFuelRod(stack) && recipes.containsKey(stack.getItem())) {
                 count++;
             }
         }
         return count;
     }
 
-    private static List<FluidPort> fluidPorts(BlockState state) {
-        Direction facing = state.hasProperty(HorizontalMachineBlock.FACING)
-                ? state.getValue(HorizontalMachineBlock.FACING)
-                : Direction.NORTH;
+    private static List<FluidPort> fluidPorts(Direction facing) {
         Direction rot = facing.getClockWise();
         return List.of(
                 FluidPort.of(rot.getStepX() * 3, 1, rot.getStepZ() * 3, rot),

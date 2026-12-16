@@ -57,8 +57,28 @@ public class HbmFluidNet extends HbmNodeNet<HbmFluidReceiver, HbmFluidProvider, 
         return providerEntries.size();
     }
 
-    public synchronized DebugSnapshot createDebugSnapshot() {
+    record EndpointCounts(int links, int providers, int receivers) {}
+
+    synchronized EndpointCounts endpointCounts() {
         pruneExpired(System.currentTimeMillis());
+        return new EndpointCounts(linkCount(), providerEntries.size(), receiverEntries.size());
+    }
+
+    private record DiagnosticState(boolean valid, int links, List<HbmFluidProvider> providers,
+            List<HbmFluidReceiver> receivers, long transferred, long[] attemptedByPressure,
+            long[] transferredByPressure, long[] providerUseByPressure, long[] unaccountedByPressure) {}
+
+    // Machine callbacks can inspect a multiblock and request chunks. Never
+    // invoke them under the subscription monitor while building a report.
+    private synchronized DiagnosticState captureDiagnosticState() {
+        pruneExpired(System.currentTimeMillis());
+        return new DiagnosticState(isValid(), linkCount(), new ArrayList<>(providerEntries.keySet()),
+                new ArrayList<>(receiverEntries.keySet()), fluidTracker, lastAttemptedByPressure.clone(),
+                lastTransferredByPressure.clone(), lastProviderUseByPressure.clone(), lastUnaccountedByPressure.clone());
+    }
+
+    public DebugSnapshot createDebugSnapshot() {
+        DiagnosticState state = captureDiagnosticState();
         long[] providerAvailable = new long[HbmFluidUser.HIGHEST_VALID_PRESSURE + 1];
         long[] providerRate = new long[HbmFluidUser.HIGHEST_VALID_PRESSURE + 1];
         long[] receiverDemand = new long[HbmFluidUser.HIGHEST_VALID_PRESSURE + 1];
@@ -69,7 +89,7 @@ public class HbmFluidNet extends HbmNodeNet<HbmFluidReceiver, HbmFluidProvider, 
             receiversByPriority.put(priority, 0);
         }
 
-        for (HbmFluidProvider provider : providerEntries.keySet()) {
+        for (HbmFluidProvider provider : state.providers()) {
             if (!isValidProvider(provider)) {
                 continue;
             }
@@ -80,7 +100,7 @@ public class HbmFluidNet extends HbmNodeNet<HbmFluidReceiver, HbmFluidProvider, 
             }
         }
 
-        for (HbmFluidReceiver receiver : receiverEntries.keySet()) {
+        for (HbmFluidReceiver receiver : state.receivers()) {
             if (!isValidReceiver(receiver)) {
                 continue;
             }
@@ -94,31 +114,31 @@ public class HbmFluidNet extends HbmNodeNet<HbmFluidReceiver, HbmFluidProvider, 
         }
 
         return new DebugSnapshot(
-                isValid(),
+                state.valid(),
                 type.getName(),
-                linkCount(),
-                getProviderCount(),
-                getReceiverCount(),
+                state.links(),
+                state.providers().size(),
+                state.receivers().size(),
                 providerAvailable,
                 providerRate,
                 receiverDemand,
                 receiverRate,
-                fluidTracker,
-                lastAttemptedByPressure.clone(),
-                lastTransferredByPressure.clone(),
-                lastProviderUseByPressure.clone(),
-                lastUnaccountedByPressure.clone(),
+                state.transferred(),
+                state.attemptedByPressure(),
+                state.transferredByPressure(),
+                state.providerUseByPressure(),
+                state.unaccountedByPressure(),
                 receiversByPriority);
     }
 
-    public synchronized PressureBalanceSnapshot createPressureBalanceSnapshot() {
-        pruneExpired(System.currentTimeMillis());
+    public PressureBalanceSnapshot createPressureBalanceSnapshot() {
+        DiagnosticState state = captureDiagnosticState();
         PressureBalanceAccumulator[] balances = new PressureBalanceAccumulator[HbmFluidUser.HIGHEST_VALID_PRESSURE + 1];
         for (int pressure = 0; pressure < balances.length; pressure++) {
             balances[pressure] = new PressureBalanceAccumulator(pressure);
         }
 
-        for (HbmFluidProvider provider : providerEntries.keySet()) {
+        for (HbmFluidProvider provider : state.providers()) {
             if (!isValidProvider(provider)) {
                 continue;
             }
@@ -130,7 +150,7 @@ public class HbmFluidNet extends HbmNodeNet<HbmFluidReceiver, HbmFluidProvider, 
             }
         }
 
-        for (HbmFluidReceiver receiver : receiverEntries.keySet()) {
+        for (HbmFluidReceiver receiver : state.receivers()) {
             if (!isValidReceiver(receiver)) {
                 continue;
             }
@@ -149,17 +169,17 @@ public class HbmFluidNet extends HbmNodeNet<HbmFluidReceiver, HbmFluidProvider, 
         }
 
         return new PressureBalanceSnapshot(
-                isValid(),
+                state.valid(),
                 type.getName(),
-                linkCount(),
-                getProviderCount(),
-                getReceiverCount(),
+                state.links(),
+                state.providers().size(),
+                state.receivers().size(),
                 pressureBalances,
-                fluidTracker,
-                lastAttemptedByPressure.clone(),
-                lastTransferredByPressure.clone(),
-                lastProviderUseByPressure.clone(),
-                lastUnaccountedByPressure.clone());
+                state.transferred(),
+                state.attemptedByPressure(),
+                state.transferredByPressure(),
+                state.providerUseByPressure(),
+                state.unaccountedByPressure());
     }
 
     public synchronized void addReceiver(HbmFluidReceiver receiver) {

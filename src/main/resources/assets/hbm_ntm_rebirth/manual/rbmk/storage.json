@@ -15,7 +15,7 @@
     "zh_cn": "RBMK燃料棒存储棒"
   },
   "content": {
-    "en_us": "The storage column is mainly used in conjunction with the [[RBMK crane|RBMK Crane Console]] as a means to provide fuel rods to be picked up and placed in [[fuel channels|RBMK Fuel Channel]]. The storage column can hold multiple fuel rods which form a queue, the first rod in the queue is the one that can be picked up by the crane. Rods that are dropped into the storage column by the crane will be placed at the end of the queue.",
-    "zh_cn": "燃料棒存储棒一般与[[RBMK起重机|RBMK Crane Console]]共同使用，通常用于提供插入[[燃料通道|RBMK Fuel Channel]]的新燃料棒。 燃料棒存储棒可以存储多个燃料棒并形成队列，其中第一个燃料棒是可以被起 重机取出的燃料棒。被插入燃料棒存储棒的燃料棒会被放在队列最后。"
+    "en_us": "The storage column holds a queue of fuel rods for the [[RBMK crane|RBMK Crane Console]] to move into [[fuel channels|RBMK Fuel Channel]]. The crane picks up a rod from the first slot and puts rods back into the last slot. If another item reaches the first slot, remove it to let the next rod move forward. The crane only handles fuel rods.",
+    "zh_cn": "燃料棒存储棒中的燃料棒会排成队列，供[[RBMK起重机|RBMK Crane Console]]取出并装入[[燃料通道|RBMK Fuel Channel]]。起重机从第一格取棒，把送回的燃料棒放进最后一格。起重机只装卸燃料棒。如果其他物品占了第一格，取出它后，后面的燃料棒就能继续前移。"
   }
 }

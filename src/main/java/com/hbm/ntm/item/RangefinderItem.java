@@ -1,7 +1,10 @@
 package com.hbm.ntm.item;
 
+import com.hbm.main.ServerProxy;
+import com.hbm.ntm.network.ModMessages;
 import com.hbm.ntm.util.RayTraceUtil;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.player.Player;
@@ -20,12 +23,13 @@ public class RangefinderItem extends Item {
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
-        if (!level.isClientSide) {
+        if (player instanceof ServerPlayer serverPlayer) {
             BlockHitResult hit = RayTraceUtil.rayTrace(player, 300.0D, 1.0F);
             if (hit.getType() == HitResult.Type.BLOCK) {
                 Vec3 eye = player.getEyePosition(1.0F);
                 double distance = eye.distanceTo(hit.getLocation());
-                player.displayClientMessage(Component.literal(((int) (distance * 10.0D)) / 10.0D + "m"), true);
+                Component reading = Component.literal(((int) (distance * 10.0D)) / 10.0D + "m");
+                ModMessages.sendPlayerInform(serverPlayer, reading, ServerProxy.ID_DETONATOR, 5_000);
             }
         }
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);

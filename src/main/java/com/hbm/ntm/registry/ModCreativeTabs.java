@@ -15,6 +15,7 @@ import com.hbm.ntm.item.FluidDuctVariantBlockItem;
 import com.hbm.ntm.item.HbmFluidContainerItem;
 import com.hbm.ntm.item.HbmInfiniteFluidItem;
 import com.hbm.ntm.item.ICFPelletItem;
+import com.hbm.ntm.item.ItemBlueprints;
 import com.hbm.ntm.item.FoundryMoldItem;
 import com.hbm.ntm.item.FoundryScrapsItem;
 import com.hbm.ntm.item.LegacyTemFlakesItem;
@@ -37,14 +38,18 @@ import java.util.Map;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.event.BuildCreativeModeTabContentsEvent;
 import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.RegistryObject;
 
 public final class ModCreativeTabs {
+    private static List<String> blueprintPools = List.of();
+
     public static final DeferredRegister<CreativeModeTab> CREATIVE_TABS =
             DeferredRegister.create(Registries.CREATIVE_MODE_TAB, HbmNtm.MOD_ID);
 
@@ -88,8 +93,6 @@ public final class ModCreativeTabs {
                           ModBlocks.MACHINE_TAB_BLOCKS.forEach(block -> acceptBlockItem(dedupedOutput, block.get().asItem()));
                           ModBlocks.MACHINE_TAB_EXTRA_BLOCKS.forEach(block -> acceptBlockItem(dedupedOutput, block.get().asItem()));
                           ModBlocks.TRANSPORT_TAB_BLOCKS.forEach(block -> acceptBlockItem(dedupedOutput, block.get().asItem()));
-                          ModBlocks.LEGACY_STAIRS.forEach(block -> acceptBlockItem(dedupedOutput, block.get().asItem()));
-                          ModBlocks.LEGACY_SLABS.forEach(block -> acceptBlockItem(dedupedOutput, block.get().asItem()));
                         if (ModItems.CONVEYOR_WAND.get() instanceof ConveyorWandItem conveyorWand) {
                             ConveyorWandItem.addCreativeStacks(dedupedOutput, conveyorWand);
                         }
@@ -140,6 +143,8 @@ public final class ModCreativeTabs {
                     .displayItems((parameters, output) -> {
                         CreativeModeTab.Output dedupedOutput = deduplicating(output);
                         ModBlocks.BLOCK_TAB_BLOCKS.forEach(block -> acceptBlockItem(dedupedOutput, block.get().asItem()));
+                        ModBlocks.LEGACY_STAIRS.forEach(block -> acceptBlockItem(dedupedOutput, block.get().asItem()));
+                        ModBlocks.LEGACY_SLABS.forEach(block -> acceptBlockItem(dedupedOutput, block.get().asItem()));
                     })
                     .build());
 
@@ -193,6 +198,25 @@ public final class ModCreativeTabs {
 
     public static void register(IEventBus modBus) {
         CREATIVE_TABS.register(modBus);
+        modBus.addListener(ModCreativeTabs::populateVanillaTabs);
+    }
+
+    public static void updateBlueprintPools(List<String> pools) {
+        if (blueprintPools.equals(pools)) {
+            return;
+        }
+        blueprintPools = List.copyOf(pools);
+        // Vanilla's tab cache only tracks flags, permissions and registries.
+        // Let its next refresh rebuild both the category and the search index.
+        CreativeModeTabs.CACHED_PARAMETERS = null;
+    }
+
+    private static void populateVanillaTabs(BuildCreativeModeTabContentsEvent event) {
+        if (event.getTabKey().equals(CreativeModeTabs.SPAWN_EGGS)) {
+            ModItems.MOB_SPAWN_EGGS.forEach(item -> event.accept(item.get()));
+        } else if (event.getTabKey().equals(CreativeModeTabs.COMBAT)) {
+            ModItems.VANILLA_COMBAT_ITEMS.forEach(item -> acceptItem(event, item));
+        }
     }
 
     private static void acceptBlockItem(CreativeModeTab.Output output, Item item) {
@@ -223,7 +247,9 @@ public final class ModCreativeTabs {
     }
 
     private static void acceptItem(CreativeModeTab.Output output, RegistryObject<? extends Item> item) {
-        if (item.get() instanceof com.hbm.ntm.item.Mk2PileRodItem pileRod) {
+        if (item.get() instanceof ItemBlueprints) {
+            blueprintPools.forEach(pool -> output.accept(ItemBlueprints.make(pool)));
+        } else if (item.get() instanceof com.hbm.ntm.item.Mk2PileRodItem pileRod) {
             pileRod.addCreativeStacks(output);
         } else if (item.get() instanceof HbmBatteryItem battery) {
             battery.addCreativeStacks(output, item.get().getDefaultInstance());
@@ -233,8 +259,8 @@ public final class ModCreativeTabs {
             pipe.addCreativeStacks(output);
         } else if (item.get() instanceof HbmInfiniteFluidItem) {
             output.accept(item.get().getDefaultInstance());
-            } else if (item.get() instanceof HbmFluidContainerItem container) {
-                container.addCreativeStacks(output);
+        } else if (item.get() instanceof HbmFluidContainerItem container) {
+            container.addCreativeStacks(output);
         } else if (item.get() instanceof FoundryMoldItem mold) {
             FoundryMoldItem.addCreativeStacks(output, mold);
         } else if (item.get() instanceof FoundryScrapsItem scraps) {
@@ -249,11 +275,11 @@ public final class ModCreativeTabs {
             SirenCassetteItem.addCreativeStacks(output, cassette);
         } else if (item.get() instanceof SatelliteItem satellite) {
             satellite.addCreativeStacks(output);
-            } else if (item.get() instanceof SoyuzRocketItem soyuz) {
-                SoyuzRocketItem.addCreativeStacks(output, soyuz);
+        } else if (item.get() instanceof SoyuzRocketItem soyuz) {
+            SoyuzRocketItem.addCreativeStacks(output, soyuz);
         } else if (item.get() instanceof UniversalGrenadeItem) {
             UniversalGrenadeItem.addCreativeStacks(output);
-            } else {
+        } else {
             acceptSingleStack(output, item.get());
         }
     }

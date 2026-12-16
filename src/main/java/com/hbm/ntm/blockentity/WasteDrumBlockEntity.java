@@ -1,26 +1,28 @@
 package com.hbm.ntm.blockentity;
 
-import com.hbm.ntm.menu.WasteDrumMenu;
 import com.hbm.ntm.item.RBMKFuelRodItem;
+import com.hbm.ntm.menu.WasteDrumMenu;
 import com.hbm.ntm.neutron.NeutronHandler;
 import com.hbm.ntm.neutron.RBMKFuelRodRuntime;
+import com.hbm.ntm.neutron.RBMKFuelRodSpec;
 import com.hbm.ntm.neutron.RBMKFuelRodState;
+import com.hbm.ntm.neutron.RBMKRuntimeSettings;
 import com.hbm.ntm.recipe.FuelPoolRecipes;
 import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.util.HbmInventoryMenuHelper;
+import com.hbm.ntm.util.HbmRegistryUtil;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.tags.FluidTags;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraftforge.common.capabilities.Capability;
@@ -33,6 +35,7 @@ import org.jetbrains.annotations.Nullable;
 
 public class WasteDrumBlockEntity extends BlockEntity implements MenuProvider {
     public static final int SLOT_COUNT = 12;
+    private static final Direction[] SIDES = Direction.values();
     private String customName;
 
     private final ItemStackHandler items = new ItemStackHandler(SLOT_COUNT) {
@@ -48,7 +51,7 @@ public class WasteDrumBlockEntity extends BlockEntity implements MenuProvider {
 
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
-            return FuelPoolRecipes.isInput(level, stack) || stack.getItem() instanceof RBMKFuelRodItem;
+            return stack.getItem() instanceof RBMKFuelRodItem || FuelPoolRecipes.isInput(level, stack);
         }
     };
     private final LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> new AccessibleItemHandler());
@@ -58,19 +61,53 @@ public class WasteDrumBlockEntity extends BlockEntity implements MenuProvider {
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, WasteDrumBlockEntity drum) {
-        int water = drum.adjacentWater(level, pos);
-        if (water <= 0) {
+        if (level.isClientSide || drum.isRemoved()) {
             return;
         }
-        int chance = 60 * 60 * 20 / water;
-        boolean changed = false;
+        int chance = 0;
+        boolean rodChanged = false;
+        RBMKRuntimeSettings settings = null;
+        RBMKFuelRodState heat = null;
+        RBMKFuelRodItem lastRod = null;
+        RBMKFuelRodSpec spec = null;
         for (int i = 0; i < SLOT_COUNT; i++) {
             ItemStack stack = drum.items.getStackInSlot(i);
             if (stack.isEmpty()) {
                 continue;
             }
-            if (drum.coolRbmkRod(level, stack)) {
-                changed = true;
+            if (chance == 0) {
+                int water = adjacentWater(level, pos);
+                if (water == 0) {
+                    return;
+                }
+                chance = 60 * 60 * 20 / water;
+            }
+            if (stack.getItem() instanceof RBMKFuelRodItem rod) {
+                // Legacy RBMK cooling is a separate branch even when already
+                // cold; it must never roll or apply ordinary waste recipes.
+                var tag = stack.getTag();
+                if (tag == null || tag.isEmpty()) {
+                    rod.setLegacyDefaultState(stack);
+                    rodChanged = true;
+                    continue;
+                }
+                if (heat == null) {
+                    heat = new RBMKFuelRodState();
+                }
+                heat.loadHeat(tag);
+                if (heat.coreHeat() == RBMKFuelRodState.DEFAULT_HEAT
+                        && heat.hullHeat() == RBMKFuelRodState.DEFAULT_HEAT) {
+                    continue;
+                }
+                if (settings == null) {
+                    settings = NeutronHandler.rbmkRuntimeSettings(level);
+                }
+                // Legacy rods rebuild their spec from mutable item fields. Never retain it across ticks.
+                if (rod != lastRod) {
+                    spec = rod.getSpec();
+                    lastRod = rod;
+                }
+                rodChanged |= coolRbmkRod(settings, spec, heat, tag);
                 continue;
             }
             if (level.random.nextInt(chance) != 0) {
@@ -79,12 +116,12 @@ public class WasteDrumBlockEntity extends BlockEntity implements MenuProvider {
             ItemStack output = FuelPoolRecipes.cool(level, stack);
             if (!output.isEmpty()) {
                 drum.items.setStackInSlot(i, output);
-                changed = true;
             }
         }
-        if (changed) {
+        // Replacements notify through the handler. Only in-place changes need
+        // marking here. Open menus synchronize the stacks, the model is static.
+        if (rodChanged) {
             drum.setChanged();
-            level.sendBlockUpdated(pos, state, state, Block.UPDATE_CLIENTS);
         }
     }
 
@@ -97,9 +134,10 @@ public class WasteDrumBlockEntity extends BlockEntity implements MenuProvider {
     }
 
     public boolean stillValid(Player player) {
-        return level != null && level.getBlockEntity(worldPosition) == this
-                && player.distanceToSqr(worldPosition.getX() + 0.5D, worldPosition.getY() + 0.5D,
-                worldPosition.getZ() + 0.5D) <= 64.0D;
+        return level != null && player.level() == level
+                && HbmInventoryMenuHelper.stillValidBlockEntity(player, this, 64.0D)
+                && HbmRegistryUtil.isBlockLoaded(level, worldPosition)
+                && level.getBlockEntity(worldPosition) == this;
     }
 
     @Override
@@ -135,7 +173,7 @@ public class WasteDrumBlockEntity extends BlockEntity implements MenuProvider {
     @Override
     public CompoundTag getUpdateTag() {
         return new CompoundTag();
-}
+    }
 
     @Override
     public void handleUpdateTag(CompoundTag tag) {
@@ -161,35 +199,42 @@ public class WasteDrumBlockEntity extends BlockEntity implements MenuProvider {
         return super.getCapability(capability, side);
     }
 
-    private int adjacentWater(Level level, BlockPos pos) {
+    private static int adjacentWater(Level level, BlockPos pos) {
+        var chunks = level.getChunkSource();
+        int chunkX = pos.getX() >> 4;
+        int chunkZ = pos.getZ() >> 4;
+        var local = chunks.getChunkNow(chunkX, chunkZ);
+        var neighbor = pos.mutable();
         int water = 0;
-        for (Direction direction : Direction.values()) {
-            if (level.getFluidState(pos.relative(direction)).is(FluidTags.WATER)) {
+        for (Direction direction : SIDES) {
+            neighbor.setWithOffset(pos, direction);
+            int x = neighbor.getX() >> 4;
+            int z = neighbor.getZ() >> 4;
+            // Reuse this tick's loaded chunk. Only a border face can need another one.
+            var chunk = x == chunkX && z == chunkZ ? local : chunks.getChunkNow(x, z);
+            // Both still and flowing vanilla water are Blocks.WATER in 1.20.
+            // A waterlogged solid is neither of the legacy cooling blocks.
+            if (chunk != null && chunk.getBlockState(neighbor).is(Blocks.WATER)) {
                 water++;
             }
         }
         return water;
     }
 
-    private boolean coolRbmkRod(Level level, ItemStack stack) {
-        if (!(stack.getItem() instanceof RBMKFuelRodItem rod)) {
-            return false;
-        }
-        RBMKFuelRodState state = rod.getState(stack);
+    private static boolean coolRbmkRod(RBMKRuntimeSettings settings, RBMKFuelRodSpec spec,
+                                       RBMKFuelRodState state, CompoundTag tag) {
         double beforeCore = state.coreHeat();
         double beforeHull = state.hullHeat();
-        RBMKFuelRodRuntime.updateHeat(NeutronHandler.rbmkRuntimeSettings(level), rod.getSpec(), state, 0.025D);
-        RBMKFuelRodRuntime.provideHeat(NeutronHandler.rbmkRuntimeSettings(level), rod.getSpec(), state, 20.0D, 0.025D);
-        rod.setState(stack, state);
-        return state.coreHeat() != beforeCore || state.hullHeat() != beforeHull;
-    }
-
-    private boolean canExtractFromPool(ItemStack stack) {
-        if (stack.getItem() instanceof RBMKFuelRodItem rod) {
-            RBMKFuelRodState state = rod.getState(stack);
-            return state.coreHeat() < 50.0D && state.hullHeat() < 50.0D;
+        RBMKFuelRodRuntime.updateHeat(settings, spec, state, 0.025D);
+        RBMKFuelRodRuntime.provideHeat(settings, spec, state, RBMKFuelRodState.DEFAULT_HEAT, 0.025D);
+        // Unlike burn(), the pool never writes yield or xenon.
+        if (state.coreHeat() != beforeCore) {
+            tag.putDouble(RBMKFuelRodState.TAG_CORE_HEAT, state.coreHeat());
         }
-        return FuelPoolRecipes.canExtract(level, stack);
+        if (state.hullHeat() != beforeHull) {
+            tag.putDouble(RBMKFuelRodState.TAG_HULL_HEAT, state.hullHeat());
+        }
+        return state.coreHeat() != beforeCore || state.hullHeat() != beforeHull;
     }
 
     private final class AccessibleItemHandler implements IItemHandler {
@@ -199,7 +244,7 @@ public class WasteDrumBlockEntity extends BlockEntity implements MenuProvider {
             return !isRemoved() ? items.insertItem(slot, stack, simulate) : stack;
         }
         @Override public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
-            return !isRemoved() && canExtractFromPool(items.getStackInSlot(slot))
+            return !isRemoved() && FuelPoolRecipes.canExtract(level, items.getStackInSlot(slot))
                     ? items.extractItem(slot, amount, simulate)
                     : ItemStack.EMPTY;
         }

@@ -2,9 +2,10 @@
   "type": "hbm_ntm_rebirth:anvil_construction",
   "input": {
     "ingredient": {
-      "item": "hbm_ntm_rebirth:machine_stirling_steel"
-    },
-    "partial_nbt": "{persistent:{missingCog:1b}}"
+      "type": "forge:partial_nbt",
+      "item": "hbm_ntm_rebirth:machine_stirling_steel",
+      "nbt": "{persistent:{missingCog:1b}}"
+    }
   },
   "outputs": [
     {

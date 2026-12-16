@@ -38,16 +38,20 @@ public class RBMKPanelScreen extends AbstractContainerScreen<RBMKPanelMenu> {
     @Override
     protected void init() {
         super.init();
-        fields.clear();
-        masks.clear();
-        initMasks();
+        // Rebuilding the same screen on resize must keep unsaved entries and toggle choices.
+        if (masks.isEmpty()) {
+            initMasks();
+        }
         for (RBMKPanelScreenPlanner.TextFieldPlan plan : RBMKPanelScreenPlanner.textFields(panelType)) {
+            EditBox previous = fields.get(plan.packetKey());
             EditBox box = LegacyGuiElements.createLegacyTextField(font, leftPos + plan.x(), topPos + plan.y(),
-                    plan.width(), plan.height(), plan.maxLength(), valueFor(plan));
-            fields.put(plan.packetKey(), addRenderableWidget(box));
+                    plan.width(), plan.height(), plan.maxLength(), previous == null ? valueFor(plan) : previous.getValue());
             if (panelType == RBMKPanelPlanner.PanelType.TERMINAL) {
-                box.setFocused(true);
+                // The working line and cursor are drawn on the world model by RBMKPanelRenderer.
+                fields.put(plan.packetKey(), addWidget(box));
                 setFocused(box);
+            } else {
+                fields.put(plan.packetKey(), addRenderableWidget(box));
             }
         }
     }
@@ -96,9 +100,10 @@ public class RBMKPanelScreen extends AbstractContainerScreen<RBMKPanelMenu> {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (super.mouseClicked(mouseX, mouseY, button)) {
-            return true;
+        if (panelType != RBMKPanelPlanner.PanelType.TERMINAL) {
+            LegacyGuiElements.unfocusTextFieldOutside(this, mouseX, mouseY);
         }
+        // AbstractContainerScreen also consumes clicks on empty background.
         for (RBMKPanelScreenPlanner.TogglePlan plan : RBMKPanelScreenPlanner.toggles(panelType)) {
             if (LegacyGuiElements.checkClick(mouseX, mouseY, leftPos, topPos,
                     plan.x(), plan.y(), plan.width(), plan.height())) {
@@ -115,7 +120,7 @@ public class RBMKPanelScreen extends AbstractContainerScreen<RBMKPanelMenu> {
             LegacyGuiElements.playClickSound();
             return true;
         }
-        return false;
+        return super.mouseClicked(mouseX, mouseY, button);
     }
 
     @Override
@@ -130,7 +135,8 @@ public class RBMKPanelScreen extends AbstractContainerScreen<RBMKPanelMenu> {
                 || keyCode == GLFW.GLFW_KEY_RIGHT || keyCode == GLFW.GLFW_KEY_END)) {
             return true;
         }
-        return super.keyPressed(keyCode, scanCode, modifiers);
+        return LegacyGuiElements.handleTextFieldKey(getFocused(), keyCode, scanCode, modifiers)
+                || super.keyPressed(keyCode, scanCode, modifiers);
     }
 
     private void renderTerminalHelp(GuiGraphics graphics) {
@@ -209,8 +215,7 @@ public class RBMKPanelScreen extends AbstractContainerScreen<RBMKPanelMenu> {
             case KEYPAD -> keyValue(panel.keys()[i], plan.name());
             case LEVER -> leverValue(panel.levers()[i], plan.name());
             case NUMITRON -> numitronValue(panel.numitrons()[i], plan.name());
-            case TERMINAL -> plan.name().equals("line") ? "" : "";
-            case DISPLAY -> "";
+            case TERMINAL, DISPLAY -> "";
         };
     }
 

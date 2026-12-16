@@ -14,7 +14,7 @@ import com.hbm.ntm.client.render.LegacyMachineEffectPresenter.PresentStage;
 import com.hbm.ntm.client.render.LegacyMachineEffectPresenter.UntexturedQuadGroup;
 import com.hbm.ntm.multiblock.MultiblockHelper;
 import com.hbm.ntm.neutron.RBMKControlRodPlanner;
-import com.hbm.ntm.neutron.RBMKStructureDimensions;
+import com.hbm.ntm.neutron.RBMKDialRuntime;
 import com.hbm.ntm.neutron.RBMKWorldRenderPlanner;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -427,7 +427,7 @@ public class RBMKColumnRenderer implements BlockEntityRenderer<RBMKColumnBlockEn
     }
 
     public static int columnHeightAbove() {
-        return RBMKStructureDimensions.columnHeightAboveCore();
+        return RBMKDialRuntime.clientColumnHeightAbove();
     }
 
     private record ColumnRenderArrays(int heightAbove, boolean[] sameColumnAbove, int[] emptyMetadataAbove) {

@@ -1,32 +1,161 @@
 package com.hbm.ntm.gametest;
 
 import com.hbm.ntm.HbmNtm;
+import com.hbm.ntm.api.conveyor.ConveyorMath;
 import com.hbm.ntm.block.ConveyorPressBlock;
 import com.hbm.ntm.block.CraneLogisticsBlock;
+import com.hbm.ntm.block.HorizontalMachineBlock;
+import com.hbm.ntm.block.conveyor.ConveyorBlock;
+import com.hbm.ntm.blockentity.ArcWelderBlockEntity;
 import com.hbm.ntm.blockentity.ConveyorPressBlockEntity;
 import com.hbm.ntm.blockentity.CraneLogisticsBlockEntity;
 import com.hbm.ntm.entity.item.MovingItemEntity;
+import com.hbm.ntm.multiblock.LegacyMultiblockPlaceable;
+import com.hbm.ntm.multiblock.MultiblockHelper;
 import com.hbm.ntm.registry.ModBlocks;
 import com.hbm.ntm.registry.ModItems;
+import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BarrelBlockEntity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.common.util.FakePlayerFactory;
+import net.minecraftforge.energy.IEnergyStorage;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
 /** Real consumer and item-priority regressions against the 1.7.10 source. */
 @PrefixGameTestTemplate(false)
 public final class ConveyorConsumerCompletionGameTests {
     private ConveyorConsumerCompletionGameTests() {
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "energy_workspace",
+            batch = "arcWelderCraneBelts", timeoutTicks = 340)
+    public static void arcWelderCraneBeltsFeedColorsAndDeliverMotors(GameTestHelper helper) {
+        record Line(ArcWelderBlockEntity welder, int wireSlot, int plateSlot, BarrelBlockEntity wires,
+                BarrelBlockEntity plates, BarrelBlockEntity products, IEnergyStorage power, AABB area) {}
+        var level = helper.getLevel();
+        var wire = ModItems.legacyItem("wire_dense_mingrade").get();
+        var plate = ModItems.STEEL_PLATE.get();
+        var lines = new ArrayList<Line>();
+        for (Direction facing : Direction.Plane.HORIZONTAL) {
+            int index = lines.size();
+            // Keep all four lines inside the chunks GameTest forces around the structure origin.
+            var core = helper.absolutePos(new BlockPos(9 + index % 2 * 20, 5, 8 + index / 2 * 16));
+            var state = ModBlocks.MACHINE_ARC_WELDER.get().defaultBlockState()
+                    .setValue(HorizontalMachineBlock.FACING, facing);
+            level.setBlockAndUpdate(core, state);
+            ((LegacyMultiblockPlaceable) state.getBlock()).completeDirectMultiblockPlacement(
+                    level, core, state, null, new ItemStack(state.getBlock()));
+            helper.assertTrue(MultiblockHelper.isCoreLayoutComplete(level, core), "formed welder " + facing);
+            var welder = (ArcWelderBlockEntity) level.getBlockEntity(core);
+            var back = core.relative(facing.getOpposite());
+            var right = facing.getClockWise();
+            // Red, yellow, green run in reverse order on the opposite side.
+            var frontPorts = List.of(core.relative(right), core, core.relative(right.getOpposite()));
+            var backPorts = List.of(back.relative(right.getOpposite()), back, back.relative(right));
+            int wireSlot = index % 3;
+            int plateSlot = (wireSlot + 1) % 3;
+            var wirePort = frontPorts.get(wireSlot);
+            var platePort = frontPorts.get(plateSlot);
+            var outlet = backPorts.get(wireSlot);
+            helper.assertTrue(ConveyorMath.enterableAt(level, wirePort) == null
+                    && ConveyorMath.enterableAt(level, platePort) == null,
+                    "a bare belt cannot feed a welder without an inserter " + facing);
+            var wires = placeBeltBarrel(level, wirePort.relative(facing, 5));
+            var plates = placeBeltBarrel(level, platePort.relative(facing, 5));
+            var products = placeBeltBarrel(level, outlet.relative(facing.getOpposite(), 5));
+            placeCraneBelt(level, wires.getBlockPos(), facing.getOpposite());
+            placeCraneBelt(level, plates.getBlockPos(), facing.getOpposite());
+            placeCraneBelt(level, outlet, facing.getOpposite());
+            wires.setItem(0, new ItemStack(wire, 2));
+            plates.setItem(0, new ItemStack(plate, 2));
+            var power = level.getBlockEntity(back.above()).getCapability(ForgeCapabilities.ENERGY, facing)
+                    .orElseThrow(AssertionError::new);
+            lines.add(new Line(welder, wireSlot, plateSlot, wires, plates, products, power, new AABB(core).inflate(7)));
+        }
+
+        // Extractors eject one item every 20 ticks. Two ordinary belts keep it in transit for over 30 ticks.
+        helper.startSequence().thenIdle(25).thenExecute(() -> {
+            for (var line : lines) {
+                var loads = level.getEntitiesOfClass(MovingItemEntity.class, line.area());
+                helper.assertTrue(loads.stream().anyMatch(load -> load.getItemStack().is(wire))
+                        && loads.stream().anyMatch(load -> load.getItemStack().is(plate)),
+                        "both input belts carry real items at " + line.welder().getBlockPos());
+            }
+        }).thenIdle(75).thenExecute(() -> {
+            for (var line : lines) {
+                var items = line.welder().getItems();
+                helper.assertTrue(line.wires().isEmpty() && line.plates().isEmpty() && line.products().isEmpty()
+                        && ItemStack.matches(items.getStackInSlot(line.wireSlot()), new ItemStack(wire, 2))
+                        && ItemStack.matches(items.getStackInSlot(line.plateSlot()), new ItemStack(plate, 2))
+                        && items.getStackInSlot((line.plateSlot() + 1) % 3).isEmpty()
+                        && items.getStackInSlot(ArcWelderBlockEntity.SLOT_OUTPUT).isEmpty(),
+                        "inserters fill their colors and the reverse extractor leaves inputs alone at "
+                                + line.welder().getBlockPos());
+            }
+        }).thenExecuteFor(100, () -> {
+            for (var line : lines) {
+                helper.assertTrue(line.power().receiveEnergy(400, false) == 400,
+                        "the upper power port supplies a full motor tick at " + line.welder().getBlockPos());
+            }
+        }).thenIdle(25).thenExecute(() -> {
+            for (var line : lines) {
+                helper.assertTrue(!level.getEntitiesOfClass(MovingItemEntity.class, line.area(),
+                        load -> load.getItemStack().is(ModItems.MOTOR.get())).isEmpty(),
+                        "the extractor sends a motor onto the return belt at " + line.welder().getBlockPos());
+            }
+        }).thenIdle(75).thenExecute(() -> {
+            for (var line : lines) {
+                var welder = line.welder();
+                helper.assertTrue(ItemStack.matches(line.products().getItem(0), new ItemStack(ModItems.MOTOR.get(), 2))
+                        && welder.getPower() == 0 && welder.getProgress() == 0,
+                        "one motor batch reaches its barrel at " + welder.getBlockPos());
+                // World generation can drop unrelated items (e.g. pointed dripstone) below the line.
+                var spills = level.getEntitiesOfClass(ItemEntity.class, line.area(), entity -> {
+                    var stack = entity.getItem();
+                    return stack.is(wire) || stack.is(plate) || stack.is(ModItems.MOTOR.get());
+                });
+                helper.assertTrue(spills.isEmpty() && level.getEntitiesOfClass(MovingItemEntity.class, line.area()).isEmpty(),
+                        "no inputs or products spilled or left in transit at " + welder.getBlockPos() + " " + spills);
+                for (int slot = 0; slot < welder.getItems().getSlots(); slot++) {
+                    helper.assertTrue(welder.getItems().getStackInSlot(slot).isEmpty(), "welder slot cleared " + slot);
+                }
+                for (int slot = 1; slot < line.products().getContainerSize(); slot++) {
+                    helper.assertTrue(line.products().getItem(slot).isEmpty(), "no additional deliveries " + slot);
+                }
+            }
+        }).thenSucceed();
+    }
+
+    private static BarrelBlockEntity placeBeltBarrel(ServerLevel level, BlockPos pos) {
+        level.setBlockAndUpdate(pos, Blocks.BARREL.defaultBlockState());
+        return (BarrelBlockEntity) level.getBlockEntity(pos);
+    }
+
+    private static void placeCraneBelt(ServerLevel level, BlockPos source, Direction travel) {
+        // The extractor sends toward its facing. The inserter faces the incoming belt.
+        level.setBlockAndUpdate(source.relative(travel), ModBlocks.CRANE_EXTRACTOR.get().defaultBlockState()
+                .setValue(CraneLogisticsBlock.FACING, travel));
+        var belt = ((ConveyorBlock) ModBlocks.CONVEYOR.get())
+                .stateFromLegacyMetadata(travel.getOpposite().get3DDataValue());
+        level.setBlockAndUpdate(source.relative(travel, 2), belt);
+        level.setBlockAndUpdate(source.relative(travel, 3), belt);
+        level.setBlockAndUpdate(source.relative(travel, 4), ModBlocks.CRANE_INSERTER.get().defaultBlockState()
+                .setValue(CraneLogisticsBlock.FACING, travel.getOpposite()));
     }
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "energy_workspace", batch = "conveyorConsumerCompletion")

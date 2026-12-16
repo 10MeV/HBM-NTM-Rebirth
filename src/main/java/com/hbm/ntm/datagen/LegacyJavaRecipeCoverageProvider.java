@@ -20,7 +20,6 @@ import com.hbm.ntm.recipe.BoilerRecipeRuntime;
 import com.hbm.ntm.recipe.PWRFuelRuntime;
 import com.hbm.ntm.recipe.RtgRecipeRuntime;
 import com.hbm.ntm.recipe.WatzFuelRuntime;
-import com.hbm.ntm.recipe.ZirnoxFuelRuntime;
 import net.minecraft.data.CachedOutput;
 import net.minecraft.data.DataProvider;
 import net.minecraft.data.PackOutput;
@@ -138,6 +137,8 @@ public final class LegacyJavaRecipeCoverageProvider implements DataProvider {
                     31),
             new CountRecipeFamily("cyclotron", "CyclotronRecipes.java", "hbmCyclotron.json", "cyclotron", 42),
             new CountRecipeFamily("fuel_pool", "FuelPoolRecipes.java", "hbmFuelpool.json", "fuel_pool", 31),
+            new CountRecipeFamily("zirnox_reactor", "tileentity/machine/TileEntityReactorZirnox.java", null, "zirnox_reactor", 12,
+                    "11 rod products from fuelMap plus the separate active-slot irradiation action"),
             new CountRecipeFamily("mixer", "MixerRecipes.java", "hbmMixer.json", "mixer", 50),
             new CountRecipeFamily("outgasser", "OutgasserRecipes.java", "hbmIrradiation.json", "outgasser", 19),
             new CountRecipeFamily("exposure_chamber", "ExposureChamberRecipes.java", "hbmExposureChamber.json",
@@ -256,11 +257,6 @@ public final class LegacyJavaRecipeCoverageProvider implements DataProvider {
                     "PWRFuelRuntime.displayFuels()",
                     () -> PWRFuelRuntime.displayFuels().size(),
                     "runtime NEI/list surface generated from EnumPWRFuel split fuel items; displays PWR fuel to hot fuel like the 1.7.10 handler",
-                    "runtime_list"),
-            new DynamicDisplaySurface("zirnox", "handler/nei/ZirnoxRecipeHandler.java", "ntmZirnox",
-                    "ZirnoxFuelRuntime.displayRods()",
-                    () -> ZirnoxFuelRuntime.displayRods().size(),
-                    "runtime NEI/list surface generated from TileEntityReactorZirnox.fuelMap equivalent product mappings",
                     "runtime_list"),
             new DynamicDisplaySurface("watz", "handler/nei/WatzRecipeHandler.java", "ntmWatz",
                     "WatzFuelRuntime.displayPellets()",
@@ -524,9 +520,9 @@ public final class LegacyJavaRecipeCoverageProvider implements DataProvider {
             registeredDynamicHandler("WatzRecipeHandler.java", "watz",
                     "WatzFuelRecipeCategory / WatzFuelRuntime.displayPellets()",
                     "old runtime Watz pellet list is tracked under dynamic_display_surfaces"),
-            registeredDynamicHandler("ZirnoxRecipeHandler.java", "zirnox",
-                    "ZirnoxFuelRecipeCategory / ZirnoxFuelRuntime.displayRods()",
-                    "old runtime ZIRNOX rod list is tracked under dynamic_display_surfaces"),
+            registeredHandler("ZirnoxRecipeHandler.java", "zirnox_reactor",
+                    "ZirnoxFuelRecipeCategory / ModRecipes.ZIRNOX",
+                    "the fuel list displays the 11 rod conversions only"),
             registeredHandler("VacuumRecipeHandler.java", "vacuum_distill",
                     "HbmOilRecipeCategory vacuum_distill / ModRecipes.VACUUM_DISTILL",
                     "old universal vacuum refinery handler is covered by the vacuum_distill datapack recipe family"),

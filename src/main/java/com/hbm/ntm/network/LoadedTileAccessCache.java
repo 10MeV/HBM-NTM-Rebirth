@@ -7,7 +7,7 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
@@ -24,8 +24,12 @@ public final class LoadedTileAccessCache {
         if (level == null || pos == null || !isLoadedBlock(level, pos)) {
             return null;
         }
+        // Client lookups must never return a server block entity (or its cached miss).
+        if (!(level instanceof ServerLevel serverLevel)) {
+            return level.getBlockEntity(pos);
+        }
         long gameTime = level.getGameTime();
-        Key key = new Key(level.dimension(), pos);
+        Key key = new Key(serverLevel, pos);
         Entry entry = CACHE.get(key);
         if (entry != null && !entry.hasExpired(level, gameTime)) {
             HbmMachinePerformanceCounters.tileCacheHit();
@@ -38,21 +42,20 @@ public final class LoadedTileAccessCache {
     }
 
     public static void invalidate(Level level, BlockPos pos) {
-        if (level == null || pos == null) {
+        if (!(level instanceof ServerLevel serverLevel) || pos == null) {
             return;
         }
-        if (CACHE.remove(new Key(level.dimension(), pos)) != null) {
+        if (CACHE.remove(new Key(serverLevel, pos)) != null) {
             HbmMachinePerformanceCounters.tileCacheInvalidation();
         }
     }
 
     public static void clearLevel(Level level) {
-        if (level == null) {
+        if (!(level instanceof ServerLevel)) {
             return;
         }
-        ResourceKey<Level> dimension = level.dimension();
         for (Iterator<Key> iterator = CACHE.keySet().iterator(); iterator.hasNext();) {
-            if (iterator.next().dimension().equals(dimension)) {
+            if (iterator.next().level() == level) {
                 iterator.remove();
                 HbmMachinePerformanceCounters.tileCacheInvalidation();
             }
@@ -73,10 +76,10 @@ public final class LoadedTileAccessCache {
     }
 
     private static boolean isLoadedBlock(Level level, BlockPos pos) {
-        return level != null && pos != null && level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4);
+        return com.hbm.ntm.util.HbmRegistryUtil.isBlockLoaded(level, pos);
     }
 
-    private record Key(ResourceKey<Level> dimension, BlockPos pos) {
+    private record Key(ServerLevel level, BlockPos pos) {
         private Key {
             pos = pos.immutable();
         }
@@ -101,7 +104,7 @@ public final class LoadedTileAccessCache {
             if (nullEntry) {
                 return false;
             }
-            if (current == null || current.isRemoved() || current.getLevel() == null) {
+            if (current == null || current.isRemoved() || current.getLevel() != level) {
                 return true;
             }
             if (!isLoadedBlock(level, current.getBlockPos())) {

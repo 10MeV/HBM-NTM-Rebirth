@@ -16,7 +16,7 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
-public class BlastFurnaceMenu extends AbstractContainerMenu {
+public class BlastFurnaceMenu extends AbstractContainerMenu implements IndustrialRecipeTransfer {
     private static final int MACHINE_SLOT_COUNT = BlastFurnaceBlockEntity.SLOT_COUNT;
     private static final int PLAYER_INVENTORY_START = MACHINE_SLOT_COUNT;
     private static final int PLAYER_SLOT_END = PLAYER_INVENTORY_START + 36;

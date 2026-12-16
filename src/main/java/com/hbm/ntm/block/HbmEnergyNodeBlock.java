@@ -4,6 +4,7 @@ import com.hbm.ntm.energy.HbmEnergyConnectionUtil;
 import com.hbm.ntm.energy.HbmEnergyConnectorBlock;
 import com.hbm.ntm.energy.HbmEnergyNodeHost;
 import com.hbm.ntm.network.LoadedTileAccessCache;
+import com.hbm.ntm.util.HbmRegistryUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.context.BlockPlaceContext;
@@ -110,7 +111,7 @@ public abstract class HbmEnergyNodeBlock extends BaseEntityBlock implements HbmE
         }
         BlockState updated = getConnectionState(state, level, pos);
         if (!updated.equals(state)) {
-            level.setBlock(pos, updated, Block.UPDATE_CLIENTS | Block.UPDATE_NEIGHBORS);
+            level.setBlock(pos, updated, NetworkBlockUpdates.flags(level, pos));
         }
     }
 
@@ -131,7 +132,10 @@ public abstract class HbmEnergyNodeBlock extends BaseEntityBlock implements HbmE
             return;
         }
         for (Direction direction : Direction.values()) {
-            refreshNode(level, pos.relative(direction));
+            BlockPos neighborPos = pos.relative(direction);
+            if (HbmRegistryUtil.isBlockLoaded(level, neighborPos)) {
+                refreshNode(level, neighborPos);
+            }
         }
     }
 
@@ -141,7 +145,8 @@ public abstract class HbmEnergyNodeBlock extends BaseEntityBlock implements HbmE
         }
         for (Direction direction : Direction.values()) {
             BlockPos neighborPos = pos.relative(direction);
-            if (level.getBlockState(neighborPos).getBlock() instanceof HbmEnergyNodeBlock nodeBlock) {
+            if (HbmRegistryUtil.isBlockLoaded(level, neighborPos)
+                    && level.getBlockState(neighborPos).getBlock() instanceof HbmEnergyNodeBlock nodeBlock) {
                 nodeBlock.updateConnectionState(level, neighborPos);
             }
         }

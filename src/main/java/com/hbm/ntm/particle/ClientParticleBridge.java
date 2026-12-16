@@ -10,6 +10,11 @@ import net.minecraftforge.fml.DistExecutor;
 
 public final class ClientParticleBridge {
     public static void handleAux(CompoundTag data) {
+        if (com.hbm.ntm.sound.BlockBreakSoundBatch.TYPE.equals(data.getString("type"))) {
+            DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () ->
+                    com.hbm.ntm.client.sound.BlockBreakSoundBatchClient.handle(data));
+            return;
+        }
         DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () ->
                 com.hbm.ntm.client.particle.HbmParticleEffects.handleAux(data));
     }

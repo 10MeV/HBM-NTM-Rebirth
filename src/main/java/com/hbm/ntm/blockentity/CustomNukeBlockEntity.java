@@ -50,6 +50,8 @@ public class CustomNukeBlockEntity extends BlockEntity implements MenuProvider {
         }
     };
     private boolean statsDirty = true;
+    private final Item[] statsItems = new Item[SLOT_COUNT];
+    private final int[] statsCounts = new int[SLOT_COUNT];
     private CustomNukeStats cachedStats = CustomNukeStats.EMPTY;
     @Nullable
     private String customName;
@@ -79,9 +81,21 @@ public class CustomNukeBlockEntity extends BlockEntity implements MenuProvider {
     }
 
     public CustomNukeStats getStats() {
-        if (statsDirty) {
+        // Vanilla menu merges mutate existing stacks without calling the handler.
+        // Only item identity/count affect the source material table.
+        boolean changed = statsDirty;
+        for (int slot = 0; slot < SLOT_COUNT; slot++) {
+            ItemStack stack = items.getStackInSlot(slot);
+            Item item = stack.isEmpty() ? null : stack.getItem();
+            int count = stack.isEmpty() ? 0 : stack.getCount();
+            changed |= statsItems[slot] != item || statsCounts[slot] != count;
+            statsItems[slot] = item;
+            statsCounts[slot] = count;
+        }
+        if (changed) {
             cachedStats = calculateStats(items);
             statsDirty = false;
+            setChanged();
         }
         return cachedStats;
     }
@@ -208,6 +222,8 @@ public class CustomNukeBlockEntity extends BlockEntity implements MenuProvider {
             HbmItemStackUtil.loadLegacyItems(tag, TAG_ITEMS, items);
         } else if (tag.contains(TAG_MODERN_INVENTORY)) {
             HbmItemStackUtil.loadLegacyOrForgeItemsCompound(tag, TAG_MODERN_INVENTORY, items);
+        } else {
+            clearSlots();
         }
         customName = tag.contains(TAG_CUSTOM_NAME, Tag.TAG_STRING) ? tag.getString(TAG_CUSTOM_NAME) : null;
         statsDirty = true;

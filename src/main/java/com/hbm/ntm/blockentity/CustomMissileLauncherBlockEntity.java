@@ -388,7 +388,7 @@ public abstract class CustomMissileLauncherBlockEntity extends HbmEnergyAndFluid
 
     @Nullable
     public CustomMissilePartProfile.Assembly assemblyForPreview() {
-        if (level != null && level.isClientSide && !clientMultipart.isEmpty()) {
+        if (level != null && level.isClientSide) {
             return clientMultipart.toAssembly();
         }
         return customAssembly();
@@ -757,9 +757,7 @@ public abstract class CustomMissileLauncherBlockEntity extends HbmEnergyAndFluid
     }
 
     private static boolean isValidForPad(@Nullable CustomMissilePartProfile.Assembly assembly, PartSize padSize) {
-        return assembly != null && assembly.isCompleteForLaunch()
-                && assembly.fuselage() != null
-                && assembly.fuselage().profile().top() == padSize;
+        return assembly != null && assembly.isVisibleOnPad(padSize);
     }
 
     private static double estimatedMissileHeight(@Nullable CustomMissilePartProfile.Assembly assembly) {

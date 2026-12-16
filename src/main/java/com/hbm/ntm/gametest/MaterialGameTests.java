@@ -755,6 +755,153 @@ public final class MaterialGameTests {
     }
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "materialLibrary")
+    public static void modernContainerRadiationAccumulatesWithoutChunkEmission(GameTestHelper helper) {
+        var player = radiationPlayer(helper);
+        float chunkRadiation = com.hbm.handler.radiation.ChunkRadiationManager.proxy
+                .getRadiation(helper.getLevel(), player.blockPosition());
+        var waste = new ItemStack(ModItems.legacyItem("nuclear_waste_short").get(), 3);
+        waste.getOrCreateTag().putFloat("hfrHazRadiation", 10);
+        assertNear("material plus extra NBT radiation", 120, HazardRegistry.getStackRadiation(waste));
+        var shulker = new ItemStack(net.minecraft.world.item.Items.SHULKER_BOX);
+        var stored = waste.save(new net.minecraft.nbt.CompoundTag());
+        stored.putByte("Slot", (byte) 26);
+        var contents = new net.minecraft.nbt.ListTag();
+        contents.add(stored);
+        shulker.getOrCreateTagElement("BlockEntityTag").put("Items", contents);
+        assertNear("last shulker slot includes all radiation entries", 120, HazardRegistry.getStackRadiation(shulker));
+
+        var box = new ItemStack(ModItems.CONTAINMENT_BOX.get());
+        HbmItemStackUtil.setStacksToNbt(box, new ItemStack[]{shulker}, false);
+        assertNear("lead box outside modern container", legacySquirt(120), HazardRegistry.getStackRadiation(box));
+        var outer = shulker.copy();
+        var boxed = new net.minecraft.nbt.ListTag();
+        boxed.add(box.save(new net.minecraft.nbt.CompoundTag()));
+        outer.getOrCreateTagElement("BlockEntityTag").put("Items", boxed);
+        assertNear("modern container preserves inner shielding", legacySquirt(120), HazardRegistry.getStackRadiation(outer));
+        player.getInventory().setItem(35, outer);
+        HazardExposureUtil.updatePlayerInventory(player);
+        assertNear("only carried player dose", legacySquirt(120) / 20F, RadiationData.getRadiation(player));
+        require(!player.isOnFire(), "nested inventory does not transmit HOT");
+
+        var filter = new ItemStack(net.minecraft.world.item.Items.STICK);
+        filter.getOrCreateTag().put("BlockEntityTag", shulker.getTagElement("BlockEntityTag").copy());
+        assertNear("arbitrary non-container NBT is not inventory", 0, HazardRegistry.getStackRadiation(filter));
+        var privateStorage = new ItemStack(ModBlocks.MASS_STORAGE.get());
+        privateStorage.getOrCreateTag().put("BlockEntityTag", shulker.getTagElement("BlockEntityTag").copy());
+        var privateTag = privateStorage.getTag().copy();
+        assertNear("mod block NBT is not assumed to be public inventory", 0,
+                HazardRegistry.getStackRadiation(privateStorage));
+        require(privateStorage.getTag().equals(privateTag), "private storage NBT remains untouched");
+        player.getInventory().clearContent();
+        RadiationData.setRadiation(player, 0);
+        HazardExposureUtil.updatePlayerInventory(player);
+        assertNear("removing container stops carried dose", 0, RadiationData.getRadiation(player));
+        assertNear("carried container never changes chunk radiation", chunkRadiation,
+                com.hbm.handler.radiation.ChunkRadiationManager.proxy
+                        .getRadiation(helper.getLevel(), player.blockPosition()));
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "materialLibrary")
+    public static void meStoredItemRadiationUsesLongAmountsAndItemNbt(GameTestHelper helper) {
+        var cell = new ItemStack(net.minecraft.world.item.Items.STONE);
+        var keys = new net.minecraft.nbt.ListTag();
+        var waste = new ItemStack(ModItems.legacyItem("nuclear_waste_short").get());
+        waste.getOrCreateTag().putFloat("hfrHazRadiation", 10);
+        var key = waste.save(new net.minecraft.nbt.CompoundTag());
+        key.remove("Count");
+        key.putString("#c", "ae2:i");
+        keys.add(key);
+        var box = new ItemStack(ModItems.CONTAINMENT_BOX.get());
+        HbmItemStackUtil.setStacksToNbt(box, new ItemStack[]{waste}, false);
+        var boxKey = box.save(new net.minecraft.nbt.CompoundTag());
+        boxKey.remove("Count");
+        boxKey.putString("#c", "ae2:i");
+        keys.add(boxKey);
+        var fluid = key.copy();
+        fluid.putString("#c", "ae2:f");
+        keys.add(fluid);
+        keys.add(key.copy()); // nonpositive amount ignored
+        var unknown = key.copy();
+        unknown.putString("id", "hbm_ntm_rebirth:missing_cell_content");
+        keys.add(unknown);
+        keys.add(key.copy()); // unmatched key ignored
+        cell.getOrCreateTag().put("keys", keys);
+        long amount = 3_000_000_000L;
+        cell.getOrCreateTag().putLongArray("amts", new long[]{amount, 2, 900, -1, 5});
+        double[] radiation = {0};
+        int[] types = {0};
+        com.hbm.ntm.compat.Compat.forEachItemInMeCell(cell, (held, count) -> {
+            require(held.getCount() == 1, "stored amount stays outside ItemStack count");
+            types[0]++;
+            radiation[0] += (double) HazardRegistry.getStackRadiation(held) * count;
+        });
+        require(types[0] == 2, "only valid positive item keys contribute");
+        require(Math.abs(radiation[0] - (40D * amount + 2D * legacySquirt(40))) < 0.001D,
+                "ME contents preserve long count, item NBT and nested lead shielding");
+        assertNear("ME-shaped data on unrelated items cannot radiate", 0, HazardRegistry.getStackRadiation(cell));
+        require(com.hbm.hazard.HazardSystem.trafos.stream().anyMatch(transformer ->
+                        transformer instanceof com.hbm.hazard.transformer.HazardTransformerRadiationME),
+                "ME transformer is active without requiring AE2 classes");
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "materialLibrary")
+    public static void containerCapabilitiesAreReadOnlyAndCycleSafe(GameTestHelper helper) {
+        var contents = new java.util.IdentityHashMap<ItemStack, ItemStack[]>();
+        java.util.function.Consumer<net.minecraftforge.event.AttachCapabilitiesEvent<ItemStack>> listener = event -> {
+            ItemStack owner = event.getObject();
+            if (!owner.is(net.minecraft.world.item.Items.CHEST)) return;
+            var handler = new net.minecraftforge.items.IItemHandler() {
+                public int getSlots() { return 2; }
+                public ItemStack getStackInSlot(int slot) { return contents.get(owner)[slot]; }
+                public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
+                    throw new AssertionError("radiation must never insert into an external inventory");
+                }
+                public ItemStack extractItem(int slot, int amount, boolean simulate) {
+                    throw new AssertionError("radiation must never extract from an external inventory");
+                }
+                public int getSlotLimit(int slot) { throw new AssertionError("read must not query transfer limits"); }
+                public boolean isItemValid(int slot, ItemStack stack) { throw new AssertionError("read must not query filters"); }
+            };
+            var capability = net.minecraftforge.common.util.LazyOptional.of(() -> handler);
+            event.addCapability(new ResourceLocation(HbmNtm.MOD_ID, "radiation_regression_inventory"),
+                    new net.minecraftforge.common.capabilities.ICapabilityProvider() {
+                        @Override
+                        public <T> net.minecraftforge.common.util.LazyOptional<T> getCapability(
+                                net.minecraftforge.common.capabilities.Capability<T> requested,
+                                net.minecraft.core.Direction side) {
+                            return requested == net.minecraftforge.common.capabilities.ForgeCapabilities.ITEM_HANDLER
+                                    ? capability.cast() : net.minecraftforge.common.util.LazyOptional.empty();
+                        }
+                    });
+        };
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addGenericListener(ItemStack.class, listener);
+        try {
+            var root = new ItemStack(net.minecraft.world.item.Items.CHEST);
+            var child = new ItemStack(net.minecraft.world.item.Items.CHEST);
+            var waste = new ItemStack(ModItems.legacyItem("nuclear_waste_short").get(), 512);
+            contents.put(root, new ItemStack[]{child, child});
+            contents.put(child, new ItemStack[]{waste, root});
+            var fallback = new net.minecraft.nbt.ListTag();
+            fallback.add(waste.copyWithCount(1).save(new net.minecraft.nbt.CompoundTag()));
+            root.getOrCreateTagElement("BlockEntityTag").put("Items", fallback);
+            var originalNbt = root.getTag().copy();
+            assertNear("large counts and sibling slots, cycle excluded", 30F * 512 * 2,
+                    HazardRegistry.getStackRadiation(root));
+            require(waste.getCount() == 512 && root.getTag().equals(originalNbt), "read leaves inventory and NBT unchanged");
+            waste.setCount(7);
+            assertNear("next query sees inventory change without stale cache", 30F * 7 * 2,
+                    HazardRegistry.getStackRadiation(root));
+            contents.get(child)[0] = ItemStack.EMPTY;
+            assertNear("only cycle remains", 0, HazardRegistry.getStackRadiation(root));
+        } finally {
+            net.minecraftforge.common.MinecraftForge.EVENT_BUS.unregister(listener);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "materialLibrary")
     public static void digammaParticleOnlyUsesItsOwnInventoryTick(GameTestHelper helper) {
         var player = radiationPlayer(helper);
         ItemStack particles = new ItemStack(ModItems.PARTICLE_DIGAMMA.get(), 4);
@@ -1057,6 +1204,11 @@ public final class MaterialGameTests {
         if (pack.getItemInputs().size() != 2 || pack.getItemInputs().get(1).count() != 2
                 || !pack.getItemInputs().get(1).test(new ItemStack(nuggetTestItem("ingot_polymer"), 2)))
             throw new AssertionError("empty package source consumes two ANY_PLASTIC ingots as one ingredient");
+        var heatExchanger = sourceMachineRecipe(helper, "assembly_machine/pwr_heatex");
+        if (!heatExchanger.getFluidInputs().isEmpty() || heatExchanger.getItemInputs().size() != 2
+                || !heatExchanger.getItemInputs().get(0).test(new ItemStack(nuggetTestItem("plate_cast_copper"), 4))
+                || !heatExchanger.getItemInputs().get(1).test(new ItemStack(ModItems.MOTOR.get())))
+            throw new AssertionError("default PWR exchanger requires cast copper and a motor without expensive-mode fluid");
         var heatsink = sourceMachineRecipe(helper, "assembly_machine/pwr_heatsink").getItemInputs().get(0);
         if (!heatsink.test(new ItemStack(nuggetTestItem("plate_cast_saturnite"), 4))
                 || heatsink.test(new ItemStack(nuggetTestItem("plate_cast_bismuth_bronze"), 4)))
@@ -1540,22 +1692,45 @@ public final class MaterialGameTests {
         helper.succeed();
     }
 
-    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "strandCasterBlocked")
+    @FunctionalInterface
+    private interface CasterDropCheck {
+        void run(GameTestHelper helper, BlockPos pos) throws Exception;
+    }
+
+    private static void withActiveCasterChunk(GameTestHelper helper, int offset, CasterDropCheck test) {
+        var level = helper.getLevel();
+        var anchor = helper.absolutePos(new BlockPos(offset, 200, offset));
+        var chunk = new net.minecraft.world.level.ChunkPos(anchor);
+        var pos = chunk.getMiddleBlockPosition(anchor.getY());
+        // Query real drops only after the remote chunk publishes its entity section.
+        boolean forced = level.setChunkForced(chunk.x, chunk.z, true);
+        level.getChunkAt(pos);
+        helper.onEachTick(() -> {
+            boolean active = level.areEntitiesLoaded(chunk.toLong()) && level.isPositionEntityTicking(pos);
+            if (!active && helper.getTick() < 1100) return;
+            try {
+                require(active, "caster drop fixture must reach entity-ticking status");
+                test.run(helper, pos);
+            } catch (Exception | AssertionError failure) {
+                helper.fail("caster drop check at " + pos + " failed: " + failure);
+                return;
+            } finally {
+                if (forced) level.setChunkForced(chunk.x, chunk.z, false);
+            }
+            helper.succeed();
+        });
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "strandCasterBlocked", timeoutTicks = 1200)
     public static void strandCasterMixedOutputsSkipBlockedProductsAndRespectWaterSteamAndMoldChanges(GameTestHelper helper) {
-        var level = helper.getLevel(); var pos = helper.absolutePos(new BlockPos(2300, 200, 2300));
+        withActiveCasterChunk(helper, 2300, MaterialGameTests::checkCasterBlockedOutputs);
+    }
+
+    private static void checkCasterBlockedOutputs(GameTestHelper helper, BlockPos pos) {
+        var level = helper.getLevel();
         level.setBlock(pos, ModBlocks.MACHINE_STRAND_CASTER.get().defaultBlockState(), Block.UPDATE_ALL);
         var caster = (com.hbm.ntm.blockentity.StrandCasterBlockEntity) level.getBlockEntity(pos);
         var intake = pos.relative(caster.getBlockState().getValue(com.hbm.ntm.block.HorizontalMachineBlock.FACING), -1).above(2);
-        long oldTime = level.getGameTime();
-        var chunk = new net.minecraft.world.level.ChunkPos(pos); level.setChunkForced(chunk.x, chunk.z, true);
-        boolean[] deferred = {false};
-        Runnable cleanup = () -> {
-            caster.drainMoltenAsScrap(); for (int slot = 0; slot < 7; slot++) caster.getItems().setStackInSlot(slot, ItemStack.EMPTY);
-            level.removeBlock(pos, false); level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
-                    new net.minecraft.world.phys.AABB(pos).inflate(5)).forEach(net.minecraft.world.entity.Entity::discard);
-            level.setChunkForced(chunk.x, chunk.z, false);
-            ((net.minecraft.world.level.storage.ServerLevelData) level.getLevelData()).setGameTime(oldTime);
-        };
         try {
             caster.setMold(com.hbm.ntm.item.FoundryMoldItem.stackForId(2));
             caster.pour(level, intake, Vec3.ZERO, Direction.UP, new MaterialStack(Mats.MAT_IRON, 648));
@@ -1585,22 +1760,18 @@ public final class MaterialGameTests {
             caster.getWaterTank().setFill(0);
             com.hbm.ntm.blockentity.StrandCasterBlockEntity.serverTick(level, pos, caster.getBlockState(), caster);
             require(caster.getMoltenAmount() == 1440, "smaller mold trims only exact excess over doubled display capacity");
-            // Entity sections in remote fixture chunks are hidden until their forced
-            // entity-ticking status is published. Inspect real world drops after that transition.
-            deferred[0] = true;
-            helper.runAfterDelay(20, () -> {
-                try {
-                    require(level.areEntitiesLoaded(chunk.toLong()), "overflow fixture chunk actually entity-ticking");
-                    int recovered = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
-                            new net.minecraft.world.phys.AABB(pos).inflate(4)).stream().map(net.minecraft.world.entity.item.ItemEntity::getItem)
-                            .map(com.hbm.ntm.item.FoundryScrapsItem::getMaterial).filter(java.util.Objects::nonNull).mapToInt(stack -> stack.amount).sum();
-                    require(recovered == cost * 9 - 1440, "mold shrink recovers all excess through current loot table: recovered="
-                            + recovered + " expected=" + (cost * 9 - 1440));
-                    helper.succeed();
-                } finally { cleanup.run(); }
-            });
-            return;
-        } finally { if (!deferred[0]) cleanup.run(); }
+            int recovered = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+                    new net.minecraft.world.phys.AABB(pos).inflate(4)).stream().map(net.minecraft.world.entity.item.ItemEntity::getItem)
+                    .map(com.hbm.ntm.item.FoundryScrapsItem::getMaterial).filter(java.util.Objects::nonNull).mapToInt(stack -> stack.amount).sum();
+            require(recovered == cost * 9 - 1440, "mold shrink recovers all excess through current loot table: recovered="
+                    + recovered + " expected=" + (cost * 9 - 1440));
+        } finally {
+            caster.drainMoltenAsScrap();
+            for (int slot = 0; slot < 7; slot++) caster.getItems().setStackInSlot(slot, ItemStack.EMPTY);
+            level.removeBlock(pos, false);
+            level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+                    new net.minecraft.world.phys.AABB(pos).inflate(5)).forEach(net.minecraft.world.entity.Entity::discard);
+        }
     }
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "strandCasterSync")
@@ -1683,9 +1854,13 @@ public final class MaterialGameTests {
         helper.succeed();
     }
 
-    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "strandCasterLoot")
-    public static void strandCasterShovelAndRemovalRecoverEveryMaterialThroughCurrentLootTables(GameTestHelper helper) throws Exception {
-        var level = helper.getLevel(); var pos = helper.absolutePos(new BlockPos(2500, 200, 2500));
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "strandCasterLoot", timeoutTicks = 1200)
+    public static void strandCasterShovelAndRemovalRecoverEveryMaterialThroughCurrentLootTables(GameTestHelper helper) {
+        withActiveCasterChunk(helper, 2500, MaterialGameTests::checkCasterShovelAndRemoval);
+    }
+
+    private static void checkCasterShovelAndRemoval(GameTestHelper helper, BlockPos pos) throws Exception {
+        var level = helper.getLevel();
         var block = ModBlocks.MACHINE_STRAND_CASTER.get(); level.setBlock(pos, block.defaultBlockState(), Block.UPDATE_ALL);
         var caster = (com.hbm.ntm.blockentity.StrandCasterBlockEntity) level.getBlockEntity(pos);
         var manager = level.getServer().getLootData();
@@ -1732,7 +1907,6 @@ public final class MaterialGameTests {
             level.removeBlock(pos, false); level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
                     new net.minecraft.world.phys.AABB(pos).inflate(5)).forEach(net.minecraft.world.entity.Entity::discard);
         }
-        helper.succeed();
     }
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "strandCasterNatural", timeoutTicks = 2400)

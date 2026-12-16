@@ -34,6 +34,95 @@ public final class WorldgenNoiseGameTests {
     private WorldgenNoiseGameTests() { }
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "worldgenNoise", timeoutTicks = 400)
+    public static void ordinaryDensityDoesNotReplaceOrPreemptVanillaIron(GameTestHelper helper) throws Exception {
+        var registries = helper.getLevel().registryAccess();
+        var placed = registries.registryOrThrow(Registries.PLACED_FEATURE);
+        var hbm = placed.get(new ResourceLocation(HbmNtm.MOD_ID, "legacy_overworld_ores"));
+        check(hbm != null, "real HBM placed feature is loaded");
+        var generator = helper.getLevel().getChunkSource().getGenerator();
+        var biomeSet = List.copyOf(generator.getBiomeSource().possibleBiomes());
+        var globalSteps = net.minecraft.world.level.biome.FeatureSorter.buildFeaturesPerStep(biomeSet,
+                holder -> holder.value().getGenerationSettings().features(), true);
+        var ordered = globalSteps.get(net.minecraft.world.level.levelgen.GenerationStep.Decoration.UNDERGROUND_ORES.ordinal()).features();
+        int hbmIndex = ordered.indexOf(hbm);
+        check(hbmIndex >= 0, "HBM ore feature appears in the actual generator biome feature graph");
+        int ironKinds = 0, biomeCases = 0;
+        for (String id : List.of("ore_iron_upper", "ore_iron_middle", "ore_iron_small")) {
+            var iron = placed.get(new ResourceLocation("minecraft", id));
+            check(iron != null, "vanilla iron placed feature remains loaded " + id);
+            int ironIndex = ordered.indexOf(iron);
+            check(ironIndex >= 0 && ironIndex < hbmIndex, "vanilla iron is globally placed before HBM: " + id);
+            for (var holder : biomeSet) {
+                var steps = holder.value().getGenerationSettings().features();
+                int stage = net.minecraft.world.level.levelgen.GenerationStep.Decoration.UNDERGROUND_ORES.ordinal();
+                if (steps.size() <= stage) continue;
+                var local = steps.get(stage).stream().map(net.minecraft.core.Holder::value).toList();
+                if (local.contains(iron) && local.contains(hbm)) {
+                    check(local.indexOf(iron) < local.indexOf(hbm), "iron precedes HBM in biome " + holder.unwrapKey());
+                    biomeCases++;
+                }
+            }
+            HbmNtm.LOGGER.info("VANILLA_IRON_ORDER feature={} index={} hbmIndex={}", id, ironIndex, hbmIndex);
+            ironKinds++;
+        }
+        var field = LegacyOreSetFeature.class.getDeclaredField("OVERWORLD"); field.setAccessible(true);
+        List<?> entries = (List<?>) field.get(null);
+        var place = method(LegacyOreSetFeature.class, "placeEntry", FeaturePlaceContext.class, entries.get(0).getClass());
+        int protectedCases = 0;
+        for (var host : List.of(Blocks.IRON_ORE, Blocks.DEEPSLATE_IRON_ORE, Blocks.RAW_IRON_BLOCK)) {
+            var state = host.defaultBlockState();
+            check(!state.is(net.minecraft.tags.BlockTags.STONE_ORE_REPLACEABLES)
+                            && !state.is(net.minecraft.tags.BlockTags.DEEPSLATE_ORE_REPLACEABLES)
+                            && !state.is(net.minecraft.tags.BlockTags.BASE_STONE_OVERWORLD),
+                    "live tags exclude vanilla iron and large iron vein output " + host);
+            Map<BlockPos, BlockState> cells = new HashMap<>();
+            var level = controlledLevel(state, cells);
+            for (Object entry : entries) {
+                for (long seed = 0; seed < 32; seed++) {
+                    check(!(boolean) place.invoke(ModFeatures.LEGACY_ORE_SET.get(), new FeaturePlaceContext<>(Optional.empty(),
+                                    level, generator, RandomSource.create(seed), BlockPos.ZERO,
+                                    new LegacyOreSetFeature.Configuration("overworld")), entry) && cells.isEmpty(),
+                            "real ordinary and limestone entries cannot replace existing vanilla iron " + host);
+                    protectedCases++;
+                }
+            }
+        }
+        check(biomeCases > 0, "loaded overworld biome graph contains vanilla iron and HBM");
+        // Global feature order is per decorated source chunk, not a whole-world
+        // barrier. The legacy +8 vein origin can already write into its neighbor.
+        var middle = placed.get(new ResourceLocation("minecraft", "ore_iron_middle"));
+        var ironConfig = (net.minecraft.world.level.levelgen.feature.configurations.OreConfiguration) middle.feature().value().config();
+        int crossBoundaryCandidates = 0;
+        for (long seed = 0; seed < 32; seed++) {
+            Map<BlockPos, BlockState> cells = new HashMap<>();
+            var level = controlledLevel(Blocks.STONE.defaultBlockState(), cells);
+            var random = RandomSource.create(seed);
+            for (Object entry : entries) {
+                place.invoke(ModFeatures.LEGACY_ORE_SET.get(), new FeaturePlaceContext<>(Optional.empty(), level, generator,
+                        random, new BlockPos(-16, 0, -16), new LegacyOreSetFeature.Configuration("overworld")), entry);
+            }
+            for (var cell : cells.entrySet()) {
+                var pos = cell.getKey();
+                if (pos.getX() < 0 || pos.getX() >= 16 || pos.getZ() < 0 || pos.getZ() >= 16
+                        || pos.getY() < -24 || pos.getY() > 56) continue;
+                boolean stoneEligible = false, hbmEligible = false;
+                for (var target : ironConfig.targetStates) {
+                    stoneEligible |= target.target.test(Blocks.STONE.defaultBlockState(), RandomSource.create(0));
+                    hbmEligible |= target.target.test(cell.getValue(), RandomSource.create(0));
+                }
+                check(stoneEligible && !hbmEligible, "HBM crossing a source-chunk boundary can remove a later iron host");
+                crossBoundaryCandidates++;
+            }
+        }
+        check(crossBoundaryCandidates > 0, "source +8 veins really cross into a neighboring iron-height region");
+        HbmNtm.LOGGER.info("VANILLA_IRON_CROSS_CHUNK_HOSTS seeds=32 neighbor=0,0 source=-1,-1 y=-24..56 blockedHostCandidates={}",
+                crossBoundaryCandidates);
+        HbmNtm.LOGGER.info("VANILLA_IRON_DENSITY_PROTECTION ironFeatures={} biomeOrderCases={} protectedPlacementCases={}",
+                ironKinds, biomeCases, protectedCases);
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "worldgenNoise", timeoutTicks = 400)
     public static void ordinaryOverworldDensityTriplesAttemptsAndKeepsModernHostsAndHeight(GameTestHelper helper)
             throws Exception {
         String[] names = {"ore_uranium", "ore_thorium", "ore_titanium", "ore_sulfur", "ore_aluminium",

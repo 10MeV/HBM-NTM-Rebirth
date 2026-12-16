@@ -8,7 +8,7 @@
       "ingredient": {
         "tag": "forge:cast_plates/saturnite"
       },
-      "legacy_ore": "plateTripleSaturnite"
+      "legacy_ore": "plateCastSaturnite"
     },
     {
       "count": 4,

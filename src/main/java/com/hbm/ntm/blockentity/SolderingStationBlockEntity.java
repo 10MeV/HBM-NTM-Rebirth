@@ -12,11 +12,12 @@ import com.hbm.ntm.fluid.HbmFluidStack;
 import com.hbm.ntm.fluid.HbmFluidTank;
 import com.hbm.ntm.fluid.HbmFluidUtil.FluidPort;
 import com.hbm.ntm.fluid.HbmFluids;
-import com.hbm.ntm.fluid.HbmStandardFluidReceiver;
+import com.hbm.ntm.fluid.MachineFluidReceiver;
 import com.hbm.ntm.fluid.LegacyFluidTankPacket;
 import com.hbm.ntm.item.ItemMachineUpgrade;
 import com.hbm.ntm.item.ItemMachineUpgrade.UpgradeType;
 import com.hbm.ntm.menu.SolderingStationMenu;
+import com.hbm.ntm.multiblock.LegacyProxyInventory;
 import com.hbm.ntm.network.HbmLegacyButtonReceiver;
 import com.hbm.ntm.particle.ParticleUtil;
 import com.hbm.ntm.recipe.HbmIngredient;
@@ -25,6 +26,7 @@ import com.hbm.ntm.recipe.SolderingStationRecipe;
 import com.hbm.ntm.recipe.SolderingStationRecipeRuntime;
 import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.util.HbmInventoryMenuHelper;
+import com.hbm.ntm.util.HbmInventoryUtil;
 import com.hbm.ntm.util.LegacyPatternMatcher;
 import com.hbm.ntm.util.LegacyUpgradeSlotSound;
 import java.util.List;
@@ -56,7 +58,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 public class SolderingStationBlockEntity extends HbmEnergyAndFluidBlockEntity
-        implements com.hbm.ntm.energy.HbmEnergyReceiver, MenuProvider, HbmStandardFluidReceiver, HbmLegacyButtonReceiver {
+        implements com.hbm.ntm.energy.HbmEnergyReceiver, MenuProvider, MachineFluidReceiver, HbmLegacyButtonReceiver,
+        ProductionMachineHost, LegacyProxyInventory {
     public static final int SLOT_TOPPING_0 = 0;
     public static final int SLOT_TOPPING_1 = 1;
     public static final int SLOT_TOPPING_2 = 2;
@@ -133,6 +136,7 @@ public class SolderingStationBlockEntity extends HbmEnergyAndFluidBlockEntity
         super(ModBlockEntities.SOLDERING_STATION.get(), pos, state,
                 new HbmEnergyStorage(DEFAULT_MAX_POWER, DEFAULT_MAX_POWER, 0L),
                 List.of(new HbmFluidTank(HbmFluids.NONE, TANK_CAPACITY)));
+        energy.bindMachineReceiver(this);
         this.tank = getAllTanks().get(0);
     }
 
@@ -157,7 +161,8 @@ public class SolderingStationBlockEntity extends HbmEnergyAndFluidBlockEntity
                 station.energy, station.energy.getReceiverSpeed());
         station.setFluidTankTypeFromIdentifierSlot(station.items, SLOT_IDENTIFIER, station.tank);
 
-        SolderingStationRecipe recipe = station.findRecipe(level);
+        InputMatch match = station.findRecipe(level);
+        SolderingStationRecipe recipe = match == null ? null : match.recipe();
         station.displayStack = recipe == null ? ItemStack.EMPTY : recipe.output();
         station.updateRecipeState(recipe);
         station.needsCleanroom = recipe != null && com.hbm.ntm.cleanroom.CleanroomRecipeRules.required(recipe, state);
@@ -171,12 +176,12 @@ public class SolderingStationBlockEntity extends HbmEnergyAndFluidBlockEntity
             station.energy.setPower(station.energy.getPower() - station.consumption);
             if (station.progress >= station.processTime) {
                 station.progress = 0;
-                station.consume(recipe);
+                station.consume(match);
                 station.mergeOutput(recipe.output());
             }
             if (level.getGameTime() % 20L == 0L) {
                 Vec3 particlePos = station.solderParticlePos();
-                ParticleUtil.spawnTau(level, particlePos.x, particlePos.y, particlePos.z, 3, false);
+                ParticleUtil.spawnMachineFlash(level, pos, particlePos.x, particlePos.y, particlePos.z, 3);
             }
         } else if (!(station.needsCleanroom
                 && com.hbm.ntm.cleanroom.CleanroomEnvironment.isRevalidating(level, pos)
@@ -246,18 +251,25 @@ public class SolderingStationBlockEntity extends HbmEnergyAndFluidBlockEntity
         LegacyFluidTankPacket.read(data, tank);
     }
 
-    private SolderingStationRecipe findRecipe(Level level) {
-        return SolderingStationRecipeRuntime.find(level,
-                new ItemStack[] {
-                        items.getStackInSlot(SLOT_TOPPING_0),
-                        items.getStackInSlot(SLOT_TOPPING_1),
-                        items.getStackInSlot(SLOT_TOPPING_2)
-                },
-                new ItemStack[] {
-                        items.getStackInSlot(SLOT_PCB_0),
-                        items.getStackInSlot(SLOT_PCB_1)
-                },
-                items.getStackInSlot(SLOT_SOLDER));
+    private record InputMatch(SolderingStationRecipe recipe, int[] toppings, int[] pcb, int[] solder) {}
+
+    @Nullable
+    private InputMatch findRecipe(Level level) {
+        for (var recipe : SolderingStationRecipeRuntime.recipes(level)) {
+            int[] toppings = matchGroup(recipe.toppings(), SLOT_TOPPING_0, SLOT_TOPPING_2);
+            if (toppings == null) continue;
+            int[] pcb = matchGroup(recipe.pcb(), SLOT_PCB_0, SLOT_PCB_1);
+            if (pcb == null) continue;
+            int[] solder = matchGroup(recipe.solder(), SLOT_SOLDER, SLOT_SOLDER);
+            if (solder != null) return new InputMatch(recipe, toppings, pcb, solder);
+        }
+        return null;
+    }
+
+    @Nullable
+    private int[] matchGroup(List<HbmIngredient> ingredients, int startSlot, int endSlot) {
+        return HbmIngredient.matchUnordered(ingredients, endSlot - startSlot + 1,
+                i -> items.getStackInSlot(startSlot + i));
     }
 
     private void updateRecipeState(@Nullable SolderingStationRecipe recipe) {
@@ -299,33 +311,21 @@ public class SolderingStationBlockEntity extends HbmEnergyAndFluidBlockEntity
         } else if (collisionPrevention && tank.getFill() > 0) {
             return false;
         }
-        return canOutput(recipe.output());
+        return HbmInventoryUtil.canFitLegacyStack(items, SLOT_OUTPUT, recipe.output());
     }
 
-    private void consume(SolderingStationRecipe recipe) {
-        consumeGroup(recipe.toppings(), SLOT_TOPPING_0, SLOT_TOPPING_2);
-        consumeGroup(recipe.pcb(), SLOT_PCB_0, SLOT_PCB_1);
-        consumeGroup(recipe.solder(), SLOT_SOLDER, SLOT_SOLDER);
+    private void consume(InputMatch match) {
+        SolderingStationRecipe recipe = match.recipe();
+        consumeGroup(recipe.toppings(), SLOT_TOPPING_0, match.toppings());
+        consumeGroup(recipe.pcb(), SLOT_PCB_0, match.pcb());
+        consumeGroup(recipe.solder(), SLOT_SOLDER, match.solder());
         recipe.fluid().ifPresent(required -> tank.drain(required.amount(), false));
     }
 
-    private void consumeGroup(List<HbmIngredient> ingredients, int startSlot, int endSlot) {
-        for (HbmIngredient ingredient : ingredients) {
-            for (int slot = startSlot; slot <= endSlot; slot++) {
-                ItemStack stack = items.getStackInSlot(slot);
-                if (ingredient.test(stack)) {
-                    items.extractItem(slot, ingredient.count(), false);
-                    break;
-                }
-            }
+    private void consumeGroup(List<HbmIngredient> ingredients, int startSlot, int[] slots) {
+        for (int i = 0; i < slots.length; i++) {
+            HbmInventoryUtil.consumeMatchedInput(items, startSlot + slots[i], ingredients.get(i).count());
         }
-    }
-
-    private boolean canOutput(ItemStack output) {
-        ItemStack existing = items.getStackInSlot(SLOT_OUTPUT);
-        return existing.isEmpty()
-                || LegacyPatternMatcher.matchesLegacyExact(existing, output)
-                && existing.getCount() + output.getCount() <= existing.getMaxStackSize();
     }
 
     private void mergeOutput(ItemStack output) {
@@ -398,6 +398,11 @@ public class SolderingStationBlockEntity extends HbmEnergyAndFluidBlockEntity
     @Override
     public long getPower() {
         return energy.getPower();
+    }
+
+    @Override
+    public long transferPower(long power) {
+        return energy.transferPower(power);
     }
 
     @Override
@@ -476,12 +481,8 @@ public class SolderingStationBlockEntity extends HbmEnergyAndFluidBlockEntity
     }
 
     @Override
-    public long transferFluid(FluidType type, int pressure, long amount) {
-        long leftover = HbmStandardFluidReceiver.super.transferFluid(type, pressure, amount);
-        if (leftover != amount) {
-            onFluidContentsChanged();
-        }
-        return leftover;
+    public void onMachineFluidTransfer() {
+        onFluidContentsChanged();
     }
 
     @Override
@@ -621,6 +622,11 @@ public class SolderingStationBlockEntity extends HbmEnergyAndFluidBlockEntity
         super.invalidateCaps();
         itemHandler.invalidate();
         externalItemHandler.invalidate();
+    }
+
+    @Override
+    public LazyOptional<IItemHandler> getProxyInventory() {
+        return externalItemHandler;
     }
 
     @Override

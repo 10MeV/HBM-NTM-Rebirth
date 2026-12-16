@@ -2,14 +2,13 @@ package com.hbm.ntm.blockentity;
 
 import com.hbm.ntm.api.tile.HeatSource;
 import com.hbm.ntm.block.HorizontalMachineBlock;
-import com.hbm.ntm.fluid.FluidType;
 import com.hbm.ntm.fluid.HbmFluidSideMode;
 import com.hbm.ntm.fluid.HbmFluidStack;
 import com.hbm.ntm.fluid.HbmFluidTank;
 import com.hbm.ntm.fluid.HbmFluidUtil.FluidPort;
 import com.hbm.ntm.fluid.HbmFluids;
-import com.hbm.ntm.fluid.HbmStandardFluidSender;
 import com.hbm.ntm.fluid.LegacyFluidTankPacket;
+import com.hbm.ntm.fluid.MachineFluidSender;
 import com.hbm.ntm.menu.CombinationOvenMenu;
 import com.hbm.ntm.pollution.PollutionType;
 import com.hbm.ntm.recipe.CombinationOvenRecipe;
@@ -49,7 +48,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 public class CombinationOvenBlockEntity extends HbmFluidBlockEntity
-        implements MenuProvider, HbmStandardFluidSender {
+        implements MenuProvider, MachineFluidSender, ProductionMachineHost {
     public static final int SLOT_INPUT = 0;
     public static final int SLOT_OUTPUT = 1;
     public static final int SLOT_TANK_INPUT = 2;
@@ -186,8 +185,7 @@ public class CombinationOvenBlockEntity extends HbmFluidBlockEntity
     }
 
     @Override
-    public void useUpFluid(FluidType type, int pressure, long amount) {
-        HbmStandardFluidSender.super.useUpFluid(type, pressure, amount);
+    public void onMachineFluidTransfer() {
         onFluidContentsChanged();
     }
 

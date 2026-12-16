@@ -3,6 +3,8 @@ package com.hbm.ntm.radiation;
 import com.hbm.ntm.api.item.GasMask;
 import com.hbm.ntm.api.item.HazardClass;
 import com.hbm.ntm.armor.ArmorModHandler;
+import com.hbm.ntm.armor.FsbPoweredArmor;
+import com.hbm.ntm.item.FsbFueledArmorItem;
 import com.hbm.ntm.registry.ModEffects;
 import com.hbm.ntm.registry.ModItems;
 import com.hbm.ntm.util.HbmItemStackUtil;
@@ -19,6 +21,9 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.enchantment.DigDurabilityEnchantment;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraftforge.event.ForgeEventFactory;
 import net.minecraftforge.registries.RegistryObject;
 
@@ -479,14 +484,47 @@ public final class ArmorUtil {
     }
 
     public static void damageSuit(LivingEntity entity, EquipmentSlot slot, int amount) {
-        if (entity == null || slot == null || amount <= 0) {
+        if (entity != null && slot != null) {
+            damageArmorStack(entity, slot, entity.getItemBySlot(slot), amount);
+        }
+    }
+
+    /** Applies wear points to the actual stack supplied by the equipment or module callback. */
+    public static void damageArmorStack(LivingEntity entity, EquipmentSlot slot, ItemStack stack, int amount) {
+        if (amount <= 0 || stack.isEmpty() || entity.level().isClientSide
+                || (entity instanceof Player player && player.getAbilities().instabuild)
+                || (stack.hasTag() && stack.getTag().getBoolean("Unbreakable"))) {
             return;
         }
-        ItemStack stack = entity.getItemBySlot(slot);
-        if (stack.isEmpty()) {
-            return;
+        if (stack.getItem() instanceof FsbPoweredArmor powered) {
+            powered.applyLegacyDamage(stack, energyWear(entity, stack, amount,
+                    powered.peekCharge(stack), powered.getConsumption(stack)));
+        } else if (stack.getItem() instanceof FsbFueledArmorItem fueled) {
+            fueled.applyLegacyDamage(stack, energyWear(entity, stack, amount,
+                    fueled.getFill(stack), fueled.getConsumption()));
+        } else {
+            stack.hurtAndBreak(amount, entity, wearer -> wearer.broadcastBreakEvent(slot));
         }
-        stack.hurtAndBreak(amount, entity, brokenEntity -> brokenEntity.broadcastBreakEvent(slot));
+    }
+
+    // Powered items opt out of ItemStack.hurt. Apply its Unbreaking rolls once,
+    // stopping as soon as even a very large explicit hit exhausts the supply.
+    private static int energyWear(LivingEntity entity, ItemStack stack, int amount, long stored, long cost) {
+        if (stored <= 0 || cost <= 0) {
+            return 0;
+        }
+        int level = EnchantmentHelper.getItemEnchantmentLevel(Enchantments.UNBREAKING, stack);
+        if (level <= 0) {
+            return amount;
+        }
+        int wear = 0;
+        for (int i = 0; i < amount && stored > 0; i++) {
+            if (!DigDurabilityEnchantment.shouldIgnoreDurabilityDrop(stack, level, entity.getRandom())) {
+                wear++;
+                stored -= cost;
+            }
+        }
+        return wear;
     }
 
     public static void damageGasMaskFilter(LivingEntity entity, int damage) {

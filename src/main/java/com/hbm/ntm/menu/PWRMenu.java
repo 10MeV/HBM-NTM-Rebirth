@@ -48,6 +48,8 @@ public class PWRMenu extends AbstractContainerMenu {
     public PWRMenu(int containerId, Inventory playerInventory, PWRControllerBlockEntity blockEntity) {
         super(ModMenuTypes.PWR.get(), containerId);
         this.blockEntity = blockEntity;
+        // The edit box can be focused before the first menu data arrives.
+        rodTarget = blockEntity.getRodTarget();
         addSlot(HbmInventoryMenuHelper.plainMachineSlot(blockEntity.getItems(),
                 PWRControllerBlockEntity.SLOT_FUEL_INPUT, 53, 5));
         addSlot(HbmInventoryMenuHelper.craftingOutputSlot(playerInventory.player, blockEntity.getItems(),

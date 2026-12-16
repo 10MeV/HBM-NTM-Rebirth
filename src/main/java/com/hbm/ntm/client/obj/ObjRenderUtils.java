@@ -56,8 +56,10 @@ public final class ObjRenderUtils {
             int colorOverride,
             boolean hasColorOverride,
             boolean legacyShadow) {
-        BlockColors blockColors = Minecraft.getInstance().getBlockColors();
-        int color = hasColorOverride ? colorOverride : blockColors.getColor(state, (BlockAndTintGetter) null, (BlockPos) null, 0);
+        // An explicit override replaces legacy glColor and must reach every quad,
+        // including ordinary JSON faces without a tint index.
+        int color = hasColorOverride ? colorOverride : Minecraft.getInstance().getBlockColors()
+                .getColor(state, (BlockAndTintGetter) null, (BlockPos) null, 0);
         float red = Mth.clamp(((float) (color >> 16 & 255) / 255.0F) * lightMultiplier, 0.0F, 1.0F);
         float green = Mth.clamp(((float) (color >> 8 & 255) / 255.0F) * lightMultiplier, 0.0F, 1.0F);
         float blue = Mth.clamp(((float) (color & 255) / 255.0F) * lightMultiplier, 0.0F, 1.0F);
@@ -74,6 +76,19 @@ public final class ObjRenderUtils {
             RenderType effectiveType = overrideRenderType != null
                     ? overrideRenderType
                     : RenderTypeHelper.getEntityRenderType(renderType, false);
+            if (hasColorOverride) {
+                VertexConsumer consumer = buffer.getBuffer(effectiveType);
+                for (Direction direction : DIRECTIONS) {
+                    random.setSeed(BAKED_MODEL_RANDOM_SEED);
+                    renderQuadList(pose, consumer,
+                            model.getQuads(state, direction, random, ModelData.EMPTY, renderType),
+                            packedLight, packedOverlay, 1.0F, red, green, blue, false);
+                }
+                random.setSeed(BAKED_MODEL_RANDOM_SEED);
+                renderQuadList(pose, consumer, model.getQuads(state, null, random, ModelData.EMPTY, renderType),
+                        packedLight, packedOverlay, 1.0F, red, green, blue, false);
+                continue;
+            }
             modelRenderer.renderModel(
                     pose,
                     buffer.getBuffer(effectiveType),

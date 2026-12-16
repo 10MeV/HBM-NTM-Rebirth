@@ -290,22 +290,28 @@ public final class BulletUpdateBehaviorUtil {
         double directionZ = trueDistance < 1.0E-4D ? 0.0D : deltaZ / trueDistance;
         BlockPos.MutableBlockPos mutablePos = level.isClientSide() ? null : new BlockPos.MutableBlockPos();
         int changed = 0;
-        for (double distance = 0.0D; distance < motion; distance += 0.5D) {
-            double pointX = currentPosition.x - directionX * distance;
-            double pointY = currentPosition.y - directionY * distance;
-            double pointZ = currentPosition.z - directionZ * distance;
-            if (level.isClientSide()) {
-                ParticleUtil.spawnVanillaExt(level, pointX, pointY, pointZ, ParticleUtil.VANILLA_FIREWORKS,
-                        0.0D, 0.0D, 0.0D);
-                changed++;
-                continue;
-            }
-            mutablePos.set((int) Math.floor(pointX), (int) Math.floor(pointY), (int) Math.floor(pointZ));
-            BlockState state = level.getBlockState(mutablePos);
-            float hardness = com.hbm.ntm.util.HbmBlockStateUtil.destroySpeed(state, level, mutablePos);
-            if (!state.isAir() && hardness >= 0.0F && hardness < threshold
-                    && level.destroyBlock(mutablePos.immutable(), false)) {
-                changed++;
+        Iterable<BlockPos> soundPositions = () -> java.util.stream.DoubleStream
+                .iterate(0.0D, distance -> distance < motion, distance -> distance + 0.5D)
+                .mapToObj(distance -> BlockPos.containing(currentPosition.x - directionX * distance,
+                        currentPosition.y - directionY * distance, currentPosition.z - directionZ * distance)).iterator();
+        try (var ignored = com.hbm.ntm.sound.BlockBreakSoundBatch.begin(level, soundPositions)) {
+            for (double distance = 0.0D; distance < motion; distance += 0.5D) {
+                double pointX = currentPosition.x - directionX * distance;
+                double pointY = currentPosition.y - directionY * distance;
+                double pointZ = currentPosition.z - directionZ * distance;
+                if (level.isClientSide()) {
+                    ParticleUtil.spawnVanillaExt(level, pointX, pointY, pointZ, ParticleUtil.VANILLA_FIREWORKS,
+                            0.0D, 0.0D, 0.0D);
+                    changed++;
+                    continue;
+                }
+                mutablePos.set((int) Math.floor(pointX), (int) Math.floor(pointY), (int) Math.floor(pointZ));
+                BlockState state = level.getBlockState(mutablePos);
+                float hardness = com.hbm.ntm.util.HbmBlockStateUtil.destroySpeed(state, level, mutablePos);
+                if (!state.isAir() && hardness >= 0.0F && hardness < threshold
+                        && level.destroyBlock(mutablePos.immutable(), false)) {
+                    changed++;
+                }
             }
         }
         return changed;

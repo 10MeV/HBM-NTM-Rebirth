@@ -8,7 +8,6 @@ import java.util.List;
 import java.util.Random;
 import net.minecraft.ChatFormatting;
 import net.minecraft.SharedConstants;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -74,14 +73,15 @@ public class RadioTelexScreen extends AbstractContainerScreen<RadioTelexMenu> {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (super.mouseClicked(mouseX, mouseY, button)) {
-            return true;
-        }
+        LegacyGuiElements.unfocusTextFieldOutside(this, mouseX, mouseY);
         if (button != GLFW.GLFW_MOUSE_BUTTON_LEFT) {
-            return false;
+            return super.mouseClicked(mouseX, mouseY, button);
         }
 
         textFocus = LegacyGuiElements.checkClick(mouseX, mouseY, leftPos, topPos, 7, 7, 242, 74);
+        if (textFocus) {
+            return true;
+        }
         char character = '\0';
         String command = null;
 
@@ -116,16 +116,16 @@ public class RadioTelexScreen extends AbstractContainerScreen<RadioTelexMenu> {
         }
         if (character != '\0') {
             LegacyGuiElements.playClickSound();
-            setTextFocus();
+            textFocus = true;
             submitChar(character);
             return true;
         }
-        return false;
+        return super.mouseClicked(mouseX, mouseY, button);
     }
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (txFrequency.keyPressed(keyCode, scanCode, modifiers) || rxFrequency.keyPressed(keyCode, scanCode, modifiers)) {
+        if (LegacyGuiElements.handleTextFieldKey(getFocused(), keyCode, scanCode, modifiers)) {
             return true;
         }
         if (textFocus) {
@@ -145,9 +145,6 @@ public class RadioTelexScreen extends AbstractContainerScreen<RadioTelexMenu> {
                 txBuffer[cursorPos] = txBuffer[cursorPos].substring(0, txBuffer[cursorPos].length() - 1);
                 return true;
             }
-        }
-        if (keyCode == GLFW.GLFW_KEY_ESCAPE || keyCode == Minecraft.getInstance().options.keyInventory.getKey().getValue()) {
-            onClose();
             return true;
         }
         return super.keyPressed(keyCode, scanCode, modifiers);
@@ -155,9 +152,6 @@ public class RadioTelexScreen extends AbstractContainerScreen<RadioTelexMenu> {
 
     @Override
     public boolean charTyped(char codePoint, int modifiers) {
-        if (txFrequency.charTyped(codePoint, modifiers) || rxFrequency.charTyped(codePoint, modifiers)) {
-            return true;
-        }
         if (textFocus && SharedConstants.isAllowedChatCharacter(codePoint)) {
             submitChar(codePoint);
             return true;
@@ -267,12 +261,6 @@ public class RadioTelexScreen extends AbstractContainerScreen<RadioTelexMenu> {
 
     private boolean hovering(double mouseX, double mouseY, int x, int y) {
         return LegacyGuiElements.checkClick(mouseX, mouseY, leftPos, topPos, x, y, BUTTON_SIZE, BUTTON_SIZE);
-    }
-
-    private void setTextFocus() {
-        textFocus = true;
-        txFrequency.setFocused(false);
-        rxFrequency.setFocused(false);
     }
 
     private void submitChar(char c) {

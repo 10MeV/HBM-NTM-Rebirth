@@ -42,7 +42,7 @@ public class ZirnoxDestroyedBlockEntity extends BlockEntity {
         core.radiate(serverLevel, pos);
 
         RandomSource random = serverLevel.random;
-        if (core.onFire && random.nextInt(5000) == 0) {
+        if (random.nextInt(5000) == 0) {
             core.setOnFire(false);
         }
         if (core.onFire && serverLevel.getGameTime() % 50L == 0L) {
@@ -125,15 +125,25 @@ public class ZirnoxDestroyedBlockEntity extends BlockEntity {
         return cachedRenderBounds;
     }
 
-    private void radiate(Level level, BlockPos pos) {
+    private void radiate(ServerLevel level, BlockPos pos) {
         double centerX = pos.getX() + 0.5D;
         double centerY = pos.getY() + 0.5D;
         double centerZ = pos.getZ() + 0.5D;
         AABB area = new AABB(centerX, centerY, centerZ, centerX, centerY, centerZ).inflate(RADIATION_RANGE);
+        var entities = level.getEntitiesOfClass(LivingEntity.class, area);
+        if (entities.isEmpty()) {
+            return;
+        }
+        var chunks = level.getChunkSource();
+        var origin = chunks.getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
+        if (origin == null) {
+            return;
+        }
         float baseRads = onFire ? BURNING_RADIATION : COOLED_RADIATION;
         BlockPos.MutableBlockPos sample = new BlockPos.MutableBlockPos();
 
-        for (LivingEntity entity : level.getEntitiesOfClass(LivingEntity.class, area)) {
+        targets:
+        for (LivingEntity entity : entities) {
             double deltaX = entity.getX() - centerX;
             double deltaY = entity.getEyeY() - centerY;
             double deltaZ = entity.getZ() - centerZ;
@@ -147,12 +157,22 @@ public class ZirnoxDestroyedBlockEntity extends BlockEntity {
             double normalY = deltaY / length;
             double normalZ = deltaZ / length;
             float resistance = 0.0F;
+            var chunk = origin;
             for (int i = 1; i < length; i++) {
                 sample.set(
                         Mth.floor(centerX + normalX * i),
                         Mth.floor(centerY + normalY * i),
                         Mth.floor(centerZ + normalZ * i));
-                resistance += com.hbm.ntm.util.HbmBlockStateUtil.rawExplosionResistance(level.getBlockState(sample), level, sample);
+                int chunkX = sample.getX() >> 4;
+                int chunkZ = sample.getZ() >> 4;
+                if (chunkX != chunk.getPos().x || chunkZ != chunk.getPos().z) {
+                    // Reuse the loaded chunk along the ray. Missing shielding must not be treated as air.
+                    chunk = chunks.getChunkNow(chunkX, chunkZ);
+                    if (chunk == null) {
+                        continue targets;
+                    }
+                }
+                resistance += HbmBlockStateUtil.rawExplosionResistance(chunk.getBlockState(sample), level, sample);
             }
             if (resistance < 1.0F) {
                 resistance = 1.0F;

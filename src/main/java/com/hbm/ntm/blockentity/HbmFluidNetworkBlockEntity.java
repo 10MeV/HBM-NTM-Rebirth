@@ -632,7 +632,8 @@ public abstract class HbmFluidNetworkBlockEntity extends HbmFluidBlockEntity imp
         return false;
     }
 
-    private List<FluidPort> snapshotNetworkFluidPorts(FluidType type) {
+    /** Retained for later detach. Only reuse lists with immutable elements and offsets. */
+    protected List<FluidPort> snapshotNetworkFluidPorts(FluidType type) {
         Iterable<FluidPort> current = getNetworkFluidPorts(type);
         if (current == null) {
             return List.of();
@@ -659,7 +660,13 @@ public abstract class HbmFluidNetworkBlockEntity extends HbmFluidBlockEntity imp
 
     private static List<FluidPort> removedNetworkPorts(
             Map<FluidType, List<FluidPort>> portsByType, FluidType type, List<FluidPort> currentPorts) {
-        List<FluidPort> removed = new ArrayList<>(trackedNetworkPorts(portsByType, type));
+        List<FluidPort> previous = trackedNetworkPorts(portsByType, type);
+        // Stable remote layouts (notably PWR) resubscribe every tick. Avoid shifting
+        // the entire remaining list once per face when nothing was detached.
+        if (previous.isEmpty() || previous.equals(currentPorts)) {
+            return List.of();
+        }
+        List<FluidPort> removed = new ArrayList<>(previous);
         for (FluidPort port : currentPorts) {
             removed.remove(port);
         }
@@ -895,6 +902,10 @@ public abstract class HbmFluidNetworkBlockEntity extends HbmFluidBlockEntity imp
                 details);
     }
 
+    protected final boolean hasNetworkFluidSubscriptions() {
+        return !networkProviderSubscriptions.isEmpty() || !networkReceiverSubscriptions.isEmpty();
+    }
+
     private void clearNetworkFluidSubscriptions() {
         detachObsoleteNetworkProviderSubscriptions(Set.of(), getNetworkFluidProvider());
         detachObsoleteNetworkReceiverSubscriptions(Set.of(), getNetworkFluidReceiver());
@@ -976,6 +987,8 @@ public abstract class HbmFluidNetworkBlockEntity extends HbmFluidBlockEntity imp
 
     @Override
     public void onChunkUnloaded() {
+        // Keep UNINOS nodes until removal, but retire this instance's roles using the saved port lists.
+        clearNetworkFluidSubscriptions();
         super.onChunkUnloaded();
     }
 

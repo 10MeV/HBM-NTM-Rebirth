@@ -67,11 +67,9 @@ public class RadioReceiverScreen extends AbstractContainerScreen<RadioReceiverMe
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (super.mouseClicked(mouseX, mouseY, button)) {
-            return true;
-        }
+        LegacyGuiElements.unfocusTextFieldOutside(this, mouseX, mouseY);
         if (button != GLFW.GLFW_MOUSE_BUTTON_LEFT) {
-            return false;
+            return super.mouseClicked(mouseX, mouseY, button);
         }
         if (hovering(mouseX, mouseY, 137, 17)) {
             playClick();
@@ -87,24 +85,13 @@ public class RadioReceiverScreen extends AbstractContainerScreen<RadioReceiverMe
             ModMessages.sendTileControl(menu.getBlockEntity().getBlockPos(), tag);
             return true;
         }
-        return false;
+        return super.mouseClicked(mouseX, mouseY, button);
     }
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (frequency.keyPressed(keyCode, scanCode, modifiers)) {
-            return true;
-        }
-        if (keyCode == GLFW.GLFW_KEY_ESCAPE || keyCode == Minecraft.getInstance().options.keyInventory.getKey().getValue()) {
-            onClose();
-            return true;
-        }
-        return super.keyPressed(keyCode, scanCode, modifiers);
-    }
-
-    @Override
-    public boolean charTyped(char codePoint, int modifiers) {
-        return frequency.charTyped(codePoint, modifiers) || super.charTyped(codePoint, modifiers);
+        return LegacyGuiElements.handleTextFieldKey(getFocused(), keyCode, scanCode, modifiers)
+                || super.keyPressed(keyCode, scanCode, modifiers);
     }
 
     private boolean hovering(double mouseX, double mouseY, int x, int y) {

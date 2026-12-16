@@ -14,6 +14,7 @@ import com.hbm.ntm.radiation.LegacyFalloutConversions;
 import com.hbm.ntm.registry.ModBlocks;
 import com.hbm.ntm.registry.ModEntityTypes;
 import com.hbm.ntm.util.HbmBlockStateUtil;
+import com.hbm.ntm.world.WorldUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
@@ -60,6 +61,8 @@ public class FalloutRainEntity extends ExplosionChunkLoadingEntity implements IE
     private int activeColumnIndex;
     private boolean activeBiomeModified;
 
+    private enum ColumnResult { PROGRESSED, WAITING, FINISHED }
+
     public FalloutRainEntity(EntityType<? extends FalloutRainEntity> type, Level level) {
         super(type, level);
         noPhysics = true;
@@ -81,7 +84,7 @@ public class FalloutRainEntity extends ExplosionChunkLoadingEntity implements IE
     @Override
     public void tick() {
         super.tick();
-        if (level().isClientSide()) {
+        if (!(level() instanceof ServerLevel serverLevel)) {
             return;
         }
 
@@ -96,23 +99,30 @@ public class FalloutRainEntity extends ExplosionChunkLoadingEntity implements IE
             firstTick = false;
         }
 
-        if (tickDelay == 0) {
-            tickDelay = BombConfig.falloutDelayTicks();
-            long deadline = start + BombConfig.mk5BudgetMs();
-            while (System.currentTimeMillis() < deadline) {
-                if (!processNextChunk()) {
-                    syncQueueProgress();
-                    discard();
-                    return;
-                }
-            }
-            syncQueueProgress();
+        if (tickDelay > 0) {
+            tickDelay--;
+            return;
         }
-
-        tickDelay--;
+        long deadline = start + BombConfig.mk5BudgetMs();
+        long prepared = Long.MIN_VALUE;
+        while (System.currentTimeMillis() < deadline) {
+            ColumnResult result = processNextChunk(serverLevel, prepared);
+            if (result != ColumnResult.PROGRESSED) {
+                syncQueueProgress();
+                if (result == ColumnResult.FINISHED) {
+                    discard();
+                }
+                // Waiting resumes next tick, without advancing the column or
+                // spending the delay again before the area becomes available.
+                return;
+            }
+            prepared = activeChunk;
+        }
+        tickDelay = Math.max(0, BombConfig.falloutDelayTicks() - 1);
+        syncQueueProgress();
     }
 
-    private boolean processNextChunk() {
+    private ColumnResult processNextChunk(ServerLevel serverLevel, long prepared) {
         if (activeChunk == Long.MIN_VALUE) {
             if (!chunksToProcess.isEmpty()) {
                 activeChunk = chunksToProcess.get(chunksToProcess.size() - 1);
@@ -121,12 +131,18 @@ public class FalloutRainEntity extends ExplosionChunkLoadingEntity implements IE
                 activeChunk = outerChunksToProcess.get(outerChunksToProcess.size() - 1);
                 activeOuterChunk = true;
             } else {
-                return false;
+                return ColumnResult.FINISHED;
             }
         }
 
         ChunkPos chunkPos = new ChunkPos(activeChunk);
-        loadChunk(chunkPos.x, chunkPos.z);
+        if (prepared != activeChunk) {
+            if (BombConfig.chunkLoadingEnabled()
+                    && !WorldUtil.prepareWorkArea(serverLevel, chunkPos.x, chunkPos.z, 1)) {
+                return ColumnResult.WAITING;
+            }
+            loadChunk(chunkPos.x, chunkPos.z);
+        }
         int x = chunkPos.getMinBlockX() + activeColumnIndex / 16;
         int z = chunkPos.getMinBlockZ() + activeColumnIndex % 16;
         double distance = Math.hypot(x - getX(), z - getZ());
@@ -138,10 +154,10 @@ public class FalloutRainEntity extends ExplosionChunkLoadingEntity implements IE
 
         activeColumnIndex++;
         if (activeColumnIndex < CHUNK_COLUMN_COUNT) {
-            return true;
+            return ColumnResult.PROGRESSED;
         }
 
-        if (activeBiomeModified && level() instanceof ServerLevel serverLevel) {
+        if (activeBiomeModified) {
             CraterBiomeUtil.resendCraterBiomes(serverLevel, chunkPos);
         }
         List<Long> queue = activeOuterChunk ? outerChunksToProcess : chunksToProcess;
@@ -152,7 +168,7 @@ public class FalloutRainEntity extends ExplosionChunkLoadingEntity implements IE
         activeOuterChunk = false;
         activeColumnIndex = 0;
         activeBiomeModified = false;
-        return true;
+        return ColumnResult.PROGRESSED;
     }
 
     private void gatherChunks() {

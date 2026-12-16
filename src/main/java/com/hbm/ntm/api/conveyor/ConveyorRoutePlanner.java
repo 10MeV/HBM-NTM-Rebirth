@@ -49,6 +49,9 @@ public final class ConveyorRoutePlanner {
     }
 
     public static RouteResult plan(RouteContext context) {
+        if (context.maxConveyors() <= 0) {
+            return RouteResult.notEnoughConveyors(List.of());
+        }
         Direction direction = context.startSide();
         Direction targetDirection = context.endSide();
         boolean hasVertical = context.type().hasVertical();
@@ -87,7 +90,8 @@ public final class ConveyorRoutePlanner {
         List<Placement> placements = new ArrayList<>();
         for (int loopDepth = 1; loopDepth <= context.maxConveyors(); loopDepth++) {
             if (!context.isReplaceable(cursor)) {
-                return RouteResult.obstructed();
+                // WorldInAJar kept the already constructed prefix visible in red.
+                return new RouteResult(Status.OBSTRUCTED, List.copyOf(placements));
             }
 
             ConveyorBlockKind kind = blockKindForDirection(context.type(), direction);

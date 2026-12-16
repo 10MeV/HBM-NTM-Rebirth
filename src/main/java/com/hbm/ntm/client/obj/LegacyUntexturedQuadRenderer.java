@@ -229,6 +229,8 @@ public final class LegacyUntexturedQuadRenderer {
             false,
             true,
             VertexFormat.Mode.TRIANGLES);
+    private static final RenderType LEGACY_TRANSLUCENT_DECAL = createDecalType(VertexFormat.Mode.QUADS);
+    private static final RenderType LEGACY_TRANSLUCENT_DECAL_TRIANGLES = createDecalType(VertexFormat.Mode.TRIANGLES);
     private static final RenderType LEGACY_TRANSLUCENT_DEPTH_WRITE_NO_CULL_TRIANGLES = createType(
             "hbm_legacy_translucent_depth_write_no_cull_triangles",
             new RenderStateShard.ShaderStateShard(GameRenderer::getPositionColorShader),
@@ -335,6 +337,8 @@ public final class LegacyUntexturedQuadRenderer {
     public static RenderType type(LegacyTexturedRenderMode renderMode, int alpha, VertexFormat.Mode drawMode) {
         boolean triangles = drawMode == VertexFormat.Mode.TRIANGLES;
         return switch (renderMode.withAlpha(alpha)) {
+            case ADDITIVE_CULL_DEPTH_WRITE -> triangles ? ADDITIVE_CULL_DEPTH_TRIANGLES : ADDITIVE_CULL_DEPTH_QUADS;
+            case ADDITIVE_REVERSED_CULL_DEPTH_WRITE -> triangles ? ADDITIVE_REVERSED_DEPTH_TRIANGLES : ADDITIVE_REVERSED_DEPTH_QUADS;
             case ADDITIVE_DEPTH_WRITE, LIGHTMAP_ONLY_ADDITIVE_DEPTH_WRITE -> triangles ? LEGACY_ADDITIVE_DEPTH_WRITE_NO_CULL_TRIANGLES : LEGACY_ADDITIVE_DEPTH_WRITE_NO_CULL;
             case ADDITIVE_CULL_NO_DEPTH_WRITE -> triangles ? LEGACY_ADDITIVE_CULL_TRIANGLES : LEGACY_ADDITIVE_CULL;
             case ADDITIVE_REVERSED_CULL_NO_DEPTH_WRITE -> triangles
@@ -346,6 +350,7 @@ public final class LegacyUntexturedQuadRenderer {
                     ? LEGACY_TRANSLUCENT_DEPTH_WRITE_REVERSED_CULL_TRIANGLES
                     : LEGACY_TRANSLUCENT_DEPTH_WRITE_REVERSED_CULL;
             case TRANSLUCENT, TRANSLUCENT_NO_DEPTH_WRITE, LIGHTMAP_ONLY_TRANSLUCENT_NO_DEPTH_WRITE -> triangles ? LEGACY_TRANSLUCENT_NO_CULL_TRIANGLES : LEGACY_TRANSLUCENT_NO_CULL;
+            case TRANSLUCENT_DECAL_NO_DEPTH_WRITE -> triangles ? LEGACY_TRANSLUCENT_DECAL_TRIANGLES : LEGACY_TRANSLUCENT_DECAL;
             case CUTOUT_CULL ->
                     triangles ? LEGACY_SOLID_CULL_TRIANGLES : LEGACY_SOLID_CULL;
             case CUTOUT_REVERSED_CULL ->
@@ -355,6 +360,31 @@ public final class LegacyUntexturedQuadRenderer {
             case GLINT_NO_DEPTH_WRITE, GLINT_EQUAL_DEPTH, LIGHTMAP_ONLY_GLINT_EQUAL_DEPTH -> triangles ? LEGACY_ADDITIVE_NO_CULL_TRIANGLES : LEGACY_ADDITIVE_NO_CULL;
         };
     }
+
+    private static RenderType createDecalType(VertexFormat.Mode mode) {
+        return RenderType.create("hbm_legacy_translucent_decal_" + mode.name().toLowerCase(),
+                DefaultVertexFormat.POSITION_COLOR, mode, LEGACY_EFFECT_BUFFER_SIZE, false, false,
+                RenderType.CompositeState.builder()
+                        .setShaderState(new RenderStateShard.ShaderStateShard(GameRenderer::getPositionColorShader))
+                        .setTransparencyState(NORMAL_ALPHA_TRANSPARENCY)
+                        .setDepthTestState(new RenderStateShard.DepthTestStateShard("hbm_decal_lequal", 515))
+                        .setCullState(new RenderStateShard.CullStateShard(false))
+                        .setWriteMaskState(new RenderStateShard.WriteMaskStateShard(true, false))
+                        .setLayeringState(LegacyTexturedRenderMode.DECAL_LAYERING).createCompositeState(false));
+    }
+
+    private static final RenderType ADDITIVE_CULL_DEPTH_QUADS = createType("hbm_additive_cull_depth",
+            new RenderStateShard.ShaderStateShard(HbmOptimizedRenderShaders::legacyUntexturedAdditiveShader),
+            LIGHTNING_TRANSPARENCY, true, true, VertexFormat.Mode.QUADS, true);
+    private static final RenderType ADDITIVE_CULL_DEPTH_TRIANGLES = createType("hbm_additive_cull_depth_triangles",
+            new RenderStateShard.ShaderStateShard(HbmOptimizedRenderShaders::legacyUntexturedAdditiveShader),
+            LIGHTNING_TRANSPARENCY, true, true, VertexFormat.Mode.TRIANGLES, true);
+    private static final RenderType ADDITIVE_REVERSED_DEPTH_QUADS = createType("hbm_additive_reversed_depth",
+            new RenderStateShard.ShaderStateShard(HbmOptimizedRenderShaders::legacyUntexturedAdditiveShader),
+            LIGHTNING_TRANSPARENCY, true, true, VertexFormat.Mode.QUADS, true, true);
+    private static final RenderType ADDITIVE_REVERSED_DEPTH_TRIANGLES = createType("hbm_additive_reversed_depth_triangles",
+            new RenderStateShard.ShaderStateShard(HbmOptimizedRenderShaders::legacyUntexturedAdditiveShader),
+            LIGHTNING_TRANSPARENCY, true, true, VertexFormat.Mode.TRIANGLES, true, true);
 
     private static RenderType createType(String name, RenderStateShard.ShaderStateShard shader,
             RenderStateShard.TransparencyStateShard transparency, boolean depthWrite, boolean sortOnUpload,

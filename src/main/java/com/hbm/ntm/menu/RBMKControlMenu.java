@@ -4,6 +4,7 @@ import com.hbm.ntm.block.RBMKColumnBlock;
 import com.hbm.ntm.blockentity.RBMKColumnBlockEntity;
 import com.hbm.ntm.multiblock.MultiblockHelper;
 import com.hbm.ntm.neutron.RBMKControlState;
+import com.hbm.ntm.neutron.RBMKMenuScreenPlanner;
 import com.hbm.ntm.registry.ModMenuTypes;
 import com.hbm.ntm.util.HbmInventoryMenuHelper;
 import com.hbm.ntm.util.HbmMenuDataSlots;
@@ -31,10 +32,11 @@ public class RBMKControlMenu extends AbstractContainerMenu {
     public RBMKControlMenu(int containerId, Inventory inventory, RBMKColumnBlockEntity blockEntity) {
         super(ModMenuTypes.RBMK_CONTROL.get(), containerId);
         this.blockEntity = blockEntity;
+        levelPercent = (int) (blockEntity.controlState().level() * 100.0D);
         HbmInventoryMenuHelper.addPlayerInventoryAndHotbar(this::addSlot, inventory, 8, 104, 162);
         HbmMenuDataSlots.addInt(this::addDataSlot,
                 () -> blockEntity.hasOperationalLayout()
-                        ? (int) Math.round(blockEntity.controlState().level() * 100.0D)
+                        ? (int) (blockEntity.controlState().level() * 100.0D)
                         : 0,
                 value -> levelPercent = value);
         HbmMenuDataSlots.addInt(this::addDataSlot,
@@ -67,6 +69,11 @@ public class RBMKControlMenu extends AbstractContainerMenu {
 
     public int getLevelPercent() {
         return levelPercent;
+    }
+
+    public int getLevelHeight() {
+        // The column packet carries the full fraction, including movement below one percent.
+        return RBMKMenuScreenPlanner.controlLevelHeight(blockEntity.controlState().level());
     }
 
     public int getTargetPercent() {

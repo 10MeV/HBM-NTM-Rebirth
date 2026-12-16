@@ -102,7 +102,7 @@ public class FsbFueledArmorItem extends ArmorFSB implements IFillableItem {
 
     public void applyLegacyDamage(ItemStack stack, int damage) {
         if (damage > 0 && consumption > 0) {
-            setFill(stack, Math.max(getFill(stack) - damage * consumption, 0));
+            setFill(stack, (int) Math.max(getFill(stack) - (long) damage * consumption, 0L));
         }
     }
 
@@ -177,12 +177,12 @@ public class FsbFueledArmorItem extends ArmorFSB implements IFillableItem {
             setFill(stack, maxFuel);
             return maxFuel;
         }
-        return tag.getInt(TAG_FUEL);
+        return Mth.clamp(tag.getInt(TAG_FUEL), 0, maxFuel);
     }
 
     public void setFill(ItemStack stack, int fill) {
         if (!stack.isEmpty()) {
-            stack.getOrCreateTag().putInt(TAG_FUEL, fill);
+            stack.getOrCreateTag().putInt(TAG_FUEL, Mth.clamp(fill, 0, maxFuel));
         }
     }
 

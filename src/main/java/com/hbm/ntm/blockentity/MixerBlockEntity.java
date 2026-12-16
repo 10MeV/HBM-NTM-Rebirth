@@ -7,11 +7,12 @@ import com.hbm.ntm.energy.HbmEnergyUtil;
 import com.hbm.ntm.energy.HbmEnergyUtil.EnergyPort;
 import com.hbm.ntm.fluid.FluidType;
 import com.hbm.ntm.fluid.HbmFluidCopiable;
+import com.hbm.ntm.fluid.HbmFluidRecipeIO;
 import com.hbm.ntm.fluid.HbmFluidSideMode;
 import com.hbm.ntm.fluid.HbmFluidTank;
 import com.hbm.ntm.fluid.HbmFluidUtil.FluidPort;
 import com.hbm.ntm.fluid.HbmFluids;
-import com.hbm.ntm.fluid.HbmStandardFluidTransceiver;
+import com.hbm.ntm.fluid.MachineFluidTransceiver;
 import com.hbm.ntm.fluid.LegacyFluidTankPacket;
 import com.hbm.ntm.item.ItemMachineUpgrade.UpgradeType;
 import com.hbm.ntm.menu.MixerMenu;
@@ -26,6 +27,7 @@ import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.Connection;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -49,7 +51,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 public class MixerBlockEntity extends HbmEnergyAndFluidBlockEntity
-        implements com.hbm.ntm.energy.HbmEnergyReceiver, MenuProvider, HbmStandardFluidTransceiver, HbmLegacyButtonReceiver, HbmFluidCopiable {
+        implements com.hbm.ntm.energy.HbmEnergyReceiver, MenuProvider, MachineFluidTransceiver, HbmLegacyButtonReceiver,
+        HbmFluidCopiable, ProductionMachineHost {
     public static final int SLOT_BATTERY = 0;
     public static final int SLOT_SOLID_INPUT = 1;
     public static final int SLOT_FLUID_ID = 2;
@@ -118,6 +121,7 @@ public class MixerBlockEntity extends HbmEnergyAndFluidBlockEntity
             HbmFluidTank inputTank2, HbmFluidTank outputTank) {
         super(ModBlockEntities.MIXER.get(), pos, state, new HbmEnergyStorage(MAX_POWER, MAX_POWER, 0L),
                 List.of(inputTank1, inputTank2, outputTank));
+        energy.bindMachineReceiver(this);
         this.inputTank1 = inputTank1;
         this.inputTank2 = inputTank2;
         this.outputTank = outputTank;
@@ -255,7 +259,7 @@ public class MixerBlockEntity extends HbmEnergyAndFluidBlockEntity
             return false;
         }
         if (outputTank.getTankType() != recipe.output().type()
-                || outputTank.getFill() + recipe.output().amount() > outputTank.getMaxFill()) {
+                || !HbmFluidRecipeIO.canProduceOutput(outputTank, recipe.output())) {
             return false;
         }
         if (recipe.input1().isPresent() && !hasFluid(inputTank1, recipe.input1().get())) {
@@ -286,7 +290,8 @@ public class MixerBlockEntity extends HbmEnergyAndFluidBlockEntity
         int power = Math.min(upgrades.getLevel(UpgradeType.POWER), 3);
         int overdrive = Math.min(upgrades.getLevel(UpgradeType.OVERDRIVE), 6);
         int result = 50 + speed * 150;
-        result -= (int) (result * power * 0.25D);
+        // TileEntityMachineMixer's compound subtraction truncates the discounted cost.
+        result = (int) (result - result * power * 0.25D);
         result *= overdrive * 3 + 1;
         return Math.max(1, result);
     }
@@ -305,7 +310,7 @@ public class MixerBlockEntity extends HbmEnergyAndFluidBlockEntity
             return true;
         }
         MixerRecipe recipe = getSelectedRecipe(level);
-        return recipe != null && recipe.solidInput().map(input -> input.test(stack, true)).orElse(false);
+        return recipe != null && recipe.solidInput().map(input -> input.canAccumulateInSlot(stack)).orElse(false);
     }
 
     public ItemStackHandler getItems() {
@@ -388,6 +393,11 @@ public class MixerBlockEntity extends HbmEnergyAndFluidBlockEntity
     }
 
     @Override
+    public long transferPower(long power) {
+        return energy.transferPower(power);
+    }
+
+    @Override
     protected HbmEnergySideMode getEnergySideMode(@Nullable Direction side) {
         return HbmEnergySideMode.INPUT;
     }
@@ -433,21 +443,8 @@ public class MixerBlockEntity extends HbmEnergyAndFluidBlockEntity
     }
 
     @Override
-    public long transferFluid(FluidType type, int pressure, long amount) {
-        long leftover = HbmStandardFluidTransceiver.super.transferFluid(type, pressure, amount);
-        if (leftover != amount) {
-            onFluidContentsChanged();
-        }
-        return leftover;
-    }
-
-    @Override
-    public void useUpFluid(FluidType type, int pressure, long amount) {
-        long before = outputTank.getFill();
-        HbmStandardFluidTransceiver.super.useUpFluid(type, pressure, amount);
-        if (before != outputTank.getFill()) {
-            onFluidContentsChanged();
-        }
+    public void onMachineFluidTransfer() {
+        onFluidContentsChanged();
     }
 
     @Override
@@ -506,9 +503,19 @@ public class MixerBlockEntity extends HbmEnergyAndFluidBlockEntity
         wasOn = false;
         rotation = 0.0F;
         prevRotation = 0.0F;
-        inputTank1.readFromNbt(tag, "0");
-        inputTank2.readFromNbt(tag, "1");
-        outputTank.readFromNbt(tag, "2");
+        readLegacyTank(tag, "0", inputTank1);
+        readLegacyTank(tag, "1", inputTank2);
+        readLegacyTank(tag, "2", outputTank);
+    }
+
+    private static void readLegacyTank(CompoundTag tag, String key, HbmFluidTank tank) {
+        // super.load already read the indexed tanks. Only an explicit amount (including zero) can
+        // replace their contents. A legacy type alone can still configure an otherwise empty tank.
+        boolean unconfigured = tank.getFill() == 0 && tank.getTankType() == HbmFluids.NONE;
+        if (tag.contains(key, Tag.TAG_ANY_NUMERIC)
+                || (unconfigured && (tag.contains(key + "_type") || tag.contains(key + "_type_id")))) {
+            tank.readFromNbt(tag, key);
+        }
     }
 
     @Override

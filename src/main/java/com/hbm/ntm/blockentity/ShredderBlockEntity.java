@@ -11,6 +11,7 @@ import com.hbm.ntm.recipe.ItemProcessingRecipeRuntime;
 import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.sound.LegacySoundPlayer;
 import com.hbm.ntm.util.HbmInventoryMenuHelper;
+import com.hbm.ntm.util.HbmInventoryUtil;
 import com.hbm.ntm.util.LegacyPatternMatcher;
 import java.util.List;
 import net.minecraft.core.BlockPos;
@@ -66,7 +67,7 @@ public class ShredderBlockEntity extends HbmEnergyBlockEntity
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
             if (slot >= SLOT_INPUT_START && slot <= SLOT_INPUT_END) {
                 return !(stack.getItem() instanceof ShredderBladeItem)
-                        && ItemProcessingRecipeRuntime.find(level, ItemProcessingRecipe.Machine.SHREDDER, stack) != null;
+                        && findInputRecipe(slot, stack, false) != null;
             }
             if (slot == SLOT_BATTERY) {
                 return isLegacyBattery(stack);
@@ -269,8 +270,7 @@ public class ShredderBlockEntity extends HbmEnergyBlockEntity
             return false;
         }
         for (int slot = SLOT_INPUT_START; slot <= SLOT_INPUT_END; slot++) {
-            ItemStack stack = items.getStackInSlot(slot);
-            if (!stack.isEmpty() && recipeWithSpace(stack) != null) {
+            if (recipeWithSpace(slot) != null) {
                 return true;
             }
         }
@@ -278,19 +278,39 @@ public class ShredderBlockEntity extends HbmEnergyBlockEntity
     }
 
     @Nullable
-    private ItemProcessingRecipe recipeWithSpace(ItemStack input) {
-        ItemProcessingRecipe recipe = ItemProcessingRecipeRuntime.find(level, ItemProcessingRecipe.Machine.SHREDDER, input);
+    private ItemProcessingRecipe findInputRecipe(int slot, ItemStack stack, boolean stored) {
+        if (level == null || stack.isEmpty()) return null;
+        int capacity = Math.min(items.getSlotLimit(slot), stack.getMaxStackSize());
+        // Old saves may already contain a whole batch larger than a new delivery can build.
+        if (stored) capacity = Math.max(capacity, stack.getCount());
+        return ItemProcessingRecipeRuntime.findForSlot(level, ItemProcessingRecipe.Machine.SHREDDER,
+                stack, null, capacity);
+    }
+
+    @Nullable
+    private ItemProcessingRecipe recipeWithSpace(int slot) {
+        ItemStack input = items.getStackInSlot(slot);
+        ItemProcessingRecipe recipe = findInputRecipe(slot, input, true);
         if (recipe == null || input.getCount() < recipe.input().count()) {
             return null;
         }
-        List<ItemStack> outputs = recipe.rollOutputStacks(level.random);
-        return outputs.size() == 1 && hasSourceOutputSpace(outputs.get(0)) ? recipe : null;
+        // A shredder recipe has one whole product. Check all possible variants without
+        // rolling on each progress tick. Only settlement may choose the actual result.
+        if (recipe.outputs().size() != 1) return null;
+        var product = recipe.outputs().get(0);
+        boolean weighted = product.oneOf() && product.totalPositiveWeight() > 0;
+        boolean possible = false;
+        for (var entry : product.entries()) {
+            if (entry.chance() <= 0 || weighted && entry.weight() == 0) continue;
+            if (!hasSourceOutputSpace(entry.stack())) return null;
+            possible = true;
+        }
+        return possible ? recipe : null;
     }
 
     private void processItems() {
         for (int inputSlot = SLOT_INPUT_START; inputSlot <= SLOT_INPUT_END; inputSlot++) {
-            ItemStack input = items.getStackInSlot(inputSlot);
-            ItemProcessingRecipe recipe = recipeWithSpace(input);
+            ItemProcessingRecipe recipe = recipeWithSpace(inputSlot);
             if (recipe == null) {
                 continue;
             }
@@ -298,7 +318,7 @@ public class ShredderBlockEntity extends HbmEnergyBlockEntity
             if (outputs.size() != 1 || !depositSourceOutput(outputs.get(0))) {
                 continue;
             }
-            items.extractItem(inputSlot, recipe.input().count(), false);
+            HbmInventoryUtil.consumeMatchedInput(items, inputSlot, recipe.input().count());
         }
     }
 
@@ -308,8 +328,10 @@ public class ShredderBlockEntity extends HbmEnergyBlockEntity
             ItemStack existing = items.getStackInSlot(slot);
             // Legacy hasSpace deliberately checks item only; processItem below
             // still requires metadata and an actual whole-stack deposit.
-            if (existing.isEmpty() || ItemStack.isSameItem(existing, result)
-                    && existing.getCount() + result.getCount() <= result.getMaxStackSize()) return true;
+            if (!existing.isEmpty() && !ItemStack.isSameItem(existing, result)) continue;
+            int limit = Math.min(items.getSlotLimit(slot), result.getMaxStackSize());
+            if (!existing.isEmpty()) limit = Math.min(limit, existing.getMaxStackSize());
+            if (result.getCount() <= limit - existing.getCount()) return true;
         }
         return false;
     }
@@ -317,17 +339,10 @@ public class ShredderBlockEntity extends HbmEnergyBlockEntity
     private boolean depositSourceOutput(ItemStack result) {
         if (result.isEmpty()) return false;
         for (int slot = SLOT_OUTPUT_START; slot <= SLOT_OUTPUT_END; slot++) {
-            ItemStack existing = items.getStackInSlot(slot);
-            if (LegacyPatternMatcher.matchesLegacyExact(existing, result)
-                    && existing.getCount() + result.getCount() <= result.getMaxStackSize()) {
-                ItemStack merged = existing.copy(); merged.grow(result.getCount());
-                items.setStackInSlot(slot, merged); return true;
-            }
+            if (!items.getStackInSlot(slot).isEmpty() && HbmInventoryUtil.addLegacyOutput(items, slot, result)) return true;
         }
         for (int slot = SLOT_OUTPUT_START; slot <= SLOT_OUTPUT_END; slot++) {
-            if (items.getStackInSlot(slot).isEmpty()) {
-                items.setStackInSlot(slot, result.copy()); return true;
-            }
+            if (items.getStackInSlot(slot).isEmpty() && HbmInventoryUtil.addLegacyOutput(items, slot, result)) return true;
         }
         return false;
     }
@@ -443,9 +458,9 @@ public class ShredderBlockEntity extends HbmEnergyBlockEntity
             }
             int targetSize = targetStack.getCount();
             // Let single-item transfers complete a batch before balancing across slots.
-            if (ItemStack.isSameItemSameTags(targetStack, stack)
-                    && targetSize < ItemProcessingRecipeRuntime.inputAmount(level, ItemProcessingRecipe.Machine.SHREDDER, targetStack)) {
-                return true;
+            if (ItemStack.isSameItemSameTags(targetStack, stack)) {
+                ItemProcessingRecipe recipe = findInputRecipe(target, targetStack, true);
+                if (recipe != null && targetSize < recipe.input().count()) return true;
             }
             for (int inputSlot = SLOT_INPUT_START; inputSlot <= SLOT_INPUT_END; inputSlot++) {
                 ItemStack existing = items.getStackInSlot(inputSlot);

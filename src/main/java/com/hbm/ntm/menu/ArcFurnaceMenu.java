@@ -76,7 +76,11 @@ public class ArcFurnaceMenu extends AbstractContainerMenu {
 
                     @Override
                     public int getMaxStackSize(ItemStack stack) {
-                        return Math.min(stack.getMaxStackSize(), getMaxStackSize());
+                        if (!hasItem()) return 1;
+                        int limit = blockEntity.gridInputLimit(stack);
+                        // Never give Slot.safeInsert negative space after a mode or upgrade change.
+                        return ItemStack.isSameItemSameTags(getItem(), stack)
+                                ? Math.max(getItem().getCount(), limit) : limit;
                     }
 
                     @Override

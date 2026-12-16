@@ -21,10 +21,12 @@ import com.hbm.ntm.particle.ParticleUtil;
 import com.hbm.ntm.recipe.WatzFuelRuntime;
 import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.registry.ModBlocks;
+import com.hbm.ntm.registry.ModItems;
 import com.hbm.ntm.registry.ModSounds;
 import com.hbm.ntm.util.AchievementHandler;
 import com.hbm.ntm.util.HbmInventoryMenuHelper;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -33,12 +35,14 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -63,6 +67,22 @@ public class WatzReactorBlockEntity extends HbmFluidNetworkBlockEntity
 
     private static final String TAG_ITEMS = "items";
     private static final String TAG_LOCKS = "locks";
+    // A menu data word carries four filters (0 = closed, 1..12 = active pellet type).
+    private static final int LOCKS_PER_WORD = Short.SIZE / 4;
+    private static final List<FluidPort> TOP_PORTS = List.of(
+            FluidPort.of(0, 3, 0, Direction.UP),
+            FluidPort.of(2, 3, 0, Direction.UP),
+            FluidPort.of(-2, 3, 0, Direction.UP),
+            FluidPort.of(0, 3, 2, Direction.UP),
+            FluidPort.of(0, 3, -2, Direction.UP));
+    private static final List<FluidPort> BOTTOM_PORTS = List.of(
+            FluidPort.of(0, -1, 0, Direction.DOWN),
+            FluidPort.of(2, -1, 0, Direction.DOWN),
+            FluidPort.of(-2, -1, 0, Direction.DOWN),
+            FluidPort.of(0, -1, 2, Direction.DOWN),
+            FluidPort.of(0, -1, -2, Direction.DOWN));
+    private static final List<FluidPort> ALL_PORTS =
+            java.util.stream.Stream.concat(TOP_PORTS.stream(), BOTTOM_PORTS.stream()).toList();
     private static final String[] ROR = {
             RORInfo.PREFIX_VALUE + "heat",
             RORInfo.PREFIX_VALUE + "flux",
@@ -102,6 +122,7 @@ public class WatzReactorBlockEntity extends HbmFluidNetworkBlockEntity
 
     private final ItemStack[] locks = new ItemStack[SLOT_COUNT];
     private int heat;
+    private int displayHeat;
     private double fluxLastBase;
     private double fluxLastReaction;
     private double fluxDisplay;
@@ -117,6 +138,7 @@ public class WatzReactorBlockEntity extends HbmFluidNetworkBlockEntity
     private WatzReactorBlockEntity(BlockPos pos, BlockState state, HbmFluidTank coolantTank,
             HbmFluidTank hotCoolantTank, HbmFluidTank mudTank) {
         super(ModBlockEntities.WATZ_REACTOR.get(), pos, state, List.of(coolantTank, hotCoolantTank, mudTank));
+        Arrays.fill(locks, ItemStack.EMPTY);
         this.coolantTank = coolantTank;
         this.hotCoolantTank = hotCoolantTank;
         this.mudTank = mudTank;
@@ -129,15 +151,10 @@ public class WatzReactorBlockEntity extends HbmFluidNetworkBlockEntity
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, WatzReactorBlockEntity reactor) {
-        if (reactor.hasWatzAbove(level)) {
-            reactor.removeFluidNode();
+        if (level.isClientSide || !reactor.isLoaded() || reactor.hasWatzAbove(level)) {
             return;
         }
-        HbmFluidNetworkBlockEntity.serverTick(level, pos, state, reactor);
-        boolean changed = reactor.tickTopSegment(level);
-        if (changed) {
-            reactor.setChanged();
-        }
+        reactor.tickTopSegment(level);
     }
 
     @Override
@@ -185,6 +202,10 @@ public class WatzReactorBlockEntity extends HbmFluidNetworkBlockEntity
         return heat;
     }
 
+    public int getDisplayHeat() {
+        return displayHeat;
+    }
+
     public int getFluxDisplayScaled() {
         return (int) Math.round(fluxDisplay * 1000.0D);
     }
@@ -199,6 +220,46 @@ public class WatzReactorBlockEntity extends HbmFluidNetworkBlockEntity
 
     public boolean isLocked() {
         return locked;
+    }
+
+    /** Menu slots validate inserts on both sides, including after the original pellet has moved. */
+    public ContainerData createLockData() {
+        return new ContainerData() {
+            @Override
+            public int getCount() {
+                return 1 + SLOT_COUNT / LOCKS_PER_WORD;
+            }
+
+            @Override
+            public int get(int index) {
+                if (index == 0) return locked ? 1 : 0;
+                if (!locked) return 0;
+                int start = (index - 1) * LOCKS_PER_WORD;
+                int word = 0;
+                for (int i = 0; i < LOCKS_PER_WORD; i++) {
+                    ItemStack filter = locks[start + i];
+                    if (WatzFuelRuntime.isPellet(filter)) {
+                        word |= (WatzFuelRuntime.type(filter).ordinal() + 1) << (i * 4);
+                    }
+                }
+                return word;
+            }
+
+            @Override
+            public void set(int index, int value) {
+                if (level != null && !level.isClientSide) return;
+                if (index == 0) {
+                    locked = value != 0;
+                    return;
+                }
+                int start = (index - 1) * LOCKS_PER_WORD;
+                for (int i = 0; i < LOCKS_PER_WORD; i++) {
+                    int code = (value >>> (i * 4)) & 0xF;
+                    locks[start + i] = code > 0 && code <= ModItems.WATZ_PELLET_ITEMS.size()
+                            ? new ItemStack(ModItems.WATZ_PELLET_ITEMS.get(code - 1).get()) : ItemStack.EMPTY;
+                }
+            }
+        };
     }
 
     /** Source: {@code TileEntityWatz#getFunctionInfo}. */
@@ -276,11 +337,6 @@ public class WatzReactorBlockEntity extends HbmFluidNetworkBlockEntity
     }
 
     @Override
-    public List<HbmFluidTank> getAllTanks() {
-        return List.of(coolantTank, hotCoolantTank, mudTank);
-    }
-
-    @Override
     public long transferFluid(FluidType type, int pressure, long amount) {
         long leftover = HbmStandardFluidTransceiver.super.transferFluid(type, pressure, amount);
         if (leftover != amount) {
@@ -299,7 +355,7 @@ public class WatzReactorBlockEntity extends HbmFluidNetworkBlockEntity
 
     @Override
     protected Iterable<FluidPort> getFluidPorts() {
-        return fluidPorts();
+        return ALL_PORTS;
     }
 
     @Override
@@ -313,6 +369,13 @@ public class WatzReactorBlockEntity extends HbmFluidNetworkBlockEntity
     }
 
     @Override
+    protected boolean shouldRefreshFluidNodeStateNow() {
+        // WATZ only has remote endpoints. A local node keepalive would tear down healthy
+        // pipe subscriptions every 40 ticks. Load, removal and unload still run their hooks.
+        return false;
+    }
+
+    @Override
     protected boolean shouldRefreshFluidNetworkSubscriptionsEveryTick() {
         // TileEntityWatz invoked subscribeToTop from its unlocked top-segment
         // updateEntity path on every legacy server tick.
@@ -321,24 +384,31 @@ public class WatzReactorBlockEntity extends HbmFluidNetworkBlockEntity
 
     @Override
     protected boolean shouldSubscribeAsFluidReceiver(FluidType type) {
-        return type == coolantTank.getTankType();
+        return type == coolantTank.getTankType() && level != null && !hasWatzAbove(level);
     }
 
     @Override
     protected boolean shouldSubscribeAsFluidProvider(FluidType type) {
-        return (type == hotCoolantTank.getTankType() && hotCoolantTank.getFill() > 0)
-                || (type == mudTank.getTankType() && mudTank.getFill() > 0);
+        return ((type == hotCoolantTank.getTankType() && hotCoolantTank.getFill() > 0)
+                || (type == mudTank.getTankType() && mudTank.getFill() > 0))
+                && level != null && !(level.getBlockEntity(worldPosition.below(3)) instanceof WatzReactorBlockEntity);
     }
 
     @Override
-    protected Iterable<FluidPort> getNetworkFluidPorts(FluidType type) {
+    protected List<FluidPort> getNetworkFluidPorts(FluidType type) {
         if (type == coolantTank.getTankType()) {
-            return topFluidPorts();
+            return TOP_PORTS;
         }
         if (type == hotCoolantTank.getTankType() || type == mudTank.getTankType()) {
-            return bottomFluidPorts();
+            return BOTTOM_PORTS;
         }
         return List.of();
+    }
+
+    @Override
+    protected List<FluidPort> snapshotNetworkFluidPorts(FluidType type) {
+        // Both lists and their offsets are immutable, even when a column splits or joins.
+        return getNetworkFluidPorts(type);
     }
 
     @Override
@@ -385,6 +455,7 @@ public class WatzReactorBlockEntity extends HbmFluidNetworkBlockEntity
         HbmInventoryMenuHelper.loadLegacyOrForgeItemsCompound(tag, TAG_ITEMS, items);
         loadLocks(tag);
         heat = tag.getInt("heat");
+        displayHeat = heat;
         fluxLastBase = readSavedFlux(tag, "lastFluxB");
         fluxLastReaction = readSavedFlux(tag, "lastFluxR");
         fluxDisplay = fluxLastBase + fluxLastReaction;
@@ -405,10 +476,9 @@ public class WatzReactorBlockEntity extends HbmFluidNetworkBlockEntity
         return cachedRenderBounds;
     }
 
-    @Override
-    public CompoundTag getClientSyncTag() {
+    private CompoundTag localSyncTag() {
         CompoundTag tag = super.getClientSyncTag();
-        tag.putInt("heat", heat);
+        tag.putInt("heat", displayHeat);
         tag.putBoolean("isOn", on);
         tag.putBoolean("isLocked", locked);
         tag.putDouble("fluxDisplay", fluxDisplay);
@@ -416,18 +486,41 @@ public class WatzReactorBlockEntity extends HbmFluidNetworkBlockEntity
     }
 
     @Override
+    public ClientboundBlockEntityDataPacket getUpdatePacket() {
+        // Ongoing display changes already use the compact binary packet. Local tank updates
+        // must neither repeat those three tanks nor overwrite a more recent column snapshot.
+        return ClientboundBlockEntityDataPacket.create(this,
+                entity -> ((WatzReactorBlockEntity) entity).localSyncTag());
+    }
+
+    @Override
+    public CompoundTag getClientSyncTag() {
+        CompoundTag tag = localSyncTag();
+        coolantDisplayTank.writeToNbt(tag, "shared0");
+        hotCoolantDisplayTank.writeToNbt(tag, "shared1");
+        mudDisplayTank.writeToNbt(tag, "shared2");
+        return tag;
+    }
+
+    @Override
     public void handleClientSyncTag(CompoundTag tag) {
         super.handleClientSyncTag(tag);
         heat = tag.getInt("heat");
+        displayHeat = heat;
         on = tag.getBoolean("isOn");
         locked = tag.getBoolean("isLocked");
         fluxDisplay = tag.getDouble("fluxDisplay");
+        if (hasTankTag(tag, "shared0")) {
+            coolantDisplayTank.readFromNbt(tag, "shared0");
+            hotCoolantDisplayTank.readFromNbt(tag, "shared1");
+            mudDisplayTank.readFromNbt(tag, "shared2");
+        }
     }
 
     @Override
     public void serializeLegacyBufPacket(FriendlyByteBuf data) {
         writeLegacyLoadedTileBinary(data);
-        data.writeInt(heat);
+        data.writeInt(displayHeat);
         data.writeBoolean(on);
         data.writeBoolean(locked);
         data.writeDouble(getFluxDisplay());
@@ -440,6 +533,7 @@ public class WatzReactorBlockEntity extends HbmFluidNetworkBlockEntity
     public void deserializeLegacyBufPacket(FriendlyByteBuf data) {
         readLegacyLoadedTileBinary(data);
         heat = data.readInt();
+        displayHeat = heat;
         on = data.readBoolean();
         locked = data.readBoolean();
         fluxDisplay = data.readDouble();
@@ -462,7 +556,7 @@ public class WatzReactorBlockEntity extends HbmFluidNetworkBlockEntity
         return super.getCapability(capability, side);
     }
 
-    private boolean tickTopSegment(Level level) {
+    private void tickTopSegment(Level level) {
         List<WatzReactorBlockEntity> segments = collectSegments(level);
         boolean turnedOn = level.getBlockState(worldPosition.above(3)).is(ModBlocks.WATZ_PUMP.get())
                 && level.getSignal(worldPosition.above(5), Direction.DOWN) > 0;
@@ -476,24 +570,33 @@ public class WatzReactorBlockEntity extends HbmFluidNetworkBlockEntity
             segments.get(i).updateReaction(above, shared, turnedOn);
         }
         for (WatzReactorBlockEntity segment : segments) {
+            // TileEntityWatz compiles its display packet before passive cooling and redistribution.
+            double previousFlux = segment.fluxDisplay;
             segment.on = turnedOn;
+            segment.displayHeat = segment.heat;
             segment.fluxDisplay = segment.fluxLastBase + segment.fluxLastReaction;
-            segment.heat = (int) (segment.heat * 0.99D);
             segment.copySharedTanksForDisplay(shared);
             segment.networkPackNT(25);
+            segment.heat = (int) (segment.heat * 0.99D);
+            // A freshly loaded, unpowered segment can still have persisted flux to clear.
+            if (turnedOn || previousFlux != segment.fluxDisplay || segment.displayHeat != 0) {
+                segment.setChanged();
+            }
         }
         distributeSharedTanks(segments, shared);
         WatzReactorBlockEntity bottom = segments.get(segments.size() - 1);
-        if (bottom.hotCoolantTank.getFill() > 0) {
-            bottom.tryProvideFluidToBottomPorts(bottom.hotCoolantTank.getTankType(), bottom.hotCoolantTank.getPressure());
-        }
-        if (bottom.mudTank.getFill() > 0) {
-            bottom.tryProvideFluidToBottomPorts(bottom.mudTank.getTankType(), bottom.mudTank.getPressure());
+        bottom.sendOutBottom();
+        // Advertise what remains after direct transfers. Former endpoints need a final
+        // detach pass, while steady interior segments have no ports to poll.
+        for (WatzReactorBlockEntity segment : segments) {
+            if (segment == this || (segment == bottom && segment.hasOutputFluid())
+                    || segment.hasNetworkFluidSubscriptions()) {
+                HbmFluidNetworkBlockEntity.serverTick(level, segment.worldPosition, segment.getBlockState(), segment);
+            }
         }
         if (shared.mud.getFill() > 0 || shared.mudOverflow > 0) {
             explodeOnMudOverflow(level);
         }
-        return true;
     }
 
     private void explodeOnMudOverflow(Level level) {
@@ -638,17 +741,23 @@ public class WatzReactorBlockEntity extends HbmFluidNetworkBlockEntity
     private void distributeSharedTanks(List<WatzReactorBlockEntity> segments, SharedTanks shared) {
         for (int i = segments.size() - 1; i >= 0; i--) {
             WatzReactorBlockEntity segment = segments.get(i);
-            fillFromShared(segment.coolantTank, shared.coolant);
-            fillFromShared(segment.hotCoolantTank, shared.hotCoolant);
-            fillFromShared(segment.mudTank, shared.mud);
-            segment.onFluidContentsChanged();
+            boolean changed = fillFromShared(segment.coolantTank, shared.coolant);
+            changed |= fillFromShared(segment.hotCoolantTank, shared.hotCoolant);
+            changed |= fillFromShared(segment.mudTank, shared.mud);
+            if (changed) {
+                segment.onFluidContentsChanged();
+            }
         }
     }
 
-    private void fillFromShared(HbmFluidTank target, HbmFluidTank shared) {
+    private static boolean fillFromShared(HbmFluidTank target, HbmFluidTank shared) {
         int fill = Math.min(target.getMaxFill(), shared.getFill());
         shared.setFill(shared.getFill() - fill);
+        if (target.getFill() == fill) {
+            return false;
+        }
         target.setFill(fill);
+        return true;
     }
 
     private void setupCoolant() {
@@ -765,9 +874,7 @@ public class WatzReactorBlockEntity extends HbmFluidNetworkBlockEntity
 
     private void toggleLocks() {
         if (locked) {
-            for (int slot = 0; slot < locks.length; slot++) {
-                locks[slot] = ItemStack.EMPTY;
-            }
+            Arrays.fill(locks, ItemStack.EMPTY);
         } else {
             for (int slot = 0; slot < locks.length; slot++) {
                 locks[slot] = items.getStackInSlot(slot).copy();
@@ -781,7 +888,7 @@ public class WatzReactorBlockEntity extends HbmFluidNetworkBlockEntity
         ListTag list = new ListTag();
         for (int slot = 0; slot < locks.length; slot++) {
             ItemStack stack = locks[slot];
-            if (stack != null && !stack.isEmpty()) {
+            if (!stack.isEmpty()) {
                 CompoundTag entry = new CompoundTag();
                 entry.putByte("slot", (byte) slot);
                 stack.save(entry);
@@ -792,9 +899,7 @@ public class WatzReactorBlockEntity extends HbmFluidNetworkBlockEntity
     }
 
     private void loadLocks(CompoundTag tag) {
-        for (int slot = 0; slot < locks.length; slot++) {
-            locks[slot] = ItemStack.EMPTY;
-        }
+        Arrays.fill(locks, ItemStack.EMPTY);
         ListTag list = tag.getList(TAG_LOCKS, Tag.TAG_COMPOUND);
         for (int i = 0; i < list.size(); i++) {
             CompoundTag entry = list.getCompound(i);
@@ -833,36 +938,22 @@ public class WatzReactorBlockEntity extends HbmFluidNetworkBlockEntity
         shared.mud.setFill(attempted);
     }
 
-    private List<FluidPort> fluidPorts() {
-        List<FluidPort> ports = new ArrayList<>();
-        ports.addAll(topFluidPorts());
-        ports.addAll(bottomFluidPorts());
-        return ports;
+    private boolean hasOutputFluid() {
+        return hotCoolantTank.getFill() > 0 || mudTank.getFill() > 0;
     }
 
-    private List<FluidPort> topFluidPorts() {
-        return List.of(
-                FluidPort.of(0, 3, 0, Direction.UP),
-                FluidPort.of(2, 3, 0, Direction.UP),
-                FluidPort.of(-2, 3, 0, Direction.UP),
-                FluidPort.of(0, 3, 2, Direction.UP),
-                FluidPort.of(0, 3, -2, Direction.UP));
-    }
-
-    private List<FluidPort> bottomFluidPorts() {
-        return List.of(
-                FluidPort.of(0, -1, 0, Direction.DOWN),
-                FluidPort.of(2, -1, 0, Direction.DOWN),
-                FluidPort.of(-2, -1, 0, Direction.DOWN),
-                FluidPort.of(0, -1, 2, Direction.DOWN),
-                FluidPort.of(0, -1, -2, Direction.DOWN));
-    }
-
-    private int tryProvideFluidToBottomPorts(FluidType type, int pressure) {
-        return level == null || level.isClientSide
-                ? 0
-                : HbmFluidUtil.tryProvideToPorts(
-                        level, worldPosition, bottomFluidPorts(), type, pressure, this);
+    private void sendOutBottom() {
+        for (FluidPort port : BOTTOM_PORTS) {
+            if (!hasOutputFluid()) break;
+            if (hotCoolantTank.getFill() > 0) {
+                HbmFluidUtil.tryProvideDirectlyToPort(level, worldPosition, port,
+                        hotCoolantTank.getTankType(), hotCoolantTank.getPressure(), this);
+            }
+            if (mudTank.getFill() > 0) {
+                HbmFluidUtil.tryProvideDirectlyToPort(level, worldPosition, port,
+                        mudTank.getTankType(), mudTank.getPressure(), this);
+            }
+        }
     }
 
     private static void writeTank(FriendlyByteBuf data, HbmFluidTank tank) {

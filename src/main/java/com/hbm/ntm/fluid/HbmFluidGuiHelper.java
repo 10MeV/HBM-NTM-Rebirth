@@ -192,7 +192,7 @@ public final class HbmFluidGuiHelper {
     }
 
     public static int scaledFill(int fill, int capacity, int maxSize) {
-        return capacity <= 0 || fill <= 0 || maxSize <= 0 ? 0 : fill * maxSize / capacity;
+        return capacity <= 0 || fill <= 0 || maxSize <= 0 ? 0 : (int) ((long) fill * maxSize / capacity);
     }
 
     public static Component tankInfo(FluidType type, int fill, int capacity, int pressure) {

@@ -6,5 +6,5 @@
   "model": "hbm_ntm_rebirth:models/particleaccelerator/rfc.obj",
   "automatic_culling": false,
   "flip_v": true,
-  "textures": { "particle": "hbm_ntm_rebirth:block/particleaccelerator/rfc", "default": "hbm_ntm_rebirth:block/particleaccelerator/rfc" }
+  "textures": { "particle": "hbm_ntm_rebirth:models/particleaccelerator/rfc", "default": "hbm_ntm_rebirth:models/particleaccelerator/rfc" }
 }

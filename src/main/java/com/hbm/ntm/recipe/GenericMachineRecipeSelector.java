@@ -7,6 +7,7 @@ import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
+import java.util.stream.Stream;
 
 public final class GenericMachineRecipeSelector {
     public static final int DEFAULT_SELECTOR_INDEX = 0;
@@ -73,14 +74,21 @@ public final class GenericMachineRecipeSelector {
     }
 
     public static List<GenericMachineRecipe> recipes(@Nullable Level level, GenericMachineRecipe.Machine machine) {
-        return level == null ? List.of() : GenericMachineRecipeRuntime.recipes(level, machine);
+        return selectable(level, machine, null).toList();
     }
 
     public static List<GenericMachineRecipe> recipes(@Nullable Level level, GenericMachineRecipe.Machine machine,
             ItemStack blueprint) {
-        return recipes(level, machine).stream()
-                .filter(recipe -> isAllowedByBlueprint(recipe, blueprint))
-                .toList();
+        return selectable(level, machine, blueprint).toList();
+    }
+
+    /** A selector stores only an internal name. Resolve duplicates before checking its blueprint. */
+    static Stream<GenericMachineRecipe> selectable(@Nullable Level level, GenericMachineRecipe.Machine machine,
+            @Nullable ItemStack blueprint) {
+        if (level == null) return Stream.empty();
+        return GenericMachineRecipeRuntime.index(level, machine).byInternalName().values().stream()
+                .filter(recipe -> !isNullSelection(recipe.getInternalName()))
+                .filter(recipe -> blueprint == null || isAllowedByBlueprint(recipe, blueprint));
     }
 
     public static boolean isAllowedByBlueprint(GenericMachineRecipe recipe, ItemStack blueprint) {

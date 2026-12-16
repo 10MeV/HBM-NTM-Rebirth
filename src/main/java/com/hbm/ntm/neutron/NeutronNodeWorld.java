@@ -1,36 +1,38 @@
 package com.hbm.ntm.neutron;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 
 public final class NeutronNodeWorld {
-    private static final Map<ResourceKey<Level>, StreamWorld> STREAM_WORLDS = new HashMap<>();
+    // Streams retain live block entities. Another world with the same dimension
+    // key must never inherit or invalidate their queue.
+    private static final Map<Level, StreamWorld> STREAM_WORLDS = new IdentityHashMap<>();
 
     private NeutronNodeWorld() {
     }
 
     public static NeutronNode getNode(Level level, BlockPos pos) {
-        StreamWorld streamWorld = STREAM_WORLDS.get(level.dimension());
+        StreamWorld streamWorld = getWorld(level);
         return streamWorld == null ? null : streamWorld.getNode(pos);
     }
 
     public static void removeNode(Level level, BlockPos pos) {
-        StreamWorld streamWorld = STREAM_WORLDS.get(level.dimension());
+        StreamWorld streamWorld = getWorld(level);
         if (streamWorld != null) {
             streamWorld.removeNode(pos);
         }
     }
 
     public static StreamWorld getOrAddWorld(Level level) {
-        return STREAM_WORLDS.computeIfAbsent(level.dimension(), ignored -> new StreamWorld());
+        return STREAM_WORLDS.computeIfAbsent(level, ignored -> new StreamWorld());
     }
 
     public static void removeAllWorlds() {
@@ -42,23 +44,23 @@ public final class NeutronNodeWorld {
     }
 
     public static void unloadLevel(Level level) {
-        STREAM_WORLDS.remove(level.dimension());
+        STREAM_WORLDS.remove(level);
     }
 
     public static void unloadChunk(Level level, ChunkPos chunkPos) {
-        StreamWorld streamWorld = STREAM_WORLDS.get(level.dimension());
+        StreamWorld streamWorld = getWorld(level);
         if (streamWorld != null) {
             streamWorld.unloadChunk(chunkPos);
         }
     }
 
     public static Diagnostics getDiagnostics(Level level) {
-        StreamWorld streamWorld = STREAM_WORLDS.get(level.dimension());
+        StreamWorld streamWorld = getWorld(level);
         return streamWorld == null ? Diagnostics.empty() : streamWorld.getDiagnostics();
     }
 
     static StreamWorld getWorld(Level level) {
-        return STREAM_WORLDS.get(level.dimension());
+        return level == null || level.isClientSide ? null : STREAM_WORLDS.get(level);
     }
 
     public static final class StreamWorld {

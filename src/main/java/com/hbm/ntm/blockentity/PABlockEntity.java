@@ -7,18 +7,20 @@ import com.hbm.ntm.energy.HbmEnergyReceiver;
 import com.hbm.ntm.energy.HbmEnergyStorage;
 import com.hbm.ntm.energy.HbmEnergyUtil;
 import com.hbm.ntm.energy.HbmEnergyUtil.EnergyPort;
+import com.hbm.ntm.energy.HbmLoadedEnergy;
 import com.hbm.ntm.fluid.FluidType;
 import com.hbm.ntm.fluid.ForgeRecipeFluidHandlerAdapter;
 import com.hbm.ntm.fluid.HbmFluidPortSubscriptionTracker;
 import com.hbm.ntm.fluid.HbmFluidTank;
+import com.hbm.ntm.fluid.HbmFluidTankSet.TankTransferReport;
 import com.hbm.ntm.fluid.HbmFluidUtil.FluidPort;
 import com.hbm.ntm.fluid.HbmFluids;
+import com.hbm.ntm.fluid.MachineFluidReceiver;
 import com.hbm.ntm.fluid.HbmStandardFluidTransceiver;
 import com.hbm.ntm.menu.ParticleAcceleratorMenu;
 import com.hbm.ntm.multiblock.LegacyProxyDelegateProvider;
 import com.hbm.ntm.network.HbmLegacyLoadedTile;
 import com.hbm.ntm.network.HbmLegacyLoadedTileState;
-import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.util.HbmInventoryMenuHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -32,7 +34,6 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
@@ -48,12 +49,15 @@ import net.minecraftforge.items.ItemStackHandler;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.function.Function;
 
 public abstract class PABlockEntity extends BlockEntity implements MenuProvider, HbmLegacyLoadedTile,
-        HbmEnergyReceiver, HbmStandardFluidTransceiver, LegacyProxyDelegateProvider {
+        HbmEnergyReceiver, HbmLoadedEnergy, HbmStandardFluidTransceiver, LegacyProxyDelegateProvider {
     private static final String TAG_INVENTORY = "Inventory";
     private static final String TAG_TANK_COLD = "t0";
     private static final String TAG_TANK_HOT = "t1";
@@ -83,7 +87,6 @@ public abstract class PABlockEntity extends BlockEntity implements MenuProvider,
         super(type, pos, state);
         this.variant = variant;
         this.energy = new HbmEnergyStorage(maxPower, maxPower, 0L);
-        this.energy.setLoadedCheck(this::isLoaded);
         this.items = new ItemStackHandler(slotCount) {
             @Override
             protected void onContentsChanged(int slot) {
@@ -106,7 +109,7 @@ public abstract class PABlockEntity extends BlockEntity implements MenuProvider,
             }
         };
         this.coreItemHandler = LazyOptional.of(this::createCoreItemHandler);
-        this.energyHandler = LazyOptional.of(() -> new ForgeEnergyAdapter(energy, true, false));
+        this.energyHandler = LazyOptional.of(() -> new ForgeEnergyAdapter(this, true, false));
         this.fluidHandler = LazyOptional.of(() -> ForgeRecipeFluidHandlerAdapter.create(
                 List.of(coldCoolant), List.of(hotCoolant), 0, this::onFluidChanged, this::isLoaded));
     }
@@ -140,22 +143,22 @@ public abstract class PABlockEntity extends BlockEntity implements MenuProvider,
         if (level == null || level.isClientSide) {
             return;
         }
-        long previousPower = energy.getPower();
         int previousColdFill = coldCoolant.getFill();
         int previousHotFill = hotCoolant.getFill();
         float previousTemperature = temperature;
         if (chargeBattery) chargeBatteryFromItem();
         // TileEntityCooledBase refreshes its Energy receiver together with its
         // cold/hot coolant endpoints on every server tick.
-        HbmEnergyUtil.subscribeReceiverToPorts(level, worldPosition, energyPorts(), this);
-        fluidPortSubscriptions.refreshTransceiver(level, worldPosition, fluidPorts(),
-                getReceivingTanks(), getSendingTanks(), this);
+        PortLayout ports = portLayout();
+        HbmEnergyUtil.subscribeReceiverToPorts(level, worldPosition, ports.energy(), this);
+        // The single-tank provider can reuse unchanged bookkeeping even when the hot tank is empty.
+        fluidPortSubscriptions.refreshReceiverNoReport(level, worldPosition, ports.fluid(), coldCoolant, this);
+        fluidPortSubscriptions.refreshProviderNoReport(level, worldPosition, ports.fluid(), hotCoolant, this);
         coolMachine();
-        if (previousPower != energy.getPower()
-                || previousColdFill != coldCoolant.getFill()
+        if (previousColdFill != coldCoolant.getFill()
                 || previousHotFill != hotCoolant.getFill()
                 || Float.compare(previousTemperature, temperature) != 0) {
-            setChanged();
+            markRuntimeChanged();
         }
         networkPackNT(50);
     }
@@ -186,9 +189,32 @@ public abstract class PABlockEntity extends BlockEntity implements MenuProvider,
         return 64;
     }
 
-    public abstract List<EnergyPort> energyPorts();
+    // Both networks use the same physical ports. Only the relative geometry is shared,
+    // never the connections, redstone state or loaded chunks.
+    protected record PortLayout(List<FluidPort> fluid, List<EnergyPort> energy) {
+        PortLayout(List<FluidPort> ports) {
+            this(List.copyOf(ports), ports.stream()
+                    .map(port -> new EnergyPort(port.offset(), port.direction())).toList());
+        }
+    }
 
-    public abstract List<FluidPort> fluidPorts();
+    protected static Map<Direction, PortLayout> horizontalPorts(Function<Direction, List<FluidPort>> factory) {
+        var layouts = new EnumMap<Direction, PortLayout>(Direction.class);
+        for (Direction direction : Direction.Plane.HORIZONTAL) {
+            layouts.put(direction, new PortLayout(factory.apply(direction)));
+        }
+        return Map.copyOf(layouts);
+    }
+
+    protected abstract PortLayout portLayout();
+
+    public List<EnergyPort> energyPorts() {
+        return portLayout().energy();
+    }
+
+    public List<FluidPort> fluidPorts() {
+        return portLayout().fluid();
+    }
 
     protected Direction facing() {
         return getBlockState().hasProperty(HorizontalMachineBlock.FACING)
@@ -203,10 +229,6 @@ public abstract class PABlockEntity extends BlockEntity implements MenuProvider,
     protected static BlockPos rel(Direction direction, int distance) {
         return new BlockPos(direction.getStepX() * distance, direction.getStepY() * distance,
                 direction.getStepZ() * distance);
-    }
-
-    protected static EnergyPort energyPort(BlockPos offset, Direction direction) {
-        return new EnergyPort(offset, direction);
     }
 
     protected static FluidPort fluidPort(BlockPos offset, Direction direction) {
@@ -302,7 +324,16 @@ public abstract class PABlockEntity extends BlockEntity implements MenuProvider,
 
     @Override
     public void setPower(long power) {
+        long before = energy.getPower();
         energy.setPower(power);
+        if (before != energy.getPower()) {
+            markRuntimeChanged();
+        }
+    }
+
+    @Override
+    public boolean isEnergyLoaded() {
+        return isLoaded();
     }
 
     @Override
@@ -317,7 +348,40 @@ public abstract class PABlockEntity extends BlockEntity implements MenuProvider,
 
     @Override
     public long transferPower(long power) {
-        return energy.transferPower(power);
+        // The receiver rate equals capacity. Route FE, HE and item charging through setPower.
+        return isLoaded() ? HbmEnergyReceiver.super.transferPower(power) : Math.max(0L, power);
+    }
+
+    @Override
+    public long transferFluid(FluidType type, int pressure, long amount) {
+        if (!isLoaded()) return Math.max(0L, amount);
+        long remainder = HbmStandardFluidTransceiver.super.transferFluid(type, pressure, amount);
+        if (remainder < amount) onFluidChanged();
+        return remainder;
+    }
+
+    @Override
+    public void useUpFluid(FluidType type, int pressure, long amount) {
+        if (!isLoaded()) return;
+        int before = hotCoolant.getFill();
+        HbmStandardFluidTransceiver.super.useUpFluid(type, pressure, amount);
+        if (before != hotCoolant.getFill()) onFluidChanged();
+    }
+
+    @Override
+    public TankTransferReport transferFluidReport(FluidType type, int pressure, long amount) {
+        if (!isLoaded()) return TankTransferReport.empty(type, pressure, amount, false);
+        var report = HbmStandardFluidTransceiver.super.transferFluidReport(type, pressure, amount);
+        if (report.moved()) onFluidChanged();
+        return report;
+    }
+
+    @Override
+    public TankTransferReport useUpFluidReport(FluidType type, int pressure, long amount) {
+        if (!isLoaded()) return TankTransferReport.empty(type, pressure, amount, false);
+        var report = HbmStandardFluidTransceiver.super.useUpFluidReport(type, pressure, amount);
+        if (report.moved()) onFluidChanged();
+        return report;
     }
 
     @Override
@@ -385,7 +449,7 @@ public abstract class PABlockEntity extends BlockEntity implements MenuProvider,
     @Override
     public CompoundTag getUpdateTag() {
         return getClientSyncTag();
-}
+    }
 
     @Override
     public void handleUpdateTag(CompoundTag tag) {
@@ -458,7 +522,7 @@ public abstract class PABlockEntity extends BlockEntity implements MenuProvider,
 
     @Override
     public Component getDisplayName() {
-        return Component.translatable("container.hbm_ntm_rebirth.pa_" + variant.name().toLowerCase());
+        return Component.translatable("container.hbm_ntm_rebirth.pa_" + variant.name().toLowerCase(Locale.ROOT));
     }
 
     @Nullable
@@ -476,7 +540,15 @@ public abstract class PABlockEntity extends BlockEntity implements MenuProvider,
     }
 
     protected void onFluidChanged() {
-        setChanged();
+        markRuntimeChanged();
+    }
+
+    // Power, temperature, coolant and the in-flight particle have no comparator output.
+    // Mark the owning chunk for saving without walking its neighbors on every transfer.
+    protected final void markRuntimeChanged() {
+        if (level != null && !level.isClientSide && !isRemoved()) {
+            level.blockEntityChanged(worldPosition);
+        }
     }
 
     @Override
@@ -533,18 +605,7 @@ public abstract class PABlockEntity extends BlockEntity implements MenuProvider,
         return new AABB(worldPosition.offset(minX, minY, minZ), worldPosition.offset(maxX, maxY, maxZ));
     }
 
-    protected boolean isLoaded(BlockPos pos) {
-        return level != null && level.hasChunkAt(pos);
-    }
-
-    protected BlockEntity resolveCore(BlockPos pos) {
-        if (level == null) {
-            return null;
-        }
-        return com.hbm.ntm.multiblock.MultiblockHelper.resolveCoreBlockEntity(level, pos);
-    }
-
-    private class PaProxyProvider implements ICapabilityProvider, HbmEnergyReceiver {
+    private class PaProxyProvider implements ICapabilityProvider, HbmEnergyReceiver, MachineFluidReceiver {
         private final LazyOptional<IItemHandler> proxyItemHandler;
 
         private PaProxyProvider(IItemHandler itemHandler) {
@@ -583,6 +644,26 @@ public abstract class PABlockEntity extends BlockEntity implements MenuProvider,
         @Override
         public boolean allowDirectProvision() {
             return PABlockEntity.this.allowDirectProvision();
+        }
+
+        @Override
+        public List<HbmFluidTank> getAllTanks() {
+            return PABlockEntity.this.getAllTanks();
+        }
+
+        @Override
+        public List<HbmFluidTank> getReceivingTanks() {
+            return PABlockEntity.this.getReceivingTanks();
+        }
+
+        @Override
+        public boolean canAccessMachineFluids() {
+            return com.hbm.ntm.util.HbmRegistryUtil.isCurrentBlockEntity(PABlockEntity.this);
+        }
+
+        @Override
+        public void onMachineFluidTransfer() {
+            PABlockEntity.this.onFluidChanged();
         }
 
         @Override

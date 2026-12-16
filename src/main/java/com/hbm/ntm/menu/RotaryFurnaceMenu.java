@@ -20,7 +20,7 @@ import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraftforge.common.ForgeHooks;
 
-public class RotaryFurnaceMenu extends AbstractContainerMenu {
+public class RotaryFurnaceMenu extends AbstractContainerMenu implements IndustrialRecipeTransfer {
     private static final int MACHINE_SLOT_COUNT = RotaryFurnaceBlockEntity.SLOT_COUNT;
     private static final int PLAYER_INVENTORY_START = MACHINE_SLOT_COUNT;
     private static final int PLAYER_SLOT_END = PLAYER_INVENTORY_START + 36;

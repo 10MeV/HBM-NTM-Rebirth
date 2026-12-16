@@ -20,7 +20,6 @@ import com.hbm.ntm.menu.PyroOvenMenu;
 import com.hbm.ntm.particle.ParticleUtil;
 import com.hbm.ntm.pollution.PollutionManager;
 import com.hbm.ntm.pollution.PollutionType;
-import com.hbm.ntm.recipe.HbmItemOutput;
 import com.hbm.ntm.recipe.LegacyMachineUpgradeManager;
 import com.hbm.ntm.recipe.ModRecipes;
 import com.hbm.ntm.recipe.PyroOvenRecipe;
@@ -627,20 +626,15 @@ public class PyroOvenBlockEntity extends HbmEnergyAndFluidBlockEntity
                 return false;
             }
         }
-        List<ItemStack> outputs = new ArrayList<>();
-        recipe.outputItem().map(HbmItemOutput::representativeStack).ifPresent(outputs::add);
-        recipe.inputItem().ifPresent(input -> outputs.addAll(input.remainingItems(items.getStackInSlot(SLOT_INPUT))));
-        return canFitOutputs(outputs);
+        return canFitOutputs(recipe);
     }
 
     private boolean canAcceptOutputFluid(HbmFluidStack output) {
         if (output.isEmpty()) {
             return true;
         }
-        if (outputTank.getTankType() != output.type() || outputTank.getPressure() != output.pressure()) {
-            return true;
-        }
-        return outputTank.getFill() + output.amount() <= outputTank.getMaxFill();
+        return output.amount() <= outputTank.getSpace() && (outputTank.getFill() == 0
+                || (outputTank.getTankType() == output.type() && outputTank.getPressure() == output.pressure()));
     }
 
     private int effectiveDuration(PyroOvenRecipe recipe) {
@@ -649,12 +643,10 @@ public class PyroOvenBlockEntity extends HbmEnergyAndFluidBlockEntity
     }
 
     private void finishRecipe(PyroOvenRecipe recipe) {
-        List<ItemStack> inputRemainders = recipe.inputItem()
-                .map(input -> input.remainingItems(items.getStackInSlot(SLOT_INPUT)))
-                .orElseGet(List::of);
+        List<ItemStack> inputRemainders = inputRemainders(recipe);
         recipe.outputItem().map(output -> output.collapse(level.random)).ifPresent(this::addOutput);
         recipe.outputFluid().ifPresent(this::addOutputFluid);
-        recipe.inputItem().ifPresent(input -> items.extractItem(SLOT_INPUT, input.count(), false));
+        recipe.inputItem().ifPresent(input -> HbmInventoryUtil.consumeMatchedInput(items, SLOT_INPUT, input.count()));
         inputRemainders.forEach(this::addOutput);
         recipe.inputFluid().ifPresent(input -> inputTank.drain(input.amount(), false));
         onFluidContentsChanged();
@@ -670,8 +662,17 @@ public class PyroOvenBlockEntity extends HbmEnergyAndFluidBlockEntity
         outputTank.setFill(outputTank.getFill() + output.amount());
     }
 
-    private boolean canFitOutputs(List<ItemStack> outputs) {
-        return HbmInventoryUtil.canFitLegacyOutput(items, SLOT_OUTPUT, outputs);
+    private List<ItemStack> inputRemainders(PyroOvenRecipe recipe) {
+        return recipe.inputItem().map(input -> input.remainingItems(items.getStackInSlot(SLOT_INPUT)))
+                .orElseGet(List::of);
+    }
+
+    private boolean canFitOutputs(PyroOvenRecipe recipe) {
+        List<ItemStack> returns = inputRemainders(recipe);
+        if (recipe.outputItem().isEmpty()) {
+            return HbmInventoryUtil.canFitLegacyOutput(items, SLOT_OUTPUT, returns);
+        }
+        return HbmInventoryUtil.canFitLegacyProduct(items, SLOT_OUTPUT, recipe.outputItem().get(), returns);
     }
 
     private void addOutput(ItemStack stack) {

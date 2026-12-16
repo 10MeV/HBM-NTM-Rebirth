@@ -26,36 +26,37 @@ public final class CustomNukeExplosion {
         }
 
         if (schrab > 0.0F) {
-            schrab = adjustedSchrab(tnt, nuke, hydro, amat, schrab);
+            schrab = Math.min(schrab + (amat / 2.0F + hydro / 4.0F + nuke / 8.0F + tnt / 16.0F), MAX_SCHRAB);
             NuclearExplosionUtil.spawnFleija(level, x + 0.5D, y + 0.5D, z + 0.5D, (int) schrab);
             return;
         }
 
         if (amat > 0.0F) {
-            amat = adjustedAntimatter(tnt, nuke, hydro, amat);
+            amat = Math.min(amat + (hydro / 2.0F + nuke / 4.0F + tnt / 8.0F), MAX_AMAT);
             WeaponExplosionUtil.spawnBalefire(level, x + 0.5D, y + 0.5D, z + 0.5D, (int) amat,
-                    x + 0.5D, y + 5.0D, z + 0.5D);
+                    x + 0.5D, y + 5.0D, z + 0.5D, amat);
             return;
         }
 
         if (hydro > 0.0F) {
-            hydro = adjustedHydrogen(tnt, nuke, hydro);
+            hydro = Math.min(hydro + (nuke / 2.0F + tnt / 4.0F), MAX_HYDRO);
             dirty *= 0.25F;
             NuclearExplosionUtil.spawnNuclearWithFallout(level, (int) hydro, x + 0.5D, y + 0.5D, z + 0.5D,
-                    (int) dirty, x + 0.5D, y + 5.0D, z + 0.5D);
+                    (int) dirty, x + 0.5D, y + 5.0D, z + 0.5D, hydro);
             return;
         }
 
         if (nuke > 0.0F) {
             nuke = adjustedNuclear(tnt, nuke);
-            NuclearExplosionUtil.spawnNuclearWithFallout(level, (int) nuke, x + 0.5D, y + 5.0D, z + 0.5D, (int) dirty);
+            NuclearExplosionUtil.spawnNuclearWithFallout(level, (int) nuke, x + 0.5D, y + 5.0D, z + 0.5D, (int) dirty,
+                    x + 0.5D, y + 5.0D, z + 0.5D, nuke);
             return;
         }
 
         if (tnt >= 75.0F) {
             tnt = Math.min(tnt, MAX_TNT);
             NuclearExplosionUtil.spawnNuclearNoFallout(level, (int) tnt, x + 0.5D, y + 0.5D, z + 0.5D,
-                    x + 0.5D, y + 5.0D, z + 0.5D);
+                    x + 0.5D, y + 5.0D, z + 0.5D, tnt);
         } else if (tnt > 0.0F) {
             ExplosionLarge.explode(level, x + 0.5D, y + 0.5D, z + 0.5D, tnt, true, true, true);
         }

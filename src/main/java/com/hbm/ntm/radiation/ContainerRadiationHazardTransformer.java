@@ -1,38 +1,92 @@
 package com.hbm.ntm.radiation;
 
 import com.hbm.ntm.block.CrateBlock;
+import com.hbm.ntm.compat.CarriedContainerInventory;
 import com.hbm.ntm.registry.ModItems;
 import com.hbm.ntm.util.HbmItemStackUtil;
 import com.hbm.ntm.util.HbmMathUtil;
 import net.minecraft.core.NonNullList;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
+import net.minecraftforge.items.IItemHandler;
+import net.minecraftforge.registries.ForgeRegistries;
 
 import java.util.List;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.Set;
 
 public class ContainerRadiationHazardTransformer implements HazardTransformer {
     private static final int STORAGE_CRATE_SCAN_SLOTS = 104;
     private static final int TOOLBOX_SCAN_SLOTS = 24;
     private static final int LEAD_BOX_SCAN_SLOTS = 20;
     private static final int PLASTIC_BAG_SCAN_SLOTS = 1;
+    private static final ThreadLocal<Set<IItemHandler>> ACTIVE_INVENTORIES =
+            ThreadLocal.withInitial(() -> Collections.newSetFromMap(new IdentityHashMap<>()));
     @Override
     public void transformPost(ItemStack stack, List<HazardEntry> entries) {
-        if (!stack.hasTag()) {
-            return;
-        }
-
         ContainerKind kind = ContainerKind.of(stack.getItem());
-        if (kind == null) {
+        // ME keys carry long amounts and are read by their own transformer.
+        if (kind == null && MeRadiationHazardTransformer.isMeStorageItem(stack.getItem())) {
             return;
         }
-        float radiation = kind.readRadiation(stack.getTag());
-        radiation = kind.transform(radiation);
+        float radiation;
+        if (kind != null) {
+            if (!stack.hasTag()) {
+                return;
+            }
+            radiation = kind.transform(kind.readRadiation(stack.getTag()));
+        } else {
+            radiation = readModernContainerRadiation(stack);
+        }
         if (radiation > 0.0F) {
             entries.add(new HazardEntry(HazardType.RADIATION, radiation));
         }
+    }
+
+    private static float readModernContainerRadiation(ItemStack stack) {
+        IItemHandler inventory = CarriedContainerInventory.get(stack);
+        if (inventory != null) {
+            Set<IItemHandler> active = ACTIVE_INVENTORIES.get();
+            // A capability can expose its own item or another view of the same
+            // backpack. Keep this path-local so separate sibling slots still add.
+            if (active.size() >= 64 || !active.add(inventory)) {
+                return 0.0F;
+            }
+            try {
+                float radiation = 0.0F;
+                int slots = inventory.getSlots();
+                for (int slot = 0; slot < slots; slot++) {
+                    radiation += HazardRegistry.getStackRadiation(inventory.getStackInSlot(slot));
+                }
+                return radiation;
+            } finally {
+                active.remove(inventory);
+                if (active.isEmpty()) {
+                    ACTIVE_INVENTORIES.remove();
+                }
+            }
+        }
+        // Only vanilla owns this fallback contract. A mod's similarly named
+        // NBT may be private storage or configuration; require its public handler.
+        var itemId = ForgeRegistries.ITEMS.getKey(stack.getItem());
+        CompoundTag blockEntity = stack.getItem() instanceof BlockItem
+                && itemId != null && itemId.getNamespace().equals("minecraft")
+                ? stack.getTagElement("BlockEntityTag") : null;
+        if (blockEntity == null) {
+            return 0.0F;
+        }
+        ListTag items = blockEntity.getList("Items", Tag.TAG_COMPOUND);
+        float radiation = 0.0F;
+        for (int slot = 0; slot < items.size(); slot++) {
+            radiation += HazardRegistry.getStackRadiation(ItemStack.of(items.getCompound(slot)));
+        }
+        return radiation;
     }
 
     private static float readLegacySlotRadiation(CompoundTag tag, int maxSlots) {

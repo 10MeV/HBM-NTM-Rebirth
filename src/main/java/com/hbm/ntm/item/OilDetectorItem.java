@@ -1,14 +1,14 @@
 package com.hbm.ntm.item;
 
+import com.hbm.main.ServerProxy;
 import com.hbm.ntm.network.ModMessages;
 import com.hbm.ntm.registry.ModBlocks;
-import com.hbm.ntm.registry.ModSounds;
+import com.hbm.ntm.sound.LegacySoundPlayer;
 import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.player.Player;
@@ -21,8 +21,6 @@ import net.minecraftforge.registries.RegistryObject;
 import org.jetbrains.annotations.Nullable;
 
 public class OilDetectorItem extends Item {
-    private static final int INFORM_ID_DETONATOR = 8;
-
     public OilDetectorItem(Properties properties) {
         super(properties);
     }
@@ -46,9 +44,8 @@ public class OilDetectorItem extends Item {
                 case NONE -> Component.translatable("item.hbm_ntm_rebirth.oil_detector.noOil")
                         .withStyle(ChatFormatting.RED);
             };
-            ModMessages.sendPlayerInform(serverPlayer, message, INFORM_ID_DETONATOR);
-            level.playSound(null, player.blockPosition(), ModSounds.ITEM_TECH_BLEEP.get(), SoundSource.PLAYERS,
-                    1.0F, 1.0F);
+            ModMessages.sendPlayerInform(serverPlayer, message, ServerProxy.ID_DETONATOR);
+            LegacySoundPlayer.playLegacyTechBleep(serverPlayer, 1.0F, 1.0F);
         }
         player.swing(hand, true);
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);

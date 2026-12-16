@@ -91,7 +91,12 @@ public final class RBMKDialPlanner {
     }
 
     private static int readLegacyColumnHeightAbove(Map<DialKey, String> rules) {
-        return readIntClamped(rules, DialKey.COLUMN_HEIGHT, 2, 16) - 1;
+        return columnHeightAbove(parseInt(valueOrDefault(rules == null ? null : rules.get(DialKey.COLUMN_HEIGHT),
+                DialKey.COLUMN_HEIGHT), DialKey.COLUMN_HEIGHT.intDefault()));
+    }
+
+    static int columnHeightAbove(int totalHeight) {
+        return clamp(totalHeight, 2, 16) - 1;
     }
 
     private static String valueOrDefault(String value, DialKey key) {

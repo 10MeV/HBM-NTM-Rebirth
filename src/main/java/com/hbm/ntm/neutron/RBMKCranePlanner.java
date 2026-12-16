@@ -223,10 +223,14 @@ public final class RBMKCranePlanner {
 
         return new MovePlan(
                 new CranePosition(
-                        clamp(posFront, -bounds.spanBack(), bounds.spanFront()),
-                        clamp(posLeft, -bounds.spanRight(), bounds.spanLeft())),
+                        clampOffset(posFront, bounds.spanBack(), bounds.spanFront()),
+                        clampOffset(posLeft, bounds.spanRight(), bounds.spanLeft())),
                 tiltFront,
                 tiltLeft);
+    }
+
+    public static double clampOffset(double offset, int negativeSpan, int positiveSpan) {
+        return clamp(offset, -negativeSpan, positiveSpan);
     }
 
     public static LoadMotionPlan planLoadMotion(double progress, boolean goesDown, boolean targetLoadable,

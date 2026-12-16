@@ -8,7 +8,6 @@ import com.hbm.ntm.fluid.FluidType;
 import com.hbm.ntm.fluid.HbmFluids;
 import com.hbm.ntm.registry.ModItems;
 import com.hbm.ntm.util.HbmTextUtil;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -30,8 +29,7 @@ public class ICFPelletItem extends Item {
     private static final long BASE_MAX_DEPLETION = 50_000_000_000L;
     private static final long BASE_FUSING_DIFFICULTY = 10_000_000L;
 
-    private static final Map<FluidType, FuelType> FLUID_FUELS = new HashMap<>();
-    private static final Map<NTMMaterial, FuelType> MATERIAL_FUELS = new HashMap<>();
+    private static final FuelType[] FUEL_TYPES = FuelType.values();
 
     public ICFPelletItem(Properties properties) {
         super(properties.stacksTo(1));
@@ -63,8 +61,7 @@ public class ICFPelletItem extends Item {
             return first ? FuelType.DEUTERIUM : FuelType.TRITIUM;
         }
         int ordinal = stack.getTag().getByte(first ? TAG_TYPE_1 : TAG_TYPE_2);
-        FuelType[] values = FuelType.values();
-        return ordinal >= 0 && ordinal < values.length ? values[ordinal] : first ? FuelType.DEUTERIUM : FuelType.TRITIUM;
+        return ordinal >= 0 && ordinal < FUEL_TYPES.length ? FUEL_TYPES[ordinal] : first ? FuelType.DEUTERIUM : FuelType.TRITIUM;
     }
 
     public static long getMaxDepletion(ItemStack stack) {
@@ -95,15 +92,13 @@ public class ICFPelletItem extends Item {
     }
 
     public static FuelType fuelFromFluid(FluidType type) {
-        initMaps();
-        return FLUID_FUELS.get(type);
+        return type == null ? null : FuelLookup.FLUIDS.get(type);
     }
 
     public static FuelType fuelFromItem(ItemStack stack) {
         if (stack.isEmpty()) {
             return null;
         }
-        initMaps();
         List<MaterialStack> materials = Mats.getMaterialsFromItem(stack);
         if (materials == null || materials.size() != 1) {
             return null;
@@ -112,7 +107,7 @@ public class ICFPelletItem extends Item {
         if (material.amount != MaterialShapes.INGOT.q(1)) {
             return null;
         }
-        return MATERIAL_FUELS.get(material.material);
+        return FuelLookup.MATERIALS.get(material.material);
     }
 
     public static int tint(ItemStack stack, int tintIndex) {
@@ -134,12 +129,17 @@ public class ICFPelletItem extends Item {
 
     @Override
     public int getBarWidth(ItemStack stack) {
-        return Math.round(13.0F - Math.min(13.0F, 13.0F * getDepletion(stack) / (float) getMaxDepletion(stack)));
+        return (int) Math.round(13.0D * (1.0D - depletionFraction(stack)));
     }
 
     @Override
     public int getBarColor(ItemStack stack) {
-        return 0x55FF55;
+        int green = (int) Math.round(255.0D * (1.0D - depletionFraction(stack)));
+        return (255 - green) << 16 | green << 8;
+    }
+
+    private static double depletionFraction(ItemStack stack) {
+        return Math.max(0.0D, Math.min(1.0D, getDepletion(stack) / (double) getMaxDepletion(stack)));
     }
 
     @Override
@@ -163,23 +163,23 @@ public class ICFPelletItem extends Item {
         return "icffuel." + type.name().toLowerCase(Locale.US);
     }
 
-    private static void initMaps() {
-        if (!FLUID_FUELS.isEmpty() && !MATERIAL_FUELS.isEmpty()) {
-            return;
-        }
-        FLUID_FUELS.put(HbmFluids.HYDROGEN, FuelType.HYDROGEN);
-        FLUID_FUELS.put(HbmFluids.DEUTERIUM, FuelType.DEUTERIUM);
-        FLUID_FUELS.put(HbmFluids.TRITIUM, FuelType.TRITIUM);
-        FLUID_FUELS.put(HbmFluids.HELIUM3, FuelType.HELIUM3);
-        FLUID_FUELS.put(HbmFluids.HELIUM4, FuelType.HELIUM4);
-        FLUID_FUELS.put(HbmFluids.OXYGEN, FuelType.OXYGEN);
-        FLUID_FUELS.put(HbmFluids.CHLORINE, FuelType.CHLORINE);
-        MATERIAL_FUELS.put(Mats.MAT_LITHIUM, FuelType.LITHIUM);
-        MATERIAL_FUELS.put(Mats.MAT_BERYLLIUM, FuelType.BERYLLIUM);
-        MATERIAL_FUELS.put(Mats.MAT_BORON, FuelType.BORON);
-        MATERIAL_FUELS.put(Mats.MAT_GRAPHITE, FuelType.CARBON);
-        MATERIAL_FUELS.put(Mats.MAT_SODIUM, FuelType.SODIUM);
-        MATERIAL_FUELS.put(Mats.MAT_CALCIUM, FuelType.CALCIUM);
+    // Resolve the material and fluid registries lazily, then publish both tables atomically.
+    private static final class FuelLookup {
+        private static final Map<FluidType, FuelType> FLUIDS = Map.of(
+                HbmFluids.HYDROGEN, FuelType.HYDROGEN,
+                HbmFluids.DEUTERIUM, FuelType.DEUTERIUM,
+                HbmFluids.TRITIUM, FuelType.TRITIUM,
+                HbmFluids.HELIUM3, FuelType.HELIUM3,
+                HbmFluids.HELIUM4, FuelType.HELIUM4,
+                HbmFluids.OXYGEN, FuelType.OXYGEN,
+                HbmFluids.CHLORINE, FuelType.CHLORINE);
+        private static final Map<NTMMaterial, FuelType> MATERIALS = Map.of(
+                Mats.MAT_LITHIUM, FuelType.LITHIUM,
+                Mats.MAT_BERYLLIUM, FuelType.BERYLLIUM,
+                Mats.MAT_BORON, FuelType.BORON,
+                Mats.MAT_GRAPHITE, FuelType.CARBON,
+                Mats.MAT_SODIUM, FuelType.SODIUM,
+                Mats.MAT_CALCIUM, FuelType.CALCIUM);
     }
 
     public enum FuelType {

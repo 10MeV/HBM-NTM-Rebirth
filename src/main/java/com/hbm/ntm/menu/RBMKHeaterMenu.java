@@ -82,6 +82,10 @@ public class RBMKHeaterMenu extends AbstractContainerMenu {
                 return ItemStack.EMPTY;
             }
             HbmInventoryMenuHelper.finishQuickMove(slot, stack);
+            // Partial merges can change a stack in place without calling the handler's setter.
+            if (!player.level().isClientSide) {
+                blockEntity.setChanged();
+            }
         }
         return result;
     }

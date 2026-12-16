@@ -129,14 +129,21 @@ public class HbmBlockStateProvider extends BlockStateProvider {
                         .rotationY((360 - (int) state.getValue(HorizontalMachineBlock.FACING).toYRot()) % 360)
                         .build());
         pistonInserterWithItemRenderer();
-        sidedCubeWithItem(ModBlocks.MACHINE_ELECTRIC_FURNACE_OFF,
+        sidedCubeWithItem(ModBlocks.MACHINE_ELECTRIC_FURNACE_OFF, Direction.SOUTH,
                 "machine_electric_furnace_bottom",
                 "machine_electric_furnace_top",
                 "machine_electric_furnace_side",
                 "machine_electric_furnace_front_off",
                 "machine_electric_furnace_side",
                 "machine_electric_furnace_side");
-        sidedCubeWithItem(ModBlocks.MACHINE_BOILER_OFF,
+        sidedCubeWithItem(ModBlocks.MACHINE_ELECTRIC_FURNACE_ON, Direction.SOUTH,
+                "machine_electric_furnace_bottom",
+                "machine_electric_furnace_top",
+                "machine_electric_furnace_side",
+                "legacy_blocks/machine_electric_furnace_front_on",
+                "machine_electric_furnace_side",
+                "machine_electric_furnace_side");
+        sidedCubeWithItem(ModBlocks.MACHINE_BOILER_OFF, Direction.SOUTH,
                 "machine_boiler_base",
                 "machine_boiler_base",
                 "machine_boiler_side",
@@ -165,14 +172,14 @@ public class HbmBlockStateProvider extends BlockStateProvider {
                 "machine_autocrafter_side",
                 "machine_autocrafter_side",
                 "machine_autocrafter_side");
-        sidedCubeWithItem(ModBlocks.MACHINE_TURBINE,
+        sidedCubeWithItem(ModBlocks.MACHINE_TURBINE, Direction.NORTH,
                 "machine_turbine_top",
                 "machine_turbine_top",
                 "machine_turbine_base",
                 "machine_turbine_base",
                 "machine_turbine_base",
                 "machine_turbine_base");
-        simpleCubeWithItem(ModBlocks.MACHINE_CONDENSER, "machine_condenser");
+        simpleCubeWithItem(ModBlocks.MACHINE_CONDENSER, "condenser");
         simpleSidedCubeWithItem(ModBlocks.DECON,
                 "decon_side",
                 "decon_top",
@@ -238,27 +245,27 @@ public class HbmBlockStateProvider extends BlockStateProvider {
         conveyorWithItem(ModBlocks.CONVEYOR_TRIPLE, "conveyor_triple");
         verticalConveyorWithItem(ModBlocks.CONVEYOR_LIFT, "conveyor");
         verticalConveyorWithItem(ModBlocks.CONVEYOR_CHUTE, "conveyor");
-        sidedCubeWithItem(ModBlocks.MACHINE_BATTERY,
+        sidedCubeWithItem(ModBlocks.MACHINE_BATTERY, Direction.SOUTH,
                 "battery_top",
                 "battery_top",
                 "battery_side_alt",
                 "battery_front_alt",
                 "battery_side_alt",
                 "battery_side_alt");
-        sidedCubeWithItem(ModBlocks.MACHINE_BATTERY_POTATO,
+        sidedCubeWithItem(ModBlocks.MACHINE_BATTERY_POTATO, Direction.SOUTH,
                 "battery_potato_top",
                 "battery_potato_top",
                 "battery_potato_side",
                 "battery_potato_front",
                 "battery_potato_side",
                 "battery_potato_side");
-        sidedCubeWithItem(ModBlocks.MACHINE_DINEUTRONIUM_BATTERY,
+        sidedCubeWithItem(ModBlocks.MACHINE_DINEUTRONIUM_BATTERY, Direction.SOUTH,
                 "battery_dineutronium_top",
                 "battery_dineutronium_top",
-                "battery_dineutronium_side",
+                "legacy_blocks/battery_dineutronium_side",
                 "battery_dineutronium_front",
-                "battery_dineutronium_side",
-                "battery_dineutronium_side");
+                "legacy_blocks/battery_dineutronium_side",
+                "legacy_blocks/battery_dineutronium_side");
         legacyCapacitorWithItem(ModBlocks.CAPACITOR_COPPER, "capacitor_copper_block", "copper");
         legacyCapacitorWithItem(ModBlocks.CAPACITOR_GOLD, "capacitor_gold_block", "gold");
         legacyCapacitorWithItem(ModBlocks.CAPACITOR_NIOBIUM, "capacitor_niobium_block", "niobium");
@@ -296,7 +303,7 @@ public class HbmBlockStateProvider extends BlockStateProvider {
                 "teleporter_side",
                 "teleporter_side");
         simpleSidedCubeWithItem(ModBlocks.MACHINE_SATLINKER,
-                "machine_satlinker_side",
+                "machine_satlinker_top",
                 "machine_satlinker_top",
                 "machine_satlinker_side",
                 "machine_satlinker_side",
@@ -325,8 +332,8 @@ public class HbmBlockStateProvider extends BlockStateProvider {
         simpleCubeWithItem(ModBlocks.SLIDING_SEAL_DOOR, "sliding_seal_door");
         simpleCubeWithItem(ModBlocks.SILO_HATCH, "silo_hatch");
         simpleCubeWithItem(ModBlocks.SILO_HATCH_LARGE, "silo_hatch_large");
-        simpleCubeWithItem(ModBlocks.CARGO_DOOR, "cargo_door");
-        sidedCubeWithItem(ModBlocks.MACHINE_CONTROLLER,
+        simpleCubeWithItem(ModBlocks.CARGO_DOOR, "block_steel");
+        sidedCubeWithItem(ModBlocks.MACHINE_CONTROLLER, Direction.NORTH,
                 "machine_controller_top",
                 "machine_controller_top",
                 "machine_controller",
@@ -354,6 +361,9 @@ public class HbmBlockStateProvider extends BlockStateProvider {
         existingModelWithItem(ModBlocks.RBMK_LEVER, "rbmk_panel_base");
         existingModelWithItem(ModBlocks.RBMK_NUMITRON, "rbmk_panel_base");
         existingModelWithItem(ModBlocks.RBMK_TERMINAL, "rbmk_panel_base");
+        simpleCubeWithItem(ModBlocks.RBMK_LOADER, "legacy_blocks/rbmk_loader");
+        simpleCubeWithItem(ModBlocks.RBMK_STEAM_INLET, "legacy_blocks/rbmk_steam_inlet");
+        simpleCubeWithItem(ModBlocks.RBMK_STEAM_OUTLET, "legacy_blocks/rbmk_steam_outlet");
         simpleCubeWithItem(ModBlocks.DECO_RBMK, "rbmk/rbmk_top");
         simpleCubeWithItem(ModBlocks.DECO_RBMK_SMOOTH, "rbmk/rbmk_blank_top");
         rbmkColumnWithItem(ModBlocks.RBMK_BLANK, "rbmk_blank");
@@ -624,7 +634,7 @@ public class HbmBlockStateProvider extends BlockStateProvider {
         simpleCubeWithItem("block_meteor_cobble", "meteor_cobble");
         simpleCubeWithItem("block_meteor_broken", "meteor_crushed");
         uberConcreteWithItem();
-        simpleCubeWithItem(ModBlocks.BLOCK_METEOR_MOLTEN, "block_meteor_molten");
+        simpleCubeWithItem(ModBlocks.BLOCK_METEOR_MOLTEN, "meteor_cobble_molten");
         simpleCubeWithItem("block_meteor_treasure", "meteor_treasure");
         simpleCubeWithItem(ModBlocks.METEOR_POLISHED, "meteor_polished");
         simpleCubeWithItem(ModBlocks.METEOR_BRICK, "meteor_brick");
@@ -1558,7 +1568,7 @@ public class HbmBlockStateProvider extends BlockStateProvider {
     }
 
     private void ashpitWithItemRenderer() {
-        ModelFile model = particleOnlyModel("machine_ashpit", "machines/heating_oven");
+        ModelFile model = models().getExistingFile(modLoc("block/machine_ashpit"));
         getVariantBuilder(ModBlocks.MACHINE_ASHPIT.get())
                 .forAllStates(state -> ConfiguredModel.builder()
                         .modelFile(model)
@@ -2176,14 +2186,18 @@ public class HbmBlockStateProvider extends BlockStateProvider {
     }
 
     private void basaltOreWithItem() {
-        getVariantBuilder(ModBlocks.ORE_BASALT.get());
+        var item = itemModels().getBuilder(ModBlocks.ORE_BASALT.getId().getPath());
         for (LegacyBasaltOreBlock.Variant variant : LegacyBasaltOreBlock.Variant.values()) {
             ModelFile model = basaltOreModel(variant.textureName());
             getVariantBuilder(ModBlocks.ORE_BASALT.get())
                     .partialState().with(LegacyBasaltOreBlock.VARIANT, variant.legacyMeta())
                     .modelForState().modelFile(model).addModel();
+            if (variant.legacyMeta() == 0) {
+                item.parent(model);
+            } else {
+                item.override().predicate(modLoc("legacy_variant"), variant.legacyMeta()).model(model).end();
+            }
         }
-        simpleBlockItem(ModBlocks.ORE_BASALT.get(), models().getExistingFile(modLoc("block/ore_basalt_sulfur")));
     }
 
     private void cokeBlockWithItem() {
@@ -2271,7 +2285,6 @@ public class HbmBlockStateProvider extends BlockStateProvider {
         ModelFile ceiling = models().getExistingFile(modLoc("block/wood_structure_ceiling"));
         ModelFile postsShort = models().getExistingFile(modLoc("block/wood_structure_scaffold_posts_short"));
         ModelFile postsTall = models().getExistingFile(modLoc("block/wood_structure_scaffold_posts_tall"));
-        ModelFile scaffoldInventory = models().getExistingFile(modLoc("block/wood_structure_scaffold_inventory"));
         ModelFile northBrace = models().getExistingFile(modLoc("block/wood_structure_scaffold_north"));
         ModelFile eastBrace = models().getExistingFile(modLoc("block/wood_structure_scaffold_east"));
         ModelFile southBrace = models().getExistingFile(modLoc("block/wood_structure_scaffold_south"));
@@ -2305,11 +2318,8 @@ public class HbmBlockStateProvider extends BlockStateProvider {
                 .condition(LegacyWoodStructureBlock.VARIANT, LegacyWoodStructureBlock.Variant.SCAFFOLD.legacyMeta())
                 .condition(LegacyWoodStructureBlock.UP, false).end();
 
-        var itemModel = itemModels().withExistingParent("wood_structure", modLoc("block/wood_structure_roof"));
-        itemModel.override().predicate(modLoc("legacy_variant"), LegacyWoodStructureBlock.Variant.SCAFFOLD.legacyMeta())
-                .model(scaffoldInventory).end();
-        itemModel.override().predicate(modLoc("legacy_variant"), LegacyWoodStructureBlock.Variant.CEILING.legacyMeta())
-                .model(ceiling).end();
+        // Authored item models own the fitted GUI transforms and variant overrides.
+        // Pointing overrides at world models would discard their inventory layout.
     }
 
     private ModelFile basaltOreModel(String textureName) {
@@ -2354,7 +2364,10 @@ public class HbmBlockStateProvider extends BlockStateProvider {
                 .setModels(new ConfiguredModel(infested), new ConfiguredModel(infestedAlt))
                 .partialState().with(LegacyGlyphidSpawnerBlock.VARIANT, 2)
                 .setModels(new ConfiguredModel(rad), new ConfiguredModel(radAlt));
-        simpleBlockItem(block.get(), standard);
+        // BlockGlyphid#getIcon(side, meta) uses meta % 2 in the inventory.
+        itemModels().getBuilder(block.getId().getPath()).parent(standard)
+                .override().predicate(modLoc("legacy_variant"), 1).model(infestedAlt).end()
+                .override().predicate(modLoc("legacy_variant"), 2).model(rad).end();
     }
 
     private void glyphidSpawnerWithItem() {
@@ -2369,7 +2382,9 @@ public class HbmBlockStateProvider extends BlockStateProvider {
                 .modelForState().modelFile(infested).addModel()
                 .partialState().with(LegacyGlyphidSpawnerBlock.VARIANT, 2)
                 .modelForState().modelFile(rad).addModel();
-        simpleBlockItem(block.get(), standard);
+        itemModels().getBuilder(block.getId().getPath()).parent(standard)
+                .override().predicate(modLoc("legacy_variant"), 1).model(infested).end()
+                .override().predicate(modLoc("legacy_variant"), 2).model(rad).end();
     }
 
     private RegistryObject<? extends Block> requireLegacyBlock(String legacyName) {
@@ -2536,6 +2551,7 @@ public class HbmBlockStateProvider extends BlockStateProvider {
 
     private void sidedCubeWithItem(
             RegistryObject<Block> block,
+            Direction modelFront,
             String down,
             String up,
             String north,
@@ -2552,7 +2568,8 @@ public class HbmBlockStateProvider extends BlockStateProvider {
                 new ResourceLocation(HbmNtm.MOD_ID, "block/" + east),
                 new ResourceLocation(HbmNtm.MOD_ID, "block/" + west))
                 .texture("particle", new ResourceLocation(HbmNtm.MOD_ID, "block/" + north));
-        horizontalBlock(block.get(), model);
+        // Forge assumes a north-facing front. The furnace, boiler and batteries use the south face.
+        horizontalBlock(block.get(), model, (int) modelFront.toYRot());
         simpleBlockItem(block.get(), model);
     }
 
@@ -2563,7 +2580,7 @@ public class HbmBlockStateProvider extends BlockStateProvider {
             String texture = textures[variant];
             ModelFile model = variant < 3
                     ? models().cubeAll("lightstone_" + variant, modLoc("block/" + texture))
-                    : models().cube("lightstone_" + variant, modLoc("block/" + texture),
+                    : models().cube("lightstone_" + variant, modLoc("block/" + texture + ".top"),
                             modLoc("block/" + texture + ".top"), modLoc("block/" + texture),
                             modLoc("block/" + texture), modLoc("block/" + texture), modLoc("block/" + texture))
                     .texture("particle", modLoc("block/" + texture));

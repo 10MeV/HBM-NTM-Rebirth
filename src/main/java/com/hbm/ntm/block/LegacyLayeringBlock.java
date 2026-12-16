@@ -1,5 +1,7 @@
 package com.hbm.ntm.block;
 
+import com.hbm.ntm.multiblock.DummyBlock;
+import com.hbm.ntm.multiblock.MultiblockHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.StringRepresentable;
@@ -67,7 +69,9 @@ public class LegacyLayeringBlock extends Block {
         }
         if (below.is(BlockTags.LEAVES)
                 || below.getBlock() instanceof RBMKDebrisBlock
-                || below.getBlock() instanceof ZirnoxDestroyedBlock) {
+                || below.getBlock() instanceof ZirnoxDestroyedBlock
+                || (below.getBlock() instanceof DummyBlock
+                && MultiblockHelper.resolveCoreState(level, belowPos).getBlock() instanceof ZirnoxDestroyedBlock)) {
             return true;
         }
         if (below.is(this) && below.getValue(LAYERS) == 8) {

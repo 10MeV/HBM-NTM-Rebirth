@@ -53,8 +53,6 @@ public class ICFPressBlockEntity extends HbmFluidNetworkBlockEntity
     public static final int MAX_MUON = 16;
     private static final int[] TOP_BOTTOM_SLOTS = {SLOT_EMPTY, SLOT_OUTPUT, SLOT_MUON, SLOT_MUON_OUT, SLOT_FUEL_1};
     private static final int[] SIDE_SLOTS = {SLOT_EMPTY, SLOT_OUTPUT, SLOT_MUON, SLOT_MUON_OUT, SLOT_FUEL_2};
-    private static final int[] UNSIDED_SLOTS = {
-            SLOT_EMPTY, SLOT_OUTPUT, SLOT_MUON, SLOT_MUON_OUT, SLOT_FUEL_1, SLOT_FUEL_2};
 
     private final HbmFluidTank deuteriumTank;
     private final HbmFluidTank tritiumTank;
@@ -71,7 +69,7 @@ public class ICFPressBlockEntity extends HbmFluidNetworkBlockEntity
 
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
-            if (stack.isEmpty()) return false;
+            if (isRemoved() || stack.isEmpty()) return false;
             if (stack.is(ModItems.ICF_PELLET_EMPTY.get())) return slot == SLOT_EMPTY;
             if (stack.is(ModItems.PARTICLE_MUON.get())) return slot == SLOT_MUON;
             return slot == SLOT_FUEL_1 || slot == SLOT_FUEL_2;
@@ -81,11 +79,22 @@ public class ICFPressBlockEntity extends HbmFluidNetworkBlockEntity
         public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
             return isItemValid(slot, stack) ? super.insertItem(slot, stack, simulate) : stack;
         }
+
+        @Override
+        public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
+            return isRemoved() ? ItemStack.EMPTY : super.extractItem(slot, amount, simulate);
+        }
+
+        @Override
+        public void setStackInSlot(int slot, @NotNull ItemStack stack) {
+            if (!isRemoved()) super.setStackInSlot(slot, stack);
+        }
     };
     private final LazyOptional<IItemHandler> topBottomItemHandler =
             LazyOptional.of(() -> new AccessibleItemHandler(TOP_BOTTOM_SLOTS));
     private final LazyOptional<IItemHandler> sideItemHandler =
             LazyOptional.of(() -> new AccessibleItemHandler(SIDE_SLOTS));
+    // The null side is the existing eight-slot internal bridge, including the two identifier slots.
     private final LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(() -> items);
     private int muon;
 
@@ -102,7 +111,7 @@ public class ICFPressBlockEntity extends HbmFluidNetworkBlockEntity
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, ICFPressBlockEntity press) {
-        if (level.isClientSide) {
+        if (level.isClientSide || press.isRemoved()) {
             return;
         }
         boolean changed = press.updateIdentifierTankTypes();
@@ -133,7 +142,7 @@ public class ICFPressBlockEntity extends HbmFluidNetworkBlockEntity
 
     @Override
     public void provideExtraInfo(CompoundTag data) {
-        data.putBoolean(CompatEnergyControl.B_ACTIVE, canPressNow());
+        data.putBoolean(CompatEnergyControl.B_ACTIVE, selectFuels() != null);
         data.putInt(CompatEnergyControl.I_MUON, muon);
         data.putDouble(CompatEnergyControl.S_LEVEL_PERCENT, muon * 100.0D / MAX_MUON);
     }
@@ -170,7 +179,7 @@ public class ICFPressBlockEntity extends HbmFluidNetworkBlockEntity
 
     @Override
     public long getDemand(FluidType type, int pressure) {
-        if (isRemoved()) return 0;
+        if (isRemoved() || type == null || type == HbmFluids.NONE) return 0;
         long space = 0;
         for (HbmFluidTank tank : getReceivingTanks()) {
             if (tank.getTankType() == type && tank.getPressure() == pressure) space += tank.getSpace();
@@ -350,29 +359,29 @@ public class ICFPressBlockEntity extends HbmFluidNetworkBlockEntity
     }
 
     private boolean press() {
-        if (!canPressNow()) {
+        FuelPair fuels = selectFuels();
+        if (fuels == null) {
             return false;
         }
-        FuelChoice first = chooseFuel(deuteriumTank, items.getStackInSlot(SLOT_FUEL_1));
-        FuelChoice second = chooseFuel(tritiumTank, items.getStackInSlot(SLOT_FUEL_2));
-        items.setStackInSlot(SLOT_OUTPUT, ICFPelletItem.setup(first.type, second.type, muon > 0));
+        items.setStackInSlot(SLOT_OUTPUT, ICFPelletItem.setup(fuels.first.type, fuels.second.type, muon > 0));
         items.extractItem(SLOT_EMPTY, 1, false);
-        consumeFuel(first, deuteriumTank, SLOT_FUEL_1);
-        consumeFuel(second, tritiumTank, SLOT_FUEL_2);
+        consumeFuel(fuels.first, deuteriumTank, SLOT_FUEL_1);
+        consumeFuel(fuels.second, tritiumTank, SLOT_FUEL_2);
         if (muon > 0) {
             muon--;
         }
         return true;
     }
 
-    private boolean canPressNow() {
+    @Nullable
+    private FuelPair selectFuels() {
         if (!items.getStackInSlot(SLOT_EMPTY).is(ModItems.ICF_PELLET_EMPTY.get())
                 || !items.getStackInSlot(SLOT_OUTPUT).isEmpty()) {
-            return false;
+            return null;
         }
         FuelChoice first = chooseFuel(deuteriumTank, items.getStackInSlot(SLOT_FUEL_1));
         FuelChoice second = chooseFuel(tritiumTank, items.getStackInSlot(SLOT_FUEL_2));
-        return first != null && second != null && first.type != second.type;
+        return first != null && second != null && first.type != second.type ? new FuelPair(first, second) : null;
     }
 
     private FuelChoice chooseFuel(HbmFluidTank tank, ItemStack solid) {
@@ -393,6 +402,9 @@ public class ICFPressBlockEntity extends HbmFluidNetworkBlockEntity
     }
 
     private record FuelChoice(FuelType type, boolean fluid) {
+    }
+
+    private record FuelPair(FuelChoice first, FuelChoice second) {
     }
 
     private static void writeTank(FriendlyByteBuf data, HbmFluidTank tank) {

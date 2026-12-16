@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:generic",
+  "pools": [
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "minecraft:value_check",
+          "value": {
+            "type": "hbm_ntm_rebirth:integer_range",
+            "min": 0,
+            "max": 9
+          },
+          "range": 0
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hbm_ntm_rebirth:warhead_generic_medium"
+        }
+      ]
+    }
+  ]
+}

@@ -424,6 +424,7 @@ import com.hbm.ntm.item.FluidPipeBlockItem;
 import com.hbm.ntm.item.HbmFluidContainerItem;
 import com.hbm.ntm.item.HotItem;
 import com.hbm.ntm.item.ICFPelletItem;
+import com.hbm.ntm.item.ItemBlueprints;
 import com.hbm.ntm.item.LegacyStateBlockItem;
 import com.hbm.ntm.item.MarshmallowItem;
 import com.hbm.ntm.item.OreByproductItem;
@@ -494,6 +495,7 @@ public final class ClientModEvents {
     @SubscribeEvent
     public static void clientSetup(FMLClientSetupEvent event) {
         event.enqueueWork(() -> {
+            com.hbm.ntm.client.render.HbmChunkVertexCompatibility.ensureFullPrecision();
             MenuScreens.register(ModMenuTypes.BASIC_MACHINE.get(), BasicMachineScreen::new);
             MenuScreens.register(ModMenuTypes.ANVIL.get(), AnvilScreen::new);
             MenuScreens.register(ModMenuTypes.ELECTRIC_PRESS.get(), ElectricPressScreen::new);
@@ -641,10 +643,14 @@ public final class ClientModEvents {
             MenuScreens.register(ModMenuTypes.RBMK_STORAGE.get(), RBMKStorageScreen::new);
             MenuScreens.register(ModMenuTypes.RBMK_OUTGASSER.get(), RBMKOutgasserScreen::new);
             MenuScreens.register(ModMenuTypes.RBMK_AUTOLOADER.get(), RBMKAutoloaderScreen::new);
+            ItemProperties.register(ModItems.BLUEPRINTS.get(), new ResourceLocation(HbmNtm.MOD_ID, "blueprint_kind"),
+                    (stack, level, entity, seed) -> ItemBlueprints.modelVariant(stack));
             ItemProperties.register(ModItems.MARSHMALLOW.get(), new ResourceLocation(HbmNtm.MOD_ID, "roasted"),
                     (stack, level, entity, seed) -> MarshmallowItem.isRoasted(stack) ? 1.0F : 0.0F);
             ItemProperties.register(ModItems.TOOLBOX.get(), new ResourceLocation(HbmNtm.MOD_ID, "open"),
                     (stack, level, entity, seed) -> ToolboxItem.isOpen(stack) ? 1.0F : 0.0F);
+            ItemProperties.register(ModItems.CONVEYOR_WAND.get(), new ResourceLocation(HbmNtm.MOD_ID, "conveyor_type"),
+                    (stack, level, entity, seed) -> com.hbm.ntm.item.ConveyorWandItem.getType(stack).ordinal());
             ItemProperties.register(ModItems.DRONE.get(), new ResourceLocation(HbmNtm.MOD_ID, "drone_type"),
                     (stack, level, entity, seed) -> DroneItem.modelVariant(stack));
             ItemProperties.register(ModItems.TRAIN.get(), new ResourceLocation(HbmNtm.MOD_ID, "train_variant"),
@@ -665,46 +671,13 @@ public final class ClientModEvents {
                     (stack, level, entity, seed) -> BedrockOreItem.modelVariant(stack));
             ItemProperties.register(ModItems.BEDROCK_ORE_FRAGMENT.get(), BedrockOreFragmentItem.VARIANT_PROPERTY,
                     (stack, level, entity, seed) -> BedrockOreFragmentItem.modelVariant(stack));
-            java.util.List.of(ModBlocks.SELLAFIELD, ModBlocks.DECO_TOASTER, ModBlocks.STEEL_SCAFFOLD,
-                            ModBlocks.RAD_ABSORBER, ModBlocks.WATZ_END)
-                    .forEach(block -> ItemProperties.register(block.get().asItem(),
-                            new ResourceLocation(HbmNtm.MOD_ID, "legacy_variant"),
-                            (stack, level, entity, seed) ->
-                                    ((LegacyStateBlockItem) stack.getItem()).getVariant(stack)));
-            ItemProperties.register(ModBlocks.BLOCK_COKE.get().asItem(), new ResourceLocation(HbmNtm.MOD_ID, "legacy_variant"),
-                    (stack, level, entity, seed) -> stack.getTag() == null
-                            ? 0.0F
-                            : stack.getTag().getInt(LegacyStateBlockItem.TAG_VARIANT));
-            ItemProperties.register(ModBlocks.CONCRETE_COLORED_EXT.get().asItem(), new ResourceLocation(HbmNtm.MOD_ID, "legacy_variant"),
-                    (stack, level, entity, seed) -> stack.getTag() == null
-                            ? 0.0F
-                            : stack.getTag().getInt(LegacyStateBlockItem.TAG_VARIANT));
-            ItemProperties.register(ModBlocks.legacyBlock("concrete_colored").get().asItem(),
-                    new ResourceLocation(HbmNtm.MOD_ID, "legacy_variant"),
-                    (stack, level, entity, seed) -> stack.getTag() == null
-                            ? 0.0F
-                            : stack.getTag().getInt(LegacyStateBlockItem.TAG_VARIANT));
-            ItemProperties.register(ModBlocks.STONE_BIOME.get().asItem(),
-                    new ResourceLocation(HbmNtm.MOD_ID, "legacy_variant"),
-                    (stack, level, entity, seed) -> stack.getTag() == null
-                            ? 0.0F
-                            : stack.getTag().getInt(LegacyStateBlockItem.TAG_VARIANT));
-            ItemProperties.register(ModBlocks.PLATEMETAL.get().asItem(),
-                    new ResourceLocation(HbmNtm.MOD_ID, "legacy_variant"),
-                    (stack, level, entity, seed) -> stack.getTag() == null
-                            ? 0.0F
-                            : stack.getTag().getInt(LegacyStateBlockItem.TAG_VARIANT));
-            ItemProperties.register(ModBlocks.WOOD_STRUCTURE.get().asItem(), new ResourceLocation(HbmNtm.MOD_ID, "legacy_variant"),
-                    (stack, level, entity, seed) -> stack.getTag() == null
-                            ? 0.0F
-                            : stack.getTag().getInt(LegacyStateBlockItem.TAG_VARIANT));
-            java.util.List.of(ModBlocks.LIGHTSTONE, ModBlocks.CONCRETE_SLAB, ModBlocks.CONCRETE_BRICK_SLAB,
-                            ModBlocks.BRICK_SLAB, ModBlocks.STONES_SLAB, ModBlocks.MASS_STORAGE)
-                    .forEach(block -> ItemProperties.register(block.get().asItem(),
-                            new ResourceLocation(HbmNtm.MOD_ID, "legacy_variant"),
-                            (stack, level, entity, seed) -> stack.getTag() == null
-                                    ? 0.0F
-                                    : stack.getTag().getInt(LegacyStateBlockItem.TAG_VARIANT)));
+            // The same metadata selects the placement state, display name and inventory model.
+            ResourceLocation legacyVariant = new ResourceLocation(HbmNtm.MOD_ID, "legacy_variant");
+            for (var entry : ModItems.ITEMS.getEntries()) {
+                if (entry.get() instanceof LegacyStateBlockItem item) {
+                    ItemProperties.register(item, legacyVariant, (stack, level, entity, seed) -> item.getVariant(stack));
+                }
+            }
             ModItems.HOT_ITEMS.stream()
                     .map(RegistryObject::get)
                     .forEach(item -> ItemProperties.register(item, new ResourceLocation(HbmNtm.MOD_ID, "hot"),
@@ -1077,6 +1050,7 @@ public final class ClientModEvents {
         event.registerEntityRenderer(ModEntityTypes.C130.get(), C130Renderer::new);
         event.registerEntityRenderer(ModEntityTypes.PARACHUTE_CRATE.get(), ParachuteCrateRenderer::new);
         event.registerEntityRenderer(ModEntityTypes.AIRSTRIKE_BOMBLET.get(), AirstrikeBombletRenderer::new);
+        event.registerEntityRenderer(ModEntityTypes.ORANGE_CLOUD_LOGIC.get(), NoopRenderer::new);
         event.registerEntityRenderer(ModEntityTypes.BOXCAR.get(), BoxcarRenderer::new);
         event.registerEntityRenderer(ModEntityTypes.CHEMICAL_PROJECTILE.get(), ChemicalProjectileRenderer::new);
         event.registerEntityRenderer(ModEntityTypes.DYNAMITE_STICK.get(), UniversalGrenadeRenderer::new);
@@ -1284,7 +1258,9 @@ public final class ClientModEvents {
                     && level != null && pos != null
                     && level.getBlockEntity(pos) instanceof FoundrySlagBlockEntity slag
                     && slag.getMaterialType() != null) {
-                return slag.getMaterialType().moltenColor;
+                var material = slag.getMaterialType();
+                // BlockDynamicSlag uses a remapped solid sprite except for equal endpoints.
+                return material.solidColorLight != material.solidColorDark ? 0xFFFFFF : material.moltenColor;
             }
             return 0xFFFFFF;
         }, ModBlocks.FOUNDRY_SLAG.get());

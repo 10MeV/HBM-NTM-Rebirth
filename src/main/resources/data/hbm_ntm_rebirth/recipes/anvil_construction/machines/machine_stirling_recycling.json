@@ -2,7 +2,15 @@
   "type": "hbm_ntm_rebirth:anvil_construction",
   "input": {
     "ingredient": {
-      "item": "hbm_ntm_rebirth:machine_stirling"
+      "type": "forge:difference",
+      "base": {
+        "item": "hbm_ntm_rebirth:machine_stirling"
+      },
+      "subtracted": {
+        "type": "forge:partial_nbt",
+        "item": "hbm_ntm_rebirth:machine_stirling",
+        "nbt": "{persistent:{missingCog:1b}}"
+      }
     }
   },
   "outputs": [

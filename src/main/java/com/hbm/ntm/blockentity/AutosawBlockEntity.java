@@ -518,21 +518,25 @@ public class AutosawBlockEntity extends HbmFluidNetworkBlockEntity
             }
         }
 
-        for (Map.Entry<BlockPos, BlockPos> entry : blockOwner.entrySet()) {
-            if (!entry.getValue().equals(hitCol)) {
-                continue;
-            }
-            BlockPos pos = entry.getKey();
-            BlockState state = level.getBlockState(pos);
-            if (isMaterial(state, "wood") && isWithinWorkingArea(pos)) {
-                BlockState sapling = saplingForLog(state);
-                if (sapling != null && canPlaceSapling(level, pos, sapling)) {
-                    level.destroyBlock(pos, true);
-                    level.setBlock(pos, sapling, Block.UPDATE_ALL);
+        Iterable<BlockPos> soundPositions = () -> blockOwner.entrySet().stream()
+                .filter(entry -> entry.getValue().equals(hitCol)).map(Map.Entry::getKey).iterator();
+        try (var ignored = com.hbm.ntm.sound.BlockBreakSoundBatch.begin(level, soundPositions)) {
+            for (Map.Entry<BlockPos, BlockPos> entry : blockOwner.entrySet()) {
+                if (!entry.getValue().equals(hitCol)) {
                     continue;
                 }
+                BlockPos pos = entry.getKey();
+                BlockState state = level.getBlockState(pos);
+                if (isMaterial(state, "wood") && isWithinWorkingArea(pos)) {
+                    BlockState sapling = saplingForLog(state);
+                    if (sapling != null && canPlaceSapling(level, pos, sapling)) {
+                        level.destroyBlock(pos, true);
+                        level.setBlock(pos, sapling, Block.UPDATE_ALL);
+                        continue;
+                    }
+                }
+                level.destroyBlock(pos, true);
             }
-            level.destroyBlock(pos, true);
         }
     }
 

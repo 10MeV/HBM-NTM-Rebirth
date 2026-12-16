@@ -22,6 +22,7 @@ import com.hbm.ntm.uninos.networkproviders.PlasmaNetwork;
 import com.hbm.ntm.uninos.networkproviders.PlasmaNode;
 import com.hbm.ntm.uninos.networkproviders.PlasmaNodespace;
 import com.hbm.ntm.util.HbmInventoryMenuHelper;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
@@ -57,6 +58,10 @@ public class FusionBreederBlockEntity extends HbmFluidNetworkBlockEntity
     public static final double CAPACITY = 10_000.0D;
     private static final String TAG_NEUTRON_ENERGY_SYNC = "neutronEnergySync";
     private static final String TAG_PROGRESS = "progress";
+    private static final Comparator<OutgasserRecipe> SOLID_ORDER = Comparator.comparingInt(OutgasserRecipe::sourceOrder)
+            .thenComparing(recipe -> recipe.getId().toString());
+    private static final Comparator<FusionFluidBreederRecipe> LIQUID_ORDER =
+            Comparator.comparingInt(FusionFluidBreederRecipe::sourceOrder).thenComparing(recipe -> recipe.getId().toString());
 
     private final HbmFluidTank inputTank;
     private final HbmFluidTank outputTank;
@@ -82,6 +87,8 @@ public class FusionBreederBlockEntity extends HbmFluidNetworkBlockEntity
     };
     private final LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> new AccessibleItemHandler());
     private PlasmaNode plasmaNode;
+    private Direction cachedPortFacing;
+    private List<FluidPort> fluidPorts;
     private double neutronEnergy;
     private double neutronEnergySync;
     private double progress;
@@ -100,7 +107,7 @@ public class FusionBreederBlockEntity extends HbmFluidNetworkBlockEntity
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, FusionBreederBlockEntity breeder) {
         boolean changed = breeder.updateIdentifierTankType();
-        changed |= breeder.tickServer(level);
+        breeder.tickServer(level);
         HbmFluidNetworkBlockEntity.serverTick(level, pos, state, breeder);
         breeder.networkPackNT(25);
         if (changed) {
@@ -136,11 +143,6 @@ public class FusionBreederBlockEntity extends HbmFluidNetworkBlockEntity
     @Override
     public AbstractContainerMenu createMenu(int containerId, Inventory inventory, Player player) {
         return new FusionBreederMenu(containerId, inventory, this);
-    }
-
-    @Override
-    public List<HbmFluidTank> getAllTanks() {
-        return List.of(inputTank, outputTank);
     }
 
     @Override
@@ -180,8 +182,11 @@ public class FusionBreederBlockEntity extends HbmFluidNetworkBlockEntity
     @Override
     protected Iterable<FluidPort> getFluidPorts() {
         Direction facing = facing();
+        if (facing == cachedPortFacing) {
+            return fluidPorts;
+        }
         Direction rot = facing.getClockWise();
-        return List.of(
+        fluidPorts = List.of(
                 FluidPort.of(facing.getStepX() * 3, 2, facing.getStepZ() * 3, facing),
                 FluidPort.of(rot.getStepX() * 2, 0, rot.getStepZ() * 2, rot),
                 FluidPort.of(-rot.getStepX() * 2, 0, -rot.getStepZ() * 2, rot.getOpposite()),
@@ -189,6 +194,8 @@ public class FusionBreederBlockEntity extends HbmFluidNetworkBlockEntity
                         facing.getStepZ() + rot.getStepZ() * 2, rot),
                 FluidPort.of(facing.getStepX() - rot.getStepX() * 2, 0,
                         facing.getStepZ() - rot.getStepZ() * 2, rot.getOpposite()));
+        cachedPortFacing = facing;
+        return fluidPorts;
     }
 
     @Override
@@ -343,9 +350,10 @@ public class FusionBreederBlockEntity extends HbmFluidNetworkBlockEntity
         return super.getCapability(capability, side);
     }
 
-    private boolean tickServer(Level level) {
-        if (!canProcessSolid() && !canProcessLiquid()) {
+    private void tickServer(Level level) {
+        if (!canProcessSolid() && !canProcessLiquid() && progress != 0.0D) {
             progress = 0.0D;
+            level.blockEntityChanged(worldPosition);
         }
         neutronEnergySync = neutronEnergy;
         ensureNode(level);
@@ -356,7 +364,6 @@ public class FusionBreederBlockEntity extends HbmFluidNetworkBlockEntity
             tryProvideFluidToPorts(outputTank.getTankType(), outputTank.getPressure(), this);
         }
         neutronEnergy = 0.0D;
-        return false;
     }
 
     private boolean updateIdentifierTankType() {
@@ -365,9 +372,9 @@ public class FusionBreederBlockEntity extends HbmFluidNetworkBlockEntity
     }
 
     private void ensureNode(Level level) {
-        Direction direction = facing().getOpposite();
-        BlockPos nodePos = worldPosition.relative(direction, 2).above(2);
         if (plasmaNode == null || plasmaNode.isExpired()) {
+            Direction direction = facing().getOpposite();
+            BlockPos nodePos = worldPosition.relative(direction, 2).above(2);
             PlasmaNode existing = PlasmaNodespace.getNode(level, nodePos);
             plasmaNode = existing == null
                     ? PlasmaNodespace.createNode(level, new PlasmaNode(nodePos, Set.of(direction)))
@@ -383,6 +390,7 @@ public class FusionBreederBlockEntity extends HbmFluidNetworkBlockEntity
         if (level == null || level.isClientSide) {
             return;
         }
+        double previousProgress = progress;
         if (canProcessSolid() || canProcessLiquid()) {
             progress += neutronEnergy;
             if (progress > CAPACITY) {
@@ -391,9 +399,14 @@ public class FusionBreederBlockEntity extends HbmFluidNetworkBlockEntity
                 }
                 progress = 0.0D;
                 setChanged();
+                return;
             }
         } else {
             progress = 0.0D;
+        }
+        if (previousProgress != progress) {
+            // Partial progress is persistent but does not change the inventory or comparator output.
+            level.blockEntityChanged(worldPosition);
         }
     }
 
@@ -432,10 +445,9 @@ public class FusionBreederBlockEntity extends HbmFluidNetworkBlockEntity
             if (recipe.fluidOutput().isPresent() && !canFitOutputFluid(recipe.fluidOutput().get())) {
                 continue;
             }
-            if (recipe.solidOutput().isPresent() && !canFitOutputItem(recipe.solidOutput().get())) {
-                continue;
+            if (canFitOutputItem(recipe)) {
+                return recipe;
             }
-            return recipe;
         }
         return null;
     }
@@ -453,12 +465,19 @@ public class FusionBreederBlockEntity extends HbmFluidNetworkBlockEntity
     }
 
     private List<OutgasserRecipe> sortedOutgasserRecipes() {
-        return level.getRecipeManager()
-                .getAllRecipesFor(ModRecipes.OUTGASSER.type().get())
-                .stream()
-                .sorted(Comparator.comparingInt(OutgasserRecipe::sourceOrder)
-                        .thenComparing(recipe -> recipe.getId().toString()))
-                .toList();
+        return inSourceOrder(level.getRecipeManager().getAllRecipesFor(ModRecipes.OUTGASSER.type().get()), SOLID_ORDER);
+    }
+
+    // Use a fresh snapshot for reloads. Keep early matches cheap and only copy when sorting is necessary.
+    private static <T> List<T> inSourceOrder(List<T> recipes, Comparator<T> order) {
+        for (int i = 1; i < recipes.size(); i++) {
+            if (order.compare(recipes.get(i - 1), recipes.get(i)) > 0) {
+                List<T> sorted = new ArrayList<>(recipes);
+                sorted.sort(order);
+                return sorted;
+            }
+        }
+        return recipes;
     }
 
     private boolean canProcessSpecialMeteoriteSword() {
@@ -468,9 +487,11 @@ public class FusionBreederBlockEntity extends HbmFluidNetworkBlockEntity
     }
 
     private static boolean isSpecialMeteoriteSwordInput(ItemStack stack) {
-        return java.util.Optional.ofNullable(ModItems.legacyItem("meteorite_sword_irradiated"))
-                .map(item -> stack.is(item.get()))
-                .orElse(false);
+        if (stack.isEmpty()) {
+            return false;
+        }
+        var sword = ModItems.legacyItem("meteorite_sword_irradiated");
+        return sword != null && stack.is(sword.get());
     }
 
     private boolean processSpecialMeteoriteSword() {
@@ -502,13 +523,13 @@ public class FusionBreederBlockEntity extends HbmFluidNetworkBlockEntity
         if (level == null || inputTank.isEmpty()) {
             return null;
         }
-        return level.getRecipeManager().getAllRecipesFor(ModRecipes.FUSION_FLUID_BREEDER.type().get()).stream()
-                .sorted(Comparator.comparingInt(FusionFluidBreederRecipe::sourceOrder)
-                        .thenComparing(recipe -> recipe.getId().toString()))
-                .filter(recipe -> recipe.matches(inputTank.getTankType(), inputTank.getFill())
-                        && canFitOutputFluid(recipe.output()))
-                .findFirst()
-                .orElse(null);
+        var recipes = level.getRecipeManager().getAllRecipesFor(ModRecipes.FUSION_FLUID_BREEDER.type().get());
+        for (FusionFluidBreederRecipe recipe : inSourceOrder(recipes, LIQUID_ORDER)) {
+            if (recipe.matches(inputTank.getTankType(), inputTank.getFill()) && canFitOutputFluid(recipe.output())) {
+                return recipe;
+            }
+        }
+        return null;
     }
 
     private boolean canFitOutputFluid(HbmFluidStack output) {
@@ -524,9 +545,14 @@ public class FusionBreederBlockEntity extends HbmFluidNetworkBlockEntity
         return outputTank.getFill() + output.amount() <= outputTank.getMaxFill();
     }
 
-    private boolean canFitOutputItem(ItemStack output) {
+    private boolean canFitOutputItem(OutgasserRecipe recipe) {
         ItemStack existing = items.getStackInSlot(SLOT_OUTPUT);
-        return existing.isEmpty() || (sameLegacyOutputItem(existing, output)
+        // solidOutput() copies the stack, which is unnecessary until the slot is occupied.
+        if (existing.isEmpty()) {
+            return true;
+        }
+        ItemStack output = recipe.solidOutput().orElse(null);
+        return output == null || (sameLegacyOutputItem(existing, output)
                 && existing.getCount() + output.getCount() <= existing.getMaxStackSize());
     }
 

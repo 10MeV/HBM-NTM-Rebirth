@@ -1,1 +1,17 @@
-{ "parent": "hbm_ntm_rebirth:block/glyphid_spawner" }
+{
+  "parent": "hbm_ntm_rebirth:block/glyphid_spawner",
+  "overrides": [
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:legacy_variant": 1
+      },
+      "model": "hbm_ntm_rebirth:block/glyphid_spawner_infested"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:legacy_variant": 2
+      },
+      "model": "hbm_ntm_rebirth:block/glyphid_spawner_rad"
+    }
+  ]
+}

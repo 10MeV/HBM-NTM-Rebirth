@@ -18,10 +18,8 @@ import com.hbm.ntm.fusion.FusionPowerReceiver;
 import com.hbm.ntm.menu.FusionPlasmaForgeMenu;
 import com.hbm.ntm.network.HbmLegacyControlReceiver;
 import com.hbm.ntm.recipe.GenericMachineRecipe;
-import com.hbm.ntm.recipe.GenericMachineRecipeExtraData;
 import com.hbm.ntm.recipe.GenericMachineRecipeRuntime;
 import com.hbm.ntm.recipe.GenericMachineRecipeSelector;
-import com.hbm.ntm.recipe.HbmIngredient;
 import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.registry.ModItems;
 import com.hbm.ntm.registry.ModSounds;
@@ -124,6 +122,9 @@ public class FusionPlasmaForgeBlockEntity extends HbmEnergyAndFluidBlockEntity
     private final LazyOptional<IItemHandler> itemHandler = LazyOptional.of(() -> new AccessibleItemHandler());
     private PlasmaNode receiverNode;
     private PlasmaNode providerNode;
+    private Direction cachedPortFacing;
+    private List<FluidPort> fluidPorts;
+    private List<EnergyPort> energyPorts;
     private String selectedRecipe = GenericMachineRecipeRuntime.NULL_RECIPE;
     private double progress;
     private boolean didProcess;
@@ -261,6 +262,10 @@ public class FusionPlasmaForgeBlockEntity extends HbmEnergyAndFluidBlockEntity
     }
 
     public boolean selectRecipe(String selection) {
+        if (!GenericMachineRecipeSelector.canSelect(level, GenericMachineRecipe.Machine.PLASMA_FORGE,
+                selection, items.getStackInSlot(SLOT_BLUEPRINT))) {
+            return false;
+        }
         selectedRecipe = GenericMachineRecipeSelector.normalize(selection);
         conformActiveRecipeTank();
         setChanged();
@@ -316,13 +321,8 @@ public class FusionPlasmaForgeBlockEntity extends HbmEnergyAndFluidBlockEntity
     }
 
     @Override
-    public List<HbmFluidTank> getAllTanks() {
-        return List.of(inputTank);
-    }
-
-    @Override
     public List<HbmFluidTank> getReceivingTanks() {
-        return List.of(inputTank);
+        return getAllTanks();
     }
 
     @Override
@@ -346,30 +346,32 @@ public class FusionPlasmaForgeBlockEntity extends HbmEnergyAndFluidBlockEntity
 
     @Override
     protected Iterable<FluidPort> getFluidPorts() {
+        ensurePorts();
+        return fluidPorts;
+    }
+
+    @Override
+    protected Iterable<EnergyPort> getEnergyPorts() {
+        ensurePorts();
+        return energyPorts;
+    }
+
+    private void ensurePorts() {
         Direction facing = facing();
+        if (facing == cachedPortFacing) {
+            return;
+        }
         Direction rot = facing.getClockWise();
-        List<FluidPort> ports = new ArrayList<>();
+        List<FluidPort> ports = new ArrayList<>(10);
         for (int i = -2; i <= 2; i++) {
             ports.add(FluidPort.of(facing.getStepX() * 6 + rot.getStepX() * i, 0,
                     facing.getStepZ() * 6 + rot.getStepZ() * i, facing));
             ports.add(FluidPort.of(-facing.getStepX() * 6 + rot.getStepX() * i, 0,
                     -facing.getStepZ() * 6 + rot.getStepZ() * i, facing.getOpposite()));
         }
-        return ports;
-    }
-
-    @Override
-    protected Iterable<EnergyPort> getEnergyPorts() {
-        Direction facing = facing();
-        Direction rot = facing.getClockWise();
-        List<EnergyPort> ports = new ArrayList<>();
-        for (int i = -2; i <= 2; i++) {
-            ports.add(EnergyPort.of(facing.getStepX() * 6 + rot.getStepX() * i, 0,
-                    facing.getStepZ() * 6 + rot.getStepZ() * i, facing));
-            ports.add(EnergyPort.of(-facing.getStepX() * 6 + rot.getStepX() * i, 0,
-                    -facing.getStepZ() * 6 + rot.getStepZ() * i, facing.getOpposite()));
-        }
-        return ports;
+        fluidPorts = List.copyOf(ports);
+        energyPorts = fluidPorts.stream().map(port -> new EnergyPort(port.offset(), port.direction())).toList();
+        cachedPortFacing = facing;
     }
 
     @Override
@@ -537,7 +539,9 @@ public class FusionPlasmaForgeBlockEntity extends HbmEnergyAndFluidBlockEntity
     @Override
     public boolean canReceiveClientControl(ServerPlayer player, CompoundTag tag) {
         return GenericMachineRecipeSelector.isSelectionTag(tag)
-                && hasLegacyUseDistance(player);
+                && hasLegacyUseDistance(player)
+                && GenericMachineRecipeSelector.canSelect(level, GenericMachineRecipe.Machine.PLASMA_FORGE,
+                        GenericMachineRecipeSelector.readSelection(tag), items.getStackInSlot(SLOT_BLUEPRINT));
     }
 
     @Override
@@ -583,13 +587,14 @@ public class FusionPlasmaForgeBlockEntity extends HbmEnergyAndFluidBlockEntity
 
         runBooster();
         ensureNodes(level);
-        GenericMachineRecipe recipe = activeRecipe(level);
+        GenericMachineRecipe recipe = getSelectedRecipeDefinition();
         updateMaxPower(recipe);
         HbmBatteryTransfer.chargeStorageFromItem(items.getStackInSlot(SLOT_BATTERY), energy, getMaxPower());
         if (inputTank.getTankType() != HbmFluids.NONE) {
             refreshTrackedReceiverFluidPorts(inputTank, this);
         }
-        boolean ignition = recipe == null || recipe.getExtraData().plasmaForge()
+        // ModuleMachineBase checks the selected recipe's ignition before any automatic switch.
+        boolean ignition = recipe != null && recipe.getExtraData().plasmaForge()
                 .map(extra -> extra.ignitionTemp() <= plasmaEnergySync)
                 .orElse(false);
         GenericMachineRecipeRuntime.ProcessingFactors factors =
@@ -597,7 +602,7 @@ public class FusionPlasmaForgeBlockEntity extends HbmEnergyAndFluidBlockEntity
         GenericMachineRecipeRuntime.ProcessingResult result = GenericMachineRecipeRuntime.update(
                 level, GenericMachineRecipe.Machine.PLASMA_FORGE, selectedRecipe, progress,
                 items.getStackInSlot(SLOT_BLUEPRINT), energy, items, INPUT_SLOTS, OUTPUT_SLOTS,
-                List.of(inputTank), List.of(), factors, ignition && recipe != null, TANK_CAPACITY, worldPosition);
+                getReceivingTanks(), List.of(), factors, ignition, TANK_CAPACITY, worldPosition);
         selectedRecipe = result.selectedRecipe();
         progress = result.progress();
         didProcess = result.didProcess();
@@ -610,34 +615,13 @@ public class FusionPlasmaForgeBlockEntity extends HbmEnergyAndFluidBlockEntity
                 || oldProcess != didProcess || oldBooster != booster || oldMaxPower != energy.getMaxPower();
     }
 
-    @Nullable
-    private GenericMachineRecipe activeRecipe(Level level) {
-        GenericMachineRecipe selected = GenericMachineRecipeRuntime.findByInternalName(level,
-                GenericMachineRecipe.Machine.PLASMA_FORGE, selectedRecipe);
-        if (selected != null
-                && GenericMachineRecipeSelector.isAllowedByBlueprint(selected, items.getStackInSlot(SLOT_BLUEPRINT))) {
-            GenericMachineRecipeRuntime.setupTanks(selected, List.of(inputTank), List.of(), TANK_CAPACITY);
-            return selected;
-        }
-        for (GenericMachineRecipe recipe : GenericMachineRecipeSelector.recipes(level,
-                GenericMachineRecipe.Machine.PLASMA_FORGE, items.getStackInSlot(SLOT_BLUEPRINT))) {
-            if (GenericMachineRecipeRuntime.canProcess(recipe, items, INPUT_SLOTS, OUTPUT_SLOTS,
-                    List.of(inputTank), List.of())) {
-                selectedRecipe = recipe.getInternalName();
-                GenericMachineRecipeRuntime.setupTanks(recipe, List.of(inputTank), List.of(), TANK_CAPACITY);
-                return recipe;
-            }
-        }
-        return selected;
-    }
-
     private void conformActiveRecipeTank() {
         if (level == null) {
             return;
         }
         GenericMachineRecipe recipe = GenericMachineRecipeRuntime.findByInternalName(level,
                 GenericMachineRecipe.Machine.PLASMA_FORGE, selectedRecipe);
-        GenericMachineRecipeRuntime.setupTanks(recipe, List.of(inputTank), List.of(), TANK_CAPACITY);
+        GenericMachineRecipeRuntime.setupTanks(recipe, getReceivingTanks(), List.of(), TANK_CAPACITY);
     }
 
     private void updateMaxPower(@Nullable GenericMachineRecipe recipe) {
@@ -671,15 +655,15 @@ public class FusionPlasmaForgeBlockEntity extends HbmEnergyAndFluidBlockEntity
         // of the machine facing, not the facing axis itself.
         Direction receiverDirection = facing.getClockWise();
         Direction providerDirection = receiverDirection.getOpposite();
-        BlockPos receiverPos = worldPosition.relative(receiverDirection, 5).above(2);
-        BlockPos providerPos = worldPosition.relative(providerDirection, 5).above(2);
         if (receiverNode == null || receiverNode.isExpired()) {
+            BlockPos receiverPos = worldPosition.relative(receiverDirection, 5).above(2);
             PlasmaNode existing = PlasmaNodespace.getNode(level, receiverPos);
             receiverNode = existing == null
                     ? PlasmaNodespace.createNode(level, new PlasmaNode(receiverPos, Set.of(receiverDirection)))
                     : existing;
         }
         if (providerNode == null || providerNode.isExpired()) {
+            BlockPos providerPos = worldPosition.relative(providerDirection, 5).above(2);
             PlasmaNode existing = PlasmaNodespace.getNode(level, providerPos);
             providerNode = existing == null
                     ? PlasmaNodespace.createNode(level, new PlasmaNode(providerPos, Set.of(providerDirection)))
@@ -698,7 +682,7 @@ public class FusionPlasmaForgeBlockEntity extends HbmEnergyAndFluidBlockEntity
     private void distributePlasma() {
         connected = false;
         PlasmaNetwork net = providerNode == null ? null : providerNode.getPlasmaNet();
-        List<?> receivers = net == null ? List.of() : net.receiverSnapshot();
+        List<?> receivers = net == null ? List.of() : net.liveReceivers();
         if (receivers.isEmpty()) {
             return;
         }
@@ -743,30 +727,8 @@ public class FusionPlasmaForgeBlockEntity extends HbmEnergyAndFluidBlockEntity
         if (!isInputSlot(slot) || stack.isEmpty() || level == null) {
             return false;
         }
-        GenericMachineRecipe recipe = getSelectedRecipeDefinition();
-        if (recipe == null) {
-            return false;
-        }
-        int inputIndex = slot - SLOT_INPUT_START;
-        List<HbmIngredient> inputs = recipe.getItemInputs();
-        if (inputIndex < inputs.size() && inputs.get(inputIndex).test(stack, true)) {
-            return true;
-        }
-        if (inputIndex != 0 || recipe.getAutoSwitchGroup() == null) {
-            return false;
-        }
-        String group = recipe.getAutoSwitchGroup();
-        ItemStack blueprint = items.getStackInSlot(SLOT_BLUEPRINT);
-        for (GenericMachineRecipe candidate : GenericMachineRecipeSelector.recipes(level,
-                GenericMachineRecipe.Machine.PLASMA_FORGE, blueprint)) {
-            if (!group.equals(candidate.getAutoSwitchGroup()) || candidate.getItemInputs().isEmpty()) {
-                continue;
-            }
-            if (candidate.getItemInputs().get(0).test(stack, true)) {
-                return true;
-            }
-        }
-        return false;
+        return GenericMachineRecipeRuntime.isItemValidForCurrentRecipe(getSelectedRecipeDefinition(),
+                GenericMachineRecipe.Machine.PLASMA_FORGE, level, slot, stack, INPUT_SLOTS, items.getStackInSlot(SLOT_BLUEPRINT));
     }
 
     private boolean canExtractExternalSlot(int slot) {

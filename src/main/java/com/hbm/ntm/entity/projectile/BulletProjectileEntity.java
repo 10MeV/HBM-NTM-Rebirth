@@ -104,6 +104,7 @@ public class BulletProjectileEntity extends Entity implements RadarDetectable, I
     private double clientVisualSpeed;
     private double legacyMovementSpeed;
     private long forcedChunk = Long.MIN_VALUE;
+    private boolean remoteChunkLoading;
     private int visualOnlyBeamTicks;
     private boolean beamInitialized;
     private Vec3 beamMovement;
@@ -249,6 +250,22 @@ public class BulletProjectileEntity extends Entity implements RadarDetectable, I
         setXRot(plan.pitch());
         yRotO = plan.yaw();
         xRotO = plan.pitch();
+    }
+
+    /** Only remote parent payloads opt in; shared ammunition configuration remains unchanged. */
+    public void enableRemoteChunkLoading() {
+        remoteChunkLoading = true;
+    }
+
+    public boolean keepsChunkLoaded() {
+        BulletConfig currentConfig = config();
+        return remoteChunkLoading || currentConfig != null && currentConfig.chunkloads();
+    }
+
+    @Override
+    public void onAddedToWorld() {
+        super.onAddedToWorld();
+        forceCurrentChunkIfConfigured(config());
     }
 
     @Override
@@ -923,7 +940,7 @@ public class BulletProjectileEntity extends Entity implements RadarDetectable, I
     }
 
     private void forceCurrentChunkIfConfigured(BulletConfig currentConfig) {
-        if (currentConfig.chunkloads()) {
+        if (remoteChunkLoading || currentConfig != null && currentConfig.chunkloads()) {
             forceCurrentChunk();
         }
     }

@@ -1,12 +1,16 @@
 package com.hbm.ntm.gametest;
 
 import com.hbm.ntm.HbmNtm;
+import com.hbm.ntm.block.HorizontalMachineBlock;
 import com.hbm.ntm.block.RBMKColumnBlock;
 import com.hbm.ntm.blockentity.FluidPipeBlockEntity;
 import com.hbm.ntm.blockentity.FluidTankBlockEntity;
 import com.hbm.ntm.blockentity.RBMKColumnBlockEntity;
 import com.hbm.ntm.fluid.*;
 import com.hbm.ntm.neutron.RBMKStructureDimensions;
+import com.hbm.ntm.neutron.RBMKRuntimeSettings;
+import com.hbm.ntm.neutron.RBMKThermalRuntime;
+import com.hbm.ntm.neutron.RBMKThermalState;
 import com.hbm.ntm.registry.ModBlocks;
 import com.hbm.ntm.registry.ModItems;
 import com.hbm.ntm.item.FluidIdentifierItem;
@@ -239,7 +243,20 @@ public final class RBMKFluidGameTests {
             var retainedFluids = new ArrayList<net.minecraftforge.fluids.capability.IFluidHandler>();
             for (int port = 0; port < offsets.size(); port++) {
                 var target = level.getBlockEntity(pos.offset(offsets.get(port))); check(target != null, "real source colored proxy exists");
+                var upper = level.getBlockEntity(pos.offset(offsets.get(port)).above());
+                check(upper != null, "upper welder proxy exists");
+                check(!upper.getCapability(ForgeCapabilities.ITEM_HANDLER, null).isPresent(), "upper proxy must not expose internal inventory");
+                for (var endpoint : List.of(target, upper)) {
+                    var receiver = (HbmFluidReceiver) endpoint;
+                    check(receiver.getAllTanks().equals(host.getAllTanks()), "all welder proxies share the same native tank");
+                    fluidTank.setFill(0);
+                    equal(0, receiver.transferFluid(HbmFluids.WATER, 0, 17), "native welder proxy accepts water");
+                    equal(17, fluidTank.getFill(), "native proxy credits the core once");
+                }
                 for (var face : Direction.values()) {
+                    check(!upper.getCapability(ForgeCapabilities.ITEM_HANDLER, face).isPresent(), "only colored base ports have item slots");
+                    check(upper.getCapability(ForgeCapabilities.ENERGY, face).isPresent(), "upper proxy retains power");
+                    check(upper.getCapability(ForgeCapabilities.FLUID_HANDLER, face).isPresent(), "upper proxy retains fluids");
                     var view = target.getCapability(ForgeCapabilities.ITEM_HANDLER, face).orElseThrow(AssertionError::new); retainedItems.add(view);
                     equal(2, view.getSlots(), "only this color input and shared output");
                     for (int slot = 0; slot < items.getSlots(); slot++) items.setStackInSlot(slot, ItemStack.EMPTY);
@@ -260,6 +277,202 @@ public final class RBMKFluidGameTests {
             for (int slot=0;slot<items.getSlots();slot++) items.setStackInSlot(slot,ItemStack.EMPTY); fluidTank.setFill(0); level.removeBlock(pos,false);
         }
         check(failures.isEmpty(), "real colored port cached views reject retired core: " + failures); helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "machineFluidPersistence")
+    public static void productionFluidTransfersPersistOnlyCommittedChangesAndRetireOnReplacement(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(2, 5, 2));
+        var chunk = level.getChunkAt(pos);
+        for (var block : List.of(ModBlocks.MACHINE_ARC_WELDER.get(), ModBlocks.MACHINE_SOLDERING_STATION.get(),
+                ModBlocks.MACHINE_MIXER.get(), ModBlocks.MACHINE_ASSEMBLY_MACHINE.get(), ModBlocks.MACHINE_CHEMICAL_PLANT.get(),
+                ModBlocks.MACHINE_ASSEMBLY_FACTORY.get(), ModBlocks.MACHINE_CHEMICAL_FACTORY.get(), ModBlocks.MACHINE_PRECASS.get(),
+                ModBlocks.MACHINE_PUREX.get(), ModBlocks.MACHINE_CYCLOTRON.get(), ModBlocks.MACHINE_STRAND_CASTER.get(),
+                ModBlocks.MACHINE_BLAST_FURNACE.get(), ModBlocks.MACHINE_ROTARY_FURNACE.get(),
+                ModBlocks.MACHINE_ELECTROLYSER.get(), ModBlocks.MACHINE_CRYSTALLIZER.get())) {
+            var state = block.defaultBlockState();
+            level.setBlock(pos, state, Block.UPDATE_ALL);
+            try {
+                var host = level.getBlockEntity(pos);
+                var receiver = (HbmStandardFluidReceiver) host;
+                check(((com.hbm.ntm.network.HbmLegacyLoadedTile) host).isLoaded(), "current host owns ports " + block);
+                var sender = host instanceof HbmStandardFluidSender source ? source : null;
+                var inputs = receiver.getReceivingTanks();
+                var outputs = sender == null ? List.<HbmFluidTank>of() : sender.getSendingTanks();
+                var input = inputs.isEmpty() ? null : inputs.get(0);
+                var output = outputs.isEmpty() ? null : outputs.get(0);
+                check(input != null || output != null, "machine has a fluid channel " + block);
+                if (input != null && input.getTankType() == HbmFluids.NONE) input.setTankType(HbmFluids.WATER);
+                if (output != null && output.getTankType() == HbmFluids.NONE) output.setTankType(HbmFluids.DIESEL);
+                if (input != null) input.setFill(0);
+                if (output != null) output.setFill(40);
+                chunk.setUnsaved(false);
+                if (input != null) {
+                    var type = input.getTankType();
+                    int pressure = input.getPressure();
+                    equal(17, receiver.previewTransferFluid(type, pressure, 17).movedMb(), "simulated fill " + block);
+                    equal(17, receiver.transferFluid(HbmFluids.NONE, pressure, 17), "wrong input " + block);
+                    check(!chunk.isUnsaved() && input.getFill() == 0, "refusal preserves input " + block);
+                    equal(17, receiver.transferFluidReport(type, pressure, 17).movedMb(), "reported fill " + block);
+                    check(chunk.isUnsaved() && input.getFill() == 17, "reported input persisted " + block);
+                    chunk.setUnsaved(false);
+                    equal(0, receiver.transferFluid(type, pressure, 6), "direct fill " + block);
+                    check(chunk.isUnsaved() && input.getFill() == 23, "native input persisted " + block);
+                    chunk.setUnsaved(false);
+                }
+                if (output != null) {
+                    var type = output.getTankType();
+                    int pressure = output.getPressure();
+                    equal(11, sender.previewUseUpFluid(type, pressure, 11).movedMb(), "simulated drain " + block);
+                    sender.useUpFluid(HbmFluids.NONE, pressure, 4);
+                    check(!chunk.isUnsaved() && output.getFill() == 40, "refusal preserves output " + block);
+                    equal(11, sender.useUpFluidReport(type, pressure, 11).movedMb(), "reported drain " + block);
+                    check(chunk.isUnsaved() && output.getFill() == 29, "reported output persisted " + block);
+                    chunk.setUnsaved(false);
+                    sender.useUpFluid(type, pressure, 5);
+                    check(chunk.isUnsaved() && output.getFill() == 24, "native output persisted " + block);
+                }
+                var fresh = ((net.minecraft.world.level.block.EntityBlock) block).newBlockEntity(pos, state);
+                fresh.load(host.saveWithoutMetadata());
+                level.removeBlockEntity(pos);
+                level.setBlockEntity(fresh);
+                check(((com.hbm.ntm.network.HbmLegacyLoadedTile) fresh).isLoaded(), "new host owns ports " + block);
+                if (input != null) equal(23, ((HbmStandardFluidReceiver) fresh).getReceivingTanks().get(0).getFill(),
+                        "input survives disk " + block);
+                if (output != null) equal(24, ((HbmStandardFluidSender) fresh).getSendingTanks().get(0).getFill(),
+                        "output survives disk " + block);
+                chunk.setUnsaved(false);
+                for (boolean detached : new boolean[] {false, true}) {
+                    if (detached) host.clearRemoved();
+                    check(!((com.hbm.ntm.network.HbmLegacyLoadedTile) host).isLoaded(), "retired host lost ports " + block);
+                    if (input != null) {
+                        var type = input.getTankType();
+                        int pressure = input.getPressure();
+                        equal(0, receiver.getDemand(type, pressure), "retired demand " + block);
+                        equal(4, receiver.transferFluid(type, pressure, 4), "retired input " + block);
+                        equal(0, receiver.transferFluidReport(type, pressure, 4).movedMb(), "retired reported input " + block);
+                        equal(23, input.getFill(), "retired input unchanged " + block);
+                    }
+                    if (output != null) {
+                        var type = output.getTankType();
+                        int pressure = output.getPressure();
+                        equal(0, sender.getFluidAvailable(type, pressure), "retired availability " + block);
+                        sender.useUpFluid(type, pressure, 4);
+                        equal(0, sender.useUpFluidReport(type, pressure, 4).movedMb(), "retired reported output " + block);
+                        equal(24, output.getFill(), "retired output unchanged " + block);
+                    }
+                }
+                check(!chunk.isUnsaved(), "retired transfers leave replacement clean " + block);
+            } finally {
+                level.removeBlock(pos, false);
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "welderProxyLifetime")
+    public static void arcWelderReplacedPortRejectsRetiredNativeAndForgeAccess(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(1, 5, 1));
+        var block = ModBlocks.MACHINE_ARC_WELDER.get();
+        var state = block.defaultBlockState().setValue(HorizontalMachineBlock.FACING, Direction.NORTH);
+        level.setBlock(pos, state, Block.UPDATE_ALL);
+        ((com.hbm.ntm.multiblock.LegacyMultiblockPlaceable) block)
+                .completeDirectMultiblockPlacement(level, pos, state, null, new ItemStack(block));
+        var host = (com.hbm.ntm.blockentity.ArcWelderBlockEntity) level.getBlockEntity(pos);
+        var port = pos.east();
+        var old = (com.hbm.ntm.blockentity.MultiblockDummyBlockEntity) level.getBlockEntity(port);
+        var tank = host.getInputTank();
+        tank.setTankType(HbmFluids.WATER);
+        try {
+            var view = old.getCapability(ForgeCapabilities.ITEM_HANDLER, Direction.EAST).orElseThrow(AssertionError::new);
+            var saved = old.saveWithoutMetadata();
+            var fresh = new com.hbm.ntm.blockentity.MultiblockDummyBlockEntity(port, old.getBlockState());
+            fresh.load(saved);
+            level.removeBlockEntity(port);
+            level.setBlockEntity(fresh);
+            check(level.getBlockEntity(port) == fresh && old.isRemoved(), "the replacement owns the original position");
+            for (boolean detached : new boolean[] {false, true}) {
+                if (detached) old.clearRemoved();
+                check(!old.canConnectEnergy(Direction.EAST) && !old.canConnectFluid(HbmFluids.WATER, Direction.EAST),
+                        "old proxy must not advertise connections after replacement");
+                equal(0, old.getDemand(HbmFluids.WATER, 0), "retired proxy has no fluid demand");
+                equal(23, old.transferFluid(HbmFluids.WATER, 0, 23), "retired proxy refuses native fluids");
+                equal(31, old.transferPower(31), "retired proxy refuses native HE");
+                check(old.getAllTanks().isEmpty(), "retired proxy does not expose the live tank");
+                check(!old.getCapability(ForgeCapabilities.ITEM_HANDLER, Direction.EAST).isPresent(),
+                        "old block entity cannot reacquire an inventory");
+                check(!view.insertItem(0, new ItemStack(Items.DIRT), false).isEmpty(), "old item view stays inert");
+            }
+            equal(0, tank.getFill(), "retired references left the live tank unchanged");
+            equal(0, host.getPower(), "retired references left the live HE unchanged");
+            check(host.getItems().getStackInSlot(0).isEmpty(), "retired references left the red input unchanged");
+            equal(0, fresh.transferFluid(HbmFluids.WATER, 0, 23), "new proxy accepts native fluids");
+            equal(0, fresh.transferPower(31), "new proxy accepts native HE");
+            equal(23, tank.getFill(), "new proxy credits fluids once");
+            equal(31, host.getPower(), "new proxy credits HE once");
+            var replacement = fresh.getCapability(ForgeCapabilities.ITEM_HANDLER, Direction.EAST).orElseThrow(AssertionError::new);
+            check(replacement.insertItem(0, new ItemStack(Items.DIRT), false).isEmpty()
+                    && host.getItems().getStackInSlot(0).getCount() == 1, "new proxy feeds the red slot");
+            var itemView = fresh.getCapability(ForgeCapabilities.ITEM_HANDLER, Direction.EAST);
+            var energyView = fresh.getCapability(ForgeCapabilities.ENERGY, Direction.WEST);
+            var reentrant = new ArrayList<Boolean>();
+            itemView.addListener(ignored -> reentrant.add(fresh.getCapability(ForgeCapabilities.ITEM_HANDLER, Direction.EAST).isPresent()));
+            energyView.addListener(ignored -> reentrant.add(fresh.getCapability(ForgeCapabilities.ENERGY, Direction.WEST).isPresent()));
+            fresh.load(fresh.saveWithoutMetadata());
+            check(reentrant.equals(List.of(false, false)), "callbacks cannot acquire views while the proxy reloads");
+            check(!itemView.isPresent() && !energyView.isPresent(), "reload invalidates both views");
+            check(!replacement.insertItem(0, new ItemStack(Items.DIRT), false).isEmpty(), "reload keeps the previous view retired");
+            check(fresh.getCapability(ForgeCapabilities.ITEM_HANDLER, Direction.EAST).isPresent(),
+                    "live proxy can be queried again after reload");
+        } finally {
+            host.getItems().setStackInSlot(0, ItemStack.EMPTY);
+            tank.setFill(0);
+            level.removeBlock(pos, false);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "welderProxyFacing")
+    public static void arcWelderRotatedPortRefreshesColorWithoutRevivingOldViews(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(1, 5, 1));
+        var block = ModBlocks.MACHINE_ARC_WELDER.get();
+        var state = block.defaultBlockState().setValue(HorizontalMachineBlock.FACING, Direction.NORTH);
+        level.setBlock(pos, state, Block.UPDATE_ALL);
+        ((com.hbm.ntm.multiblock.LegacyMultiblockPlaceable) block)
+                .completeDirectMultiblockPlacement(level, pos, state, null, new ItemStack(block));
+        var host = (com.hbm.ntm.blockentity.ArcWelderBlockEntity) level.getBlockEntity(pos);
+        var port = level.getBlockEntity(pos.east());
+        var items = host.getItems();
+        try {
+            var first = port.getCapability(ForgeCapabilities.ITEM_HANDLER, Direction.EAST);
+            var red = first.orElseThrow(AssertionError::new);
+            check(red.insertItem(0, new ItemStack(Items.DIRT), false).isEmpty() && items.getStackInSlot(0).is(Items.DIRT),
+                    "north-facing east port feeds red");
+            level.setBlock(pos, state.setValue(HorizontalMachineBlock.FACING, Direction.SOUTH), Block.UPDATE_CLIENTS);
+            check(level.getBlockEntity(pos.east()) == port && level.getBlockEntity(pos) == host,
+                    "rotation preserves the common base port and the core");
+            var second = port.getCapability(ForgeCapabilities.ITEM_HANDLER, Direction.EAST);
+            var green = second.orElseThrow(AssertionError::new);
+            check(green.insertItem(0, new ItemStack(Items.CLAY_BALL), false).isEmpty() && items.getStackInSlot(2).is(Items.CLAY_BALL),
+                    "fresh query after rotation feeds green");
+            check(!first.isPresent() && !red.insertItem(0, new ItemStack(Items.DIRT), false).isEmpty(),
+                    "previous red view is retired");
+            level.setBlock(pos, state, Block.UPDATE_CLIENTS);
+            var rebound = port.getCapability(ForgeCapabilities.ITEM_HANDLER, Direction.EAST).orElseThrow(AssertionError::new);
+            check(!second.isPresent() && !red.insertItem(0, new ItemStack(Items.DIRT), false).isEmpty(),
+                    "returning to red must not revive either old view");
+            check(rebound.insertItem(0, new ItemStack(Items.DIRT), false).isEmpty(), "fresh red view works");
+            equal(2, items.getStackInSlot(0).getCount(), "only live red views inserted");
+            equal(1, items.getStackInSlot(2).getCount(), "only the live green view inserted");
+        } finally {
+            level.setBlock(pos, state, Block.UPDATE_CLIENTS);
+            items.setStackInSlot(0, ItemStack.EMPTY);
+            items.setStackInSlot(2, ItemStack.EMPTY);
+            level.removeBlock(pos, false);
+        }
+        helper.succeed();
     }
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "heaterRetainedClosure")
@@ -2095,6 +2308,48 @@ public final class RBMKFluidGameTests {
         helper.succeed();
     }
 
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "icfReactorDucts")
+    public static void icfReactorRetriesAllSixLateAndReplacedDuctsOnTheNextTick(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var data = (net.minecraft.world.level.storage.ServerLevelData) level.getLevelData();
+        long oldTime = level.getGameTime();
+        var pos = helper.absolutePos(new BlockPos(64200, 200, 79100));
+        level.getChunkAt(pos);
+        var state = ModBlocks.ICF.get().defaultBlockState().setValue(HorizontalMachineBlock.FACING, Direction.SOUTH);
+        level.setBlock(pos, state, Block.UPDATE_ALL);
+        var reactor = (com.hbm.ntm.blockentity.ICFReactorBlockEntity) level.getBlockEntity(pos);
+        var ports = List.of(pos.above(6), pos.below(), pos.offset(6, 3, 3), pos.offset(-6, 3, 3),
+                pos.offset(6, 3, -3), pos.offset(-6, 3, -3));
+        try {
+            long start = 1000L + Math.floorMod(4L - pos.hashCode(), 20L);
+            data.setGameTime(start);
+            com.hbm.ntm.blockentity.ICFReactorBlockEntity.serverTick(level, pos, state, reactor);
+            for (int pass = 0; pass < 2; pass++) {
+                for (BlockPos port : ports) pipe(level, port, HbmFluids.SODIUM);
+                data.setGameTime(start + pass + 1);
+                com.hbm.ntm.blockentity.ICFReactorBlockEntity.serverTick(level, pos, state, reactor);
+                for (BlockPos port : ports) {
+                    var net = ((FluidPipeBlockEntity) level.getBlockEntity(port)).getFluidNet();
+                    check(net != null && net.isSubscribed(reactor), "late/replaced coolant port " + port + " pass " + pass);
+                    var source = new HbmFluidTank(HbmFluids.SODIUM, 31);
+                    source.setFill(31);
+                    net.addProvider(new Tanks(source));
+                    equal(31, net.update(), "new duct transfers immediately");
+                    equal(0, source.getFill(), "single upstream debit");
+                    level.removeBlock(port, false);
+                }
+                HbmFluidNodespace.rebuildChanged(level);
+                equal(6 * 31 * (pass + 1), reactor.getCoolantTank().getFill(), "all remote credits accounted for");
+            }
+        } finally {
+            for (BlockPos port : ports) level.removeBlock(port, false);
+            level.removeBlock(pos, false);
+            data.setGameTime(oldTime);
+            HbmFluidNodespace.unloadLevel(level);
+        }
+        helper.succeed();
+    }
+
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "machineIcfPressNativeIo")
     public static void icfPressSixWorldPortsSubscribeOnlyAtTheExactWorldTwentyTickBoundaryAndAfterReplacement(GameTestHelper helper) {
         var level = helper.getLevel(); var player = FakePlayerFactory.getMinecraft(level); long oldTime = level.getGameTime(); int index = 0;
@@ -2185,8 +2440,15 @@ public final class RBMKFluidGameTests {
         var level = helper.getLevel(); var player = FakePlayerFactory.getMinecraft(level); var pos = helper.absolutePos(new BlockPos(64600, 200, 79000));
         var press = (com.hbm.ntm.blockentity.ICFPressBlockEntity) actualIoCube(level, player, ModBlocks.MACHINE_ICF_PRESS.get(), pos, Direction.SOUTH);
         try {
-            press.getItems().setStackInSlot(0, new ItemStack(ModItems.ICF_PELLET_EMPTY.get(), 17)); press.getItems().setStackInSlot(2, new ItemStack(ModItems.PARTICLE_MUON.get()));
             var output = press.getCapability(ForgeCapabilities.ITEM_HANDLER, Direction.NORTH).orElseThrow(AssertionError::new);
+            equal(64, ModItems.ICF_PELLET_EMPTY.get().getMaxStackSize(), "ordinary empty capsules stack to 64");
+            equal(64, ModItems.PARTICLE_MUON.get().getMaxStackSize(), "muon capsules retain normal stack size");
+            equal(1, ModItems.ICF_PELLET.get().getMaxStackSize(), "filled pellets stay unstackable");
+            equal(1, ModItems.ICF_PELLET_DEPLETED.get().getMaxStackSize(), "spent pellets stay unstackable");
+            check(output.insertItem(0, new ItemStack(ModItems.ICF_PELLET_EMPTY.get(), 17), false).isEmpty(),
+                    "a real side accepts an uninterrupted batch of empty capsules");
+            check(output.insertItem(2, new ItemStack(ModItems.PARTICLE_MUON.get()), false).isEmpty(),
+                    "a real side accepts the muon capsule");
             for (int cycle = 0; cycle < 17; cycle++) {
                 equal(0, press.transferFluid(HbmFluids.DEUTERIUM, 0, 1000), "actual native first feed"); equal(0, press.transferFluid(HbmFluids.TRITIUM, 0, 1000), "actual native second feed");
                 com.hbm.ntm.blockentity.ICFPressBlockEntity.serverTick(level, pos, press.getBlockState(), press);
@@ -6557,9 +6819,10 @@ public final class RBMKFluidGameTests {
                 List.of(ingredient), List.of(ingredient), List.of(ingredient), java.util.Optional.of(new HbmFluidStack(HbmFluids.WATER, 7)), output, 1, 13, -20);
         var recipes = new ArrayList<net.minecraft.world.item.crafting.Recipe<?>>(saved); recipes.add(recipe); manager.replaceRecipes(recipes);
         var block = ModBlocks.MACHINE_SOLDERING_STATION.get(); var pos = helper.absolutePos(new BlockPos(0, 5, 0));
-        var station = (com.hbm.ntm.blockentity.SolderingStationBlockEntity) ((net.minecraft.world.level.block.EntityBlock) block).newBlockEntity(pos, block.defaultBlockState()); station.setLevel(level);
-        var items = station.getItems();
         try {
+            level.setBlock(pos, block.defaultBlockState(), Block.UPDATE_ALL);
+            var station = (com.hbm.ntm.blockentity.SolderingStationBlockEntity) level.getBlockEntity(pos);
+            var items = station.getItems();
             for (Direction side : Direction.values()) {
                 var handler = station.getCapability(ForgeCapabilities.ITEM_HANDLER, side).orElseThrow(() -> new AssertionError("solder sided inventory")); equal(7, handler.getSlots(), "only source input0..5/output6 visible");
                 for (int start : new int[] {0, 3}) for (int target = start; target < (start == 0 ? 3 : 5); target++) {
@@ -6597,7 +6860,25 @@ public final class RBMKFluidGameTests {
                 equal(processed ? 987 : 1000, station.getPower(), "only successful output consumes exact13 HE"); equal(processed ? 93 : 100, station.getTank().getFill(), "only successful output consumes exact7 water");
                 check(ItemStack.matches(product.copyWithCount(product.getCount() + (processed ? 2 : 0)), items.getStackInSlot(6)), "source named product merge keeps existing NBT and true metadata/full block");
             }
-        } finally { manager.replaceRecipes(saved); }
+            var either = net.minecraft.world.item.crafting.Ingredient.of(Items.IRON_INGOT, Items.COPPER_INGOT);
+            var group = List.of(com.hbm.ntm.recipe.HbmIngredient.of(either, 2), com.hbm.ntm.recipe.HbmIngredient.of(either, 1));
+            manager.replaceRecipes(List.of(new com.hbm.ntm.recipe.SolderingStationRecipe(recipe.getId(),
+                    group, group, List.of(), java.util.Optional.empty(), new ItemStack(Items.GOLD_INGOT), 1, 13, 0)));
+            for (int slot = 0; slot < 11; slot++) items.setStackInSlot(slot, ItemStack.EMPTY);
+            items.setStackInSlot(0, new ItemStack(Items.IRON_INGOT, 3));
+            items.setStackInSlot(2, new ItemStack(Items.COPPER_INGOT, 3));
+            items.setStackInSlot(3, new ItemStack(Items.COPPER_INGOT, 3));
+            items.setStackInSlot(4, new ItemStack(Items.IRON_INGOT, 3));
+            station.getTank().setFill(0);
+            station.setPower(1000);
+            com.hbm.ntm.blockentity.SolderingStationBlockEntity.serverTick(level, pos, station.getBlockState(), station);
+            for (int slot : new int[] {0, 3}) equal(1, items.getStackInSlot(slot).getCount(), "first matching slot in each group pays two");
+            for (int slot : new int[] {2, 4}) equal(2, items.getStackInSlot(slot).getCount(), "other matching slot in each group pays one");
+            check(items.getStackInSlot(6).is(Items.GOLD_INGOT), "overlapping soldering inputs complete once");
+        } finally {
+            manager.replaceRecipes(saved);
+            level.removeBlock(pos, false);
+        }
         helper.succeed();
     }
 
@@ -7009,6 +7290,28 @@ public final class RBMKFluidGameTests {
             var rot = facing.getClockWise(); var pourPositions = List.of(pos.relative(facing, -1).relative(rot).above(2), pos.relative(facing, -1).above(2), pos.relative(rot).above(2), pos.above(2));
             var handler = caster.getCapability(ForgeCapabilities.ITEM_HANDLER, Direction.UP).orElseThrow(() -> new AssertionError("caster source outputs")); equal(6, handler.getSlots(), "automation exposes outputs1..6 only");
             try {
+                int ports = 0;
+                for (var offset : layout.checkOffsets()) {
+                    if (!(level.getBlockEntity(pos.offset(offset)) instanceof com.hbm.ntm.blockentity.MultiblockDummyBlockEntity dummy)) continue;
+                    if (!dummy.getProxyMode().fluid()) {
+                        check(dummy.getAllTanks().isEmpty(), "plain structure does not expose caster tanks");
+                        continue;
+                    }
+                    ports++;
+                    check(dummy.getAllTanks().equals(caster.getAllTanks()), "caster proxy reports native water and steam");
+                    var sides = new ArrayList<>(List.of(Direction.values()));
+                    sides.add(null);
+                    for (Direction side : sides) {
+                        var port = dummy.getCapability(ForgeCapabilities.ITEM_HANDLER, side).orElseThrow(AssertionError::new);
+                        equal(6, port.getSlots(), "caster proxy hides mold");
+                        items.setStackInSlot(1, output.copyWithCount(1));
+                        check(port.extractItem(0, 1, false).is(output.getItem()) && items.getStackInSlot(1).isEmpty(),
+                                "caster proxy extracts the actual product");
+                        check(dummy.getCapability(ForgeCapabilities.FLUID_HANDLER, side).isPresent(), "caster proxy retains water and steam");
+                    }
+                }
+                equal(8, ports, "four base and four pour ports");
+                check(items.getStackInSlot(0).is(moldStack.getItem()), "proxy extraction preserves mold");
                 for (Direction side : Direction.values()) {
                     check(!caster.getCapability(ForgeCapabilities.ENERGY, side).isPresent(), "source caster has no HE capability");
                     var external = caster.getCapability(ForgeCapabilities.ITEM_HANDLER, side).orElseThrow(() -> new AssertionError("caster six-face outputs")); equal(6, external.getSlots(), "all sides hide mold and expose six outputs");
@@ -7078,7 +7381,10 @@ public final class RBMKFluidGameTests {
                 var machine = (com.hbm.ntm.blockentity.ProcessingMachineBlockEntity) ((net.minecraft.world.level.block.EntityBlock) block).newBlockEntity(pos, state); machine.setLevel(level);
                 var items = machine.getItems(); var expected = crystal ? List.of(centOutputs.get(0)) : centOutputs;
                 for (int scenario = 0; scenario < 4; scenario++) {
-                    var tag = machine.saveWithoutMetadata(); tag.remove("Energy"); tag.putLong("power", 1_000_000); tag.putInt("progress", crystal ? 1 : 199); machine.load(tag);
+                    var tag = machine.saveWithoutMetadata(); tag.remove("Energy"); tag.putLong("power", 1_000_000);
+                    if (!crystal) tag.putShort("progress", (short) 199);
+                    machine.load(tag);
+                    equal(crystal ? 0 : 199, machine.getProgress(), "only centrifuge work resumes from disk");
                     machine.getCrystallizerTank().setTankType(HbmFluids.PEROXIDE); machine.getCrystallizerTank().setFill(100);
                     items.setStackInSlot(0, new ItemStack(Items.IRON_INGOT));
                     for (int i = 0; i < expected.size(); i++) {
@@ -7087,6 +7393,14 @@ public final class RBMKFluidGameTests {
                         if (scenario == 3) product.setCount(62); items.setStackInSlot(2 + i, product);
                     }
                     int beforeFluid = machine.getCrystallizerTank().getFill();
+                    if (crystal) {
+                        // Crystallizer progress is transient and completion is strictly past duration.
+                        com.hbm.ntm.blockentity.ProcessingMachineBlockEntity.serverTick(level, pos, state, machine);
+                        equal(scenario == 1 || scenario == 2 ? 0 : 1, machine.getProgress(),
+                                "only a compatible, non-full crystallizer begins work");
+                        equal(1, items.getStackInSlot(0).getCount(), "duration boundary keeps input");
+                        equal(beforeFluid, machine.getCrystallizerTank().getFill(), "duration boundary keeps fluid");
+                    }
                     com.hbm.ntm.blockentity.ProcessingMachineBlockEntity.serverTick(level, pos, state, machine);
                     if (scenario == 1 || scenario == 2) {
                         equal(1, items.getStackInSlot(0).getCount(), "wrong actual metadata or full output blocks input consumption");
@@ -7479,6 +7793,11 @@ public final class RBMKFluidGameTests {
                     var surface = level.getBlockEntity(part); check(surface != null, "real assembled facade exists"); boolean isPort = part.equals(portPos);
                     check(surface.getCapability(ForgeCapabilities.ITEM_HANDLER, side).isPresent() == (!icf && isPort), "only PWR actual port exposes inventory");
                     check(surface.getCapability(ForgeCapabilities.FLUID_HANDLER, side).isPresent() == (!icf && isPort), "only PWR actual port exposes fluids");
+                    if (!icf) {
+                        var pwrPart = (com.hbm.ntm.blockentity.PWRAssembledBlockEntity) surface;
+                        check(pwrPart.canConnectFluid(HbmFluids.COOLANT, side) == isPort, "PWR native connection follows port bit");
+                        equal(isPort ? 2 : 0, pwrPart.getAllTanks().size(), "PWR native tanks restricted to real ports");
+                    }
                     check(surface.getCapability(ForgeCapabilities.ENERGY, side).isPresent() == (icf && isPort && side != null), "only ICF actual directed port exposes energy");
                     if (icf) check(((com.hbm.ntm.energy.HbmEnergyConnector) surface).canConnectEnergy(side) == (isPort && side != null), "native ICF port connectivity matches known direction");
                     if (!isPort || icf && side == null) continue;
@@ -7510,6 +7829,13 @@ public final class RBMKFluidGameTests {
                         equal(19, fluid.drain(hotCoolant, execute).getAmount(), "hot output extracted"); equal(0, core.getHotCoolantTank().getFill(), "hot output debited once");
                         core.getCoolantTank().withPressure(1); core.getHotCoolantTank().withPressure(1).setFill(19);
                         equal(0, fluid.fill(coolant, execute), "Forge cannot bypass pressure"); check(fluid.drain(19, execute).isEmpty(), "Forge cannot export pressured output");
+                        var nativePort = (com.hbm.ntm.fluid.HbmFluidReceiver) surface;
+                        equal(0, nativePort.getDemand(HbmFluids.COOLANT, 0), "PWR native pressure mismatch");
+                        equal(17, nativePort.transferFluid(HbmFluids.COOLANT_HOT, 1, 17), "native port rejects hot input");
+                        core.getCoolantTank().setFill(127998);
+                        equal(2, nativePort.getDemand(HbmFluids.COOLANT, 1), "native port forwards pressure");
+                        equal(15, nativePort.transferFluid(HbmFluids.COOLANT, 1, 17), "native port returns exact remainder");
+                        equal(128000, core.getCoolantTank().getFill(), "native port credits core once");
                         core.getCoolantTank().withPressure(0).setFill(core.getCoolantTank().getMaxFill() - 2);
                         equal(2, fluid.fill(coolant, execute), "remaining coolant capacity bound"); equal(0, fluid.fill(coolant, execute), "full coolant refuses input");
                         items.setStackInSlot(0, ItemStack.EMPTY); items.setStackInSlot(1, ItemStack.EMPTY); core.getCoolantTank().setFill(0); core.getHotCoolantTank().withPressure(0).setFill(0);
@@ -7522,9 +7848,29 @@ public final class RBMKFluidGameTests {
                     equal(0, energy.receiveEnergy(23, false), "held ICF handler cannot bypass disassembly");
                     check(!port.getCapability(ForgeCapabilities.ENERGY, Direction.UP).isPresent(), "disassembled ICF no fresh capability");
                 } else {
-                    var core = (com.hbm.ntm.blockentity.PWRControllerBlockEntity) level.getBlockEntity(pos);
+                    var facade = (com.hbm.ntm.blockentity.PWRAssembledBlockEntity) port;
+                    var core = verifyPwrPortReloads(level, pos, facade);
                     var inventory = port.getCapability(ForgeCapabilities.ITEM_HANDLER, Direction.UP).orElseThrow(() -> new AssertionError("assembled port capability absent"));
-                    var fluid = port.getCapability(ForgeCapabilities.FLUID_HANDLER, Direction.UP).orElseThrow(() -> new AssertionError("assembled port capability absent")); core.setAssembled(false);
+                    var fluid = port.getCapability(ForgeCapabilities.FLUID_HANDLER, Direction.UP).orElseThrow(() -> new AssertionError("assembled port capability absent"));
+                    var replica = new com.hbm.ntm.blockentity.PWRControllerBlockEntity(pos, core.getBlockState());
+                    replica.handleUpdateTag(core.getUpdateTag());
+                    check(replica.isAssembled(), "client sees a printable PWR immediately after assembly");
+                    var functions = List.of(facade.getFunctionInfo());
+                    check(functions.contains("VAL:coldbuf") && functions.contains("VAL:hotbuf"), "advertise both PWR buffers");
+                    core.getCoolantTank().setFill(123456);
+                    core.getHotCoolantTank().setFill(73210);
+                    check("123456".equals(facade.provideRORValue("VAL:coldbuf"))
+                            && "73210".equals(facade.provideRORValue("VAL:hotbuf")), "live PWR tank readings through real port");
+                    level.removeBlock(parts.get(1), false);
+                    check(!core.isAssembled() && level.getBlockState(parts.get(1)).is(ModBlocks.PWR_CASING.get()),
+                            "breaking a PWR proxy restores the original casing and invalidates the core");
+                    replica.handleUpdateTag(core.getUpdateTag());
+                    check(!replica.isAssembled(), "client sees disassembly");
+                    check(facade.getAllTanks().isEmpty() && facade.getDemand(HbmFluids.COOLANT, 0) == 0
+                            && facade.transferFluid(HbmFluids.COOLANT, 0, 17) == 17, "native port stops on disassembly");
+                    com.hbm.ntm.api.redstoneoverradio.ROR.run(facade, "setrods!17");
+                    check(core.getRodTarget() == 100 && facade.provideRORValue("VAL:coldbuf") == null,
+                            "disassembled PWR port cannot read or control the core");
                     check(ItemStack.matches(fuel, inventory.insertItem(0, fuel.copy(), false)), "held PWR handler cannot bypass disassembly");
                     equal(0, fluid.fill(coolant, execute), "held PWR fluid cannot bypass disassembly");
                     check(!port.getCapability(ForgeCapabilities.ITEM_HANDLER, Direction.UP).isPresent() && !port.getCapability(ForgeCapabilities.FLUID_HANDLER, Direction.UP).isPresent(), "disassembled PWR no fresh capability");
@@ -7532,6 +7878,112 @@ public final class RBMKFluidGameTests {
             } finally { clearAuditReactorPort(level, pos, parts, icf); }
         }
         helper.succeed();
+    }
+
+    private static com.hbm.ntm.blockentity.PWRControllerBlockEntity verifyPwrPortReloads(ServerLevel level, BlockPos pos,
+            com.hbm.ntm.blockentity.PWRAssembledBlockEntity facade) {
+        var core = (com.hbm.ntm.blockentity.PWRControllerBlockEntity) level.getBlockEntity(pos);
+        var views = new java.util.HashSet<net.minecraftforge.common.util.LazyOptional<?>>();
+        for (Direction side : new Direction[] {null, Direction.DOWN, Direction.UP, Direction.NORTH,
+                Direction.SOUTH, Direction.WEST, Direction.EAST}) {
+            var items = facade.getCapability(ForgeCapabilities.ITEM_HANDLER, side);
+            var fluids = facade.getCapability(ForgeCapabilities.FLUID_HANDLER, side);
+            check(views.add(items) && views.add(fluids), "PWR sided and unsided views are independent");
+            check(items == facade.getCapability(ForgeCapabilities.ITEM_HANDLER, side)
+                    && fluids == facade.getCapability(ForgeCapabilities.FLUID_HANDLER, side), "PWR reuses live port views");
+        }
+        var previousItems = facade.getCapability(ForgeCapabilities.ITEM_HANDLER, Direction.UP);
+        var previousFluids = facade.getCapability(ForgeCapabilities.FLUID_HANDLER, Direction.UP);
+        var oldInventory = previousItems.orElseThrow(AssertionError::new);
+        var oldFluid = previousFluids.orElseThrow(AssertionError::new);
+        var savedPort = facade.saveWithoutMetadata();
+        var portState = facade.getBlockState();
+        level.setBlock(facade.getBlockPos(), portState.setValue(com.hbm.ntm.block.PWRAssembledBlock.PORT, false),
+                Block.UPDATE_CLIENTS);
+        check(level.getBlockEntity(facade.getBlockPos()) == facade && oldInventory.getSlots() == 0
+                && oldFluid.getTanks() == 0 && facade.getAllTanks().isEmpty() && facade.provideRORValue("VAL:coldbuf") == null,
+                "a live PWR proxy stops forwarding while the port bit is off");
+        level.setBlock(facade.getBlockPos(), portState, Block.UPDATE_CLIENTS);
+        check(oldInventory.getSlots() == 2 && oldFluid.getTanks() == 2, "the same PWR port is live after the bit returns");
+        previousItems.addListener(ignored -> check(!facade.getCapability(ForgeCapabilities.ITEM_HANDLER, Direction.UP).isPresent(),
+                "retirement callbacks cannot reopen the old port"));
+        facade.load(savedPort);
+        check(views.stream().noneMatch(net.minecraftforge.common.util.LazyOptional::isPresent),
+                "a reloaded PWR port retires all fourteen views");
+        equal(0, oldInventory.getSlots(), "resolved PWR inventory cannot reopen after a port-only reload");
+        equal(0, oldFluid.getTanks(), "resolved PWR tanks cannot reopen after a port-only reload");
+
+        var wrongBlock = savedPort.copy();
+        wrongBlock.put("state", net.minecraft.nbt.NbtUtils.writeBlockState(ModBlocks.PWR_CASING.get().defaultBlockState()));
+        facade.load(wrongBlock);
+        check(!facade.isPort() && facade.getAllTanks().isEmpty()
+                        && !facade.getCapability(ForgeCapabilities.ITEM_HANDLER, null).isPresent(),
+                "a casing with a saved port flag cannot forward PWR access");
+        var unloadedCore = pos.offset(1_000_000, 0, 1_000_000);
+        var missing = savedPort.copy();
+        missing.putInt("cX", unloadedCore.getX());
+        missing.putInt("cZ", unloadedCore.getZ());
+        facade.load(missing);
+        check(!level.hasChunkAt(unloadedCore)
+                && !facade.getCapability(ForgeCapabilities.ITEM_HANDLER, Direction.UP).isPresent()
+                && !facade.getCapability(ForgeCapabilities.FLUID_HANDLER, null).isPresent()
+                && facade.getDemand(HbmFluids.COOLANT, 0) == 0
+                && facade.provideRORValue("VAL:coldbuf") == null && !level.hasChunkAt(unloadedCore),
+                "querying an unloaded PWR controller cannot load its chunk");
+        facade.load(savedPort);
+
+        var previousCoreItems = facade.getCapability(ForgeCapabilities.ITEM_HANDLER, Direction.UP);
+        var previousCoreFluids = facade.getCapability(ForgeCapabilities.FLUID_HANDLER, Direction.UP);
+        var previousCoreInventory = previousCoreItems.orElseThrow(AssertionError::new);
+        var previousCoreTanks = previousCoreFluids.orElseThrow(AssertionError::new);
+        var coreState = core.getBlockState();
+        var savedCore = core.saveWithoutMetadata();
+        level.removeBlock(pos, false);
+        check(!previousCoreItems.isPresent() && !previousCoreFluids.isPresent(), "a removed core retires both PWR port views");
+        level.setBlock(pos, coreState, Block.UPDATE_ALL);
+        core = (com.hbm.ntm.blockentity.PWRControllerBlockEntity) level.getBlockEntity(pos);
+        var otherAssembly = savedCore.copy();
+        otherAssembly.remove("ports");
+        otherAssembly.putInt("portCount", 1);
+        otherAssembly.putIntArray("p0", new int[] {unloadedCore.getX(), unloadedCore.getY(), unloadedCore.getZ()});
+        core.load(otherAssembly);
+        // A chunk may become inaccessible long before Forge removes the old block entity.
+        var retained = new com.hbm.ntm.blockentity.PWRAssembledBlockEntity(unloadedCore, facade.getBlockState());
+        retained.setLevel(level);
+        retained.load(savedPort);
+        check(!retained.isRemoved() && !retained.getCapability(ForgeCapabilities.ITEM_HANDLER, Direction.NORTH).isPresent()
+                && !retained.getCapability(ForgeCapabilities.FLUID_HANDLER, Direction.UP).isPresent()
+                && retained.getAllTanks().isEmpty() && retained.provideRORValue("VAL:coldbuf") == null
+                && !level.hasChunkAt(unloadedCore), "a retained PWR port cannot operate from an inaccessible chunk");
+        check(core.isAssembled() && !facade.getCapability(ForgeCapabilities.ITEM_HANDLER, null).isPresent()
+                && !facade.getCapability(ForgeCapabilities.FLUID_HANDLER, null).isPresent()
+                && facade.getAllTanks().isEmpty() && facade.provideRORValue("VAL:coldbuf") == null,
+                "a PWR port cannot attach to an assembly that does not own its position");
+        facade.invalidateController();
+        check(core.isAssembled(), "a stale port cannot dismantle another PWR assembly");
+        var multiple = otherAssembly.copy();
+        var here = facade.getBlockPos();
+        multiple.putInt("portCount", 3);
+        multiple.putIntArray("p1", new int[]{here.getX(), here.getY(), here.getZ()});
+        multiple.putIntArray("p2", multiple.getIntArray("p0"));
+        core.load(multiple);
+        var unique = core.saveWithoutMetadata();
+        check(unique.getInt("portCount") == 2
+                && java.util.Arrays.equals(unique.getIntArray("p0"), multiple.getIntArray("p0"))
+                && java.util.Arrays.equals(unique.getIntArray("p1"), multiple.getIntArray("p1"))
+                && unique.getList("ports", net.minecraft.nbt.Tag.TAG_COMPOUND).getCompound(1).getInt("x") == here.getX()
+                && facade.getAllTanks().size() == 2, "PWR saves unique ports in first-encounter order in both formats");
+        core.load(savedCore);
+        check(level.getBlockEntity(facade.getBlockPos()) == facade, "the PWR port stays loaded across a core-only replacement");
+        equal(0, previousCoreInventory.getSlots(), "previous PWR inventory must not bind to a replacement core");
+        equal(0, previousCoreTanks.getTanks(), "previous PWR tanks must not bind to a replacement core");
+        var inventory = facade.getCapability(ForgeCapabilities.ITEM_HANDLER, Direction.UP).orElseThrow(AssertionError::new);
+        var fluid = facade.getCapability(ForgeCapabilities.FLUID_HANDLER, Direction.UP).orElseThrow(AssertionError::new);
+        equal(2, inventory.getSlots(), "fresh PWR inventory after replacement");
+        equal(2, fluid.getTanks(), "fresh PWR fluid view after replacement");
+        equal(0, oldInventory.getSlots(), "requery does not revive a retired PWR inventory");
+        equal(0, oldFluid.getTanks(), "requery does not revive retired PWR tanks");
+        return core;
     }
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "machineAssembledPortNaturalLifecycle", timeoutTicks = 1200)
@@ -7585,6 +8037,12 @@ public final class RBMKFluidGameTests {
                     // An invalidated facade must never rebind a previously resolved handler to a new core.
                     equal(0, oldItems.getSlots(), "old removed PWR handler must not rebind to fresh controller");
                     equal(0, oldFluids.getTanks(), "old removed fluid handler must not rebind to fresh controller");
+                    var retired = (com.hbm.ntm.blockentity.PWRAssembledBlockEntity) oldPwrPort;
+                    com.hbm.ntm.api.redstoneoverradio.ROR.run(retired, "setrods!17");
+                    check(freshPwr.getRodTarget() == 100 && retired.provideRORValue("VAL:coldbuf") == null,
+                            "retired PWR ROR port cannot rebind to fresh controller");
+                    check("57".equals(((com.hbm.ntm.blockentity.PWRAssembledBlockEntity) freshPwrPort)
+                            .provideRORValue("VAL:coldbuf")), "fresh PWR ROR port resolves persisted coolant");
                     check(oldItems.extractItem(1, 2, false).isEmpty(), "old handler cannot debit fresh product");
                     equal(0, oldFluids.fill(HbmFluidForgeMappings.toForge(HbmFluids.COOLANT, 17), net.minecraftforge.fluids.capability.IFluidHandler.FluidAction.EXECUTE), "old handler cannot fill fresh coolant");
                     check(!oldEnergy.canReceive(), "old removed energy handler must not rebind to fresh controller"); equal(0, oldEnergy.receiveEnergy(23, false), "old handler cannot charge fresh controller");
@@ -7603,6 +8061,55 @@ public final class RBMKFluidGameTests {
                 helper.fail(failure.getMessage());
             }
         });
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "icfPartialReload")
+    public static void icfAssemblyPortRejectsReplacedControllersAndUnownedFacades(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(32, 45, 2_200_480));
+        var parts = assembleAuditReactorPort(level, pos, Direction.SOUTH, true);
+        var port = level.getBlockEntity(parts.get(0));
+        var old = (com.hbm.ntm.blockentity.ICFControllerBlockEntity) level.getBlockEntity(pos);
+        var original = old.saveWithoutMetadata();
+        var held = port.getCapability(ForgeCapabilities.ENERGY, Direction.DOWN);
+        var receiver = held.orElseThrow(() -> new AssertionError("real ICF port"));
+        var stray = pos.east(4);
+        var clock = (net.minecraft.world.level.storage.ServerLevelData) level.getLevelData();
+        long time = level.getGameTime();
+        try {
+            level.removeBlockEntity(pos);
+            var fresh = new com.hbm.ntm.blockentity.ICFControllerBlockEntity(pos, old.getBlockState());
+            fresh.load(original);
+            level.setBlockEntity(fresh);
+            check(old.isRemoved() && !held.isPresent(), "controller-only unload invalidates the port optional");
+            equal(0, receiver.receiveEnergy(23, false), "a resolved port cannot retarget a different controller instance");
+            var current = port.getCapability(ForgeCapabilities.ENERGY, Direction.DOWN)
+                    .orElseThrow(() -> new AssertionError("port rebinds to the same saved assembly"));
+            equal(23, current.receiveEnergy(23, false), "fresh port forwards to the restored controller");
+            equal(23, fresh.getPower(), "only the fresh transfer reached the controller");
+            level.setBlock(stray, port.getBlockState(), Block.UPDATE_ALL);
+            var orphan = (com.hbm.ntm.blockentity.ICFAssembledBlockEntity) level.getBlockEntity(stray);
+            orphan.setOriginal(ModBlocks.ICF_LASER_PORT.get().defaultBlockState(), pos, true);
+            check(!orphan.getCapability(ForgeCapabilities.ENERGY, Direction.UP).isPresent(),
+                    "a stale facade at another position cannot claim a new assembly");
+            clock.setGameTime(40L);
+            com.hbm.ntm.blockentity.ICFAssembledBlockEntity.serverTick(level, stray, orphan.getBlockState(), orphan);
+            check(level.getBlockState(stray).is(ModBlocks.ICF_LASER_PORT.get()) && fresh.isAssembled(),
+                    "stray facade restores itself without dismantling a different assembly");
+            level.removeBlockEntity(pos);
+            level.removeBlock(parts.get(0), false);
+            var reloaded = new com.hbm.ntm.blockentity.ICFControllerBlockEntity(pos, fresh.getBlockState());
+            reloaded.load(original);
+            level.setBlockEntity(reloaded);
+            com.hbm.ntm.blockentity.ICFControllerBlockEntity.serverTick(level, pos, reloaded.getBlockState(), reloaded);
+            check(!reloaded.isAssembled(), "missing saved port cannot keep a remote subscription on reload");
+            for (var part : parts) check(!level.getBlockState(part).is(ModBlocks.ICF_BLOCK.get()), "all loaded parts restored");
+        } finally {
+            clock.setGameTime(time);
+            level.removeBlock(stray, false);
+            clearAuditReactorPort(level, pos, parts, true);
+        }
+        helper.succeed();
     }
 
     private static List<BlockPos> assembleAuditReactorPort(ServerLevel level, BlockPos pos, Direction facing, boolean icf) {
@@ -7946,6 +8453,16 @@ public final class RBMKFluidGameTests {
                 for (Direction direction : Direction.Plane.HORIZONTAL) for (int offset = -1; offset <= 1; offset++) {
                     var proxyPos = pos.relative(direction, 2).relative(direction.getClockWise(), offset);
                     var proxy = level.getBlockEntity(proxyPos); check(proxy != null, "all twelve source combo proxies exist");
+                    var receiver = (com.hbm.ntm.energy.HbmEnergyReceiver) proxy;
+                    machine.setPower(0);
+                    equal(0, receiver.transferPower(17), "each lane accepts native HE");
+                    equal(17, machine.getPower(), "each lane credits the same core");
+                    var nativeFluid = (HbmFluidReceiver) proxy;
+                    check(nativeFluid.getAllTanks().equals(machine.getAllTanks()), "each lane reports all native tanks");
+                    machine.water().setFill(0);
+                    equal(0, nativeFluid.transferFluid(HbmFluids.WATER, 0, 17), "native water accepted");
+                    equal(17, machine.water().getFill(), "native water credited once");
+                    equal(17, nativeFluid.transferFluid(HbmFluids.SPENTSTEAM, 0, 17), "outputs cannot be filled through native ports");
                     var sides = new ArrayList<Direction>(); sides.add(null); sides.addAll(List.of(Direction.values()));
                     for (var side : sides) handlers.add(proxy.getCapability(ForgeCapabilities.FLUID_HANDLER, side).orElseThrow(() -> new AssertionError("combo proxy fluid access at " + proxyPos + "/" + side)));
                     if (offset != 0) endpoints.add(proxyPos.relative(direction));
@@ -10735,6 +11252,9 @@ public final class RBMKFluidGameTests {
             check(com.hbm.ntm.multiblock.MultiblockHelper.isLayoutComplete(level, pos, layout), "active rotary layout complete");
             var moldPos = pos.relative(facing.getCounterClockWise(), 3).below(2);
             try {
+                if (facing == Direction.NORTH) {
+                    verifyRotarySteamAndFuel(level, machine);
+                }
                 machine.getItems().setStackInSlot(0, new ItemStack(Items.IRON_INGOT, 2));
                 machine.getItems().setStackInSlot(1, new ItemStack(Items.COAL, 2));
                 machine.getItems().setStackInSlot(4, new ItemStack(Items.COAL, 2));
@@ -10785,6 +11305,27 @@ public final class RBMKFluidGameTests {
                 equal(recipe.output().amount - space, mold.getAmount(), "last portion reaches actual foundry recipient");
                 com.hbm.ntm.blockentity.RotaryFurnaceBlockEntity.serverTick(level, pos, state, machine);
                 equal(recipe.output().amount - space, mold.getAmount(), "empty furnace cannot duplicate molten output");
+                if (facing == Direction.NORTH) {
+                    var manager = level.getRecipeManager();
+                    var saved = List.copyOf(manager.getRecipes());
+                    try {
+                        var either = net.minecraft.world.item.crafting.Ingredient.of(Items.IRON_INGOT, Items.COPPER_INGOT);
+                        var group = List.of(com.hbm.ntm.recipe.HbmIngredient.of(either, 2), com.hbm.ntm.recipe.HbmIngredient.of(either, 1));
+                        var overlap = new com.hbm.ntm.recipe.RotaryFurnaceRecipe(
+                                new net.minecraft.resources.ResourceLocation(HbmNtm.MOD_ID, "audit_rotary_overlap"),
+                                recipe.output(), 1, 0, null, group, 0);
+                        manager.replaceRecipes(List.of(overlap));
+                        machine.getItems().setStackInSlot(0, new ItemStack(Items.IRON_INGOT, 3));
+                        machine.getItems().setStackInSlot(2, new ItemStack(Items.COPPER_INGOT, 3));
+                        machine.getItems().setStackInSlot(4, new ItemStack(Items.COAL));
+                        com.hbm.ntm.blockentity.RotaryFurnaceBlockEntity.serverTick(level, pos, state, machine);
+                        equal(1, machine.getItems().getStackInSlot(0).getCount(), "first overlapping input debited once");
+                        equal(2, machine.getItems().getStackInSlot(2).getCount(), "second overlapping input debited across gap");
+                        equal(recipe.output().amount, machine.getOutputAmount(), "one output from the matched inputs");
+                    } finally {
+                        manager.replaceRecipes(saved);
+                    }
+                }
             } finally {
                 for (int slot = 0; slot < machine.getItems().getSlots(); slot++) machine.getItems().setStackInSlot(slot, ItemStack.EMPTY);
                 if (level.getBlockEntity(moldPos) instanceof com.hbm.ntm.blockentity.FoundryCastingBlockEntity mold) mold.clearMaterial();
@@ -10792,6 +11333,71 @@ public final class RBMKFluidGameTests {
             }
         }
         helper.succeed();
+    }
+
+    private static void verifyRotarySteamAndFuel(ServerLevel level,
+            com.hbm.ntm.blockentity.RotaryFurnaceBlockEntity machine) {
+        var initial = machine.saveWithoutMetadata();
+        var items = machine.getItems();
+        var steam = machine.getSteamTank();
+        var spent = machine.getSpentSteamTank();
+        Runnable tick = () -> com.hbm.ntm.blockentity.RotaryFurnaceBlockEntity.serverTick(
+                level, machine.getBlockPos(), machine.getBlockState(), machine);
+        try {
+            items.setStackInSlot(0, new ItemStack(ModItems.legacyItem("fragment_iron").get(), 9));
+            items.setStackInSlot(1, new ItemStack(Items.COAL));
+            items.setStackInSlot(4, new ItemStack(Items.BLAZE_ROD, 2));
+            steam.setFill(500);
+            spent.setFill(spent.getMaxFill());
+            // The fragment recipe uses 25 mB per tick. Truncating its space check previously
+            // let the return accumulator exceed 100 and lock up even after the tank drained.
+            for (int i = 0; i < 6; i++) tick.run();
+            equal(1, items.getStackInSlot(4).getCount(), "ordinary furnace fuel loads once without a heat bonus");
+            equal(1200, machine.getBurnTime(), "blocked rotary keeps the full half-duration fuel charge");
+            equal(500, steam.getFill(), "full spent tank blocks even a sub-100 mB recipe");
+            equal(0, machine.getProgressScaled(), "blocked rotary has no progress");
+            spent.drain(1, false);
+            for (int i = 0; i < 4; i++) tick.run();
+            equal(400, steam.getFill(), "25 mB recipe restarts after draining spent steam");
+            equal(spent.getMaxFill(), spent.getFill(), "four small debits return one mB");
+            equal(200, machine.getProgressScaled(), "four paid ticks of a 200 tick recipe");
+            tick.run();
+            equal(0, machine.getProgressScaled(), "blocking a live cycle clears progress");
+            equal(1196, machine.getBurnTime(), "only successful work burns fuel");
+            equal(9, items.getStackInSlot(0).getCount(), "blocked work keeps the complete input batch");
+
+            machine.load(initial);
+            items.setStackInSlot(0, new ItemStack(Items.IRON_INGOT, 2));
+            items.setStackInSlot(1, new ItemStack(Items.COAL, 2));
+            items.setStackInSlot(4, new ItemStack(ModItems.legacyItem("solid_fuel").get()));
+            // 1.5x speed on the 100 mB steel recipe needs 276.09... mB and 2.76... mB of return space.
+            steam.setFill(276);
+            tick.run();
+            equal(2400, machine.getBurnTime(), "solid fuel keeps its time bonus before halving");
+            equal(276, steam.getFill(), "fractionally insufficient steam cannot start");
+            steam.setFill(277);
+            spent.setFill(spent.getMaxFill() - 2);
+            tick.run();
+            equal(277, steam.getFill(), "fractionally insufficient spent tank space cannot start");
+            spent.drain(1, false);
+            tick.run();
+            equal(0, steam.getFill(), "fractional steam debit truncates the remaining fill");
+            equal(spent.getMaxFill() - 1, spent.getFill(), "first 276 mB return credits two mB");
+            for (int i = 1; i < 67; i++) {
+                steam.setFill(277);
+                spent.setFill(0);
+                tick.run();
+                if (i == 1) equal(3, spent.getFill(), "return carries the first 76 mB into the second tick");
+            }
+            equal(2333, machine.getBurnTime(), "67 successful hot ticks debit exactly 67 fuel ticks");
+            equal(1, items.getStackInSlot(0).getCount(), "one hot steel batch consumes iron once");
+            equal(1, items.getStackInSlot(1).getCount(), "one hot steel batch consumes coal once");
+            equal(com.hbm.inventory.material.MaterialShapes.INGOT.q(1), machine.getOutputAmount(),
+                    "hot rotary cycle produces one ingot");
+            equal(50, machine.getProgressScaled(), "67 ticks at speed 1.5 carry half a tick into the next cycle");
+        } finally {
+            machine.load(initial);
+        }
     }
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "machineCraneActiveExtract", timeoutTicks = 100)
@@ -11005,6 +11611,9 @@ public final class RBMKFluidGameTests {
                     boolean fuel = offset.equals(BlockPos.ZERO.relative(facing).relative(upRot, -1));
                     if (fuel) mapped = 4;
                     if (mapped >= 0) itemPorts++;
+                    var unsided = proxy.getCapability(ForgeCapabilities.ITEM_HANDLER, null);
+                    equal(mapped >= 0 ? 1 : 0, unsided.map(net.minecraftforge.items.IItemHandler::getSlots).orElse(0),
+                            "unmarked rotary proxies never expose the internal inventory");
                     for (Direction side : Direction.values()) {
                         checkFactoryFluidTransfer(level, proxy.getBlockPos(), side, machine.getAllTanks(), HbmFluids.OIL, 0, 100);
                         checkFactoryFluidTransfer(level, proxy.getBlockPos(), side, machine.getAllTanks(), HbmFluids.STEAM, 1, 100);
@@ -11087,6 +11696,11 @@ public final class RBMKFluidGameTests {
                             int first = 5 + group * (chemical ? 7 : 14);
                             for (int slot = first; slot < first + (chemical ? 6 : 13); slot++) mappedSlots.add(slot);
                         }
+                    }
+                    if (entity != machine) {
+                        var unsided = entity.getCapability(ForgeCapabilities.ITEM_HANDLER, null);
+                        equal(mappedSlots.size(), unsided.map(net.minecraftforge.items.IItemHandler::getSlots).orElse(0),
+                                "unsided factory ports hide service slots");
                     }
                     for (Direction side : Direction.values()) {
                         energy.setPower(0L);
@@ -11245,6 +11859,13 @@ public final class RBMKFluidGameTests {
                 }
                 check(!proxies.isEmpty(), "source power proxy exists");
                 for (var proxy : proxies) {
+                    if (machine instanceof com.hbm.ntm.blockentity.PABlockEntity pa) {
+                        check(proxy.getAllTanks().equals(pa.getAllTanks()), "PA combo ports expose the same native coolant tanks");
+                        var cold = pa.getReceivingTanks().get(0);
+                        cold.setFill(0);
+                        equal(0, proxy.transferFluid(cold.getTankType(), 0, 17), "PA cold coolant accepted");
+                        equal(17, cold.getFill(), "PA coolant credited to original tank");
+                    }
                     if (machine instanceof com.hbm.ntm.energy.HbmEnergyReceiver receiver) {
                         equal(receiver.getMaxPower(), proxy.getMaxPower(), "proxy capacity comes from native receiver");
                         equal(receiver.getMaxPower(), proxy.getReceiverSpeed(), "legacy proxy inherits capacity as rate");
@@ -12663,20 +13284,28 @@ public final class RBMKFluidGameTests {
         var selected = com.hbm.ntm.recipe.GenericMachineRecipeRuntime.findByInternalName(level,
                 com.hbm.ntm.recipe.GenericMachineRecipe.Machine.ASSEMBLY_MACHINE, "ass.platealu");
         helper.assertTrue(selected != null, "source aluminium plate recipe exists");
-        var machine = new com.hbm.ntm.blockentity.AssemblyMachineBlockEntity(helper.absolutePos(new BlockPos(0, 5, 0)),
-                ModBlocks.MACHINE_ASSEMBLY_MACHINE.get().defaultBlockState());
-        machine.setLevel(level);
-        machine.setSelectedRecipe(selected.getInternalName());
-        var external = machine.getCapability(ForgeCapabilities.ITEM_HANDLER, Direction.NORTH).orElseThrow(
-                () -> new IllegalStateException("assembler item adapter missing"));
-        helper.assertTrue(external.isItemValid(0, new ItemStack(Items.GOLD_INGOT)),
-                "actual assembler automation accepts another plate recipe's input");
-        helper.assertTrue(external.insertItem(0, new ItemStack(Items.GOLD_INGOT), false).isEmpty(),
-                "group alternative passes actual handler insertion");
-        helper.assertTrue(external.insertItem(0, new ItemStack(Items.STONE), true).is(Items.STONE),
-                "unrelated input is still rejected");
-        helper.assertTrue(!external.isItemValid(1, new ItemStack(Items.GOLD_INGOT)),
-                "autoswitch alternatives do not leak into later input slots");
+        var pos = helper.absolutePos(new BlockPos(0, 5, 0));
+        level.setBlock(pos, ModBlocks.MACHINE_ASSEMBLY_MACHINE.get().defaultBlockState(), Block.UPDATE_ALL);
+        try {
+            var machine = (com.hbm.ntm.blockentity.AssemblyMachineBlockEntity) level.getBlockEntity(pos);
+            machine.setSelectedRecipe(selected.getInternalName());
+            var external = machine.getCapability(ForgeCapabilities.ITEM_HANDLER, Direction.NORTH).orElseThrow(
+                    () -> new IllegalStateException("assembler item adapter missing"));
+            helper.assertTrue(!external.isItemValid(0, new ItemStack(Items.GOLD_INGOT)),
+                    "a stale pooled selection without the required blueprint must reject deliveries");
+            machine.getItems().setStackInSlot(com.hbm.ntm.blockentity.AssemblyMachineBlockEntity.SLOT_BLUEPRINT,
+                    com.hbm.ntm.item.ItemBlueprints.make("alt.plates"));
+            helper.assertTrue(external.isItemValid(0, new ItemStack(Items.GOLD_INGOT)),
+                    "actual assembler automation accepts another plate recipe's input");
+            helper.assertTrue(external.insertItem(0, new ItemStack(Items.GOLD_INGOT), false).isEmpty(),
+                    "group alternative passes actual handler insertion");
+            helper.assertTrue(external.insertItem(0, new ItemStack(Items.STONE), true).is(Items.STONE),
+                    "unrelated input is still rejected");
+            helper.assertTrue(!external.isItemValid(1, new ItemStack(Items.GOLD_INGOT)),
+                    "autoswitch alternatives do not leak into later input slots");
+        } finally {
+            level.removeBlock(pos, false);
+        }
         helper.succeed();
     }
 
@@ -13008,21 +13637,24 @@ public final class RBMKFluidGameTests {
         equal(2, automation.extractItem(3, 2, false).getCount(), "press output remains extractable");
         equal(4, automation.getSlots(), "press storage slots stay inaccessible to automation");
 
-        var crystallizer = new com.hbm.ntm.blockentity.ProcessingMachineBlockEntity(pos,
-                ModBlocks.MACHINE_CRYSTALLIZER.get().defaultBlockState());
-        crystallizer.setLevel(level);
-        var input = crystallizer.getCapability(ForgeCapabilities.ITEM_HANDLER, Direction.NORTH).orElseThrow(
-                () -> new IllegalStateException("crystallizer item capability absent"));
-        check(!input.isItemValid(0, new ItemStack(Items.STONE)), "crystallizer rejects items without a recipe");
-        check(!input.insertItem(0, new ItemStack(Items.STONE), false).isEmpty(), "invalid input is returned");
-        ItemStack ore = new ItemStack(Items.IRON_ORE);
-        crystallizer.getCrystallizerTank().setTankType(HbmFluids.PEROXIDE);
-        check(input.isItemValid(0, ore), "matching item and configured fluid accepted with an empty tank");
-        check(input.insertItem(0, ore, true).isEmpty(), "valid simulated insertion accepted");
-        check(crystallizer.getItems().getStackInSlot(0).isEmpty(), "simulation does not mutate inventory");
-        crystallizer.getCrystallizerTank().setTankType(HbmFluids.WATER);
-        check(!input.isItemValid(0, ore), "crystallizer filter follows the current fluid type");
-        equal(2, input.getSlots(), "crystallizer exposes only source input/output slots");
+        level.setBlock(pos, ModBlocks.MACHINE_CRYSTALLIZER.get().defaultBlockState(), Block.UPDATE_ALL);
+        try {
+            var crystallizer = (com.hbm.ntm.blockentity.ProcessingMachineBlockEntity) level.getBlockEntity(pos);
+            var input = crystallizer.getCapability(ForgeCapabilities.ITEM_HANDLER, Direction.NORTH).orElseThrow(
+                    () -> new IllegalStateException("crystallizer item capability absent"));
+            check(!input.isItemValid(0, new ItemStack(Items.STONE)), "crystallizer rejects items without a recipe");
+            check(!input.insertItem(0, new ItemStack(Items.STONE), false).isEmpty(), "invalid input is returned");
+            ItemStack ore = new ItemStack(Items.IRON_ORE);
+            crystallizer.getCrystallizerTank().setTankType(HbmFluids.PEROXIDE);
+            check(input.isItemValid(0, ore), "matching item and configured fluid accepted with an empty tank");
+            check(input.insertItem(0, ore, true).isEmpty(), "valid simulated insertion accepted");
+            check(crystallizer.getItems().getStackInSlot(0).isEmpty(), "simulation does not mutate inventory");
+            crystallizer.getCrystallizerTank().setTankType(HbmFluids.WATER);
+            check(!input.isItemValid(0, ore), "crystallizer filter follows the current fluid type");
+            equal(2, input.getSlots(), "crystallizer exposes only source input/output slots");
+        } finally {
+            level.removeBlock(pos, false);
+        }
         helper.succeed();
     }
 
@@ -13330,6 +13962,225 @@ public final class RBMKFluidGameTests {
         helper.succeed();
     }
 
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "rbmkHeaterInput")
+    public static void rbmkHeaterKeepsSelectedFluidAndStoredProductOnRejectedTransfer(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(new BlockPos(0, 12, 0));
+        var heater = placeColumn(level, pos, ModBlocks.RBMK_HEATER);
+        try {
+            heater.heaterOutputTank().setFill(2300);
+            equal(0, heater.getDemand(HbmFluids.WATER, 0), "unselected water has no demand");
+            equal(73, heater.transferFluid(HbmFluids.WATER, 1, 73), "wrong pressure rejects entire offer");
+            RBMKColumnBlockEntity.serverTick(level, pos, heater.getBlockState(), heater);
+            equal(2300, heater.heaterOutputTank().getFill(), "rejected offer must not erase heated coolant next tick");
+            equal(0, heater.transferFluid(HbmFluids.WATER, 0, 0), "empty offer");
+            equal(73, heater.transferFluid(HbmFluids.WATER, 0, 73), "wrong type rejects entire offer");
+            check(heater.heaterFeedTank().getTankType() == HbmFluids.COOLANT, "an offer cannot encode the feed");
+            equal(0, heater.transferFluid(HbmFluids.COOLANT, 0, 73), "correctly typed input still works");
+            equal(73, heater.heaterFeedTank().getFill(), "all accepted coolant is present");
+            equal(2300, heater.heaterOutputTank().getFill(), "stored product remains available");
+        } finally {
+            level.removeBlock(pos, false);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "rbmkHeaterInput")
+    public static void rbmkHeaterInvalidIdentifierCannotConsumeForgeFluid(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(new BlockPos(0, 12, 0));
+        var heater = placeColumn(level, pos, ModBlocks.RBMK_HEATER);
+        try {
+            var retained = heater.getCapability(ForgeCapabilities.FLUID_HANDLER, Direction.DOWN).orElseThrow(AssertionError::new);
+            var identifier = new ItemStack(ModItems.FLUID_IDENTIFIER_MULTI.get());
+            FluidIdentifierItem.setType(identifier, HbmFluids.TRITIUM, true);
+            heater.heaterItems().setStackInSlot(0, identifier);
+            RBMKColumnBlockEntity.serverTick(level, pos, heater.getBlockState(), heater);
+            check(heater.heaterFeedTank().getTankType() == HbmFluids.NONE, "non-heatable identifier clears the type");
+            var water = HbmFluidForgeMappings.toForge(HbmFluids.WATER, 73);
+            check(!retained.isFluidValid(0, water), "invalid identifier cannot auto-encode water");
+            equal(0, retained.fill(water, net.minecraftforge.fluids.capability.IFluidHandler.FluidAction.SIMULATE),
+                    "invalid identifier rejects simulated input");
+            equal(0, retained.fill(water, net.minecraftforge.fluids.capability.IFluidHandler.FluidAction.EXECUTE),
+                    "invalid identifier cannot consume water then discard it next tick");
+            heater.heaterItems().setStackInSlot(0, ItemStack.EMPTY);
+            heater.load(heater.saveWithoutMetadata());
+            RBMKColumnBlockEntity.serverTick(level, pos, heater.getBlockState(), heater);
+            check(heater.heaterFeedTank().getTankType() == HbmFluids.NONE
+                            && heater.heaterOutputTank().getTankType() == HbmFluids.NONE,
+                    "invalid type remains unselected after removing the identifier and reloading");
+            var indexedOnly = new net.minecraft.nbt.CompoundTag();
+            indexedOnly.put("hbm_fluids", heater.saveWithoutMetadata().getCompound("hbm_fluids"));
+            var fresh = RBMKColumnBlockEntity.create(pos, heater.getBlockState());
+            fresh.load(indexedOnly);
+            check(fresh.heaterFeedTank().getTankType() == HbmFluids.NONE
+                            && fresh.heaterOutputTank().getTankType() == HbmFluids.NONE,
+                    "indexed-only save preserves an explicitly unselected heater");
+            fresh.load(new net.minecraft.nbt.CompoundTag());
+            check(fresh.heaterFeedTank().getTankType() == HbmFluids.COOLANT
+                            && fresh.heaterOutputTank().getTankType() == HbmFluids.COOLANT_HOT,
+                    "a heater with no saved tanks still receives the source defaults");
+            FluidIdentifierItem.setType(identifier, HbmFluids.WATER, true);
+            heater.heaterItems().setStackInSlot(0, identifier);
+            RBMKColumnBlockEntity.serverTick(level, pos, heater.getBlockState(), heater);
+            equal(73, retained.fill(water, net.minecraftforge.fluids.capability.IFluidHandler.FluidAction.EXECUTE),
+                    "previously obtained view follows the valid identifier");
+            equal(73, heater.heaterFeedTank().getFill(), "same authoritative input buffer");
+        } finally {
+            heater.heaterItems().setStackInSlot(0, ItemStack.EMPTY);
+            level.removeBlock(pos, false);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "rbmkHeaterSubscription")
+    public static void rbmkHeaterSubscribesToNewIdentifierOnItsFirstTick(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(new BlockPos(0, 12, 0));
+        HbmFluidNodespace.unloadLevel(level);
+        var heater = placeColumn(level, pos, ModBlocks.RBMK_HEATER);
+        try {
+            var id = new ItemStack(ModItems.FLUID_IDENTIFIER_MULTI.get());
+            FluidIdentifierItem.setType(id, HbmFluids.WATER, true);
+            heater.heaterItems().setStackInSlot(0, id);
+            pipe(level, pos.below(), HbmFluids.WATER);
+            var source = new HbmFluidTank(HbmFluids.WATER, 256);
+            source.setFill(256);
+            HbmFluidUtil.subscribeProviderToNetwork(level, pos.below(), Direction.UP, HbmFluids.WATER, new Tanks(source));
+            RBMKColumnBlockEntity.serverTick(level, pos, heater.getBlockState(), heater);
+            check(heater.heaterFeedTank().getTankType() == HbmFluids.WATER, "identifier selects water");
+            var net = HbmFluidNodespace.getNode(level, pos.below(), HbmFluids.WATER).getFluidNet();
+            equal(256, net.update(), "changed identifier subscribes to the selected fluid in the same tick");
+            equal(256, heater.heaterFeedTank().getFill(), "new type actually arrived");
+            equal(0, source.getFill(), "exact source debit");
+        } finally {
+            heater.heaterItems().setStackInSlot(0, ItemStack.EMPTY);
+            level.removeBlock(pos, false);
+            level.removeBlock(pos.below(), false);
+            HbmFluidNodespace.unloadLevel(level);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "rbmkColumnFluidViews")
+    public static void rbmkColumnTankViewsExposeOnlyOwnedBuffersAfterReload(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(new BlockPos(0, 12, 0));
+        for (var block : List.of(ModBlocks.RBMK_BOILER, ModBlocks.RBMK_HEATER, ModBlocks.RBMK_COOLER,
+                ModBlocks.RBMK_OUTGASSER, ModBlocks.RBMK_ROD, ModBlocks.RBMK_CONTROL_REASIM, ModBlocks.RBMK_STORAGE)) {
+            var column = placeColumn(level, pos, block);
+            try {
+                var owned = new ArrayList<>(column.getReceivingTanks());
+                owned.addAll(column.getSendingTanks());
+                for (int i = 0; i < owned.size(); i++) owned.get(i).setFill(101 + i);
+                var expected = owned.stream().map(HbmFluidTank::snapshot).toList();
+                column.load(column.saveWithoutMetadata());
+                check(column.getAllTanks().equals(owned), "only source-defined tanks are visible for " + column.kind());
+                check(expected.equals(column.getAllTanks().stream().map(HbmFluidTank::snapshot).toList()),
+                        "typed buffers keep their exact values through disk for " + column.kind());
+                var indexedOnly = new net.minecraft.nbt.CompoundTag();
+                indexedOnly.put("hbm_fluids", column.saveWithoutMetadata().getCompound("hbm_fluids"));
+                var fresh = RBMKColumnBlockEntity.create(pos, column.getBlockState());
+                fresh.load(indexedOnly);
+                check(expected.equals(fresh.getAllTanks().stream().map(HbmFluidTank::snapshot).toList()),
+                        "indexed-only saves retain the original tank slots for " + column.kind());
+                check(column.canConnectFluid(HbmFluids.WATER, Direction.DOWN) == !owned.isEmpty(),
+                        "only fluid-hosting columns expose the native connector " + column.kind());
+                if (column.kind() == RBMKColumnBlock.Kind.BOILER) {
+                    equal(0, column.heaterFeedTank().getFill(), "boiler feed must not be read as legacy heater feed");
+                    equal(0, column.heaterOutputTank().getFill(), "boiler steam must not be read as legacy heater output");
+                } else if (column.kind() == RBMKColumnBlock.Kind.HEATER) {
+                    var oldHeater = new net.minecraft.nbt.CompoundTag();
+                    column.heaterFeedTank().writeToNbt(oldHeater, "feed");
+                    column.heaterOutputTank().writeToNbt(oldHeater, "steam");
+                    fresh = RBMKColumnBlockEntity.create(pos, column.getBlockState());
+                    fresh.load(oldHeater);
+                    check(expected.equals(fresh.getAllTanks().stream().map(HbmFluidTank::snapshot).toList()),
+                            "old heater aliases still restore the actual heater tanks");
+                }
+            } finally {
+                level.removeBlock(pos, false);
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "rbmkOutgasserRecipeAccounting")
+    public static void rbmkOutgasserHonorsDatapackAmountsPressureAndOutputLimits(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var manager = level.getRecipeManager();
+        var saved = List.copyOf(manager.getRecipes());
+        var recipes = new ArrayList<net.minecraft.world.item.crafting.Recipe<?>>(saved);
+        var serializer = new com.hbm.ntm.recipe.OutgasserRecipe.Serializer();
+        var json = com.google.gson.JsonParser.parseString("""
+                {"input":{"ingredient":{"item":"minecraft:dirt"},"count":3},
+                 "fluid_output":{"fluid":"TRITIUM","amount":7,"pressure":2},
+                 "solid_output":{"item":"minecraft:iron_ingot","count":2},"source_order":-100}
+                """).getAsJsonObject();
+        var recipe = serializer.fromJson(new net.minecraft.resources.ResourceLocation(HbmNtm.MOD_ID,
+                "audit_rbmk_pressure"), json);
+        recipes.add(recipe);
+        equal(3, recipe.input().displayStacks().get(0).getCount(), "JEI input shows the declared count");
+        json.getAsJsonObject("input").getAsJsonObject("ingredient").addProperty("item", "minecraft:gravel");
+        json.getAsJsonObject("solid_output").addProperty("count", 65);
+        recipes.add(serializer.fromJson(new net.minecraft.resources.ResourceLocation(HbmNtm.MOD_ID,
+                "audit_rbmk_output_limit"), json));
+        var pos = helper.absolutePos(new BlockPos(0, 12, 0));
+        var column = placeColumn(level, pos, ModBlocks.RBMK_OUTGASSER);
+        var items = column.outgasserItems();
+        var gas = column.outgasserGasTank();
+        try {
+            manager.replaceRecipes(recipes);
+            var node = new com.hbm.ntm.neutron.RBMKNeutronHandler.RBMKNeutronNode(column, column);
+            var flux = new com.hbm.ntm.neutron.RBMKNeutronHandler.RBMKNeutronStream(node,
+                    new net.minecraft.world.phys.Vec3(1, 0, 0), 10001, 0);
+            items.setStackInSlot(0, new ItemStack(Items.DIRT, 5));
+            gas.setFill(19);
+            column.receiveFlux(flux);
+            equal(5, items.getStackInSlot(0).getCount(), "incompatible stored pressure blocks the whole recipe");
+            equal(19, gas.getFill(), "existing gas retained without conversion");
+            check(items.getStackInSlot(1).isEmpty(), "no partial solid output while gas is blocked");
+            gas.setFill(0);
+            gas.withPressure(2).setFill(gas.getMaxFill() - 6);
+            column.receiveFlux(flux);
+            equal(5, items.getStackInSlot(0).getCount(), "gas capacity rejects a partial operation");
+            equal(gas.getMaxFill() - 6, gas.getFill(), "blocked operation does not credit a partial fill");
+            gas.setFill(0);
+            gas.withPressure(0);
+            var named = new ItemStack(Items.IRON_INGOT, 62);
+            named.getOrCreateTag().putString("owner", "keep_me");
+            items.setStackInSlot(1, named);
+            column.receiveFlux(flux);
+            equal(2, items.getStackInSlot(0).getCount(), "input count matches the declared recipe size");
+            equal(64, items.getStackInSlot(1).getCount(), "solid output completes the stack");
+            check(ItemStack.isSameItemSameTags(named, items.getStackInSlot(1)), "legacy merge preserves existing NBT");
+            equal(7, gas.getFill(), "declared gas produced exactly once");
+            equal(2, gas.getPressure(), "empty tank adopts the declared output pressure");
+            equal(7, column.getFluidAvailable(HbmFluids.TRITIUM, 2), "native pressure is available for export");
+            items.setStackInSlot(1, ItemStack.EMPTY);
+            column.receiveFlux(flux);
+            equal(7, gas.getFill(), "partial input cannot repeat the operation");
+            items.setStackInSlot(0, new ItemStack(Items.GRAVEL, 3));
+            column.receiveFlux(flux);
+            equal(3, items.getStackInSlot(0).getCount(), "oversized output is blocked even with an empty slot");
+            equal(7, gas.getFill(), "blocked solid output produces no extra gas");
+            column.load(column.saveWithoutMetadata());
+            equal(7, column.previewUseUpFluid(HbmFluids.TRITIUM, 2, 9).movedMb(), "preview retains declared pressure");
+            equal(7, gas.getFill(), "preview never spends stored output");
+            var sink = new HbmFluidTank(HbmFluids.TRITIUM, 10).withPressure(2);
+            var transfer = HbmFluidUtil.tryProvideToReceiverReport(HbmFluids.TRITIUM, 2, column, new Tanks(sink));
+            equal(7, transfer.acceptedMb(), "matching receiver gets the complete output");
+            equal(7, sink.getFill(), "sink credit");
+            equal(0, gas.getFill(), "single source debit");
+        } finally {
+            manager.replaceRecipes(saved);
+            items.setStackInSlot(0, ItemStack.EMPTY);
+            items.setStackInSlot(1, ItemStack.EMPTY);
+            level.removeBlock(pos, false);
+        }
+        helper.succeed();
+    }
+
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "rbmkFluid")
     public static void boilerRetriesLateFeedPipeOnItsNextTick(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
@@ -13446,6 +14297,61 @@ public final class RBMKFluidGameTests {
         equal(200, net.update(), "both pressure layers transfer");
         check(calls.equals(List.of("receive:0", "receive:1", "debit:0", "debit:1")),
                 "FluidNetMK2 completes pressure transfers before provider debit: " + calls);
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "rbmkFluidLibrary")
+    public static void legacyTankReportsAndDiskAlwaysReflectTheActualTank(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(1, 2, 1));
+        var legacy = new com.hbm.inventory.fluid.tank.FluidTank(HbmFluids.NONE, 100);
+        var modern = new HbmFluidTank(HbmFluids.NONE, 100);
+        for (HbmFluidTank tank : List.of(legacy, modern)) {
+            var tag = new net.minecraft.nbt.CompoundTag();
+            tag.putInt("t", 47);
+            tag.putInt("t_type_id", HbmFluids.WATER.getId());
+            tag.putShort("t_p", (short) 1);
+            var read = tank.readFromNbtReport(tag, "t");
+            check(read.changed() && read.after().equals(tank.snapshot()) && !read.clampedFill()
+                    && tank.getFill() == 47 && tank.getMaxFill() == 100 && tank.getTankType() == HbmFluids.WATER
+                    && tank.getPressure() == 1, "load a partial tank without a saved capacity");
+            var pressure = tank.withPressureReport(2);
+            check(pressure.changed() && pressure.clearedMb() == 47 && tank.getPressure() == 2
+                    && tank.getFill() == 0 && pressure.after().equals(tank.snapshot()), "pressure transition is visible");
+            var fill = tank.setFillReport(125);
+            check(fill.changed() && fill.movedMb() == 100 && fill.rejectedMb() == 25 && tank.getFill() == 100,
+                    "the reported set operation respects capacity");
+            var resize = tank.changeTankSizeReport(70);
+            check(resize.changed() && resize.overflowMb() == 30 && tank.getMaxFill() == 70 && tank.getFill() == 70,
+                    "actual capacity and overflow agree");
+            tank.release(level, pos, 7, FluidReleaseType.VOID, true);
+            equal(70, tank.getFill(), "a release preview cannot debit contents");
+            tank.release(level, pos, 7, FluidReleaseType.VOID, false);
+            equal(63, tank.getFill(), "a committed release debits exactly once");
+            var disk = new net.minecraft.nbt.CompoundTag();
+            var written = tank.writeToNbtReport(disk, "t");
+            var type = tank.setTankTypeReport(HbmFluids.OIL);
+            check(type.changed() && type.clearedMb() == 63 && tank.getTankType() == HbmFluids.OIL
+                    && tank.getFill() == 0, "changing type clears only the old contents");
+            check(tank.resetTankReport().changed() && tank.getTankType() == HbmFluids.NONE && tank.getPressure() == 0,
+                    "reset clears the type and pressure in both APIs");
+            tank.readFromNbt(disk, "t");
+            check(tank.snapshot().equals(written.writtenState()) && tank.getFill() == 63
+                    && tank.getTankType() == HbmFluids.WATER, "readFromNbt reloads the visible state");
+            disk.putInt("t", 999);
+            disk.putShort("t_p", (short) 9);
+            var clamped = tank.readFromNbtReport(disk, "t");
+            check(clamped.clampedFill() && clamped.clampedPressure() && tank.getFill() == 70
+                    && tank.getPressure() == 5 && clamped.after().equals(tank.snapshot()), "report records both clamps");
+        }
+        var oldTag = new net.minecraft.nbt.CompoundTag();
+        legacy.writeToNBT(oldTag, "old");
+        oldTag.remove("old_max");
+        oldTag.putInt("old", 33);
+        legacy.readFromNBT(oldTag, "old");
+        check(legacy.getFill() == 33 && legacy.getMaxFill() == 70 && legacy.getTankType() == HbmFluids.WATER
+                && legacy.drain(4, false) == 4 && legacy.getFill() == 29,
+                "legacy NBT without a capacity retains fluid for the next transfer");
         helper.succeed();
     }
 
@@ -13589,6 +14495,269 @@ public final class RBMKFluidGameTests {
             }
         } finally {
             HbmFluidNodespace.unloadLevel(level);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "rbmkColumnThermalLayer")
+    public static void rbmkThermalAndCoolerScansDoNotReachLowerColumnDummies(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(new BlockPos(0, 12, 0));
+        for (var block : List.of(ModBlocks.RBMK_BLANK, ModBlocks.RBMK_COOLER)) {
+            boolean cooler = block == ModBlocks.RBMK_COOLER;
+            var center = placeColumn(level, pos, block);
+            var lowPos = pos.west(cooler ? 2 : 1).below();
+            var highPos = pos.east(cooler ? 2 : 1);
+            var lower = placeColumn(level, lowPos, ModBlocks.RBMK_BLANK);
+            var same = placeColumn(level, highPos, ModBlocks.RBMK_BLANK);
+            try {
+                for (var neighbor : List.of(lower, same)) {
+                    var tag = neighbor.saveWithoutMetadata();
+                    tag.putDouble(RBMKColumnBlockEntity.TAG_HEAT, 500);
+                    neighbor.load(tag);
+                }
+                check(RBMKColumnBlockEntity.resolveOperationalColumn(level, lowPos.above()) == lower,
+                        "utility ports still see the lower core via its dummy");
+                if (cooler) center.getReceivingTanks().get(0).setFill(100);
+                RBMKColumnBlockEntity.serverTick(level, pos, center.getBlockState(), center);
+                check(lower.heat() == 500, "lower core cannot exchange heat through its dummy, cooler=" + cooler);
+                check(cooler ? same.heat() == 300 : same.heat() < 500, "same-layer heat exchange still applies");
+                level.removeBlock(highPos, false);
+                var replacement = placeColumn(level, highPos.below(), ModBlocks.RBMK_BLANK);
+                var tag = replacement.saveWithoutMetadata();
+                tag.putDouble(RBMKColumnBlockEntity.TAG_HEAT, 500);
+                replacement.load(tag);
+                if (RBMKStructureDimensions.columnHeightAboveCore(level) > 1) {
+                    check(com.hbm.ntm.multiblock.MultiblockHelper.removeOwnedDummySafely(
+                            level, highPos.below(), highPos.above()), "leave the scanned dummy intact but remove the next");
+                }
+                RBMKColumnBlockEntity.serverTick(level, pos, center.getBlockState(), center);
+                check(replacement.heat() == 500, "cached core position must not retarget a lower column");
+                if (RBMKStructureDimensions.columnHeightAboveCore(level) > 1) {
+                    check(!replacement.hasOperationalLayout(), "thermal scans leave damaged lower columns alone");
+                }
+                if (cooler) equal(100, center.getSendingTanks().get(0).getFill(), "both coolant operations preserved");
+            } finally {
+                level.removeBlock(pos, false);
+                level.removeBlock(lowPos, false);
+                level.removeBlock(highPos, false);
+                level.removeBlock(highPos.below(), false);
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "rbmkReasimBalance")
+    public static void reasimNearFullColumnsKeepAllWaterAndSteamRemainders(GameTestHelper helper) {
+        var settings = new RBMKRuntimeSettings(2.5, 0.1, 0.2, 1, 0.2, 0.1, 1, 1, 1,
+                true, 0.05, true, true, false, true, false);
+        for (int count = 2; count <= 5; count++) {
+            for (int missing = 0; missing <= count * count; missing++) {
+                var columns = new ArrayList<RBMKThermalState>();
+                for (int i = 0; i < count; i++) {
+                    var column = new RBMKThermalState();
+                    column.setHeat(200 + 10 * i);
+                    column.setReasimWater(16000 - (i == 0 ? missing : 0));
+                    column.setReasimSteam(16000 - (i == 1 ? missing + 1 : 0));
+                    columns.add(column);
+                }
+                var core = columns.get(0);
+                RBMKThermalRuntime.equalizeWithNeighbors(core, columns.subList(1, count), settings);
+                equal(count * 16000 - missing, columns.stream().mapToInt(RBMKThermalState::reasimWater).sum(),
+                        "near-full water is conserved across " + count + " columns");
+                equal(count * 16000 - missing - 1, columns.stream().mapToInt(RBMKThermalState::reasimSteam).sum(),
+                        "near-full steam is conserved across " + count + " columns");
+                int water = count * 16000 - missing;
+                equal(Math.min(16000, water / count + water % count), core.reasimWater(), "core has first priority");
+                for (int i = 0; i < count; i++) {
+                    var column = columns.get(i);
+                    check(column.reasimWater() <= 16000 && column.reasimSteam() <= 16000, "internal buffer capacity");
+                    check(column.heat() == 200 + 10 * i + (5 * (count - 1) - 10 * i) * 0.2,
+                            "water and steam remainder handling keeps the exact heat step");
+                }
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "rbmkRetiredSteamEndpoints")
+    public static void rbmkRetiredSteamEndpointsRejectNativeTransfers(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(0, 12, 0));
+        level.setBlock(pos, ModBlocks.RBMK_STEAM_INLET.get().defaultBlockState(), Block.UPDATE_ALL);
+        var inlet = (com.hbm.ntm.blockentity.RBMKSteamInletBlockEntity) level.getBlockEntity(pos);
+        equal(0, inlet.transferFluid(HbmFluids.WATER, 0, 17), "loaded inlet accepts water");
+        var inletView = inlet.getCapability(ForgeCapabilities.FLUID_HANDLER, Direction.UP).orElseThrow(AssertionError::new);
+        var water = HbmFluidForgeMappings.toForge(HbmFluids.WATER, 23);
+        var simulate = net.minecraftforge.fluids.capability.IFluidHandler.FluidAction.SIMULATE;
+        var execute = net.minecraftforge.fluids.capability.IFluidHandler.FluidAction.EXECUTE;
+        equal(23, inletView.fill(water, simulate), "cached inlet view can see the current tank");
+        level.setBlock(pos, ModBlocks.RBMK_STEAM_OUTLET.get().defaultBlockState(), Block.UPDATE_ALL);
+        var outlet = (com.hbm.ntm.blockentity.RBMKSteamOutletBlockEntity) level.getBlockEntity(pos);
+        outlet.steamTank().setFill(19);
+        equal(19, outlet.getFluidAvailable(HbmFluids.SUPERHOTSTEAM, 0), "loaded outlet offers steam");
+        var outletView = outlet.getCapability(ForgeCapabilities.FLUID_HANDLER, null).orElseThrow(AssertionError::new);
+        equal(7, outletView.drain(7, simulate).getAmount(), "cached outlet view can see the current tank");
+        level.removeBlock(pos, false);
+        check(inlet.isRemoved() && outlet.isRemoved(), "both old endpoints retired");
+        equal(23, inlet.transferFluid(HbmFluids.WATER, 0, 23), "stale native input returns the entire offer");
+        equal(0, inlet.getDemand(HbmFluids.WATER, 0), "stale native input has no demand");
+        equal(17, inlet.waterTank().getFill(), "removed water buffer is unchanged");
+        equal(0, outlet.getFluidAvailable(HbmFluids.SUPERHOTSTEAM, 0), "stale provider offers no steam");
+        outlet.useUpFluid(HbmFluids.SUPERHOTSTEAM, 0, 7);
+        equal(19, outlet.steamTank().getFill(), "retired steam cannot be spent");
+        level.setBlock(pos, ModBlocks.RBMK_STEAM_INLET.get().defaultBlockState(), Block.UPDATE_ALL);
+        var replacement = (com.hbm.ntm.blockentity.RBMKSteamInletBlockEntity) level.getBlockEntity(pos);
+        inlet.clearRemoved();
+        outlet.clearRemoved();
+        equal(23, inlet.transferFluid(HbmFluids.WATER, 0, 23), "replaced inlet returns the entire offer");
+        outlet.useUpFluid(HbmFluids.SUPERHOTSTEAM, 0, 7);
+        for (var action : List.of(simulate, execute)) {
+            equal(0, inletView.fill(water, action), "replaced cached inlet cannot accept water " + action);
+            check(outletView.drain(7, action).isEmpty(), "replaced cached outlet cannot spend steam " + action);
+        }
+        equal(17, inlet.waterTank().getFill(), "stale input is not a current tank");
+        equal(19, outlet.steamTank().getFill(), "stale output remains unchanged after replacement");
+        equal(0, replacement.transferFluid(HbmFluids.WATER, 0, 23), "the replacement accepts water");
+        inlet.setRemoved();
+        outlet.setRemoved();
+        level.removeBlock(pos, false);
+        helper.succeed();
+    }
+
+    private static net.minecraft.world.level.GameRules.Key<net.minecraft.world.level.GameRules.BooleanValue>
+            reasimBoilersRule() throws ReflectiveOperationException {
+        var field = com.hbm.ntm.neutron.RBMKDialRuntime.class.getDeclaredField("RULES");
+        field.setAccessible(true);
+        @SuppressWarnings("unchecked")
+        var keys = (java.util.Map<com.hbm.ntm.neutron.RBMKDialPlanner.DialKey,
+                net.minecraft.world.level.GameRules.Key<?>>) field.get(null);
+        @SuppressWarnings("unchecked")
+        var key = (net.minecraft.world.level.GameRules.Key<net.minecraft.world.level.GameRules.BooleanValue>)
+                keys.get(com.hbm.ntm.neutron.RBMKDialPlanner.DialKey.REASIM_BOILERS);
+        return key;
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "rbmkSavedReasimBuffers")
+    public static void rbmkReasimRetainsSavedRemaindersUntilTheyFit(GameTestHelper helper) throws Exception {
+        var level = helper.getLevel();
+        var rule = level.getGameRules().getRule(reasimBoilersRule());
+        boolean original = rule.get();
+        var pos = helper.absolutePos(new BlockPos(0, 12, 0));
+        var center = placeColumn(level, pos, ModBlocks.RBMK_BLANK);
+        var north = placeColumn(level, pos.north(), ModBlocks.RBMK_BLANK);
+        var south = placeColumn(level, pos.south(), ModBlocks.RBMK_BLANK);
+        try {
+            rule.set(false, level.getServer());
+            for (var column : List.of(center, north, south)) {
+                var tag = column.saveWithoutMetadata();
+                tag.putInt(RBMKColumnBlockEntity.TAG_REASIM_WATER, column == center ? 16001 : 15999);
+                tag.putInt(RBMKColumnBlockEntity.TAG_REASIM_STEAM, column == center ? 16001 : 16000);
+                column.load(tag);
+            }
+            equal(0, center.receiveReaSimWater(1), "saved overage never enables extra input");
+            RBMKColumnBlockEntity.serverTick(level, pos, center.getBlockState(), center);
+            center.load(center.saveWithoutMetadata());
+            equal(16001, center.reasimWater(), "disabled ReaSim preserves saved water");
+            equal(16001, center.reasimSteam(), "disabled ReaSim preserves saved steam");
+            rule.set(true, level.getServer());
+            RBMKColumnBlockEntity.serverTick(level, pos, center.getBlockState(), center);
+            equal(16000, center.reasimWater(), "redistributed water respects capacity");
+            equal(16000, north.reasimWater(), "north takes the extra mB");
+            equal(15999, south.reasimWater(), "south keeps its share");
+            equal(16001, center.reasimSteam(), "full neighbors cannot take the excess steam yet");
+            equal(2, north.extractReaSimSteam(2), "extracting steam creates space");
+            RBMKColumnBlockEntity.serverTick(level, pos, center.getBlockState(), center);
+            equal(47999, center.reasimSteam() + north.reasimSteam() + south.reasimSteam(),
+                    "steam rebalances without losing the saved remainder");
+            for (var column : List.of(center, north, south)) {
+                check(column.reasimSteam() <= 16000, "no new overfilled column");
+            }
+            var saved = center.saveWithoutMetadata();
+            saved.putDouble(RBMKColumnBlockEntity.TAG_HEAT, 200);
+            saved.putInt(RBMKColumnBlockEntity.TAG_REASIM_WATER, 16003);
+            saved.putInt(RBMKColumnBlockEntity.TAG_REASIM_STEAM, 15980);
+            var thermal = new RBMKThermalState();
+            thermal.load(saved);
+            equal(1, RBMKThermalRuntime.boilWater(thermal, RBMKRuntimeSettings.legacyDefaults()), "one mB boils");
+            equal(16002, thermal.reasimWater(), "only the boiled amount leaves the saved buffer");
+            equal(15981, thermal.reasimSteam(), "steam credited once");
+            thermal.setReasimWater(16003);
+            thermal.setReasimSteam(16003);
+            equal(16002, thermal.reasimWater(), "an existing excess cannot grow");
+            equal(16000, thermal.reasimSteam(), "normal inputs stay capped");
+            thermal.setReasimWater(16000);
+            thermal.setReasimWater(16003);
+            equal(16000, thermal.reasimWater(), "using the remainder does not expand the tank");
+        } finally {
+            rule.set(original, level.getServer());
+            level.removeBlock(pos, false);
+            level.removeBlock(pos.north(), false);
+            level.removeBlock(pos.south(), false);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "rbmkSavedBoilerCapacity")
+    public static void rbmkCompressorRespectsLargeSavedSteamCapacity(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(0, 12, 0));
+        var boiler = placeColumn(level, pos, ModBlocks.RBMK_BOILER);
+        try {
+            var saved = boiler.saveWithoutMetadata();
+            saved.putInt("steam_max", 3_000_000);
+            saved.putInt("steam", 3_000_000);
+            saved.putInt("steam_type", HbmFluids.ULTRAHOTSTEAM.getId());
+            boiler.load(saved);
+            equal(3_000_000, boiler.boilerSteamTank().getMaxFill(), "saved capacity restored");
+            equal(3_000_000, boiler.boilerSteamTank().getFill(), "saved volume restored");
+            boiler.cycleBoilerCompressor();
+            check(boiler.boilerSteamTank().getTankType() == HbmFluids.STEAM, "grade wraps to ordinary steam");
+            equal(3_000_000, boiler.boilerSteamTank().getFill(), "expanded steam saturates the restored capacity");
+        } finally {
+            level.removeBlock(pos, false);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "rbmkDisabledSteamEndpoints")
+    public static void reasimDisabledEndpointsLeaveDamagedNeighborsUntouched(GameTestHelper helper) throws Exception {
+        var level = helper.getLevel();
+        var key = reasimBoilersRule();
+        boolean original = level.getGameRules().getBoolean(key);
+        var pos = helper.absolutePos(new BlockPos(0, 12, 0));
+        var north = placeColumn(level, pos.north(), ModBlocks.RBMK_BLANK);
+        try {
+            level.getGameRules().getRule(key).set(false, level.getServer());
+            var top = pos.north().above();
+            check(com.hbm.ntm.multiblock.MultiblockHelper.removeOwnedDummySafely(level, pos.north(), top),
+                    "fixture removes an owned dummy while retaining the column");
+            check(!north.hasOperationalLayout(), "fixture has an incomplete column");
+            level.setBlock(pos, ModBlocks.RBMK_STEAM_INLET.get().defaultBlockState(), Block.UPDATE_ALL);
+            var inlet = (com.hbm.ntm.blockentity.RBMKSteamInletBlockEntity) level.getBlockEntity(pos);
+            inlet.waterTank().setFill(10);
+            com.hbm.ntm.blockentity.RBMKSteamInletBlockEntity.serverTick(level, pos, inlet.getBlockState(), inlet);
+            check(!north.hasOperationalLayout(), "disabled inlet must not repair a neighboring column");
+            level.setBlock(pos, ModBlocks.RBMK_STEAM_OUTLET.get().defaultBlockState(), Block.UPDATE_ALL);
+            var outlet = (com.hbm.ntm.blockentity.RBMKSteamOutletBlockEntity) level.getBlockEntity(pos);
+            com.hbm.ntm.blockentity.RBMKSteamOutletBlockEntity.serverTick(level, pos, outlet.getBlockState(), outlet);
+            check(!north.hasOperationalLayout(), "disabled outlet must not repair a neighboring column");
+            level.getGameRules().getRule(key).set(true, level.getServer());
+            var steam = north.saveWithoutMetadata();
+            steam.putInt(RBMKColumnBlockEntity.TAG_REASIM_STEAM, 19);
+            north.load(steam);
+            var savedOutlet = outlet.saveWithoutMetadata();
+            savedOutlet.putInt("tank_max", 7);
+            savedOutlet.putInt("tank", 2);
+            outlet.load(savedOutlet);
+            com.hbm.ntm.blockentity.RBMKSteamOutletBlockEntity.serverTick(level, pos, outlet.getBlockState(), outlet);
+            check(north.hasOperationalLayout(), "enabled outlet can again resolve the neighboring column");
+            equal(7, outlet.steamTank().getFill(), "saved outlet capacity leaves space for only five more mB");
+            equal(14, north.reasimSteam(), "only the amount accepted by the outlet leaves the column");
+        } finally {
+            level.getGameRules().getRule(key).set(original, level.getServer());
+            level.removeBlock(pos, false);
+            level.removeBlock(pos.north(), false);
         }
         helper.succeed();
     }

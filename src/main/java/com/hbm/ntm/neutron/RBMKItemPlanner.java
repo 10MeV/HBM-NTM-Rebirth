@@ -217,7 +217,7 @@ public final class RBMKItemPlanner {
     }
 
     public static int rectifyPelletMeta(int meta) {
-        return Math.abs(meta) % 10;
+        return Math.abs(meta % 10);
     }
 
     public static boolean pelletHasXenon(int meta) {

@@ -386,7 +386,7 @@ public class ItemRBMKRod extends RBMKFuelRodItem {
     }
 
     public double getDurabilityForDisplay(ItemStack stack) {
-        return 1.0D - getEnrichment(stack);
+        return 1.0D - barEnrichment(stack);
     }
 
     @Override
@@ -395,8 +395,8 @@ public class ItemRBMKRod extends RBMKFuelRodItem {
     }
 
     @Override
-    public int getBarWidth(ItemStack stack) {
-        return Math.round((float) (13.0D * Mth.clamp(getEnrichment(stack), 0.0D, 1.0D)));
+    protected double totalYieldForDisplay() {
+        return this.yield;
     }
 
     public static void setDouble(ItemStack stack, String key, double yield) {

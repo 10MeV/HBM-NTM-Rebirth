@@ -58,14 +58,23 @@ public class RBMKFuelRodItem extends Item {
         }
     }
 
+    protected double totalYieldForDisplay() {
+        return entry.spec().totalYield();
+    }
+
+    protected double barEnrichment(ItemStack stack) {
+        double total = totalYieldForDisplay();
+        return total > 0.0D ? RBMKFuelRodState.readRemainingYield(stack.getTag(), total) / total : 0.0D;
+    }
+
     @Override
     public boolean isBarVisible(ItemStack stack) {
-        return RBMKItemPlanner.fuelRodDurability(entry.spec(), getState(stack)).showBar();
+        return barEnrichment(stack) < 1.0D;
     }
 
     @Override
     public int getBarWidth(ItemStack stack) {
-        double value = RBMKItemPlanner.fuelRodDurability(entry.spec(), getState(stack)).displayValue();
+        double value = barEnrichment(stack);
         return Math.round((float) (13.0D * Math.max(0.0D, Math.min(1.0D, value))));
     }
 

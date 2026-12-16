@@ -20,6 +20,7 @@ import com.hbm.ntm.fluid.HbmFluidReceiver;
 import com.hbm.ntm.fluid.HbmFluidTank;
 import com.hbm.ntm.fluid.HbmFluids;
 import com.hbm.ntm.multiblock.LegacyProxyDelegateProvider;
+import com.hbm.ntm.multiblock.LegacyProxyInventory;
 import com.hbm.ntm.multiblock.LegacyProxyMode;
 import com.hbm.ntm.multiblock.MultiblockCoreBlock;
 import com.hbm.ntm.multiblock.MultiblockHelper;
@@ -43,6 +44,7 @@ import net.minecraftforge.common.capabilities.Capability;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.common.capabilities.ICapabilityProvider;
 import net.minecraftforge.common.util.LazyOptional;
+import net.minecraftforge.common.util.NonNullConsumer;
 import net.minecraftforge.fluids.FluidStack;
 import net.minecraftforge.fluids.capability.IFluidHandler;
 import net.minecraftforge.energy.IEnergyStorage;
@@ -88,6 +90,9 @@ public class MultiblockDummyBlockEntity extends BlockEntity implements HbmEnergy
      * longer than this proxy position when the layout is repaired or removed.
      */
     private final Map<ProxyCapabilityKey, LazyOptional<?>> forwardedCapabilities = new HashMap<>();
+    private boolean retiringCapabilities;
+    @Nullable private BlockEntity forwardedCore;
+    @Nullable private ICapabilityProvider forwardedTarget;
 
     public MultiblockDummyBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.MULTIBLOCK_DUMMY.get(), pos, state);
@@ -175,6 +180,11 @@ public class MultiblockDummyBlockEntity extends BlockEntity implements HbmEnergy
         this.legacyExtra = legacyExtra;
         if (ownershipChanged) com.hbm.ntm.room.SealedRoomManager.interiorChanged(level, worldPosition);
         setChanged();
+        if (ownershipChanged && level instanceof ServerLevel server
+                && resistanceSourceBlock instanceof MultiblockCoreBlock.ScheduledCells cells
+                && MultiblockHelper.findCore(server, worldPosition) != null) {
+            cells.onCellPlaced(server, worldPosition);
+        }
         if (level != null) {
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
             refreshAdjacentEnergyConnections(previousProxyMode);
@@ -324,6 +334,9 @@ public class MultiblockDummyBlockEntity extends BlockEntity implements HbmEnergy
 
     @Override
     public List<HbmFluidTank> getAllTanks() {
+        if (isRemoved() || !canProxyFluid()) {
+            return List.of();
+        }
         MultiblockHelper.CoreLookup core = operationalCore();
         if (level == null || core == null) {
             return List.of();
@@ -474,7 +487,8 @@ public class MultiblockDummyBlockEntity extends BlockEntity implements HbmEnergy
         HbmEnergyNodespace.markNodeAndNeighborsChanged(level, worldPosition);
         for (Direction direction : Direction.values()) {
             BlockPos neighborPos = worldPosition.relative(direction);
-            if (level.getBlockState(neighborPos).getBlock() instanceof HbmEnergyNodeBlock nodeBlock) {
+            if (HbmRegistryUtil.isBlockLoaded(level, neighborPos)
+                    && level.getBlockState(neighborPos).getBlock() instanceof HbmEnergyNodeBlock nodeBlock) {
                 nodeBlock.updateEnergyConnectionGraph(level, neighborPos);
             }
         }
@@ -490,7 +504,8 @@ public class MultiblockDummyBlockEntity extends BlockEntity implements HbmEnergy
         }
         for (Direction direction : Direction.values()) {
             BlockPos neighborPos = worldPosition.relative(direction);
-            if (level.getBlockState(neighborPos).getBlock() instanceof HbmFluidNodeBlock nodeBlock) {
+            if (HbmRegistryUtil.isBlockLoaded(level, neighborPos)
+                    && level.getBlockState(neighborPos).getBlock() instanceof HbmFluidNodeBlock nodeBlock) {
                 nodeBlock.updateFluidConnectionGraph(level, neighborPos);
             }
         }
@@ -563,6 +578,10 @@ public class MultiblockDummyBlockEntity extends BlockEntity implements HbmEnergy
 
     private <T> LazyOptional<T> forwardedCapability(Capability<T> capability, @Nullable Direction side,
             BlockEntity originalCore, ICapabilityProvider target) {
+        // The same dummy position can acquire a different lane when the machine turns.
+        if (forwardedCore != null && (forwardedCore != originalCore || forwardedTarget != target)) {
+            invalidateForwardedCapabilities();
+        }
         ProxyCapabilityKey key = new ProxyCapabilityKey(capability, side);
         LazyOptional<?> cached = forwardedCapabilities.get(key);
         if (cached != null) {
@@ -572,7 +591,11 @@ public class MultiblockDummyBlockEntity extends BlockEntity implements HbmEnergy
             forwardedCapabilities.remove(key, cached);
         }
 
-        LazyOptional<T> targetCapability = target.getCapability(capability, side);
+        // A dummy is an automation endpoint even when the caller supplies no face.
+        // Never substitute a menu inventory for the external slots of an ordinary port.
+        LazyOptional<T> targetCapability = side == null && capability == ForgeCapabilities.ITEM_HANDLER
+                && target == originalCore && target instanceof LegacyProxyInventory inventory
+                ? inventory.getProxyInventory().cast() : target.getCapability(capability, side);
         if (!targetCapability.isPresent()) {
             return LazyOptional.empty();
         }
@@ -580,10 +603,18 @@ public class MultiblockDummyBlockEntity extends BlockEntity implements HbmEnergy
                 forwardedGeneration);
         LazyOptional<T> forwarded = LazyOptional.of(() -> guardedProxyView(capability,
                 targetCapability.resolve().orElseThrow(), access));
+        forwardedCore = originalCore;
+        forwardedTarget = target;
         forwardedCapabilities.put(key, forwarded);
-        targetCapability.addListener(ignored -> {
-            forwarded.invalidate();
+        NonNullConsumer<LazyOptional<T>> onTargetRemoved = ignored -> {
             forwardedCapabilities.remove(key, forwarded);
+            forwarded.invalidate();
+        };
+        targetCapability.addListener(onTargetRemoved);
+        forwarded.addListener(ignored -> {
+            if (targetCapability.isPresent()) {
+                targetCapability.removeListener(onTargetRemoved);
+            }
         });
         return forwarded;
     }
@@ -608,18 +639,22 @@ public class MultiblockDummyBlockEntity extends BlockEntity implements HbmEnergy
         }
 
         private boolean active() {
-            if (generation != forwardedGeneration || isRemoved() || level == null
+            if (generation != forwardedGeneration || level == null
                     || !proxyMode.allows(capability) || originalCore.isRemoved()
                     || originalCore.getLevel() != level || !originalCapability.isPresent()
-                    || !HbmRegistryUtil.hasChunkAt(level, worldPosition)
                     || !HbmRegistryUtil.hasChunkAt(level, originalCore.getBlockPos())
-                    || level.getBlockEntity(worldPosition) != MultiblockDummyBlockEntity.this
                     || level.getBlockEntity(originalCore.getBlockPos()) != originalCore) {
                 return false;
             }
             MultiblockHelper.CoreLookup core = operationalCore();
-            return core != null && core.pos().equals(originalCore.getBlockPos())
-                    && legacyProxyTarget(originalCore) == originalTarget;
+            if (core == null || !core.pos().equals(originalCore.getBlockPos())) {
+                return false;
+            }
+            if (legacyProxyTarget(originalCore) != originalTarget) {
+                invalidateForwardedCapabilities();
+                return false;
+            }
+            return true;
         }
     }
 
@@ -661,8 +696,20 @@ public class MultiblockDummyBlockEntity extends BlockEntity implements HbmEnergy
 
     private void invalidateForwardedCapabilities() {
         forwardedGeneration++;
-        forwardedCapabilities.values().forEach(LazyOptional::invalidate);
+        forwardedCore = null;
+        forwardedTarget = null;
+        if (forwardedCapabilities.isEmpty()) {
+            return;
+        }
+        // A pipe may query this position from its invalidation listener, before load/configure finishes.
+        var previous = List.copyOf(forwardedCapabilities.values());
         forwardedCapabilities.clear();
+        retiringCapabilities = true;
+        try {
+            previous.forEach(LazyOptional::invalidate);
+        } finally {
+            retiringCapabilities = false;
+        }
     }
 
     @Override
@@ -721,6 +768,9 @@ public class MultiblockDummyBlockEntity extends BlockEntity implements HbmEnergy
 
     @Nullable
     private MultiblockHelper.CoreLookup operationalCore() {
+        if (retiringCapabilities || !HbmRegistryUtil.isCurrentBlockEntity(this)) {
+            return null;
+        }
         MultiblockHelper.CoreLookup core = validCore();
         return core != null && MultiblockHelper.isOperationalCoreLayoutComplete(level, core.pos()) ? core : null;
     }

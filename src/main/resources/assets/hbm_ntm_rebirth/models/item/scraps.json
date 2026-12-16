@@ -18,6 +18,12 @@
     },
     {
       "predicate": {
+        "hbm_ntm_rebirth:material": 3
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_2"
+    },
+    {
+      "predicate": {
         "hbm_ntm_rebirth:material": 4
       },
       "model": "hbm_ntm_rebirth:item/autogen/scraps_3"
@@ -291,6 +297,24 @@
         "hbm_ntm_rebirth:material": 2602
       },
       "model": "hbm_ntm_rebirth:item/autogen/scraps_2601"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 2603
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_2602"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 2604
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_2603"
+    },
+    {
+      "predicate": {
+        "hbm_ntm_rebirth:material": 2605
+      },
+      "model": "hbm_ntm_rebirth:item/autogen/scraps_2604"
     },
     {
       "predicate": {

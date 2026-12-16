@@ -119,7 +119,7 @@ public class RBMKColumnBlock extends BaseEntityBlock
 
     @Override
     public boolean canPlaceDirectMultiblock(Level level, BlockPos corePos, BlockPos temporaryPos, BlockState state) {
-        return MultiblockHelper.checkLayout(level, corePos, layoutForCurrentHeight(state), temporaryPos);
+        return MultiblockHelper.checkLayout(level, corePos, layoutForCurrentHeight(level), temporaryPos);
     }
 
     @Override
@@ -143,7 +143,7 @@ public class RBMKColumnBlock extends BaseEntityBlock
     @Nullable
     @Override
     public LegacyMultiblockLayout getMultiblockLayout(BlockState state, BlockGetter level, BlockPos corePos) {
-        return layoutForCurrentHeight(state);
+        return layoutForCurrentHeight(level);
     }
 
     @Override
@@ -193,7 +193,7 @@ public class RBMKColumnBlock extends BaseEntityBlock
     public VoxelShape getMultiblockShape(BlockState state, BlockGetter level, BlockPos corePos,
             CollisionContext context) {
         VoxelShape shape = Shapes.empty();
-        int heightAbove = columnHeightAbove();
+        int heightAbove = RBMKStructureDimensions.columnHeightAboveCore(level);
         for (int y = 0; y <= heightAbove; y++) {
             double segmentHeight = state.getValue(LID).hasLid() ? 1.25D : 1.0D;
             shape = Shapes.or(shape, Shapes.box(0.0D, y, 0.0D, 1.0D, y + segmentHeight, 1.0D));
@@ -252,10 +252,7 @@ public class RBMKColumnBlock extends BaseEntityBlock
         }
         ItemStack held = player.getItemInHand(hand);
         Kind coreKind = core.block().kind();
-        if (coreKind.rod() && held.getItem() instanceof RBMKFuelRodItem) {
-            if (core.entity().hasFuelRod()) {
-                return InteractionResult.PASS;
-            }
+        if (coreKind.rod() && held.getItem() instanceof RBMKFuelRodItem && core.entity().isFuelSlotEmpty()) {
             if (!level.isClientSide && core.entity().loadFuelRod(held)) {
                 LegacySoundPlayer.playLegacyUpgradePlug(level, core.pos(), SoundSource.BLOCKS, 1.0F, 1.0F);
                 if (!player.getAbilities().instabuild) {
@@ -329,7 +326,9 @@ public class RBMKColumnBlock extends BaseEntityBlock
         if (lid == LidType.NONE) {
             return InteractionResult.PASS;
         }
-        if (core.state().getValue(LID).hasLid()) {
+        // ItemRBMKLid used the tile's hasLid(), which also includes the
+        // integral, non-removable cover on every control column.
+        if (core.entity().hasRBMKLid()) {
             return InteractionResult.PASS;
         }
         if (!level.isClientSide) {
@@ -376,7 +375,7 @@ public class RBMKColumnBlock extends BaseEntityBlock
         if (!level.isClientSide) {
             var drops = lidDrops((net.minecraft.server.level.ServerLevel) level, corePos, state, player);
             setLid(level, corePos, state, LidType.NONE);
-            BlockPos dropPos = RBMKStructureDimensions.columnTop(corePos);
+            BlockPos dropPos = RBMKStructureDimensions.columnTop(level, corePos);
             HbmItemStackUtil.dropStacks(level, dropPos, drops);
         }
         return true;
@@ -471,17 +470,17 @@ public class RBMKColumnBlock extends BaseEntityBlock
                     dropCoreContents(level, pos, state, this, column);
                 }
                 if (!Boolean.TRUE.equals(LID_DROPS_SUPPRESSED.get())) {
-                    HbmItemStackUtil.dropStacks(level, RBMKStructureDimensions.columnTop(pos),
+                    HbmItemStackUtil.dropStacks(level, RBMKStructureDimensions.columnTop(level, pos),
                             lidDrops((net.minecraft.server.level.ServerLevel) level, pos, state, null));
                 }
-                MultiblockHelper.removeLayout(level, pos, layoutForCurrentHeight(state));
+                MultiblockHelper.removeLayout(level, pos, layoutForCurrentHeight(level));
             }
         }
         super.onRemove(state, level, pos, newState, movedByPiston);
     }
 
-    private LegacyMultiblockLayout layoutForCurrentHeight(BlockState state) {
-        int heightAbove = columnHeightAbove();
+    private LegacyMultiblockLayout layoutForCurrentHeight(BlockGetter level) {
+        int heightAbove = RBMKStructureDimensions.columnHeightAboveCore(level);
         LegacyMultiblockLayout cached = columnLayouts.get(heightAbove);
         if (cached != null) {
             return cached;
@@ -509,7 +508,7 @@ public class RBMKColumnBlock extends BaseEntityBlock
 
     private void fillColumnLayout(Level level, BlockPos corePos, BlockState state) {
         if (!level.isClientSide) {
-            LegacyMultiblockLayout layout = layoutForCurrentHeight(state);
+            LegacyMultiblockLayout layout = layoutForCurrentHeight(level);
             boolean filled = MultiblockHelper.fillLayout(level, corePos, layout);
             if (!filled || !MultiblockHelper.isLayoutComplete(level, corePos, layout)) {
                 level.destroyBlock(corePos, false);
@@ -542,10 +541,6 @@ public class RBMKColumnBlock extends BaseEntityBlock
             return LegacyProxyMode.passive();
         }
         return LegacyProxyMode.none();
-    }
-
-    private static int columnHeightAbove() {
-        return RBMKStructureDimensions.columnHeightAboveCore();
     }
 
     private static VoxelShape localColumnCollisionShape(BlockState state, BlockPos offset) {

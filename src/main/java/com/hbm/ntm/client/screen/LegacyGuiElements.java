@@ -21,6 +21,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.events.ContainerEventHandler;
+import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
@@ -798,6 +800,22 @@ public final class LegacyGuiElements {
         field.setMaxLength(maxLength);
         field.setValue(value == null ? "" : value);
         return field;
+    }
+
+    static void unfocusTextFieldOutside(ContainerEventHandler screen, double mouseX, double mouseY) {
+        if (screen.getFocused() instanceof EditBox field && !field.isMouseOver(mouseX, mouseY)) {
+            screen.setFocused(null);
+        }
+    }
+
+    // Printable characters arrive in charTyped, after container shortcuts such as inventory E.
+    static boolean handleTextFieldKey(@Nullable GuiEventListener focused, int keyCode, int scanCode, int modifiers) {
+        if (!(focused instanceof EditBox field) || !field.canConsumeInput()
+                || keyCode == GLFW.GLFW_KEY_ESCAPE || keyCode == GLFW.GLFW_KEY_TAB) {
+            return false;
+        }
+        field.keyPressed(keyCode, scanCode, modifiers);
+        return true;
     }
 
     public static int applyLegacyPageScroll(int page, int maxPage, double delta) {

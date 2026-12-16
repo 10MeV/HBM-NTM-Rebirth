@@ -9,7 +9,7 @@ import com.hbm.ntm.fluid.HbmFluidTank;
 import com.hbm.ntm.fluid.HbmFluidPortLayouts;
 import com.hbm.ntm.fluid.HbmFluidUtil.FluidPort;
 import com.hbm.ntm.fluid.HbmFluids;
-import com.hbm.ntm.fluid.HbmStandardFluidSender;
+import com.hbm.ntm.fluid.MachineFluidSender;
 import com.hbm.ntm.menu.StorageDrumMenu;
 import com.hbm.ntm.radiation.HazardType;
 import com.hbm.ntm.radiation.RadiationUtil;
@@ -44,7 +44,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 public class StorageDrumBlockEntity extends HbmFluidNetworkBlockEntity
-        implements MenuProvider, HbmStandardFluidSender {
+        implements MenuProvider, MachineFluidSender, ProductionMachineHost {
     public static final int SLOT_COUNT = 24;
     private static final int TANK_CAPACITY = 16_000;
     private static final double RADIATION_RANGE = 32.0D;
@@ -152,8 +152,7 @@ public class StorageDrumBlockEntity extends HbmFluidNetworkBlockEntity
     }
 
     @Override
-    public void useUpFluid(FluidType type, int pressure, long amount) {
-        HbmStandardFluidSender.super.useUpFluid(type, pressure, amount);
+    public void onMachineFluidTransfer() {
         setChangedAndSync();
     }
 

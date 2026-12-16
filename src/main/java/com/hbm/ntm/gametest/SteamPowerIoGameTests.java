@@ -9,8 +9,20 @@ import com.hbm.ntm.fluid.trait.HeatableFluidTrait;
 import com.hbm.ntm.fluid.trait.HeatableFluidTrait.HeatingType;
 import com.hbm.ntm.item.FluidIdentifierItem;
 import com.hbm.ntm.menu.HeaterHeatexMenu;
+import com.hbm.ntm.menu.WatzReactorMenu;
+import com.hbm.ntm.multiblock.LegacyMultiblockPlaceable;
+import com.hbm.ntm.multiblock.MultiblockHelper;
+import com.hbm.ntm.recipe.FuelPoolRecipes;
+import com.hbm.ntm.recipe.GenericMachineRecipe;
+import com.hbm.ntm.recipe.HbmItemOutput;
+import com.hbm.ntm.recipe.ModRecipes;
+import com.hbm.ntm.recipe.ZirnoxFuelRuntime;
+import com.hbm.ntm.recipe.ZirnoxRecipe;
+import com.hbm.ntm.radiation.HazardRegistry;
+import com.hbm.ntm.radiation.HazardType;
 import com.hbm.ntm.registry.ModBlocks;
 import com.hbm.ntm.registry.ModItems;
+import com.hbm.saveddata.satellites.SatelliteRayScan;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
@@ -18,11 +30,20 @@ import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.CraftingContainer;
+import net.minecraft.world.inventory.CraftingMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LeverBlock;
+import net.minecraft.world.level.block.state.properties.AttachFace;
+import net.minecraft.world.level.storage.ServerLevelData;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.common.util.FakePlayerFactory;
 import net.minecraftforge.fluids.capability.IFluidHandler.FluidAction;
@@ -32,11 +53,962 @@ import net.minecraftforge.gametest.PrefixGameTestTemplate;
 public final class SteamPowerIoGameTests {
     private SteamPowerIoGameTests() { }
 
+    private static BlockPos zirnoxTestPos(GameTestHelper helper, int x, int z) {
+        return helper.absolutePos(new BlockPos(x, 0, z)).atY(helper.getLevel().getMaxBuildHeight() - 32);
+    }
+
+    private static void placeZirnoxStructure(ServerLevel level, BlockPos pos, Block block, Direction facing) {
+        for (int x : new int[] {-4, 4}) for (int z : new int[] {-4, 4}) {
+            level.getChunkAt(pos.offset(x, 0, z));
+        }
+        var state = block.defaultBlockState().setValue(HorizontalMachineBlock.FACING, facing);
+        level.setBlock(pos, state, Block.UPDATE_ALL);
+        ((LegacyMultiblockPlaceable) block).completeDirectMultiblockPlacement(level, pos, state, null, new ItemStack(block));
+        check(MultiblockHelper.isCoreLayoutComplete(level, pos),
+                "complete Zirnox structure " + facing + " " + MultiblockHelper.findCoreLayoutProblems(level, pos));
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "zirnoxShell")
+    public static void zirnoxShellControlsSurviveReloadAndRespectFallingEdges(GameTestHelper helper) {
+        var level = helper.getLevel();
+        for (Direction facing : Direction.Plane.HORIZONTAL) {
+            var pos = zirnoxTestPos(helper, 286400 + facing.ordinal() * 16, 130000);
+            var side = pos.relative(facing, 3).above();
+            var top = pos.above(5);
+            placeZirnoxStructure(level, pos, ModBlocks.REACTOR_ZIRNOX.get(), facing);
+            var reactor = (ZirnoxReactorBlockEntity) level.getBlockEntity(pos);
+            try {
+                level.setBlock(side, Blocks.REDSTONE_BLOCK.defaultBlockState(), Block.UPDATE_ALL);
+                check(reactor.isRedstonePowered(), "side dummy must relay redstone to core " + facing);
+                ZirnoxReactorBlockEntity.serverTick(level, pos, reactor.getBlockState(), reactor);
+                check(reactor.isOn(), "redstone forces operation");
+                level.setBlock(top, Blocks.REDSTONE_BLOCK.defaultBlockState(), Block.UPDATE_ALL);
+                level.removeBlock(side, false);
+                check(reactor.isRedstonePowered() && reactor.isOn(), "top extra still supplies power");
+                var poweredSave = reactor.saveWithoutMetadata();
+                reactor.load(poweredSave);
+                ZirnoxReactorBlockEntity.serverTick(level, pos, reactor.getBlockState(), reactor);
+                reactor.toggle();
+                check(reactor.isRedstonePowered() && reactor.isOn(), "reloaded powered reactor ignores manual controls");
+                level.removeBlock(top, false);
+                check(!reactor.isRedstonePowered() && !reactor.isOn(), "last source removed at top stops reactor");
+                reactor.load(poweredSave);
+                ZirnoxReactorBlockEntity.serverTick(level, pos, reactor.getBlockState(), reactor);
+                check(!reactor.isRedstonePowered() && !reactor.isOn(), "offline power loss must not latch manual mode");
+                reactor.toggle();
+                reactor.load(reactor.saveWithoutMetadata());
+                ZirnoxReactorBlockEntity.serverTick(level, pos, reactor.getBlockState(), reactor);
+                check(!reactor.isRedstonePowered() && reactor.isOn(), "manual running state survives reload");
+                level.setBlock(side, Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
+                check(reactor.isOn(), "ordinary neighbor change is not a falling edge");
+                var lever = Blocks.LEVER.defaultBlockState().setValue(LeverBlock.FACE, AttachFace.WALL)
+                        .setValue(LeverBlock.FACING, facing).setValue(LeverBlock.POWERED, true);
+                level.setBlock(side.relative(facing), lever, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+                level.updateNeighborsAt(side, Blocks.STONE);
+                check(reactor.isRedstonePowered(), "powered conductor reaches shell from four blocks away " + facing);
+                level.removeBlock(side.relative(facing), false);
+                level.updateNeighborsAt(side, Blocks.STONE);
+                check(!reactor.isRedstonePowered() && !reactor.isOn(), "indirect input falling edge " + facing);
+            } finally {
+                level.removeBlock(side.relative(facing), false);
+                level.removeBlock(side, false);
+                level.removeBlock(top, false);
+                level.removeBlock(pos, false);
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "zirnoxRedstoneBoundary")
+    public static void zirnoxDefersIncompleteSignalScanWithoutLoadingChunks(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var anchor = zirnoxTestPos(helper, 289472, 130048);
+        var pos = new BlockPos((anchor.getX() & ~15) + 12, anchor.getY(), (anchor.getZ() & ~15) + 8);
+        var source = pos.west(3).above();
+        var missing = pos.east(4);
+        level.getChunkAt(pos);
+        check(!com.hbm.ntm.util.HbmRegistryUtil.isBlockLoaded(level, missing), "fixture requires an unloaded edge");
+        var state = ModBlocks.REACTOR_ZIRNOX.get().defaultBlockState();
+        level.setBlock(pos, state, Block.UPDATE_CLIENTS);
+        try {
+            ((LegacyMultiblockPlaceable) state.getBlock()).completeDirectMultiblockPlacement(
+                    level, pos, state, null, new ItemStack(state.getBlock()));
+            var reactor = (ZirnoxReactorBlockEntity) level.getBlockEntity(pos);
+            level.setBlock(source, Blocks.REDSTONE_BLOCK.defaultBlockState(), Block.UPDATE_ALL);
+            ZirnoxReactorBlockEntity.serverTick(level, pos, state, reactor);
+            check(!reactor.isRedstonePowered() && !com.hbm.ntm.util.HbmRegistryUtil.isBlockLoaded(level, missing),
+                    "no partial sample or chunk request on neighbor change or retry");
+            level.getChunkAt(missing);
+            ZirnoxReactorBlockEntity.serverTick(level, pos, state, reactor);
+            check(reactor.isRedstonePowered() && reactor.isOn(), "first complete sample resumes without a new event");
+        } finally {
+            level.removeBlock(source, false);
+            level.removeBlock(pos, false);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "zirnoxRemoteDucts")
+    public static void zirnoxDuctReplacementResubscribesOnWorldBoundary(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var data = (ServerLevelData) level.getLevelData();
+        long time = level.getGameTime();
+        var pos = zirnoxTestPos(helper, 286600, 130000);
+        if (pos.hashCode() % 20 == 0) pos = pos.east();
+        var water = pos.east(3).above();
+        var gas = pos.east(3).above(3);
+        placeZirnoxStructure(level, pos, ModBlocks.REACTOR_ZIRNOX.get(), Direction.NORTH);
+        var reactor = (ZirnoxReactorBlockEntity) level.getBlockEntity(pos);
+        try {
+            for (int pass = 0; pass < 2; pass++) {
+                data.setGameTime(1999 + pass * 20);
+                pipe(level, water, HbmFluids.WATER);
+                pipe(level, gas, HbmFluids.CARBONDIOXIDE);
+                ZirnoxReactorBlockEntity.serverTick(level, pos, reactor.getBlockState(), reactor);
+                equal(0, HbmFluidNodespace.getNetworkReceiverCount(level, water, HbmFluids.WATER), "no early input");
+                data.setGameTime(2000 + pass * 20);
+                ZirnoxReactorBlockEntity.serverTick(level, pos, reactor.getBlockState(), reactor);
+                equal(1, HbmFluidNodespace.getNetworkReceiverCount(level, water, HbmFluids.WATER), "water pass " + pass);
+                equal(1, HbmFluidNodespace.getNetworkReceiverCount(level, gas, HbmFluids.CARBONDIOXIDE), "CO2 pass " + pass);
+                level.removeBlock(water, false);
+                level.removeBlock(gas, false);
+                HbmFluidNodespace.rebuildChanged(level);
+            }
+        } finally {
+            data.setGameTime(time);
+            level.removeBlock(water, false);
+            level.removeBlock(gas, false);
+            level.removeBlock(pos, false);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "zirnoxStablePorts")
+    public static void zirnoxSingleOutputStillRenewsAndRetiresChangedPorts(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var origin = zirnoxTestPos(helper, 286780, 130024);
+        var east = origin.east(3).above();
+        var west = origin.west(3).above();
+        var steam = HbmFluids.SUPERHOTSTEAM;
+        var tank = new HbmFluidTank(steam, 8000);
+        var sender = new Tanks(tank);
+        var tracker = new HbmFluidPortSubscriptionTracker();
+        var offset = new BlockPos.MutableBlockPos(3, 1, 0);
+        var ports = new ArrayList<>(List.of(new HbmFluidUtil.FluidPort(offset, Direction.EAST)));
+        try {
+            pipe(level, east, steam);
+            pipe(level, west, steam);
+            tank.setFill(400);
+            tracker.refreshProviderAfterDirectTransfer(level, origin, ports, tank, sender);
+            tracker.refreshProviderAfterDirectTransfer(level, origin, ports, tank, sender);
+            equal(1, HbmFluidNodespace.getNetworkProviderCount(level, east, steam), "stable output has one owner");
+            level.removeBlock(east, false);
+            pipe(level, east, steam);
+            tracker.refreshProviderAfterDirectTransfer(level, origin, ports, tank, sender);
+            equal(1, HbmFluidNodespace.getNetworkProviderCount(level, east, steam), "new pipe at same position");
+            tank.withPressure(1).setFill(400);
+            tracker.refreshProviderAfterDirectTransfer(level, origin, ports, tank, sender);
+            check(tracker.getTrackedProviderKeys().equals(java.util.Set.of(
+                    new HbmFluidPortSubscriptionTracker.ProviderKey(steam, 1))), "pressure snapshot changes");
+            offset.set(-3, 1, 0);
+            check(tracker.getTrackedProviderPorts().get(0).connectorPos(origin).equals(east), "immutable old offset");
+            ports.set(0, new HbmFluidUtil.FluidPort(offset, Direction.WEST));
+            tracker.refreshProviderAfterDirectTransfer(level, origin, ports, tank, sender);
+            equal(0, HbmFluidNodespace.getNetworkProviderCount(level, east, steam), "old facing detached");
+            equal(1, HbmFluidNodespace.getNetworkProviderCount(level, west, steam), "new facing attached");
+            tank.setTankType(HbmFluids.WATER);
+            tank.setFill(50);
+            tracker.refreshProviderAfterDirectTransfer(level, origin, ports, tank, sender);
+            equal(0, HbmFluidNodespace.getNetworkProviderCount(level, west, steam), "changed type detached steam");
+            tank.setTankType(steam);
+            tank.setFill(400);
+            tracker.refreshProviderAfterDirectTransfer(level, origin, ports, tank, sender);
+            tank.setFill(0);
+            tracker.refreshProviderAfterDirectTransfer(level, origin, ports, tank, sender);
+            tracker.refreshProviderAfterDirectTransfer(level, origin, ports, tank, sender);
+            equal(0, HbmFluidNodespace.getNetworkProviderCount(level, west, steam), "empty tank stays detached");
+            tank.setFill(400);
+            tracker.refreshProviderAfterDirectTransfer(level, origin, ports, tank, sender);
+            tracker.refreshProviderAfterDirectTransfer(level, origin, ports, tank, sender);
+            equal(1, HbmFluidNodespace.getNetworkProviderCount(level, west, steam), "refilled tank reattaches");
+            tracker.detachAllTracked(level, origin, null, sender);
+            equal(0, HbmFluidNodespace.getNetworkProviderCount(level, west, steam), "unload uses latest ports");
+        } finally {
+            tracker.detachAllTracked(level, origin, null, sender);
+            level.removeBlock(east, false);
+            level.removeBlock(west, false);
+            HbmFluidNodespace.rebuildChanged(level);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "zirnoxStablePorts")
+    public static void zirnoxInputTrackingRetiresChangedTanksAndOffsets(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var origin = zirnoxTestPos(helper, 286820, 130024);
+        var east = origin.east(3).above();
+        var west = origin.west(3).above();
+        var tank = new HbmFluidTank(HbmFluids.WATER, 8000);
+        var receiver = new Tanks(tank);
+        var tanks = receiver.getReceivingTanks();
+        var tracker = new HbmFluidPortSubscriptionTracker();
+        var offset = new BlockPos.MutableBlockPos(3, 1, 0);
+        var ports = new ArrayList<>(List.of(new HbmFluidUtil.FluidPort(offset, Direction.EAST)));
+        try {
+            pipe(level, east, HbmFluids.WATER);
+            pipe(level, west, HbmFluids.WATER);
+            tracker.refreshReceiverNoReport(level, origin, ports, tanks, receiver);
+            tracker.refreshReceiverNoReport(level, origin, ports, tanks, receiver);
+            equal(1, HbmFluidNodespace.getNetworkReceiverCount(level, east, HbmFluids.WATER), "single receiver");
+            offset.set(-3, 1, 0);
+            ports.set(0, new HbmFluidUtil.FluidPort(offset, Direction.WEST));
+            tracker.refreshReceiverNoReport(level, origin, ports, tanks, receiver);
+            equal(0, HbmFluidNodespace.getNetworkReceiverCount(level, east, HbmFluids.WATER), "old input detached");
+            equal(1, HbmFluidNodespace.getNetworkReceiverCount(level, west, HbmFluids.WATER), "new input joined");
+            tank.setTankType(HbmFluids.CARBONDIOXIDE);
+            tracker.refreshReceiverNoReport(level, origin, ports, tanks, receiver);
+            equal(0, HbmFluidNodespace.getNetworkReceiverCount(level, west, HbmFluids.WATER), "changed input type");
+            level.removeBlock(west, false);
+            pipe(level, west, HbmFluids.CARBONDIOXIDE);
+            tracker.refreshReceiverNoReport(level, origin, ports, tanks, receiver);
+            equal(1, HbmFluidNodespace.getNetworkReceiverCount(level, west, HbmFluids.CARBONDIOXIDE), "new gas pipe");
+            ports.clear();
+            tracker.refreshReceiverNoReport(level, origin, ports, tanks, receiver);
+            equal(0, HbmFluidNodespace.getNetworkReceiverCount(level, west, HbmFluids.CARBONDIOXIDE), "no ports");
+            check(tracker.getTrackedReceiverPorts().isEmpty(), "no stale input offsets");
+        } finally {
+            tracker.detachAllTracked(level, origin, receiver, null);
+            level.removeBlock(east, false);
+            level.removeBlock(west, false);
+            HbmFluidNodespace.rebuildChanged(level);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "zirnoxSteamRemainder")
+    public static void zirnoxDirectSteamKeepsOrderAndPublishesOnlyTheRemainder(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = zirnoxTestPos(helper, 286862, 130024);
+        var duct = pos.east(3).above();
+        var first = pos.east(3).above(3);
+        var second = pos.west(3).above();
+        var steam = HbmFluids.SUPERHOTSTEAM;
+        placeZirnoxStructure(level, pos, ModBlocks.REACTOR_ZIRNOX.get(), Direction.NORTH);
+        var host = (ZirnoxReactorBlockEntity) level.getBlockEntity(pos);
+        try {
+            pipe(level, duct, steam);
+            for (var p : List.of(first, second)) {
+                level.setBlock(p, ModBlocks.BARREL_STEEL.get().defaultBlockState(), Block.UPDATE_ALL);
+                var barrel = (FluidBarrelBlockEntity) level.getBlockEntity(p);
+                barrel.setIdentifiedType(steam);
+                barrel.setMode(FluidTankBlockEntity.MODE_INPUT);
+            }
+            var a = (FluidBarrelBlockEntity) level.getBlockEntity(first);
+            var b = (FluidBarrelBlockEntity) level.getBlockEntity(second);
+            var supply = host.getSteamTank();
+            // Barrels have no speed limit. Leave a known amount of headroom in each.
+            int capacity = a.getTank().getMaxFill();
+            a.getTank().setFill(capacity - 37);
+            supply.setFill(44);
+            ZirnoxReactorBlockEntity.serverTick(level, pos, host.getBlockState(), host);
+            equal(capacity, a.getTank().getFill(), "first eligible receiver has priority");
+            equal(7, b.getTank().getFill(), "second receives remainder");
+            equal(0, supply.getFill(), "empty after direct delivery");
+            equal(0, HbmFluidNodespace.getNetworkProviderCount(level, duct, steam), "no transient provider retained");
+            var idleNetwork = HbmFluidNodespace.getNode(level, duct, steam).getFluidNet();
+            a.getTank().setFill(0);
+            for (int tick = 0; tick < 4; tick++) {
+                supply.setFill(17);
+                ZirnoxReactorBlockEntity.serverTick(level, pos, host.getBlockState(), host);
+                check(HbmFluidNodespace.getNode(level, duct, steam).getFluidNet() == idleNetwork,
+                        "direct-only output must not rebuild the idle duct");
+                equal(0, supply.getFill(), "repeated delivery debits once");
+            }
+            equal(68, a.getTank().getFill(), "four small deliveries reached the first barrel");
+            equal(7, b.getTank().getFill(), "no duplicate delivery to the second barrel");
+            a.getTank().setFill(capacity - 37);
+            b.getTank().setFill(capacity - 52);
+            supply.setFill(120);
+            ZirnoxReactorBlockEntity.serverTick(level, pos, host.getBlockState(), host);
+            equal(capacity, a.getTank().getFill(), "first receiver full");
+            equal(capacity, b.getTank().getFill(), "second receiver full");
+            equal(31, supply.getFill(), "only unaccepted steam remains for the duct");
+            equal(1, HbmFluidNodespace.getNetworkProviderCount(level, duct, steam), "remainder offered immediately");
+            var sink = new HbmFluidTank(steam, 1000);
+            var receiver = new Tanks(sink);
+            var network = HbmFluidNodespace.getNode(level, duct, steam).getFluidNet();
+            network.addReceiver(receiver);
+            try {
+                equal(31, network.update(), "only the remaining steam transfers through the network");
+                equal(31, sink.getFill(), "duct delivery matched");
+            } finally {
+                network.removeReceiver(receiver);
+            }
+            ZirnoxReactorBlockEntity.serverTick(level, pos, host.getBlockState(), host);
+            equal(0, HbmFluidNodespace.getNetworkProviderCount(level, duct, steam), "network drain retires provider");
+        } finally {
+            for (var p : List.of(first, second)) {
+                if (level.getBlockEntity(p) instanceof FluidBarrelBlockEntity barrel) barrel.getTank().setFill(0);
+                level.removeBlock(p, false);
+            }
+            level.removeBlock(duct, false);
+            level.removeBlock(pos, false);
+            HbmFluidNodespace.rebuildChanged(level);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "zirnoxSatellite")
+    public static void zirnoxHotBranchOwnsRayScanEvent(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var data = (ServerLevelData) level.getLevelData();
+        long time = level.getGameTime();
+        var pos = zirnoxTestPos(helper, 286900, 130000);
+        level.getChunkAt(pos);
+        var state = ModBlocks.REACTOR_ZIRNOX.get().defaultBlockState();
+        level.setBlock(pos, state, Block.UPDATE_ALL);
+        var reactor = (ZirnoxReactorBlockEntity) level.getBlockEntity(pos);
+        var scan = new SatelliteRayScan();
+        scan.targetX = pos.getX();
+        scan.targetZ = pos.getZ();
+        try {
+            data.setGameTime(time - time % 100);
+            scan.onCommandImpl(level, "survey");
+            scan.onCommandImpl(level, "count");
+            int initial = Integer.parseInt(scan.tx);
+            reactor.toggle();
+            ZirnoxReactorBlockEntity.serverTick(level, pos, state, reactor);
+            scan.onCommandImpl(level, "survey");
+            scan.onCommandImpl(level, "count");
+            equal(initial, Integer.parseInt(scan.tx), "cold empty powered reactor has no ray event");
+            var disk = reactor.saveWithoutMetadata();
+            disk.putBoolean("isOn", false);
+            disk.putInt("heat", 10);
+            reactor.load(disk);
+            ZirnoxReactorBlockEntity.serverTick(level, pos, state, reactor);
+            equal(0, reactor.getHeat(), "final residual heat dissipated");
+            scan.onCommandImpl(level, "survey");
+            scan.onCommandImpl(level, "count");
+            equal(initial + 1, Integer.parseInt(scan.tx), "hot branch reports even when turned off");
+            scan.onCommandImpl(level, "getinfo", Integer.toString(initial + 1));
+            check(SatelliteRayScan.RayEvent.INFO_NUCLEAR.equals(scan.tx), "source emission type");
+        } finally {
+            data.setGameTime(time);
+            level.removeBlock(pos, false);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "zirnoxRemnant")
+    public static void zirnoxDestroyedCellsScheduleLocalGasAndAcceptFoam(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = zirnoxTestPos(helper, 287000, 130000);
+        placeZirnoxStructure(level, pos, ModBlocks.ZIRNOX_DESTROYED.get(), Direction.NORTH);
+        var core = (ZirnoxDestroyedBlockEntity) level.getBlockEntity(pos);
+        var surface = pos.east(2).above();
+        var above = surface.above();
+        try {
+            for (BlockPos p : BlockPos.betweenClosed(pos.offset(-2, 0, -2), pos.offset(2, 1, 2))) {
+                check(level.getBlockTicks().hasScheduledTick(p, level.getBlockState(p).getBlock()),
+                        "remnant cell lacks its own scheduled update at " + p.subtract(pos));
+            }
+            var cell = level.getBlockState(surface);
+            // First 1/10 draw misses and the second succeeds with this seed.
+            cell.tick(level, surface, RandomSource.create(3L));
+            check(level.getBlockState(above).is(ModBlocks.GAS_MELTDOWN.get()), "second gas draw above surface");
+            for (var foam : List.of(ModBlocks.FOAM_LAYER.get(), ModBlocks.BLOCK_FOAM.get())) {
+                check(foam.defaultBlockState().canSurvive(level, above), "foam can rest on owned remnant dummy");
+                level.setBlock(above, foam.defaultBlockState(), Block.UPDATE_ALL);
+                core.setOnFire(true);
+                cell.tick(level, surface, RandomSource.create(18L));
+                check(!core.isOnFire(), "foam on surface must extinguish owning core");
+                check(level.getBlockState(above).is(foam), "foam remains intact");
+            }
+        } finally {
+            level.removeBlock(above, false);
+            level.removeBlock(pos, false);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "zirnoxBurnup")
+    public static void zirnoxRodLifetimePersistsAtEquilibriumAndCannotBeRepaired(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = zirnoxTestPos(helper, 287100, 130000);
+        var chunk = level.getChunkAt(pos);
+        var state = ModBlocks.REACTOR_ZIRNOX.get().defaultBlockState();
+        level.setBlock(pos, state, Block.UPDATE_ALL);
+        var reactor = (ZirnoxReactorBlockEntity) level.getBlockEntity(pos);
+        var rod = new ItemStack(ModItems.ZIRNOX_ROD_ITEMS.get(0).get());
+        try {
+            var disk = reactor.saveWithoutMetadata();
+            disk.putBoolean("isOn", true);
+            disk.putInt("heat", 890);
+            disk.putInt("pressure", 32920);
+            reactor.load(disk);
+            reactor.getCarbonDioxideTank().setFill(16000);
+            reactor.getWaterTank().setFill(1000);
+            reactor.getItems().setStackInSlot(0, rod);
+            chunk.setUnsaved(false);
+            ZirnoxReactorBlockEntity.serverTick(level, pos, state, reactor);
+            equal(890, reactor.getHeat(), "heat produced and removed cancel");
+            equal(32920, reactor.getPressure(), "pressure is unchanged");
+            equal(1, com.hbm.items.machine.ItemZirnoxRod.getLifeTime(rod), "lifetime advanced in place");
+            check(chunk.isUnsaved(), "in-place fuel burnup must dirty an otherwise steady chunk");
+            var fresh = new ZirnoxReactorBlockEntity(pos, state);
+            fresh.load(reactor.saveWithoutMetadata());
+            equal(1, com.hbm.items.machine.ItemZirnoxRod.getLifeTime(fresh.getItems().getStackInSlot(0)), "saved burnup");
+            check(!rod.getItem().isRepairable(rod), "fuel burnup cannot be undone by crafting repair");
+            check(rod.isBarVisible() && rod.getDamageValue() == 1, "burnup indicator survives disabled repairs");
+            var crafting = new CraftingMenu(0, FakePlayerFactory.getMinecraft(level).getInventory());
+            var grid = (CraftingContainer) crafting.getSlot(1).container;
+            grid.setItem(0, rod.copy());
+            grid.setItem(1, rod.copy());
+            var repair = (CraftingRecipe) level.getRecipeManager().byKey(new ResourceLocation("minecraft", "repair_item"))
+                    .orElseThrow();
+            check(!repair.matches(grid, level), "two used rods must not produce a fresh one");
+            var stone = new net.minecraft.world.inventory.GrindstoneMenu(0,
+                    FakePlayerFactory.getMinecraft(level).getInventory());
+            check(!stone.getSlot(0).mayPlace(rod), "grindstone cannot erase lifetime");
+            var invalid = rod.copy();
+            invalid.getOrCreateTag().putInt("life", -1);
+            check(Float.isFinite(HazardRegistry.getHazardLevel(invalid, HazardType.RADIATION)),
+                    "invalid negative lifetime must not poison the radiation calculation");
+            equal(1, com.hbm.items.machine.ItemZirnoxRod.getLifeTime(invalid), "fall back to mirrored damage");
+            invalid.getOrCreateTag().putInt("life", Integer.MAX_VALUE);
+            com.hbm.items.machine.ItemZirnoxRod.incrementLifeTime(invalid);
+            equal(Integer.MAX_VALUE, com.hbm.items.machine.ItemZirnoxRod.getLifeTime(invalid), "no lifetime wraparound");
+        } finally {
+            reactor.getItems().setStackInSlot(0, ItemStack.EMPTY);
+            level.removeBlock(pos, false);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "zirnoxRecipeSync")
+    public static void zirnoxRecipeReloadAndWirePreserveActiveProducts(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var manager = level.getRecipeManager();
+        var recipes = manager.getAllRecipesFor(ModRecipes.ZIRNOX.type().get());
+        equal(12, recipes.size(), "eleven rods and one immediate action");
+        var serializer = ModRecipes.ZIRNOX.serializer().get();
+        var wire = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+        try {
+            for (var recipe : recipes) {
+                serializer.toNetwork(wire, recipe);
+                var other = serializer.fromNetwork(recipe.id(), wire);
+                check(other != null && other.input() == recipe.input()
+                        && ItemStack.isSameItemSameTags(recipe.output().representativeStack(),
+                        other.output().representativeStack()), "Zirnox recipe sync " + recipe.id());
+                equal(0, wire.readableBytes(), "no extra recipe bytes");
+            }
+        } finally {
+            wire.release();
+        }
+
+        var pos = zirnoxTestPos(helper, 287200, 130000);
+        var state = ModBlocks.REACTOR_ZIRNOX.get().defaultBlockState();
+        level.setBlock(pos, state, Block.UPDATE_ALL);
+        var host = (ZirnoxReactorBlockEntity) level.getBlockEntity(pos);
+        var old = List.copyOf(manager.getRecipes());
+        var rod = new ItemStack(ModItems.ZIRNOX_ROD_ITEMS.get(0).get());
+        var breeder = new ItemStack(ModItems.ZIRNOX_ROD_ITEMS.get(2).get());
+        var map = ZirnoxFuelRuntime.recipes(manager);
+        try {
+            check(map == ZirnoxFuelRuntime.recipes(manager), "unchanged recipes share a read-only index");
+            var original = map.get(rod.getItem());
+            var firstChoice = new ZirnoxRecipe(new ResourceLocation(HbmNtm.MOD_ID, "001_zirnox_override"),
+                    rod.getItem(), HbmItemOutput.of(new ItemStack(Items.DIAMOND)));
+            manager.replaceRecipes(List.of(original, firstChoice));
+            check(ZirnoxFuelRuntime.recipes(manager).get(rod.getItem()) == firstChoice,
+                    "additional lower ID wins even when the old recipe still exists");
+            var sameId = new ZirnoxRecipe(firstChoice.id(), rod.getItem(), HbmItemOutput.of(new ItemStack(Items.GOLD_INGOT)));
+            manager.replaceRecipes(List.of(original, sameId));
+            check(ZirnoxFuelRuntime.recipes(manager).get(rod.getItem()) == sameId,
+                    "same manager, tick, IDs and count can carry a new product");
+            manager.replaceRecipes(List.of());
+            check(ZirnoxFuelRuntime.recipes(manager).isEmpty(), "removing every mapping clears the index");
+            manager.replaceRecipes(List.of(map.get(breeder.getItem())));
+            host.getItems().setStackInSlot(0, rod);
+            host.getItems().setStackInSlot(1, breeder);
+            host.getItems().setStackInSlot(2, new ItemStack(ModItems.METEORITE_SWORD_BRED.get()));
+            host.toggle();
+            ZirnoxReactorBlockEntity.serverTick(level, pos, state, host);
+            equal(0, host.getHeat(), "no recipe means no heat");
+            equal(0, com.hbm.items.machine.ItemZirnoxRod.getLifeTime(rod), "unmapped rod untouched");
+            equal(0, com.hbm.items.machine.ItemZirnoxRod.getLifeTime(breeder), "unmapped neighbour is inert");
+            check(host.getItems().getStackInSlot(2).is(ModItems.METEORITE_SWORD_BRED.get()), "no irradiation fallback");
+            var replacement = new ItemStack(Items.EMERALD);
+            replacement.getOrCreateTag().putInt("fixture", 42);
+            manager.replaceRecipes(List.of(new ZirnoxRecipe(map.get(rod.getItem()).id(), rod.getItem(),
+                    HbmItemOutput.of(replacement))));
+            var display = ZirnoxFuelRuntime.displayRods(manager);
+            equal(1, display.size(), "display follows current recipe set");
+            check(ItemStack.isSameItemSameTags(replacement, display.get(0).product()), "display replacement");
+            display.get(0).product().shrink(1);
+            com.hbm.items.machine.ItemZirnoxRod.setLifeTime(rod, rod.getMaxDamage());
+            ZirnoxReactorBlockEntity.serverTick(level, pos, state, host);
+            check(ItemStack.isSameItemSameTags(replacement, host.getItems().getStackInSlot(0)), "live replacement");
+        } finally {
+            manager.replaceRecipes(old);
+            for (int i = 0; i < 3; i++) host.getItems().setStackInSlot(i, ItemStack.EMPTY);
+            level.removeBlock(pos, false);
+        }
+        helper.succeed();
+    }
+
+    private static ItemStack craftZirnox(ServerLevel level, CraftingContainer grid, String name) {
+        var recipe = (CraftingRecipe) level.getRecipeManager()
+                .byKey(new ResourceLocation(HbmNtm.MOD_ID, "zirnox/" + name)).orElseThrow();
+        grid.clearContent();
+        for (int i = 0; i < recipe.getIngredients().size(); i++) {
+            var ingredient = recipe.getIngredients().get(i);
+            if (!ingredient.isEmpty()) {
+                var alternatives = ingredient.getItems();
+                check(alternatives.length > 0 && !alternatives[0].is(Items.BARRIER), "unresolved " + name + " slot " + i);
+                grid.setItem(i, alternatives[0].copy());
+            }
+        }
+        check(recipe.matches(grid, level), "working crafting recipe " + name);
+        return recipe.assemble(grid, level.registryAccess());
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "zirnoxCrafting")
+    public static void zirnoxAssemblyRodsCraftAndRecycleThroughFuelPool(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var manager = level.getRecipeManager();
+        var assembly = (GenericMachineRecipe) manager
+                .byKey(new ResourceLocation(HbmNtm.MOD_ID, "assembly_machine/zirnox_reactor")).orElseThrow();
+        equal(600, assembly.getDuration(), "assembly ticks");
+        equal(100, assembly.getPower(), "assembly HE per tick");
+        var input = new net.minecraft.world.SimpleContainer(7);
+        int[] amounts = {4, 8, 8, 16, 16, 16, 4};
+        for (int i = 0; i < amounts.length; i++) {
+            var options = assembly.getItemInputs().get(i).displayStacks();
+            check(!options.isEmpty() && !options.get(0).is(Items.BARRIER), "assembly input " + i);
+            equal(amounts[i], options.get(0).getCount(), "assembly material count " + i);
+            input.setItem(i, options.get(0));
+        }
+        check(assembly.matchesItemInputs(input) && assembly.getItemOutputs().get(0)
+                .is(ModBlocks.REACTOR_ZIRNOX.get().asItem()), "reactor assembly");
+        var menu = new CraftingMenu(0, FakePlayerFactory.getMinecraft(level).getInventory());
+        var grid = (CraftingContainer) menu.getSlot(1).container;
+        var empty = craftZirnox(level, grid, "rod_zirnox_empty");
+        check(empty.is(ModItems.legacyItem("rod_zirnox_empty").get()) && empty.getCount() == 4, "four empty rods");
+        equal(64, empty.getMaxStackSize(), "empty stack size");
+        var products = ZirnoxFuelRuntime.recipes(manager);
+        String[] names = {"natural_uranium_fuel", "uranium_fuel", "th232", "thorium_fuel", "mox_fuel",
+                "plutonium_fuel", "u233_fuel", "u235_fuel", "les_fuel", "lithium", "zfb_mox"};
+        String[] wastes = {"natural_uranium", "uranium", "", "thorium", "mox", "plutonium",
+                "u233", "u235", "schrabidium", "", "zfb_mox"};
+        for (int i = 0; i < names.length; i++) {
+            String name = "rod_zirnox_" + names[i];
+            var stack = craftZirnox(level, grid, name);
+            check(stack.is(ModItems.ZIRNOX_ROD_ITEMS.get(i).get()) && stack.getCount() == 1, name);
+            equal(1, stack.getMaxStackSize(), "loaded rod " + name);
+            var product = products.get(stack.getItem()).output().representativeStack();
+            if (names[i].equals("th232")) {
+                check(product.is(ModItems.legacyItem("rod_zirnox_thorium_fuel").get()), "thorium breeding");
+                continue;
+            }
+            check(product.getCraftingRemainingItem().is(empty.getItem()), "empty casing " + name);
+            if (names[i].equals("lithium")) {
+                check(product.is(ModItems.legacyItem("rod_zirnox_tritium").get()), "tritium breeding");
+                equal(1, product.getMaxStackSize(), "tritium stack size");
+                continue;
+            }
+            check(product.is(ModItems.legacyItem(name + "_depleted").get()), "depleted " + name);
+            equal(64, product.getMaxStackSize(), "depleted stack size " + name);
+            String waste = "waste_" + wastes[i];
+            var recipe = (CraftingRecipe) manager.byKey(new ResourceLocation(HbmNtm.MOD_ID,
+                    "zirnox/" + waste + "_from_depleted_rod")).orElseThrow();
+            grid.clearContent();
+            grid.setItem(0, product.copyWithCount(2));
+            check(recipe.matches(grid, level), "recycling " + name);
+            var remains = recipe.getRemainingItems(grid).get(0);
+            check(remains.is(empty.getItem()) && remains.getCount() == 1, "one casing per craft " + name);
+            var hot = recipe.assemble(grid, level.registryAccess());
+            check(hot.is(ModItems.legacyItem(waste).get()) && hot.getCount() == 2, "two waste " + name);
+            equal(1, hot.getDamageValue(), "fresh waste must be hot " + name);
+            var cold = FuelPoolRecipes.cool(level, hot);
+            check(cold.is(hot.getItem()) && cold.getDamageValue() == 0
+                    && !FuelPoolRecipes.isInput(level, cold), "one cooling step " + name);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "zirnoxPurex")
+    public static void zirnoxPurexAcceptsOnlyColdWasteIncludingRenamedStacks(GameTestHelper helper) {
+        var manager = helper.getLevel().getRecipeManager();
+        for (String name : List.of("zirnoxnu", "zirnoxmeu", "zirnoxthmeu", "zirnoxmox", "zirnoxmep",
+                "zirnoxheu233", "zirnoxheu235", "zirnoxles", "zirnoxzfbmox", "schrabzirnox")) {
+            var recipe = (GenericMachineRecipe) manager.byKey(new ResourceLocation(HbmNtm.MOD_ID,
+                    "purex/" + name)).orElseThrow();
+            var waste = new ItemStack(recipe.getItemInputs().get(0).displayStacks().get(0).getItem());
+            check(recipe.matchesItemInputs(new net.minecraft.world.SimpleContainer(waste)), "untagged cold " + name);
+            waste.setHoverName(net.minecraft.network.chat.Component.literal("fixture"));
+            waste.setDamageValue(1);
+            check(!recipe.matchesItemInputs(new net.minecraft.world.SimpleContainer(waste)), "hot rejected " + name);
+            var cold = FuelPoolRecipes.cool(helper.getLevel(), waste);
+            check(cold.is(waste.getItem()) && cold.getDamageValue() == 0, "cooled " + name);
+            cold.setHoverName(net.minecraft.network.chat.Component.literal("fixture"));
+            check(recipe.matchesItemInputs(new net.minecraft.world.SimpleContainer(cold)), "renamed cold " + name);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "zirnoxFoundation")
+    public static void zirnoxFoundationDisconnectsPortsButKeepsContainerSlots(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var data = (ServerLevelData) level.getLevelData();
+        long oldTime = level.getGameTime();
+        var gravity = com.hbm.ntm.config.HbmCommonConfig.ENABLE_MACHINE_GRAVITY;
+        boolean oldGravity = gravity.get();
+        var pos = zirnoxTestPos(helper, 287308, 130008);
+        int identity = (pos.getY() + pos.getZ() * 27_644_437) * 27_644_437 + pos.getX();
+        // The test origin depends on batch placement. Keep foundation sampling off the fluid boundary.
+        if (identity % 20 == 0) {
+            pos = pos.east();
+            identity++;
+        }
+        long first = 4000 + Math.floorMod(-(long) identity, 20);
+        placeZirnoxStructure(level, pos, ModBlocks.REACTOR_ZIRNOX.get(), Direction.NORTH);
+        var host = (ZirnoxReactorBlockEntity) level.getBlockEntity(pos);
+        var proxy = level.getBlockEntity(pos.east(2).above());
+        var port = pos.east(3).above();
+        var steamPort = pos.west(3).above();
+        try {
+            gravity.set(true);
+            for (int i = 0; i < 9; i++) {
+                level.setBlock(host.getFloorPosFromIndex(i), (i == 1 ? Blocks.DIRT : Blocks.STONE).defaultBlockState(),
+                        Block.UPDATE_ALL);
+            }
+            pipe(level, port, HbmFluids.WATER);
+            pipe(level, steamPort, HbmFluids.SUPERHOTSTEAM);
+            data.setGameTime(4000);
+            ZirnoxReactorBlockEntity.serverTick(level, pos, host.getBlockState(), host);
+            equal(1, HbmFluidNodespace.getNetworkReceiverCount(level, port, HbmFluids.WATER), "connected");
+            var capability = proxy.getCapability(ForgeCapabilities.FLUID_HANDLER, Direction.EAST);
+            var cached = capability.orElseThrow(AssertionError::new);
+            var offer = HbmFluidForgeMappings.toForge(HbmFluids.WATER, 17);
+            equal(17, cached.fill(offer, FluidAction.SIMULATE), "initial water input");
+            for (int i = 0; i < 10; i++) {
+                data.setGameTime(first + i * 20);
+                if (i == 8) host.getSteamTank().setFill(50);
+                ZirnoxReactorBlockEntity.serverTick(level, pos, host.getBlockState(), host);
+                check(host.isTilted() == (i == 9), "tilt boundary at sample " + i);
+                if (i == 8) equal(1, HbmFluidNodespace.getNetworkProviderCount(level, steamPort, HbmFluids.SUPERHOTSTEAM),
+                        "first steam between receiver refreshes is offered immediately");
+            }
+            check(host.getBlockState().getValue(com.hbm.ntm.block.ZirnoxReactorBlock.TILTED), "tilt render state");
+            equal(0, HbmFluidNodespace.getNetworkReceiverCount(level, port, HbmFluids.WATER), "immediate disconnect");
+            equal(0, HbmFluidNodespace.getNetworkProviderCount(level, steamPort, HbmFluids.SUPERHOTSTEAM),
+                    "off-boundary steam provider must disconnect on tilt");
+            equal(0, cached.fill(offer, FluidAction.EXECUTE), "cached proxy cannot bypass tilt");
+            check(cached.drain(10, FluidAction.EXECUTE).isEmpty(), "no tilted steam drain");
+            check(!proxy.getCapability(ForgeCapabilities.FLUID_HANDLER, Direction.EAST).isPresent(), "tilted proxy closed");
+            // TileEntityProxyCombo still passes adjacent, direct MK2 pushes through to the receiving tanks.
+            var nativeInput = (HbmFluidReceiver) proxy;
+            equal(32000, nativeInput.getDemand(HbmFluids.WATER, 0), "direct native input remains distinct from ducts");
+            equal(0, nativeInput.transferFluid(HbmFluids.WATER, 0, 17), "adjacent MK2 push remains accepted");
+            equal(17, host.getWaterTank().getFill(), "native transfer credits core once");
+
+            var gas = HbmFluidContainerRegistry.getContainers(HbmFluids.CARBONDIOXIDE).stream()
+                    .filter(entry -> !entry.emptyContainer().isEmpty() && entry.content() <= 16000)
+                    .findFirst().orElseThrow();
+            host.getItems().setStackInSlot(24, gas.copyFullContainer());
+            host.getItems().setStackInSlot(25, new ItemStack(Items.WATER_BUCKET));
+            host.getItems().setStackInSlot(26, new ItemStack(Items.STONE));
+            data.setGameTime(first + 181);
+            ZirnoxReactorBlockEntity.serverTick(level, pos, host.getBlockState(), host);
+            equal(0, host.getCarbonDioxideTank().getFill(), "blocked CO2 return forbids debit");
+            equal(1017, host.getWaterTank().getFill(), "independent water slot while tilted");
+            check(host.getItems().getStackInSlot(27).is(Items.BUCKET), "water bucket returned");
+            host.getItems().setStackInSlot(26, ItemStack.EMPTY);
+            data.setGameTime(first + 182);
+            ZirnoxReactorBlockEntity.serverTick(level, pos, host.getBlockState(), host);
+            equal(gas.content(), host.getCarbonDioxideTank().getFill(), "CO2 slot while tilted");
+            check(host.getItems().getStackInSlot(26).is(gas.emptyContainer().getItem()), "CO2 container returned");
+
+            level.setBlock(host.getFloorPosFromIndex(1), Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
+            for (int i = 10; i <= 18; i++) {
+                data.setGameTime(first + i * 20);
+                ZirnoxReactorBlockEntity.serverTick(level, pos, host.getBlockState(), host);
+            }
+            check(!host.isTilted(), "nine valid samples restore reactor");
+            equal(0, HbmFluidNodespace.getNetworkReceiverCount(level, port, HbmFluids.WATER), "no early renewal");
+            equal(1, HbmFluidNodespace.getNetworkProviderCount(level, steamPort, HbmFluids.SUPERHOTSTEAM),
+                    "steam provider resumes independently of receiver clock");
+            data.setGameTime(4380);
+            ZirnoxReactorBlockEntity.serverTick(level, pos, host.getBlockState(), host);
+            equal(1, HbmFluidNodespace.getNetworkReceiverCount(level, port, HbmFluids.WATER), "world-clock renewal");
+            var fresh = proxy.getCapability(ForgeCapabilities.FLUID_HANDLER, Direction.EAST).orElseThrow(AssertionError::new);
+            equal(17, fresh.fill(offer, FluidAction.EXECUTE), "proxy fills again after repair");
+            var outlet = pos.west(3).above(3);
+            level.setBlock(outlet, ModBlocks.BARREL_STEEL.get().defaultBlockState(), Block.UPDATE_ALL);
+            try {
+                var barrel = (FluidBarrelBlockEntity) level.getBlockEntity(outlet);
+                barrel.setIdentifiedType(HbmFluids.SUPERHOTSTEAM);
+                barrel.setMode(FluidTankBlockEntity.MODE_INPUT);
+                data.setGameTime(4381);
+                ZirnoxReactorBlockEntity.serverTick(level, pos, host.getBlockState(), host);
+                equal(50, barrel.getTank().getFill(), "direct outlet receives steam once");
+                equal(0, host.getSteamTank().getFill(), "direct transfer debits the core");
+                equal(0, HbmFluidNodespace.getNetworkProviderCount(level, steamPort, HbmFluids.SUPERHOTSTEAM),
+                        "empty direct output retires its duct provider immediately");
+                barrel.getTank().setFill(0);
+            } finally {
+                level.removeBlock(outlet, false);
+            }
+            host.getSteamTank().setFill(50);
+            data.setGameTime(4382);
+            ZirnoxReactorBlockEntity.serverTick(level, pos, host.getBlockState(), host);
+            equal(1, HbmFluidNodespace.getNetworkProviderCount(level, steamPort, HbmFluids.SUPERHOTSTEAM),
+                    "refilled output reattaches");
+            for (int i = 24; i < 28; i++) host.getItems().setStackInSlot(i, ItemStack.EMPTY);
+            level.removeBlock(pos, false);
+            equal(0, HbmFluidNodespace.getNetworkProviderCount(level, steamPort, HbmFluids.SUPERHOTSTEAM),
+                    "removal also detaches off-boundary steam");
+            equal(0, HbmFluidNodespace.getNetworkReceiverCount(level, port, HbmFluids.WATER), "removal detaches water");
+        } finally {
+            gravity.set(oldGravity);
+            data.setGameTime(oldTime);
+            for (int i = 24; i < 28; i++) host.getItems().setStackInSlot(i, ItemStack.EMPTY);
+            for (int i = 0; i < 9; i++) level.removeBlock(host.getFloorPosFromIndex(i), false);
+            level.removeBlock(port, false);
+            level.removeBlock(steamPort, false);
+            level.removeBlock(pos, false);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "zirnoxRemnantClock", timeoutTicks = 180)
+    public static void zirnoxRemnantUpdatesExpireAndDoNotRepeat(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = zirnoxTestPos(helper, 5, 5);
+        placeZirnoxStructure(level, pos, ModBlocks.ZIRNOX_DESTROYED.get(), Direction.EAST);
+        helper.runAfterDelay(125, () -> {
+            try {
+                check(MultiblockHelper.isCoreLayoutComplete(level, pos), "remnant stays assembled");
+                MultiblockHelper.fillLayout(level, pos, ModBlocks.zirnoxDestroyedLayout(Direction.EAST));
+                for (BlockPos cell : BlockPos.betweenClosed(pos.offset(-2, 0, -2), pos.offset(2, 1, 2))) {
+                    check(!level.getBlockTicks().hasScheduledTick(cell, level.getBlockState(cell).getBlock()),
+                            "one-shot update must not repeat or restart on relink " + cell.subtract(pos));
+                }
+                helper.succeed();
+            } catch (AssertionError failure) {
+                helper.fail(failure.getMessage());
+            } finally {
+                level.removeBlock(pos, false);
+                for (BlockPos gas : BlockPos.betweenClosed(pos.offset(-3, 2, -3), pos.offset(3, 6, 3))) {
+                    if (level.getBlockState(gas).is(ModBlocks.GAS_MELTDOWN.get())) level.removeBlock(gas, false);
+                }
+            }
+        });
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "zirnoxCompleteFailure")
+    public static void zirnoxCompleteMeltdownOwnsEverySurvivingCellAndDrop(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = zirnoxTestPos(helper, 287608, 130008);
+        var facing = Direction.WEST;
+        placeZirnoxStructure(level, pos, ModBlocks.REACTOR_ZIRNOX.get(), facing);
+        var reactor = (ZirnoxReactorBlockEntity) level.getBlockEntity(pos);
+        var area = new net.minecraft.world.phys.AABB(pos).inflate(10);
+        try {
+            reactor.getItems().setStackInSlot(3, new ItemStack(ModItems.ZIRNOX_ROD_ITEMS.get(1).get()));
+            reactor.getWaterTank().setFill(30);
+            reactor.setLegacyMeltdownHeat();
+            ZirnoxReactorBlockEntity.serverTick(level, pos, reactor.getBlockState(), reactor);
+            check(reactor.isRemoved() && reactor.getItems().getStackInSlot(3).isEmpty(), "old core retired empty");
+            check(level.getBlockEntity(pos) instanceof ZirnoxDestroyedBlockEntity remnant && remnant.isOnFire(),
+                    "burning remnant survives");
+            var state = level.getBlockState(pos);
+            check(state.getValue(HorizontalMachineBlock.FACING) == facing, "facing kept");
+            check(MultiblockHelper.isCoreLayoutComplete(level, pos), "new layout complete");
+            for (var offset : ModBlocks.zirnoxLayout(facing).offsets()) {
+                var cell = pos.offset(offset);
+                if (offset.getY() > 1) {
+                    check(!(level.getBlockEntity(cell) instanceof MultiblockDummyBlockEntity), "old tower removed");
+                } else {
+                    check(pos.equals(MultiblockHelper.resolveCorePos(level, cell)), "ownership " + offset);
+                    check(level.getBlockTicks().hasScheduledTick(cell, level.getBlockState(cell).getBlock()),
+                            "remnant placement scheduled " + offset);
+                }
+                check(!level.getBlockState(cell).is(Blocks.FIRE), "legacy explosion does not ignite cells");
+            }
+            check(level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, area).stream()
+                    .noneMatch(entity -> ZirnoxFuelRuntime.isRod(entity.getItem())), "no duplicated fuel drops");
+            var debris = level.getEntitiesOfClass(com.hbm.ntm.entity.projectile.ZirnoxDebrisEntity.class, area);
+            int[] counts = new int[6];
+            for (var entity : debris) counts[entity.getDebrisType().ordinal()]++;
+            check(java.util.Arrays.equals(counts, new int[] {20, 10, 10, 10, 20, 2}), "all source debris types");
+            var totals = new java.util.HashMap<String, Integer>();
+            for (var drop : Block.getDrops(state, level, pos, level.getBlockEntity(pos), null,
+                    new ItemStack(Items.DIAMOND_PICKAXE))) {
+                totals.merge(com.hbm.ntm.util.HbmRegistryUtil.itemKey(drop.getItem()).getPath(), drop.getCount(), Integer::sum);
+            }
+            check(totals.equals(java.util.Map.of("concrete_smooth", 6, "pipes_steel", 4, "steel_grate", 2,
+                    "debris_metal", 6, "debris_graphite", 2, "fallout", 4)), "remnant drops " + totals);
+        } finally {
+            for (var debris : level.getEntitiesOfClass(com.hbm.ntm.entity.projectile.ZirnoxDebrisEntity.class, area)) {
+                debris.discard();
+            }
+            level.removeBlock(pos, false);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "zirnoxAllNeighbours")
+    public static void zirnoxPhysicalBurnupAndAllNeighboursMatchLegacy(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = zirnoxTestPos(helper, 287808, 130008);
+        var state = ModBlocks.REACTOR_ZIRNOX.get().defaultBlockState();
+        level.setBlock(pos, state, Block.UPDATE_ALL);
+        var host = (ZirnoxReactorBlockEntity) level.getBlockEntity(pos);
+        try {
+            int[] life = {250000, 200000, 20000, 200000, 165000, 175000, 150000, 165000, 150000, 20000, 50000};
+            int[] heats = {30, 50, 0, 40, 75, 65, 100, 85, 150, 0, 35};
+            var rods = ZirnoxFuelRuntime.displayRods(level.getRecipeManager());
+            for (int i = 0; i < rods.size(); i++) {
+                var entry = rods.get(i);
+                var stack = entry.input();
+                equal(life[i], stack.getMaxDamage(), "lifetime " + i);
+                equal(heats[i], entry.heat(), "heat " + i);
+                check(entry.breeding() == (i == 2 || i == 9), "breeder " + i);
+                float base = HazardRegistry.getHazardLevel(stack, HazardType.RADIATION);
+                float product = HazardRegistry.getHazardLevel(entry.product(), HazardType.RADIATION);
+                check(product > 0.0F, "product radiation " + i);
+                com.hbm.items.machine.ItemZirnoxRod.setLifeTime(stack, life[i] / 2);
+                double expected = base + (product - base) * Math.pow(0.5D, 0.4D);
+                check(Math.abs(HazardRegistry.getHazardLevel(stack, HazardType.RADIATION) - expected) < 0.001D,
+                        "half-life dose " + i);
+                com.hbm.items.machine.ItemZirnoxRod.setLifeTime(stack, life[i]);
+                check(Math.abs(HazardRegistry.getHazardLevel(stack, HazardType.RADIATION) - product) < 0.001F,
+                        "full burnup dose " + i);
+            }
+            // Legacy slot numbers interleave rows from the staggered 3x4 and 4x3 grids.
+            int[] expected = {3,4,3,3,4,4,3, 4,5,4,4,5,5,4, 4,5,4,3,4,4,3, 3,4,3};
+            int heat = 0;
+            for (int i = 0; i < 24; i++) {
+                host.getItems().setStackInSlot(i, new ItemStack(ModItems.ZIRNOX_ROD_ITEMS.get(0).get()));
+                heat += expected[i] * 30;
+            }
+            host.toggle();
+            ZirnoxReactorBlockEntity.serverTick(level, pos, state, host);
+            equal(heat - 10, host.getHeat(), "all 24 contributions then passive cooling");
+            for (int i = 0; i < 24; i++) {
+                equal(expected[i], com.hbm.items.machine.ItemZirnoxRod.getLifeTime(host.getItems().getStackInSlot(i)),
+                        "neighbour count " + i);
+            }
+            var first = host.getItems().getStackInSlot(0);
+            com.hbm.items.machine.ItemZirnoxRod.setLifeTime(first, first.getMaxDamage());
+            ZirnoxReactorBlockEntity.serverTick(level, pos, state, host);
+            equal(7, com.hbm.items.machine.ItemZirnoxRod.getLifeTime(host.getItems().getStackInSlot(1)),
+                    "later slot observes replacement of earlier rod within same tick");
+            // The first rod burns for one step rather than three. Slots 1 and 7 lose one neighbour each.
+            equal(2 * (heat - 10) - 4 * 30, host.getHeat(), "no surplus heat from the exhausted rod");
+            equal(first.getMaxDamage() + 1, com.hbm.items.machine.ItemZirnoxRod.getLifeTime(first),
+                    "retired stack records exactly the first step beyond its lifetime");
+            for (int i = 0; i < 24; i++) host.getItems().setStackInSlot(i, ItemStack.EMPTY);
+            int previous = host.getHeat();
+            var almost = new ItemStack(ModItems.ZIRNOX_ROD_ITEMS.get(0).get());
+            com.hbm.items.machine.ItemZirnoxRod.setLifeTime(almost, almost.getMaxDamage() - 1);
+            host.getItems().setStackInSlot(0, almost);
+            host.getItems().setStackInSlot(1, new ItemStack(almost.getItem()));
+            host.getItems().setStackInSlot(7, new ItemStack(almost.getItem()));
+            ZirnoxReactorBlockEntity.serverTick(level, pos, state, host);
+            equal(previous + 4 * 30 - 10, host.getHeat(), "two steps before conversion, followed by two lone rods");
+            equal(almost.getMaxDamage() + 1, com.hbm.items.machine.ItemZirnoxRod.getLifeTime(almost),
+                    "multi-step conversion stops at max plus one");
+            var corrupt = new ItemStack(almost.getItem());
+            com.hbm.items.machine.ItemZirnoxRod.setLifeTime(corrupt, Integer.MAX_VALUE);
+            host.getItems().setStackInSlot(0, corrupt);
+            previous = host.getHeat();
+            ZirnoxReactorBlockEntity.serverTick(level, pos, state, host);
+            equal(previous + 3 * 30 - 10, host.getHeat(), "overdue rod takes only one final step");
+            equal(Integer.MAX_VALUE, com.hbm.items.machine.ItemZirnoxRod.getLifeTime(corrupt), "no overflow");
+            check(!ZirnoxFuelRuntime.isRod(host.getItems().getStackInSlot(0)), "overdue rod replaced");
+        } finally {
+            for (int i = 0; i < 24; i++) host.getItems().setStackInSlot(i, ItemStack.EMPTY);
+            level.removeBlock(pos, false);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "zirnoxDisk", timeoutTicks = 1200)
+    public static void zirnoxFullStructuresResumeManualAndPoweredBurnupAfterChunkReload(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var anchor = zirnoxTestPos(helper, 288128, 130000);
+        var pos = new BlockPos((anchor.getX() & ~15) + 8, anchor.getY(), (anchor.getZ() & ~15) + 8);
+        var manualPos = pos.above(16);
+        var source = pos.east(3).above();
+        var chunk = new net.minecraft.world.level.ChunkPos(pos);
+        level.setChunkForced(chunk.x, chunk.z, true);
+        placeZirnoxStructure(level, pos, ModBlocks.REACTOR_ZIRNOX.get(), Direction.NORTH);
+        placeZirnoxStructure(level, manualPos, ModBlocks.REACTOR_ZIRNOX.get(), Direction.WEST);
+        var powered = (ZirnoxReactorBlockEntity) level.getBlockEntity(pos);
+        var manual = (ZirnoxReactorBlockEntity) level.getBlockEntity(manualPos);
+        for (var host : List.of(powered, manual)) {
+            host.getItems().setStackInSlot(0, new ItemStack(ModItems.ZIRNOX_ROD_ITEMS.get(0).get()));
+        }
+        level.setBlock(source, Blocks.REDSTONE_BLOCK.defaultBlockState(), Block.UPDATE_ALL);
+        manual.toggle();
+
+        int[] phase = {0};
+        helper.runAfterDelay(1150, () -> {
+            level.setChunkForced(chunk.x, chunk.z, false);
+            helper.fail("Zirnox natural reload stalled at phase " + phase[0]);
+        });
+        helper.onEachTick(() -> {
+            try {
+                if (phase[0] == 0) {
+                    if (!level.areEntitiesLoaded(chunk.toLong()) || powered.getHeat() == 0 || manual.getHeat() == 0) return;
+                    check(powered.isOn() && powered.isRedstonePowered(), "actual powered tick before unload");
+                    check(manual.isOn() && !manual.isRedstonePowered(), "actual manual tick before unload");
+                    level.setChunkForced(chunk.x, chunk.z, false);
+                    phase[0] = 1;
+                } else if (phase[0] == 1) {
+                    if (level.getChunkSource().hasChunk(chunk.x, chunk.z) || !powered.isRemoved() || !manual.isRemoved()) return;
+                    level.setChunkForced(chunk.x, chunk.z, true);
+                    level.getChunkAt(pos);
+                    phase[0] = 2;
+                } else if (phase[0] == 2) {
+                    if (!level.areEntitiesLoaded(chunk.toLong())) return;
+                    var a = (ZirnoxReactorBlockEntity) level.getBlockEntity(pos);
+                    var b = (ZirnoxReactorBlockEntity) level.getBlockEntity(manualPos);
+                    if (a == null || b == null || a.getHeat() <= powered.getHeat() || b.getHeat() <= manual.getHeat()) return;
+                    check(a != powered && b != manual && MultiblockHelper.isCoreLayoutComplete(level, pos)
+                            && MultiblockHelper.isCoreLayoutComplete(level, manualPos), "two complete fresh cores");
+                    check(a.isOn() && a.isRedstonePowered() && b.isOn() && !b.isRedstonePowered(), "independent control modes");
+                    for (var host : List.of(a, b)) {
+                        var stack = host.getItems().getStackInSlot(0);
+                        check(stack.is(ModItems.ZIRNOX_ROD_ITEMS.get(0).get()), "saved fuel identity");
+                        equal(host.getHeat(), 20 * com.hbm.items.machine.ItemZirnoxRod.getLifeTime(stack),
+                                "30 heat per burn minus 10 cooling, no lost lifetime on disk");
+                        host.getItems().setStackInSlot(0, ItemStack.EMPTY);
+                    }
+                    level.removeBlock(source, false);
+                    check(!a.isOn() && !a.isRedstonePowered() && b.isOn(), "only the powered core stops");
+                    level.removeBlock(pos, false);
+                    level.removeBlock(manualPos, false);
+                    level.setChunkForced(chunk.x, chunk.z, false);
+                    phase[0] = 3;
+                    helper.succeed();
+                }
+            } catch (RuntimeException | AssertionError failure) {
+                level.setChunkForced(chunk.x, chunk.z, false);
+                helper.fail(failure.toString());
+            }
+        });
+    }
+
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "zirnoxNormalSourceAlgorithms")
     public static void zirnoxAllElevenRodsKeepStrictLifetimeNeighborsSteamClampsAndActualControlsAndMenu(GameTestHelper helper) {
         var level = helper.getLevel(); var player = FakePlayerFactory.getMinecraft(level); var pos = helper.absolutePos(new BlockPos(284000, 150, 130000)); level.getChunkAt(pos); level.setBlock(pos, ModBlocks.REACTOR_ZIRNOX.get().defaultBlockState(), Block.UPDATE_ALL); var host = (ZirnoxReactorBlockEntity) level.getBlockEntity(pos); boolean gravity = com.hbm.ntm.config.HbmCommonConfig.ENABLE_MACHINE_GRAVITY.get(); com.hbm.ntm.config.HbmCommonConfig.ENABLE_MACHINE_GRAVITY.set(false);
         try {
-            var rods = com.hbm.ntm.recipe.ZirnoxFuelRuntime.displayRods(); equal(11, rods.size(), "source finite eleven rod/product mappings");
+            var rods = ZirnoxFuelRuntime.displayRods(level.getRecipeManager());
+            equal(11, rods.size(), "source finite eleven rod/product mappings");
             for (var rod : rods) {
                 for (int slot = 0; slot < 24; slot++) host.getItems().setStackInSlot(slot, ItemStack.EMPTY); var disk = host.saveWithoutMetadata(); disk.putInt("heat", 0); disk.putBoolean("isOn", true); host.load(disk); var stack = rod.input().copy(); host.getItems().setStackInSlot(0, stack); ZirnoxReactorBlockEntity.serverTick(level, pos, host.getBlockState(), host); equal(rod.breeding() ? 0 : 1, com.hbm.items.machine.ItemZirnoxRod.getLifeTime(stack), "source lone breeder cannot decay while ordinary fuel decays once"); equal(rod.breeding() ? 0 : Math.max(rod.heat() - 10, 0), host.getHeat(), "source rod heat follows actual decay then passive ten cooling");
                 if (rod.breeding()) host.getItems().setStackInSlot(1, new ItemStack(ModItems.ZIRNOX_ROD_ITEMS.get(0).get())); com.hbm.items.machine.ItemZirnoxRod.setLifeTime(stack, stack.getMaxDamage() - 1); ZirnoxReactorBlockEntity.serverTick(level, pos, host.getBlockState(), host); check(host.getItems().getStackInSlot(0).getItem() == stack.getItem(), "source equality maxLife keeps exact rod"); equal(stack.getMaxDamage(), com.hbm.items.machine.ItemZirnoxRod.getLifeTime(stack), "source maxLife equality exact"); ZirnoxReactorBlockEntity.serverTick(level, pos, host.getBlockState(), host); check(ItemStack.isSameItemSameTags(rod.product(), host.getItems().getStackInSlot(0)), "source strictly greater life converts exact finite product");
@@ -209,6 +1181,146 @@ public final class SteamPowerIoGameTests {
     private static List<HbmFluidTank> reassignedTanks(net.minecraft.world.level.block.entity.BlockEntity host){return host instanceof HbmFluidBlockEntity fluid?fluid.getAllTanks():host instanceof ArcWelderBlockEntity welder?List.of(welder.getInputTank()):List.of();}
     private static net.minecraftforge.items.ItemStackHandler reassignedItems(net.minecraft.world.level.block.entity.BlockEntity host){return host instanceof RefineryBlockEntity ref?ref.getItems():host instanceof LegacyRemoteFluidMachineBlockEntity remote?remote.getItems():host instanceof PyroOvenBlockEntity pyro?pyro.getItems():host instanceof CompressorBlockEntity compressor?compressor.getItems():host instanceof ArcWelderBlockEntity welder?welder.getItems():host instanceof ResearchReactorBlockEntity research?research.getItems():host instanceof ReactorControlBlockEntity control?control.getItems():null;}
 
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "pyroFluidCapacity")
+    public static void pyroOvenRetainsBlockedLiquidAndDebitsTheCompleteSavedItemBatch(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var manager = level.getRecipeManager();
+        var saved = List.copyOf(manager.getRecipes());
+        var pos = helper.absolutePos(new BlockPos(2, 4, 2));
+        var state = ModBlocks.MACHINE_PYROOVEN.get().defaultBlockState();
+        level.setBlock(pos, state, Block.UPDATE_ALL);
+        var oven = (PyroOvenBlockEntity) level.getBlockEntity(pos);
+        var tank = oven.getOutputTank();
+        var items = oven.getItems();
+        var feed = new ItemStack(Items.ENDER_PEARL, 18);
+        feed.getOrCreateTag().putString("io", "saved");
+        try {
+            items.setStackInSlot(PyroOvenBlockEntity.SLOT_INPUT, feed.copy());
+            oven.setPower(30_000L);
+            oven.load(oven.saveWithoutMetadata());
+            var serializer = new com.hbm.ntm.recipe.PyroOvenRecipe.Serializer();
+            var id = new ResourceLocation(HbmNtm.MOD_ID, "audit_pyro_fluid");
+            for (int amount : new int[] { Integer.MAX_VALUE, 9 }) {
+                manager.replaceRecipes(List.of(serializer.fromJson(id, com.google.gson.JsonParser.parseString("""
+                        {"duration":1,"input_item":{"ingredient":{"item":"minecraft:ender_pearl"},"count":17},
+                         "output_fluid":{"fluid":"WATER","amount":%d,"pressure":1}}
+                        """.formatted(amount)).getAsJsonObject())));
+                for (var held : List.of(new HbmFluidStack(HbmFluids.OIL, 1, 1),
+                        new HbmFluidStack(HbmFluids.WATER, 1, 0),
+                        new HbmFluidStack(HbmFluids.WATER, tank.getMaxFill() - 8, 1))) {
+                    tank.conform(held);
+                    tank.setFill(held.amount());
+                    PyroOvenBlockEntity.serverTick(level, pos, state, oven);
+                    check(held.equals(tank.getFluidStack()) && oven.getPower() == 30_000L
+                            && ItemStack.matches(items.getStackInSlot(PyroOvenBlockEntity.SLOT_INPUT), feed),
+                            "wrong fluid, wrong pressure or insufficient space keeps all resources");
+                }
+                tank.resetTank();
+                PyroOvenBlockEntity.serverTick(level, pos, state, oven);
+                if (amount == Integer.MAX_VALUE) {
+                    check(tank.getFill() == 0 && oven.getPower() == 30_000L
+                            && ItemStack.matches(items.getStackInSlot(PyroOvenBlockEntity.SLOT_INPUT), feed),
+                            "an oversized output is blocked even when the tank is empty");
+                }
+            }
+            check(tank.getFluidStack().equals(new HbmFluidStack(HbmFluids.WATER, 9, 1)) && oven.getPower() == 20_000L
+                    && ItemStack.matches(items.getStackInSlot(PyroOvenBlockEntity.SLOT_INPUT), feed.copyWithCount(1)),
+                    "an empty tank accepts the whole pressurized batch and exactly one tagged pearl remains");
+        } finally {
+            manager.replaceRecipes(saved);
+            items.setStackInSlot(PyroOvenBlockEntity.SLOT_INPUT, ItemStack.EMPTY);
+            tank.resetTank();
+            level.removeBlock(pos, false);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "pyroWeightedOutputs")
+    public static void pyroOvenChecksEveryWeightedOutputTogetherWithContainerReturns(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var manager = level.getRecipeManager();
+        var saved = List.copyOf(manager.getRecipes());
+        var serializer = new com.hbm.ntm.recipe.PyroOvenRecipe.Serializer();
+        var weighted = serializer.fromJson(new ResourceLocation(HbmNtm.MOD_ID, "audit_pyro_weighted"),
+                com.google.gson.JsonParser.parseString("""
+                        {"duration":1, "input_item":{"ingredient":{"item":"minecraft:dirt"},"count":2},
+                         "input_fluid":{"fluid":"WATER","amount":7},
+                         "output_item":{"type":"one_of","entries":[
+                             {"item":"minecraft:stone","weight":0},
+                             {"item":"minecraft:emerald","weight":1,"count":2}]}}
+                        """).getAsJsonObject());
+        var uniform = serializer.fromJson(new ResourceLocation(HbmNtm.MOD_ID, "audit_pyro_uniform"),
+                com.google.gson.JsonParser.parseString("""
+                        {"duration":1, "input_item":{"ingredient":{"item":"minecraft:gravel"}},
+                         "output_item":{"type":"one_of","entries":[
+                             {"item":"minecraft:stone"},{"item":"minecraft:emerald"}]}}
+                        """).getAsJsonObject());
+        var containers = serializer.fromJson(new ResourceLocation(HbmNtm.MOD_ID, "audit_pyro_containers"),
+                com.google.gson.JsonParser.parseString("""
+                        {"duration":1, "input_item":{"ingredient":{"item":"minecraft:water_bucket"}},
+                         "output_item":{"type":"one_of","entries":[
+                             {"item":"minecraft:bucket","weight":0},
+                             {"item":"minecraft:bucket","weight":1,"count":2}]}}
+                        """).getAsJsonObject());
+        var pos = helper.absolutePos(new BlockPos(2, 4, 2));
+        var state = ModBlocks.MACHINE_PYROOVEN.get().defaultBlockState();
+        level.setBlock(pos, state, Block.UPDATE_ALL);
+        var oven = (PyroOvenBlockEntity) level.getBlockEntity(pos);
+        var items = oven.getItems();
+        int input = PyroOvenBlockEntity.SLOT_INPUT;
+        int output = PyroOvenBlockEntity.SLOT_OUTPUT;
+        try {
+            manager.replaceRecipes(List.of(weighted, uniform, containers));
+            oven.setPower(100_000);
+            oven.getInputTank().setTankType(HbmFluids.WATER);
+            oven.getInputTank().setFill(14);
+            items.setStackInSlot(input, new ItemStack(Items.DIRT, 4));
+            for (var blocked : List.of(new ItemStack(Items.STONE), new ItemStack(Items.EMERALD, 63))) {
+                items.setStackInSlot(output, blocked.copy());
+                PyroOvenBlockEntity.serverTick(level, pos, state, oven);
+                equal(100_000, oven.getPower(), "blocked weighted product takes no power");
+                equal(14, oven.getInputTank().getFill(), "blocked weighted product keeps fluid");
+                equal(4, items.getStackInSlot(input).getCount(), "blocked weighted product keeps both batches");
+                check(ItemStack.matches(blocked, items.getStackInSlot(output)), "existing product remains untouched");
+            }
+            var named = new ItemStack(Items.EMERALD, 62);
+            named.getOrCreateTag().putString("io", "existing");
+            items.setStackInSlot(output, named.copy());
+            PyroOvenBlockEntity.serverTick(level, pos, state, oven);
+            check(ItemStack.matches(named.copyWithCount(64), items.getStackInSlot(output)),
+                    "only the positive-weight choice must fit and existing NBT survives");
+            equal(2, items.getStackInSlot(input).getCount(), "one item batch consumed");
+            equal(7, oven.getInputTank().getFill(), "one fluid batch consumed");
+            equal(90_000, oven.getPower(), "one work tick charged");
+
+            items.setStackInSlot(input, new ItemStack(Items.GRAVEL));
+            items.setStackInSlot(output, new ItemStack(Items.STONE));
+            PyroOvenBlockEntity.serverTick(level, pos, state, oven);
+            check(items.getStackInSlot(input).is(Items.GRAVEL), "all-zero weights make both products possible");
+            equal(90_000, oven.getPower(), "uniform choice blocked before charging");
+
+            items.setStackInSlot(input, new ItemStack(Items.WATER_BUCKET));
+            items.setStackInSlot(output, new ItemStack(Items.BUCKET, 14));
+            PyroOvenBlockEntity.serverTick(level, pos, state, oven);
+            equal(90_000, oven.getPower(), "two products plus one returned bucket would overflow");
+            check(items.getStackInSlot(input).is(Items.WATER_BUCKET), "blocked return keeps filled bucket");
+            equal(14, items.getStackInSlot(output).getCount(), "no partial output before the return fits");
+            items.setStackInSlot(output, new ItemStack(Items.BUCKET, 13));
+            PyroOvenBlockEntity.serverTick(level, pos, state, oven);
+            check(items.getStackInSlot(input).isEmpty(), "one filled bucket consumed");
+            check(ItemStack.matches(new ItemStack(Items.BUCKET, 16), items.getStackInSlot(output)),
+                    "two weighted products and one returned bucket fit exactly");
+            equal(80_000, oven.getPower(), "exact fit consumes one more work tick");
+        } finally {
+            manager.replaceRecipes(saved);
+            items.setStackInSlot(input, ItemStack.EMPTY);
+            items.setStackInSlot(output, ItemStack.EMPTY);
+            oven.getInputTank().setFill(0);
+            level.removeBlock(pos, false);
+        }
+        helper.succeed();
+    }
+
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "pyroWelderPartialProduction")
     public static void pyroAndWelderNormalPartialDiskResumeExactRecipeProductsUpgradeMathAndRealMenus(GameTestHelper helper){var level=helper.getLevel();var player=FakePlayerFactory.getMinecraft(level);var manager=level.getRecipeManager();var saved=List.copyOf(manager.getRecipes());var recipes=new ArrayList<net.minecraft.world.item.crafting.Recipe<?>>(saved);recipes.add(new com.hbm.ntm.recipe.PyroOvenRecipe(new net.minecraft.resources.ResourceLocation("hbm_ntm_rebirth","audit_pyro_partial"),java.util.Optional.of(com.hbm.ntm.recipe.HbmIngredient.of(Items.DIRT,1)),java.util.Optional.of(new HbmFluidStack(HbmFluids.WATER,7)),java.util.Optional.of(com.hbm.ntm.recipe.HbmItemOutput.of(new ItemStack(Items.STONE))),java.util.Optional.of(new HbmFluidStack(HbmFluids.OIL,11)),4,-1));recipes.add(new com.hbm.ntm.recipe.GenericMachineRecipe(new net.minecraft.resources.ResourceLocation("hbm_ntm_rebirth","audit_welder_partial"),com.hbm.ntm.recipe.GenericMachineRecipe.Machine.ARC_WELDER,"audit_welder_partial",4,100,List.of(com.hbm.ntm.recipe.HbmIngredient.of(Items.DIRT,1)),List.of(new HbmFluidStack(HbmFluids.WATER,7)),List.of(com.hbm.ntm.recipe.HbmItemOutput.of(new ItemStack(Items.STONE))),List.of(),List.of(),ItemStack.EMPTY,false,com.hbm.ntm.recipe.GenericMachineRecipeExtraData.EMPTY,null,null));manager.replaceRecipes(recipes);int index=0;try{for(var block:List.of(ModBlocks.MACHINE_PYROOVEN.get(),ModBlocks.MACHINE_ARC_WELDER.get())){var pos=helper.absolutePos(new BlockPos(332000+index++*64,150,130000));level.getChunkAt(pos);level.setBlock(pos,block.defaultBlockState(),Block.UPDATE_ALL);var old=level.getBlockEntity(pos);try{if(old instanceof PyroOvenBlockEntity pyro){pyro.getInputTank().setTankType(HbmFluids.WATER);pyro.getInputTank().setFill(7);pyro.getItems().setStackInSlot(1,new ItemStack(Items.DIRT));pyro.setPower(1000000);for(int tick=0;tick<2;tick++)PyroOvenBlockEntity.serverTick(level,pos,pyro.getBlockState(),pyro);check(pyro.getProgressFraction()==.5F,"source pyro twoquarters partialprogress");equal(980000,pyro.getPower(),"source pyro two10kHE exact");var fresh=new PyroOvenBlockEntity(pos,pyro.getBlockState());fresh.load(pyro.saveWithoutMetadata());level.removeBlockEntity(pos);level.setBlockEntity(fresh);for(int tick=0;tick<2;tick++)PyroOvenBlockEntity.serverTick(level,pos,fresh.getBlockState(),fresh);equal(960000,fresh.getPower(),"source pyro savedhalf resumes onlyremainingtwoHEticks");check(fresh.getItems().getStackInSlot(1).isEmpty()&&fresh.getItems().getStackInSlot(2).is(Items.STONE),"source pyro exactlyoneinput/output acrossdisk");equal(0,fresh.getInputTank().getFill(),"source pyro completiondebits7water once");equal(11,fresh.getOutputTank().getFill(),"source pyro completionproduces11oil once");for(var upgrade:List.of(ModItems.UPGRADE_SPEED_3.get(),ModItems.UPGRADE_POWER_3.get(),ModItems.UPGRADE_OVERDRIVE_3.get())){fresh.getItems().setStackInSlot(1,new ItemStack(Items.DIRT));fresh.getInputTank().setFill(7);fresh.getOutputTank().setFill(0);fresh.getItems().setStackInSlot(4,new ItemStack(upgrade));fresh.setPower(1000000);PyroOvenBlockEntity.serverTick(level,pos,fresh.getBlockState(),fresh);int usage=upgrade==ModItems.UPGRADE_SPEED_3.get()?160000:upgrade==ModItems.UPGRADE_POWER_3.get()?2500:490000;equal(usage,fresh.getUsage(),"source pyro independentupgrade consumptionformula");equal(1000000-usage,fresh.getPower(),"source pyro actualupgradedHE debit");}fresh.getItems().setStackInSlot(1,new ItemStack(Items.DIRT));fresh.getInputTank().setFill(7);fresh.getOutputTank().setFill(0);fresh.getItems().setStackInSlot(4,new ItemStack(ModItems.UPGRADE_OVERDRIVE_3.get()));fresh.setPower(10000);PyroOvenBlockEntity.serverTick(level,pos,fresh.getBlockState(),fresh);equal(-480000,fresh.getPower(),"source pyro qualifiesonbase10k thenoverdrive3spends490k keepingnegativeHEdebt");var debtFresh=new PyroOvenBlockEntity(pos,fresh.getBlockState());debtFresh.load(fresh.saveWithoutMetadata());equal(-480000,debtFresh.getPower(),"source pyro negativeHEdebt persists exactfreshdisk");var client=new PyroOvenBlockEntity(pos,fresh.getBlockState());client.handleUpdateTag(fresh.getUpdateTag());var data=new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());fresh.serializeLegacyBufPacket(data);client.deserializeLegacyBufPacket(data);data.release();var serverMenu=new com.hbm.ntm.menu.PyroOvenMenu(1,player.getInventory(),fresh);var clientMenu=new com.hbm.ntm.menu.PyroOvenMenu(1,player.getInventory(),client);bridgeActualMenuWords(serverMenu,clientMenu);equal(fresh.getPower(),clientMenu.getPower(),"source actualpyromenuHE words");equal(fresh.getUsage(),clientMenu.getUsage(),"source actualpyromenu currentusage");equal(0,fresh.transferPower(240000),"source nativeinput firstrepays240kofnegativeHEdebt");equal(-240000,fresh.getPower(),"source remainingnativeHEdebt exact");var energy=fresh.getCapability(ForgeCapabilities.ENERGY,Direction.NORTH).orElseThrow(AssertionError::new);equal(240001,energy.receiveEnergy(240001,false),"source Forge input repaysremainingdebt beforepositiveHE");equal(1,fresh.getPower(),"source debtpaid only1HE remainsavailable");fresh.getItems().setStackInSlot(1,new ItemStack(Items.DIRT));fresh.getInputTank().setFill(7);fresh.getItems().setStackInSlot(2,new ItemStack(Items.STONE,64));fresh.setPower(1000000);var runtime=fresh.getClientSyncTag();runtime.putFloat("prog",.5F);fresh.handleClientSyncTag(runtime);PyroOvenBlockEntity.serverTick(level,pos,fresh.getBlockState(),fresh);equal(1000000,fresh.getPower(),"source fullpyrooutput neverdebitsHE evenoverdrive");equal(7,fresh.getInputTank().getFill(),"source fullpyrooutput retainsinputfluid");check(fresh.getProgressFraction()==0F,"source blockedpyro resetsfloatingprogress");}
                 else {var welder=(ArcWelderBlockEntity)old;welder.getInputTank().setTankType(HbmFluids.WATER);welder.getInputTank().setFill(7);welder.getItems().setStackInSlot(0,new ItemStack(Items.DIRT));welder.setPower(1000);for(int tick=0;tick<2;tick++)ArcWelderBlockEntity.serverTick(level,pos,welder.getBlockState(),welder);equal(2,welder.getProgress(),"source welderpartial2of4");equal(800,welder.getPower(),"source welderpartial exactHE");var fresh=new ArcWelderBlockEntity(pos,welder.getBlockState());fresh.load(welder.saveWithoutMetadata());level.removeBlockEntity(pos);level.setBlockEntity(fresh);for(int tick=0;tick<2;tick++)ArcWelderBlockEntity.serverTick(level,pos,fresh.getBlockState(),fresh);equal(600,fresh.getPower(),"source welderfreshpartial resumes remainingtwoHEticks");check(fresh.getItems().getStackInSlot(0).isEmpty()&&fresh.getItems().getStackInSlot(3).is(Items.STONE),"source welderexactoneinput/output acrossdisk");equal(0,fresh.getInputTank().getFill(),"source weldercompletion7water exactonce");for(var upgrade:List.of(ModItems.UPGRADE_SPEED_3.get(),ModItems.UPGRADE_POWER_3.get(),ModItems.UPGRADE_OVERDRIVE_3.get())){fresh.getItems().setStackInSlot(0,new ItemStack(Items.DIRT));fresh.getInputTank().setFill(7);fresh.getItems().setStackInSlot(6,new ItemStack(upgrade));var state=fresh.saveWithoutMetadata();state.putInt("progress",0);fresh.load(state);fresh.setPower(1000);ArcWelderBlockEntity.serverTick(level,pos,fresh.getBlockState(),fresh);int duration=upgrade==ModItems.UPGRADE_SPEED_3.get()?2:upgrade==ModItems.UPGRADE_POWER_3.get()?8:4;int cost=upgrade==ModItems.UPGRADE_SPEED_3.get()?400:upgrade==ModItems.UPGRADE_POWER_3.get()?50:800;equal(duration,fresh.getProcessTime(),"source welder exactupgrade duration");equal(cost,fresh.getConsumption(),"source welder exactupgradeHE formula");equal(1000-cost,fresh.getPower(),"source welder actualupgrade debit");}var client=new ArcWelderBlockEntity(pos,fresh.getBlockState());client.handleUpdateTag(fresh.getUpdateTag());var data=new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());fresh.serializeLegacyBufPacket(data);client.deserializeLegacyBufPacket(data);data.release();var serverMenu=new com.hbm.ntm.menu.ArcWelderMenu(1,player.getInventory(),fresh);var clientMenu=new com.hbm.ntm.menu.ArcWelderMenu(1,player.getInventory(),client);bridgeActualMenuWords(serverMenu,clientMenu);equal(fresh.getPower(),clientMenu.getPower(),"source actualweldermenuHE words");equal(fresh.getConsumption(),clientMenu.getConsumption(),"source actualweldermenuconsumption");}
@@ -261,9 +1373,37 @@ public final class SteamPowerIoGameTests {
     public static void rbmkAutoloaderPartialDiskResumesOnlyRemainingStrokeAndSyncsSourceRuntimeToActualMenu(GameTestHelper helper) {
         var level=helper.getLevel();var core=helper.absolutePos(new BlockPos(354000,160,130000));level.getChunkAt(core);var column=RBMKFluidGameTests.placeColumn(level,core,ModBlocks.RBMK_ROD);var pos=core.above(com.hbm.ntm.neutron.RBMKStructureDimensions.columnHeightAboveCore()+1);var block=ModBlocks.RBMK_AUTOLOADER.get();var state=block.defaultBlockState();level.setBlock(pos,state,Block.UPDATE_ALL);((com.hbm.ntm.multiblock.LegacyMultiblockPlaceable)block).completeDirectMultiblockPlacement(level,pos,state,null,new ItemStack(block));var old=(RBMKAutoloaderBlockEntity)level.getBlockEntity(pos);var player=FakePlayerFactory.getMinecraft(level);RBMKAutoloaderBlockEntity fresh=null;
         var rod=new ItemStack(ModItems.RBMK_FUEL_ROD_ITEMS.get(0).get());var item=(com.hbm.ntm.item.RBMKFuelRodItem)rod.getItem();item.setLegacyDefaultState(rod);rod.getOrCreateTag().putString("disk_owner","new");var spent=rod.copy();spent.getOrCreateTag().putString("disk_owner","old");var fuelState=item.getState(spent);fuelState.setRemainingYield(item.getSpec().totalYield()*.49D);item.setState(spent,fuelState);
+        var snapshotPos = pos.east();
         try {check(column.autoloaderLoadFuelRod(spent),"source seed oldtargetrod");((net.minecraftforge.items.IItemHandlerModifiable)old.items()).setStackInSlot(0,rod.copy());var disk=old.saveWithoutMetadata();disk.putDouble("piston",.98);disk.putBoolean("ret",false);disk.putInt("delay",0);disk.putInt("cycle",65);old.load(disk);for(int tick=0;tick<2;tick++)RBMKAutoloaderBlockEntity.serverTick(level,pos,state,old);check(Math.abs(old.piston()-.99)<.000001,"source partialstroke .98 advances .005 pertick");disk=old.saveWithoutMetadata();fresh=new RBMKAutoloaderBlockEntity(pos,state);fresh.load(disk);level.removeBlockEntity(pos);level.setBlockEntity(fresh);check(fresh.hasCompleteLayout(),"source freshdisk loader retains actual layout authority");equal(65,fresh.cycle(),"source disk cycle65");check(Math.abs(fresh.piston()-.99)<.000001,"source disk .99stroke exact");
-            var client=new RBMKAutoloaderBlockEntity(pos,state);client.setLevel(level);((net.minecraftforge.items.IItemHandlerModifiable)client.items()).setStackInSlot(8,new ItemStack(Items.DIRT,7));client.handleUpdateTag(fresh.getUpdateTag());equal(7,client.items().getStackInSlot(8).getCount(),"source narrow autoloader initialsnapshot preserves separate menu cargo");client.onDataPacket(null,fresh.getUpdatePacket());equal(7,client.items().getStackInSlot(8).getCount(),"source narrow autoloader BEpacket preserves separate menu cargo");check(Math.abs(client.renderPiston()-.99)<.000001,"source initialsnapshot piston independentinventory");var buf=new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());fresh.serializeLegacyBufPacket(buf);client.deserializeLegacyBufPacket(buf);equal(0,buf.readableBytes(),"source loadedbase doublepiston intcycle packet exact");buf.release();var serverMenu=new com.hbm.ntm.menu.RBMKAutoloaderMenu(1,player.getInventory(),fresh);var clientMenu=new com.hbm.ntm.menu.RBMKAutoloaderMenu(1,player.getInventory(),client);bridgeActualMenuWords(serverMenu,clientMenu);equal(65,clientMenu.getCycle(),"source actualmenu cycle signedshort bridge");for(int tick=0;tick<2;tick++)RBMKAutoloaderBlockEntity.serverTick(level,pos,state,fresh);check(ItemStack.matches(rod,column.fuelRod()),"source fresh partialdisk only2moreticks installs newrod");check(fresh.items().getStackInSlot(0).isEmpty()&&ItemStack.matches(spent,fresh.items().getStackInSlot(9)),"source oldrod firstoutput9 exact owner once");check(Math.abs(old.saveWithoutMetadata().getDouble("piston")-.99)<.000001,"source oldhost notadvanced byfresh resume");var after=fresh.saveWithoutMetadata();equal(40,after.getInt("delay"),"source exchange restores40delay");check(after.getBoolean("ret"),"source exchange entersretraction");RBMKAutoloaderBlockEntity.serverTick(level,pos,state,fresh);equal(39,fresh.saveWithoutMetadata().getInt("delay"),"source nexttick delays beforemotion");check(ItemStack.matches(spent,fresh.items().getStackInSlot(9))&&ItemStack.matches(rod,column.fuelRod()),"source nosecondexchange duringretraction");
-        } finally {var current=fresh==null?old:fresh;((net.minecraftforge.items.IItemHandlerModifiable)current.items()).setStackInSlot(0,ItemStack.EMPTY);((net.minecraftforge.items.IItemHandlerModifiable)current.items()).setStackInSlot(9,ItemStack.EMPTY);column.rodMenuItems().setStackInSlot(0,ItemStack.EMPTY);level.removeBlock(pos,false);level.removeBlock(core,false);}
+            // Use another installed host to receive the snapshot. A detached host at pos would be stale.
+            level.setBlock(snapshotPos, state, Block.UPDATE_ALL);
+            ((com.hbm.ntm.multiblock.LegacyMultiblockPlaceable) block).completeDirectMultiblockPlacement(
+                    level, snapshotPos, state, null, new ItemStack(block));
+            var client = (RBMKAutoloaderBlockEntity) level.getBlockEntity(snapshotPos);
+            check(client != null && client.hasCompleteLayout(), "separate snapshot receiver is fully formed");
+            ((net.minecraftforge.items.IItemHandlerModifiable)client.items()).setStackInSlot(8,new ItemStack(Items.DIRT,7));
+            client.handleUpdateTag(fresh.getUpdateTag());
+            equal(7,client.items().getStackInSlot(8).getCount(),"source narrow autoloader initialsnapshot preserves separate menu cargo");
+            client.onDataPacket(null,fresh.getUpdatePacket());
+            equal(7,client.items().getStackInSlot(8).getCount(),"source narrow autoloader BEpacket preserves separate menu cargo");
+            check(Math.abs(client.renderPiston()-.99)<.000001,"source initialsnapshot piston independentinventory");
+            var buf=new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+            fresh.serializeLegacyBufPacket(buf);
+            client.deserializeLegacyBufPacket(buf);
+            equal(0,buf.readableBytes(),"source loadedbase doublepiston intcycle packet exact");
+            buf.release();
+            var serverMenu=new com.hbm.ntm.menu.RBMKAutoloaderMenu(1,player.getInventory(),fresh);
+            var clientMenu=new com.hbm.ntm.menu.RBMKAutoloaderMenu(1,player.getInventory(),client);
+            bridgeActualMenuWords(serverMenu,clientMenu);
+            equal(65,clientMenu.getCycle(),"source actualmenu cycle signedshort bridge");
+            for(int tick=0;tick<2;tick++)RBMKAutoloaderBlockEntity.serverTick(level,pos,state,fresh);check(ItemStack.matches(rod,column.fuelRod()),"source fresh partialdisk only2moreticks installs newrod");check(fresh.items().getStackInSlot(0).isEmpty()&&ItemStack.matches(spent,fresh.items().getStackInSlot(9)),"source oldrod firstoutput9 exact owner once");check(Math.abs(old.saveWithoutMetadata().getDouble("piston")-.99)<.000001,"source oldhost notadvanced byfresh resume");var after=fresh.saveWithoutMetadata();equal(40,after.getInt("delay"),"source exchange restores40delay");check(after.getBoolean("ret"),"source exchange entersretraction");RBMKAutoloaderBlockEntity.serverTick(level,pos,state,fresh);equal(39,fresh.saveWithoutMetadata().getInt("delay"),"source nexttick delays beforemotion");check(ItemStack.matches(spent,fresh.items().getStackInSlot(9))&&ItemStack.matches(rod,column.fuelRod()),"source nosecondexchange duringretraction");
+        } finally {
+            if (level.getBlockEntity(snapshotPos) instanceof RBMKAutoloaderBlockEntity receiver) {
+                receiver.removeItemsForDrop();
+            }
+            level.removeBlock(snapshotPos, false);
+            var current=fresh==null?old:fresh;((net.minecraftforge.items.IItemHandlerModifiable)current.items()).setStackInSlot(0,ItemStack.EMPTY);((net.minecraftforge.items.IItemHandlerModifiable)current.items()).setStackInSlot(9,ItemStack.EMPTY);column.rodMenuItems().setStackInSlot(0,ItemStack.EMPTY);level.removeBlock(pos,false);level.removeBlock(core,false);
+        }
         helper.succeed();
     }
 
@@ -388,7 +1528,44 @@ public final class SteamPowerIoGameTests {
 
     private static double sourceWatzSquirt(double value) { return Math.sqrt(value + 1.0D / ((value + 2.0D) * (value + 2.0D))) - 1.0D / (value + 2.0D); }
 
-    private static void bridgeActualMenuWords(net.minecraft.world.inventory.AbstractContainerMenu server, net.minecraft.world.inventory.AbstractContainerMenu client) {
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "icfPulseDisplay")
+    public static void icfMenuDisplaysTheSettledPulseIndependentlyOfControllerTickOrder(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = FakePlayerFactory.getMinecraft(level);
+        var pos = helper.absolutePos(new BlockPos(286080, 150, 130000));
+        level.getChunkAt(pos);
+        level.setBlock(pos, ModBlocks.ICF.get().defaultBlockState(), Block.UPDATE_ALL);
+        var reactor = (ICFReactorBlockEntity) level.getBlockEntity(pos);
+        try {
+            var client = new ICFReactorBlockEntity(pos, reactor.getBlockState());
+            var menu = new com.hbm.ntm.menu.ICFReactorMenu(1, player.getInventory(), reactor);
+            var display = new com.hbm.ntm.menu.ICFReactorMenu(1, player.getInventory(), client);
+            bridgeActualMenuWords(menu, display);
+            reactor.receiveLaser(4_294_967_297L, 6_000_000_000L);
+            reactor.receiveLaser(16L, 2_000_000_000L);
+            ICFReactorBlockEntity.serverTick(level, pos, reactor.getBlockState(), reactor);
+            menu.broadcastChanges();
+            equal(0, reactor.getLaser(), "settled input is no longer available to react");
+            equal(4_294_967_313L, display.getLaser(), "menu keeps both settled pulses after the accumulator clears");
+            equal(8_000_000_000L, display.getMaxLaser(), "menu uses both matching denominators");
+            reactor.receiveLaser(7, 11);
+            menu.broadcastChanges();
+            equal(4_294_967_313L, display.getLaser(), "a later controller cannot overwrite the settled sample");
+            ICFReactorBlockEntity.serverTick(level, pos, reactor.getBlockState(), reactor);
+            menu.broadcastChanges();
+            equal(7, display.getLaser(), "next tick displays only the late pulse");
+            equal(11, display.getMaxLaser(), "next tick displays its own maximum");
+            ICFReactorBlockEntity.serverTick(level, pos, reactor.getBlockState(), reactor);
+            menu.broadcastChanges();
+            equal(0, display.getLaser(), "first idle tick clears the gauge");
+            equal(0, display.getMaxLaser(), "first idle tick returns to offline");
+        } finally {
+            level.removeBlock(pos, false);
+        }
+        helper.succeed();
+    }
+
+    static void bridgeActualMenuWords(net.minecraft.world.inventory.AbstractContainerMenu server, net.minecraft.world.inventory.AbstractContainerMenu client) {
         server.addSlotListener(new net.minecraft.world.inventory.ContainerListener() {
             @Override public void slotChanged(net.minecraft.world.inventory.AbstractContainerMenu menu, int slot, ItemStack stack) { }
             @Override public void dataChanged(net.minecraft.world.inventory.AbstractContainerMenu menu, int slot, int value) { client.setData(slot, (short) value); }
@@ -1232,6 +2409,529 @@ public final class SteamPowerIoGameTests {
             }finally{level.removeBlock(target,false);level.removeBlock(pos,false);}
         }
         check(failures.isEmpty(),"source direct receiver does not consume cable-network budget; ten pulses then reject: "+failures);helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "watzMenuFilters")
+    public static void watzLockedSlotsFollowSavedTypesOnBothSidesOfMenu(GameTestHelper helper) {
+        var player = FakePlayerFactory.getMinecraft(helper.getLevel());
+        var state = ModBlocks.WATZ.get().defaultBlockState();
+        var host = new WatzReactorBlockEntity(BlockPos.ZERO, state);
+        var lock = new CompoundTag();
+        lock.putBoolean("lock", true);
+        for (int i = 0; i < 12; i++) {
+            var stack = new ItemStack(ModItems.WATZ_PELLET_ITEMS.get(i).get());
+            com.hbm.ntm.item.WatzPelletItem.setYield(stack, 5000 + i);
+            host.getItems().setStackInSlot(i, stack);
+        }
+        host.getItems().setStackInSlot(23, new ItemStack(ModItems.WATZ_PELLET_DEPLETED_ITEMS.get(0).get()));
+        host.receiveControl(player, lock);
+        for (int i = 0; i < 24; i++) host.getItems().setStackInSlot(i, ItemStack.EMPTY);
+        var loaded = new WatzReactorBlockEntity(BlockPos.ZERO, state);
+        loaded.load(host.saveWithoutMetadata());
+        equal(7, loaded.createLockData().getCount(), "one flag and six signed 16-bit words for 24 pellet filters");
+        var client = new WatzReactorBlockEntity(BlockPos.ZERO, state);
+        client.handleUpdateTag(loaded.getUpdateTag());
+        var serverMenu = new WatzReactorMenu(1, new net.minecraft.world.entity.player.Inventory(player), loaded);
+        var clientMenu = new WatzReactorMenu(1, new net.minecraft.world.entity.player.Inventory(player), client);
+        bridgeActualMenuWords(serverMenu, clientMenu);
+        for (int slot = 0; slot < 24; slot++) {
+            for (int type = 0; type < 12; type++) {
+                var fresh = new ItemStack(ModItems.WATZ_PELLET_ITEMS.get(type).get());
+                check(serverMenu.getSlot(slot).mayPlace(fresh) == (slot == type), "saved Watz lock " + slot);
+                check(clientMenu.getSlot(slot).mayPlace(fresh) == (slot == type), "client Watz lock " + slot);
+            }
+        }
+        var last = new ItemStack(ModItems.WATZ_PELLET_ITEMS.get(11).get());
+        loaded.receiveControl(player, lock);
+        serverMenu.broadcastChanges();
+        check(!clientMenu.isLocked() && clientMenu.getSlot(23).mayPlace(last), "unlock reopens empty slots");
+        loaded.getItems().setStackInSlot(23, last);
+        loaded.receiveControl(player, lock);
+        loaded.getItems().setStackInSlot(23, ItemStack.EMPTY);
+        serverMenu.broadcastChanges();
+        check(clientMenu.isLocked() && clientMenu.getSlot(23).mayPlace(last)
+                && !clientMenu.getSlot(0).mayPlace(last), "relock uses new snapshot including final slot");
+        for (var menu : List.of(serverMenu, clientMenu)) {
+            var playerSlot = menu.getSlot(24);
+            playerSlot.set(new ItemStack(ModItems.WATZ_PELLET_ITEMS.get(0).get()));
+            check(menu.quickMoveStack(player, 24).isEmpty() && playerSlot.hasItem(),
+                    "shift-click leaves a mismatched pellet in the inventory");
+            var pair = last.copyWithCount(2);
+            com.hbm.ntm.item.WatzPelletItem.setYield(pair, 4321);
+            playerSlot.set(pair);
+            check(!menu.quickMoveStack(player, 24).isEmpty(), "shift-click finds final matching slot");
+            equal(1, playerSlot.getItem().getCount(), "only one pellet moves");
+            check(menu.getSlot(23).getItem().is(last.getItem())
+                    && com.hbm.ntm.item.WatzPelletItem.getYield(menu.getSlot(23).getItem()) == 4321,
+                    "shift-click preserves fuel type and yield");
+            check(menu.quickMoveStack(player, 24).isEmpty(), "no spillover into locked empty cells");
+            check(!menu.quickMoveStack(player, 23).isEmpty() && !menu.getSlot(23).hasItem(),
+                    "player can take a locked pellet back");
+            check(menu.getSlot(23).mayPlace(last), "taking fuel never mutates the saved lock");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "watzDisplay")
+    public static void watzSharedDisplayPrecedesCoolingAndLocalDiskRedistribution(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = FakePlayerFactory.getMinecraft(level);
+        var base = helper.absolutePos(new BlockPos(98400, 160, 110000));
+        var state = ModBlocks.WATZ.get().defaultBlockState();
+        level.setBlock(base, state, Block.UPDATE_ALL);
+        level.setBlock(base.above(3), state, Block.UPDATE_ALL);
+        var bottom = (WatzReactorBlockEntity) level.getBlockEntity(base);
+        var top = (WatzReactorBlockEntity) level.getBlockEntity(base.above(3));
+        try {
+            var seed = top.saveWithoutMetadata();
+            seed.putInt("heat", 123456);
+            top.load(seed);
+            bottom.getMudTank().setFill(42000);
+            top.getMudTank().setFill(31000);
+            bottom.getHotCoolantTank().setFill(38500);
+            top.getHotCoolantTank().setFill(53500);
+            WatzReactorBlockEntity.serverTick(level, top.getBlockPos(), state, top);
+            equal((int) (123456 * 0.99D), top.getHeat(), "passive cooling affects stored heat");
+            equal(top.getHeat(), top.saveWithoutMetadata().getInt("heat"), "disk stores cooled heat");
+            for (var segment : List.of(top, bottom)) {
+                var saved = segment.saveWithoutMetadata();
+                equal(segment == top ? 9000 : 64000, saved.getInt("t2"), "disk stores only local mud");
+                equal(segment == top ? 28000 : 64000, saved.getInt("t1"), "disk stores only local hot coolant");
+                var client = new WatzReactorBlockEntity(segment.getBlockPos(), state);
+                client.handleUpdateTag(segment.getUpdateTag());
+                equal(73000, client.getMudDisplayTank().getFill(), "late watcher sees shared mud");
+                equal(92000, client.getHotCoolantDisplayTank().getFill(), "late watcher sees shared hot coolant");
+                equal(128000, client.getCoolantDisplayTank().getMaxFill(), "late watcher sees shared capacity");
+                var update = segment.getUpdatePacket();
+                check(update.getTag() != null && !update.getTag().contains("shared0")
+                                && !update.getTag().contains("shared1") && !update.getTag().contains("shared2"),
+                        "frequent local updates do not duplicate the column snapshot");
+                client.getMudTank().setFill(0);
+                client.onDataPacket(null, update);
+                equal(segment.getMudTank().getFill(), client.getMudTank().getFill(), "ordinary packet refreshes local tank");
+                equal(73000, client.getMudDisplayTank().getFill(), "local update preserves the shared display");
+                var buffer = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+                try {
+                    segment.serializeLegacyBufPacket(buffer);
+                    equal(58, buffer.readableBytes(), "legacy display payload stays fixed with three shared tanks");
+                    client.deserializeLegacyBufPacket(buffer);
+                    equal(0, buffer.readableBytes(), "Watz original packet fully consumed");
+                } finally {
+                    buffer.release();
+                }
+                equal(segment == top ? 123456 : 0, client.getHeat(), "binary captures heat before 1 percent decay");
+                var serverMenu = new WatzReactorMenu(1, player.getInventory(), segment);
+                var clientMenu = new WatzReactorMenu(1, player.getInventory(), client);
+                bridgeActualMenuWords(serverMenu, clientMenu);
+                equal(client.getHeat(), clientMenu.getHeat(), "same display heat in binary and menu");
+                equal(73000, clientMenu.getMudTank().fill(), "menu carries shared fill above 65535");
+                equal(128000, clientMenu.getMudTank().capacity(), "menu carries shared capacity above 65535");
+            }
+            level.removeBlock(base.above(3), false);
+            WatzReactorBlockEntity.serverTick(level, base, state, bottom);
+            equal(64000, bottom.getMudDisplayTank().getMaxFill(), "split restores local display capacity");
+            equal(64000, bottom.getMudDisplayTank().getFill(), "split never duplicates upper fluid");
+        } finally {
+            level.removeBlock(base.above(3), false);
+            level.removeBlock(base, false);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "watzPumpCycle")
+    public static void watzReloadAndPumpCyclePersistOnlyChangedSegmentsBelowZero(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var base = new BlockPos(98600, -32, 110000);
+        var state = ModBlocks.WATZ.get().defaultBlockState();
+        var positions = List.of(base, base.above(3), base.above(6));
+        var pump = base.above(9);
+        var power = base.above(11);
+        var chunk = level.getChunkAt(base);
+        for (var pos : positions) level.setBlock(pos, state, Block.UPDATE_ALL);
+        var bottom = (WatzReactorBlockEntity) level.getBlockEntity(base);
+        var top = (WatzReactorBlockEntity) level.getBlockEntity(base.above(6));
+        try {
+            var saved = bottom.saveWithoutMetadata();
+            saved.putDouble("lastFluxB", 120.5D);
+            saved.putDouble("lastFluxR", 10.25D);
+            bottom.load(saved);
+            chunk.setUnsaved(false);
+            WatzReactorBlockEntity.serverTick(level, top.getBlockPos(), state, top);
+            check(bottom.getFluxDisplay() == 0 && chunk.isUnsaved(), "restart without pump persists cleared flux");
+            chunk.setUnsaved(false);
+            WatzReactorBlockEntity.serverTick(level, top.getBlockPos(), state, top);
+            check(!chunk.isUnsaved(), "stable stopped stack stays clean");
+            var fuel = new ItemStack(ModItems.WATZ_PELLET_ITEMS.get(0).get());
+            com.hbm.ntm.item.WatzPelletItem.setYield(fuel, 500000);
+            bottom.getItems().setStackInSlot(0, fuel);
+            level.setBlock(power, net.minecraft.world.level.block.Blocks.REDSTONE_BLOCK.defaultBlockState(), Block.UPDATE_ALL);
+            WatzReactorBlockEntity.serverTick(level, top.getBlockPos(), state, top);
+            check(!bottom.isOn() && bottom.getHeat() == 0, "power alone cannot start a column");
+            level.removeBlock(power, false);
+            var pumpBlock = (com.hbm.ntm.block.WatzPumpBlock) ModBlocks.WATZ_PUMP.get();
+            var pumpState = pumpBlock.defaultBlockState();
+            // The negative-height fixture starts underground. Leave space for the pump's upper cell.
+            level.removeBlock(pump.above(), false);
+            level.setBlock(pump, pumpState, Block.UPDATE_ALL);
+            pumpBlock.completeDirectMultiblockPlacement(level, pump, pumpState, null, new ItemStack(pumpBlock));
+            check(MultiblockHelper.isCoreLayoutComplete(level, pump),
+                    "two-block Watz pump is complete " + MultiblockHelper.findCoreLayoutProblems(level, pump));
+            var lever = Blocks.LEVER.defaultBlockState().setValue(net.minecraft.world.level.block.LeverBlock.FACE,
+                    net.minecraft.world.level.block.state.properties.AttachFace.FLOOR);
+            check(lever.canSurvive(level, power), "floor lever can sit on pump's top dummy");
+            level.setBlock(power, lever, Block.UPDATE_ALL);
+            WatzReactorBlockEntity.serverTick(level, top.getBlockPos(), state, top);
+            check(!bottom.isOn() && bottom.getHeat() == 0, "unpowered pump leaves fuel idle");
+            var player = FakePlayerFactory.getMinecraft(level);
+            var hit = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(power),
+                    Direction.UP, power, false);
+            lever.use(level, player, net.minecraft.world.InteractionHand.MAIN_HAND, hit);
+            chunk.setUnsaved(false);
+            WatzReactorBlockEntity.serverTick(level, top.getBlockPos(), state, top);
+            check(bottom.getHeat() > 0 && chunk.isUnsaved(), "running bottom burns and persists fuel");
+            for (var pos : positions) {
+                var segment = (WatzReactorBlockEntity) level.getBlockEntity(pos);
+                check(segment.isOn(), "one top pump enables every segment");
+                equal(192000, segment.getCoolantDisplayTank().getMaxFill(), "three linked segments below zero");
+            }
+            double remaining = com.hbm.ntm.item.WatzPelletItem.getYield(fuel);
+            int heat = bottom.getHeat();
+            level.getBlockState(power).use(level, player, net.minecraft.world.InteractionHand.MAIN_HAND, hit);
+            chunk.setUnsaved(false);
+            WatzReactorBlockEntity.serverTick(level, top.getBlockPos(), state, top);
+            check(!bottom.isOn() && bottom.getFluxDisplay() == 0 && chunk.isUnsaved(), "signal loss stops the column");
+            check(remaining == com.hbm.ntm.item.WatzPelletItem.getYield(fuel), "no fuel burn while stopped");
+            equal((int) (heat * 0.99D), bottom.getHeat(), "stopped bottom still cools");
+        } finally {
+            level.removeBlock(power, false);
+            level.removeBlock(pump, false);
+            for (var pos : positions) level.removeBlock(pos, false);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "watzDirectPorts")
+    public static void watzBottomDirectReceiversGetOnlyTheirOwnFluidOnce(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var base = helper.absolutePos(new BlockPos(98500, 160, 110000));
+        var state = ModBlocks.WATZ.get().defaultBlockState();
+        var hotPos = base.below();
+        var mudPos = hotPos.east(2);
+        var pipePos = hotPos.west(2);
+        level.setBlock(pipePos, ModBlocks.FLUID_DUCT_NEO.get().defaultBlockState(), Block.UPDATE_ALL);
+        var pipe = (FluidPipeBlockEntity) level.getBlockEntity(pipePos);
+        pipe.setFluidType(HbmFluids.WATZ);
+        pipe.refreshFluidNode();
+        for (var pos : List.of(hotPos, mudPos)) {
+            check(com.hbm.ntm.network.LoadedTileAccessCache.getBlockEntity(level, pos) == null,
+                    "empty port is observed before the barrel is placed");
+            level.setBlock(pos, ModBlocks.BARREL_STEEL.get().defaultBlockState(), Block.UPDATE_ALL);
+            var barrel = (FluidBarrelBlockEntity) level.getBlockEntity(pos);
+            barrel.setIdentifiedType(pos.equals(hotPos) ? HbmFluids.COOLANT_HOT : HbmFluids.WATZ);
+            barrel.setMode(FluidTankBlockEntity.MODE_INPUT);
+        }
+        level.setBlock(base, state, Block.UPDATE_ALL);
+        level.setBlock(base.above(3), state, Block.UPDATE_ALL);
+        var bottom = (WatzReactorBlockEntity) level.getBlockEntity(base);
+        var top = (WatzReactorBlockEntity) level.getBlockEntity(base.above(3));
+        try {
+            top.getHotCoolantTank().setFill(40);
+            top.getMudTank().setFill(21);
+            WatzReactorBlockEntity.serverTick(level, base, state, bottom);
+            WatzReactorBlockEntity.serverTick(level, top.getBlockPos(), state, top);
+            WatzReactorBlockEntity.serverTick(level, base, state, bottom);
+            equal(40, ((FluidBarrelBlockEntity) level.getBlockEntity(hotPos)).getTank().getFill(), "center hot output");
+            equal(21, ((FluidBarrelBlockEntity) level.getBlockEntity(mudPos)).getTank().getFill(), "offset mud output");
+            equal(0, HbmFluidNodespace.getNetworkProviderCount(level, pipePos, HbmFluids.WATZ),
+                    "directly emptied bottom has no leftover provider on a different port");
+            for (var segment : List.of(bottom, top)) {
+                equal(0, segment.getHotCoolantTank().getFill() + segment.getMudTank().getFill(), "no mirrored fluid");
+                equal(21, segment.getMudDisplayTank().getFill(), "display snapshot precedes direct transfer");
+            }
+        } finally {
+            for (var pos : List.of(base.above(3), base, hotPos, mudPos, pipePos)) level.removeBlock(pos, false);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "watzStackPorts")
+    public static void watzStackTracksOnlyActiveEndPortsAndRetiresEmptyOutputs(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var base = helper.absolutePos(new BlockPos(98200, 180, 110000));
+        var pipePos = base.below();
+        var state = ModBlocks.WATZ.get().defaultBlockState();
+        level.getChunkAt(base);
+        level.setBlock(pipePos, ModBlocks.FLUID_DUCT_NEO.get().defaultBlockState(), Block.UPDATE_ALL);
+        var pipe = (FluidPipeBlockEntity) level.getBlockEntity(pipePos);
+        pipe.setFluidType(HbmFluids.WATZ);
+        pipe.refreshFluidNode();
+        level.setBlock(base, state, Block.UPDATE_ALL);
+        level.setBlock(base.above(3), state, Block.UPDATE_ALL);
+        var bottom = (WatzReactorBlockEntity) level.getBlockEntity(base);
+        var top = (WatzReactorBlockEntity) level.getBlockEntity(base.above(3));
+        try {
+            top.getMudTank().setFill(20);
+            WatzReactorBlockEntity.serverTick(level, top.getBlockPos(), state, top);
+            WatzReactorBlockEntity.serverTick(level, base, state, bottom);
+            // A changed visual connection can rebuild the net. Always inspect the pipe's current network.
+            var network = HbmFluidNodespace.getNode(level, pipePos, HbmFluids.WATZ).getFluidNet();
+            check(network.isProvider(bottom) && !network.isProvider(top), "only bottom supplies the mud pipe");
+            bottom.getHotCoolantTank().setFill(10);
+            WatzReactorBlockEntity.serverTick(level, top.getBlockPos(), state, top);
+            check(network.isValid() && network == HbmFluidNodespace.getNode(level, pipePos, HbmFluids.WATZ).getFluidNet(),
+                    "empty ports and a mismatched hot coolant port must not rebuild a stable mud network");
+            var data = (ServerLevelData) level.getLevelData();
+            long time = data.getGameTime();
+            try {
+                // Cross the generic 40-tick node keepalive three times. A WATZ column has no core node.
+                for (int tick = 1; tick <= 120; tick++) {
+                    data.setGameTime(time + tick);
+                    WatzReactorBlockEntity.serverTick(level, base, state, bottom);
+                    WatzReactorBlockEntity.serverTick(level, top.getBlockPos(), state, top);
+                    check(network.isValid() && network.isProvider(bottom)
+                                    && HbmFluidNodespace.getNode(level, pipePos, HbmFluids.WATZ).getFluidNet() == network,
+                            "steady column must not detach and rebuild its pipe at tick " + tick);
+                }
+            } finally {
+                data.setGameTime(time);
+            }
+            bottom.getHotCoolantTank().setFill(0);
+            bottom.getMudTank().setFill(0);
+            WatzReactorBlockEntity.serverTick(level, base, state, bottom);
+            WatzReactorBlockEntity.serverTick(level, top.getBlockPos(), state, top);
+            equal(0, HbmFluidNodespace.getNetworkProviderCount(level, pipePos, HbmFluids.WATZ),
+                    "empty stacked output leaves the actual pipe network immediately");
+            top.getMudTank().setFill(7);
+            WatzReactorBlockEntity.serverTick(level, top.getBlockPos(), state, top);
+            check(HbmFluidNodespace.getNode(level, pipePos, HbmFluids.WATZ).getFluidNet().isProvider(bottom),
+                    "refilled bottom resubscribes");
+            bottom.onChunkUnloaded();
+            equal(0, HbmFluidNodespace.getNetworkProviderCount(level, pipePos, HbmFluids.WATZ),
+                    "unloaded Watz releases its tracked pipe role before block removal");
+            check(!HbmFluidUtil.hasRemoteVisualPortConnection(level, pipePos, HbmFluids.WATZ, Direction.UP),
+                    "unloaded Watz leaves no remote visual owner");
+            bottom.onLoad();
+            WatzReactorBlockEntity.serverTick(level, top.getBlockPos(), state, top);
+            check(HbmFluidNodespace.getNode(level, pipePos, HbmFluids.WATZ).getFluidNet().isProvider(bottom),
+                    "reloaded lower segment resumes its own output");
+            level.removeBlock(base, false);
+            equal(0, HbmFluidNodespace.getNetworkProviderCount(level, pipePos, HbmFluids.WATZ),
+                    "retired lower segment releases its remote output");
+        } finally {
+            level.removeBlock(base.above(3), false);
+            level.removeBlock(base, false);
+            level.removeBlock(pipePos, false);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "watzDiskPorts", timeoutTicks = 1200)
+    public static void watzColdReloadKeepsOneOwnerPerPipeAndSavedLockAfterPelletRemoval(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var base = new BlockPos(310008, 210, 310008);
+        var chunk = new net.minecraft.world.level.ChunkPos(base);
+        var mudPipe = base.below();
+        var coolantPipe = base.above(3).east(2);
+        level.setChunkForced(chunk.x, chunk.z, true);
+        level.getChunkAt(base);
+        var state = ModBlocks.WATZ.get().defaultBlockState();
+        level.setBlock(base, state, Block.UPDATE_ALL);
+        ((LegacyMultiblockPlaceable) state.getBlock()).completeDirectMultiblockPlacement(level, base, state, null,
+                new ItemStack(state.getBlock()));
+        var original = (WatzReactorBlockEntity) level.getBlockEntity(base);
+        var pellet = new ItemStack(ModItems.WATZ_PELLET_ITEMS.get(1).get());
+        original.getItems().setStackInSlot(7, pellet);
+        var lock = new CompoundTag();
+        lock.putBoolean("lock", true);
+        original.receiveControl(FakePlayerFactory.getMinecraft(level), lock);
+        original.getItems().setStackInSlot(7, ItemStack.EMPTY);
+        original.getMudTank().setFill(4321);
+        for (var pipePos : List.of(coolantPipe, mudPipe)) {
+            level.setBlock(pipePos, ModBlocks.FLUID_DUCT_NEO.get().defaultBlockState(), Block.UPDATE_ALL);
+            var pipe = (FluidPipeBlockEntity) level.getBlockEntity(pipePos);
+            pipe.setFluidType(pipePos.equals(mudPipe) ? HbmFluids.WATZ : HbmFluids.COOLANT);
+            pipe.refreshFluidNode();
+        }
+        int[] phase = {0};
+        helper.runAfterDelay(1100, () -> {
+            if (phase[0] != 3) {
+                level.setChunkForced(chunk.x, chunk.z, false);
+                helper.fail("Watz natural unload and reload phase " + phase[0]);
+            }
+        });
+        helper.onEachTick(() -> {
+            try {
+                if (phase[0] == 0) {
+                    if (!level.areEntitiesLoaded(chunk.toLong())) return;
+                    WatzReactorBlockEntity.serverTick(level, base, state, original);
+                    check(HbmFluidUtil.hasRemoteVisualPortConnection(level, mudPipe, HbmFluids.WATZ, Direction.UP)
+                            && HbmFluidUtil.hasRemoteVisualPortConnection(level, coolantPipe, HbmFluids.COOLANT, Direction.DOWN),
+                            "both Watz endpoints registered before disk unload");
+                    level.setChunkForced(chunk.x, chunk.z, false);
+                    phase[0] = 1;
+                } else if (phase[0] == 1) {
+                    if (level.getChunkSource().hasChunk(chunk.x, chunk.z) || !original.isRemoved()) return;
+                    check(!HbmFluidUtil.hasRemoteVisualPortConnection(level, mudPipe, HbmFluids.WATZ, Direction.UP),
+                            "cold unload releases the mud provider without reopening its chunk");
+                    check(!HbmFluidUtil.hasRemoteVisualPortConnection(level, coolantPipe, HbmFluids.COOLANT, Direction.DOWN),
+                            "cold unload releases the coolant receiver");
+                    level.setChunkForced(chunk.x, chunk.z, true);
+                    level.getChunkAt(base);
+                    phase[0] = 2;
+                } else if (phase[0] == 2) {
+                    if (!level.areEntitiesLoaded(chunk.toLong())) return;
+                    var fresh = (WatzReactorBlockEntity) level.getBlockEntity(base);
+                    check(fresh != null && fresh != original && MultiblockHelper.isCoreLayoutComplete(level, base),
+                            "real disk reload keeps formed Watz");
+                    check(fresh.isLocked() && fresh.getItems().getStackInSlot(7).isEmpty()
+                            && fresh.getItems().isItemValid(7, pellet) && !fresh.getItems().isItemValid(8, pellet),
+                            "empty slot keeps saved fuel filter across reload");
+                    WatzReactorBlockEntity.serverTick(level, base, state, fresh);
+                    equal(4321, fresh.getMudTank().getFill(), "no fluid loss across cold reload");
+                    equal(1, HbmFluidNodespace.getNetworkProviderCount(level, mudPipe, HbmFluids.WATZ), "one new bottom owner");
+                    equal(1, HbmFluidNodespace.getNetworkReceiverCount(level, coolantPipe, HbmFluids.COOLANT), "one new top owner");
+                    level.removeBlock(base, false);
+                    for (var pos : List.of(coolantPipe, mudPipe)) level.removeBlock(pos, false);
+                    level.setChunkForced(chunk.x, chunk.z, false);
+                    phase[0] = 3;
+                    helper.succeed();
+                }
+            } catch (RuntimeException | AssertionError ex) {
+                level.setChunkForced(chunk.x, chunk.z, false);
+                helper.fail(ex.toString());
+            }
+        });
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "watzInterruptedAssembly")
+    public static void watzInterruptedAssemblyRestoresMaterialsAndDoesNotDropASecondStructure(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var base = new BlockPos(98712, 170, 110008);
+        var data = (ServerLevelData) level.getLevelData();
+        long time = data.getGameTime();
+        var reactor = (com.hbm.ntm.block.WatzReactorBlock) ModBlocks.WATZ.get();
+        var state = reactor.defaultBlockState().setValue(HorizontalMachineBlock.FACING, Direction.NORTH);
+        var layout = reactor.getMultiblockLayout(state, level, base);
+        var originals = new java.util.LinkedHashMap<BlockPos, net.minecraft.world.level.block.state.BlockState>();
+        for (var offset : layout.offsets()) {
+            int x = Math.abs(offset.getX()), z = Math.abs(offset.getZ());
+            if (offset.equals(BlockPos.ZERO)) continue;
+            var material = x + z <= 2 && x + z != 0 ? ModBlocks.WATZ_ELEMENT.get()
+                    : x == 0 && z == 0 || x + z == 3 && x < 3 && z < 3
+                    ? ModBlocks.WATZ_COOLER.get() : ModBlocks.WATZ_END.get();
+            var component = material == ModBlocks.WATZ_END.get() ? material.defaultBlockState()
+                    .setValue(com.hbm.ntm.block.WatzEndBlock.RIVETED, true) : material.defaultBlockState()
+                    .setValue(net.minecraft.world.level.block.RotatedPillarBlock.AXIS, Direction.Axis.X);
+            originals.put(base.offset(offset), component);
+        }
+        var ordered = new ArrayList<>(originals.keySet());
+        var obstruction = ordered.get(ordered.size() - 1);
+        var area = new net.minecraft.world.phys.AABB(base).inflate(5);
+        var eventBus = net.minecraftforge.common.MinecraftForge.EVENT_BUS;
+        boolean[] changed = {false};
+        java.util.function.Consumer<net.minecraftforge.event.level.BlockEvent.NeighborNotifyEvent> callback = event -> {
+            if (!changed[0] && event.getLevel() == level && event.getPos().equals(ordered.get(50))
+                    && event.getState().is(ModBlocks.DUMMY_BLOCK.get())) {
+                changed[0] = true;
+                level.setBlock(obstruction, Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
+            }
+        };
+        try {
+            data.setGameTime(20);
+            var pending = ModBlocks.STRUCT_WATZ_CORE.get().defaultBlockState();
+            level.setBlock(base, pending, Block.UPDATE_ALL);
+            originals.forEach((pos, component) -> level.setBlock(pos, component, Block.UPDATE_ALL));
+            eventBus.addListener(callback);
+            try {
+                WatzStructCoreBlockEntity.serverTick(level, base, pending, (WatzStructCoreBlockEntity) level.getBlockEntity(base));
+            } finally {
+                eventBus.unregister(callback);
+            }
+            check(changed[0], "real neighbor event changed the final cell during fill");
+            check(level.getBlockState(obstruction).is(Blocks.STONE), "preserve intervening obstruction");
+            check(level.getBlockEntity(base) instanceof WatzStructCoreBlockEntity, "failed assembly leaves a waiting core");
+            originals.forEach((pos, component) -> check(pos.equals(obstruction) || level.getBlockState(pos) == component,
+                    "restore exact original orientation and rivets at " + pos));
+            check(level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, area).isEmpty(),
+                    "failed assembly must not roll disassembly loot");
+            level.setBlock(obstruction, originals.get(obstruction), Block.UPDATE_ALL);
+            java.util.function.Consumer<net.minecraftforge.event.level.BlockEvent.NeighborNotifyEvent> replaceCore = event -> {
+                if (event.getLevel() == level && event.getPos().equals(ordered.get(50))
+                        && event.getState().is(ModBlocks.DUMMY_BLOCK.get())) {
+                    level.setBlock(base, Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
+                }
+            };
+            eventBus.addListener(replaceCore);
+            try {
+                WatzStructCoreBlockEntity.serverTick(level, base, pending, (WatzStructCoreBlockEntity) level.getBlockEntity(base));
+            } finally {
+                eventBus.unregister(replaceCore);
+            }
+            check(level.getBlockState(base).is(Blocks.STONE), "keep a replacement of the temporary core");
+            originals.forEach((pos, component) -> check(level.getBlockState(pos) == component,
+                    "interruption at core preserves materials at " + pos));
+            check(level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, area).isEmpty(),
+                    "temporary core replacement emits no structure loot");
+            level.setBlock(base, pending, Block.UPDATE_ALL);
+            WatzStructCoreBlockEntity.serverTick(level, base, pending, (WatzStructCoreBlockEntity) level.getBlockEntity(base));
+            check(level.getBlockState(base) == state && MultiblockHelper.isCoreLayoutComplete(level, base),
+                    "repaired structure forms on retry");
+            int proxies = 0;
+            for (var pos : ordered) {
+                var dummy = (MultiblockDummyBlockEntity) level.getBlockEntity(pos);
+                check(base.equals(dummy.getCorePos()), "all cells belong to one core");
+                if (dummy.isProxy()) {
+                    check(dummy.getProxyMode().inventory() && dummy.getProxyMode().fluid(), "inventory and fluid proxy");
+                    proxies++;
+                }
+            }
+            equal(110, ordered.size(), "complete Watz footprint");
+            equal(9, proxies, "Watz extra proxy count");
+            level.removeBlock(ordered.get(0), false);
+            check(level.isEmptyBlock(base) && ordered.stream().allMatch(level::isEmptyBlock),
+                    "breaking one cell retires all 110 dummies and core");
+        } finally {
+            data.setGameTime(time);
+            level.removeBlock(base, false);
+            for (var pos : ordered) level.removeBlock(pos, false);
+            level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, area)
+                    .forEach(net.minecraft.world.entity.Entity::discard);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "watzWaiting")
+    public static void watzStructureWaitsForUnloadedNeighborsAndRejectsRetiredCores(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var base = new BlockPos(1_856_015, 200, 1_200_008);
+        var state = ModBlocks.STRUCT_WATZ_CORE.get().defaultBlockState();
+        var data = (net.minecraft.world.level.storage.ServerLevelData) level.getLevelData();
+        long time = data.getGameTime();
+        try {
+            data.setGameTime(20);
+            // Avoid unrelated neighbor callbacks when setting up the edge of a single loaded chunk.
+            var chunk = level.getChunkAt(base);
+            check(!com.hbm.ntm.util.HbmRegistryUtil.isBlockLoaded(level, base.east()), "only fixture chunk loaded");
+            chunk.setBlockState(base, state, false);
+            chunk.setBlockState(base.above(), ModBlocks.WATZ_COOLER.get().defaultBlockState(), false);
+            chunk.setBlockState(base.above(2), ModBlocks.WATZ_COOLER.get().defaultBlockState(), false);
+            var core = (WatzStructCoreBlockEntity) level.getBlockEntity(base);
+            check(!com.hbm.ntm.util.HbmRegistryUtil.isBlockLoaded(level, base.east()), "neighbor initially absent");
+            WatzStructCoreBlockEntity.serverTick(level, base, state, core);
+            check(!com.hbm.ntm.util.HbmRegistryUtil.isBlockLoaded(level, base.east()), "assembly scan must not load a missing chunk");
+            check(level.getBlockEntity(base) == core && level.getBlockState(base.above()).is(ModBlocks.WATZ_COOLER.get()),
+                    "waiting core keeps all materials");
+            chunk.setBlockState(base, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), false);
+            WatzStructCoreBlockEntity.serverTick(level, base, state, core);
+            check(level.isEmptyBlock(base) && !com.hbm.ntm.util.HbmRegistryUtil.isBlockLoaded(level, base.east()),
+                    "retired structure core cannot scan");
+        } finally {
+            data.setGameTime(time);
+            level.removeBlock(base.above(2), false);
+            level.removeBlock(base.above(), false);
+            level.removeBlock(base, false);
+        }
+        helper.succeed();
     }
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "watzSourceStackResources")

@@ -15,7 +15,7 @@
     "zh_cn": "RBMK燃料自动装填机"
   },
   "content": {
-    "en_us": "The autoloader is an advanced component of an [[RBMK]] that can be placed on top of [[fuel channels|RBMK Fuel Channel]]. The autoloader has two inventory grids, one for fresh fuel, and one for spent fuel, as well as a selector for the fuel enrichment percentage (i.e. 100% - depletion percentage) which can be changed in 5% increments. If the [[fuel rod's|RBMK Fuel Rod]] enrichment of the connected fuel channel is lower than the configured percentage, the autoloader will drop down, remove the spent fuel and insert a new fuel rod. The autoloader can be automated using hoppers or conveyors, the item access ports are on the very top.",
-    "zh_cn": "燃料自动装填机是 [[RBMK]] 的高级部件，可放在[[燃料棒通道|RBMK Fuel Channel]]顶部。它有两组物品栏，分别存放新燃料和乏燃料，并有燃料富集度选择器（即 100% 减去消耗百分比），每次可调节 5%。当相连通道内[[燃料棒|RBMK Fuel Rod]]的富集度低于设定值时，装填机会下降，取出乏燃料并装入新燃料棒。可通过漏斗或传送带自动供料，物品接口位于最顶部。"
+    "en_us": "Place the autoloader on top of an [[RBMK]] [[fuel channel|RBMK Fuel Channel]]. Use the + and − buttons to set the enrichment threshold (100% minus depletion) from 5% to 95% in steps of 5%. Put fresh fuel at or above this threshold in the left grid and leave at least one slot free in the right grid for spent fuel.<br><br>The autoloader fills an empty channel or replaces a [[fuel rod|RBMK Fuel Rod]] whose enrichment has fallen below the threshold. The rod's hull must be at or below 1000°C. If another item occupies the channel, remove it by hand first. Hoppers and conveyors can supply the autoloader at the top and remove spent fuel while the piston is fully retracted.",
+    "zh_cn": "将燃料自动装填机放在 [[RBMK]] 的[[燃料通道|RBMK Fuel Channel]]顶部。用加减按钮设置富集度（100% 减去消耗百分比）阈值，范围为 5% 至 95%，每次调整 5 个百分点。把富集度达到或超过阈值的新燃料放进左侧物品栏，右侧至少留一格用来接收乏燃料。<br><br>装填机会给空通道装入燃料，也会更换富集度低于阈值且壳温不超过 1000°C 的[[燃料棒|RBMK Fuel Rod]]。如果通道内放了其他物品，请先手动取出。活塞完全收回后，可通过顶部的漏斗或传送带自动供料和取出乏燃料。"
   }
 }

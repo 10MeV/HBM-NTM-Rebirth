@@ -4,6 +4,7 @@ import com.hbm.ntm.util.HbmTextUtil;
 import com.hbm.ntm.HbmNtm;
 import com.hbm.ntm.api.redstoneoverradio.ROR;
 import com.hbm.ntm.api.tile.LegacyUpgradeInfoProvider;
+import com.hbm.ntm.block.HorizontalMachineBlock;
 import com.hbm.ntm.blockentity.ArcWelderBlockEntity;
 import com.hbm.ntm.blockentity.ElectricFurnaceBlockEntity;
 import com.hbm.ntm.blockentity.ExcavatorBlockEntity;
@@ -16,6 +17,12 @@ import com.hbm.ntm.menu.ElectricFurnaceMenu;
 import com.hbm.ntm.menu.ExcavatorMenu;
 import com.hbm.ntm.menu.OilDrillMenu;
 import com.hbm.ntm.menu.TurretMenu;
+import com.hbm.ntm.multiblock.MultiblockCoreBlock;
+import com.hbm.ntm.multiblock.MultiblockHelper;
+import com.hbm.ntm.recipe.GenericMachineRecipe;
+import com.hbm.ntm.recipe.GenericMachineRecipeRuntime;
+import com.hbm.ntm.recipe.HbmIngredient;
+import com.hbm.ntm.recipe.HbmItemOutput;
 import com.hbm.ntm.registry.ModBlocks;
 import com.hbm.ntm.registry.ModItems;
 import com.hbm.ntm.turret.ArtilleryTargetReceiver;
@@ -30,19 +37,25 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.common.util.FakePlayerFactory;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
+import net.minecraftforge.items.IItemHandlerModifiable;
 
 @PrefixGameTestTemplate(false)
 public final class MachineUpgradeRegressionGameTests {
@@ -178,6 +191,295 @@ public final class MachineUpgradeRegressionGameTests {
         restored.load(saved);
         equal(100, restored.getHealth(), "reinstalling upgrades must not grant free health");
         equal(900, restored.getMaxHealth(), "reinstalled upgrades must still raise capacity");
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "ordinaryMachineUnsidedProxies")
+    public static void ordinaryMachineUnsidedProxiesKeepExternalSlotPermissions(GameTestHelper helper) {
+        record Machine(Block block, int ports, int menuSize, int firstOutput, int[] slots) {}
+        var machines = List.of(
+                new Machine(ModBlocks.MACHINE_ASSEMBLY_MACHINE.get(), 8, 17, 12,
+                        new int[] {4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16}),
+                new Machine(ModBlocks.MACHINE_CHEMICAL_PLANT.get(), 8, 22, 3, new int[] {4, 5, 6, 7, 8, 9}),
+                new Machine(ModBlocks.MACHINE_SOLDERING_STATION.get(), 3, 11, 6, new int[] {0, 1, 2, 3, 4, 5, 6}),
+                new Machine(ModBlocks.MACHINE_BLAST_FURNACE.get(), 7, 5, 3, new int[] {1, 2, 0, 3, 4}));
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(2, 5, 2));
+        for (var machine : machines) {
+            for (Direction facing : Direction.Plane.HORIZONTAL) {
+                var state = machine.block().defaultBlockState().setValue(HorizontalMachineBlock.FACING, facing);
+                var layout = ((MultiblockCoreBlock) machine.block()).getMultiblockLayout(state, level, pos);
+                level.setBlockAndUpdate(pos, state);
+                var core = level.getBlockEntity(pos);
+                var menu = (IItemHandlerModifiable) core.getCapability(ForgeCapabilities.ITEM_HANDLER, null)
+                        .orElseThrow(AssertionError::new);
+                try {
+                    check(MultiblockHelper.fillLayout(level, pos, layout)
+                            && MultiblockHelper.isCoreLayoutComplete(level, pos), "complete layout " + state);
+                    equal(machine.menuSize(), menu.getSlots(), "full core menu " + state);
+                    // Distinguish every physical slot, including hidden settings, by stack count.
+                    for (int slot = 0; slot < menu.getSlots(); slot++) {
+                        menu.setStackInSlot(slot, new ItemStack(Items.COBBLESTONE, slot + 1));
+                    }
+                    int ports = 0;
+                    for (var offset : layout.offsets()) {
+                        if (offset.equals(BlockPos.ZERO)) continue;
+                        var dummy = level.getBlockEntity(pos.offset(offset));
+                        var capability = dummy.getCapability(ForgeCapabilities.ITEM_HANDLER, null);
+                        if (!layout.proxyMode(offset).allows(ForgeCapabilities.ITEM_HANDLER)) {
+                            check(!capability.isPresent(), "ordinary shell has no inventory " + state + offset);
+                            continue;
+                        }
+                        ports++;
+                        var pipe = capability.orElseThrow(AssertionError::new);
+                        var sided = dummy.getCapability(ForgeCapabilities.ITEM_HANDLER, Direction.DOWN)
+                                .orElseThrow(AssertionError::new);
+                        equal(machine.slots().length, pipe.getSlots(), "unsided proxy slot count " + state);
+                        equal(pipe.getSlots(), sided.getSlots(), "both queries expose the same number of slots");
+                        for (int slot = 0; slot < pipe.getSlots(); slot++) {
+                            int physical = machine.slots()[slot];
+                            int count = physical + 1;
+                            equal(count, pipe.getStackInSlot(slot).getCount(), "legacy slot order " + state + offset);
+                            boolean output = slot >= machine.firstOutput();
+                            check(pipe.extractItem(slot, 1, true).isEmpty() == !output, "simulate output only " + state);
+                            equal(count, menu.getStackInSlot(physical).getCount(), "simulation leaves the menu intact");
+                            check(pipe.extractItem(slot, 1, false).isEmpty() == !output, "extract output only " + state);
+                            equal(count - (output ? 1 : 0), sided.getStackInSlot(slot).getCount(), "shared proxy inventory");
+                            if (output) {
+                                check(!pipe.isItemValid(slot, new ItemStack(Items.COBBLESTONE))
+                                        && !pipe.insertItem(slot, new ItemStack(Items.COBBLESTONE), false).isEmpty(),
+                                        "automation cannot refill the product slot");
+                                menu.setStackInSlot(physical, new ItemStack(Items.COBBLESTONE, count));
+                            }
+                        }
+                        if (machine.block() == ModBlocks.MACHINE_BLAST_FURNACE.get()) {
+                            menu.setStackInSlot(0, ItemStack.EMPTY);
+                            check(pipe.insertItem(2, new ItemStack(Items.COAL), false).isEmpty()
+                                    && menu.getStackInSlot(0).is(Items.COAL) && pipe.extractItem(2, 1, false).isEmpty(),
+                                    "the third external slot feeds internal fuel and never extracts it");
+                            menu.setStackInSlot(0, new ItemStack(Items.COBBLESTONE));
+                        }
+                    }
+                    equal(machine.ports(), ports, "all inventory proxies checked " + state);
+                } finally {
+                    for (int i = 0; i < menu.getSlots(); i++) menu.setStackInSlot(i, ItemStack.EMPTY);
+                    level.removeBlock(pos, false);
+                }
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "arcWelderInputs")
+    public static void arcWelderPreviewAndProcessingAgreeAcrossPortsAndUpgrades(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(1, 4, 1));
+        var state = ModBlocks.MACHINE_ARC_WELDER.get().defaultBlockState();
+        var machine = GenericMachineRecipe.Machine.ARC_WELDER;
+        var wire = GenericMachineRecipeRuntime.findByInternalName(level, machine, "arc.wire.copper");
+        var lde = GenericMachineRecipeRuntime.findByInternalName(level, machine, "arc.lde.aluminium");
+        var motor = GenericMachineRecipeRuntime.findByInternalName(level, machine, "arc.motor");
+        check(wire != null && lde != null && motor != null, "expected shipped welder recipes");
+        level.setBlockAndUpdate(pos, state);
+        var welder = (ArcWelderBlockEntity) level.getBlockEntity(pos);
+        var items = welder.getItems();
+        var client = new ArcWelderBlockEntity(pos, state);
+        try {
+            var copper = wire.getItemInputs().get(0).displayStacks().get(0).copyWithCount(8);
+            for (int slot : ArcWelderBlockEntity.INPUT_SLOTS) {
+                items.setStackInSlot(slot, copper.copy());
+                client.handleUpdateTag(welder.getUpdateTag());
+                check(client.getDisplayOutput().is(wire.getItemOutputs().get(0).getItem()), "preview slot " + slot);
+                ArcWelderBlockEntity.serverTick(level, pos, state, welder);
+                equal(200000, welder.getMaxPower(), "unpowered recipe capacity");
+                items.setStackInSlot(slot, ItemStack.EMPTY);
+            }
+            items.setStackInSlot(1, copper.copyWithCount(7));
+            welder.setPower(20000);
+            ArcWelderBlockEntity.serverTick(level, pos, state, welder);
+            check(!welder.isProcessing(), "insufficient wire");
+            items.setStackInSlot(1, copper.copy());
+            items.setStackInSlot(2, copper.copy());
+            client.handleUpdateTag(welder.getUpdateTag());
+            ArcWelderBlockEntity.serverTick(level, pos, state, welder);
+            check(client.getDisplayOutput().isEmpty() && !welder.isProcessing(), "reject extra input");
+            items.setStackInSlot(2, ItemStack.EMPTY);
+            items.setStackInSlot(3, copper.copy());
+            ArcWelderBlockEntity.serverTick(level, pos, state, welder);
+            check(!welder.isProcessing(), "blocked output");
+            equal(20000, welder.getPower(), "blocked work must not spend HE");
+            items.setStackInSlot(3, ItemStack.EMPTY);
+            ArcWelderBlockEntity.serverTick(level, pos, state, welder);
+            equal(1, welder.getProgress(), "middle port starts immediately");
+            equal(10000, welder.getPower(), "single tick debit");
+
+            items.setStackInSlot(1, ItemStack.EMPTY);
+            ArcWelderBlockEntity.serverTick(level, pos, state, welder);
+            items.setStackInSlot(2, motor.getItemInputs().get(0).displayStacks().get(0).copyWithCount(4));
+            items.setStackInSlot(0, motor.getItemInputs().get(1).displayStacks().get(0).copyWithCount(4));
+            items.setStackInSlot(6, new ItemStack(ModItems.UPGRADE_OVERDRIVE_2.get()));
+            for (int i = 0; i < 34; i++) {
+                welder.setPower(2000);
+                ArcWelderBlockEntity.serverTick(level, pos, state, welder);
+            }
+            equal(0, welder.getProgress(), "overdrive completion must not advance the next batch");
+            equal(2, items.getStackInSlot(0).getCount(), "reversed dense wire debit");
+            equal(2, items.getStackInSlot(2).getCount(), "reversed plate debit");
+            equal(2, items.getStackInSlot(3).getCount(), "one motor batch");
+
+            items.setStackInSlot(3, ItemStack.EMPTY);
+            items.setStackInSlot(6, new ItemStack(ModItems.UPGRADE_POWER_2.get()));
+            for (int i = 0; i < 3; i++) {
+                var input = lde.getItemInputs().get(i);
+                items.setStackInSlot(2 - i, input.displayStacks().get(0).copyWithCount(input.count()));
+            }
+            welder.setPower(10000);
+            ArcWelderBlockEntity.serverTick(level, pos, state, welder);
+            equal(3334, welder.getConsumption(), "power upgrade integer cost");
+            equal(6666, welder.getPower(), "charged cost must equal displayed cost");
+        } finally {
+            for (int i = 0; i < items.getSlots(); i++) {
+                items.setStackInSlot(i, ItemStack.EMPTY);
+            }
+            level.removeBlock(pos, false);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "welderFixedTank")
+    public static void arcWelderRetainsFixedInputTankAndDrainsOldOverfillWithoutLoss(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(2, 4, 2));
+        var state = ModBlocks.MACHINE_ARC_WELDER.get().defaultBlockState();
+        var recipe = GenericMachineRecipeRuntime.findByInternalName(level,
+                GenericMachineRecipe.Machine.ARC_WELDER, "arc.plate.osmiridium");
+        check(recipe != null, "published large gas recipe exists");
+        var gas = recipe.getFluidInputs().get(0);
+        equal(16000, gas.amount(), "published gas demand");
+        level.setBlockAndUpdate(pos, state);
+        var welder = (ArcWelderBlockEntity) level.getBlockEntity(pos);
+        var items = welder.getItems();
+        var tank = welder.getInputTank();
+        try {
+            var input = recipe.getItemInputs().get(0);
+            items.setStackInSlot(2, input.displayStacks().get(0).copyWithCount(input.count() * 2));
+            tank.conform(gas).setFill(24000);
+            ArcWelderBlockEntity.serverTick(level, pos, state, welder);
+            equal(24000, tank.getMaxFill(), "identifying a recipe cannot resize the input tank");
+            welder.setPower(recipe.getPower());
+            ArcWelderBlockEntity.serverTick(level, pos, state, welder);
+            equal(1, welder.getProgress(), "large recipe starts");
+            equal(24000, tank.getMaxFill(), "working tank remains fixed");
+            equal(24000, tank.getFill(), "gas is debited only at completion");
+            var saved = welder.saveWithoutMetadata();
+            saved.putInt("t_max", 32000);
+            saved.putInt("t", 30000);
+            saved.putInt("progress", recipe.getDuration() - 1);
+            var partial = saved.copy();
+            partial.remove("t_max");
+            partial.remove("t");
+            partial.putString("t_type", gas.type().getName());
+            partial.putShort("t_p", (short) 2);
+            welder.load(partial);
+            check(tank.getTankType() == gas.type() && tank.getPressure() == 2 && tank.getFill() == 0
+                    && tank.getMaxFill() == 24000, "empty tank restores the selected gas and pressure");
+            partial.putInt("t", 30000);
+            partial.remove("t_type");
+            partial.putInt("t_type_id", gas.type().getId());
+            welder.load(partial);
+            check(tank.getTankType() == gas.type() && tank.getPressure() == 2 && tank.getFill() == 30000
+                    && tank.getMaxFill() == 30000, "missing capacity preserves the whole saved batch with no spare room");
+            equal(11, welder.transferFluid(gas.type(), 2, 11), "restored excess gas blocks additional input");
+            var reloaded = new ArcWelderBlockEntity(pos, state);
+            reloaded.load(welder.saveWithoutMetadata());
+            check(tank.snapshot().equals(reloaded.getInputTank().snapshot()), "recovered gas survives another reload");
+            welder.load(saved);
+            equal(30000, tank.getFill(), "overfill survives old save");
+            equal(11, welder.transferFluid(gas.type(), gas.pressure(), 11), "no extra fill while over capacity");
+            welder.setPower(recipe.getPower());
+            ArcWelderBlockEntity.serverTick(level, pos, state, welder);
+            equal(14000, tank.getFill(), "debit exactly one gas batch from old overfill");
+            equal(24000, tank.getMaxFill(), "tank returns to the fixed capacity");
+            equal(input.count(), items.getStackInSlot(2).getCount(), "one input batch remains");
+            check(ItemStack.matches(recipe.getItemOutputs().get(0), items.getStackInSlot(3)), "one exact plate output");
+            var restored = new ArcWelderBlockEntity(pos, state);
+            restored.load(welder.saveWithoutMetadata());
+            equal(14000, restored.getInputTank().getFill(), "remaining gas survives another reload");
+            equal(24000, restored.getInputTank().getMaxFill(), "no excess storage reappears");
+        } finally {
+            items.setStackInSlot(2, ItemStack.EMPTY);
+            items.setStackInSlot(3, ItemStack.EMPTY);
+            tank.setFill(0);
+            level.removeBlock(pos, false);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "welderRecipeIdentity")
+    public static void arcWelderUsesMatchedRecipeAndRefusesOversizedOutputBeforeCharging(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(2, 4, 2));
+        var state = ModBlocks.MACHINE_ARC_WELDER.get().defaultBlockState();
+        var manager = level.getRecipeManager();
+        var saved = List.copyOf(manager.getRecipes());
+        var machine = GenericMachineRecipe.Machine.ARC_WELDER;
+        var missing = new GenericMachineRecipe(new ResourceLocation(HbmNtm.MOD_ID, "audit_welder_missing"), machine,
+                "audit.missing", 1, 1, List.of(HbmIngredient.of(Items.DIRT, 2)), List.of(),
+                List.of(), List.of(), List.of(), ItemStack.EMPTY, false, null, null, null, 0);
+        var other = new GenericMachineRecipe(new ResourceLocation(HbmNtm.MOD_ID, "audit_welder_other"), machine,
+                "audit.same.name", 1, 150, List.of(HbmIngredient.of(Items.GRAVEL, 1)), List.of(),
+                List.of(HbmItemOutput.of(new ItemStack(Items.GOLD_INGOT))), List.of(), List.of(), ItemStack.EMPTY,
+                false, null, null, null, 1);
+        var actual = new GenericMachineRecipe(new ResourceLocation(HbmNtm.MOD_ID, "audit_welder_actual"), machine,
+                "audit.same.name", 1, 23, List.of(HbmIngredient.of(Items.DIRT, 2)), List.of(),
+                List.of(HbmItemOutput.of(new ItemStack(Items.CLAY_BALL))), List.of(), List.of(), ItemStack.EMPTY,
+                false, null, null, null, 2);
+        var oversize = new GenericMachineRecipe(new ResourceLocation(HbmNtm.MOD_ID, "audit_welder_overflow"), machine,
+                "audit.overflow", 1, 5, List.of(HbmIngredient.of(Items.DIRT, 2)), List.of(),
+                List.of(HbmItemOutput.oneOf(List.of(new HbmItemOutput.Entry(new ItemStack(Items.IRON_INGOT), 1F, 1),
+                        new HbmItemOutput.Entry(new ItemStack(Items.ENDER_PEARL, 17), 1F, 1)))),
+                List.of(), List.of(), ItemStack.EMPTY, false, null, null, null);
+        level.setBlockAndUpdate(pos, state);
+        var welder = (ArcWelderBlockEntity) level.getBlockEntity(pos);
+        var items = welder.getItems();
+        try {
+            manager.replaceRecipes(List.of(missing));
+            items.setStackInSlot(0, new ItemStack(Items.DIRT, 5));
+            welder.setPower(200);
+            ArcWelderBlockEntity.serverTick(level, pos, state, welder);
+            check(welder.getSelectedRecipeDefinition() == null && !welder.isProcessing()
+                    && welder.getPower() == 200 && items.getStackInSlot(0).getCount() == 5,
+                    "incomplete recipe without a product does not spend HE or materials");
+            manager.replaceRecipes(List.of(oversize));
+            ArcWelderBlockEntity.serverTick(level, pos, state, welder);
+            equal(200, welder.getPower(), "oversized choice blocks before charging");
+            equal(5, items.getStackInSlot(0).getCount(), "blocked choice preserves inputs");
+            check(items.getStackInSlot(3).isEmpty(), "no oversized result or partial batch");
+            manager.replaceRecipes(List.of(missing, other, actual));
+            check(welder.getSelectedRecipeDefinition() == actual, "input selects the matching duplicate name");
+            ArcWelderBlockEntity.serverTick(level, pos, state, welder);
+            equal(177, welder.getPower(), "cost follows the matched recipe");
+            equal(3, items.getStackInSlot(0).getCount(), "debit follows the matched recipe");
+            check(ItemStack.matches(new ItemStack(Items.CLAY_BALL), items.getStackInSlot(3)), "matched output only");
+            var largeBatch = new GenericMachineRecipe(new ResourceLocation(HbmNtm.MOD_ID, "audit_welder_bulk"), machine,
+                    "audit.bulk", 1, 7, List.of(HbmIngredient.of(Items.ENDER_PEARL, 17)), List.of(),
+                    List.of(HbmItemOutput.of(new ItemStack(Items.CLAY_BALL))), List.of(), List.of(), ItemStack.EMPTY,
+                    false, null, null, null);
+            manager.replaceRecipes(List.of(largeBatch));
+            var stack = new ItemStack(Items.ENDER_PEARL, 18);
+            stack.getOrCreateTag().putString("batch", "legacy");
+            items.setStackInSlot(0, stack.copy());
+            welder.load(welder.saveWithoutMetadata());
+            ArcWelderBlockEntity.serverTick(level, pos, state, welder);
+            check(ItemStack.matches(stack.copyWithCount(1), items.getStackInSlot(0))
+                    && items.getStackInSlot(3).getCount() == 2 && welder.getPower() == 170,
+                    "old overstacked input pays the entire batch and retains the tagged remainder");
+        } finally {
+            manager.replaceRecipes(saved);
+            items.setStackInSlot(0, ItemStack.EMPTY);
+            items.setStackInSlot(3, ItemStack.EMPTY);
+            level.removeBlock(pos, false);
+        }
         helper.succeed();
     }
 

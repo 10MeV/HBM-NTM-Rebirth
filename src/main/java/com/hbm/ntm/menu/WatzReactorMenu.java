@@ -28,7 +28,6 @@ public class WatzReactorMenu extends AbstractContainerMenu {
     private int heat;
     private double fluxDisplay;
     private boolean on;
-    private boolean locked;
 
     public WatzReactorMenu(int containerId, Inventory playerInventory, FriendlyByteBuf data) {
         this(containerId, playerInventory, getBlockEntity(playerInventory, data.readBlockPos()));
@@ -83,7 +82,7 @@ public class WatzReactorMenu extends AbstractContainerMenu {
     }
 
     public boolean isLocked() {
-        return locked;
+        return blockEntity.isLocked();
     }
 
     @Override
@@ -118,7 +117,7 @@ public class WatzReactorMenu extends AbstractContainerMenu {
     }
 
     private void addDataSlots() {
-        HbmMenuDataSlots.addInt(this::addDataSlot, blockEntity::getHeat, value -> heat = value);
+        HbmMenuDataSlots.addInt(this::addDataSlot, blockEntity::getDisplayHeat, value -> heat = value);
         HbmMenuDataSlots.addDouble(this::addDataSlot, blockEntity::getFluxDisplay,
                 () -> fluxDisplay, value -> fluxDisplay = value);
         addDataSlot(new DataSlot() {
@@ -132,17 +131,7 @@ public class WatzReactorMenu extends AbstractContainerMenu {
                 on = value != 0;
             }
         });
-        addDataSlot(new DataSlot() {
-            @Override
-            public int get() {
-                return blockEntity.isLocked() ? 1 : 0;
-            }
-
-            @Override
-            public void set(int value) {
-                locked = value != 0;
-            }
-        });
+        addDataSlots(blockEntity.createLockData());
     }
 
     private static WatzReactorBlockEntity getBlockEntity(Inventory inventory, BlockPos pos) {

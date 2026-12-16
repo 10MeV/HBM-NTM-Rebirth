@@ -59,12 +59,11 @@ public class FoundrySlagBlock extends Block implements EntityBlock {
         }
         BlockPos below = pos.below();
         if (!level.isOutsideBuildHeight(below) && level.getBlockState(below).canBeReplaced()) {
-            level.setBlock(below, state, Block.UPDATE_ALL);
-            if (level.getBlockEntity(below) instanceof FoundrySlagBlockEntity moved) {
-                moved.addMaterial(self.getMaterialType(), self.getAmount());
+            if (level.setBlock(below, state, Block.UPDATE_ALL)
+                    && level.getBlockEntity(below) instanceof FoundrySlagBlockEntity moved) {
+                self.consume(moved.addMaterial(self.getMaterialType(), self.getAmount()));
+                if (self.getAmount() <= 0) level.removeBlock(pos, false);
             }
-            self.consume(self.getAmount());
-            level.removeBlock(pos, false);
             return;
         }
         BlockEntity belowEntity = level.getBlockEntity(below);
@@ -72,8 +71,7 @@ public class FoundrySlagBlock extends Block implements EntityBlock {
                 && belowSlag.getMaterialType() == self.getMaterialType()
                 && belowSlag.getAmount() < FoundrySlagBlockEntity.MAX_AMOUNT) {
             int transfer = Math.min(FoundrySlagBlockEntity.MAX_AMOUNT - belowSlag.getAmount(), self.getAmount());
-            belowSlag.addMaterial(self.getMaterialType(), transfer);
-            self.consume(transfer);
+            self.consume(belowSlag.addMaterial(self.getMaterialType(), transfer));
             if (self.getAmount() <= 0) {
                 level.removeBlock(pos, false);
             }
@@ -131,8 +129,7 @@ public class FoundrySlagBlock extends Block implements EntityBlock {
             }
             level.setBlock(targetPos, state, Block.UPDATE_ALL);
             if (level.getBlockEntity(targetPos) instanceof FoundrySlagBlockEntity target) {
-                target.addMaterial(self.getMaterialType(), perSide);
-                transferred += perSide;
+                transferred += target.addMaterial(self.getMaterialType(), perSide);
                 level.scheduleTick(targetPos, this, 1);
             }
         }

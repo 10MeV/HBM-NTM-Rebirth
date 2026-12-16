@@ -72,7 +72,6 @@ import com.hbm.ntm.client.obj.ObjReactorModels;
 import com.hbm.ntm.fluid.HbmFluidTank;
 import com.hbm.ntm.fluid.HbmFluids;
 import com.hbm.ntm.neutron.RBMKCranePlanner;
-import com.hbm.ntm.neutron.RBMKStructureDimensions;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.geom.EntityModelSet;
@@ -1067,7 +1066,11 @@ public class LegacyVisibleMachineItemRenderer extends BlockEntityWithoutLevelRen
     private static void renderChargerItem(ItemDisplayContext displayContext, PoseStack poseStack,
             MultiBufferSource buffer, int packedLight, int packedOverlay) {
         poseStack.pushPose();
-        applyDisplayTransform(displayContext, poseStack, CHARGER_DISPLAY_SPEC);
+        if (displayContext == ItemDisplayContext.GUI) {
+            DedicatedMachineItemLayout.apply(DedicatedMachineItemLayout.Kind.CHARGER, ObjMachineModels.CHARGER, poseStack);
+        } else {
+            applyDisplayTransform(displayContext, poseStack, CHARGER_DISPLAY_SPEC);
+        }
         poseStack.scale(2.0F, 2.0F, 2.0F);
         poseStack.translate(0.5D, 0.0D, 0.0D);
         ObjMachineModels.CHARGER.renderOnlyInCallOrder(ObjMachineModels.CHARGER_TEXTURE, poseStack, buffer,
@@ -1150,7 +1153,11 @@ public class LegacyVisibleMachineItemRenderer extends BlockEntityWithoutLevelRen
     private static void renderElectricPressItem(ItemDisplayContext displayContext, PoseStack poseStack,
             MultiBufferSource buffer, int packedLight, int packedOverlay) {
         poseStack.pushPose();
-        applyDisplayTransform(displayContext, poseStack, ELECTRIC_PRESS_DISPLAY_SPEC);
+        if (displayContext == ItemDisplayContext.GUI) {
+            DedicatedMachineItemLayout.apply(DedicatedMachineItemLayout.Kind.ELECTRIC_PRESS, ObjMachineModels.EPRESS_BODY, poseStack);
+        } else {
+            applyDisplayTransform(displayContext, poseStack, ELECTRIC_PRESS_DISPLAY_SPEC);
+        }
         ObjMachineModels.EPRESS_BODY.renderAll(ObjMachineModels.EPRESS_BODY_TEXTURE,
                 poseStack, buffer, packedLight, packedOverlay);
         poseStack.translate(0.0D, 1.5D, 0.0D);
@@ -1284,7 +1291,7 @@ public class LegacyVisibleMachineItemRenderer extends BlockEntityWithoutLevelRen
 
     private static void renderRbmkColumnItem(RBMKColumnBlock block, ItemDisplayContext displayContext,
             PoseStack poseStack, MultiBufferSource buffer, int packedLight) {
-        int heightAbove = RBMKStructureDimensions.columnHeightAboveCore();
+        int heightAbove = RBMKColumnRenderer.columnHeightAbove();
         BlockState state = block.defaultBlockState().setValue(RBMKColumnBlock.LID, RBMKColumnBlock.LidType.NONE);
         double topHeight = block.kind().control()
                 ? 1.25D

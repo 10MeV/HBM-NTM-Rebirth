@@ -171,9 +171,7 @@ public class RadioTorchScreen extends AbstractContainerScreen<RadioTorchMenu> {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (super.mouseClicked(mouseX, mouseY, button)) {
-            return true;
-        }
+        LegacyGuiElements.unfocusTextFieldOutside(this, mouseX, mouseY);
         RadioTorchBlockEntity torch = menu.getBlockEntity();
         if (torch instanceof RadioTorchDeviceBlockEntity) {
             if (hovering(137, 17, 18, 18, mouseX, mouseY)) {
@@ -237,7 +235,14 @@ public class RadioTorchScreen extends AbstractContainerScreen<RadioTorchMenu> {
                 return true;
             }
         }
-        return false;
+        // Let the container handle text fields and counter slots only after the custom controls.
+        return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        return LegacyGuiElements.handleTextFieldKey(getFocused(), keyCode, scanCode, modifiers)
+                || super.keyPressed(keyCode, scanCode, modifiers);
     }
 
     @Override
@@ -336,14 +341,12 @@ public class RadioTorchScreen extends AbstractContainerScreen<RadioTorchMenu> {
     private void save() {
         CompoundTag tag = new CompoundTag();
         RadioTorchBlockEntity torch = menu.getBlockEntity();
-        tag.putBoolean("p", polling);
+        // Mode switches send independently. Saving text must not overwrite another user's mode.
         if (torch instanceof RadioTorchDeviceBlockEntity) {
             tag.putString("c", text(channelField));
-            tag.putBoolean("m", customMap);
             putMapping(tag);
         } else if (torch instanceof RadioTorchLogicBlockEntity) {
             tag.putString("c", text(channelField));
-            tag.putBoolean("d", descending);
             putMapping(tag);
             for (int i = 0; i < conditions.length; i++) {
                 tag.putInt("c" + i, conditions[i]);

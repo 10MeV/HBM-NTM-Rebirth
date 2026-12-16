@@ -35,11 +35,14 @@ public class FoundrySlagBakedModel implements BakedModel {
 
     private final TextureAtlasSprite sprite;
     private final ItemTransforms transforms;
-    private final Map<Integer, List<BakedQuad>> quadCache = new ConcurrentHashMap<>();
+    private final Map<Integer, TextureAtlasSprite> materialSprites;
+    private final Map<SlagShape, List<BakedQuad>> quadCache = new ConcurrentHashMap<>();
 
-    public FoundrySlagBakedModel(TextureAtlasSprite sprite, ItemTransforms transforms) {
+    public FoundrySlagBakedModel(TextureAtlasSprite sprite, ItemTransforms transforms,
+            Map<Integer, TextureAtlasSprite> materialSprites) {
         this.sprite = sprite;
         this.transforms = transforms;
+        this.materialSprites = materialSprites;
     }
 
     @Override
@@ -59,23 +62,28 @@ public class FoundrySlagBakedModel implements BakedModel {
             return List.of();
         }
         int clamped = Math.min(FoundrySlagBlockEntity.MAX_AMOUNT, amount);
-        return quadCache.computeIfAbsent(clamped, this::buildQuads);
+        Integer material = modelData.get(FoundrySlagBlockEntity.SLAG_MATERIAL_PROPERTY);
+        int palette = material != null && materialSprites.containsKey(material) ? material : -1;
+        return quadCache.computeIfAbsent(new SlagShape(clamped, palette), this::buildQuads);
     }
 
-    private List<BakedQuad> buildQuads(int amount) {
-        float height = FoundrySlagBlockEntity.fillLevelForAmount(amount) * 16.0F;
+    private List<BakedQuad> buildQuads(SlagShape shape) {
+        float height = FoundrySlagBlockEntity.fillLevelForAmount(shape.amount()) * 16.0F;
+        TextureAtlasSprite selectedSprite = materialSprites.getOrDefault(shape.material(), sprite);
         Vector3f from = new Vector3f(0.0F, 0.0F, 0.0F);
         Vector3f to = new Vector3f(16.0F, height, 16.0F);
         List<BakedQuad> quads = new ArrayList<>(6);
         for (Direction direction : Direction.values()) {
-            quads.add(bakeFace(from, to, direction, uv(direction, height)));
+            quads.add(bakeFace(from, to, direction, uv(direction, height), selectedSprite));
         }
         return List.copyOf(quads);
     }
 
-    private BakedQuad bakeFace(Vector3f from, Vector3f to, Direction direction, float[] uv) {
+    private BakedQuad bakeFace(Vector3f from, Vector3f to, Direction direction, float[] uv,
+            TextureAtlasSprite selectedSprite) {
         BlockElementFace face = new BlockElementFace(null, SLAG_TINT_INDEX, "#slag", new BlockFaceUV(uv, 0));
-        return FACE_BAKERY.bakeQuad(from, to, face, sprite, direction, BlockModelRotation.X0_Y0, null, true, MODEL_ID);
+        return FACE_BAKERY.bakeQuad(from, to, face, selectedSprite, direction,
+                BlockModelRotation.X0_Y0, null, true, MODEL_ID);
     }
 
     private static float[] uv(Direction direction, float height) {
@@ -113,7 +121,8 @@ public class FoundrySlagBakedModel implements BakedModel {
 
     @Override
     public TextureAtlasSprite getParticleIcon(@NotNull ModelData data) {
-        return sprite;
+        Integer material = data.get(FoundrySlagBlockEntity.SLAG_MATERIAL_PROPERTY);
+        return material == null ? sprite : materialSprites.getOrDefault(material, sprite);
     }
 
     @Override
@@ -138,4 +147,6 @@ public class FoundrySlagBakedModel implements BakedModel {
             @NotNull ModelData data) {
         return ChunkRenderTypeSet.of(RenderType.cutout());
     }
+
+    private record SlagShape(int amount, int material) { }
 }

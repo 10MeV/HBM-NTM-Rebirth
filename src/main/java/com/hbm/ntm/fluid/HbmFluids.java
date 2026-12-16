@@ -206,9 +206,7 @@ public final class HbmFluids {
     public static final FluidType FLUE = register("FLUE", 0x131313, 1, 4, 1, FluidSymbol.NONE, GASEOUS);
     public static final FluidType CORIUM_FLUID = register("CORIUM_FLUID", 0x7D3F19, 4, 0, 0, FluidSymbol.RADIATION, NO_CONTAINER, LIQUID, VISCOUS).setTemperature(1500);
     // Append modern materials so all pre-existing numeric fluid IDs stay stable.
-    private static final int PHOTORESIST_GOLD = 0xFFD34D;
-    public static final FluidType PHOTORESIST = register("PHOTORESIST", PHOTORESIST_GOLD, 0, 0, 0, FluidSymbol.NONE,
-            "water_opaque_base", PHOTORESIST_GOLD, LIQUID).renderTankWithTint();
+    public static final FluidType PHOTORESIST = register("PHOTORESIST", 0xE5B83F, 0, 0, 0, FluidSymbol.NONE, LIQUID);
     public static final FluidType ULTRAPURE_WATER = register("ULTRAPURE_WATER", 0x9BDAFF, 0, 0, 0, FluidSymbol.NONE, LIQUID);
     public static final FluidType BRINE = register("BRINE", 0xE1F0FA, 0, 0, 0, FluidSymbol.NONE, LIQUID);
 

@@ -22,7 +22,6 @@ import com.hbm.ntm.block.LegacySellafieldSlakedBlock;
 import com.hbm.ntm.registry.ModBlocks;
 import com.hbm.ntm.particle.ParticleUtil;
 import com.hbm.ntm.registry.ModEntityTypes;
-import com.hbm.ntm.registry.ModItems;
 import com.hbm.ntm.sound.LegacySoundPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -40,9 +39,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Pose;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
@@ -54,10 +50,7 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.common.world.ForgeChunkManager;
 import net.minecraftforge.entity.IEntityAdditionalSpawnData;
 import net.minecraftforge.network.NetworkHooks;
-import net.minecraftforge.registries.RegistryObject;
 
-import java.util.ArrayList;
-import java.util.List;
 
 public class MissileEntity extends Entity implements LegacyMissileRadarDetectable, IEntityAdditionalSpawnData {
     /** EntityMissileBaseNT declares one shared {@code public int health = 50}. */
@@ -536,9 +529,7 @@ public class MissileEntity extends Entity implements LegacyMissileRadarDetectabl
             ExplosionLarge.explode(level(), getX(), getY(), getZ(), 5.0F, true, false, true, this);
             ExplosionLarge.spawnShrapnelShower(level(), getX(), getY(), getZ(),
                     getDeltaMovement().x, getDeltaMovement().y, getDeltaMovement().z, 15, 0.075D, this);
-            ExplosionLarge.spawnMissileDebris(level(), getX(), getY(), getZ(),
-                    getDeltaMovement().x, getDeltaMovement().y, getDeltaMovement().z, 0.25D,
-                    variant().debris(), variant().rareDebrisDrop());
+            ExplosionLarge.spawnMissileDebris(this, variant().debrisTable(), variant().rareDebrisTable(), 0.25D);
         }
     }
 
@@ -883,80 +874,55 @@ public class MissileEntity extends Entity implements LegacyMissileRadarDetectabl
 
     public enum Variant {
         GENERIC(MissileItem.FormFactor.V2, LegacyMissileRadarProfile.TIER1, LEGACY_BASE_HEALTH,
-                Impact.STANDARD, 15.0F, 24, 0, 0, 0, 0, 0,
-                "plate_titanium", 4, "thruster_small", 1),
+                Impact.STANDARD, 15.0F, 24, 0, 0, 0, 0, 0),
         STRONG(MissileItem.FormFactor.STRONG, LegacyMissileRadarProfile.TIER2, LEGACY_BASE_HEALTH,
-                Impact.STANDARD, 30.0F, 32, 0, 0, 0, 0, 0,
-                "plate_steel", 10, "plate_titanium", 6, "thruster_medium", 1),
+                Impact.STANDARD, 30.0F, 32, 0, 0, 0, 0, 0),
         BURST(MissileItem.FormFactor.HUGE, LegacyMissileRadarProfile.TIER3, LEGACY_BASE_HEALTH,
-                Impact.STANDARD, 50.0F, 48, 0, 0, 0, 0, 0,
-                "plate_steel", 16, "plate_titanium", 10, "thruster_large", 1),
+                Impact.STANDARD, 50.0F, 48, 0, 0, 0, 0, 0),
         DECOY(MissileItem.FormFactor.V2, LegacyMissileRadarProfile.TIER4, LEGACY_BASE_HEALTH,
-                Impact.DECOY, 4.0F, 0, 0, 0, 0, 0, 0,
-                "plate_titanium", 4, "thruster_small", 1),
+                Impact.DECOY, 4.0F, 0, 0, 0, 0, 0, 0),
         INCENDIARY(MissileItem.FormFactor.V2, LegacyMissileRadarProfile.TIER1, LEGACY_BASE_HEALTH,
-                Impact.FIRE, 15.0F, 24, 0, 0, 0, 0, 0,
-                "plate_titanium", 4, "thruster_small", 1),
+                Impact.FIRE, 15.0F, 24, 0, 0, 0, 0, 0),
         CLUSTER(MissileItem.FormFactor.V2, LegacyMissileRadarProfile.TIER1, LEGACY_BASE_HEALTH,
-                Impact.CLUSTER, 5.0F, 0, 0, 0, 25, 0, 0,
-                "plate_titanium", 4, "thruster_small", 1),
+                Impact.CLUSTER, 5.0F, 0, 0, 0, 25, 0, 0),
         BUSTER(MissileItem.FormFactor.V2, LegacyMissileRadarProfile.TIER1, LEGACY_BASE_HEALTH,
-                Impact.BUSTER, 5.0F, 0, 0, 0, 0, 15, 5,
-                "plate_titanium", 4, "thruster_small", 1),
+                Impact.BUSTER, 5.0F, 0, 0, 0, 0, 15, 5),
         INCENDIARY_STRONG(MissileItem.FormFactor.STRONG, LegacyMissileRadarProfile.TIER2, LEGACY_BASE_HEALTH,
-                Impact.FIRE, 30.0F, 32, 25, 0, 0, 0, 0,
-                "plate_steel", 10, "plate_titanium", 6, "thruster_medium", 1),
+                Impact.FIRE, 30.0F, 32, 25, 0, 0, 0, 0),
         CLUSTER_STRONG(MissileItem.FormFactor.STRONG, LegacyMissileRadarProfile.TIER2, LEGACY_BASE_HEALTH,
-                Impact.CLUSTER, 15.0F, 0, 0, 0, 50, 0, 0,
-                "plate_steel", 10, "plate_titanium", 6, "thruster_medium", 1),
+                Impact.CLUSTER, 15.0F, 0, 0, 0, 50, 0, 0),
         BUSTER_STRONG(MissileItem.FormFactor.STRONG, LegacyMissileRadarProfile.TIER2, LEGACY_BASE_HEALTH,
-                Impact.BUSTER, 7.5F, 0, 0, 0, 0, 20, 8,
-                "plate_steel", 10, "plate_titanium", 6, "thruster_medium", 1),
+                Impact.BUSTER, 7.5F, 0, 0, 0, 0, 20, 8),
         INFERNO(MissileItem.FormFactor.HUGE, LegacyMissileRadarProfile.TIER3, LEGACY_BASE_HEALTH,
-                Impact.FIRE, 50.0F, 48, 25, 10, 0, 0, 0,
-                "plate_steel", 16, "plate_titanium", 10, "thruster_large", 1),
+                Impact.FIRE, 50.0F, 48, 25, 10, 0, 0, 0),
         RAIN(MissileItem.FormFactor.HUGE, LegacyMissileRadarProfile.TIER3, LEGACY_BASE_HEALTH,
-                Impact.CLUSTER, 25.0F, 0, 0, 0, 100, 0, 0,
-                "plate_steel", 16, "plate_titanium", 10, "thruster_large", 1),
+                Impact.CLUSTER, 25.0F, 0, 0, 0, 100, 0, 0),
         DRILL(MissileItem.FormFactor.HUGE, LegacyMissileRadarProfile.TIER3, LEGACY_BASE_HEALTH,
-                Impact.DRILL, 10.0F, 12, 0, 0, 0, 30, 0,
-                "plate_steel", 16, "plate_titanium", 10, "thruster_large", 1),
+                Impact.DRILL, 10.0F, 12, 0, 0, 0, 30, 0),
         STEALTH(MissileItem.FormFactor.V2, LegacyMissileRadarProfile.STEALTH, LEGACY_BASE_HEALTH,
-                Impact.STANDARD, 20.0F, 24, 0, 0, 0, 0, 0,
-                "bolt_steel", 4),
+                Impact.STANDARD, 20.0F, 24, 0, 0, 0, 0, 0),
         EMP(MissileItem.FormFactor.MICRO, LegacyMissileRadarProfile.TIER0, LEGACY_BASE_HEALTH,
-                Impact.EMP_BLAST, 0.0F, 0, 0, 0, 0, 0, 0,
-                "wire_fine_aluminium", 4, "plate_titanium", 4, "shell_aluminium", 2, "ducttape", 1),
+                Impact.EMP_BLAST, 0.0F, 0, 0, 0, 0, 0, 0),
         EMP_STRONG(MissileItem.FormFactor.STRONG, LegacyMissileRadarProfile.TIER2, LEGACY_BASE_HEALTH,
-                Impact.EMP_LOGIC, 0.0F, 0, 0, 0, 0, 0, 0,
-                "plate_steel", 10, "plate_titanium", 6, "thruster_medium", 1),
+                Impact.EMP_LOGIC, 0.0F, 0, 0, 0, 0, 0, 0),
         TEST(MissileItem.FormFactor.MICRO, LegacyMissileRadarProfile.TIER0, LEGACY_BASE_HEALTH,
-                Impact.TEST, 0.0F, 0, 0, 0, 0, 0, 0,
-                "wire_fine_aluminium", 4, "plate_titanium", 4, "shell_aluminium", 2, "ducttape", 1),
+                Impact.TEST, 0.0F, 0, 0, 0, 0, 0, 0),
         MICRO(MissileItem.FormFactor.MICRO, LegacyMissileRadarProfile.TIER0, LEGACY_BASE_HEALTH,
-                Impact.NUKE_MICRO, 0.0F, 0, 0, 0, 0, 0, 0,
-                "wire_fine_aluminium", 4, "plate_titanium", 4, "shell_aluminium", 2, "ducttape", 1),
+                Impact.NUKE_MICRO, 0.0F, 0, 0, 0, 0, 0, 0),
         SCHRABIDIUM(MissileItem.FormFactor.MICRO, LegacyMissileRadarProfile.TIER0, LEGACY_BASE_HEALTH,
-                Impact.SCHRABIDIUM, 0.0F, 0, 0, 0, 0, 0, 0,
-                "wire_fine_aluminium", 4, "plate_titanium", 4, "shell_aluminium", 2, "ducttape", 1),
+                Impact.SCHRABIDIUM, 0.0F, 0, 0, 0, 0, 0, 0),
         BHOLE(MissileItem.FormFactor.MICRO, LegacyMissileRadarProfile.TIER0, LEGACY_BASE_HEALTH,
-                Impact.BLACK_HOLE, 0.0F, 0, 0, 0, 0, 0, 0,
-                "wire_fine_aluminium", 4, "plate_titanium", 4, "shell_aluminium", 2, "ducttape", 1),
+                Impact.BLACK_HOLE, 0.0F, 0, 0, 0, 0, 0, 0),
         TAINT(MissileItem.FormFactor.MICRO, LegacyMissileRadarProfile.TIER0, LEGACY_BASE_HEALTH,
-                Impact.TAINT, 0.0F, 0, 0, 0, 0, 0, 0,
-                "wire_fine_aluminium", 4, "plate_titanium", 4, "shell_aluminium", 2, "ducttape", 1),
+                Impact.TAINT, 0.0F, 0, 0, 0, 0, 0, 0),
         NUCLEAR(MissileItem.FormFactor.ATLAS, LegacyMissileRadarProfile.TIER4, LEGACY_BASE_HEALTH,
-                Impact.NUCLEAR, 0.0F, 0, 0, 0, 0, 0, 0,
-                "plate_titanium", 16, "plate_steel", 20, "plate_aluminium", 12, "thruster_large", 1),
+                Impact.NUCLEAR, 0.0F, 0, 0, 0, 0, 0, 0),
         MIRV(MissileItem.FormFactor.ATLAS, LegacyMissileRadarProfile.TIER4, LEGACY_BASE_HEALTH,
-                Impact.MIRV, 0.0F, 0, 0, 0, 0, 0, 0,
-                "plate_titanium", 16, "plate_steel", 20, "plate_aluminium", 12, "thruster_large", 1),
+                Impact.MIRV, 0.0F, 0, 0, 0, 0, 0, 0),
         VOLCANO(MissileItem.FormFactor.ATLAS, LegacyMissileRadarProfile.TIER4, LEGACY_BASE_HEALTH,
-                Impact.VOLCANO, 0.0F, 0, 0, 0, 0, 0, 0,
-                "plate_titanium", 16, "plate_steel", 20, "plate_aluminium", 12, "thruster_large", 1),
+                Impact.VOLCANO, 0.0F, 0, 0, 0, 0, 0, 0),
         SHUTTLE(MissileItem.FormFactor.OTHER, LegacyMissileRadarProfile.SHUTTLE, LEGACY_BASE_HEALTH,
-                Impact.SHUTTLE, 0.0F, 0, 0, 0, 0, 0, 0,
-                "plate_steel", 8, "thruster_medium", 2, "canister_empty", 1, Items.GLASS_PANE, 2),
+                Impact.SHUTTLE, 0.0F, 0, 0, 0, 0, 0, 0),
         DOOMSDAY(MissileItem.FormFactor.ATLAS, LegacyMissileRadarProfile.TIER4, LEGACY_BASE_HEALTH,
                 Impact.DOOMSDAY, 0.0F, 0, 0, 0, 0, 0, 0),
         DOOMSDAY_RUSTED(MissileItem.FormFactor.ATLAS, LegacyMissileRadarProfile.TIER4, LEGACY_BASE_HEALTH,
@@ -973,11 +939,10 @@ public class MissileEntity extends Entity implements LegacyMissileRadarDetectabl
         private final int clusterCount;
         private final int busterDepth;
         private final int busterExtraCount;
-        private final List<ItemStack> debris;
 
         Variant(MissileItem.FormFactor formFactor, LegacyMissileRadarProfile radarProfile, float health,
                 Impact impact, float explosionStrength, int shrapnelCount, int igniteRadius, int igniteAllRadius,
-                int clusterCount, int busterDepth, int busterExtraCount, Object... debris) {
+                int clusterCount, int busterDepth, int busterExtraCount) {
             this.formFactor = formFactor;
             this.radarProfile = radarProfile;
             this.health = health;
@@ -989,7 +954,6 @@ public class MissileEntity extends Entity implements LegacyMissileRadarDetectabl
             this.clusterCount = clusterCount;
             this.busterDepth = busterDepth;
             this.busterExtraCount = busterExtraCount;
-            this.debris = buildDebris(debris);
         }
 
         public static Variant byId(int id) {
@@ -1050,60 +1014,14 @@ public class MissileEntity extends Entity implements LegacyMissileRadarDetectabl
             return busterExtraCount;
         }
 
-        public List<ItemStack> debris() {
-            return debris;
+        public net.minecraft.resources.ResourceLocation debrisTable() {
+            return new net.minecraft.resources.ResourceLocation(HbmNtm.MOD_ID,
+                    "entities/missiles/debris/" + name().toLowerCase(java.util.Locale.ROOT));
         }
 
-        public ItemStack rareDebrisDrop() {
-            return switch (this) {
-                case GENERIC -> rareItem("warhead_generic_small");
-                case DECOY -> rareItem("ingot_steel");
-                case INCENDIARY -> rareItem("warhead_incendiary_small");
-                case CLUSTER -> rareItem("warhead_cluster_small");
-                case BUSTER -> rareItem("warhead_buster_small");
-                case STRONG, EMP_STRONG -> rareItem("warhead_generic_medium");
-                case INCENDIARY_STRONG -> rareItem("warhead_incendiary_medium");
-                case CLUSTER_STRONG -> rareItem("warhead_cluster_medium");
-                case BUSTER_STRONG -> rareItem("warhead_buster_medium");
-                case BURST -> rareItem("warhead_generic_large");
-                case INFERNO -> rareItem("warhead_incendiary_large");
-                case RAIN -> rareItem("warhead_cluster_large");
-                case DRILL -> rareItem("warhead_buster_large");
-                case STEALTH -> rareItem("powder_ash_misc");
-                case EMP -> new ItemStack(ModBlocks.EMP_BOMB.get());
-                case MICRO -> rareItem("ammo_standard_nuke_high");
-                case BHOLE -> rareItem("black_hole");
-                case TAINT -> rareItem("powder_spark_mix");
-                case NUCLEAR -> rareItem("warhead_nuclear");
-                case MIRV -> rareItem("warhead_mirv");
-                case VOLCANO -> rareItem("warhead_volcano");
-                case SHUTTLE -> rareItem("missile_generic");
-                default -> ItemStack.EMPTY;
-            };
-        }
-
-        private static List<ItemStack> buildDebris(Object... entries) {
-            List<ItemStack> stacks = new ArrayList<>();
-            for (int i = 0; i + 1 < entries.length; i += 2) {
-                Object entry = entries[i];
-                Item item = null;
-                if (entry instanceof String legacyName) {
-                    RegistryObject<Item> legacyItem = ModItems.legacyItem(legacyName);
-                    item = legacyItem == null ? null : legacyItem.get();
-                } else if (entry instanceof Item directItem) {
-                    item = directItem;
-                }
-                int count = (Integer) entries[i + 1];
-                if (item != null) {
-                    stacks.add(new ItemStack(item, count));
-                }
-            }
-            return List.copyOf(stacks);
-        }
-
-        private static ItemStack rareItem(String legacyName) {
-            RegistryObject<Item> item = ModItems.legacyItem(legacyName);
-            return item == null ? ItemStack.EMPTY : new ItemStack(item.get());
+        public net.minecraft.resources.ResourceLocation rareDebrisTable() {
+            return new net.minecraft.resources.ResourceLocation(HbmNtm.MOD_ID,
+                    "entities/missiles/rare/" + name().toLowerCase(java.util.Locale.ROOT));
         }
     }
 

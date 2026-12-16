@@ -11,6 +11,7 @@ import com.hbm.ntm.energy.HbmEnergyStorage;
 import com.hbm.ntm.energy.HbmEnergyUtil.EnergyPort;
 import com.hbm.ntm.compat.CompatEnergyControl;
 import com.hbm.ntm.fluid.FluidType;
+import com.hbm.ntm.fluid.HbmFluidRecipeIO;
 import com.hbm.ntm.fluid.HbmFluidSideMode;
 import com.hbm.ntm.fluid.HbmFluidStack;
 import com.hbm.ntm.fluid.HbmFluidTank;
@@ -95,9 +96,43 @@ public class FusionTorusBlockEntity extends HbmEnergyAndFluidBlockEntity
             Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST
     };
 
+    private static final List<FluidPort> FLUID_PORTS = List.of(
+            FluidPort.of(0, -1, 0, Direction.DOWN),
+            FluidPort.of(0, 5, 0, Direction.UP),
+            FluidPort.of(6, -1, 0, Direction.DOWN),
+            FluidPort.of(6, 5, 0, Direction.UP),
+            FluidPort.of(6, -1, 2, Direction.DOWN),
+            FluidPort.of(6, 5, 2, Direction.UP),
+            FluidPort.of(6, -1, -2, Direction.DOWN),
+            FluidPort.of(6, 5, -2, Direction.UP),
+            FluidPort.of(-6, -1, 0, Direction.DOWN),
+            FluidPort.of(-6, 5, 0, Direction.UP),
+            FluidPort.of(-6, -1, 2, Direction.DOWN),
+            FluidPort.of(-6, 5, 2, Direction.UP),
+            FluidPort.of(-6, -1, -2, Direction.DOWN),
+            FluidPort.of(-6, 5, -2, Direction.UP),
+            FluidPort.of(0, -1, 6, Direction.DOWN),
+            FluidPort.of(0, 5, 6, Direction.UP),
+            FluidPort.of(2, -1, 6, Direction.DOWN),
+            FluidPort.of(2, 5, 6, Direction.UP),
+            FluidPort.of(-2, -1, 6, Direction.DOWN),
+            FluidPort.of(-2, 5, 6, Direction.UP),
+            FluidPort.of(0, -1, -6, Direction.DOWN),
+            FluidPort.of(0, 5, -6, Direction.UP),
+            FluidPort.of(2, -1, -6, Direction.DOWN),
+            FluidPort.of(2, 5, -6, Direction.UP),
+            FluidPort.of(-2, -1, -6, Direction.DOWN),
+            FluidPort.of(-2, 5, -6, Direction.UP));
+    private static final List<EnergyPort> ENERGY_PORTS = FLUID_PORTS.stream()
+            .map(port -> new EnergyPort(port.offset(), port.direction())).toList();
+
     private final HbmFluidTank coolantTank;
     private final HbmFluidTank hotCoolantTank;
     private final HbmFluidTank[] recipeTanks;
+    private final List<HbmFluidTank> recipeInputs;
+    private final List<HbmFluidTank> recipeOutputs;
+    private final List<HbmFluidTank> receivingTanks;
+    private final List<HbmFluidTank> sendingTanks;
     private final ItemStackHandler items = new ItemStackHandler(SLOT_COUNT) {
         @Override
         protected void onContentsChanged(int slot) {
@@ -134,6 +169,8 @@ public class FusionTorusBlockEntity extends HbmEnergyAndFluidBlockEntity
     private boolean didProcess;
     private float temperature = KELVIN + 20.0F;
     private long klystronEnergy;
+    // The menu and batched packets can be read after the next provider has already ticked.
+    private long klystronEnergySync;
     private long plasmaEnergy;
     private double fuelConsumption;
     private float plasmaR;
@@ -163,6 +200,10 @@ public class FusionTorusBlockEntity extends HbmEnergyAndFluidBlockEntity
         this.coolantTank = coolantTank;
         this.hotCoolantTank = hotCoolantTank;
         this.recipeTanks = recipeTanks;
+        this.recipeInputs = List.of(recipeTanks[0], recipeTanks[1], recipeTanks[2]);
+        this.recipeOutputs = List.of(recipeTanks[3]);
+        this.receivingTanks = List.of(coolantTank, recipeTanks[0], recipeTanks[1], recipeTanks[2]);
+        this.sendingTanks = List.of(hotCoolantTank, recipeTanks[3]);
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, FusionTorusBlockEntity torus) {
@@ -221,6 +262,7 @@ public class FusionTorusBlockEntity extends HbmEnergyAndFluidBlockEntity
     public boolean didProcess() { return didProcess; }
     public float getTemperature() { return temperature; }
     public long getKlystronEnergy() { return klystronEnergy; }
+    public long getKlystronEnergySync() { return klystronEnergySync; }
     public long getPlasmaEnergy() { return plasmaEnergy; }
     public double getFuelConsumption() { return fuelConsumption; }
     public float getPlasmaR() { return plasmaR; }
@@ -231,7 +273,6 @@ public class FusionTorusBlockEntity extends HbmEnergyAndFluidBlockEntity
 
     public void addKlystronEnergy(long amount) {
         klystronEnergy += amount;
-        setChanged();
     }
 
     public String getSelectedRecipeName() {
@@ -286,18 +327,13 @@ public class FusionTorusBlockEntity extends HbmEnergyAndFluidBlockEntity
     }
 
     @Override
-    public List<HbmFluidTank> getAllTanks() {
-        return List.of(coolantTank, hotCoolantTank, recipeTanks[0], recipeTanks[1], recipeTanks[2], recipeTanks[3]);
-    }
-
-    @Override
     public List<HbmFluidTank> getReceivingTanks() {
-        return List.of(coolantTank, recipeTanks[0], recipeTanks[1], recipeTanks[2]);
+        return receivingTanks;
     }
 
     @Override
     public List<HbmFluidTank> getSendingTanks() {
-        return List.of(hotCoolantTank, recipeTanks[3]);
+        return sendingTanks;
     }
 
     @Override
@@ -326,64 +362,12 @@ public class FusionTorusBlockEntity extends HbmEnergyAndFluidBlockEntity
 
     @Override
     protected Iterable<FluidPort> getFluidPorts() {
-        return List.of(
-                FluidPort.of(0, -1, 0, Direction.DOWN),
-                FluidPort.of(0, 5, 0, Direction.UP),
-                FluidPort.of(6, -1, 0, Direction.DOWN),
-                FluidPort.of(6, 5, 0, Direction.UP),
-                FluidPort.of(6, -1, 2, Direction.DOWN),
-                FluidPort.of(6, 5, 2, Direction.UP),
-                FluidPort.of(6, -1, -2, Direction.DOWN),
-                FluidPort.of(6, 5, -2, Direction.UP),
-                FluidPort.of(-6, -1, 0, Direction.DOWN),
-                FluidPort.of(-6, 5, 0, Direction.UP),
-                FluidPort.of(-6, -1, 2, Direction.DOWN),
-                FluidPort.of(-6, 5, 2, Direction.UP),
-                FluidPort.of(-6, -1, -2, Direction.DOWN),
-                FluidPort.of(-6, 5, -2, Direction.UP),
-                FluidPort.of(0, -1, 6, Direction.DOWN),
-                FluidPort.of(0, 5, 6, Direction.UP),
-                FluidPort.of(2, -1, 6, Direction.DOWN),
-                FluidPort.of(2, 5, 6, Direction.UP),
-                FluidPort.of(-2, -1, 6, Direction.DOWN),
-                FluidPort.of(-2, 5, 6, Direction.UP),
-                FluidPort.of(0, -1, -6, Direction.DOWN),
-                FluidPort.of(0, 5, -6, Direction.UP),
-                FluidPort.of(2, -1, -6, Direction.DOWN),
-                FluidPort.of(2, 5, -6, Direction.UP),
-                FluidPort.of(-2, -1, -6, Direction.DOWN),
-                FluidPort.of(-2, 5, -6, Direction.UP));
+        return FLUID_PORTS;
     }
 
     @Override
     protected Iterable<EnergyPort> getEnergyPorts() {
-        return List.of(
-                EnergyPort.of(0, -1, 0, Direction.DOWN),
-                EnergyPort.of(0, 5, 0, Direction.UP),
-                EnergyPort.of(6, -1, 0, Direction.DOWN),
-                EnergyPort.of(6, 5, 0, Direction.UP),
-                EnergyPort.of(6, -1, 2, Direction.DOWN),
-                EnergyPort.of(6, 5, 2, Direction.UP),
-                EnergyPort.of(6, -1, -2, Direction.DOWN),
-                EnergyPort.of(6, 5, -2, Direction.UP),
-                EnergyPort.of(-6, -1, 0, Direction.DOWN),
-                EnergyPort.of(-6, 5, 0, Direction.UP),
-                EnergyPort.of(-6, -1, 2, Direction.DOWN),
-                EnergyPort.of(-6, 5, 2, Direction.UP),
-                EnergyPort.of(-6, -1, -2, Direction.DOWN),
-                EnergyPort.of(-6, 5, -2, Direction.UP),
-                EnergyPort.of(0, -1, 6, Direction.DOWN),
-                EnergyPort.of(0, 5, 6, Direction.UP),
-                EnergyPort.of(2, -1, 6, Direction.DOWN),
-                EnergyPort.of(2, 5, 6, Direction.UP),
-                EnergyPort.of(-2, -1, 6, Direction.DOWN),
-                EnergyPort.of(-2, 5, 6, Direction.UP),
-                EnergyPort.of(0, -1, -6, Direction.DOWN),
-                EnergyPort.of(0, 5, -6, Direction.UP),
-                EnergyPort.of(2, -1, -6, Direction.DOWN),
-                EnergyPort.of(2, 5, -6, Direction.UP),
-                EnergyPort.of(-2, -1, -6, Direction.DOWN),
-                EnergyPort.of(-2, 5, -6, Direction.UP));
+        return ENERGY_PORTS;
     }
 
     @Override
@@ -398,12 +382,24 @@ public class FusionTorusBlockEntity extends HbmEnergyAndFluidBlockEntity
 
     @Override
     protected boolean shouldSubscribeAsFluidReceiver(FluidType type) {
-        return type != HbmFluids.NONE && getReceivingTanks().stream().anyMatch(tank -> tank.getTankType() == type);
+        if (type != HbmFluids.NONE) {
+            for (HbmFluidTank tank : receivingTanks) {
+                if (tank.getTankType() == type) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     @Override
     protected boolean shouldSubscribeAsFluidProvider(FluidType type) {
-        return getSendingTanks().stream().anyMatch(tank -> tank.getTankType() == type && tank.getFill() > 0);
+        for (HbmFluidTank tank : sendingTanks) {
+            if (tank.getTankType() == type && tank.getFill() > 0) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Override
@@ -484,7 +480,7 @@ public class FusionTorusBlockEntity extends HbmEnergyAndFluidBlockEntity
         CompoundTag tag = super.getClientSyncTag();
         tag.putString(TAG_SELECTED_RECIPE, selectedRecipe);
         tag.putBoolean(TAG_DID_PROCESS, didProcess);
-        tag.putLong(TAG_KLYSTRON_ENERGY, klystronEnergy);
+        tag.putLong(TAG_KLYSTRON_ENERGY, klystronEnergySync);
         tag.putLong(TAG_PLASMA_ENERGY, plasmaEnergy);
         tag.putDouble(TAG_FUEL_CONSUMPTION, fuelConsumption);
         tag.putFloat(TAG_PLASMA_R, plasmaR);
@@ -506,7 +502,7 @@ public class FusionTorusBlockEntity extends HbmEnergyAndFluidBlockEntity
         super.handleClientSyncTag(tag);
         selectedRecipe = GenericMachineRecipeSelector.normalize(tag.getString(TAG_SELECTED_RECIPE));
         didProcess = tag.getBoolean(TAG_DID_PROCESS);
-        klystronEnergy = tag.getLong(TAG_KLYSTRON_ENERGY);
+        klystronEnergySync = tag.getLong(TAG_KLYSTRON_ENERGY);
         plasmaEnergy = tag.getLong(TAG_PLASMA_ENERGY);
         fuelConsumption = tag.getDouble(TAG_FUEL_CONSUMPTION);
         plasmaR = tag.getFloat(TAG_PLASMA_R);
@@ -529,7 +525,7 @@ public class FusionTorusBlockEntity extends HbmEnergyAndFluidBlockEntity
         data.writeFloat(temperature);
         data.writeLong(getPower());
         data.writeBoolean(didProcess);
-        data.writeLong(klystronEnergy);
+        data.writeLong(klystronEnergySync);
         data.writeLong(plasmaEnergy);
         data.writeDouble(fuelConsumption);
         data.writeDouble(progress);
@@ -554,7 +550,7 @@ public class FusionTorusBlockEntity extends HbmEnergyAndFluidBlockEntity
         temperature = data.readFloat();
         setPower(data.readLong());
         didProcess = data.readBoolean();
-        klystronEnergy = data.readLong();
+        klystronEnergySync = data.readLong();
         plasmaEnergy = data.readLong();
         fuelConsumption = data.readDouble();
         progress = data.readDouble();
@@ -631,7 +627,7 @@ public class FusionTorusBlockEntity extends HbmEnergyAndFluidBlockEntity
     public void provideExtraInfo(CompoundTag data) {
         super.provideExtraInfo(data);
         data.putBoolean(CompatEnergyControl.B_ACTIVE, didProcess);
-        data.putLong(CompatEnergyControl.L_KLYSTRON_TU, klystronEnergy);
+        data.putLong(CompatEnergyControl.L_KLYSTRON_TU, klystronEnergySync);
         data.putLong(CompatEnergyControl.L_PLASMA_TU, plasmaEnergy);
         data.putDouble(CompatEnergyControl.D_FUSION_CONSUMPTION_PERCENT, fuelConsumption * 100.0D);
         data.putInt(CompatEnergyControl.I_PROGRESS, (int) Math.round(progress * 100.0D));
@@ -649,6 +645,9 @@ public class FusionTorusBlockEntity extends HbmEnergyAndFluidBlockEntity
 
     private boolean tickServer(Level level) {
         ensureNodes(level);
+        long previousPower = getPower();
+        double previousProgress = progress;
+        String previousRecipe = selectedRecipe;
         HbmBatteryTransfer.chargeStorageFromItem(items.getStackInSlot(SLOT_BATTERY), energy, getMaxPower());
         boolean changed = updateCoolingTemperature();
         int receiverCount = 0;
@@ -660,21 +659,23 @@ public class FusionTorusBlockEntity extends HbmEnergyAndFluidBlockEntity
                     && klystronNodes[i].getKlystronNet().getProviderCount() > 0) {
                 connections[i] = true;
             }
-            List<?> plasmaReceivers = net == null ? List.of() : net.receiverSnapshot();
-            if (!plasmaReceivers.isEmpty()) {
+            Object receiver = net == null ? null : net.firstLiveReceiver();
+            if (receiver != null) {
                 connections[i] = true;
-                for (Object receiver : plasmaReceivers) {
-                    if (receiver instanceof FusionPowerReceiver fusionReceiver && fusionReceiver.receivesFusionPower()) {
-                        receiverCount++;
-                    }
-                    if (receiver instanceof FusionCollectorBlockEntity) {
-                        collectors++;
-                    }
-                    break;
+                if (receiver instanceof FusionPowerReceiver fusionReceiver && fusionReceiver.receivesFusionPower()) {
+                    receiverCount++;
+                }
+                if (receiver instanceof FusionCollectorBlockEntity) {
+                    collectors++;
                 }
             }
         }
         GenericMachineRecipe recipe = findActiveRecipe(level);
+        if (recipe != null) {
+            changed |= conformRecipeTanks(recipe);
+        }
+        klystronEnergySync = klystronEnergy;
+        klystronEnergy = 0L;
         changed |= processRecipe(level, recipe, collectors, receiverCount);
         if (hotCoolantTank.getFill() > 0) {
             tryProvideFluidToPorts(hotCoolantTank.getTankType(), hotCoolantTank.getPressure(), this);
@@ -682,21 +683,25 @@ public class FusionTorusBlockEntity extends HbmEnergyAndFluidBlockEntity
         if (recipeTanks[3].getFill() > 0) {
             tryProvideFluidToPorts(recipeTanks[3].getTankType(), recipeTanks[3].getPressure(), this);
         }
-        klystronEnergy = 0L;
+        if (!changed && (previousPower != getPower() || previousProgress != progress
+                || !previousRecipe.equals(selectedRecipe))) {
+            level.blockEntityChanged(worldPosition);
+        }
         return changed;
     }
 
     private void ensureNodes(Level level) {
         for (int i = 0; i < NETWORK_DIRECTIONS.length; i++) {
             Direction direction = NETWORK_DIRECTIONS[i];
-            BlockPos nodePos = worldPosition.relative(direction, 7).above(2);
             if (klystronNodes[i] == null || klystronNodes[i].isExpired()) {
+                BlockPos nodePos = worldPosition.relative(direction, 7).above(2);
                 KlystronNode existing = KlystronNodespace.getNode(level, nodePos);
                 klystronNodes[i] = existing == null
                         ? KlystronNodespace.createNode(level, new KlystronNode(nodePos, Set.of(direction)))
                         : existing;
             }
             if (plasmaNodes[i] == null || plasmaNodes[i].isExpired()) {
+                BlockPos nodePos = worldPosition.relative(direction, 7).above(2);
                 PlasmaNode existing = PlasmaNodespace.getNode(level, nodePos);
                 plasmaNodes[i] = existing == null
                         ? PlasmaNodespace.createNode(level, new PlasmaNode(nodePos, Set.of(direction)))
@@ -717,15 +722,12 @@ public class FusionTorusBlockEntity extends HbmEnergyAndFluidBlockEntity
         GenericMachineRecipe selected = GenericMachineRecipeRuntime.findByInternalName(level,
                 GenericMachineRecipe.Machine.FUSION_REACTOR, selectedRecipe);
         if (selected == null) {
-            resetRecipeTanks();
             return null;
         }
         if (!GenericMachineRecipeSelector.isAllowedByBlueprint(selected, items.getStackInSlot(SLOT_BLUEPRINT))) {
             selectedRecipe = GenericMachineRecipeRuntime.NULL_RECIPE;
-            resetRecipeTanks();
             return null;
         }
-        conformRecipeTanks(selected);
         return selected;
     }
 
@@ -737,14 +739,13 @@ public class FusionTorusBlockEntity extends HbmEnergyAndFluidBlockEntity
             progress = 0.0D;
             return false;
         }
-        conformRecipeTanks(recipe);
         GenericMachineRecipeExtraData.Fusion fusion = recipe.getExtraData().fusion().orElse(null);
         if (fusion == null) {
             progress = 0.0D;
             return false;
         }
         double factor = processingFactor(recipe);
-        boolean ignition = fusion.ignitionTemp() <= klystronEnergy;
+        boolean ignition = fusion.ignitionTemp() <= klystronEnergySync;
         if (!com.hbm.ntm.cleanroom.CleanroomRecipeRules.permits(this, recipe)
                 || factor <= 0.0D || isTilted() || !isCool() || !ignition || !canRunRecipe(recipe, factor)) {
             progress = 0.0D;
@@ -787,26 +788,9 @@ public class FusionTorusBlockEntity extends HbmEnergyAndFluidBlockEntity
         return factor;
     }
 
-    private void conformRecipeTanks(GenericMachineRecipe recipe) {
-        List<HbmFluidStack> inputs = recipe.getFluidInputs();
-        for (int i = 0; i < 3; i++) {
-            if (i < inputs.size()) {
-                recipeTanks[i].conform(inputs.get(i));
-            } else {
-                recipeTanks[i].resetTank();
-            }
-        }
-        if (!recipe.getFluidOutputs().isEmpty()) {
-            recipeTanks[3].conform(recipe.getFluidOutputs().get(0));
-        } else {
-            recipeTanks[3].resetTank();
-        }
-    }
-
-    private void resetRecipeTanks() {
-        for (HbmFluidTank tank : recipeTanks) {
-            tank.resetTank();
-        }
+    private boolean conformRecipeTanks(GenericMachineRecipe recipe) {
+        return HbmFluidRecipeIO.setupLegacyFixedRecipeTanksChanged(recipe.getFluidInputs(), recipe.getFluidOutputs(),
+                recipeInputs, recipeOutputs);
     }
 
     private boolean canRunRecipe(GenericMachineRecipe recipe, double factor) {
@@ -822,20 +806,7 @@ public class FusionTorusBlockEntity extends HbmEnergyAndFluidBlockEntity
                 return false;
             }
         }
-        if (!canFitItemOutput(recipe)) {
-            return false;
-        }
-        for (int i = 0; i < recipe.getFluidOutputs().size() && i == 0; i++) {
-            HbmFluidStack output = recipe.getFluidOutputs().get(i);
-            if (recipeTanks[3].getTankType() != output.type() && recipeTanks[3].getFill() > 0) {
-                return false;
-            }
-            recipeTanks[3].setTankType(output.type());
-            if (recipeTanks[3].getFill() + output.amount() > recipeTanks[3].getMaxFill()) {
-                return false;
-            }
-        }
-        return true;
+        return canFitOutputsOnly(recipe);
     }
 
     private boolean canFitItemOutput(GenericMachineRecipe recipe) {
@@ -852,17 +823,12 @@ public class FusionTorusBlockEntity extends HbmEnergyAndFluidBlockEntity
         if (!canFitItemOutput(recipe)) {
             return false;
         }
-        for (int i = 0; i < recipe.getFluidOutputs().size() && i == 0; i++) {
-            HbmFluidStack output = recipe.getFluidOutputs().get(i);
-            if (recipeTanks[3].getTankType() != output.type() && recipeTanks[3].getFill() > 0) {
-                return false;
-            }
-            recipeTanks[3].setTankType(output.type());
-            if (recipeTanks[3].getFill() + output.amount() > recipeTanks[3].getMaxFill()) {
-                return false;
-            }
+        if (recipe.getFluidOutputs().isEmpty()) {
+            return true;
         }
-        return true;
+        HbmFluidStack output = recipe.getFluidOutputs().get(0);
+        HbmFluidTank tank = recipeTanks[3];
+        return tank.getTankType() == output.type() && output.amount() <= tank.getMaxFill() - tank.getFill();
     }
 
     private void consumeRecipeFluids(GenericMachineRecipe recipe, double factor) {
@@ -903,7 +869,7 @@ public class FusionTorusBlockEntity extends HbmEnergyAndFluidBlockEntity
             if (net == null) {
                 continue;
             }
-            for (Object receiver : net.receiverSnapshot()) {
+            for (Object receiver : net.liveReceivers()) {
                 if (receiver instanceof FusionPowerReceiver fusionReceiver) {
                     fusionReceiver.receiveFusionPower((long) Math.ceil(plasmaEnergy * intensity),
                             neutronFlux, plasmaR, plasmaG, plasmaB);

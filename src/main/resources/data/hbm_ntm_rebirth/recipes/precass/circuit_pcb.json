@@ -1,0 +1,32 @@
+{
+  "type": "hbm_ntm_rebirth:precass",
+  "duration": 200,
+  "input_fluids": [],
+  "input_items": [
+    {
+      "count": 1,
+      "ingredient": {
+        "tag": "forge:plates/gold"
+      }
+    },
+    {
+      "count": 1,
+      "ingredient": {
+        "tag": "forge:ingots/any_hardplastic"
+      },
+      "legacy_ore": "ingotAnyHardPlastic"
+    }
+  ],
+  "internal_name": "precass.circuit_pcb",
+  "output_fluids": [],
+  "output_items": [
+    {
+      "count": 16,
+      "item": "hbm_ntm_rebirth:circuit_pcb"
+    }
+  ],
+  "pools": [],
+  "power": 200,
+  "requires_cleanroom": true,
+  "source_order": 6
+}

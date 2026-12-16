@@ -35,9 +35,13 @@ public final class RBMKIOPlanner {
 
     public static InletTransferPlan planInletTransfer(int inletFill, List<ReaSimColumnFluidState> adjacentColumns,
             boolean reasimBoilers) {
-        int remaining = clamp(inletFill, 0, INLET_WATER_CAPACITY);
+        return planInletTransfer(inletFill, INLET_WATER_CAPACITY, reasimBoilers ? adjacentColumns : List.of());
+    }
+
+    public static InletTransferPlan planInletTransfer(int inletFill, int capacity, List<ReaSimColumnFluidState> adjacentColumns) {
+        int remaining = clamp(inletFill, 0, Math.max(0, capacity));
         List<ColumnTransfer> transfers = new ArrayList<>();
-        if (reasimBoilers && adjacentColumns != null) {
+        if (adjacentColumns != null) {
             for (ReaSimColumnFluidState column : adjacentColumns) {
                 if (column == null) {
                     continue;
@@ -54,19 +58,24 @@ public final class RBMKIOPlanner {
 
     public static OutletTransferPlan planOutletTransfer(int outletFill, List<ReaSimColumnFluidState> adjacentColumns,
             boolean reasimBoilers) {
-        int fill = clamp(outletFill, 0, OUTLET_STEAM_CAPACITY);
+        return planOutletTransfer(outletFill, OUTLET_STEAM_CAPACITY, reasimBoilers ? adjacentColumns : List.of());
+    }
+
+    public static OutletTransferPlan planOutletTransfer(int outletFill, int capacity, List<ReaSimColumnFluidState> adjacentColumns) {
+        capacity = Math.max(0, capacity);
+        int fill = clamp(outletFill, 0, capacity);
         List<ColumnTransfer> transfers = new ArrayList<>();
-        if (reasimBoilers && adjacentColumns != null) {
+        if (adjacentColumns != null) {
             for (ReaSimColumnFluidState column : adjacentColumns) {
                 if (column == null) {
                     continue;
                 }
-                int moved = Math.min(OUTLET_STEAM_CAPACITY - fill, Math.max(0, column.steam()));
+                int moved = Math.min(capacity - fill, Math.max(0, column.steam()));
                 if (moved > 0) {
                     fill += moved;
                     transfers.add(new ColumnTransfer(column.pos(), moved));
                 }
-                if (fill >= OUTLET_STEAM_CAPACITY) {
+                if (fill >= capacity) {
                     break;
                 }
             }

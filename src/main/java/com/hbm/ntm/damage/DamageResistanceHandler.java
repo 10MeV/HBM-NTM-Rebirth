@@ -16,6 +16,8 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Creeper;
+import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.registries.ForgeRegistries;
@@ -33,6 +35,7 @@ public final class DamageResistanceHandler {
     public static final String CATEGORY_PHYSICAL = "PHYS";
     public static final String CATEGORY_ENERGY = "EN";
     public static final float LEGACY_FSB_ELECTRIC_DAMAGE_MULTIPLIER = 5.0F;
+    private static final float PLAYER_MELEE_MAX_DT_FRACTION = 0.90F;
 
     private static final ThreadLocal<PierceState> CURRENT_PIERCING = ThreadLocal.withInitial(() -> PierceState.NONE);
 
@@ -439,14 +442,23 @@ public final class DamageResistanceHandler {
             float amount, float pierceDt, float pierceDr) {
         List<ResistanceContribution> contributions = new ArrayList<>();
 
-        DamageResistance provided = providerResistance(entity, source, amount, pierceDt, pierceDr);
+        if (HbmArmorDamageCompatibility.isKill(source)) {
+            return new ResistanceContributionTotals(List.of());
+        }
+        boolean absolute = isAbsolute(source);
+
+        DamageResistance provided = absolute ? null : providerResistance(entity, source, amount, pierceDt, pierceDr);
         if (provided != null) {
             addContribution(contributions, "provider", entity.getClass().getName(), "provided", "provider", provided);
         }
 
         DamageResistanceStats setResistance = SET_STATS.get(ArmorSet.of(entity));
-        if (setResistance != null) {
-            DamageResistanceStats.ResistanceMatch match = setResistance.match(source);
+        boolean hbmSet = true;
+        for (EquipmentSlot slot : ArmorSet.ARMOR_SLOTS) {
+            hbmSet &= HbmArmorDamageCompatibility.isHbmArmor(entity.getItemBySlot(slot).getItem());
+        }
+        if (setResistance != null && (!absolute || hbmSet)) {
+            DamageResistanceStats.ResistanceMatch match = hbmSet ? setResistance.matchArmor(source) : setResistance.match(source);
             if (match != null) {
                 addContribution(contributions, "set", describeArmorSet(ArmorSet.of(entity)), match.kind(), match.key(), match.resistance());
             }
@@ -461,7 +473,11 @@ public final class DamageResistanceHandler {
             if (stats == null) {
                 continue;
             }
-            DamageResistanceStats.ResistanceMatch match = stats.match(source);
+            boolean hbmArmor = HbmArmorDamageCompatibility.isHbmArmor(stack.getItem());
+            if (absolute && !hbmArmor) {
+                continue;
+            }
+            DamageResistanceStats.ResistanceMatch match = hbmArmor ? stats.matchArmor(source) : stats.match(source);
             if (match != null) {
                 addContribution(contributions, "item", slot.getName() + "=" + itemId(stack.getItem()), match.kind(), match.key(), match.resistance());
             }
@@ -476,7 +492,7 @@ public final class DamageResistanceHandler {
             innateId = match == null ? entity.getClass().getName() : match.id();
             innateMatchKind = match == null ? "class" : match.kind();
         }
-        if (innate != null) {
+        if (innate != null && !absolute) {
             DamageResistanceStats.ResistanceMatch match = innate.match(source);
             if (match != null) {
                 addContribution(contributions, "entity", innateMatchKind + ":" + innateId, match.kind(), match.key(), match.resistance());
@@ -525,14 +541,21 @@ public final class DamageResistanceHandler {
     public static ResistanceBreakdown breakdown(LivingEntity entity, DamageSource source, float amount, float pierceDt, float pierceDr) {
         String exactType = exactTypeKey(source);
         String category = typeToCategory(source);
-        if (isAbsolute(source)) {
+        if (HbmArmorDamageCompatibility.isKill(source)
+                || (isAbsolute(source) && !HbmArmorDamageCompatibility.hasHbmArmor(entity))) {
             return new ResistanceBreakdown(exactType, category, true, 0.0F, 0.0F, 0.0F, 0.0F, amount);
         }
 
         float[] vals = getDtDr(entity, source, amount, pierceDt, pierceDr);
         float rawDt = vals[0];
         float rawDr = vals[1];
-        DamageFormula formula = reduceDamage(amount, rawDt, rawDr, pierceDt, pierceDr);
+        // Both attack cancellation and final damage must see the same post-piercing threshold.
+        // Only direct player melee against monsters gets through DT. Full DR still blocks it.
+        boolean playerMelee = amount > 0.0F && entity instanceof Enemy
+                && source != null && source.is(DamageTypes.PLAYER_ATTACK)
+                && source.getEntity() instanceof Player && source.getDirectEntity() == source.getEntity();
+        float maxDt = playerMelee ? amount * PLAYER_MELEE_MAX_DT_FRACTION : Float.POSITIVE_INFINITY;
+        DamageFormula formula = reduceDamage(amount, rawDt, rawDr, pierceDt, pierceDr, maxDt);
         return new ResistanceBreakdown(exactType, category, false, rawDt, rawDr,
                 formula.effectiveDt(), formula.effectiveDr(), formula.finalDamage());
     }
@@ -553,7 +576,12 @@ public final class DamageResistanceHandler {
     }
 
     public static DamageFormula reduceDamage(float amount, float rawDt, float rawDr, float pierceDt, float pierceDr) {
-        float effectiveDt = Math.max(0.0F, rawDt - pierceDt);
+        return reduceDamage(amount, rawDt, rawDr, pierceDt, pierceDr, Float.POSITIVE_INFINITY);
+    }
+
+    private static DamageFormula reduceDamage(float amount, float rawDt, float rawDr, float pierceDt, float pierceDr,
+            float maxDt) {
+        float effectiveDt = Math.min(maxDt, Math.max(0.0F, rawDt - pierceDt));
         float effectiveDr = Mth.clamp(rawDr * Mth.clamp(1.0F - pierceDr, 0.0F, 2.0F), 0.0F, 1.0F);
         float finalDamage = effectiveDt >= amount ? 0.0F : Math.max(0.0F, (amount - effectiveDt) * (1.0F - effectiveDr));
         return new DamageFormula(effectiveDt, effectiveDr, finalDamage);

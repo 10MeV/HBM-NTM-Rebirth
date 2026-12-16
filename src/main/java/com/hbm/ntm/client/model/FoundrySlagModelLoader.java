@@ -4,6 +4,9 @@ import com.google.gson.JsonDeserializationContext;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.hbm.ntm.HbmNtm;
+import com.hbm.inventory.material.Mats;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.function.Function;
 import net.minecraft.client.renderer.block.model.ItemOverrides;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
@@ -43,7 +46,16 @@ public class FoundrySlagModelLoader implements IGeometryLoader<FoundrySlagModelL
                 Function<Material, TextureAtlasSprite> spriteGetter, ModelState modelState, ItemOverrides overrides,
                 ResourceLocation modelLocation) {
             TextureAtlasSprite sprite = spriteGetter.apply(new Material(InventoryMenu.BLOCK_ATLAS, texture));
-            return new FoundrySlagBakedModel(sprite, context.getTransforms());
+            Map<Integer, TextureAtlasSprite> materialSprites = new HashMap<>();
+            for (var material : Mats.orderedList) {
+                if (material.solidColorLight != material.solidColorDark) {
+                    ResourceLocation mapped = new ResourceLocation(texture.getNamespace(),
+                            texture.getPath() + "/" + material.id);
+                    materialSprites.put(material.id,
+                            spriteGetter.apply(new Material(InventoryMenu.BLOCK_ATLAS, mapped)));
+                }
+            }
+            return new FoundrySlagBakedModel(sprite, context.getTransforms(), Map.copyOf(materialSprites));
         }
     }
 }

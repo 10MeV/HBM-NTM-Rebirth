@@ -12,6 +12,7 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.player.Inventory;
@@ -102,18 +103,22 @@ public class CraneLogisticsScreen extends AbstractContainerScreen<CraneLogistics
         CraneLogisticsBlockEntity.Kind kind = menu.kind();
         if (kind == CraneLogisticsBlockEntity.Kind.EXTRACTOR
                 && isHovering(187, 34, 18, 18, mouseX, mouseY)) {
-            graphics.renderComponentTooltip(font, List.of(Component.translatable("text.hbm_ntm_rebirth.a1855c155bc5", (menu.getBlockEntity().isMaxEject() ? net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.e8a01133b135").getString() : net.minecraft.network.chat.Component.translatable("text.hbm_ntm_rebirth.38cca6bea010").getString()))),
-                    mouseX, mouseY);
+            graphics.renderComponentTooltip(font, List.of(Component.translatable("text.hbm_ntm_rebirth.a1855c155bc5",
+                    switchLabel(menu.getBlockEntity().isMaxEject()))), mouseX, mouseY);
         } else if (kind == CraneLogisticsBlockEntity.Kind.INSERTER
                 && isHovering(151, 34, 18, 18, mouseX, mouseY)) {
-            // GUICraneInserter uses this source-backed English tooltip directly.
             boolean destroyer = menu.getBlockEntity().isDestroyer();
-            graphics.renderComponentTooltip(font, List.of(Component.literal("Destroy overflow: ")
-                    .append(Component.literal(destroyer ? "ON" : "OFF")
-                            .withStyle(destroyer ? ChatFormatting.GREEN : ChatFormatting.RED))), mouseX, mouseY);
+            graphics.renderComponentTooltip(font, List.of(Component.translatable(
+                    "tooltip.hbm_ntm_rebirth.crane_inserter.destroy_overflow",
+                    switchLabel(destroyer).withStyle(destroyer ? ChatFormatting.GREEN : ChatFormatting.RED))), mouseX, mouseY);
         } else if (kind == CraneLogisticsBlockEntity.Kind.ROUTER) {
             renderRouterTooltips(graphics, mouseX, mouseY);
         }
+    }
+
+    private static MutableComponent switchLabel(boolean enabled) {
+        return enabled ? Component.translatable("text.hbm_ntm_rebirth.e8a01133b135")
+                : Component.translatable("text.hbm_ntm_rebirth.38cca6bea010");
     }
 
     @Override

@@ -9,6 +9,11 @@ public final class LegacyMachineAudioBridge {
     private LegacyMachineAudioBridge() {
     }
 
+    public static boolean hasSoundOrSubtitles() {
+        return Boolean.TRUE.equals(DistExecutor.unsafeCallWhenOn(Dist.CLIENT,
+                () -> com.hbm.ntm.client.sound.LegacyMachineAudio::hasSoundOrSubtitles));
+    }
+
     public static Object updateLoop(Object current, BlockEntity blockEntity, ResourceLocation sound,
             boolean active, double maxDistance, float range) {
         return DistExecutor.unsafeCallWhenOn(Dist.CLIENT,

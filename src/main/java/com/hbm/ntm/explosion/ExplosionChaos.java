@@ -84,6 +84,15 @@ public final class ExplosionChaos {
     }
 
     public static void spawnPoisonCloud(Level level, double x, double y, double z, int count, double speed, int type) {
+        if (type == 3 && level != null && !level.isClientSide()) {
+            for (int i = 0; i < count; i++) {
+                Vec3 motion = new Vec3(level.random.nextGaussian() * speed, level.random.nextGaussian() * speed,
+                        level.random.nextGaussian() * speed);
+                level.addFreshEntity(new com.hbm.ntm.entity.effect.OrangeCloudLogicEntity(level, x, y, z, motion));
+                ParticleUtil.spawnChaosCloud(level, x, y, z, motion.x, motion.y, motion.z, ParticleUtil.CHAOS_CLOUD_ORANGE);
+            }
+            return;
+        }
         ParticleUtil.spawnChaosCloudBurst(level, x, y, z, count, speed, type == 1
                 ? ParticleUtil.CHAOS_CLOUD_GREEN
                 : type == 2 ? ParticleUtil.CHAOS_CLOUD_PINK : ParticleUtil.CHAOS_CLOUD_ORANGE);
@@ -119,7 +128,8 @@ public final class ExplosionChaos {
             }
             BulletProjectileEntity bullet = BulletProjectileEntity.fromLaunchPlan(level, plan, source);
             bullet.overrideDamage = 50.0F;
-            level.addFreshEntity(bullet);
+            if (source instanceof com.hbm.ntm.entity.missile.MissileEntity) bullet.enableRemoteChunkLoading();
+            if (!level.addFreshEntity(bullet)) bullet.discard();
         }
     }
 

@@ -12,6 +12,7 @@ import com.hbm.ntm.energy.IBatteryItem;
 import com.hbm.ntm.fluid.FluidType;
 import com.hbm.ntm.fluid.HbmFillableItemCapabilityProvider;
 import com.hbm.ntm.fluid.HbmFluids;
+import com.hbm.ntm.sound.BlockBreakSoundBatch;
 import com.hbm.ntm.util.RayTraceUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -249,6 +250,14 @@ public class DrillGunItem extends SednaGunItem implements IFillableItem, IBatter
     private void breakDrillArea(ServerLevel level, ServerPlayer player, ItemStack stack, BlockPos origin,
             SednaWeaponModEvaluator.DrillStats stats) {
         int aoe = player.isShiftKeyDown() ? 0 : stats.area();
+        // Preserve every native 2001 particle event, but cap the simultaneous
+        // break sounds across this one operation (up to 343 blocks) to one.
+        try (BlockBreakSoundBatch ignored = BlockBreakSoundBatch.begin(level, origin, aoe)) {
+            breakDrillBlocks(level, player, origin, aoe);
+        }
+    }
+
+    private void breakDrillBlocks(ServerLevel level, ServerPlayer player, BlockPos origin, int aoe) {
         boolean didPlink = false;
         for (int dx = -aoe; dx <= aoe; dx++) {
             for (int dy = -aoe; dy <= aoe; dy++) {

@@ -98,10 +98,6 @@ public class CustomNukeBlock extends HorizontalMachineBlock implements EntityBlo
         }
 
         CustomNukeBlockEntity.CustomNukeStats stats = blockEntity.getStats();
-        if (stats.isEmpty()) {
-            return BombReturnCode.ERROR_MISSING_COMPONENT;
-        }
-
         BlockState state = level.getBlockState(pos);
         blockEntity.clearSlots();
         level.removeBlock(pos, false);
@@ -132,8 +128,7 @@ public class CustomNukeBlock extends HorizontalMachineBlock implements EntityBlo
         if (level.getBlockState(pos).getBlock() != this) {
             return BombReturnCode.ERROR_NO_BOMB;
         }
-        if (!(level.getBlockEntity(pos) instanceof CustomNukeBlockEntity blockEntity)
-                || blockEntity.getStats().isEmpty()) {
+        if (!(level.getBlockEntity(pos) instanceof CustomNukeBlockEntity)) {
             return BombReturnCode.ERROR_MISSING_COMPONENT;
         }
         BombReturnCode result = detonate(level, pos);

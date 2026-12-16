@@ -3,12 +3,23 @@ package com.hbm.ntm.gametest;
 import com.hbm.ntm.HbmNtm;
 import com.hbm.ntm.blockentity.EuvLithographyBlockEntity;
 import com.hbm.ntm.blockentity.SemiconductorMachineBlockEntity;
+import com.hbm.ntm.blockentity.SolderingStationBlockEntity;
+import com.hbm.ntm.blockentity.WasteDrumBlockEntity;
+import com.hbm.ntm.item.RBMKFuelRodItem;
 import com.hbm.ntm.menu.EuvLithographyMenu;
+import com.hbm.ntm.menu.RecipeTransferMenu;
 import com.hbm.ntm.menu.SemiconductorMachineMenu;
+import com.hbm.ntm.menu.SolderingStationMenu;
+import com.hbm.ntm.menu.WasteDrumMenu;
 import com.hbm.ntm.network.HbmNetworkActions;
 import com.hbm.ntm.network.HbmTypedMenuActionReceiver;
+import com.hbm.ntm.recipe.FuelPoolRecipe;
+import com.hbm.ntm.recipe.FuelPoolRecipes;
 import com.hbm.ntm.recipe.GenericMachineRecipe;
 import com.hbm.ntm.recipe.GenericMachineRecipeSelector;
+import com.hbm.ntm.recipe.HbmIngredient;
+import com.hbm.ntm.recipe.HbmItemOutput;
+import com.hbm.ntm.recipe.SolderingStationRecipeRuntime;
 import com.hbm.ntm.registry.ModBlocks;
 import com.hbm.ntm.registry.ModItems;
 import com.mojang.authlib.GameProfile;
@@ -173,6 +184,184 @@ public final class SemiconductorTransferGameTests {
         } finally {
             player.containerMenu = player.inventoryMenu;
             level.removeBlockEntity(pos);
+            level.removeBlock(pos, false);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "pool_transfer")
+    public static void wasteDrumTransferOnlyMovesLiveInputsIntoFreeSlots(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(2, 6, 2));
+        var player = playerAt(level, pos);
+        level.setBlock(pos, ModBlocks.MACHINE_WASTE_DRUM.get().defaultBlockState(), 2);
+        var drum = (WasteDrumBlockEntity) level.getBlockEntity(pos);
+        var menu = new WasteDrumMenu(7, player.getInventory(), drum);
+        var action = HbmNetworkActions.FUEL_POOL_TRANSFER;
+        player.containerMenu = menu;
+        try {
+            var pages = FuelPoolRecipes.displayRecipes(level);
+            check(pages.size() == 63 && menu.slots.size() == 48, "31 ordinary pages, 32 rods and 12+36 slots");
+            var marker = new ItemStack(Items.DIAMOND);
+            for (int slot = 0; slot < 11; slot++) drum.getItems().setStackInSlot(slot, marker.copy());
+            for (var page : pages) {
+                var request = WasteDrumMenu.transferRequest(page);
+                var offered = page.input().copy();
+                offered.getOrCreateTag().putString("name", "actual player input");
+                if (offered.getItem() instanceof RBMKFuelRodItem rod) {
+                    var state = rod.getState(offered);
+                    state.setRemainingYield(rod.getSpec().totalYield() * .64D);
+                    state.setXenon(93.25D);
+                    state.setCoreHeat(50D);
+                    state.setHullHeat(27D);
+                    rod.setState(offered, state);
+                }
+                menu.getSlot(12).set(page.output().copy());
+                menu.getSlot(47).set(offered.copy());
+                var before = snapshot(menu);
+                check(menu.fillRecipe(player, request, false) == RecipeTransferMenu.Result.READY, "preview " + offered);
+                menu.handleTypedMenuAction(player, action, 8, request);
+                menu.handleTypedMenuAction(player, HbmNetworkActions.SEMICONDUCTOR_TRANSFER, 7, request);
+                unchanged(menu, before, "read-only preview, stale container and wrong action");
+                menu.handleTypedMenuAction(player, action, 7, request);
+                check(ItemStack.matches(menu.getSlot(11).getItem(), offered) && !menu.getSlot(47).hasItem()
+                        && ItemStack.matches(menu.getSlot(12).getItem(), page.output()), "move exact hotbar input " + offered);
+                check(menu.fillRecipe(player, request, false) == RecipeTransferMenu.Result.OCCUPIED, "full drum");
+                drum.getItems().setStackInSlot(11, ItemStack.EMPTY);
+                check(menu.fillRecipe(player, request, false) == RecipeTransferMenu.Result.MISSING, "skip cold output");
+            }
+            for (int slot = 0; slot < 11; slot++)
+                check(ItemStack.matches(menu.getSlot(slot).getItem(), marker), "no existing item is removed");
+
+            var page = pages.get(0);
+            var data = WasteDrumMenu.transferRequest(page);
+            menu.getSlot(12).set(page.input().copyWithCount(5));
+            drum.getItems().setStackInSlot(1, ItemStack.EMPTY);
+            drum.getItems().setStackInSlot(9, ItemStack.EMPTY);
+            var before = snapshot(menu);
+            player.containerMenu = player.inventoryMenu;
+            menu.handleTypedMenuAction(player, action, 7, data);
+            player.containerMenu = menu;
+            player.setPos(pos.getX() + 8.51D, pos.getY() + .5D, pos.getZ() + .5D);
+            menu.handleTypedMenuAction(player, action, 7, data);
+            unchanged(menu, before, "closed or distant menu");
+            player.setPos(pos.getX() + 8.5D, pos.getY() + .5D, pos.getZ() + .5D);
+            menu.handleTypedMenuAction(player, action, 7, data);
+            check(menu.getSlot(1).hasItem() && !menu.getSlot(9).hasItem() && menu.getSlot(12).getItem().getCount() == 4,
+                    "single transfer at the exact use radius");
+            data.putBoolean("Max", true);
+            menu.handleTypedMenuAction(player, action, 7, data);
+            check(menu.getSlot(12).getItem().getCount() == 2, "maximum transfer stops at remaining capacity");
+            for (int slot : new int[]{1, 9, 11})
+                check(ItemStack.matches(menu.getSlot(slot).getItem(), page.input()), "one per sparse slot");
+            before = snapshot(menu);
+            menu.handleTypedMenuAction(player, action, 7, data);
+            unchanged(menu, before, "full pool remains untouched");
+        } finally {
+            player.containerMenu = player.inventoryMenu;
+            drum.getDrops();
+            level.removeBlock(pos, false);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "pool_reload")
+    public static void wasteDrumDisplayAndTransferRespectReloadPriorityAndRodBranch(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(2, 6, 2));
+        var player = playerAt(level, pos);
+        var manager = level.getRecipeManager();
+        var saved = List.copyOf(manager.getRecipes());
+        level.setBlock(pos, ModBlocks.MACHINE_WASTE_DRUM.get().defaultBlockState(), 2);
+        var drum = (WasteDrumBlockEntity) level.getBlockEntity(pos);
+        var menu = new WasteDrumMenu(4, player.getInventory(), drum);
+        player.containerMenu = menu;
+        var action = HbmNetworkActions.FUEL_POOL_TRANSFER;
+        var marked = new ItemStack(Items.IRON_INGOT);
+        marked.getOrCreateTag().putString("mark", "hot");
+        var ingredient = HbmIngredient.partialNbt(marked);
+        var gold = HbmItemOutput.of(new ItemStack(Items.GOLD_INGOT));
+        var dirt = HbmItemOutput.of(new ItemStack(Items.DIRT));
+        var first = new FuelPoolRecipe(new ResourceLocation("pool", "a"), ingredient, gold, 8);
+        var later = new FuelPoolRecipe(new ResourceLocation("pool", "b"), ingredient, dirt, 8);
+        var priority = new FuelPoolRecipe(new ResourceLocation("pool", "z"), ingredient, dirt, 3);
+        var rod = new ItemStack(ModItems.RBMK_FUEL_ROD_ITEMS.get(0).get());
+        var fakeRod = new FuelPoolRecipe(new ResourceLocation("pool", "rod"), HbmIngredient.of(rod.getItem(), 1), dirt);
+        try {
+            manager.replaceRecipes(List.of(later, first, fakeRod));
+            var pages = FuelPoolRecipes.displayRecipes(level);
+            check(pages.size() == 33 && first.getId().equals(pages.get(0).recipeId())
+                    && pages.get(0).output().is(Items.GOLD_INGOT) && FuelPoolRecipes.cool(level, rod).isEmpty(),
+                    "only winning id and real rod cooling are advertised");
+            var request = WasteDrumMenu.transferRequest(pages.get(0));
+            var offered = marked.copy();
+            offered.getOrCreateTag().putInt("owner", 17);
+            menu.getSlot(12).set(new ItemStack(Items.IRON_INGOT));
+            menu.getSlot(13).set(offered.copy());
+            check(menu.fillRecipe(player, request, false) == RecipeTransferMenu.Result.READY, "live recipe");
+            var before = snapshot(menu);
+            manager.replaceRecipes(List.of(first, priority, later));
+            menu.handleTypedMenuAction(player, action, 4, request);
+            unchanged(menu, before, "an obsolete page must not fill another recipe");
+            var active = FuelPoolRecipes.displayRecipes(level).get(0);
+            check(priority.getId().equals(active.recipeId()) && FuelPoolRecipes.cool(level, offered).is(Items.DIRT),
+                    "source order precedes id");
+            var current = WasteDrumMenu.transferRequest(active);
+            manager.replaceRecipes(List.of());
+            menu.handleTypedMenuAction(player, action, 4, current);
+            unchanged(menu, before, "no hidden default recipe after deletion");
+            manager.replaceRecipes(List.of(priority));
+            menu.handleTypedMenuAction(player, action, 4, current);
+            check(ItemStack.matches(menu.getSlot(0).getItem(), offered) && !menu.getSlot(13).hasItem()
+                    && menu.getSlot(12).hasItem(), "actual input must satisfy partial NBT, preserving extra fields");
+            var planks = new FuelPoolRecipe(first.getId(), HbmIngredient.of(net.minecraft.tags.ItemTags.PLANKS, 1), gold);
+            manager.replaceRecipes(List.of(planks));
+            check(FuelPoolRecipes.findRecipe(level, new ItemStack(Items.OAK_PLANKS)) == planks
+                    && FuelPoolRecipes.findRecipe(level, new ItemStack(Items.BIRCH_PLANKS)) == planks
+                    && FuelPoolRecipes.findRecipe(level, offered) == null,
+                    "reloading the same id as a tag keeps every current member and drops the old item");
+        } finally {
+            manager.replaceRecipes(saved);
+            player.containerMenu = player.inventoryMenu;
+            drum.getDrops();
+            level.removeBlock(pos, false);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "solder_transfer")
+    public static void solderingTransferUsesCountedGroupsWithoutTouchingServiceSlots(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(2, 6, 2));
+        var player = playerAt(level, pos);
+        level.setBlock(pos, ModBlocks.MACHINE_SOLDERING_STATION.get().defaultBlockState(), 2);
+        var station = (SolderingStationBlockEntity) level.getBlockEntity(pos);
+        var menu = new SolderingStationMenu(6, player.getInventory(), station);
+        player.containerMenu = menu;
+        try {
+            var recipes = SolderingStationRecipeRuntime.recipes(level);
+            check(!recipes.isEmpty() && menu.slots.size() == 47, "soldering menu has eleven machine slots");
+            for (var recipe : recipes) {
+                player.getInventory().clearContent();
+                for (int i = 0; i < 6; i++) station.getItems().setStackInSlot(i, ItemStack.EMPTY);
+                int slot = 11;
+                for (var group : List.of(recipe.toppings(), recipe.pcb(), recipe.solder())) {
+                    for (var input : group) menu.getSlot(slot++).set(input.displayStacks().get(0).copyWithCount(input.count()));
+                }
+                var request = RecipeTransferMenu.request(recipe);
+                var before = snapshot(menu);
+                check(menu.fillRecipe(player, request, false) == RecipeTransferMenu.Result.READY,
+                        "counted transfer preview " + recipe.getId());
+                unchanged(menu, before, "solder preview");
+                menu.handleTypedMenuAction(player, HbmNetworkActions.SOLDERING_TRANSFER, 6, request);
+                check(recipe.matches(new ItemStack[]{menu.getSlot(0).getItem(), menu.getSlot(1).getItem(), menu.getSlot(2).getItem()},
+                        new ItemStack[]{menu.getSlot(3).getItem(), menu.getSlot(4).getItem()}, menu.getSlot(5).getItem())
+                        && player.getInventory().isEmpty(), "correct groups and amounts " + recipe.getId());
+                for (int i = 6; i < 11; i++) check(!menu.getSlot(i).hasItem(), "no output, battery or upgrade input");
+            }
+        } finally {
+            player.containerMenu = player.inventoryMenu;
+            for (int i = 0; i < 6; i++) station.getItems().setStackInSlot(i, ItemStack.EMPTY);
             level.removeBlock(pos, false);
         }
         helper.succeed();

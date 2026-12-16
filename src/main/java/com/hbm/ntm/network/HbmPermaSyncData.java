@@ -2,6 +2,7 @@ package com.hbm.ntm.network;
 
 import com.hbm.ntm.pollution.PollutionManager;
 import com.hbm.ntm.pollution.PollutionSavedData;
+import com.hbm.ntm.neutron.RBMKDialRuntime;
 import com.hbm.ntm.registry.ModEffects;
 import com.hbm.ntm.world.saveddata.TomImpactSavedData;
 import net.minecraft.nbt.CompoundTag;
@@ -23,6 +24,7 @@ public final class HbmPermaSyncData {
         PollutionSavedData.appendPermaSyncData(tag,
                 PollutionManager.getPollutionData(player.level(), player.blockPosition()));
         TomImpactSavedData.appendPermaSyncData(player.serverLevel(), tag);
+        RBMKDialRuntime.appendClientDials(tag, player.serverLevel());
         appendDeathEffectEntityIds(tag, deathEffectEntityIds(player));
         tag.putInt("dysonMembers", com.hbm.ntm.world.saveddata.WorldSavedDataHelper.getExisting(player.getServer(),
                 com.hbm.ntm.dyson.DysonWorldData.KEY, com.hbm.ntm.dyson.DysonWorldData::load)

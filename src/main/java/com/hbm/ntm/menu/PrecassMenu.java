@@ -20,7 +20,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 
 import java.util.List;
 
-public class PrecassMenu extends AbstractContainerMenu {
+public class PrecassMenu extends AbstractContainerMenu implements IndustrialRecipeTransfer {
     private static final int MACHINE_SLOT_COUNT = 22;
     private static final int PLAYER_INVENTORY_START = MACHINE_SLOT_COUNT;
     private static final int PLAYER_INVENTORY_END = PLAYER_INVENTORY_START + 27;

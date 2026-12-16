@@ -83,6 +83,7 @@ public final class LegacyModelReloadListener implements PreparableReloadListener
         ObjDoorModels.TRANSITION_SEAL.apply(prepared.transitionSeal());
         HbmBakedObjModelDiagnostics.apply(prepared.diagnostics());
         LegacyModelTexturePreload.apply(prepared.textures(), Minecraft.getInstance().getTextureManager());
+        LegacyModelLayerTextures.register(Minecraft.getInstance().getTextureManager());
         ObjAnimatedScenes.apply(prepared.scenes());
     }
 

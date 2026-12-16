@@ -108,7 +108,8 @@ public final class HazardRegistry {
         com.hbm.hazard.HazardSystem.trafos.add(new com.hbm.hazard.transformer.HazardTransformerRadiationNBT());
         // LBSM hazard bypasses are intentionally not modernized; keep legacy standard-mode behavior.
         com.hbm.hazard.HazardSystem.trafos.add(new com.hbm.hazard.transformer.HazardTransformerRadiationContainer());
-        // AE2 compatibility is frozen; retain its legacy transformer facade without activating it.
+        // User-authorized ME carried-cell radiation slice; no world/chunk emission.
+        com.hbm.hazard.HazardSystem.trafos.add(new com.hbm.hazard.transformer.HazardTransformerRadiationME());
     }
 
     private static void registerTransformers() {
@@ -1475,7 +1476,7 @@ public final class HazardRegistry {
     }
 
     public static float getStackRadiation(ItemStack stack) {
-        return getStackHazardLevel(stack, HazardType.RADIATION);
+        return getTotalHazardLevel(stack, HazardType.RADIATION) * stack.getCount();
     }
 
     private record LegacyMaterialShape(int quantity, List<String> prefixes) {

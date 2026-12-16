@@ -108,7 +108,8 @@ public class CustomNukeMenu extends AbstractContainerMenu {
 
     @Override
     public boolean stillValid(Player player) {
-        if (blockEntity != null && blockEntity.getLevel() != null && blockEntity.isRemoved()) {
+        if (blockEntity == null || blockEntity.isRemoved()
+                || blockEntity.getLevel() != null && blockEntity.getLevel().getBlockEntity(blockPos) != blockEntity) {
             return false;
         }
         return player.distanceToSqr(blockPos.getX() + 0.5D, blockPos.getY() + 0.5D, blockPos.getZ() + 0.5D) <= HbmInventoryMenuHelper.legacyMenuUseDistanceSqr(blockEntity);
@@ -160,7 +161,6 @@ public class CustomNukeMenu extends AbstractContainerMenu {
     }
 
     private static final class StatsData {
-        private static final int SCALE = 10;
         private static final int COUNT = 8;
         private final int[] values = new int[COUNT];
 
@@ -190,11 +190,11 @@ public class CustomNukeMenu extends AbstractContainerMenu {
         }
 
         private static int encode(float value) {
-            return Math.round(value * SCALE);
+            return Float.floatToIntBits(value);
         }
 
         private static float decode(int value) {
-            return value / (float) SCALE;
+            return Float.intBitsToFloat(value);
         }
     }
 }

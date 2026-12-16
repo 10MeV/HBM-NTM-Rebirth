@@ -211,7 +211,16 @@ public final class PollutionGameTests {
                 throw new AssertionError(e);
             }
             close(0.01F, PollutionManager.getPollution(level, pos, PollutionType.SOOT), "ceil(0.004*100)=1 mB overflow");
-            check(furnace.saveWithoutMetadata().getBoolean("isVenting"), "overflow sets source venting flag");
+            check(furnace.isVenting(), "overflow sets source venting flag");
+            var mirror = new RotaryFurnaceBlockEntity(pos, furnace.getBlockState());
+            mirror.handleUpdateTag(furnace.getUpdateTag());
+            check(mirror.isVenting(), "runtime snapshot conveys rotary overflow");
+            var disk = furnace.saveWithoutMetadata();
+            check(!disk.contains("isVenting"), "transient venting is excluded from disk");
+            var restored = new RotaryFurnaceBlockEntity(pos, furnace.getBlockState());
+            restored.load(disk);
+            check(!restored.isVenting(), "reloaded furnace cannot repeat a previous overflow");
+            equal(furnace.getSmokeTank().getMaxFill(), restored.getSmokeTank().getFill(), "full smoke buffer survives reload");
         });
     }
 

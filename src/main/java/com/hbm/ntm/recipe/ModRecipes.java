@@ -129,6 +129,8 @@ public final class ModRecipes {
             register("breeding_reactor", BreedingReactorRecipe.Serializer::new);
     public static final RecipeHolder<FuelPoolRecipe> FUEL_POOL =
             register("fuel_pool", FuelPoolRecipe.Serializer::new);
+    public static final RecipeHolder<ZirnoxRecipe> ZIRNOX =
+            register("zirnox_reactor", ZirnoxRecipe.Serializer::new);
     public static final RecipeHolder<TungstenCrateRecipe> TUNGSTEN_CRATE =
             register("tungsten_crate", TungstenCrateRecipe.Serializer::new);
     public static final RecipeHolder<ExposureChamberRecipe> EXPOSURE_CHAMBER =

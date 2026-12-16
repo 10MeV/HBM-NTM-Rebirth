@@ -4,10 +4,14 @@ import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraftforge.registries.ForgeRegistries;
 
@@ -55,5 +59,26 @@ public final class HbmRegistryUtil {
 
     public static boolean hasChunkAt(LevelReader level, BlockPos pos) {
         return level.hasChunk(SectionPos.blockToSectionCoord(pos.getX()), SectionPos.blockToSectionCoord(pos.getZ()));
+    }
+
+    /** Whether a lookup can read this position without requesting or waiting for a chunk. */
+    public static boolean isBlockLoaded(BlockGetter level, BlockPos pos) {
+        if (level == null || pos == null) {
+            return false;
+        }
+        if (level instanceof ServerLevel serverLevel) {
+            return serverLevel.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4) != null;
+        }
+        return !(level instanceof LevelReader reader) || hasChunkAt(reader, pos);
+    }
+
+    /** A revived reference can share its position and block state with a different live entity. */
+    public static boolean isCurrentBlockEntity(BlockEntity entity) {
+        return entity != null && isCurrentBlockEntity(entity.getLevel(), entity.getBlockPos(), entity);
+    }
+
+    public static boolean isCurrentBlockEntity(Level level, BlockPos pos, BlockEntity entity) {
+        return entity != null && !entity.isRemoved() && entity.getLevel() == level && entity.getBlockPos().equals(pos)
+                && isBlockLoaded(level, pos) && level.getBlockEntity(pos) == entity;
     }
 }

@@ -108,13 +108,8 @@ public class RBMKConsoleScreen extends AbstractContainerScreen<RBMKConsoleMenu> 
         if (!levelBox.isMouseOver(mouseX, mouseY)) {
             setFocused(null);
         }
-        int gridLeft = leftPos + GRID_X;
-        int gridTop = topPos + GRID_Y;
-        if (mouseX >= gridLeft && mouseX < gridLeft + GRID_SIZE * CELL
-                && mouseY >= gridTop && mouseY < gridTop + GRID_SIZE * CELL) {
-            int x = ((int) mouseX - gridLeft) / CELL;
-            int y = ((int) mouseY - gridTop) / CELL;
-            int index = y * GRID_SIZE + x;
+        int index = gridIndexAt(mouseX, mouseY);
+        if (index >= 0) {
             RBMKConsolePlanner.ColumnSnapshot column = columnAt(console().columns(), index);
             if (column != null) {
                 selected[index] = !selected[index];
@@ -134,7 +129,7 @@ public class RBMKConsoleScreen extends AbstractContainerScreen<RBMKConsoleMenu> 
             LegacyGuiElements.playClickSound(1.5F);
             return true;
         }
-        if (isHovering(70, 82, 12, 12, mouseX, mouseY)) {
+        if (LegacyGuiElements.checkClick(mouseX, mouseY, leftPos, topPos, 70, 82, 12, 12)) {
             cycleCompressor();
             LegacyGuiElements.playClickSound();
             return true;
@@ -150,11 +145,11 @@ public class RBMKConsoleScreen extends AbstractContainerScreen<RBMKConsoleMenu> 
                 return true;
             }
         }
-        if (isHovering(30, 138, 28, 28, mouseX, mouseY)) {
+        if (LegacyGuiElements.checkClick(mouseX, mouseY, leftPos, topPos, 30, 138, 28, 28)) {
             pressAz5();
             return true;
         }
-        if (isHovering(48, 82, 12, 12, mouseX, mouseY)) {
+        if (LegacyGuiElements.checkClick(mouseX, mouseY, leftPos, topPos, 48, 82, 12, 12)) {
             applyLevel();
             return true;
         }
@@ -240,6 +235,15 @@ public class RBMKConsoleScreen extends AbstractContainerScreen<RBMKConsoleMenu> 
         return columns == null || index < 0 || index >= columns.length ? null : columns[index];
     }
 
+    private int gridIndexAt(double mouseX, double mouseY) {
+        double x = mouseX - leftPos - GRID_X;
+        double y = mouseY - topPos - GRID_Y;
+        if (x < 0 || y < 0 || x >= GRID_SIZE * CELL || y >= GRID_SIZE * CELL) {
+            return -1;
+        }
+        return (int) y / CELL * GRID_SIZE + (int) x / CELL;
+    }
+
     private RBMKConsoleBlockEntity console() {
         return menu.getBlockEntity();
     }
@@ -302,9 +306,7 @@ public class RBMKConsoleScreen extends AbstractContainerScreen<RBMKConsoleMenu> 
         RBMKConsolePlanner.ColumnSnapshot[] columns = console().columns();
         for (int i = 0; i < selected.length; i++) {
             RBMKConsolePlanner.ColumnSnapshot column = columnAt(columns, i);
-            selected[i] = column != null
-                    && column.type() == RBMKConsolePlanner.ColumnType.CONTROL
-                    && column.data().getShort("color") == color;
+            selected[i] = column != null && column.manualColorIndex() == color;
         }
     }
 
@@ -346,11 +348,9 @@ public class RBMKConsoleScreen extends AbstractContainerScreen<RBMKConsoleMenu> 
     }
 
     private void renderLegacyTooltips(GuiGraphics graphics, int mouseX, int mouseY) {
-        if (mouseX >= leftPos + GRID_X && mouseX < leftPos + GRID_X + GRID_SIZE * CELL
-                && mouseY > topPos + GRID_Y && mouseY <= topPos + GRID_Y + GRID_SIZE * CELL) {
-            int x = (mouseX - leftPos - GRID_X) / CELL;
-            int y = (mouseY - topPos - GRID_Y) / CELL;
-            RBMKConsolePlanner.ColumnSnapshot column = columnAt(console().columns(), y * GRID_SIZE + x);
+        int index = gridIndexAt(mouseX, mouseY);
+        if (index >= 0) {
+            RBMKConsolePlanner.ColumnSnapshot column = columnAt(console().columns(), index);
             if (column != null && column.type() != null) {
                 List<Component> lines = new ArrayList<>();
                 lines.add(Component.translatable("display.hbm_ntm_rebirth.rbmk.column." + column.type().name().toLowerCase(java.util.Locale.ROOT)));
@@ -370,7 +370,7 @@ public class RBMKConsoleScreen extends AbstractContainerScreen<RBMKConsoleMenu> 
             graphics.renderTooltip(font, Component.translatable("text.hbm_ntm_rebirth.967549497036"), mouseX, mouseY);
             return;
         }
-        if (isHovering(70, 82, 12, 12, mouseX, mouseY)) {
+        if (LegacyGuiElements.checkClick(mouseX, mouseY, leftPos, topPos, 70, 82, 12, 12)) {
             graphics.renderTooltip(font, Component.translatable("text.hbm_ntm_rebirth.9d6525dc55bc"), mouseX, mouseY);
             return;
         }
@@ -430,14 +430,15 @@ public class RBMKConsoleScreen extends AbstractContainerScreen<RBMKConsoleMenu> 
         return component.copy().withStyle(style);
     }
 
-    private static String colorName(int color) {
-        return switch (color) {
+    private static Component colorName(int color) {
+        String name = switch (color) {
             case 0 -> "red";
             case 1 -> "yellow";
             case 2 -> "green";
             case 3 -> "blue";
             default -> "purple";
         };
+        return Component.translatable("color.minecraft." + name);
     }
 
     private void renderColumnOverlays(GuiGraphics graphics, int x, int y, RBMKConsolePlanner.ColumnSnapshot column) {
@@ -446,7 +447,7 @@ public class RBMKConsoleScreen extends AbstractContainerScreen<RBMKConsoleMenu> 
         graphics.blit(TEXTURE, x, y + CELL - heat, 0, 192 - heat, 10, heat);
         switch (column.type()) {
             case CONTROL -> {
-                int color = data.getShort("color");
+                int color = column.manualColorIndex();
                 if (color > -1) {
                     graphics.blit(TEXTURE, x, y, color * CELL, 202, CELL, CELL);
                 }

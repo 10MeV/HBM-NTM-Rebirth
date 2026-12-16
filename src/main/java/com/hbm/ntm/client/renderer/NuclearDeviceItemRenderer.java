@@ -59,7 +59,7 @@ public class NuclearDeviceItemRenderer extends BlockEntityWithoutLevelRenderer {
             applyLegacyInventory(kind, poseStack);
         }
         applyLegacyCommon(kind, poseStack);
-        NuclearDeviceRenderer.renderKind(kind, poseStack, buffer, packedLight, packedOverlay);
+        NuclearDeviceRenderer.renderItemKind(kind, poseStack, buffer, packedLight, packedOverlay);
         poseStack.popPose();
     }
 

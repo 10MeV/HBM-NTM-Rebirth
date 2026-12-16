@@ -101,9 +101,12 @@ public class LegacyShimmerWeaponItem extends HbmAbilitySwordItem {
     private InteractionResult useAxeOn(Level level, BlockPos clickedPos) {
         if (!level.isClientSide) {
             play(level, clickedPos, ModSounds.WEAPON_KAPENG.get());
-            destroyIfBreakable(level, clickedPos);
-            destroyIfBreakable(level, clickedPos.above());
-            destroyIfBreakable(level, clickedPos.below());
+            try (var ignored = com.hbm.ntm.sound.BlockBreakSoundBatch.begin(level,
+                    java.util.List.of(clickedPos, clickedPos.above(), clickedPos.below()))) {
+                destroyIfBreakable(level, clickedPos);
+                destroyIfBreakable(level, clickedPos.above());
+                destroyIfBreakable(level, clickedPos.below());
+            }
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }

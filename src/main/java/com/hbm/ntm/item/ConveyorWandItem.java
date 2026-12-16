@@ -10,6 +10,7 @@ import com.hbm.ntm.block.conveyor.ChuteConveyorBlock;
 import com.hbm.ntm.block.conveyor.ConveyorBlock;
 import com.hbm.ntm.block.conveyor.LiftConveyorBlock;
 import com.hbm.ntm.registry.ModBlocks;
+import com.hbm.ntm.util.HbmTextUtil;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -76,7 +77,9 @@ public class ConveyorWandItem extends Item implements LegacyLookOverlayItemProvi
 
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.translatable("item.hbm_ntm_rebirth.conveyor_wand.desc").withStyle(ChatFormatting.GRAY));
+        for (String line : HbmTextUtil.resolveKeyArray("item.hbm_ntm_rebirth.conveyor_wand.desc")) {
+            tooltip.add(Component.literal(line).withStyle(ChatFormatting.GRAY));
+        }
         if (getType(stack).hasVertical()) {
             tooltip.add(Component.translatable("item.hbm_ntm_rebirth.conveyor_wand.vertical.desc").withStyle(ChatFormatting.AQUA));
         }
@@ -113,9 +116,11 @@ public class ConveyorWandItem extends Item implements LegacyLookOverlayItemProvi
 
             switch (result.status()) {
                 case SUCCESS -> {
-                    placeRoute(level, player, stack, result.placements());
-                    consumeRouteItems(player, stack, result.placements().size());
-                    player.displayClientMessage(Component.translatable("item.hbm_ntm_rebirth.conveyor_wand.built"), true);
+                    int placed = placeRoute(level, player, stack, result.placements());
+                    consumeRouteItems(player, stack, placed);
+                    player.displayClientMessage(Component.translatable(placed == result.placements().size()
+                            ? "item.hbm_ntm_rebirth.conveyor_wand.built"
+                            : "item.hbm_ntm_rebirth.conveyor_wand.obstructed"), true);
                 }
                 case NOT_ENOUGH_CONVEYORS -> player.displayClientMessage(Component.translatable("item.hbm_ntm_rebirth.conveyor_wand.not_enough"), true);
                 case OBSTRUCTED -> player.displayClientMessage(Component.translatable("item.hbm_ntm_rebirth.conveyor_wand.obstructed"), true);
@@ -129,7 +134,7 @@ public class ConveyorWandItem extends Item implements LegacyLookOverlayItemProvi
     @Override
     public void inventoryTick(ItemStack stack, Level level, Entity entity, int slot, boolean selected) {
         if (!selected && hasStart(stack) && entity instanceof Player player) {
-            ItemStack held = player.getMainHandItem();
+            ItemStack held = heldWand(player);
             if (!held.is(this) || getType(held) != getType(stack)) {
                 clearStart(stack);
             }
@@ -199,10 +204,17 @@ public class ConveyorWandItem extends Item implements LegacyLookOverlayItemProvi
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
-    private static void placeRoute(Level level, Player player, ItemStack stack, List<ConveyorRoutePlanner.Placement> placements) {
+    private static int placeRoute(Level level, Player player, ItemStack stack, List<ConveyorRoutePlanner.Placement> placements) {
+        int placed = 0;
         for (ConveyorRoutePlanner.Placement placement : placements) {
-            placeConveyor(level, player, stack, placement.pos(), blockForKind(placement.kind()), placement.legacyMetadata());
+            // Earlier placements can trigger neighbor updates that obstruct a later position.
+            if (!isReplaceable(level, player, stack, placement.pos())
+                    || !placeConveyor(level, player, stack, placement.pos(), blockForKind(placement.kind()), placement.legacyMetadata())) {
+                break;
+            }
+            placed++;
         }
+        return placed;
     }
 
     private static boolean placeConveyor(Level level, Player player, ItemStack stack, BlockPos pos, Block block, int legacyMetadata) {
@@ -214,6 +226,9 @@ public class ConveyorWandItem extends Item implements LegacyLookOverlayItemProvi
     }
 
     private static boolean isReplaceable(Level level, Player player, ItemStack stack, BlockPos pos) {
+        if (!level.isInWorldBounds(pos) || !level.getWorldBorder().isWithinBounds(pos)) {
+            return false;
+        }
         BlockHitResult hit = new BlockHitResult(pos.getCenter(), Direction.UP, pos, false);
         BlockPlaceContext placeContext = new BlockPlaceContext(level, player, net.minecraft.world.InteractionHand.MAIN_HAND, stack, hit);
         return level.getBlockState(pos).canBeReplaced(placeContext);
@@ -292,7 +307,7 @@ public class ConveyorWandItem extends Item implements LegacyLookOverlayItemProvi
 
         int count = 0;
         ConveyorRoutePlanner.ConveyorWandType selectedType = getType(selected);
-        for (ItemStack stack : player.getInventory().items) {
+        for (ItemStack stack : routeInventory(player)) {
             if (stack.is(selected.getItem()) && getType(stack) == selectedType) {
                 count += stack.getCount();
             }
@@ -301,14 +316,15 @@ public class ConveyorWandItem extends Item implements LegacyLookOverlayItemProvi
     }
 
     private static void consumeRouteItems(Player player, ItemStack selected, int count) {
-        if (player.getAbilities().instabuild) {
+        if (count <= 0 || player.getAbilities().instabuild) {
             return;
         }
 
         ConveyorRoutePlanner.ConveyorWandType selectedType = getType(selected);
+        Item selectedItem = selected.getItem();
         int remaining = count;
-        for (ItemStack stack : player.getInventory().items) {
-            if (stack.is(selected.getItem()) && getType(stack) == selectedType) {
+        for (ItemStack stack : routeInventory(player)) {
+            if (stack.is(selectedItem) && getType(stack) == selectedType) {
                 int removing = Math.min(remaining, stack.getCount());
                 stack.shrink(removing);
                 remaining -= removing;
@@ -319,6 +335,16 @@ public class ConveyorWandItem extends Item implements LegacyLookOverlayItemProvi
         }
         player.getInventory().setChanged();
         player.containerMenu.broadcastChanges();
+    }
+
+    private static Iterable<ItemStack> routeInventory(Player player) {
+        return com.google.common.collect.Iterables.concat(player.getInventory().items, player.getInventory().offhand);
+    }
+
+    /** Matches use-on hand priority, including the modern offhand placement path. */
+    public static ItemStack heldWand(Player player) {
+        ItemStack mainHand = player.getMainHandItem();
+        return mainHand.getItem() instanceof ConveyorWandItem ? mainHand : player.getOffhandItem();
     }
 
     public static boolean hasStart(ItemStack stack) {
@@ -343,7 +369,7 @@ public class ConveyorWandItem extends Item implements LegacyLookOverlayItemProvi
                 start.side(),
                 clickedPos,
                 side,
-                start.count(),
+                Math.min(start.count(), countAvailable(player, stack)),
                 player.getYRot(),
                 pos -> isReplaceable(level, player, stack, pos),
                 pos -> blockKindAt(level, pos)));

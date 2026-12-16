@@ -1,5 +1,6 @@
 package com.hbm.ntm.compat.jei;
 
+import com.hbm.ntm.item.RBMKFuelRodItem;
 import com.hbm.ntm.recipe.FuelPoolRecipes;
 import java.util.List;
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
@@ -7,8 +8,8 @@ import mezz.jei.api.gui.drawable.IDrawable;
 import mezz.jei.api.gui.drawable.IDrawableStatic;
 import mezz.jei.api.helpers.IGuiHelper;
 import mezz.jei.api.recipe.IFocusGroup;
+import mezz.jei.api.recipe.RecipeIngredientRole;
 import mezz.jei.api.recipe.RecipeType;
-import mezz.jei.api.recipe.category.IRecipeCategory;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ItemLike;
@@ -68,6 +69,12 @@ public final class FuelPoolRecipeCategory implements HbmJeiRecipeCategory<FuelPo
             IFocusGroup focuses) {
         LegacyNeiUniversalLayout.addInputSlots(builder, slotBackground, List.of(List.of(recipe.input())));
         LegacyNeiUniversalLayout.addOutputSlots(builder, slotBackground, List.of(List.of(recipe.output())));
+        if (recipe.input().getItem() instanceof RBMKFuelRodItem rod) {
+            // NEI matched any cold rod here. Keep JEI's different pellet
+            // subtypes searchable without showing extra outputs or recipes.
+            builder.addInvisibleIngredients(RecipeIngredientRole.OUTPUT)
+                    .addItemStacks(RBMKFuelDisassemblyRecipeCategory.coldLookupStacks(rod));
+        }
         LegacyNeiUniversalLayout.addMachineCatalyst(builder, machineBackground, catalyst);
     }
 }

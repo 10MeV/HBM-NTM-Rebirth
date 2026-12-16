@@ -2,5 +2,15 @@
   "parent": "minecraft:item/generated",
   "textures": {
     "layer0": "hbm_ntm_rebirth:item/blueprints"
-  }
+  },
+  "overrides": [
+    {
+      "predicate": { "hbm_ntm_rebirth:blueprint_kind": 0.5 },
+      "model": "hbm_ntm_rebirth:item/blueprints_discover"
+    },
+    {
+      "predicate": { "hbm_ntm_rebirth:blueprint_kind": 1.0 },
+      "model": "hbm_ntm_rebirth:item/blueprints_secret"
+    }
+  ]
 }

@@ -59,7 +59,18 @@ public final class RBMKFuelDisassemblyRecipeCategory
         return recipes;
     }
 
-    private static DisplayRecipe recipe(RBMKFuelRodRegistry.Entry entry, Item rod, Item pellet,
+    static List<ItemStack> coldLookupStacks(RBMKFuelRodItem rod) {
+        var entry = RBMKFuelRodRegistry.find(rod.getLegacyRodId()).orElseThrow();
+        List<ItemStack> stacks = new ArrayList<>();
+        stacks.add(new ItemStack(rod)); // Not yet depleted enough to disassemble.
+        for (int meta = 0; meta <= 4; meta++) {
+            stacks.add(coldStack(entry, rod, meta, false));
+            if (entry.pelletXenonOverlay()) stacks.add(coldStack(entry, rod, meta, true));
+        }
+        return stacks;
+    }
+
+    private static ItemStack coldStack(RBMKFuelRodRegistry.Entry entry, Item rod,
             int depletionMeta, boolean highXenon) {
         ItemStack input = new ItemStack(rod);
         if (input.getItem() instanceof RBMKFuelRodItem rodItem) {
@@ -70,6 +81,12 @@ public final class RBMKFuelDisassemblyRecipeCategory
             }
             rodItem.setState(input, state);
         }
+        return input;
+    }
+
+    private static DisplayRecipe recipe(RBMKFuelRodRegistry.Entry entry, Item rod, Item pellet,
+            int depletionMeta, boolean highXenon) {
+        ItemStack input = coldStack(entry, rod, depletionMeta, highXenon);
         int pelletMeta = depletionMeta + (highXenon ? 5 : 0);
         ItemStack output = new ItemStack(pellet, RBMKFuelRodRegistry.DISASSEMBLY_PELLET_COUNT);
         output.setDamageValue(pelletMeta);

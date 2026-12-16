@@ -1,7 +1,11 @@
 package com.hbm.ntm.energy;
 
+import com.hbm.ntm.util.HbmRegistryUtil;
 import java.util.function.BooleanSupplier;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import org.jetbrains.annotations.Nullable;
 
 public class HbmEnergyStorage implements HbmEnergyProvider, HbmEnergyReceiver, HbmLoadedEnergy {
     public static final String DEFAULT_POWER_TAG = "Power";
@@ -11,6 +15,7 @@ public class HbmEnergyStorage implements HbmEnergyProvider, HbmEnergyReceiver, H
     private long maxExtract;
     private long power;
     private BooleanSupplier loadedCheck;
+    @Nullable private BlockEntity receiverHost;
 
     public HbmEnergyStorage(long maxPower) {
         this(maxPower, maxPower, maxPower);
@@ -65,9 +70,15 @@ public class HbmEnergyStorage implements HbmEnergyProvider, HbmEnergyReceiver, H
         return this;
     }
 
+    /** Opt in only for machines whose native and Forge inputs share this physical store. */
+    public void bindMachineReceiver(BlockEntity host) {
+        receiverHost = host;
+    }
+
     @Override
     public boolean isEnergyLoaded() {
-        return loadedCheck == null || loadedCheck.getAsBoolean();
+        return (loadedCheck == null || loadedCheck.getAsBoolean())
+                && (receiverHost == null || HbmRegistryUtil.isCurrentBlockEntity(receiverHost));
     }
 
     @Override
@@ -85,8 +96,16 @@ public class HbmEnergyStorage implements HbmEnergyProvider, HbmEnergyReceiver, H
         if (power <= 0L) {
             return 0L;
         }
+        // Detached stores still support standalone calculations. A former world owner cannot receive again.
+        if (receiverHost != null && (receiverHost.isRemoved() || receiverHost.hasLevel() && !isEnergyLoaded())) {
+            return power;
+        }
         long cappedTransfer = Math.min(power, maxReceive);
         long cappedRemainder = HbmEnergyReceiver.super.transferPower(cappedTransfer);
+        // Network settlement can run after the host tick. Avoid neighbor updates and keep NBT reads clean.
+        if (cappedRemainder < cappedTransfer && receiverHost != null && receiverHost.getLevel() instanceof ServerLevel level) {
+            level.blockEntityChanged(receiverHost.getBlockPos());
+        }
         return power - cappedTransfer + cappedRemainder;
     }
 

@@ -18,6 +18,10 @@ public class RadioTorchSenderBlockEntity extends RadioTorchDeviceBlockEntity {
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, RadioTorchSenderBlockEntity torch) {
+        if (!com.hbm.ntm.util.HbmRegistryUtil.isBlockLoaded(level, torch.attachedPos())) {
+            torch.networkPackLegacyRadioTorch();
+            return;
+        }
         int input = torch.attachedRedstoneInput(level);
         RTTYDeviceState.BroadcastDecision decision = torch.radio.evaluateBroadcastInput(input);
         if (decision.shouldBroadcast()) {

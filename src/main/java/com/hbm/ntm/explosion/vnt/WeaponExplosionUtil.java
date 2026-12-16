@@ -201,11 +201,16 @@ public final class WeaponExplosionUtil {
 
     public static void spawnBalefire(Level level, double x, double y, double z, int range,
             double cloudX, double cloudY, double cloudZ) {
+        spawnBalefire(level, x, y, z, range, cloudX, cloudY, cloudZ, range);
+    }
+
+    public static void spawnBalefire(Level level, double x, double y, double z, int range,
+            double cloudX, double cloudY, double cloudZ, float cloudRadius) {
         if (level == null || level.isClientSide() || range <= 0) {
             return;
         }
         level.addFreshEntity(BalefireExplosionEntity.create(level, x, y, z, range));
-        NuclearExplosionUtil.spawnBalefireCloud(level, range, cloudX, cloudY, cloudZ);
+        NuclearExplosionUtil.spawnBalefireCloud(level, cloudRadius, cloudX, cloudY, cloudZ);
     }
 
     private WeaponExplosionUtil() {

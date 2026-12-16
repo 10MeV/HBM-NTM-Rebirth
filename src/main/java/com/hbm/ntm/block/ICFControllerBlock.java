@@ -1,13 +1,15 @@
 package com.hbm.ntm.block;
 
-import com.hbm.ntm.blockentity.ICFControllerBlockEntity;
 import com.hbm.ntm.blockentity.ICFAssembledBlockEntity;
+import com.hbm.ntm.blockentity.ICFControllerBlockEntity;
 import com.hbm.ntm.network.ModMessages;
 import com.hbm.ntm.particle.ParticleUtil;
 import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.registry.ModBlocks;
-import java.util.LinkedHashMap;
+import com.hbm.ntm.util.HbmRegistryUtil;
+import java.util.ArrayDeque;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
@@ -29,7 +31,9 @@ import org.jetbrains.annotations.Nullable;
 
 @SuppressWarnings("deprecation")
 public class ICFControllerBlock extends HorizontalMachineBlock implements EntityBlock {
-    private static final int MAX_SIZE = 1024;
+    public static final int MAX_SIZE = 1024;
+    private static final Direction[] SCAN_ORDER = {Direction.EAST, Direction.WEST, Direction.UP, Direction.DOWN,
+            Direction.SOUTH, Direction.NORTH};
 
     public ICFControllerBlock(Properties properties) {
         super(properties);
@@ -87,15 +91,12 @@ public class ICFControllerBlock extends HorizontalMachineBlock implements Entity
             @Nullable ServerPlayer player) {
         AssemblyResult result = scanAssembly(level, pos, state);
         if (result.ok()) {
-            for (Map.Entry<BlockPos, PartState> entry : result.parts().entrySet()) {
-                BlockPos partPos = entry.getKey();
-                PartState partState = entry.getValue();
-                level.setBlock(partPos, ModBlocks.ICF_BLOCK.get().defaultBlockState()
-                        .setValue(ICFAssembledBlock.PORT, partState.part() == ICFPart.PORT), Block.UPDATE_ALL);
-                if (level.getBlockEntity(partPos) instanceof ICFAssembledBlockEntity assembledBlock) {
-                    assembledBlock.setOriginal(partState.state(), pos, partState.part() == ICFPart.PORT);
-                }
+            BlockPos error = convertParts(level, pos, state, controller, result.parts());
+            if (error != null) {
+                result = AssemblyResult.error(error, "text.hbm_ntm_rebirth.f0f8679dada3");
             }
+        }
+        if (result.ok()) {
             controller.setup(result.parts().keySet(), result.ports(), result.cells(), result.emitters(), result.capacitors(),
                     result.turbochargers());
         } else {
@@ -106,57 +107,100 @@ public class ICFControllerBlock extends HorizontalMachineBlock implements Entity
         }
     }
 
+    @Nullable
+    private static BlockPos convertParts(Level level, BlockPos pos, BlockState state,
+            ICFControllerBlockEntity controller, Map<BlockPos, PartState> parts) {
+        // Neighbor updates during placement can replace the controller or an already placed part.
+        // Retain the actual instances so rollback never touches another assembly at the same coordinates.
+        var converted = new ArrayDeque<ICFAssembledBlockEntity>();
+        BlockPos error = null;
+        for (Map.Entry<BlockPos, PartState> entry : parts.entrySet()) {
+            BlockPos partPos = entry.getKey();
+            PartState part = entry.getValue();
+            boolean port = part.part() == ICFPart.PORT;
+            BlockState target = ModBlocks.ICF_BLOCK.get().defaultBlockState().setValue(ICFAssembledBlock.PORT, port);
+            if (controller.isRemoved() || !HbmRegistryUtil.isBlockLoaded(level, partPos)
+                    || level.getBlockState(partPos) != part.state()
+                    || !level.setBlock(partPos, target, Block.UPDATE_ALL)) {
+                error = partPos;
+                break;
+            }
+            BlockEntity placed = level.getBlockEntity(partPos);
+            if (!(placed instanceof ICFAssembledBlockEntity facade) || level.getBlockState(partPos) != target) {
+                if (placed == null && level.getBlockState(partPos) == target) {
+                    level.setBlock(partPos, part.state(), Block.UPDATE_ALL);
+                }
+                error = partPos;
+                break;
+            }
+            facade.setOriginal(part.state(), pos, port);
+            converted.push(facade);
+        }
+        if (error == null && (controller.isRemoved() || level.getBlockState(pos) != state
+                || level.getBlockEntity(pos) != controller)) {
+            error = pos;
+        }
+        if (error == null) {
+            for (var facade : converted) {
+                if (facade.isRemoved() || !facade.isLinkedTo(pos)) {
+                    error = facade.getBlockPos();
+                    break;
+                }
+            }
+        }
+        if (error != null) {
+            for (var facade : converted) {
+                BlockPos at = facade.getBlockPos();
+                if (!facade.isRemoved() && facade.isLinkedTo(pos) && HbmRegistryUtil.isBlockLoaded(level, at)
+                        && level.getBlockEntity(at) == facade) {
+                    facade.restoreOriginalBlock();
+                }
+            }
+        }
+        return error;
+    }
+
     private AssemblyResult scanAssembly(Level level, BlockPos controllerPos, BlockState controllerState) {
         Direction dir = controllerState.getValue(FACING).getOpposite();
         Map<BlockPos, PartState> parts = new LinkedHashMap<>();
-        Set<BlockPos> visited = new HashSet<>();
         Set<BlockPos> ports = new HashSet<>();
         Set<BlockPos> cells = new HashSet<>();
         Set<BlockPos> emitters = new HashSet<>();
         Set<BlockPos> capacitors = new HashSet<>();
         Set<BlockPos> turbochargers = new HashSet<>();
-        visited.add(controllerPos.immutable());
-        AssemblyResult result = floodFill(level, controllerPos.relative(dir), parts, visited, ports, cells, emitters,
-                capacitors, turbochargers);
-        return result.ok()
-                ? AssemblyResult.success(parts, ports, cells, emitters, capacitors, turbochargers)
-                : result;
-    }
-
-    private AssemblyResult floodFill(Level level, BlockPos pos, Map<BlockPos, PartState> parts, Set<BlockPos> visited,
-            Set<BlockPos> ports, Set<BlockPos> cells, Set<BlockPos> emitters, Set<BlockPos> capacitors,
-            Set<BlockPos> turbochargers) {
-        if (visited.contains(pos)) {
-            return AssemblyResult.success(parts, ports, cells, emitters, capacitors, turbochargers);
-        }
-        if (visited.size() >= MAX_SIZE) {
-            return AssemblyResult.error(pos, "text.hbm_ntm_rebirth.77156dc0636b");
-        }
-        BlockState state = level.getBlockState(pos);
-        ICFPart part = ICFPart.fromBlock(state.getBlock());
-        if (part == null) {
-            return AssemblyResult.error(pos, "text.hbm_ntm_rebirth.f0f8679dada3");
-        }
-        visited.add(pos);
-        parts.put(pos.immutable(), new PartState(part, state));
-        switch (part) {
-            case PORT -> {
-                ports.add(pos);
-                return AssemblyResult.success(parts, ports, cells, emitters, capacitors, turbochargers);
+        // Keep the source depth-first order for the first error marker without recursive stack growth.
+        var pending = new ArrayDeque<BlockPos>();
+        pending.push(controllerPos.relative(dir));
+        while (!pending.isEmpty()) {
+            BlockPos pos = pending.pop();
+            if (pos.equals(controllerPos) || parts.containsKey(pos)) continue;
+            if (parts.size() + 1 >= MAX_SIZE) {
+                return AssemblyResult.error(pos, "text.hbm_ntm_rebirth.77156dc0636b");
             }
-            case CELL -> cells.add(pos);
-            case EMITTER -> emitters.add(pos);
-            case CAPACITOR -> capacitors.add(pos);
-            case TURBO -> turbochargers.add(pos);
-            case CASING -> {
-                return AssemblyResult.success(parts, ports, cells, emitters, capacitors, turbochargers);
+            if (!HbmRegistryUtil.isBlockLoaded(level, pos)) {
+                return AssemblyResult.error(pos, "");
             }
-        }
-        for (Direction direction : Direction.values()) {
-            AssemblyResult result = floodFill(level, pos.relative(direction), parts, visited, ports, cells, emitters,
-                    capacitors, turbochargers);
-            if (!result.ok()) {
-                return result;
+            BlockState state = level.getBlockState(pos);
+            ICFPart part = ICFPart.fromBlock(state.getBlock());
+            if (part == null) {
+                return AssemblyResult.error(pos, "text.hbm_ntm_rebirth.f0f8679dada3");
+            }
+            parts.put(pos, new PartState(part, state));
+            switch (part) {
+                case PORT -> {
+                    ports.add(pos);
+                    continue;
+                }
+                case CELL -> cells.add(pos);
+                case EMITTER -> emitters.add(pos);
+                case CAPACITOR -> capacitors.add(pos);
+                case TURBO -> turbochargers.add(pos);
+                case CASING -> {
+                    continue;
+                }
+            }
+            for (int i = SCAN_ORDER.length - 1; i >= 0; i--) {
+                pending.push(pos.relative(SCAN_ORDER[i]));
             }
         }
         return AssemblyResult.success(parts, ports, cells, emitters, capacitors, turbochargers);

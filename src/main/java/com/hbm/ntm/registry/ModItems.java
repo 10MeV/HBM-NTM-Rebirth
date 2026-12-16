@@ -2245,13 +2245,13 @@ public final class ModItems {
                     "item.hbm_ntm_rebirth.cell_anti_schrabidium"));
     public static final RegistryObject<Item> PELLET_ANTIMATTER = registerLegacy("pellet_antimatter",
             () -> new AntimatterClusterItem(new Item.Properties().craftRemainder(CELL_EMPTY.get())));
-    public static final RegistryObject<Item> CUSTOM_TNT = simpleItem("custom_tnt");
-    public static final RegistryObject<Item> CUSTOM_NUKE = simpleItem("custom_nuke");
-    public static final RegistryObject<Item> CUSTOM_HYDRO = simpleItem("custom_hydro");
-    public static final RegistryObject<Item> CUSTOM_AMAT = simpleItem("custom_amat");
-    public static final RegistryObject<Item> CUSTOM_DIRTY = simpleItem("custom_dirty");
-    public static final RegistryObject<Item> CUSTOM_SCHRAB = simpleItem("custom_schrab");
-    public static final RegistryObject<Item> CUSTOM_FALL = simpleStackOneItem("custom_fall");
+    public static final RegistryObject<Item> CUSTOM_TNT = registerLegacy("custom_tnt", () -> new ItemCustomLore(new Item.Properties().stacksTo(1)));
+    public static final RegistryObject<Item> CUSTOM_NUKE = registerLegacy("custom_nuke", () -> new ItemCustomLore(new Item.Properties().stacksTo(1)));
+    public static final RegistryObject<Item> CUSTOM_HYDRO = registerLegacy("custom_hydro", () -> new ItemCustomLore(new Item.Properties().stacksTo(1)));
+    public static final RegistryObject<Item> CUSTOM_AMAT = registerLegacy("custom_amat", () -> new ItemCustomLore(new Item.Properties().stacksTo(1)));
+    public static final RegistryObject<Item> CUSTOM_DIRTY = registerLegacy("custom_dirty", () -> new ItemCustomLore(new Item.Properties().stacksTo(1)));
+    public static final RegistryObject<Item> CUSTOM_SCHRAB = registerLegacy("custom_schrab", () -> new ItemCustomLore(new Item.Properties().stacksTo(1)));
+    public static final RegistryObject<Item> CUSTOM_FALL = registerLegacy("custom_fall", () -> new ItemCustomLore(new Item.Properties().stacksTo(1)));
     public static final RegistryObject<Item> CUBE_POWER = registerLegacy("cube_power",
             () -> new HbmBatteryItem(new Item.Properties(), 1_000_000_000_000_000_000L,
                     1_000_000_000_000_000L, 1_000_000_000_000_000L));
@@ -2967,12 +2967,11 @@ public final class ModItems {
     public static final RegistryObject<Item> LASER_CRYSTAL_CMB = simpleStackOneItem("laser_crystal_cmb");
     public static final RegistryObject<Item> LASER_CRYSTAL_DNT = simpleStackOneItem("laser_crystal_dnt");
     public static final RegistryObject<Item> LASER_CRYSTAL_DIGAMMA = simpleStackOneItem("laser_crystal_digamma");
-    public static final RegistryObject<Item> ICF_PELLET_EMPTY = simpleStackOneItem("icf_pellet_empty");
+    public static final RegistryObject<Item> ICF_PELLET_EMPTY = simpleItem("icf_pellet_empty");
     public static final RegistryObject<Item> ICF_PELLET = registerLegacy("icf_pellet",
             () -> new ICFPelletItem(new Item.Properties()));
     public static final RegistryObject<Item> ICF_PELLET_DEPLETED = simpleStackOneItem("icf_pellet_depleted");
-    public static final RegistryObject<Item> PARTICLE_MUON = registerLegacy("particle_muon",
-            () -> new Item(new Item.Properties().stacksTo(1).craftRemainder(PARTICLE_EMPTY.get())));
+    public static final RegistryObject<Item> PARTICLE_MUON = particleCapsule("particle_muon");
     public static final RegistryObject<Item> BIG_SWORD = registerLegacy("big_sword",
             () -> new LegacyBigSwordItem(new Item.Properties()));
     public static final RegistryObject<Item> REDSTONE_SWORD = registerLegacy("redstone_sword",
@@ -3728,6 +3727,7 @@ public final class ModItems {
             UPGRADE_NULLIFIER,
             UPGRADE_SHREDDER,
             UPGRADE_CENTRIFUGE,
+            UPGRADE_GC_SPEED,
             UPGRADE_CRYSTALLIZER,
             UPGRADE_SCREM,
             UPGRADE_RADIUS,
@@ -4105,7 +4105,8 @@ public final class ModItems {
             "pellet_rtg_depleted_nickel"
     ), simpleStackOneItems(
             "reacher",
-            "rod_zirnox_tritium",
+            "rod_zirnox_tritium"
+    ), Stream.of(
             "rod_zirnox_natural_uranium_fuel_depleted",
             "rod_zirnox_uranium_fuel_depleted",
             "rod_zirnox_thorium_fuel_depleted",
@@ -4114,7 +4115,8 @@ public final class ModItems {
             "rod_zirnox_u233_fuel_depleted",
             "rod_zirnox_u235_fuel_depleted",
             "rod_zirnox_les_fuel_depleted",
-            "rod_zirnox_zfb_mox_depleted",
+            "rod_zirnox_zfb_mox_depleted"
+    ).map(name -> simpleStackSizeItem(name, 64)).toList(), simpleStackOneItems(
             "crystal_xen"
     ), ZIRNOX_ROD_ITEMS, PWR_FUEL_ITEMS, PWR_FUEL_HOT_ITEMS, PWR_FUEL_DEPLETED_ITEMS, List.of(PWR_PRINTER), WATZ_PELLET_ITEMS, WATZ_PELLET_DEPLETED_ITEMS, List.of(ICF_PELLET_EMPTY, ICF_PELLET, ICF_PELLET_DEPLETED, PARTICLE_MUON), List.of(RBMK_LID, RBMK_LID_GLASS, RBMK_FUEL_EMPTY), RBMK_FUEL_ROD_ITEMS, RBMK_PELLET_ITEMS, AMS_CATALYST_ITEMS, List.of(AMS_LENS, AMS_CORE_SING, AMS_CORE_WORMHOLE, AMS_CORE_EYEOFHARMONY), MACHINE_UPGRADE_ITEMS, LEGACY_TOOL_ITEMS, DRILLBIT_ITEMS, PISTON_SET_ITEMS, ARC_ELECTRODE_ITEMS, PA_COIL_ITEMS, ABILITY_TOOL_ITEMS, List.<RegistryObject<Item>>of(CATALYTIC_CONVERTER, SHREDDER_BLADES_STEEL, SHREDDER_BLADES_TITANIUM, SHREDDER_BLADES_DESH, SIREN_TRACK), SINGULARITY_FAMILY_ITEMS, CONTROL_BATTERY_ITEMS, List.of(MELTDOWN_TOOL))
             .flatMap(List::stream)
@@ -4163,6 +4165,7 @@ public final class ModItems {
             THORIUM_POWDER,
             TITANIUM_POWDER,
             TUNGSTEN_POWDER,
+            BORON_POWDER,
             COPPER_POWDER,
             IRON_POWDER,
             STEEL_POWDER,
@@ -4220,9 +4223,14 @@ public final class ModItems {
             EXTRA_PARTS_TAB_ITEMS.stream()),
             HOT_SMITHING_ITEMS.stream()))).toList();
 
+    // These legacy ItemSword subclasses inherited vanilla's combat tab.
+    public static final List<RegistryObject<Item>> VANILLA_COMBAT_ITEMS = List.of(
+            STOPSIGN, SOPSIGN, CHERNOBYLSIGN, REER_GRAAR, WRENCH_FLIPPED);
+
     public static final List<RegistryObject<Item>> WEAPON_TAB_ITEMS = Stream.concat(Stream.of(
             BIG_SWORD,
             REDSTONE_SWORD,
+            CRUCIBLE,
             AMMO_STANDARD_G12_BP,
             AMMO_STANDARD_G12_BP_MAGNUM,
             AMMO_STANDARD_G12_BP_SLUG,
@@ -4856,8 +4864,7 @@ public final class ModItems {
             PADLOCK_RUSTY,
             PADLOCK,
             PADLOCK_REINFORCED,
-            SETTINGS_TOOL,
-            CONVEYOR_WAND
+            SETTINGS_TOOL
     ).toList();
 
     public static final List<RegistryObject<Item>> CONTROL_FLUID_ITEMS = Stream.of(
@@ -5431,8 +5438,8 @@ public final class ModItems {
         return List.of(
                 FsbArmorItem.effect(MobEffects.MOVEMENT_SPEED, 20, 1, "text.hbm_ntm_rebirth.225311ccf37d"),
                 FsbArmorItem.effect(MobEffects.JUMP, 20, 0, "text.hbm_ntm_rebirth.0c433d015482"),
-                FsbArmorItem.effect(MobEffects.SATURATION, 20, 0, "Saturation I"),
-                FsbArmorItem.effect(ModEffects.RADX::get, 20, 0, "Rad-X I"));
+                FsbArmorItem.effect(MobEffects.SATURATION, 20, 0, "armor.effect.saturation_i"),
+                FsbArmorItem.effect(ModEffects.RADX::get, 20, 0, "armor.effect.radx_i"));
     }
 
     private static List<FsbArmorItem.FullSetEffect> envEffects() {
@@ -5940,6 +5947,9 @@ public final class ModItems {
 
     private static Item createSimpleStackSizeItem(String name, int maxStackSize) {
         Item.Properties properties = simpleStackSizeProperties(name, maxStackSize);
+        if ("n2_charge".equals(name)) {
+            return new com.hbm.ntm.item.N2ChargeItem(properties);
+        }
         if (isLegacyResearchReactorPlateFuel(name)) {
             return new ResearchReactorPlateFuelItem(properties);
         }

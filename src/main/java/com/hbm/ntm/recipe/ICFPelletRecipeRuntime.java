@@ -1,14 +1,14 @@
 package com.hbm.ntm.recipe;
 
-import com.hbm.ntm.item.ICFPelletItem;
-import com.hbm.ntm.item.ICFPelletItem.FuelType;
 import com.hbm.ntm.fluid.HbmFluids;
 import com.hbm.ntm.item.FluidIconItem;
-import java.util.EnumMap;
-import net.minecraftforge.registries.ForgeRegistries;
+import com.hbm.ntm.item.ICFPelletItem;
+import com.hbm.ntm.item.ICFPelletItem.FuelType;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
 import net.minecraft.world.item.ItemStack;
+import net.minecraftforge.registries.ForgeRegistries;
 
 public final class ICFPelletRecipeRuntime {
     private ICFPelletRecipeRuntime() {
@@ -35,12 +35,16 @@ public final class ICFPelletRecipeRuntime {
             }
         }
         FuelType[] fuels = FuelType.values();
-        for (int first = 0; first < fuels.length; first++) {
-            for (int second = first + 1; second < fuels.length; second++) {
-                recipes.add(new DisplayPellet(fuels[first], fuels[second], false,
-                        List.copyOf(inputs.get(fuels[first])), List.copyOf(inputs.get(fuels[second]))));
-                recipes.add(new DisplayPellet(fuels[first], fuels[second], true,
-                        List.copyOf(inputs.get(fuels[first])), List.copyOf(inputs.get(fuels[second]))));
+        inputs.replaceAll((fuel, stacks) -> List.copyOf(stacks));
+        // The two press feeds are ordered. JEI's subtype key includes both
+        // positions, so a pellet made in reverse order needs its own recipe.
+        for (FuelType first : fuels) {
+            for (FuelType second : fuels) {
+                if (first == second || inputs.get(first).isEmpty() || inputs.get(second).isEmpty()) {
+                    continue;
+                }
+                recipes.add(new DisplayPellet(first, second, false, inputs.get(first), inputs.get(second)));
+                recipes.add(new DisplayPellet(first, second, true, inputs.get(first), inputs.get(second)));
             }
         }
         return List.copyOf(recipes);

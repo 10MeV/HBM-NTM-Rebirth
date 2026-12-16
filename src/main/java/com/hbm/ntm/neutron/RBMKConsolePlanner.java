@@ -6,6 +6,7 @@ import java.util.Locale;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.world.phys.AABB;
 
 public final class RBMKConsolePlanner {
@@ -23,6 +24,7 @@ public final class RBMKConsolePlanner {
     public static final String SCREEN_TYPE_TAG_PREFIX = "t";
     public static final String SCREEN_COLUMNS_TAG_PREFIX = "s";
     public static final String ROTATION_TAG = "rotation";
+    private static final RBMKControlRodPlanner.RBMKColor[] MANUAL_COLORS = RBMKControlRodPlanner.RBMKColor.values();
 
     private RBMKConsolePlanner() {
     }
@@ -86,7 +88,9 @@ public final class RBMKConsolePlanner {
     public static ColumnSnapshot displayColumnSnapshot(ColumnType type, CompoundTag legacyData, double heat,
             double maxHeat, int craneIndicator, RBMKControlRodPlanner.RBMKColor manualColor) {
         ColumnSnapshot snapshot = columnSnapshot(type, legacyData, heat, maxHeat, craneIndicator, false);
-        snapshot.data().putByte("color", (byte) (manualColor == null ? -1 : manualColor.ordinal()));
+        if (type == ColumnType.CONTROL) {
+            snapshot.data().putByte("color", (byte) (manualColor == null ? -1 : manualColor.ordinal()));
+        }
         return snapshot;
     }
 
@@ -275,14 +279,10 @@ public final class RBMKConsolePlanner {
                         data.getShort("type")));
             }
             case CONTROL -> {
-                if (data.contains("color")) {
-                    short color = data.getShort("color");
-                    RBMKControlRodPlanner.RBMKColor[] colors = RBMKControlRodPlanner.RBMKColor.values();
-                    if (color >= 0 && color < colors.length) {
-                        stats.add(FancyStatLine.translation(
-                                FancyStatStyle.YELLOW,
-                                "rbmk.control." + colors[color].name().toLowerCase(Locale.ROOT)));
-                    }
+                int color = column.manualColorIndex();
+                if (color >= 0) {
+                    stats.add(FancyStatLine.translation(
+                            FancyStatStyle.YELLOW, "rbmk.control." + MANUAL_COLORS[color].name().toLowerCase(Locale.ROOT)));
                 }
                 stats.add(controlLevelLine(data));
             }
@@ -340,8 +340,7 @@ public final class RBMKConsolePlanner {
 
     public static ColorAssignmentPlan planColorAssignment(int rawColor, int[] selectedColumns, BlockPos target,
             int rotation) {
-        RBMKControlRodPlanner.RBMKColor[] values = RBMKControlRodPlanner.RBMKColor.values();
-        RBMKControlRodPlanner.RBMKColor color = values[Math.abs(rawColor % values.length)];
+        RBMKControlRodPlanner.RBMKColor color = MANUAL_COLORS[Math.abs(rawColor % MANUAL_COLORS.length)];
         return new ColorAssignmentPlan(color, selectedActions(selectedColumns, target, rotation));
     }
 
@@ -488,6 +487,14 @@ public final class RBMKConsolePlanner {
     }
 
     public record ColumnSnapshot(ColumnType type, CompoundTag data) {
+        public int manualColorIndex() {
+            // Older snapshots used a byte. Missing data must never select red (index zero).
+            if (type != ColumnType.CONTROL || data == null || !data.contains("color", Tag.TAG_ANY_NUMERIC)) {
+                return -1;
+            }
+            int index = data.getInt("color");
+            return index >= 0 && index < MANUAL_COLORS.length ? index : -1;
+        }
     }
 
     public record ConsoleTickPlan(boolean rescan, boolean prepareScreenInfo, int networkRange) {

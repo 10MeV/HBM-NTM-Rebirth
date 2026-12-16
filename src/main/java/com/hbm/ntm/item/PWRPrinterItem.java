@@ -9,10 +9,8 @@ import com.hbm.ntm.registry.ModBlocks;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -23,11 +21,14 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
 import org.jetbrains.annotations.Nullable;
 
 public class PWRPrinterItem extends Item {
     private static final int MAX_SCAN = 4096;
+    private static final Direction[] FACES = Direction.values();
 
     public PWRPrinterItem(Properties properties) {
         super(properties);
@@ -37,7 +38,8 @@ public class PWRPrinterItem extends Item {
     public InteractionResult useOn(UseOnContext context) {
         Level level = context.getLevel();
         BlockPos clicked = context.getClickedPos();
-        if (!(level.getBlockEntity(clicked) instanceof PWRControllerBlockEntity controller)) {
+        if (!(level.getBlockEntity(clicked) instanceof PWRControllerBlockEntity controller)
+                || !controller.isAssembled()) {
             return InteractionResult.PASS;
         }
         if (level.isClientSide) {
@@ -46,13 +48,10 @@ public class PWRPrinterItem extends Item {
         if (!(context.getPlayer() instanceof ServerPlayer player)) {
             return InteractionResult.CONSUME;
         }
-        Snapshot snapshot = collectSnapshot(level, clicked, controller);
-        if (snapshot == null) {
-            player.displayClientMessage(Component.translatable("text.hbm_ntm_rebirth.defdcf1cab90"), true);
-            return InteractionResult.CONSUME;
+        PWRPrinterSnapshotPacket snapshot = collectSnapshot(level, clicked, controller, player);
+        if (snapshot != null) {
+            ModMessages.sendToPlayer(snapshot, player);
         }
-        ModMessages.sendToPlayer(new PWRPrinterSnapshotPacket(snapshot.min(), snapshot.max(),
-                snapshot.direction(), snapshot.states()), player);
         return InteractionResult.CONSUME;
     }
 
@@ -62,86 +61,68 @@ public class PWRPrinterItem extends Item {
     }
 
     @Nullable
-    private static Snapshot collectSnapshot(Level level, BlockPos controllerPos, PWRControllerBlockEntity controller) {
+    private static PWRPrinterSnapshotPacket collectSnapshot(Level level, BlockPos controllerPos,
+            PWRControllerBlockEntity controller, ServerPlayer player) {
         Direction direction = controller.getBlockState().hasProperty(HorizontalMachineBlock.FACING)
                 ? controller.getBlockState().getValue(HorizontalMachineBlock.FACING).getOpposite()
                 : Direction.NORTH;
-        FloodFillResult floodResult = floodFill(level, controllerPos.relative(direction));
-        if (floodResult.exceededLimit()) {
-            return null;
-        }
-        Set<BlockPos> fill = floodResult.positions();
-        fill.add(controllerPos.immutable());
-        BlockPos min = controllerPos;
-        BlockPos max = controllerPos;
-        for (BlockPos pos : fill) {
-            min = new BlockPos(Math.min(min.getX(), pos.getX()), Math.min(min.getY(), pos.getY()),
-                    Math.min(min.getZ(), pos.getZ()));
-            max = new BlockPos(Math.max(max.getX(), pos.getX()), Math.max(max.getY(), pos.getY()),
-                    Math.max(max.getZ(), pos.getZ()));
-        }
-        if (!PWRPrinterSnapshotPacket.isValidBounds(min, max)) {
-            return null;
-        }
-
+        BlockPos.MutableBlockPos min = controllerPos.mutable();
+        BlockPos.MutableBlockPos max = controllerPos.mutable();
         Map<BlockPos, BlockState> statesByPos = new HashMap<>();
         statesByPos.put(controllerPos.immutable(), controller.getBlockState());
-        for (BlockPos pos : fill) {
-            if (pos.equals(controllerPos)) {
-                continue;
-            }
-            BlockState state = level.getBlockState(pos);
-            if (state.is(ModBlocks.PWR_BLOCK.get())
-                    && level.getBlockEntity(pos) instanceof PWRAssembledBlockEntity assembledBlock
-                    && assembledBlock.getOriginalState() != null) {
-                statesByPos.put(pos.immutable(), assembledBlock.getOriginalState());
-            } else if (state.is(ModBlocks.PWR_BLOCK.get())) {
-                statesByPos.put(pos.immutable(), state);
-            }
-        }
-
-        int volume = PWRPrinterSnapshotPacket.snapshotVolume(min, max);
-        List<BlockState> states = new ArrayList<>(volume);
-        BlockState air = net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
-        for (int x = min.getX(); x <= max.getX(); x++) {
-            for (int y = min.getY(); y <= max.getY(); y++) {
-                for (int z = min.getZ(); z <= max.getZ(); z++) {
-                    states.add(statesByPos.getOrDefault(new BlockPos(x, y, z), air));
-                }
-            }
-        }
-        return new Snapshot(min, max, direction, states);
-    }
-
-    private static FloodFillResult floodFill(Level level, BlockPos start) {
-        Set<BlockPos> fill = new HashSet<>();
         ArrayDeque<BlockPos> queue = new ArrayDeque<>();
-        queue.add(start.immutable());
+        queue.add(controllerPos.relative(direction));
+        LevelChunk chunk = null;
         while (!queue.isEmpty()) {
             BlockPos pos = queue.removeFirst();
-            if (fill.contains(pos) || !level.getBlockState(pos).is(ModBlocks.PWR_BLOCK.get())) {
+            if (statesByPos.containsKey(pos)) {
                 continue;
             }
-            fill.add(pos.immutable());
-            // Do not silently crop a connected reactor at the scan boundary:
-            // the first node beyond the permitted legacy-sized scan invalidates
-            // the whole snapshot before its bounds or states are allocated.
-            if (fill.size() > MAX_SCAN) {
-                return new FloodFillResult(Set.of(), true);
+            int cx = pos.getX() >> 4;
+            int cz = pos.getZ() >> 4;
+            if (chunk == null || chunk.getPos().x != cx || chunk.getPos().z != cz) {
+                // A missing neighbour might continue the structure. Neither force
+                // it into memory nor silently export a partial diagram.
+                chunk = level.getChunkSource().getChunkNow(cx, cz);
+                if (chunk == null) {
+                    player.displayClientMessage(Component.translatable("argument.pos.unloaded"), true);
+                    return null;
+                }
             }
-            for (Direction direction : Direction.values()) {
-                BlockPos next = pos.relative(direction);
-                if (!fill.contains(next)) {
+            BlockState state = chunk.getBlockState(pos);
+            if (!state.is(ModBlocks.PWR_BLOCK.get())) {
+                continue;
+            }
+            min.set(Math.min(min.getX(), pos.getX()), Math.min(min.getY(), pos.getY()), Math.min(min.getZ(), pos.getZ()));
+            max.set(Math.max(max.getX(), pos.getX()), Math.max(max.getY(), pos.getY()), Math.max(max.getZ(), pos.getZ()));
+            // The map already includes the controller. Check the growing bounds
+            // before reading another proxy or allocating the dense state list.
+            if (statesByPos.size() > MAX_SCAN || !PWRPrinterSnapshotPacket.isValidBounds(min, max)) {
+                player.displayClientMessage(Component.translatable("text.hbm_ntm_rebirth.defdcf1cab90"), true);
+                return null;
+            }
+            if (chunk.getBlockEntity(pos) instanceof PWRAssembledBlockEntity proxy && proxy.getOriginalState() != null) {
+                state = proxy.getOriginalState();
+            }
+            statesByPos.put(pos, state);
+            for (Direction face : FACES) {
+                BlockPos next = pos.relative(face);
+                if (!statesByPos.containsKey(next)) {
                     queue.add(next);
                 }
             }
         }
-        return new FloodFillResult(fill, false);
-    }
 
-    private record Snapshot(BlockPos min, BlockPos max, Direction direction, List<BlockState> states) {
-    }
-
-    private record FloodFillResult(Set<BlockPos> positions, boolean exceededLimit) {
+        List<BlockState> states = new ArrayList<>(PWRPrinterSnapshotPacket.snapshotVolume(min, max));
+        BlockState air = Blocks.AIR.defaultBlockState();
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+        for (int x = min.getX(); x <= max.getX(); x++) {
+            for (int y = min.getY(); y <= max.getY(); y++) {
+                for (int z = min.getZ(); z <= max.getZ(); z++) {
+                    states.add(statesByPos.getOrDefault(cursor.set(x, y, z), air));
+                }
+            }
+        }
+        return new PWRPrinterSnapshotPacket(min, max, direction, states);
     }
 }

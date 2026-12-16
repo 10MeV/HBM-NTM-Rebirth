@@ -9,6 +9,7 @@ import com.hbm.ntm.util.HbmMachinePerformanceCounters;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.RandomAccess;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
@@ -37,11 +38,17 @@ public final class HbmFluidPortSubscriptionTracker {
         copyPorts(ports, scratchReceiverPorts);
         scratchReceiverTypes.clear();
         receiverTypes(receivingTanks, scratchReceiverTypes);
-        detachObsoleteReceiversNoReport(level, origin, scratchReceiverPorts, scratchReceiverTypes, receiver);
+        boolean changed = !receiverPorts.equals(scratchReceiverPorts) || !receiverTypes.equals(scratchReceiverTypes);
+        if (changed) {
+            detachObsoleteReceiversNoReport(level, origin, scratchReceiverPorts, scratchReceiverTypes, receiver);
+        }
+        // Even an unchanged snapshot must find a pipe that was replaced in the meantime.
         refreshReceiverPortsForTypesNoReport(level, origin, scratchReceiverPorts, scratchReceiverTypes, receiver);
-        receiverTypes.clear();
-        receiverTypes.addAll(scratchReceiverTypes);
-        replacePorts(receiverPorts, scratchReceiverPorts);
+        if (changed) {
+            receiverTypes.clear();
+            receiverTypes.addAll(scratchReceiverTypes);
+            replacePorts(receiverPorts, scratchReceiverPorts);
+        }
         scratchReceiverTypes.clear();
         scratchReceiverPorts.clear();
     }
@@ -178,6 +185,30 @@ public final class HbmFluidPortSubscriptionTracker {
         refreshProviderNoReportPrepared(level, origin, provider);
     }
 
+    /** After a machine's direct delivery pass, advertise only the remainder. Never send it twice. */
+    public void refreshProviderAfterDirectTransfer(Level level, BlockPos origin, Iterable<FluidPort> ports,
+            HbmFluidTank tank, HbmFluidProvider provider) {
+        if (level == null || level.isClientSide || provider == null) {
+            return;
+        }
+        ProviderKey key = tank == null || tank.getFill() <= 0 || tank.getTankType() == HbmFluids.NONE
+                ? null : new ProviderKey(tank.getTankType(), tank.getPressure());
+        boolean sameKey = key == null ? providerKeys.isEmpty()
+                : providerKeys.size() == 1 && providerKeys.contains(key);
+        if (!sameKey || !samePorts(providerPorts, ports)) {
+            copyPorts(ports, scratchProviderPorts);
+            scratchProviderKeys.clear();
+            if (key != null) {
+                scratchProviderKeys.add(key);
+            }
+            updateProviderSnapshot(level, origin, provider, false);
+        }
+        // Recheck the actual connectors even if the type, pressure and offsets have not changed.
+        if (key != null) {
+            HbmFluidUtil.subscribeProviderToPorts(level, origin, providerPorts, key.type(), provider);
+        }
+    }
+
     public void refreshProviderNoReport(Level level, BlockPos origin, FluidPort port,
             HbmFluidTank sendingTank, HbmFluidProvider provider) {
         copyPort(port, scratchProviderPorts);
@@ -187,10 +218,16 @@ public final class HbmFluidPortSubscriptionTracker {
     }
 
     private void refreshProviderNoReportPrepared(Level level, BlockPos origin, HbmFluidProvider provider) {
+        updateProviderSnapshot(level, origin, provider, true);
+    }
+
+    private void updateProviderSnapshot(Level level, BlockPos origin, HbmFluidProvider provider, boolean send) {
         scratchProviderTypes.clear();
         providerTypes(scratchProviderKeys, scratchProviderTypes);
         detachObsoleteProvidersNoReport(level, origin, scratchProviderPorts, scratchProviderTypes, provider);
-        refreshProviderPortsForKeysNoReport(level, origin, scratchProviderPorts, scratchProviderKeys, provider);
+        if (send) {
+            refreshProviderPortsForKeysNoReport(level, origin, scratchProviderPorts, scratchProviderKeys, provider);
+        }
         providerTypes.clear();
         providerTypes.addAll(scratchProviderTypes);
         providerKeys.clear();
@@ -690,6 +727,19 @@ public final class HbmFluidPortSubscriptionTracker {
         if (port != null) {
             target.add(immutablePort(port));
         }
+    }
+
+    private static boolean samePorts(List<FluidPort> tracked, Iterable<FluidPort> current) {
+        if (!(current instanceof List<?> list) || !(list instanceof RandomAccess) || tracked.size() != list.size()) {
+            return false;
+        }
+        // Comparing our ArrayList to a List.of(...) via equals allocates an iterator each tick.
+        for (int i = 0; i < tracked.size(); i++) {
+            if (!tracked.get(i).equals(list.get(i))) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static void copyPorts(Iterable<FluidPort> ports, List<FluidPort> target) {

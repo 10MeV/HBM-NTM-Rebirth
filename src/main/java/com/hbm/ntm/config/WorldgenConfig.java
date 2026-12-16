@@ -10,6 +10,7 @@ public final class WorldgenConfig {
     public static ForgeConfigSpec.BooleanValue RADIATION_HOTSPOTS_ENABLED;
     public static ForgeConfigSpec.IntValue RADIATION_HOTSPOT_SPAWN_CHUNKS;
     public static ForgeConfigSpec.IntValue LEGACY_SURFACE_FIXTURE_MAP_FEATURES_MODE;
+    public static ForgeConfigSpec.IntValue DUD_SPAWN_CHUNKS;
     public static ForgeConfigSpec.BooleanValue LANDMINE_SPAWNING_ENABLED;
     public static ForgeConfigSpec.IntValue LANDMINE_SPAWN_CHUNKS;
     public static ForgeConfigSpec.IntValue BROADCASTER_SPAWN_CHUNKS;
@@ -35,6 +36,9 @@ public final class WorldgenConfig {
         LEGACY_SURFACE_FIXTURE_MAP_FEATURES_MODE = builder
                 .comment("Legacy GeneralConfig 1.03_enableDungeonSpawn contract for ordinary surface fixtures: 0=false, 1=true, 2=respect the world's Generate Structures option. This does not enable excluded ruins, dungeons, red rooms, or reward structures.")
                 .defineInRange("legacySurfaceFixtureMapFeaturesMode", 2, 0, 2);
+        DUD_SPAWN_CHUNKS = builder
+                .comment("Legacy WorldConfig 4.10_dudSpawn: average generated chunks per wild crashed bomb attempt. Four types have equal probability. Set to 0 to disable; respects legacySurfaceFixtureMapFeaturesMode. No buildings are generated.")
+                .defineInRange("dudSpawnChunks", 500, 0, Integer.MAX_VALUE);
         LANDMINE_SPAWNING_ENABLED = builder
                 .comment("Legacy GeneralConfig 1.05_enableLandmineSpawn: allows naturally generated AP landmines.")
                 .define("landmineSpawningEnabled", true);
@@ -76,6 +80,10 @@ public final class WorldgenConfig {
 
     public static boolean landmineSpawningEnabled() {
         return LANDMINE_SPAWNING_ENABLED.get();
+    }
+
+    public static int dudSpawnChunks() {
+        return DUD_SPAWN_CHUNKS.get();
     }
 
     public static int landmineSpawnChunks() {

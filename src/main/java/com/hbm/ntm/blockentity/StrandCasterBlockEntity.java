@@ -7,17 +7,18 @@ import com.hbm.inventory.material.NTMMaterial;
 import com.hbm.ntm.api.block.LegacyLookOverlay;
 import com.hbm.ntm.block.HorizontalMachineBlock;
 import com.hbm.ntm.fluid.FluidType;
-import com.hbm.ntm.fluid.ForgeFluidHandlerAdapter;
 import com.hbm.ntm.fluid.HbmFluidSideMode;
 import com.hbm.ntm.fluid.HbmFluidTank;
 import com.hbm.ntm.fluid.HbmFluidUtil.FluidPort;
 import com.hbm.ntm.fluid.HbmFluids;
-import com.hbm.ntm.fluid.HbmStandardFluidTransceiver;
+import com.hbm.ntm.fluid.MachineFluidReceiver;
+import com.hbm.ntm.fluid.MachineFluidTransceiver;
 import com.hbm.ntm.fluid.LegacyFluidTankPacket;
 import com.hbm.ntm.item.FoundryMoldItem;
 import com.hbm.ntm.itempool.HbmItemPoolRegistry;
 import com.hbm.ntm.menu.StrandCasterMenu;
 import com.hbm.ntm.multiblock.LegacyProxyDelegateProvider;
+import com.hbm.ntm.multiblock.LegacyProxyInventory;
 import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.util.HbmInventoryMenuHelper;
 import com.hbm.ntm.util.LegacyPatternMatcher;
@@ -49,7 +50,6 @@ import net.minecraftforge.common.capabilities.Capability;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.common.capabilities.ICapabilityProvider;
 import net.minecraftforge.common.util.LazyOptional;
-import net.minecraftforge.fluids.capability.IFluidHandler;
 import net.minecraftforge.items.IItemHandler;
 import net.minecraftforge.items.IItemHandlerModifiable;
 import net.minecraftforge.items.ItemStackHandler;
@@ -57,7 +57,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 public class StrandCasterBlockEntity extends HbmFluidBlockEntity
-        implements MenuProvider, ICrucibleAcceptor, HbmStandardFluidTransceiver, LegacyProxyDelegateProvider {
+        implements MenuProvider, ICrucibleAcceptor, MachineFluidTransceiver, LegacyProxyDelegateProvider,
+        LegacyProxyInventory, ProductionMachineHost {
     public static final int SLOT_MOLD = 0;
     public static final int SLOT_OUTPUT_START = 1;
     public static final int SLOT_OUTPUT_END = 6;
@@ -93,8 +94,7 @@ public class StrandCasterBlockEntity extends HbmFluidBlockEntity
     // automation is intentionally limited to completed casting output.
     private final LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(() -> items);
     private final LazyOptional<IItemHandler> externalItemHandler = LazyOptional.of(() -> new ExternalItemHandler(items));
-    private final LazyOptional<IFluidHandler> proxyFluidHandler;
-    private final ICapabilityProvider fluidDelegate;
+    private final ICapabilityProvider fluidDelegate = new FluidDelegate();
     private final List<HbmFluidTank> receivingTanks;
     private final List<HbmFluidTank> sendingTanks;
     private final TreeMap<Integer, MoltenEntry> molten = new TreeMap<>();
@@ -140,13 +140,6 @@ public class StrandCasterBlockEntity extends HbmFluidBlockEntity
         this.sendingTanks = List.of(steamTank);
         this.waterTank.setTankType(HbmFluids.WATER);
         this.steamTank.setTankType(HbmFluids.SPENTSTEAM);
-        // TileEntityMachineStrandCaster#updateConnections uses both tanks at
-        // every one of its four remote endpoints.  Keep the proxy capability
-        // aligned with that shared-port contract as well.
-        IFluidHandler fluidHandler = new ForgeFluidHandlerAdapter(List.of(waterTank), List.of(steamTank), 0, true, true,
-                this::onFluidContentsChanged);
-        proxyFluidHandler = LazyOptional.of(() -> fluidHandler);
-        fluidDelegate = new FluidDelegate(proxyFluidHandler);
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, StrandCasterBlockEntity caster) {
@@ -291,25 +284,13 @@ public class StrandCasterBlockEntity extends HbmFluidBlockEntity
     }
 
     @Override
-    public long transferFluid(FluidType type, int pressure, long amount) {
-        long leftover = HbmStandardFluidTransceiver.super.transferFluid(type, pressure, amount);
-        if (leftover != amount) {
-            onFluidContentsChanged();
-        }
-        return leftover;
-    }
-
-    @Override
-    public void useUpFluid(FluidType type, int pressure, long amount) {
-        HbmStandardFluidTransceiver.super.useUpFluid(type, pressure, amount);
-        if (amount > 0L) {
-            onFluidContentsChanged();
-        }
+    public void onMachineFluidTransfer() {
+        onFluidContentsChanged();
     }
 
     @Override
     public boolean canAcceptPartialPour(Level level, BlockPos pos, Vec3 hit, Direction side, MaterialStack stack) {
-        return side == Direction.UP && stack != null && !stack.isEmpty() && !isRemoved()
+        return side == Direction.UP && stack != null && !stack.isEmpty() && this.level == level && isLoaded()
                 && metalPourPositions().contains(pos) && getInstalledMold() != null
                 && amount < getInstalledMold().cost() * 18;
     }
@@ -335,6 +316,11 @@ public class StrandCasterBlockEntity extends HbmFluidBlockEntity
         return stack;
     }
 
+    @Override
+    public LazyOptional<IItemHandler> getProxyInventory() {
+        return externalItemHandler;
+    }
+
     @Nullable
     @Override
     public ICapabilityProvider getLegacyProxyDelegate(BlockPos proxyPos) {
@@ -346,7 +332,6 @@ public class StrandCasterBlockEntity extends HbmFluidBlockEntity
         super.invalidateCaps();
         internalItemHandler.invalidate();
         externalItemHandler.invalidate();
-        proxyFluidHandler.invalidate();
     }
 
     @Override
@@ -545,7 +530,6 @@ public class StrandCasterBlockEntity extends HbmFluidBlockEntity
         cachedFluidPorts = fluidPorts(getBlockState());
     }
     private List<BlockPos> fluidProxyPositions() { refreshGeometry(); return proxyPositions; }
-    private List<BlockPos> metalPourPositions() { refreshGeometry(); return metalPositions; }
 
     private List<BlockPos> createFluidProxyPositions() {
         Direction facing = facing(getBlockState());
@@ -561,6 +545,8 @@ public class StrandCasterBlockEntity extends HbmFluidBlockEntity
                 worldPosition.offset(relative(facing, rot, -5, 0, 0)),
                 worldPosition.offset(relative(facing, rot, -5, 1, 0)));
     }
+
+    private List<BlockPos> metalPourPositions() { refreshGeometry(); return metalPositions; }
 
     private List<BlockPos> createMetalPourPositions() {
         Direction facing = facing(getBlockState());
@@ -599,13 +585,21 @@ public class StrandCasterBlockEntity extends HbmFluidBlockEntity
         return FluidPort.of(offset.getX(), offset.getY(), offset.getZ(), side);
     }
 
-    private record FluidDelegate(LazyOptional<IFluidHandler> handler) implements ICapabilityProvider {
+    private final class FluidDelegate implements ICapabilityProvider, MachineFluidReceiver {
+        @Override public List<HbmFluidTank> getAllTanks() { return StrandCasterBlockEntity.this.getAllTanks(); }
+        @Override public List<HbmFluidTank> getReceivingTanks() { return receivingTanks; }
+        @Override public boolean canAccessMachineFluids() { return StrandCasterBlockEntity.this.canAccessMachineFluids(); }
+        @Override public void onMachineFluidTransfer() { StrandCasterBlockEntity.this.onMachineFluidTransfer(); }
+
         @Override
-        public @NotNull <T> LazyOptional<T> getCapability(@NotNull Capability<T> capability,
-            @Nullable Direction side) {
-            return capability == ForgeCapabilities.FLUID_HANDLER
-                    ? handler.cast()
-                    : LazyOptional.empty();
+        public @NotNull <T> LazyOptional<T> getCapability(@NotNull Capability<T> capability, @Nullable Direction side) {
+            if (capability == ForgeCapabilities.ITEM_HANDLER) {
+                return externalItemHandler.cast();
+            }
+            if (capability == ForgeCapabilities.FLUID_HANDLER) {
+                return StrandCasterBlockEntity.this.getCapability(capability, side);
+            }
+            return LazyOptional.empty();
         }
     }
 

@@ -80,24 +80,7 @@ public class RotaryFurnaceRecipe implements Recipe<Container> {
     }
 
     public boolean matches(ItemStack first, ItemStack second, ItemStack third) {
-        List<HbmIngredient> remaining = new ArrayList<>(inputs);
-        for (ItemStack stack : List.of(first, second, third)) {
-            if (stack == null || stack.isEmpty()) {
-                continue;
-            }
-            boolean found = false;
-            for (HbmIngredient ingredient : List.copyOf(remaining)) {
-                if (ingredient.test(stack)) {
-                    remaining.remove(ingredient);
-                    found = true;
-                    break;
-                }
-            }
-            if (!found) {
-                return false;
-            }
-        }
-        return remaining.isEmpty();
+        return HbmIngredient.matchesUnordered(inputs, first, second, third);
     }
 
     @Override

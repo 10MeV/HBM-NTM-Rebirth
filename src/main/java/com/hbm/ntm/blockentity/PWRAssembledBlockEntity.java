@@ -3,6 +3,10 @@ package com.hbm.ntm.blockentity;
 import com.hbm.ntm.api.redstoneoverradio.RORInteractive;
 import com.hbm.ntm.api.redstoneoverradio.RORValueProvider;
 import com.hbm.ntm.block.PWRAssembledBlock;
+import com.hbm.ntm.fluid.FluidType;
+import com.hbm.ntm.fluid.HbmFluidConnector;
+import com.hbm.ntm.fluid.HbmFluidReceiver;
+import com.hbm.ntm.fluid.HbmFluidTank;
 import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.registry.ModBlocks;
 import net.minecraft.core.BlockPos;
@@ -16,9 +20,11 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraftforge.common.capabilities.Capability;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.common.util.LazyOptional;
+import net.minecraftforge.common.util.NonNullConsumer;
 import net.minecraftforge.fluids.FluidStack;
 import net.minecraftforge.fluids.capability.IFluidHandler;
 import net.minecraftforge.items.IItemHandler;
@@ -26,34 +32,41 @@ import net.minecraftforge.registries.ForgeRegistries;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.HashMap;
-import java.util.Map;
+import java.util.List;
 
-public class PWRAssembledBlockEntity extends BlockEntity implements RORValueProvider, RORInteractive {
+public class PWRAssembledBlockEntity extends BlockEntity
+        implements HbmFluidConnector, HbmFluidReceiver, RORValueProvider, RORInteractive {
+    private static final int SIDE_COUNT = Direction.values().length + 1;
     private ResourceLocation originalBlockId;
     private BlockState originalState;
     private BlockPos corePos;
-    private boolean port;
+    @Nullable
+    private BlockState portState;
     /**
      * This position owns the optionals it exposes. A controller-owned optional
      * must never escape through an assembled port, because automation caches
      * capabilities by the port position rather than by the controller.
      */
-    private final Map<PortCapabilityKey, LazyOptional<?>> forwardedCapabilities = new HashMap<>();
+    @Nullable
+    private LazyOptional<?>[] forwardedCapabilities;
+    private boolean retiringCapabilities;
 
     public PWRAssembledBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.PWR_BLOCK.get(), pos, state);
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, PWRAssembledBlockEntity blockEntity) {
-        if (level.getGameTime() % 20L != 0L || blockEntity.corePos == null) {
+        if (level.getGameTime() % 20L != 0L || blockEntity.corePos == null || blockEntity.isRemoved()) {
             return;
         }
-        if (!level.hasChunk(blockEntity.corePos.getX() >> 4, blockEntity.corePos.getZ() >> 4)) {
+        LevelChunk chunk = level.getChunkSource().getChunkNow(
+                blockEntity.corePos.getX() >> 4, blockEntity.corePos.getZ() >> 4);
+        if (chunk == null) {
             return;
         }
-        BlockEntity core = level.getBlockEntity(blockEntity.corePos);
-        if (!(core instanceof PWRControllerBlockEntity controller) || !controller.isAssembled()) {
+        BlockEntity core = chunk.getBlockEntity(blockEntity.corePos, LevelChunk.EntityCreationType.IMMEDIATE);
+        if (!(core instanceof PWRControllerBlockEntity controller) || !controller.isAssembled()
+                || (blockEntity.isPort() && !controller.ownsPort(pos))) {
             blockEntity.restoreOriginalBlock();
         }
     }
@@ -63,12 +76,54 @@ public class PWRAssembledBlockEntity extends BlockEntity implements RORValueProv
         this.originalState = state;
         this.originalBlockId = ForgeRegistries.BLOCKS.getKey(state.getBlock());
         this.corePos = corePos.immutable();
-        this.port = port;
+        setPortState(port);
         setChanged();
     }
 
+    private void setPortState(boolean port) {
+        // Block states are canonical. Validate the saved component once, but still compare
+        // the live block state on every access in case a neighbor changes the port bit.
+        portState = port && ModBlocks.PWR_PORT.getId().equals(originalBlockId)
+                ? ModBlocks.PWR_BLOCK.get().defaultBlockState().setValue(PWRAssembledBlock.PORT, true)
+                : null;
+    }
+
     public boolean isPort() {
-        return port;
+        return portState != null;
+    }
+
+    boolean isUnclaimed() {
+        return !isRemoved() && corePos == null && !hasOriginalBlock();
+    }
+
+    boolean isLinkedTo(BlockPos controller) {
+        return controller.equals(corePos) && hasOriginalBlock();
+    }
+
+    @Override
+    public boolean canConnectFluid(FluidType type, @Nullable Direction side) {
+        // Like metadata 1 in BlockPWR, the block state is also available to
+        // client-side duct rendering without synchronizing the saved core position.
+        BlockState state = getBlockState();
+        return !isRemoved() && state.hasProperty(PWRAssembledBlock.PORT) && state.getValue(PWRAssembledBlock.PORT);
+    }
+
+    @Override
+    public List<HbmFluidTank> getAllTanks() {
+        PWRControllerBlockEntity core = getPortCore();
+        return core == null ? List.of() : core.getAllTanks();
+    }
+
+    @Override
+    public long getDemand(FluidType type, int pressure) {
+        PWRControllerBlockEntity core = getPortCore();
+        return core == null ? 0L : core.getDemand(type, pressure);
+    }
+
+    @Override
+    public long transferFluid(FluidType type, int pressure, long amount) {
+        PWRControllerBlockEntity core = getPortCore();
+        return core == null ? amount : core.transferFluid(type, pressure, amount);
     }
 
     @Override
@@ -86,7 +141,8 @@ public class PWRAssembledBlockEntity extends BlockEntity implements RORValueProv
 
     public void invalidateController() {
         if (level != null && corePos != null
-                && level.getBlockEntity(corePos) instanceof PWRControllerBlockEntity controller) {
+                && level.getBlockEntity(corePos) instanceof PWRControllerBlockEntity controller
+                && (!isPort() || controller.ownsPort(worldPosition))) {
             controller.setAssembled(false);
         }
     }
@@ -96,7 +152,7 @@ public class PWRAssembledBlockEntity extends BlockEntity implements RORValueProv
         originalBlockId = null;
         originalState = null;
         corePos = null;
-        port = false;
+        portState = null;
         setChanged();
     }
 
@@ -129,7 +185,7 @@ public class PWRAssembledBlockEntity extends BlockEntity implements RORValueProv
             tag.putInt("cY", corePos.getY());
             tag.putInt("cZ", corePos.getZ());
         }
-        tag.putBoolean("port", port);
+        tag.putBoolean("port", isPort());
     }
 
     @Override
@@ -151,75 +207,72 @@ public class PWRAssembledBlockEntity extends BlockEntity implements RORValueProv
         if (tag.contains("cX")) {
             corePos = new BlockPos(tag.getInt("cX"), tag.getInt("cY"), tag.getInt("cZ"));
         }
-        port = tag.contains("port") ? tag.getBoolean("port") : getBlockState().hasProperty(PWRAssembledBlock.PORT)
-                && getBlockState().getValue(PWRAssembledBlock.PORT);
+        setPortState(tag.contains("port") ? tag.getBoolean("port") : getBlockState().hasProperty(PWRAssembledBlock.PORT)
+                && getBlockState().getValue(PWRAssembledBlock.PORT));
     }
 
     @Override
     public @NotNull <T> LazyOptional<T> getCapability(@NotNull Capability<T> capability, @Nullable Direction side) {
-        if (capability == ForgeCapabilities.ITEM_HANDLER && getPortCore() != null) {
-            return forwardedItemCapability(side).cast();
-        }
-        if (capability == ForgeCapabilities.FLUID_HANDLER && getPortCore() != null) {
-            return forwardedFluidCapability(side).cast();
+        if (capability == ForgeCapabilities.ITEM_HANDLER || capability == ForgeCapabilities.FLUID_HANDLER) {
+            PWRControllerBlockEntity core = getPortCore();
+            return core == null ? LazyOptional.empty() : forwardedCapability(core, capability, side);
         }
         return super.getCapability(capability, side);
     }
 
-    private LazyOptional<IItemHandler> forwardedItemCapability(@Nullable Direction side) {
-        PortCapabilityKey key = new PortCapabilityKey(ForgeCapabilities.ITEM_HANDLER, side);
-        LazyOptional<?> cached = forwardedCapabilities.get(key);
-        if (cached != null) {
-            if (cached.isPresent()) {
-                return cached.cast();
-            }
-            forwardedCapabilities.remove(key, cached);
+    private <T> LazyOptional<T> forwardedCapability(PWRControllerBlockEntity core, Capability<T> capability,
+            @Nullable Direction side) {
+        // Each capability has six faces plus the unsided view. Casings need no cache.
+        int index = (side == null ? 0 : side.ordinal() + 1)
+                + (capability == ForgeCapabilities.ITEM_HANDLER ? 0 : SIDE_COUNT);
+        if (forwardedCapabilities == null) {
+            forwardedCapabilities = new LazyOptional<?>[2 * SIDE_COUNT];
         }
-
-        PWRControllerBlockEntity core = getPortCore();
-        LazyOptional<IItemHandler> controllerCapability = core == null
-                ? LazyOptional.empty()
-                : core.getCapability(ForgeCapabilities.ITEM_HANDLER, side);
+        LazyOptional<?>[] views = forwardedCapabilities;
+        LazyOptional<?> cached = views[index];
+        if (cached != null && cached.isPresent()) {
+            return cached.cast();
+        }
+        LazyOptional<T> controllerCapability = core.getCapability(capability, side);
         if (!controllerCapability.isPresent()) {
             return LazyOptional.empty();
         }
-        LazyOptional<IItemHandler> forwarded = LazyOptional.of(() -> new PortItemHandler(side));
-        forwardedCapabilities.put(key, forwarded);
-        controllerCapability.addListener(ignored -> invalidateForwardedCapability(key, forwarded));
-        return forwarded;
-    }
-
-    private LazyOptional<IFluidHandler> forwardedFluidCapability(@Nullable Direction side) {
-        PortCapabilityKey key = new PortCapabilityKey(ForgeCapabilities.FLUID_HANDLER, side);
-        LazyOptional<?> cached = forwardedCapabilities.get(key);
-        if (cached != null) {
-            if (cached.isPresent()) {
-                return cached.cast();
+        LazyOptional<T> forwarded = capability == ForgeCapabilities.ITEM_HANDLER
+                ? new PortItemHandler(side).view.cast()
+                : new PortFluidHandler(side).view.cast();
+        views[index] = forwarded;
+        NonNullConsumer<LazyOptional<T>> onControllerRemoved = ignored -> {
+            if (views[index] == forwarded) {
+                views[index] = null;
             }
-            forwardedCapabilities.remove(key, cached);
-        }
-
-        PWRControllerBlockEntity core = getPortCore();
-        LazyOptional<IFluidHandler> controllerCapability = core == null
-                ? LazyOptional.empty()
-                : core.getCapability(ForgeCapabilities.FLUID_HANDLER, side);
-        if (!controllerCapability.isPresent()) {
-            return LazyOptional.empty();
-        }
-        LazyOptional<IFluidHandler> forwarded = LazyOptional.of(() -> new PortFluidHandler(side));
-        forwardedCapabilities.put(key, forwarded);
-        controllerCapability.addListener(ignored -> invalidateForwardedCapability(key, forwarded));
+            forwarded.invalidate();
+        };
+        controllerCapability.addListener(onControllerRemoved);
+        forwarded.addListener(ignored -> {
+            // Only detach on port-side retirement. Forge is iterating its listeners during core invalidation.
+            if (controllerCapability.isPresent()) {
+                controllerCapability.removeListener(onControllerRemoved);
+            }
+        });
         return forwarded;
-    }
-
-    private void invalidateForwardedCapability(PortCapabilityKey key, LazyOptional<?> capability) {
-        capability.invalidate();
-        forwardedCapabilities.remove(key, capability);
     }
 
     private void invalidateForwardedCapabilities() {
-        forwardedCapabilities.values().forEach(LazyOptional::invalidate);
-        forwardedCapabilities.clear();
+        LazyOptional<?>[] previous = forwardedCapabilities;
+        if (previous == null) {
+            return;
+        }
+        forwardedCapabilities = null;
+        retiringCapabilities = true;
+        try {
+            for (LazyOptional<?> view : previous) {
+                if (view != null) {
+                    view.invalidate();
+                }
+            }
+        } finally {
+            retiringCapabilities = false;
+        }
     }
 
     @Override
@@ -250,40 +303,46 @@ public class PWRAssembledBlockEntity extends BlockEntity implements RORValueProv
 
     @Override
     public String provideRORValue(String name) {
-        if (!port) {
+        if (!isPort()) {
             return "";
         }
-        PWRControllerBlockEntity core = getLoadedCore();
+        PWRControllerBlockEntity core = getPortCore();
         return core != null ? core.provideRORValue(name) : null;
     }
 
     @Override
     public String runRORFunction(String name, String[] params) {
-        if (!port) {
+        if (!isPort()) {
             return "";
         }
-        PWRControllerBlockEntity core = getLoadedCore();
+        PWRControllerBlockEntity core = getPortCore();
         return core != null ? core.runRORFunction(name, params) : null;
     }
 
     @Nullable
-    private PWRControllerBlockEntity getLoadedCore() {
-        if (level == null || corePos == null || !level.hasChunk(corePos.getX() >> 4, corePos.getZ() >> 4)) {
+    private PWRControllerBlockEntity getPortCore() {
+        if (!isActivePort() || level == null || corePos == null || level.isOutsideBuildHeight(corePos)) {
             return null;
         }
-        return level.getBlockEntity(corePos) instanceof PWRControllerBlockEntity core ? core : null;
-    }
-
-    @Nullable
-    private PWRControllerBlockEntity getPortCore() {
-        PWRControllerBlockEntity core = getLoadedCore();
-        return isActivePort() && core != null && core.isAssembled() ? core : null;
+        var chunks = level.getChunkSource();
+        int cx = corePos.getX() >> 4;
+        int cz = corePos.getZ() >> 4;
+        LevelChunk chunk = chunks.getChunkNow(cx, cz);
+        if (chunk == null) {
+            return null;
+        }
+        // A distant port can be inaccessible for many ticks before Forge actually removes its BE.
+        int px = worldPosition.getX() >> 4;
+        int pz = worldPosition.getZ() >> 4;
+        if ((cx != px || cz != pz) && chunks.getChunkNow(px, pz) == null) {
+            return null;
+        }
+        return chunk.getBlockEntity(corePos, LevelChunk.EntityCreationType.IMMEDIATE)
+                instanceof PWRControllerBlockEntity core && core.ownsPort(worldPosition) ? core : null;
     }
 
     private boolean isActivePort() {
-        BlockState state = getBlockState();
-        return !isRemoved() && port && hasOriginalBlock() && state.is(ModBlocks.PWR_BLOCK.get())
-                && state.hasProperty(PWRAssembledBlock.PORT) && state.getValue(PWRAssembledBlock.PORT);
+        return portState != null && getBlockState() == portState && !retiringCapabilities && !isRemoved();
     }
 
     private boolean hasOriginalBlock() {
@@ -291,6 +350,7 @@ public class PWRAssembledBlockEntity extends BlockEntity implements RORValueProv
     }
 
     private final class PortItemHandler implements IItemHandler {
+        private final LazyOptional<IItemHandler> view = LazyOptional.of(() -> this);
         private final Direction side;
 
         private PortItemHandler(@Nullable Direction side) {
@@ -299,8 +359,9 @@ public class PWRAssembledBlockEntity extends BlockEntity implements RORValueProv
 
         @Nullable
         private IItemHandler current() {
-            PWRControllerBlockEntity core = getPortCore();
-            return core == null ? null : core.getCapability(ForgeCapabilities.ITEM_HANDLER, side).resolve().orElse(null);
+            // A resolved handler can outlive the port or the controller that supplied this view.
+            PWRControllerBlockEntity core = view.isPresent() ? getPortCore() : null;
+            return core == null ? null : core.getCapability(ForgeCapabilities.ITEM_HANDLER, side).orElse(null);
         }
 
         @Override
@@ -342,6 +403,7 @@ public class PWRAssembledBlockEntity extends BlockEntity implements RORValueProv
     }
 
     private final class PortFluidHandler implements IFluidHandler {
+        private final LazyOptional<IFluidHandler> view = LazyOptional.of(() -> this);
         private final Direction side;
 
         private PortFluidHandler(@Nullable Direction side) {
@@ -350,8 +412,8 @@ public class PWRAssembledBlockEntity extends BlockEntity implements RORValueProv
 
         @Nullable
         private IFluidHandler current() {
-            PWRControllerBlockEntity core = getPortCore();
-            return core == null ? null : core.getCapability(ForgeCapabilities.FLUID_HANDLER, side).resolve().orElse(null);
+            PWRControllerBlockEntity core = view.isPresent() ? getPortCore() : null;
+            return core == null ? null : core.getCapability(ForgeCapabilities.FLUID_HANDLER, side).orElse(null);
         }
 
         @Override
@@ -395,8 +457,5 @@ public class PWRAssembledBlockEntity extends BlockEntity implements RORValueProv
             IFluidHandler handler = current();
             return handler == null ? FluidStack.EMPTY : handler.drain(maxDrain, action);
         }
-    }
-
-    private record PortCapabilityKey(Capability<?> capability, @Nullable Direction side) {
     }
 }

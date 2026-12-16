@@ -32,9 +32,9 @@ public abstract class HbmEnergyAndFluidBlockEntity extends HbmFluidNetworkBlockE
     private static final String TAG_ENERGY = "Energy";
 
     protected final HbmEnergyStorage energy;
-    private final LazyOptional<IEnergyStorage> forgeEnergy;
-    private final LazyOptional<IEnergyStorage> forgeEnergyInput;
-    private final LazyOptional<IEnergyStorage> forgeEnergyOutput;
+    private LazyOptional<IEnergyStorage> forgeEnergy;
+    private LazyOptional<IEnergyStorage> forgeEnergyInput;
+    private LazyOptional<IEnergyStorage> forgeEnergyOutput;
     private boolean energyPortSubscriptionDirty = true;
     private boolean energyPortProviderSubscribed;
     private boolean energyPortReceiverSubscribed;
@@ -45,6 +45,16 @@ public abstract class HbmEnergyAndFluidBlockEntity extends HbmFluidNetworkBlockE
         super(type, pos, state, tanks);
         this.energy = energy;
         this.energy.setLoadedCheck(this::isEnergyLoaded);
+        createEnergyCapabilities();
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        createEnergyCapabilities();
+    }
+
+    private void createEnergyCapabilities() {
         this.forgeEnergy = LazyOptional.of(() -> new ForgeEnergyAdapter(this.energy));
         this.forgeEnergyInput = LazyOptional.of(() -> new ForgeEnergyAdapter(this.energy, true, false));
         this.forgeEnergyOutput = LazyOptional.of(() -> new ForgeEnergyAdapter(this.energy, false, true));

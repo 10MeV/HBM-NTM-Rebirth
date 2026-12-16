@@ -70,17 +70,24 @@ public class ParticleAcceleratorRenderer implements BlockEntityRenderer<PABlockE
 
     private static void renderBeamline(PABeamlineBlockEntity beamline, float partialTick, ResourceLocation texture,
             PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay) {
-        ObjParticleAcceleratorModels.renderBeamlinePart(beamline.hasWindow() ? "BeamlineWindow" : "Beamline",
+        boolean window = beamline.hasWindow();
+        ObjParticleAcceleratorModels.renderBeamlinePart(window ? "BeamlineWindow" : "Beamline",
                 texture, poseStack, buffer, packedLight, packedOverlay, LegacyTexturedRenderMode.CUTOUT_CULL);
-        if (!beamline.hasWindow()) {
+        if (!window) {
             return;
         }
-        float flash = Math.max(0.0F, beamline.getFlash(partialTick));
+        float flash = beamline.getFlash(partialTick);
+        // The rim has no backing. Keep the black glass depth-writing even at zero light.
+        // During a flash the opaque instance batch would draw over the additive pass at frame end.
+        ObjParticleAcceleratorModels.renderBeamlinePartUntextured("BeamlineGlass", poseStack, buffer,
+                0, 0, 0, 255, flash > 0.0F ? LegacyTexturedRenderMode.TRANSLUCENT_DEPTH_WRITE
+                        : LegacyTexturedRenderMode.CUTOUT_CULL);
         if (flash > 0.0F) {
-            int color = Math.min(255, (int) (230.0F * flash));
+            int redGreen = Math.min(255, Math.round(255.0F * 0.9F * flash));
+            int blue = Math.min(255, Math.round(255.0F * flash));
             LegacyMachineEffectPresenter.enqueueUntexturedObjPart(PresentStage.AFTER_BLOCK_ENTITIES,
                     poseStack, buffer, ObjParticleAcceleratorModels.BEAMLINE,
-                    ObjParticleAcceleratorModels.beamlineGlassHandle(), color, color, 255, 180,
+                    ObjParticleAcceleratorModels.beamlineGlassHandle(), redGreen, redGreen, blue, 255,
                     LegacyTexturedRenderMode.ADDITIVE_CULL_NO_DEPTH_WRITE);
         }
     }

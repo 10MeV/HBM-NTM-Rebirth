@@ -82,16 +82,21 @@ public final class RBMKAutoloaderPlanner {
             RBMKFuelRodState targetState,
             int cycle) {
         InventoryScan scan = scanInventory(slots, clamp(cycle, MIN_CYCLE, MAX_CYCLE));
-        if (!isRetracting || worldTime % 20L != 0L || !scan.hasEligibleInput() || !scan.hasOutputSpace()
-                || !targetIsFuelRodColumn || !targetColdEnough) {
-            return new StartCyclePlan(false, scan);
-        }
-        boolean targetNeedsReplacement = targetSlotEmpty
-                || enrichmentPercent(targetSpec, targetState) < clamp(cycle, MIN_CYCLE, MAX_CYCLE);
-        return new StartCyclePlan(targetNeedsReplacement, scan);
+        return new StartCyclePlan(isRetracting && worldTime % 20L == 0L && scan.hasEligibleInput()
+                && scan.hasOutputSpace() && targetIsFuelRodColumn && targetColdEnough
+                && needsReplacement(targetSlotEmpty, targetSpec, targetState, cycle), scan);
+    }
+
+    public static boolean needsReplacement(boolean empty, RBMKFuelRodSpec spec, RBMKFuelRodState state, int cycle) {
+        return empty || spec != null && state != null
+                && enrichmentPercent(spec, state) < clamp(cycle, MIN_CYCLE, MAX_CYCLE);
     }
 
     public static MotionPlan tickMotion(double piston, boolean isRetracting, int delay) {
+        return tickMotion(piston, isRetracting, delay, false);
+    }
+
+    public static MotionPlan tickMotion(double piston, boolean isRetracting, int delay, boolean startExtending) {
         int nextDelay = Math.max(0, delay);
         if (nextDelay > 0) {
             nextDelay--;
@@ -110,6 +115,10 @@ public final class RBMKAutoloaderPlanner {
             }
         }
 
+        // The source polls for new work between the return stroke and extension.
+        if (startExtending) {
+            nextRetracting = false;
+        }
         if (nextDelay <= 0 && !nextRetracting && nextPiston < 1.0D) {
             nextPiston += PISTON_SPEED;
             if (nextPiston >= 1.0D) {

@@ -6,20 +6,25 @@ import com.hbm.ntm.neutron.RBMKFuelRodRegistry;
 import com.hbm.ntm.neutron.RBMKFuelRodState;
 import com.hbm.ntm.registry.ModItems;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraftforge.registries.RegistryObject;
+import org.jetbrains.annotations.Nullable;
 
 public final class FuelPoolRecipes {
     private static final Comparator<FuelPoolRecipe> RECIPE_ORDER =
             Comparator.comparingInt(FuelPoolRecipe::sourceOrder)
                     .thenComparing(recipe -> recipe.getId().toString());
-    private static final List<String> LEGACY_DEPLETED_WASTE_ITEMS = List.of(
+    // The same two metadata states are used by datagen, legacy stack mapping
+    // and the no-level catalogue. Runtime recipes still come from the level.
+    public static final List<String> LEGACY_DEPLETED_WASTE_ITEMS = List.of(
             "waste_natural_uranium",
             "waste_uranium",
             "waste_thorium",
@@ -74,11 +79,16 @@ public final class FuelPoolRecipes {
     }
 
     public static boolean canExtract(ItemStack stack) {
-        return !isInput(stack);
+        return canExtract(null, stack);
     }
 
-    public static boolean canExtract(Level level, ItemStack stack) {
-        return !isInput(level, stack);
+    public static boolean canExtract(@Nullable Level level, ItemStack stack) {
+        if (stack.getItem() instanceof RBMKFuelRodItem) {
+            var heat = new RBMKFuelRodState();
+            heat.loadHeat(stack.getTag());
+            return RBMKFuelRodRegistry.isColdForCrafting(heat);
+        }
+        return !stack.isEmpty() && !isInput(level, stack);
     }
 
     public static Map<Item, Item> recipes() {
@@ -87,7 +97,7 @@ public final class FuelPoolRecipes {
         for (int i = 0; i < count; i++) {
             recipes.put(ModItems.PWR_FUEL_HOT_ITEMS.get(i).get(), ModItems.PWR_FUEL_DEPLETED_ITEMS.get(i).get());
         }
-        return Map.copyOf(recipes);
+        return Collections.unmodifiableMap(recipes);
     }
 
     public static List<DisplayRecipe> displayRecipes() {
@@ -110,13 +120,14 @@ public final class FuelPoolRecipes {
             return displayRecipes();
         }
         List<DisplayRecipe> display = new ArrayList<>();
-        for (FuelPoolRecipe recipe : level.getRecipeManager()
-                .getAllRecipesFor(ModRecipes.FUEL_POOL.type().get())
-                .stream()
-                .sorted(RECIPE_ORDER)
-                .toList()) {
+        var recipes = level.getRecipeManager().getAllRecipesFor(ModRecipes.FUEL_POOL.type().get());
+        for (FuelPoolRecipe recipe : recipes.stream().sorted(RECIPE_ORDER).toList()) {
             for (ItemStack input : recipe.input().displayStacks()) {
-                display.add(new DisplayRecipe(input, recipe.cool()));
+                // The drum processes one item per slot. Do not advertise a
+                // shadowed mapping, or a fixed replacement for an RBMK rod.
+                if (findRecipe(recipes, input) == recipe) {
+                    display.add(new DisplayRecipe(input.copyWithCount(1), recipe.cool(), recipe.getId()));
+                }
             }
         }
         appendRodCoolingDisplays(display);
@@ -132,39 +143,40 @@ public final class FuelPoolRecipes {
                     || !(registered.get() instanceof RBMKFuelRodItem rod)) {
                 continue;
             }
-            ItemStack input = new ItemStack(rod);
-            RBMKFuelRodState hot = RBMKFuelRodState.fresh(entry.spec());
-            hot.setRemainingYield(0.2D * entry.spec().totalYield());
-            hot.setCoreHeat(100.0D);
-            hot.setHullHeat(50.0D);
-            rod.setState(input, hot);
             ItemStack output = new ItemStack(rod);
-            RBMKFuelRodState cold = RBMKFuelRodState.fresh(entry.spec());
-            cold.setRemainingYield(hot.remainingYield());
-            rod.setState(output, cold);
+            RBMKFuelRodState example = RBMKFuelRodRegistry.planCoolingPoolOutput(entry.legacyRodId()).outputState();
+            rod.setState(output, example);
+            ItemStack input = new ItemStack(rod);
+            example.setCoreHeat(100.0D);
+            example.setHullHeat(RBMKFuelRodRegistry.COLD_CRAFTING_HEAT_LIMIT);
+            rod.setState(input, example);
             display.add(new DisplayRecipe(input, output));
         }
     }
 
-    private static FuelPoolRecipe findRecipe(Level level, ItemStack stack) {
-        if (level == null || stack.isEmpty()) {
+    @Nullable
+    public static FuelPoolRecipe findRecipe(Level level, ItemStack stack) {
+        return level == null || stack.isEmpty() ? null
+                : findRecipe(level.getRecipeManager().getAllRecipesFor(ModRecipes.FUEL_POOL.type().get()), stack);
+    }
+
+    @Nullable
+    private static FuelPoolRecipe findRecipe(List<FuelPoolRecipe> recipes, ItemStack stack) {
+        if (stack.isEmpty() || stack.getItem() instanceof RBMKFuelRodItem) {
             return null;
         }
-        for (FuelPoolRecipe recipe : level.getRecipeManager()
-                .getAllRecipesFor(ModRecipes.FUEL_POOL.type().get())
-                .stream()
-                .sorted(RECIPE_ORDER)
-                .toList()) {
-            if (recipe.matches(stack)) {
-                return recipe;
+        FuelPoolRecipe best = null;
+        for (FuelPoolRecipe recipe : recipes) {
+            if ((best == null || RECIPE_ORDER.compare(recipe, best) < 0) && recipe.matches(stack)) {
+                best = recipe;
             }
         }
-        return null;
+        return best;
     }
 
     private static boolean isHotLegacyWaste(ItemStack stack) {
         return stack.getItem() instanceof DepletedFuelItem
-                && DepletedFuelItem.isHot(stack)
+                && stack.getDamageValue() == DepletedFuelItem.HOT_DAMAGE
                 && isLegacyDepletedWaste(stack.getItem());
     }
 
@@ -188,6 +200,9 @@ public final class FuelPoolRecipes {
         return null;
     }
 
-    public record DisplayRecipe(ItemStack input, ItemStack output) {
+    public record DisplayRecipe(ItemStack input, ItemStack output, @Nullable ResourceLocation recipeId) {
+        public DisplayRecipe(ItemStack input, ItemStack output) {
+            this(input, output, null);
+        }
     }
 }

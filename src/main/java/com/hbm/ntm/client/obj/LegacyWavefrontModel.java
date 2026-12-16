@@ -888,7 +888,7 @@ public final class LegacyWavefrontModel {
                 additive ? LegacyTexturedRenderMode.ADDITIVE_NO_DEPTH_WRITE : LegacyTexturedRenderMode.CUTOUT_NO_CULL);
     }
 
-    private void renderAllUntextured(PoseStack poseStack, MultiBufferSource buffer,
+    public void renderAllUntextured(PoseStack poseStack, MultiBufferSource buffer,
             int red, int green, int blue, int alpha, LegacyTexturedRenderMode renderMode) {
         PreparedBatch batch = allPreparedBatchForRender(true);
         if (batch == null) {
@@ -3628,6 +3628,8 @@ public final class LegacyWavefrontModel {
             case CUTOUT_REVERSED_CULL -> LegacyTexturedRenderMode.CUTOUT_CULL;
             case ADDITIVE_CULL_NO_DEPTH_WRITE -> LegacyTexturedRenderMode.ADDITIVE_REVERSED_CULL_NO_DEPTH_WRITE;
             case ADDITIVE_REVERSED_CULL_NO_DEPTH_WRITE -> LegacyTexturedRenderMode.ADDITIVE_CULL_NO_DEPTH_WRITE;
+            case ADDITIVE_CULL_DEPTH_WRITE -> LegacyTexturedRenderMode.ADDITIVE_REVERSED_CULL_DEPTH_WRITE;
+            case ADDITIVE_REVERSED_CULL_DEPTH_WRITE -> LegacyTexturedRenderMode.ADDITIVE_CULL_DEPTH_WRITE;
             case TRANSLUCENT_CULL_DEPTH_WRITE -> LegacyTexturedRenderMode.TRANSLUCENT_REVERSED_CULL_DEPTH_WRITE;
             case TRANSLUCENT_REVERSED_CULL_DEPTH_WRITE -> LegacyTexturedRenderMode.TRANSLUCENT_CULL_DEPTH_WRITE;
             default -> renderMode;
@@ -6118,6 +6120,8 @@ public final class LegacyWavefrontModel {
             return renderMode == LegacyTexturedRenderMode.TRANSLUCENT
                     || renderMode == LegacyTexturedRenderMode.TRANSLUCENT_DEPTH_WRITE
                     || renderMode == LegacyTexturedRenderMode.ADDITIVE_DEPTH_WRITE
+                    || renderMode == LegacyTexturedRenderMode.ADDITIVE_CULL_DEPTH_WRITE
+                    || renderMode == LegacyTexturedRenderMode.ADDITIVE_REVERSED_CULL_DEPTH_WRITE
                     || renderMode == LegacyTexturedRenderMode.LIGHTMAP_ONLY_ADDITIVE_DEPTH_WRITE;
         }
 
@@ -6133,9 +6137,12 @@ public final class LegacyWavefrontModel {
             return renderMode == LegacyTexturedRenderMode.ADDITIVE_NO_DEPTH_WRITE
                     || renderMode == LegacyTexturedRenderMode.LIGHTMAP_ONLY_ADDITIVE_NO_DEPTH_WRITE
                     || renderMode == LegacyTexturedRenderMode.ADDITIVE_CULL_NO_DEPTH_WRITE
+                    || renderMode == LegacyTexturedRenderMode.ADDITIVE_CULL_DEPTH_WRITE
+                    || renderMode == LegacyTexturedRenderMode.ADDITIVE_REVERSED_CULL_DEPTH_WRITE
                     || renderMode == LegacyTexturedRenderMode.ADDITIVE_DEPTH_WRITE
                     || renderMode == LegacyTexturedRenderMode.TRANSLUCENT
                     || renderMode == LegacyTexturedRenderMode.TRANSLUCENT_NO_DEPTH_WRITE
+                    || renderMode == LegacyTexturedRenderMode.TRANSLUCENT_DECAL_NO_DEPTH_WRITE
                     || renderMode == LegacyTexturedRenderMode.TRANSLUCENT_DEPTH_WRITE;
         }
 

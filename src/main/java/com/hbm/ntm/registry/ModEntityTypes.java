@@ -1167,6 +1167,12 @@ public final class ModEntityTypes {
                     .updateInterval(1)
                     .build("entity_bomblet_zeta"));
 
+    public static final RegistryObject<EntityType<com.hbm.ntm.entity.effect.OrangeCloudLogicEntity>> ORANGE_CLOUD_LOGIC =
+            ENTITY_TYPES.register("entity_orange_fx_logic", () -> EntityType.Builder
+                    .<com.hbm.ntm.entity.effect.OrangeCloudLogicEntity>of(com.hbm.ntm.entity.effect.OrangeCloudLogicEntity::new, MobCategory.MISC)
+                    .sized(0.2F, 0.2F).clientTrackingRange(0).updateInterval(Integer.MAX_VALUE)
+                    .noSave().noSummon().build("entity_orange_fx_logic"));
+
     public static final RegistryObject<EntityType<BoxcarEntity>> BOXCAR =
             ENTITY_TYPES.register("entity_boxcar", () -> EntityType.Builder
                     .<BoxcarEntity>of(BoxcarEntity::new, MobCategory.MISC)

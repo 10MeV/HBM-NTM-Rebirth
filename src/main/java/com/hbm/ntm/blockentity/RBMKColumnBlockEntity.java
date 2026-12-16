@@ -39,6 +39,7 @@ import com.hbm.ntm.multiblock.MultiblockHelper;
 import com.hbm.ntm.neutron.NeutronNodeWorld;
 import com.hbm.ntm.neutron.NeutronHandler;
 import com.hbm.ntm.neutron.RBMKAbsorberColumn;
+import com.hbm.ntm.neutron.RBMKAutoloaderPlanner;
 import com.hbm.ntm.neutron.RBMKBaseRuntimePlanner;
 import com.hbm.ntm.neutron.RBMKBoilerRuntime;
 import com.hbm.ntm.neutron.RBMKBoilerState;
@@ -50,6 +51,7 @@ import com.hbm.ntm.neutron.RBMKControlState;
 import com.hbm.ntm.neutron.RBMKCoolerRuntime;
 import com.hbm.ntm.neutron.RBMKCoolerState;
 import com.hbm.ntm.neutron.RBMKDebrisPlanner.RBMKDebrisType;
+import com.hbm.ntm.neutron.RBMKDialRuntime;
 import com.hbm.ntm.neutron.RBMKFuelColumnRuntime;
 import com.hbm.ntm.neutron.RBMKFuelRodColumnPlanner;
 import com.hbm.ntm.neutron.RBMKFuelRodSpec;
@@ -160,7 +162,6 @@ public class RBMKColumnBlockEntity extends HbmFluidNetworkBlockEntity
     private static final int COOLER_TRANSFER_MB = 50;
     private static final double COOLER_HEAT_REMOVED = 200.0D;
     private static final int LAYOUT_REPAIR_INTERVAL = 20;
-    private static final int LEGACY_MAX_COLUMN_HEIGHT_ABOVE_CORE = 15;
     private static final String[] CONTROL_ROR_INFO = {
             RORInfo.PREFIX_VALUE + "extraction",
             RORInfo.PREFIX_FUNCTION + "setrods" + RORInteractive.NAME_SEPARATOR + "percent",
@@ -217,14 +218,11 @@ public class RBMKColumnBlockEntity extends HbmFluidNetworkBlockEntity
 
         @Override
         public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
-            if (slot != 0 || stack.isEmpty() || !(stack.getItem() instanceof RBMKFuelRodItem)
-                    || !hasOperationalLayout() || !kind().rod() || hasFuelRod()) {
+            if (slot != 0 || stack.isEmpty() || !(stack.getItem() instanceof RBMKFuelRodItem) || !isFuelSlotEmpty()) {
                 return stack;
             }
-            ItemStack inserted = stack.copy();
-            inserted.setCount(1);
             if (!simulate) {
-                fuelRod = inserted;
+                fuelRod = stack.copyWithCount(1);
                 rodFluxState.setHasRod(true);
                 setChanged();
             }
@@ -235,17 +233,8 @@ public class RBMKColumnBlockEntity extends HbmFluidNetworkBlockEntity
 
         @Override
         public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
-            if (!hasOperationalLayout() || slot != 0 || amount <= 0 || fuelRod.isEmpty()) {
-                return ItemStack.EMPTY;
-            }
-            ItemStack extracted = fuelRod.copy();
-            extracted.setCount(1);
-            if (!simulate) {
-                fuelRod = ItemStack.EMPTY;
-                rodFluxState.clearRodTick();
-                setChanged();
-            }
-            return extracted;
+            // Keep this port's one-item limit even when the ordinary GUI left a larger stack.
+            return rodMenuItems.extractItem(slot, Math.min(1, amount), simulate);
         }
 
         @Override
@@ -348,6 +337,7 @@ public class RBMKColumnBlockEntity extends HbmFluidNetworkBlockEntity
     private final HbmFluidTank coolerColdTank;
     private final HbmFluidTank coolerWarmTank;
     private final HbmFluidTank outgasserGasTank;
+    private List<HbmFluidTank> columnTanks;
     private final RBMKOutgasserState outgasserState = new RBMKOutgasserState();
     private final RBMKCoolerState coolerState = new RBMKCoolerState();
     private final List<BlockPos> coolerNeighborCache = new ArrayList<>(25);
@@ -365,6 +355,7 @@ public class RBMKColumnBlockEntity extends HbmFluidNetworkBlockEntity
         this.coolerColdTank = tanks.coolerColdTank();
         this.coolerWarmTank = tanks.coolerWarmTank();
         this.outgasserGasTank = tanks.outgasserGasTank();
+        this.columnTanks = selectColumnTanks();
     }
 
     public static RBMKColumnBlockEntity create(BlockPos pos, BlockState state) {
@@ -377,11 +368,14 @@ public class RBMKColumnBlockEntity extends HbmFluidNetworkBlockEntity
     public void setBlockState(BlockState state) {
         BlockState previous = getBlockState();
         super.setBlockState(state);
+        if (previous.getBlock() != state.getBlock()) {
+            columnTanks = selectColumnTanks();
+        }
         if (previous == state || level == null || !level.isClientSide) return;
         // A lid change updates only the core state, including through commands. The
         // static top can occupy another chunk section, so refresh every owned segment.
         requestModelDataUpdate();
-        for (int segment = 1; segment <= RBMKStructureDimensions.columnHeightAboveCore(); segment++) {
+        for (int segment = 1; segment <= RBMKStructureDimensions.columnHeightAboveCore(level); segment++) {
             BlockPos part = worldPosition.above(segment);
             if (level.getBlockEntity(part) instanceof MultiblockDummyBlockEntity dummy
                     && worldPosition.equals(dummy.getCorePos())) {
@@ -399,6 +393,9 @@ public class RBMKColumnBlockEntity extends HbmFluidNetworkBlockEntity
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, RBMKColumnBlockEntity blockEntity) {
+        if (level.isClientSide || !HbmRegistryUtil.isCurrentBlockEntity(level, pos, blockEntity)) {
+            return;
+        }
         if (!blockEntity.ensureColumnLayout(level, pos)) {
             blockEntity.removeNeutronNodesForColumn(level);
             blockEntity.removeFluidNode();
@@ -409,7 +406,7 @@ public class RBMKColumnBlockEntity extends HbmFluidNetworkBlockEntity
             blockEntity.setChanged();
         }
         if (blockEntity.hasFluidColumnPorts()) {
-            HbmFluidNetworkBlockEntity.serverTick(level, pos, state, blockEntity);
+            blockEntity.tickFluidColumn(level, pos, state);
         }
         if (blockEntity.craneIndicator > 0) {
             blockEntity.craneIndicator--;
@@ -420,12 +417,16 @@ public class RBMKColumnBlockEntity extends HbmFluidNetworkBlockEntity
             // overheat test, just like TileEntityRBMKRod#updateEntity.
             blockEntity.tickFuelRod();
         } else {
-            blockEntity.tickFluidColumn(level, pos);
             blockEntity.tickControl();
             blockEntity.tickStorage(level);
             blockEntity.tickBaseThermal(level, pos);
         }
-        blockEntity.networkPackNT(25);
+        blockEntity.networkPackNT(blockEntity.trackingRange());
+    }
+
+    private int trackingRange() {
+        RBMKColumnBlock.Kind kind = kind();
+        return kind.control() ? 100 : kind.rod() ? 25 : 15;
     }
 
     private boolean ensureColumnLayout(Level level, BlockPos pos) {
@@ -487,6 +488,11 @@ public class RBMKColumnBlockEntity extends HbmFluidNetworkBlockEntity
                 && fuelRod.getItem() instanceof RBMKFuelRodItem;
     }
 
+    /** A manual slot can be occupied without holding an active fuel rod. */
+    public boolean isFuelSlotEmpty() {
+        return hasOperationalLayout() && kind().rod() && fuelRod.isEmpty();
+    }
+
     @Override
     public double lastFluxQuantity() {
         return hasOperationalLayout() ? rodFluxState.lastFluxQuantity() : 0.0D;
@@ -541,17 +547,7 @@ public class RBMKColumnBlockEntity extends HbmFluidNetworkBlockEntity
 
     @Override
     public double controlMultiplier() {
-        if (!hasOperationalLayout()) {
-            return 0.0D;
-        }
-        RBMKColumnBlock.Kind kind = kind();
-        if (!kind.control()) {
-            return 0.0D;
-        }
-        if (kind.automatic()) {
-            return controlState.level();
-        }
-        return RBMKControlRodPlanner.manualMultiplier(controlState, startingLevel, 1.0D);
+        return hasOperationalLayout() ? calculateControlMultiplier(kind()) : 0.0D;
     }
 
     public double heat() {
@@ -630,20 +626,12 @@ public class RBMKColumnBlockEntity extends HbmFluidNetworkBlockEntity
     }
 
     public boolean shouldAutoloaderReplaceFuelRod(int cycle) {
-        if (!hasOperationalLayout() || !kind().rod()) {
-            return false;
-        }
-        if (!hasFuelRod()) {
-            return true;
-        }
-        RBMKFuelRodSpec spec = autoloaderFuelSpec();
-        RBMKFuelRodState state = autoloaderFuelState();
-        return spec != null && state != null && state.enrichment(spec) * 100.0D < cycle;
+        return hasOperationalLayout() && kind().rod() && RBMKAutoloaderPlanner.needsReplacement(
+                fuelRod.isEmpty(), autoloaderFuelSpec(), autoloaderFuelState(), cycle);
     }
 
     public boolean autoloaderLoadFuelRod(ItemStack stack) {
-        if (!hasOperationalLayout() || !kind().rod() || !fuelRod.isEmpty()
-                || !(stack.getItem() instanceof RBMKFuelRodItem item)) {
+        if (!isFuelSlotEmpty() || !(stack.getItem() instanceof RBMKFuelRodItem item)) {
             return false;
         }
         RBMKFuelRodColumnPlanner.LoadPlan plan =
@@ -676,8 +664,7 @@ public class RBMKColumnBlockEntity extends HbmFluidNetworkBlockEntity
     }
 
     public boolean loadFuelRod(ItemStack stack) {
-        if (!hasOperationalLayout() || !kind().rod() || !fuelRod.isEmpty()
-                || !(stack.getItem() instanceof RBMKFuelRodItem)) {
+        if (!isFuelSlotEmpty() || !(stack.getItem() instanceof RBMKFuelRodItem)) {
             return false;
         }
         fuelRod = stack.copy();
@@ -713,7 +700,8 @@ public class RBMKColumnBlockEntity extends HbmFluidNetworkBlockEntity
             return false;
         }
         if (kind().rod()) {
-            return fuelRod.isEmpty();
+            // A successful crane transfer hands off the entire held stack. Only storage can keep a saved overstack.
+            return fuelRod.isEmpty() && stack.getCount() == 1;
         }
         return canLoadStorageRod();
     }
@@ -723,7 +711,8 @@ public class RBMKColumnBlockEntity extends HbmFluidNetworkBlockEntity
             return false;
         }
         if (kind().rod()) {
-            return canManualUnloadFuelRod();
+            // IRBMKLoadable#canUnload had no hand/autoloader heat limit.
+            return hasFuelRod();
         }
         return canUnloadStorageRod();
     }
@@ -740,13 +729,19 @@ public class RBMKColumnBlockEntity extends HbmFluidNetworkBlockEntity
             return ItemStack.EMPTY;
         }
         if (kind().rod()) {
-            return manualUnloadFuelRod();
+            if (!hasFuelRod()) {
+                return ItemStack.EMPTY;
+            }
+            ItemStack stack = fuelRod.copy();
+            fuelRod = ItemStack.EMPTY;
+            rodFluxState.clearRodTick();
+            setChanged();
+            return stack;
         }
-        if (!canUnloadStorageRod()) {
-            return ItemStack.EMPTY;
+        ItemStack stack = provideNextStorageRod();
+        if (!stack.isEmpty()) {
+            unloadStorageRod();
         }
-        ItemStack stack = provideNextStorageRod().copy();
-        unloadStorageRod();
         return stack;
     }
 
@@ -767,13 +762,10 @@ public class RBMKColumnBlockEntity extends HbmFluidNetworkBlockEntity
 
     @Override
     public ItemStack provideNext() {
-        if (!hasOperationalLayout()) {
-            return ItemStack.EMPTY;
-        }
         if (kind().rod()) {
-            return fuelRod.copy();
+            return hasFuelRod() ? fuelRod.copy() : ItemStack.EMPTY;
         }
-        return provideNextStorageRod().copy();
+        return provideNextStorageRod();
     }
 
     @Override
@@ -782,11 +774,7 @@ public class RBMKColumnBlockEntity extends HbmFluidNetworkBlockEntity
             return;
         }
         if (kind().rod()) {
-            if (canManualUnloadFuelRod()) {
-                fuelRod = ItemStack.EMPTY;
-                rodFluxState.clearRodTick();
-                setChanged();
-            }
+            craneUnload();
             return;
         }
         unloadStorageRod();
@@ -872,7 +860,7 @@ public class RBMKColumnBlockEntity extends HbmFluidNetworkBlockEntity
     }
 
     public boolean loadStorageRod(ItemStack stack) {
-        if (!canLoadStorageRod() || stack.isEmpty()) {
+        if (!canLoadStorageRod() || stack.isEmpty() || !storageItems.isItemValid(11, stack)) {
             return false;
         }
         ItemStack copy = stack.copy();
@@ -882,15 +870,20 @@ public class RBMKColumnBlockEntity extends HbmFluidNetworkBlockEntity
     }
 
     public boolean canUnloadStorageRod() {
-        return hasOperationalLayout() && kind().storage() && !storageItems.getStackInSlot(0).isEmpty();
+        // Ordinary manual items must stay accessible in storage. The crane can only put fuel back.
+        if (!hasOperationalLayout() || !kind().storage()) {
+            return false;
+        }
+        ItemStack first = storageItems.getStackInSlot(0);
+        return !first.isEmpty() && storageItems.isItemValid(0, first);
     }
 
     public ItemStack provideNextStorageRod() {
-        return hasOperationalLayout() && kind().storage() ? storageItems.getStackInSlot(0) : ItemStack.EMPTY;
+        return canUnloadStorageRod() ? storageItems.getStackInSlot(0).copy() : ItemStack.EMPTY;
     }
 
     public void unloadStorageRod() {
-        if (!hasOperationalLayout() || !kind().storage()) {
+        if (!canUnloadStorageRod()) {
             return;
         }
         storageItems.setStackInSlot(0, ItemStack.EMPTY);
@@ -1285,33 +1278,36 @@ public class RBMKColumnBlockEntity extends HbmFluidNetworkBlockEntity
         setChanged();
     }
 
-    private void tickFluidColumn(Level level, BlockPos pos) {
+    private void tickFluidColumn(Level level, BlockPos pos, BlockState state) {
         returnFixedTankTypes();
-        RBMKColumnBlock.Kind kind = kind();
-        if (kind == RBMKColumnBlock.Kind.BOILER) {
-            tickBoilerColumn();
-            provideFluidIfPresent(boilerSteamTank);
-            return;
-        }
-        if (kind == RBMKColumnBlock.Kind.HEATER) {
-            if (HbmFluidItemTransfer.setTankTypeFromIdentifierStack(
-                    heaterItems.getStackInSlot(0), heaterFeedTank, level, pos)) {
-                onFluidContentsChanged();
-                setChanged();
+        HbmFluidTank output;
+        switch (kind()) {
+            case BOILER -> {
+                tickBoilerColumn();
+                output = boilerSteamTank;
             }
-            tickHeaterColumn();
-            provideFluidIfPresent(heaterOutputTank);
-            return;
+            case HEATER -> {
+                if (HbmFluidItemTransfer.setTankTypeFromIdentifierStack(
+                        heaterItems.getStackInSlot(0), heaterFeedTank, level, pos)) {
+                    onFluidContentsChanged();
+                }
+                tickHeaterColumn();
+                output = heaterOutputTank;
+            }
+            case COOLER -> {
+                tickCoolerColumn(level, pos);
+                output = coolerWarmTank;
+            }
+            case OUTGASSER -> {
+                outgasserState.tick(canProcessFlux());
+                output = outgasserGasTank;
+            }
+            default -> { return; }
         }
-        if (kind == RBMKColumnBlock.Kind.COOLER) {
-            tickCoolerColumn(level, pos);
-            provideFluidIfPresent(coolerWarmTank);
-            return;
-        }
-        if (kind == RBMKColumnBlock.Kind.OUTGASSER) {
-            outgasserState.tick(canProcessFlux());
-            provideFluidIfPresent(outgasserGasTank);
-        }
+        // The legacy columns subscribe after selecting the feed and processing it.
+        // In particular a heater must see the new identifier on this very tick.
+        HbmFluidNetworkBlockEntity.serverTick(level, pos, state, this);
+        provideFluidIfPresent(output);
     }
 
     private void tickBoilerColumn() {
@@ -1342,7 +1338,7 @@ public class RBMKColumnBlockEntity extends HbmFluidNetworkBlockEntity
     }
 
     private void spawnBoilerVentEffect(Level level) {
-        int ventY = worldPosition.getY() + RBMKStructureDimensions.columnHeightAboveCore();
+        int ventY = worldPosition.getY() + RBMKStructureDimensions.columnHeightAboveCore(level);
         ParticleUtil.spawnRbmkSteam(level,
                 worldPosition.getX() + 0.25D + level.random.nextInt(2) * 0.5D,
                 ventY,
@@ -1445,11 +1441,9 @@ public class RBMKColumnBlockEntity extends HbmFluidNetworkBlockEntity
             return;
         }
 
-        outgasserItems.extractItem(0, 1, false);
-        recipe.fluidOutput().ifPresent(fluid -> {
-            outgasserGasTank.setTankType(fluid.type());
-            outgasserGasTank.fill(fluid.type(), fluid.amount(), fluid.pressure(), false);
-        });
+        outgasserItems.extractItem(0, recipe.input().count(), false);
+        recipe.fluidOutput().ifPresent(fluid ->
+                outgasserGasTank.fill(fluid.type(), fluid.amount(), fluid.pressure(), false));
         recipe.solidOutput().ifPresent(output -> {
             ItemStack existing = outgasserItems.getStackInSlot(1);
             if (existing.isEmpty()) {
@@ -1474,27 +1468,29 @@ public class RBMKColumnBlockEntity extends HbmFluidNetworkBlockEntity
             return false;
         }
         ItemStack input = outgasserItems.getStackInSlot(0);
-        if (input.isEmpty() || !recipe.matches(input)) {
+        if (input.isEmpty() || !recipe.matches(input) || recipe.input().count() > input.getMaxStackSize()) {
             return false;
         }
         if (recipe.fluidOutput().isPresent()) {
             HbmFluidStack fluid = recipe.fluidOutput().get();
-            if (outgasserGasTank.getTankType() != fluid.type() && outgasserGasTank.getFill() > 0) {
+            if (fluid.isEmpty() || fluid.amount() > outgasserGasTank.getSpace()) {
                 return false;
             }
-            outgasserGasTank.setTankType(fluid.type());
-            if (outgasserGasTank.getFill() + fluid.amount() > outgasserGasTank.getMaxFill()) {
+            if (outgasserGasTank.getFill() == 0) {
+                outgasserGasTank.conform(fluid);
+            } else if (outgasserGasTank.getTankType() != fluid.type()
+                    || outgasserGasTank.getPressure() != fluid.pressure()) {
                 return false;
             }
         }
-        if (recipe.solidOutput().isEmpty()) {
+        ItemStack output = recipe.solidOutput().orElse(null);
+        if (output == null) {
             return true;
         }
-        ItemStack output = recipe.solidOutput().get();
         ItemStack existing = outgasserItems.getStackInSlot(1);
-        return existing.isEmpty()
-                || com.hbm.ntm.util.LegacyPatternMatcher.matchesLegacyExact(existing, output)
-                && existing.getCount() + output.getCount() <= existing.getMaxStackSize();
+        int limit = Math.min(outgasserItems.getSlotLimit(1), (existing.isEmpty() ? output : existing).getMaxStackSize());
+        return !output.isEmpty() && output.getCount() <= limit - existing.getCount()
+                && (existing.isEmpty() || com.hbm.ntm.util.LegacyPatternMatcher.matchesLegacyExact(existing, output));
     }
 
     @Nullable
@@ -1527,19 +1523,13 @@ public class RBMKColumnBlockEntity extends HbmFluidNetworkBlockEntity
         if (boilerSteamTank.getTankType() == HbmFluids.NONE) {
             boilerSteamTank.setTankType(HbmFluids.STEAM);
         }
-        if (heaterFeedTank.getTankType() == HbmFluids.NONE) {
-            heaterFeedTank.setTankType(HbmFluids.COOLANT);
-        }
-        if (heaterOutputTank.getTankType() == HbmFluids.NONE) {
-            heaterOutputTank.setTankType(HbmFluids.COOLANT_HOT);
-        }
         if (coolerColdTank.isEmpty()) {
             coolerColdTank.setTankType(HbmFluids.PERFLUOROMETHYL_COLD);
         }
         if (coolerWarmTank.isEmpty()) {
             coolerWarmTank.setTankType(HbmFluids.PERFLUOROMETHYL);
         }
-        if (outgasserGasTank.isEmpty()) {
+        if (outgasserGasTank.getTankType() == HbmFluids.NONE) {
             outgasserGasTank.setTankType(HbmFluids.TRITIUM);
         }
     }
@@ -1639,8 +1629,7 @@ public class RBMKColumnBlockEntity extends HbmFluidNetworkBlockEntity
     private RBMKThermalState thermalState() {
         RBMKThermalState thermalState = new RBMKThermalState();
         thermalState.setHeat(heat);
-        thermalState.setReasimWater(reasimWater);
-        thermalState.setReasimSteam(reasimSteam);
+        thermalState.restoreReasimBuffers(reasimWater, reasimSteam);
         thermalState.setCraneIndicator(craneIndicator);
         return thermalState;
     }
@@ -1859,7 +1848,7 @@ public class RBMKColumnBlockEntity extends HbmFluidNetworkBlockEntity
             HbmMachinePerformanceCounters.blockUpdate();
             level.sendBlockUpdated(worldPosition, state, state, Block.UPDATE_CLIENTS);
             if (!level.isClientSide) {
-                networkPackNT(25);
+                networkPackNT(trackingRange());
             }
         }
     }
@@ -1930,7 +1919,7 @@ public class RBMKColumnBlockEntity extends HbmFluidNetworkBlockEntity
     }
 
     private void spawnSuppressedMeltdownFlame(Level level) {
-        int columnHeight = legacyColumnHeight();
+        int columnHeight = RBMKStructureDimensions.columnHeightAboveCore(level);
         ParticleUtil.spawnGasFlame(level,
                 worldPosition.getX() + 0.5D,
                 worldPosition.getY() + columnHeight + 0.5D,
@@ -1945,7 +1934,7 @@ public class RBMKColumnBlockEntity extends HbmFluidNetworkBlockEntity
     }
 
     private void executeMeltdownSequenceWithoutLids(ServerLevel level) {
-        if (!isLoaded() || level.getBlockEntity(worldPosition) != this) {
+        if (!HbmRegistryUtil.isCurrentBlockEntity(this)) {
             removeNeutronNodesForColumn(level);
             removeFluidNode();
             return;
@@ -1992,7 +1981,7 @@ public class RBMKColumnBlockEntity extends HbmFluidNetworkBlockEntity
 
         while (!open.isEmpty()) {
             BlockPos cursor = open.removeFirst();
-            if (!visited.add(cursor) || !HbmRegistryUtil.hasChunkAt(level, cursor)) {
+            if (!visited.add(cursor) || !HbmRegistryUtil.isBlockLoaded(level, cursor)) {
                 continue;
             }
             // Legacy getFF/Compat.getTileStandard follows existing cores at
@@ -2052,7 +2041,7 @@ public class RBMKColumnBlockEntity extends HbmFluidNetworkBlockEntity
             RBMKFuelRodColumnPlanner.RodMeltdownPlan plan = RBMKFuelRodColumnPlanner.planRodMeltdown(
                     worldPosition,
                     legacyRodId,
-                    legacyColumnHeight(),
+                    meltdownColumnHeight(),
                     reduce,
                     randomExtraReduce,
                     columnKind.moderated(),
@@ -2074,7 +2063,7 @@ public class RBMKColumnBlockEntity extends HbmFluidNetworkBlockEntity
         RBMKColumnLifecyclePlanner.ColumnMeltPlan plan = RBMKColumnLifecyclePlanner.planColumnMelt(
                 lifecycleColumnKind(columnKind),
                 worldPosition,
-                legacyColumnHeight(),
+                meltdownColumnHeight(),
                 reduce,
                 randomExtraReduce,
                 lifecycleLidType(),
@@ -2265,8 +2254,10 @@ public class RBMKColumnBlockEntity extends HbmFluidNetworkBlockEntity
         };
     }
 
-    private static int legacyColumnHeight() {
-        return RBMKStructureDimensions.columnHeightAboveCore() + 1;
+    private int meltdownColumnHeight() {
+        // The existing meltdown effect includes the cell above the top.
+        // Keep its height, debris bounds and random draw order together.
+        return RBMKStructureDimensions.neutronScanSegments(level);
     }
 
     private void tickStorage(Level level) {
@@ -2316,10 +2307,12 @@ public class RBMKColumnBlockEntity extends HbmFluidNetworkBlockEntity
     }
 
     private void removeNeutronNodesForColumn(Level level) {
-        int heightAbove = Math.max(RBMKStructureDimensions.columnHeightAboveCore(),
-                LEGACY_MAX_COLUMN_HEIGHT_ABOVE_CORE);
-        for (int y = 0; y <= heightAbove; y++) {
-            NeutronNodeWorld.removeNode(level, worldPosition.above(y));
+        if (level.isClientSide) return;
+        // Nodes are keyed by their owning core. Another core can be stacked
+        // directly above this column, or have replaced it at the same position.
+        var node = NeutronNodeWorld.getNode(level, worldPosition);
+        if (node != null && node.getBlockEntity() == this) {
+            NeutronNodeWorld.removeNode(level, worldPosition);
         }
     }
 
@@ -2338,7 +2331,7 @@ public class RBMKColumnBlockEntity extends HbmFluidNetworkBlockEntity
                 return cachedRenderBounds;
             }
         }
-        int heightAbove = RBMKStructureDimensions.columnHeightAboveCore();
+        int heightAbove = RBMKStructureDimensions.columnHeightAboveCore(level);
         if (cachedRenderBounds == null || renderBoundsLayout != null || renderBoundsFallbackHeight != heightAbove
                 || !worldPosition.equals(renderBoundsPosition)) {
             cachedRenderBounds = new AABB(worldPosition, worldPosition.offset(1, heightAbove + 1, 1)).inflate(0.25D);
@@ -2388,9 +2381,8 @@ public class RBMKColumnBlockEntity extends HbmFluidNetworkBlockEntity
             tag.putDouble(TAG_STARTING_LEVEL, startingLevel);
             // NBT serialization can run while this chunk is leaving the chunk map.
             // The public runtime method validates the formed layout and may therefore
-            // load the same chunk again. The legacy persisted value is a pure control
-            // state calculation, so keep the save path world-independent.
-            tag.putDouble("mult", persistedControlMultiplier(kind));
+            // load the same chunk again. Read only control state and the gamerule.
+            tag.putDouble("mult", calculateControlMultiplier(kind));
             if (color != null) {
                 tag.putInt(TAG_COLOR, color.ordinal());
             }
@@ -2418,22 +2410,33 @@ public class RBMKColumnBlockEntity extends HbmFluidNetworkBlockEntity
         loadStorageItems(tag);
         loadOutgasserItems(tag);
         loadHeaterItems(tag);
-        boilerFeedTank.readFromNbt(tag, TAG_BOILER_FEED);
-        boilerSteamTank.readFromNbt(tag, TAG_BOILER_STEAM);
-        if (tag.contains(TAG_HEATER_FEED)) {
-            heaterFeedTank.readFromNbt(tag, TAG_HEATER_FEED);
-        } else {
-            heaterFeedTank.readFromNbt(tag, "feed");
-        }
-        if (tag.contains(TAG_HEATER_OUTPUT)) {
-            heaterOutputTank.readFromNbt(tag, TAG_HEATER_OUTPUT);
-        } else {
-            heaterOutputTank.readFromNbt(tag, "steam");
-        }
-        coolerColdTank.readFromNbt(tag, TAG_COOLER_COLD);
-        coolerWarmTank.readFromNbt(tag, TAG_COOLER_WARM);
         outgasserState.load(tag);
-        outgasserGasTank.readFromNbt(tag, TAG_OUTGASSER_GAS);
+        // super.load already restored the indexed tanks. Only overlay keys owned
+        // by this kind: older heater saves and boilers both use "feed"/"steam".
+        switch (kind()) {
+            case BOILER -> {
+                if (tag.contains(TAG_BOILER_FEED)) boilerFeedTank.readFromNbt(tag, TAG_BOILER_FEED);
+                if (tag.contains(TAG_BOILER_STEAM)) boilerSteamTank.readFromNbt(tag, TAG_BOILER_STEAM);
+            }
+            case HEATER -> {
+                // TankBundle indices 2 and 3 may explicitly contain NONE. Only
+                // an absent record should receive the new machine's defaults.
+                CompoundTag indexed = tag.getCompound("hbm_fluids");
+                if (tag.contains(TAG_HEATER_FEED)) heaterFeedTank.readFromNbt(tag, TAG_HEATER_FEED);
+                else if (tag.contains("feed")) heaterFeedTank.readFromNbt(tag, "feed");
+                else if (!indexed.contains("tank_2")) heaterFeedTank.setTankType(HbmFluids.COOLANT);
+                if (tag.contains(TAG_HEATER_OUTPUT)) heaterOutputTank.readFromNbt(tag, TAG_HEATER_OUTPUT);
+                else if (tag.contains("steam")) heaterOutputTank.readFromNbt(tag, "steam");
+                else if (!indexed.contains("tank_3")) heaterOutputTank.setTankType(HbmFluids.COOLANT_HOT);
+            }
+            case COOLER -> {
+                if (tag.contains(TAG_COOLER_COLD)) coolerColdTank.readFromNbt(tag, TAG_COOLER_COLD);
+                if (tag.contains(TAG_COOLER_WARM)) coolerWarmTank.readFromNbt(tag, TAG_COOLER_WARM);
+            }
+            case OUTGASSER -> {
+                if (tag.contains(TAG_OUTGASSER_GAS)) outgasserGasTank.readFromNbt(tag, TAG_OUTGASSER_GAS);
+            }
+        }
         returnFixedTankTypes();
         controlState.load(tag);
         startingLevel = tag.contains(TAG_STARTING_LEVEL) ? tag.getDouble(TAG_STARTING_LEVEL) : 0.0D;
@@ -2549,13 +2552,14 @@ public class RBMKColumnBlockEntity extends HbmFluidNetworkBlockEntity
         }
     }
 
-    private double persistedControlMultiplier(RBMKColumnBlock.Kind kind) {
+    private double calculateControlMultiplier(RBMKColumnBlock.Kind kind) {
         if (!kind.control()) {
             return 0.0D;
         }
-        return kind.automatic()
-                ? controlState.level()
-                : RBMKControlRodPlanner.manualMultiplier(controlState, startingLevel, 1.0D);
+        if (kind.automatic()) return controlState.level();
+        double surge = level instanceof ServerLevel serverLevel ? RBMKDialRuntime.surgeModifier(serverLevel)
+                : level != null && level.isClientSide ? RBMKDialRuntime.clientSurgeModifier() : 1.0D;
+        return RBMKControlRodPlanner.manualMultiplier(controlState, startingLevel, surge);
     }
 
     @Override
@@ -2683,34 +2687,20 @@ public class RBMKColumnBlockEntity extends HbmFluidNetworkBlockEntity
     }
 
     private void loadStorageItems(CompoundTag tag) {
-        for (int slot = 0; slot < storageItems.getSlots(); slot++) {
-            storageItems.setStackInSlot(slot, ItemStack.EMPTY);
-        }
-        if (tag.contains(TAG_STORAGE_ITEMS)) {
-            HbmItemStackUtil.loadSlottedItems(tag, TAG_STORAGE_ITEMS, TAG_STORAGE_SLOT, storageItems);
-            return;
-        }
-        if (tag.contains(HbmItemStackUtil.LEGACY_ITEMS_TAG)) {
-            NonNullList<ItemStack> legacyItems = HbmItemStackUtil.loadLegacyOrForgeItems(tag, storageItems.getSlots());
-            for (int slot = 0; slot < Math.min(storageItems.getSlots(), legacyItems.size()); slot++) {
-                storageItems.setStackInSlot(slot, legacyItems.get(slot));
-            }
+        if (kind().storage()) {
+            // The lowercase list, even when empty, takes precedence over Forge Items/Slot.
+            HbmItemStackUtil.loadLegacyOrForgeItems(tag, storageItems);
         }
     }
 
     private void loadOutgasserItems(CompoundTag tag) {
-        for (int slot = 0; slot < outgasserItems.getSlots(); slot++) {
-            outgasserItems.setStackInSlot(slot, ItemStack.EMPTY);
+        if (kind() != RBMKColumnBlock.Kind.OUTGASSER) {
+            return;
         }
         if (tag.contains(TAG_OUTGASSER_ITEMS)) {
             HbmItemStackUtil.loadSlottedItems(tag, TAG_OUTGASSER_ITEMS, TAG_STORAGE_SLOT, outgasserItems);
-            return;
-        }
-        if (kind() == RBMKColumnBlock.Kind.OUTGASSER && tag.contains(HbmItemStackUtil.LEGACY_ITEMS_TAG)) {
-            NonNullList<ItemStack> legacyItems = HbmItemStackUtil.loadLegacyOrForgeItems(tag, outgasserItems.getSlots());
-            for (int slot = 0; slot < Math.min(outgasserItems.getSlots(), legacyItems.size()); slot++) {
-                outgasserItems.setStackInSlot(slot, legacyItems.get(slot));
-            }
+        } else {
+            HbmItemStackUtil.loadLegacyOrForgeItems(tag, outgasserItems);
         }
     }
 
@@ -2753,6 +2743,23 @@ public class RBMKColumnBlockEntity extends HbmFluidNetworkBlockEntity
     }
 
     @Override
+    public List<HbmFluidTank> getAllTanks() {
+        return columnTanks;
+    }
+
+    private List<HbmFluidTank> selectColumnTanks() {
+        // The shared BE keeps the existing seven indexed save slots, but a
+        // Fluid MK2 user only owns the buffers defined by its source column.
+        return switch (kind()) {
+            case BOILER -> List.of(boilerFeedTank, boilerSteamTank);
+            case HEATER -> List.of(heaterFeedTank, heaterOutputTank);
+            case COOLER -> List.of(coolerColdTank, coolerWarmTank);
+            case OUTGASSER -> List.of(outgasserGasTank);
+            default -> List.of();
+        };
+    }
+
+    @Override
     public List<HbmFluidTank> getReceivingTanks() {
         if (!hasFluidColumnPorts()) {
             return List.of();
@@ -2792,7 +2799,7 @@ public class RBMKColumnBlockEntity extends HbmFluidNetworkBlockEntity
 
     @Override
     public boolean canConnectFluid(FluidType type, Direction side) {
-        return hasCompleteLayout() && super.canConnectFluid(type, side);
+        return hasFluidColumnPorts() && hasCompleteLayout() && super.canConnectFluid(type, side);
     }
 
     @Override
@@ -2800,7 +2807,6 @@ public class RBMKColumnBlockEntity extends HbmFluidNetworkBlockEntity
         if (!hasCompleteLayout()) {
             return amount;
         }
-        prepareInputTankFor(type);
         long leftover = HbmStandardFluidReceiver.super.transferFluid(type, pressure, amount);
         if (leftover != amount) {
             onFluidContentsChanged();
@@ -2888,21 +2894,6 @@ public class RBMKColumnBlockEntity extends HbmFluidNetworkBlockEntity
         return HbmFluidSideMode.BOTH;
     }
 
-    private void prepareInputTankFor(FluidType type) {
-        if (type == null || type == HbmFluids.NONE) {
-            return;
-        }
-        if (kind() == RBMKColumnBlock.Kind.HEATER
-                && heaterFeedTank.getFill() == 0
-                && type.hasTrait(HeatableFluidTrait.class)) {
-            heaterFeedTank.setTankType(type);
-            HeatingStep step = type.getTrait(HeatableFluidTrait.class).getFirstStep();
-            if (step != null && heaterOutputTank.getFill() == 0) {
-                heaterOutputTank.setTankType(step.producedType());
-            }
-        }
-    }
-
     private List<FluidPort> inputFluidPorts() {
         return switch (kind()) {
             case BOILER, HEATER, COOLER -> List.of(FluidPort.of(0, -1, 0, Direction.DOWN));
@@ -2911,7 +2902,7 @@ public class RBMKColumnBlockEntity extends HbmFluidNetworkBlockEntity
     }
 
     private List<FluidPort> outputFluidPorts() {
-        int topPortOffset = RBMKStructureDimensions.neutronScanSegments();
+        int topPortOffset = RBMKStructureDimensions.neutronScanSegments(level);
         BlockPos loaderBelow = worldPosition.below();
         BlockPos loaderTwoBelow = worldPosition.below(2);
         if (level != null && level.getBlockState(loaderBelow).is(ModBlocks.RBMK_LOADER.get())) {
@@ -2941,16 +2932,11 @@ public class RBMKColumnBlockEntity extends HbmFluidNetworkBlockEntity
                 FluidPort.of(0, loaderYOffset - 1, 0, Direction.DOWN));
     }
 
-    private List<NeighborThermalState> horizontalNeighborThermalStates(Level level, BlockPos pos) {
-        List<NeighborThermalState> neighbors = new ArrayList<>();
-        for (Direction direction : RBMKBaseRuntimePlanner.neighborDirections()) {
-            RBMKColumnBlockEntity column = resolveOperationalColumn(level, pos.relative(direction));
-            if (column == null || column.getBlockPos().equals(pos)) {
-                continue;
-            }
-            neighbors.add(new NeighborThermalState(column, column.thermalState()));
-        }
-        return neighbors;
+    @Nullable
+    private static RBMKColumnBlockEntity resolveThermalColumn(Level level, BlockPos pos) {
+        // moveHeat and the cooler scan sampled only core tiles at the same Y.
+        // Filter first so resolving the layout cannot repair a different layer.
+        return resolveOperationalColumn(level, MultiblockHelper.findCoreAt(level, pos));
     }
 
     private List<NeighborThermalState> cachedHorizontalNeighborThermalStates(Level level, BlockPos pos) {
@@ -2961,7 +2947,7 @@ public class RBMKColumnBlockEntity extends HbmFluidNetworkBlockEntity
             BlockPos cachedPos = thermalNeighborCache.get(i);
             RBMKColumnBlockEntity column = cachedPos == null ? null : resolveCachedThermalNeighbor(level, cachedPos);
             if (column == null) {
-                column = resolveOperationalColumn(level, pos.relative(directions.get(i)));
+                column = resolveThermalColumn(level, pos.relative(directions.get(i)));
                 thermalNeighborCache.set(i, column == null ? null : column.getBlockPos());
             }
             if (column != null && !column.getBlockPos().equals(pos)) {
@@ -2973,6 +2959,9 @@ public class RBMKColumnBlockEntity extends HbmFluidNetworkBlockEntity
 
     @Nullable
     private static RBMKColumnBlockEntity resolveCachedThermalNeighbor(Level level, BlockPos cachedPos) {
+        if (!HbmRegistryUtil.isBlockLoaded(level, cachedPos)) {
+            return null;
+        }
         if (!(level.getBlockEntity(cachedPos) instanceof RBMKColumnBlockEntity column) || column.isRemoved()) {
             return null;
         }
@@ -2992,7 +2981,7 @@ public class RBMKColumnBlockEntity extends HbmFluidNetworkBlockEntity
     private List<RBMKColumnBlockEntity> nearbyCoolerColumns(Level level, BlockPos pos) {
         List<RBMKColumnBlockEntity> columns = new ArrayList<>();
         for (BlockPos scanPos : RBMKCoolerRuntime.scanPositions(pos)) {
-            RBMKColumnBlockEntity column = resolveOperationalColumn(level, scanPos);
+            RBMKColumnBlockEntity column = resolveThermalColumn(level, scanPos);
             if (column != null && !columns.contains(column)) {
                 columns.add(column);
             }
@@ -3010,7 +2999,7 @@ public class RBMKColumnBlockEntity extends HbmFluidNetworkBlockEntity
     private List<RBMKColumnBlockEntity> resolveCachedCoolerColumns(Level level) {
         List<RBMKColumnBlockEntity> columns = new ArrayList<>(coolerNeighborCache.size());
         for (BlockPos cachedPos : coolerNeighborCache) {
-            columns.add(resolveOperationalColumn(level, cachedPos));
+            columns.add(resolveThermalColumn(level, cachedPos));
         }
         return columns;
     }
@@ -3349,7 +3338,14 @@ public class RBMKColumnBlockEntity extends HbmFluidNetworkBlockEntity
         private static TankBundle create() {
             HbmFluidTank boilerFeed = new HbmFluidTank(HbmFluids.WATER, BOILER_FEED_CAPACITY);
             HbmFluidTank boilerSteam = new HbmFluidTank(HbmFluids.STEAM, BOILER_STEAM_CAPACITY);
-            HbmFluidTank heaterFeed = new HbmFluidTank(HbmFluids.COOLANT, HEATER_TANK_CAPACITY);
+            HbmFluidTank heaterFeed = new HbmFluidTank(HbmFluids.COOLANT, HEATER_TANK_CAPACITY) {
+                @Override
+                public boolean canAccept(FluidType type, int pressure) {
+                    // NONE denotes an invalid identifier here, not an untyped
+                    // storage tank that a Forge transfer may encode by filling.
+                    return getTankType() == type && super.canAccept(type, pressure);
+                }
+            };
             HbmFluidTank heaterOutput = new HbmFluidTank(HbmFluids.COOLANT_HOT, HEATER_TANK_CAPACITY);
             HbmFluidTank coolerCold = new HbmFluidTank(HbmFluids.PERFLUOROMETHYL_COLD, COOLER_TANK_CAPACITY);
             HbmFluidTank coolerWarm = new HbmFluidTank(HbmFluids.PERFLUOROMETHYL, COOLER_TANK_CAPACITY);
@@ -3412,7 +3408,8 @@ public class RBMKColumnBlockEntity extends HbmFluidNetworkBlockEntity
     }
 
     private boolean hasCompleteLayout() {
-        return isLoaded() && MultiblockHelper.isOperationalCoreLayoutComplete(level, worldPosition);
+        return HbmRegistryUtil.isCurrentBlockEntity(this)
+                && MultiblockHelper.isOperationalCoreLayoutComplete(level, worldPosition);
     }
 
     public boolean hasOperationalLayout() {
@@ -3468,11 +3465,16 @@ public class RBMKColumnBlockEntity extends HbmFluidNetworkBlockEntity
         if (level == null || pos == null) {
             return null;
         }
-        MultiblockHelper.CoreLookup core = MultiblockHelper.findCore(level, pos);
-        if (core == null || !MultiblockHelper.ensureOperationalCoreLayoutComplete(level, core.pos())) {
+        return resolveOperationalColumn(level, MultiblockHelper.findCore(level, pos));
+    }
+
+    @Nullable
+    private static RBMKColumnBlockEntity resolveOperationalColumn(Level level, @Nullable MultiblockHelper.CoreLookup core) {
+        if (core == null || !(core.state().getBlock() instanceof RBMKColumnBlock)
+                || !MultiblockHelper.ensureOperationalCoreLayoutComplete(level, core.pos())) {
             return null;
         }
-        return level.getBlockEntity(core.pos()) instanceof RBMKColumnBlockEntity column ? column : null;
+        return level.getBlockEntity(core.pos()) instanceof RBMKColumnBlockEntity column && !column.isRemoved() ? column : null;
     }
 
     public static class ReaSim extends RBMKColumnBlockEntity implements RBMKReaSimRodColumn {

@@ -74,19 +74,9 @@ public class BedrockOreItem extends Item {
     }
 
     public static int tint(ItemStack stack, int tintIndex) {
-        if (tintIndex == 0) {
-            int typeColor = getType(stack).lightColor();
-            int gradeColor = getGrade(stack).tint();
-            return multiply(typeColor, gradeColor);
-        }
-        return 0xFFFFFF;
-    }
-
-    private static int multiply(int first, int second) {
-        int red = ((first >> 16) & 0xFF) * ((second >> 16) & 0xFF) / 0xFF;
-        int green = ((first >> 8) & 0xFF) * ((second >> 8) & 0xFF) / 0xFF;
-        int blue = (first & 0xFF) * (second & 0xFF) / 0xFF;
-        return (red << 16) | (green << 8) | blue;
+        // Each base texture already contains the type's light/dark remap.
+        // Only the first layer takes the grade tint (ItemBedrockOreNew).
+        return tintIndex == 0 ? getGrade(stack).tint() : 0xFFFFFF;
     }
 
     @Override

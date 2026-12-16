@@ -8,6 +8,7 @@ import com.hbm.ntm.network.HbmLegacyLoadedTileState;
 import com.hbm.ntm.neutron.RBMKConsolePlanner;
 import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.util.BufferUtil;
+import com.hbm.ntm.util.HbmRegistryUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
@@ -36,7 +37,8 @@ public class RBMKConsoleBlockEntity extends BlockEntity implements HbmLegacyLoad
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, RBMKConsoleBlockEntity console) {
-        if (!console.ensureConsoleLayout(level, pos)) {
+        if (level.isClientSide || !HbmRegistryUtil.isCurrentBlockEntity(level, pos, console)
+                || !console.ensureConsoleLayout(level, pos)) {
             return;
         }
         RBMKConsolePlanner.ConsoleTickPlan plan = RBMKConsolePlanner.planTick(level.getGameTime());
@@ -282,7 +284,10 @@ public class RBMKConsoleBlockEntity extends BlockEntity implements HbmLegacyLoad
                 columns[index++] = null;
                 continue;
             }
-            columns[index++] = column.displaySnapshot();
+            // The 15x15 console preserves the manual color short and the
+            // integral moderation flag. The 7x7 display uses its own payload.
+            columns[index++] = RBMKConsolePlanner.columnSnapshot(column.consoleType(), column.consoleData(),
+                    column.heat(), column.maxHeat(), column.craneIndicator(), column.isRBMKModerated());
             if (column.kind().rod()) {
                 flux += column.lastFluxQuantity();
             }
@@ -485,6 +490,7 @@ public class RBMKConsoleBlockEntity extends BlockEntity implements HbmLegacyLoad
     }
 
     private boolean hasCompleteLayout() {
-        return level != null && MultiblockHelper.isOperationalCoreLayoutComplete(level, worldPosition);
+        return HbmRegistryUtil.isCurrentBlockEntity(this)
+                && MultiblockHelper.isOperationalCoreLayoutComplete(level, worldPosition);
     }
 }

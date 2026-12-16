@@ -1,5 +1,7 @@
 package com.hbm.ntm.worldgen;
 
+import com.hbm.ntm.block.CrashedBombBlock;
+import com.hbm.ntm.block.CrashedBombType;
 import com.hbm.ntm.block.LanternBehemothBlock;
 import com.hbm.ntm.block.PinkCloudBroadcasterBlock;
 import com.hbm.ntm.blockentity.LandmineBlockEntity;
@@ -10,7 +12,10 @@ import com.hbm.ntm.world.WorldUtil;
 import com.mojang.serialization.Codec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.TagKey;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.WorldGenLevel;
@@ -29,10 +34,14 @@ import net.minecraft.world.level.storage.WorldData;
 /**
  * Source-backed, non-structure portion of 1.7.10 {@code HbmWorldGen#generateSurface}.
  * Excluded structures/rewards are deliberately absent; the retained calls share one random stream
- * in their original broadcaster, AP mine, Behemoth lantern, chlorine geyser order.
+ * in their original dud, broadcaster, AP mine, Behemoth lantern, chlorine geyser order.
  */
 public final class LegacySurfaceFixturesFeature extends Feature<NoneFeatureConfiguration> {
     private static final int SET_BLOCK_FLAGS = Block.UPDATE_ALL;
+    private static final TagKey<Block> LEGACY_VANILLA_PLANTS = TagKey.create(Registries.BLOCK,
+            new ResourceLocation(com.hbm.ntm.HbmNtm.MOD_ID, "fallout_material/vanilla/plants"));
+    private static final TagKey<Block> LEGACY_HBM_PLANTS = TagKey.create(Registries.BLOCK,
+            new ResourceLocation(com.hbm.ntm.HbmNtm.MOD_ID, "fallout_material/plants"));
     private static final String[][] CHLORINE_GEYSER_TEMPLATE = {
             {".SSS.", "SSSSS", "SSSSS", "SSSSS", ".SSS."},
             {".SSS.", "SSSSS", "SSSSS", "SSSSS", ".SSS."},
@@ -55,7 +64,8 @@ public final class LegacySurfaceFixturesFeature extends Feature<NoneFeatureConfi
 
         RandomSource random = context.random();
         BlockPos chunkOrigin = context.origin();
-        boolean placed = placeBroadcaster(level, random, chunkOrigin);
+        boolean placed = placeDud(level, random, chunkOrigin);
+        placed |= placeBroadcaster(level, random, chunkOrigin);
         placed |= placeApMine(level, random, chunkOrigin);
         placed |= placeBehemothLantern(level, random, chunkOrigin);
         placed |= placeChlorineGeyser(level, random, chunkOrigin);
@@ -74,6 +84,46 @@ public final class LegacySurfaceFixturesFeature extends Feature<NoneFeatureConfi
         ServerLevel serverLevel = level.getLevel();
         WorldData worldData = serverLevel.getServer().getWorldData();
         return worldData instanceof PrimaryLevelData primary && primary.worldGenOptions().generateStructures();
+    }
+
+    private static boolean placeDud(WorldGenLevel level, RandomSource random, BlockPos origin) {
+        int frequency = WorldgenConfig.dudSpawnChunks();
+        if (frequency <= 0 || random.nextInt(frequency) != 0) {
+            return false;
+        }
+        int x = origin.getX() + 8 + random.nextInt(16);
+        int z = origin.getZ() + 8 + random.nextInt(16);
+        BlockPos pos = new BlockPos(x, WorldUtil.legacyGetHeightValue(level, x, z), z);
+        // Dud#generate consumes this draw even when generate_r0 rejects the location.
+        random.nextInt(1);
+        if (!isDudLocationValid(level, pos)) {
+            return false;
+        }
+        return level.setBlock(pos, ModBlocks.CRASHED_BOMB.get().defaultBlockState()
+                .setValue(CrashedBombBlock.TYPE,
+                        CrashedBombType.byLegacyOrdinal(random.nextInt(CrashedBombType.values().length))), SET_BLOCK_FLAGS);
+    }
+
+    private static boolean isDudLocationValid(WorldGenLevel level, BlockPos pos) {
+        if (!inBuildHeight(level, pos) || !inBuildHeight(level, pos.below())
+                || !level.getBlockState(pos).is(Blocks.AIR)) {
+            return false;
+        }
+        BlockState support = level.getBlockState(pos.below());
+        if (!isDudGround(support)) {
+            if (!(support.is(Blocks.SNOW) || support.is(LEGACY_VANILLA_PLANTS) || support.is(LEGACY_HBM_PLANTS))
+                    || !inBuildHeight(level, pos.below(2)) || !isDudGround(level.getBlockState(pos.below(2)))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean isDudGround(BlockState state) {
+        // Legacy dirt/sand metadata also includes podzol/coarse dirt and red sand.
+        return state.is(Blocks.GRASS_BLOCK) || state.is(Blocks.DIRT) || state.is(Blocks.COARSE_DIRT)
+                || state.is(Blocks.PODZOL) || state.is(Blocks.STONE) || state.is(Blocks.SAND)
+                || state.is(Blocks.RED_SAND) || state.is(Blocks.SANDSTONE);
     }
 
     private static boolean placeBroadcaster(WorldGenLevel level, RandomSource random, BlockPos origin) {

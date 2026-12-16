@@ -24,7 +24,7 @@ public class RBMKControlScreen extends AbstractContainerScreen<RBMKControlMenu> 
     @Override
     protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
         graphics.blit(TEXTURE, leftPos, topPos, 0, 0, imageWidth, imageHeight);
-        int height = (int) (56.0D * (1.0D - menu.getLevelPercent() / 100.0D));
+        int height = menu.getLevelHeight();
         if (height > 0) {
             graphics.blit(TEXTURE, leftPos + 75, topPos + 29, 176, 56 - height, 8, height);
         }
@@ -47,13 +47,13 @@ public class RBMKControlScreen extends AbstractContainerScreen<RBMKControlMenu> 
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         boolean handled = super.mouseClicked(mouseX, mouseY, button);
         for (int k = 0; k < 5; k++) {
-            if (isHovering(118, 26 + k * 11, 30, 10, mouseX, mouseY)) {
+            if (LegacyGuiElements.checkClick(mouseX, mouseY, leftPos, topPos, 118, 26 + k * 11, 30, 10)) {
                 CompoundTag tag = new CompoundTag();
                 tag.putDouble(RBMKColumnKeys.LEVEL, 1.0D - k * 0.25D);
                 send(tag);
                 return true;
             }
-            if (isHovering(28, 26 + k * 11, 12, 10, mouseX, mouseY)) {
+            if (LegacyGuiElements.checkClick(mouseX, mouseY, leftPos, topPos, 28, 26 + k * 11, 12, 10)) {
                 CompoundTag tag = new CompoundTag();
                 tag.putInt(RBMKColumnKeys.COLOR, k);
                 send(tag);

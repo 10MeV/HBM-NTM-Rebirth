@@ -1,5 +1,6 @@
 package com.hbm.ntm.event;
 
+import com.hbm.ntm.damage.HbmArmorDamageCompatibility;
 import com.hbm.ntm.HbmNtm;
 import com.hbm.items.armor.IAttackHandler;
 import com.hbm.items.armor.IDamageHandler;
@@ -129,6 +130,7 @@ import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.living.LivingDropsEvent;
 import net.minecraftforge.event.entity.living.LivingFallEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
+import net.minecraftforge.event.entity.living.LivingDamageEvent;
 import net.minecraftforge.event.entity.living.LivingEntityUseItemEvent;
 import net.minecraftforge.event.entity.living.MobEffectEvent;
 import net.minecraftforge.event.entity.living.MobSpawnEvent;
@@ -144,6 +146,7 @@ import net.minecraftforge.event.level.ChunkDataEvent;
 import net.minecraftforge.event.level.ChunkEvent;
 import net.minecraftforge.event.level.LevelEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
+import net.minecraftforge.event.server.ServerStartingEvent;
 import net.minecraftforge.common.ForgeHooks;
 import net.minecraftforge.common.util.FakePlayer;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -205,6 +208,16 @@ public final class CommonForgeEvents {
 
     @SubscribeEvent
     public static void onLivingAttack(LivingAttackEvent event) {
+        if (HbmArmorDamageCompatibility.hasHbmArmor(event.getEntity())) {
+            return;
+        }
+        applyHbmAttackRules(event);
+    }
+
+    private static void applyHbmAttackRules(LivingAttackEvent event) {
+        if (HbmArmorDamageCompatibility.isKill(event.getSource())) {
+            return;
+        }
         if (RadiationUtil.isPlayerRadiationImmune(event.getEntity())
                 && (event.getSource().is(ModDamageSources.RADIATION) || event.getSource().is(ModDamageSources.DIGAMMA))) {
             event.setCanceled(true);
@@ -221,7 +234,8 @@ public final class CommonForgeEvents {
         }
         LivingEntity entity = event.getEntity();
         dispatchLegacyArmorAttackHandlers(event, entity);
-        if (event.isCanceled() || DamageResistanceHandler.isAbsolute(event.getSource())) {
+        if (event.isCanceled() || (DamageResistanceHandler.isAbsolute(event.getSource())
+                && !HbmArmorDamageCompatibility.hasHbmArmor(entity))) {
             return;
         }
         float amount = event.getAmount();
@@ -234,8 +248,38 @@ public final class CommonForgeEvents {
 
     @SubscribeEvent
     public static void onLivingHurt(LivingHurtEvent event) {
+        // HBM equipment is settled once at LivingDamage, including callers that skip hurt.
+        if (HbmArmorDamageCompatibility.hasHbmArmor(event.getEntity())) {
+            return;
+        }
+        applyHbmDamageRules(event);
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onLivingDamage(LivingDamageEvent event) {
+        if (event.isCanceled() || event.getAmount() <= 0.0F
+                || HbmArmorDamageCompatibility.isKill(event.getSource())
+                || !HbmArmorDamageCompatibility.hasHbmArmor(event.getEntity())) {
+            return;
+        }
+        // Adapter only: do not post another event or hurt the entity recursively.
+        LivingAttackEvent attack = new LivingAttackEvent(event.getEntity(), event.getSource(), event.getAmount());
+        applyHbmAttackRules(attack);
+        if (attack.isCanceled()) {
+            event.setAmount(0.0F);
+            return;
+        }
+        LivingHurtEvent armorEvent = new LivingHurtEvent(event.getEntity(), event.getSource(), event.getAmount());
+        applyHbmDamageRules(armorEvent);
+        event.setAmount(armorEvent.isCanceled() ? 0.0F : armorEvent.getAmount());
+    }
+
+    private static void applyHbmDamageRules(LivingHurtEvent event) {
+        if (HbmArmorDamageCompatibility.isKill(event.getSource())) {
+            return;
+        }
         LivingEntity entity = event.getEntity();
-        // MainRegistry registered ModEventHandler before DamageResistanceHandler in 1.7.10.
+        // Keep the source's internal shield/module/FSB/DT-DR order in one settlement.
         float amount = event.getAmount();
 
         if (entity instanceof Player player) {
@@ -258,8 +302,11 @@ public final class CommonForgeEvents {
         amount = DamageResistanceHandler.applyLegacyPreResistanceDamageModifiers(entity, event.getSource(),
                 event.getAmount());
         event.setAmount(DamageResistanceHandler.calculateDamage(entity, event.getSource(), amount));
-        if (!event.isCanceled() && entity instanceof Player player) {
-            FsbArmorItem.applyLegacyPoweredArmorWear(player, event.getSource(), event.getAmount());
+        float armorInput = event.getAmount();
+        event.setAmount(HbmArmorDamageCompatibility.applyBypassedArmor(
+                entity, event.getSource(), armorInput));
+        if (!event.isCanceled()) {
+            HbmArmorDamageCompatibility.wearArmor(entity, event.getSource(), armorInput);
         }
         DamageResistanceHandler.notifyDamageDealt(entity, event.getSource(), event.getAmount());
     }
@@ -1112,7 +1159,13 @@ public final class CommonForgeEvents {
     }
 
     @SubscribeEvent
+    public static void onServerStarting(ServerStartingEvent event) {
+        com.hbm.ntm.neutron.RBMKDialRuntime.createDials(event.getServer().overworld());
+    }
+
+    @SubscribeEvent
     public static void onServerStopped(ServerStoppedEvent event) {
+        NeutronNodeWorld.removeAllWorlds();
         RTTYSystem.clearAll();
         SatelliteDetector.clearAll();
         SatelliteRayScan.clearAll();

@@ -2,6 +2,8 @@
   "loader": "hbm_ntm_rebirth:legacy_lit_obj",
   "shade_quads": false,
   "emissive_ambient": false,
+  "legacy_normal_mode": "face",
+  "legacy_double_sided": true,
   "model": "hbm_ntm_rebirth:models/block/machines/blast_furnace.obj",
   "flip_v": true,
   "automatic_culling": false,

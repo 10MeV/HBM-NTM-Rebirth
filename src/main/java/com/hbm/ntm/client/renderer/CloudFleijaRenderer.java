@@ -1,6 +1,7 @@
 package com.hbm.ntm.client.renderer;
 
 import com.hbm.ntm.client.obj.ObjEffectModels;
+import com.hbm.ntm.client.obj.LegacyTexturedRenderMode;
 import com.hbm.ntm.entity.effect.CloudFleijaEntity;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -26,12 +27,12 @@ public class CloudFleijaRenderer extends EntityRenderer<CloudFleijaEntity> {
         }
         scale *= 2.0D * baseScale;
         poseStack.scale((float) scale, (float) scale, (float) scale);
-        ObjEffectModels.SPHERE_NEW.renderAllUntextured(poseStack, buffer, 0, 255, 255, 255);
+        ObjEffectModels.SPHERE_NEW.renderAllUntextured(poseStack, buffer, 0, 255, 255, 255, LegacyTexturedRenderMode.CUTOUT_CULL);
 
         double outerScale = 1.05D;
         for (int i = 0; i < 3; i++) {
             poseStack.scale((float) outerScale, (float) outerScale, (float) outerScale);
-            ObjEffectModels.SPHERE_NEW.renderAllUntextured(poseStack, buffer, 0, 32, 32, 255, true);
+            ObjEffectModels.SPHERE_NEW.renderAllUntextured(poseStack, buffer, 0, 32, 32, 255, LegacyTexturedRenderMode.ADDITIVE_CULL_DEPTH_WRITE);
         }
         poseStack.popPose();
 
@@ -39,7 +40,7 @@ public class CloudFleijaRenderer extends EntityRenderer<CloudFleijaEntity> {
         double shockwave = 5.0D * baseScale;
         poseStack.scale((float) shockwave, (float) shockwave, (float) shockwave);
         int shockTint = Math.max(0, Math.min(255, (int) ((1.0D - ageScale) * 0.75D * 255.0D)));
-        ObjEffectModels.renderSphereNewDynamicUntextured(poseStack, buffer, shockTint, shockTint, shockTint, 255, true);
+        ObjEffectModels.SPHERE_NEW.renderAllUntextured(poseStack, buffer, shockTint, shockTint, shockTint, 255, LegacyTexturedRenderMode.ADDITIVE_CULL_DEPTH_WRITE);
         poseStack.popPose();
 
         super.render(entity, yaw, partialTick, poseStack, buffer, packedLight);

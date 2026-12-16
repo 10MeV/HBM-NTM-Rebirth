@@ -25,6 +25,8 @@ public class ParticleAcceleratorRecipe implements Recipe<Container> {
     private final ResourceLocation id;
     private final HbmIngredient input1;
     private final HbmIngredient input2;
+    private final boolean singleItem1;
+    private final boolean singleItem2;
     private final int momentum;
     private final ItemStack output1;
     private final ItemStack output2;
@@ -41,6 +43,8 @@ public class ParticleAcceleratorRecipe implements Recipe<Container> {
         this.id = id;
         this.input1 = input1;
         this.input2 = input2;
+        this.singleItem1 = input1.ingredient().isVanilla() && input1.isSingleItemIngredient();
+        this.singleItem2 = input2.ingredient().isVanilla() && input2.isSingleItemIngredient();
         this.momentum = Math.max(0, momentum);
         this.output1 = output1.copy();
         this.output2 = output2 == null ? ItemStack.EMPTY : output2.copy();
@@ -76,7 +80,10 @@ public class ParticleAcceleratorRecipe implements Recipe<Container> {
     }
 
     private boolean matchesOrdered(ItemStack first, ItemStack second) {
+        // Reject unrelated fixed items before the full NBT, live tag and fluid checks.
         return first != null && second != null && !first.isEmpty() && !second.isEmpty()
+                && (!singleItem1 || input1.ingredient().test(first))
+                && (!singleItem2 || input2.ingredient().test(second))
                 && input1.test(first, true) && input2.test(second, true);
     }
 

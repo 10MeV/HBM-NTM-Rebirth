@@ -1,12 +1,14 @@
 package com.hbm.ntm.client.screen;
 
 import com.hbm.ntm.HbmNtm;
+import com.hbm.ntm.blockentity.PWRControllerBlockEntity;
 import com.hbm.ntm.fluid.HbmFluidGuiHelper;
 import com.hbm.ntm.menu.PWRMenu;
 import com.hbm.ntm.network.ModMessages;
 import com.hbm.ntm.network.packet.TileControlPacket;
 import java.util.List;
 import java.util.Locale;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -21,6 +23,9 @@ public class PWRScreen extends AbstractContainerScreen<PWRMenu> {
     private static final ResourceLocation TEXTURE =
             new ResourceLocation(HbmNtm.MOD_ID, "textures/gui/reactors/gui_pwr.png");
     private EditBox controlField;
+    private int lastTarget;
+    private double lastFlux;
+    private String fluxText;
 
     public PWRScreen(PWRMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
@@ -32,32 +37,53 @@ public class PWRScreen extends AbstractContainerScreen<PWRMenu> {
     @Override
     protected void init() {
         super.init();
-        controlField = LegacyGuiElements.createLegacyTextField(font, leftPos + 57, topPos + 63,
-                30, 8, 3, Double.toString(100.0D - menu.getRodTargetExact()));
+        if (controlField == null) {
+            lastTarget = displayTarget();
+            controlField = LegacyGuiElements.createLegacyTextField(font, leftPos + 57, topPos + 63,
+                    30, 8, 3, Integer.toString(lastTarget), 0x00FF00, 0x008000);
+        } else {
+            controlField.setX(leftPos + 57);
+            controlField.setY(topPos + 63);
+        }
         addRenderableWidget(controlField);
+    }
+
+    @Override
+    public void resize(Minecraft minecraft, int width, int height) {
+        boolean editing = controlField != null && controlField.isFocused();
+        super.resize(minecraft, width, height);
+        if (editing) {
+            setFocused(controlField);
+        }
+    }
+
+    private int displayTarget() {
+        return (int) (100.0D - menu.getRodTargetExact());
     }
 
     @Override
     protected void containerTick() {
         super.containerTick();
-        if (controlField != null && !controlField.isFocused()) {
-            controlField.setValue(Double.toString(100.0D - menu.getRodTargetExact()));
+        int target = displayTarget();
+        if (controlField != null && !controlField.isFocused() && target != lastTarget) {
+            lastTarget = target;
+            controlField.setValue(Integer.toString(target));
         }
     }
 
     @Override
     protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
         graphics.blit(TEXTURE, leftPos, topPos, 0, 0, imageWidth, imageHeight);
-        if (menu.getHullHeat() > PWRControllerHeat.HULL_CAPACITY * 0.8D
+        if (menu.getHullHeat() > PWRControllerBlockEntity.HULL_HEAT_CAPACITY_BASE * 0.8D
                 || menu.getCoreHeat() > menu.getCoreHeatCapacity() * 0.8D) {
             graphics.blit(TEXTURE, leftPos + 147, topPos, 176, 14, 26, 26);
         }
         graphics.blit(TEXTURE, leftPos + 54, topPos + 33, 176, 0, menu.getProgressScaled(33), 14);
         graphics.blit(TEXTURE, leftPos + 53, topPos + 54, 176, 40, menu.getRodLevelScaled(52), 2);
         LegacyGuiElements.drawSmoothGauge(graphics, leftPos + 124, topPos + 40,
-                menu.getCoreHeat() / (double) menu.getCoreHeatCapacity(), 5, 2, 1, 0x7F0000);
+                menu.getCoreHeat() / (double) Math.max(1L, menu.getCoreHeatCapacity()), 5, 2, 1, 0x7F0000);
         LegacyGuiElements.drawSmoothGauge(graphics, leftPos + 160, topPos + 40,
-                menu.getHullHeat() / (double) PWRControllerHeat.HULL_CAPACITY, 5, 2, 1, 0x7F0000);
+                menu.getHullHeat() / (double) PWRControllerBlockEntity.HULL_HEAT_CAPACITY_BASE, 5, 2, 1, 0x7F0000);
         LegacyFluidGuiRenderer.renderVerticalTank(graphics, leftPos + 8, topPos + 57, 16, 52,
                 menu.getCoolantTank());
         LegacyFluidGuiRenderer.renderVerticalTank(graphics, leftPos + 26, topPos + 57, 16, 52,
@@ -72,11 +98,15 @@ public class PWRScreen extends AbstractContainerScreen<PWRMenu> {
     @Override
     protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
         graphics.drawString(font, playerInventoryTitle, 8, inventoryLabelY, 0x404040, false);
-        String flux = String.format(Locale.US, "%,.1f", menu.getFlux());
+        double flux = menu.getFlux();
+        if (fluxText == null || Double.compare(flux, lastFlux) != 0) {
+            lastFlux = flux;
+            fluxText = String.format(Locale.US, "%,.1f", flux);
+        }
         graphics.pose().pushPose();
         float scale = 0.8F;
         graphics.pose().scale(scale, scale, 1.0F);
-        graphics.drawString(font, flux, (int) ((165 - font.width(flux) * scale) / scale),
+        graphics.drawString(font, fluxText, (int) ((165 - font.width(fluxText) * scale) / scale),
                 (int) (64 / scale), 0x00FF00, false);
         graphics.pose().popPose();
     }
@@ -88,7 +118,7 @@ public class PWRScreen extends AbstractContainerScreen<PWRMenu> {
         if (isHovering(115, 31, 18, 18, mouseX, mouseY)) {
             LegacyGuiElements.renderTooltip(graphics, font, List.of(Component.translatable("text.hbm_ntm_rebirth.ff4e5be4dea6", String.format(Locale.US, "%,d", menu.getCoreHeat()), String.format(Locale.US, "%,d", menu.getCoreHeatCapacity()))), mouseX, mouseY);
         } else if (isHovering(151, 31, 18, 18, mouseX, mouseY)) {
-            LegacyGuiElements.renderTooltip(graphics, font, List.of(Component.translatable("text.hbm_ntm_rebirth.65471353f489", String.format(Locale.US, "%,d", menu.getHullHeat()), String.format(Locale.US, "%,d", PWRControllerHeat.HULL_CAPACITY))),
+            LegacyGuiElements.renderTooltip(graphics, font, List.of(Component.translatable("text.hbm_ntm_rebirth.65471353f489", String.format(Locale.US, "%,d", menu.getHullHeat()), String.format(Locale.US, "%,d", PWRControllerBlockEntity.HULL_HEAT_CAPACITY_BASE))),
                     mouseX, mouseY);
         } else if (LegacyGuiElements.checkClick(mouseX, mouseY, leftPos, topPos, 52, 31, 36, 18)) {
             LegacyGuiElements.renderTooltip(graphics, font,
@@ -110,7 +140,14 @@ public class PWRScreen extends AbstractContainerScreen<PWRMenu> {
     }
 
     @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        return LegacyGuiElements.handleTextFieldKey(getFocused(), keyCode, scanCode, modifiers)
+                || super.keyPressed(keyCode, scanCode, modifiers);
+    }
+
+    @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        LegacyGuiElements.unfocusTextFieldOutside(this, mouseX, mouseY);
         if (leftPos + 88 <= mouseX && mouseX < leftPos + 106 && topPos + 58 < mouseY && mouseY <= topPos + 76) {
             if (sendControl()) {
                 playClick();
@@ -123,7 +160,11 @@ public class PWRScreen extends AbstractContainerScreen<PWRMenu> {
     private boolean sendControl() {
         int display;
         try {
-            display = (int) Mth.clamp(Double.parseDouble(controlField.getValue()), 0.0D, 100.0D);
+            double value = Double.parseDouble(controlField.getValue());
+            if (!Double.isFinite(value)) {
+                return false;
+            }
+            display = (int) Mth.clamp(value, 0.0D, 100.0D);
         } catch (NumberFormatException ignored) {
             return false;
         }
@@ -144,10 +185,5 @@ public class PWRScreen extends AbstractContainerScreen<PWRMenu> {
 
     private void playClick() {
         LegacyGuiElements.playClickSound();
-    }
-
-    private static final class PWRControllerHeat {
-        private static final long HULL_CAPACITY = 10_000_000L;
-
     }
 }

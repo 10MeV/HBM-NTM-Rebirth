@@ -4,6 +4,7 @@ import com.hbm.ntm.api.block.LegacyLookOverlay;
 import com.hbm.ntm.api.block.LegacyLookOverlayLines;
 import com.hbm.ntm.api.block.LegacyLookOverlayProvider;
 import com.hbm.ntm.api.tile.IInfoProviderEC;
+import com.hbm.ntm.block.ICFControllerBlock;
 import com.hbm.ntm.compat.CompatEnergyControl;
 import com.hbm.ntm.config.HbmCommonConfig;
 import com.hbm.ntm.energy.HbmEnergySideMode;
@@ -13,11 +14,14 @@ import com.hbm.ntm.energy.HbmEnergyUtil.EnergyPort;
 import com.hbm.ntm.multiblock.MultiblockHelper;
 import com.hbm.ntm.particle.ParticleUtil;
 import com.hbm.ntm.registry.ModBlockEntities;
-import com.hbm.ntm.registry.ModBlocks;
+import com.hbm.ntm.util.HbmRegistryUtil;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Queue;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
@@ -29,6 +33,7 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -47,8 +52,10 @@ public class ICFControllerBlockEntity extends HbmEnergyBlockEntity
     private static final String TAG_LASER_LENGTH = "laserLength";
     private static final int ENERGY_SUBSCRIPTION_KEEPALIVE_TICKS = 20;
 
-    private final List<BlockPos> ports = new ArrayList<>();
-    private final List<BlockPos> assembledParts = new ArrayList<>();
+    private final Set<BlockPos> ports = new LinkedHashSet<>();
+    private final Set<BlockPos> assembledParts = new LinkedHashSet<>();
+    private final Map<ChunkPos, List<BlockPos>> uncheckedParts = new HashMap<>();
+    private BlockPos waitingForPart;
     private List<EnergyPort> cachedEnergyPorts = List.of();
     private int laserLength;
     private int cellCount;
@@ -74,21 +81,24 @@ public class ICFControllerBlockEntity extends HbmEnergyBlockEntity
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, ICFControllerBlockEntity controller) {
-        controller.applyDynamicEnergyCapacity();
+        if (level.isClientSide || controller.isRemoved()) {
+            return;
+        }
         controller.ensureAssemblyPartsKnown(level);
+        controller.checkReloadedParts(level);
+        controller.applyDynamicEnergyCapacity();
         controller.refreshEnergyPortSubscription(level, pos);
-        if (controller.assembled) {
-            if (controller.legacySyncedPower() > 0L) {
-                controller.fireLaser(level, state);
-                controller.setPower(0L);
-                controller.setChanged();
-            } else {
-                controller.laserLength = 0;
-            }
+        boolean firing = controller.assembled && controller.legacySyncedPower() > 0L;
+        if (firing) {
+            controller.fireLaser(level, state);
         } else {
             controller.laserLength = 0;
         }
+        // The legacy packet carries the charge for the pulse, before discharge.
         controller.networkPackNT(50);
+        if (firing) {
+            controller.setPower(0L);
+        }
     }
 
     public static void clientTick(Level level, BlockPos pos, BlockState state, ICFControllerBlockEntity controller) {
@@ -116,6 +126,8 @@ public class ICFControllerBlockEntity extends HbmEnergyBlockEntity
         this.turbochargerCount = 0;
         this.ports.clear();
         this.assembledParts.clear();
+        uncheckedParts.clear();
+        waitingForPart = null;
 
         Direction dir = getBlockState().getValue(com.hbm.ntm.block.HorizontalMachineBlock.FACING).getOpposite();
         Set<BlockPos> validCells = new HashSet<>();
@@ -169,7 +181,7 @@ public class ICFControllerBlockEntity extends HbmEnergyBlockEntity
             restoringAssembly = true;
             try {
                 for (BlockPos partPos : List.copyOf(assembledParts)) {
-                    if (!level.hasChunk(partPos.getX() >> 4, partPos.getZ() >> 4)) {
+                    if (!HbmRegistryUtil.isBlockLoaded(level, partPos)) {
                         continue;
                     }
                     if (level.getBlockEntity(partPos) instanceof ICFAssembledBlockEntity assembledBlock
@@ -191,12 +203,15 @@ public class ICFControllerBlockEntity extends HbmEnergyBlockEntity
         }
         ports.clear();
         assembledParts.clear();
+        uncheckedParts.clear();
+        waitingForPart = null;
         cachedEnergyPorts = List.of();
         cellCount = 0;
         emitterCount = 0;
         capacitorCount = 0;
         turbochargerCount = 0;
         assembled = false;
+        laserLength = 0;
         energyReceiverSubscribed = false;
         markEnergySubscriptionDirty();
     }
@@ -228,7 +243,12 @@ public class ICFControllerBlockEntity extends HbmEnergyBlockEntity
 
     @Override
     public void setPower(long power) {
-        this.power = power;
+        if (this.power != power) {
+            this.power = power;
+            if (level != null && !level.isClientSide && !isRemoved()) {
+                setChanged();
+            }
+        }
     }
 
     public int getLaserLength() {
@@ -245,6 +265,12 @@ public class ICFControllerBlockEntity extends HbmEnergyBlockEntity
 
     public boolean isAssembled() {
         return assembled;
+    }
+
+    boolean ownsPart(BlockPos pos, boolean port) {
+        // Old saves have only the list of ports until the connected shell has been recovered.
+        return assembled && !isRemoved() && (assembledParts.isEmpty() || assembledParts.contains(pos))
+                && ports.contains(pos) == port;
     }
 
     public void setAssembled(boolean assembled) {
@@ -438,14 +464,14 @@ public class ICFControllerBlockEntity extends HbmEnergyBlockEntity
         ListTag list = new ListTag();
         ListTag assembledPartList = new ListTag();
         tag.putInt("portCount", ports.size());
-        for (int i = 0; i < ports.size(); i++) {
-            BlockPos port = ports.get(i);
+        int i = 0;
+        for (BlockPos port : ports) {
             CompoundTag entry = new CompoundTag();
             entry.putInt("x", port.getX());
             entry.putInt("y", port.getY());
             entry.putInt("z", port.getZ());
             list.add(entry);
-            tag.putIntArray("p" + i, new int[] {port.getX(), port.getY(), port.getZ()});
+            tag.putIntArray("p" + i++, new int[] {port.getX(), port.getY(), port.getZ()});
         }
         tag.put("ports", list);
         for (BlockPos part : assembledParts) {
@@ -462,16 +488,14 @@ public class ICFControllerBlockEntity extends HbmEnergyBlockEntity
     public void load(CompoundTag tag) {
         super.load(tag);
         assembled = tag.getBoolean("assembled");
+        laserLength = 0;
         cellCount = tag.getInt("cellCount");
         emitterCount = tag.getInt("emitterCount");
         capacitorCount = tag.getInt("capacitorCount");
         turbochargerCount = tag.getInt("turbochargerCount");
         energy.setMaxPower(getMaxPower());
-        if (tag.contains(TAG_POWER)) {
-            setPower(tag.getLong(TAG_POWER));
-        } else if (tag.contains("Energy")) {
-            setPower(tag.getCompound("Energy").getLong(HbmEnergyStorage.DEFAULT_POWER_TAG));
-        }
+        power = tag.contains(TAG_POWER) ? tag.getLong(TAG_POWER)
+                : tag.getCompound("Energy").getLong(HbmEnergyStorage.DEFAULT_POWER_TAG);
         ports.clear();
         ListTag list = tag.getList("ports", Tag.TAG_COMPOUND);
         for (int i = 0; i < list.size(); i++) {
@@ -494,41 +518,85 @@ public class ICFControllerBlockEntity extends HbmEnergyBlockEntity
             CompoundTag entry = partList.getCompound(i);
             assembledParts.add(new BlockPos(entry.getInt("x"), entry.getInt("y"), entry.getInt("z")));
         }
+        waitingForPart = null;
+        uncheckedParts.clear();
+        if (assembled) {
+            for (BlockPos part : assembledParts) {
+                uncheckedParts.computeIfAbsent(new ChunkPos(part), ignored -> new ArrayList<>()).add(part);
+            }
+            for (BlockPos port : ports) {
+                if (!assembledParts.contains(port)) {
+                    uncheckedParts.computeIfAbsent(new ChunkPos(port), ignored -> new ArrayList<>()).add(port);
+                }
+            }
+        }
         markEnergySubscriptionDirty();
     }
 
-    private void ensureAssemblyPartsKnown(Level level) {
-        if (!assembled || !assembledParts.isEmpty() || level.isClientSide) {
+    private void checkReloadedParts(Level level) {
+        // A part can be removed while the controller chunk is absent. Check each saved
+        // position once when it becomes available, without loading its chunk.
+        if (uncheckedParts.isEmpty()) {
             return;
         }
-        Queue<BlockPos> queue = new ArrayDeque<>();
-        Set<BlockPos> visited = new HashSet<>();
-        boolean rebuildPorts = ports.isEmpty();
-        for (Direction direction : Direction.values()) {
-            queue.add(worldPosition.relative(direction));
+        for (var it = uncheckedParts.values().iterator(); it.hasNext();) {
+            List<BlockPos> chunkParts = it.next();
+            if (!HbmRegistryUtil.isBlockLoaded(level, chunkParts.get(0))) {
+                continue;
+            }
+            for (BlockPos part : chunkParts) {
+                if (!(level.getBlockEntity(part) instanceof ICFAssembledBlockEntity facade)
+                        || !facade.isLinkedTo(worldPosition) || !ownsPart(part, facade.isPort())) {
+                    restoreAssembly();
+                    return;
+                }
+            }
+            it.remove();
         }
-        while (!queue.isEmpty() && visited.size() < 1024) {
+    }
+
+    private void ensureAssemblyPartsKnown(Level level) {
+        if (!assembled || !assembledParts.isEmpty() || level.isClientSide
+                || waitingForPart != null && !HbmRegistryUtil.isBlockLoaded(level, waitingForPart)) {
+            return;
+        }
+        waitingForPart = null;
+        Queue<BlockPos> queue = new ArrayDeque<>();
+        Set<BlockPos> recovered = new LinkedHashSet<>();
+        Set<BlockPos> recoveredPorts = new LinkedHashSet<>();
+        Direction back = getBlockState().getValue(com.hbm.ntm.block.HorizontalMachineBlock.FACING).getOpposite();
+        queue.add(worldPosition.relative(back));
+        while (!queue.isEmpty()) {
             BlockPos current = queue.remove();
-            if (!visited.add(current) || !level.getBlockState(current).is(ModBlocks.ICF_BLOCK.get())) {
+            if (current.equals(worldPosition) || !recovered.add(current)) {
                 continue;
             }
-            if (!(level.getBlockEntity(current) instanceof ICFAssembledBlockEntity assembledBlock)
+            if (!HbmRegistryUtil.isBlockLoaded(level, current)) {
+                waitingForPart = current;
+                return;
+            }
+            if (recovered.size() >= ICFControllerBlock.MAX_SIZE
+                    || !(level.getBlockEntity(current) instanceof ICFAssembledBlockEntity assembledBlock)
                     || !assembledBlock.isLinkedTo(worldPosition)) {
-                continue;
+                clearAssembly();
+                return;
             }
-            assembledParts.add(current.immutable());
-            if (rebuildPorts && assembledBlock.isPort()) {
-                ports.add(current.immutable());
+            if (assembledBlock.isPort()) {
+                recoveredPorts.add(current);
+            }
+            if (assembledBlock.isShell()) {
+                continue;
             }
             for (Direction direction : Direction.values()) {
                 queue.add(current.relative(direction));
             }
         }
-        if (!assembledParts.isEmpty()) {
-            rebuildCachedEnergyPorts();
-            markEnergySubscriptionDirty();
-            setChanged();
-        }
+        assembledParts.addAll(recovered);
+        ports.clear();
+        ports.addAll(recoveredPorts);
+        rebuildCachedEnergyPorts();
+        markEnergySubscriptionDirty();
+        setChanged();
     }
 
     private void fireLaser(Level level, BlockState state) {
@@ -536,24 +604,30 @@ public class ICFControllerBlockEntity extends HbmEnergyBlockEntity
         for (int i = 1; i < LASER_RANGE; i++) {
             laserLength = i;
             BlockPos scan = worldPosition.relative(dir, i);
+            if (!HbmRegistryUtil.isBlockLoaded(level, scan)) {
+                break;
+            }
             BlockState scanState = level.getBlockState(scan);
-            if (MultiblockHelper.resolveCoreBlockEntity(level, scan) instanceof ICFReactorBlockEntity reactor) {
-                reactor.receiveLaser(getPower(), getMaxPower());
-                break;
+            if (scanState.isAir()) {
+                continue;
             }
-            if (scanState.is(ModBlocks.ICF.get())) {
-                BlockPos corePos = scan.relative(dir, 8).below(3);
-                if (level.getBlockEntity(corePos) instanceof ICFReactorBlockEntity reactor) {
+            if (level.getBlockEntity(scan) instanceof MultiblockDummyBlockEntity dummy) {
+                BlockPos owner = dummy.getCorePos();
+                if (owner != null && !HbmRegistryUtil.isBlockLoaded(level, owner)) {
+                    break;
+                }
+                // Only the two end centres have this offset to their own reactor core.
+                if (scan.relative(dir, 8).below(3).equals(owner)
+                        && MultiblockHelper.resolveCoreBlockEntity(level, scan) instanceof ICFReactorBlockEntity reactor
+                        && !reactor.isRemoved()) {
                     reactor.receiveLaser(getPower(), getMaxPower());
+                    break;
                 }
-                break;
             }
-            if (!scanState.isAir()) {
-                if (com.hbm.ntm.util.HbmBlockStateUtil.rawExplosionResistance(scanState, level, scan) < LASER_BLOCK_RESISTANCE_LIMIT) {
-                    level.destroyBlock(scan, false);
-                }
-                break;
+            if (com.hbm.ntm.util.HbmBlockStateUtil.rawExplosionResistance(scanState, level, scan) < LASER_BLOCK_RESISTANCE_LIMIT) {
+                level.destroyBlock(scan, false);
             }
+            break;
         }
         damageEntitiesInBeam(level, dir);
     }

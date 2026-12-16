@@ -7,12 +7,13 @@ import com.hbm.ntm.multiblock.MultiblockHelper;
 import com.hbm.ntm.network.HbmLegacyLoadedTile;
 import com.hbm.ntm.network.HbmLegacyLoadedTileState;
 import com.hbm.ntm.neutron.RBMKAutoloaderPlanner;
-import com.hbm.ntm.neutron.RBMKFuelRodSpec;
+import com.hbm.ntm.neutron.RBMKFuelColumnRuntime;
 import com.hbm.ntm.neutron.RBMKFuelRodState;
 import com.hbm.ntm.particle.ParticleUtil;
 import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.sound.LegacyMachineAudioBridge;
 import com.hbm.ntm.util.HbmItemStackUtil;
+import com.hbm.ntm.util.HbmRegistryUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.NonNullList;
@@ -102,7 +103,9 @@ public class RBMKAutoloaderBlockEntity extends BlockEntity implements MenuProvid
             blockEntity.tickClient();
             return;
         }
-        if (!blockEntity.ensureAutoloaderLayout(level, pos)) {
+        // A delayed tick must not use the replacement loader's layout to exchange the old inventory.
+        if (!HbmRegistryUtil.isCurrentBlockEntity(level, pos, blockEntity)
+                || !blockEntity.ensureAutoloaderLayout(level, pos)) {
             return;
         }
         blockEntity.tickServer(level);
@@ -167,7 +170,7 @@ public class RBMKAutoloaderBlockEntity extends BlockEntity implements MenuProvid
 
     @Override
     public void pasteSettings(CompoundTag tag, int index, Level level, Player player, BlockPos pos) {
-        if (tag == null || !tag.contains(TAG_CYCLE)) {
+        if (tag == null || !tag.contains(TAG_CYCLE) || !hasCompleteLayout()) {
             return;
         }
         int pastedCycle = clampCycle(tag.getInt(TAG_CYCLE));
@@ -215,10 +218,8 @@ public class RBMKAutoloaderBlockEntity extends BlockEntity implements MenuProvid
 
     private void tickServer(Level level) {
         cycle = clampCycle(cycle);
-        maybeStartCycle(level);
-
         RBMKAutoloaderPlanner.MotionPlan motion =
-                RBMKAutoloaderPlanner.tickMotion(piston, isRetracting, delay);
+                RBMKAutoloaderPlanner.tickMotion(piston, isRetracting, delay, shouldStartCycle(level));
         boolean changed = motion.piston() != piston || motion.delay() != delay || motion.isRetracting() != isRetracting;
         piston = motion.piston();
         delay = motion.delay();
@@ -268,25 +269,19 @@ public class RBMKAutoloaderBlockEntity extends BlockEntity implements MenuProvid
         }
     }
 
-    private void maybeStartCycle(Level level) {
-        if (!isRetracting) {
-            return;
+    private boolean shouldStartCycle(Level level) {
+        if (!isRetracting || level.getGameTime() % 20L != 0L) {
+            return false;
         }
         RBMKColumnBlockEntity target = targetFuelColumn(level);
-        RBMKAutoloaderPlanner.StartCyclePlan plan = RBMKAutoloaderPlanner.planStartCycle(
-                isRetracting,
-                level.getGameTime(),
-                rodSlots(),
-                target != null && target.isFuelRodColumn(),
-                target != null && target.coldEnoughForAutoloader(),
-                target == null || !target.hasFuelRod(),
-                target == null ? null : target.autoloaderFuelSpec(),
-                target == null ? null : target.autoloaderFuelState(),
-                cycle);
-        if (plan.startExtending()) {
-            isRetracting = false;
-            setChanged();
+        if (target == null) {
+            return false;
         }
+        RBMKFuelRodState fuel = target.autoloaderFuelState();
+        return RBMKAutoloaderPlanner.planStartCycle(isRetracting, level.getGameTime(), rodSlots(),
+                target.isFuelRodColumn(), RBMKFuelColumnRuntime.coldEnoughForAutoloader(fuel),
+                target.isFuelSlotEmpty(), target.autoloaderFuelSpec(), fuel, cycle)
+                .startExtending();
     }
 
     private void exchangeWithTarget(Level level) {
@@ -303,16 +298,16 @@ public class RBMKAutoloaderBlockEntity extends BlockEntity implements MenuProvid
                 target.autoloaderFuelSpec(),
                 target.autoloaderFuelState(),
                 cycle);
-        if (plan.removedOldRod()) {
+        if (plan.removedOldRod() && items.getStackInSlot(plan.removedToSlot()).isEmpty()) {
             ItemStack removed = target.autoloaderUnloadFuelRod();
-            if (!removed.isEmpty() && items.getStackInSlot(plan.removedToSlot()).isEmpty()) {
+            if (!removed.isEmpty()) {
                 items.setStackInSlot(plan.removedToSlot(), removed);
             }
         }
         if (plan.insertedNewRod()) {
             ItemStack input = items.getStackInSlot(plan.insertedFromSlot());
             if (!input.isEmpty() && target.autoloaderLoadFuelRod(input)) {
-                items.setStackInSlot(plan.insertedFromSlot(), ItemStack.EMPTY);
+                items.extractItem(plan.insertedFromSlot(), 1, false);
             }
         }
 
@@ -330,10 +325,11 @@ public class RBMKAutoloaderBlockEntity extends BlockEntity implements MenuProvid
         List<RBMKAutoloaderPlanner.RodSlot> slots = new ArrayList<>(RBMKAutoloaderPlanner.SLOT_COUNT);
         for (int slot = 0; slot < RBMKAutoloaderPlanner.SLOT_COUNT; slot++) {
             ItemStack stack = items.getStackInSlot(slot);
-            if (stack.getItem() instanceof RBMKFuelRodItem item) {
+            if (slot <= RBMKAutoloaderPlanner.INPUT_SLOT_END && stack.getItem() instanceof RBMKFuelRodItem item) {
                 slots.add(new RBMKAutoloaderPlanner.RodSlot(true, item.getSpec(), item.getState(stack)));
             } else {
-                slots.add(RBMKAutoloaderPlanner.RodSlot.empty());
+                // The output buffer needs a genuinely empty slot, regardless of saved item type.
+                slots.add(new RBMKAutoloaderPlanner.RodSlot(!stack.isEmpty(), null, null));
             }
         }
         return slots;
@@ -348,6 +344,9 @@ public class RBMKAutoloaderBlockEntity extends BlockEntity implements MenuProvid
 
     @Override
     public void handleClientControl(ServerPlayer player, CompoundTag tag) {
+        if (tag == null || !hasCompleteLayout()) {
+            return;
+        }
         RBMKAutoloaderPlanner.CyclePlan plan = RBMKAutoloaderPlanner.planCycleChange(
                 cycle,
                 tag.getBoolean(CONTROL_MINUS),
@@ -485,7 +484,8 @@ public class RBMKAutoloaderBlockEntity extends BlockEntity implements MenuProvid
     }
 
     public boolean hasCompleteLayout() {
-        return isLoaded() && MultiblockHelper.isOperationalCoreLayoutComplete(level, worldPosition);
+        return HbmRegistryUtil.isCurrentBlockEntity(this)
+                && MultiblockHelper.isOperationalCoreLayoutComplete(level, worldPosition);
     }
 
     private void loadItems(CompoundTag tag) {
@@ -534,11 +534,10 @@ public class RBMKAutoloaderBlockEntity extends BlockEntity implements MenuProvid
 
         @Override
         public void setStackInSlot(int slot, @NotNull ItemStack stack) {
-            // SlotItemHandler#set uses IItemHandlerModifiable when the client receives
-            // the server's initial/container slot contents. This is a client-sync write,
-            // not an automation insertion, so it must reach the backing handler even
-            // while the client has not yet observed every multiblock dummy.
-            items.setStackInSlot(slot, stack);
+            // Client menu sync can arrive before the dummies. Server writes still require a live layout.
+            if ((level != null && level.isClientSide) || hasCompleteLayout()) {
+                items.setStackInSlot(slot, stack);
+            }
         }
 
         @Override

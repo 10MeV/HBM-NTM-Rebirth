@@ -1509,7 +1509,7 @@ public final class ArmorModItems {
 
         @Override
         public void onArmorModTick(LivingEntity entity, ItemStack armor, ItemStack mod) {
-            if (!(entity instanceof Player player) || !(armor.getItem() instanceof FsbPoweredArmor powered)
+            if (!(entity instanceof Player player) || !(armor.getItem() instanceof FsbPoweredArmor)
                     || !FsbPoweredArmor.hasFullPoweredSet(player)) {
                 return;
             }
@@ -1519,7 +1519,7 @@ public final class ArmorModItems {
                 entity.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 15 * 20, 0));
                 tag.putBoolean(NIGHT_VISION_ACTIVE_NBT_KEY, true);
                 if (entity.getRandom().nextInt(200) == 0) {
-                    powered.applyLegacyDamage(armor, 1);
+                    ArmorUtil.damageArmorStack(entity, EquipmentSlot.HEAD, armor, 1);
                 }
             } else if (tag.contains(NIGHT_VISION_ACTIVE_NBT_KEY)) {
                 entity.removeEffect(MobEffects.NIGHT_VISION);
@@ -1550,7 +1550,7 @@ public final class ArmorModItems {
         @Override
         public void modUpdate(LivingEntity entity, ItemStack armor) {
             if (!(entity instanceof Player player) || !(entity.level() instanceof ServerLevel level)
-                    || !(armor.getItem() instanceof FsbPoweredArmor powered)
+                    || !(armor.getItem() instanceof FsbPoweredArmor)
                     || !FsbPoweredArmor.hasFullPoweredSet(player)) {
                 return;
             }
@@ -1558,7 +1558,7 @@ public final class ArmorModItems {
             Vec3 origin = new Vec3(entity.getX(), entity.getY() + 1.25D, entity.getZ());
             if (!TeslaBlockEntity.zap(level, origin, 5.0D, entity).isEmpty()
                     && entity.getRandom().nextInt(5) == 0) {
-                powered.applyLegacyDamage(armor, 1);
+                ArmorUtil.damageArmorStack(entity, EquipmentSlot.CHEST, armor, 1);
             }
         }
     }

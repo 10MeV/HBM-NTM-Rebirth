@@ -696,6 +696,10 @@
                     },
                     {
                         "type": "single",
+                        "resource": "hbm_ntm_rebirth:models/missile_assembly"
+                    },
+                    {
+                        "type": "single",
                         "resource": "hbm_ntm_rebirth:gui/fluids/water_opaque_base"
                     }
                 ]

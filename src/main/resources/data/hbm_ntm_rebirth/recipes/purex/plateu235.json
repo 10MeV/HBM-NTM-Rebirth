@@ -7,7 +7,9 @@
     {
       "ingredient": {
         "item": "hbm_ntm_rebirth:waste_plate_u235"
-      }
+      },
+      "legacy_id": "hbm:waste_plate_u235",
+      "legacy_meta": 0
     }
   ],
   "input_fluids": [

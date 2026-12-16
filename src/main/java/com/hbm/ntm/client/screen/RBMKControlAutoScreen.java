@@ -16,6 +16,7 @@ public class RBMKControlAutoScreen extends AbstractContainerScreen<RBMKControlAu
     private static final ResourceLocation TEXTURE =
             new ResourceLocation(HbmNtm.MOD_ID, "textures/gui/reactors/gui_rbmk_control_auto.png");
     private final EditBox[] fields = new EditBox[4];
+    private final int[] displayedSettings = new int[4];
 
     public RBMKControlAutoScreen(RBMKControlAutoMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
@@ -27,20 +28,49 @@ public class RBMKControlAutoScreen extends AbstractContainerScreen<RBMKControlAu
     @Override
     protected void init() {
         super.init();
-        int[] values = {
-                menu.getLevelUpper(), menu.getLevelLower(), menu.getHeatUpper(), menu.getHeatLower()
-        };
         for (int i = 0; i < fields.length; i++) {
+            if (fields[i] == null) displayedSettings[i] = setting(i);
+            String value = fields[i] == null ? Integer.toString(displayedSettings[i]) : fields[i].getValue();
             fields[i] = LegacyGuiElements.createLegacyTextField(font, leftPos + 30, topPos + 27 + 11 * i,
-                    26, 8, i < 2 ? 3 : 4, Integer.toString(values[i]), 0xFFFFFF);
+                    26, 8, i < 2 ? 3 : 4, value, 0xFFFFFF);
             addRenderableWidget(fields[i]);
         }
+    }
+
+    private int setting(int index) {
+        return switch (index) {
+            case 0 -> menu.getLevelUpper();
+            case 1 -> menu.getLevelLower();
+            case 2 -> menu.getHeatUpper();
+            default -> menu.getHeatLower();
+        };
+    }
+
+    @Override
+    protected void containerTick() {
+        super.containerTick();
+        for (int i = 0; i < fields.length; i++) {
+            int value = setting(i);
+            if (value == displayedSettings[i]) continue;
+            // Late menu packets may correct a stale column snapshot. Keep any
+            // edits the player has already made, including an empty field.
+            if (fields[i].getValue().equals(Integer.toString(displayedSettings[i]))) {
+                fields[i].setValue(Integer.toString(value));
+            }
+            displayedSettings[i] = value;
+        }
+    }
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        return LegacyGuiElements.handleTextFieldKey(getFocused(), keyCode, scanCode, modifiers)
+                || super.keyPressed(keyCode, scanCode, modifiers);
     }
 
     @Override
     protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
         graphics.blit(TEXTURE, leftPos, topPos, 0, 0, imageWidth, imageHeight);
-        int height = (int) (56.0D * (1.0D - menu.getLevelPercent() / 100.0D));
+        int height = menu.getLevelHeight();
         if (height > 0) {
             graphics.blit(TEXTURE, leftPos + 124, topPos + 29, 176, 56 - height, 8, height);
         }
@@ -59,6 +89,7 @@ public class RBMKControlAutoScreen extends AbstractContainerScreen<RBMKControlAu
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        LegacyGuiElements.unfocusTextFieldOutside(this, mouseX, mouseY);
         boolean handled = super.mouseClicked(mouseX, mouseY, button);
         if (LegacyGuiElements.checkClick(mouseX, mouseY, leftPos, topPos, 28, 70, 30, 10)) {
             saveFields();
@@ -131,7 +162,7 @@ public class RBMKControlAutoScreen extends AbstractContainerScreen<RBMKControlAu
     private int parseClamped(EditBox box, int max) {
         int value;
         try {
-            value = Integer.parseInt(box.getValue().trim());
+            value = (int) Double.parseDouble(box.getValue().trim());
         } catch (NumberFormatException ignored) {
             value = 0;
         }

@@ -94,7 +94,10 @@ public interface FsbPoweredArmor extends IBatteryItem {
     }
 
     default void applyLegacyDamage(ItemStack stack, int damage) {
-        dischargeBattery(stack, (long) damage * getConsumption(stack));
+        long cost = getConsumption(stack);
+        if (damage > 0 && cost > 0) {
+            dischargeBattery(stack, cost > Long.MAX_VALUE / damage ? Long.MAX_VALUE : damage * cost);
+        }
     }
 
     static boolean hasFullPoweredSet(Player player) {

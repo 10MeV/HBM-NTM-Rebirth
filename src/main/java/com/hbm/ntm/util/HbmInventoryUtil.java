@@ -270,23 +270,70 @@ public final class HbmInventoryUtil {
         return remainder;
     }
 
+    /** Internal debit after matching. Forge extractItem caps each withdrawal at one normal stack. */
+    public static void consumeMatchedInput(ItemStackHandler inventory, int slot, int count) {
+        if (count <= 0) return;
+        ItemStack input = inventory.getStackInSlot(slot);
+        int remaining = input.getCount() - count;
+        inventory.setStackInSlot(slot, remaining > 0 ? input.copyWithCount(remaining) : ItemStack.EMPTY);
+    }
+
+    /** Every possible result of one roll must fit its assigned slot before any machine input is spent. */
+    public static boolean canFitLegacyProduct(ItemStackHandler inventory, int slot, HbmItemOutput product) {
+        return canFitLegacyProduct(inventory, slot, product, List.of());
+    }
+
+    /** Reserve container returns in the same slot as the rolled product, in actual insertion order. */
+    public static boolean canFitLegacyProduct(ItemStackHandler inventory, int slot, HbmItemOutput product,
+            List<ItemStack> returns) {
+        boolean weighted = product.oneOf() && product.totalPositiveWeight() > 0;
+        for (var entry : product.entries()) {
+            if (weighted && entry.weight() == 0) continue;
+            ItemStack candidate = entry.stack();
+            if (!canFitLegacyStack(inventory, slot, candidate)) return false;
+            if (!returns.isEmpty()) {
+                List<ItemStack> combined = new ArrayList<>(returns.size() + 1);
+                combined.add(candidate);
+                combined.addAll(returns);
+                if (!canFitLegacyOutput(inventory, slot, combined)) return false;
+            }
+        }
+        return true;
+    }
+
+    /** ModuleMachineBase and the blast furnace reserve an empty slot for possibleMultiOutput(). */
+    public static boolean canFitLegacyModuleProduct(ItemStackHandler inventory, int slot, HbmItemOutput product) {
+        if (product.oneOf() && product.entries().size() > 1 && !inventory.getStackInSlot(slot).isEmpty()) {
+            return false;
+        }
+        return canFitLegacyProduct(inventory, slot, product);
+    }
+
+    public static boolean canFitLegacyStack(ItemStackHandler inventory, int slot, ItemStack stack) {
+        return canFitLegacyStack(inventory.getStackInSlot(slot), stack, inventory.getSlotLimit(slot));
+    }
+
+    private static boolean canFitLegacyStack(ItemStack current, ItemStack stack, int slotLimit) {
+        if (stack.isEmpty()) return true;
+        int limit = Math.min(slotLimit, stack.getMaxStackSize());
+        return current.isEmpty() ? stack.getCount() <= limit
+                : LegacyPatternMatcher.matchesLegacyExact(current, stack)
+                && stack.getCount() <= Math.min(limit, current.getMaxStackSize()) - current.getCount();
+    }
+
     /** Single legacy product slot: item and metadata match; the existing stack owns its ordinary NBT. */
     public static boolean canFitLegacyOutput(ItemStackHandler inventory, int slot, List<ItemStack> outputs) {
         ItemStack merged = inventory.getStackInSlot(slot).copy();
+        int limit = inventory.getSlotLimit(slot);
         for (ItemStack output : outputs) {
             if (output.isEmpty()) {
                 continue;
             }
+            if (!canFitLegacyStack(merged, output, limit)) return false;
             if (merged.isEmpty()) {
                 merged = output.copy();
             } else {
-                if (!LegacyPatternMatcher.matchesLegacyExact(merged, output)) {
-                    return false;
-                }
                 merged.grow(output.getCount());
-            }
-            if (merged.getCount() > Math.min(inventory.getSlotLimit(slot), merged.getMaxStackSize())) {
-                return false;
             }
         }
         return true;

@@ -47,7 +47,8 @@ public class RBMKAutoloaderScreen extends AbstractContainerScreen<RBMKAutoloader
         RBMKMenuScreenPlanner.AutoloaderScreenPlan plan =
                 RBMKMenuScreenPlanner.autoloaderScreenPlan(menu.getCycle());
         for (RBMKMenuScreenPlanner.ControlButton control : plan.buttons()) {
-            if (isHovering(control.x(), control.y(), control.width(), control.height(), mouseX, mouseY)) {
+            if (LegacyGuiElements.checkClick(mouseX, mouseY, leftPos, topPos,
+                    control.x(), control.y(), control.width(), control.height())) {
                 sendButton(control.packetKey());
                 return true;
             }

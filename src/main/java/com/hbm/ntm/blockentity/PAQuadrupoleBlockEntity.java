@@ -1,7 +1,6 @@
 package com.hbm.ntm.blockentity;
 
 import com.hbm.ntm.block.ParticleAcceleratorBlock;
-import com.hbm.ntm.energy.HbmEnergyUtil.EnergyPort;
 import com.hbm.ntm.fluid.HbmFluidUtil.FluidPort;
 import com.hbm.ntm.item.PACoilItem;
 import com.hbm.ntm.registry.ModBlockEntities;
@@ -11,12 +10,14 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.List;
+import java.util.Map;
 
 public class PAQuadrupoleBlockEntity extends PABlockEntity implements PAParticleUser {
     public static final int SLOT_COIL = 1;
     public static final long USAGE = 1_000_000L;
     public static final long MAX_POWER = 25_000_000L;
     public static final int FOCUS_GAIN = 100;
+    private static final Map<Direction, PortLayout> PORTS = horizontalPorts(PAQuadrupoleBlockEntity::createPorts);
 
     public PAQuadrupoleBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.PA_QUADRUPOLE.get(), pos, state, ParticleAcceleratorBlock.Variant.QUADRUPOLE,
@@ -34,17 +35,11 @@ public class PAQuadrupoleBlockEntity extends PABlockEntity implements PAParticle
     }
 
     @Override
-    public List<EnergyPort> energyPorts() {
-        return ports().stream().map(port -> energyPort(port.offset(), port.direction())).toList();
+    protected PortLayout portLayout() {
+        return PORTS.get(facing());
     }
 
-    @Override
-    public List<FluidPort> fluidPorts() {
-        return ports();
-    }
-
-    private List<FluidPort> ports() {
-        Direction forward = facing();
+    private static List<FluidPort> createPorts(Direction forward) {
         return List.of(
                 fluidPort(BlockPos.ZERO.above(2), Direction.UP),
                 fluidPort(BlockPos.ZERO.below(2), Direction.DOWN),

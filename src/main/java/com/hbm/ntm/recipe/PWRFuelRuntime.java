@@ -11,6 +11,7 @@ import net.minecraft.world.item.ItemStack;
 
 public final class PWRFuelRuntime {
     public static final long DEFAULT_YIELD = 1_000_000_000L;
+    private static final Type[] TYPES = Type.values();
 
     private PWRFuelRuntime() {
     }
@@ -32,10 +33,10 @@ public final class PWRFuelRuntime {
     }
 
     public static Type type(int index) {
-        if (index < 0 || index >= Type.values().length) {
+        if (index < 0 || index >= TYPES.length) {
             return Type.MEU;
         }
-        return Type.values()[index];
+        return TYPES[index];
     }
 
     public static Optional<Type> typeFor(ItemStack stack) {

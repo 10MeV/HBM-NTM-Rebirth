@@ -10,13 +10,13 @@ import com.hbm.ntm.fluid.HbmFluidSideMode;
 import com.hbm.ntm.fluid.HbmFluidTank;
 import com.hbm.ntm.fluid.HbmFluidUtil.FluidPort;
 import com.hbm.ntm.fluid.HbmFluids;
-import com.hbm.ntm.fluid.HbmStandardFluidTransceiver;
+import com.hbm.ntm.fluid.MachineFluidTransceiver;
 import com.hbm.ntm.fluid.LegacyFluidTankPacket;
 import com.hbm.ntm.fuel.LegacyBurnTimeModule;
 import com.hbm.ntm.menu.BlastFurnaceMenu;
+import com.hbm.ntm.multiblock.LegacyProxyInventory;
 import com.hbm.ntm.particle.ParticleUtil;
 import com.hbm.ntm.recipe.BlastFurnaceRecipe;
-import com.hbm.ntm.recipe.HbmItemOutput;
 import com.hbm.ntm.recipe.ModRecipes;
 import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.registry.ModBlocks;
@@ -36,6 +36,7 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -56,7 +57,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 public class BlastFurnaceBlockEntity extends HbmFluidBlockEntity
-        implements MenuProvider, HbmStandardFluidTransceiver {
+        implements MenuProvider, MachineFluidTransceiver, ProductionMachineHost, LegacyProxyInventory {
     private static final int FLOOR_COUNT = 2 * 2;
     public static final int SLOT_FUEL = 0;
     public static final int SLOT_INPUT_1 = 1;
@@ -300,23 +301,18 @@ public class BlastFurnaceBlockEntity extends HbmFluidBlockEntity
     }
 
     @Override
-    public long transferFluid(FluidType type, int pressure, long amount) {
-        long leftover = HbmStandardFluidTransceiver.super.transferFluid(type, pressure, amount);
-        if (leftover != amount) {
-            onFluidContentsChanged();
-        }
-        return leftover;
-    }
-
-    @Override
-    public void useUpFluid(FluidType type, int pressure, long amount) {
-        HbmStandardFluidTransceiver.super.useUpFluid(type, pressure, amount);
+    public void onMachineFluidTransfer() {
         onFluidContentsChanged();
     }
 
     @Override
     public long getProviderSpeed(FluidType type, int pressure) {
         return Math.max(flueTank.getFill() * 50L / Math.max(1, flueTank.getMaxFill()), 1L);
+    }
+
+    @Override
+    public LazyOptional<IItemHandler> getProxyInventory() {
+        return externalItemHandler;
     }
 
     @Override
@@ -396,13 +392,13 @@ public class BlastFurnaceBlockEntity extends HbmFluidBlockEntity
         loadFuel();
         speed = 0.0F;
         BlastFurnaceRecipe recipe = findRecipe(level);
-        if (!isTilted() && recipe != null && fuel >= FUEL_RATE && canProcess(recipe)) {
+        if (!isTilted() && recipe != null && fuel >= FUEL_RATE && canFitOutputs(recipe)) {
             speed = Math.max(0.5F, Math.min(5.0F,
                     0.5F + airblastTank.getFill() * 8.0F / Math.max(1, airblastTank.getMaxFill())));
             progressing = true;
             progress += speed / recipe.duration();
             if (progress >= 1.0F) {
-                process(recipe);
+                process(recipe, level.random);
                 progress = 0.0F;
                 fuel -= FUEL_RATE;
                 int spill = FLUE_GAS - flueTank.fill(flueTank.getTankType(), FLUE_GAS,
@@ -414,7 +410,7 @@ public class BlastFurnaceBlockEntity extends HbmFluidBlockEntity
                             FluidReleaseType.SPILL, spill);
                 }
             }
-            if (level.random.nextInt(10) == 0) {
+            if (level.random.nextInt(10) == 0 && !isMuffled()) {
                 LegacySoundPlayer.playSoundEffect(level, pos.getX(), pos.getY(), pos.getZ(),
                         "minecraft:block.fire.ambient", 1.0F, 0.5F + level.random.nextFloat() * 0.25F);
             }
@@ -530,32 +526,28 @@ public class BlastFurnaceBlockEntity extends HbmFluidBlockEntity
         return null;
     }
 
-    private boolean canProcess(BlastFurnaceRecipe recipe) {
-        if (recipe.consumedCountForSlot(0, items.getStackInSlot(SLOT_INPUT_1),
-                items.getStackInSlot(SLOT_INPUT_2)) <= 0) {
-            return false;
+    private boolean canFitOutputs(BlastFurnaceRecipe recipe) {
+        for (int index = 0; index < recipe.outputs().size(); index++) {
+            if (!HbmInventoryUtil.canFitLegacyModuleProduct(items, SLOT_OUTPUT_1 + index, recipe.outputs().get(index))) {
+                return false;
+            }
         }
-        List<ItemStack> outputs = recipe.outputs().stream()
-                .map(HbmItemOutput::representativeStack)
-                .toList();
-        return HbmInventoryUtil.doesHandlerHaveSpaceUnchecked(items, SLOT_OUTPUT_1, SLOT_OUTPUT_2, outputs);
+        return true;
     }
 
-    private void process(BlastFurnaceRecipe recipe) {
-        for (HbmItemOutput output : recipe.outputs()) {
-            HbmInventoryUtil.tryAddItemToHandlerUnchecked(items, SLOT_OUTPUT_1, SLOT_OUTPUT_2,
-                    output.representativeStack());
+    private void process(BlastFurnaceRecipe recipe, RandomSource random) {
+        for (int index = 0; index < recipe.outputs().size(); index++) {
+            ItemStack output = recipe.outputs().get(index).collapse(random);
+            if (!output.isEmpty()) {
+                HbmInventoryUtil.addLegacyOutput(items, SLOT_OUTPUT_1 + index, output);
+            }
         }
         ItemStack first = items.getStackInSlot(SLOT_INPUT_1);
         ItemStack second = items.getStackInSlot(SLOT_INPUT_2);
         int consumeFirst = recipe.consumedCountForSlot(0, first, second);
         int consumeSecond = recipe.consumedCountForSlot(1, first, second);
-        if (consumeFirst > 0) {
-            items.extractItem(SLOT_INPUT_1, consumeFirst, false);
-        }
-        if (consumeSecond > 0) {
-            items.extractItem(SLOT_INPUT_2, consumeSecond, false);
-        }
+        HbmInventoryUtil.consumeMatchedInput(items, SLOT_INPUT_1, consumeFirst);
+        HbmInventoryUtil.consumeMatchedInput(items, SLOT_INPUT_2, consumeSecond);
     }
 
     private void loadFuel() {
@@ -634,7 +626,7 @@ public class BlastFurnaceBlockEntity extends HbmFluidBlockEntity
         }
         return level.getRecipeManager().getAllRecipesFor(ModRecipes.BLAST_FURNACE.type().get()).stream()
                 .flatMap(recipe -> recipe.inputs().stream())
-                .anyMatch(input -> input.test(stack));
+                .anyMatch(input -> input.canAccumulateInSlot(stack));
     }
 
     private final class AccessibleItemHandler implements IItemHandler {

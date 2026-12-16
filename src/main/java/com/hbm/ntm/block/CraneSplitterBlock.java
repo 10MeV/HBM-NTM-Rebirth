@@ -171,8 +171,7 @@ public class CraneSplitterBlock extends LegacyXrMultiblockBlock implements Entit
     }
 
     private Direction getTravelDirection(Level level, BlockPos pos) {
-        MultiblockHelper.CoreLookup core = MultiblockHelper.findCore(level, pos);
-        BlockState state = core == null ? level.getBlockState(pos) : core.state();
+        BlockState state = MultiblockHelper.resolveCoreState(level, pos);
         return state.hasProperty(FACING) ? state.getValue(FACING) : Direction.SOUTH;
     }
 

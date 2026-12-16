@@ -40,7 +40,7 @@ public final class HbmEnergyConnectionUtil {
      * This intentionally checks only HBM MK2 connector contracts and does not fall back to FE.
      */
     public static boolean canConnectLegacy(BlockGetter level, BlockPos targetPos, Direction cableSide) {
-        if (level == null || targetPos == null || cableSide == null) {
+        if (cableSide == null || !com.hbm.ntm.util.HbmRegistryUtil.isBlockLoaded(level, targetPos)) {
             return false;
         }
         if (targetPos.getY() < level.getMinBuildHeight() || targetPos.getY() >= level.getMaxBuildHeight()) {

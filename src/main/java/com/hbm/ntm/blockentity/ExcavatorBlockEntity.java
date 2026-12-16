@@ -157,6 +157,7 @@ public class ExcavatorBlockEntity extends HbmEnergyAndFluidBlockEntity
     private int ticksWorked;
     private int targetDepth;
     private boolean bedrockDrilling;
+    private ItemStack pendingBedrock = ItemStack.EMPTY;
     private int speedLevel;
     private int powerLevel;
     private int radiusLevel;
@@ -213,6 +214,9 @@ public class ExcavatorBlockEntity extends HbmEnergyAndFluidBlockEntity
 
         if (level.getGameTime() % 20L == 0L) {
             changed |= tryEjectBuffer(level);
+            if (!pendingBedrock.isEmpty()) {
+                changed |= supplyStacks(level, List.of(pendingBedrock));
+            }
             refreshTrackedReceiverFluidPorts(getReceivingTanks(), this);
         }
 
@@ -352,6 +356,9 @@ public class ExcavatorBlockEntity extends HbmEnergyAndFluidBlockEntity
     }
 
     private void collectBedrock(ServerLevel level, BlockPos pos) {
+        if (!pendingBedrock.isEmpty()) {
+            return;
+        }
         BlockEntity tile = level.getBlockEntity(pos);
         if (!(tile instanceof BedrockOreDepositBlockEntity ore)) {
             return;
@@ -362,12 +369,9 @@ public class ExcavatorBlockEntity extends HbmEnergyAndFluidBlockEntity
         }
         FluidType required = ore.getRequiredFluid();
         int amount = ore.getRequiredFluidAmount();
-        if (required != HbmFluids.NONE && amount > 0) {
-            if (tank.getTankType() != required || tank.getFill() < amount) {
-                return;
-            }
-            tank.setFill(tank.getFill() - amount);
-            onFluidContentsChanged();
+        boolean needsFluid = required != HbmFluids.NONE && amount > 0;
+        if (needsFluid && (tank.getTankType() != required || tank.getFill() < amount)) {
+            return;
         }
         ItemStack stack = ore.getResource();
         if (stack.isEmpty()) {
@@ -376,22 +380,33 @@ public class ExcavatorBlockEntity extends HbmEnergyAndFluidBlockEntity
         if (stack.is(ModItems.BEDROCK_ORE_BASE.get())) {
             BedrockOreBaseItem.setOreAmount(stack, pos.getX(), pos.getZ(), 1.0D + type.fortune() * 0.1D);
         }
-        if (supplyStacks(level, List.of(stack))) {
-            chuteTimer = 40;
+        if (!supplyStacks(level, List.of(stack))) {
+            return;
         }
+        // Creative deposits can yield a stack. Retry only the undelivered portion.
+        pendingBedrock = stack.isEmpty() ? ItemStack.EMPTY : stack;
+        if (needsFluid) {
+            tank.setFill(tank.getFill() - amount);
+            onFluidContentsChanged();
+        }
+        chuteTimer = 40;
     }
 
     private void breakBlocks(ServerLevel level, int ring) {
         int y = drillY(level);
-        for (int x = worldPosition.getX() - ring; x <= worldPosition.getX() + ring; x++) {
-            for (int z = worldPosition.getZ() - ring; z <= worldPosition.getZ() + ring; z++) {
-                if (!isRingEdge(ring, x, z)) {
-                    continue;
-                }
-                BlockPos target = new BlockPos(x, y, z);
-                BlockState state = level.getBlockState(target);
-                if (!shouldIgnoreBlock(level, target, state)) {
-                    tryMineAtLocation(level, target, state);
+        try (var ignored = com.hbm.ntm.sound.BlockBreakSoundBatch.begin(level,
+                BlockPos.betweenClosed(new BlockPos(worldPosition.getX() - ring, y, worldPosition.getZ() - ring),
+                        new BlockPos(worldPosition.getX() + ring, y, worldPosition.getZ() + ring)))) {
+            for (int x = worldPosition.getX() - ring; x <= worldPosition.getX() + ring; x++) {
+                for (int z = worldPosition.getZ() - ring; z <= worldPosition.getZ() + ring; z++) {
+                    if (!isRingEdge(ring, x, z)) {
+                        continue;
+                    }
+                    BlockPos target = new BlockPos(x, y, z);
+                    BlockState state = level.getBlockState(target);
+                    if (!shouldIgnoreBlock(level, target, state)) {
+                        tryMineAtLocation(level, target, state);
+                    }
                 }
             }
         }
@@ -401,7 +416,13 @@ public class ExcavatorBlockEntity extends HbmEnergyAndFluidBlockEntity
         if (enableVeinMiner && canVeinMine() && isOre(state)) {
             Set<BlockPos> visited = new HashSet<>();
             Bounds bounds = new Bounds(pos);
-            breakRecursively(level, pos, state.getBlock(), 10, visited, bounds);
+            Iterable<BlockPos> soundPositions = () -> java.util.stream.StreamSupport.stream(
+                    BlockPos.betweenClosed(pos.offset(-10, -10, -10), pos.offset(10, 10, 10)).spliterator(), false)
+                    .filter(candidate -> level.hasChunkAt(candidate)
+                            && level.getBlockState(candidate).getBlock() == state.getBlock()).iterator();
+            try (var ignored = com.hbm.ntm.sound.BlockBreakSoundBatch.begin(level, soundPositions)) {
+                breakRecursively(level, pos, state.getBlock(), 10, visited, bounds);
+            }
             Vec3 collectPos = Vec3.atCenterOf(pos);
             for (ItemEntity item : level.getEntitiesOfClass(ItemEntity.class, bounds.toAabb())) {
                 item.setPos(collectPos.x, collectPos.y, collectPos.z);
@@ -511,15 +532,19 @@ public class ExcavatorBlockEntity extends HbmEnergyAndFluidBlockEntity
 
     private void mineOuterOres(ServerLevel level, int ring) {
         int y = drillY(level);
-        for (int x = worldPosition.getX() - ring; x <= worldPosition.getX() + ring; x++) {
-            for (int z = worldPosition.getZ() - ring; z <= worldPosition.getZ() + ring; z++) {
-                if (!isRingEdge(ring, x, z)) {
-                    continue;
-                }
-                BlockPos target = new BlockPos(x, y, z);
-                BlockState state = level.getBlockState(target);
-                if (!shouldIgnoreBlock(level, target, state) && isOre(state)) {
-                    tryMineAtLocation(level, target, state);
+        try (var ignored = com.hbm.ntm.sound.BlockBreakSoundBatch.begin(level,
+                BlockPos.betweenClosed(new BlockPos(worldPosition.getX() - ring, y, worldPosition.getZ() - ring),
+                        new BlockPos(worldPosition.getX() + ring, y, worldPosition.getZ() + ring)))) {
+            for (int x = worldPosition.getX() - ring; x <= worldPosition.getX() + ring; x++) {
+                for (int z = worldPosition.getZ() - ring; z <= worldPosition.getZ() + ring; z++) {
+                    if (!isRingEdge(ring, x, z)) {
+                        continue;
+                    }
+                    BlockPos target = new BlockPos(x, y, z);
+                    BlockState state = level.getBlockState(target);
+                    if (!shouldIgnoreBlock(level, target, state) && isOre(state)) {
+                        tryMineAtLocation(level, target, state);
+                    }
                 }
             }
         }
@@ -630,7 +655,9 @@ public class ExcavatorBlockEntity extends HbmEnergyAndFluidBlockEntity
             Vec3 snap = belt.getClosestSnappingPosition(level, out, base);
             MovingItemEntity moving = new MovingItemEntity(level, stack.copy());
             moving.setPos(base.x, snap.y, base.z);
-            level.addFreshEntity(moving);
+            if (!level.addFreshEntity(moving)) {
+                continue;
+            }
             stack.setCount(0);
             moved = true;
             chuteTimer = 40;
@@ -966,6 +993,9 @@ public class ExcavatorBlockEntity extends HbmEnergyAndFluidBlockEntity
     @Override
     protected void saveAdditional(CompoundTag tag) {
         super.saveAdditional(tag);
+        if (!pendingBedrock.isEmpty()) {
+            tag.put("pendingBedrock", pendingBedrock.save(new CompoundTag()));
+        }
         HbmInventoryMenuHelper.saveLegacyItemsToTag(tag, TAG_ITEMS, items);
         if (customName != null && !customName.isBlank()) {
             tag.putString(TAG_CUSTOM_NAME, customName);
@@ -982,6 +1012,8 @@ public class ExcavatorBlockEntity extends HbmEnergyAndFluidBlockEntity
     @Override
     public void load(CompoundTag tag) {
         super.load(tag);
+        pendingBedrock = tag.contains("pendingBedrock", Tag.TAG_COMPOUND)
+                ? ItemStack.of(tag.getCompound("pendingBedrock")) : ItemStack.EMPTY;
         if (tag.contains(TAG_ITEMS, Tag.TAG_COMPOUND)) {
             HbmInventoryMenuHelper.loadLegacyOrForgeItemsCompound(tag, TAG_ITEMS, items);
         } else {

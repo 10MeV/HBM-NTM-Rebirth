@@ -2,19 +2,20 @@ package com.hbm.ntm.block;
 
 import com.hbm.ntm.blockentity.WasteDrumBlockEntity;
 import com.hbm.ntm.registry.ModBlockEntities;
+import com.hbm.ntm.util.HbmInventoryMenuHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.RandomSource;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -25,6 +26,8 @@ import org.jetbrains.annotations.Nullable;
 
 @SuppressWarnings("deprecation")
 public class WasteDrumBlock extends Block implements EntityBlock {
+    private final RandomSource spillRandom = RandomSource.create();
+
     public WasteDrumBlock(Properties properties) {
         super(properties);
     }
@@ -62,7 +65,11 @@ public class WasteDrumBlock extends Block implements EntityBlock {
     @Override
     public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
         for (Direction direction : Direction.values()) {
-            if (direction == Direction.DOWN || !level.getFluidState(pos.relative(direction)).is(FluidTags.WATER)) {
+            if (direction == Direction.DOWN) {
+                continue;
+            }
+            BlockState neighbor = level.getBlockState(pos.relative(direction));
+            if (!(neighbor.getBlock() instanceof LiquidBlock) || !neighbor.getFluidState().is(FluidTags.WATER)) {
                 continue;
             }
             double x = pos.getX() + 0.5D + direction.getStepX() + random.nextDouble() - 0.5D;
@@ -88,9 +95,7 @@ public class WasteDrumBlock extends Block implements EntityBlock {
     public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
         if (!state.is(newState.getBlock())) {
             if (!level.isClientSide && level.getBlockEntity(pos) instanceof WasteDrumBlockEntity drum) {
-                for (ItemStack stack : drum.getDrops()) {
-                    Block.popResource(level, pos, stack);
-                }
+                HbmInventoryMenuHelper.spillItems(level, pos, drum.getItems(), spillRandom);
             }
             level.updateNeighbourForOutputSignal(pos, this);
         }

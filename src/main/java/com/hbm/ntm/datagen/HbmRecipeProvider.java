@@ -30,6 +30,7 @@ import com.hbm.ntm.item.PlasticScrapItem;
 import com.hbm.ntm.item.UniversalGrenadeItem;
 import com.hbm.ntm.satellite.SatelliteItem;
 import com.hbm.ntm.recipe.HbmItemOutput;
+import com.hbm.ntm.recipe.FuelPoolRecipes;
 import com.hbm.ntm.recipe.HbmIngredient;
 import com.hbm.ntm.recipe.AnvilSmithingRecipe;
 import com.hbm.ntm.recipe.GenericMachineRecipe;
@@ -124,23 +125,6 @@ public final class HbmRecipeProvider extends RecipeProvider {
                     bo(Mats.MAT_SODALITE, 9), bo(Mats.MAT_ASBESTOS, 6), bo(Mats.MAT_DIAMOND, 3),
                     bo(Mats.MAT_CINNABAR, 3), bo(Mats.MAT_ASBESTOS, 5), bo(Mats.MAT_EMERALD, 3),
                     bo(Mats.MAT_BORAX, 3), bo(Mats.MAT_MOLYSITE, 3), bo(Mats.MAT_SODALITE, 9)));
-    private static final List<String> LEGACY_DEPLETED_WASTE_ITEMS = List.of(
-            "waste_natural_uranium",
-            "waste_uranium",
-            "waste_thorium",
-            "waste_mox",
-            "waste_plutonium",
-            "waste_u233",
-            "waste_u235",
-            "waste_schrabidium",
-            "waste_zfb_mox",
-            "waste_plate_u233",
-            "waste_plate_u235",
-            "waste_plate_mox",
-            "waste_plate_pu239",
-            "waste_plate_sa326",
-            "waste_plate_ra226be",
-            "waste_plate_pu238be");
 
     public HbmRecipeProvider(PackOutput output) {
         super(output);
@@ -2817,7 +2801,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
 
     private static void fuelPoolRecipes(Consumer<FinishedRecipe> consumer) {
         int sourceOrder = 0;
-        for (String name : LEGACY_DEPLETED_WASTE_ITEMS) {
+        for (String name : FuelPoolRecipes.LEGACY_DEPLETED_WASTE_ITEMS) {
             RegistryObject<Item> item = ModItems.legacyItem(name);
             if (item != null) {
                 fuelPoolRecipe(consumer, name,
@@ -3387,7 +3371,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 out("nugget_pu241", 9), out("nugget_pu_mix", 2), out("nugget_bismuth", 6),
                 out("nuclear_waste_tiny", 1));
 
-        purexSchrab(consumer, "schrabzirnox", item("waste_plutonium"), 52);
+        purexSchrab(consumer, "schrabzirnox", cooledWaste("waste_plutonium"), 52);
         pwrSchrabPurex(consumer, "schrabpwr", 6, 53);
         pwrSchrabPurex(consumer, "schrabmen", 3, 54);
     }
@@ -3419,18 +3403,23 @@ public final class HbmRecipeProvider extends RecipeProvider {
 
     private static void zirnoxPurex(Consumer<FinishedRecipe> consumer, String name, String inputName, int sourceOrder,
             ItemStack... outputs) {
-        wasteFuelPurex(consumer, name, inputName, 100, 1_000, "autoswitch.zirnox", sourceOrder, outputs);
+        wasteFuelPurex(consumer, name, cooledWaste(inputName), 100, 1_000, "autoswitch.zirnox", sourceOrder, outputs);
+    }
+
+    private static HbmIngredient cooledWaste(String name) {
+        // Supply provenance without an exact NBT predicate. An untagged stack is also cold.
+        return HbmIngredient.legacyItem(new ResourceLocation("hbm", name), 0, new ItemStack(item(name)));
     }
 
     private static void platePurex(Consumer<FinishedRecipe> consumer, String name, String inputName, int sourceOrder,
             ItemStack... outputs) {
-        wasteFuelPurex(consumer, name, inputName, 100, 1_500, "autoswitch.plate", sourceOrder, outputs);
+        wasteFuelPurex(consumer, name, cooledWaste(inputName), 100, 1_500, "autoswitch.plate", sourceOrder, outputs);
     }
 
-    private static void wasteFuelPurex(Consumer<FinishedRecipe> consumer, String name, String inputName, int duration,
+    private static void wasteFuelPurex(Consumer<FinishedRecipe> consumer, String name, HbmIngredient input, int duration,
             long power, String autoSwitchGroup, int sourceOrder, ItemStack... outputs) {
         GenericMachineRecipeBuilder builder = GenericMachineRecipeBuilder.purex("purex." + name, duration, power)
-                .inputItem(item(inputName), 1)
+                .inputIngredient(input)
                 .inputFluid(HbmFluids.KEROSENE, 500)
                 .inputFluid(HbmFluids.NITRIC_ACID, 250)
                 .nameWrapper("purex.recycle")
@@ -3529,9 +3518,9 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .save(consumer, id("purex/" + name));
     }
 
-    private static void purexSchrab(Consumer<FinishedRecipe> consumer, String name, ItemLike input, int sourceOrder) {
+    private static void purexSchrab(Consumer<FinishedRecipe> consumer, String name, HbmIngredient input, int sourceOrder) {
         GenericMachineRecipeBuilder.purex("purex." + name, 200, 50_000)
-                .inputItem(input, 1)
+                .inputIngredient(input)
                 .inputFluid(HbmFluids.SOLVENT, 4_000)
                 .inputFluid(HbmFluids.SCHRABIDIC, 250)
                 .outputItem(item("powder_schrabidium"))
@@ -5294,6 +5283,7 @@ public final class HbmRecipeProvider extends RecipeProvider {
         legacySmeltingRecipe(consumer, "powder_bismuth_to_ingot_bismuth", item("powder_bismuth"), item("ingot_bismuth"), 1.0F);
         legacySmeltingRecipe(consumer, "powder_calcium_to_ingot_calcium", item("powder_calcium"), item("ingot_calcium"), 1.0F);
         legacySmeltingRecipe(consumer, "powder_cadmium_to_ingot_cadmium", item("powder_cadmium"), item("ingot_cadmium"), 1.0F);
+        legacySmeltingRecipe(consumer, "powder_fire_to_ingot_phosphorus", item("powder_fire"), item("ingot_phosphorus"), 1.0F);
         legacySmeltingRecipe(consumer, "ball_resin_to_ingot_biorubber", item("ball_resin"), item("ingot_biorubber"), 0.1F);
 
         legacySmeltingRecipe(consumer, "arc_electrode_burnt_graphite_to_ingot_graphite", item("arc_electrode_burnt_graphite"), item("ingot_graphite"), 3.0F);
@@ -12229,7 +12219,6 @@ public final class HbmRecipeProvider extends RecipeProvider {
         GenericMachineRecipeBuilder.assembly("ass.pwrheatex", 200, 500)
                 .inputLegacyOre("plateCastCopper", 4)
                 .inputItem(ModItems.MOTOR.get(), 1)
-                .inputFluid(HbmFluids.PERFLUOROMETHYL, 4_000)
                 .outputItem(new ItemStack(ModBlocks.PWR_HEATEX.get(), 4))
                 .sourceOrder(167)
                 .save(consumer, id("assembly_machine/pwr_heatex"));
@@ -13928,6 +13917,14 @@ public final class HbmRecipeProvider extends RecipeProvider {
                 .sourceOrder(5)
                 .save(consumer, id("precass/quantum_processor"));
 
+        GenericMachineRecipeBuilder.precass("precass.circuit_pcb", 200, 200L)
+                .requiresCleanroom()
+                .inputTag(forgeTag("plates/gold"), 1)
+                .inputLegacyOre("ingotAnyHardPlastic", 1)
+                .outputItem(new ItemStack(item("circuit_pcb"), 16))
+                .sourceOrder(6)
+                .save(consumer, id("precass/circuit_pcb"));
+
         // Legacy enable528-only manufacturing and broken-item recycling are excluded.
     }
 
@@ -15274,11 +15271,11 @@ public final class HbmRecipeProvider extends RecipeProvider {
         // User-defined 1.20.1 recipe for the single-block steam turbine.
         ShapedRecipeBuilder.shaped(RecipeCategory.REDSTONE, ModBlocks.MACHINE_TURBINE.get())
                 .pattern("PTP")
-                .pattern("WHW")
+                .pattern("IHI")
                 .pattern("PMP")
                 .define('P', forgeTag("plates/steel"))
                 .define('T', item("turbine_titanium"))
-                .define('W', forgeTag("wires/mingrade"))
+                .define('I', forgeTag("ingots/any_plastic"))
                 .define('H', forgeTag("shells/steel"))
                 .define('M', ModItems.MOTOR.get())
                 .unlockedBy("has_titanium_turbine", has(item("turbine_titanium")))

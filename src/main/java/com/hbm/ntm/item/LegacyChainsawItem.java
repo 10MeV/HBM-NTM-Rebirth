@@ -43,7 +43,9 @@ public final class LegacyChainsawItem extends HbmFueledAbilityToolItem implement
 
     @Override
     public boolean onEntitySwing(ItemStack stack, LivingEntity entity) {
-        if (entity instanceof ServerPlayer player && canOperate(stack)) {
+        // ItemChainsaw checked item damage, not its separate fuel counter.
+        // This fuel-backed tool never breaks; an empty tank still permits swinging.
+        if (entity instanceof ServerPlayer player) {
             ModMessages.sendLegacyItemAnimation(player, TOOL_ANIMATION_SWING, 0, 0);
         }
         return false;

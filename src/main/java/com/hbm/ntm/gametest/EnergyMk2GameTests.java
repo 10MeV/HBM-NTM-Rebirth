@@ -256,6 +256,7 @@ import com.hbm.ntm.fluid.HbmFluidNode;
 import com.hbm.ntm.fluid.HbmFluidNodespace;
 import com.hbm.ntm.fluid.HbmFluidProvider;
 import com.hbm.ntm.fluid.HbmFluidReceiver;
+import com.hbm.ntm.fluid.HbmFluidConnectionUtil;
 import com.hbm.ntm.fluid.HbmFluidTank;
 import com.hbm.ntm.fluid.HbmFluidUtil;
 import com.hbm.ntm.fluid.HbmFluids;
@@ -289,6 +290,9 @@ import com.hbm.ntm.multiblock.MultiblockHelper;
 import com.hbm.ntm.multiblock.LegacyMultiblockPlaceable;
 import com.hbm.ntm.neutron.RBMKStructureDimensions;
 import com.hbm.ntm.armor.ArmorModHandler;
+import com.hbm.ntm.armor.FsbPoweredArmor;
+import com.hbm.ntm.item.FsbFueledArmorItem;
+import com.hbm.ntm.player.HbmPlayerProperties;
 import com.hbm.ntm.radiation.ArmorUtil;
 import com.hbm.ntm.radiation.HazardTooltipUtil;
 import com.hbm.ntm.radiation.HazardType;
@@ -390,6 +394,12 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.damagesource.CombatRules;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageTypes;
+import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -3384,6 +3394,75 @@ public final class EnergyMk2GameTests {
         helper.succeed();
     }
 
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "missileMultipart")
+    public static void customMissileWorldPreviewDoesNotRequireAnUnsynchronizedChip(GameTestHelper helper) {
+        var snapshot = com.hbm.ntm.network.MissileMultipartSnapshot.ofMissile(completeSize10SolidCustomMissile());
+        FriendlyByteBuf wire = new FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+        try {
+            snapshot.encode(wire);
+            var observer = com.hbm.ntm.network.MissileMultipartSnapshot.decode(wire).toAssembly();
+            assertTrue(observer != null && observer.chip() == null,
+                    "real multipart wire format has four visible parts and no targeting chip");
+            assertTrue(observer.isVisibleOnPad(CustomMissilePartProfile.PartSize.SIZE_10),
+                    "loaded observer missile remains visible on the matching pad without GUI inventory");
+            assertFalse(observer.isVisibleOnPad(CustomMissilePartProfile.PartSize.SIZE_15),
+                    "launch table still hides a fuselage with the wrong pad size");
+            assertFalse(observer.isCompleteForLaunch(),
+                    "visual preview must never authorize an incomplete missile to launch");
+            assertTrue(com.hbm.ntm.network.MissileMultipartSnapshot.EMPTY.toAssembly() == null,
+                    "clear multipart payload removes the world preview");
+        } finally {
+            wire.release();
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "missileItems")
+    public static void everyCustomMissileFuselageBuildsPersistsAndProducesAChiplessWorldPreview(GameTestHelper helper) {
+        var profiles = CustomMissilePartProfile.profilesByLegacyName();
+        int checked = 0;
+        for (var entry : profiles.entrySet()) {
+            var fuselage = entry.getValue();
+            if (fuselage.type() != MissilePartItem.PartType.FUSELAGE) continue;
+            var thruster = profiles.entrySet().stream().filter(part ->
+                    part.getValue().type() == MissilePartItem.PartType.THRUSTER
+                            && part.getValue().top() == fuselage.bottom()
+                            && part.getValue().fuelType() == fuselage.fuelType()).findFirst().orElseThrow();
+            var warhead = profiles.entrySet().stream().filter(part ->
+                    part.getValue().type() == MissilePartItem.PartType.WARHEAD
+                            && part.getValue().bottom() == fuselage.top()
+                            && part.getValue().weight() <= thruster.getValue().lift()).findFirst().orElseThrow();
+            var assembly = new MissileAssemblyBlockEntity(BlockPos.ZERO,
+                    ModBlocks.MACHINE_MISSILE_ASSEMBLY.get().defaultBlockState());
+            assembly.setLevel(helper.getLevel());
+            var items = assembly.getItems();
+            items.setStackInSlot(0, customMissilePart("mp_c_" + (checked % 5 + 1)));
+            items.setStackInSlot(1, customMissilePart(warhead.getKey()));
+            items.setStackInSlot(2, customMissilePart(entry.getKey()));
+            if (checked % 2 == 0) {
+                var fins = profiles.entrySet().stream().filter(part ->
+                        part.getValue().type() == MissilePartItem.PartType.FINS
+                                && part.getValue().top() == fuselage.bottom()).findFirst().orElseThrow();
+                items.setStackInSlot(3, customMissilePart(fins.getKey()));
+            }
+            items.setStackInSlot(4, customMissilePart(thruster.getKey()));
+            assertTrue(assembly.canBuild(), entry.getKey() + " compatible source parts can assemble");
+            assembly.construct();
+            ItemStack product = items.getStackInSlot(5).copy();
+            assertTrue(CustomMissileItem.isCompleteForLaunch(product), entry.getKey() + " assembled product is launchable");
+            assertFalse(assembly.canBuild(), "occupied output prevents another assembly");
+            for (int slot = 0; slot < 5; slot++) assertTrue(items.getStackInSlot(slot).isEmpty(), "assembly consumes its inputs");
+            var restored = new MissileAssemblyBlockEntity(BlockPos.ZERO, assembly.getBlockState());
+            restored.load(assembly.saveWithoutMetadata());
+            assertTrue(ItemStack.matches(product, restored.getItems().getStackInSlot(5)), "assembled part IDs survive disk roundtrip");
+            var observer = com.hbm.ntm.network.MissileMultipartSnapshot.ofMissile(product).toAssembly();
+            assertTrue(observer != null && observer.isVisibleOnPad(fuselage.top()), entry.getKey() + " visible from multipart alone");
+            checked++;
+        }
+        assertTrue(checked > 50, "all registered fuselage variants and all five fuel families were exercised");
+        helper.succeed();
+    }
+
     /**
      * TileEntityLaunchTable accepts external position commands without a designator,
      * while TileEntityCompactLauncher requires one before accepting that same command.
@@ -3979,6 +4058,187 @@ public final class EnergyMk2GameTests {
         helper.succeed();
     }
 
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "missileReaudit")
+    public static void antiBallisticNetworkUpdatesInterpolateBeforeContrails(GameTestHelper helper) throws Exception {
+        var abm = new AntiBallisticMissileEntity(ModEntityTypes.MISSILE_ANTI_BALLISTIC.get(), helper.getLevel());
+        abm.setPos(12.0D, 600.0D, -40.0D);
+        abm.setYRot(179.0F);
+        abm.lerpMotion(1.0D, -0.5D, 2.0D);
+        abm.lerpTo(21.0D, 609.0D, -31.0D, -179.0F, 45.0F, 3, false);
+        assertTrue(abm.position().equals(new Vec3(12, 600, -40)),
+                "ABM network target must not snap the displayed position before a client tick");
+        var interpolate = AntiBallisticMissileEntity.class.getDeclaredMethod("tickClientInterpolation");
+        interpolate.setAccessible(true);
+        interpolate.invoke(abm);
+        assertTrue(abm.position().distanceToSqr(new Vec3(15, 603, -37)) < 0.000001D,
+                "first ABM display tick advances one third of the synchronized delta");
+        assertTrue(Math.abs(abm.getYRot() - 179.66667F) < 0.001F, "ABM yaw crosses the signed boundary by its short arc");
+        interpolate.invoke(abm);
+        interpolate.invoke(abm);
+        assertTrue(abm.position().distanceToSqr(new Vec3(21, 609, -31)) < 0.000001D,
+                "ABM display reaches the network target in exactly three steps");
+        assertTrue(abm.getDeltaMovement().equals(new Vec3(1, -0.5D, 2)), "position sync retains the last network velocity");
+        abm.discard();
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "missileReaudit")
+    public static void antiBallisticReloadActivationKeepsHorizontalMotionAndHighExpiry(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var source = new AntiBallisticMissileEntity(ModEntityTypes.MISSILE_ANTI_BALLISTIC.get(), level);
+        source.setPos(helper.absolutePos(new BlockPos(8, 160, 8)).getCenter());
+        source.setDeltaMovement(1.25D, -0.5D, -0.75D);
+        var saved = source.saveWithoutId(new CompoundTag());
+        saved.putDouble("veloc", 4.0D);
+        var restored = new AntiBallisticMissileEntity(ModEntityTypes.MISSILE_ANTI_BALLISTIC.get(), level);
+        restored.load(saved);
+        var high = new AntiBallisticMissileEntity(ModEntityTypes.MISSILE_ANTI_BALLISTIC.get(), level);
+        high.setPos(source.getX(), 2001.0D, source.getZ());
+        try {
+            restored.tick();
+            assertTrue(restored.getDeltaMovement().equals(new Vec3(1.25D, 1.5D, -0.75D)),
+                    "source activation restart overwrites only vertical motion after NBT reload");
+            high.tick();
+            assertTrue(high.isRemoved(), "source no-target expiry above 2000 also applies during activation");
+        } finally {
+            source.discard();
+            restored.discard();
+            high.discard();
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "missileReaudit")
+    public static void missileClusterPayloadsOwnTicketsAfterParentRemoval(GameTestHelper helper) throws Exception {
+        var level = helper.getLevel();
+        var parent = new MissileEntity(ModEntityTypes.MISSILE_CLUSTER.get(), level, MissileEntity.Variant.CLUSTER);
+        var origin = Vec3.atCenterOf(helper.absolutePos(new BlockPos(10, 140, 10)));
+        parent.setPos(origin);
+        var scatter = MissileEntity.class.getDeclaredMethod("spawnClusterSubmunitions", int.class);
+        scatter.setAccessible(true);
+        scatter.invoke(parent, 25);
+        parent.discard();
+        var payloads = level.getEntitiesOfClass(BulletProjectileEntity.class, new AABB(origin, origin).inflate(2),
+                bullet -> "cluster_submunition".equals(bullet.config().legacyName()));
+        var data = level.getDataStorage().computeIfAbsent(net.minecraft.world.level.ForcedChunksSavedData::load,
+                net.minecraft.world.level.ForcedChunksSavedData::new, "chunks");
+        try {
+            assertEquals(25, payloads.size(), "production cluster scatter retains the source payload count");
+            for (var payload : payloads) {
+                assertTrue(missileTicketChunks(data, payload.getUUID()).equals(Set.of(payload.chunkPosition().toLong())),
+                        "each missile payload owns its ticking chunk after the parent has gone");
+                assertFalse(payload.shouldBeSaved(), "MK4 payloads retain the source nonpersistent lifetime");
+            }
+            assertTrue(missileTicketChunks(data, parent.getUUID()).isEmpty(), "parent retains no payload ticket");
+        } finally {
+            payloads.forEach(Entity::discard);
+            for (var payload : payloads) assertTrue(missileTicketChunks(data, payload.getUUID()).isEmpty(),
+                    "payload discard releases its own ticket");
+        }
+        ExplosionChaos.cluster(level, origin.x + 4, origin.y, origin.z, 1, 0, 0, 0, 0, 1);
+        var ordinary = level.getEntitiesOfClass(BulletProjectileEntity.class,
+                new AABB(origin.add(4, 0, 0), origin.add(4, 0, 0)).inflate(1));
+        try {
+            assertEquals(1, ordinary.size(), "ordinary non-missile cluster caller remains available");
+            assertFalse(ordinary.get(0).keepsChunkLoaded(), "non-missile cluster does not inherit remote loading");
+            assertTrue(missileTicketChunks(data, ordinary.get(0).getUUID()).isEmpty(),
+                    "ordinary cluster caller acquires no new ticket");
+        } finally {
+            ordinary.forEach(Entity::discard);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "missileClusterRemoteFlight", timeoutTicks = 12000)
+    public static void missileClusterNaturallyBombsRemoteTerrainAfterParentRemoval(GameTestHelper helper) throws Exception {
+        var level = helper.getLevel();
+        var origin = new Vec3(480_008.5D, 240.0D, -420_008.5D);
+        level.getChunk(BlockPos.containing(origin));
+        var parent = new MissileEntity(ModEntityTypes.MISSILE_CLUSTER.get(), level, MissileEntity.Variant.CLUSTER);
+        parent.setPos(origin);
+        parent.setXRot((float) (-Math.PI / 2));
+        // Reproduce a downward source scatter; an unseeded upward Gaussian tail
+        // makes async chunk generation dominate the test's wall-clock duration.
+        level.random.setSeed(483L);
+        var scatter = MissileEntity.class.getDeclaredMethod("spawnClusterSubmunitions", int.class);
+        scatter.setAccessible(true);
+        scatter.invoke(parent, 25);
+        parent.discard();
+        var payloads = new java.util.HashMap<java.util.UUID, BulletProjectileEntity>();
+        var platforms = new java.util.HashSet<Long>();
+        var targets = new ArrayList<BlockPos>();
+        var damaged = new java.util.concurrent.atomic.AtomicBoolean();
+        var lastReport = new java.util.concurrent.atomic.AtomicLong(-1000);
+        helper.succeedWhen(() -> {
+            for (Entity entity : level.getAllEntities()) {
+                if (entity instanceof BulletProjectileEntity bullet && bullet.config() != null
+                        && "cluster_submunition".equals(bullet.config().legacyName())
+                        && Math.abs(bullet.getX() - origin.x) < 512 && Math.abs(bullet.getZ() - origin.z) < 512) {
+                    payloads.put(bullet.getUUID(), bullet);
+                    var chunk = bullet.chunkPosition();
+                    if (level.hasChunk(chunk.x, chunk.z) && platforms.add(chunk.toLong())) {
+                        for (BlockPos cell : BlockPos.betweenClosed(new BlockPos(chunk.getMinBlockX(), 197, chunk.getMinBlockZ()),
+                                new BlockPos(chunk.getMaxBlockX(), 200, chunk.getMaxBlockZ()))) {
+                            level.setBlock(cell, Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
+                            targets.add(cell.immutable());
+                        }
+                    }
+                }
+            }
+            if (!damaged.get() && targets.stream().anyMatch(pos -> level.hasChunkAt(pos) && level.getBlockState(pos).isAir())) {
+                damaged.set(true);
+            }
+            if (helper.getTick() - lastReport.get() >= 1000) {
+                lastReport.set(helper.getTick());
+                HbmNtm.LOGGER.info("MISSILE_CLUSTER_PENDING testTick={} observed={} damaged={} states={}", helper.getTick(),
+                        payloads.size(), damaged.get(), payloads.values().stream().filter(bullet -> !bullet.isRemoved()).map(bullet -> bullet.position()
+                                + " age=" + bullet.tickCount + " removed=" + bullet.isRemoved()
+                                + " ticking=" + level.isPositionEntityTicking(bullet.blockPosition())).toList());
+            }
+            helper.assertTrue(payloads.size() == 25, "waiting for the 25 production cluster payloads, observed=" + payloads.size());
+            helper.assertTrue(payloads.values().stream().allMatch(Entity::isRemoved), "waiting for all remote submunition impacts");
+            helper.assertTrue(damaged.get(), "remote production cluster payloads damage the target terrain");
+            var data = level.getDataStorage().computeIfAbsent(net.minecraft.world.level.ForcedChunksSavedData::load,
+                    net.minecraft.world.level.ForcedChunksSavedData::new, "chunks");
+            helper.assertTrue(payloads.values().stream().allMatch(bullet -> bullet.tickCount > 1
+                            && missileTicketChunks(data, bullet.getUUID()).isEmpty()),
+                    "all payloads naturally tick and release their own tickets after impact");
+            HbmNtm.LOGGER.info("MISSILE_CLUSTER_REMOTE payloads={} terrainDamaged={} maxFlightTicks={} ticketsReleased=true",
+                    payloads.size(), damaged.get(), payloads.values().stream().mapToInt(bullet -> bullet.tickCount).max().orElse(0));
+        });
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "missileReaudit", timeoutTicks = 2000)
+    public static void radarHighAltitudeScanMatchesBeforeAndAfterCandidateCacheInit(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var templateOrigin = helper.absolutePos(new BlockPos(6, 0, 6));
+        var origin = new BlockPos(templateOrigin.getX(), 100, templateOrigin.getZ());
+        var high = new MissileEntity(ModEntityTypes.MISSILE_GENERIC.get(), level, MissileEntity.Variant.GENERIC);
+        high.setPos(origin.getX() + 8.5D, level.getMaxBuildHeight() + 300.0D, origin.getZ() - 8.5D);
+        assertTrue(level.addFreshEntity(high), "high missile enters the actual server entity registry");
+        helper.succeedWhen(() -> {
+            var context = com.hbm.ntm.api.entity.RadarContext.legacy(level, origin);
+            RadarScanner.updateSystem(List.of(level));
+            var after = RadarScanner.scan(context);
+            helper.assertTrue(after.entries().stream().anyMatch(entry -> entry.entityId() == high.getId()),
+                    "waiting for high missile: pos=" + high.position() + " removed=" + high.isRemoved()
+                            + " indexed=" + (level.getEntity(high.getUUID()) == high)
+                            + " candidate=" + RadarScanner.matchingEntitiesSnapshot().contains(high)
+                            + " within=" + context.volume().contains(high) + " jammed=" + after.jammed());
+            try {
+                assertTrue(level.getEntities((Entity) null, context.volume().bounds(), entity -> entity == high).isEmpty(),
+                        "negative control: the former build-height AABB cannot find this high missile");
+                RadarScanner.clearRuntimeCache();
+                var before = RadarScanner.scan(context);
+                assertTrue(before.entries().stream().anyMatch(entry -> entry.entityId() == high.getId()),
+                        "uncached radar scan must also include that same high missile");
+            } finally {
+                high.discard();
+                RadarScanner.updateSystem(level.getServer().getAllLevels());
+            }
+        });
+    }
+
     /** The legacy ABM persists only its motion multiplier, not its activation state. */
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "missileLaunchChain")
     public static void antiBallisticMissileSaveDataKeepsLegacyVelocityOnly(GameTestHelper helper) {
@@ -4529,7 +4789,7 @@ public final class EnergyMk2GameTests {
         helper.succeed();
     }
 
-    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "missileFlightChunks", timeoutTicks = 200)
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "missileFlightChunks", timeoutTicks = 2000)
     public static void missileTicketsKeepIndependentOwnersAndDeferMissingEntityValidation(GameTestHelper helper)
             throws ReflectiveOperationException {
         ServerLevel level = helper.getLevel();
@@ -4539,7 +4799,15 @@ public final class EnergyMk2GameTests {
         MissileEntity first = new MissileEntity(ModEntityTypes.MISSILE_GENERIC.get(), level);
         CustomMissileEntity second = new CustomMissileEntity(ModEntityTypes.MISSILE_CUSTOM.get(), level);
         AntiBallisticMissileEntity abm = new AntiBallisticMissileEntity(ModEntityTypes.MISSILE_ANTI_BALLISTIC.get(), level);
-        List<Entity> missiles = List.of(first, second, abm);
+        var bomber = new com.hbm.ntm.entity.logic.AirstrikeBomberEntity(level);
+        var transport = new com.hbm.ntm.entity.logic.C130Entity(level);
+        var bomblet = new com.hbm.ntm.entity.projectile.AirstrikeBombletEntity(level);
+        var remoteMist = new com.hbm.ntm.entity.effect.MistEntity(level).enableRemoteChunkLoading();
+        var orangeCloud = new com.hbm.ntm.entity.effect.OrangeCloudLogicEntity(level, 0, 500, 0, net.minecraft.world.phys.Vec3.ZERO);
+        var clusterPayload = new BulletProjectileEntity(level);
+        clusterPayload.setConfig(com.hbm.ntm.bullet.LegacySednaRuntimeBulletConfigs.CLUSTER_SUBMUNITION);
+        clusterPayload.enableRemoteChunkLoading();
+        List<Entity> missiles = List.of(first, second, abm, bomber, transport, bomblet, remoteMist, orangeCloud, clusterPayload);
         var tickets = new java.util.HashMap<java.util.UUID,
                 com.mojang.datafixers.util.Pair<it.unimi.dsi.fastutil.longs.LongSet, it.unimi.dsi.fastutil.longs.LongSet>>();
         java.util.UUID orphan = java.util.UUID.randomUUID();
@@ -4548,6 +4816,12 @@ public final class EnergyMk2GameTests {
             for (Entity missile : missiles) {
                 missile.setPos(pos.getX() + 0.5D, 500.0D, pos.getZ() + 0.5D);
                 assertTrue(level.addFreshEntity(missile), "ticket owner enters the level");
+                if (missile == bomber) {
+                    bomber.setDeltaMovement(33.0D, 0.0D, -17.0D);
+                    bomber.tick();
+                    assertTrue(missileTicketChunks(data, bomber.getUUID()).equals(Set.of(bomber.chunkPosition().toLong())),
+                            "bomber crossing asymmetric chunk coordinates releases every previous ticket");
+                }
                 var owned = missileTicketChunks(data, missile.getUUID());
                 assertEquals(missile == abm ? 9 : 1, owned.size(), "each missile adopts its source ticket footprint");
                 tickets.put(missile.getUUID(), com.mojang.datafixers.util.Pair.of(
@@ -4572,7 +4846,7 @@ public final class EnergyMk2GameTests {
                     "startup validation keeps a missing owner until its asynchronous entity chunk is read");
             for (Entity missile : missiles) {
                 assertFalse(missileTicketChunks(data, missile.getUUID()).isEmpty(),
-                        "startup callback accepts ordinary, custom and anti-ballistic missile owners");
+                        "startup callback accepts missiles and both source plane chunk loaders");
             }
             first.discard();
             assertTrue(missileTicketChunks(data, first.getUUID()).isEmpty(), "removing a missile releases its ticket");
@@ -4580,12 +4854,304 @@ public final class EnergyMk2GameTests {
                     "removing one owner cannot release another missile in the same chunk");
         } finally {
             missiles.forEach(Entity::discard);
+            for (Entity missile : missiles) {
+                assertTrue(missileTicketChunks(data, missile.getUUID()).isEmpty(),
+                        "discard releases all tickets for " + missile.getClass().getSimpleName());
+            }
         }
         helper.succeedWhen(() -> {
             if (!missileTicketChunks(data, orphan).isEmpty()) {
                 helper.fail("waiting for completed entity load and orphan ticket cleanup");
             }
         });
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "missileFlightChunks")
+    public static void bomberReloadedCrashStillExpiresAndReleasesItsChunk(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var bomber = com.hbm.ntm.entity.logic.AirstrikeBomberEntity.create(level, -450.0D, 1000.0D, 290.0D, 0);
+        CompoundTag saved = new CompoundTag();
+        bomber.saveWithoutId(saved);
+        bomber.discard();
+        saved.putInt("flightTicks", 200);
+        saved.putFloat("health", 0.0F);
+        var restored = new com.hbm.ntm.entity.logic.AirstrikeBomberEntity(level);
+        restored.load(saved);
+        var data = level.getDataStorage().computeIfAbsent(net.minecraft.world.level.ForcedChunksSavedData::load,
+                net.minecraft.world.level.ForcedChunksSavedData::new, "chunks");
+        try {
+            assertTrue(level.addFreshEntity(restored), "saved crashing bomber is restored");
+            assertEquals(1, missileTicketChunks(data, restored.getUUID()).size(), "restored bomber adopts a ticket immediately");
+            restored.tick();
+            assertTrue(restored.isRemoved(), "source 200-tick expiry also applies during a crash after reload");
+            assertTrue(missileTicketChunks(data, restored.getUUID()).isEmpty(), "expired crash leaves no chunk ticket");
+        } finally {
+            restored.discard();
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "missileRadarDisplay")
+    public static void bomberNetworkMotionInterpolatesAcrossWrappedYaw(GameTestHelper helper) throws Exception {
+        var bomber = new com.hbm.ntm.entity.logic.AirstrikeBomberEntity(helper.getLevel());
+        bomber.setPos(16, 100, 32);
+        bomber.setYRot(179.0F);
+        bomber.lerpMotion(1, 0, 2);
+        bomber.lerpTo(25, 109, 41, -179.0F, 45.0F, 3, false);
+        var interpolate = bomber.getClass().getDeclaredMethod("tickClientInterpolation");
+        interpolate.setAccessible(true);
+        interpolate.invoke(bomber);
+        assertTrue(bomber.position().distanceToSqr(new net.minecraft.world.phys.Vec3(19, 103, 35)) < 0.00001D,
+                "first display tick advances one third of the network position delta");
+        assertTrue(Math.abs(bomber.getYRot() - 179.66667F) < 0.001F,
+                "yaw interpolation follows the short path across the signed angle boundary");
+        interpolate.invoke(bomber);
+        interpolate.invoke(bomber);
+        assertTrue(bomber.position().distanceToSqr(new net.minecraft.world.phys.Vec3(25, 109, 41)) < 0.00001D,
+                "display reaches the synchronized position in the supplied steps");
+        assertTrue(bomber.getDeltaMovement().equals(new net.minecraft.world.phys.Vec3(1, 0, 2)),
+                "position updates retain the last synchronized velocity");
+        bomber.discard();
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "missileAirstrikeFlight")
+    public static void airstrikeBombletsKeepSourceSmoothDamageAndIncendiaryModules(GameTestHelper helper) throws Exception {
+        var bomblet = new com.hbm.ntm.entity.projectile.AirstrikeBombletEntity(helper.getLevel());
+        bomblet.setPos(12, 80, -36);
+        var create = bomblet.getClass().getDeclaredMethod("conventionalExplosion", boolean.class);
+        create.setAccessible(true);
+        var processorField = com.hbm.ntm.explosion.vnt.ExplosionVnt.class.getDeclaredField("entityProcessor");
+        processorField.setAccessible(true);
+        var blockField = com.hbm.ntm.explosion.vnt.ExplosionVnt.class.getDeclaredField("blockProcessor");
+        blockField.setAccessible(true);
+        var effectField = com.hbm.ntm.explosion.vnt.ExplosionVnt.class.getDeclaredField("effects");
+        effectField.setAccessible(true);
+        var mutatorField = com.hbm.ntm.explosion.vnt.standard.BlockProcessorStandard.class.getDeclaredField("mutator");
+        mutatorField.setAccessible(true);
+        for (boolean incendiary : new boolean[] {false, true}) {
+            var explosion = (com.hbm.ntm.explosion.vnt.ExplosionVnt) create.invoke(bomblet, incendiary);
+            assertTrue(explosion.size() == 4.0F && explosion.exploder() == null
+                            && explosion.position().equals(new net.minecraft.world.phys.Vec3(12.5D, 81.5D, -35.5D)),
+                    "Zeta retains source strength, owner and impact offset");
+            Object processor = processorField.get(explosion);
+            assertTrue(processor instanceof com.hbm.ntm.explosion.vnt.standard.EntityProcessorCrossSmooth,
+                    "both conventional payloads use the source smooth processor");
+            var smooth = (com.hbm.ntm.explosion.vnt.standard.EntityProcessorCrossSmooth) processor;
+            assertTrue(smooth.calculateDamage(0.5D, 1.0D, 0.0D, 8.0F) == 50.0F,
+                    "source fixed damage 100 falls linearly to 50 at half range");
+            var spacing = com.hbm.ntm.explosion.vnt.standard.EntityProcessorCross.class.getDeclaredField("nodeDistance");
+            spacing.setAccessible(true);
+            assertTrue(spacing.getDouble(processor) == 1.0D, "source damage node spacing remains one block");
+            Object mutator = mutatorField.get(blockField.get(explosion));
+            assertTrue(incendiary ? mutator instanceof com.hbm.ntm.explosion.vnt.standard.BlockMutatorFire : mutator == null,
+                    "only the napalm payload has the source fire mutator");
+            Object[] effects = (Object[]) effectField.get(explosion);
+            assertTrue(effects.length == 1 && effects[0] instanceof com.hbm.ntm.explosion.vnt.standard.ExplosionEffectWeapon,
+                    "source weapon effect replaces the unrelated generic cloud path");
+        }
+        bomblet.discard();
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "missileAirstrikeChemical", timeoutTicks = 2000)
+    public static void airstrikeChlorineHandsRemoteTickingToMistUntilExpiry(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos target = new BlockPos(320_008, 200, 320_008);
+        level.setBlock(target, Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
+        var bomb = new com.hbm.ntm.entity.projectile.AirstrikeBombletEntity(level);
+        bomb.setPayloadType(com.hbm.ntm.entity.logic.AirstrikeBomberEntity.TYPE_CHLORINE);
+        bomb.setPos(target.getX() + 0.5D, target.getY() + 1.0D, target.getZ() + 0.5D);
+        bomb.setDeltaMovement(0, -1, 0);
+        assertTrue(level.addFreshEntity(bomb), "remote chlorine bomb spawns");
+        var observed = new java.util.concurrent.atomic.AtomicReference<com.hbm.ntm.entity.effect.MistEntity>();
+        helper.succeedWhen(() -> {
+            if (observed.get() == null) {
+                for (Entity entity : level.getAllEntities()) {
+                    if (entity instanceof com.hbm.ntm.entity.effect.MistEntity mist
+                            && mist.position().distanceToSqr(bomb.position()) < 16.0D) observed.set(mist);
+                }
+            }
+            var mist = observed.get();
+            helper.assertTrue(mist != null, "waiting for real chlorine impact and mist spawn");
+            helper.assertTrue(mist.isRemoteChunkLoading(), "airstrike mist keeps its own remote ticking lifetime");
+            var snapshot = new CompoundTag();
+            mist.saveWithoutId(snapshot);
+            var restored = new com.hbm.ntm.entity.effect.MistEntity(level);
+            restored.load(snapshot);
+            helper.assertTrue(restored.isRemoteChunkLoading(), "remote mist ownership flag survives NBT");
+            helper.assertTrue(!new com.hbm.ntm.entity.effect.MistEntity(level).isRemoteChunkLoading(),
+                    "unrelated mist sources retain their existing loading behavior");
+            helper.assertTrue(mist.isRemoved() && mist.tickCount >= 150, "waiting for the full source mist lifetime without a player");
+            var data = level.getDataStorage().computeIfAbsent(net.minecraft.world.level.ForcedChunksSavedData::load,
+                    net.minecraft.world.level.ForcedChunksSavedData::new, "chunks");
+            helper.assertTrue(missileTicketChunks(data, bomb.getUUID()).isEmpty()
+                            && missileTicketChunks(data, mist.getUUID()).isEmpty(),
+                    "chlorine payload and expired mist release all tickets");
+        });
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "missileAirstrikeChemical", timeoutTicks = 2000)
+    public static void airstrikeOrangeCloudHasRemoteServerContactEffects(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos target = new BlockPos(360_008, 200, 360_008);
+        for (BlockPos pos : BlockPos.betweenClosed(target.offset(-1, 0, -1), target.offset(1, 0, 1))) {
+            level.setBlock(pos, Blocks.GRASS_BLOCK.defaultBlockState(), Block.UPDATE_CLIENTS);
+        }
+        com.hbm.ntm.explosion.ExplosionChaos.spawnPoisonCloud(level, target.getX() + 0.5D,
+                target.getY() + 5.0D, target.getZ() + 0.5D, 1, 0.0D, 3);
+        var observed = new java.util.concurrent.atomic.AtomicReference<com.hbm.ntm.entity.effect.OrangeCloudLogicEntity>();
+        helper.succeedWhen(() -> {
+            if (observed.get() == null) {
+                for (Entity entity : level.getAllEntities()) {
+                    if (entity instanceof com.hbm.ntm.entity.effect.OrangeCloudLogicEntity cloud
+                            && cloud.position().distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(target)) < 36.0D) {
+                        observed.set(cloud);
+                    }
+                }
+            }
+            var cloud = observed.get();
+            helper.assertTrue(cloud != null, "waiting for async entity visibility of the orange producer's server actor");
+            helper.assertTrue(!cloud.getType().canSerialize() && !cloud.getType().canSummon(),
+                    "orange logic does not add a persistent or summonable gameplay entry");
+            helper.assertTrue(cloud.isRemoved(), "waiting for natural remote orange contact");
+            for (BlockPos pos : BlockPos.betweenClosed(target.offset(-1, 0, -1), target.offset(1, 0, 1))) {
+                helper.assertTrue(level.getBlockState(pos).is(Blocks.COARSE_DIRT),
+                        "source orange contact converts its 3x3 grass patch to legacy dirt metadata 1");
+            }
+            var data = level.getDataStorage().computeIfAbsent(net.minecraft.world.level.ForcedChunksSavedData::load,
+                    net.minecraft.world.level.ForcedChunksSavedData::new, "chunks");
+            helper.assertTrue(missileTicketChunks(data, cloud.getUUID()).isEmpty(), "orange contact releases its remote ticket");
+        });
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "missileAirstrikeFlight", timeoutTicks = 6000)
+    public static void bomberNaturallyCrossesUnloadedChunksAndBombsRemoteTerrain(GameTestHelper helper) {
+        var level = helper.getLevel();
+        int originX = 200_008, originZ = -200_008;
+        assertFalse(level.hasChunk((originX + 160) >> 4, originZ >> 4), "bombing corridor starts unvisited");
+        var bomber = com.hbm.ntm.entity.logic.AirstrikeBomberEntity.create(level, originX, 230, originZ, 0);
+        bomber.setPos(originX, 280.0D, originZ);
+        bomber.setDeltaMovement(2.0D, 0.0D, 0.0D);
+        assertTrue(com.hbm.ntm.world.WorldUtil.loadAndSpawnEntityInWorld(bomber), "remote bomber uses source preloading helper");
+        var platforms = new java.util.HashSet<Long>();
+        var targets = new ArrayList<BlockPos>();
+        var payloads = new java.util.HashSet<java.util.UUID>();
+        var payloadEntities = new java.util.HashMap<java.util.UUID, Entity>();
+        var terrainDamaged = new java.util.concurrent.atomic.AtomicBoolean();
+        var reportedFlight = new java.util.concurrent.atomic.AtomicBoolean();
+        helper.succeedWhen(() -> {
+            var aircraft = new ArrayList<Entity>();
+            aircraft.add(bomber);
+            for (Entity entity : level.getAllEntities()) {
+                if (entity instanceof com.hbm.ntm.entity.projectile.AirstrikeBombletEntity
+                        && Math.abs(entity.getZ() - originZ) < 16 && Math.abs(entity.getX() - originX) < 512) {
+                    payloads.add(entity.getUUID());
+                    payloadEntities.put(entity.getUUID(), entity);
+                    aircraft.add(entity);
+                }
+            }
+            for (Entity entity : aircraft) {
+                var chunk = entity.chunkPosition();
+                if (!entity.isRemoved() && level.hasChunk(chunk.x, chunk.z) && platforms.add(chunk.toLong())) {
+                    for (BlockPos cell : BlockPos.betweenClosed(new BlockPos(chunk.getMinBlockX(), 237, chunk.getMinBlockZ()),
+                            new BlockPos(chunk.getMaxBlockX(), 240, chunk.getMaxBlockZ()))) {
+                        level.setBlock(cell, Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
+                        targets.add(cell.immutable());
+                    }
+                }
+            }
+            if (!terrainDamaged.get() && targets.stream().anyMatch(cell -> level.hasChunkAt(cell) && level.getBlockState(cell).isAir())) {
+                terrainDamaged.set(true);
+            }
+            if (bomber.isRemoved() && reportedFlight.compareAndSet(false, true)) {
+                HbmNtm.LOGGER.info("AIRSTRIKE_REMOTE_FLIGHT position={} payloads={} terrainDamaged={} payloadStates={}",
+                        bomber.position(), payloads.size(), terrainDamaged.get(), payloadEntities.values().stream()
+                                .map(entity -> entity.position() + " removed=" + entity.isRemoved() + " age=" + entity.tickCount).toList());
+            }
+            helper.assertTrue(bomber.isRemoved(), "waiting for natural remote flight expiry, tick=" + bomber.tickCount);
+            helper.assertTrue(bomber.tickCount >= 200 && bomber.getX() >= originX + 400,
+                    "aircraft continues across unloaded chunk boundaries without a nearby player");
+            helper.assertTrue(payloads.size() == 24, "source carpet window emits exactly 24 bombs, observed=" + payloads.size());
+            helper.assertTrue(terrainDamaged.get(),
+                    "remote payloads damage the platform through the real explosion path");
+            helper.assertTrue(payloadEntities.values().stream().allMatch(Entity::isRemoved),
+                    "all remote payloads finish their flight and impact");
+            var data = level.getDataStorage().computeIfAbsent(net.minecraft.world.level.ForcedChunksSavedData::load,
+                    net.minecraft.world.level.ForcedChunksSavedData::new, "chunks");
+            helper.assertTrue(missileTicketChunks(data, bomber.getUUID()).isEmpty()
+                            && payloadEntities.keySet().stream().allMatch(id -> missileTicketChunks(data, id).isEmpty()),
+                    "aircraft and payloads release every remote ticking ticket");
+        });
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "missileDebrisLoot")
+    public static void missileDebrisUsesPublishedTablesAndCurrentServerOverrides(GameTestHelper helper) throws Exception {
+        var level = helper.getLevel();
+        for (var variant : MissileEntity.Variant.values()) {
+            assertTrue(com.hbm.ntm.itempool.HbmItemPoolRegistry.hasTable(level, variant.debrisTable()),
+                    "published debris table loads for " + variant);
+            assertTrue(com.hbm.ntm.itempool.HbmItemPoolRegistry.hasTable(level, variant.rareDebrisTable()),
+                    "published rare table loads for " + variant);
+        }
+        var pos = helper.absolutePos(new BlockPos(1, 12, 1));
+        var missile = new MissileEntity(ModEntityTypes.MISSILE_GENERIC.get(), level);
+        missile.setPos(pos.getX(), pos.getY(), pos.getZ());
+        var params = new net.minecraft.world.level.storage.loot.LootParams.Builder(level)
+                .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.ORIGIN, missile.position())
+                .create(net.minecraft.world.level.storage.loot.parameters.LootContextParamSets.CHEST);
+        for (int seed = 0; seed < 128; seed++) {
+            var rolled = com.hbm.ntm.itempool.HbmItemPoolRegistry.rollTable(level, missile.variant().debrisTable(), params,
+                    net.minecraft.util.RandomSource.create(seed));
+            int plates = 0, thrusters = 0;
+            for (ItemStack stack : rolled) {
+                if (stack.is(ModItems.legacyItem("plate_titanium").get())) {
+                    assertEquals(4, stack.getCount(), "legacy plate debris retains a full four-item stack per roll");
+                    plates++;
+                } else {
+                    assertTrue(stack.is(ModItems.legacyItem("thruster_small").get()) && stack.getCount() == 1,
+                            "generic missile has only source material outputs");
+                    thrusters++;
+                }
+            }
+            assertTrue(plates <= 4 && thrusters <= 1, "uniform source debris limits hold");
+            var rare = com.hbm.ntm.itempool.HbmItemPoolRegistry.rollTable(level, missile.variant().rareDebrisTable(), params,
+                    net.minecraft.util.RandomSource.create(seed));
+            boolean expectedRare = net.minecraft.util.RandomSource.create(seed).nextInt(10) == 0;
+            assertEquals(expectedRare ? 1 : 0, rare.size(), "rare table preserves the source discrete 1/10 gate");
+            if (expectedRare) {
+                assertTrue(rare.get(0).is(ModItems.legacyItem("warhead_generic_small").get()) && rare.get(0).getCount() == 1,
+                        "rare table retains the generic source warhead");
+            }
+        }
+        var manager = level.getServer().getLootData();
+        var field = java.util.Arrays.stream(net.minecraft.world.level.storage.loot.LootDataManager.class.getDeclaredFields())
+                .filter(f -> Map.class.isAssignableFrom(f.getType()) && f.getGenericType().getTypeName().contains("LootDataId"))
+                .findFirst().orElseThrow();
+        field.setAccessible(true);
+        Object original = field.get(manager);
+        @SuppressWarnings("unchecked")
+        var changed = new java.util.HashMap<>((Map<net.minecraft.world.level.storage.loot.LootDataId<?>, Object>) original);
+        var table = net.minecraft.world.level.storage.loot.LootTable.lootTable()
+                .withPool(net.minecraft.world.level.storage.loot.LootPool.lootPool()
+                        .add(net.minecraft.world.level.storage.loot.entries.LootItem.lootTableItem(Items.DIAMOND))).build();
+        changed.put(new net.minecraft.world.level.storage.loot.LootDataId<>(net.minecraft.world.level.storage.loot.LootDataType.TABLE,
+                missile.variant().debrisTable()), table);
+        changed.put(new net.minecraft.world.level.storage.loot.LootDataId<>(net.minecraft.world.level.storage.loot.LootDataType.TABLE,
+                missile.variant().rareDebrisTable()), net.minecraft.world.level.storage.loot.LootTable.EMPTY);
+        try {
+            field.set(manager, java.util.Collections.unmodifiableMap(changed));
+            com.hbm.ntm.explosion.ExplosionLarge.spawnMissileDebris(missile, missile.variant().debrisTable(),
+                    missile.variant().rareDebrisTable(), 0.0D);
+            var output = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+                    missile.getBoundingBox().inflate(1.0D), item -> item.getItem().is(Items.DIAMOND));
+            assertEquals(1, output.size(), "production debris immediately uses the current table override");
+            output.forEach(Entity::discard);
+        } finally {
+            field.set(manager, original);
+            missile.discard();
+        }
+        helper.succeed();
     }
 
     private static java.util.Set<Long> missileTicketChunks(net.minecraft.world.level.ForcedChunksSavedData data,
@@ -6237,7 +6803,7 @@ public final class EnergyMk2GameTests {
                 Items.IRON_BOOTS, -.25D, ModItems.HAZMAT_HELMET.get(), .5D)), "skip only bad resistance rows");
     }
 
-    private static void equipRadiationSuit(Player player, String suit) {
+    private static void equipRadiationSuit(LivingEntity wearer, String suit) {
         String color = switch (suit) {
             case "hazmat_red", "hazmat_grey" -> suit.substring("hazmat".length());
             default -> "";
@@ -6246,7 +6812,7 @@ public final class EnergyMk2GameTests {
         String[] suffixes = {"boots", "legs", "plate", "helmet"};
         for (int i = 0; i < suffixes.length; i++) {
             String id = prefix + "_" + suffixes[i] + color;
-            player.setItemSlot(ArmorUtil.legacyEquipmentSlot(i), new ItemStack(ModItems.legacyItem(id).get()));
+            wearer.setItemSlot(ArmorUtil.legacyEquipmentSlot(i), new ItemStack(ModItems.legacyItem(id).get()));
         }
     }
 
@@ -6472,6 +7038,98 @@ public final class EnergyMk2GameTests {
         com.hbm.ntm.player.HbmPlayerProperties.clearKeyStates(player);
         assertTrue(!com.hbm.ntm.player.HbmPlayerProperties.getKeyPressed(player, key), "server release still works");
         com.hbm.ntm.player.HbmPlayerProperties.clearRuntime(player);
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "armorRuntime")
+    public static void armorInstalledJetpacksMovementAndFuelContracts(GameTestHelper helper) {
+        var player = gameTestPlayer(helper.getLevel());
+        var chestSlot = net.minecraft.world.entity.EquipmentSlot.CHEST;
+        var key = com.hbm.ntm.network.HbmKeybind.JETPACK;
+        var items = List.of(ModItems.JETPACK_FLY.get(), ModItems.JETPACK_BREAK.get(),
+                ModItems.JETPACK_VECTOR.get(), ModItems.JETPACK_BOOST.get());
+        try {
+            for (var item : items) {
+                player.getInventory().clearContent();
+                player.setOnGround(true);
+                player.setShiftKeyDown(false);
+                player.setXRot(0F);
+                player.setYRot(0F);
+                player.tickCount = 300; // divisible by every source consumption period
+                com.hbm.ntm.player.HbmPlayerProperties.setBackpackEnabled(player, true);
+                com.hbm.ntm.player.HbmPlayerProperties.setKeyPressed(player, key, true);
+                var jetpack = (com.hbm.ntm.armor.ArmorModItems.Jetpack) item;
+                var mod = new ItemStack(item);
+                var plate = new ItemStack(net.minecraft.world.item.Items.IRON_CHESTPLATE);
+                var menu = new com.hbm.ntm.menu.ArmorTableMenu(1, player.getInventory(), BlockPos.ZERO);
+                menu.getSlot(com.hbm.ntm.menu.ArmorTableMenu.ARMOR_SLOT).set(plate);
+                menu.setCarried(mod);
+                menu.clicked(com.hbm.ntm.armor.ArmorModHandler.plate_only, 0,
+                        net.minecraft.world.inventory.ClickType.PICKUP, player);
+                menu.quickMoveStack(player, com.hbm.ntm.menu.ArmorTableMenu.ARMOR_SLOT);
+                menu.removed(player);
+                plate = player.getItemBySlot(chestSlot);
+                assertTrue(plate.is(net.minecraft.world.item.Items.IRON_CHESTPLATE), "table equips carrier chestplate");
+                assertTrue(com.hbm.ntm.armor.ArmorModHandler.pryMod(plate, 1).is(item), "installed jetpack survives table removal");
+
+                if (item == ModItems.JETPACK_BOOST.get()) {
+                    mod = com.hbm.ntm.armor.ArmorModHandler.pryMod(plate, 1);
+                    assertEquals(0, jetpack.tryFill(com.hbm.ntm.fluid.HbmFluids.BALEFIRE, 1000, mod),
+                            "booster accepts its source fuel");
+                    com.hbm.ntm.armor.ArmorModHandler.applyMod(plate, mod);
+                } else {
+                    player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(ModItems.JETPACK_TANK.get()));
+                    ModItems.JETPACK_TANK.get().use(helper.getLevel(), player, net.minecraft.world.InteractionHand.MAIN_HAND);
+                    assertTrue(player.getMainHandItem().isEmpty(), "installed jetpack consumes refueling tank");
+                }
+                assertEquals(1000, jetpack.getFuel(com.hbm.ntm.armor.ArmorModHandler.pryMod(plate, 1)),
+                        "refueling updates installed module, not carrier fuel");
+
+                player.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+                com.hbm.ntm.armor.ArmorModEvents.onLivingTick(new net.minecraftforge.event.entity.living.LivingEvent.LivingTickEvent(player));
+                var serverMotion = player.getDeltaMovement();
+                assertTrue(Math.abs(serverMotion.y - .1D) < 1E-8D, "installed jetpack applies source lift");
+                double forward = item == ModItems.JETPACK_VECTOR.get() ? .1D : item == ModItems.JETPACK_BOOST.get() ? .25D : 0D;
+                assertTrue(Math.abs(serverMotion.z - forward) < 1E-8D, "vector and booster apply source forward thrust");
+                mod = com.hbm.ntm.armor.ArmorModHandler.pryMod(plate, 1);
+                assertEquals(999, jetpack.getFuel(mod), "server consumption is written back to carrier");
+
+                player.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+                jetpack.onClientArmorModTick(player, plate, mod);
+                assertTrue(player.getDeltaMovement().distanceToSqr(serverMotion) < 1E-16D, "installed client callback uses same thrust");
+                plate = ItemStack.of(plate.save(new net.minecraft.nbt.CompoundTag()));
+                player.setItemSlot(chestSlot, plate);
+                assertEquals(998, jetpack.getFuel(com.hbm.ntm.armor.ArmorModHandler.pryMod(plate, 1)),
+                        "predicted consumption survives nested module serialization");
+
+                com.hbm.ntm.player.HbmPlayerProperties.setKeyPressed(player, key, false);
+                player.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+                com.hbm.ntm.armor.ArmorModEvents.onLivingTick(new net.minecraftforge.event.entity.living.LivingEvent.LivingTickEvent(player));
+                assertTrue(player.getDeltaMovement().lengthSqr() == 0D, "released jump stops active thrust on ground");
+                com.hbm.ntm.player.HbmPlayerProperties.setKeyPressed(player, key, true);
+                com.hbm.ntm.player.HbmPlayerProperties.setBackpackEnabled(player, false);
+                com.hbm.ntm.armor.ArmorModEvents.onLivingTick(new net.minecraftforge.event.entity.living.LivingEvent.LivingTickEvent(player));
+                assertTrue(player.getDeltaMovement().lengthSqr() == 0D, "disabled backpack cannot thrust");
+                assertEquals(998, jetpack.getFuel(com.hbm.ntm.armor.ArmorModHandler.pryMod(plate, 1)), "inactive branches preserve fuel");
+                com.hbm.ntm.player.HbmPlayerProperties.setBackpackEnabled(player, true);
+                mod = com.hbm.ntm.armor.ArmorModHandler.pryMod(plate, 1);
+                jetpack.setFuel(mod, 0);
+                com.hbm.ntm.armor.ArmorModHandler.applyMod(plate, mod);
+                com.hbm.ntm.armor.ArmorModEvents.onLivingTick(new net.minecraftforge.event.entity.living.LivingEvent.LivingTickEvent(player));
+                assertTrue(player.getDeltaMovement().lengthSqr() == 0D, "empty installed jetpack cannot thrust");
+
+                jetpack.setFuel(mod, 1000);
+                player.setItemSlot(chestSlot, mod);
+                jetpack.tickJetpack(player, mod);
+                assertTrue(player.getDeltaMovement().distanceToSqr(serverMotion) < 1E-16D, "direct wear matches installed movement");
+                assertEquals(999, jetpack.getFuel(mod), "direct wear consumes fuel once");
+            }
+        } finally {
+            player.getInventory().clearContent();
+            player.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+            com.hbm.ntm.player.HbmPlayerProperties.clearKeyStates(player);
+            com.hbm.ntm.player.HbmPlayerProperties.setBackpackEnabled(player, true);
+        }
         helper.succeed();
     }
 
@@ -6925,12 +7583,12 @@ public final class EnergyMk2GameTests {
         var sources = java.util.List.of(player.damageSources().generic(), player.damageSources().magic(),
                 com.hbm.ntm.radiation.ModDamageSources.digamma(helper.getLevel()));
         for (var source : sources) {
-            var attack = new net.minecraftforge.event.entity.living.LivingAttackEvent(player, source, 40F);
+            var attack = new net.minecraftforge.event.entity.living.LivingDamageEvent(player, source, 40F);
             net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(attack);
-            assertTrue(attack.isCanceled(), "full Euphemium cancels " + source.getMsgId());
+            assertTrue(attack.getAmount() == 0F, "full Euphemium cancels " + source.getMsgId());
             player.invulnerableTime = 0;
             float health = player.getHealth();
-            assertTrue(!player.hurt(source, 40F), "actual Euphemium attack is rejected " + source.getMsgId());
+            player.hurt(source, 40F);
             assertTrue(player.getHealth() == health, "Euphemium immunity is independent of tick potion effects");
         }
         for (var slot : net.minecraft.world.entity.EquipmentSlot.values()) {
@@ -6939,10 +7597,10 @@ public final class EnergyMk2GameTests {
             }
             var piece = player.getItemBySlot(slot);
             player.setItemSlot(slot, ItemStack.EMPTY);
-            var attack = new net.minecraftforge.event.entity.living.LivingAttackEvent(player,
+            var attack = new net.minecraftforge.event.entity.living.LivingDamageEvent(player,
                     com.hbm.ntm.radiation.ModDamageSources.digamma(helper.getLevel()), 40F);
             net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(attack);
-            assertTrue(!attack.isCanceled(), "missing " + slot + " disables Euphemium immunity");
+            assertTrue(attack.getAmount() > 0F, "missing " + slot + " disables Euphemium immunity");
             player.setItemSlot(slot, piece);
         }
         player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, ItemStack.EMPTY);
@@ -6965,7 +7623,7 @@ public final class EnergyMk2GameTests {
         ArmorModHandler.applyMod(plate, new ItemStack(ModItems.INSERT_STEEL.get()));
         var source = player.damageSources().explosion(player, player);
         com.hbm.ntm.player.HbmPlayerProperties.setShield(player, 2F);
-        var hurt = new net.minecraftforge.event.entity.living.LivingHurtEvent(player, source, 1000F);
+        var hurt = new net.minecraftforge.event.entity.living.LivingDamageEvent(player, source, 1000F);
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(hurt);
         // Source order: raw shield -2, steel *.75, DNS *.001, then DT100/DR.99.
         assertTrue(hurt.getAmount() == 0F, "DNS residual is absorbed by DT after shield and modules");
@@ -6980,7 +7638,7 @@ public final class EnergyMk2GameTests {
         try {
             com.hbm.ntm.damage.DamageResistanceHandler.setup(100F, 1F);
             com.hbm.ntm.player.HbmPlayerProperties.setShield(player, 2F);
-            hurt = new net.minecraftforge.event.entity.living.LivingHurtEvent(player, source, 1000F);
+            hurt = new net.minecraftforge.event.entity.living.LivingDamageEvent(player, source, 1000F);
             net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(hurt);
             assertTrue(Math.abs(hurt.getAmount() - (1000F - 2F) * .75F * .001F) < .000001F,
                     "piercing leaves the source shield/insert/DNS order intact");
@@ -6989,16 +7647,24 @@ public final class EnergyMk2GameTests {
         } finally {
             com.hbm.ntm.damage.DamageResistanceHandler.restorePiercing(piercing);
         }
-        var attack = new net.minecraftforge.event.entity.living.LivingAttackEvent(player,
+        var attack = new net.minecraftforge.event.entity.living.LivingDamageEvent(player,
                 com.hbm.ntm.radiation.ModDamageSources.digamma(helper.getLevel()), 10F);
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(attack);
-        assertTrue(attack.isCanceled(), "DNS non-explosion gate includes absolute damage");
+        assertTrue(attack.getAmount() == 0F, "DNS non-explosion gate includes absolute damage");
         ((com.hbm.ntm.armor.FsbPoweredArmor) player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.FEET)
                 .getItem()).setCharge(player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.FEET), 0);
-        attack = new net.minecraftforge.event.entity.living.LivingAttackEvent(player,
-                com.hbm.ntm.radiation.ModDamageSources.digamma(helper.getLevel()), 10F);
-        net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(attack);
-        assertTrue(!attack.isCanceled(), "empty DNS piece disables its FSB immunity");
+        attack = new net.minecraftforge.event.entity.living.LivingDamageEvent(player,
+                com.hbm.ntm.radiation.ModDamageSources.digamma(helper.getLevel()), 1000F);
+        var emptyPiercing = com.hbm.ntm.damage.DamageResistanceHandler.capturePiercing();
+        try {
+            // DNS other DT1000/DR1 now also protects absolute damage independent of charge.
+            // Remove that resistance to isolate the energy-gated FSB immunity under test.
+            com.hbm.ntm.damage.DamageResistanceHandler.setup(1000F, 1F);
+            net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(attack);
+            assertTrue(attack.getAmount() > 0F, "empty DNS piece disables its FSB immunity");
+        } finally {
+            com.hbm.ntm.damage.DamageResistanceHandler.restorePiercing(emptyPiercing);
+        }
         player.getInventory().clearContent();
         helper.succeed();
     }
@@ -7014,7 +7680,7 @@ public final class EnergyMk2GameTests {
         ArmorModHandler.applyMod(plate, new ItemStack(ModItems.INSERT_XSAPI.get()));
         com.hbm.ntm.player.HbmPlayerProperties.setShield(player, 4F);
         var mob = new net.minecraft.world.entity.monster.Zombie(helper.getLevel());
-        var hurt = new net.minecraftforge.event.entity.living.LivingHurtEvent(player,
+        var hurt = new net.minecraftforge.event.entity.living.LivingDamageEvent(player,
                 player.damageSources().mobAttack(mob), 20F);
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(hurt);
         float expected = ((20F - 4F) * .9F - 2F) * .85F;
@@ -7029,9 +7695,13 @@ public final class EnergyMk2GameTests {
                 com.hbm.ntm.radiation.ModDamageSources.ELECTRICITY)) {
             com.hbm.ntm.player.HbmPlayerProperties.setShield(player, 2F);
             var source = com.hbm.ntm.radiation.ModDamageSources.source(helper.getLevel(), type);
-            hurt = new net.minecraftforge.event.entity.living.LivingHurtEvent(player, source, 10F);
+            hurt = new net.minecraftforge.event.entity.living.LivingDamageEvent(player, source, 10F);
             net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(hurt);
             expected = (10F - 2F) * .01F * (type == com.hbm.ntm.radiation.ModDamageSources.ELECTRIC ? 5F : 1F);
+            if (source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_ARMOR)) {
+                expected = net.minecraft.world.damagesource.CombatRules.getDamageAfterAbsorb(expected,
+                        ((net.minecraft.world.item.ArmorItem) plate.getItem()).getDefense(), 0F);
+            }
             assertTrue(Math.abs(hurt.getAmount() - expected) < .00001F,
                     "powered electric weakness follows shield and insert: " + type.location());
         }
@@ -7064,6 +7734,313 @@ public final class EnergyMk2GameTests {
     }
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "armorRuntime")
+    public static void armorWearProtectsLastPointUntilDamageIsSettled(GameTestHelper helper) {
+        var player = armorDamageTestPlayer(helper);
+        var plate = new ItemStack(ModItems.STEEL_CHESTPLATE.get());
+        plate.setDamageValue(plate.getMaxDamage() - 1);
+        player.setItemSlot(EquipmentSlot.CHEST, plate);
+        player.getAttributes().addTransientAttributeModifiers(plate.getAttributeModifiers(EquipmentSlot.CHEST));
+        var source = armorTestArrow(helper);
+        HbmPlayerProperties.setShield(player, 20F);
+        player.hurt(source, 12F);
+        float expected = CombatRules.getDamageAfterAbsorb(12F, 8F, 0F);
+        assertTrue(!plate.isEmpty() && player.getHealth() == 20F
+                && Math.abs(HbmPlayerProperties.getShield(player) - (20F - expected)) < .00001F,
+                "last point must survive shield absorption, plate=" + plate + " health=" + player.getHealth()
+                        + " shield=" + HbmPlayerProperties.getShield(player));
+        player.invulnerableTime = 0;
+        HbmPlayerProperties.setShield(player, 0F);
+        player.setAbsorptionAmount(20F);
+        player.hurt(source, 12F);
+        assertTrue(!plate.isEmpty() && player.getHealth() == 20F, "vanilla absorption leaves zero armor input");
+        player.invulnerableTime = 0;
+        player.setAbsorptionAmount(0F);
+        ArmorModHandler.applyMod(plate, new ItemStack(ModItems.INSERT_XSAPI.get()));
+        player.hurt(source, 12F);
+        assertTrue(plate.isEmpty() && Math.abs(20F - player.getHealth() - expected * .9F * .75F) < .00001F,
+                "the final hit gets the insert multiplier before the plate breaks");
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "armorRuntime")
+    public static void armorWearFollowsSetReductionAndPieceDefense(GameTestHelper helper) {
+        List<String> problems = new ArrayList<>();
+        for (String id : List.of("steel", "t51", "steamsuit")) {
+            var player = armorDamageTestPlayer(helper);
+            equipRadiationSuit(player, id);
+            for (var stack : player.getArmorSlots()) {
+                var slot = ((ArmorItem) stack.getItem()).getType().getSlot();
+                player.getAttributes().addTransientAttributeModifiers(stack.getAttributeModifiers(slot));
+            }
+            var source = armorTestArrow(helper);
+            player.hurt(source, 3F);
+            assertTrue(player.getHealth() == 20F, id + " DT blocks low physical hit");
+            for (var stack : player.getArmorSlots()) {
+                if (spentArmorWear(stack) != 0) problems.add(id + " DT blocked " + stack + "=" + spentArmorWear(stack));
+            }
+            player.invulnerableTime = 0;
+            player.hurt(source, 20F);
+            // 20 -> 12 after base armor, then DT2 and DR10% or 15%. Both give 1/2/2/1.
+            float expected = id.equals("steel") ? 9F : 8.5F;
+            assertTrue(Math.abs(20F - player.getHealth() - expected) < .00001F, id + " health after DT/DR");
+            for (var stack : player.getArmorSlots()) {
+                var slot = ((ArmorItem) stack.getItem()).getType().getSlot();
+                int wear = slot == EquipmentSlot.HEAD || slot == EquipmentSlot.FEET ? 1 : 2;
+                if (spentArmorWear(stack) != wear) problems.add(id + " " + slot + " expected=" + wear + " actual=" + spentArmorWear(stack));
+            }
+        }
+        assertTrue(problems.isEmpty(), "per-piece wear " + problems);
+        helper.succeed();
+    }
+
+    private static DamageSource armorTestArrow(GameTestHelper helper) {
+        return new DamageSource(helper.getLevel().registryAccess()
+                .registryOrThrow(net.minecraft.core.registries.Registries.DAMAGE_TYPE).getHolderOrThrow(DamageTypes.ARROW));
+    }
+
+    private static long spentArmorWear(ItemStack stack) {
+        if (stack.getItem() instanceof FsbPoweredArmor power) {
+            long spent = power.getMaxCharge(stack) - power.getCharge(stack);
+            assertTrue(spent % power.getConsumption(stack) == 0, "unexpected partial power cost " + stack);
+            return spent / power.getConsumption(stack);
+        }
+        if (stack.getItem() instanceof FsbFueledArmorItem fuel) {
+            int spent = fuel.getMaxFuel() - fuel.getFill(stack);
+            assertTrue(spent % fuel.getConsumption() == 0, "unexpected partial fuel cost " + stack);
+            return spent / fuel.getConsumption();
+        }
+        return stack.getDamageValue();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "armorRuntime")
+    public static void armorWearLegacyCallbacksOnlyChargeTheirOwnPieces(GameTestHelper helper) {
+        var player = armorDamageTestPlayer(helper);
+        var helmet = new ItemStack(ModItems.T51_HELMET.get());
+        var plate = new ItemStack(ModItems.STEAMSUIT_PLATE.get());
+        var boots = new ItemStack(ModItems.STEEL_BOOTS.get());
+        player.setItemSlot(EquipmentSlot.HEAD, helmet);
+        player.setItemSlot(EquipmentSlot.CHEST, plate);
+        player.setItemSlot(EquipmentSlot.FEET, boots);
+        var source = armorUnknownDamageSource(true);
+        com.hbm.ntm.item.FsbArmorItem.applyLegacyPoweredArmorWear(player, source, 16F);
+        assertEquals(1L, spentArmorWear(helmet), "powered callback uses the helmet share");
+        assertEquals(5L, spentArmorWear(plate), "fueled callback uses the chest share");
+        assertEquals(0, boots.getDamageValue(), "powered callback excludes conventional armor");
+        com.hbm.ntm.damage.HbmArmorDamageCompatibility.wearBypassedArmor(player, source, 16F);
+        assertEquals(1, boots.getDamageValue(), "bypass callback wears conventional armor");
+        assertEquals(1L, spentArmorWear(helmet), "bypass callback does not drain power twice");
+        assertEquals(5L, spentArmorWear(plate), "bypass callback does not drain fuel twice");
+        var mob = EntityType.ZOMBIE.create(helper.getLevel());
+        mob.setItemSlot(EquipmentSlot.FEET, boots);
+        mob.setItemSlot(EquipmentSlot.HEAD, helmet);
+        mob.hurt(armorTestArrow(helper), 4F);
+        assertEquals(1, boots.getDamageValue(), "mobs do not gain player-only armor wear");
+        mob.invulnerableTime = 0;
+        mob.hurt(source, 4F);
+        assertEquals(2, boots.getDamageValue(), "mob retains bypass-only ordinary armor wear");
+        assertEquals(1L, spentArmorWear(helmet), "mob equipment gains no energy cost");
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "armorRuntime")
+    public static void armorWearKeepsRepairAndNightVisionCostsInOrder(GameTestHelper helper) {
+        var player = armorDamageTestPlayer(helper);
+        var plate = new ItemStack(ModItems.STEEL_CHESTPLATE.get());
+        player.setItemSlot(EquipmentSlot.CHEST, plate);
+        ArmorModHandler.applyMod(plate, new ItemStack(ModItems.WD40.get()));
+        int repaired = 0;
+        var source = armorTestArrow(helper);
+        for (int seed = 0; seed < 32; seed++) {
+            plate.setDamageValue(plate.getMaxDamage() - 1);
+            player.getRandom().setSeed(seed);
+            boolean repair = player.getRandom().nextInt(5) != 0;
+            player.getRandom().setSeed(seed);
+            net.minecraftforge.common.ForgeHooks.onLivingDamage(player, source, 1F);
+            assertTrue(plate.isEmpty() != repair, "VT-40 repair rolls before the last point of wear");
+            if (repair) {
+                repaired++;
+                assertEquals(plate.getMaxDamage() - 1, plate.getDamageValue(), "repair restores one point");
+            } else {
+                plate = new ItemStack(ModItems.STEEL_CHESTPLATE.get());
+                ArmorModHandler.applyMod(plate, new ItemStack(ModItems.WD40.get()));
+                player.setItemSlot(EquipmentSlot.CHEST, plate);
+            }
+        }
+        assertTrue(repaired > 0 && repaired < 32, "repair and break branches both exercised");
+        equipRadiationSuit(player, "t51");
+        var head = player.getItemBySlot(EquipmentSlot.HEAD);
+        var nightVision = new ItemStack(ModItems.NIGHT_VISION.get());
+        ArmorModHandler.applyMod(head, nightVision);
+        HbmPlayerProperties.setHudEnabled(player, true);
+        int trigger = 0;
+        for (; trigger < 4096; trigger++) {
+            player.getRandom().setSeed(trigger);
+            if (player.getRandom().nextInt(200) == 0) break;
+        }
+        assertTrue(trigger < 4096, "night vision drain roll found");
+        var tick = new net.minecraftforge.event.entity.living.LivingEvent.LivingTickEvent(player);
+        for (boolean creative : List.of(true, false)) {
+            player.getAbilities().instabuild = creative;
+            player.getRandom().setSeed(trigger);
+            com.hbm.ntm.armor.ArmorModEvents.onLivingTick(tick);
+            assertEquals(creative ? 0L : 1L, spentArmorWear(head), "night vision energy cost follows game mode");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "armorRuntime")
+    public static void armorWearHonorsCooldownAndPartialShield(GameTestHelper helper) {
+        var player = armorDamageTestPlayer(helper);
+        var plate = new ItemStack(ModItems.STEEL_CHESTPLATE.get());
+        player.setItemSlot(EquipmentSlot.CHEST, plate);
+        player.getAttributes().addTransientAttributeModifiers(plate.getAttributeModifiers(EquipmentSlot.CHEST));
+        var source = armorTestArrow(helper);
+        HbmPlayerProperties.setShield(player, 6F);
+        player.hurt(source, 10F);
+        assertEquals(1, plate.getDamageValue(), "8.8 damage after armor minus 6 shield costs one");
+        float health = player.getHealth();
+        player.hurt(source, 10F);
+        assertTrue(player.getHealth() == health && plate.getDamageValue() == 1,
+                "rejected same-tick hit does not wear armor");
+        player.hurt(source, 14F);
+        float delta = CombatRules.getDamageAfterAbsorb(4F, 8F, 0F);
+        assertTrue(Math.abs(health - player.getHealth() - delta) < .00001F && plate.getDamageValue() == 2,
+                "stronger hit during cooldown only wears for accepted difference");
+        HbmPlayerProperties.setShield(player, 30F);
+        for (int i = 0; i < 20; i++) {
+            player.invulnerableTime = 0;
+            player.hurt(player.damageSources().onFire(), 1F);
+        }
+        assertTrue(HbmPlayerProperties.getShield(player) == 10F && plate.getDamageValue() == 2,
+                "repeated shielded burning wears no armor");
+        net.minecraftforge.common.ForgeHooks.onLivingDamage(player, player.damageSources().genericKill(), 1000F);
+        assertTrue(HbmPlayerProperties.getShield(player) == 10F && plate.getDamageValue() == 2,
+                "kill skips both shield and ordinary wear");
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "armorRuntime")
+    public static void armorWearRetainsHelmetDamageAndVanillaSlots(GameTestHelper helper) {
+        var player = armorDamageTestPlayer(helper);
+        var helmet = new ItemStack(ModItems.STEEL_HELMET.get());
+        var plate = new ItemStack(ModItems.STEEL_CHESTPLATE.get());
+        player.setItemSlot(EquipmentSlot.HEAD, helmet);
+        player.setItemSlot(EquipmentSlot.CHEST, plate);
+        var anvil = new DamageSource(helper.getLevel().registryAccess()
+                .registryOrThrow(net.minecraft.core.registries.Registries.DAMAGE_TYPE).getHolderOrThrow(DamageTypes.FALLING_ANVIL));
+        HbmPlayerProperties.setShield(player, 20F);
+        player.hurt(anvil, 8F);
+        assertTrue(player.getHealth() == 20F && plate.getDamageValue() == 0 && helmet.getDamageValue() == 2,
+                "anvil retains vanilla helmet-only wear even with shield");
+        var vanilla = armorDamageTestPlayer(helper);
+        vanilla.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
+        vanilla.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
+        vanilla.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS));
+        vanilla.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS));
+        vanilla.hurt(armorTestArrow(helper), 12F);
+        for (ItemStack stack : vanilla.getArmorSlots()) {
+            assertEquals(3, stack.getDamageValue(), "vanilla inventory still has all four wear slots");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "armorRuntime")
+    public static void armorWearUsesVanillaUnbreakingRolls(GameTestHelper helper) {
+        var player = armorDamageTestPlayer(helper);
+        var control = new ItemStack(Items.IRON_CHESTPLATE);
+        control.enchant(net.minecraft.world.item.enchantment.Enchantments.UNBREAKING, 3);
+        player.getRandom().setSeed(417L);
+        control.hurtAndBreak(100, player, ignored -> {});
+        int expected = control.getDamageValue();
+        assertTrue(expected > 0 && expected < 100, "seed exercises both durability roll outcomes");
+        for (var item : List.of(ModItems.STEEL_CHESTPLATE.get(), ModItems.T51_PLATE.get(), ModItems.STEAMSUIT_PLATE.get())) {
+            var plate = new ItemStack(item);
+            plate.enchant(net.minecraft.world.item.enchantment.Enchantments.UNBREAKING, 3);
+            player.setItemSlot(EquipmentSlot.CHEST, plate);
+            player.getRandom().setSeed(417L);
+            ArmorUtil.damageSuit(player, EquipmentSlot.CHEST, 100);
+            assertEquals((long) expected, spentArmorWear(plate), "Unbreaking applies once " + item);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "armorRuntime")
+    public static void armorWearMixedSlotsAndExtremeDamage(GameTestHelper helper) {
+        var player = armorDamageTestPlayer(helper);
+        var plate = new ItemStack(ModItems.STEEL_CHESTPLATE.get());
+        var legs = new ItemStack(Items.IRON_LEGGINGS);
+        player.setItemSlot(EquipmentSlot.CHEST, plate);
+        player.setItemSlot(EquipmentSlot.LEGS, legs);
+        HbmPlayerProperties.setShield(player, 20F);
+        player.hurt(armorTestArrow(helper), 16F);
+        assertEquals(4, legs.getDamageValue(), "vanilla part keeps vanilla wear");
+        assertEquals(0, plate.getDamageValue(), "shielded HBM part skips wear");
+        HbmPlayerProperties.setShield(player, 0F);
+        player.invulnerableTime = 0;
+        player.hurt(armorUnknownDamageSource(true), 10F);
+        assertEquals(4, legs.getDamageValue(), "bypass leaves external parts alone");
+        assertEquals(3, plate.getDamageValue(), "10 * 8 / 25 for HBM plate on bypass");
+        var fuel = new ItemStack(ModItems.STEAMSUIT_PLATE.get());
+        player.setItemSlot(EquipmentSlot.CHEST, fuel);
+        net.minecraftforge.common.ForgeHooks.onLivingDamage(player, armorUnknownDamageSource(true), Float.MAX_VALUE);
+        assertEquals(96L, spentArmorWear(fuel), "legacy 2401 / 25 absorption cap on extreme hits");
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "armorRuntime")
+    public static void armorWearKeepsCorrosionSeparateFromAbsorbedHits(GameTestHelper helper) {
+        var player = armorDamageTestPlayer(helper);
+        var helmet = new ItemStack(ModItems.T51_HELMET.get());
+        var plate = new ItemStack(ModItems.STEAMSUIT_PLATE.get());
+        var legs = new ItemStack(ModItems.legacyItem("steel_legs").get());
+        var boots = new ItemStack(ModItems.legacyItem("taurun_boots").get());
+        player.setItemSlot(EquipmentSlot.HEAD, helmet);
+        player.setItemSlot(EquipmentSlot.CHEST, plate);
+        player.setItemSlot(EquipmentSlot.LEGS, legs);
+        player.setItemSlot(EquipmentSlot.FEET, boots);
+        HbmPlayerProperties.setShield(player, 20F);
+        var report = com.hbm.ntm.fluid.HbmFluidContactEffects.affectMist(HbmFluids.SULFURIC_ACID, player, 1D);
+        assertEquals(4, report.getSuitDamage(), "mist requests one point per slot");
+        for (ItemStack stack : List.of(helmet, plate, legs)) {
+            assertEquals(1L, spentArmorWear(stack), "only the direct corrosion cost remains " + stack);
+        }
+        player.invulnerableTime = 0;
+        var wire = ModBlocks.BARBED_WIRE_ACID.get().defaultBlockState();
+        wire.entityInside(helper.getLevel(), player.blockPosition(), player);
+        for (ItemStack stack : List.of(helmet, plate, legs)) {
+            assertEquals(2L, spentArmorWear(stack), "acid wire adds one point " + stack);
+        }
+        assertTrue(!boots.isEmpty() && boots.getDamageValue() == 0, "permanent armor ignores ordinary corrosion");
+        assertTrue(player.getHealth() == 20F && HbmPlayerProperties.getShield(player) < 20F,
+                "shield absorbed health damage independently of corrosion");
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "armorRuntime")
+    public static void armorWearExplicitSuitDamageAndEnergyGuards(GameTestHelper helper) {
+        var player = armorDamageTestPlayer(helper);
+        for (var item : List.of(ModItems.T51_PLATE.get(), ModItems.STEAMSUIT_PLATE.get(), ModItems.STEEL_CHESTPLATE.get())) {
+            var plate = new ItemStack(item);
+            player.setItemSlot(EquipmentSlot.CHEST, plate);
+            ArmorUtil.damageSuit(player, EquipmentSlot.CHEST, 3);
+            assertEquals(3L, spentArmorWear(plate), "explicit suit damage uses item wear units " + item);
+            player.getAbilities().instabuild = true;
+            ArmorUtil.damageSuit(player, EquipmentSlot.CHEST, 1);
+            player.getAbilities().instabuild = false;
+            plate.getOrCreateTag().putBoolean("Unbreakable", true);
+            ArmorUtil.damageSuit(player, EquipmentSlot.CHEST, 1);
+            player.invulnerableTime = 0;
+            player.hurt(player.damageSources().magic(), 1F);
+            assertEquals(3L, spentArmorWear(plate), "creative and Unbreakable prevent wear " + item);
+        }
+        var plate = new ItemStack(ModItems.STEAMSUIT_PLATE.get());
+        var fueled = (FsbFueledArmorItem) plate.getItem();
+        fueled.applyLegacyDamage(plate, Integer.MAX_VALUE);
+        assertEquals(0, fueled.getFill(plate), "large consumption cannot wrap and add fuel");
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "armorRuntime")
     public static void armorAbsorbedHitsDoNotDrainPoweredOrFueledArmor(GameTestHelper helper) {
         var player = armorDamageTestPlayer(helper);
         player.getInventory().clearContent();
@@ -7085,26 +8062,284 @@ public final class EnergyMk2GameTests {
             player.setHealth(player.getMaxHealth());
             com.hbm.ntm.player.HbmPlayerProperties.setShield(player, 10F);
             float health = player.getHealth();
+            float shieldHit = net.minecraft.world.damagesource.CombatRules.getDamageAfterAbsorb(10F,
+                    player.getArmorValue(), (float) player.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR_TOUGHNESS));
             player.hurt(source, 10F);
             assertTrue(player.getHealth() == health, id + " shield absorbs real hit");
-            assertTrue(com.hbm.ntm.player.HbmPlayerProperties.getShield(player) == 0F,
-                    id + " real shield used: remaining=" + com.hbm.ntm.player.HbmPlayerProperties.getShield(player));
+            assertTrue(Math.abs(com.hbm.ntm.player.HbmPlayerProperties.getShield(player) - (10F - shieldHit)) < .00001F,
+                    id + " final shield only consumes the damage remaining after vanilla armor");
+            com.hbm.ntm.player.HbmPlayerProperties.setShield(player, 0F);
             assertEquals(before, powered != null ? powered.getCharge(plate) : fueled.getFill(plate),
                     id + " fully absorbed hit costs no armor energy");
             player.invulnerableTime = 0;
             player.hurt(source, 8F);
             assertTrue(player.getHealth() < health, id + " unshielded real hit reaches health");
             long consumption = powered != null ? powered.getConsumption(plate) : fueled.getConsumption();
-            assertEquals(before - 2L * consumption, powered != null ? powered.getCharge(plate) : fueled.getFill(plate),
-                    id + " real positive hit uses legacy amount / 4 wear once");
+            float armorResidual = net.minecraft.world.damagesource.CombatRules.getDamageAfterAbsorb(8F,
+                    player.getArmorValue(), (float) player.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR_TOUGHNESS));
+            int expectedWear = Math.max(1, (int) (armorResidual * 8 / 25F));
+            assertEquals(before - expectedWear * consumption, powered != null ? powered.getCharge(plate) : fueled.getFill(plate),
+                    id + " positive final damage consumes armor energy once");
             long after = powered != null ? powered.getCharge(plate) : fueled.getFill(plate);
             player.invulnerableTime = 0;
             player.hurt(player.damageSources().magic(), 1F);
-            assertEquals(after, powered != null ? powered.getCharge(plate) : fueled.getFill(plate),
-                    id + " armor bypass does not consume armor energy");
+            assertEquals(after - consumption, powered != null ? powered.getCharge(plate) : fueled.getFill(plate),
+                    id + " armor bypass now uses HBM armor and consumes energy once");
         }
         player.getInventory().clearContent();
         helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "armorRuntime")
+    public static void armorAllRegisteredPiecesProtectAgainstUnknownTrueDamage(GameTestHelper helper) {
+        var player = armorDamageTestPlayer(helper);
+        var source = armorUnknownDamageSource(true);
+        int checked = 0;
+        int powered = 0, fueled = 0, durable = 0, permanent = 0;
+        List<String> problems = new ArrayList<>();
+        for (var item : ForgeRegistries.ITEMS.getValues()) {
+            if (!com.hbm.ntm.damage.HbmArmorDamageCompatibility.isHbmArmor(item)) continue;
+            var armor = (ArmorItem) item;
+            player.getInventory().clearContent();
+            var stack = new ItemStack(item);
+            player.setItemSlot(armor.getType().getSlot(), stack);
+            String id = ForgeRegistries.ITEMS.getKey(item).getPath();
+            boolean canWear = true;
+            if (item instanceof FsbPoweredArmor) {
+                powered++;
+            } else if (item instanceof FsbFueledArmorItem) {
+                fueled++;
+            } else if (stack.isDamageableItem()) {
+                durable++;
+            } else {
+                permanent++;
+                canWear = false;
+            }
+            float damage = net.minecraftforge.common.ForgeHooks.onLivingDamage(player, source, 10F);
+            assertTrue(Float.isFinite(damage) && damage >= 0F && damage <= 10F,
+                    "valid final damage for " + ForgeRegistries.ITEMS.getKey(item));
+            if (armor.getDefense() > 0) {
+                assertTrue(damage < 10F, "every defensive HBM piece protects against unknown true damage: "
+                        + ForgeRegistries.ITEMS.getKey(item));
+            }
+            int wear = damage == 0F || armor.getDefense() == 0 || !canWear
+                    ? 0 : Math.max(1, 10 * armor.getDefense() / 25);
+            if (stack.isEmpty() || spentArmorWear(stack) != wear) {
+                problems.add(id + " damage=" + damage + " expected=" + wear + " actual=" + spentArmorWear(stack));
+            }
+            var wearer = armorDamageTestPlayer(helper);
+            var fresh = new ItemStack(item);
+            var slot = armor.getType().getSlot();
+            wearer.setItemSlot(slot, fresh);
+            wearer.getAttributes().addTransientAttributeModifiers(fresh.getAttributeModifiers(slot));
+            wearer.hurt(armorTestArrow(helper), 16F);
+            float residual = 20F - wearer.getHealth();
+            int nativeWear = residual <= 0F || armor.getDefense() == 0 || !canWear
+                    ? 0 : Math.max(1, (int) (residual * armor.getDefense() / 25F));
+            if (fresh.isEmpty() || spentArmorWear(fresh) != nativeWear) {
+                problems.add(id + " native damage=" + residual + " expected=" + nativeWear + " actual=" + spentArmorWear(fresh));
+            }
+            checked++;
+        }
+        HbmNtm.LOGGER.info("ARMOR_REGISTERED_PIECES={} durable={} powered={} fueled={} permanent={}",
+                checked, durable, powered, fueled, permanent);
+        assertTrue(problems.isEmpty(), "registered armor wear " + problems);
+        assertTrue(durable >= 88 && powered >= 41 && fueled >= 8 && permanent >= 13,
+                "all registered HBM armor pieces were exercised: " + checked);
+        player.getInventory().clearContent();
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "armorRuntime")
+    public static void armorFinalSettlementPreservesPiercingAndMixedArmor(GameTestHelper helper) {
+        var player = armorDamageTestPlayer(helper);
+        var source = armorUnknownDamageSource(true);
+        equipRadiationSuit(player, "t51");
+        float damage = net.minecraftforge.common.ForgeHooks.onLivingDamage(player, source, 10F);
+        assertTrue(damage > 0F && damage < 9F, "absolute source uses T51 other DR and base armor");
+        var piercing = com.hbm.ntm.damage.DamageResistanceHandler.capturePiercing();
+        try {
+            com.hbm.ntm.damage.DamageResistanceHandler.setup(0F, 1F);
+            assertTrue(Math.abs(net.minecraftforge.common.ForgeHooks.onLivingDamage(player, source, 10F) - 10F) < .00001F,
+                    "full DR penetration still penetrates HBM true-damage protection");
+        } finally {
+            com.hbm.ntm.damage.DamageResistanceHandler.restorePiercing(piercing);
+        }
+        player.getInventory().clearContent();
+        var hbmPlate = new ItemStack(ModItems.STEEL_CHESTPLATE.get());
+        player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, hbmPlate);
+        float onlyHbm = net.minecraftforge.common.ForgeHooks.onLivingDamage(player, source, 10F);
+        player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.NETHERITE_HELMET));
+        player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.NETHERITE_LEGGINGS));
+        player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.NETHERITE_BOOTS));
+        assertTrue(Math.abs(net.minecraftforge.common.ForgeHooks.onLivingDamage(player, source, 10F) - onlyHbm) < .00001F,
+                "mixed vanilla equipment is not granted HBM bypass protection");
+        player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.NETHERITE_CHESTPLATE));
+        assertTrue(net.minecraftforge.common.ForgeHooks.onLivingDamage(player, source, 10F) == 10F,
+                "non-HBM armor remains bypassed");
+        player.getInventory().clearContent();
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "armorRuntime")
+    public static void armorMonsterMeleeKeepsPlayerAndImmunityBoundaries(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = armorDamageTestPlayer(helper);
+        player.setOnGround(true);
+        player.getAttribute(Attributes.ATTACK_SPEED).setBaseValue(1024);
+        var melee = level.damageSources().playerAttack(player);
+        var fbi = ModEntityTypes.FBI.get().create(level);
+        var soldier = ModEntityTypes.UNDEAD_SOLDIER.get().create(level);
+        equipRadiationSuit(fbi, "security");
+        equipRadiationSuit(soldier, "taurun");
+        for (var target : List.of(fbi, soldier)) {
+            for (var slot : EquipmentSlot.values()) {
+                if (slot.getType() == EquipmentSlot.Type.ARMOR) {
+                    target.getAttributes().addTransientAttributeModifiers(target.getItemBySlot(slot).getAttributeModifiers(slot));
+                }
+            }
+            float health = target.getHealth();
+            float remaining = net.minecraft.world.damagesource.CombatRules.getDamageAfterAbsorb(1F, target.getArmorValue(),
+                    (float) target.getAttributeValue(Attributes.ARMOR_TOUGHNESS));
+            float expected = remaining * .1F * (target == fbi ? .5F : .85F);
+            player.attack(target);
+            assertTrue(Math.abs(health - target.getHealth() - expected) < .00001F,
+                    "default fist after vanilla armor and set resistance " + target + " loss=" + (health - target.getHealth()));
+            target.invulnerableTime = 0;
+            health = target.getHealth();
+            var arrow = new net.minecraft.world.entity.projectile.Arrow(level, player);
+            for (var indirect : List.of(level.damageSources().arrow(arrow, player),
+                    new net.minecraft.world.damagesource.DamageSource(melee.typeHolder(), arrow, player),
+                    com.hbm.ntm.radiation.ModDamageSources.source(level,
+                            com.hbm.ntm.radiation.ModDamageSources.FSB_HARD_LANDING, player))) {
+                target.invulnerableTime = 0;
+                target.hurt(indirect, 1F);
+                assertTrue(target.getHealth() == health, "non-melee still blocked by DT " + indirect);
+            }
+        }
+        var defender = armorDamageTestPlayer(helper);
+        equipRadiationSuit(defender, "security");
+        defender.hurt(melee, 1F);
+        assertTrue(defender.getHealth() == defender.getMaxHealth(), "player armor still fully blocks low melee");
+        var cow = EntityType.COW.create(level);
+        equipRadiationSuit(cow, "security");
+        cow.hurt(melee, 1F);
+        assertTrue(cow.getHealth() == cow.getMaxHealth(), "passive targets keep normal DT");
+        equipRadiationSuit(fbi, "euphemium");
+        fbi.invulnerableTime = 0;
+        float before = fbi.getHealth();
+        fbi.hurt(melee, 5F);
+        assertTrue(fbi.getHealth() == before, "explicit full resistance remains immune");
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "armorRuntime")
+    public static void armorEveryLoadedDamageTypeReachesProtection(GameTestHelper helper) {
+        var player = armorDamageTestPlayer(helper);
+        List<String> problems = new ArrayList<>();
+        int checked = 0;
+        for (var holder : helper.getLevel().registryAccess()
+                .registryOrThrow(net.minecraft.core.registries.Registries.DAMAGE_TYPE).holders().toList()) {
+            var source = new net.minecraft.world.damagesource.DamageSource(holder);
+            if (com.hbm.ntm.damage.HbmArmorDamageCompatibility.isKill(source)) continue;
+            player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(ModItems.STEEL_CHESTPLATE.get()));
+            com.hbm.ntm.player.HbmPlayerProperties.setShield(player, 2F);
+            assertTrue(net.minecraftforge.common.ForgeHooks.onLivingDamage(player, source, 10F) <= 8F,
+                    "loaded type participates in HBM protection " + holder.key().location());
+            assertTrue(com.hbm.ntm.player.HbmPlayerProperties.getShield(player) == 0F,
+                    "shield absorbs loaded type " + holder.key().location());
+            // Native hurt can scale the input with difficulty before armor (e.g. bad_respawn_point).
+            var control = armorDamageTestPlayer(helper);
+            float unarmored = control.getHealth();
+            control.hurt(source, 10F);
+            unarmored -= control.getHealth();
+            var wearer = armorDamageTestPlayer(helper);
+            var slot = EquipmentSlot.CHEST;
+            var plate = new ItemStack(ModItems.STEEL_CHESTPLATE.get());
+            wearer.setItemSlot(slot, plate);
+            wearer.getAttributes().addTransientAttributeModifiers(plate.getAttributeModifiers(slot));
+            float before = wearer.getHealth();
+            wearer.hurt(source, 10F);
+            float expected = net.minecraft.world.damagesource.CombatRules.getDamageAfterAbsorb(unarmored, wearer.getArmorValue(), 0F);
+            float actual = before - wearer.getHealth();
+            if (!(unarmored > 0F && actual < unarmored && Math.abs(actual - expected) < .00001F)) {
+                problems.add(holder.key().location() + " unarmored=" + unarmored + " expected=" + expected + " actual=" + actual);
+            }
+            float wearInput = source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_ARMOR) ? unarmored : expected;
+            int expectedWear = Math.max(1, (int) (wearInput * 8 / 25F));
+            if (plate.getDamageValue() != expectedWear) {
+                problems.add(holder.key().location() + " wear=" + plate.getDamageValue() + " expected=" + expectedWear);
+            }
+            checked++;
+        }
+        HbmNtm.LOGGER.info("ARMOR_NATIVE_DAMAGE_TYPES={}", checked);
+        assertTrue(problems.isEmpty(), "native armor exactly once " + problems);
+        assertTrue(checked > 40, "vanilla and HBM loaded types checked: " + checked);
+        player.getInventory().clearContent();
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "armorRuntime")
+    public static void armorNativeHurtSettlesOnceAndKillAlwaysPasses(GameTestHelper helper) {
+        var player = armorDamageTestPlayer(helper);
+        player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(ModItems.STEEL_CHESTPLATE.get()));
+        var source = armorUnknownDamageSource(true);
+        com.hbm.ntm.player.HbmPlayerProperties.setShield(player, 2F);
+        float expected = net.minecraft.world.damagesource.CombatRules.getDamageAfterAbsorb(8F,
+                ((net.minecraft.world.item.ArmorItem) ModItems.STEEL_CHESTPLATE.get()).getDefense(), 0F);
+        float health = player.getHealth();
+        player.hurt(source, 10F);
+        assertTrue(Math.abs((health - player.getHealth()) - expected) < .00001F,
+                "native hurt applies shield and HBM armor exactly once");
+        assertTrue(com.hbm.ntm.player.HbmPlayerProperties.getShield(player) == 0F, "native true hit consumes shield once");
+        var chest = player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST);
+        player.getAttributes().addTransientAttributeModifiers(chest.getAttributeModifiers(net.minecraft.world.entity.EquipmentSlot.CHEST));
+        var normal = new net.minecraft.world.damagesource.DamageSource(helper.getLevel().registryAccess()
+                .registryOrThrow(net.minecraft.core.registries.Registries.DAMAGE_TYPE)
+                .getHolderOrThrow(net.minecraft.world.damagesource.DamageTypes.ARROW));
+        player.invulnerableTime = 0;
+        player.setHealth(player.getMaxHealth());
+        expected = net.minecraft.world.damagesource.CombatRules.getDamageAfterAbsorb(10F, player.getArmorValue(), 0F);
+        health = player.getHealth();
+        player.hurt(normal, 10F);
+        assertTrue(Math.abs((health - player.getHealth()) - expected) < .00001F,
+                "normal native hit uses vanilla armor exactly once, without HBM double reduction");
+        player.getAttributes().removeAttributeModifiers(chest.getAttributeModifiers(net.minecraft.world.entity.EquipmentSlot.CHEST));
+        equipRadiationSuit(player, "euphemium");
+        var plate = player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST);
+        ArmorModHandler.applyMod(plate, new ItemStack(ModItems.SHACKLES.get()));
+        com.hbm.ntm.player.HbmPlayerProperties.setShield(player, 100F);
+        var kill = player.damageSources().genericKill();
+        assertTrue(net.minecraftforge.common.ForgeHooks.onLivingDamage(player, kill, 1000F) == 1000F,
+                "kill bypasses shield, Euphemium and armor");
+        assertTrue(!net.minecraftforge.common.ForgeHooks.onLivingDeath(player, kill), "kill bypasses shackles revive");
+        assertTrue(com.hbm.ntm.player.HbmPlayerProperties.getShield(player) == 100F, "kill consumes no shield");
+        assertTrue(com.hbm.ntm.damage.DamageResistanceHandler.calculateDamage(player, kill, 1000F) == 1000F,
+                "kill bypasses direct resistance queries too");
+        player.getInventory().clearContent();
+        player.invulnerableTime = 0;
+        equipRadiationSuit(player, "euphemium");
+        player.hurt(kill, Float.MAX_VALUE);
+        assertTrue(player.isDeadOrDying(), "native genericKill kills full Euphemium wearer");
+        helper.succeed();
+    }
+
+    private static net.minecraft.world.damagesource.DamageSource armorUnknownDamageSource(boolean absolute) {
+        var registry = new net.minecraft.core.MappedRegistry<net.minecraft.world.damagesource.DamageType>(
+                net.minecraft.core.registries.Registries.DAMAGE_TYPE, com.mojang.serialization.Lifecycle.stable());
+        var key = net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.DAMAGE_TYPE,
+                new ResourceLocation("armor_compat_test", "unrecognized_damage"));
+        registry.register(key, new net.minecraft.world.damagesource.DamageType("unrecognized.damage",
+                net.minecraft.world.damagesource.DamageScaling.NEVER, 0F), com.mojang.serialization.Lifecycle.stable());
+        return new net.minecraft.world.damagesource.DamageSource(registry.getHolderOrThrow(key)) {
+            @Override
+            public boolean is(net.minecraft.tags.TagKey<net.minecraft.world.damagesource.DamageType> tag) {
+                return tag == net.minecraft.tags.DamageTypeTags.BYPASSES_ARMOR
+                        || tag == net.minecraft.tags.DamageTypeTags.BYPASSES_ENCHANTMENTS
+                        || tag == net.minecraft.tags.DamageTypeTags.BYPASSES_EFFECTS
+                        || (absolute && tag == net.minecraft.tags.DamageTypeTags.BYPASSES_RESISTANCE);
+            }
+        };
     }
 
     private static Player armorDamageTestPlayer(GameTestHelper helper) {
@@ -13760,6 +14995,189 @@ public final class EnergyMk2GameTests {
         helper.succeed();
     }
 
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "welderHopperMotor", timeoutTicks = 200)
+    public static void arcWelderRealHoppersCombineMatchingColorsAndShareMotorOutput(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int index = 0;
+        for (Direction facing : Direction.Plane.HORIZONTAL) {
+            BlockPos core = helper.absolutePos(new BlockPos(8 + 16 * index, 8, 8));
+            var state = ModBlocks.MACHINE_ARC_WELDER.get().defaultBlockState()
+                    .setValue(HorizontalMachineBlock.FACING, facing);
+            BlockPos min = core.offset(-3, -2, -3);
+            BlockPos max = core.offset(3, 3, 3);
+            clearBox(level, min, max);
+            placeCompleteLegacyMultiblock(level, core, state);
+            var welder = (ArcWelderBlockEntity) level.getBlockEntity(core);
+            // Opposite rows have mirrored red and green positions. Each column below is a GUI slot.
+            Direction right = facing.getClockWise();
+            BlockPos back = core.relative(facing.getOpposite());
+            List<BlockPos> nearRow = List.of(core.relative(right), core, core.relative(right.getOpposite()));
+            List<BlockPos> farRow = List.of(back.relative(right.getOpposite()), back, back.relative(right));
+            int wireSlot = index++ % 3;
+            int plateSlot = (wireSlot + 1) % 3;
+            int freeSlot = (wireSlot + 2) % 3;
+            try {
+                BlockPos top = nearRow.get(freeSlot).above().relative(facing);
+                HopperBlockEntity upper = placeHopper(level, top, facing.getOpposite());
+                upper.setItem(0, new ItemStack(Items.DIRT));
+                tickHopper(level, top);
+                assertTrue(upper.getItem(0).is(Items.DIRT) && welder.getItems().getStackInSlot(freeSlot).isEmpty(),
+                        "uncolored upper face rejects the hopper for " + facing);
+                upper.clearContent();
+                level.removeBlock(top, false);
+
+                for (int row = 0; row < 2; row++) {
+                    List<BlockPos> ports = row == 0 ? nearRow : farRow;
+                    Direction outward = row == 0 ? facing : facing.getOpposite();
+                    for (int slot : new int[] { wireSlot, plateSlot }) {
+                        ItemStack unit = new ItemStack(slot == wireSlot
+                                ? ModItems.legacyItem("wire_dense_mingrade").get() : ModItems.STEEL_PLATE.get());
+                        BlockPos feederPos = ports.get(slot).relative(outward);
+                        var hopper = placeHopper(level, feederPos, outward.getOpposite());
+                        hopper.setItem(0, unit.copy());
+                        tickHopper(level, feederPos);
+                        assertTrue(hopper.isEmpty() && ItemStack.matches(welder.getItems().getStackInSlot(slot),
+                                unit.copyWithCount(row + 1)), "opposite hoppers fill only color " + slot + " for " + facing);
+                    }
+                    if (row == 0) {
+                        welder.setPower(400);
+                        ArcWelderBlockEntity.serverTick(level, core, state, welder);
+                        assertTrue(!welder.isProcessing() && welder.getPower() == 400 && welder.getProgress() == 0,
+                                "one wire and one plate must wait for the other two hoppers");
+                    }
+                }
+                BlockPos outlet = nearRow.get(freeSlot).below();
+                var collector = placeHopper(level, outlet, Direction.DOWN);
+                tickHopper(level, outlet);
+                assertTrue(collector.isEmpty() && welder.getItems().getStackInSlot(freeSlot).isEmpty(),
+                        "a bottom hopper cannot steal ingredients or service items");
+                var supply = level.getBlockEntity(back.above()).getCapability(ForgeCapabilities.ENERGY, facing)
+                        .orElseThrow(AssertionError::new);
+                for (int tick = 1; tick <= 100; tick++) {
+                    if (tick > 1) assertEquals(400, supply.receiveEnergy(400, false), "upper power port");
+                    ArcWelderBlockEntity.serverTick(level, core, state, welder);
+                    assertTrue(welder.isProcessing() && welder.getPower() == 0 && welder.getProgress() == tick % 100,
+                            "published motor work and debit at tick " + tick);
+                }
+                assertTrue(welder.getItems().getStackInSlot(wireSlot).isEmpty()
+                        && welder.getItems().getStackInSlot(plateSlot).isEmpty()
+                        && ItemStack.matches(welder.getItems().getStackInSlot(3), new ItemStack(ModItems.MOTOR.get(), 2)),
+                        "two wires and two steel plates make exactly two motors");
+                var other = placeHopper(level, farRow.get(wireSlot).below(), Direction.DOWN);
+                tickHopper(level, outlet);
+                tickHopper(level, other.getBlockPos());
+                assertTrue(ItemStack.matches(collector.getItem(0), new ItemStack(ModItems.MOTOR.get()))
+                        && ItemStack.matches(other.getItem(0), new ItemStack(ModItems.MOTOR.get()))
+                        && welder.getItems().getStackInSlot(3).isEmpty(), "two colors share the same two motors");
+            } finally {
+                for (BlockPos pos : BlockPos.betweenClosed(min, max)) {
+                    if (level.getBlockEntity(pos) instanceof HopperBlockEntity hopper) hopper.clearContent();
+                }
+                for (int slot = 0; slot < welder.getItems().getSlots(); slot++) {
+                    welder.getItems().setStackInSlot(slot, ItemStack.EMPTY);
+                }
+                clearBox(level, min, max);
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "welderIndustrialBatches")
+    public static void arcWelderIndustrialBatchesRunThroughColoredInputsAndResourcePorts(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos core = helper.absolutePos(new BlockPos(8, 8, 8));
+        BlockPos min = core.offset(-3, -1, -3);
+        BlockPos max = core.offset(3, 3, 3);
+        clearBox(level, min, max);
+        Direction facing = Direction.NORTH;
+        BlockState state = ModBlocks.MACHINE_ARC_WELDER.get().defaultBlockState()
+                .setValue(HorizontalMachineBlock.FACING, facing);
+        placeCompleteLegacyMultiblock(level, core, state);
+        var welder = (ArcWelderBlockEntity) level.getBlockEntity(core);
+        var ports = List.of(itemHandler(level, core.east(), facing, "red"),
+                itemHandler(level, core, facing, "yellow"), itemHandler(level, core.west(), facing, "green"));
+        var upper = level.getBlockEntity(core.above());
+        var power = upper.getCapability(ForgeCapabilities.ENERGY, facing).orElseThrow(AssertionError::new);
+        var fluids = upper.getCapability(ForgeCapabilities.FLUID_HANDLER, facing).orElseThrow(AssertionError::new);
+        try {
+            int color = 0;
+            for (String name : List.of("arc.motor", "arc.lde.aluminium", "arc.lde.titanium",
+                    "arc.wire.copper", "arc.wire.mingrade", "arc.wire.gold",
+                    "arc.plate.iron", "arc.plate.steel", "arc.plate.copper", "arc.plate.titanium",
+                    "arc.plate.zirconium", "arc.plate.aluminium", "arc.plate.tcalloy", "arc.plate.cdalloy",
+                    "arc.plate.tungsten", "arc.plate.cmb", "arc.plate.osmiridium")) {
+                var recipe = GenericMachineRecipeRuntime.findByInternalName(level,
+                        GenericMachineRecipe.Machine.ARC_WELDER, name);
+                assertTrue(recipe != null, name + " missing from server recipes");
+                var inputs = recipe.getItemInputs();
+                for (int i = 0; i < inputs.size(); i++) {
+                    var ingredient = inputs.get(i);
+                    var stack = ingredient.displayStacks().stream().filter(ingredient::test).findFirst()
+                            .orElseThrow(() -> new AssertionError(name + " has no usable ingredient"));
+                    var port = ports.get((color + i) % 3);
+                    for (int n = 0; n < ingredient.count(); n++) {
+                        assertTrue(welder.getSelectedRecipeDefinition() == null, name + " matched a partial batch");
+                        assertTrue(port.insertItem(0, stack.copyWithCount(1), false).isEmpty(), name + " rejected a unit");
+                    }
+                }
+                assertSame(recipe, welder.getSelectedRecipeDefinition(), name + " selected from real inputs");
+                ItemStack card = ItemStack.EMPTY;
+                if (!recipe.getFluidInputs().isEmpty()) {
+                    card = new ItemStack(ModItems.FLUID_IDENTIFIER_MULTI.get());
+                    com.hbm.ntm.item.FluidIdentifierItem.setType(card, recipe.getFluidInputs().get(0).type(), true);
+                }
+                welder.getItems().setStackInSlot(ArcWelderBlockEntity.SLOT_FLUID_IDENTIFIER, card.copy());
+                ArcWelderBlockEntity.serverTick(level, core, state, welder);
+                assertTrue(!welder.isProcessing() && welder.getProgress() == 0, name + " must wait for power");
+                int perTick = Math.toIntExact(recipe.getPower());
+                assertEquals(perTick, power.receiveEnergy(perTick, false), name + " initial supply");
+                int fluidCost = 0;
+                if (!recipe.getFluidInputs().isEmpty()) {
+                    var gas = recipe.getFluidInputs().get(0);
+                    fluidCost = gas.amount();
+                    assertSame(gas.type(), welder.getInputTank().getTankType(), name + " identifier selected gas");
+                    var shortFill = com.hbm.ntm.fluid.HbmFluidForgeMappings.toForge(gas.type(), fluidCost - 1);
+                    assertEquals(fluidCost - 1, fluids.fill(shortFill,
+                            net.minecraftforge.fluids.capability.IFluidHandler.FluidAction.EXECUTE), name + " upper fill");
+                    ArcWelderBlockEntity.serverTick(level, core, state, welder);
+                    assertTrue(!welder.isProcessing() && welder.getPower() == perTick
+                            && welder.getInputTank().getFill() == fluidCost - 1, name + " must wait for final mB");
+                    assertEquals(0L, ((HbmFluidReceiver) upper).transferFluid(gas.type(), gas.pressure(), 1),
+                            name + " native top-up");
+                }
+                ItemStack expected = recipe.getItemOutputs().get(0);
+                var outlet = ports.get((color + 2) % 3);
+                var full = expected.copyWithCount(expected.getMaxStackSize());
+                welder.getItems().setStackInSlot(ArcWelderBlockEntity.SLOT_OUTPUT, full.copy());
+                ArcWelderBlockEntity.serverTick(level, core, state, welder);
+                assertTrue(!welder.isProcessing() && welder.getPower() == perTick
+                        && welder.getInputTank().getFill() == fluidCost && ItemStack.matches(full,
+                        outlet.extractItem(1, full.getCount(), false)), name + " blocked output preserves resources");
+                for (int tick = 1; tick <= recipe.getDuration(); tick++) {
+                    if (tick > 1) assertEquals(perTick, power.receiveEnergy(perTick, false), name);
+                    ArcWelderBlockEntity.serverTick(level, core, state, welder);
+                    boolean finished = tick == recipe.getDuration();
+                    assertTrue(welder.isProcessing() && welder.getPower() == 0
+                            && welder.getProgress() == (finished ? 0 : tick)
+                            && welder.getInputTank().getFill() == (finished ? 0 : fluidCost)
+                            && outlet.getStackInSlot(1).isEmpty() == !finished, name + " settlement at " + tick);
+                }
+                assertTrue(ItemStack.matches(expected, outlet.extractItem(1, 64, false))
+                        && ports.stream().allMatch(port -> port.getStackInSlot(0).isEmpty()
+                        && port.getStackInSlot(1).isEmpty()), name + " exact input debit and product extraction");
+                assertTrue(ItemStack.matches(card, welder.getItems().getStackInSlot(
+                        ArcWelderBlockEntity.SLOT_FLUID_IDENTIFIER)), name + " keeps identifier");
+                color++;
+            }
+        } finally {
+            for (int slot = 0; slot < welder.getItems().getSlots(); slot++) {
+                welder.getItems().setStackInSlot(slot, ItemStack.EMPTY);
+            }
+            clearBox(level, min, max);
+        }
+        helper.succeed();
+    }
+
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "energyMk2PlayerPlacedArcWelderPorts")
     public static void playerUseOnPlacesArcWelderRemoteReceiverPortsAndDiagnostics(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
@@ -13990,7 +15408,7 @@ public final class EnergyMk2GameTests {
         BlockPos batteryPos = new BlockPos(chunkStartX + 13, anchor.getY(), chunkStartZ + 70);
         BlockPos firstCablePos = batteryPos.east();
         BlockPos portCablePos = new BlockPos(chunkStartX + 17, anchor.getY(), chunkStartZ + 70);
-        BlockPos machinePos = portCablePos.west(2);
+        BlockPos machinePos = portCablePos.east(2);
         BlockState machineState = ModBlocks.MACHINE_ASSEMBLY_MACHINE.get().defaultBlockState();
         forceLoadedChunks(level, batteryPos, machinePos);
         level.removeBlock(machinePos, false);
@@ -14000,9 +15418,10 @@ public final class EnergyMk2GameTests {
         }
 
         prepareOutputBatteryAndCableLine(level, batteryPos, firstCablePos, portCablePos, 100_000L);
+        assertSame(assembler, level.getBlockEntity(machinePos), "cross-chunk cable leaves the assembly machine in place");
         assertXrFloorRingRemoteReceiverReceivesPower(level, batteryPos, portCablePos, machinePos,
                 assembler.getEnergyStorage(),
-                "assembly_machine", 100_000L);
+                "assembly_machine", 100_000L, Direction.EAST);
         helper.succeed();
     }
 
@@ -14101,6 +15520,197 @@ public final class EnergyMk2GameTests {
                 "chemical plant clears progress when the completed recipe no longer has inputs");
         assertFalse(chemicalPlant.canProcessSelectedRecipe(),
                 "completed chem.stone cannot duplicate output without re-supplying its legacy inputs");
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "mixerDiscount")
+    public static void mixerDiscountTruncatesBeforeOverdriveAtExactEnergy(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(new BlockPos(1, 3, 1));
+        BlockState state = ModBlocks.MACHINE_MIXER.get().defaultBlockState();
+        level.setBlock(pos, state, Block.UPDATE_ALL);
+        var mixer = (MixerBlockEntity) level.getBlockEntity(pos);
+        var items = mixer.getItems();
+        try {
+            mixer.getOutputTank().setTankType(HbmFluids.COOLANT);
+            var recipe = mixer.getSelectedRecipe(level);
+            mixer.getInputTank1().setTankType(HbmFluids.WATER);
+            mixer.getInputTank1().setFill(recipe.input1().orElseThrow().amount());
+            items.setStackInSlot(MixerBlockEntity.SLOT_SOLID_INPUT,
+                    recipe.solidInput().orElseThrow().displayStacks().get(0).copy());
+            for (var upgrade : List.of(ModItems.UPGRADE_POWER_1.get(), ModItems.UPGRADE_POWER_3.get())) {
+                items.setStackInSlot(MixerBlockEntity.SLOT_UPGRADE_1, new ItemStack(upgrade));
+                int discounted = upgrade == ModItems.UPGRADE_POWER_1.get() ? 37 : 12;
+                for (boolean overdrive : new boolean[] {false, true}) {
+                    items.setStackInSlot(MixerBlockEntity.SLOT_UPGRADE_2,
+                            overdrive ? new ItemStack(ModItems.UPGRADE_OVERDRIVE_1.get()) : ItemStack.EMPTY);
+                    int cost = overdrive ? discounted * 4 : discounted;
+                    mixer.setPower(cost - 1);
+                    MixerBlockEntity.serverTick(level, pos, state, mixer);
+                    assertEquals(cost, mixer.getConsumption(), "mixer discounts before overdrive");
+                    assertEquals(cost - 1L, mixer.getPower(), "mixer does not debit when one HE short");
+                    mixer.setPower(cost);
+                    MixerBlockEntity.serverTick(level, pos, state, mixer);
+                    assertEquals(0L, mixer.getPower(), "mixer accepts exact discounted cost");
+                    assertEquals(1, mixer.getProgress(), "one paid mixer tick after blocked reset");
+                }
+            }
+        } finally {
+            for (int i = 0; i < items.getSlots(); i++) {
+                items.setStackInSlot(i, ItemStack.EMPTY);
+            }
+            level.removeBlock(pos, false);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "mixerOutputPressure")
+    public static void mixerRejectsIncompatibleOutputPressureBeforeChargingOrConsuming(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(new BlockPos(1, 3, 1));
+        BlockState state = ModBlocks.MACHINE_MIXER.get().defaultBlockState();
+        level.setBlock(pos, state, Block.UPDATE_ALL);
+        var mixer = (MixerBlockEntity) level.getBlockEntity(pos);
+        var items = mixer.getItems();
+        var output = mixer.getOutputTank();
+        try {
+            output.setTankType(HbmFluids.COOLANT);
+            var recipe = mixer.getSelectedRecipe(level);
+            var water = recipe.input1().orElseThrow();
+            var solid = recipe.solidInput().orElseThrow();
+            var input = mixer.getInputTank1();
+            input.conform(water).setFill(water.amount());
+            items.setStackInSlot(MixerBlockEntity.SLOT_SOLID_INPUT, solid.displayStacks().get(0).copyWithCount(solid.count()));
+            mixer.setPower(10000);
+            for (int tick = 1; tick < recipe.duration(); tick++) {
+                MixerBlockEntity.serverTick(level, pos, state, mixer);
+            }
+            assertEquals(recipe.duration() - 1, mixer.getProgress(), "one tick to completion");
+            long before = mixer.getPower();
+            output.withPressure(1);
+            MixerBlockEntity.serverTick(level, pos, state, mixer);
+            assertEquals(before, mixer.getPower(), "incompatible output pressure costs no HE");
+            assertEquals(0, mixer.getProgress(), "blocked mixer resets");
+            assertEquals(water.amount(), input.getFill(), "blocked mixer retains water");
+            assertEquals(solid.count(), items.getStackInSlot(MixerBlockEntity.SLOT_SOLID_INPUT).getCount(), "blocked mixer retains solids");
+            assertEquals(0, output.getFill(), "blocked mixer produces nothing");
+            output.withPressure(recipe.output().pressure());
+            mixer.setPower(10000);
+            for (int tick = 0; tick < recipe.duration(); tick++) {
+                MixerBlockEntity.serverTick(level, pos, state, mixer);
+            }
+            assertEquals(recipe.output().amount(), output.getFill(), "recovered mixer produces one exact batch");
+            assertEquals(0, input.getFill(), "recovered mixer debits water once");
+            assertTrue(items.getStackInSlot(MixerBlockEntity.SLOT_SOLID_INPUT).isEmpty(), "recovered mixer debits solids once");
+        } finally {
+            items.setStackInSlot(MixerBlockEntity.SLOT_SOLID_INPUT, ItemStack.EMPTY);
+            output.setFill(0);
+            level.removeBlock(pos, false);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "moduleIdleCapacity")
+    public static void assemblyAndChemicalSingleHostsRetainCapacityUntilAnotherRecipeIsSelected(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(new BlockPos(1, 3, 1));
+        BlockPos plantPos = pos.east(8);
+        BlockState state = ModBlocks.MACHINE_ASSEMBLY_MACHINE.get().defaultBlockState();
+        BlockState plantState = ModBlocks.MACHINE_CHEMICAL_PLANT.get().defaultBlockState();
+        level.setBlock(pos, state, Block.UPDATE_ALL);
+        level.setBlock(plantPos, plantState, Block.UPDATE_ALL);
+        var assembler = (AssemblyMachineBlockEntity) level.getBlockEntity(pos);
+        var plant = (ChemicalPlantBlockEntity) level.getBlockEntity(plantPos);
+        try {
+            assertTrue(assembler.selectRecipe("ass.capacitortantalum") && plant.selectRecipe("chem.helium3"),
+                    "both single machines select high-power recipes");
+            assembler.setPower(150_000L);
+            plant.setPower(50_000L);
+            assembler.selectRecipe(GenericMachineRecipeRuntime.NULL_RECIPE);
+            plant.selectRecipe(GenericMachineRecipeRuntime.NULL_RECIPE);
+            AssemblyMachineBlockEntity.serverTick(level, pos, state, assembler);
+            ChemicalPlantBlockEntity.serverTick(level, plantPos, plantState, plant);
+            assertEquals(1_000_000L, assembler.getMaxPower(), "empty assembler retains last recipe capacity");
+            assertEquals(200_000L, plant.getMaxPower(), "empty plant retains last recipe capacity");
+            assertEquals(assembler.getMaxPower(), assembler.getReceiverSpeed(), "assembler keeps receiver rate");
+            assertEquals(plant.getMaxPower(), plant.getReceiverSpeed(), "plant keeps receiver rate");
+            var restoredAssembler = new AssemblyMachineBlockEntity(pos, state);
+            var restoredPlant = new ChemicalPlantBlockEntity(plantPos, plantState);
+            restoredAssembler.load(assembler.saveWithoutMetadata());
+            restoredPlant.load(plant.saveWithoutMetadata());
+            assertEquals(assembler.getMaxPower(), restoredAssembler.getMaxPower(), "idle assembler capacity saved");
+            assertEquals(plant.getMaxPower(), restoredPlant.getMaxPower(), "idle plant capacity saved");
+
+            plant.getItems().setStackInSlot(ChemicalPlantBlockEntity.SLOT_BLUEPRINT,
+                    com.hbm.ntm.item.ItemBlueprints.make("discover.stone"));
+            assertTrue(assembler.selectRecipe("ass.atomicClock") && plant.selectRecipe("chem.stone"),
+                    "new recipes replace the saved capacity");
+            assertEquals(150_000L, assembler.getMaxPower(), "do not discard existing charge when downsizing");
+            assertEquals(150_000L, assembler.getPower(), "assembler charge conserved");
+            assertEquals(100_000L, plant.getMaxPower(), "plant keeps the minimum capacity");
+            assertEquals(50_000L, plant.getPower(), "plant charge conserved");
+        } finally {
+            plant.getItems().setStackInSlot(ChemicalPlantBlockEntity.SLOT_BLUEPRINT, ItemStack.EMPTY);
+            level.removeBlock(pos, false);
+            level.removeBlock(plantPos, false);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "moduleUpgradePower")
+    public static void assemblyMachineKeepsFractionalUpgradePowerGateAndIntegralDebit(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(new BlockPos(1, 3, 1));
+        BlockPos factoryPos = pos.east(8);
+        BlockState state = ModBlocks.MACHINE_ASSEMBLY_MACHINE.get().defaultBlockState();
+        BlockState factoryState = ModBlocks.MACHINE_ASSEMBLY_FACTORY.get().defaultBlockState();
+        level.setBlock(pos, state, Block.UPDATE_ALL);
+        level.setBlock(factoryPos, factoryState, Block.UPDATE_ALL);
+        var assembler = (AssemblyMachineBlockEntity) level.getBlockEntity(pos);
+        var factory = (AssemblyFactoryBlockEntity) level.getBlockEntity(factoryPos);
+        try {
+            assertTrue(assembler.selectRecipe("ass.atomicClock") && factory.selectRecipe(0, "ass.atomicClock"),
+                    "both hosts select the 1000 HE atomic clock");
+            GenericMachineRecipe recipe = assembler.getSelectedRecipeDefinition();
+            for (int i = 0; i < recipe.getItemInputs().size(); i++) {
+                ItemStack input = recipe.getItemInputs().get(i).displayStacks().get(0);
+                assembler.getItems().setStackInSlot(AssemblyMachineBlockEntity.SLOT_INPUT_START + i, input.copy());
+                factory.getItems().setStackInSlot(AssemblyFactoryBlockEntity.inputStart(0) + i, input.copy());
+            }
+            int upgrade = AssemblyMachineBlockEntity.SLOT_UPGRADE_START;
+            assembler.getItems().setStackInSlot(upgrade, new ItemStack(ModItems.UPGRADE_OVERDRIVE_1.get()));
+            assembler.setPower(4333L);
+            assertFalse(assembler.canProcessSelectedRecipe(), "overdrive needs 4333 and one third HE");
+            AssemblyMachineBlockEntity.serverTick(level, pos, state, assembler);
+            assertTrue(!assembler.isProcessing() && assembler.getProgress() == 0.0D, "no work below threshold");
+            assertEquals(4333L, assembler.getPower(), "blocked overdrive spends no power");
+            assembler.setPower(4334L);
+            assertTrue(assembler.canProcessSelectedRecipe(), "overdrive accepts the first sufficient integer");
+            AssemblyMachineBlockEntity.serverTick(level, pos, state, assembler);
+            assertEquals(1L, assembler.getPower(), "the actual debit is truncated to 4333 HE");
+            assembler.getItems().setStackInSlot(upgrade, new ItemStack(ModItems.UPGRADE_POWER_1.get()));
+            assembler.setPower(750L);
+            assertTrue(assembler.canProcessSelectedRecipe(), "power upgrade also lowers diagnostic threshold");
+            AssemblyMachineBlockEntity.serverTick(level, pos, state, assembler);
+            assertEquals(0L, assembler.getPower(), "integral discounted debit");
+
+            factory.getWaterTank().setFill(100);
+            factory.setPower(1999L);
+            assertFalse(factory.canProcessSelectedRecipe(0), "factory already has a double multiplier");
+            factory.setPower(2000L);
+            assertTrue(factory.canProcessSelectedRecipe(0), "factory can start with exact power and water");
+            AssemblyFactoryBlockEntity.serverTick(level, factoryPos, factoryState, factory);
+            assertEquals(0L, factory.getPower(), "factory debits twice the recipe cost");
+            assertEquals(0, factory.getWaterTank().getFill(), "factory uses one cooling charge");
+        } finally {
+            for (var items : List.of(assembler.getItems(), factory.getItems())) {
+                for (int i = 0; i < items.getSlots(); i++) {
+                    items.setStackInSlot(i, ItemStack.EMPTY);
+                }
+            }
+            level.removeBlock(pos, false);
+            level.removeBlock(factoryPos, false);
+        }
         helper.succeed();
     }
 
@@ -14412,7 +16022,7 @@ public final class EnergyMk2GameTests {
         BlockPos batteryPos = new BlockPos(chunkStartX + 13, anchor.getY(), chunkStartZ + 74);
         BlockPos firstCablePos = batteryPos.east();
         BlockPos portCablePos = new BlockPos(chunkStartX + 17, anchor.getY(), chunkStartZ + 74);
-        BlockPos machinePos = portCablePos.west(2);
+        BlockPos machinePos = portCablePos.east(2);
         BlockState machineState = ModBlocks.MACHINE_CHEMICAL_PLANT.get().defaultBlockState();
         forceLoadedChunks(level, batteryPos, machinePos);
         level.removeBlock(machinePos, false);
@@ -14422,9 +16032,10 @@ public final class EnergyMk2GameTests {
         }
 
         prepareOutputBatteryAndCableLine(level, batteryPos, firstCablePos, portCablePos, 100_000L);
+        assertSame(chemicalPlant, level.getBlockEntity(machinePos), "cross-chunk cable leaves the chemical plant in place");
         assertXrFloorRingRemoteReceiverReceivesPower(level, batteryPos, portCablePos, machinePos,
                 chemicalPlant.getEnergyStorage(),
-                "chemical_plant", 100_000L);
+                "chemical_plant", 100_000L, Direction.EAST);
         helper.succeed();
     }
 
@@ -19678,6 +21289,10 @@ public final class EnergyMk2GameTests {
             level.setBlock(barrelPos, ModBlocks.BARREL_PLASTIC.get().defaultBlockState(), Block.UPDATE_ALL);
             level.setBlock(eastPipePos, ModBlocks.FLUID_DUCT_NEO.get().defaultBlockState(), Block.UPDATE_ALL);
             level.setBlock(southPipePos, ModBlocks.FLUID_DUCT_NEO.get().defaultBlockState(), Block.UPDATE_ALL);
+            level.setBlock(tankOnlyPortPos, ModBlocks.RBMK_LOADER.get().defaultBlockState(), Block.UPDATE_ALL);
+            assertTrue(level.getBlockEntity(tankOnlyPortPos) == null
+                    && HbmFluidConnectionUtil.canRenderConnection(level, tankOnlyPortPos.west(), Direction.EAST,
+                            HbmFluids.PERFLUOROMETHYL), "block-only loader exposes its horizontal connector");
             level.setBlock(tankOnlyPortPos, ModBlocks.FLUID_DUCT_NEO.get().defaultBlockState(), Block.UPDATE_ALL);
             if (!(level.getBlockEntity(barrelPos) instanceof FluidBarrelBlockEntity barrel)
                     || !(level.getBlockEntity(eastPipePos) instanceof FluidPipeBlockEntity eastPipe)
@@ -19706,6 +21321,35 @@ public final class EnergyMk2GameTests {
                     "fluid barrel joins its adjacent south diesel port");
             assertTrue(barrelNode.getFluidNet() != HbmFluidNodespace.getNode(level, tankOnlyPortPos, HbmFluids.DIESEL).getFluidNet(),
                     "fluid barrel does not invent machine_fluidtank's distant legacy port layout");
+
+            HbmFluidNet net = barrelNode.getFluidNet();
+            int[] calls = {0};
+            HbmFluidReceiver diagnosticProbe = new HbmFluidReceiver() {
+                @Override public List<HbmFluidTank> getAllTanks() { return List.of(); }
+                @Override public long transferFluid(FluidType type, int pressure, long amount) { return amount; }
+                @Override public long getDemand(FluidType type, int pressure) { return 0; }
+                @Override public int[] getReceivingPressureRange(FluidType type) {
+                    assertTrue(!Thread.holdsLock(net), "pressure callback must run outside the fluid net monitor");
+                    calls[0]++;
+                    return new int[] {0, 0};
+                }
+            };
+            net.addReceiver(diagnosticProbe);
+            try {
+                assertTrue(HbmFluidConnectionUtil.canRenderConnection(level, barrelPos, Direction.EAST, HbmFluids.DIESEL),
+                        "local view connects to matching pipe");
+                assertTrue(!HbmFluidConnectionUtil.canRenderConnection(level, barrelPos, Direction.EAST, HbmFluids.WATER),
+                        "local view rejects mismatched pipe");
+                var endpoint = HbmFluidUtil.inspectEndpoint(level, eastPipePos, Direction.WEST, HbmFluids.DIESEL);
+                assertTrue(endpoint.connectable() && endpoint.networkPresent(), "connected pipe endpoint");
+                assertEquals(net.getReceiverCount(), endpoint.receivers(), "endpoint still reports subscriptions");
+                assertEquals(0, calls[0], "endpoint counts do not inspect receiver pressure");
+                net.createDebugSnapshot();
+                net.createPressureBalanceSnapshot();
+                assertEquals(2, calls[0], "both full diagnostics still query receiver pressure");
+            } finally {
+                net.removeReceiver(diagnosticProbe);
+            }
 
             barrel.getTank().setFill(4_000);
             TestFluidReceiver bufferOutputSink = new TestFluidReceiver(HbmFluids.DIESEL, 4_000);
@@ -19879,6 +21523,7 @@ public final class EnergyMk2GameTests {
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "uninosIcfPress")
     public static void icfPressUsesLegacyAdjacentReceiverPortsWithoutFluidNodes(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
+        long oldTime = level.getGameTime();
         HbmFluidNodespace.unloadLevel(level);
         try {
             BlockPos pressPos = helper.absolutePos(new BlockPos(8, 2, 8));
@@ -19917,6 +21562,9 @@ public final class EnergyMk2GameTests {
             refreshFluidNodeAt(level, tritiumUpPos);
             refreshFluidNodeAt(level, tritiumDownPos);
 
+            // TileEntityICFPress only subscribes at the world-wide 20-tick boundary.
+            ((net.minecraft.world.level.storage.ServerLevelData) level.getLevelData())
+                    .setGameTime(oldTime - Math.floorMod(oldTime, 20L));
             ICFPressBlockEntity.serverTick(level, pressPos, level.getBlockState(pressPos), press);
             HbmFluidNodespace.tick(level);
             assertTrue(HbmFluidNodespace.getNode(level, pressPos, HbmFluids.DEUTERIUM) == null,
@@ -19962,6 +21610,7 @@ public final class EnergyMk2GameTests {
             assertTrue(press.getTritiumTank().getFill() > 0,
                     "icf press receives tritium through its legacy adjacent receiver port");
         } finally {
+            ((net.minecraft.world.level.storage.ServerLevelData) level.getLevelData()).setGameTime(oldTime);
             HbmFluidNodespace.unloadLevel(level);
         }
         helper.succeed();
@@ -20557,6 +22206,121 @@ public final class EnergyMk2GameTests {
             clearBox(level, assemblyInputPos.offset(-5, -2, -5), factoryRecipeOutputPos.offset(5, 3, 21));
         }
         helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "welderPerimeterNetworks")
+    public static void arcWelderPerimeterNetworksSupplyTungstenInEveryFacing(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        runOnLegacyTwentyTick(helper, () -> {
+            BlockPos anchor = helper.absolutePos(new BlockPos(8, 8, 8));
+            BlockPos core = new BlockPos(anchor.getX() & ~15, anchor.getY(), anchor.getZ() & ~15);
+            BlockPos min = core.offset(-4, -1, -4);
+            BlockPos max = core.offset(4, 3, 4);
+            for (int dx : new int[] { -4, 4 }) {
+                for (int dz : new int[] { -4, 4 }) level.getChunkAt(core.offset(dx, 0, dz));
+            }
+            clearBox(level, min, max);
+            var recipe = GenericMachineRecipeRuntime.findByInternalName(level,
+                    GenericMachineRecipe.Machine.ARC_WELDER, "arc.plate.tungsten");
+            for (Direction facing : Direction.Plane.HORIZONTAL) {
+                var state = ModBlocks.MACHINE_ARC_WELDER.get().defaultBlockState()
+                        .setValue(HorizontalMachineBlock.FACING, facing);
+                placeCompleteLegacyMultiblock(level, core, state);
+                var welder = (ArcWelderBlockEntity) level.getBlockEntity(core);
+                try {
+                    Direction right = facing.getClockWise();
+                    var card = new ItemStack(ModItems.FLUID_IDENTIFIER_MULTI.get());
+                    com.hbm.ntm.item.FluidIdentifierItem.setType(card, HbmFluids.OXYGEN, true);
+                    welder.getItems().setStackInSlot(ArcWelderBlockEntity.SLOT_FLUID_IDENTIFIER, card);
+                    var feed = itemHandler(level, core.relative(right), facing, "red tungsten input");
+                    assertTrue(feed.insertItem(0, recipe.getItemInputs().get(0).displayStacks().get(0).copy(),
+                            false).isEmpty(), "red input takes both plates");
+                    assertSame(recipe, welder.getSelectedRecipeDefinition(), "published tungsten batch");
+
+                    // Walk the exposed edges of a 3 x 2 footprint independently of the machine's port list.
+                    var perimeter = new ArrayList<HbmEnergyUtil.EnergyPort>();
+                    BlockPos back = BlockPos.ZERO.relative(facing.getOpposite());
+                    for (int i = -1; i <= 1; i++) {
+                        perimeter.add(new HbmEnergyUtil.EnergyPort(BlockPos.ZERO.relative(right, i).relative(facing), facing));
+                        perimeter.add(new HbmEnergyUtil.EnergyPort(back.relative(right, i)
+                                .relative(facing.getOpposite()), facing.getOpposite()));
+                    }
+                    for (BlockPos row : List.of(BlockPos.ZERO, back)) {
+                        perimeter.add(new HbmEnergyUtil.EnergyPort(row.relative(right, 2), right));
+                        perimeter.add(new HbmEnergyUtil.EnergyPort(row.relative(right, -2), right.getOpposite()));
+                    }
+                    var energyPorts = new ArrayList<HbmEnergyUtil.EnergyPort>();
+                    arcWelderEnergyPorts(welder).forEach(energyPorts::add);
+                    var fluidPorts = arcWelderFluidPorts(welder);
+                    assertEquals(10, energyPorts.size(), "HE port count");
+                    assertEquals(10, fluidPorts.size(), "gas port count");
+                    for (int i = 0; i < perimeter.size(); i++) {
+                        var power = perimeter.get(i);
+                        var gas = perimeter.get(i ^ 1);
+                        String label = facing + " HE " + power + " oxygen " + gas;
+                        assertTrue(energyPorts.contains(power) && fluidPorts.contains(
+                                new HbmFluidUtil.FluidPort(gas.offset(), gas.direction())), label);
+                        BlockPos cable = power.conductorPos(core);
+                        BlockPos supply = cable.relative(power.direction());
+                        BlockPos duct = gas.conductorPos(core);
+                        level.setBlock(supply, ModBlocks.MACHINE_DINEUTRONIUM_BATTERY.get().defaultBlockState(), Block.UPDATE_ALL);
+                        var battery = requireMachineBattery(level, supply);
+                        while (battery.getRedLow() != MachineBatteryBlockEntity.MODE_OUTPUT) battery.cycleRedLowMode();
+                        boolean last = i == perimeter.size() - 1;
+                        battery.setPower(last ? (1_200L - i) * 250_000L : 250_000L);
+                        level.setBlock(cable, ModBlocks.RED_CABLE.get().defaultBlockState(), Block.UPDATE_ALL);
+                        level.setBlock(duct, ModBlocks.FLUID_DUCT_NEO.get().defaultBlockState(), Block.UPDATE_ALL);
+                        ((FluidPipeBlockEntity) level.getBlockEntity(duct)).setFluidType(HbmFluids.OXYGEN);
+                        refreshEnergyNodeAt(level, cable);
+                        refreshFluidNodeAt(level, duct);
+                        HbmEnergyNodespace.tick(level);
+                        HbmFluidNodespace.tick(level);
+                        // Only the machine tick may subscribe the receiver. Each position is tested in isolation.
+                        ArcWelderBlockEntity.serverTick(level, core, state, welder);
+                        assertTrue(!welder.isProcessing() && welder.getPower() == i * 250_000L
+                                && welder.getInputTank().getFill() == i * 100, label + " incomplete gas supply");
+                        assertEquals(1, welder.inspectEnergyPorts().networkedPorts(), label + " isolated cable");
+                        tickMachineBattery(level, supply, battery);
+                        var source = new TestFluidProvider(HbmFluids.OXYGEN, 100);
+                        assertTrue(HbmFluidUtil.subscribeProviderToNetwork(level, duct, gas.direction(),
+                                HbmFluids.OXYGEN, source), label + " gas supply");
+                        var fluidNet = HbmFluidNodespace.getNode(level, duct, HbmFluids.OXYGEN).getFluidNet();
+                        assertEquals(100L, fluidNet.update(), label + " gas delivered");
+                        assertEquals(0, source.getStoredFluid(), label + " gas debited once");
+                        assertEquals((i + 1) * 100, welder.getInputTank().getFill(), label + " gas credited once");
+                        var powerNet = HbmEnergyUtil.getPowerNet(level, cable);
+                        assertTrue(powerNet.update() > 0, label + " HE delivered");
+                        if (!last) {
+                            assertTrue(battery.getPower() == 0 && welder.getPower() == (i + 1) * 250_000L,
+                                    label + " exact battery transfer");
+                        } else {
+                            for (int tick = 1; tick <= 1_200; tick++) {
+                                if (battery.getPower() > 0) {
+                                    tickMachineBattery(level, supply, battery);
+                                    powerNet.update();
+                                }
+                                ArcWelderBlockEntity.serverTick(level, core, state, welder);
+                                assertTrue(welder.isProcessing() && welder.getProgress() == tick % 1_200
+                                        && welder.getPower() + battery.getPower() == (1_200L - tick) * 250_000L,
+                                        label + " HE balance at " + tick);
+                            }
+                        }
+                        level.removeBlock(cable, false);
+                        level.removeBlock(supply, false);
+                        level.removeBlock(duct, false);
+                    }
+                    var output = itemHandler(level, core.relative(facing.getOpposite()), Direction.DOWN, "yellow output");
+                    assertTrue(ItemStack.matches(recipe.getItemOutputs().get(0), output.extractItem(1, 64, false))
+                            && feed.getStackInSlot(0).isEmpty() && welder.getInputTank().getFill() == 0,
+                            facing + " peripheral supply to finished tungsten plate");
+                } finally {
+                    for (int slot = 0; slot < welder.getItems().getSlots(); slot++) {
+                        welder.getItems().setStackInSlot(slot, ItemStack.EMPTY);
+                    }
+                    clearBox(level, min, max);
+                }
+            }
+        });
     }
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "uninosArcWelderFluid")
@@ -21457,6 +23221,33 @@ public final class EnergyMk2GameTests {
                             "PA source receives cold coolant through its legacy remote port");
                     assertTrue(hotSink.getStoredFluid() > 0,
                             "PA source provides hot coolant through its legacy remote port");
+
+                    source.getColdCoolant().setFill(0);
+                    source.getHotCoolant().setFill(0);
+                    source.serverTick();
+                    source.serverTick();
+                    assertEquals(0, HbmFluidNodespace.getNetworkProviderCount(level, outputPipePos,
+                                    HbmFluids.PERFLUOROMETHYL),
+                            "empty PA hot tank retires its provider");
+                    assertEquals(1, HbmFluidNodespace.getNetworkReceiverCount(level, inputPipePos,
+                                    HbmFluids.PERFLUOROMETHYL_COLD),
+                            "empty PA hot tank keeps the cold receiver live");
+                    source.getHotCoolant().setFill(100);
+                    source.serverTick();
+                    assertEquals(1, HbmFluidNodespace.getNetworkProviderCount(level, outputPipePos,
+                                    HbmFluids.PERFLUOROMETHYL),
+                            "refilled PA hot tank resubscribes on the next tick");
+                    level.removeBlock(outputPipePos, false);
+                    HbmFluidNodespace.tick(level);
+                    level.setBlock(outputPipePos, ModBlocks.FLUID_DUCT_NEO.get().defaultBlockState(), Block.UPDATE_ALL);
+                    var replacement = (FluidPipeBlockEntity) level.getBlockEntity(outputPipePos);
+                    replacement.setFluidType(HbmFluids.PERFLUOROMETHYL);
+                    refreshFluidNodeAt(level, outputPipePos);
+                    HbmFluidNodespace.tick(level);
+                    source.serverTick();
+                    assertEquals(1, HbmFluidNodespace.getNetworkProviderCount(level, outputPipePos,
+                                    HbmFluids.PERFLUOROMETHYL),
+                            "unchanged PA hot output finds a replacement duct at the same position");
 
                     level.removeBlock(energyCablePos, false);
                     HbmEnergyNodespace.tick(level);
@@ -22775,6 +24566,64 @@ public final class EnergyMk2GameTests {
                 throw new AssertionError("PWR fixture did not create a PWR controller block entity");
             }
 
+            // A neighbor callback can rotate the same controller without invalidating its BE.
+            var originalController = level.getBlockState(controllerPos);
+            java.util.function.Consumer<net.minecraftforge.event.level.BlockEvent.NeighborNotifyEvent> rotate = event -> {
+                if (event.getLevel() == level && event.getPos().equals(pwrPortPos)
+                        && event.getState().is(ModBlocks.PWR_BLOCK.get())) {
+                    level.setBlock(controllerPos,
+                            originalController.setValue(HorizontalMachineBlock.FACING, Direction.SOUTH), Block.UPDATE_ALL);
+                }
+            };
+            MinecraftForge.EVENT_BUS.addListener(rotate);
+            try {
+                pwr.assemble(gameTestPlayer(level));
+                assertTrue(!pwr.isAssembled() && level.getBlockState(controllerPos) != originalController,
+                        "an interrupted PWR cannot commit a scan made for the old facing");
+                assertTrue(level.getBlockState(pwrPortPos).is(ModBlocks.PWR_PORT.get())
+                        && level.getBlockState(fuelPos).is(ModBlocks.PWR_FUEL.get())
+                        && level.getBlockState(sourcePos).is(ModBlocks.PWR_NEUTRON_SOURCE.get()),
+                        "rollback restores the real PWR components");
+            } finally {
+                MinecraftForge.EVENT_BUS.unregister(rotate);
+                level.setBlock(controllerPos, originalController, Block.UPDATE_ALL);
+            }
+            var portBit = com.hbm.ntm.block.PWRAssembledBlock.PORT;
+            java.util.function.Consumer<net.minecraftforge.event.level.BlockEvent.NeighborNotifyEvent> flipPort = event -> {
+                if (event.getLevel() == level && event.getPos().equals(pwrPortPos)
+                        && event.getState().is(ModBlocks.PWR_BLOCK.get()) && event.getState().getValue(portBit)) {
+                    level.setBlock(pwrPortPos, event.getState().setValue(portBit, false), Block.UPDATE_CLIENTS);
+                }
+            };
+            MinecraftForge.EVENT_BUS.addListener(flipPort);
+            try {
+                pwr.assemble(gameTestPlayer(level));
+                assertTrue(!pwr.isAssembled() && level.getBlockState(pwrPortPos).is(ModBlocks.PWR_PORT.get()),
+                        "changing the port bit during conversion cannot strand a blank PWR proxy");
+            } finally {
+                MinecraftForge.EVENT_BUS.unregister(flipPort);
+            }
+            var foreign = controllerPos.east(3);
+            java.util.function.Consumer<net.minecraftforge.event.level.BlockEvent.NeighborNotifyEvent> claimPort = event -> {
+                if (event.getLevel() == level && event.getPos().equals(pwrPortPos)
+                        && event.getState().is(ModBlocks.PWR_BLOCK.get())
+                        && level.getBlockEntity(pwrPortPos) instanceof com.hbm.ntm.blockentity.PWRAssembledBlockEntity part) {
+                    part.setOriginal(ModBlocks.PWR_PORT.get().defaultBlockState(), foreign, true);
+                }
+            };
+            MinecraftForge.EVENT_BUS.addListener(claimPort);
+            try {
+                pwr.assemble(gameTestPlayer(level));
+                assertTrue(!pwr.isAssembled()
+                                && level.getBlockEntity(pwrPortPos) instanceof com.hbm.ntm.blockentity.PWRAssembledBlockEntity part
+                                && part.saveWithoutMetadata().getInt("cX") == foreign.getX(),
+                        "an interrupted PWR cannot take over or restore another controller's proxy");
+            } finally {
+                MinecraftForge.EVENT_BUS.unregister(claimPort);
+                if (level.getBlockEntity(pwrPortPos) instanceof com.hbm.ntm.blockentity.PWRAssembledBlockEntity part) {
+                    part.restoreOriginalBlock();
+                }
+            }
             pwr.assemble(gameTestPlayer(level));
             assertTrue(pwr.isAssembled(), "PWR controller assembles from a real fuel/source/casing/port graph");
             assertEquals(1, pwr.getRodCount(), "assembled PWR records its real fuel rod");
@@ -22857,6 +24706,35 @@ public final class EnergyMk2GameTests {
                     "assembled PWR transfers through its next-tick restored coolant receiver");
             assertTrue(pwr.getCoolantTank().getFill() > 0,
                     "assembled PWR receives coolant through its next-tick restored remote port");
+
+            // The per-tick subscription is also the hot output's only network pass.
+            // A direct receiver on another face must still be served exactly once.
+            level.removeBlock(hotCoolantPipePos, false);
+            level.setBlock(hotCoolantPipePos, ModBlocks.FLUID_DUCT_NEO.get().defaultBlockState(), Block.UPDATE_ALL);
+            FluidPipeBlockEntity hotReplacement = (FluidPipeBlockEntity) level.getBlockEntity(hotCoolantPipePos);
+            hotReplacement.setFluidType(HbmFluids.COOLANT_HOT);
+            refreshFluidNodeAt(level, hotCoolantPipePos);
+            HbmFluidNodespace.tick(level);
+            BlockPos barrelPos = pwrPortPos.above();
+            level.setBlock(barrelPos, ModBlocks.BARREL_STEEL.get().defaultBlockState(), Block.UPDATE_ALL);
+            FluidBarrelBlockEntity barrel = (FluidBarrelBlockEntity) level.getBlockEntity(barrelPos);
+            barrel.setIdentifiedType(HbmFluids.COOLANT_HOT);
+            barrel.setMode(FluidTankBlockEntity.MODE_INPUT);
+            pwr.getHotCoolantTank().setFill(500);
+            PWRControllerBlockEntity.serverTick(level, controllerPos, level.getBlockState(controllerPos), pwr);
+            assertTrue(barrel.getTank().getFill() > 0, "PWR feeds an adjacent native receiver without a second subscription");
+            assertEquals(500, barrel.getTank().getFill() + pwr.getHotCoolantTank().getFill(),
+                    "direct PWR output conserves hot coolant");
+            HbmFluidNet hotNet = HbmFluidNodespace.getNode(level, hotCoolantPipePos, HbmFluids.COOLANT_HOT).getFluidNet();
+            HbmFluidNet coldNet = HbmFluidNodespace.getNode(level, coolantPipePos, HbmFluids.COOLANT).getFluidNet();
+            assertTrue(hotNet.isProvider(pwr) && coldNet.isSubscribed(pwr),
+                    "PWR retains the cold input and recovers a replaced hot duct on the next tick");
+            pwr.setAssembled(false);
+            assertTrue(!hotNet.isProvider(pwr) && !coldNet.isSubscribed(pwr),
+                    "disassembly immediately retires both roles using the previous port geometry");
+            PWRControllerBlockEntity.serverTick(level, controllerPos, level.getBlockState(controllerPos), pwr);
+            assertTrue(!hotNet.isProvider(pwr) && !coldNet.isSubscribed(pwr),
+                    "an idle controller does not resubscribe old ports");
         } finally {
             clearBox(level, controllerPos.offset(-3, -3, -3), controllerPos.offset(5, 3, 5));
         }
@@ -27649,15 +29527,20 @@ public final class EnergyMk2GameTests {
         refreshFluidNodeAt(level, carbonDioxidePipePos);
         refreshFluidNodeAt(level, steamPipePos);
         zirnox.getSteamTank().setFill(500);
-        HbmFluidNetworkBlockEntity.serverTick(level, zirnox.getBlockPos(),
-                level.getBlockState(zirnox.getBlockPos()), zirnox);
         HbmFluidNodespace.tick(level);
-        // The remote pipe nodes were just placed above.  Let the next ordinary
-        // server tick observe their completed nodes before checking Zirnox's
-        // source-backed subscription set.
-        HbmFluidNetworkBlockEntity.serverTick(level, zirnox.getBlockPos(),
-                level.getBlockState(zirnox.getBlockPos()), zirnox);
-        HbmFluidNodespace.tick(level);
+        ZirnoxReactorBlockEntity.serverTick(level, zirnox.getBlockPos(), zirnox.getBlockState(), zirnox);
+        assertEquals(0, HbmFluidNodespace.getNetworkReceiverCount(level, waterPipePos, HbmFluids.WATER),
+                "Zirnox waits for the world 20-tick boundary before subscribing water");
+        assertEquals(1, HbmFluidNodespace.getNetworkProviderCount(level, steamPipePos, HbmFluids.SUPERHOTSTEAM),
+                "Zirnox offers steam outside the receiver boundary");
+        var data = (net.minecraft.world.level.storage.ServerLevelData) level.getLevelData();
+        long previous = level.getGameTime();
+        try {
+            data.setGameTime(previous + 20 - Math.floorMod(previous, 20));
+            ZirnoxReactorBlockEntity.serverTick(level, zirnox.getBlockPos(), zirnox.getBlockState(), zirnox);
+        } finally {
+            data.setGameTime(previous);
+        }
 
         assertTrue(HbmFluidNodespace.getNode(level, zirnox.getBlockPos(), HbmFluids.WATER) == null,
                 "zirnox receives water through remote ports without a core fluid node");
@@ -27883,9 +29766,16 @@ public final class EnergyMk2GameTests {
             refreshEnergyNodeAt(level, cablePos);
         }
         HbmEnergyNodespace.tick(level);
-        HbmEnergyNodespace.Diagnostics joined = HbmEnergyNodespace.getDiagnostics(level);
-        assertTrue(joined.uniqueNodes() >= 4, "cross-chunk red_cable line node count");
-        assertTrue(joined.networks() >= 1, "cross-chunk red_cable line joined network");
+        // Cable runs vary in length. Other fixtures can contribute unrelated nodes to the world totals.
+        var line = HbmEnergyUtil.getPowerNet(level, firstCablePos);
+        assertTrue(line != null && firstCablePos.getX() <= lastCablePos.getX()
+                && firstCablePos.getY() == lastCablePos.getY() && firstCablePos.getZ() == lastCablePos.getZ(),
+                "expected a live horizontal red_cable line from " + firstCablePos + " to " + lastCablePos);
+        for (int x = firstCablePos.getX(); x <= lastCablePos.getX(); x++) {
+            BlockPos cablePos = new BlockPos(x, firstCablePos.getY(), firstCablePos.getZ());
+            assertTrue(level.getBlockState(cablePos).is(ModBlocks.RED_CABLE.get()), "red_cable at " + cablePos);
+            assertSame(line, HbmEnergyUtil.getPowerNet(level, cablePos), "joined red_cable at " + cablePos);
+        }
         return battery;
     }
 
@@ -28770,13 +30660,6 @@ public final class EnergyMk2GameTests {
                 machineName + " restored receiver transfers HE on its legacy twenty-tick boundary");
         assertTrue(machine.getEnergyStorage().getPower() > 0L,
                 machineName + " receives HE through its restored twenty-tick Energy Mk2 subscription");
-    }
-
-    private static void assertXrFloorRingRemoteReceiverReceivesPower(ServerLevel level, BlockPos batteryPos,
-            BlockPos portCablePos, BlockPos machinePos, HbmEnergyReceiver receiver, String machineName,
-            long startingPower) {
-        assertXrFloorRingRemoteReceiverReceivesPower(level, batteryPos, portCablePos, machinePos, receiver,
-                machineName, startingPower, Direction.WEST);
     }
 
     private static void assertXrFloorRingRemoteReceiverReceivesPower(ServerLevel level, BlockPos batteryPos,

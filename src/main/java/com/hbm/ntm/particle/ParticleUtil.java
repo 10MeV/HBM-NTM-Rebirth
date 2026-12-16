@@ -82,6 +82,7 @@ public final class ParticleUtil {
     public static final String TYPE_VOMIT = "vomit";
     public static final String TYPE_VANISH = "vanish";
     public static final String TYPE_MARKER = "marker";
+    public static final String MARKER_EXTRA_POSITIONS = "extraMarkers";
     public static final String TYPE_FROZEN = "frozen";
     public static final String TYPE_CHAOS_CLOUD = "chaosCloud";
     public static final String VOMIT_NORMAL = "normal";
@@ -1489,11 +1490,31 @@ public final class ParticleUtil {
     }
 
     public static void spawnTau(Level level, double x, double y, double z, int count, boolean small) {
+        spawnTau(level, x, y, z, count, small, 150.0D);
+    }
+
+    public static void spawnTau(Level level, double x, double y, double z, int count, boolean small, double range) {
+        spawnAux(level, x, y, z, tauData(count, small), range);
+    }
+
+    private static CompoundTag tauData(int count, boolean small) {
         CompoundTag data = new CompoundTag();
         data.putString("type", TYPE_TAU);
         data.putByte("count", (byte) Math.max(0, Math.min(127, count)));
         data.putBoolean("small", small);
-        spawnAux(level, x, y, z, data, 150.0D);
+        return data;
+    }
+
+    /** A tau burst already includes the hadron flash. The legacy audience is centered on the core. */
+    public static void spawnMachineFlash(Level level, BlockPos core, double x, double y, double z, int sparks) {
+        CompoundTag data;
+        if (sparks > 0) {
+            data = tauData(sparks, false);
+        } else {
+            data = new CompoundTag();
+            data.putString("type", TYPE_HADRON);
+        }
+        spawnAux(level, x, y, z, core.getX(), core.getY(), core.getZ(), data, 25.0D);
     }
 
     public static void spawnHadron(Level level, double x, double y, double z) {

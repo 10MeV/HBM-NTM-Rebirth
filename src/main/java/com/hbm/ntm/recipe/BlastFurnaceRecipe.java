@@ -52,33 +52,26 @@ public class BlastFurnaceRecipe implements Recipe<Container> {
     }
 
     public boolean matches(ItemStack first, ItemStack second) {
-        if (inputs.size() == 1) {
-            return (inputs.get(0).test(first) && second.isEmpty())
-                    || (inputs.get(0).test(second) && first.isEmpty());
-        }
-        return inputs.get(0).test(first) && inputs.get(1).test(second)
-                || inputs.get(0).test(second) && inputs.get(1).test(first);
+        return matchesInOrder(first, second) || matchesInOrder(second, first);
+    }
+
+    private boolean matchesInOrder(ItemStack first, ItemStack second) {
+        return inputs.get(0).test(first)
+                && (inputs.size() == 1 ? second.isEmpty() : inputs.get(1).test(second));
     }
 
     public int consumedCountForSlot(int slot, ItemStack first, ItemStack second) {
-        if (slot == 0) {
-            return consumedCountFor(first, second);
-        }
-        return consumedCountFor(second, first);
-    }
-
-    private int consumedCountFor(ItemStack stack, ItemStack other) {
-        if (stack.isEmpty()) {
+        if (slot < 0 || slot > 1) {
             return 0;
         }
-        if (inputs.size() == 1) {
-            return inputs.get(0).test(stack) ? inputs.get(0).count() : 0;
+        // TileEntityMachineBlastFurnace#process prefers recipe order for both slots
+        // when overlapping ingredients also allow the reversed assignment.
+        if (matchesInOrder(first, second)) {
+            return slot < inputs.size() ? inputs.get(slot).count() : 0;
         }
-        if (inputs.get(0).test(stack) && inputs.get(1).test(other)) {
-            return inputs.get(0).count();
-        }
-        if (inputs.get(1).test(stack) && inputs.get(0).test(other)) {
-            return inputs.get(1).count();
+        if (matchesInOrder(second, first)) {
+            int reversed = 1 - slot;
+            return reversed < inputs.size() ? inputs.get(reversed).count() : 0;
         }
         return 0;
     }

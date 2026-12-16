@@ -11,7 +11,6 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import net.minecraft.util.Mth;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.Item;
 
@@ -222,6 +221,11 @@ public class FluidTank extends HbmFluidTank implements Cloneable {
     }
 
     public void writeToNBT(CompoundTag tag, String key) {
+        writeToNbt(tag, key);
+    }
+
+    @Override
+    public void writeToNbt(CompoundTag tag, String key) {
         tag.putInt(key, getFill());
         tag.putInt(key + "_max", getMaxFill());
         tag.putInt(key + "_type", getTankType().getId());
@@ -229,18 +233,14 @@ public class FluidTank extends HbmFluidTank implements Cloneable {
     }
 
     public void readFromNBT(CompoundTag tag, String key) {
-        fluid = tag.getInt(key);
-        int max = tag.getInt(key + "_max");
-        if (max > 0) {
-            maxFluid = max;
-        }
-        fluid = Mth.clamp(fluid, 0, max);
-        type = com.hbm.inventory.fluid.Fluids.fromNameCompat(tag.getString(key + "_type"));
-        if (type == HbmFluids.NONE) {
-            type = com.hbm.inventory.fluid.Fluids.fromID(tag.getInt(key + "_type"));
-        }
-        pressure = HbmFluidTank.clampPressure(tag.getShort(key + "_p"));
-        syncModernFromLegacyFields();
+        readFromNbt(tag, key);
+    }
+
+    @Override
+    public void readFromNbt(CompoundTag tag, String key) {
+        // A missing legacy capacity keeps the installed size. Both APIs must see the restored contents.
+        super.readFromNbt(tag, key);
+        syncLegacyFields();
     }
 
     public void serialize(ByteBuf buf) {

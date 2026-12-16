@@ -27,7 +27,7 @@ public class RBMKAutoloaderMenu extends AbstractContainerMenu {
         super(ModMenuTypes.RBMK_AUTOLOADER.get(), containerId);
         this.blockEntity = blockEntity;
         HbmInventoryMenuHelper.addSlots(this::addSlot, blockEntity.items(),
-                RBMKAutoloaderPlanner.INPUT_SLOT_START, 18, 3, 3, 3);
+                RBMKAutoloaderPlanner.INPUT_SLOT_START, 17, 18, 3, 3);
         HbmInventoryMenuHelper.addTakeOnlySlots(this::addSlot, blockEntity.items(),
                 RBMKAutoloaderPlanner.OUTPUT_SLOT_START, 107, 18, 3, 3);
         HbmInventoryMenuHelper.addPlayerInventoryAndHotbar(this::addSlot, inventory, 8, 100, 158);
@@ -45,7 +45,7 @@ public class RBMKAutoloaderMenu extends AbstractContainerMenu {
     @Override
     public boolean stillValid(Player player) {
         return HbmInventoryMenuHelper.stillValidBlockEntity(player, blockEntity, HbmInventoryMenuHelper.legacyMenuUseDistanceSqr(blockEntity))
-                && MultiblockHelper.isOperationalCoreLayoutComplete(player.level(), blockEntity.getBlockPos());
+                && player.level() == blockEntity.getLevel() && blockEntity.hasCompleteLayout();
     }
 
     @Override
@@ -67,6 +67,10 @@ public class RBMKAutoloaderMenu extends AbstractContainerMenu {
                 return ItemStack.EMPTY;
             }
             HbmInventoryMenuHelper.finishQuickMove(slot, stack);
+            // Partial merges can change a stack in place without calling the handler's setter.
+            if (!player.level().isClientSide) {
+                blockEntity.setChanged();
+            }
         }
         return result;
     }

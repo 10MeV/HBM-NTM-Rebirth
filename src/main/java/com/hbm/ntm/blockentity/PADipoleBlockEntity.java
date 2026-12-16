@@ -34,6 +34,7 @@ public class PADipoleBlockEntity extends PABlockEntity implements PAParticleUser
     private static final String TAG_DIR_UPPER = "dirUpper";
     private static final String TAG_DIR_REDSTONE = "dirRedstone";
     private static final String TAG_THRESHOLD = "threshold";
+    private static final PortLayout PORTS = new PortLayout(createPorts());
 
     private int dirLower;
     private int dirUpper;
@@ -73,17 +74,11 @@ public class PADipoleBlockEntity extends PABlockEntity implements PAParticleUser
     }
 
     @Override
-    public List<EnergyPort> energyPorts() {
-        List<EnergyPort> ports = new ArrayList<>();
-        for (Direction direction : Direction.Plane.HORIZONTAL) {
-            ports.add(energyPort(new BlockPos(direction.getStepX(), 2, direction.getStepZ()), Direction.UP));
-            ports.add(energyPort(new BlockPos(direction.getStepX(), -2, direction.getStepZ()), Direction.DOWN));
-        }
-        return ports;
+    protected PortLayout portLayout() {
+        return PORTS;
     }
 
-    @Override
-    public List<FluidPort> fluidPorts() {
+    private static List<FluidPort> createPorts() {
         List<FluidPort> ports = new ArrayList<>();
         for (Direction direction : Direction.Plane.HORIZONTAL) {
             ports.add(fluidPort(new BlockPos(direction.getStepX(), 2, direction.getStepZ()), Direction.UP));

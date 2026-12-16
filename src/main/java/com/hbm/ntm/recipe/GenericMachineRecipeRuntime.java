@@ -4,6 +4,7 @@ import com.hbm.ntm.fluid.HbmFluidStack;
 import com.hbm.ntm.fluid.HbmFluidTank;
 import com.hbm.ntm.fluid.HbmFluidRecipeIO;
 import com.hbm.ntm.energy.HbmEnergyStorage;
+import com.hbm.ntm.util.HbmInventoryUtil;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.util.RandomSource;
@@ -80,17 +81,30 @@ public final class GenericMachineRecipeRuntime {
     @Nullable
     public static GenericMachineRecipe findAutoSwitchRecipe(Level level, GenericMachineRecipe.Machine machine,
             GenericMachineRecipe currentRecipe, ItemStack firstInput) {
+        return findAutoSwitchRecipe(level, machine, currentRecipe, firstInput, null);
+    }
+
+    @Nullable
+    public static GenericMachineRecipe findAutoSwitchRecipe(Level level, GenericMachineRecipe.Machine machine,
+            GenericMachineRecipe currentRecipe, ItemStack firstInput, @Nullable ItemStack blueprint) {
         String group = currentRecipe.getAutoSwitchGroup();
-        if (group == null || firstInput.isEmpty()) {
+        if (group == null || firstInput.isEmpty() || acceptsSwitchInput(currentRecipe, firstInput)) {
             return null;
         }
-        return index(level, machine).recipes().stream()
-                .filter(recipe -> recipe != currentRecipe)
+        // Selectors persist a name. A shadowed duplicate cannot be selected, and overlapping
+        // alternatives must not bounce between two valid recipes every tick.
+        return GenericMachineRecipeSelector.selectable(level, machine, blueprint)
+                .filter(recipe -> !recipe.getInternalName().equals(currentRecipe.getInternalName()))
                 .filter(recipe -> group.equals(recipe.getAutoSwitchGroup()))
-                .filter(recipe -> !recipe.getItemInputs().isEmpty())
-                .filter(recipe -> recipe.getItemInputs().get(0).test(firstInput, true))
+                .filter(recipe -> acceptsSwitchInput(recipe, firstInput))
                 .findFirst()
                 .orElse(null);
+    }
+
+    private static boolean acceptsSwitchInput(GenericMachineRecipe recipe, ItemStack stack) {
+        if (recipe.getItemInputs().isEmpty()) return false;
+        HbmIngredient input = recipe.getItemInputs().get(0);
+        return input.test(stack) || (stack.getCount() < input.count() && input.canAccumulateInSlot(stack));
     }
 
     public static boolean canProcess(GenericMachineRecipe recipe, ItemStackHandler items, int[] inputSlots, int[] outputSlots,
@@ -128,8 +142,9 @@ public final class GenericMachineRecipeRuntime {
             return new ProcessingResult(normalize(selectedRecipe), 0.0D, false, false, null, false);
         }
 
-        GenericMachineRecipe switchedRecipe = inputSlots.length > 0
-                ? findAutoSwitchRecipe(level, machine, recipe, items.getStackInSlot(inputSlots[0]))
+        // Legacy ModuleMachineBase gates canProcess (including auto-switch) on cooling or ignition.
+        GenericMachineRecipe switchedRecipe = extraCondition && inputSlots.length > 0
+                ? findAutoSwitchRecipe(level, machine, recipe, items.getStackInSlot(inputSlots[0]), blueprint)
                 : null;
         if (switchedRecipe != null) {
             setupTanks(switchedRecipe, inputTanks, outputTanks, defaultTankCapacity);
@@ -197,7 +212,14 @@ public final class GenericMachineRecipeRuntime {
 
     public static boolean isItemValidForCurrentRecipe(GenericMachineRecipe recipe, GenericMachineRecipe.Machine machine,
             Level level, int slot, ItemStack stack, int[] inputSlots) {
-        if (recipe == null || recipe.getItemInputs().isEmpty()) {
+        return isItemValidForCurrentRecipe(recipe, machine, level, slot, stack, inputSlots, null);
+    }
+
+    /** Recipe-only queries omit the blueprint. Live inventories pass their module's actual slot, even when empty. */
+    public static boolean isItemValidForCurrentRecipe(GenericMachineRecipe recipe, GenericMachineRecipe.Machine machine,
+            Level level, int slot, ItemStack stack, int[] inputSlots, @Nullable ItemStack blueprint) {
+        if (recipe == null || recipe.getItemInputs().isEmpty() || stack.isEmpty()
+                || blueprint != null && !GenericMachineRecipeSelector.isAllowedByBlueprint(recipe, blueprint)) {
             return false;
         }
         boolean inputSlot = false;
@@ -212,17 +234,17 @@ public final class GenericMachineRecipeRuntime {
         }
         List<HbmIngredient> inputs = recipe.getItemInputs();
         for (int i = 0; i < Math.min(inputSlots.length, inputs.size()); i++) {
-            if (inputSlots[i] == slot && inputs.get(i).test(stack, true)) {
+            if (inputSlots[i] == slot && inputs.get(i).canAccumulateInSlot(stack)) {
                 return true;
             }
         }
         if (recipe.getAutoSwitchGroup() == null || inputSlots.length == 0 || inputSlots[0] != slot) {
             return false;
         }
-        return index(level, machine).recipes().stream()
+        return GenericMachineRecipeSelector.selectable(level, machine, blueprint)
                 .filter(candidate -> recipe.getAutoSwitchGroup().equals(candidate.getAutoSwitchGroup()))
                 .filter(candidate -> !candidate.getItemInputs().isEmpty())
-                .anyMatch(candidate -> candidate.getItemInputs().get(0).test(stack, true));
+                .anyMatch(candidate -> candidate.getItemInputs().get(0).canAccumulateInSlot(stack));
     }
 
     public static boolean isSlotClogged(GenericMachineRecipe recipe, GenericMachineRecipe.Machine machine, Level level,
@@ -269,7 +291,7 @@ public final class GenericMachineRecipeRuntime {
         int[] matchedSlots = itemPlan.matchedSlots();
         int itemCount = Math.min(itemInputs.size(), matchedSlots.length);
         for (int i = 0; i < itemCount; i++) {
-            items.extractItem(matchedSlots[i], itemInputs.get(i).count(), false);
+            HbmInventoryUtil.consumeMatchedInput(items, matchedSlots[i], itemInputs.get(i).count());
         }
     }
 
@@ -326,7 +348,7 @@ public final class GenericMachineRecipeRuntime {
         return com.hbm.ntm.util.LegacyPatternMatcher.matchesLegacyExact(current, output);
     }
 
-    private static boolean hasItemInputs(GenericMachineRecipe recipe, ItemStackHandler items, int[] inputSlots) {
+    public static boolean hasItemInputs(GenericMachineRecipe recipe, ItemStackHandler items, int[] inputSlots) {
         return matchItemInputs(recipe, items, inputSlots) != null;
     }
 
@@ -337,6 +359,17 @@ public final class GenericMachineRecipeRuntime {
             return null;
         }
         int itemCount = itemInputs.size();
+        if (recipe.getMachine() == GenericMachineRecipe.Machine.ARC_WELDER) {
+            int[] slots = HbmIngredient.matchUnordered(itemInputs, inputSlots.length,
+                    i -> items.getStackInSlot(inputSlots[i]));
+            if (slots == null) {
+                return null;
+            }
+            for (int i = 0; i < slots.length; i++) {
+                slots[i] = inputSlots[slots[i]];
+            }
+            return new ItemInputMatchPlan(slots);
+        }
         int[] matchedSlots = new int[itemCount];
         for (int i = 0; i < itemCount; i++) {
             int inputSlot = inputSlots[i];
@@ -348,8 +381,15 @@ public final class GenericMachineRecipeRuntime {
         return new ItemInputMatchPlan(matchedSlots);
     }
 
-    private static boolean hasPower(HbmEnergyStorage energy, GenericMachineRecipe recipe, double powerMultiplier) {
-        return energy.getPower() >= requiredPower(recipe, powerMultiplier);
+    public static boolean hasPower(HbmEnergyStorage energy, GenericMachineRecipe recipe, double powerMultiplier) {
+        if (powerMultiplier == 1.0D) {
+            return energy.getPower() >= recipe.getPower();
+        }
+        // ModuleMachineBase checks the fractional cost before truncating the actual debit.
+        return switch (recipe.getMachine()) {
+            case ASSEMBLY_MACHINE, CHEMICAL_PLANT, PRECASS, PUREX -> energy.getPower() >= recipe.getPower() * powerMultiplier;
+            default -> energy.getPower() >= requiredPower(recipe, powerMultiplier);
+        };
     }
 
     private static long requiredPower(GenericMachineRecipe recipe, double powerMultiplier) {
@@ -374,39 +414,17 @@ public final class GenericMachineRecipeRuntime {
                                    @Nullable GenericMachineRecipe recipe, boolean completed) {
     }
 
-    private record PendingItemOutput(ItemStack stack, boolean oneOf) {
-    }
-
     private static boolean hasFluidInputs(GenericMachineRecipe recipe, List<HbmFluidTank> inputTanks) {
         return HbmFluidRecipeIO.canConsumeInputs(recipe.getFluidInputs(), inputTanks);
     }
 
     private static boolean canFitItemOutputs(GenericMachineRecipe recipe, ItemStackHandler items, int[] outputSlots) {
         List<HbmItemOutput> outputs = recipe.getItemOutputEntries();
-        List<PendingItemOutput> pending = new ArrayList<>();
-        for (HbmItemOutput output : outputs) {
-            pending.add(new PendingItemOutput(output.representativeStack(),
-                    output.oneOf() && output.entries().size() > 1));
+        if (outputs.size() > outputSlots.length) {
+            return false;
         }
-        if (pending.size() > outputSlots.length) {
-            return pending.stream().allMatch(output -> output.stack().isEmpty());
-        }
-        for (int i = 0; i < pending.size(); i++) {
-            int outputSlot = outputSlots[i];
-            ItemStack current = items.getStackInSlot(outputSlot);
-            PendingItemOutput output = pending.get(i);
-            ItemStack single = output.stack();
-            if (single.isEmpty()) {
-                continue;
-            }
-            if (current.isEmpty()) {
-                continue;
-            }
-            if (output.oneOf()) {
-                return false;
-            }
-            if (!isSameLegacyOutputStack(current, single)
-                    || current.getCount() + single.getCount() > Math.min(current.getMaxStackSize(), items.getSlotLimit(outputSlot))) {
+        for (int i = 0; i < outputs.size(); i++) {
+            if (!HbmInventoryUtil.canFitLegacyModuleProduct(items, outputSlots[i], outputs.get(i))) {
                 return false;
             }
         }

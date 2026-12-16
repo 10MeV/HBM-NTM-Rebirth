@@ -216,6 +216,10 @@ public final class FluidType {
 
     public Component getDisplayName() {
         if (displayNameOverride != null && !displayNameOverride.isBlank()) {
+            // Only the stock example is ours to translate. Custom config labels stay literal.
+            if (HbmFluidTypeConfig.DEMO_ID.equals(name) && HbmFluidTypeConfig.DEMO_NAME.equals(displayNameOverride)) {
+                return Component.translatableWithFallback(getTranslationKey(), displayNameOverride);
+            }
             return Component.literal(displayNameOverride);
         }
         return Component.translatableWithFallback(getTranslationKey(), prettyName(name));

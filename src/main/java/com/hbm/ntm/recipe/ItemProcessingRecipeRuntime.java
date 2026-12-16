@@ -44,6 +44,19 @@ public final class ItemProcessingRecipeRuntime {
                 .orElse(null);
     }
 
+    /** Match a real production slot without changing recipe lookups for tools and automated mining. */
+    @Nullable
+    public static ItemProcessingRecipe findForSlot(Level level, ItemProcessingRecipe.Machine machine,
+            ItemStack stack, @Nullable FluidType fluidType, int capacity) {
+        if (stack.isEmpty()) return null;
+        return recipes(level, machine).stream()
+                .filter(recipe -> recipe.input().count() <= capacity)
+                .filter(recipe -> fluidType == null ? recipe.matches(stack)
+                        : recipe.fluidInput().isPresent() && recipe.matches(stack, fluidType))
+                .min(matchOrder(stack))
+                .orElse(null);
+    }
+
     public static int inputAmount(Level level, ItemProcessingRecipe.Machine machine, ItemStack stack) {
         ItemProcessingRecipe recipe = find(level, machine, stack);
         return recipe == null ? 0 : Math.max(1, recipe.input().count());

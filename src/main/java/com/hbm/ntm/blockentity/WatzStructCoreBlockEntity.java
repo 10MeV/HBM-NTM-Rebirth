@@ -2,11 +2,13 @@ package com.hbm.ntm.blockentity;
 
 import com.hbm.ntm.block.HorizontalMachineBlock;
 import com.hbm.ntm.block.WatzEndBlock;
-import com.hbm.ntm.multiblock.LegacyMultiblockLayout;
-import com.hbm.ntm.multiblock.LegacyProxyMode;
+import com.hbm.ntm.block.WatzReactorBlock;
 import com.hbm.ntm.multiblock.MultiblockHelper;
 import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.registry.ModBlocks;
+import com.hbm.ntm.util.HbmRegistryUtil;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
@@ -14,10 +16,6 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
-
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Set;
 
 public class WatzStructCoreBlockEntity extends BlockEntity {
     public WatzStructCoreBlockEntity(BlockPos pos, BlockState state) {
@@ -35,117 +33,75 @@ public class WatzStructCoreBlockEntity extends BlockEntity {
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, WatzStructCoreBlockEntity blockEntity) {
-        if (level.getGameTime() % 20L != 0L || !blockEntity.isCompleteStructure(level, pos)) {
+        if (level.isClientSide || level.getGameTime() % 20L != 0L || blockEntity.isRemoved()
+                || !HbmRegistryUtil.isBlockLoaded(level, pos) || level.getBlockEntity(pos) != blockEntity) {
             return;
         }
-        assemble(level, pos);
-    }
 
-    private boolean isCompleteStructure(Level level, BlockPos pos) {
-        if (!isBlock(level, pos.offset(0, 1, 0), ModBlocks.WATZ_COOLER.get())) return false;
-        if (!isBlock(level, pos.offset(0, 2, 0), ModBlocks.WATZ_COOLER.get())) return false;
+        // The first two legacy checks stay in the core's chunk. A lone preview stops here.
+        if (!level.getBlockState(pos.above()).is(ModBlocks.WATZ_COOLER.get())
+                || !level.getBlockState(pos.above(2)).is(ModBlocks.WATZ_COOLER.get())) return;
 
-        for (int y = 0; y < 3; y++) {
-            if (!checkLayer(level, pos, y)) {
-                return false;
+        WatzReactorBlock reactor = (WatzReactorBlock) ModBlocks.WATZ.get();
+        BlockState coreState = reactor.defaultBlockState().setValue(HorizontalMachineBlock.FACING, Direction.NORTH);
+        var layout = reactor.getMultiblockLayout(coreState, level, pos);
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+        for (BlockPos offset : layout.offsets()) {
+            if (offset.equals(BlockPos.ZERO)) continue;
+            cursor.setWithOffset(pos, offset);
+            if (!HbmRegistryUtil.isBlockLoaded(level, cursor)
+                    || !matchesComponent(level.getBlockState(cursor), offset)) return;
+        }
+
+        // TileEntityWatzStruct guards both the core and its fill with BlockDummyable.safeRem.
+        // Keep ordinary removal from clearing partial work before we can restore its materials.
+        MultiblockHelper.withClearing(level, pos, () -> {
+            // Only a complete structure needs exact states for the rollback. Capture them
+            // before the first world mutation can trigger a neighbor callback.
+            Map<BlockPos, BlockState> materials = new LinkedHashMap<>();
+            for (BlockPos offset : layout.offsets()) {
+                if (!offset.equals(BlockPos.ZERO)) {
+                    materials.put(offset, level.getBlockState(cursor.setWithOffset(pos, offset)));
+                }
             }
-        }
-        return true;
-    }
-
-    private boolean checkLayer(Level level, BlockPos pos, int y) {
-        int[][] elements = {
-                {1, 0}, {2, 0}, {0, 1}, {0, 2}, {-1, 0}, {-2, 0}, {0, -1}, {0, -2},
-                {1, 1}, {1, -1}, {-1, 1}, {-1, -1}
-        };
-        int[][] coolers = {
-                {2, 1}, {2, -1}, {1, 2}, {-1, 2}, {-2, 1}, {-2, -1}, {1, -2}, {-1, -2}
-        };
-        for (int[] offset : elements) {
-            if (!isBlock(level, pos.offset(offset[0], y, offset[1]), ModBlocks.WATZ_ELEMENT.get())) return false;
-        }
-        for (int[] offset : coolers) {
-            if (!isBlock(level, pos.offset(offset[0], y, offset[1]), ModBlocks.WATZ_COOLER.get())) return false;
-        }
-        for (int z = -1; z < 2; z++) {
-            if (!isRivetedEnd(level, pos.offset(3, y, z))) return false;
-            if (!isRivetedEnd(level, pos.offset(z, y, 3))) return false;
-            if (!isRivetedEnd(level, pos.offset(-3, y, z))) return false;
-            if (!isRivetedEnd(level, pos.offset(z, y, -3))) return false;
-        }
-        return isRivetedEnd(level, pos.offset(2, y, 2))
-                && isRivetedEnd(level, pos.offset(2, y, -2))
-                && isRivetedEnd(level, pos.offset(-2, y, 2))
-                && isRivetedEnd(level, pos.offset(-2, y, -2));
-    }
-
-    private static boolean isBlock(Level level, BlockPos pos, Block block) {
-        return level.getBlockState(pos).is(block);
-    }
-
-    private static boolean isRivetedEnd(Level level, BlockPos pos) {
-        BlockState state = level.getBlockState(pos);
-        return state.is(ModBlocks.WATZ_END.get()) && state.getValue(WatzEndBlock.RIVETED);
-    }
-
-    private static void assemble(Level level, BlockPos corePos) {
-        for (BlockPos pos : structurePositions(corePos)) {
-            if (!pos.equals(corePos)) {
-                level.removeBlock(pos, false);
+            if (!level.setBlock(pos, coreState, Block.UPDATE_ALL)
+                    || !(level.getBlockEntity(pos) instanceof WatzReactorBlockEntity core)) {
+                return;
             }
-        }
-        BlockState coreState = ModBlocks.WATZ.get().defaultBlockState()
-                .setValue(HorizontalMachineBlock.FACING, Direction.NORTH);
-        level.setBlock(corePos, coreState, Block.UPDATE_ALL);
-        MultiblockHelper.fillLayout(level, corePos, watzLayout());
+            boolean filled = MultiblockHelper.fillOffsetsWithLegacySourceOverwrite(level, pos, layout.offsets(),
+                    offset -> reactor.getMultiblockDummyState(coreState, offset),
+                    layout::proxyMode, layout::isLegacyExtraOffset, offset -> {
+                        BlockPos target = pos.offset(offset);
+                        return !core.isRemoved() && HbmRegistryUtil.isBlockLoaded(level, target)
+                                && level.getBlockState(target) == materials.get(offset);
+                    });
+            if (filled && !core.isRemoved() && MultiblockHelper.isLayoutComplete(level, pos, layout)) return;
+
+            // Restore only cells still owned by this attempt. Foreign replacements stay untouched.
+            materials.forEach((offset, material) -> {
+                BlockPos target = pos.offset(offset);
+                if (HbmRegistryUtil.isBlockLoaded(level, target)
+                        && level.getBlockEntity(target) instanceof MultiblockDummyBlockEntity dummy
+                        && pos.equals(dummy.getCorePos())) {
+                    level.setBlock(target, material, Block.UPDATE_ALL);
+                }
+            });
+            if (HbmRegistryUtil.isBlockLoaded(level, pos) && level.getBlockEntity(pos) == core) {
+                level.setBlock(pos, state, Block.UPDATE_ALL);
+            }
+        });
     }
 
-    private static Set<BlockPos> structurePositions(BlockPos corePos) {
-        Set<BlockPos> positions = new LinkedHashSet<>();
-        positions.add(corePos);
-        positions.add(corePos.offset(0, 1, 0));
-        positions.add(corePos.offset(0, 2, 0));
-        for (int y = 0; y < 3; y++) {
-            int[][] elements = {
-                    {1, 0}, {2, 0}, {0, 1}, {0, 2}, {-1, 0}, {-2, 0}, {0, -1}, {0, -2},
-                    {1, 1}, {1, -1}, {-1, 1}, {-1, -1},
-                    {2, 1}, {2, -1}, {1, 2}, {-1, 2}, {-2, 1}, {-2, -1}, {1, -2}, {-1, -2}
-            };
-            for (int[] offset : elements) {
-                positions.add(corePos.offset(offset[0], y, offset[1]));
-            }
-            for (int z = -1; z < 2; z++) {
-                positions.add(corePos.offset(3, y, z));
-                positions.add(corePos.offset(z, y, 3));
-                positions.add(corePos.offset(-3, y, z));
-                positions.add(corePos.offset(z, y, -3));
-            }
-            positions.add(corePos.offset(2, y, 2));
-            positions.add(corePos.offset(2, y, -2));
-            positions.add(corePos.offset(-2, y, 2));
-            positions.add(corePos.offset(-2, y, -2));
+    private static boolean matchesComponent(BlockState state, BlockPos offset) {
+        int x = Math.abs(offset.getX());
+        int z = Math.abs(offset.getZ());
+        // Within the registered 37-cell layer, the perimeter consists of the four outer faces and corners.
+        if (x == 3 || z == 3 || (x == 2 && z == 2)) {
+            return state.is(ModBlocks.WATZ_END.get()) && state.getValue(WatzEndBlock.RIVETED);
         }
-        return positions;
-    }
-
-    private static LegacyMultiblockLayout watzLayout() {
-        Direction facing = Direction.NORTH;
-        BlockPos center = BlockPos.ZERO;
-        return LegacyMultiblockLayout.ofLegacyXrChecked(new int[] { 2, 0, 3, 3, 1, 1 }, facing)
-                .withLegacyXrCheckedFill(new int[] { 2, 0, 2, 2, 2, -2 }, facing, center)
-                .withLegacyXrCheckedFill(new int[] { 2, 0, 2, 2, -2, 2 }, facing, center)
-                .withLegacyXrCheckedFill(new int[] { 2, 0, 1, 1, 3, -3 }, facing, center)
-                .withLegacyXrCheckedFill(new int[] { 2, 0, 1, 1, -3, 3 }, facing, center)
-                .withExtraProxyOffsets(List.of(
-                        center.offset(2, 0, 0),
-                        center.offset(-2, 0, 0),
-                        center.offset(0, 0, 2),
-                        center.offset(0, 0, -2),
-                        center.offset(2, 2, 0),
-                        center.offset(-2, 2, 0),
-                        center.offset(0, 2, 2),
-                        center.offset(0, 2, -2),
-                        center.offset(0, 2, 0)),
-                        LegacyProxyMode.combo(true, false, true));
+        if ((x == 0 && z == 0) || x + z == 3) {
+            return state.is(ModBlocks.WATZ_COOLER.get());
+        }
+        return state.is(ModBlocks.WATZ_ELEMENT.get());
     }
 }

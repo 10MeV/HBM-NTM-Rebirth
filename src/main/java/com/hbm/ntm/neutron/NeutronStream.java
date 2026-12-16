@@ -31,7 +31,7 @@ public abstract class NeutronStream {
         this.type = type;
         if (register) {
             Level level = origin.getBlockEntity().getLevel();
-            if (level != null) {
+            if (level != null && !level.isClientSide) {
                 NeutronNodeWorld.getOrAddWorld(level).addStream(this);
             }
         }

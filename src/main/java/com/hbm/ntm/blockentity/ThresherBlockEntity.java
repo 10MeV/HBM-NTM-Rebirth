@@ -264,28 +264,35 @@ public class ThresherBlockEntity extends HbmFluidNetworkBlockEntity
         double endX = pivot.x + upperArm.x + lowerArm.x + armTip.x;
         double endZ = pivot.z + upperArm.z + lowerArm.z + armTip.z;
 
+        List<BlockPos> soundPositions = new ArrayList<>();
         for (int i = -3; i <= 3; i++) {
-            BlockPos hit = new BlockPos((int) Math.floor(endX + rot.getStepX() * i), pos.getY(),
-                    (int) Math.floor(endZ + rot.getStepZ() * i));
-            BlockState hitState = level.getBlockState(hit);
-            if (hitState.isSolidRender(level, hit)) {
-                state = STATE_RETRACTING;
-                break;
-            }
-            if (hitState.getBlock() instanceof com.hbm.ntm.block.LegacyTallPlantBlock) {
-                cutTallPlant(level, hit, hitState);
-                continue;
-            }
-            if (hitState.getBlock() instanceof DoublePlantBlock) {
-                handleDoublePlant(level, hit, hitState);
-                continue;
-            }
-            if (hitState.getBlock() instanceof SugarCaneBlock || hitState.getBlock() instanceof CactusBlock) {
-                cutCane(level, hit, hitState.getBlock());
-                continue;
-            }
-            if (isMatureGrowable(level, hit, hitState)) {
-                cutCrop(level, hit, hitState);
+            BlockPos hit = BlockPos.containing(endX + rot.getStepX() * i, pos.getY(), endZ + rot.getStepZ() * i);
+            for (int y = -1; y <= 2; y++) soundPositions.add(hit.above(y));
+        }
+        try (var ignored = com.hbm.ntm.sound.BlockBreakSoundBatch.begin(level, soundPositions)) {
+            for (int i = -3; i <= 3; i++) {
+                BlockPos hit = new BlockPos((int) Math.floor(endX + rot.getStepX() * i), pos.getY(),
+                        (int) Math.floor(endZ + rot.getStepZ() * i));
+                BlockState hitState = level.getBlockState(hit);
+                if (hitState.isSolidRender(level, hit)) {
+                    state = STATE_RETRACTING;
+                    break;
+                }
+                if (hitState.getBlock() instanceof com.hbm.ntm.block.LegacyTallPlantBlock) {
+                    cutTallPlant(level, hit, hitState);
+                    continue;
+                }
+                if (hitState.getBlock() instanceof DoublePlantBlock) {
+                    handleDoublePlant(level, hit, hitState);
+                    continue;
+                }
+                if (hitState.getBlock() instanceof SugarCaneBlock || hitState.getBlock() instanceof CactusBlock) {
+                    cutCane(level, hit, hitState.getBlock());
+                    continue;
+                }
+                if (isMatureGrowable(level, hit, hitState)) {
+                    cutCrop(level, hit, hitState);
+                }
             }
         }
 

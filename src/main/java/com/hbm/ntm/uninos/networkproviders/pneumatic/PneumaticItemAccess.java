@@ -35,7 +35,7 @@ public record PneumaticItemAccess(IItemHandler handler, @Nullable BlockPos pos, 
         }
         var level = owner.getLevel();
         return !HbmNodeNet.isBadLink(owner) && level != null
-                && level.hasChunkAt(owner.getBlockPos())
+                && com.hbm.ntm.util.HbmRegistryUtil.isBlockLoaded(level, owner.getBlockPos())
                 && level.getBlockEntity(owner.getBlockPos()) == owner;
     }
 }

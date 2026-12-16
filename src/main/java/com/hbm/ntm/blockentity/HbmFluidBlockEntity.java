@@ -336,6 +336,11 @@ public abstract class HbmFluidBlockEntity extends BlockEntity implements HbmFlui
         }
     }
 
+    protected void refreshTrackedProviderAfterDirectTransfer(List<FluidPort> ports, HbmFluidTank tank,
+            com.hbm.ntm.fluid.HbmFluidProvider provider) {
+        fluidPortSubscriptions.refreshProviderAfterDirectTransfer(level, worldPosition, ports, tank, provider);
+    }
+
     protected HbmFluidPortSubscriptionTracker.TrackedPortRefreshDetailReport refreshTrackedProviderFluidPortsDetailedReport(
             Iterable<HbmFluidTank> sendingTanks, com.hbm.ntm.fluid.HbmFluidProvider provider) {
         return level == null || level.isClientSide
@@ -1115,7 +1120,11 @@ public abstract class HbmFluidBlockEntity extends BlockEntity implements HbmFlui
 
     protected boolean setFluidTankTypeFromIdentifierSlot(IItemHandlerModifiable items, int inputSlot,
             HbmFluidTank tank) {
-        return setFluidTankTypeFromIdentifierSlotReport(items, inputSlot, inputSlot, tank, 0, false).changed();
+        if (!HbmFluidItemTransfer.setTankTypeFromIdentifierSlot(items, inputSlot, tank, level, worldPosition)) {
+            return false;
+        }
+        onFluidContentsChanged();
+        return true;
     }
 
     protected boolean setFluidTankTypeFromIdentifierSlot(IItemHandlerModifiable items, int inputSlot, int outputSlot,

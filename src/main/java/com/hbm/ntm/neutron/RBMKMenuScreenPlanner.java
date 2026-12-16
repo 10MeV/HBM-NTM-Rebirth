@@ -265,7 +265,7 @@ public final class RBMKMenuScreenPlanner {
         }
     }
 
-    private static int controlLevelHeight(double level) {
+    public static int controlLevelHeight(double level) {
         return clamp((int) (56.0D * (1.0D - level)), 0, 56);
     }
 

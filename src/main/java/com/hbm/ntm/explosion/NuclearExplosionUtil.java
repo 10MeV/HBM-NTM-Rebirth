@@ -54,9 +54,14 @@ public final class NuclearExplosionUtil {
 
     public static boolean spawnNuclearNoFallout(Level level, int radius, double x, double y, double z,
             double cloudX, double cloudY, double cloudZ) {
+        return spawnNuclearNoFallout(level, radius, x, y, z, cloudX, cloudY, cloudZ, radius);
+    }
+
+    public static boolean spawnNuclearNoFallout(Level level, int radius, double x, double y, double z,
+            double cloudX, double cloudY, double cloudZ, float cloudRadius) {
         boolean spawned = add(level, NukeExplosionMk5Entity.statFacNoRad(level, radius, x, y, z));
         if (spawned) {
-            add(level, NukeTorexEntity.createStandard(level, cloudX, cloudY, cloudZ, radius));
+            add(level, NukeTorexEntity.createStandard(level, cloudX, cloudY, cloudZ, cloudRadius));
         }
         return spawned;
     }
@@ -67,9 +72,14 @@ public final class NuclearExplosionUtil {
 
     public static boolean spawnNuclearWithFallout(Level level, int radius, double x, double y, double z, int fallout,
             double cloudX, double cloudY, double cloudZ) {
+        return spawnNuclearWithFallout(level, radius, x, y, z, fallout, cloudX, cloudY, cloudZ, radius);
+    }
+
+    public static boolean spawnNuclearWithFallout(Level level, int radius, double x, double y, double z, int fallout,
+            double cloudX, double cloudY, double cloudZ, float cloudRadius) {
         boolean spawned = add(level, NukeExplosionMk5Entity.statFac(level, radius, x, y, z).moreFallout(fallout));
         if (spawned) {
-            add(level, NukeTorexEntity.createStandard(level, cloudX, cloudY, cloudZ, radius));
+            add(level, NukeTorexEntity.createStandard(level, cloudX, cloudY, cloudZ, cloudRadius));
         }
         return spawned;
     }
@@ -84,6 +94,10 @@ public final class NuclearExplosionUtil {
     }
 
     public static boolean spawnBalefireCloud(Level level, int radius, double x, double y, double z) {
+        return spawnBalefireCloud(level, (float) radius, x, y, z);
+    }
+
+    public static boolean spawnBalefireCloud(Level level, float radius, double x, double y, double z) {
         return add(level, NukeTorexEntity.createBalefire(level, x, y, z, radius));
     }
 

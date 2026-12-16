@@ -254,13 +254,12 @@ public class HbmFluidContainerItem extends Item implements IFillableItem, HbmFor
     @Override
     public Component getName(ItemStack stack) {
         FluidType type = getFirstFluidType(stack);
-        if (type == HbmFluids.NONE) {
-            return super.getName(stack);
-        }
         String key = "item.hbm_ntm_rebirth." + kind.getFullLegacyName();
         return switch (kind) {
+            // Like ItemFluidTank, supply a localized fluid name even for a stack without NBT.
             case FLUID_TANK, LEAD_FLUID_TANK, FLUID_BARREL, FLUID_PACK -> Component.translatable(key, type.getDisplayName());
-            default -> Component.translatable(key).append(" ").append(type.getDisplayName());
+            default -> type == HbmFluids.NONE ? super.getName(stack)
+                    : Component.translatable(key).append(" ").append(type.getDisplayName());
         };
     }
 

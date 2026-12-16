@@ -15,6 +15,7 @@ import com.hbm.ntm.particle.ParticleUtil;
 import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.registry.ModSounds;
 import com.hbm.ntm.util.BufferUtil;
+import com.hbm.ntm.util.HbmRegistryUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
@@ -110,7 +111,7 @@ public class RBMKPanelBlockEntity extends BlockEntity
 
     @Override
     public String runRORFunction(String name, String[] params) {
-        if (panelType() != RBMKPanelPlanner.PanelType.TERMINAL) {
+        if (panelType() != RBMKPanelPlanner.PanelType.TERMINAL || !canUpdatePanel()) {
             return null;
         }
         RBMKPanelPlanner.TerminalRorFunctionPlan plan = RBMKPanelPlanner.planTerminalRorFunction(terminal, name, params);
@@ -135,7 +136,7 @@ public class RBMKPanelBlockEntity extends BlockEntity
     }
 
     public boolean setDisplayTarget(BlockPos target) {
-        if (target == null) {
+        if (target == null || !canUpdatePanel()) {
             return false;
         }
         target = normalizeDisplayTarget(target);
@@ -153,6 +154,9 @@ public class RBMKPanelBlockEntity extends BlockEntity
     }
 
     public void rotateDisplay() {
+        if (!canUpdatePanel()) {
+            return;
+        }
         displayRotation = RBMKPanelPlanner.rotateDisplay(displayRotation);
         if (level != null && !level.isClientSide) {
             rescanDisplay(level);
@@ -161,6 +165,9 @@ public class RBMKPanelBlockEntity extends BlockEntity
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, RBMKPanelBlockEntity panel) {
+        if (level.isClientSide || !HbmRegistryUtil.isCurrentBlockEntity(level, pos, panel)) {
+            return;
+        }
         boolean changed = switch (panel.panelType()) {
             case GAUGE -> panel.tickGauges(level);
             case GRAPH -> level.getGameTime() % RBMKPanelPlanner.GRAPH_SAMPLE_INTERVAL == 0 && panel.tickGraphs(level);
@@ -202,7 +209,7 @@ public class RBMKPanelBlockEntity extends BlockEntity
     }
 
     public void clickKey(int index) {
-        if (index < 0 || index >= keys.length || level == null || level.isClientSide) {
+        if (index < 0 || index >= keys.length || !HbmRegistryUtil.isCurrentBlockEntity(this) || level.isClientSide) {
             return;
         }
         RBMKPanelPlanner.KeyClickPlan plan = RBMKPanelPlanner.clickKey(keys[index]);
@@ -216,7 +223,7 @@ public class RBMKPanelBlockEntity extends BlockEntity
     }
 
     public void clickLever(int index) {
-        if (index < 0 || index >= levers.length || level == null || level.isClientSide) {
+        if (index < 0 || index >= levers.length || !HbmRegistryUtil.isCurrentBlockEntity(this) || level.isClientSide) {
             return;
         }
         RBMKPanelPlanner.LeverClickPlan plan = RBMKPanelPlanner.clickLever(levers[index]);
@@ -234,7 +241,7 @@ public class RBMKPanelBlockEntity extends BlockEntity
 
     @Override
     public AbstractContainerMenu createMenu(int containerId, Inventory inventory, Player player) {
-        return new RBMKPanelMenu(containerId, inventory, this);
+        return HbmRegistryUtil.isCurrentBlockEntity(this) ? new RBMKPanelMenu(containerId, inventory, this) : null;
     }
 
     @Override
@@ -247,8 +254,17 @@ public class RBMKPanelBlockEntity extends BlockEntity
 
     @Override
     public void handleClientSyncTag(CompoundTag tag) {
+        readClientPanelData(tag, clientSide());
+    }
+
+    private void readClientPanelData(CompoundTag tag, boolean keepGaugeMotion) {
         readLegacyLoadedTileClientTag(tag);
-        readPanelData(tag);
+        readPanelData(tag, keepGaugeMotion);
+        if (panelType() == RBMKPanelPlanner.PanelType.TERMINAL && tag.contains("doesRepeat")
+                && terminal.doesRepeat() != tag.getBoolean("doesRepeat")) {
+            terminal = new RBMKPanelPlanner.TerminalState(terminal.history(), terminal.channel(),
+                    terminal.repeatCommand(), false, tag.getBoolean("doesRepeat"));
+        }
     }
 
     @Override
@@ -265,7 +281,7 @@ public class RBMKPanelBlockEntity extends BlockEntity
 
     @Override
     public boolean canReceiveClientControl(ServerPlayer player, CompoundTag tag) {
-        return tag != null && !tag.isEmpty()
+        return tag != null && !tag.isEmpty() && HbmRegistryUtil.isCurrentBlockEntity(this)
                 && RBMKPanelPlanner.planPanelPermission(player.distanceToSqr(
                         worldPosition.getX() + 0.5D, worldPosition.getY() + 0.5D, worldPosition.getZ() + 0.5D))
                 .permitted();
@@ -273,8 +289,16 @@ public class RBMKPanelBlockEntity extends BlockEntity
 
     @Override
     public void handleClientControl(ServerPlayer player, CompoundTag tag) {
+        if (tag == null || !canUpdatePanel()) {
+            return;
+        }
         applyControl(tag);
         setChangedAndSync(false);
+    }
+
+    private boolean canUpdatePanel() {
+        // Detached snapshots have no world effects. A placed panel must still own its position.
+        return level == null ? !isRemoved() : HbmRegistryUtil.isCurrentBlockEntity(this);
     }
 
     @Override
@@ -291,7 +315,7 @@ public class RBMKPanelBlockEntity extends BlockEntity
         readLegacyLoadedTileNbt(tag);
         CompoundTag persisted = tag.copy();
         removeSessionPanelFields(persisted);
-        readPanelData(persisted);
+        readPanelData(persisted, false);
     }
 
     /** Source unit NBT saves values and graphs, but never interpolation/session caches. */
@@ -314,13 +338,13 @@ public class RBMKPanelBlockEntity extends BlockEntity
     }
 
     @Override public CompoundTag getUpdateTag() { return getClientSyncTag(); }
-    @Override public void handleUpdateTag(CompoundTag tag) { handleClientSyncTag(tag); }
+    @Override public void handleUpdateTag(CompoundTag tag) { readClientPanelData(tag, false); }
     @Override public net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket getUpdatePacket() {
         return net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket.create(this);
     }
     @Override public void onDataPacket(net.minecraft.network.Connection connection,
             net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket packet) {
-        if (packet.getTag() != null) handleClientSyncTag(packet.getTag());
+        if (packet.getTag() != null) readClientPanelData(packet.getTag(), true);
     }
 
     private boolean tickGauges(Level level) {
@@ -396,7 +420,7 @@ public class RBMKPanelBlockEntity extends BlockEntity
             double y = worldPosition.getY() + 0.40625D;
             double z = worldPosition.getZ() + 0.5D + facing.getStepZ() * 0.4D
                     - rot.getStepZ() * (leverIndex - 0.5D) * (i == 0 ? 0.375D : 0.625D);
-            ParticleUtil.spawnTau(level, x, y, z, 5, true);
+            ParticleUtil.spawnTau(level, x, y, z, 5, true, 25.0D);
         }
     }
 
@@ -420,30 +444,9 @@ public class RBMKPanelBlockEntity extends BlockEntity
 
     private boolean rescanDisplay(Level level) {
         boolean changed = false;
+        // Like the 15x15 console, the source stores a scan origin. Only a new
+        // link needs a center column. Clear unavailable cells independently.
         BlockPos target = new BlockPos(targetX, targetY, targetZ);
-        BlockPos normalizedTarget = normalizeDisplayTarget(target);
-        if (normalizedTarget == null) {
-            if (!target.equals(BlockPos.ZERO)) {
-                targetX = 0;
-                targetY = 0;
-                targetZ = 0;
-                changed = true;
-            }
-            for (int index = 0; index < displayColumns.length; index++) {
-                if (displayColumns[index] != null) {
-                    displayColumns[index] = null;
-                    changed = true;
-                }
-            }
-            return changed;
-        }
-        if (!normalizedTarget.equals(target)) {
-            target = normalizedTarget;
-            targetX = target.getX();
-            targetY = target.getY();
-            targetZ = target.getZ();
-            changed = true;
-        }
         for (int index = 0; index < displayColumns.length; index++) {
             BlockPos scanPos = target.offset(
                     RBMKPanelPlanner.displayRelativeX(index, displayRotation),
@@ -686,7 +689,7 @@ public class RBMKPanelBlockEntity extends BlockEntity
                 }
             }
             case TERMINAL -> {
-                data.writeBoolean(!terminal.repeatCommand().isEmpty());
+                data.writeBoolean(terminal.doesRepeat());
                 for (String line : terminal.history()) {
                     BufferUtil.writeString(data, line);
                 }
@@ -784,7 +787,7 @@ public class RBMKPanelBlockEntity extends BlockEntity
                     history[i] = BufferUtil.readString(data);
                 }
                 terminal = new RBMKPanelPlanner.TerminalState(history, terminal.channel(),
-                        doesRepeat ? terminal.repeatCommand() : "", false);
+                        doesRepeat ? terminal.repeatCommand() : "", false, doesRepeat);
             }
             case DISPLAY -> {
                 RBMKConsolePlanner.ColumnType[] types = RBMKConsolePlanner.ColumnType.values();
@@ -801,15 +804,19 @@ public class RBMKPanelBlockEntity extends BlockEntity
         }
     }
 
-    private void readPanelData(CompoundTag tag) {
+    private void readPanelData(CompoundTag tag, boolean keepGaugeMotion) {
         switch (panelType()) {
             case GAUGE -> {
                 for (int i = 0; i < gauges.length; i++) {
+                    // GaugeUnit.updateClient owns interpolation between readings.
+                    // A block update must preserve it just like the binary packet.
+                    RBMKPanelPlanner.GaugeUnit previous = gauges[i];
                     gauges[i] = new RBMKPanelPlanner.GaugeUnit(tag.getBoolean("active" + i),
                             tag.getBoolean("polling" + i), tag.getInt("color" + i), tag.getString("label" + i),
                             tag.getString("rtty" + i), tag.getLong("min" + i), tag.getLong("max" + i),
-                            tag.getLong("value" + i), tag.getDouble("renderValue" + i),
-                            tag.getDouble("lastRenderValue" + i));
+                            tag.getLong("value" + i),
+                            keepGaugeMotion ? previous.renderValue() : tag.getDouble("renderValue" + i),
+                            keepGaugeMotion ? previous.lastRenderValue() : tag.getDouble("lastRenderValue" + i));
                 }
             }
             case GRAPH -> {
@@ -962,7 +969,7 @@ public class RBMKPanelBlockEntity extends BlockEntity
         tag.putString("channel", snapshot.channel());
         tag.putString("repeatCmd", snapshot.repeatCommand());
         tag.putBoolean("ocMode", false);
-        tag.putBoolean("doesRepeat", !terminal.repeatCommand().isEmpty());
+        tag.putBoolean("doesRepeat", terminal.doesRepeat());
         for (int i = 0; i < snapshot.history().length; i++) {
             tag.putString("history" + i, snapshot.history()[i]);
         }

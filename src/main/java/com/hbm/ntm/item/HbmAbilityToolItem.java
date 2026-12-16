@@ -19,6 +19,7 @@ import com.hbm.ntm.menu.ToolAbilityMenu;
 import com.hbm.ntm.network.HbmKeybind;
 import com.hbm.ntm.network.HbmKeybindReceiver;
 import com.hbm.ntm.network.ModMessages;
+import com.hbm.ntm.sound.BlockBreakSoundBatch;
 import java.lang.reflect.Method;
 import java.util.List;
 import java.util.UUID;
@@ -242,19 +243,22 @@ public class HbmAbilityToolItem extends DiggerItem implements DepthRockTool, Hbm
         BlockEntity blockEntity = level.getBlockEntity(origin);
         ToolHarvestContext harvestContext = ToolHarvestContext.create(level, origin, player, stack, state, blockEntity, origin);
 
-        runWithAbilityBreakGuard(() -> {
-            preset.harvestAbility.preHarvestAll(preset.harvestAbilityLevel, harvestContext);
-            try {
-                ToolDigContext digContext = new ToolDigContext(level, origin, player, stack,
-                        this::breakExtraBlock, findHitResult(player));
-                boolean skipReferenceBlock = preset.areaAbility.onDig(preset.areaAbilityLevel, digContext);
-                if (!skipReferenceBlock) {
-                    harvestBlock(level, origin, player, origin, stack, preset, false);
+        try (BlockBreakSoundBatch ignored = BlockBreakSoundBatch.begin(level, origin,
+                ToolAreaAbilities.breakSoundRange(preset.areaAbility, preset.areaAbilityLevel))) {
+            runWithAbilityBreakGuard(() -> {
+                preset.harvestAbility.preHarvestAll(preset.harvestAbilityLevel, harvestContext);
+                try {
+                    ToolDigContext digContext = new ToolDigContext(level, origin, player, stack,
+                            this::breakExtraBlock, findHitResult(player));
+                    boolean skipReferenceBlock = preset.areaAbility.onDig(preset.areaAbilityLevel, digContext);
+                    if (!skipReferenceBlock) {
+                        harvestBlock(level, origin, player, origin, stack, preset, false);
+                    }
+                } finally {
+                    preset.harvestAbility.postHarvestAll(preset.harvestAbilityLevel, harvestContext);
                 }
-            } finally {
-                preset.harvestAbility.postHarvestAll(preset.harvestAbilityLevel, harvestContext);
-            }
-        });
+            });
+        }
 
         return true;
     }

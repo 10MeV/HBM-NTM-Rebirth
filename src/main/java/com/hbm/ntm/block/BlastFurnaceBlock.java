@@ -38,9 +38,12 @@ public class BlastFurnaceBlock extends LegacyVisibleMultiblockMachineBlock {
 
     @Override
     public RenderShape getRenderShape(BlockState state) {
-        // The tall source model cannot live in only the core's chunk section:
-        // section occlusion can hide its upper chimney from nearby cameras.
-        return RenderShape.ENTITYBLOCK_ANIMATED;
+        // The upright furnace is static; cache it with terrain like the refinery.
+        // The tilted model keeps the source TESR's translation and rotations.
+        if (state.getValue(TILTED)) {
+            return RenderShape.ENTITYBLOCK_ANIMATED;
+        }
+        return LegacyMachineRenderShapes.chunkBakedStaticOrEntity();
     }
 
     @Override

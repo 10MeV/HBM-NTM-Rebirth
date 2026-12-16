@@ -380,6 +380,13 @@ public record CustomMissilePartProfile(
 
     public record Assembly(ResolvedPart chip, ResolvedPart warhead, ResolvedPart fuselage,
                            @Nullable ResolvedPart fins, ResolvedPart thruster) {
+        /** RenderLaunchTable tests only the displayed fuselage size, not launch readiness.
+         * The multipart wire format intentionally contains no targeting chip.
+         */
+        public boolean isVisibleOnPad(PartSize padSize) {
+            return fuselage != null && fuselage.profile().top() == padSize;
+        }
+
         public boolean isCompleteForLaunch() {
             return chip != null && warhead != null && fuselage != null && thruster != null
                     && warhead.profile().bottom() == fuselage.profile().top()

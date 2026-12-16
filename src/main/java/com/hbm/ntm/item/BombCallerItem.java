@@ -38,8 +38,11 @@ public class BombCallerItem extends Item {
                 return InteractionResultHolder.fail(stack);
             }
             BlockPos pos = hit.getBlockPos();
-            WorldUtil.loadAndSpawnEntityInWorld(
-                    AirstrikeBomberEntity.create(level, pos.getX(), pos.getY(), pos.getZ(), type));
+            AirstrikeBomberEntity bomber = AirstrikeBomberEntity.create(level, pos.getX(), pos.getY(), pos.getZ(), type);
+            if (!WorldUtil.loadAndSpawnEntityInWorld(bomber)) {
+                bomber.discard();
+                return InteractionResultHolder.fail(stack);
+            }
             player.displayClientMessage(Component.translatable("text.hbm_ntm_rebirth.0730c3c3acfd"), false);
             LegacySoundPlayer.playLegacyTechBleep(player, 1.0F, 1.0F);
             if (!player.getAbilities().instabuild) {

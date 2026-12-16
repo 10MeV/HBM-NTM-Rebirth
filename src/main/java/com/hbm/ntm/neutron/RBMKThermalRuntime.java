@@ -52,8 +52,8 @@ public final class RBMKThermalRuntime {
         }
 
         double heatTotal = 0.0D;
-        int waterTotal = 0;
-        int steamTotal = 0;
+        long waterTotal = 0;
+        long steamTotal = 0;
         for (RBMKThermalState column : columns) {
             heatTotal += column.heat();
             if (settings.reasimBoilers()) {
@@ -68,16 +68,29 @@ public final class RBMKThermalRuntime {
         }
 
         if (settings.reasimBoilers()) {
-            int targetWater = waterTotal / columns.size();
-            int targetSteam = steamTotal / columns.size();
-            int waterRemainder = waterTotal % columns.size();
-            int steamRemainder = steamTotal % columns.size();
+            // Old saves can carry a remainder above capacity. Leave just that
+            // fluid in place until the participating columns can hold it all.
+            boolean waterFits = waterTotal <= (long) RBMKThermalState.MAX_WATER * columns.size();
+            boolean steamFits = steamTotal <= (long) RBMKThermalState.MAX_STEAM * columns.size();
+            int targetWater = (int) (waterTotal / columns.size());
+            int targetSteam = (int) (steamTotal / columns.size());
+            int waterRemainder = (int) (waterTotal % columns.size());
+            int steamRemainder = (int) (steamTotal % columns.size());
+            // Legacy moveHeat returned the remainder to the primary column.
+            // Near capacity the bounded setters would discard its excess, so
+            // carry only that part forward in the existing neighbor order.
             for (RBMKThermalState column : columns) {
-                column.setReasimWater(targetWater);
-                column.setReasimSteam(targetSteam);
+                if (waterFits) {
+                    int extraWater = Math.min(waterRemainder, RBMKThermalState.MAX_WATER - targetWater);
+                    column.setReasimWater(targetWater + extraWater);
+                    waterRemainder -= extraWater;
+                }
+                if (steamFits) {
+                    int extraSteam = Math.min(steamRemainder, RBMKThermalState.MAX_STEAM - targetSteam);
+                    column.setReasimSteam(targetSteam + extraSteam);
+                    steamRemainder -= extraSteam;
+                }
             }
-            primary.setReasimWater(primary.reasimWater() + waterRemainder);
-            primary.setReasimSteam(primary.reasimSteam() + steamRemainder);
         }
         return true;
     }

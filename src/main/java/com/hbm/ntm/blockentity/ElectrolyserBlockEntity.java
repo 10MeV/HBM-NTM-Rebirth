@@ -16,8 +16,8 @@ import com.hbm.ntm.fluid.HbmFluidSideMode;
 import com.hbm.ntm.fluid.HbmFluidTank;
 import com.hbm.ntm.fluid.HbmFluidUtil.FluidPort;
 import com.hbm.ntm.fluid.HbmFluids;
-import com.hbm.ntm.fluid.HbmStandardFluidTransceiver;
 import com.hbm.ntm.fluid.LegacyFluidTankPacket;
+import com.hbm.ntm.fluid.MachineFluidTransceiver;
 import com.hbm.ntm.item.ItemMachineUpgrade.UpgradeType;
 import com.hbm.ntm.menu.ElectrolyserMenu;
 import com.hbm.ntm.multiblock.LegacyMultiblockOffsets;
@@ -29,6 +29,7 @@ import com.hbm.ntm.recipe.ElectrolyserRecipeRuntime.MetalRecipe;
 import com.hbm.ntm.recipe.LegacyMachineUpgradeManager;
 import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.util.HbmInventoryMenuHelper;
+import com.hbm.ntm.util.HbmInventoryUtil;
 import com.hbm.util.CrucibleUtil;
 import java.util.ArrayList;
 import java.util.List;
@@ -58,8 +59,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 public class ElectrolyserBlockEntity extends HbmEnergyAndFluidBlockEntity
-        implements com.hbm.ntm.energy.HbmEnergyReceiver, MenuProvider, HbmStandardFluidTransceiver, HbmLegacyButtonReceiver, HbmFluidCopiable,
-        LegacyUpgradeInfoProvider {
+        implements com.hbm.ntm.energy.HbmEnergyReceiver, MenuProvider, MachineFluidTransceiver, HbmLegacyButtonReceiver,
+        HbmFluidCopiable, LegacyUpgradeInfoProvider, ProductionMachineHost {
     public static final int SLOT_BATTERY = 0;
     public static final int SLOT_UPGRADE_1 = 1;
     public static final int SLOT_UPGRADE_2 = 2;
@@ -141,8 +142,8 @@ public class ElectrolyserBlockEntity extends HbmEnergyAndFluidBlockEntity
             return isItemValid(slot, stack) ? super.insertItem(slot, stack, simulate) : stack;
         }
     };
-    private final LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(() -> items);
-    private final LazyOptional<IItemHandler> itemHandler = LazyOptional.of(AccessibleItemHandler::new);
+    private LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(() -> items);
+    private LazyOptional<IItemHandler> itemHandler = LazyOptional.of(AccessibleItemHandler::new);
     private int progressFluid;
     private int processFluidTime = 100;
     private int progressOre;
@@ -165,6 +166,7 @@ public class ElectrolyserBlockEntity extends HbmEnergyAndFluidBlockEntity
             HbmFluidTank outputTank1, HbmFluidTank outputTank2, HbmFluidTank nitricTank) {
         super(ModBlockEntities.ELECTROLYSER.get(), pos, state, new HbmEnergyStorage(MAX_POWER, MAX_POWER, 0L),
                 List.of(inputTank, outputTank1, outputTank2, nitricTank));
+        energy.bindMachineReceiver(this);
         this.inputTank = inputTank;
         this.outputTank1 = outputTank1;
         this.outputTank2 = outputTank2;
@@ -423,18 +425,14 @@ public class ElectrolyserBlockEntity extends HbmEnergyAndFluidBlockEntity
         if (type == HbmFluids.NONE || amount <= 0) {
             return true;
         }
-        return (tank.getTankType() == HbmFluids.NONE || tank.getTankType() == type)
-                && tank.getFill() + amount <= tank.getMaxFill();
+        return (tank.getFill() == 0 || tank.getTankType() == type)
+                && amount <= tank.getSpace();
     }
 
     private boolean canFitByproducts(List<ItemStack> byproducts, int startSlot, int endSlot) {
         if (byproducts.size() > endSlot - startSlot + 1) return false;
         for (int i = 0; i < byproducts.size(); i++) {
-            ItemStack output = byproducts.get(i);
-            if (output.isEmpty()) continue;
-            ItemStack existing = items.getStackInSlot(startSlot + i);
-            if (!existing.isEmpty() && (!com.hbm.ntm.util.LegacyPatternMatcher.matchesLegacyExact(existing, output)
-                    || existing.getCount() + output.getCount() > existing.getMaxStackSize())) return false;
+            if (!HbmInventoryUtil.canFitLegacyStack(items, startSlot + i, byproducts.get(i))) return false;
         }
         return true;
     }
@@ -472,7 +470,7 @@ public class ElectrolyserBlockEntity extends HbmEnergyAndFluidBlockEntity
         if (current == null || current.isEmpty()) {
             return incoming.amount <= MAX_MATERIAL;
         }
-        return current.material == incoming.material && current.amount + incoming.amount <= MAX_MATERIAL;
+        return current.material == incoming.material && (long) current.amount + incoming.amount <= MAX_MATERIAL;
     }
 
     private void processMetal() {
@@ -484,7 +482,7 @@ public class ElectrolyserBlockEntity extends HbmEnergyAndFluidBlockEntity
         rightStack = addMaterial(rightStack, recipe.output2());
         mergeByproducts(recipe.byproducts(), SLOT_METAL_OUTPUT_START, SLOT_METAL_OUTPUT_END);
         nitricTank.drain(100, false);
-        items.extractItem(SLOT_METAL_INPUT, 1, false);
+        HbmInventoryUtil.consumeMatchedInput(items, SLOT_METAL_INPUT, recipe.inputCount());
         onFluidContentsChanged();
     }
 
@@ -502,7 +500,11 @@ public class ElectrolyserBlockEntity extends HbmEnergyAndFluidBlockEntity
 
     private static void fillOutput(HbmFluidTank tank, FluidType type, int amount) {
         if (type != HbmFluids.NONE && amount > 0) {
-            tank.fill(type, amount, 0, false);
+            // Draining retains the previous type. Only reassign an empty product tank.
+            if (tank.getFill() == 0) {
+                tank.setTankType(type);
+            }
+            tank.fill(type, amount, tank.getPressure(), false);
         }
     }
 
@@ -737,22 +739,13 @@ public class ElectrolyserBlockEntity extends HbmEnergyAndFluidBlockEntity
     }
 
     @Override
-    public long transferFluid(FluidType type, int pressure, long amount) {
-        long leftover = HbmStandardFluidTransceiver.super.transferFluid(type, pressure, amount);
-        if (leftover != amount) {
-            onFluidContentsChanged();
-        }
-        return leftover;
+    public void onMachineFluidTransfer() {
+        onFluidContentsChanged();
     }
 
     @Override
-    public void useUpFluid(FluidType type, int pressure, long amount) {
-        long before1 = outputTank1.getFill();
-        long before2 = outputTank2.getFill();
-        HbmStandardFluidTransceiver.super.useUpFluid(type, pressure, amount);
-        if (before1 != outputTank1.getFill() || before2 != outputTank2.getFill()) {
-            onFluidContentsChanged();
-        }
+    public long transferPower(long power) {
+        return energy.transferPower(power);
     }
 
     @Override
@@ -785,6 +778,9 @@ public class ElectrolyserBlockEntity extends HbmEnergyAndFluidBlockEntity
         } else if (id == CONTROL_METAL_MODE) {
             selectedGui = MODE_METAL;
         } else {
+            return;
+        }
+        if (lastSelectedGui == selectedGui) {
             return;
         }
         lastSelectedGui = selectedGui;
@@ -870,6 +866,13 @@ public class ElectrolyserBlockEntity extends HbmEnergyAndFluidBlockEntity
     }
 
     @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        internalItemHandler = LazyOptional.of(() -> items);
+        itemHandler = LazyOptional.of(AccessibleItemHandler::new);
+    }
+
+    @Override
     public void invalidateCaps() {
         super.invalidateCaps();
         internalItemHandler.invalidate();
@@ -900,11 +903,7 @@ public class ElectrolyserBlockEntity extends HbmEnergyAndFluidBlockEntity
 
         @Override
         public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
-            int mapped = mapExternalSlot(slot);
-            if (!isLoaded() || mapped != SLOT_METAL_INPUT || ElectrolyserRecipeRuntime.metalForInput(level, stack) == null) {
-                return stack;
-            }
-            return items.insertItem(mapped, stack, simulate);
+            return isItemValid(slot, stack) ? items.insertItem(SLOT_METAL_INPUT, stack, simulate) : stack;
         }
 
         @Override
@@ -927,8 +926,9 @@ public class ElectrolyserBlockEntity extends HbmEnergyAndFluidBlockEntity
 
         @Override
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
-            return isLoaded() && mapExternalSlot(slot) == SLOT_METAL_INPUT
-                    && ElectrolyserRecipeRuntime.metalForInput(level, stack) != null;
+            if (!isLoaded() || mapExternalSlot(slot) != SLOT_METAL_INPUT || stack.isEmpty()) return false;
+            int limit = Math.min(items.getSlotLimit(SLOT_METAL_INPUT), stack.getMaxStackSize());
+            return ElectrolyserRecipeRuntime.metalForInput(level, stack.copyWithCount(limit)) != null;
         }
 
         private int mapExternalSlot(int slot) {

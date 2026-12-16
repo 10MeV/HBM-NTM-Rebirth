@@ -57,7 +57,7 @@ public class RBMKBoilerScreen extends AbstractContainerScreen<RBMKBoilerMenu> {
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         boolean handled = super.mouseClicked(mouseX, mouseY, button);
-        if (isHovering(33, 21, 20, 64, mouseX, mouseY)) {
+        if (LegacyGuiElements.checkClick(mouseX, mouseY, leftPos, topPos, 33, 21, 20, 64)) {
             CompoundTag tag = new CompoundTag();
             tag.putBoolean(RBMKColumnKeys.COMPRESSION, true);
             LegacyGuiElements.playClickSound();
@@ -71,11 +71,11 @@ public class RBMKBoilerScreen extends AbstractContainerScreen<RBMKBoilerMenu> {
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         renderBackground(graphics);
         super.render(graphics, mouseX, mouseY, partialTick);
-        if (isHovering(126, 24, 16, 56, mouseX, mouseY)) {
+        if (LegacyGuiElements.checkClick(mouseX, mouseY, leftPos, topPos, 126, 24, 16, 56)) {
             LegacyGuiElements.renderFluidTooltip(graphics, font, menu.getFeedTank(),
                     menu.getFeedTankTooltip(hasShiftDown()), mouseX, mouseY);
         }
-        if (isHovering(89, 39, 8, 28, mouseX, mouseY)) {
+        if (LegacyGuiElements.checkClick(mouseX, mouseY, leftPos, topPos, 89, 39, 8, 28)) {
             LegacyGuiElements.renderFluidTooltip(graphics, font, menu.getSteamTank(),
                     menu.getSteamTankTooltip(hasShiftDown()), mouseX, mouseY);
         }

@@ -2,17 +2,18 @@ package com.hbm.ntm.neutron;
 
 import com.hbm.ntm.block.RBMKColumnBlock;
 import com.hbm.ntm.multiblock.MultiblockHelper;
+import com.hbm.ntm.util.HbmRegistryUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
-import java.util.ArrayList;
 
 public final class RBMKNeutronHandler {
     public static final String DATA_HAS_LID = "hasLid";
@@ -42,23 +43,8 @@ public final class RBMKNeutronHandler {
     }
 
     public static void spreadCardinalFlux(BlockEntity blockEntity, double fluxQuantity, double fluxRatio) {
-        if (!(blockEntity instanceof RBMKNeutronColumn) || blockEntity.getLevel() == null) {
-            return;
-        }
-        Level level = blockEntity.getLevel();
-        BlockPos pos = blockEntity.getBlockPos();
-        if (fluxQuantity == 0.0D) {
-            NeutronNodeWorld.removeNode(level, pos);
-            return;
-        }
-        if (!isOperationalColumn(level, pos)) {
-            NeutronNodeWorld.removeNode(level, pos);
-            return;
-        }
-
-        NeutronNodeWorld.StreamWorld streamWorld = NeutronNodeWorld.getOrAddWorld(level);
-        RBMKNeutronNode node = makeNode(streamWorld, blockEntity);
-        streamWorld.addNode(node);
+        RBMKNeutronNode node = prepareSource(blockEntity, fluxQuantity);
+        if (node == null) return;
 
         for (Direction direction : Direction.Plane.HORIZONTAL) {
             Vec3 vector = new Vec3(direction.getStepX(), 0.0D, direction.getStepZ());
@@ -67,29 +53,41 @@ public final class RBMKNeutronHandler {
     }
 
     public static void spreadReaSimFlux(BlockEntity blockEntity, double fluxQuantity, double fluxRatio) {
-        if (!(blockEntity instanceof RBMKNeutronColumn) || blockEntity.getLevel() == null) {
-            return;
-        }
+        RBMKNeutronNode node = prepareSource(blockEntity, fluxQuantity);
+        if (node == null) return;
         Level level = blockEntity.getLevel();
-        BlockPos pos = blockEntity.getBlockPos();
-        if (fluxQuantity == 0.0D) {
-            NeutronNodeWorld.removeNode(level, pos);
-            return;
-        }
-        if (!isOperationalColumn(level, pos)) {
-            NeutronNodeWorld.removeNode(level, pos);
-            return;
-        }
-
-        NeutronNodeWorld.StreamWorld streamWorld = NeutronNodeWorld.getOrAddWorld(level);
-        RBMKNeutronNode node = makeNode(streamWorld, blockEntity);
-        streamWorld.addNode(node);
 
         Vec3 vector = rotateY(new Vec3(1.0D, 0.0D, 0.0D), level.random.nextInt(4) * 9.0D * Mth.DEG_TO_RAD);
         for (int i = 0; i < 8; i++) {
             new RBMKNeutronStream(node, vector, fluxQuantity * 0.75D, fluxRatio);
             vector = rotateY(vector, 45.0D * Mth.DEG_TO_RAD);
         }
+    }
+
+    private static RBMKNeutronNode prepareSource(BlockEntity blockEntity, double fluxQuantity) {
+        if (!(blockEntity instanceof RBMKNeutronColumn) || !isLiveSource(blockEntity)) return null;
+        Level level = blockEntity.getLevel();
+        BlockPos pos = blockEntity.getBlockPos();
+        if (fluxQuantity == 0.0D || !isOperationalColumn(level, pos)) {
+            NeutronNodeWorld.removeNode(level, pos);
+            return null;
+        }
+        NeutronNodeWorld.StreamWorld streamWorld = NeutronNodeWorld.getOrAddWorld(level);
+        RBMKNeutronNode node = makeNode(streamWorld, blockEntity);
+        streamWorld.addNode(node);
+        return node;
+    }
+
+    private static boolean isLiveSource(BlockEntity source) {
+        Level level = source.getLevel();
+        return level != null && !level.isClientSide && HbmRegistryUtil.isCurrentBlockEntity(source);
+    }
+
+    private static boolean canRunQueuedStream(BlockEntity source) {
+        // The source may have lost a segment since the previous tile tick.
+        // Deferred work must never rebuild a column the player just changed.
+        return isLiveSource(source)
+                && MultiblockHelper.isOperationalCoreLayoutComplete(source.getLevel(), source.getBlockPos());
     }
 
     private static Vec3 rotateY(Vec3 vector, double angle) {
@@ -188,6 +186,7 @@ public final class RBMKNeutronHandler {
 
         @Override
         public List<BlockPos> collectStaleNodePositions(NeutronNodeWorld.StreamWorld streamWorld) {
+            if (!canRunQueuedStream(getBlockEntity())) return List.of(getPos());
             List<BlockPos> stale = new ArrayList<>();
             // All modern column kinds share the rod interface. Only actual fuel
             // columns may invalidate the nodes reached by an inactive rod.
@@ -241,7 +240,7 @@ public final class RBMKNeutronHandler {
             int fluxRange = settings.fluxRange();
             NeutronNode[] nodes = new NeutronNode[fluxRange];
             Level level = getOrigin().getBlockEntity().getLevel();
-            if (level == null) {
+            if (!canRunQueuedStream(getOrigin().getBlockEntity())) {
                 return nodes;
             }
 
@@ -258,7 +257,8 @@ public final class RBMKNeutronHandler {
 
         @Override
         public void runStreamInteraction(Level level, NeutronNodeWorld.StreamWorld streamWorld) {
-            if (getFluxQuantity() == 0.0D || !(getOrigin().getBlockEntity() instanceof RBMKNeutronColumn originColumn)) {
+            if (getFluxQuantity() == 0.0D || getOrigin().getBlockEntity().getLevel() != level
+                    || !(getOrigin().getBlockEntity() instanceof RBMKNeutronColumn originColumn)) {
                 return;
             }
 
@@ -367,6 +367,9 @@ public final class RBMKNeutronHandler {
         }
 
         private boolean isFluxBlockingColumnSegment(Level level, BlockPos pos) {
+            if (!HbmRegistryUtil.isBlockLoaded(level, pos)) {
+                return false;
+            }
             MultiblockHelper.CoreLookup core = MultiblockHelper.findCore(level, pos);
             if (core != null && core.state().getBlock() instanceof RBMKColumnBlock) {
                 return true;
@@ -381,8 +384,7 @@ public final class RBMKNeutronHandler {
 
         private RBMKNeutronNode ensureOriginNode(NeutronNodeWorld.StreamWorld streamWorld) {
             BlockEntity origin = getOrigin().getBlockEntity();
-            Level level = origin.getLevel();
-            if (level == null || origin.isRemoved() || level.getBlockEntity(getOrigin().getPos()) != origin) {
+            if (!canRunQueuedStream(origin)) {
                 return null;
             }
             NeutronNode node = streamWorld.getNode(getOrigin().getPos());
@@ -398,40 +400,36 @@ public final class RBMKNeutronHandler {
         }
 
         private RBMKNeutronNode resolveNode(Level level, NeutronNodeWorld.StreamWorld streamWorld, BlockPos pos, boolean addNode) {
+            if (!HbmRegistryUtil.isBlockLoaded(level, pos)) {
+                return null;
+            }
             BlockPos corePos = pos;
             MultiblockHelper.CoreLookup core = MultiblockHelper.findCore(level, pos);
             if (core != null) {
                 corePos = core.pos();
-                if (core.state().getBlock() instanceof RBMKColumnBlock
-                        && !MultiblockHelper.ensureOperationalCoreLayoutComplete(level, corePos)) {
-                    streamWorld.removeNode(corePos);
-                    if (!corePos.equals(pos)) {
-                        streamWorld.removeNode(pos);
-                    }
-                    return null;
-                }
-                if (!corePos.equals(pos)) {
+                // cleanNodes iterates the live cache. A read-only scan must
+                // neither repair the world nor remove entries mid-iteration.
+                if (addNode && !corePos.equals(pos)) {
                     streamWorld.removeNode(pos);
                 }
-                NeutronNode node = streamWorld.getNode(corePos);
-                if (node instanceof RBMKNeutronNode rbmkNode && node.isValid()
-                        && node.getBlockEntity() == level.getBlockEntity(corePos)) {
-                    return rbmkNode;
-                }
-            } else {
-                NeutronNode node = streamWorld.getNode(pos);
-                if (node instanceof RBMKNeutronNode rbmkNode && node.isValid()
-                        && node.getBlockEntity() == level.getBlockEntity(pos)) {
-                    return rbmkNode;
+                if (core.state().getBlock() instanceof RBMKColumnBlock) {
+                    boolean complete = addNode
+                            ? MultiblockHelper.ensureOperationalCoreLayoutComplete(level, corePos)
+                            : MultiblockHelper.isOperationalCoreLayoutComplete(level, corePos);
+                    if (!complete) {
+                        if (addNode) streamWorld.removeNode(corePos);
+                        return null;
+                    }
                 }
             }
 
             BlockEntity blockEntity = level.getBlockEntity(corePos);
-            if (!(blockEntity instanceof RBMKNeutronColumn)) {
+            if (!(blockEntity instanceof RBMKNeutronColumn) || blockEntity.isRemoved()) {
                 return null;
             }
+            // makeNode reuses an entry only for the live entity at this core.
             RBMKNeutronNode rbmkNode = makeNode(streamWorld, blockEntity);
-            if (addNode) {
+            if (addNode && streamWorld.getNode(corePos) != rbmkNode) {
                 streamWorld.addNode(rbmkNode);
             }
             return rbmkNode;

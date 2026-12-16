@@ -9,6 +9,7 @@ import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.player.Player;
@@ -66,7 +67,7 @@ public class ItemBlueprints extends Item {
             tooltip.add(Component.translatable("text.hbm_ntm_rebirth.2f5330008d29").withStyle(ChatFormatting.YELLOW));
         }
         if (level == null) {
-            tooltip.add(Component.literal(pool).withStyle(ChatFormatting.GRAY));
+            tooltip.add(poolName(pool).withStyle(ChatFormatting.GRAY));
             return;
         }
         for (GenericMachineRecipe.Machine machine : GenericMachineRecipe.Machine.values()) {
@@ -82,7 +83,19 @@ public class ItemBlueprints extends Item {
         if (pool == null) {
             return super.getName(stack);
         }
-        return Component.translatable(getDescriptionId()).append(Component.literal(" [" + pool + "]"));
+        return Component.translatable(getDescriptionId()).append(" [").append(poolName(pool)).append("]");
+    }
+
+    private static MutableComponent poolName(String pool) {
+        return Component.translatableWithFallback("item.hbm_ntm_rebirth.blueprints.pool." + pool, pool);
+    }
+
+    public static float modelVariant(ItemStack stack) {
+        return switch (LegacyBlueprintPools.kind(grabPool(stack))) {
+            case DISCOVERABLE -> 0.5F;
+            case SECRET -> 1.0F;
+            default -> 0.0F;
+        };
     }
 
     @Nullable

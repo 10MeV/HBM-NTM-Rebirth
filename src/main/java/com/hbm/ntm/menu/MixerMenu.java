@@ -19,7 +19,7 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
-public class MixerMenu extends AbstractContainerMenu {
+public class MixerMenu extends AbstractContainerMenu implements IndustrialRecipeTransfer {
     private static final int MACHINE_SLOT_COUNT = MixerBlockEntity.SLOT_COUNT;
     private static final int PLAYER_INVENTORY_START = MACHINE_SLOT_COUNT;
     private static final int PLAYER_INVENTORY_END = PLAYER_INVENTORY_START + 27;

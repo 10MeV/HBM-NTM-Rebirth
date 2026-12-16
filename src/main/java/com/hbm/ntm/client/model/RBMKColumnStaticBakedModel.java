@@ -51,7 +51,7 @@ public final class RBMKColumnStaticBakedModel extends BakedModelWrapper<BakedMod
             corePos = core.pos();
             coreState = core.state();
         }
-        int height = RBMKStructureDimensions.columnHeightAboveCore();
+        int height = RBMKStructureDimensions.columnHeightAboveCore(level);
         int segment = pos.getY() - corePos.getY();
         if (!(coreState.getBlock() instanceof RBMKColumnBlock) || pos.getX() != corePos.getX()
                 || pos.getZ() != corePos.getZ() || segment < 0 || segment > height) {

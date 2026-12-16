@@ -1,11 +1,14 @@
 package com.hbm.ntm.explosion;
 
+import com.hbm.ntm.HbmNtm;
+import com.hbm.ntm.itempool.HbmItemPoolRegistry;
 import com.hbm.ntm.explosion.vnt.WeaponExplosionUtil;
 import com.hbm.ntm.entity.projectile.RubbleEntity;
 import com.hbm.ntm.entity.projectile.ShrapnelEntity;
 import com.hbm.ntm.particle.ParticleUtil;
 import com.hbm.ntm.util.HbmBlockStateUtil;
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -13,6 +16,9 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
@@ -130,46 +136,77 @@ public final class ExplosionLarge {
     }
 
     public static void spawnMissileDebris(Level level, double x, double y, double z, List<ItemStack> debris, @Nullable ItemStack rareDrop) {
-        if (level == null || level.isClientSide()) {
+        if (!(level instanceof ServerLevel serverLevel)) {
             return;
         }
         if (debris != null) {
             for (ItemStack stack : debris) {
-                spawnDebrisItem(level, x, y, z, stack);
+                for (ItemStack rolled : rollDebrisInput(serverLevel, x, y, z, stack, "missile_debris_fixed")) {
+                    spawnDebrisItem(level, x, y, z, rolled);
+                }
             }
         }
-        if (rareDrop != null && !rareDrop.isEmpty() && level.random.nextInt(25) == 0) {
-            spawnDebrisItem(level, x, y, z, rareDrop);
+        for (ItemStack rolled : rollDebrisInput(serverLevel, x, y, z, rareDrop, "missile_debris_rare_fixed")) {
+            spawnDebrisItem(level, x, y, z, rolled);
         }
     }
 
     public static void spawnMissileDebris(Level level, double x, double y, double z, double motionX, double motionY,
             double motionZ, double deviation, List<ItemStack> debris, @Nullable ItemStack rareDrop) {
-        if (level == null || level.isClientSide()) {
+        if (!(level instanceof ServerLevel serverLevel)) {
             return;
         }
         if (debris != null) {
             for (ItemStack stack : debris) {
-                if (stack.isEmpty()) {
-                    continue;
-                }
-                int amount = level.random.nextInt(stack.getCount() + 1);
-                for (int i = 0; i < amount; i++) {
-                    ItemStack copy = stack.copy();
-                    Vec3 motion = new Vec3(
-                            motionX + level.random.nextGaussian() * deviation,
-                            motionY + level.random.nextGaussian() * deviation,
-                            motionZ + level.random.nextGaussian() * deviation).scale(0.85D);
-                    spawnDebrisItem(level, x, y, z, copy, motion, true);
-                }
+                spawnRolledDebris(serverLevel, x, y, z, new Vec3(motionX, motionY, motionZ), deviation,
+                        rollDebrisInput(serverLevel, x, y, z, stack, "missile_debris"), false);
             }
         }
-        if (rareDrop != null && !rareDrop.isEmpty() && level.random.nextInt(10) == 0) {
+        spawnRolledDebris(serverLevel, x, y, z, new Vec3(motionX, motionY, motionZ), deviation,
+                rollDebrisInput(serverLevel, x, y, z, rareDrop, "missile_debris_rare"), true);
+    }
+
+    /** The caller supplies table identity; all output selection lives in the current server datapack. */
+    public static void spawnMissileDebris(Entity source, ResourceLocation debrisTable, ResourceLocation rareTable,
+            double deviation) {
+        if (!(source.level() instanceof ServerLevel level)) {
+            return;
+        }
+        LootParams params = new LootParams.Builder(level)
+                .withParameter(LootContextParams.ORIGIN, source.position())
+                .withParameter(LootContextParams.THIS_ENTITY, source)
+                .create(LootContextParamSets.CHEST);
+        spawnRolledDebris(level, source.getX(), source.getY(), source.getZ(), source.getDeltaMovement(), deviation,
+                HbmItemPoolRegistry.rollTable(level, debrisTable, params, level.random), false);
+        spawnRolledDebris(level, source.getX(), source.getY(), source.getZ(), source.getDeltaMovement(), deviation,
+                HbmItemPoolRegistry.rollTable(level, rareTable, params, level.random), true);
+    }
+
+    /** Source-API adapters pass external stacks as context, never build a second loot table in Java. */
+    private static List<ItemStack> rollDebrisInput(ServerLevel level, double x, double y, double z,
+            @Nullable ItemStack input, String table) {
+        if (input == null || input.isEmpty()) {
+            return List.of();
+        }
+        LootParams params = new LootParams.Builder(level)
+                .withParameter(LootContextParams.ORIGIN, new Vec3(x, y, z))
+                .withParameter(LootContextParams.TOOL, input)
+                .withDynamicDrop(new ResourceLocation(HbmNtm.MOD_ID, "input"),
+                        consumer -> consumer.accept(input.copy()))
+                .create(LootContextParamSets.FISHING);
+        return HbmItemPoolRegistry.rollTable(level, new ResourceLocation(HbmNtm.MOD_ID, "explosions/" + table),
+                params, level.random);
+    }
+
+    private static void spawnRolledDebris(ServerLevel level, double x, double y, double z, Vec3 inheritedMotion,
+            double deviation, List<ItemStack> stacks, boolean rare) {
+        for (ItemStack stack : stacks) {
+            double spread = rare ? deviation * 0.1D : deviation;
             Vec3 motion = new Vec3(
-                    motionX + level.random.nextGaussian() * deviation * 0.1D,
-                    motionY + level.random.nextGaussian() * deviation * 0.1D,
-                    motionZ + level.random.nextGaussian() * deviation * 0.1D);
-            spawnDebrisItem(level, x, y, z, rareDrop, motion, false);
+                    inheritedMotion.x + level.random.nextGaussian() * spread,
+                    inheritedMotion.y + level.random.nextGaussian() * spread,
+                    inheritedMotion.z + level.random.nextGaussian() * spread);
+            spawnDebrisItem(level, x, y, z, stack, rare ? motion : motion.scale(0.85D), !rare);
         }
     }
 

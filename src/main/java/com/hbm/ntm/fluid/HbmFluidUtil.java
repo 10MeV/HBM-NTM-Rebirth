@@ -12,7 +12,7 @@ import java.util.Map;
 import java.util.Objects;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -22,8 +22,8 @@ import net.minecraftforge.fluids.FluidStack;
 import net.minecraftforge.fluids.capability.IFluidHandler;
 
 public final class HbmFluidUtil {
-    private static final Map<ResourceKey<Level>, Map<VisualPortKey, IdentityHashMap<Object, EnumSet<VisualRole>>>>
-            REMOTE_VISUAL_PORTS = new HashMap<>();
+    private static final Map<ServerLevel, Map<VisualPortKey, IdentityHashMap<Object, EnumSet<VisualRole>>>>
+            REMOTE_VISUAL_PORTS = new IdentityHashMap<>();
 
     private HbmFluidUtil() {
     }
@@ -174,11 +174,8 @@ public final class HbmFluidUtil {
         if (provider == null) {
             return false;
         }
-        boolean refreshed = rememberRemoteVisualPort(level, connectorPos, connectorSide, type,
+        HbmFluidNet fluidNet = networkForSubscription(level, connectorPos, connectorSide, type,
                 provider, VisualRole.PROVIDER);
-        rebuildRemoteVisualPortGraph(level, refreshed);
-        HbmFluidNet fluidNet = getConnectableFluidNetAfterRemoteRefresh(level, connectorPos, connectorSide,
-                type, refreshed);
         if (fluidNet == null) {
             rebuildRemoteVisualPortGraph(level,
                     forgetRemoteVisualPort(level, connectorPos, connectorSide, type, provider, VisualRole.PROVIDER));
@@ -193,11 +190,8 @@ public final class HbmFluidUtil {
         if (receiver == null) {
             return false;
         }
-        boolean refreshed = rememberRemoteVisualPort(level, connectorPos, connectorSide, type,
+        HbmFluidNet fluidNet = networkForSubscription(level, connectorPos, connectorSide, type,
                 receiver, VisualRole.RECEIVER);
-        rebuildRemoteVisualPortGraph(level, refreshed);
-        HbmFluidNet fluidNet = getConnectableFluidNetAfterRemoteRefresh(level, connectorPos, connectorSide,
-                type, refreshed);
         if (fluidNet == null) {
             rebuildRemoteVisualPortGraph(level,
                     forgetRemoteVisualPort(level, connectorPos, connectorSide, type, receiver, VisualRole.RECEIVER));
@@ -212,18 +206,12 @@ public final class HbmFluidUtil {
         if (level == null || origin == null || port == null || provider == null) {
             return false;
         }
-        if (!isLoadedPort(level, origin, port)) {
-            return false;
-        }
         return unsubscribeProviderFromNetwork(level, port.connectorPos(origin), port.connectorSide(), type, provider);
     }
 
     public static boolean unsubscribeReceiverFromPort(Level level, BlockPos origin, FluidPort port, FluidType type,
             HbmFluidReceiver receiver) {
         if (level == null || origin == null || port == null || receiver == null) {
-            return false;
-        }
-        if (!isLoadedPort(level, origin, port)) {
             return false;
         }
         return unsubscribeReceiverFromNetwork(level, port.connectorPos(origin), port.connectorSide(), type, receiver);
@@ -317,12 +305,25 @@ public final class HbmFluidUtil {
         return PortDetachDetailReport.of(details);
     }
 
+    private static HbmFluidNet networkForDetach(Level level, BlockPos pos, Direction side, FluidType type) {
+        if (level == null || pos == null || side == null || type == null || type == HbmFluids.NONE) {
+            return null;
+        }
+        if (isLoadedBlock(level, pos)) {
+            return getConnectableFluidNet(level, pos, side, type);
+        }
+        // UNINOS may retain a typed node after its chunk disappears. Only consult the in-memory
+        // registry here. A block lookup during LevelChunk.clearAllBlockEntities can reopen that chunk.
+        HbmFluidNode node = HbmFluidNodespace.getNode(level, pos, type);
+        return node == null ? null : node.getFluidNet();
+    }
+
     public static boolean unsubscribeProviderFromNetwork(Level level, BlockPos connectorPos, Direction connectorSide,
             FluidType type, HbmFluidProvider provider) {
         if (provider == null) {
             return false;
         }
-        HbmFluidNet fluidNet = getConnectableFluidNet(level, connectorPos, connectorSide, type);
+        HbmFluidNet fluidNet = networkForDetach(level, connectorPos, connectorSide, type);
         boolean removed = fluidNet != null && fluidNet.isProvider(provider);
         if (removed) {
             fluidNet.removeProvider(provider);
@@ -337,7 +338,7 @@ public final class HbmFluidUtil {
         if (receiver == null) {
             return false;
         }
-        HbmFluidNet fluidNet = getConnectableFluidNet(level, connectorPos, connectorSide, type);
+        HbmFluidNet fluidNet = networkForDetach(level, connectorPos, connectorSide, type);
         boolean removed = fluidNet != null && fluidNet.isSubscribed(receiver);
         if (removed) {
             fluidNet.removeReceiver(receiver);
@@ -371,9 +372,16 @@ public final class HbmFluidUtil {
         HbmMachinePerformanceCounters.fluidPortCheck();
         boolean added = subscribeProviderToPort(level, origin, port, type, provider);
         HbmMachinePerformanceCounters.fluidPortSubscription(added);
+        long moved = tryProvideDirectlyToPort(level, origin, port, type, pressure, provider);
+        return added || moved > 0L;
+    }
+
+    /** Direct receiver half of tryProvideToPort for machines that already track this port's subscription. */
+    public static long tryProvideDirectlyToPort(Level level, BlockPos origin, FluidPort port, FluidType type,
+            int pressure, HbmFluidProvider provider) {
         long moved = provideDirectlyToPort(level, origin, port, type, pressure, provider);
         HbmMachinePerformanceCounters.fluidPortTransfer(moved);
-        return added || moved > 0L;
+        return moved;
     }
 
     public static PortTransferReport tryProvideToPortsReport(Level level, BlockPos origin, Iterable<FluidPort> ports,
@@ -474,15 +482,15 @@ public final class HbmFluidUtil {
         HbmFluidNode node = connectable ? HbmFluidNodespace.getNode(level, pos, normalizedType) : null;
         HbmFluidNet fluidNet = node == null ? null : node.getFluidNet();
         boolean networkPresent = fluidNet != null && fluidNet.isValid();
-        HbmFluidNet.DebugSnapshot network = networkPresent ? fluidNet.createDebugSnapshot() : null;
+        HbmFluidNet.EndpointCounts counts = networkPresent ? fluidNet.endpointCounts() : null;
         boolean forgeHandlerPresent = blockEntityPresent
                 && blockEntity.getCapability(ForgeCapabilities.FLUID_HANDLER, side).resolve().isPresent();
         return new FluidEndpointSnapshot(pos, side, normalizedType.getName(), true,
                 blockEntityPresent, connectorPresent, connectable, node != null, networkPresent,
                 forgeHandlerPresent,
-                network == null ? 0 : network.links(),
-                network == null ? 0 : network.providers(),
-                network == null ? 0 : network.receivers());
+                counts == null ? 0 : counts.links(),
+                counts == null ? 0 : counts.providers(),
+                counts == null ? 0 : counts.receivers());
     }
 
     public static HbmFluidNet getConnectableFluidNet(Level level, BlockPos connectorPos, Direction connectorSide,
@@ -490,21 +498,21 @@ public final class HbmFluidUtil {
         if (level == null || connectorPos == null || connectorSide == null || type == null || type == HbmFluids.NONE) {
             return null;
         }
-        if (!isLoadedBlock(level, connectorPos)) {
-            return null;
-        }
         BlockEntity connector = getFreshConnectorBlockEntity(level, connectorPos);
         if (!(connector instanceof HbmFluidConnector fluidConnector) || !fluidConnector.canConnectFluid(type, connectorSide)) {
             return null;
         }
-        HbmFluidNode node = HbmFluidNodespace.getNode(level, connectorPos, type);
+        return validNetwork(HbmFluidNodespace.getNode(level, connectorPos, type));
+    }
+
+    private static HbmFluidNet validNetwork(HbmFluidNode node) {
         HbmFluidNet fluidNet = node == null ? null : node.getFluidNet();
         return fluidNet != null && fluidNet.isValid() ? fluidNet : null;
     }
 
     public static boolean hasRemoteVisualPortConnection(BlockGetter level, BlockPos pos, FluidType type,
             Direction side) {
-        if (!(level instanceof Level realLevel) || pos == null || side == null) {
+        if (!(level instanceof ServerLevel realLevel) || pos == null || side == null) {
             return false;
         }
         FluidType normalizedType = type == null ? HbmFluids.NONE : type;
@@ -512,7 +520,7 @@ public final class HbmFluidUtil {
             return false;
         }
         Map<VisualPortKey, IdentityHashMap<Object, EnumSet<VisualRole>>> worldPorts =
-                REMOTE_VISUAL_PORTS.get(realLevel.dimension());
+                REMOTE_VISUAL_PORTS.get(realLevel);
         if (worldPorts == null) {
             return false;
         }
@@ -522,19 +530,29 @@ public final class HbmFluidUtil {
     }
 
     public static void clearRemoteVisualPortConnections(Level level) {
-        if (level != null) {
-            REMOTE_VISUAL_PORTS.remove(level.dimension());
+        if (level instanceof ServerLevel) {
+            REMOTE_VISUAL_PORTS.remove(level);
         }
     }
 
-    private static boolean rememberRemoteVisualPort(Level level, BlockPos connectorPos, Direction connectorSide,
+    private static HbmFluidNet networkForSubscription(Level level, BlockPos connectorPos, Direction connectorSide,
             FluidType type, Object owner, VisualRole role) {
-        if (level == null || connectorPos == null || connectorSide == null || type == null
-                || type == HbmFluids.NONE || owner == null || role == null) {
-            return false;
+        if (!(level instanceof ServerLevel serverLevel) || connectorPos == null || connectorSide == null
+                || type == null || type == HbmFluids.NONE || owner == null || role == null) {
+            return null;
+        }
+        // A remote face can wake an unconnected duct, but an empty face, a mismatched duct
+        // or a direct-only receiver cannot acquire a network by rebuilding the world's graph.
+        if (!(getFreshConnectorBlockEntity(level, connectorPos) instanceof HbmFluidConnector connector)
+                || !connector.canConnectFluid(type, connectorSide)) {
+            return null;
+        }
+        HbmFluidNode node = HbmFluidNodespace.getNode(level, connectorPos, type);
+        if (node == null && !(level.getBlockState(connectorPos).getBlock() instanceof HbmFluidNodeBlock)) {
+            return null;
         }
         Map<VisualPortKey, IdentityHashMap<Object, EnumSet<VisualRole>>> worldPorts =
-                REMOTE_VISUAL_PORTS.computeIfAbsent(level.dimension(), ignored -> new HashMap<>());
+                REMOTE_VISUAL_PORTS.computeIfAbsent(serverLevel, ignored -> new HashMap<>());
         VisualPortKey key = new VisualPortKey(connectorPos, connectorSide, type);
         IdentityHashMap<Object, EnumSet<VisualRole>> owners =
                 worldPorts.computeIfAbsent(key, ignored -> new IdentityHashMap<>());
@@ -545,21 +563,30 @@ public final class HbmFluidUtil {
         // port outside the rebuilt graph.  Every newly accepted owner role
         // must therefore refresh the connector once; re-registering the same
         // owner/role remains a no-op.
-        if (roles.add(role)) {
-            refreshRemoteVisualPortBlock(level, connectorPos);
-            return true;
+        if (!roles.add(role)) {
+            // Steady connections already passed the live side/type check above.
+            return validNetwork(node);
         }
-        return false;
+        refreshRemoteVisualPortBlock(level, connectorPos);
+        rebuildRemoteVisualPortGraph(level, true);
+        // A change to the graph can replace both the tile and the node.
+        HbmFluidNet fluidNet = getConnectableFluidNet(level, connectorPos, connectorSide, type);
+        if (fluidNet == null && HbmFluidNodespace.getNode(level, connectorPos, type) != null) {
+            HbmFluidNodespace.forceRebuild(level);
+            restoreRemoteVisualPortSubscriptions(level);
+            fluidNet = getConnectableFluidNet(level, connectorPos, connectorSide, type);
+        }
+        return fluidNet;
     }
 
     private static boolean forgetRemoteVisualPort(Level level, BlockPos connectorPos, Direction connectorSide,
             FluidType type, Object owner, VisualRole role) {
-        if (level == null || connectorPos == null || connectorSide == null || type == null
-                || type == HbmFluids.NONE || owner == null || role == null) {
+        if (!(level instanceof ServerLevel serverLevel) || connectorPos == null || connectorSide == null
+                || type == null || type == HbmFluids.NONE || owner == null || role == null) {
             return false;
         }
         Map<VisualPortKey, IdentityHashMap<Object, EnumSet<VisualRole>>> worldPorts =
-                REMOTE_VISUAL_PORTS.get(level.dimension());
+                REMOTE_VISUAL_PORTS.get(level);
         if (worldPorts == null) {
             return false;
         }
@@ -580,12 +607,13 @@ public final class HbmFluidUtil {
             worldPorts.remove(key);
         }
         if (worldPorts.isEmpty()) {
-            REMOTE_VISUAL_PORTS.remove(level.dimension());
+            REMOTE_VISUAL_PORTS.remove(level);
         }
-        if (removedKey) {
+        if (removedKey && isLoadedBlock(level, connectorPos)) {
             refreshRemoteVisualPortBlock(level, connectorPos);
+            return true;
         }
-        return removedKey;
+        return false;
     }
 
     private static void refreshRemoteVisualPortBlock(Level level, BlockPos connectorPos) {
@@ -605,23 +633,12 @@ public final class HbmFluidUtil {
         }
     }
 
-    private static HbmFluidNet getConnectableFluidNetAfterRemoteRefresh(Level level, BlockPos connectorPos,
-            Direction connectorSide, FluidType type, boolean refreshed) {
-        HbmFluidNet fluidNet = getConnectableFluidNet(level, connectorPos, connectorSide, type);
-        if (fluidNet == null && refreshed && level != null && !level.isClientSide) {
-            HbmFluidNodespace.forceRebuild(level);
-            restoreRemoteVisualPortSubscriptions(level);
-            fluidNet = getConnectableFluidNet(level, connectorPos, connectorSide, type);
-        }
-        return fluidNet;
-    }
-
     private static void restoreRemoteVisualPortSubscriptions(Level level) {
         if (level == null || level.isClientSide) {
             return;
         }
         Map<VisualPortKey, IdentityHashMap<Object, EnumSet<VisualRole>>> worldPorts =
-                REMOTE_VISUAL_PORTS.get(level.dimension());
+                REMOTE_VISUAL_PORTS.get(level);
         if (worldPorts == null || worldPorts.isEmpty()) {
             return;
         }
@@ -647,11 +664,14 @@ public final class HbmFluidUtil {
     }
 
     private static BlockEntity getFreshConnectorBlockEntity(Level level, BlockPos pos) {
+        if (!isLoadedBlock(level, pos)) {
+            return null;
+        }
         BlockEntity cached = LoadedTileAccessCache.getBlockEntity(level, pos);
         if (cached != null) {
             return cached;
         }
-        BlockEntity direct = level == null || pos == null ? null : level.getBlockEntity(pos);
+        BlockEntity direct = level.getBlockEntity(pos);
         if (direct != null) {
             LoadedTileAccessCache.invalidate(level, pos);
         }
@@ -760,16 +780,11 @@ public final class HbmFluidUtil {
             return PortDetachDetail.empty(port, normalizedType);
         }
         boolean loadedPort = isLoadedPort(level, origin, port);
-        if (!loadedPort) {
-            FluidEndpointSnapshot endpoint = inspectEndpoint(level, port.connectorPos(origin), port.connectorSide(),
-                    normalizedType);
-            return new PortDetachDetail(port, endpoint, false, false);
-        }
         boolean detached = unsubscribeProviderFromNetwork(
                 level, port.connectorPos(origin), port.connectorSide(), normalizedType, provider);
         FluidEndpointSnapshot endpoint = inspectEndpoint(level, port.connectorPos(origin), port.connectorSide(),
                 normalizedType);
-        return new PortDetachDetail(port, endpoint, true, detached);
+        return new PortDetachDetail(port, endpoint, loadedPort, detached);
     }
 
     private static PortDetachDetail unsubscribeReceiverFromPortDetailedReport(Level level, BlockPos origin,
@@ -779,16 +794,11 @@ public final class HbmFluidUtil {
             return PortDetachDetail.empty(port, normalizedType);
         }
         boolean loadedPort = isLoadedPort(level, origin, port);
-        if (!loadedPort) {
-            FluidEndpointSnapshot endpoint = inspectEndpoint(level, port.connectorPos(origin), port.connectorSide(),
-                    normalizedType);
-            return new PortDetachDetail(port, endpoint, false, false);
-        }
         boolean detached = unsubscribeReceiverFromNetwork(
                 level, port.connectorPos(origin), port.connectorSide(), normalizedType, receiver);
         FluidEndpointSnapshot endpoint = inspectEndpoint(level, port.connectorPos(origin), port.connectorSide(),
                 normalizedType);
-        return new PortDetachDetail(port, endpoint, true, detached);
+        return new PortDetachDetail(port, endpoint, loadedPort, detached);
     }
 
     private static PortTransferDetail tryProvideToPortDetailedReport(Level level, BlockPos origin, FluidPort port,
@@ -813,7 +823,7 @@ public final class HbmFluidUtil {
         if (!endpoint.loaded() || type == null || type == HbmFluids.NONE || provider == null) {
             return new PortTransferDetail(port, endpoint, subscribed, false, false, 0L, null, null);
         }
-        BlockEntity target = LoadedTileAccessCache.getBlockEntity(level, endpoint.pos());
+        BlockEntity target = getFreshConnectorBlockEntity(level, endpoint.pos());
         boolean hbmReceiver = target instanceof HbmFluidReceiver;
         boolean connectorTarget = target instanceof HbmFluidConnector;
         if (connectorTarget && !((HbmFluidConnector) target).canConnectFluid(type, endpoint.side())) {
@@ -845,7 +855,7 @@ public final class HbmFluidUtil {
         }
         BlockPos targetPos = port.connectorPos(origin);
         Direction targetSide = port.connectorSide();
-        BlockEntity target = LoadedTileAccessCache.getBlockEntity(level, targetPos);
+        BlockEntity target = getFreshConnectorBlockEntity(level, targetPos);
         if (target instanceof HbmFluidConnector connector && !connector.canConnectFluid(normalizedType, targetSide)) {
             return 0L;
         }
@@ -939,7 +949,7 @@ public final class HbmFluidUtil {
     }
 
     public static boolean isLoadedBlock(Level level, BlockPos pos) {
-        return level != null && pos != null && level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4);
+        return com.hbm.ntm.util.HbmRegistryUtil.isBlockLoaded(level, pos);
     }
 
     public record PortSnapshot(

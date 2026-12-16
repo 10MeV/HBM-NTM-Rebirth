@@ -55,7 +55,17 @@ public class NuclearDeviceRenderer implements BlockEntityRenderer<NuclearDeviceB
 
     public static void renderKind(NuclearDeviceBlock.Kind kind, PoseStack poseStack, MultiBufferSource buffer,
             int packedLight, int packedOverlay) {
-        LegacyTexturedRenderMode renderMode = renderMode(kind);
+        renderKind(kind, poseStack, buffer, packedLight, packedOverlay, renderMode(kind));
+    }
+
+    static void renderItemKind(NuclearDeviceBlock.Kind kind, PoseStack poseStack, MultiBufferSource buffer,
+            int packedLight, int packedOverlay) {
+        renderKind(kind, poseStack, buffer, packedLight, packedOverlay,
+                kind == NuclearDeviceBlock.Kind.N2 ? LegacyTexturedRenderMode.CUTOUT_NO_CULL : renderMode(kind));
+    }
+
+    private static void renderKind(NuclearDeviceBlock.Kind kind, PoseStack poseStack, MultiBufferSource buffer,
+            int packedLight, int packedOverlay, LegacyTexturedRenderMode renderMode) {
         if (kind == NuclearDeviceBlock.Kind.GADGET) {
             ResourceLocation gadgetTexture = texture(kind);
             ObjNukeModels.renderGadgetPart(gadgetTexture, poseStack, buffer, packedLight, packedOverlay,

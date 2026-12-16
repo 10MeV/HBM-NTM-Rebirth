@@ -52,9 +52,13 @@ public final class HbmFluidTankSet {
 
     /** IFluidStandardSenderMK2 uses the same two passes for removal. */
     public static void useUp(Iterable<HbmFluidTank> tanks, FluidType type, int pressure, long amount) {
+        drainAmount(tanks, type, pressure, amount);
+    }
+
+    static long drainAmount(Iterable<HbmFluidTank> tanks, FluidType type, int pressure, long amount) {
         FluidType normalizedType = normalize(type);
         int normalizedPressure = normalizePressure(pressure);
-        if (amount <= 0 || tanks == null || normalizedType == HbmFluids.NONE) return;
+        if (amount <= 0 || tanks == null || normalizedType == HbmFluids.NONE) return 0L;
         int matching = countMatchingTanks(tanks, normalizedType, normalizedPressure);
         long remaining = amount;
         if (matching > 1) {
@@ -68,6 +72,7 @@ public final class HbmFluidTankSet {
                 remaining -= tank.drain((int) Math.min(Integer.MAX_VALUE, remaining), false);
             }
         }
+        return amount - remaining;
     }
 
     private static int countMatchingTanks(Iterable<HbmFluidTank> tanks, FluidType type, int pressure) {

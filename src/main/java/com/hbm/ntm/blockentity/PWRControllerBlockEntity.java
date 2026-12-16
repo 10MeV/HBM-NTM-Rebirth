@@ -9,10 +9,12 @@ import com.hbm.ntm.api.redstoneoverradio.RORValueProvider;
 import com.hbm.ntm.api.tile.IInfoProviderEC;
 import com.hbm.ntm.block.HorizontalMachineBlock;
 import com.hbm.ntm.block.LegacyCoriumFiniteBlock;
+import com.hbm.ntm.block.PWRAssembledBlock;
 import com.hbm.ntm.compat.CompatEnergyControl;
 import com.hbm.ntm.fluid.FluidType;
 import com.hbm.ntm.fluid.HbmFluidSideMode;
 import com.hbm.ntm.fluid.HbmFluidTank;
+import com.hbm.ntm.fluid.HbmFluidUtil;
 import com.hbm.ntm.fluid.HbmFluidUtil.FluidPort;
 import com.hbm.ntm.fluid.HbmFluids;
 import com.hbm.ntm.fluid.HbmStandardFluidTransceiver;
@@ -28,11 +30,15 @@ import com.hbm.ntm.recipe.PWRFuelRuntime;
 import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.registry.ModBlocks;
 import com.hbm.ntm.sound.LegacyMachineAudioBridge;
+import com.hbm.ntm.sound.LegacySoundIds;
 import com.hbm.ntm.util.HbmInventoryMenuHelper;
+import com.hbm.ntm.util.HbmRegistryUtil;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -45,6 +51,7 @@ import net.minecraft.network.Connection;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Inventory;
@@ -74,11 +81,15 @@ public class PWRControllerBlockEntity extends HbmFluidNetworkBlockEntity
     public static final long HULL_HEAT_CAPACITY_BASE = 10_000_000L;
     public static final double USE_DISTANCE_SQR = 128.0D;
     private static final int MAX_SIZE = 4096;
+    private static final Direction[] FACES = Direction.values();
+    private static final ResourceLocation REACTOR_LOOP = LegacySoundIds.resolveLocation("hbm:block.reactorLoop");
     private static final int[] AUTOMATION_SLOTS = {SLOT_FUEL_INPUT, SLOT_HOT_OUTPUT};
     public static final String[] ROR = new String[] {
             RORInfo.PREFIX_VALUE + "rods",
             RORInfo.PREFIX_VALUE + "coreheat",
             RORInfo.PREFIX_VALUE + "hullheat",
+            RORInfo.PREFIX_VALUE + "coldbuf",
+            RORInfo.PREFIX_VALUE + "hotbuf",
             RORInfo.PREFIX_VALUE + "flux",
             RORInfo.PREFIX_VALUE + "depletion",
             RORInfo.PREFIX_FUNCTION + "setrods" + RORInteractive.NAME_SEPARATOR + "percent",
@@ -87,6 +98,8 @@ public class PWRControllerBlockEntity extends HbmFluidNetworkBlockEntity
 
     private final HbmFluidTank coolantTank;
     private final HbmFluidTank hotCoolantTank;
+    private final List<HbmFluidTank> inputs;
+    private final List<HbmFluidTank> outputs;
     private final ItemStackHandler items = new ItemStackHandler(SLOT_COUNT) {
         @Override
         protected void onContentsChanged(int slot) {
@@ -129,7 +142,8 @@ public class PWRControllerBlockEntity extends HbmFluidNetworkBlockEntity
     private int unloadDelay;
     private boolean assembled;
     private Object audioLoop;
-    private final List<BlockPos> ports = new ArrayList<>();
+    private Set<BlockPos> ports = Set.of();
+    private List<FluidPort> fluidPorts = List.of();
     private final List<BlockPos> rods = new ArrayList<>();
 
     public PWRControllerBlockEntity(BlockPos pos, BlockState state) {
@@ -142,38 +156,42 @@ public class PWRControllerBlockEntity extends HbmFluidNetworkBlockEntity
         super(ModBlockEntities.PWR_CONTROLLER.get(), pos, state, List.of(coolantTank, hotCoolantTank));
         this.coolantTank = coolantTank;
         this.hotCoolantTank = hotCoolantTank;
+        this.inputs = List.of(coolantTank);
+        this.outputs = List.of(hotCoolantTank);
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, PWRControllerBlockEntity pwr) {
         boolean changed = pwr.updatePwrTankTypesFromIdentifier();
         HbmFluidNetworkBlockEntity.serverTick(level, pos, state, pwr);
         changed |= pwr.tickServer(level);
+        if (pwr.isRemoved()) {
+            return;
+        }
         pwr.networkPackNT(150);
         if (changed) {
             pwr.setChanged();
-            level.sendBlockUpdated(pos, state, state, Block.UPDATE_CLIENTS);
         }
     }
 
     public static void clientTick(Level level, BlockPos pos, BlockState state, PWRControllerBlockEntity pwr) {
-        pwr.audioLoop = LegacyMachineAudioBridge.updateLoop(pwr.audioLoop, pwr,
-                "hbm:block.reactorLoop", pwr.amountLoaded > 0, Double.POSITIVE_INFINITY, 10.0F, pwr.getVolume(1.0F), 1.0F,
+        boolean active = pwr.amountLoaded > 0 && LegacyMachineAudioBridge.hasSoundOrSubtitles();
+        if (!active && pwr.audioLoop == null) {
+            return;
+        }
+        pwr.audioLoop = LegacyMachineAudioBridge.updateLoop(pwr.audioLoop, pwr, REACTOR_LOOP,
+                active, Double.POSITIVE_INFINITY, 10.0F, pwr.getVolume(1.0F), 1.0F,
                 0.0D, 0.0D, 0.0D);
     }
 
     public void assemble(Player player) {
-        if (level == null || level.isClientSide) {
+        if (level == null || level.isClientSide || isRemoved() || assembled) {
             return;
         }
-        AssemblyResult result = scanAssembly(level);
-        if (!result.ok()) {
-            if (player instanceof ServerPlayer serverPlayer) {
-                sendAssemblyErrorMarker(serverPlayer, result.error(), result.errorPos());
-            }
-            assembled = false;
-            setChanged();
+        AssemblyResult result = scanAssembly(level, player);
+        if (result == null) {
             return;
         }
+        List<PWRAssembledBlockEntity> converted = new ArrayList<>();
         for (Map.Entry<BlockPos, BlockState> entry : result.parts().entrySet()) {
             BlockPos pos = entry.getKey();
             BlockState original = entry.getValue();
@@ -181,24 +199,88 @@ public class PWRControllerBlockEntity extends HbmFluidNetworkBlockEntity
                 continue;
             }
             boolean port = isPwrPort(original);
-            level.setBlock(pos, ModBlocks.PWR_BLOCK.get().defaultBlockState()
-                    .setValue(com.hbm.ntm.block.PWRAssembledBlock.PORT, port), Block.UPDATE_ALL);
-            if (level.getBlockEntity(pos) instanceof PWRAssembledBlockEntity assembledBlock) {
-                assembledBlock.setOriginal(original, worldPosition, port);
+            BlockState facade = ModBlocks.PWR_BLOCK.get().defaultBlockState().setValue(PWRAssembledBlock.PORT, port);
+            // UPDATE_ALL can run neighbour callbacks during conversion. Never
+            // commit a graph containing a replaced component or a missing proxy.
+            boolean placed = !isRemoved() && HbmRegistryUtil.isBlockLoaded(level, pos) && level.getBlockState(pos) == original
+                    && level.setBlock(pos, facade, Block.UPDATE_ALL);
+            if (placed && level.getBlockState(pos).is(facade.getBlock())) {
+                BlockEntity candidate = level.getBlockEntity(pos);
+                if (candidate instanceof PWRAssembledBlockEntity part && part.isUnclaimed()) {
+                    // Record our original even if a callback already flipped the port bit.
+                    part.setOriginal(original, worldPosition, port);
+                    converted.add(part);
+                    if (part.getBlockState() == facade) {
+                        continue;
+                    }
+                } else if (candidate == null) {
+                    level.setBlock(pos, original, Block.UPDATE_ALL);
+                }
+            }
+            rollbackAssembly(converted, player, pos);
+            return;
+        }
+        if (isRemoved() || level.getBlockEntity(worldPosition) != this
+                || level.getBlockState(worldPosition) != result.parts().get(worldPosition)) {
+            rollbackAssembly(converted, player, worldPosition);
+            return;
+        }
+        for (PWRAssembledBlockEntity part : converted) {
+            if (part.isRemoved() || !part.isLinkedTo(worldPosition)
+                    || part.getOriginalState() != result.parts().get(part.getBlockPos())
+                    || !part.getBlockState().is(ModBlocks.PWR_BLOCK.get())
+                    || part.getBlockState().getValue(PWRAssembledBlock.PORT) != part.isPort()) {
+                rollbackAssembly(converted, player, part.getBlockPos());
+                return;
             }
         }
         setup(result.parts(), result.rods());
-        assembled = true;
-        setChanged();
+        setAssembled(true);
+    }
+
+    private void rollbackAssembly(List<PWRAssembledBlockEntity> converted, Player player, BlockPos failed) {
+        for (int i = converted.size() - 1; i >= 0; i--) {
+            PWRAssembledBlockEntity part = converted.get(i);
+            BlockPos at = part.getBlockPos();
+            if (!part.isRemoved() && part.isLinkedTo(worldPosition) && HbmRegistryUtil.isBlockLoaded(level, at)
+                    && level.getBlockEntity(at) == part) {
+                part.restoreOriginalBlock();
+            }
+        }
+        sendAssemblyErrorMarker(player, "text.hbm_ntm_rebirth.a3f6f91b093f", failed);
     }
 
     public void setAssembled(boolean assembled) {
+        if (this.assembled == assembled) {
+            return;
+        }
         this.assembled = assembled;
+        rebuildFluidPorts();
         setChanged();
+        if (level != null && !level.isClientSide && !isRemoved()) {
+            if (!assembled) {
+                refreshFluidNetworkSubscriptionsNoReport();
+            }
+            // The legacy binary packet carries the running values but no assembly bit.
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
+        }
     }
 
     public boolean isAssembled() {
         return assembled;
+    }
+
+    boolean ownsPort(BlockPos pos) {
+        return assembled && !isRemoved() && ports.contains(pos);
+    }
+
+    private static Set<BlockPos> orderedPorts(List<BlockPos> positions) {
+        // Keep the original traversal order for direct transfer and both save formats.
+        return switch (positions.size()) {
+            case 0 -> Set.of();
+            case 1 -> Set.of(positions.get(0));
+            default -> new LinkedHashSet<>(positions);
+        };
     }
 
     public ItemStackHandler getItems() {
@@ -308,29 +390,24 @@ public class PWRControllerBlockEntity extends HbmFluidNetworkBlockEntity
             rodTarget = Math.max(0, Math.min(100, data.getInt("control")));
             setChanged();
         }
-        if (data.contains("jettison")) {
+        if (data.getBoolean("jettison")) {
             jettisonFuel();
         }
     }
 
     @Override
     public List<HbmFluidTank> getReceivingTanks() {
-        return List.of(coolantTank);
+        return inputs;
     }
 
     @Override
     public List<HbmFluidTank> getSendingTanks() {
-        return List.of(hotCoolantTank);
+        return outputs;
     }
 
     @Override
     public boolean supportsFluidSettingsCopy() {
         return false;
-    }
-
-    @Override
-    public List<HbmFluidTank> getAllTanks() {
-        return List.of(coolantTank, hotCoolantTank);
     }
 
     @Override
@@ -351,17 +428,32 @@ public class PWRControllerBlockEntity extends HbmFluidNetworkBlockEntity
     }
 
     @Override
-    protected Iterable<FluidPort> getFluidPorts() {
-        List<FluidPort> result = new ArrayList<>();
+    protected List<FluidPort> getFluidPorts() {
+        return assembled ? fluidPorts : List.of();
+    }
+
+    @Override
+    protected List<FluidPort> snapshotNetworkFluidPorts(FluidType type) {
+        // Geometry is replaced, never mutated. Old snapshots stay valid for detach.
+        return getFluidPorts();
+    }
+
+    private void rebuildFluidPorts() {
+        markPortsDirty();
+        if (!assembled || ports.isEmpty()) {
+            fluidPorts = List.of();
+            return;
+        }
+        List<FluidPort> result = new ArrayList<>(ports.size() * FACES.length);
         for (BlockPos port : ports) {
             BlockPos relative = port.subtract(worldPosition);
-            for (Direction direction : Direction.values()) {
+            for (Direction direction : FACES) {
                 result.add(FluidPort.of(relative.getX() + direction.getStepX(),
                         relative.getY() + direction.getStepY(),
                         relative.getZ() + direction.getStepZ(), direction));
             }
         }
-        return result;
+        fluidPorts = List.copyOf(result);
     }
 
     @Override
@@ -375,10 +467,17 @@ public class PWRControllerBlockEntity extends HbmFluidNetworkBlockEntity
     }
 
     @Override
+    protected boolean shouldRefreshFluidNodeStateNow() {
+        // The controller has no local node. Hashing all faces and periodically
+        // removing a nonexistent node would also tear down live remote roles.
+        return getFluidNode() != null;
+    }
+
+    @Override
     protected boolean shouldRefreshFluidNetworkSubscriptionsEveryTick() {
         // TileEntityPWRController retried assembled coolant receivers from
         // updateEntity on every legacy server tick.
-        return true;
+        return assembled && !fluidPorts.isEmpty();
     }
 
     @Override
@@ -393,12 +492,12 @@ public class PWRControllerBlockEntity extends HbmFluidNetworkBlockEntity
 
     @Override
     protected List<HbmFluidTank> getInputTanks(@Nullable Direction side) {
-        return List.of(coolantTank);
+        return inputs;
     }
 
     @Override
     protected List<HbmFluidTank> getOutputTanks(@Nullable Direction side) {
-        return List.of(hotCoolantTank);
+        return outputs;
     }
 
     @Override
@@ -469,22 +568,24 @@ public class PWRControllerBlockEntity extends HbmFluidNetworkBlockEntity
         channelCount = tag.getInt("channelCount");
         sourceCount = tag.getInt("sourceCount");
         heatsinkCount = tag.getInt("heatsinkCount");
-        ports.clear();
-        ports.addAll(loadPositions(tag, "ports"));
-        if (ports.isEmpty()) {
-            ports.addAll(loadLegacyPositions(tag, "p", "portCount"));
-        }
+        List<BlockPos> savedPorts = loadPositions(tag, "ports");
+        ports = orderedPorts(savedPorts.isEmpty() ? loadLegacyPositions(tag, "p", "portCount") : savedPorts);
         rods.clear();
         rods.addAll(loadPositions(tag, "rods"));
         if (rods.isEmpty()) {
             rods.addAll(loadLegacyPositions(tag, "r", "rodCount"));
         }
         rodCount = rods.size();
+        if (rodCount == 0 || sourceCount <= 0) {
+            assembled = false;
+        }
+        rebuildFluidPorts();
     }
 
     @Override
     public CompoundTag getClientSyncTag() {
         CompoundTag tag = super.getClientSyncTag();
+        tag.putBoolean("assembled", assembled);
         tag.putInt("rodCount", rodCount);
         tag.putLong("coreHeatL", coreHeat);
         tag.putLong("hullHeatL", hullHeat);
@@ -502,6 +603,7 @@ public class PWRControllerBlockEntity extends HbmFluidNetworkBlockEntity
     @Override
     public void handleClientSyncTag(CompoundTag tag) {
         super.handleClientSyncTag(tag);
+        if (tag.contains("assembled")) assembled = tag.getBoolean("assembled");
         if (tag.contains("rodCount")) rodCount = tag.getInt("rodCount");
         if (tag.contains("coreHeatL")) coreHeat = tag.getLong("coreHeatL");
         if (tag.contains("hullHeatL")) hullHeat = tag.getLong("hullHeatL");
@@ -580,6 +682,8 @@ public class PWRControllerBlockEntity extends HbmFluidNetworkBlockEntity
         if ((RORInfo.PREFIX_VALUE + "rods").equals(name)) return "" + (int) (100 - rodLevel);
         if ((RORInfo.PREFIX_VALUE + "coreheat").equals(name)) return "" + coreHeat;
         if ((RORInfo.PREFIX_VALUE + "hullheat").equals(name)) return "" + hullHeat;
+        if ((RORInfo.PREFIX_VALUE + "coldbuf").equals(name)) return Integer.toString(coolantTank.getFill());
+        if ((RORInfo.PREFIX_VALUE + "hotbuf").equals(name)) return Integer.toString(hotCoolantTank.getFill());
         if ((RORInfo.PREFIX_VALUE + "flux").equals(name)) return "" + (int) flux;
         if ((RORInfo.PREFIX_VALUE + "depletion").equals(name)) {
             return "" + getDepletionPercent();
@@ -636,30 +740,35 @@ public class PWRControllerBlockEntity extends HbmFluidNetworkBlockEntity
     }
 
     private boolean tickServer(Level level) {
+        // The source counts down even while the structure is open.
+        if (!surroundingChunksLoaded(level)) {
+            unloadDelay = 60;
+        } else if (unloadDelay > 0) {
+            unloadDelay--;
+        }
+        if (!assembled) {
+            return false;
+        }
         long oldCore = coreHeat;
         long oldHull = hullHeat;
         double oldFlux = flux;
         int oldInput = coolantTank.getFill();
         int oldOutput = hotCoolantTank.getFill();
-        double oldTarget = rodTarget;
+        double oldLevel = rodLevel;
+        double oldProgress = progress;
+        double oldProcessTime = processTime;
         int oldType = typeLoaded;
         int oldAmount = amountLoaded;
-        if (!assembled) {
-            return oldInput != coolantTank.getFill() || oldOutput != hotCoolantTank.getFill();
-        }
-        if (unloadDelay > 0) {
-            unloadDelay--;
-        }
-        if (!surroundingChunksLoaded(level)) {
-            unloadDelay = 60;
-        }
-        if (hotCoolantTank.getFill() > 0) {
-            tryProvideFluidToPorts(hotCoolantTank.getTankType(), hotCoolantTank.getPressure(), this);
+        // The network tick already subscribed the hot provider on every face.
+        // Only the direct receiver half remains, in the original port order.
+        for (int i = 0; hotCoolantTank.getFill() > 0 && i < fluidPorts.size(); i++) {
+            HbmFluidUtil.tryProvideDirectlyToPort(level, worldPosition, fluidPorts.get(i),
+                    hotCoolantTank.getTankType(), hotCoolantTank.getPressure(), this);
         }
         if (unloadDelay > 0) {
             coreHeat = 0;
             hullHeat = 0;
-            return true;
+            return oldCore != 0 || oldHull != 0 || oldOutput != hotCoolantTank.getFill();
         }
         loadFuelFromSlot();
         approachRods();
@@ -716,7 +825,8 @@ public class PWRControllerBlockEntity extends HbmFluidNetworkBlockEntity
         }
         return oldCore != coreHeat || oldHull != hullHeat || oldFlux != flux
                 || oldInput != coolantTank.getFill() || oldOutput != hotCoolantTank.getFill()
-                || oldTarget != rodTarget || oldType != typeLoaded || oldAmount != amountLoaded;
+                || oldLevel != rodLevel || oldProgress != progress || oldProcessTime != processTime
+                || oldType != typeLoaded || oldAmount != amountLoaded;
     }
 
     private boolean surroundingChunksLoaded(Level level) {
@@ -778,7 +888,7 @@ public class PWRControllerBlockEntity extends HbmFluidNetworkBlockEntity
         channelCount = 0;
         heatsinkCount = 0;
         sourceCount = 0;
-        ports.clear();
+        List<BlockPos> portPositions = new ArrayList<>();
         rods.clear();
         int connectionsDouble = 0;
         int connectionsControlledDouble = 0;
@@ -795,12 +905,13 @@ public class PWRControllerBlockEntity extends HbmFluidNetworkBlockEntity
             } else if (isPwrSource(state)) {
                 sourceCount++;
             } else if (isPwrPort(state)) {
-                ports.add(entry.getKey().immutable());
+                portPositions.add(entry.getKey().immutable());
             }
         }
+        ports = orderedPorts(portPositions);
         for (BlockPos fuelPos : rodPositions) {
             rods.add(fuelPos.immutable());
-            for (Direction direction : Direction.values()) {
+            for (Direction direction : FACES) {
                 boolean controlled = false;
                 for (int i = 1; i < 16; i++) {
                     BlockPos check = fuelPos.relative(direction, i);
@@ -836,10 +947,12 @@ public class PWRControllerBlockEntity extends HbmFluidNetworkBlockEntity
         coreHeatCapacity = CORE_HEAT_CAPACITY_BASE + heatsinkCount * (CORE_HEAT_CAPACITY_BASE / 20L);
     }
 
-    private AssemblyResult scanAssembly(Level level) {
+    @Nullable
+    private AssemblyResult scanAssembly(Level level, Player player) {
         Map<BlockPos, BlockState> parts = new HashMap<>();
         Set<BlockPos> rods = new HashSet<>();
-        Set<BlockPos> sources = new HashSet<>();
+        Set<BlockPos> gaps = new HashSet<>();
+        boolean hasSource = false;
         Direction facing = getBlockState().hasProperty(HorizontalMachineBlock.FACING)
                 ? getBlockState().getValue(HorizontalMachineBlock.FACING)
                 : Direction.NORTH;
@@ -849,11 +962,17 @@ public class PWRControllerBlockEntity extends HbmFluidNetworkBlockEntity
         parts.put(worldPosition.immutable(), getBlockState());
         while (!queue.isEmpty()) {
             BlockPos pos = queue.removeFirst();
-            if (parts.containsKey(pos)) {
+            if (parts.containsKey(pos) || gaps.contains(pos)) {
                 continue;
             }
             if (parts.size() >= MAX_SIZE) {
-                return AssemblyResult.error("text.hbm_ntm_rebirth.77156dc0636b", pos.immutable());
+                sendAssemblyErrorMarker(player, "text.hbm_ntm_rebirth.77156dc0636b", pos);
+                return null;
+            }
+            // Never force a chunk load while tracing an open structure.
+            if (!HbmRegistryUtil.isBlockLoaded(level, pos)) {
+                sendAssemblyErrorMarker(player, "", pos);
+                return null;
             }
             BlockState state = level.getBlockState(pos);
             if (isValidCasing(state)) {
@@ -865,10 +984,8 @@ public class PWRControllerBlockEntity extends HbmFluidNetworkBlockEntity
                 if (isPwrFuel(state)) {
                     rods.add(pos.immutable());
                 }
-                if (isPwrSource(state)) {
-                    sources.add(pos.immutable());
-                }
-                for (Direction direction : Direction.values()) {
+                hasSource |= isPwrSource(state);
+                for (Direction direction : FACES) {
                     BlockPos next = pos.relative(direction);
                     if (!parts.containsKey(next)) {
                         queue.add(next);
@@ -876,19 +993,25 @@ public class PWRControllerBlockEntity extends HbmFluidNetworkBlockEntity
                 }
                 continue;
             }
-            return AssemblyResult.error("text.hbm_ntm_rebirth.a3f6f91b093f", pos.immutable());
+            gaps.add(pos);
+        }
+        if (!gaps.isEmpty()) {
+            sendAssemblyErrorMarkers(player, "text.hbm_ntm_rebirth.a3f6f91b093f", gaps);
         }
         if (rods.isEmpty()) {
-            return AssemblyResult.error("text.hbm_ntm_rebirth.93d80d24e2e0", worldPosition);
+            sendAssemblyErrorMarker(player, "text.hbm_ntm_rebirth.93d80d24e2e0", worldPosition);
         }
-        if (sources.isEmpty()) {
-            return AssemblyResult.error("text.hbm_ntm_rebirth.28ae09a8bb39", worldPosition);
+        if (!hasSource) {
+            sendAssemblyErrorMarker(player, "text.hbm_ntm_rebirth.28ae09a8bb39", worldPosition);
         }
-        return new AssemblyResult(true, "", parts, rods);
+        return gaps.isEmpty() && !rods.isEmpty() && hasSource ? new AssemblyResult(parts, rods) : null;
     }
 
     private void loadFuelFromSlot() {
         ItemStack input = items.getStackInSlot(SLOT_FUEL_INPUT);
+        if (input.isEmpty()) {
+            return;
+        }
         int index = PWRFuelRuntime.fuelIndex(input);
         if (index < 0) {
             return;
@@ -908,17 +1031,32 @@ public class PWRControllerBlockEntity extends HbmFluidNetworkBlockEntity
         setChanged();
     }
 
-    private void sendAssemblyErrorMarker(ServerPlayer player, String message, BlockPos pos) {
+    private void sendAssemblyErrorMarker(Player player, String message, BlockPos pos) {
+        sendAssemblyErrorMarkers(player, message, Set.of(pos));
+    }
+
+    private void sendAssemblyErrorMarkers(Player player, String message, Set<BlockPos> positions) {
+        if (!(player instanceof ServerPlayer serverPlayer)) {
+            return;
+        }
         CompoundTag data = new CompoundTag();
         data.putString("type", ParticleUtil.TYPE_MARKER);
         data.putInt("color", 0xff0000);
         data.putInt("expires", 5_000);
         data.putDouble("dist", 128D);
-        if (message != null && !message.isBlank()) {
-            data.putString("label", message);
+        data.putString("label", message);
+        // Keep the ordinary marker as the first position. All remaining gaps
+        // share the same recipient, label, appearance and five-second lifetime.
+        var iterator = positions.iterator();
+        BlockPos pos = iterator.next();
+        if (iterator.hasNext()) {
+            long[] extra = new long[positions.size() - 1];
+            for (int i = 0; i < extra.length; i++) {
+                extra[i] = iterator.next().asLong();
+            }
+            data.putLongArray(ParticleUtil.MARKER_EXTRA_POSITIONS, extra);
         }
-        BlockPos markerPos = pos == null ? worldPosition : pos;
-        ModMessages.sendAuxParticle(player, markerPos.getX(), markerPos.getY(), markerPos.getZ(), data);
+        ModMessages.sendAuxParticle(serverPlayer, pos.getX(), pos.getY(), pos.getZ(), data);
     }
 
     private void tryPushHotFuel(int index) {
@@ -954,17 +1092,23 @@ public class PWRControllerBlockEntity extends HbmFluidNetworkBlockEntity
     }
 
     private void updateCoolant() {
+        if (hullHeat <= 0 || coolantTank.getFill() <= 0 || hotCoolantTank.getSpace() <= 0) {
+            return;
+        }
         HeatableFluidTrait trait = coolantTank.getTankType().getTrait(HeatableFluidTrait.class);
-        if (trait == null || trait.getEfficiency(HeatingType.PWR) <= 0.0D) {
+        double efficiency = trait == null ? 0.0D : trait.getEfficiency(HeatingType.PWR);
+        if (efficiency <= 0.0D || !Double.isFinite(efficiency)) {
+            return;
+        }
+        HeatingStep step = trait.getFirstStep();
+        if (!validHeatingStep(step) || step.producedType() != hotCoolantTank.getTankType()) {
             return;
         }
         double coolingEff = channelCount / (double) getRodCountForCoolant() * 0.1D;
         if (coolingEff > 1.0D) {
             coolingEff = 1.0D;
         }
-        int heatToUse = (int) Math.min(Math.min(hullHeat, (long) (hullHeat * coolingEff
-                * trait.getEfficiency(HeatingType.PWR))), 2_000_000_000L);
-        HeatingStep step = trait.getFirstStep();
+        int heatToUse = (int) Math.min(Math.min(hullHeat, (long) (hullHeat * coolingEff * efficiency)), 2_000_000_000L);
         int coolCycles = coolantTank.getFill() / step.amountRequired();
         int hotCycles = (hotCoolantTank.getMaxFill() - hotCoolantTank.getFill()) / step.amountProduced();
         int heatCycles = heatToUse / step.heatRequired();
@@ -976,13 +1120,25 @@ public class PWRControllerBlockEntity extends HbmFluidNetworkBlockEntity
 
     private void setupTanks() {
         HeatableFluidTrait trait = coolantTank.getTankType().getTrait(HeatableFluidTrait.class);
-        if (trait == null || trait.getEfficiency(HeatingType.PWR) <= 0.0D) {
+        double efficiency = trait == null ? 0.0D : trait.getEfficiency(HeatingType.PWR);
+        if (!Double.isFinite(efficiency)) {
+            return;
+        }
+        if (efficiency <= 0.0D) {
             coolantTank.setTankType(HbmFluids.NONE);
             hotCoolantTank.setTankType(HbmFluids.NONE);
             return;
         }
         HeatingStep step = trait.getFirstStep();
-        hotCoolantTank.setTankType(step.producedType());
+        // An incomplete custom definition must not relabel (and empty) stored output.
+        if (validHeatingStep(step)) {
+            hotCoolantTank.setTankType(step.producedType());
+        }
+    }
+
+    private static boolean validHeatingStep(@Nullable HeatingStep step) {
+        return step != null && step.amountRequired() > 0 && step.amountProduced() > 0 && step.heatRequired() > 0
+                && step.producedType() != null && step.producedType() != HbmFluids.NONE;
     }
 
     private boolean updatePwrTankTypesFromIdentifier() {
@@ -1062,7 +1218,7 @@ public class PWRControllerBlockEntity extends HbmFluidNetworkBlockEntity
         return state.is(ModBlocks.PWR_PORT.get());
     }
 
-    private static void savePositions(CompoundTag tag, String key, List<BlockPos> positions) {
+    private static void savePositions(CompoundTag tag, String key, Collection<BlockPos> positions) {
         ListTag list = new ListTag();
         for (BlockPos pos : positions) {
             CompoundTag entry = new CompoundTag();
@@ -1084,11 +1240,11 @@ public class PWRControllerBlockEntity extends HbmFluidNetworkBlockEntity
         return positions;
     }
 
-    private static void saveLegacyPositions(CompoundTag tag, String prefix, String countKey, List<BlockPos> positions) {
+    private static void saveLegacyPositions(CompoundTag tag, String prefix, String countKey, Collection<BlockPos> positions) {
         tag.putInt(countKey, positions.size());
-        for (int i = 0; i < positions.size(); i++) {
-            BlockPos pos = positions.get(i);
-            tag.putIntArray(prefix + i, new int[] {pos.getX(), pos.getY(), pos.getZ()});
+        int i = 0;
+        for (BlockPos pos : positions) {
+            tag.putIntArray(prefix + i++, new int[] {pos.getX(), pos.getY(), pos.getZ()});
         }
     }
 
@@ -1119,15 +1275,7 @@ public class PWRControllerBlockEntity extends HbmFluidNetworkBlockEntity
         return tag.contains(key) || tag.contains(key + "_type") || tag.contains(key + "_type_id");
     }
 
-    private record AssemblyResult(boolean ok, String error, Map<BlockPos, BlockState> parts, Set<BlockPos> rods,
-            @Nullable BlockPos errorPos) {
-        AssemblyResult(boolean ok, String error, Map<BlockPos, BlockState> parts, Set<BlockPos> rods) {
-            this(ok, error, parts, rods, null);
-        }
-
-        static AssemblyResult error(String message, BlockPos pos) {
-            return new AssemblyResult(false, message, Map.of(), Set.of(), pos);
-        }
+    private record AssemblyResult(Map<BlockPos, BlockState> parts, Set<BlockPos> rods) {
     }
 
     private class AccessibleItemHandler implements IItemHandler {

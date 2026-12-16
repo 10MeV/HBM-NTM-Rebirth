@@ -918,6 +918,10 @@ public class LegacyVisibleMachineRenderer<T extends BlockEntity> implements Bloc
         if (renderChunkBakedStaticsInBer()) {
             return false;
         }
+        if (state.getBlock() instanceof BlastFurnaceBlock
+                && !state.getValue(BlastFurnaceBlock.TILTED)) {
+            return true;
+        }
         if (state.getBlock() instanceof GasFlareBlock
                 && state.hasProperty(GasFlareBlock.TILTED)
                 && !state.getValue(GasFlareBlock.TILTED)) {
@@ -1590,7 +1594,8 @@ public class LegacyVisibleMachineRenderer<T extends BlockEntity> implements Bloc
             renderRadGenUntexturedPart(model, "Light", poseStack, buffer, RADGEN_LIGHT_OFF_RED,
                     RADGEN_LIGHT_OFF_GREEN, RADGEN_LIGHT_OFF_BLUE, 255, renderMode);
         }
-        renderRadGenTintedPart(model, "Glass", WHITE_TEXTURE, poseStack, buffer, packedLight, packedOverlay,
+        renderRadGenTintedPart(model, "Glass", com.hbm.ntm.client.obj.LegacyModelLayerTextures.RADGEN_GLASS_UNDERLAY,
+                poseStack, buffer, packedLight, packedOverlay,
                 RADGEN_GLASS_RED, RADGEN_GLASS_GREEN, RADGEN_GLASS_BLUE, RADGEN_GLASS_ALPHA,
                 LegacyTexturedRenderMode.TRANSLUCENT_NO_DEPTH_WRITE);
     }
@@ -3237,7 +3242,8 @@ public class LegacyVisibleMachineRenderer<T extends BlockEntity> implements Bloc
                             packedLight, packedOverlay, red, green, blue, alpha, false, renderMode,
                             LegacyWavefrontModel.UvTransform.DEFAULT, handle);
                 } else if ("Glass".equals(plan.partName())) {
-                    ObjMachineModels.RADGEN.renderOnlyInCallOrder(WHITE_TEXTURE, poseStack, buffer,
+                    ObjMachineModels.RADGEN.renderOnlyInCallOrder(
+                            com.hbm.ntm.client.obj.LegacyModelLayerTextures.RADGEN_GLASS_UNDERLAY, poseStack, buffer,
                             packedLight, packedOverlay, red, green, blue, alpha, false, renderMode,
                             LegacyWavefrontModel.UvTransform.DEFAULT, handle);
                 } else {

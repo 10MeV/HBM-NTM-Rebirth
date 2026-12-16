@@ -62,6 +62,7 @@ public class RTTYPagerScreen extends Screen {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        LegacyGuiElements.unfocusTextFieldOutside(this, mouseX, mouseY);
         if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT
                 && LegacyGuiElements.checkClick(mouseX, mouseY, leftPos, topPos, SAVE_X, SAVE_Y, SAVE_SIZE, SAVE_SIZE)) {
             saveChannel();
@@ -73,6 +74,9 @@ public class RTTYPagerScreen extends Screen {
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (LegacyGuiElements.handleTextFieldKey(getFocused(), keyCode, scanCode, modifiers)) {
+            return true;
+        }
         if (keyCode == GLFW.GLFW_KEY_ESCAPE || keyCode == Minecraft.getInstance().options.keyInventory.getKey().getValue()) {
             onClose();
             return true;

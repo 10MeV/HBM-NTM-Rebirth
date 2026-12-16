@@ -225,6 +225,10 @@ public class HbmBlockLootProvider extends BlockLootSubProvider {
         addNoDrop(ModBlocks.SAFE.get());
         addNoDrop(ModBlocks.MASS_STORAGE.get());
         addNoDrop(ModBlocks.VENDING_MACHINE.get());
+        dropSelf(ModBlocks.MACHINE_RADAR.get());
+        dropSelf(ModBlocks.MACHINE_RADAR_LARGE.get());
+        dropSelf(ModBlocks.MACHINE_RADAR_SCREEN.get());
+        dropSelf(ModBlocks.MACHINE_FORCEFIELD.get());
         dropSelf(ModBlocks.MACHINE_SATLINKER.get());
         dropSelf(ModBlocks.MACHINE_SATLINK.get());
         dropSelf(ModBlocks.PA_SOURCE.get());
@@ -275,6 +279,7 @@ public class HbmBlockLootProvider extends BlockLootSubProvider {
         ModBlocks.PYLON_BLOCKS.forEach(block -> dropSelf(block.get()));
         ModBlocks.BLOCK_TAB_BLOCKS.stream()
                 .filter(block -> !ModBlocks.CAP_BLOCKS.contains(block))
+                .filter(block -> block != ModBlocks.LIGHTSTONE) // Already has variant-preserving drops above.
                 .filter(block -> block != ModBlocks.BURNING_EARTH && block != ModBlocks.IMPACT_DIRT)
                 .filter(block -> !"glyphid_base".equals(block.getId().getPath()))
                 .filter(block -> !"glyphid_spawner".equals(block.getId().getPath()))

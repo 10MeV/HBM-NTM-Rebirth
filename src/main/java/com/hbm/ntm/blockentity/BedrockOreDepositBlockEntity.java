@@ -6,6 +6,7 @@ import com.hbm.ntm.fluid.HbmFluidJsonUtil;
 import com.hbm.ntm.fluid.HbmFluids;
 import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.registry.ModItems;
+import com.hbm.ntm.registry.ModBlocks;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
@@ -28,15 +29,26 @@ public class BedrockOreDepositBlockEntity extends BlockEntity implements com.hbm
     private static final String TAG_COLOR = "color";
     private static final String TAG_SHAPE = "shape";
 
-    private ItemStack resource = new ItemStack(ModItems.BEDROCK_ORE_BASE.get());
+    private ItemStack resource;
     private FluidType requiredFluid = HbmFluids.NONE;
     private int requiredFluidAmount;
     private int tier = 1;
-    private int color = 0xD78A16;
+    private int color;
     private int shape;
 
     public BedrockOreDepositBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.BEDROCK_ORE_DEPOSIT.get(), pos, state);
+        resource = defaultResource();
+        color = defaultColor();
+    }
+
+    private ItemStack defaultResource() {
+        return new ItemStack(getBlockState().is(ModBlocks.ORE_BEDROCK_COLTAN.get())
+                ? ModItems.legacyItem("fragment_coltan").get() : ModItems.BEDROCK_ORE_BASE.get());
+    }
+
+    private int defaultColor() {
+        return getBlockState().is(ModBlocks.ORE_BEDROCK_COLTAN.get()) ? 0xA0A000 : 0xD78A16;
     }
 
     public void configure(ItemStack resource, @Nullable FluidType requiredFluid, int requiredFluidAmount, int tier,
@@ -134,18 +146,17 @@ public class BedrockOreDepositBlockEntity extends BlockEntity implements com.hbm
     @Override
     public void load(CompoundTag tag) {
         super.load(tag);
-        if (tag.contains(TAG_RESOURCE, Tag.TAG_COMPOUND)) {
-            resource = ItemStack.of(tag.getCompound(TAG_RESOURCE));
-        }
+        resource = tag.contains(TAG_RESOURCE, Tag.TAG_COMPOUND)
+                ? ItemStack.of(tag.getCompound(TAG_RESOURCE)) : ItemStack.EMPTY;
         if (resource.isEmpty()) {
-            resource = new ItemStack(ModItems.BEDROCK_ORE_BASE.get());
+            resource = defaultResource();
         }
         requiredFluid = tag.contains(TAG_REQUIRED_FLUID, Tag.TAG_STRING)
                 ? HbmFluidJsonUtil.readFluidReference(tag.getString(TAG_REQUIRED_FLUID))
                 : HbmFluids.NONE;
         requiredFluidAmount = tag.getInt(TAG_REQUIRED_FLUID_AMOUNT);
         tier = Math.max(1, tag.getInt(TAG_TIER));
-        color = tag.contains(TAG_COLOR) ? tag.getInt(TAG_COLOR) : 0xD78A16;
+        color = tag.contains(TAG_COLOR) ? tag.getInt(TAG_COLOR) : defaultColor();
         shape = Math.floorMod(tag.getInt(TAG_SHAPE), 10);
     }
 

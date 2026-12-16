@@ -1,0 +1,6 @@
+{
+  "parent": "hbm_ntm_rebirth:item/platemetal_inventory",
+  "textures": {
+    "all": "hbm_ntm_rebirth:block/platemetal.light_blue"
+  }
+}

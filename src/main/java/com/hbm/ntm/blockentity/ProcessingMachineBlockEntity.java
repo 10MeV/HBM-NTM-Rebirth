@@ -11,16 +11,16 @@ import com.hbm.ntm.fluid.FluidType;
 import com.hbm.ntm.fluid.ForgeRecipeFluidHandlerAdapter;
 import com.hbm.ntm.fluid.HbmFluidItemTransfer;
 import com.hbm.ntm.fluid.HbmFluidPortSubscriptionTracker;
+import com.hbm.ntm.fluid.HbmFluidRecipeIO;
 import com.hbm.ntm.fluid.HbmFluidTank;
 import com.hbm.ntm.fluid.HbmFluidUtil.FluidPort;
 import com.hbm.ntm.fluid.HbmFluids;
-import com.hbm.ntm.fluid.HbmStandardFluidReceiver;
 import com.hbm.ntm.fluid.LegacyFluidTankPacket;
+import com.hbm.ntm.fluid.MachineFluidReceiver;
 import com.hbm.ntm.item.ItemMachineUpgrade;
 import com.hbm.ntm.item.ItemMachineUpgrade.UpgradeType;
 import com.hbm.ntm.menu.ProcessingMachineMenu;
 import com.hbm.ntm.multiblock.LegacyMultiblockPorts;
-import com.hbm.ntm.network.HbmLegacyLoadedTile;
 import com.hbm.ntm.network.HbmLegacyLoadedTileState;
 import com.hbm.ntm.player.HbmPlayerProperties;
 import com.hbm.ntm.player.HbmPlayerProperties;
@@ -31,7 +31,7 @@ import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.registry.ModBlocks;
 import com.hbm.ntm.sound.LegacyMachineAudioBridge;
 import com.hbm.ntm.util.HbmInventoryMenuHelper;
-import com.hbm.ntm.util.LegacyPatternMatcher;
+import com.hbm.ntm.util.HbmInventoryUtil;
 import com.hbm.ntm.util.LegacyUpgradeSlotSound;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -65,7 +65,7 @@ import java.util.List;
 import java.util.Map;
 
 public class ProcessingMachineBlockEntity extends BlockEntity implements MenuProvider, HbmEnergyReceiver,
-        HbmEnergyPortInspectable, HbmStandardFluidReceiver, HbmLegacyLoadedTile {
+        HbmEnergyPortInspectable, MachineFluidReceiver, ProductionMachineHost {
     private static final String TAG_INVENTORY = "items";
     private static final String TAG_CUSTOM_NAME = "name";
     private static final String TAG_ENERGY = "Energy";
@@ -121,9 +121,9 @@ public class ProcessingMachineBlockEntity extends BlockEntity implements MenuPro
                     default -> false;
                 };
                 case CRYSTALLIZER -> switch (slot) {
-                    case 0 -> level != null && ItemProcessingRecipeRuntime.find(level,
+                    case 0 -> level != null && ItemProcessingRecipeRuntime.findForSlot(level,
                             ItemProcessingRecipe.Machine.CRYSTALLIZER, stack,
-                            crystallizerTank.getTankType()) != null;
+                            crystallizerTank.getTankType(), Math.min(getSlotLimit(slot), stack.getMaxStackSize())) != null;
                     case 1 -> HbmInventoryMenuHelper.isLegacyBatteryItem(stack);
                     case 3, 4, 7 -> true;
                     case 5, 6 -> stack.getItem() instanceof ItemMachineUpgrade;
@@ -140,14 +140,12 @@ public class ProcessingMachineBlockEntity extends BlockEntity implements MenuPro
     private final HbmEnergyStorage energy = new HbmEnergyStorage(CRYSTALLIZER_MAX_POWER, CRYSTALLIZER_MAX_POWER, 0L);
     private final HbmFluidTank crystallizerTank = new HbmFluidTank(HbmFluids.PEROXIDE, CRYSTALLIZER_TANK_CAPACITY);
     /** Full machine inventory for menu/internal callers (side == null only). */
-    private final LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(() -> items);
+    private LazyOptional<IItemHandler> internalItemHandler = LazyOptional.of(() -> items);
     /** Legacy ISidedInventory view for pipes and other external automation. */
-    private final LazyOptional<IItemHandler> itemHandler = LazyOptional.of(AccessibleItemHandler::new);
-    private final LazyOptional<IEnergyStorage> energyHandler =
+    private LazyOptional<IItemHandler> itemHandler = LazyOptional.of(AccessibleItemHandler::new);
+    private LazyOptional<IEnergyStorage> energyHandler =
             LazyOptional.of(() -> new ForgeEnergyAdapter(energy, true, false));
-    private final LazyOptional<IFluidHandler> fluidHandler = LazyOptional.of(() ->
-            ForgeRecipeFluidHandlerAdapter.create(List.of(crystallizerTank), List.of(), 0,
-                    this::onFluidContentsChanged, this::isLoaded));
+    private LazyOptional<IFluidHandler> fluidHandler = createFluidCapability();
     private final HbmFluidPortSubscriptionTracker fluidPortSubscriptions = new HbmFluidPortSubscriptionTracker();
 
     private int progress;
@@ -169,7 +167,7 @@ public class ProcessingMachineBlockEntity extends BlockEntity implements MenuPro
     public ProcessingMachineBlockEntity(BlockPos pos, BlockState state, Kind kind) {
         super(ModBlockEntities.PROCESSING_MACHINE.get(), pos, state);
         this.kind = kind;
-        energy.setLoadedCheck(this::isLoaded);
+        energy.bindMachineReceiver(this);
         int maxPower = maxPowerForKind();
         energy.setMaxPower(maxPower);
         energy.setTransferRates(maxPower, 0L);
@@ -207,7 +205,6 @@ public class ProcessingMachineBlockEntity extends BlockEntity implements MenuPro
         HbmEnergyUtil.chargeStorageFromItem(machine.items.getStackInSlot(machine.batterySlot()),
                 machine.energy, machine.energy.getReceiverSpeed());
         if (machine.kind == Kind.CRYSTALLIZER) {
-            machine.markCrystallizerLadderPlayers(level, pos, state);
             HbmFluidItemTransfer.setTankTypeFromIdentifierSlot(machine.items, 7, machine.crystallizerTank, level, pos);
             HbmFluidItemTransfer.loadTankFromSlot(machine.items, 3, 4, machine.crystallizerTank);
             // TileEntityMachineCrystallizer#updateConnections refreshes its typed
@@ -279,6 +276,18 @@ public class ProcessingMachineBlockEntity extends BlockEntity implements MenuPro
                 "hbm:block.chemicalPlant", machine.isOn, 25.0D, 15.0F, machine.getVolume(1.0F), 0.75F, 0.0D, 0.0D, 0.0D);
     }
 
+    @Nullable
+    private ItemProcessingRecipe findInputRecipe(Level level) {
+        ItemStack stack = items.getStackInSlot(0);
+        if (stack.isEmpty()) return null;
+        // Existing saves can hold larger stacks than a pipe can supply today.
+        int capacity = Math.max(stack.getCount(), Math.min(items.getSlotLimit(0), stack.getMaxStackSize()));
+        return kind == Kind.CENTRIFUGE
+                ? ItemProcessingRecipeRuntime.findForSlot(level, ItemProcessingRecipe.Machine.CENTRIFUGE, stack, null, capacity)
+                : ItemProcessingRecipeRuntime.findForSlot(level, ItemProcessingRecipe.Machine.CRYSTALLIZER, stack,
+                        crystallizerTank.getTankType(), capacity);
+    }
+
     private boolean tickCentrifuge(Level level) {
         UpgradeFactors factors = centrifugeUpgradeFactors();
         consumption = factors.consumption();
@@ -290,9 +299,10 @@ public class ProcessingMachineBlockEntity extends BlockEntity implements MenuPro
             energy.setPower(Math.max(0L, energy.getPower() - consumption));
         }
 
-        ItemProcessingRecipe recipe = ItemProcessingRecipeRuntime.find(level,
-                ItemProcessingRecipe.Machine.CENTRIFUGE, items.getStackInSlot(0));
-        if (recipe == null || energy.getPower() <= 0L || !canOutput(recipe.outputStacks(), 2, 5)) {
+        ItemProcessingRecipe recipe = findInputRecipe(level);
+        // Lookup ignores quantity so pipes can add one item at a time. Work needs the full batch.
+        if (recipe == null || energy.getPower() <= 0L || !recipe.input().test(items.getStackInSlot(0))
+                || !canOutput(recipe)) {
             progress = 0;
             return wasOn;
         }
@@ -301,9 +311,8 @@ public class ProcessingMachineBlockEntity extends BlockEntity implements MenuPro
         progress += factors.speed();
         if (progress >= CENTRIFUGE_PROCESS_TIME) {
             progress = 0;
-            List<ItemStack> outputs = recipe.rollOutputStacks(level.random);
-            mergeOutputs(outputs, 2, 5);
-            items.extractItem(0, recipe.input().count(), false);
+            mergeOutputs(recipe, level);
+            HbmInventoryUtil.consumeMatchedInput(items, 0, recipe.input().count());
             return true;
         }
         return true;
@@ -319,9 +328,7 @@ public class ProcessingMachineBlockEntity extends BlockEntity implements MenuPro
 
         int cycles = getCycleCount(levels);
         for (int i = 0; i < cycles; i++) {
-            ItemProcessingRecipe recipe = ItemProcessingRecipeRuntime.find(level,
-                    ItemProcessingRecipe.Machine.CRYSTALLIZER, items.getStackInSlot(0),
-                    crystallizerTank.getTankType());
+            ItemProcessingRecipe recipe = findInputRecipe(level);
             duration = recipe == null ? 600 : crystallizerDuration(recipe, levels);
             if (recipe == null || !canCrystallize(recipe)) {
                 progress = 0;
@@ -338,21 +345,6 @@ public class ProcessingMachineBlockEntity extends BlockEntity implements MenuPro
             }
         }
         return changed || wasOn != isOn;
-    }
-
-    /**
-     * Carries TileEntityMachineCrystallizer's source-backed side ladder into
-     * the modern faux-ladder player-property path. ForgeDirection's old
-     * UP-axis rotation maps to Direction#getClockWise for horizontal facings.
-     */
-    private void markCrystallizerLadderPlayers(Level level, BlockPos pos, BlockState state) {
-        Direction side = state.getValue(HorizontalMachineBlock.FACING).getClockWise();
-        AABB ladder = new AABB(pos.getX() + 0.25D, pos.getY() + 1.0D, pos.getZ() + 0.25D,
-                pos.getX() + 0.75D, pos.getY() + 6.0D, pos.getZ() + 0.75D)
-                .move(side.getStepX() * 1.5D, 0.0D, side.getStepZ() * 1.5D);
-        for (Player player : level.getEntitiesOfClass(Player.class, ladder)) {
-            HbmPlayerProperties.markOnLadder(player);
-        }
     }
 
     /**
@@ -381,23 +373,21 @@ public class ProcessingMachineBlockEntity extends BlockEntity implements MenuPro
         if (energy.getPower() < consumption || !recipe.input().test(items.getStackInSlot(0))) {
             return false;
         }
-        if (recipe.fluidInput().isEmpty()) {
+        if (recipe.fluidInput().isEmpty()
+                || !HbmFluidRecipeIO.canConsumeInput(crystallizerTank, recipe.fluidInput().get())) {
             return false;
         }
-        if (crystallizerTank.getFill() < recipe.fluidInput().get().amount()) {
-            return false;
-        }
-        return canOutput(recipe.outputStacks(), 2, 2);
+        return canOutput(recipe);
     }
 
     private void processCrystallizerRecipe(ItemProcessingRecipe recipe, LegacyMachineUpgradeManager.Levels levels,
             Level level) {
-        mergeOutputs(recipe.rollOutputStacks(level.random), 2, 2);
+        mergeOutputs(recipe, level);
         recipe.fluidInput().ifPresent(fluid -> crystallizerTank.drain(fluid.amount(), false));
         int effect = Math.min(levels.getLevel(UpgradeType.EFFECT), 3);
         float freeChance = effect <= 0 ? 0.0F : Math.min(effect * recipe.productivity(), 0.99F);
         if (freeChance == 0.0F || freeChance < level.random.nextFloat()) {
-            items.extractItem(0, recipe.input().count(), false);
+            HbmInventoryUtil.consumeMatchedInput(items, 0, recipe.input().count());
         }
     }
 
@@ -452,36 +442,25 @@ public class ProcessingMachineBlockEntity extends BlockEntity implements MenuPro
         return crystallizerUpgradeSlotCache.get(items, 5, 6, CRYSTALLIZER_UPGRADES);
     }
 
-    private boolean canOutput(List<ItemStack> outputs, int firstSlot, int lastSlot) {
-        for (int i = 0; i < outputs.size() && firstSlot + i <= lastSlot; i++) {
-            ItemStack output = outputs.get(i);
-            if (output.isEmpty()) {
-                continue;
-            }
-            ItemStack existing = items.getStackInSlot(firstSlot + i);
-            if (!existing.isEmpty() && !LegacyPatternMatcher.matchesLegacyExact(existing, output)) {
-                return false;
-            }
-            if (!existing.isEmpty() && existing.getCount() + output.getCount() > existing.getMaxStackSize()) {
+    private boolean canOutput(ItemProcessingRecipe recipe) {
+        var outputs = recipe.outputs();
+        if (outputs.isEmpty() || outputs.size() > (kind == Kind.CENTRIFUGE ? 4 : 1)) {
+            return false;
+        }
+        for (int i = 0; i < outputs.size(); i++) {
+            if (!HbmInventoryUtil.canFitLegacyProduct(items, 2 + i, outputs.get(i))) {
                 return false;
             }
         }
-        return outputs.size() <= lastSlot - firstSlot + 1;
+        return true;
     }
 
-    private void mergeOutputs(List<ItemStack> outputs, int firstSlot, int lastSlot) {
-        for (int i = 0; i < outputs.size() && firstSlot + i <= lastSlot; i++) {
-            ItemStack output = outputs.get(i);
-            if (output.isEmpty()) {
-                continue;
-            }
-            int slot = firstSlot + i;
-            ItemStack existing = items.getStackInSlot(slot);
-            if (existing.isEmpty()) {
-                items.setStackInSlot(slot, output.copy());
-            } else if (LegacyPatternMatcher.matchesLegacyExact(existing, output)) {
-                existing.grow(output.getCount());
-                items.setStackInSlot(slot, existing);
+    private void mergeOutputs(ItemProcessingRecipe recipe, Level level) {
+        // Source slot 2 + i stays assigned even when an earlier chance result is empty.
+        for (int i = 0; i < recipe.outputs().size(); i++) {
+            ItemStack output = recipe.outputs().get(i).collapse(level.random);
+            if (!output.isEmpty()) {
+                HbmInventoryUtil.addLegacyOutput(items, 2 + i, output);
             }
         }
     }
@@ -618,7 +597,7 @@ public class ProcessingMachineBlockEntity extends BlockEntity implements MenuPro
         isOn = tag.getBoolean(TAG_IS_ON);
         if (kind == Kind.CRYSTALLIZER) {
             duration = Math.max(1, tag.getInt(TAG_DURATION));
-            if (tag.contains(TAG_TANK, Tag.TAG_COMPOUND)) {
+            if (tag.contains(TAG_TANK, Tag.TAG_INT)) {
                 crystallizerTank.readFromNbt(tag, TAG_TANK);
             }
         }
@@ -711,22 +690,40 @@ public class ProcessingMachineBlockEntity extends BlockEntity implements MenuPro
         return new ProcessingMachineMenu(containerId, inventory, this);
     }
 
-    @Override
-    public void setRemoved() {
+    private void detachMachinePorts() {
         if (kind == Kind.CRYSTALLIZER) {
             HbmEnergyUtil.unsubscribeReceiverFromPorts(level, worldPosition, crystallizerEnergyPorts(), this);
             fluidPortSubscriptions.detachAllTrackedDetailed(level, worldPosition, this, null);
+        } else {
+            HbmEnergyUtil.unsubscribeReceiverFromAllNeighborNetworks(level, worldPosition, this);
         }
+    }
+
+    @Override
+    public void setRemoved() {
+        detachMachinePorts();
         super.setRemoved();
     }
 
     @Override
     public void onChunkUnloaded() {
-        if (kind == Kind.CRYSTALLIZER) {
-            HbmEnergyUtil.unsubscribeReceiverFromPorts(level, worldPosition, crystallizerEnergyPorts(), this);
-            fluidPortSubscriptions.detachAllTrackedDetailed(level, worldPosition, this, null);
-        }
+        detachMachinePorts();
         super.onChunkUnloaded();
+    }
+
+    private LazyOptional<IFluidHandler> createFluidCapability() {
+        return LazyOptional.of(() ->
+            ForgeRecipeFluidHandlerAdapter.create(List.of(crystallizerTank), List.of(), 0,
+                    this::onMachineFluidTransfer, this::isLoaded));
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        internalItemHandler = LazyOptional.of(() -> items);
+        itemHandler = LazyOptional.of(AccessibleItemHandler::new);
+        energyHandler = LazyOptional.of(() -> new ForgeEnergyAdapter(energy, true, false));
+        fluidHandler = createFluidCapability();
     }
 
     @Override
@@ -752,7 +749,8 @@ public class ProcessingMachineBlockEntity extends BlockEntity implements MenuPro
         return super.getCapability(capability, side);
     }
 
-    private void onFluidContentsChanged() {
+    @Override
+    public void onMachineFluidTransfer() {
         setChanged();
         if (level != null && !level.isClientSide) {
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
@@ -767,6 +765,11 @@ public class ProcessingMachineBlockEntity extends BlockEntity implements MenuPro
     @Override
     public void setPower(long power) {
         energy.setPower(power);
+    }
+
+    @Override
+    public long transferPower(long power) {
+        return energy.transferPower(power);
     }
 
     @Override
@@ -795,15 +798,6 @@ public class ProcessingMachineBlockEntity extends BlockEntity implements MenuPro
             return new HbmEnergyUtil.PortSetSnapshot(0, 0, 0, 0, 0, 0, 0L, 0L);
         }
         return HbmEnergyUtil.inspectPorts(level, worldPosition, crystallizerEnergyPorts());
-    }
-
-    @Override
-    public long transferFluid(FluidType type, int pressure, long amount) {
-        long leftover = HbmStandardFluidReceiver.super.transferFluid(type, pressure, amount);
-        if (leftover != amount) {
-            onFluidContentsChanged();
-        }
-        return leftover;
     }
 
     private class AccessibleItemHandler implements IItemHandler {

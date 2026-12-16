@@ -13,14 +13,15 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 
 public class WatzStructCoreRenderer implements BlockEntityRenderer<WatzStructCoreBlockEntity> {
-    private static final TextureAtlasSprite ELEMENT_TOP = sprite("legacy_blocks/watz_element_top");
-    private static final TextureAtlasSprite ELEMENT_SIDE = sprite("legacy_blocks/watz_element_side");
-    private static final TextureAtlasSprite COOLER_TOP = sprite("legacy_blocks/watz_cooler_top");
-    private static final TextureAtlasSprite COOLER_SIDE = sprite("legacy_blocks/watz_cooler_side");
-    private static final TextureAtlasSprite RIVETED_END = sprite("legacy_blocks/watz_casing_bolted");
+    private static final ResourceLocation ELEMENT_TOP = texture("watz_element_top");
+    private static final ResourceLocation ELEMENT_SIDE = texture("watz_element_side");
+    private static final ResourceLocation COOLER_TOP = texture("watz_cooler_top");
+    private static final ResourceLocation COOLER_SIDE = texture("watz_cooler_side");
+    private static final ResourceLocation RIVETED_END = texture("watz_casing_bolted");
 
     private static final int[][] ELEMENT_OFFSETS = {
             {1, 0}, {2, 0}, {0, 1}, {0, 2}, {-1, 0}, {-2, 0}, {0, -1}, {0, -2},
@@ -70,26 +71,32 @@ public class WatzStructCoreRenderer implements BlockEntityRenderer<WatzStructCor
     }
 
     private static void renderPreview(LegacyTexturedQuadRenderer.SpritePixelQuadSink quads, int light, int alpha) {
-        renderPillar(quads, light, alpha, COOLER_TOP, COOLER_SIDE, 0, 1, 0);
-        renderPillar(quads, light, alpha, COOLER_TOP, COOLER_SIDE, 0, 2, 0);
+        // Atlas UVs can change on reload. Resolve once per preview through the shared reloadable cache.
+        TextureAtlasSprite elementTop = LegacyTexturedQuadRenderer.blockSprite(ELEMENT_TOP);
+        TextureAtlasSprite elementSide = LegacyTexturedQuadRenderer.blockSprite(ELEMENT_SIDE);
+        TextureAtlasSprite coolerTop = LegacyTexturedQuadRenderer.blockSprite(COOLER_TOP);
+        TextureAtlasSprite coolerSide = LegacyTexturedQuadRenderer.blockSprite(COOLER_SIDE);
+        TextureAtlasSprite rivetedEnd = LegacyTexturedQuadRenderer.blockSprite(RIVETED_END);
+        renderPillar(quads, light, alpha, coolerTop, coolerSide, 0, 1, 0);
+        renderPillar(quads, light, alpha, coolerTop, coolerSide, 0, 2, 0);
 
         for (int y = 0; y < 3; y++) {
             for (int[] offset : ELEMENT_OFFSETS) {
-                renderPillar(quads, light, alpha, ELEMENT_TOP, ELEMENT_SIDE, offset[0], y, offset[1]);
+                renderPillar(quads, light, alpha, elementTop, elementSide, offset[0], y, offset[1]);
             }
             for (int[] offset : COOLER_OFFSETS) {
-                renderPillar(quads, light, alpha, COOLER_TOP, COOLER_SIDE, offset[0], y, offset[1]);
+                renderPillar(quads, light, alpha, coolerTop, coolerSide, offset[0], y, offset[1]);
             }
             for (int z = -1; z < 2; z++) {
-                renderCube(quads, light, alpha, RIVETED_END, 3, y, z);
-                renderCube(quads, light, alpha, RIVETED_END, z, y, 3);
-                renderCube(quads, light, alpha, RIVETED_END, -3, y, z);
-                renderCube(quads, light, alpha, RIVETED_END, z, y, -3);
+                renderCube(quads, light, alpha, rivetedEnd, 3, y, z);
+                renderCube(quads, light, alpha, rivetedEnd, z, y, 3);
+                renderCube(quads, light, alpha, rivetedEnd, -3, y, z);
+                renderCube(quads, light, alpha, rivetedEnd, z, y, -3);
             }
-            renderCube(quads, light, alpha, RIVETED_END, 2, y, 2);
-            renderCube(quads, light, alpha, RIVETED_END, 2, y, -2);
-            renderCube(quads, light, alpha, RIVETED_END, -2, y, 2);
-            renderCube(quads, light, alpha, RIVETED_END, -2, y, -2);
+            renderCube(quads, light, alpha, rivetedEnd, 2, y, 2);
+            renderCube(quads, light, alpha, rivetedEnd, 2, y, -2);
+            renderCube(quads, light, alpha, rivetedEnd, -2, y, 2);
+            renderCube(quads, light, alpha, rivetedEnd, -2, y, -2);
         }
     }
 
@@ -107,7 +114,7 @@ public class WatzStructCoreRenderer implements BlockEntityRenderer<WatzStructCor
                 x, y, z);
     }
 
-    private static TextureAtlasSprite sprite(String name) {
-        return LegacyTexturedQuadRenderer.blockSprite(HbmNtm.MOD_ID, "block/" + name);
+    private static ResourceLocation texture(String name) {
+        return new ResourceLocation(HbmNtm.MOD_ID, "block/legacy_blocks/" + name);
     }
 }

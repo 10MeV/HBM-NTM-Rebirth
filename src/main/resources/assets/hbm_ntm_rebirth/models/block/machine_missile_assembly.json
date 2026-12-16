@@ -3,6 +3,7 @@
   "shade_quads": false,
   "emissive_ambient": false,
   "legacy_normal_mode": "face",
+  "legacy_double_sided": true,
   "model": "hbm_ntm_rebirth:models/missile_assembly.obj",
   "flip_v": true,
   "automatic_culling": false,
@@ -14,6 +15,6 @@
   },
   "textures": {
     "particle": "hbm_ntm_rebirth:block/machine_missile_assembly",
-    "default": "hbm_ntm_rebirth:block/machine_missile_assembly"
+    "default": "hbm_ntm_rebirth:models/missile_assembly"
   }
 }

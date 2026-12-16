@@ -843,7 +843,7 @@ public final class HbmEnergyUtil {
     }
 
     public static boolean isLoadedBlock(Level level, BlockPos pos) {
-        return level != null && pos != null && level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4);
+        return com.hbm.ntm.util.HbmRegistryUtil.isBlockLoaded(level, pos);
     }
 
     public record PortSnapshot(

@@ -128,10 +128,10 @@ public final class ConstructionRecipeCategory
         recipes.add(new DisplayRecipe(
                 List.of(
                         stack(ModBlocks.ICF_COMPONENT_SCAFFOLD.get(), 50),
-                        labeledStack(ModBlocks.ICF_COMPONENT_STRUCTURE_BOLTED.get(), 240),
+                        labeledStack(ModBlocks.ICF_COMPONENT_STRUCTURE.get(), 240),
                         tagStacks(DURA_BOLTS, 960),
                         tagStacks(STEEL_CAST_PLATES, 240),
-                        labeledStack(ModBlocks.ICF_COMPONENT_VESSEL_WELDED.get(), 117),
+                        labeledStack(ModBlocks.ICF_COMPONENT_VESSEL.get(), 117),
                         tagStacks(BISMOID_BRONZE_CAST_PLATES, 117),
                         stack(ModItems.BLOWTORCH.get()),
                         stack(ModItems.BOLTGUN.get())),

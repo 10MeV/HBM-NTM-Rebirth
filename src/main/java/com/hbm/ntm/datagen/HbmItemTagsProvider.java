@@ -149,7 +149,6 @@ public class HbmItemTagsProvider extends ItemTagsProvider {
         addLegacyForgeTag("circuits/capacitor_tantalium", "circuit_capacitor_tantalium");
         addLegacyForgeTag("circuits/pcb", "circuit_pcb");
         addLegacyForgeTag("circuits/chip", "circuit_chip");
-        addLegacyForgeTag("circuits/chip_bismoid", "high_performance_cpu");
         addLegacyForgeTag("circuits/analog", "circuit_analog");
         addLegacyForgeTag("circuits/basic", "circuit_basic");
         addLegacyForgeTag("circuits/advanced", "circuit_advanced");
@@ -159,12 +158,10 @@ public class HbmItemTagsProvider extends ItemTagsProvider {
         addLegacyForgeTag("circuits/controller", "circuit_controller");
         addLegacyForgeTag("circuits/controller_advanced", "circuit_controller_advanced");
         addLegacyForgeTag("circuits/quantum", "circuit_quantum");
-        addLegacyForgeTag("circuits/chip_quantum", "quantum_computing_unit");
         addLegacyForgeTag("circuits/controller_quantum", "circuit_controller_quantum");
         addLegacyForgeTag("circuits/atomic_clock", "circuit_atomic_clock");
         addLegacyForgeTag("circuits/numitron", "circuit_numitron");
-        tag(forgeItemTag("circuits")).add(ModItems.legacyItem("high_performance_cpu").get(),
-                ModItems.legacyItem("quantum_computing_unit").get()).add(ModItems.CIRCUIT_ITEMS.stream()
+        tag(forgeItemTag("circuits")).add(ModItems.CIRCUIT_ITEMS.stream()
                 .map(RegistryObject::get)
                 .toArray(Item[]::new));
         // OreDictManager.COAL.gem(Items.coal) registers metadata zero only.

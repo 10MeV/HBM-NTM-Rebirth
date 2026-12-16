@@ -3,6 +3,8 @@ package com.hbm.ntm.gametest;
 import com.hbm.ntm.HbmNtm;
 import com.hbm.ntm.blockentity.BreedingReactorBlockEntity;
 import com.hbm.ntm.blockentity.PWRControllerBlockEntity;
+import com.hbm.ntm.blockentity.ZirnoxDestroyedBlockEntity;
+import com.hbm.ntm.player.HbmLivingProperties;
 import com.hbm.ntm.registry.ModItems;
 import com.hbm.ntm.registry.ModBlocks;
 import java.util.ArrayList;
@@ -10,9 +12,11 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
 import net.minecraftforge.items.IItemHandler;
@@ -41,8 +45,122 @@ public final class NuclearProductionIoGameTests {
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "classifiedDestroyedRadiation", timeoutTicks = 100)
     public static void classifiedDestroyedCoreUsesSourceInverseSquareRadiationAndCooledDiskState(GameTestHelper helper) {
-        var level=helper.getLevel();var pos=helper.absolutePos(new BlockPos(3,3,3));var state=ModBlocks.ZIRNOX_DESTROYED.get().defaultBlockState();var host=new com.hbm.ntm.blockentity.ZirnoxDestroyedBlockEntity(pos,state);host.setLevel(level);var cow=net.minecraft.world.entity.EntityType.COW.create(level);check(cow!=null,"actual destroyedcore target");cow.setNoAi(true);cow.setPos(pos.getX()+8.5D,pos.getY()+.5D,pos.getZ()+.5D);level.addFreshEntity(cow);
-        helper.runAfterDelay(2,()->{try{for(int i=1;i<8;i++)level.removeBlock(pos.east(i),false);com.hbm.ntm.player.HbmLivingProperties.setRadiation(cow,0);host.setOnFire(false);com.hbm.ntm.blockentity.ZirnoxDestroyedBlockEntity.serverTick(level,pos,state,host);double dy=cow.getEyeY()-(pos.getY()+.5D);double expected=75000D/(64D+dy*dy);check(Math.abs(com.hbm.ntm.player.HbmLivingProperties.getRadiation(cow)-expected)<.01D,"source75000 inversesquare/airres1");var fresh=new com.hbm.ntm.blockentity.ZirnoxDestroyedBlockEntity(pos,state);fresh.load(host.saveWithoutMetadata());check(!fresh.isOnFire(),"protectedmodern onFire diskacceptsfalse");var client=new com.hbm.ntm.blockentity.ZirnoxDestroyedBlockEntity(pos,state);client.handleUpdateTag(host.getUpdateTag());check(!client.isOnFire(),"cooledstate initialpacketactual");helper.succeed();}catch(Throwable error){helper.fail(error.getMessage()==null?error.toString():error.getMessage());}finally{cow.discard();}});
+        var level = helper.getLevel();
+        // Build both rows traversed by the eye ray independently of terrain and the template's origin.
+        var pos = helper.absolutePos(new BlockPos(3, 0, 3)).atY(level.getMaxBuildHeight() - 16);
+        var path = BlockPos.betweenClosedStream(pos.east(), pos.east(8).above()).map(BlockPos::immutable).toList();
+        var original = path.stream().map(level::getBlockState).toList();
+        for (var cell : path) level.setBlock(cell, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+        var state = ModBlocks.ZIRNOX_DESTROYED.get().defaultBlockState();
+        var host = new ZirnoxDestroyedBlockEntity(pos, state);
+        host.setLevel(level);
+        var cow = EntityType.COW.create(level);
+        check(cow != null, "destroyed core radiation target");
+        cow.setNoAi(true);
+        cow.setNoGravity(true);
+        cow.setPos(pos.getX() + 8.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D);
+        check(level.addFreshEntity(cow), "target entered the level");
+        helper.runAfterDelay(2, () -> {
+            try {
+                for (int i = 1; i <= 8; i++) {
+                    check(level.isEmptyBlock(pos.east(i)) && level.isEmptyBlock(pos.east(i).above()),
+                            "unobstructed test ray at offset " + i);
+                }
+                double dy = cow.getEyeY() - (pos.getY() + 0.5D);
+                double distanceSquared = 64.0D + dy * dy;
+                host.setOnFire(false);
+                HbmLivingProperties.setRadiation(cow, 0);
+                ZirnoxDestroyedBlockEntity.serverTick(level, pos, state, host);
+                double expected = 75_000.0D / distanceSquared;
+                check(Math.abs(HbmLivingProperties.getRadiation(cow) - expected) < 0.01D,
+                        "cooled dose in air expected " + expected + " got " + HbmLivingProperties.getRadiation(cow));
+                var fresh = new ZirnoxDestroyedBlockEntity(pos, state);
+                fresh.load(host.saveWithoutMetadata());
+                check(!fresh.isOnFire(), "cooled state on disk");
+                var client = new ZirnoxDestroyedBlockEntity(pos, state);
+                client.handleUpdateTag(host.getUpdateTag());
+                check(!client.isOnFire(), "cooled state in initial update");
+
+                // The last five samples are in the upper row. Clearing only the lower row loses this shielding.
+                for (int i = 4; i <= 8; i++) {
+                    level.setBlock(pos.east(i).above(), Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
+                }
+                double resistance = 5 * Blocks.STONE.getExplosionResistance();
+                for (boolean burning : new boolean[] {false, true}) {
+                    host.setOnFire(burning);
+                    HbmLivingProperties.setRadiation(cow, 0);
+                    ZirnoxDestroyedBlockEntity.serverTick(level, pos, state, host);
+                    expected = (burning ? 500_000.0D : 75_000.0D) / resistance / distanceSquared;
+                    check(Math.abs(HbmLivingProperties.getRadiation(cow) - expected) < 0.01D,
+                            "shielded dose expected " + expected + " got " + HbmLivingProperties.getRadiation(cow));
+                }
+                helper.succeed();
+            } catch (AssertionError failure) {
+                helper.fail(failure.getMessage());
+            } finally {
+                cow.discard();
+                for (int i = 0; i < path.size(); i++) {
+                    level.setBlock(path.get(i), original.get(i), Block.UPDATE_CLIENTS);
+                }
+            }
+        });
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "zirnoxRayBoundary", timeoutTicks = 240)
+    public static void zirnoxRemnantRayWaitsForShieldingAndReadsEachChunk(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = new BlockPos(1_871_880, level.getMaxBuildHeight() - 16, 1_208_008);
+        var target = pos.east(96);
+        var middle = pos.east(40);
+        var chunk = new net.minecraft.world.level.ChunkPos(target);
+        level.setChunkForced(chunk.x, chunk.z, true);
+        helper.runAfterDelay(220, () -> {
+            level.setChunkForced(chunk.x, chunk.z, false);
+            helper.fail("remote Zirnox target chunk was not ready");
+        });
+        helper.onEachTick(() -> {
+            if (!level.areEntitiesLoaded(chunk.toLong())) return;
+            var cow = EntityType.COW.create(level);
+            try {
+                level.getChunkAt(pos);
+                check(cow != null, "Zirnox ray target");
+                cow.setNoAi(true);
+                cow.setNoGravity(true);
+                cow.setPos(target.getX() + 0.5D, target.getY() + 0.5D - cow.getEyeHeight(), target.getZ() + 0.5D);
+                check(level.addFreshEntity(cow), "loaded target");
+                var state = ModBlocks.ZIRNOX_DESTROYED.get().defaultBlockState();
+                var host = new ZirnoxDestroyedBlockEntity(pos, state);
+                host.setOnFire(false);
+                host.setLevel(level);
+                HbmLivingProperties.setRadiation(cow, 0);
+                check(!com.hbm.ntm.util.HbmRegistryUtil.isBlockLoaded(level, middle), "unloaded middle chunk");
+                ZirnoxDestroyedBlockEntity.serverTick(level, pos, state, host);
+                check(HbmLivingProperties.getRadiation(cow) == 0
+                        && !com.hbm.ntm.util.HbmRegistryUtil.isBlockLoaded(level, middle), "no guessed air or chunk load");
+
+                for (int x = 0; x <= 96; x += 16) level.getChunkAt(pos.east(x));
+                double expected = 75_000.0D / (96 * 96);
+                ZirnoxDestroyedBlockEntity.serverTick(level, pos, state, host);
+                check(Math.abs(HbmLivingProperties.getRadiation(cow) - expected) < 0.001D, "complete air path");
+                var old = level.getBlockState(middle);
+                try {
+                    level.setBlock(middle, Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
+                    HbmLivingProperties.setRadiation(cow, 0);
+                    ZirnoxDestroyedBlockEntity.serverTick(level, pos, state, host);
+                    expected /= Blocks.STONE.getExplosionResistance();
+                    check(Math.abs(HbmLivingProperties.getRadiation(cow) - expected) < 0.001D,
+                            "stone at first block of intermediate chunk takes effect next tick");
+                } finally {
+                    level.setBlock(middle, old, Block.UPDATE_CLIENTS);
+                }
+                helper.succeed();
+            } catch (AssertionError failure) {
+                helper.fail(failure.getMessage());
+            } finally {
+                if (cow != null) cow.discard();
+                level.setChunkForced(chunk.x, chunk.z, false);
+            }
+        });
     }
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "classifiedWorldFlow")
@@ -79,8 +197,40 @@ public final class NuclearProductionIoGameTests {
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "noncoreConsoleActualControl")
     public static void noncoreConsoleSelectedControlCommandsReachActualColumnAndStopAfterTeardown(GameTestHelper helper) {
-        var level=helper.getLevel();var pos=helper.absolutePos(new BlockPos(105800,180,98000));for(int x=-1;x<=1;x++)for(int z=-1;z<=1;z++)level.getChunkAt(pos.offset(x*16,0,z*16));var block=ModBlocks.RBMK_CONSOLE.get();var state=block.defaultBlockState();level.setBlock(pos,state,Block.UPDATE_ALL);((com.hbm.ntm.multiblock.LegacyMultiblockPlaceable)block).completeDirectMultiblockPlacement(level,pos,state,null,new ItemStack(block));var console=(com.hbm.ntm.blockentity.RBMKConsoleBlockEntity)level.getBlockEntity(pos);var columnPos=pos.east(12);var column=RBMKFluidGameTests.placeColumn(level,columnPos,ModBlocks.RBMK_CONTROL);var player=net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(level);
-        try{check(console.setTarget(columnPos),"actual complete console links real controlcolumn");var control=new net.minecraft.nbt.CompoundTag();control.putDouble("level",.375D);control.putInt("sel_0",112);console.handleClientControl(player,control);check(column.controlState().targetLevel()==.375D,"source selectedcenter level reaches only actual manual control");var color=new net.minecraft.nbt.CompoundTag();color.putByte("assignColor",(byte)2);color.putIntArray("cols",new int[]{112});console.handleClientControl(player,color);equal(2,column.color().ordinal(),"source selected color assignment reaches manual column");var saved=console.saveWithoutMetadata();var fresh=new com.hbm.ntm.blockentity.RBMKConsoleBlockEntity(pos,state);fresh.load(saved);check(fresh.target().equals(columnPos),"fresh console preserves target configuration");level.removeBlock(pos,false);control.putDouble("level",.75D);console.handleClientControl(player,control);check(column.controlState().targetLevel()==.375D,"retired console cannot retarget live control rods");}finally{level.removeBlock(pos,false);level.removeBlock(columnPos,false);}helper.succeed();
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(2, 18, 2));
+        var block = (com.hbm.ntm.block.RBMKConsoleBlock) ModBlocks.RBMK_CONSOLE.get();
+        var state = block.defaultBlockState();
+        RBMKConsoleGameTests.placeFormedConsole(level, pos, state);
+        var console = (com.hbm.ntm.blockentity.RBMKConsoleBlockEntity) level.getBlockEntity(pos);
+        var columnPos = pos.east(12);
+        var column = RBMKFluidGameTests.placeColumn(level, columnPos, ModBlocks.RBMK_CONTROL);
+        var player = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(level);
+        try {
+            check(console != null && console.setTarget(columnPos), "actual complete console links real control column");
+            var control = new net.minecraft.nbt.CompoundTag();
+            control.putDouble("level", .375D);
+            control.putInt("sel_0", 112);
+            console.handleClientControl(player, control);
+            check(column.controlState().targetLevel() == .375D,
+                    "source selected center level reaches only actual manual control");
+            var color = new net.minecraft.nbt.CompoundTag();
+            color.putByte("assignColor", (byte) 2);
+            color.putIntArray("cols", new int[] {112});
+            console.handleClientControl(player, color);
+            equal(2, column.color().ordinal(), "source selected color assignment reaches manual column");
+            var fresh = new com.hbm.ntm.blockentity.RBMKConsoleBlockEntity(pos, state);
+            fresh.load(console.saveWithoutMetadata());
+            check(fresh.target().equals(columnPos), "fresh console preserves target configuration");
+            level.removeBlock(pos, false);
+            control.putDouble("level", .75D);
+            console.handleClientControl(player, control);
+            check(column.controlState().targetLevel() == .375D, "retired console cannot retarget live control rods");
+        } finally {
+            level.removeBlock(pos, false);
+            level.removeBlock(columnPos, false);
+        }
+        helper.succeed();
     }
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "noncoreGeigerLogic")
@@ -107,7 +257,11 @@ public final class NuclearProductionIoGameTests {
         var level=helper.getLevel();long time=level.getGameTime();int index=0;
         try{((net.minecraft.world.level.storage.ServerLevelData)level.getLevelData()).setGameTime(120);
             for(var block:java.util.List.of(ModBlocks.RBMK_GAUGE.get(),ModBlocks.RBMK_GRAPH.get(),ModBlocks.RBMK_INDICATOR.get(),ModBlocks.RBMK_NUMITRON.get(),ModBlocks.RBMK_KEY_PAD.get(),ModBlocks.RBMK_LEVER.get())){
-                var pos=helper.absolutePos(new BlockPos(105300+index++*16,180,98000));var state=block.defaultBlockState();var host=new com.hbm.ntm.blockentity.RBMKPanelBlockEntity(pos,state);host.setLevel(level);var config=host.getClientSyncTag();config.putBoolean("active0",true);config.putBoolean("polling0",false);config.putString("rtty0","ncpanel");config.putLong("min0",10);config.putLong("max0",20);config.putString("command0","keync");config.putString("commandOn0","onnc");config.putString("commandOff0","offnc");host.handleClientSyncTag(config);
+                var pos = helper.absolutePos(new BlockPos(1 + index++, 18, 2));
+                var state = block.defaultBlockState();
+                level.setBlock(pos, state, Block.UPDATE_ALL);
+                var host = (com.hbm.ntm.blockentity.RBMKPanelBlockEntity) level.getBlockEntity(pos);
+                var config=host.getClientSyncTag();config.putBoolean("active0",true);config.putBoolean("polling0",false);config.putString("rtty0","ncpanel");config.putLong("min0",10);config.putLong("max0",20);config.putString("command0","keync");config.putString("commandOn0","onnc");config.putString("commandOff0","offnc");host.handleClientSyncTag(config);
                 com.hbm.ntm.api.redstoneoverradio.RTTYSystem.broadcast(level,"ncpanel","17");com.hbm.ntm.api.redstoneoverradio.RTTYSystem.updateBroadcastQueue(level.getServer());com.hbm.ntm.blockentity.RBMKPanelBlockEntity.serverTick(level,pos,state,host);var result=host.getClientSyncTag();
                 switch(host.panelType()){
                     case GAUGE,NUMITRON -> equal(17,result.getLong("value0"),"actual source numeric sample");
@@ -118,7 +272,12 @@ public final class NuclearProductionIoGameTests {
                     default -> throw new AssertionError("unexpected panel fixture");
                 }
             }
-        }finally{((net.minecraft.world.level.storage.ServerLevelData)level.getLevelData()).setGameTime(time);com.hbm.ntm.api.redstoneoverradio.RTTYSystem.clear(level);}helper.succeed();
+        } finally {
+            for (int i = 0; i < index; i++) level.removeBlock(helper.absolutePos(new BlockPos(1 + i, 18, 2)), false);
+            ((net.minecraft.world.level.storage.ServerLevelData) level.getLevelData()).setGameTime(time);
+            com.hbm.ntm.api.redstoneoverradio.RTTYSystem.clear(level);
+        }
+        helper.succeed();
     }
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "noncoreTorchActualChain")
@@ -780,6 +939,7 @@ public final class NuclearProductionIoGameTests {
         ((com.hbm.ntm.multiblock.LegacyMultiblockPlaceable)block).completeDirectMultiblockPlacement(level,pos,state,null,new ItemStack(block));
         var host=(com.hbm.ntm.blockentity.RBMKCraneConsoleBlockEntity)level.getBlockEntity(pos);
         var target=pos.east(12);level.getChunkAt(target);var column=RBMKFluidGameTests.placeColumn(level,target,ModBlocks.RBMK_STORAGE);
+        for (Direction dir : Direction.Plane.HORIZONTAL) level.getChunkAt(target.relative(dir, 15));
         var cargo=new ItemStack(ModItems.RBMK_FUEL_ROD_ITEMS.get(0).get());cargo.getOrCreateTag().putString("crane_io","one_owner");
         var down=com.hbm.ntm.blockentity.RBMKCraneConsoleBlockEntity.class.getDeclaredField("goesDown");down.setAccessible(true);
         try {

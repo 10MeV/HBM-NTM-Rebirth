@@ -1730,6 +1730,9 @@ public final class ModBlocks {
     );
 
     public static final List<RegistryObject<Block>> MACHINE_TAB_BLOCKS = List.of(
+            RED_PYLON_STEEL,
+            FENCE_METAL,
+            GLASS_ASH,
             MACHINE_PRESS,
             PRESS_PREHEATER,
             MACHINE_EPRESS,
@@ -1871,9 +1874,6 @@ public final class ModBlocks {
             CRATE_TUNGSTEN,
             SAFE,
             MASS_STORAGE,
-            MACHINE_RADAR,
-            MACHINE_RADAR_LARGE,
-            MACHINE_RADAR_SCREEN,
             VENDING_MACHINE,
             MACHINE_ASSEMBLY_MACHINE,
             MACHINE_TELEPORTER,
@@ -2041,7 +2041,6 @@ public final class ModBlocks {
             MACHINE_BLAST_FURNACE,
             MACHINE_ARC_FURNACE,
             MACHINE_ANNIHILATOR,
-            MACHINE_FORCEFIELD,
             MACHINE_FEL,
             MACHINE_ORBUS,
             MACHINE_MINING_LASER,
@@ -2477,7 +2476,16 @@ public final class ModBlocks {
     }
 
     public static final List<RegistryObject<Block>> BLOCK_TAB_BLOCKS = Stream.concat(
-            Stream.of(FILING_CABINET, WASTE_EARTH, WASTE_MYCELIUM, BURNING_EARTH, IMPACT_DIRT, WASTE_LEAVES, WASTE_LOG, WASTE_PLANKS,
+            Stream.of(FILING_CABINET, BOXCAR, BLOCK_GRAPHITE, GLASS_QUARTZ,
+                    CONCRETE_SMOOTH, CONCRETE, CONCRETE_ASBESTOS, DUCRETE_SMOOTH, DUCRETE, ASPHALT,
+                    BRICK_CONCRETE, BRICK_CONCRETE_MOSSY, BRICK_CONCRETE_CRACKED, BRICK_CONCRETE_BROKEN,
+                    BRICK_DUCRETE, REINFORCED_STONE, REINFORCED_BRICK, BRICK_OBSIDIAN, BRICK_LIGHT,
+                    BRICK_COMPOUND, BRICK_ASBESTOS, BRICK_FIRE, LIGHTSTONE,
+                    FALLOUT, FOAM_LAYER, SAND_BORON_LAYER, ORE_BEDROCK_OIL,
+                    BLOCK_METEOR_MOLTEN, BLOCK_METEOR_TREASURE,
+                    ORE_METEOR_IRON, ORE_METEOR_COPPER, ORE_METEOR_ALUMINIUM,
+                    ORE_METEOR_RAREEARTH, ORE_METEOR_COBALT,
+                    WASTE_EARTH, WASTE_MYCELIUM, BURNING_EARTH, IMPACT_DIRT, WASTE_LEAVES, WASTE_LOG, WASTE_PLANKS,
                     FROZEN_GRASS, FROZEN_DIRT,
                     FROZEN_LOG, FROZEN_PLANKS, LEAVES_LAYER, OIL_SPILL, SELLAFIELD, SELLAFIELD_SLAKED,
             SELLAFIELD_BEDROCK, ORE_SELLAFIELD_DIAMOND, ORE_SELLAFIELD_EMERALD, ORE_SELLAFIELD_URANIUM_SCORCHED,
@@ -2532,6 +2540,7 @@ public final class ModBlocks {
             MINE_NAVAL,
             DYNAMITE,
             TNT_NTM,
+            FISSURE_BOMB,
             SEMTEX,
             C4,
             DET_CORD,
@@ -4443,8 +4452,7 @@ public final class ModBlocks {
                 .mapColor(MapColor.METAL)
                 .strength(5.0F, legacyBlastResistance(name, 10.0F))
                 .sound(legacyBlockSound(name, SoundType.METAL))
-                .requiresCorrectToolForDrops()
-                .noOcclusion()));
+                .requiresCorrectToolForDrops()));
     }
 
     private static RegistryObject<Block> storageDrum(String name) {
@@ -8186,7 +8194,7 @@ public final class ModBlocks {
     }
 
     private static RegistryObject<Block> bedrockOilDeposit(String name) {
-        return registerBlockWithoutItem(name, () -> new Block(BlockBehaviour.Properties.of()
+        return registerBlockWithItem(name, () -> new Block(BlockBehaviour.Properties.of()
                 .mapColor(MapColor.STONE)
                 .strength(-1.0F, legacyBlastResistance(name, 1_000_000.0F))
                 .sound(legacyBlockSound(name, SoundType.STONE)).requiresCorrectToolForDrops()

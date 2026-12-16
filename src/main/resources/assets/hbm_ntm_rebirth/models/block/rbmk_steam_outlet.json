@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:block/cube_all",
   "textures": {
-    "all": "hbm_ntm_rebirth:block/rbmk_steam_outlet"
+    "all": "hbm_ntm_rebirth:block/legacy_blocks/rbmk_steam_outlet"
   }
 }

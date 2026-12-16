@@ -1,6 +1,7 @@
 package com.hbm.ntm.compat.jei;
 
 import com.hbm.ntm.api.block.Toolable;
+import com.hbm.ntm.item.LegacyStateBlockItem;
 import com.hbm.ntm.recipe.HbmIngredient;
 import com.hbm.ntm.registry.ModBlocks;
 import com.hbm.ntm.registry.ModItems;
@@ -12,7 +13,6 @@ import mezz.jei.api.helpers.IGuiHelper;
 import mezz.jei.api.recipe.IFocusGroup;
 import mezz.jei.api.recipe.RecipeType;
 import mezz.jei.api.recipe.category.IRecipeCategory;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.ItemTags;
@@ -84,7 +84,7 @@ public final class ToolingRecipeCategory implements HbmJeiRecipeCategory<Tooling
         return List.of(
                 new DisplayRecipe(
                         List.of(tagStacks(DURA_BOLTS, 4), stack(ModBlocks.WATZ_END.get())),
-                        watzEndRiveted(),
+                        LegacyStateBlockItem.createStack((LegacyStateBlockItem) ModBlocks.WATZ_END.get().asItem(), 1),
                         toolStacks(Toolable.ToolType.BOLT),
                         0),
                 new DisplayRecipe(
@@ -125,14 +125,6 @@ public final class ToolingRecipeCategory implements HbmJeiRecipeCategory<Tooling
             case BOLT -> List.of(new ItemStack(ModItems.BOLTGUN.get()));
             default -> List.of();
         };
-    }
-
-    private static ItemStack watzEndRiveted() {
-        ItemStack stack = new ItemStack(ModBlocks.WATZ_END.get());
-        CompoundTag state = stack.getOrCreateTagElement("BlockStateTag");
-        state.putString("riveted", "true");
-        stack.setHoverName(Component.translatable("block.hbm_ntm_rebirth.watz_end_riveted"));
-        return stack;
     }
 
     public record DisplayRecipe(List<List<ItemStack>> inputs, ItemStack output, List<ItemStack> tools,

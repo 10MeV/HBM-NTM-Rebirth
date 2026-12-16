@@ -52,6 +52,12 @@ public class FallingNukeEntity extends Entity {
             float amat, float dirty, float schrab, float euph, byte legacyFacingMeta) {
         FallingNukeEntity entity = new FallingNukeEntity(level, tnt, nuke, hydro, amat, dirty, schrab, euph);
         entity.setPos(x, y, z);
+        // NukeCustom resets the constructor's 90-degree pose with
+        // setPositionAndRotation(..., 0, 0) before spawning the falling casing.
+        entity.setYRot(0.0F);
+        entity.yRotO = 0.0F;
+        entity.setXRot(0.0F);
+        entity.xRotO = 0.0F;
         entity.setLegacyFacingMeta(legacyFacingMeta);
         return entity;
     }

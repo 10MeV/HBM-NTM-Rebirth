@@ -197,8 +197,10 @@ public final class RBMKPanelPlanner {
             boolean minBound = entry.min() != null;
             long max = entry.max() == null ? units[i].max() : entry.max();
             boolean maxBound = entry.max() != null;
+            // Only receiveControl orders the limits. Binary sync may omit
+            // either automatic bound, leaving a different local value there.
             units[i] = new GraphUnit(maskBit(activeMask, i), maskBit(pollingMask, i), entry.label(), entry.rtty(),
-                    units[i].values(), min, minBound, max, maxBound);
+                    units[i].values(), Math.min(min, max), minBound, Math.max(min, max), maxBound);
         }
         return new GraphControlPlan(units, PanelControlPersistence.MARK_CHANGED);
     }
@@ -815,11 +817,6 @@ public final class RBMKPanelPlanner {
             label = label == null ? "" : label;
             rtty = rtty == null ? "" : rtty;
             values = normalizeValues(values, GRAPH_HISTORY_SIZE);
-            if (max < min) {
-                long temp = max;
-                max = min;
-                min = temp;
-            }
         }
 
         GraphUnit withPushedValue(long value) {
@@ -1043,7 +1040,14 @@ public final class RBMKPanelPlanner {
     public record NumitronControlPlan(NumitronUnit[] units, PanelControlPersistence persistence) {
     }
 
-    public record TerminalState(String[] history, String channel, String repeatCommand, boolean ocMode) {
+    public record TerminalState(String[] history, String channel, String repeatCommand, boolean ocMode,
+            boolean doesRepeat) {
+        // The server derives the lamp from the command. The source's client packet
+        // carries only the lamp bit and history, so it can arrive before the command.
+        public TerminalState(String[] history, String channel, String repeatCommand, boolean ocMode) {
+            this(history, channel, repeatCommand, ocMode, repeatCommand != null && !repeatCommand.isEmpty());
+        }
+
         public TerminalState {
             history = normalizeHistory(history);
             channel = channel == null ? "" : channel;
@@ -1061,11 +1065,11 @@ public final class RBMKPanelPlanner {
                 next[i] = next[i - 1];
             }
             next[0] = message == null ? "" : message;
-            return new TerminalState(next, channel, repeatCommand, ocMode);
+            return new TerminalState(next, channel, repeatCommand, ocMode, doesRepeat);
         }
 
         TerminalState withChannel(String channel) {
-            return new TerminalState(history, channel, repeatCommand, ocMode);
+            return new TerminalState(history, channel, repeatCommand, ocMode, doesRepeat);
         }
 
         TerminalState withRepeat(String repeatCommand) {
@@ -1073,13 +1077,13 @@ public final class RBMKPanelPlanner {
         }
 
         TerminalState clearHistory() {
-            return new TerminalState(new String[TERMINAL_HISTORY_SIZE], channel, repeatCommand, ocMode);
+            return new TerminalState(new String[TERMINAL_HISTORY_SIZE], channel, repeatCommand, ocMode, doesRepeat);
         }
 
         TerminalState withHistoryLine(int line, String value) {
             String[] next = Arrays.copyOf(history, history.length);
             next[line] = value == null ? "" : value;
-            return new TerminalState(next, channel, repeatCommand, ocMode);
+            return new TerminalState(next, channel, repeatCommand, ocMode, doesRepeat);
         }
     }
 

@@ -40,6 +40,15 @@ public class DamageResistanceStats {
     }
 
     public ResistanceMatch match(DamageSource source) {
+        return match(source, false);
+    }
+
+    /** HBM equipment accepts the existing other fallback even for armor-bypassing damage. */
+    public ResistanceMatch matchArmor(DamageSource source) {
+        return match(source, true);
+    }
+
+    private ResistanceMatch match(DamageSource source, boolean allDamage) {
         if (source == null) {
             return null;
         }
@@ -47,7 +56,7 @@ public class DamageResistanceStats {
         String registryKey = DamageResistanceHandler.registryTypeKey(source);
         String categoryKey = DamageResistanceHandler.typeToCategory(source);
         return matchKeys(exactKey, registryKey, categoryKey,
-                DamageResistanceHandler.isUnblockableForLegacyResistance(source));
+                !allDamage && DamageResistanceHandler.isUnblockableForLegacyResistance(source));
     }
 
     public ResistanceMatch match(ResourceKey<DamageType> type) {

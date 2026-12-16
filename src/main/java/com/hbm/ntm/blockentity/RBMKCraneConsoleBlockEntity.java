@@ -13,6 +13,7 @@ import com.hbm.ntm.neutron.RBMKStructureDimensions;
 import com.hbm.ntm.player.HbmPlayerProperties;
 import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.util.HbmModelRenderDistances;
+import com.hbm.ntm.util.HbmRegistryUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
@@ -85,7 +86,8 @@ public class RBMKCraneConsoleBlockEntity extends BlockEntity implements HbmLegac
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, RBMKCraneConsoleBlockEntity console) {
-        if (!console.ensureConsoleLayout(level, pos)) {
+        if (level.isClientSide || !HbmRegistryUtil.isCurrentBlockEntity(level, pos, console)
+                || !console.ensureConsoleLayout(level, pos)) {
             return;
         }
         if (!console.setUpCrane) {
@@ -129,6 +131,7 @@ public class RBMKCraneConsoleBlockEntity extends BlockEntity implements HbmLegac
         RBMKCranePlanner.CraneClientState next = plan.state();
         console.posFront = next.posFront();
         console.posLeft = next.posLeft();
+        console.constrainTravel();
         console.progress = next.progress();
         console.syncFront = next.syncFront();
         console.syncLeft = next.syncLeft();
@@ -155,7 +158,7 @@ public class RBMKCraneConsoleBlockEntity extends BlockEntity implements HbmLegac
         if (targetColumnCore == null) {
             return false;
         }
-        int columnHeightAbove = RBMKStructureDimensions.columnHeightAboveCore();
+        int columnHeightAbove = RBMKStructureDimensions.columnHeightAboveCore(level);
         BlockPos center = targetColumnCore.above(columnHeightAbove + 1);
         Direction facing = facing();
         int girderY = center.getY() + 6;
@@ -164,11 +167,16 @@ public class RBMKCraneConsoleBlockEntity extends BlockEntity implements HbmLegac
         Direction spanBack = spanRight.getClockWise();
         Direction spanLeft = spanBack.getClockWise();
 
+        int front = findRoomExtent(center, girderY, spanFront);
+        int right = findRoomExtent(center, girderY, spanRight);
+        int back = findRoomExtent(center, girderY, spanBack);
+        int left = findRoomExtent(center, girderY, spanLeft);
+        if (front < 0 || right < 0 || back < 0 || left < 0) {
+            // Keep the previous setup if a span could not be measured.
+            return false;
+        }
         RBMKCranePlanner.SetupPlan plan = RBMKCranePlanner.planSetup(targetColumnCore, columnHeightAbove,
-                findRoomExtent(center, girderY, spanFront),
-                findRoomExtent(center, girderY, spanBack),
-                findRoomExtent(center, girderY, spanLeft),
-                findRoomExtent(center, girderY, spanRight));
+                front, back, left, right);
         centerX = plan.center().getX();
         centerY = plan.center().getY();
         centerZ = plan.center().getZ();
@@ -178,6 +186,7 @@ public class RBMKCraneConsoleBlockEntity extends BlockEntity implements HbmLegac
         spanR = plan.spanRight();
         height = plan.height();
         setUpCrane = plan.setUpCrane();
+        constrainTravel();
         setChangedAndSync();
         return true;
     }
@@ -199,7 +208,12 @@ public class RBMKCraneConsoleBlockEntity extends BlockEntity implements HbmLegac
     }
 
     public boolean isAboveValidTarget() {
-        return targetColumn() != null;
+        return hasCompleteLayout() && hasLoadableTarget();
+    }
+
+    private boolean hasLoadableTarget() {
+        RBMKColumnBlockEntity target = targetColumn();
+        return target != null && target.isCraneLoadable();
     }
 
     public RBMKCranePlanner.CraneState cranePlannerState() {
@@ -228,9 +242,9 @@ public class RBMKCraneConsoleBlockEntity extends BlockEntity implements HbmLegac
                 tiltLeft,
                 loadedHeat,
                 loadedEnrichment,
-                isCraneLoading(),
-                hasItemLoaded(),
-                isAboveValidTarget());
+                progress != 1.0D,
+                !loadedItem.isEmpty() || clientHasLoaded,
+                hasLoadableTarget());
     }
 
     public RBMKCranePlanner.CraneRenderState craneRenderState() {
@@ -388,6 +402,8 @@ public class RBMKCraneConsoleBlockEntity extends BlockEntity implements HbmLegac
     }
 
     private void tickServer(Level level) {
+        // A narrower binding must also constrain a loaded or unattended hoist.
+        constrainTravel();
         RBMKColumnBlockEntity target = targetColumn();
         if (target != null) {
             target.setCraneIndicator(RBMKCranePlanner.COLUMN_INDICATOR_TICKS);
@@ -468,13 +484,25 @@ public class RBMKCraneConsoleBlockEntity extends BlockEntity implements HbmLegac
         return column == null ? null : column.getBlockPos();
     }
 
+    private void constrainTravel() {
+        posFront = RBMKCranePlanner.clampOffset(posFront, spanB, spanF);
+        posLeft = RBMKCranePlanner.clampOffset(posLeft, spanR, spanL);
+    }
+
     private int findRoomExtent(BlockPos center, int y, Direction direction) {
         boolean[] air = new boolean[RBMKCranePlanner.MAX_ROOM_EXTENT - 1];
         for (int i = 1; i < RBMKCranePlanner.MAX_ROOM_EXTENT; i++) {
-            air[i - 1] = level != null && level.isEmptyBlock(new BlockPos(
+            BlockPos sample = new BlockPos(
                     center.getX() + direction.getStepX() * i,
                     y,
-                    center.getZ() + direction.getStepZ() * i));
+                    center.getZ() + direction.getStepZ() * i);
+            if (!HbmRegistryUtil.isBlockLoaded(level, sample)) {
+                return -1;
+            }
+            if (!level.isEmptyBlock(sample)) {
+                break;
+            }
+            air[i - 1] = true;
         }
         return RBMKCranePlanner.planRoomExtent(air);
     }
@@ -597,6 +625,7 @@ public class RBMKCraneConsoleBlockEntity extends BlockEntity implements HbmLegac
     }
 
     private boolean hasCompleteLayout() {
-        return isLoaded() && MultiblockHelper.isOperationalCoreLayoutComplete(level, worldPosition);
+        return HbmRegistryUtil.isCurrentBlockEntity(this)
+                && MultiblockHelper.isOperationalCoreLayoutComplete(level, worldPosition);
     }
 }

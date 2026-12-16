@@ -4,6 +4,7 @@ import com.hbm.ntm.api.fluid.IFluidIdentifierItem;
 import com.hbm.ntm.blockentity.SolderingStationBlockEntity;
 import com.hbm.ntm.fluid.HbmFluidGuiHelper;
 import com.hbm.ntm.item.ItemMachineUpgrade;
+import com.hbm.ntm.network.HbmNetworkActions;
 import com.hbm.ntm.recipe.HbmIngredient;
 import com.hbm.ntm.recipe.SolderingStationRecipe;
 import com.hbm.ntm.recipe.SolderingStationRecipeRuntime;
@@ -13,8 +14,10 @@ import com.hbm.ntm.util.HbmMenuDataSlots;
 import java.util.List;
 import com.hbm.ntm.multiblock.MultiblockHelper;
 import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -22,7 +25,7 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
-public class SolderingStationMenu extends AbstractContainerMenu {
+public class SolderingStationMenu extends AbstractContainerMenu implements RecipeTransferMenu {
     private static final int MACHINE_SLOT_COUNT = SolderingStationBlockEntity.SLOT_COUNT;
     private static final int PLAYER_INVENTORY_START = MACHINE_SLOT_COUNT;
     private static final int PLAYER_INVENTORY_END = PLAYER_INVENTORY_START + 27;
@@ -130,6 +133,24 @@ public class SolderingStationMenu extends AbstractContainerMenu {
     @Override
     public boolean stillValid(Player player) {
         return HbmInventoryMenuHelper.stillValidMultiblockMachine(player, blockEntity, HbmInventoryMenuHelper.legacyMenuUseDistanceSqr(blockEntity));
+    }
+
+    @Override
+    public ResourceLocation transferAction() {
+        return HbmNetworkActions.SOLDERING_TRANSFER;
+    }
+
+    @Override
+    public Result fillRecipe(Player player, CompoundTag request, boolean commit) {
+        if (player.isSpectator() || !(RecipeTransferMenu.currentRecipe(player, request)
+                instanceof SolderingStationRecipe recipe)) return Result.UNAVAILABLE;
+        return CountedRecipeTransfer.fillGroups(this, player, request.getBoolean("Max"), commit,
+                new CountedRecipeTransfer.Group(SolderingStationBlockEntity.SLOT_TOPPING_0,
+                        SolderingStationBlockEntity.SLOT_PCB_0, recipe.toppings()),
+                new CountedRecipeTransfer.Group(SolderingStationBlockEntity.SLOT_PCB_0,
+                        SolderingStationBlockEntity.SLOT_SOLDER, recipe.pcb()),
+                new CountedRecipeTransfer.Group(SolderingStationBlockEntity.SLOT_SOLDER,
+                        SolderingStationBlockEntity.SLOT_OUTPUT, recipe.solder()));
     }
 
     @Override

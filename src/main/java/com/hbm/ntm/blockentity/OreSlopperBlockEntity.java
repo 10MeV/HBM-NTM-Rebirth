@@ -571,6 +571,16 @@ public class OreSlopperBlockEntity extends HbmEnergyAndFluidBlockEntity
     @Override
     protected void saveAdditional(CompoundTag tag) {
         super.saveAdditional(tag);
+        CompoundTag amounts = new CompoundTag();
+        for (BedrockOreType type : BedrockOreType.values()) {
+            double amount = ores[type.ordinal()];
+            if (amount > 0 && Double.isFinite(amount)) {
+                amounts.putDouble(type.suffix(), amount);
+            }
+        }
+        if (!amounts.isEmpty()) {
+            tag.put("oreAmounts", amounts);
+        }
         HbmInventoryMenuHelper.saveLegacyItemsToTag(tag, items);
         if (customName != null && !customName.isBlank()) {
             tag.putString(TAG_CUSTOM_NAME, customName);
@@ -584,6 +594,11 @@ public class OreSlopperBlockEntity extends HbmEnergyAndFluidBlockEntity
     @Override
     public void load(CompoundTag tag) {
         super.load(tag);
+        CompoundTag amounts = tag.getCompound("oreAmounts");
+        for (BedrockOreType type : BedrockOreType.values()) {
+            double amount = amounts.getDouble(type.suffix());
+            ores[type.ordinal()] = Double.isFinite(amount) ? Math.max(0, amount) : 0;
+        }
         loadInventory(tag);
         upgradeSlotCache.invalidate();
         customName = tag.contains(TAG_CUSTOM_NAME, Tag.TAG_STRING) ? tag.getString(TAG_CUSTOM_NAME) : null;

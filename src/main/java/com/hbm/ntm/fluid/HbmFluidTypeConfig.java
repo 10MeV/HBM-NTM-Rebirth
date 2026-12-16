@@ -16,6 +16,8 @@ import java.util.Locale;
 import java.util.Map;
 
 public final class HbmFluidTypeConfig {
+    static final String DEMO_ID = "CUSTOM_DEMO";
+    static final String DEMO_NAME = "Custom Fluid Demo";
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final String CONFIG_FILE = "hbmFluidTypes.json";
     private static volatile LoadReport report = new LoadReport(false, false, 0, 0, List.of());
@@ -118,7 +120,7 @@ public final class HbmFluidTypeConfig {
     private static void writeDefault(Path config) throws IOException {
         JsonObject root = new JsonObject();
         JsonObject demo = new JsonObject();
-        demo.addProperty("name", "Custom Fluid Demo");
+        demo.addProperty("name", DEMO_NAME);
         demo.addProperty("id", 1000);
         demo.addProperty("color", 0xff0000);
         demo.addProperty("tint", 0xff0000);
@@ -128,7 +130,7 @@ public final class HbmFluidTypeConfig {
         demo.addProperty("symbol", FluidSymbol.OXIDIZER.name());
         demo.addProperty("texture", "custom_water");
         demo.addProperty("temperature", FluidType.ROOM_TEMPERATURE);
-        root.add("CUSTOM_DEMO", demo);
+        root.add(DEMO_ID, demo);
         try (Writer writer = Files.newBufferedWriter(config)) {
             GSON.toJson(root, writer);
         }

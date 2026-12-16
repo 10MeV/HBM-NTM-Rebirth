@@ -22,7 +22,7 @@ public final class PneumaticUtil {
     public static final int PRESSURE_MAX_RANGE = 1_000;
 
     public static Optional<PneumaticItemAccess> itemAccess(Level level, BlockPos pos, @Nullable Direction side) {
-        if (level == null || pos == null) {
+        if (!com.hbm.ntm.util.HbmRegistryUtil.isBlockLoaded(level, pos)) {
             return Optional.empty();
         }
         BlockEntity blockEntity = level.getBlockEntity(pos);

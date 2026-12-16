@@ -5,6 +5,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import net.minecraft.ChatFormatting;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -33,23 +34,34 @@ public class ZirnoxRodItem extends Item {
     }
 
     public static int getLifeTime(ItemStack stack) {
-        if (stack.hasTag() && stack.getTag().contains(LEGACY_LIFE_KEY)) {
-            return stack.getTag().getInt(LEGACY_LIFE_KEY);
+        var tag = stack.getTag();
+        if (tag != null && tag.contains(LEGACY_LIFE_KEY, Tag.TAG_ANY_NUMERIC)) {
+            int life = tag.getInt(LEGACY_LIFE_KEY);
+            if (life >= 0) {
+                return life;
+            }
         }
-        return stack.getDamageValue();
+        return Math.max(0, stack.getDamageValue());
     }
 
     public static void setLifeTime(ItemStack stack, int time) {
         int maxLife = stack.getMaxDamage();
         int life = Math.max(0, time);
         stack.getOrCreateTag().putInt(LEGACY_LIFE_KEY, life);
-        if (stack.isDamageableItem()) {
-            stack.setDamageValue(maxLife > 0 ? Math.min(life, maxLife) : life);
+        if (maxLife > 0) {
+            stack.setDamageValue(Math.min(life, maxLife));
         }
     }
 
     public static void incrementLifeTime(ItemStack stack) {
-        setLifeTime(stack, getLifeTime(stack) + 1);
+        int life = getLifeTime(stack);
+        setLifeTime(stack, life == Integer.MAX_VALUE ? life : life + 1);
+    }
+
+    @Override
+    public boolean isDamageable(ItemStack stack) {
+        // Damage mirrors burnup for display and saved stacks. It is not repairable tool durability.
+        return false;
     }
 
     @Override

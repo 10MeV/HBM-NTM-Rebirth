@@ -9,6 +9,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.TicketType;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
@@ -26,11 +27,42 @@ import net.minecraft.world.level.chunk.storage.ChunkSerializer;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
 public final class WorldUtil {
+    // Short-lived, non-persistent FULL tickets. Unlike ForgeChunkManager.forceChunk,
+    // adding a region ticket does not synchronously request a LevelChunk.
+    private static final TicketType<ChunkPos> WORK_CHUNK =
+            TicketType.create("hbm_work_chunk", Comparator.comparingLong((ChunkPos pos) -> pos.toLong()), 2);
+
+    /**
+     * Server tick only. Request missing chunks together and let the normal
+     * chunk queue run before retrying. No progress may be consumed on false.
+     */
+    public static boolean prepareWorkArea(ServerLevel level, int chunkX, int chunkZ, int radius) {
+        var source = level.getChunkSource();
+        for (int x = chunkX - radius; x <= chunkX + radius; x++) {
+            for (int z = chunkZ - radius; z <= chunkZ + radius; z++) {
+                if (source.getChunkNow(x, z) != null) {
+                    continue;
+                }
+                // Refresh the whole footprint together. A fast neighbor must
+                // not expire while another is still generating.
+                for (int cx = chunkX - radius; cx <= chunkX + radius; cx++) {
+                    for (int cz = chunkZ - radius; cz <= chunkZ + radius; cz++) {
+                        ChunkPos pos = new ChunkPos(cx, cz);
+                        source.addRegionTicket(WORK_CHUNK, pos, 0, pos);
+                    }
+                }
+                return false;
+            }
+        }
+        return true;
+    }
+
     private static final int ENTITY_SPAWN_LOAD_RADIUS = 2;
     private static final int LEGACY_WORLD_XZ_LIMIT = 30_000_000;
     private static final int LEGACY_OUT_OF_BOUNDS_HEIGHT = 64;

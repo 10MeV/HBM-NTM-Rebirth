@@ -20,7 +20,8 @@ import java.util.Random;
 /** Client-only cosmetic state; no inventory ticks, stack writes or world RNG consumption. */
 @Mod.EventBusSubscriber(modid = HbmNtm.MOD_ID, value = Dist.CLIENT)
 public final class UndefinedMatterClient {
-    private static final Component UNDEFINED = Component.literal("UNDEFINED").withStyle(ChatFormatting.DARK_RED);
+    private static final Component UNDEFINED = Component.translatable("tooltip.hbm_ntm_rebirth.undefined")
+            .withStyle(ChatFormatting.DARK_RED);
     private static final Random FLICKER_RANDOM = new Random();
     private static final Random CANDIDATE_RANDOM = new Random();
     private static final LegacyScramblingName NAME = new LegacyScramblingName();
@@ -52,7 +53,7 @@ public final class UndefinedMatterClient {
                 Item item = BuiltInRegistries.ITEM.byId(id);
                 // A defaulted modern registry returns AIR for an absent numeric ID.
                 candidate = item == null || BuiltInRegistries.ITEM.getId(item) != id
-                        ? Component.literal("ERROR #" + id).withStyle(ChatFormatting.RED)
+                        ? Component.translatable("tooltip.hbm_ntm_rebirth.undefined.error", id).withStyle(ChatFormatting.RED)
                         : new ItemStack(item).getHoverName();
             } catch (RuntimeException exception) {
                 // Third-party item names must not break the entire tooltip.

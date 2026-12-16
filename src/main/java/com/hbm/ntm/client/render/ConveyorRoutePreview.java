@@ -34,10 +34,6 @@ public final class ConveyorRoutePreview {
     private static List<PreviewBlock> previewBlocks = List.of();
     private static Level previewLevel;
     private static boolean previewSuccess;
-    private static BlockPos cachedHit;
-    private static Direction cachedSide;
-    private static float cachedYaw;
-    private static int cachedStartTagHash;
 
     public static void tick() {
         Minecraft minecraft = Minecraft.getInstance();
@@ -48,22 +44,18 @@ public final class ConveyorRoutePreview {
             return;
         }
 
-        ItemStack stack = player.getMainHandItem();
+        ItemStack stack = ConveyorWandItem.heldWand(player);
         if (!(stack.getItem() instanceof ConveyorWandItem) || !ConveyorWandItem.hasStart(stack)
-                || !(minecraft.hitResult instanceof BlockHitResult hit)) {
+                || !(minecraft.hitResult instanceof BlockHitResult hit)
+                || hit.getType() != net.minecraft.world.phys.HitResult.Type.BLOCK) {
             clear();
             return;
         }
 
         BlockPos hitPos = hit.getBlockPos();
         Direction hitSide = hit.getDirection();
-        float yaw = player.getYRot();
-        int startTagHash = stack.getTag().hashCode();
-        if (level == previewLevel && hitPos.equals(cachedHit) && hitSide == cachedSide
-                && startTagHash == cachedStartTagHash && Math.abs(yaw - cachedYaw) < 15.0F) {
-            return;
-        }
-
+        // Re-evaluate once per client tick: inventory, obstacles and lift/chute
+        // neighbors can change while the cursor and selection NBT stay still.
         ConveyorRoutePlanner.RouteResult route = ConveyorWandItem.planRoute(level, player, stack, hitPos, hitSide);
         List<BlockState> previewStates = ConveyorWandItem.blockStatesForPreview(level, route.placements());
         previewBlocks = java.util.stream.IntStream.range(0, route.placements().size())
@@ -71,10 +63,6 @@ public final class ConveyorRoutePreview {
                 .toList();
         previewLevel = level;
         previewSuccess = route.status() == ConveyorRoutePlanner.Status.SUCCESS;
-        cachedHit = hitPos.immutable();
-        cachedSide = hitSide;
-        cachedYaw = yaw;
-        cachedStartTagHash = startTagHash;
     }
 
     public static void render(RenderLevelStageEvent event) {
@@ -116,10 +104,6 @@ public final class ConveyorRoutePreview {
         previewBlocks = List.of();
         previewLevel = null;
         previewSuccess = false;
-        cachedHit = null;
-        cachedSide = null;
-        cachedYaw = 0.0F;
-        cachedStartTagHash = 0;
     }
 
     private record PreviewBlock(BlockPos pos, BlockState state) {

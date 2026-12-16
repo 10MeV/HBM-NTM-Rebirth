@@ -51,7 +51,7 @@ public class FusionTorusMenu extends AbstractContainerMenu {
             recipeTanks[i] = HbmFluidGuiHelper.watchTank(this::addDataSlot, blockEntity.getRecipeTank(i));
         }
         HbmMenuDataSlots.addLong(this::addDataSlot, blockEntity::getPower, () -> power, value -> power = value);
-        HbmMenuDataSlots.addLong(this::addDataSlot, blockEntity::getKlystronEnergy,
+        HbmMenuDataSlots.addLong(this::addDataSlot, blockEntity::getKlystronEnergySync,
                 () -> klystronEnergy, value -> klystronEnergy = value);
         HbmMenuDataSlots.addLong(this::addDataSlot, blockEntity::getPlasmaEnergy,
                 () -> plasmaEnergy, value -> plasmaEnergy = value);

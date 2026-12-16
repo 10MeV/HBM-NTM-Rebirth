@@ -9,8 +9,10 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.ObjLongConsumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
@@ -268,6 +270,35 @@ public final class Compat {
         return stacks;
     }
 
+    /** Reads AE2 Forge 15.x persisted contents without truncating long quantities. */
+    public static void forEachItemInMeCell(ItemStack cell, ObjLongConsumer<ItemStack> consumer) {
+        CompoundTag tag = cell.getTag();
+        if (tag == null) {
+            return;
+        }
+        ListTag keys = tag.getList("keys", Tag.TAG_COMPOUND);
+        long[] amounts = tag.getLongArray("amts");
+        for (int i = 0; i < Math.min(keys.size(), amounts.length); i++) {
+            CompoundTag key = keys.getCompound(i);
+            if (amounts[i] <= 0 || !key.getString("#c").equals("ae2:i")) {
+                continue;
+            }
+            CompoundTag item = new CompoundTag();
+            item.putString("id", key.getString("id"));
+            item.putByte("Count", (byte) 1);
+            if (key.contains("tag", Tag.TAG_COMPOUND)) {
+                item.put("tag", key.getCompound("tag").copy());
+            }
+            if (key.contains("caps", Tag.TAG_COMPOUND)) {
+                item.put("ForgeCaps", key.getCompound("caps").copy());
+            }
+            ItemStack held = ItemStack.of(item);
+            if (!held.isEmpty()) {
+                consumer.accept(held, amounts[i]);
+            }
+        }
+    }
+
     public static ItemStack getPreferredItemOutput(List<ItemStack> candidates) {
         return getPreferredItemOutput(candidates, List.of(HbmNtm.MOD_ID, "minecraft"));
     }
@@ -309,7 +340,7 @@ public final class Compat {
 
     @Nullable
     public static BlockEntity getTileStandard(Level level, BlockPos pos) {
-        if (level == null || pos == null || !level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)) {
+        if (!com.hbm.ntm.util.HbmRegistryUtil.isBlockLoaded(level, pos)) {
             return null;
         }
         return level.getBlockEntity(pos);

@@ -25,7 +25,21 @@ public final class HbmFluidItemTransfer {
 
     public static boolean setTankTypeFromIdentifierSlot(IItemHandlerModifiable items, int inputSlot,
             HbmFluidTank tank, Level level, BlockPos pos) {
-        return setTankTypeFromIdentifierSlot(items, inputSlot, inputSlot, tank, level, pos, 0, false);
+        // A retained identifier selects the type every tick. With no output slot
+        // or pressure override, neither the stack nor its NBT needs a snapshot.
+        if (tank == null || !isValidSlot(items, inputSlot)) {
+            return false;
+        }
+        ItemStack input = items.getStackInSlot(inputSlot);
+        if (input.isEmpty() || !(input.getItem() instanceof IFluidIdentifierItem identifier)) {
+            return false;
+        }
+        FluidType selected = identifier.getIdentifiedFluid(level, pos == null ? BlockPos.ZERO : pos, input);
+        if (selected == null || selected == tank.getTankType()) {
+            return false;
+        }
+        tank.setTankType(selected);
+        return true;
     }
 
     public static boolean setTankTypeFromIdentifierSlot(IItemHandlerModifiable items, int inputSlot, int outputSlot,

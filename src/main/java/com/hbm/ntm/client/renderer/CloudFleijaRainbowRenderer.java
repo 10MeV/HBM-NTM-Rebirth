@@ -1,6 +1,7 @@
 package com.hbm.ntm.client.renderer;
 
 import com.hbm.ntm.client.obj.ObjEffectModels;
+import com.hbm.ntm.client.obj.LegacyTexturedRenderMode;
 import com.hbm.ntm.entity.effect.CloudFleijaRainbowEntity;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -26,7 +27,7 @@ public class CloudFleijaRainbowRenderer extends EntityRenderer<CloudFleijaRainbo
         renderRandomSphere(entity, poseStack, buffer, 255, false);
         poseStack.popPose();
 
-        for (float outer = 0.6F; outer <= 1.001F; outer += 0.1F) {
+        for (float outer = 0.6F; outer <= 1.0F; outer += 0.1F) {
             poseStack.pushPose();
             poseStack.scale(outer, outer, outer);
             renderRandomSphere(entity, poseStack, buffer, 255, true);
@@ -42,7 +43,8 @@ public class CloudFleijaRainbowRenderer extends EntityRenderer<CloudFleijaRainbo
         int red = entity.level().random.nextInt(0x100);
         int green = entity.level().random.nextInt(0x100);
         int blue = entity.level().random.nextInt(0x100);
-        ObjEffectModels.SPHERE.renderAllUntextured(poseStack, buffer, red, green, blue, alpha, additive);
+        ObjEffectModels.SPHERE.renderAllUntextured(poseStack, buffer, red, green, blue, alpha,
+                additive ? LegacyTexturedRenderMode.ADDITIVE_CULL_DEPTH_WRITE : LegacyTexturedRenderMode.CUTOUT_CULL);
     }
 
     @Override

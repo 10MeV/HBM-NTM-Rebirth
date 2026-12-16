@@ -19,11 +19,11 @@ import com.hbm.ntm.fluid.HbmFluidPortSubscriptionTracker;
 import com.hbm.ntm.fluid.HbmFluidTank;
 import com.hbm.ntm.fluid.HbmFluidUtil.FluidPort;
 import com.hbm.ntm.fluid.HbmFluids;
-import com.hbm.ntm.fluid.HbmStandardFluidTransceiver;
+import com.hbm.ntm.fluid.MachineFluidTransceiver;
 import com.hbm.ntm.fluid.LegacyFluidTankPacket;
 import com.hbm.ntm.block.LegacyFrameRenderState;
 import com.hbm.ntm.multiblock.LegacyMultiblockPorts;
-import com.hbm.ntm.network.HbmLegacyLoadedTile;
+import com.hbm.ntm.multiblock.LegacyProxyInventory;
 import com.hbm.ntm.network.HbmGuiControlSecurity;
 import com.hbm.ntm.network.HbmLegacyLoadedTileState;
 import com.hbm.ntm.recipe.GenericMachineRecipe;
@@ -75,7 +75,8 @@ import java.util.List;
 
 public class AssemblyMachineBlockEntity extends BlockEntity implements MenuProvider, HbmEnergyReceiver,
         HbmEnergyPortInspectable,
-        HbmStandardFluidTransceiver, HbmLegacyLoadedTile, LegacyLookOverlayProvider, RORValueProvider, RORInteractive {
+        MachineFluidTransceiver, ProductionMachineHost, LegacyProxyInventory, LegacyLookOverlayProvider,
+        RORValueProvider, RORInteractive {
     private static final String TAG_INVENTORY = "Inventory";
     private static final String TAG_DID_PROCESS = "DidProcess";
     private static final String TAG_ENERGY = "Energy";
@@ -130,7 +131,8 @@ public class AssemblyMachineBlockEntity extends BlockEntity implements MenuProvi
             if (slot >= SLOT_INPUT_START && slot <= SLOT_INPUT_END) {
                 GenericMachineRecipe recipe = getSelectedRecipeDefinition();
                 return level != null && GenericMachineRecipeRuntime.isItemValidForCurrentRecipe(
-                        recipe, GenericMachineRecipe.Machine.ASSEMBLY_MACHINE, level, slot, stack, INPUT_SLOTS);
+                        recipe, GenericMachineRecipe.Machine.ASSEMBLY_MACHINE, level, slot, stack, INPUT_SLOTS,
+                        getStackInSlot(SLOT_BLUEPRINT));
             }
             return false;
         }
@@ -180,7 +182,7 @@ public class AssemblyMachineBlockEntity extends BlockEntity implements MenuProvi
 
     public AssemblyMachineBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.ASSEMBLY_MACHINE.get(), pos, state);
-        energy.setLoadedCheck(this::isLoaded);
+        energy.bindMachineReceiver(this);
     }
 
     @Override
@@ -280,20 +282,8 @@ public class AssemblyMachineBlockEntity extends BlockEntity implements MenuProvi
     }
 
     @Override
-    public long transferFluid(FluidType type, int pressure, long amount) {
-        long leftover = HbmStandardFluidTransceiver.super.transferFluid(type, pressure, amount);
-        if (leftover != amount) {
-            onFluidContentsChanged();
-        }
-        return leftover;
-    }
-
-    @Override
-    public void useUpFluid(FluidType type, int pressure, long amount) {
-        HbmStandardFluidTransceiver.super.useUpFluid(type, pressure, amount);
-        if (amount > 0L) {
-            onFluidContentsChanged();
-        }
+    public void onMachineFluidTransfer() {
+        onFluidContentsChanged();
     }
 
     public double getProgress() {
@@ -341,7 +331,7 @@ public class AssemblyMachineBlockEntity extends BlockEntity implements MenuProvi
     public boolean canProcessSelectedRecipe() {
         GenericMachineRecipe recipe = getSelectedRecipeDefinition();
         return recipe != null
-                && energy.getPower() >= recipe.getPower()
+                && GenericMachineRecipeRuntime.hasPower(energy, recipe, upgradeFactors().powerMultiplier())
                 && GenericMachineRecipeRuntime.canProcess(recipe, items, INPUT_SLOTS, OUTPUT_SLOTS,
                 inputTankList, outputTankList);
     }
@@ -438,6 +428,7 @@ public class AssemblyMachineBlockEntity extends BlockEntity implements MenuProvi
                 : tag.getLong(TAG_LEGACY_POWER);
         energy.setMaxPower(Math.max(DEFAULT_MAX_POWER,
                 Math.max(tag.getLong(TAG_LEGACY_MAX_POWER), savedPower)));
+        energy.setTransferRates(energy.getMaxPower(), 0L);
         if (tag.contains(TAG_ENERGY)) {
             energy.deserializeNBT(tag.getCompound(TAG_ENERGY));
         } else if (tag.contains(TAG_LEGACY_POWER)) {
@@ -614,6 +605,11 @@ public class AssemblyMachineBlockEntity extends BlockEntity implements MenuProvi
     }
 
     @Override
+    public long transferPower(long power) {
+        return energy.transferPower(power);
+    }
+
+    @Override
     public long getMaxPower() {
         return energy.getMaxPower();
     }
@@ -636,6 +632,11 @@ public class AssemblyMachineBlockEntity extends BlockEntity implements MenuProvi
         externalItemHandler.invalidate();
         energyHandler.invalidate();
         fluidHandler.invalidate();
+    }
+
+    @Override
+    public LazyOptional<IItemHandler> getProxyInventory() {
+        return externalItemHandler;
     }
 
     @Override
@@ -754,7 +755,8 @@ public class AssemblyMachineBlockEntity extends BlockEntity implements MenuProvi
     }
 
     private void updateDynamicCapacity(@Nullable GenericMachineRecipe recipe) {
-        applyDynamicCapacity(recipe == null ? DEFAULT_MAX_POWER : recipe.getPower() * 100L);
+        // The single machine keeps its last capacity until a recipe replaces it.
+        applyDynamicCapacity(recipe == null ? energy.getMaxPower() : recipe.getPower() * 100L);
     }
 
     private void applyDynamicCapacity(long targetBase) {

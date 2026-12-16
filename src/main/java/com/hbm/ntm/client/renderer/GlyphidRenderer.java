@@ -5,6 +5,9 @@ import com.hbm.entity.mob.glyphid.EntityGlyphidNuclear;
 import com.hbm.ntm.client.obj.LegacyWavefrontModel;
 import com.hbm.ntm.client.obj.LegacyTexturedRenderMode;
 import com.hbm.ntm.client.obj.ObjEntityModels;
+import com.hbm.ntm.client.obj.ObjProjectileModels;
+import com.hbm.ntm.client.obj.LegacyModelLayerTextures;
+import com.hbm.ntm.client.render.HbmRenderFrameFlags;
 import com.hbm.ntm.client.render.LegacyPoseRotations;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -13,9 +16,25 @@ import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import java.util.Map;
+import java.util.LinkedHashMap;
 
 public class GlyphidRenderer<T extends EntityGlyphid> extends EntityRenderer<T> {
     private static final LegacyWavefrontModel MODEL = ObjEntityModels.GLYPHID;
+    private static final Map<String, LegacyWavefrontModel.SelectionHandle> PARTS = prepareParts();
+    private static final LegacyWavefrontModel.SelectionHandle MINI_NUKE =
+            ObjProjectileModels.PROJECTILES.prepareRenderOnly("MiniNuke");
+
+    private static Map<String, LegacyWavefrontModel.SelectionHandle> prepareParts() {
+        Map<String, LegacyWavefrontModel.SelectionHandle> parts = new LinkedHashMap<>();
+        for (String name : new String[] {"Body", "ArmorFront", "ArmorLeft", "ArmorRight", "ArmLeftUpper",
+                "ArmLeftMid", "ArmLeftLower", "ArmLeftArmor", "ArmRightUpper", "ArmRightMid", "ArmRightLower",
+                "ArmRightArmor", "JawTop", "JawLeft", "JawRight", "LegLeftUpper", "LegLeftLower",
+                "LegRightUpper", "LegRightLower"}) {
+            parts.put(name, MODEL.prepareRenderOnly(name));
+        }
+        return Map.copyOf(parts);
+    }
     public GlyphidRenderer(EntityRendererProvider.Context context) {
         super(context);
         shadowRadius = 0.0F;
@@ -55,10 +74,13 @@ public class GlyphidRenderer<T extends EntityGlyphid> extends EntityRenderer<T> 
         poseStack.translate(0.0D, -1.5D, 0.0D);
         float walk = entity.walkAnimation.position(partialTick);
         float bite = entity.getAttackAnim(partialTick);
-        renderModel(entity, walk, bite, texture, poseStack, buffer, packedLight, packedOverlay, 0);
-        if (entity.getSubtype() == EntityGlyphid.TYPE_INFECTED) {
-            renderModel(entity, walk, bite, new ResourceLocation(com.hbm.ntm.HbmNtm.MOD_ID,
-                    "textures/entity/glyphid_infestation.png"), poseStack, buffer, packedLight, packedOverlay, -1);
+        if (flashAlpha > 0) {
+            // A flashing body must be presented before its immediate white decal.
+            renderModel(entity, walk, bite, texture, poseStack, buffer, packedLight, packedOverlay, 0);
+        } else {
+            try (var ignored = HbmRenderFrameFlags.enterEntityModel()) {
+                renderModel(entity, walk, bite, texture, poseStack, buffer, packedLight, packedOverlay, 0);
+            }
         }
         if (flashAlpha > 0) {
             renderModel(entity, walk, bite, texture, poseStack, buffer, packedLight, packedOverlay, flashAlpha);
@@ -69,7 +91,8 @@ public class GlyphidRenderer<T extends EntityGlyphid> extends EntityRenderer<T> 
 
     @Override
     public ResourceLocation getTextureLocation(T entity) {
-        return entity.getSkin();
+        ResourceLocation skin = entity.getSkin();
+        return entity.getSubtype() == EntityGlyphid.TYPE_INFECTED ? LegacyModelLayerTextures.infectedGlyphid(skin) : skin;
     }
 
     /** RenderGlyphid.ModelGlyphid: source joint hierarchy, six legs and bite animation. */
@@ -181,14 +204,14 @@ public class GlyphidRenderer<T extends EntityGlyphid> extends EntityRenderer<T> 
             poseStack.translate(0.0D, 1.0D, 0.0D);
             LegacyPoseRotations.rotateXDegrees(poseStack, 90.0F);
             if (overlay > 0) {
-                com.hbm.ntm.client.obj.ObjProjectileModels.PROJECTILES.renderOnlyUntextured(
+                ObjProjectileModels.PROJECTILES.renderOnlyUntextured(
                         poseStack, buffer, 255, 255, 255, overlay,
-                        LegacyTexturedRenderMode.TRANSLUCENT_NO_DEPTH_WRITE, "MiniNuke");
+                        LegacyTexturedRenderMode.TRANSLUCENT_DECAL_NO_DEPTH_WRITE, MINI_NUKE);
             } else {
-                com.hbm.ntm.client.obj.ObjProjectileModels.PROJECTILES.renderOnlyInCallOrder(
-                    com.hbm.ntm.client.obj.ObjProjectileModels.MINI_NUKE_TEXTURE,
+                ObjProjectileModels.PROJECTILES.renderOnlyInCallOrder(
+                    ObjProjectileModels.MINI_NUKE_TEXTURE,
                     poseStack, buffer, packedLight, packedOverlay,
-                    255, 255, 255, 255, false, "MiniNuke");
+                    255, 255, 255, 255, false, MINI_NUKE);
             }
         }
         poseStack.popPose();
@@ -198,12 +221,11 @@ public class GlyphidRenderer<T extends EntityGlyphid> extends EntityRenderer<T> 
             int packedLight, int packedOverlay, int overlay, String name) {
         if (overlay > 0) {
             MODEL.renderOnlyUntextured(poseStack, buffer, 255, 255, 255, overlay,
-                    LegacyTexturedRenderMode.TRANSLUCENT_NO_DEPTH_WRITE, name);
+                    LegacyTexturedRenderMode.TRANSLUCENT_DECAL_NO_DEPTH_WRITE, PARTS.get(name));
         } else {
             MODEL.renderOnlyInCallOrder(texture, poseStack, buffer, packedLight, packedOverlay,
-                    255, 255, 255, 255, false, overlay < 0
-                            ? LegacyTexturedRenderMode.TRANSLUCENT_NO_DEPTH_WRITE
-                            : LegacyTexturedRenderMode.CUTOUT_NO_CULL, LegacyWavefrontModel.UvTransform.DEFAULT, name);
+                    255, 255, 255, 255, false, LegacyTexturedRenderMode.CUTOUT_NO_CULL,
+                    LegacyWavefrontModel.UvTransform.DEFAULT, PARTS.get(name));
         }
     }
 }

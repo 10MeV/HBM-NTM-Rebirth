@@ -78,6 +78,8 @@ import com.hbm.ntm.radiation.ArmorRegistry;
 import com.hbm.ntm.radiation.ArmorUtil;
 import com.hbm.ntm.radiation.CraterBiomeUtil;
 import com.hbm.ntm.radiation.HazardTooltipUtil;
+import com.hbm.ntm.recipe.LegacyBlueprintPools;
+import com.hbm.ntm.registry.ModCreativeTabs;
 import com.hbm.ntm.registry.ModParticleTypes;
 import com.hbm.ntm.util.HbmShadyUtil;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -116,6 +118,7 @@ import net.minecraftforge.client.event.RenderLevelStageEvent;
 import net.minecraftforge.client.event.ViewportEvent;
 import net.minecraftforge.client.event.sound.PlaySoundEvent;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
+import net.minecraftforge.client.event.RecipesUpdatedEvent;
 import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.player.ItemTooltipEvent;
@@ -141,6 +144,7 @@ public final class ClientForgeEvents {
     private static final Random PU_AURA_RANDOM = new Random();
     private static boolean hadLevel;
     private static boolean renderDeepReeds;
+    private static int renderedRbmkHeight;
     private static boolean pushedNukeHudShake;
     private static float renderSoot;
     private static final float DEG_TO_RAD = (float) (Math.PI / 180.0D);
@@ -313,6 +317,20 @@ public final class ClientForgeEvents {
         poseStack.popPose();
     }
 
+    // Legacy RenderInfoSystem receives CROSSHAIRS even when another overlay cancels it.
+    // Player notices (including "HUD off") are independent of the equipment HUD.
+    @SubscribeEvent(receiveCanceled = true)
+    public static void onPlayerNotices(RenderGuiOverlayEvent.Pre event) {
+        if (!event.getOverlay().id().equals(VanillaGuiOverlay.CROSSHAIR.id())) {
+            return;
+        }
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.player != null && !minecraft.options.hideGui) {
+            ClientInformMessages.render(event.getGuiGraphics(), event.getWindow().getGuiScaledWidth(),
+                    event.getWindow().getGuiScaledHeight());
+        }
+    }
+
     @SubscribeEvent
     public static void onOverlayPre(RenderGuiOverlayEvent.Pre event) {
         Minecraft minecraft = Minecraft.getInstance();
@@ -371,7 +389,6 @@ public final class ClientForgeEvents {
         ArmorModuleHud.render(event.getGuiGraphics(), event.getWindow().getGuiScaledWidth(),
                 event.getWindow().getGuiScaledHeight(), player);
         DashHud.render(event.getGuiGraphics(), event.getWindow().getGuiScaledHeight());
-        ClientInformMessages.render(event.getGuiGraphics(), event.getWindow().getGuiScaledWidth(), event.getWindow().getGuiScaledHeight());
     }
 
     private static void renderSednaCrosshair(RenderGuiOverlayEvent.Pre event, Minecraft minecraft) {
@@ -562,6 +579,7 @@ public final class ClientForgeEvents {
         // Legacy ModEventHandlerRenderer advances this interpolation on WorldTick START.
         // Keep that phase separate from the other client maintenance work below, which is END-only.
         if (event.phase == TickEvent.Phase.START) {
+            com.hbm.ntm.client.render.HbmChunkVertexCompatibility.ensureFullPrecision();
             LegacySednaVisualRecoil.beginTick(Minecraft.getInstance());
             LegacySednaAimProgress.tick(Minecraft.getInstance());
             LegacyStingerLockonProgress.tick(Minecraft.getInstance());
@@ -585,6 +603,7 @@ public final class ClientForgeEvents {
         HbmOverheadMarkers.tick();
         ConveyorRoutePreview.tick();
         HbmBlackHoleEffects.tick();
+        ClientInformMessages.tick();
         HbmShaderCompatibilityDetector.processPendingChunkInvalidation();
         HbmClientGeometryInvalidation.processPendingInvalidations();
         showEmptyGasMaskFilterWarning();
@@ -607,10 +626,14 @@ public final class ClientForgeEvents {
         }
         // Forge stores local/global BER membership when compiling each section.
         boolean deep = HbmClientConfig.renderReeds();
-        if (hadLevel && renderDeepReeds != deep) {
+        // RBMK caps and pipe pads are baked into section meshes. Rebuild only
+        // when the synchronized column height actually changes.
+        int rbmkHeight = com.hbm.ntm.neutron.RBMKDialRuntime.clientColumnHeightAbove();
+        if (hadLevel && (renderDeepReeds != deep || renderedRbmkHeight != rbmkHeight)) {
             minecraft.levelRenderer.allChanged();
         }
         renderDeepReeds = deep;
+        renderedRbmkHeight = rbmkHeight;
         hadLevel = true;
         ClientHbmPlayerProperties.mirrorToPlayer(minecraft.player);
         HbmPlayerProperties.tickClientRuntime(minecraft.player);
@@ -656,8 +679,15 @@ public final class ClientForgeEvents {
         }
     }
 
+    // JEI rebuilds the creative lists during this same event at NORMAL priority.
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    public static void onRecipesUpdated(RecipesUpdatedEvent event) {
+        ModCreativeTabs.updateBlueprintPools(LegacyBlueprintPools.creativePools(event.getRecipeManager()));
+    }
+
     @SubscribeEvent
     public static void onClientDisconnect(ClientPlayerNetworkEvent.LoggingOut event) {
+        ModCreativeTabs.updateBlueprintPools(List.of());
         // A disconnect can happen before the no-level client tick fallback.
         clearNetworkState(true);
         SednaGunItem.clearClientRuntimeState();

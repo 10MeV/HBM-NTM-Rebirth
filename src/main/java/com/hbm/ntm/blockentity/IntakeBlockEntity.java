@@ -12,7 +12,7 @@ import com.hbm.ntm.fluid.HbmFluidTank;
 import com.hbm.ntm.fluid.HbmFluidUtil.FluidPort;
 import com.hbm.ntm.fluid.HbmFluids;
 import com.hbm.ntm.fluid.LegacyFluidTankPacket;
-import com.hbm.ntm.fluid.HbmStandardFluidSender;
+import com.hbm.ntm.fluid.MachineFluidSender;
 import com.hbm.ntm.multiblock.LegacyMultiblockOffsets;
 import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.sound.LegacyMachineAudioBridge;
@@ -28,7 +28,8 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 
-public class IntakeBlockEntity extends HbmEnergyAndFluidBlockEntity implements com.hbm.ntm.energy.HbmEnergyReceiver, HbmStandardFluidSender {
+public class IntakeBlockEntity extends HbmEnergyAndFluidBlockEntity
+        implements com.hbm.ntm.energy.HbmEnergyReceiver, MachineFluidSender, ProductionMachineHost {
     private static final long MAX_POWER = 2_000L;
     private static final long POWER_PER_TICK = MAX_POWER / 20L;
     private static final int AIR_CAPACITY = 1_000;
@@ -45,6 +46,7 @@ public class IntakeBlockEntity extends HbmEnergyAndFluidBlockEntity implements c
 
     private IntakeBlockEntity(BlockPos pos, BlockState state, HbmEnergyStorage energy, HbmFluidTank compressedAir) {
         super(ModBlockEntities.INTAKE.get(), pos, state, energy, List.of(compressedAir));
+        energy.bindMachineReceiver(this);
         this.compressedAir = compressedAir;
     }
 
@@ -113,11 +115,13 @@ public class IntakeBlockEntity extends HbmEnergyAndFluidBlockEntity implements c
     }
 
     @Override
-    public void useUpFluid(FluidType type, int pressure, long amount) {
-        HbmStandardFluidSender.super.useUpFluid(type, pressure, amount);
-        if (amount > 0L) {
-            onFluidContentsChanged();
-        }
+    public void onMachineFluidTransfer() {
+        onFluidContentsChanged();
+    }
+
+    @Override
+    public long transferPower(long power) {
+        return energy.transferPower(power);
     }
 
     @Override

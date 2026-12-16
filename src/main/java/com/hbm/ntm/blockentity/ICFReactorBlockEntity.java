@@ -1,16 +1,16 @@
 package com.hbm.ntm.blockentity;
 
-import com.hbm.saveddata.satellites.SatelliteRayScan;
-import com.hbm.saveddata.satellites.SatelliteRayScan.RayEvent;
 import com.hbm.ntm.api.fluid.IFluidIdentifierItem;
 import com.hbm.ntm.api.tile.IInfoProviderEC;
+import com.hbm.ntm.block.ICFReactorBlock;
 import com.hbm.ntm.compat.CompatEnergyControl;
 import com.hbm.ntm.fluid.FluidType;
+import com.hbm.ntm.fluid.ForgeFluidHandlerAdapter;
 import com.hbm.ntm.fluid.HbmFluidSideMode;
 import com.hbm.ntm.fluid.HbmFluidTank;
+import com.hbm.ntm.fluid.HbmFluidUtil.FluidPort;
 import com.hbm.ntm.fluid.HbmFluids;
 import com.hbm.ntm.fluid.HbmStandardFluidTransceiver;
-import com.hbm.ntm.fluid.HbmFluidUtil.FluidPort;
 import com.hbm.ntm.fluid.trait.HeatableFluidTrait;
 import com.hbm.ntm.fluid.trait.HeatableFluidTrait.HeatingStep;
 import com.hbm.ntm.fluid.trait.HeatableFluidTrait.HeatingType;
@@ -20,6 +20,8 @@ import com.hbm.ntm.particle.ParticleUtil;
 import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.registry.ModItems;
 import com.hbm.ntm.util.HbmInventoryMenuHelper;
+import com.hbm.saveddata.satellites.SatelliteRayScan;
+import com.hbm.saveddata.satellites.SatelliteRayScan.RayEvent;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -95,6 +97,10 @@ public class ICFReactorBlockEntity extends HbmFluidNetworkBlockEntity
 
     private long laser;
     private long maxLaser;
+    // Controllers may tick on either side of this reactor. Keep a consistent pair for observers.
+    private long settledLaser;
+    private long settledMaxLaser;
+    private boolean hasSettledPulse;
     private long heat;
     private long heatup;
     private int consumption;
@@ -118,14 +124,20 @@ public class ICFReactorBlockEntity extends HbmFluidNetworkBlockEntity
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, ICFReactorBlockEntity reactor) {
+        if (level.isClientSide || reactor.isRemoved()) {
+            return;
+        }
         boolean changed = reactor.shouldRefreshIdentifierTankType(level) && reactor.updateIdentifierTankType();
         HbmFluidNetworkBlockEntity.serverTick(level, pos, state, reactor);
         changed |= reactor.tickServer(level);
+        reactor.settledLaser = reactor.laser;
+        reactor.settledMaxLaser = reactor.maxLaser;
+        reactor.hasSettledPulse = true;
+        reactor.clearLaserPulse();
         reactor.networkPackNT(150);
         if (changed) {
             reactor.setChanged();
         }
-        reactor.clearLaserPulse();
     }
 
     public void receiveLaser(long power, long maxPower) {
@@ -157,6 +169,14 @@ public class ICFReactorBlockEntity extends HbmFluidNetworkBlockEntity
         return maxLaser;
     }
 
+    public long getDisplayLaser() {
+        return hasSettledPulse ? settledLaser : laser;
+    }
+
+    public long getDisplayMaxLaser() {
+        return hasSettledPulse ? settledMaxLaser : maxLaser;
+    }
+
     public long getHeat() {
         return heat;
     }
@@ -179,8 +199,8 @@ public class ICFReactorBlockEntity extends HbmFluidNetworkBlockEntity
         data.putLong(CompatEnergyControl.L_CAPACITY_TU, MAX_HEAT);
         data.putLong(CompatEnergyControl.L_ENERGY_TU, heat);
         data.putLong(CompatEnergyControl.L_ICF_HEATING_RATE_TU, heatup);
-        data.putLong(CompatEnergyControl.L_ICF_LASER_TU, laser);
-        data.putLong(CompatEnergyControl.L_ICF_MAX_LASER_TU, maxLaser);
+        data.putLong(CompatEnergyControl.L_ICF_LASER_TU, getDisplayLaser());
+        data.putLong(CompatEnergyControl.L_ICF_MAX_LASER_TU, getDisplayMaxLaser());
         data.putDouble(CompatEnergyControl.D_CONSUMPTION_MB, consumption);
         data.putDouble(CompatEnergyControl.D_OUTPUT_MB, output);
         CompatEnergyControl.putTypedTankInfo(data, CompatEnergyControl.S_ICF_COOLANT, coolantTank);
@@ -235,13 +255,48 @@ public class ICFReactorBlockEntity extends HbmFluidNetworkBlockEntity
         return List.of(hotCoolantTank, stellarFluxTank);
     }
 
+    private boolean acceptsCoolant(FluidType type, int pressure) {
+        return isLoaded() && type != HbmFluids.NONE && type == coolantTank.getTankType()
+                && pressure == coolantTank.getPressure();
+    }
+
+    @Override
+    public long getDemand(FluidType type, int pressure) {
+        return acceptsCoolant(type, pressure) ? HbmStandardFluidTransceiver.super.getDemand(type, pressure) : 0L;
+    }
+
     @Override
     public long transferFluid(FluidType type, int pressure, long amount) {
+        if (amount <= 0 || !acceptsCoolant(type, pressure)) {
+            return amount;
+        }
         long leftover = HbmStandardFluidTransceiver.super.transferFluid(type, pressure, amount);
         if (leftover != amount) {
             onFluidContentsChanged();
         }
         return leftover;
+    }
+
+    @Override
+    public long getFluidAvailable(FluidType type, int pressure) {
+        if (!isLoaded() || type == null || type == HbmFluids.NONE
+                || pressure < 0 || pressure > HbmFluidTank.HIGHEST_VALID_PRESSURE) {
+            return 0L;
+        }
+        return HbmStandardFluidTransceiver.super.getFluidAvailable(type, pressure);
+    }
+
+    @Override
+    public void useUpFluid(FluidType type, int pressure, long amount) {
+        if (amount > 0 && getFluidAvailable(type, pressure) > 0) {
+            HbmStandardFluidTransceiver.super.useUpFluid(type, pressure, amount);
+            setChanged();
+        }
+    }
+
+    @Override
+    protected boolean shouldRefreshFluidNetworkSubscriptionsEveryTick() {
+        return true;
     }
 
     @Override
@@ -285,18 +340,28 @@ public class ICFReactorBlockEntity extends HbmFluidNetworkBlockEntity
         return HbmFluidSideMode.BOTH;
     }
 
+    @Override
+    protected ForgeFluidHandlerAdapter createFluidHandlerAdapter(@Nullable Direction side, HbmFluidSideMode mode) {
+        return new ForgeFluidHandlerAdapter(getReceivingTanks(), getSendingTanks(), getInputPressure(side),
+                mode.canFill(), mode.canDrain(), this::onFluidContentsChanged) {
+            @Override protected boolean canFillNow() {
+                return super.canFillNow() && isLoaded() && coolantTank.getTankType() != HbmFluids.NONE;
+            }
+
+            @Override protected boolean canDrainNow() {
+                return super.canDrainNow() && isLoaded();
+            }
+        };
+    }
+
     private AABB cachedRenderBounds;
 
     @Override
     public AABB getRenderBoundingBox() {
         if (cachedRenderBounds == null) {
-            cachedRenderBounds = new AABB(
-                    worldPosition.getX() + 0.5D - 8.0D,
-                    worldPosition.getY(),
-                    worldPosition.getZ() + 0.5D - 8.0D,
-                    worldPosition.getX() + 0.5D + 9.0D,
-                    worldPosition.getY() + 5.5D,
-                    worldPosition.getZ() + 0.5D + 9.0D);
+            cachedRenderBounds = getBlockState().getBlock() instanceof ICFReactorBlock block
+                    ? block.definition().renderBoundingBox(getBlockState(), worldPosition)
+                    : super.getRenderBoundingBox();
         }
         return cachedRenderBounds;
     }
@@ -325,13 +390,19 @@ public class ICFReactorBlockEntity extends HbmFluidNetworkBlockEntity
             stellarFluxTank.readFromNbt(tag, "t2");
         }
         heat = tag.getLong("heat");
+        clearLaserPulse();
+        hasSettledPulse = false;
+        heatup = 0L;
+        consumption = 0;
+        output = 0;
+        identifierTankDirty = true;
     }
 
     @Override
     public CompoundTag getClientSyncTag() {
         CompoundTag tag = super.getClientSyncTag();
-        tag.putLong(TAG_LASER, laser);
-        tag.putLong(TAG_MAX_LASER, maxLaser);
+        tag.putLong(TAG_LASER, getDisplayLaser());
+        tag.putLong(TAG_MAX_LASER, getDisplayMaxLaser());
         tag.putLong("heat", heat);
         return tag;
     }
@@ -351,8 +422,8 @@ public class ICFReactorBlockEntity extends HbmFluidNetworkBlockEntity
     @Override
     public void serializeLegacyBufPacket(FriendlyByteBuf data) {
         writeLegacyLoadedTileBinary(data);
-        data.writeLong(laser);
-        data.writeLong(maxLaser);
+        data.writeLong(getDisplayLaser());
+        data.writeLong(getDisplayMaxLaser());
         data.writeLong(heat);
         writeTank(data, coolantTank);
         writeTank(data, hotCoolantTank);
@@ -388,6 +459,7 @@ public class ICFReactorBlockEntity extends HbmFluidNetworkBlockEntity
         boolean changed = false;
         changed |= ejectDepletedPellet();
         changed |= insertFreshPellet();
+        long previousHeat = heat;
         FluidType previousHotType = hotCoolantTank.getTankType();
         int previousHotFill = hotCoolantTank.getFill();
         int previousFluxFill = stellarFluxTank.getFill();
@@ -395,6 +467,7 @@ public class ICFReactorBlockEntity extends HbmFluidNetworkBlockEntity
         ItemStack active = items.getStackInSlot(SLOT_ACTIVE);
         if (active.is(ModItems.ICF_PELLET.get()) && ICFPelletItem.getFusingDifficulty(active) <= laser) {
             heatup = ICFPelletItem.react(active, laser);
+            changed = true; // react mutates the pellet NBT without replacing the slot.
             heat += heatup;
             if (level.getGameTime() % 20L == 15L) {
                 SatelliteRayScan.reportEvent(level, worldPosition.getX(), worldPosition.getY(), worldPosition.getZ(),
@@ -402,17 +475,14 @@ public class ICFReactorBlockEntity extends HbmFluidNetworkBlockEntity
             }
             if (ICFPelletItem.getDepletion(active) >= ICFPelletItem.getMaxDepletion(active)) {
                 items.setStackInSlot(SLOT_ACTIVE, new ItemStack(ModItems.ICF_PELLET_DEPLETED.get()));
-                changed = true;
             }
             int fluxAdd = (int) Math.ceil(heat * 10.0D / MAX_HEAT);
             stellarFluxTank.setFill(stellarFluxTank.getFill() + fluxAdd);
             if (stellarFluxTank.getFill() > stellarFluxTank.getMaxFill()) {
                 stellarFluxTank.setFill(stellarFluxTank.getMaxFill());
             }
-            CompoundTag data = new CompoundTag();
-            data.putString("type", ParticleUtil.TYPE_HADRON);
-            ParticleUtil.spawnAux(level, worldPosition.getX() + 0.5D, worldPosition.getY() + 3.5D,
-                    worldPosition.getZ() + 0.5D, data, 25.0D);
+            ParticleUtil.spawnMachineFlash(level, worldPosition, worldPosition.getX() + 0.5D,
+                    worldPosition.getY() + 3.5D, worldPosition.getZ() + 0.5D, 0);
         }
         if (heatup == 0L) {
             heat += (long) (laser * 0.25D);
@@ -433,7 +503,8 @@ public class ICFReactorBlockEntity extends HbmFluidNetworkBlockEntity
         if (heat > MAX_HEAT) {
             heat = MAX_HEAT;
         }
-        return changed;
+        return changed || previousHeat != heat || consumption != 0 || previousHotType != hotCoolantTank.getTankType()
+                || previousHotFill != hotCoolantTank.getFill() || previousFluxFill != stellarFluxTank.getFill();
     }
 
     private boolean updateIdentifierTankType() {
@@ -491,15 +562,26 @@ public class ICFReactorBlockEntity extends HbmFluidNetworkBlockEntity
             return;
         }
         HeatingStep step = trait.getFirstStep();
+        // Custom fluid definitions may omit steps or leave a quantity at zero.
+        // Reject such a definition before retagging the output or touching either tank.
+        double efficiency = trait.getEfficiency(HeatingType.ICF);
+        if (step == null || step.amountRequired() <= 0 || step.amountProduced() <= 0 || step.heatRequired() <= 0
+                || step.producedType() == null || step.producedType() == HbmFluids.NONE
+                || !Double.isFinite(efficiency) || efficiency < 0.0D) {
+            return;
+        }
         hotCoolantTank.setTankType(step.producedType());
         int coolingCycles = coolantTank.getFill() / step.amountRequired();
         int heatingCycles = (hotCoolantTank.getMaxFill() - hotCoolantTank.getFill()) / step.amountProduced();
-        int heatCycles = (int) Math.min(heat / 4.0D / step.heatRequired() * trait.getEfficiency(HeatingType.ICF),
+        int heatCycles = (int) Math.min(heat / 4.0D / step.heatRequired() * efficiency,
                 heat / (double) step.heatRequired());
         int cycles = Math.min(coolingCycles, Math.min(heatingCycles, heatCycles));
+        if (cycles <= 0) {
+            return;
+        }
         coolantTank.setFill(coolantTank.getFill() - step.amountRequired() * cycles);
         hotCoolantTank.setFill(hotCoolantTank.getFill() + step.amountProduced() * cycles);
-        heat -= step.heatRequired() * cycles;
+        heat -= (long) step.heatRequired() * cycles;
         consumption = step.amountRequired() * cycles;
         output = step.amountProduced() * cycles;
     }

@@ -48,10 +48,21 @@ public class ICFStructureComponentBlock extends Block implements Toolable, Legac
         if (level.isClientSide) {
             return true;
         }
-        if (!consumeMaterials(player, conversion.costs())) {
+        boolean creative = player.getAbilities().instabuild;
+        Inventory inventory = player.getInventory();
+        if (!creative && !hasMaterials(inventory, conversion.costs())) {
             return false;
         }
-        level.setBlock(pos, conversion.result().get().defaultBlockState(), Block.UPDATE_ALL);
+        if (!level.setBlock(pos, conversion.result().get().defaultBlockState(), Block.UPDATE_ALL)) {
+            return false;
+        }
+        if (!creative) {
+            for (Cost cost : conversion.costs()) {
+                int remaining = consumeItems(inventory.items, cost.tag(), cost.count());
+                consumeItems(inventory.offhand, cost.tag(), remaining);
+            }
+            inventory.setChanged();
+        }
         return true;
     }
 
@@ -70,19 +81,11 @@ public class ICFStructureComponentBlock extends Block implements Toolable, Legac
                 .collect(Collectors.toList()));
     }
 
-    private static boolean consumeMaterials(Player player, List<Cost> costs) {
-        if (player.getAbilities().instabuild) {
-            return true;
-        }
-        Inventory inventory = player.getInventory();
+    private static boolean hasMaterials(Inventory inventory, List<Cost> costs) {
         for (Cost cost : costs) {
             if (countItems(inventory.items, cost.tag()) + countItems(inventory.offhand, cost.tag()) < cost.count()) {
                 return false;
             }
-        }
-        for (Cost cost : costs) {
-            int remaining = consumeItems(inventory.items, cost.tag(), cost.count());
-            consumeItems(inventory.offhand, cost.tag(), remaining);
         }
         return true;
     }

@@ -4623,7 +4623,7 @@
     },
     {
       "source": "assets/hbm_ntm_rebirth/textures/block/brick_light.png",
-      "sha256": "c617de801ea0f1bb52864fdaccdf2c8d0e4cf67f811ccc137a0d573bf2b23bb0",
+      "sha256": "e930a95a9730b216cf313c70f630013d22d3713a7d5c7d4ae99b60d1086be310",
       "aliases": [
         "assets/hbm_ntm_rebirth/textures/block/legacy_blocks/brick_light.png"
       ]
@@ -7522,45 +7522,6 @@
       ]
     },
     {
-      "source": "assets/hbm_ntm_rebirth/textures/block/furnace_electric_bottom.png",
-      "sha256": "cdee5617e488542245eb1d4e536104ad2a14fb08d018ab73a8897c73293dafc7",
-      "aliases": [
-        "assets/hbm_ntm_rebirth/textures/block/legacy_blocks/machine_electric_furnace_bottom.png",
-        "assets/hbm_ntm_rebirth/textures/block/machine_electric_furnace_bottom.png"
-      ]
-    },
-    {
-      "source": "assets/hbm_ntm_rebirth/textures/block/furnace_electric_front.png",
-      "sha256": "7dfbf6faa8423b019de0d210b969a13d493a785c186bd2a9933503989d39f54b",
-      "aliases": [
-        "assets/hbm_ntm_rebirth/textures/block/legacy_blocks/machine_electric_furnace_front_off.png",
-        "assets/hbm_ntm_rebirth/textures/block/machine_electric_furnace_front_off.png"
-      ]
-    },
-    {
-      "source": "assets/hbm_ntm_rebirth/textures/block/furnace_electric_front_alter.png",
-      "sha256": "acb69c107e38ab749976a118415905ca13a5e8589815b3e5e69c509e11304b42",
-      "aliases": [
-        "assets/hbm_ntm_rebirth/textures/block/legacy_blocks/machine_electric_furnace_front_on.png"
-      ]
-    },
-    {
-      "source": "assets/hbm_ntm_rebirth/textures/block/furnace_electric_side.png",
-      "sha256": "13282102bb8275e58b68d2679ce73ea602072b061ceadd099f961ef4c45e09b4",
-      "aliases": [
-        "assets/hbm_ntm_rebirth/textures/block/legacy_blocks/machine_electric_furnace_side.png",
-        "assets/hbm_ntm_rebirth/textures/block/machine_electric_furnace_side.png"
-      ]
-    },
-    {
-      "source": "assets/hbm_ntm_rebirth/textures/block/furnace_electric_top.png",
-      "sha256": "154c2cf958ebdc233039b582deff152fd6df3ccfa12ab03e2018101e5970a099",
-      "aliases": [
-        "assets/hbm_ntm_rebirth/textures/block/legacy_blocks/machine_electric_furnace_top.png",
-        "assets/hbm_ntm_rebirth/textures/block/machine_electric_furnace_top.png"
-      ]
-    },
-    {
       "source": "assets/hbm_ntm_rebirth/textures/block/fusion_hatch.png",
       "sha256": "e2c4ba9d0aaba8d6f9f5ae7a64d0a4ed29e8fa82f3032190db68ad24ac970a74",
       "aliases": [
@@ -8628,6 +8589,34 @@
       ]
     },
     {
+      "source": "assets/hbm_ntm_rebirth/textures/block/machine_electric_furnace_bottom.png",
+      "sha256": "6ea23af3e2b7c210844a476685810ec92c355ba07bb1e756be2536b3e0a65ee4",
+      "aliases": [
+        "assets/hbm_ntm_rebirth/textures/block/legacy_blocks/machine_electric_furnace_bottom.png"
+      ]
+    },
+    {
+      "source": "assets/hbm_ntm_rebirth/textures/block/machine_electric_furnace_front_off.png",
+      "sha256": "647cb3fd0bbf059d4313af9683a35637ce61450e30c213075c1cb705b1a08c66",
+      "aliases": [
+        "assets/hbm_ntm_rebirth/textures/block/legacy_blocks/machine_electric_furnace_front_off.png"
+      ]
+    },
+    {
+      "source": "assets/hbm_ntm_rebirth/textures/block/machine_electric_furnace_side.png",
+      "sha256": "765de737dc2e646d4c43ae11499b8ef223f7c75c8e4f2fe586ccb82c0164cecf",
+      "aliases": [
+        "assets/hbm_ntm_rebirth/textures/block/legacy_blocks/machine_electric_furnace_side.png"
+      ]
+    },
+    {
+      "source": "assets/hbm_ntm_rebirth/textures/block/machine_electric_furnace_top.png",
+      "sha256": "32fe6f008e44062a3f4555a1ba799a71f6674419c9029c0985262f065fe37272",
+      "aliases": [
+        "assets/hbm_ntm_rebirth/textures/block/legacy_blocks/machine_electric_furnace_top.png"
+      ]
+    },
+    {
       "source": "assets/hbm_ntm_rebirth/textures/block/machine_epress.png",
       "sha256": "f0db6c4fcf910bfddd54ebf7acbc8352f49490f9db9bc4e0bd38c529d08acaaa",
       "aliases": [
@@ -8868,14 +8857,14 @@
     },
     {
       "source": "assets/hbm_ntm_rebirth/textures/block/machine_satlinker_side.png",
-      "sha256": "4bf45d7edaa0c6d470d8048ece21c8d71c59b9af5bd0319347eb7fa3d15e172c",
+      "sha256": "2ae5a08cceca71a876b57786917c9bd1c9eb1cf10be14542137399fde423ab50",
       "aliases": [
         "assets/hbm_ntm_rebirth/textures/block/legacy_blocks/machine_satlinker_side.png"
       ]
     },
     {
       "source": "assets/hbm_ntm_rebirth/textures/block/machine_satlinker_top.png",
-      "sha256": "1c78e56c469a3a46632e9ab1d607b741f98d16fc8268253c017b5fd3d5d8504c",
+      "sha256": "acfc855827800595ac08928e46997301d22168bf57b58bddf4ca6d74c5bd4d99",
       "aliases": [
         "assets/hbm_ntm_rebirth/textures/block/legacy_blocks/machine_satlinker_top.png"
       ]
@@ -17075,57 +17064,6 @@
       ]
     },
     {
-      "source": "assets/hbm_ntm_rebirth/textures/item/bedrock_ore_base.png",
-      "sha256": "44739e17ba0ff874a56343d9402d7fe01c06636dbd34365bd5e246516ec96afd",
-      "aliases": [
-        "assets/hbm_ntm_rebirth/textures/item/bedrock_ore_base_actinide.png",
-        "assets/hbm_ntm_rebirth/textures/item/bedrock_ore_base_crystal.png",
-        "assets/hbm_ntm_rebirth/textures/item/bedrock_ore_base_heavy.png",
-        "assets/hbm_ntm_rebirth/textures/item/bedrock_ore_base_light.png",
-        "assets/hbm_ntm_rebirth/textures/item/bedrock_ore_base_nonmetal.png",
-        "assets/hbm_ntm_rebirth/textures/item/bedrock_ore_base_rare.png"
-      ]
-    },
-    {
-      "source": "assets/hbm_ntm_rebirth/textures/item/bedrock_ore_crumbs_rare.png",
-      "sha256": "2832e3c9ab7b8281e340c4dbe4461a9f864fa257a30fb798348aaee56adec4aa",
-      "aliases": [
-        "assets/hbm_ntm_rebirth/textures/item/bedrock_ore_crumbs_actinide.png",
-        "assets/hbm_ntm_rebirth/textures/item/bedrock_ore_crumbs_crystal.png",
-        "assets/hbm_ntm_rebirth/textures/item/bedrock_ore_crumbs_heavy.png",
-        "assets/hbm_ntm_rebirth/textures/item/bedrock_ore_crumbs_light.png",
-        "assets/hbm_ntm_rebirth/textures/item/bedrock_ore_crumbs_nonmetal.png"
-      ]
-    },
-    {
-      "source": "assets/hbm_ntm_rebirth/textures/item/bedrock_ore_primary_rare.png",
-      "sha256": "8b7e05b4bd91fedb24c2a0eb0e50db88bb5a33e2a030cd3a8df8f34a09ace510",
-      "aliases": [
-        "assets/hbm_ntm_rebirth/textures/item/bedrock_ore_primary_actinide.png"
-      ]
-    },
-    {
-      "source": "assets/hbm_ntm_rebirth/textures/item/bedrock_ore_rad_rare.png",
-      "sha256": "09bd665fd45ea5d43782b5a230a3993088ce8a99090f5ae1a86a9790ac838b6d",
-      "aliases": [
-        "assets/hbm_ntm_rebirth/textures/item/bedrock_ore_rad_actinide.png"
-      ]
-    },
-    {
-      "source": "assets/hbm_ntm_rebirth/textures/item/bedrock_ore_solvent_rare.png",
-      "sha256": "1dfb315b0a628c6ad3b7fa91ed6fc56ffda740be3e5b05f2a9827068c9f251ae",
-      "aliases": [
-        "assets/hbm_ntm_rebirth/textures/item/bedrock_ore_solvent_actinide.png"
-      ]
-    },
-    {
-      "source": "assets/hbm_ntm_rebirth/textures/item/bedrock_ore_sulfuric_rare.png",
-      "sha256": "c0a2add3908698426cefe298ea6698479b34d26dfa7439f1b0cbb3dd3fb76fb3",
-      "aliases": [
-        "assets/hbm_ntm_rebirth/textures/item/bedrock_ore_sulfuric_actinide.png"
-      ]
-    },
-    {
       "source": "assets/hbm_ntm_rebirth/textures/item/beryllium_ingot.png",
       "sha256": "e4a1d14be32e6914a877701067dd38b843546536f50955ca139e8b373472d493",
       "aliases": [
@@ -17947,7 +17885,7 @@
     },
     {
       "source": "assets/hbm_ntm_rebirth/textures/item/ingot_dura_steel.png",
-      "sha256": "519efa507fea35933cc86957f22a72786b10293bf2f9e3a56963376884b431f5",
+      "sha256": "2bc1ddcedeef399bc3d0eae4e8a825cce3f6abbf50189731ba3ca0ea72604fd8",
       "aliases": [
         "assets/hbm_ntm_rebirth/textures/item/ingot/ingot_dura_steel.png"
       ]

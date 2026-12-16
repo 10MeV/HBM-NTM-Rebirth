@@ -1,5 +1,6 @@
 package com.hbm.ntm.item;
 
+import com.hbm.ntm.damage.HbmArmorDamageCompatibility;
 import com.hbm.ntm.particle.ParticleUtil;
 import com.hbm.ntm.player.HbmPlayerProperties;
 import com.hbm.ntm.registry.ModItems;
@@ -163,6 +164,9 @@ public class DnsArmorItem extends FsbPoweredArmorItem {
     }
 
     public static boolean tryCancelIncomingAttack(LivingAttackEvent event) {
+        if (HbmArmorDamageCompatibility.isKill(event.getSource())) {
+            return false;
+        }
         if (!(event.getEntity() instanceof Player player) || !hasDnsFullSet(player)) {
             return false;
         }
@@ -176,7 +180,7 @@ public class DnsArmorItem extends FsbPoweredArmorItem {
     }
 
     public static float applyLegacyFsbHurt(Player player, DamageSource source, float amount) {
-        if (!hasDnsFullSet(player)) {
+        if (HbmArmorDamageCompatibility.isKill(source) || !hasDnsFullSet(player)) {
             return amount;
         }
         if (source != null && source.is(DamageTypeTags.IS_EXPLOSION)) {

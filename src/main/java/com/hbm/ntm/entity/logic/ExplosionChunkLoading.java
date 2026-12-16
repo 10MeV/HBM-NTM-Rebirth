@@ -8,6 +8,7 @@ import com.hbm.ntm.entity.missile.SoyuzCapsuleEntity;
 import com.hbm.ntm.entity.projectile.TomProjectileEntity;
 import com.hbm.ntm.entity.projectile.ArtilleryRocketEntity;
 import com.hbm.ntm.entity.projectile.ArtilleryShellEntity;
+import com.hbm.ntm.entity.projectile.AirstrikeBombletEntity;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ChunkPos;
@@ -28,26 +29,34 @@ import java.util.UUID;
 @Mod.EventBusSubscriber(modid = HbmNtm.MOD_ID)
 public final class ExplosionChunkLoading {
     private static final Map<ServerLevel, Map<UUID, Set<Long>>> pendingValidation = new HashMap<>();
-    private static final Map<Entity, Long> satelliteChunks = new IdentityHashMap<>();
+    private static final Map<Entity, Long> entityChunks = new IdentityHashMap<>();
 
     /** Bridges legacy remote chunk loads to modern entity-ticking chunks. */
     public static void keepSatelliteChunkLoaded(Entity entity) {
+        keepEntityChunkLoaded(entity);
+    }
+
+    public static void keepEntityChunkLoaded(Entity entity) {
         if (!(entity.level() instanceof ServerLevel level) || entity.isRemoved()) {
             return;
         }
         long packed = entity.chunkPosition().toLong();
-        Long previous = satelliteChunks.get(entity);
+        Long previous = entityChunks.get(entity);
         if (previous != null && previous == packed) {
             return;
         }
-        releaseSatelliteChunk(entity);
+        releaseEntityChunk(entity);
         ChunkPos chunk = new ChunkPos(packed);
         ForgeChunkManager.forceChunk(level, HbmNtm.MOD_ID, entity, chunk.x, chunk.z, true, true);
-        satelliteChunks.put(entity, packed);
+        entityChunks.put(entity, packed);
     }
 
     public static void releaseSatelliteChunk(Entity entity) {
-        Long previous = satelliteChunks.remove(entity);
+        releaseEntityChunk(entity);
+    }
+
+    public static void releaseEntityChunk(Entity entity) {
+        Long previous = entityChunks.remove(entity);
         if (previous != null && entity.level() instanceof ServerLevel level) {
             ChunkPos chunk = new ChunkPos(previous);
             ForgeChunkManager.forceChunk(level, HbmNtm.MOD_ID, entity, chunk.x, chunk.z, false, true);
@@ -81,6 +90,12 @@ public final class ExplosionChunkLoading {
                 || entity instanceof ArtilleryRocketEntity
                 || entity instanceof MissileEntity
                 || entity instanceof AntiBallisticMissileEntity
+                || entity instanceof AirstrikeBomberEntity
+                || entity instanceof C130Entity
+                || entity instanceof AirstrikeBombletEntity
+                || entity instanceof com.hbm.ntm.entity.projectile.BulletProjectileEntity bullet && bullet.keepsChunkLoaded()
+                || entity instanceof com.hbm.ntm.entity.effect.OrangeCloudLogicEntity
+                || entity instanceof com.hbm.ntm.entity.effect.MistEntity mist && mist.isRemoteChunkLoading()
                 || entity instanceof SoyuzEntity
                 || entity instanceof SoyuzCapsuleEntity
                 || entity instanceof DeathBlastEntity
@@ -121,14 +136,14 @@ public final class ExplosionChunkLoading {
     public static void onLevelUnload(LevelEvent.Unload event) {
         if (event.getLevel() instanceof ServerLevel level) {
             pendingValidation.remove(level);
-            satelliteChunks.keySet().removeIf(entity -> entity.level() == level);
+            entityChunks.keySet().removeIf(entity -> entity.level() == level);
         }
     }
 
     @SubscribeEvent
     public static void onServerStopped(ServerStoppedEvent event) {
         pendingValidation.clear();
-        satelliteChunks.clear();
+        entityChunks.clear();
     }
 
     private ExplosionChunkLoading() {

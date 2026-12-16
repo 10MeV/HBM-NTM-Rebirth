@@ -12,6 +12,7 @@ import com.hbm.ntm.neutron.NeutronHandler;
 import com.hbm.ntm.neutron.RBMKIOPlanner;
 import com.hbm.ntm.neutron.RBMKThermalState;
 import com.hbm.ntm.registry.ModBlockEntities;
+import com.hbm.ntm.util.HbmRegistryUtil;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
@@ -38,7 +39,7 @@ public class RBMKSteamOutletBlockEntity extends HbmFluidNetworkBlockEntity imple
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, RBMKSteamOutletBlockEntity blockEntity) {
-        if (level.isClientSide) {
+        if (level.isClientSide || !HbmRegistryUtil.isCurrentBlockEntity(level, pos, blockEntity)) {
             return;
         }
         blockEntity.steamTank.setTankType(HbmFluids.SUPERHOTSTEAM);
@@ -59,9 +60,11 @@ public class RBMKSteamOutletBlockEntity extends HbmFluidNetworkBlockEntity imple
     }
 
     private boolean pullSteamFromAdjacentColumns(Level level, BlockPos pos) {
-        List<RBMKIOPlanner.ReaSimColumnFluidState> states = adjacentColumnStates(level, pos);
+        if (!NeutronHandler.rbmkRuntimeSettings(level).reasimBoilers()) {
+            return false;
+        }
         RBMKIOPlanner.OutletTransferPlan plan = RBMKIOPlanner.planOutletTransfer(
-                steamTank.getFill(), states, NeutronHandler.rbmkRuntimeSettings(level).reasimBoilers());
+                steamTank.getFill(), steamTank.getMaxFill(), adjacentColumnStates(level, pos));
         int moved = 0;
         for (RBMKIOPlanner.ColumnTransfer transfer : plan.fromColumns()) {
             RBMKColumnBlockEntity column = columnAt(level, transfer.columnPos());
@@ -95,8 +98,14 @@ public class RBMKSteamOutletBlockEntity extends HbmFluidNetworkBlockEntity imple
     }
 
     @Override
+    public boolean isLoaded() {
+        // Forge handlers keep tank references and recheck this on each fill or drain.
+        return HbmRegistryUtil.isCurrentBlockEntity(this);
+    }
+
+    @Override
     public List<HbmFluidTank> getSendingTanks() {
-        return List.of(steamTank);
+        return isLoaded() ? List.of(steamTank) : List.of();
     }
 
     @Override
@@ -106,6 +115,9 @@ public class RBMKSteamOutletBlockEntity extends HbmFluidNetworkBlockEntity imple
 
     @Override
     public void useUpFluid(FluidType type, int pressure, long amount) {
+        if (!isLoaded()) {
+            return;
+        }
         HbmStandardFluidSender.super.useUpFluid(type, pressure, amount);
         if (amount > 0L) {
             onFluidContentsChanged();

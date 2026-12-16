@@ -389,7 +389,7 @@ public class PneumaticTubeBlockEntity extends HbmFluidNetworkBlockEntity impleme
 
     public boolean hasPneumaticConnection(Direction side) {
         return side != null
-                && level != null
+                && com.hbm.ntm.util.HbmRegistryUtil.isBlockLoaded(level, worldPosition.relative(side))
                 && level.getBlockEntity(worldPosition.relative(side)) instanceof PneumaticConnector connector
                 && connector.canConnectPneumatic(side.getOpposite());
     }
@@ -399,7 +399,7 @@ public class PneumaticTubeBlockEntity extends HbmFluidNetworkBlockEntity impleme
                 && isCompressor()
                 && side != insertionDirection
                 && side != ejectionDirection
-                && level != null
+                && com.hbm.ntm.util.HbmRegistryUtil.isBlockLoaded(level, worldPosition.relative(side))
                 && !(level.getBlockEntity(worldPosition.relative(side)) instanceof PneumaticTubeBlockEntity)
                 && HbmFluidConnectionUtil.canConnect(level, worldPosition, HbmFluids.AIR, this, side);
     }

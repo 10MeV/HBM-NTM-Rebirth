@@ -1,6 +1,7 @@
 package com.hbm.ntm.block;
 
 import com.hbm.ntm.blockentity.ZirnoxDestroyedBlockEntity;
+import com.hbm.ntm.multiblock.MultiblockCoreBlock;
 import com.hbm.ntm.multiblock.MultiblockHelper;
 import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.registry.ModBlocks;
@@ -15,11 +16,11 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraftforge.registries.RegistryObject;
 import org.jetbrains.annotations.Nullable;
 
 @SuppressWarnings("deprecation")
-public class ZirnoxDestroyedBlock extends StaticLegacyMultiblockMachineBlock implements EntityBlock {
+public class ZirnoxDestroyedBlock extends StaticLegacyMultiblockMachineBlock
+        implements EntityBlock, MultiblockCoreBlock.ScheduledCells {
     public ZirnoxDestroyedBlock(Properties properties, LegacyMachineDefinition definition) {
         super(properties, definition);
     }
@@ -53,15 +54,25 @@ public class ZirnoxDestroyedBlock extends StaticLegacyMultiblockMachineBlock imp
         if (!(level instanceof ServerLevel serverLevel) || state.is(oldState.getBlock())) {
             return;
         }
+        onCellPlaced(serverLevel, pos);
+    }
+
+    @Override
+    public void onCellPlaced(ServerLevel serverLevel, BlockPos pos) {
         RandomSource random = serverLevel.random;
         if (random.nextInt(4) == 0) {
             ZirnoxDestroyedBlockEntity.spawnFlame(serverLevel, pos, random);
         }
-        schedule(serverLevel, pos, random);
+        serverLevel.scheduleTick(pos, serverLevel.getBlockState(pos).getBlock(), 100 + random.nextInt(20));
     }
 
     @Override
     public void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
+        tickCell(level, pos, random);
+    }
+
+    @Override
+    public void tickCell(ServerLevel level, BlockPos pos, RandomSource random) {
         BlockPos above = pos.above();
         BlockState aboveState = level.getBlockState(above);
 
@@ -74,14 +85,9 @@ public class ZirnoxDestroyedBlock extends StaticLegacyMultiblockMachineBlock imp
             destroyed.setOnFire(false);
         }
 
-        if (level.getBlockState(above).isAir() && random.nextInt(10) == 0) {
+        if (random.nextInt(10) == 0 && level.getBlockState(above).isAir()) {
             level.setBlock(above, ModBlocks.GAS_MELTDOWN.get().defaultBlockState(), Block.UPDATE_ALL);
         }
-        schedule(level, pos, random);
-    }
-
-    private static void schedule(Level level, BlockPos pos, RandomSource random) {
-        level.scheduleTick(pos, level.getBlockState(pos).getBlock(), 100 + random.nextInt(20));
     }
 
     private static boolean isFoamExtinguisher(BlockState state) {

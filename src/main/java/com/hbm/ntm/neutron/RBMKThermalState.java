@@ -28,7 +28,7 @@ public class RBMKThermalState {
     }
 
     public void setReasimWater(int reasimWater) {
-        this.reasimWater = clamp(reasimWater, 0, MAX_WATER);
+        this.reasimWater = clamp(reasimWater, 0, Math.max(MAX_WATER, this.reasimWater));
     }
 
     public int reasimSteam() {
@@ -36,7 +36,16 @@ public class RBMKThermalState {
     }
 
     public void setReasimSteam(int reasimSteam) {
-        this.reasimSteam = clamp(reasimSteam, 0, MAX_STEAM);
+        this.reasimSteam = clamp(reasimSteam, 0, Math.max(MAX_STEAM, this.reasimSteam));
+    }
+
+    /**
+     * Legacy moveHeat could save its rounding remainder above capacity.
+     * Restore that excess here so normal setters can preserve or reduce it.
+     */
+    public void restoreReasimBuffers(int water, int steam) {
+        reasimWater = Math.max(0, water);
+        reasimSteam = Math.max(0, steam);
     }
 
     public int craneIndicator() {
@@ -49,8 +58,7 @@ public class RBMKThermalState {
 
     public void load(CompoundTag tag) {
         setHeat(tag.getDouble(TAG_HEAT));
-        setReasimWater(tag.getInt(TAG_REASIM_WATER));
-        setReasimSteam(tag.getInt(TAG_REASIM_STEAM));
+        restoreReasimBuffers(tag.getInt(TAG_REASIM_WATER), tag.getInt(TAG_REASIM_STEAM));
     }
 
     public void save(CompoundTag tag) {

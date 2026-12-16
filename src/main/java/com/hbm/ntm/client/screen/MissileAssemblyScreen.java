@@ -108,7 +108,7 @@ public class MissileAssemblyScreen extends AbstractContainerScreen<MissileAssemb
         graphics.pose().scale((float) scale, (float) scale, (float) scale);
         LegacyPoseRotations.rotateXDegrees(graphics.pose(), 90.0F);
         LegacyPoseRotations.rotateZDegrees(graphics.pose(), -90.0F);
-        graphics.pose().scale(-1.0F, -1.0F, -1.0F);
+        LegacyPoseRotations.scaleUniform(graphics.pose(), -1.0F);
         ObjMissilePartModels.renderMissile(thruster, fins, fuselage, warhead, graphics.pose(), graphics.bufferSource(),
                 LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
         graphics.pose().popPose();

@@ -57,7 +57,8 @@ public class FusionKlystronScreen extends AbstractContainerScreen<FusionKlystron
     @Override
     protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
         graphics.blit(TEXTURE, leftPos, topPos, 0, 0, imageWidth, imageHeight);
-        int power = (int) (menu.getPower() * 52L / menu.getMaxPower());
+        int power = menu.getMaxPower() <= 0L ? 0
+                : (int) (52.0D * Math.min(1.0D, (double) menu.getPower() / menu.getMaxPower()));
         graphics.blit(TEXTURE, leftPos + 8, topPos + 70 - power, 194, 52 - power, 16, power);
         double outputGauge = menu.getOutputTarget() <= 0L ? 0.0D
                 : menu.getOutput() / (double) menu.getOutputTarget();

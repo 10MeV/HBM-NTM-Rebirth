@@ -4,7 +4,13 @@ import com.hbm.ntm.config.BombConfig;
 import com.hbm.ntm.entity.effect.MistEntity;
 import com.hbm.ntm.entity.logic.AirstrikeBomberEntity;
 import com.hbm.ntm.entity.logic.NukeExplosionMk5Entity;
-import com.hbm.ntm.explosion.ExplosionLarge;
+import com.hbm.ntm.entity.logic.ExplosionChunkLoading;
+import com.hbm.ntm.explosion.vnt.ExplosionVnt;
+import com.hbm.ntm.explosion.vnt.WeaponExplosionUtil;
+import com.hbm.ntm.explosion.vnt.standard.BlockMutatorFire;
+import com.hbm.ntm.explosion.vnt.standard.BlockProcessorStandard;
+import com.hbm.ntm.explosion.vnt.standard.ExplosionEffectWeapon;
+import com.hbm.ntm.particle.ParticleUtil;
 import com.hbm.ntm.fluid.HbmFluids;
 import com.hbm.ntm.registry.ModEntityTypes;
 import com.hbm.ntm.sound.LegacySoundPlayer;
@@ -37,15 +43,28 @@ public class AirstrikeBombletEntity extends Entity {
     }
 
     @Override
+    public void onAddedToWorld() {
+        super.onAddedToWorld();
+        ExplosionChunkLoading.keepEntityChunkLoaded(this);
+    }
+
+    @Override
+    public void remove(RemovalReason reason) {
+        ExplosionChunkLoading.releaseEntityChunk(this);
+        super.remove(reason);
+    }
+
+    @Override
     public void tick() {
         super.tick();
-        if (level().isClientSide()) {
+        if (isRemoved()) {
             return;
         }
         setPos(getX() + getDeltaMovement().x, getY() + getDeltaMovement().y, getZ() + getDeltaMovement().z);
+        ExplosionChunkLoading.keepEntityChunkLoaded(this);
         setDeltaMovement(getDeltaMovement().multiply(0.99D, 1.0D, 0.99D).add(0.0D, -0.05D, 0.0D));
         updateRotationFromMotion();
-        if (!level().getBlockState(blockPosition()).isAir()) {
+        if (!level().isClientSide() && !level().getBlockState(blockPosition()).isAir()) {
             detonate();
         }
     }
@@ -53,24 +72,34 @@ public class AirstrikeBombletEntity extends Entity {
     private void detonate() {
         int type = payloadType();
         if (type == AirstrikeBomberEntity.TYPE_CARPET) {
-            ExplosionLarge.explode(level(), getX() + 0.5D, getY() + 1.5D, getZ() + 0.5D,
-                    4.0F, true, false, false, this);
+            conventionalExplosion(false).explode();
         } else if (type == AirstrikeBomberEntity.TYPE_NAPALM) {
-            ExplosionLarge.explodeFire(level(), getX() + 0.5D, getY() + 1.5D, getZ() + 0.5D,
-                    4.0F, true, false, false, this);
+            conventionalExplosion(true).explode();
         } else if (type == AirstrikeBomberEntity.TYPE_CHLORINE) {
             LegacySoundPlayer.playSoundEffect(level(), getX() + 0.5D, getY() + 0.5D, getZ() + 0.5D,
                     "random.fizz", SoundSource.BLOCKS, 5.0F,
                     2.6F + (random.nextFloat() - random.nextFloat()) * 0.8F);
             MistEntity mist = MistEntity.create(level(), getX() - getDeltaMovement().x, getY() - getDeltaMovement().y,
-                    getZ() - getDeltaMovement().z, HbmFluids.CHLORINE, 15.0F, 7.5F, 150);
+                    getZ() - getDeltaMovement().z, HbmFluids.CHLORINE, 15.0F, 7.5F, 150).enableRemoteChunkLoading();
             level().addFreshEntity(mist);
         } else if (type == AirstrikeBomberEntity.TYPE_ATOMIC) {
             level().addFreshEntity(NukeExplosionMk5Entity.create(level(), (int) (BombConfig.fatmanRadius() * 1.5D),
                     getX(), getY(), getZ()));
+            ParticleUtil.spawnMuke(level(), getX(), getY() + 0.5D, getZ(), random.nextInt(100) == 0);
             LegacySoundPlayer.playLegacyMukeExplosion(level(), getX(), getY(), getZ());
         }
         discard();
+    }
+
+    private ExplosionVnt conventionalExplosion(boolean incendiary) {
+        // EntityBombletZeta uses smooth fixed damage, not the generic vanilla entity pass.
+        ExplosionVnt explosion = WeaponExplosionUtil.smooth(level(), getX() + 0.5D, getY() + 1.5D, getZ() + 0.5D,
+                4.0F, null, 100.0F, 1.0D, true);
+        if (incendiary) {
+            explosion.setBlockProcessor(new BlockProcessorStandard().withBlockEffect(new BlockMutatorFire()));
+        }
+        return explosion.setEffects(new ExplosionEffectWeapon(15, incendiary ? 5.0F : 3.5F,
+                incendiary ? 1.75F : 1.25F));
     }
 
     public void setPayloadType(int type) {

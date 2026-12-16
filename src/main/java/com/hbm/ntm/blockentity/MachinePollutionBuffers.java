@@ -8,6 +8,7 @@ import com.hbm.ntm.fluid.HbmFluidTank;
 import com.hbm.ntm.fluid.HbmFluids;
 import com.hbm.ntm.fluid.HbmFluidPortSubscriptionTracker;
 import com.hbm.ntm.fluid.HbmFluidUtil.FluidPort;
+import com.hbm.ntm.fluid.MachineFluidSender;
 import com.hbm.ntm.api.tile.LoadedTile;
 import com.hbm.ntm.pollution.PollutionType;
 import java.util.HashMap;
@@ -23,7 +24,7 @@ import org.jetbrains.annotations.Nullable;
 /**
  * 1.7.10 TileEntityMachinePolluting-compatible smoke buffers.
  */
-public final class MachinePollutionBuffers implements IFluidStandardSender, LoadedTile {
+public final class MachinePollutionBuffers implements IFluidStandardSender, LoadedTile, MachineFluidSender {
     private static final String TAG_SOOT = "smoke0";
     private static final String TAG_HEAVY_METAL = "smoke1";
     private static final String TAG_POISON = "smoke2";
@@ -60,7 +61,29 @@ public final class MachinePollutionBuffers implements IFluidStandardSender, Load
 
     @Override
     public boolean isLoaded() {
+        if (owner instanceof ProductionMachineHost host) return host.isLoaded();
         return owner == null || owner.getLevel() != null && !owner.isRemoved();
+    }
+
+    // Smoke stays a separate subscriber. Opted-in machines own the lifetime and save notification.
+    @Override
+    public boolean canAccessMachineFluids() {
+        return !(owner instanceof MachineFluidSender host) || host.canAccessMachineFluids();
+    }
+
+    @Override
+    public void onMachineFluidTransfer() {
+        if (owner instanceof MachineFluidSender host) host.onMachineFluidTransfer();
+    }
+
+    @Override
+    public long getFluidAvailable(FluidType type, int pressure) {
+        return MachineFluidSender.super.getFluidAvailable(type, pressure);
+    }
+
+    @Override
+    public void useUpFluid(FluidType type, int pressure, long amount) {
+        MachineFluidSender.super.useUpFluid(type, pressure, amount);
     }
 
     /** Only cached ports are read here; unloading must never evaluate a machine's live layout. */

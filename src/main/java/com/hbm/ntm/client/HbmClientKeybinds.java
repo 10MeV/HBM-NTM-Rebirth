@@ -25,8 +25,7 @@ public final class HbmClientKeybinds {
     private static final Map<HbmKeybind, Boolean> STATES = new EnumMap<>(HbmKeybind.class);
 
     static {
-        key(HbmKeybind.JETPACK, "jetpack", GLFW.GLFW_KEY_C);
-        key(HbmKeybind.TOGGLE_JETPACK, "toggle_jetpack", GLFW.GLFW_KEY_X);
+        key(HbmKeybind.TOGGLE_JETPACK, "toggle_jetpack", GLFW.GLFW_KEY_C);
         key(HbmKeybind.TOGGLE_MAGNET, "toggle_magnet", GLFW.GLFW_KEY_Z);
         key(HbmKeybind.TOGGLE_HEAD, "toggle_head", GLFW.GLFW_KEY_V);
         key(HbmKeybind.DASH, "dash", GLFW.GLFW_KEY_LEFT_SHIFT);
@@ -57,6 +56,10 @@ public final class HbmClientKeybinds {
             return;
         }
 
+        // ClientProxy#getIsKeyPressed(JETPACK) used the vanilla jump binding.
+        // Read the actual mapping so rebinding jump also rebinds every jetpack,
+        // installed wing and powered chestplate using this shared input.
+        updateState(HbmKeybind.JETPACK, minecraft.options.keyJump.isDown());
         for (Map.Entry<HbmKeybind, KeyMapping> entry : MAPPINGS.entrySet()) {
             HbmKeybind keybind = entry.getKey();
             boolean pressed = entry.getValue().isDown();

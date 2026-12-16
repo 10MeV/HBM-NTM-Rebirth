@@ -1,6 +1,7 @@
 package com.hbm.ntm.client.renderer;
 
 import com.hbm.ntm.block.HorizontalMachineBlock;
+import com.hbm.ntm.block.LegacyMachineRenderShapes;
 import com.hbm.ntm.blockentity.MissileAssemblyBlockEntity;
 import com.hbm.ntm.client.obj.ObjLaunchModels;
 import com.hbm.ntm.client.obj.ObjMissilePartModels;
@@ -28,7 +29,7 @@ public class MissileAssemblyRenderer implements BlockEntityRenderer<MissileAssem
     @Override
     public boolean shouldRender(MissileAssemblyBlockEntity blockEntity, Vec3 cameraPos) {
         return BlockEntityRenderer.super.shouldRender(blockEntity, cameraPos)
-                && blockEntity.hasPreviewParts()
+                && (LegacyMachineRenderShapes.renderChunkBakedStaticsInBer() || blockEntity.hasPreviewParts())
                 && LegacyBlockEntityRenderCulling.shouldRenderMachine(blockEntity, getViewDistance());
     }
 
@@ -48,15 +49,18 @@ public class MissileAssemblyRenderer implements BlockEntityRenderer<MissileAssem
                 ? state.getValue(HorizontalMachineBlock.FACING)
                 : Direction.SOUTH;
         CustomMissilePartProfile.Assembly assembly = blockEntity.assemblyForPreview();
-        if (assembly == null) {
-            return;
-        }
-
         poseStack.pushPose();
         poseStack.translate(0.5D, 0.0D, 0.5D);
         LegacyPoseRotations.rotateYDegrees(poseStack, legacyRotation(facing));
         try (var cullingScope = LegacyBlockEntityRenderCulling.recordMachineSubmissionScope(blockEntity)) {
-            renderPreviewMissile(assembly, poseStack, buffer, packedLight);
+            if (LegacyMachineRenderShapes.renderChunkBakedStaticsInBer()) {
+                // RenderMissileAssembly draws the table even with no loaded parts.
+                ObjLaunchModels.MISSILE_ASSEMBLY.renderAll(ObjLaunchModels.MISSILE_ASSEMBLY_TEXTURE,
+                        poseStack, buffer, packedLight, OverlayTexture.NO_OVERLAY);
+            }
+            if (assembly != null) {
+                renderPreviewMissile(assembly, poseStack, buffer, packedLight);
+            }
         }
         poseStack.popPose();
     }

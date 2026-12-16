@@ -51,7 +51,8 @@ public class FluidValveBlock extends HbmFluidNodeBlock {
     @Nullable
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
-        boolean open = kind == Kind.SWITCH && context.getLevel().hasNeighborSignal(context.getClickedPos());
+        boolean open = kind == Kind.SWITCH
+                && NetworkBlockUpdates.hasNeighborSignal(context.getLevel(), context.getClickedPos());
         return getConnectionState(defaultBlockState().setValue(OPEN, open), context.getLevel(), context.getClickedPos());
     }
 
@@ -85,7 +86,7 @@ public class FluidValveBlock extends HbmFluidNodeBlock {
     public void neighborChanged(BlockState state, Level level, BlockPos pos, Block block, BlockPos neighborPos,
             boolean movedByPiston) {
         if (kind == Kind.SWITCH) {
-            boolean powered = level.hasNeighborSignal(pos);
+            boolean powered = NetworkBlockUpdates.hasNeighborSignal(level, pos);
             if (state.getValue(OPEN) != powered) {
                 setOpen(level, pos, state, powered, true);
                 return;
@@ -115,7 +116,7 @@ public class FluidValveBlock extends HbmFluidNodeBlock {
             return;
         }
         BlockState updated = state.setValue(OPEN, open);
-        level.setBlock(pos, updated, Block.UPDATE_CLIENTS | Block.UPDATE_NEIGHBORS);
+        level.setBlock(pos, updated, NetworkBlockUpdates.flags(level, pos));
         if (playSound) {
             LegacySoundPlayer.playSoundEffect(level, pos.getX(), pos.getY(), pos.getZ(),
                     "hbm:block.reactorStart", 1.0F, open ? 1.0F : 0.85F);

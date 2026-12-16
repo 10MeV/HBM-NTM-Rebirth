@@ -1,0 +1,7 @@
+{
+  "type": "hbm_ntm_rebirth:electrolyzer_fluid",
+  "input": { "fluid": "BRINE", "amount": 1000 },
+  "output1": { "fluid": "CHLORINE", "amount": 500 },
+  "output2": { "fluid": "LYE", "amount": 500 },
+  "duration": 10
+}

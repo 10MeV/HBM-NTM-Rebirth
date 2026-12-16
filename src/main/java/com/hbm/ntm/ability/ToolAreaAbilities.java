@@ -48,6 +48,11 @@ public final class ToolAreaAbilities {
         }
 
         @Override
+        int breakSoundRange(int level) {
+            return radiusAtLevel[level];
+        }
+
+        @Override
         public boolean onDig(int level, ToolDigContext context) {
             Level world = context.level();
             BlockState reference = world.getBlockState(context.pos());
@@ -152,6 +157,11 @@ public final class ToolAreaAbilities {
         return Math.sqrt(pos.distSqr(origin)) <= radius;
     }
 
+    /** Presentation bounds reuse the actual source-backed ability ranges. */
+    public static int breakSoundRange(IToolAreaAbility ability, int level) {
+        return ability instanceof BaseAreaAbility builtin ? builtin.breakSoundRange(level) : 0;
+    }
+
     private static boolean isSameBlock(BlockState state, BlockState reference) {
         if (state.equals(reference)) {
             return true;
@@ -191,6 +201,10 @@ public final class ToolAreaAbilities {
         public int sortOrder() {
             return SORT_ORDER_BASE + sort;
         }
+
+        int breakSoundRange(int level) {
+            return 0;
+        }
     }
 
     private static class CubicHammerAbility extends BaseAreaAbility {
@@ -213,6 +227,11 @@ public final class ToolAreaAbilities {
         @Override
         public String getExtension(int level) {
             return " (" + rangeAtLevel[level] + ")";
+        }
+
+        @Override
+        int breakSoundRange(int level) {
+            return rangeAtLevel[level];
         }
 
         @Override

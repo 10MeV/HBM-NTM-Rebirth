@@ -191,7 +191,8 @@ public final class HbmParticleEffects {
         } else if (ParticleUtil.TYPE_VANISH.equals(type)) {
             ClientForgeEvents.vanishEntity(data.getInt("ent"));
         } else if (ParticleUtil.TYPE_MARKER.equals(type)) {
-            HbmOverheadMarkers.queue(x, y, z, data.getInt("color"), data.getInt("expires"), data.getDouble("dist"), data.getString("label"));
+            HbmOverheadMarkers.queue(x, y, z, data.getInt("color"), data.getInt("expires"), data.getDouble("dist"),
+                    data.getString("label"), data.getLongArray(ParticleUtil.MARKER_EXTRA_POSITIONS));
         } else if (ParticleUtil.TYPE_FROZEN.equals(type)) {
             applyClientFrozen();
         } else if (ParticleUtil.TYPE_MUKE.equals(type) || ParticleUtil.TYPE_TINY_TOT.equals(type)) {

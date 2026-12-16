@@ -59,9 +59,11 @@ public class TrinketBlockItem extends BlockItem {
         if (variant == 0) {
             return super.getName(stack);
         }
-        return Component.translatable(getDescriptionId(stack))
-                .append(" - ")
-                .append(Component.translatable(TrinketVariant.displayKey(kind, variant)));
+        Component label = Component.translatable(TrinketVariant.displayKey(kind, variant));
+        if (kind == TrinketVariant.Kind.PLUSHIE) {
+            return Component.translatable("block.hbm_ntm_rebirth.plushie.named", label);
+        }
+        return Component.translatable(getDescriptionId(stack)).append(" - ").append(label);
     }
 
     @Override
@@ -69,7 +71,11 @@ public class TrinketBlockItem extends BlockItem {
         super.appendHoverText(stack, level, tooltip, flag);
         int variant = TrinketVariant.clamp(kind, getVariant(stack));
         if (variant > 0) {
-            tooltip.add(Component.translatable(TrinketVariant.displayKey(kind, variant)).withStyle(ChatFormatting.GRAY));
+            String key = TrinketVariant.displayKey(kind, variant);
+            if (kind == TrinketVariant.Kind.PLUSHIE) {
+                key += ".inscription";
+            }
+            tooltip.add(Component.translatable(key).withStyle(ChatFormatting.GRAY));
         }
     }
 }

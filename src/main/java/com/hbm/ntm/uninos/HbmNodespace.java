@@ -1,14 +1,13 @@
 package com.hbm.ntm.uninos;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
@@ -17,7 +16,9 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 
 public final class HbmNodespace<K, N extends HbmNetworkNode, T extends HbmNodeNet<?, ?, N>> {
-    private final Map<ResourceKey<Level>, NodeWorld<K, N, T>> worlds = new HashMap<>();
+    // UniNodespace keys by World. Integrated client and server share a dimension
+    // key, but only the server level owns a live graph and its subscribers.
+    private final Map<ServerLevel, NodeWorld<K, N, T>> worlds = new IdentityHashMap<>();
     private final Function<N, Collection<K>> keyFactory;
     private final ConnectionKeyFactory<K, N> connectionKeyFactory;
     private final Function<N, HbmNetworkProvider<N, T>> networkProviderFactory;
@@ -40,8 +41,12 @@ public final class HbmNodespace<K, N extends HbmNetworkNode, T extends HbmNodeNe
         this.keyPosition = keyPosition;
     }
 
+    private NodeWorld<K, N, T> worldFor(Level level) {
+        return level instanceof ServerLevel ? worlds.get(level) : null;
+    }
+
     public N getNode(Level level, K key) {
-        NodeWorld<K, N, T> nodeWorld = worlds.get(level.dimension());
+        NodeWorld<K, N, T> nodeWorld = worldFor(level);
         return nodeWorld == null ? null : nodeWorld.nodes.get(key);
     }
 
@@ -56,7 +61,10 @@ public final class HbmNodespace<K, N extends HbmNetworkNode, T extends HbmNodeNe
     }
 
     public N createNode(Level level, N node) {
-        NodeWorld<K, N, T> nodeWorld = worlds.computeIfAbsent(level.dimension(), ignored -> new NodeWorld<>());
+        if (!(level instanceof ServerLevel serverLevel)) {
+            return node;
+        }
+        NodeWorld<K, N, T> nodeWorld = worlds.computeIfAbsent(serverLevel, ignored -> new NodeWorld<>());
         // 1.7.10 UniNodeWorld#pushNode only overwrote map entries. It did not
         // implicitly pop an existing node, destroy its network, revive it, or
         // change its recentlyChanged state.
@@ -67,7 +75,7 @@ public final class HbmNodespace<K, N extends HbmNetworkNode, T extends HbmNodeNe
     }
 
     public void destroyNode(Level level, K key) {
-        NodeWorld<K, N, T> nodeWorld = worlds.get(level.dimension());
+        NodeWorld<K, N, T> nodeWorld = worldFor(level);
         if (nodeWorld == null) {
             return;
         }
@@ -88,7 +96,7 @@ public final class HbmNodespace<K, N extends HbmNetworkNode, T extends HbmNodeNe
         if (node == null) {
             return;
         }
-        NodeWorld<K, N, T> nodeWorld = worlds.get(level.dimension());
+        NodeWorld<K, N, T> nodeWorld = worldFor(level);
         if (nodeWorld == null) {
             return;
         }
@@ -99,7 +107,7 @@ public final class HbmNodespace<K, N extends HbmNetworkNode, T extends HbmNodeNe
     }
 
     public void unloadLevel(Level level) {
-        NodeWorld<K, N, T> nodeWorld = worlds.remove(level.dimension());
+        NodeWorld<K, N, T> nodeWorld = level instanceof ServerLevel ? worlds.remove(level) : null;
         if (nodeWorld == null) {
             return;
         }
@@ -116,7 +124,7 @@ public final class HbmNodespace<K, N extends HbmNetworkNode, T extends HbmNodeNe
      * A real level unload deliberately remains the stronger lifecycle path.
      */
     public void reapLevel(Level level) {
-        NodeWorld<K, N, T> nodeWorld = worlds.remove(level.dimension());
+        NodeWorld<K, N, T> nodeWorld = level instanceof ServerLevel ? worlds.remove(level) : null;
         if (nodeWorld == null) {
             return;
         }
@@ -128,7 +136,7 @@ public final class HbmNodespace<K, N extends HbmNetworkNode, T extends HbmNodeNe
     }
 
     public void tick(ServerLevel level) {
-        NodeWorld<K, N, T> nodeWorld = worlds.get(level.dimension());
+        NodeWorld<K, N, T> nodeWorld = worldFor(level);
         if (nodeWorld == null) {
             return;
         }
@@ -144,27 +152,27 @@ public final class HbmNodespace<K, N extends HbmNetworkNode, T extends HbmNodeNe
     }
 
     public int getNodePositionCount(Level level) {
-        NodeWorld<K, N, T> nodeWorld = worlds.get(level.dimension());
+        NodeWorld<K, N, T> nodeWorld = worldFor(level);
         return nodeWorld == null ? 0 : nodeWorld.nodes.size();
     }
 
     public int getUniqueNodeCount(Level level) {
-        NodeWorld<K, N, T> nodeWorld = worlds.get(level.dimension());
+        NodeWorld<K, N, T> nodeWorld = worldFor(level);
         return nodeWorld == null ? 0 : new LinkedHashSet<>(nodeWorld.nodes.values()).size();
     }
 
     public int getNetworkCount(Level level) {
-        NodeWorld<K, N, T> nodeWorld = worlds.get(level.dimension());
+        NodeWorld<K, N, T> nodeWorld = worldFor(level);
         return nodeWorld == null ? 0 : nodeWorld.activeNetworks.size();
     }
 
     public Set<T> getNetworks(Level level) {
-        NodeWorld<K, N, T> nodeWorld = worlds.get(level.dimension());
+        NodeWorld<K, N, T> nodeWorld = worldFor(level);
         return nodeWorld == null ? Set.of() : Set.copyOf(nodeWorld.activeNetworks);
     }
 
     public boolean markNodeAndConnectionNeighborsChanged(Level level, K key) {
-        NodeWorld<K, N, T> nodeWorld = worlds.get(level.dimension());
+        NodeWorld<K, N, T> nodeWorld = worldFor(level);
         if (nodeWorld == null) {
             return false;
         }
@@ -179,7 +187,7 @@ public final class HbmNodespace<K, N extends HbmNetworkNode, T extends HbmNodeNe
     }
 
     public ForceRebuildResult forceRebuild(Level level) {
-        NodeWorld<K, N, T> nodeWorld = worlds.get(level.dimension());
+        NodeWorld<K, N, T> nodeWorld = worldFor(level);
         if (nodeWorld == null) {
             return new ForceRebuildResult(0, 0, 0, 0);
         }
@@ -211,7 +219,7 @@ public final class HbmNodespace<K, N extends HbmNetworkNode, T extends HbmNodeNe
     }
 
     public int rebuildChanged(Level level) {
-        NodeWorld<K, N, T> nodeWorld = worlds.get(level.dimension());
+        NodeWorld<K, N, T> nodeWorld = worldFor(level);
         if (nodeWorld == null) {
             return 0;
         }
@@ -230,7 +238,7 @@ public final class HbmNodespace<K, N extends HbmNetworkNode, T extends HbmNodeNe
     }
 
     public Diagnostics getDiagnostics(Level level) {
-        NodeWorld<K, N, T> nodeWorld = worlds.get(level.dimension());
+        NodeWorld<K, N, T> nodeWorld = worldFor(level);
         if (nodeWorld == null) {
             return Diagnostics.empty();
         }
@@ -272,7 +280,7 @@ public final class HbmNodespace<K, N extends HbmNetworkNode, T extends HbmNodeNe
     }
 
     public ChunkDiagnostics getChunkDiagnostics(Level level, ChunkPos chunkPos) {
-        NodeWorld<K, N, T> nodeWorld = worlds.get(level.dimension());
+        NodeWorld<K, N, T> nodeWorld = worldFor(level);
         if (nodeWorld == null || chunkPos == null) {
             return ChunkDiagnostics.empty();
         }

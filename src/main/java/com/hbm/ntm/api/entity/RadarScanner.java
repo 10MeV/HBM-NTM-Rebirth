@@ -135,7 +135,13 @@ public final class RadarScanner {
         if (matchingEntitiesInitialized) {
             return matchingEntities;
         }
-        return volume.level().getEntities((Entity) null, volume.bounds(), RadarScanner::isRadarCandidateClass);
+        // Match the source world entity pass even before the first global cache tick.
+        // A build-height AABB drops high ballistic missiles and disagrees with contains().
+        List<Entity> candidates = new ArrayList<>();
+        for (Entity entity : volume.level().getAllEntities()) {
+            if (!entity.isRemoved() && isRadarCandidateClass(entity)) candidates.add(entity);
+        }
+        return candidates;
     }
 
     @SuppressWarnings("deprecation")

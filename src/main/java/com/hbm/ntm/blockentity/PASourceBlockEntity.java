@@ -1,9 +1,10 @@
 package com.hbm.ntm.blockentity;
 
 import com.hbm.ntm.block.ParticleAcceleratorBlock;
-import com.hbm.ntm.energy.HbmEnergyUtil.EnergyPort;
 import com.hbm.ntm.fluid.HbmFluidUtil.FluidPort;
+import com.hbm.ntm.multiblock.MultiblockHelper;
 import com.hbm.ntm.registry.ModBlockEntities;
+import com.hbm.ntm.util.HbmRegistryUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
@@ -15,6 +16,7 @@ import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 public class PASourceBlockEntity extends PABlockEntity {
     public static final int SLOT_INPUT_1 = 1;
@@ -27,6 +29,7 @@ public class PASourceBlockEntity extends PABlockEntity {
     private static final String TAG_DEBUG_SPEED = "debugSpeed";
     private static final String TAG_LAST_SPEED = "lastSpeed";
     private static final String TAG_STATE = "state";
+    private static final Map<Direction, PortLayout> PORTS = horizontalPorts(PASourceBlockEntity::createPorts);
 
     private Particle particle;
     private PAState state = PAState.IDLE;
@@ -49,20 +52,27 @@ public class PASourceBlockEntity extends PABlockEntity {
         // during an early pass, a remaining pass may start the next queued run
         // immediately instead of adding an artificial one-tick idle gap.
         int steps = particle == null ? 1 : 1 + Mth.clamp(particle.momentum / 1_000, 0, 9);
+        boolean particleChanged = false;
         for (int i = 0; i < steps; i++) {
             if (particle != null) {
                 state = PAState.RUNNING;
                 stepParticle();
-                debugSpeed = particle == null ? 0 : particle.momentum;
-                if (particle != null && particle.invalid) {
+                debugSpeed = particle.momentum;
+                if (state == PAState.PAUSE_UNLOADED) {
+                    break;
+                }
+                particleChanged = true;
+                if (particle.invalid) {
                     particle = null;
                 }
-            } else if (getPower() >= USAGE
-                    && !items.getStackInSlot(SLOT_INPUT_1).isEmpty()
-                    && !items.getStackInSlot(SLOT_INPUT_2).isEmpty()) {
+            } else {
                 tryRun();
                 break;
             }
+        }
+        // The source owns the entire trajectory, even when only a remote chunk spent power.
+        if (particleChanged) {
+            markRuntimeChanged();
         }
         tickCooledBase(false);
     }
@@ -83,13 +93,11 @@ public class PASourceBlockEntity extends PABlockEntity {
     }
 
     @Override
-    public List<EnergyPort> energyPorts() {
-        return fluidPorts().stream().map(port -> energyPort(port.offset(), port.direction())).toList();
+    protected PortLayout portLayout() {
+        return PORTS.get(facing());
     }
 
-    @Override
-    public List<FluidPort> fluidPorts() {
-        Direction facing = facing();
+    private static List<FluidPort> createPorts(Direction facing) {
         Direction side = facing.getClockWise();
         return List.of(
                 fluidPort(rel(facing, 2), facing),
@@ -108,12 +116,19 @@ public class PASourceBlockEntity extends PABlockEntity {
         if (particle == null || level == null) {
             return;
         }
-        if (!level.hasChunkAt(particle.pos())) {
+        BlockPos entry = particle.pos();
+        if (!HbmRegistryUtil.isBlockLoaded(level, entry)) {
             state = PAState.PAUSE_UNLOADED;
             return;
         }
-        BlockEntity core = resolveCore(particle.pos());
+        BlockEntity core = MultiblockHelper.resolveCoreBlockEntity(level.getBlockEntity(entry));
         if (!(core instanceof PAParticleUser user)) {
+            // The resolver returns the entrance dummy if its core is unavailable.
+            if (core instanceof MultiblockDummyBlockEntity dummy && dummy.getCorePos() != null
+                    && !HbmRegistryUtil.isBlockLoaded(level, dummy.getCorePos())) {
+                state = PAState.PAUSE_UNLOADED;
+                return;
+            }
             particle.crash(PAState.CRASH_DERAIL);
             return;
         }
@@ -129,7 +144,9 @@ public class PASourceBlockEntity extends PABlockEntity {
     }
 
     public void tryRun() {
-        if (!isCool() || !canMoveContainerRemainder(SLOT_INPUT_1, SLOT_CONTAINER_1)
+        if (particle != null || getPower() < USAGE || !isCool()
+                || items.getStackInSlot(SLOT_INPUT_1).isEmpty() || items.getStackInSlot(SLOT_INPUT_2).isEmpty()
+                || !canMoveContainerRemainder(SLOT_INPUT_1, SLOT_CONTAINER_1)
                 || !canMoveContainerRemainder(SLOT_INPUT_2, SLOT_CONTAINER_2)) {
             return;
         }
@@ -157,13 +174,7 @@ public class PASourceBlockEntity extends PABlockEntity {
         if (input.isEmpty() || !input.hasCraftingRemainingItem()) {
             return;
         }
-        ItemStack remainder = input.getCraftingRemainingItem();
-        ItemStack current = items.getStackInSlot(outputSlot);
-        if (current.isEmpty()) {
-            items.setStackInSlot(outputSlot, remainder.copy());
-        } else if (ItemStack.isSameItemSameTags(current, remainder)) {
-            current.grow(remainder.getCount());
-        }
+        items.setStackInSlot(outputSlot, input.getCraftingRemainingItem().copy());
     }
 
     public void updateState(PAState state) {

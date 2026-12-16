@@ -6,6 +6,7 @@ import com.hbm.ntm.client.ClientPanelDataListener;
 import com.hbm.ntm.itempool.HbmItemPoolDisplaySync;
 import com.hbm.ntm.block.ParticleAcceleratorBlock;
 import com.hbm.ntm.block.SemiconductorMachineKind;
+import com.hbm.ntm.blockentity.OreSlopperBlockEntity;
 import com.hbm.ntm.config.HbmClientConfig;
 import com.hbm.ntm.config.RtgConfig;
 import com.hbm.ntm.energy.HbmBatteryItem;
@@ -18,6 +19,7 @@ import com.hbm.ntm.item.DroneItem;
 import com.hbm.ntm.item.FoundryMoldItem;
 import com.hbm.ntm.item.FoundryScrapsItem;
 import com.hbm.ntm.item.BedrockOreFragmentItem;
+import com.hbm.ntm.item.BedrockOreItem;
 import com.hbm.ntm.item.FluidIdentifierItem;
 import com.hbm.ntm.item.FluidDuctVariantBlockItem;
 import com.hbm.ntm.item.FluidIconItem;
@@ -109,6 +111,7 @@ import com.hbm.ntm.menu.PurexMenu;
 import com.hbm.ntm.menu.PyroOvenMenu;
 import com.hbm.ntm.menu.RBMKOutgasserMenu;
 import com.hbm.ntm.menu.RadGenMenu;
+import com.hbm.ntm.menu.RecipeTransferMenu;
 import com.hbm.ntm.menu.ResearchReactorMenu;
 import com.hbm.ntm.menu.RotaryFurnaceMenu;
 import com.hbm.ntm.menu.RtgMenu;
@@ -143,9 +146,13 @@ import mezz.jei.api.runtime.IJeiRuntime;
 import net.minecraft.client.Minecraft;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeManager;
 import net.minecraftforge.registries.RegistryObject;
 
@@ -611,7 +618,7 @@ public final class HbmJeiPlugin implements IModPlugin {
                 .getAllRecipesFor(ModRecipes.TUNGSTEN_CRATE.type().get()).stream()
                 .sorted(java.util.Comparator.comparingInt(com.hbm.ntm.recipe.TungstenCrateRecipe::sourceOrder)
                         .thenComparing(recipe -> recipe.getId().toString())).toList());
-        registration.addRecipes(ZIRNOX, ZirnoxFuelRuntime.displayRods());
+        registration.addRecipes(ZIRNOX, ZirnoxFuelRuntime.displayRods(recipeManager));
         registration.addRecipes(WATZ, WatzFuelRuntime.displayPellets());
         registration.addRecipes(ICF_PELLET, ICFPelletRecipeRuntime.displayPellets());
         registration.addRecipes(ASHPIT, AshpitJeiRecipe.recipes());
@@ -648,99 +655,102 @@ public final class HbmJeiPlugin implements IModPlugin {
      * inventory ingredients.
      */
     private static void registerItemRecipeTransferHandlers(IRecipeTransferRegistration registration) {
-        HbmItemRecipeTransferHandler.register(registration, AssemblyMachineMenu.class, ASSEMBLY_MACHINE,
-                slots(4, 15), 17, 36);
-        HbmItemRecipeTransferHandler.register(registration, ChemicalPlantMenu.class, CHEMICAL_PLANT,
-                slots(4, 6), 22, 36);
+        registerCountedTransfer(registration, AssemblyMachineMenu.class, ModMenuTypes.ASSEMBLY_MACHINE, ASSEMBLY_MACHINE);
+        registerCountedTransfer(registration, ChemicalPlantMenu.class, ModMenuTypes.CHEMICAL_PLANT, CHEMICAL_PLANT);
         HbmItemRecipeTransferHandler.register(registration, PurexMenu.class, PUREX,
                 slots(4, 6), 13, 36);
-        HbmItemRecipeTransferHandler.register(registration, PrecassMenu.class, PRECASS,
-                slots(4, 12), 22, 36);
-        registration.addRecipeTransferHandler(new SemiconductorRecipeTransferHandler<>(SemiconductorMachineMenu.class,
-                ModMenuTypes.SEMICONDUCTOR_MACHINE.get(), SILICON_CRYSTAL_GROWER, registration.getTransferHelper()),
+        registerCountedTransfer(registration, PrecassMenu.class, ModMenuTypes.PRECASS, PRECASS);
+        registration.addRecipeTransferHandler(new MenuRecipeTransferHandler<>(SemiconductorMachineMenu.class,
+                ModMenuTypes.SEMICONDUCTOR_MACHINE.get(), SILICON_CRYSTAL_GROWER, registration.getTransferHelper(),
+                RecipeTransferMenu::request),
                 SILICON_CRYSTAL_GROWER);
         registerSemiconductorTransfer(registration, WAFER_SAW, SemiconductorMachineKind.WAFER_SAW);
         registerSemiconductorTransfer(registration, WAFER_DICER, SemiconductorMachineKind.WAFER_DICER);
         registerSemiconductorTransfer(registration, ULTRAPURE_WATER_MACHINE, SemiconductorMachineKind.ULTRAPURE_WATER_MACHINE);
-        registration.addRecipeTransferHandler(new SemiconductorRecipeTransferHandler<>(EuvLithographyMenu.class,
-                ModMenuTypes.EUV_LITHOGRAPHY.get(), EUV_LITHOGRAPHY, registration.getTransferHelper()), EUV_LITHOGRAPHY);
-        HbmItemRecipeTransferHandler.register(registration, ArcWelderMenu.class, ARC_WELDER,
-                slots(0, 2), 8, 36);
+        registration.addRecipeTransferHandler(new MenuRecipeTransferHandler<>(EuvLithographyMenu.class,
+                ModMenuTypes.EUV_LITHOGRAPHY.get(), EUV_LITHOGRAPHY, registration.getTransferHelper(),
+                RecipeTransferMenu::request), EUV_LITHOGRAPHY);
+        registerCountedTransfer(registration, ArcWelderMenu.class, ModMenuTypes.ARC_WELDER, ARC_WELDER);
         HbmItemRecipeTransferHandler.register(registration, ArcFurnaceMenu.class, ARC_FURNACE,
                 slots(5, 24), 30, 36);
         HbmItemRecipeTransferHandler.register(registration, ArcFurnaceMenu.class, ARC_FURNACE_FLUID,
                 slots(5, 24), 30, 36);
-        HbmItemRecipeTransferHandler.register(registration, FusionPlasmaForgeMenu.class, PLASMA_FORGE,
-                slots(3, 14), 16, 36);
+        registerCountedTransfer(registration, FusionPlasmaForgeMenu.class, ModMenuTypes.FUSION_PLASMA_FORGE, PLASMA_FORGE);
         HbmItemRecipeTransferHandler.register(registration, BasicMachineMenu.class, PRESS,
                 new int[] {2, 1}, 13, 36);
         HbmItemRecipeTransferHandler.register(registration, ElectricPressMenu.class, PRESS,
                 new int[] {2, 1}, 5, 36);
         HbmItemRecipeTransferHandler.register(registration, CombinationOvenMenu.class, COMBINATION_OVEN,
                 new int[] {0}, 4, 36);
-        HbmItemRecipeTransferHandler.register(registration, MixerMenu.class, MIXER,
-                new int[] {1}, 5, 36);
+        registerCountedTransfer(registration, MixerMenu.class, ModMenuTypes.MIXER, MIXER);
         HbmItemRecipeTransferHandler.register(registration, AmmoPressMenu.class, AMMO_PRESS,
                 slots(0, 8), 10, 36);
         HbmItemRecipeTransferHandler.register(registration, ProcessingMachineMenu.class, CENTRIFUGE,
                 new int[] {0}, 8, 36,
                 menu -> menu.getBlockEntity().kind() == com.hbm.ntm.blockentity.ProcessingMachineBlockEntity.Kind.CENTRIFUGE);
-        HbmItemRecipeTransferHandler.register(registration, ProcessingMachineMenu.class, CRYSTALLIZER,
-                new int[] {0}, 8, 36,
-                menu -> menu.getBlockEntity().kind() == com.hbm.ntm.blockentity.ProcessingMachineBlockEntity.Kind.CRYSTALLIZER);
+        registerCountedTransfer(registration, ProcessingMachineMenu.class, ModMenuTypes.PROCESSING_MACHINE, CRYSTALLIZER);
         HbmItemRecipeTransferHandler.register(registration, CyclotronMenu.class, CYCLOTRON,
                 new int[] {0, 3}, 12, 36);
         HbmItemRecipeTransferHandler.register(registration, ExposureChamberMenu.class, EXPOSURE_CHAMBER,
                 new int[] {2, 0}, 7, 36);
-        HbmItemRecipeTransferHandler.register(registration, PyroOvenMenu.class, PYRO_OVEN,
-                new int[] {1}, 6, 36);
+        registerCountedTransfer(registration, PyroOvenMenu.class, ModMenuTypes.PYRO_OVEN, PYRO_OVEN);
         HbmItemRecipeTransferHandler.register(registration, RBMKOutgasserMenu.class, OUTGASSER,
                 new int[] {0}, 2, 36);
-        HbmItemRecipeTransferHandler.register(registration, RotaryFurnaceMenu.class, ROTARY_FURNACE,
-                slots(0, 2), 5, 36);
-        HbmItemRecipeTransferHandler.register(registration, ShredderMenu.class, SHREDDER,
-                slots(0, 8), 30, 36);
+        registration.addRecipeTransferHandler(new MenuRecipeTransferHandler<>(RotaryFurnaceMenu.class,
+                ModMenuTypes.ROTARY_FURNACE.get(), ROTARY_FURNACE, registration.getTransferHelper(),
+                recipe -> RecipeTransferMenu.request(recipe.id())), ROTARY_FURNACE);
+        registerCountedTransfer(registration, ShredderMenu.class, ModMenuTypes.SHREDDER, SHREDDER);
         HbmItemRecipeTransferHandler.register(registration, SilexMenu.class, SILEX,
                 new int[] {0}, 11, 36);
-        HbmItemRecipeTransferHandler.register(registration, SolderingStationMenu.class, SOLDERING_STATION,
-                slots(0, 8), 14, 36);
+        registration.addRecipeTransferHandler(new MenuRecipeTransferHandler<>(SolderingStationMenu.class,
+                ModMenuTypes.SOLDERING_STATION.get(), SOLDERING_STATION, registration.getTransferHelper(),
+                RecipeTransferMenu::request), SOLDERING_STATION);
         HbmItemRecipeTransferHandler.register(registration, BreedingReactorMenu.class, BREEDING_REACTOR,
                 new int[] {0}, 2, 36);
-        HbmItemRecipeTransferHandler.register(registration, ElectrolyserMenu.class, ELECTROLYSER_METAL,
-                new int[] {14}, 21, 36);
+        registration.addRecipeTransferHandler(new MenuRecipeTransferHandler<>(ElectrolyserMenu.class,
+                ModMenuTypes.ELECTROLYSER.get(), ELECTROLYSER_METAL, registration.getTransferHelper(),
+                recipe -> recipe.metal() == null || recipe.metal().recipeId() == null ? new CompoundTag()
+                        : RecipeTransferMenu.request(recipe.metal().recipeId())), ELECTROLYSER_METAL);
         HbmItemRecipeTransferHandler.register(registration, AnvilMenu.class, ANVIL_SMITHING,
                 new int[] {0, 1}, 3, 36);
-        HbmItemRecipeTransferHandler.register(registration, BlastFurnaceMenu.class, BLAST_FURNACE,
-                new int[] {1, 2}, 5, 36);
+        registerCountedTransfer(registration, BlastFurnaceMenu.class, ModMenuTypes.BLAST_FURNACE, BLAST_FURNACE);
         HbmItemRecipeTransferHandler.register(registration, CrucibleMenu.class, CRUCIBLE,
                 slots(0, 8), 9, 36);
-        HbmItemRecipeTransferHandler.register(registration, CrucibleMenu.class, CRUCIBLE_SMELTING,
-                slots(0, 8), 9, 36);
-        HbmItemRecipeTransferHandler.register(registration, RadGenMenu.class, RADGEN,
-                slots(0, 11), 24, 36);
-        HbmItemRecipeTransferHandler.register(registration, ResearchReactorMenu.class, RESEARCH_REACTOR,
-                slots(0, 11), 12, 36);
+        HbmItemRecipeTransferHandler.registerIndependent(registration, CrucibleMenu.class, CRUCIBLE_SMELTING,
+                slots(0, 8), 9, CrucibleSmeltingRecipeRuntime.DisplayRecipe::inputs);
+        HbmItemRecipeTransferHandler.registerIndependent(registration, RadGenMenu.class, RADGEN,
+                slots(0, 11), 24, recipe -> recipe.input().displayStacks());
+        HbmItemRecipeTransferHandler.registerIndependent(registration, ResearchReactorMenu.class, RESEARCH_REACTOR,
+                slots(0, 11), 12, recipe -> List.of(recipe.input()));
         HbmItemRecipeTransferHandler.register(registration, PWRMenu.class, PWR,
                 new int[] {0}, 3, 36);
-        HbmItemRecipeTransferHandler.register(registration, WasteDrumMenu.class, FUEL_POOL,
-                slots(0, 23), 24, 36);
-        HbmItemRecipeTransferHandler.register(registration, ZirnoxReactorMenu.class, ZIRNOX,
-                slots(0, 23), 28, 36);
-        HbmItemRecipeTransferHandler.register(registration, WatzReactorMenu.class, WATZ,
-                slots(0, 23), 24, 36);
+        registration.addRecipeTransferHandler(new MenuRecipeTransferHandler<>(WasteDrumMenu.class,
+                ModMenuTypes.WASTE_DRUM.get(), FUEL_POOL, registration.getTransferHelper(),
+                WasteDrumMenu::transferRequest), FUEL_POOL);
+        HbmItemRecipeTransferHandler.registerIndependent(registration, ZirnoxReactorMenu.class, ZIRNOX,
+                slots(0, 23), 28, recipe -> List.of(recipe.input()));
+        HbmItemRecipeTransferHandler.registerIndependent(registration, WatzReactorMenu.class, WATZ,
+                slots(0, 23), 24, recipe -> List.of(recipe.input()));
         HbmItemRecipeTransferHandler.register(registration, AnnihilatorMenu.class, ANNIHILATOR,
                 new int[] {0}, 11, 36);
         HbmItemRecipeTransferHandler.register(registration, OreSlopperMenu.class, ORE_SLOPPER,
-                new int[] {2}, 12, 36);
-        HbmItemRecipeTransferHandler.register(registration, LiquefactorMenu.class, LIQUEFACTION,
-                new int[] {0}, 4, 36);
+                new int[] {OreSlopperBlockEntity.SLOT_INPUT}, OreSlopperBlockEntity.SLOT_COUNT, 36);
+        registerCountedTransfer(registration, LiquefactorMenu.class, ModMenuTypes.LIQUEFACTOR, LIQUEFACTION);
+        // The detector's slots 1 and 2 hold empty containers, never the two recipe inputs.
         HbmItemRecipeTransferHandler.register(registration, ParticleAcceleratorMenu.class, PARTICLE_ACCELERATOR,
                 new int[] {1, 2}, 5, 36,
-                menu -> menu.getVariant() == ParticleAcceleratorBlock.Variant.DETECTOR);
+                menu -> menu.getVariant() == ParticleAcceleratorBlock.Variant.SOURCE);
         if (RtgConfig.doRtgsDecay()) {
-            HbmItemRecipeTransferHandler.register(registration, RtgMenu.class, RTG,
-                    slots(0, 14), 15, 36);
+            HbmItemRecipeTransferHandler.registerIndependent(registration, RtgMenu.class, RTG,
+                    slots(0, 14), 15, recipe -> List.of(recipe.input()));
         }
+    }
+
+    private static <C extends AbstractContainerMenu & RecipeTransferMenu, R extends Recipe<?>> void registerCountedTransfer(
+            IRecipeTransferRegistration registration, Class<C> menuClass, RegistryObject<MenuType<C>> menuType,
+            RecipeType<R> type) {
+        registration.addRecipeTransferHandler(new MenuRecipeTransferHandler<>(menuClass, menuType.get(), type,
+                registration.getTransferHelper(), RecipeTransferMenu::request), type);
     }
 
     private static void registerSemiconductorTransfer(IRecipeTransferRegistration registration,
@@ -809,6 +819,7 @@ public final class HbmJeiPlugin implements IModPlugin {
         registration.addRecipeCatalyst(new ItemStack(ModBlocks.MACHINE_SAWMILL.get()), SAWMILL);
         registration.addRecipeCatalyst(new ItemStack(ModBlocks.MACHINE_CYCLOTRON.get()), CYCLOTRON);
         registration.addRecipeCatalyst(new ItemStack(ModBlocks.PA_DETECTOR.get()), PARTICLE_ACCELERATOR);
+        registration.addRecipeCatalyst(new ItemStack(ModBlocks.PA_SOURCE.get()), PARTICLE_ACCELERATOR);
         registration.addRecipeCatalyst(new ItemStack(ModBlocks.MACHINE_EXPOSURE_CHAMBER.get()), EXPOSURE_CHAMBER);
         registration.addRecipeCatalyst(new ItemStack(ModBlocks.MACHINE_SOLDERING_STATION.get()), SOLDERING_STATION);
         registration.addRecipeCatalyst(new ItemStack(ModBlocks.MACHINE_ANNIHILATOR.get()), ANNIHILATOR);
@@ -1000,6 +1011,20 @@ public final class HbmJeiPlugin implements IModPlugin {
             registration.registerSubtypeInterpreter(item, HbmJeiPlugin::foundryScrapsSubtype);
         } else if (item instanceof FoundryMoldItem) {
             registration.registerSubtypeInterpreter(item, (stack, context) -> "mold=" + FoundryMoldItem.getMold(stack).id());
+        } else if (item instanceof BedrockOreItem) {
+            // Keep the generic recipe lookup, but list the same type/grade pairs as the creative tab.
+            registration.registerSubtypeInterpreter(item, (stack, context) -> context == UidContext.Recipe
+                    ? IIngredientSubtypeInterpreter.NONE
+                    : "type=" + BedrockOreItem.getType(stack).suffix() + ";grade=" + BedrockOreItem.getGrade(stack).serializedName());
+        } else if (item == ModItems.MISSILE_CUSTOM.get()) {
+            // The nine creative presets have stable translation keys. Never key a bookmark by localized text.
+            registration.registerSubtypeInterpreter(item, (stack, context) -> {
+                if (context == UidContext.Ingredient && stack.hasCustomHoverName()
+                        && stack.getHoverName().getContents() instanceof TranslatableContents label) {
+                    return "preset=" + label.getKey();
+                }
+                return IIngredientSubtypeInterpreter.NONE;
+            });
         } else if (item instanceof BedrockOreFragmentItem) {
             registration.registerSubtypeInterpreter(item, (stack, context) -> {
                 var material = BedrockOreFragmentItem.getMaterial(stack);

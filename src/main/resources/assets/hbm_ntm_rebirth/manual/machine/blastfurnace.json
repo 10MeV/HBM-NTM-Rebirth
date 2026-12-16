@@ -15,7 +15,7 @@
     "zh_cn": "高炉"
   },
   "content": {
-    "en_us": "Simple furnace that can combine two items into one output and an optional byproduct, usually in the form of an alloy. Needed early on as the first source of [[steel|Steel]] and [[red copper|Minecraft Grade Copper]]. Does not accept all furnace fuels, only works with hot burning ones like coal, coke, or solid fuel. Accepts hot air blast which accelerates the process up to three times the recipe's intended speed. Produces flue gas, which can be burned for energy or simply flared.",
-    "zh_cn": "一种能将两种物品结合为一种产物的简单熔炉，产物通常为一种合金。 是游戏前期必需的机器，也是[[钢|Steel]]、[[紫铜|Minecraft Grade Copper]]和[[高级合金|Advanced Alloy]]的最初来源。高炉并不能接受所有熔炉燃料，只接受煤炭、焦炭和岩浆桶等高温 燃料。可以通过在顶部放置高炉烟道来加速，同时提升其效率。"
+    "en_us": "Simple furnace that can combine two items into one output and an optional byproduct, usually in the form of an alloy. Needed early on as the first source of [[steel|Steel]], [[red copper|Minecraft Grade Copper]], and advanced alloy. Ingredients can be supplied one at a time through automation; processing starts once the required quantities are present. Each recipe output has its own output slot. Processing stops if either assigned slot lacks space or holds the wrong item. Does not accept all furnace fuels, only works with hot burning ones like coal, coke, or solid fuel. Lava buckets and other fuels that leave a container behind are not accepted. Without hot air blast, it runs at half the recipe's base speed; supplying hot air blast increases this up to five times the base speed. Produces flue gas, which can be burned for energy or simply flared.",
+    "zh_cn": "一种能将两种物品结合为一种产物并可能产生副产物的简单熔炉，产物通常为一种合金。是游戏前期必需的机器，也是[[钢|Steel]]、[[紫铜|Minecraft Grade Copper]]和高级合金的最初来源。自动化可以逐个送入原料，数量满足配方要求后才开始加工。每项产物固定进入对应输出槽；所需输出槽空间不足或装有不匹配的物品时停止加工。高炉并不能接受所有熔炉燃料，只接受煤炭、焦炭和固体燃料等高温燃料。不接受岩浆桶等燃烧后留下容器的燃料。未接入热空气射流时，以配方基础速度的0.5倍运行；接入热空气射流可将速度提升至最高5倍。加工会产生烟道气，可用于燃烧发电或通过火炬烧掉。"
   }
 }

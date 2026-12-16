@@ -6,11 +6,13 @@ import com.hbm.ntm.util.HbmBlockStateUtil;
 import com.hbm.ntm.util.HbmConcurrentBitSet;
 import com.hbm.ntm.world.SubChunkKey;
 import com.hbm.ntm.world.SubChunkSnapshot;
+import com.hbm.ntm.world.WorldUtil;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -150,7 +152,10 @@ public class ExplosionNukeRayParallelized extends ExplosionNukeRayBatched {
 
         long deadline = deadline(processTimeMs);
         while (cacheCursor < cacheKeys.size() && System.nanoTime() < deadline) {
-            cacheSection(cacheKeys.get(cacheCursor++));
+            if (!cacheSection(cacheKeys.get(cacheCursor))) {
+                break;
+            }
+            cacheCursor++;
         }
         if (cacheCursor >= cacheKeys.size()) {
             cacheComplete = true;
@@ -158,7 +163,11 @@ public class ExplosionNukeRayParallelized extends ExplosionNukeRayBatched {
         }
     }
 
-    private void cacheSection(SubChunkKey key) {
+    private boolean cacheSection(SubChunkKey key) {
+        if (BombConfig.chunkLoadingEnabled() && ddaLevel instanceof ServerLevel serverLevel
+                && !WorldUtil.prepareWorkArea(serverLevel, key.getChunkXPos(), key.getChunkZPos(), 0)) {
+            return false;
+        }
         chunkLoader.accept(key.getChunkXPos(), key.getChunkZPos());
         SubChunkSnapshot snapshot = SubChunkSnapshot.getSnapshot(ddaLevel, key, BombConfig.chunkLoadingEnabled());
         if (!snapshot.isEmpty()) {
@@ -201,6 +210,7 @@ public class ExplosionNukeRayParallelized extends ExplosionNukeRayBatched {
             }
             snapshots.put(key.sectionLong(), new ResistanceSnapshot(data, resistances));
         }
+        return true;
     }
 
     private static boolean isSharedDummy(BlockState state) {
@@ -542,6 +552,12 @@ public class ExplosionNukeRayParallelized extends ExplosionNukeRayBatched {
                 orderedChunks.removeFirst();
                 nextDestructionBit = 0;
                 continue;
+            }
+            // Keep the head and its remaining bits intact until direct neighbor
+            // updates and liquid cleanup can read across every chunk edge.
+            if (BombConfig.chunkLoadingEnabled() && ddaLevel instanceof ServerLevel serverLevel
+                    && !WorldUtil.prepareWorkArea(serverLevel, chunkPos.x, chunkPos.z, 1)) {
+                return;
             }
             chunkLoader.accept(chunkPos.x, chunkPos.z);
             ddaLevel.getChunk(chunkPos.x, chunkPos.z);

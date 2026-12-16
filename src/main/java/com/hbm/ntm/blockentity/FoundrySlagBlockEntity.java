@@ -21,6 +21,7 @@ import org.jetbrains.annotations.Nullable;
 public class FoundrySlagBlockEntity extends BlockEntity {
     public static final int MAX_AMOUNT = MaterialShapes.BLOCK.q(16);
     public static final ModelProperty<Integer> SLAG_AMOUNT_PROPERTY = new ModelProperty<>();
+    public static final ModelProperty<Integer> SLAG_MATERIAL_PROPERTY = new ModelProperty<>();
     private static final String TAG_MATERIAL = "mat";
     private static final String TAG_AMOUNT = "amount";
 
@@ -56,16 +57,21 @@ public class FoundrySlagBlockEntity extends BlockEntity {
                 : FoundryScrapsItem.create(new Mats.MaterialStack(material, amount));
     }
 
-    public void addMaterial(NTMMaterial material, int amount) {
-        if (material == null || amount <= 0) {
-            return;
+    public int addMaterial(NTMMaterial material, int amount) {
+        if (material == null || amount <= 0 || this.amount > 0 && this.material != material) {
+            return 0;
         }
+        int accepted = Math.min(MAX_AMOUNT - this.amount, amount);
+        if (accepted <= 0) return 0;
         this.material = material;
-        this.amount = Math.min(MAX_AMOUNT, this.amount + amount);
+        this.amount += accepted;
         setChanged();
         if (level != null && !level.isClientSide) {
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
+            // Every new position must continue falling, including transfers from above.
+            level.scheduleTick(worldPosition, getBlockState().getBlock(), 1);
         }
+        return accepted;
     }
 
     public void consume(int amount) {
@@ -97,7 +103,7 @@ public class FoundrySlagBlockEntity extends BlockEntity {
         NTMMaterial previousMaterial = material;
         super.load(tag);
         material = Mats.matById.get(tag.getInt(TAG_MATERIAL));
-        amount = tag.getInt(TAG_AMOUNT);
+        amount = Math.min(MAX_AMOUNT, tag.getInt(TAG_AMOUNT));
         if (material == null || amount <= 0) {
             material = null;
             amount = 0;
@@ -118,6 +124,7 @@ public class FoundrySlagBlockEntity extends BlockEntity {
     public @NotNull ModelData getModelData() {
         return ModelData.builder()
                 .with(SLAG_AMOUNT_PROPERTY, amount)
+                .with(SLAG_MATERIAL_PROPERTY, material == null ? -1 : material.id)
                 .build();
     }
 

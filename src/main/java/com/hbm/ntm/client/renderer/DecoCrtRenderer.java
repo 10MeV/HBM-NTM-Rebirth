@@ -3,7 +3,7 @@ package com.hbm.ntm.client.renderer;
 import com.hbm.ntm.HbmNtm;
 import com.hbm.ntm.block.DecoCrtBlock;
 import com.hbm.ntm.blockentity.DecoCrtBlockEntity;
-import com.hbm.ntm.client.obj.LegacyTexturedRenderMode;
+import com.hbm.ntm.client.obj.LegacyTexturedQuadRenderer;
 import com.hbm.ntm.client.obj.LegacyWavefrontModel;
 import com.hbm.ntm.client.obj.ObjBlockModels;
 import com.hbm.ntm.client.render.LegacyPoseRotations;
@@ -12,8 +12,8 @@ import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
@@ -58,8 +58,8 @@ public final class DecoCrtRenderer implements BlockEntityRenderer<DecoCrtBlockEn
         poseStack.pushPose();
         poseStack.translate(0.5D, 0.0D, 0.5D);
         LegacyPoseRotations.rotateYDegrees(poseStack, legacyYaw(Direction.NORTH));
-        MODEL.renderAll(texture(variant), poseStack, buffer, packedLight, packedOverlay,
-                LegacyTexturedRenderMode.CUTOUT_NO_CULL);
+        MODEL.renderWithSprite(sprite(variant), poseStack, buffer, packedLight, packedOverlay,
+                0.0F, 0.0F, 0.0F, false);
         poseStack.popPose();
     }
 
@@ -69,22 +69,22 @@ public final class DecoCrtRenderer implements BlockEntityRenderer<DecoCrtBlockEn
         poseStack.pushPose();
         poseStack.translate(0.5D, 0.0D, 0.5D);
         LegacyPoseRotations.rotateYDegrees(poseStack, legacyYaw(state.getValue(DecoCrtBlock.FACING)));
-        ResourceLocation texture = texture(variant);
-        MODEL.renderOnlyInCallOrder(texture, poseStack, buffer, packedLight, packedOverlay, MONITOR,
-                LegacyTexturedRenderMode.CUTOUT_NO_CULL);
-        MODEL.renderOnlyInCallOrder(texture, poseStack, buffer, variant >= 2 ? LightTexture.FULL_BRIGHT : packedLight,
-                packedOverlay, SCREEN, LegacyTexturedRenderMode.CUTOUT_NO_CULL);
+        TextureAtlasSprite sprite = sprite(variant);
+        MODEL.renderOnlyInCallOrderWithSprite(sprite, poseStack, buffer, packedLight, packedOverlay, MONITOR);
+        MODEL.renderOnlyInCallOrderWithSprite(sprite, poseStack, buffer,
+                variant >= 2 ? LightTexture.FULL_BRIGHT : packedLight, packedOverlay, SCREEN);
         poseStack.popPose();
     }
 
-    private static ResourceLocation texture(int variant) {
+    // Legacy RenderCRT used an IIcon. The atlas selects one 32x32 frame of crt_blinking.
+    private static TextureAtlasSprite sprite(int variant) {
         String name = switch (variant) {
             case 1 -> "crt_broken";
             case 2 -> "crt_blinking";
             case 3 -> "crt_bsod";
             default -> "crt_clean";
         };
-        return new ResourceLocation(HbmNtm.MOD_ID, "textures/block/legacy_blocks/" + name + ".png");
+        return LegacyTexturedQuadRenderer.blockSprite(HbmNtm.MOD_ID, "block/legacy_blocks/" + name);
     }
 
     private static float legacyYaw(Direction facing) {

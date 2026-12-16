@@ -27,8 +27,6 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.common.world.ForgeChunkManager;
 import net.minecraftforge.network.NetworkHooks;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.fml.DistExecutor;
 
 /** Source-backed 1.7.10 EntityBomber contract for the public airstrike designator variants. */
 public class AirstrikeBomberEntity extends Entity {
@@ -51,6 +49,9 @@ public class AirstrikeBomberEntity extends Entity {
     private int lifetime = 200;
     private int flightTicks;
     private long forcedChunk = Long.MIN_VALUE;
+    private int turnProgress;
+    private double syncPosX, syncPosY, syncPosZ, syncYaw, syncPitch;
+    private double velocityX, velocityY, velocityZ;
     private com.hbm.ntm.sound.AudioWrapper audio;
 
     public AirstrikeBomberEntity(EntityType<? extends AirstrikeBomberEntity> type, Level level) {
@@ -139,9 +140,19 @@ public class AirstrikeBomberEntity extends Entity {
     }
 
     @Override
+    public void onAddedToWorld() {
+        super.onAddedToWorld();
+        forceCurrentChunk();
+    }
+
+    @Override
     public void tick() {
         super.tick();
+        xo = xOld = getX();
+        yo = yOld = getY();
+        zo = zOld = getZ();
         if (level().isClientSide()) {
+            tickClientInterpolation();
             startClientLoopSound();
             return;
         }
@@ -155,15 +166,32 @@ public class AirstrikeBomberEntity extends Entity {
 
         if (getHealth() <= 0.0F) {
             tickCrash();
-            return;
+            if (isRemoved()) {
+                return;
+            }
+        } else {
+            setDeltaMovement(motion.x, 0.0D, motion.z);
         }
         if (flightTicks > lifetime) {
             discard();
             return;
         }
-        if (flightTicks > bombStart && flightTicks < bombStop && flightTicks % bombRate == 0) {
+        if (getHealth() > 0.0F && flightTicks > bombStart && flightTicks < bombStop && flightTicks % bombRate == 0) {
             dropPayload();
         }
+    }
+
+    private void tickClientInterpolation() {
+        if (turnProgress <= 0) {
+            return;
+        }
+        double x = getX() + (syncPosX - getX()) / turnProgress;
+        double y = getY() + (syncPosY - getY()) / turnProgress;
+        double z = getZ() + (syncPosZ - getZ()) / turnProgress;
+        setYRot((float) (getYRot() + Mth.wrapDegrees(syncYaw - getYRot()) / turnProgress));
+        setXRot((float) (getXRot() + (syncPitch - getXRot()) / turnProgress));
+        turnProgress--;
+        setPos(x, y, z);
     }
 
     private void dropPayload() {
@@ -194,6 +222,13 @@ public class AirstrikeBomberEntity extends Entity {
 
     private void tickCrash() {
         setDeltaMovement(getDeltaMovement().add(0.0D, -0.025D, 0.0D));
+        Vec3 motion = getDeltaMovement();
+        for (int i = 0; i < 10; i++) {
+            com.hbm.ntm.particle.ParticleUtil.spawnGasFlame(level(),
+                    getX() + random.nextGaussian() * 0.5D - motion.x * 2.0D,
+                    getY() + random.nextGaussian() * 0.5D - motion.y * 2.0D,
+                    getZ() + random.nextGaussian() * 0.5D - motion.z * 2.0D, 0.0D, 0.1D, 0.0D);
+        }
         BlockPos pos = blockPosition();
         if (!level().getBlockState(pos).isAir() || getY() < level().getMinBuildHeight()) {
             ExplosionLarge.explode(level(), getX(), getY(), getZ(), 15.0F, true, false, false, this);
@@ -222,7 +257,8 @@ public class AirstrikeBomberEntity extends Entity {
 
     @Override
     public boolean hurt(DamageSource source, float amount) {
-        if (level().isClientSide() || source.is(ModDamageSources.NUCLEAR_BLAST) || isRemoved() || getHealth() <= 0.0F) {
+        if (level().isClientSide() || isInvulnerable() || source.is(ModDamageSources.NUCLEAR_BLAST)
+                || isRemoved() || getHealth() <= 0.0F) {
             return false;
         }
         float health = getHealth() - amount;
@@ -254,7 +290,7 @@ public class AirstrikeBomberEntity extends Entity {
     }
 
     private void forceCurrentChunk() {
-        if (!(level() instanceof ServerLevel serverLevel)) {
+        if (isRemoved() || !(level() instanceof ServerLevel serverLevel)) {
             return;
         }
         int chunkX = Mth.floor(getX() / 16.0D);
@@ -273,9 +309,8 @@ public class AirstrikeBomberEntity extends Entity {
             forcedChunk = Long.MIN_VALUE;
             return;
         }
-        int x = (int) (forcedChunk >> 32);
-        int z = (int) forcedChunk;
-        ForgeChunkManager.forceChunk(serverLevel, HbmNtm.MOD_ID, this, x, z, false, true);
+        ChunkPos chunk = new ChunkPos(forcedChunk);
+        ForgeChunkManager.forceChunk(serverLevel, HbmNtm.MOD_ID, this, chunk.x, chunk.z, false, true);
         forcedChunk = Long.MIN_VALUE;
     }
 
@@ -283,6 +318,25 @@ public class AirstrikeBomberEntity extends Entity {
     public void remove(RemovalReason reason) {
         clearForcedChunk();
         super.remove(reason);
+    }
+
+    @Override
+    public void lerpMotion(double x, double y, double z) {
+        velocityX = x;
+        velocityY = y;
+        velocityZ = z;
+        setDeltaMovement(x, y, z);
+    }
+
+    @Override
+    public void lerpTo(double x, double y, double z, float yaw, float pitch, int steps, boolean teleport) {
+        syncPosX = x;
+        syncPosY = y;
+        syncPosZ = z;
+        syncYaw = yaw;
+        syncPitch = pitch;
+        turnProgress = steps;
+        setDeltaMovement(velocityX, velocityY, velocityZ);
     }
 
     @Override

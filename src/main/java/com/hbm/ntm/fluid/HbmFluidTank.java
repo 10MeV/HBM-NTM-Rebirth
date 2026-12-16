@@ -31,10 +31,7 @@ public class HbmFluidTank {
     public TankMutationReport withPressureReport(int pressure) {
         TankState before = snapshot();
         int clamped = clampPressure(pressure);
-        if (this.pressure != clamped) {
-            setFill(0);
-        }
-        this.pressure = clamped;
+        withPressure(clamped);
         return TankMutationReport.of("pressure", false, before, snapshot(), pressure, clamped,
                 before.pressure() != clamped ? before.fillMb() : 0, 0);
     }
@@ -53,9 +50,7 @@ public class HbmFluidTank {
 
     public TankMutationReport resetTankReport() {
         TankState before = snapshot();
-        type = HbmFluids.NONE;
-        fill = 0;
-        pressure = 0;
+        resetTank();
         return TankMutationReport.of("reset", false, before, snapshot(), 0, 0, before.fillMb(), 0);
     }
 
@@ -83,16 +78,8 @@ public class HbmFluidTank {
 
     public TankMutationReport fillReport(FluidType type, int amount, int pressure, boolean simulate) {
         TankState before = snapshot();
-        if (amount <= 0 || !canAccept(type, pressure)) {
-            return TankMutationReport.of("fill", simulate, before, before, amount, 0, 0, Math.max(0, amount));
-        }
-        int accepted = Math.min(amount, maxFill - fill);
-        if (!simulate && accepted > 0) {
-            if (this.type == HbmFluids.NONE) {
-                this.type = type;
-            }
-            this.fill += accepted;
-        }
+        // Legacy FluidTank mirrors the contents in its overrides. Snapshot the same transfer callers see.
+        int accepted = fill(type, amount, pressure, simulate);
         return TankMutationReport.of("fill", simulate, before, snapshot(), amount, accepted, 0, amount - accepted);
     }
 
@@ -109,13 +96,7 @@ public class HbmFluidTank {
 
     public TankMutationReport drainReport(int amount, boolean simulate) {
         TankState before = snapshot();
-        if (amount <= 0 || fill <= 0) {
-            return TankMutationReport.of("drain", simulate, before, before, amount, 0, 0, Math.max(0, amount));
-        }
-        int drained = Math.min(amount, fill);
-        if (!simulate) {
-            fill -= drained;
-        }
+        int drained = drain(amount, simulate);
         return TankMutationReport.of("drain", simulate, before, snapshot(), amount, drained, 0, amount - drained);
     }
 
@@ -128,7 +109,7 @@ public class HbmFluidTank {
                 ? HbmFluidReleaseEffects.previewRelease(type, released, releaseType)
                 : HbmFluidReleaseEffects.applyRelease(level, pos, this, released, releaseType);
         if (!simulate) {
-            fill -= released;
+            drain(released, false);
         }
         return report;
     }
@@ -168,10 +149,7 @@ public class HbmFluidTank {
     public TankMutationReport setTankTypeReport(FluidType type) {
         TankState before = snapshot();
         FluidType newType = type == null ? HbmFluids.NONE : type;
-        if (this.type != newType) {
-            this.type = newType;
-            setFill(0);
-        }
+        setTankType(newType);
         return TankMutationReport.of("type", false, before, snapshot(), 0, 0,
                 before.type() != newType ? before.fillMb() : 0, 0);
     }
@@ -182,10 +160,11 @@ public class HbmFluidTank {
 
     public TankMutationReport setFillReport(int fill) {
         TankState before = snapshot();
-        this.fill = Mth.clamp(fill, 0, maxFill);
-        int rejected = fill > maxFill ? fill - maxFill : 0;
+        int capacity = getMaxFill();
+        setFill(Mth.clamp(fill, 0, capacity));
+        int rejected = fill > capacity ? fill - capacity : 0;
         return TankMutationReport.of("set_fill", false, before, snapshot(), fill,
-                Math.abs(this.fill - before.fillMb()), 0, Math.max(0, rejected));
+                Math.abs(getFill() - before.fillMb()), 0, Math.max(0, rejected));
     }
 
     public int changeTankSize(int maxFill) {
@@ -200,12 +179,7 @@ public class HbmFluidTank {
 
     public TankMutationReport changeTankSizeReport(int maxFill) {
         TankState before = snapshot();
-        this.maxFill = Math.max(0, maxFill);
-        int overflow = 0;
-        if (fill > this.maxFill) {
-            overflow = fill - this.maxFill;
-            fill = this.maxFill;
-        }
+        int overflow = changeTankSize(Math.max(0, maxFill));
         return TankMutationReport.of("capacity", false, before, snapshot(), maxFill, 0, 0, overflow);
     }
 
@@ -217,10 +191,7 @@ public class HbmFluidTank {
     }
 
     public TankNbtWriteReport writeToNbtReport(CompoundTag tag, String key) {
-        tag.putInt(key, fill);
-        tag.putInt(key + "_max", maxFill);
-        tag.putInt(key + "_type", type.getId());
-        tag.putShort(key + "_p", (short) pressure);
+        writeToNbt(tag, key);
         return new TankNbtWriteReport(key, snapshot());
     }
 
@@ -248,27 +219,11 @@ public class HbmFluidTank {
     public TankNbtReadReport readFromNbtReport(CompoundTag tag, String key) {
         TankState before = snapshot();
         int savedFill = tag.getInt(key);
-        fill = tag.getInt(key);
         int savedMax = tag.getInt(key + "_max");
-        if (savedMax > 0) {
-            maxFill = savedMax;
-        }
-        fill = Mth.clamp(fill, 0, maxFill);
-        if (tag.contains(key + "_type", Tag.TAG_STRING)) {
-            type = HbmFluids.fromNameCompat(tag.getString(key + "_type"));
-        } else {
-            type = HbmFluids.NONE;
-        }
-        if (type == HbmFluids.NONE && tag.contains(key + "_type", Tag.TAG_INT)) {
-            type = HbmFluids.fromId(tag.getInt(key + "_type"));
-        }
-        if (type == HbmFluids.NONE && tag.contains(key + "_type_id", Tag.TAG_INT)) {
-            type = HbmFluids.fromId(tag.getInt(key + "_type_id"));
-        }
         int savedPressure = tag.getShort(key + "_p");
-        pressure = clampPressure(savedPressure);
+        readFromNbt(tag, key);
         return new TankNbtReadReport(key, before, snapshot(), savedFill, savedMax, savedPressure,
-                fill != savedFill, pressure != savedPressure);
+                getFill() != savedFill, getPressure() != savedPressure);
     }
 
     public FluidType getTankType() {

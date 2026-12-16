@@ -4,6 +4,7 @@ import com.hbm.ntm.fluid.FluidType;
 import com.hbm.ntm.fluid.HbmFluidConnectionUtil;
 import com.hbm.ntm.fluid.HbmFluidConnectorBlock;
 import com.hbm.ntm.fluid.HbmFluidNodeHost;
+import com.hbm.ntm.util.HbmRegistryUtil;
 import com.hbm.ntm.client.ClientGeometryInvalidationBridge;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -115,7 +116,7 @@ public abstract class HbmFluidNodeBlock extends BaseEntityBlock implements HbmFl
         }
         BlockState updated = getConnectionState(state, level, pos);
         if (!updated.equals(state)) {
-            level.setBlock(pos, updated, Block.UPDATE_CLIENTS | Block.UPDATE_NEIGHBORS);
+            level.setBlock(pos, updated, NetworkBlockUpdates.flags(level, pos));
         }
     }
 
@@ -143,7 +144,10 @@ public abstract class HbmFluidNodeBlock extends BaseEntityBlock implements HbmFl
             return;
         }
         for (Direction direction : Direction.values()) {
-            refreshNode(level, pos.relative(direction));
+            BlockPos neighborPos = pos.relative(direction);
+            if (HbmRegistryUtil.isBlockLoaded(level, neighborPos)) {
+                refreshNode(level, neighborPos);
+            }
         }
     }
 
@@ -153,7 +157,8 @@ public abstract class HbmFluidNodeBlock extends BaseEntityBlock implements HbmFl
         }
         for (Direction direction : Direction.values()) {
             BlockPos neighborPos = pos.relative(direction);
-            if (level.getBlockState(neighborPos).getBlock() instanceof HbmFluidNodeBlock nodeBlock) {
+            if (HbmRegistryUtil.isBlockLoaded(level, neighborPos)
+                    && level.getBlockState(neighborPos).getBlock() instanceof HbmFluidNodeBlock nodeBlock) {
                 nodeBlock.updateConnectionState(level, neighborPos);
             }
         }

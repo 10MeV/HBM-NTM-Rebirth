@@ -23,6 +23,15 @@ PRESERVED_ENGLISH_NAMES = {
     'item.hbm_ntm_rebirth.reer_graar',
     'gun.make.CUBE',  # Source game title.
 }
+INCOMPLETE_MATERIAL_PREFIXES = {
+    'en_us': {'Light', 'Heavy', 'Cast', 'Welded', 'Dense'},
+    'zh_cn': {'轻型', '重型', '铸造', '焊接', '致密'},
+}
+EXTERNAL_KEYS = {
+    'argument.pos.unloaded',  # Vanilla 1.20.1.
+    'jei.tooltip.error.recipe.transfer.inventory.full',  # JEI 15.
+    'jei.tooltip.error.recipe.transfer.missing',
+}
 
 
 def unique_object(pairs):
@@ -67,6 +76,55 @@ def visible_words(value):
     return any(len(word) > 1 and word not in units for word in words)
 
 
+def audit_material_part_names(languages, identifiers, checked, errors):
+    # ItemAutogen used these templates with hbmmat.<material> in 1.7.10.
+    # Nonempty values and matching format signatures alone miss names truncated
+    # to just "Light"/"Heavy", or names that omit the material or part type.
+    templates = {
+        'barrel_light': ('Light %s Barrel', '轻型%s枪管'),
+        'barrel_heavy': ('Heavy %s Barrel', '重型%s枪管'),
+        'receiver_light': ('Light %s Receiver', '轻型%s机匣'),
+        'receiver_heavy': ('Heavy %s Receiver', '重型%s机匣'),
+        'stock': ('%s Stock', '%s枪托'),
+        'grip': ('%s Grip', '%s握把'),
+        'mechanism': ('%s Mechanism', '%s机构'),
+        'plate_cast': ('Cast %s Plate', '铸造%s板'),
+        'plate_welded': ('Welded %s Plate', '焊接%s板'),
+        'wire_dense': ('Dense %s Wire', '致密%s线'),
+        'wire_fine': ('%s Wire', '%s线'),
+        'shell': ('%s Shell', '%s壳'),
+        'pipes': ('%s Pipe', '%s管'),
+    }
+    aliases = {'ivory': 'bone', 'pc': 'polycarbonate', 'combine_steel': 'cmbsteel'}
+    parts = set()
+    for name in identifiers:
+        for family in templates:
+            if not name.startswith(family + '_'):
+                continue
+            material = name[len(family) + 1:]
+            if family == 'mechanism' and material not in ('gunmetal', 'weaponsteel', 'saturnite'):
+                continue  # Older, individually named weapon mechanisms.
+            if name == 'pipes_steel':
+                continue  # Independently named item.pipes_steel.name.
+            parts.add((name, family, aliases.get(material, material.replace('_', ''))))
+            break
+    for name, family, material in sorted(parts):
+        key = f'item.{NAMESPACE}.{name}'
+        material_key = 'hbmmat.' + material
+        for index, locale in enumerate(('en_us', 'zh_cn')):
+            checked['material part complete name'] += 1
+            catalog = languages[locale]
+            if material_key not in catalog:
+                errors.append(f'{locale}: missing part material: {material_key}')
+                continue
+            expected = templates[family][index] % catalog[material_key]
+            if name in ('wire_fine_mingrade', 'wire_fine_copper'):
+                # The modern turbine and transistor recipes explicitly distinguish fine copper wires.
+                expected = ('Fine ' if locale == 'en_us' else '细') + expected
+            if catalog.get(key) != expected:
+                errors.append(f'{locale}: incomplete material part name: {key}: expected {expected!r}, got {catalog.get(key)!r}')
+
+
 def audit():
     languages = {locale: read_json(ROOT / 'src/main/resources/assets' / NAMESPACE / 'lang' / (locale + '.json'))
                  for locale in ('en_us', 'zh_cn')}
@@ -78,6 +136,9 @@ def audit():
             if not isinstance(value, str) or not value.strip():
                 errors.append(f'{locale}: empty or invalid value: {key}')
                 continue
+            if (key.startswith((f'item.{NAMESPACE}.', f'block.{NAMESPACE}.'))
+                    and value.strip() in INCOMPLETE_MATERIAL_PREFIXES[locale]):
+                errors.append(f'{locale}: item/block name is only a material prefix: {key}')
             if '\ufffd' in value or '\x00' in value:
                 errors.append(f'{locale}: damaged encoding: {key}')
             if re.search(r'%(?:\d+\$)?[a-zA-Z]', value) and any(kind != 's' for _, kind in signature(value)):
@@ -97,7 +158,7 @@ def audit():
 
     def require(key, origin, *, block_item=False):
         checked[origin] += 1
-        if key.startswith(('item.minecraft.', 'key.keyboard.', 'key.mouse.')):
+        if key in EXTERNAL_KEYS or key.startswith(('item.minecraft.', 'key.keyboard.', 'key.mouse.')):
             return
         if key in english:
             return
@@ -115,18 +176,30 @@ def audit():
         code = re.sub(LITERAL + r"|'(?:\\.|[^'\\])*'|//[^\n]*|/\*[\s\S]*?\*/",
                       lambda match: '\n' * match[0].count('\n') if match[0].startswith(('//', '/*')) else match[0], text)
         sources[path.relative_to(java).as_posix()] = code
-        for match in re.finditer(r'(?:translatable(?:WithFallback)?|I18n\.get|I18nUtil\.resolveKey|translateToLocal(?:Formatted)?)\s*\(\s*(' + LITERAL + ')', code):
+        for match in re.finditer(r'(?:translatable(?:WithFallback)?|I18n\.get|I18nUtil\.resolveKey(?:Array)?|HbmTextUtil\.resolveKeyArray|translateToLocal(?:Formatted)?)\s*\(\s*(' + LITERAL + ')', code):
             after = code[match.end():].lstrip()
-            if after.startswith('+'):
-                continue
             key = decode(match[1])
+            if after.startswith('+'):
+                if not any(candidate.startswith(key) and candidate != key for candidate in english):
+                    errors.append(f'{path.name}: no translations for dynamic prefix {key}')
+                continue
             require(key, 'literal translation reference')
+        # Legacy multi-line descriptions use "$" and must pass through a line splitter.
+        for match in re.finditer(r'tooltip\.add\(\s*Component\.translatable\(\s*(' + LITERAL + r')\s*[,)]', code):
+            key = decode(match[1])
+            checked['direct tooltip line'] += 1
+            for locale, catalog in languages.items():
+                if '$' in re.sub(r'%\d+\$s', '', catalog.get(key, '')):
+                    errors.append(f'{locale}: unsplit legacy tooltip in {path.name}: {key}')
         # Flag prose passed directly to Component.literal. Magic vanilla entity names
         # are behavior triggers and must remain literals.
         for match in re.finditer(r'Component\.literal\(\s*(' + LITERAL + ')', code):
             value = decode(match[1])
             if value in ('jeb_', 'Dinnerbone', 'Grumm'):
                 continue
+            if (value == 'THE DEFAULT' and
+                    path.relative_to(java).as_posix() == 'com/hbm/ntm/item/UndefinedMatterItem.java'):
+                continue  # One of the six intentional scrambling payloads for damage 99.
             if visible_words(value):
                 errors.append(f'Hardcoded visible literal: {path.relative_to(ROOT)}: {value}')
 
@@ -225,6 +298,45 @@ def audit():
             require(key, 'MK2 Pile rod variant')
             if key in chinese and not re.search('[\u3400-\u9fff]', chinese[key]):
                 errors.append('Untranslated Chinese Pile rod: ' + key)
+    for path, enum, prefix in [
+        ('block/Mk2PileDeviceBlock', 'Kind', f'block.{NAMESPACE}.pile_device.'),
+        ('api/conveyor/ConveyorRoutePlanner', 'ConveyorWandType', f'item.{NAMESPACE}.conveyor_wand.'),
+        ('item/missile/MissileItem', 'Tier', f'tooltip.{NAMESPACE}.missile.tier.'),
+    ]:
+        for name in enum_names(source('com/hbm/ntm/' + path + '.java'), enum):
+            require(prefix + name.lower(), 'enum item variant')
+    trinkets = source('com/hbm/ntm/block/TrinketVariant.java')
+    for kind, constants in re.findall(r'String\[\] (\w+) = \{([^}]+)}', trinkets):
+        for name in re.findall(r'"([A-Z0-9_]+)"', constants):
+            if name != 'NONE':
+                prefix = f'tooltip.{NAMESPACE}.{kind.lower()}.{name.lower()}'
+                require(prefix, 'trinket name')
+                if kind == 'PLUSHIE':
+                    require(prefix + '.inscription', 'plushie inscription')
+    # Both languages can agree on an invalid format, e.g. a bare block named "%s Plushie".
+    for key, arity in [
+        (f'block.{NAMESPACE}.plushie', 0), (f'block.{NAMESPACE}.plushie.named', 1),
+        (f'item.{NAMESPACE}.scraps', 1), (f'item.{NAMESPACE}.scraps.generic', 0),
+        (f'item.{NAMESPACE}.bedrock_ore_fragment', 1),
+        *((f'item.{NAMESPACE}.{name}_full', 1)
+          for name in ('fluid_tank', 'fluid_tank_lead', 'fluid_barrel', 'fluid_pack')),
+    ]:
+        require(key, 'formatted item name')
+        if key in english and signature(english[key]) != [(i + 1, 's') for i in range(arity)]:
+            errors.append(f'Unexpected item name arguments: {key} expects {arity}')
+    satellite = source('com/hbm/ntm/satellite/SatelliteItem.java').split('enum Variant', 1)[1].split(';', 1)[0]
+    for name in re.findall(r'\("([a-z_]+)",', satellite):
+        require(f'item.{NAMESPACE}.satellite.{name}.name', 'satellite name')
+    soyuz = source('com/hbm/ntm/satellite/SoyuzRocketItem.java')
+    for skin in range(int(re.search(r'SKIN_COUNT = (\d+)', soyuz)[1])):
+        require(f'item.{NAMESPACE}.missile_soyuz.skin.{skin}', 'satellite launcher skin')
+    for index in range(6):
+        require('copytool.pattern' + str(index), 'router side')
+    for index in range(10):
+        require('desc.gui.rttyLogic.cond' + str(index), 'radio condition')
+    toggles = source('com/hbm/ntm/client/screen/ExcavatorScreen.java').split('TOGGLES = {', 1)[1].split('}', 1)[0]
+    for name in re.findall(r'"([a-z]+)"', toggles):
+        require('excavator.' + name, 'excavator toggle')
     warning = source('com/hbm/ntm/block/LegacyWritingBlock.java')
     for line in range(int(re.search(r'WARNING_LINES = (\d+)', warning)[1])):
         require(f'display.{NAMESPACE}.writing.{line}', 'warning inscription line')
@@ -241,6 +353,12 @@ def audit():
         for name in (empty, full):
             require(f'item.{NAMESPACE}.{name}', 'fluid container name')
     registrations = source('com/hbm/ntm/registry/ModItems.java')
+    for key in re.findall(r'FsbArmorItem\.effect\([^;"]*?"([^"]+)"\)', registrations):
+        require(key, 'armor set effect')
+    for key in re.findall(r'namedCustomMissile\("([^"]+)"', registrations):
+        require(key, 'named creative preset')
+    for name in re.findall(r'registerLegacy\("(\w+)",\s*\(\) -> new LegacyMusicDiscItem\(', registrations):
+        require(f'item.{NAMESPACE}.{name}.desc', 'disc track title')
     for name, count in re.findall(r'new SingularityItem\(new Item.Properties\(\).stacksTo\(1\), "([^"]+)", (\d+)', registrations):
         for line in range(1, int(count) + 1):
             require(f'item.{NAMESPACE}.{name}.desc.{line}', 'singularity description')
@@ -305,41 +423,81 @@ def audit():
                 if label not in {'Forge', 'ID'}:
                     errors.append('Untranslated Chinese template field: ' + key + ': ' + label)
 
+    assets = ROOT / 'src/main/resources/assets' / NAMESPACE
+    aliases = read_json(ROOT / 'src/main/resource-aliases.json')
+    def shipped_json_names(folder):
+        prefix = f'assets/{NAMESPACE}/{folder}/'
+        return ({p.stem for p in (assets / folder).glob('*.json')}
+                | {Path(path).stem for group in aliases['groups'] for path in group['aliases']
+                   if path.startswith(prefix) and path.endswith('.json') and '/' not in path[len(prefix):]})
+
     for category, file in [('item', 'ModItems'), ('block', 'ModBlocks'), ('entity', 'ModEntityTypes'), ('effect', 'ModEffects')]:
-        text = (java / 'com/hbm/ntm/registry' / (file + '.java')).read_text(encoding='utf-8')
+        text = source(f'com/hbm/ntm/registry/{file}.java')
         identifiers = set(re.findall(r'(?:RegistryObject<[^>]+>|\bvar)\s+\w+\s*=\s*[\w.]+\(\s*"([a-z0-9_]+)"', text))
+        if category == 'block':
+            identifiers.update(shipped_json_names('blockstates'))
+            for name in sorted(identifiers):
+                if name.startswith('deepslate_') and name.removeprefix('deepslate_') in identifiers:
+                    key = f'block.{NAMESPACE}.{name}'
+                    for locale, catalog in languages.items():
+                        checked['deepslate name distinction'] += 1
+                        if catalog.get(key) == catalog.get(key.replace('.deepslate_', '.')):
+                            errors.append(f'{locale}: deepslate name matches the stone variant: {key}')
         if category == 'entity':
             identifiers.update(re.findall(r'\bregister\(\s*"([a-z0-9_]+)"', text))
         if category == 'item':
             for match in re.finditer(r'public static final List<RegistryObject<Item>>\s+\w+\s*=\s*\w+\(([\s\S]*?)\);', text):
                 identifiers.update(re.findall(r'"([a-z0-9_]+)"', match[1]))
+            # Cover nested list factories without treating texture and property names as items.
+            identifiers.update(shipped_json_names('models/item') & set(re.findall(r'"([a-z0-9_.]+)"', text)))
+            factory = source('com/hbm/ntm/bullet/LegacySednaGunConfigs.java')
+            identifiers.update(re.findall(r'register\((?:exact|SednaGunConfig\.builder)\(\s*"([a-z_0-9]+)"', factory))
+            # BlockItem#getDescriptionId delegates to the four vanilla blocks.
+            for name, block in re.findall(
+                    r'ITEMS\.register\("(\w+)",\s*\(\) -> new (?:com\.hbm\.ntm\.item\.)?LegacyTechnicalBlockItem\('
+                    r'net\.minecraft\.world\.level\.block\.Blocks\.(\w+),', text):
+                if block in ('FARMLAND', 'CARROTS', 'POTATOES', 'COCOA') and name == 'excavator_' + block.lower():
+                    identifiers.discard(name)
+                    checked['vanilla block item name'] += 1
             for family, name in re.findall(r'\b(test|generic|special|caliber)\("([a-z0-9_]+)",\s*\d+', text):
                 require(f'item.weapon_mod_{family}.{name}.name', 'weapon metadata name')
+            audit_material_part_names(languages, identifiers, checked, errors)
         for name in identifiers:
             require(f'{category}.{NAMESPACE}.{name}', category + ' registry name', block_item=category == 'item')
 
     text = (java / 'com/hbm/ntm/fluid/HbmFluids.java').read_text(encoding='utf-8')
     for name in set(re.findall(r'FluidType\s+\w+\s*=\s*register\("([A-Z0-9_]+)"', text)):
         require('hbmfluid.' + name.lower(), 'fluid name')
+    demo = source('com/hbm/ntm/fluid/HbmFluidTypeConfig.java')
+    for name in re.findall(r'String DEMO_ID = "([A-Z0-9_]+)"', demo):
+        require('hbmfluid.' + name.lower(), 'default custom fluid name')
     text = (java / 'com/hbm/ntm/client/HbmClientKeybinds.java').read_text(encoding='utf-8')
     for name in re.findall(r'(?:key|mouse)\(HbmKeybind\.\w+, "([a-z_]+)"', text):
         require(f'key.{NAMESPACE}.{name}', 'key binding')
     require('key.categories.' + NAMESPACE, 'key binding category')
 
+    pools = set()
     for path in (ROOT / 'src/main/resources/data' / NAMESPACE / 'recipes').rglob('*.json'):
         entry = read_json(path)
+        # Keep the original pool spelling, including the two dots in e.g. alt..circuit.
+        if 'pools' in entry:
+            pools.update(entry['pools'])
+        elif 'blueprintpool' in entry:
+            pools.update(entry['blueprintpool'].split(':'))
         if entry.get('custom_localization') or entry.get('named'):
             require(entry.get('internal_name', entry.get('name')), 'named recipe')
         for field in ('name_wrapper', 'nameWrapper', 'auto_switch_group', 'autoSwitchGroup'):
             if field in entry:
                 require(entry[field], 'recipe display wrapper')
+    for pool in sorted(pools):
+        if pool.strip() and not pool.startswith(('secret.', '528.')):
+            require(f'item.{NAMESPACE}.blueprints.pool.{pool}', 'blueprint pool name')
     sounds = read_json(ROOT / 'src/main/resources/assets' / NAMESPACE / 'sounds.json')
     for sound in sounds.values():
         if sound.get('subtitle'):
             require(sound['subtitle'], 'sound subtitle')
 
     # All shipped text pages have independent EN/ZH maps, rather than lang keys.
-    assets = ROOT / 'src/main/resources/assets' / NAMESPACE
     for path in (assets / 'manual').rglob('*.json'):
         page = read_json(path)
         for field in ('title', 'content'):

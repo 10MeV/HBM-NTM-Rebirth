@@ -31,6 +31,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.IntFunction;
 
 public record HbmIngredient(Ingredient ingredient, int count, ItemStack exactStack,
         CompoundTag partialNbt, @Nullable ResourceLocation legacyId, int legacyMeta, boolean legacyWildcard,
@@ -129,6 +130,42 @@ public record HbmIngredient(Ingredient ingredient, int count, ItemStack exactSta
         }
         return new HbmIngredient(Ingredient.of(stacks.toArray(ItemStack[]::new)), count, ItemStack.EMPTY,
                 new CompoundTag(), null, -1, false, legacyOreName, type, amount);
+    }
+
+    /** Legacy slot-first matching. The result maps each ingredient to one distinct slot in this group. */
+    @Nullable
+    public static int[] matchUnordered(List<HbmIngredient> ingredients, int slotCount, IntFunction<ItemStack> stackAt) {
+        if (ingredients.size() > slotCount) {
+            return null;
+        }
+        int[] slots = new int[ingredients.size()];
+        Arrays.fill(slots, -1);
+        int matched = 0;
+        for (int slot = 0; slot < slotCount; slot++) {
+            ItemStack stack = stackAt.apply(slot);
+            if (stack == null || stack.isEmpty()) {
+                continue;
+            }
+            int i = 0;
+            while (i < slots.length && (slots[i] != -1 || !ingredients.get(i).test(stack))) {
+                i++;
+            }
+            if (i == slots.length) {
+                return null;
+            }
+            slots[i] = slot;
+            matched++;
+        }
+        return matched == slots.length ? slots : null;
+    }
+
+    static boolean matchesUnordered(List<HbmIngredient> ingredients, ItemStack... stacks) {
+        return matchUnordered(ingredients, stacks.length, i -> stacks[i]) != null;
+    }
+
+    /** Admit a partial delivery only if this item can eventually fill a standard machine slot. */
+    public boolean canAccumulateInSlot(ItemStack stack) {
+        return !stack.isEmpty() && count <= Math.min(64, stack.getMaxStackSize()) && test(stack, true);
     }
 
     public boolean test(ItemStack stack) {
