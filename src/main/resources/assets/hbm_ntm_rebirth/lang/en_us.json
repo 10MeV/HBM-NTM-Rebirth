@@ -7440,7 +7440,7 @@
   "cannery.crucible.11": "As with all foundry blocks, a shovel can be used to remove all material from the crucible.",
   "cannery.fensu": "FEnSU",
   "cannery.fensu.0": "The FEnSU is capable of storing absurd amounts of energy, over 9EHE (that's a nine followed by 18 zeros).",
-  "cannery.fensu.1": "There is only one energy connector which can be found on the bottom.",
+  "cannery.fensu.1": "The only connector is on the bottom. In output mode it can power an FE input directly or through a cable.",
   "cannery.fensu.2": "This is also the only place where the FEnSU can receive a redstone signal.",
   "cannery.firebox": "Firebox",
   "cannery.firebox.0": "The firebox burns flammable items to generate heat.",

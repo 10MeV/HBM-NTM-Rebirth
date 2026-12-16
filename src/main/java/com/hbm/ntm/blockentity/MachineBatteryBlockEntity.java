@@ -267,6 +267,11 @@ public class MachineBatteryBlockEntity extends HbmEnergyNetworkBlockEntity imple
     }
 
     @Override
+    protected boolean suppliesExternalInputsThroughNode() {
+        return true;
+    }
+
+    @Override
     protected boolean shouldSubscribeAsProvider() {
         return getCurrentMode() == MODE_BUFFER;
     }

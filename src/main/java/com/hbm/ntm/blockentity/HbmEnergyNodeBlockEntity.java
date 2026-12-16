@@ -1,5 +1,6 @@
 package com.hbm.ntm.blockentity;
 
+import com.hbm.ntm.block.HbmEnergyNodeBlock;
 import com.hbm.ntm.energy.HbmEnergyNode;
 import com.hbm.ntm.energy.HbmEnergyConnectionUtil;
 import com.hbm.ntm.energy.HbmEnergyConnector;
@@ -76,13 +77,20 @@ public abstract class HbmEnergyNodeBlockEntity extends BlockEntity implements Hb
         }
         if (!hasNode) {
             refreshEnergyNode();
-            return;
+        } else if (!(getBlockState().getBlock() instanceof HbmEnergyNodeBlock)) {
+            // Cables declare a fixed six-way node. Only wire hosts have a mutable port layout.
+            HbmEnergyNode currentShape = createEnergyNode();
+            if (!energyNode.getPositions().equals(currentShape.getPositions())
+                    || !energyNode.getConnectionPoints().equals(currentShape.getConnectionPoints())) {
+                refreshEnergyNode();
+            }
         }
-
-        HbmEnergyNode currentShape = createEnergyNode();
-        if (!energyNode.getPositions().equals(currentShape.getPositions())
-                || !energyNode.getConnectionPoints().equals(currentShape.getConnectionPoints())) {
-            refreshEnergyNode();
+        if (energyNode != null) {
+            boolean fixedCable = getBlockState().getBlock() instanceof HbmEnergyNodeBlock;
+            if (energyNode.refreshExternalInputs(level, this, true, fixedCable)
+                    && getBlockState().getBlock() instanceof HbmEnergyNodeBlock cable) {
+                cable.updateConnectionState(level, worldPosition);
+            }
         }
     }
 

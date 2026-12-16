@@ -431,14 +431,17 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.common.capabilities.Capability;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.common.util.FakePlayerFactory;
+import net.minecraftforge.common.util.LazyOptional;
 import net.minecraftforge.event.RegisterGameTestsEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.level.ChunkDataEvent;
 import net.minecraftforge.event.level.ChunkEvent;
 import net.minecraftforge.event.level.LevelEvent;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
+import net.minecraftforge.energy.EnergyStorage;
 import net.minecraftforge.energy.IEnergyStorage;
 import net.minecraftforge.items.IItemHandler;
 import net.minecraftforge.registries.ForgeRegistries;
@@ -8362,6 +8365,7 @@ public final class EnergyMk2GameTests {
 
     public static void runStandalone() {
         powerNetDistributesLikeLegacyMk2();
+        powerNetSingleReceiverPreservesMk2Settlement();
         powerNetProviderRoundingDrainsExactlyTransferredPower();
         powerNetPrunesTimeoutAndUnloadedSubscribers();
         sendPowerDiodeKeepsLegacyUnclampedReceiverShape();
@@ -8371,6 +8375,7 @@ public final class EnergyMk2GameTests {
 
     public static void runAll() {
         powerNetDistributesLikeLegacyMk2();
+        powerNetSingleReceiverPreservesMk2Settlement();
         powerNetProviderRoundingDrainsExactlyTransferredPower();
         powerNetPrunesTimeoutAndUnloadedSubscribers();
         sendPowerDiodeKeepsLegacyUnclampedReceiverShape();
@@ -8439,6 +8444,45 @@ public final class EnergyMk2GameTests {
         assertEquals(0L, providerA.getPower(), "weighted provider A drain");
         assertEquals(0L, providerB.getPower(), "weighted provider B drain");
         assertEquals(200L, net.getEnergyTracker(), "energy tracker");
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty")
+    public static void powerNetSingleReceiverPreservesMk2Settlement(GameTestHelper helper) {
+        powerNetSingleReceiverPreservesMk2Settlement();
+        helper.succeed();
+    }
+
+    private static void powerNetSingleReceiverPreservesMk2Settlement() {
+        long exact = 1L << 53;
+        HbmPowerNet net = new HbmPowerNet(0L);
+        TestProvider source = new TestProvider(0L, Long.MAX_VALUE);
+        class Meter extends HbmEnergyStorage {
+            int calls;
+
+            Meter() {
+                super(exact + 1L);
+            }
+
+            @Override
+            public long transferPower(long power) {
+                calls++;
+                return super.transferPower(power);
+            }
+        }
+        Meter sink = new Meter();
+        net.addProvider(source);
+        net.addReceiver(sink);
+        assertEquals(0L, net.update(), "empty provider transfers no HE");
+        assertEquals(1, sink.calls, "positive demand keeps the legacy zero-power callback");
+        source.setPower(exact + 1L);
+        assertEquals(exact, net.update(), "single receiver uses the original double weight");
+        assertEquals(1L, source.getPower(), "one HE remains after rounding");
+        assertEquals(1L, net.update(), "remaining HE is settled on the next update");
+        source.setPower(19L);
+        assertEquals(0L, net.update(), "full native receiver takes nothing");
+        assertEquals(3, sink.calls, "full native receiver skips the transfer callback");
+        assertEquals(19L, source.getPower(), "full receiver leaves the source intact");
+        assertEquals(exact + 1L, net.getEnergyTracker(), "single receiver tracker preserves long totals");
     }
 
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty")
@@ -8944,6 +8988,148 @@ public final class EnergyMk2GameTests {
         } finally {
             HbmEnergyNodespace.unloadLevel(level);
         }
+        helper.succeed();
+    }
+
+    // Use a vanilla block only for the duration of each test. It has no MK2 connector or automatic extraction.
+    private static EnergyStorage placeExternalInput(ServerLevel level, BlockPos pos, Direction input, int limit) {
+        BlockState state = Blocks.CHEST.defaultBlockState();
+        level.setBlock(pos, state, Block.UPDATE_ALL);
+        EnergyStorage storage = new EnergyStorage(Integer.MAX_VALUE, limit, 0);
+        level.setBlockEntity(new ChestBlockEntity(pos, state) {
+            private final LazyOptional<IEnergyStorage> energy = LazyOptional.of(() -> storage);
+
+            @Override
+            public <T> LazyOptional<T> getCapability(Capability<T> capability, Direction side) {
+                if (capability == ForgeCapabilities.ENERGY) {
+                    return side == input ? energy.cast() : LazyOptional.empty();
+                }
+                return super.getCapability(capability, side);
+            }
+
+            @Override
+            public void invalidateCaps() {
+                super.invalidateCaps();
+                energy.invalidate();
+            }
+        });
+        return storage;
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "energyMk2DirectFe")
+    public static void batteryPushesOnlyToExternalInputFaces(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(new BlockPos(3, 2, 3));
+        var sink = placeExternalInput(level, pos.east(), Direction.WEST, 73);
+        var wrongFace = placeExternalInput(level, pos.west(), Direction.WEST, 101);
+        level.setBlock(pos.south(), ModBlocks.MACHINE_BATTERY.get().defaultBlockState(), Block.UPDATE_ALL);
+        var nativeInput = requireMachineBattery(level, pos.south());
+        level.setBlock(pos, ModBlocks.MACHINE_BATTERY.get().defaultBlockState(), Block.UPDATE_ALL);
+        var battery = requireMachineBattery(level, pos);
+        battery.setPower(100_000L);
+        MachineBatteryBlockEntity.serverTick(level, pos, battery.getBlockState(), battery);
+        assertEquals(0, sink.getEnergyStored(), "input mode cannot supply external machines");
+        while (battery.getRedLow() != MachineBatteryBlockEntity.MODE_OUTPUT) {
+            battery.cycleRedLowMode();
+        }
+        MachineBatteryBlockEntity.serverTick(level, pos, battery.getBlockState(), battery);
+        assertEquals(73, sink.getEnergyStored(), "one partial FE insertion on the facing side");
+        assertEquals(0, wrongFace.getEnergyStored(), "a different FE input face is inaccessible");
+        assertEquals(0L, nativeInput.getPower(), "native direct provision veto also applies to its FE view");
+        assertEquals(99_927L, battery.getPower(), "only accepted FE debited from the real battery");
+        battery.cycleRedLowMode();
+        MachineBatteryBlockEntity.serverTick(level, pos, battery.getBlockState(), battery);
+        assertEquals(73, sink.getEnergyStored(), "disabled output stops immediately");
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "energyMk2DirectFe")
+    public static void fensuPushesOnlyBelowWithLongBalance(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(new BlockPos(3, 2, 3));
+        var bottom = placeExternalInput(level, pos.below(), Direction.UP, Integer.MAX_VALUE);
+        var side = placeExternalInput(level, pos.east(), Direction.WEST, 61);
+        level.setBlock(pos, ModBlocks.MACHINE_FENSU.get().defaultBlockState(), Block.UPDATE_ALL);
+        var battery = requireMachineBattery(level, pos);
+        while (battery.getRedLow() != MachineBatteryBlockEntity.MODE_OUTPUT) {
+            battery.cycleRedLowMode();
+        }
+        long start = 3L * Integer.MAX_VALUE;
+        battery.setPower(start);
+        MachineBatteryBlockEntity.serverTick(level, pos, battery.getBlockState(), battery);
+        assertEquals(Integer.MAX_VALUE, bottom.getEnergyStored(), "bottom FE input accepts one int-sized transfer");
+        assertEquals(0, side.getEnergyStored(), "FENSU has no horizontal output");
+        MachineBatteryBlockEntity.serverTick(level, pos, battery.getBlockState(), battery);
+        assertEquals(start - Integer.MAX_VALUE, battery.getPower(), "full FE storage leaves the long balance intact");
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "energyMk2DirectFe")
+    public static void stirlingPushesToRemoteExternalInputs(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(new BlockPos(3, 2, 3));
+        level.setBlock(pos, ModBlocks.MACHINE_STIRLING.get().defaultBlockState(), Block.UPDATE_ALL);
+        var stirling = (StirlingBlockEntity) level.getBlockEntity(pos);
+        var boiler = placeBoilerHeatSourceBelow(level, pos, 2_000, "machine_stirling");
+        var inputs = new ArrayList<EnergyStorage>();
+        for (Direction direction : Direction.Plane.HORIZONTAL) {
+            BlockPos port = pos.relative(direction, 2);
+            // Automation can replace an empty port without a player placement event.
+            level.removeBlock(port, false);
+            com.hbm.ntm.network.LoadedTileAccessCache.getBlockEntity(level, port);
+            inputs.add(placeExternalInput(level, port, direction.getOpposite(), 15));
+        }
+        StirlingBlockEntity.serverTick(level, pos, stirling.getBlockState(), stirling);
+        for (var input : inputs) {
+            assertEquals(15, input.getEnergyStored(), "each of the four remote FE inputs receives its exact limit");
+        }
+        long generated = (long) ((2_000 - boiler.getHeatStored()) * StirlingBlockEntity.EFFICIENCY);
+        assertEquals(generated - 60L, stirling.getPower(), "all four insertions debit the live generator buffer");
+        assertEquals(stirling.getPower(), stirling.getEnergyStorage().getPower(), "generator retains a single HE balance");
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "energyMk2DirectFe")
+    public static void capacitorChargesExternalInputThroughBus(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(new BlockPos(2, 2, 3));
+        level.setBlock(pos, ModBlocks.CAPACITOR_COPPER.get().defaultBlockState()
+                .setValue(CapacitorBlock.FACING, Direction.WEST), Block.UPDATE_ALL);
+        var capacitor = requireCapacitor(level, pos);
+        capacitor.setPower(100_000L);
+        BlockState bus = ModBlocks.CAPACITOR_BUS.get().defaultBlockState().setValue(CapacitorBusBlock.FACING, Direction.EAST);
+        level.setBlock(pos.east(), bus, Block.UPDATE_ALL);
+        level.setBlock(pos.east(2), bus, Block.UPDATE_ALL);
+        var sink = placeExternalInput(level, pos.east(3), Direction.WEST, 10_000);
+        CapacitorBlockEntity.serverTick(level, pos, capacitor.getBlockState(), capacitor);
+        long rate = capacitor.getProviderSpeed();
+        assertEquals(rate, sink.getEnergyStored(), "capacitor output rate limits the external input through the bus");
+        assertEquals(rate, capacitor.getPowerSent(), "capacitor tracks the actual externally delivered HE");
+        assertEquals(100_000L - rate, capacitor.getPower(), "capacitor debited once");
+        level.removeBlock(pos.east(), false);
+        CapacitorBlockEntity.serverTick(level, pos, capacitor.getBlockState(), capacitor);
+        assertEquals(rate, sink.getEnergyStored(), "no FE can cross an interrupted bus");
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "energyMk2DirectFe")
+    public static void diodeLimitsExternalInputAcrossPulses(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(new BlockPos(3, 2, 3));
+        var sink = placeExternalInput(level, pos.east(), Direction.WEST, 70);
+        level.setBlock(pos, ModBlocks.CABLE_DIODE.get().defaultBlockState()
+                .setValue(CableDiodeBlock.FACING, Direction.WEST), Block.UPDATE_ALL);
+        var diode = (CableDiodeBlockEntity) level.getBlockEntity(pos);
+        diode.setThroughputLimit(100L);
+        CableDiodeBlockEntity.serverTick(level, pos, diode.getBlockState(), diode);
+        assertEquals(130L, diode.transferPower(200L), "returns the part refused by the FE sink");
+        assertEquals(170L, diode.transferPower(200L), "second pulse can spend only the remaining 30 HE");
+        assertEquals(200L, diode.transferPower(200L), "later pulses observe the diode limit");
+        assertEquals(100L, diode.getPower(), "diode records actual FE delivery");
+        assertEquals(100, sink.getEnergyStored(), "no energy bypassed the diode limit");
+        CableDiodeBlockEntity.serverTick(level, pos, diode.getBlockState(), diode);
+        assertEquals(0L, diode.transferPower(40L), "next tick opens a fresh delivery budget");
+        assertEquals(140, sink.getEnergyStored(), "next tick reaches the same input");
         helper.succeed();
     }
 

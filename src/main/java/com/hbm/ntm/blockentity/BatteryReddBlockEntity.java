@@ -353,6 +353,11 @@ public class BatteryReddBlockEntity extends HbmEnergyNetworkBlockEntity
     }
 
     @Override
+    protected boolean suppliesExternalInputsThroughNode() {
+        return true;
+    }
+
+    @Override
     protected boolean shouldSubscribeAsProvider() {
         int mode = getCurrentMode();
         return mode == MODE_OUTPUT || mode == MODE_BUFFER;

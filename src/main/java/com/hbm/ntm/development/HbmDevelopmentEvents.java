@@ -49,6 +49,7 @@ public final class HbmDevelopmentEvents {
                     .collect(java.util.stream.Collectors.toSet());
             java.util.Set<String> registered = new java.util.HashSet<>();
             for (Class<?> suite : java.util.List.of(EnergyMk2GameTests.class, ConveyorGameTests.class,
+                    com.hbm.ntm.gametest.ForgeEnergyCableGameTests.class,
                     com.hbm.ntm.gametest.CraneCompletionGameTests.class,
                     com.hbm.ntm.gametest.ConveyorConsumerCompletionGameTests.class,
                     com.hbm.ntm.gametest.PneumaticStorageCompletionGameTests.class,
@@ -178,6 +179,7 @@ public final class HbmDevelopmentEvents {
         }
 
         EnergyMk2GameTests.register(event);
+        com.hbm.ntm.gametest.ForgeEnergyCableGameTests.register(event);
         event.register(com.hbm.ntm.gametest.NuclearConversionGameTests.class);
         event.register(com.hbm.ntm.gametest.CraneCompletionGameTests.class);
         event.register(com.hbm.ntm.gametest.ConveyorConsumerCompletionGameTests.class);

@@ -100,7 +100,6 @@ public final class DysonMachineBlockEntity extends HbmEnergyNetworkBlockEntity i
             case RECEIVER -> receiveTick();
             case HE -> {
                 tryProvideEnergyToPorts();
-                pushForgeEnergyToPorts(getPower());
                 converting=getPower()>0;
                 if(converting && level.getGameTime()%2==0) {
                     Direction dir=facing().getOpposite(), rot=dir.getClockWise();

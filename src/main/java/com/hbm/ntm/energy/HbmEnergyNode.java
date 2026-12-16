@@ -3,11 +3,67 @@ package com.hbm.ntm.energy;
 import com.hbm.ntm.world.DirPos;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
 
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Set;
 
 public class HbmEnergyNode extends HbmNetworkNode {
+    private List<ForgeEnergyReceiver> externalInputs = List.of();
+    private HbmPowerNet scannedNetwork;
+    private long nextInputCheck;
+
+    /** Fixed cables get a new node on neighbour changes. Only potential inputs need a keepalive. */
+    public boolean refreshExternalInputs(Level level, HbmEnergyConnector source, boolean enabled, boolean fixedCable) {
+        HbmPowerNet network = getPowerNet();
+        if (!enabled || network == null || !network.isValid() || isExpired()) {
+            if (scannedNetwork != null) {
+                for (ForgeEnergyReceiver input : externalInputs) {
+                    scannedNetwork.removeReceiver(input);
+                }
+                externalInputs = List.of();
+                scannedNetwork = null;
+            }
+            return false;
+        }
+        long now = level.getGameTime();
+        if (scannedNetwork == network && (externalInputs.isEmpty() || now < nextInputCheck)) {
+            return false;
+        }
+        if (scannedNetwork == null) {
+            for (NodeConnection point : getConnectionPoints()) {
+                Direction side = point.direction();
+                if (point.direct() || side == null || !source.canConnectEnergy(side)) {
+                    continue;
+                }
+                // Across a chunk edge a later load may have no neighbour notification.
+                if (fixedCable && ChunkPos.asLong(point.pos()) == ChunkPos.asLong(getPos())
+                        && HbmEnergyUtil.isLoadedBlock(level, point.pos())) {
+                    var state = level.getBlockState(point.pos());
+                    if (!state.hasBlockEntity() || state.getBlock() instanceof HbmEnergyConnectorBlock) {
+                        continue;
+                    }
+                }
+                if (externalInputs.isEmpty()) {
+                    externalInputs = new ArrayList<>(1);
+                }
+                externalInputs.add(new ForgeEnergyReceiver(point));
+            }
+            nextInputCheck = now + 1 + Math.floorMod(getPos().hashCode(), 20);
+        } else {
+            nextInputCheck = now + 20;
+        }
+        scannedNetwork = network;
+        boolean changed = false;
+        for (ForgeEnergyReceiver input : externalInputs) {
+            changed |= input.refresh(level, network);
+        }
+        return changed;
+    }
+
     public HbmEnergyNode(BlockPos pos) {
         super(pos);
     }

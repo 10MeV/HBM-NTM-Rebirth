@@ -151,17 +151,21 @@ public class CableDiodeBlockEntity extends BlockEntity
                 return power - transferred;
             }
 
-            if (level != null && level.getBlockEntity(outputPos) instanceof HbmEnergyReceiver receiver
-                    && level.getBlockEntity(outputPos) instanceof HbmEnergyConnector connector
-                    && receiver != this
-                    && connector.canConnectEnergy(outputSide)) {
+            if (!HbmEnergyUtil.isLoadedBlock(level, outputPos)) {
+                return power;
+            }
+            BlockEntity target = level.getBlockEntity(outputPos);
+            if (target instanceof HbmEnergyReceiver receiver && receiver != this
+                    && receiver.canConnectEnergy(outputSide)) {
                 long toTransfer = Math.min(power, receiver.getReceiverSpeed());
                 long remainder = receiver.transferPower(toTransfer);
                 long transferred = toTransfer - remainder;
                 return power - transferred;
             }
 
-            return power;
+            long sent = HbmEnergyUtil.sendToExternalInput(target, outputSide, Math.min(power, getReceiverSpeed()));
+            this.power += sent;
+            return power - sent;
         } finally {
             recursionBrake = false;
         }

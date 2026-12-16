@@ -7440,7 +7440,7 @@
   "cannery.crucible.11": "与所有铸造块一样，可以使用铲子从坩埚中移除所有材料。",
   "cannery.fensu": "FEnSU",
   "cannery.fensu.0": "FEnSU能够存储超过9EHE（即9后18个零）的荒谬能量。",
-  "cannery.fensu.1": "只有在其底部有一个电线接口。",
+  "cannery.fensu.1": "唯一的电线接口在底部。输出模式下，可直接或通过电缆向 FE 输入面供电。",
   "cannery.fensu.2": "这也是FEnSU唯一可以接收红石信号的地方。",
   "cannery.firebox": "燃烧室",
   "cannery.firebox.0": "燃烧室通过燃烧可燃物品产生热量。",

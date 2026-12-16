@@ -57,7 +57,6 @@ public class DfcReceiverBlockEntity extends HbmEnergyAndFluidBlockEntity
         long output = joules * 5000L;
         energy.setPower(output);
         HbmEnergyUtil.tryProvideToAllNeighbors(level, pos, energy);
-        pushForgeEnergyToPorts(output);
         if (joules > 0L) {
             if (cryogel.getFill() >= 20) {
                 cryogel.setFill(cryogel.getFill() - 20);

@@ -124,6 +124,9 @@ public abstract class HbmEnergyNetworkBlockEntity extends HbmEnergyBlockEntity i
         boolean hasLocalNet = powerNet != null && powerNet.isValid();
         boolean providerActive = shouldSubscribeAsProvider();
         boolean receiverActive = shouldSubscribeAsReceiver();
+        if (energyNode != null && suppliesExternalInputsThroughNode()) {
+            energyNode.refreshExternalInputs(level, this, providerActive, false);
+        }
         HbmEnergyProvider provider = getNetworkEnergyProvider();
         HbmEnergyReceiver receiver = getNetworkEnergyReceiver();
         if (energyProviderSubscribed && !providerActive) {
@@ -190,6 +193,11 @@ public abstract class HbmEnergyNetworkBlockEntity extends HbmEnergyBlockEntity i
 
     protected boolean shouldCreateEnergyNode() {
         return true;
+    }
+
+    /** For stores that expose their output through the local network instead of direct provision. */
+    protected boolean suppliesExternalInputsThroughNode() {
+        return false;
     }
 
     protected boolean shouldSubscribeAsProvider() {

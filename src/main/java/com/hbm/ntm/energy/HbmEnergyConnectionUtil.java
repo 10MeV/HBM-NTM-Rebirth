@@ -40,6 +40,10 @@ public final class HbmEnergyConnectionUtil {
      * This intentionally checks only HBM MK2 connector contracts and does not fall back to FE.
      */
     public static boolean canConnectLegacy(BlockGetter level, BlockPos targetPos, Direction cableSide) {
+        return canConnectTarget(level, targetPos, cableSide, false);
+    }
+
+    private static boolean canConnectTarget(BlockGetter level, BlockPos targetPos, Direction cableSide, boolean external) {
         if (cableSide == null || !com.hbm.ntm.util.HbmRegistryUtil.isBlockLoaded(level, targetPos)) {
             return false;
         }
@@ -54,22 +58,25 @@ public final class HbmEnergyConnectionUtil {
         }
 
         BlockEntity blockEntity = level.getBlockEntity(targetPos);
-        return blockEntity instanceof HbmEnergyConnector connector
-                && connector.canConnectEnergy(targetSide);
+        if (blockEntity instanceof HbmEnergyConnector connector) {
+            return connector.canConnectEnergy(targetSide);
+        }
+        return external && blockEntity != null
+                && ForgeEnergyReceiver.accepts(ForgeEnergyReceiver.input(blockEntity, targetSide).orElse(null));
     }
 
     public static boolean canConnect(BlockGetter level, BlockPos pos, HbmEnergyConnector connector, Direction direction) {
         if (level == null || pos == null || connector == null || direction == null || !connector.canConnectEnergy(direction)) {
             return false;
         }
-        return canConnectLegacy(level, pos.relative(direction), direction);
+        return canConnectTarget(level, pos.relative(direction), direction, true);
     }
 
     public static boolean canConnect(BlockGetter level, BlockPos pos, HbmEnergyConnectorBlock connector, Direction direction) {
         if (level == null || pos == null || connector == null || direction == null || !connector.canConnectEnergy(level, pos, direction)) {
             return false;
         }
-        return canConnectLegacy(level, pos.relative(direction), direction);
+        return canConnectTarget(level, pos.relative(direction), direction, true);
     }
 
     public static List<DirPos> standardLegacyConnectionPoints(BlockPos pos) {

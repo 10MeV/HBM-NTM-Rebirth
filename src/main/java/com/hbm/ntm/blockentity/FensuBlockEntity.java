@@ -87,6 +87,11 @@ public class FensuBlockEntity extends MachineBatteryBlockEntity {
     }
 
     @Override
+    protected boolean suppliesExternalInputsThroughNode() {
+        return false;
+    }
+
+    @Override
     protected boolean shouldSubscribeAsProvider() {
         int mode = getCurrentMode();
         return mode == MODE_OUTPUT || mode == MODE_BUFFER;

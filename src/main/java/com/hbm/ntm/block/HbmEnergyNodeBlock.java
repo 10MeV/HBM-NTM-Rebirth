@@ -101,7 +101,7 @@ public abstract class HbmEnergyNodeBlock extends BaseEntityBlock implements HbmE
         return result;
     }
 
-    protected void updateConnectionState(Level level, BlockPos pos) {
+    public void updateConnectionState(Level level, BlockPos pos) {
         if (level.isClientSide) {
             return;
         }

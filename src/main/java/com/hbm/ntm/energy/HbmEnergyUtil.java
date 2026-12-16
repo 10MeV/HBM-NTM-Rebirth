@@ -5,6 +5,7 @@ import com.hbm.ntm.network.LoadedTileAccessCache;
 import com.hbm.ntm.util.HbmMachinePerformanceCounters;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -451,20 +452,16 @@ public final class HbmEnergyUtil {
         if (level == null || pos == null || side == null || provider == null) {
             return 0L;
         }
-        subscribeProviderToNeighborNetwork(level, pos, side, provider);
-        long direct = provideDirectlyToNeighbor(level, pos, side, provider);
-        if (direct > 0L) {
-            return direct;
-        }
-        return 0L;
+        return offerPower(level, pos.relative(side), side, provider).transferred();
     }
 
     public static int tryProvideToAllNeighbors(Level level, BlockPos pos, HbmEnergyProvider provider) {
+        if (level == null || pos == null || provider == null) {
+            return 0;
+        }
         int touched = 0;
         for (Direction side : Direction.values()) {
-            boolean subscribed = subscribeProviderToNeighborNetwork(level, pos, side, provider);
-            long transferred = provideDirectlyToNeighbor(level, pos, side, provider);
-            if (subscribed || transferred > 0L) {
+            if (offerPower(level, pos.relative(side), side, provider).connected()) {
                 touched++;
             }
         }
@@ -477,9 +474,7 @@ public final class HbmEnergyUtil {
         }
         int touched = 0;
         for (EnergyPort port : ports) {
-            boolean subscribed = subscribeProviderToPort(level, origin, port, provider);
-            long transferred = provideDirectlyToPort(level, origin, port, provider);
-            if (subscribed || transferred > 0L) {
+            if (tryProvideToPort(level, origin, port, provider)) {
                 touched++;
             }
         }
@@ -490,9 +485,9 @@ public final class HbmEnergyUtil {
         if (level == null || origin == null || port == null || provider == null) {
             return false;
         }
-        boolean subscribed = subscribeProviderToPort(level, origin, port, provider);
-        long transferred = provideDirectlyToPort(level, origin, port, provider);
-        return subscribed || transferred > 0L;
+        BlockPos target = port.conductorPos(origin);
+        return isLoadedBlock(level, target.relative(port.conductorSide()))
+                && offerPower(level, target, port.direction(), provider).connected();
     }
 
     public static int tryProvideToDirPosPorts(Level level, Iterable<DirPos> ports, HbmEnergyProvider provider) {
@@ -742,49 +737,58 @@ public final class HbmEnergyUtil {
         return transferred;
     }
 
-    private static long provideDirectlyToNeighbor(Level level, BlockPos pos, Direction side, HbmEnergyProvider provider) {
-        BlockPos neighborPos = pos.relative(side);
-        if (!isLoadedBlock(level, neighborPos)) {
+    public static long sendToExternalInput(BlockEntity target, Direction side, long offer) {
+        if (offer <= 0L || target == null || target.getLevel() == null || target.getLevel().isClientSide) {
             return 0L;
         }
-        BlockEntity neighbor = LoadedTileAccessCache.getBlockEntity(level, neighborPos);
-        if (!(neighbor instanceof HbmEnergyReceiver receiver)
-                || !(neighbor instanceof HbmEnergyConnector connector)
-                || receiver == provider
-                || !receiver.allowDirectProvision()) {
-            return 0L;
-        }
-        Direction neighborSide = side.getOpposite();
-        if (!connector.canConnectEnergy(neighborSide)) {
-            return 0L;
-        }
-        long transferred = movePower(provider, receiver, Math.min(provider.getProviderSpeed(), receiver.getReceiverSpeed()));
-        HbmEnergyDebug.spawnDirectTransfer(level, pos, side, transferred);
-        return transferred;
+        return ForgeEnergyReceiver.insert(ForgeEnergyReceiver.input(target, side).orElse(null), offer);
     }
 
-    private static long provideDirectlyToPort(Level level, BlockPos origin, EnergyPort port, HbmEnergyProvider provider) {
-        if (level == null || origin == null || port == null || provider == null) {
-            return 0L;
-        }
-        BlockPos targetPos = port.conductorPos(origin);
-        if (!isLoadedPort(level, origin, port)) {
-            return 0L;
-        }
-        Direction targetSide = port.conductorSide();
-        BlockEntity target = LoadedTileAccessCache.getBlockEntity(level, targetPos);
-        if (target instanceof HbmEnergyReceiver receiver
-                && target instanceof HbmEnergyConnector connector
-                && receiver != provider
-                && receiver.allowDirectProvision()
-                && connector.canConnectEnergy(targetSide)) {
-            long transferred = movePower(provider, receiver, Math.min(provider.getProviderSpeed(), receiver.getReceiverSpeed()));
-            HbmEnergyDebug.spawnRemoteProviderSubscription(level, targetPos, port.direction(), transferred > 0L);
-            return transferred;
-        }
-        return 0L;
+    private record Provision(boolean connected, long transferred) {
+        static final Provision NONE = new Provision(false, 0L);
+        static final Provision SUBSCRIBED = new Provision(true, 0L);
     }
 
+    /** Resolve each output once. Native membership and direct HE delivery are independent. */
+    private static Provision offerPower(Level level, BlockPos pos, Direction output, HbmEnergyProvider provider) {
+        if (!(level instanceof ServerLevel server)) {
+            return Provision.NONE;
+        }
+        LoadedTileAccessCache.Entry entry = LoadedTileAccessCache.lookupEnergyTarget(server, pos);
+        BlockEntity target = entry == null ? null : entry.blockEntity();
+        Direction side = output.getOpposite();
+        boolean subscribed = false;
+        long sent = 0L;
+        if (target instanceof HbmEnergyConnector connector) {
+            if (connector.canConnectEnergy(side)) {
+                HbmEnergyNode node = HbmEnergyNodespace.getNode(server, pos);
+                HbmPowerNet net = node == null ? null : node.getPowerNet();
+                if (net != null && net.isValid()) {
+                    net.addProvider(provider);
+                    subscribed = true;
+                }
+                if (target instanceof HbmEnergyReceiver receiver && receiver != provider && receiver.allowDirectProvision()) {
+                    sent = movePower(provider, receiver, Math.min(provider.getProviderSpeed(), receiver.getReceiverSpeed()));
+                }
+            }
+        } else if (target != null && !(target.getBlockState().getBlock() instanceof HbmEnergyConnectorBlock)) {
+            long available = provider.getPower();
+            IEnergyStorage input = available > 0L ? entry.energyView(side) : null;
+            if (input != null) {
+                sent = ForgeEnergyReceiver.insert(input, Math.min(available, provider.getProviderSpeed()));
+                if (sent > 0L) {
+                    provider.usePower(sent);
+                }
+            }
+        }
+        HbmEnergyDebug.spawnRemoteProviderSubscription(level, pos, output, subscribed || sent > 0L);
+        if (sent > 0L) {
+            return new Provision(true, sent);
+        }
+        return subscribed ? Provision.SUBSCRIBED : Provision.NONE;
+    }
+
+    // The deprecated IEnergyProviderMK2.tryProvide API keeps its native-only DirPos contract.
     private static long provideDirectlyToPort(Level level, DirPos port, HbmEnergyProvider provider) {
         if (level == null || port == null || port.getDir() == null || provider == null) {
             return 0L;
@@ -822,7 +826,11 @@ public final class HbmEnergyUtil {
 
     private static long insertFromProvider(HbmEnergyProvider provider, IEnergyStorage target, long maxTransfer) {
         long transfer = Math.min(maxTransfer, Math.min(provider.getPower(), provider.getProviderSpeed()));
-        int accepted = target.receiveEnergy(toForgeInt(transfer), false);
+        int offer = toForgeInt(transfer);
+        if (offer == 0) {
+            return 0L;
+        }
+        int accepted = Math.max(0, Math.min(offer, target.receiveEnergy(offer, false)));
         if (accepted > 0) {
             provider.usePower(accepted);
         }

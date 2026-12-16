@@ -4,7 +4,6 @@ import com.hbm.ntm.api.tile.LoadedTile;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 
@@ -162,13 +161,46 @@ public class HbmPowerNet extends HbmNodeNet<HbmEnergyReceiver, HbmEnergyProvider
         }
 
         long timestamp = System.currentTimeMillis();
-        List<Entry<HbmEnergyProvider>> providers = collectProviders(timestamp);
-        long powerAvailable = sumEntries(providers);
-        ReceiverDemand receiverDemand = collectReceivers(timestamp);
+        HbmEnergyProvider single = null;
+        List<Entry<HbmEnergyProvider>> providers = null;
+        long powerAvailable = 0L;
+        var iterator = providerEntries.entrySet().iterator();
+        while (iterator.hasNext()) {
+            var entry = iterator.next();
+            HbmEnergyProvider provider = entry.getKey();
+            if (isExpired(timestamp, entry.getValue()) || !isValidProvider(provider)) {
+                iterator.remove();
+                continue;
+            }
+            long available = Math.min(provider.getPower(), provider.getProviderSpeed());
+            if (available <= 0L) {
+                continue;
+            }
+            if (single == null) {
+                single = provider;
+            } else {
+                if (providers == null) {
+                    providers = new ArrayList<>(providerEntries.size());
+                    providers.add(new Entry<>(single, powerAvailable));
+                }
+                providers.add(new Entry<>(provider, available));
+            }
+            powerAvailable += available;
+        }
 
-        long energyUsed = distributeToReceivers(receiverDemand, Math.min(powerAvailable, receiverDemand.totalDemand), true);
-        if (energyUsed > 0L) {
-            removeFromProviders(providers, powerAvailable, energyUsed);
+        long energyUsed = receiverEntries.size() == 1
+                ? distributeSingle(timestamp, powerAvailable)
+                : collectReceivers(timestamp, powerAvailable).distribute(powerAvailable, false);
+        if (energyUsed > 0L && single != null) {
+            if (providers == null && energyUsed <= (1L << 53)) {
+                // The only provider has weight one, with no double rounding or random remainder.
+                single.usePower(energyUsed);
+            } else {
+                if (providers == null) {
+                    providers = List.of(new Entry<>(single, powerAvailable));
+                }
+                removeFromProviders(providers, powerAvailable, energyUsed);
+            }
         }
         energyTracker += energyUsed;
         return energyUsed;
@@ -179,91 +211,65 @@ public class HbmPowerNet extends HbmNodeNet<HbmEnergyReceiver, HbmEnergyProvider
             return power;
         }
 
-        ReceiverDemand receiverDemand = collectReceiversForDiode(System.currentTimeMillis());
-        long energyUsed = distributeToReceivers(receiverDemand, Math.min(power, receiverDemand.totalDemand), false);
+        long timestamp = System.currentTimeMillis();
+        ReceiverDemand demand = new ReceiverDemand();
+        var iterator = receiverEntries.entrySet().iterator();
+        while (iterator.hasNext()) {
+            var entry = iterator.next();
+            HbmEnergyReceiver receiver = entry.getKey();
+            // Legacy diodes check only the timeout for native receivers and keep signed demand.
+            if (isExpired(timestamp, entry.getValue())
+                    || receiver instanceof ForgeEnergyReceiver input && !input.isEnergyLoaded()) {
+                iterator.remove();
+                continue;
+            }
+            demand.add(receiver, Math.min(receiver.getMaxPower() - receiver.getPower(), receiver.getReceiverSpeed()));
+        }
+        long energyUsed = demand.distribute(power, true);
         energyTracker += energyUsed;
         return power - energyUsed;
     }
 
-    private List<Entry<HbmEnergyProvider>> collectProviders(long timestamp) {
-        List<Entry<HbmEnergyProvider>> providers = new ArrayList<>();
-        Iterator<Map.Entry<HbmEnergyProvider, Long>> iterator = providerEntries.entrySet().iterator();
-        while (iterator.hasNext()) {
-            Map.Entry<HbmEnergyProvider, Long> entry = iterator.next();
-            if (isExpired(timestamp, entry.getValue()) || !isValidProvider(entry.getKey())) {
-                iterator.remove();
-                continue;
-            }
-            long available = Math.min(entry.getKey().getPower(), entry.getKey().getProviderSpeed());
-            if (available > 0L) {
-                providers.add(new Entry<>(entry.getKey(), available));
-            }
+    private long distributeSingle(long timestamp, long available) {
+        var iterator = receiverEntries.entrySet().iterator();
+        var entry = iterator.next();
+        HbmEnergyReceiver receiver = entry.getKey();
+        if (isExpired(timestamp, entry.getValue()) || !isValidReceiver(receiver)) {
+            iterator.remove();
+            return 0L;
         }
-        return providers;
+        if (receiver instanceof ForgeEnergyReceiver input) {
+            return input.receiveAvailable(available);
+        }
+        long demand = Math.min(Math.max(0L, receiver.getMaxPower() - receiver.getPower()), receiver.getReceiverSpeed());
+        if (demand <= 0L) {
+            return 0L;
+        }
+        receiver.getPriority(); // Preserve MK2 callback order even without competing receivers.
+        // Weight is one. Preserve the original double rounding above 2^53 and zero-power calls.
+        long toSend = Math.min((long) Math.max((double) Math.min(available, demand), 0D), demand);
+        return toSend - receiver.transferPower(toSend);
     }
 
-    private ReceiverDemand collectReceivers(long timestamp) {
+    private ReceiverDemand collectReceivers(long timestamp, long available) {
         ReceiverDemand result = new ReceiverDemand();
-        Iterator<Map.Entry<HbmEnergyReceiver, Long>> iterator = receiverEntries.entrySet().iterator();
+        var iterator = receiverEntries.entrySet().iterator();
         while (iterator.hasNext()) {
-            Map.Entry<HbmEnergyReceiver, Long> entry = iterator.next();
-            if (isExpired(timestamp, entry.getValue()) || !isValidReceiver(entry.getKey())) {
+            var entry = iterator.next();
+            HbmEnergyReceiver receiver = entry.getKey();
+            if (isExpired(timestamp, entry.getValue()) || !isValidReceiver(receiver)) {
                 iterator.remove();
                 continue;
             }
-            HbmEnergyReceiver receiver = entry.getKey();
+            if (available == 0L && receiver instanceof ForgeEnergyReceiver) {
+                continue;
+            }
             long demand = Math.min(Math.max(0L, receiver.getMaxPower() - receiver.getPower()), receiver.getReceiverSpeed());
             if (demand > 0L) {
-                HbmEnergyReceiver.ConnectionPriority priority = receiver.getPriority();
-                result.receivers.get(priority).add(new Entry<>(receiver, demand));
-                result.demand.put(priority, result.demand.get(priority) + demand);
-                result.totalDemand += demand;
+                result.add(receiver, demand);
             }
         }
         return result;
-    }
-
-    private ReceiverDemand collectReceiversForDiode(long timestamp) {
-        ReceiverDemand result = new ReceiverDemand();
-        Iterator<Map.Entry<HbmEnergyReceiver, Long>> iterator = receiverEntries.entrySet().iterator();
-        while (iterator.hasNext()) {
-            Map.Entry<HbmEnergyReceiver, Long> entry = iterator.next();
-            if (isExpired(timestamp, entry.getValue())) {
-                iterator.remove();
-                continue;
-            }
-            HbmEnergyReceiver receiver = entry.getKey();
-            long demand = Math.min(receiver.getMaxPower() - receiver.getPower(), receiver.getReceiverSpeed());
-            HbmEnergyReceiver.ConnectionPriority priority = receiver.getPriority();
-            result.receivers.get(priority).add(new Entry<>(receiver, demand));
-            result.demand.put(priority, result.demand.get(priority) + demand);
-            result.totalDemand += demand;
-        }
-        return result;
-    }
-
-    private long distributeToReceivers(ReceiverDemand receiverDemand, long toTransfer, boolean clampToReceiverDemand) {
-        long energyUsed = 0L;
-        HbmEnergyReceiver.ConnectionPriority[] priorities = HbmEnergyReceiver.ConnectionPriority.values();
-        for (int i = priorities.length - 1; i >= 0; i--) {
-            HbmEnergyReceiver.ConnectionPriority priority = priorities[i];
-            List<Entry<HbmEnergyReceiver>> receivers = receiverDemand.receivers.get(priority);
-            long priorityDemand = receiverDemand.demand.get(priority);
-            if (receivers.isEmpty()) {
-                continue;
-            }
-
-            for (Entry<HbmEnergyReceiver> entry : receivers) {
-                double weight = (double) entry.amount / (double) priorityDemand;
-                long weightedTransfer = (long) Math.max(toTransfer * weight, 0D);
-                long toSend = clampToReceiverDemand ? Math.min(weightedTransfer, entry.amount) : weightedTransfer;
-                long accepted = toSend - entry.value.transferPower(toSend);
-                energyUsed += accepted;
-            }
-
-            toTransfer -= energyUsed;
-        }
-        return energyUsed;
     }
 
     private void removeFromProviders(List<Entry<HbmEnergyProvider>> providers, long powerAvailable, long energyUsed) {
@@ -315,14 +321,6 @@ public class HbmPowerNet extends HbmNodeNet<HbmEnergyReceiver, HbmEnergyProvider
         return !(subscriber instanceof BlockEntity blockEntity) || (!blockEntity.isRemoved() && blockEntity.getLevel() != null);
     }
 
-    private static long sumEntries(List<Entry<HbmEnergyProvider>> entries) {
-        long sum = 0L;
-        for (Entry<HbmEnergyProvider> entry : entries) {
-            sum += entry.amount;
-        }
-        return sum;
-    }
-
     private static final class Entry<T> {
         private final T value;
         private final long amount;
@@ -333,18 +331,55 @@ public class HbmPowerNet extends HbmNodeNet<HbmEnergyReceiver, HbmEnergyProvider
         }
     }
 
+    // Keep allocations local to the settlement. Diodes can re-enter the network during transfer.
     private static final class ReceiverDemand {
-        private final Map<HbmEnergyReceiver.ConnectionPriority, List<Entry<HbmEnergyReceiver>>> receivers =
-                new EnumMap<>(HbmEnergyReceiver.ConnectionPriority.class);
-        private final Map<HbmEnergyReceiver.ConnectionPriority, Long> demand =
-                new EnumMap<>(HbmEnergyReceiver.ConnectionPriority.class);
-        private long totalDemand;
+        private static final int PRIORITY_COUNT = HbmEnergyReceiver.ConnectionPriority.values().length;
+        private final PriorityGroup[] groups = new PriorityGroup[PRIORITY_COUNT];
+        private long total;
 
-        private ReceiverDemand() {
-            for (HbmEnergyReceiver.ConnectionPriority priority : HbmEnergyReceiver.ConnectionPriority.values()) {
-                receivers.put(priority, new ArrayList<>());
-                demand.put(priority, 0L);
+        void add(HbmEnergyReceiver receiver, long amount) {
+            int priority = receiver.getPriority().ordinal();
+            PriorityGroup group = groups[priority];
+            if (group == null) {
+                groups[priority] = group = new PriorityGroup();
             }
+            group.receivers.add(new Entry<>(receiver, amount));
+            group.demand += amount;
+            total += amount;
+        }
+
+        long distribute(long available, boolean diode) {
+            long toTransfer = Math.min(available, total);
+            long energyUsed = 0L;
+            for (int i = groups.length - 1; i >= 0; i--) {
+                PriorityGroup group = groups[i];
+                if (group == null) {
+                    continue;
+                }
+                energyUsed += group.distribute(toTransfer, diode);
+                toTransfer -= energyUsed;
+            }
+            return energyUsed;
+        }
+    }
+
+    private static final class PriorityGroup {
+        private final List<Entry<HbmEnergyReceiver>> receivers = new ArrayList<>();
+        private long demand;
+
+        long distribute(long toTransfer, boolean diode) {
+            long used = 0L;
+            for (Entry<HbmEnergyReceiver> entry : receivers) {
+                double weight = (double) entry.amount / (double) demand;
+                long weightedTransfer = (long) Math.max(toTransfer * weight, 0D);
+                long toSend = diode ? weightedTransfer : Math.min(weightedTransfer, entry.amount);
+                // Avoid losing the final FE to floating-point roundoff when supply covers this tier.
+                if (entry.value instanceof ForgeEnergyReceiver && toTransfer == demand) {
+                    toSend = entry.amount;
+                }
+                used += toSend - entry.value.transferPower(toSend);
+            }
+            return used;
         }
     }
 
