@@ -2,7 +2,7 @@
  * Adapted from the text Forge port of Waterfall.
  * Copyright Waterfall contributors. SPDX-License-Identifier: CC-BY-NC-SA-4.0
  */
-package dev.txtext.plumes;
+package com.hbm.ntm.client.plume.waterfall;
 
 import com.google.gson.JsonObject;
 import com.mojang.blaze3d.shaders.Uniform;
@@ -12,7 +12,7 @@ import java.util.Map;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.resources.ResourceLocation;
 
-import static dev.txtext.plumes.WaterfallConfig.*;
+import static com.hbm.ntm.client.plume.waterfall.WaterfallConfig.*;
 
 final class PlumeMaterial {
     enum Shader { SURFACE, VOLUME, CONES }

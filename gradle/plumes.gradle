@@ -1,47 +1,38 @@
-// A reusable, separately licensed client renderer. No Waterfall classes or assets enter the HBM jar.
-sourceSets {
-    plumes {
-        compileClasspath = configurations.compileClasspath
-    }
-    main {
-        compileClasspath += sourceSets.plumes.output.classesDirs
+// Built-in client renderer. Main owns compilation, resources and reobfuscation.
+// Preserve the adapted source and upstream notices in the existing third-party tree.
+tasks.named('jar', Jar).configure {
+    from('src/main/java/com/hbm/ntm/client/plume/waterfall') {
+        into 'META-INF/third_party_licenses/waterfall/sources/com/hbm/ntm/client/plume/waterfall'
     }
 }
 
-def plumeArchive = tasks.register('plumesJar', Jar) {
-    archiveBaseName.set('waterfall_plumes')
-    manifest.attributes('Implementation-Version': project.version.toString())
-    from(sourceSets.plumes.output)
-    from('src/plumes/java') {
-        into 'META-INF/sources'
-    }
-    from('src/plumes/waterfall') {
-        into 'META-INF/third_party/waterfall'
-    }
-}
-
-reobf {
-    plumesJar {
-        libraries.from(sourceSets.plumes.compileClasspath)
-    }
-}
-
-def publishedPlumes = layout.buildDirectory.file("release/waterfall_plumes-${project.version}.jar")
-def publishPlumesJar = tasks.register('publishPlumesJar') {
-    dependsOn 'reobfPlumesJar'
-    inputs.file(plumeArchive.flatMap { it.archiveFile })
-    outputs.file(publishedPlumes)
+def verifyBundledPlumes = tasks.register('verifyBundledPlumes') {
+    group = 'verification'
+    description = 'Checks the built-in exhaust renderer, resources and attribution in the main jar.'
+    dependsOn 'reobfJar'
+    def mainJar = tasks.named('jar', Jar).flatMap { it.archiveFile }
+    inputs.file(mainJar)
     doLast {
-        project.copy {
-            from plumeArchive.get().archiveFile
-            into publishedPlumes.get().asFile.parentFile
+        new java.util.zip.ZipFile(mainJar.get().asFile).withCloseable { archive ->
+            def names = archive.entries().toList().collect { it.name } as Set
+            [
+                'com/hbm/ntm/client/plume/waterfall/PlumeBatch.class',
+                'com/hbm/ntm/client/plume/waterfall/PlumeOccluders.class',
+                'assets/waterfall_plumes/shaders/core/plume_occluder.json',
+                'META-INF/third_party_licenses/waterfall/NOTICE.md',
+                'META-INF/third_party_licenses/waterfall/sources/com/hbm/ntm/client/plume/waterfall/PlumeBatch.java'
+            ].each { name ->
+                if (!names.contains(name)) throw new GradleException("Missing bundled plume entry: ${name}")
+            }
+            def metadata = archive.getInputStream(archive.getEntry('META-INF/mods.toml')).getText('UTF-8')
+            if (metadata.contains('modId="waterfall_plumes"') || names.any { it.endsWith('.jar') }) {
+                throw new GradleException('Plumes must be source-integrated without a second mod or nested jar')
+            }
+            logger.lifecycle('Verified built-in plume renderer, resources and third-party attribution in the main jar.')
         }
     }
 }
 
-tasks.matching { it.name == 'runClient' }.configureEach {
-    dependsOn 'plumesClasses'
-}
-tasks.named('build').configure {
-    dependsOn publishPlumesJar
+tasks.named('check').configure {
+    dependsOn verifyBundledPlumes
 }

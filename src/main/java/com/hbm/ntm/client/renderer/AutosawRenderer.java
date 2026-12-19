@@ -66,8 +66,9 @@ public class AutosawRenderer implements BlockEntityRenderer<AutosawBlockEntity> 
             double turn = autosaw.getYaw(partialTick);
             double angle = LegacyTileRenderPlans.AUTOSAW_DEFAULT_ANGLE - autosaw.getPitch(partialTick);
             double bladeSpin = autosaw.getSpin(partialTick);
+            // Keep the two-radians-per-tick engine phase continuous across tick boundaries.
             double engine = autosaw.isOn()
-                    ? Math.sin((worldTime(autosaw) * 2.0D) % (Math.PI * 2.0D) + partialTick)
+                    ? Math.sin((worldTime(autosaw) * 2.0D) % (Math.PI * 2.0D) + partialTick * 2.0D)
                     : 0.0D;
             double engineTranslateY = engine * LegacyTileRenderPlans.AUTOSAW_ENGINE_BOB;
             try (var animatedFadeScope = LegacyBlockEntityRenderCulling.animatedModelFadeScope(autosaw)) {

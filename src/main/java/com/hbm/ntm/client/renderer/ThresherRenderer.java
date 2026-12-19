@@ -62,8 +62,9 @@ public class ThresherRenderer implements BlockEntityRenderer<ThresherBlockEntity
                 + (thresher.getAngle() - thresher.getPreviousAngle()) * partialTick);
         double wheelSpin = thresher.getLastSpin()
                 + (thresher.getSpin() - thresher.getLastSpin()) * partialTick;
+        // Keep the two-radians-per-tick engine phase continuous across tick boundaries.
         double engine = thresher.isOn()
-                ? Math.sin((worldTime(thresher) * 2.0D) % (Math.PI * 2.0D) + partialTick)
+                ? Math.sin((worldTime(thresher) * 2.0D) % (Math.PI * 2.0D) + partialTick * 2.0D)
                 : 0.0D;
         double engineTranslateY = engine * LegacyTileRenderPlans.THRESHER_ENGINE_BOB;
         try (var cullingScope = LegacyBlockEntityRenderCulling.recordMachineSubmissionScope(thresher)) {
@@ -106,8 +107,9 @@ public class ThresherRenderer implements BlockEntityRenderer<ThresherBlockEntity
 
     private static void renderPart(LegacyWavefrontModel.SelectionHandle handle, PoseStack poseStack,
             MultiBufferSource buffer, int packedLight, int packedOverlay) {
+        // The source enables CULL_FACE: the wheel/front include coincident, opposite-wound faces.
         ObjMachineModels.THRESHER.renderOnlyInCallOrder(ObjMachineModels.THRESHER_TEXTURE, poseStack, buffer,
-                packedLight, packedOverlay, handle);
+                packedLight, packedOverlay, handle, com.hbm.ntm.client.obj.LegacyTexturedRenderMode.CUTOUT_CULL);
     }
 
     static void renderModelPart(String partName, PoseStack poseStack, MultiBufferSource buffer,
@@ -118,7 +120,9 @@ public class ThresherRenderer implements BlockEntityRenderer<ThresherBlockEntity
             return;
         }
         ObjMachineModels.THRESHER.renderPart(partName, ObjMachineModels.THRESHER_TEXTURE, poseStack, buffer,
-                packedLight, packedOverlay);
+                packedLight, packedOverlay, 255, 255, 255, 255, false,
+                com.hbm.ntm.client.obj.LegacyTexturedRenderMode.CUTOUT_CULL,
+                LegacyWavefrontModel.UvTransform.DEFAULT);
     }
 
     private static LegacyWavefrontModel.SelectionHandle handle(String partName) {

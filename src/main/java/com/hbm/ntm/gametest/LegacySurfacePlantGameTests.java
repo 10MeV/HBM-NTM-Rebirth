@@ -481,6 +481,7 @@ public final class LegacySurfacePlantGameTests {
         ServerLevel level = helper.getLevel();
         BlockPos pos = helper.absolutePos(new BlockPos(3, 5, 3));
         var saw = new com.hbm.ntm.blockentity.AutosawBlockEntity(pos.east(4), ModBlocks.MACHINE_AUTOSAW.get().defaultBlockState());
+        for (ItemEntity item : level.getEntitiesOfClass(ItemEntity.class, new AABB(pos).inflate(2))) item.discard();
         var cut = saw.getClass().getDeclaredMethod("tryCutBlock", net.minecraft.world.level.Level.class, BlockPos.class);
         var target = saw.getClass().getDeclaredMethod("isSawTarget", BlockState.class);
         cut.setAccessible(true);
@@ -511,13 +512,155 @@ public final class LegacySurfacePlantGameTests {
             assertTrue((boolean) target.invoke(saw, level.getBlockState(pos)) && (boolean) cut.invoke(saw, level, pos)
                     && level.isEmptyBlock(pos), "huge mushroom parts retain legacy Material.plants crop harvesting");
         }
-        for (ItemEntity item : level.getEntitiesOfClass(ItemEntity.class, new AABB(pos).inflate(2))) item.discard();
+        assertTrue(level.getEntitiesOfClass(ItemEntity.class, new AABB(pos).inflate(2)).isEmpty(),
+                "autosaw plant harvests enter the internal inventory without world drops");
+        saw.getDrops();
         level.setBlock(pos.below(), Blocks.WATER.defaultBlockState(), Block.UPDATE_ALL);
         level.setBlock(pos, ModBlocks.PLANT_REEDS.get().defaultBlockState(), Block.UPDATE_ALL);
         assertTrue((boolean) target.invoke(saw, level.getBlockState(pos)) && (boolean) cut.invoke(saw, level, pos),
                 "renderer-only reed block entity must not hide legacy plant material from the autosaw");
-        var drops = level.getEntitiesOfClass(ItemEntity.class, new AABB(pos).inflate(2)).stream().map(ItemEntity::getItem).toList();
+        var drops = java.util.stream.IntStream.range(0, saw.getItems().getSlots())
+                .mapToObj(slot -> saw.getItems().getStackInSlot(slot)).toList();
         assertTrue(level.isEmptyBlock(pos) && count(drops, net.minecraft.world.item.Items.STICK) == 1, "autosaw reeds yield exactly one stick");
+        assertTrue(level.getEntitiesOfClass(ItemEntity.class, new AABB(pos).inflate(2)).isEmpty(),
+                "autosaw reed output stays inside the machine");
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "legacySurfacePlants")
+    public static void autosawNearTargetsRequireBladeReachAndYawWrapsSmoothly(GameTestHelper helper) throws Exception {
+        ServerLevel level = helper.getLevel();
+        BlockPos machinePos = helper.absolutePos(new BlockPos(3, 20, 3));
+        var saw = new com.hbm.ntm.blockentity.AutosawBlockEntity(machinePos,
+                ModBlocks.MACHINE_AUTOSAW.get().defaultBlockState());
+        var yaw = saw.getClass().getDeclaredField("yaw");
+        var previousYaw = saw.getClass().getDeclaredField("lastYaw");
+        var reachable = saw.getClass().getDeclaredMethod("canBladeReach", BlockPos.class, BlockPos.class);
+        var findTarget = saw.getClass().getDeclaredMethod("findTargetInSweep", net.minecraft.world.level.Level.class, BlockPos.class);
+        yaw.setAccessible(true);
+        previousYaw.setAccessible(true);
+        reachable.setAccessible(true);
+        findTarget.setAccessible(true);
+        for (BlockPos cell : BlockPos.betweenClosed(machinePos.offset(-9, 1, -9), machinePos.offset(9, 1, 9))) {
+            level.setBlock(cell, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+        }
+        // At the inner edge, the angular search cone alone can see a target before the blade can touch it.
+        int[][] cases = {{116, 2, 1, 0}, {118, 2, 1, 1}, {135, 2, 2, 1}, {0, 0, -3, 1}};
+        for (int[] sample : cases) {
+            BlockPos target = machinePos.offset(sample[1], 1, sample[2]);
+            level.setBlock(target, Blocks.OAK_LOG.defaultBlockState(), Block.UPDATE_CLIENTS);
+            yaw.setFloat(saw, sample[0]);
+            boolean expected = sample[3] != 0;
+            assertTrue((boolean) reachable.invoke(saw, machinePos, target) == expected,
+                    "near target must match the actual blade footprint at yaw=" + sample[0]);
+            assertTrue((boolean) findTarget.invoke(saw, level, machinePos) == expected,
+                    "search must reject unreachable inner targets at yaw=" + sample[0]);
+            level.setBlock(target, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+        }
+        previousYaw.setFloat(saw, 359.0F);
+        yaw.setFloat(saw, 0.0F);
+        assertTrue(Math.abs(saw.getYaw(0.5F) - 359.5F) < 0.0001F,
+                "359 to 0 interpolates forward through the nearby wrap boundary");
+        previousYaw.setFloat(saw, 0.0F);
+        yaw.setFloat(saw, 359.0F);
+        assertTrue(Math.abs(saw.getYaw(0.5F) + 0.5F) < 0.0001F,
+                "0 to 359 interpolates backward through the nearby wrap boundary");
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "legacySurfacePlants")
+    public static void autosawTreeHarvestPreservesExactLootAndReplantsWithoutOverflowLoss(GameTestHelper helper) throws Exception {
+        ServerLevel level = helper.getLevel();
+        BlockPos machinePos = helper.absolutePos(new BlockPos(3, 20, 3));
+        BlockPos root = machinePos.east(5);
+        AABB harvestArea = new AABB(root).inflate(3.0D);
+        var manager = level.getServer().getLootData();
+        var tablesField = java.util.Arrays.stream(net.minecraft.world.level.storage.loot.LootDataManager.class.getDeclaredFields())
+                .filter(field -> java.util.Map.class.isAssignableFrom(field.getType())
+                        && field.getGenericType().getTypeName().contains("LootDataId"))
+                .findFirst().orElseThrow();
+        tablesField.setAccessible(true);
+        @SuppressWarnings("unchecked")
+        var previousTables = (java.util.Map<net.minecraft.world.level.storage.loot.LootDataId<?>, Object>) tablesField.get(manager);
+        var leavesKey = new net.minecraft.world.level.storage.loot.LootDataId<>(
+                net.minecraft.world.level.storage.loot.LootDataType.TABLE, Blocks.OAK_LEAVES.getLootTable());
+        var exactLeaves = net.minecraft.world.level.storage.loot.LootTable.lootTable()
+                .withPool(net.minecraft.world.level.storage.loot.LootPool.lootPool().add(
+                        net.minecraft.world.level.storage.loot.entries.LootItem.lootTableItem(net.minecraft.world.item.Items.DIAMOND)
+                                .apply(net.minecraft.world.level.storage.loot.functions.SetItemCountFunction.setCount(
+                                        net.minecraft.world.level.storage.loot.providers.number.ConstantValue.exactly(3)))))
+                .build();
+        var changedTables = new java.util.HashMap<>(previousTables);
+        changedTables.put(leavesKey, exactLeaves);
+        try {
+            for (int overflow = 0; overflow < 2; overflow++) {
+                tablesField.set(manager, java.util.Collections.unmodifiableMap(changedTables));
+                for (ItemEntity item : level.getEntitiesOfClass(ItemEntity.class, harvestArea)) item.discard();
+                for (BlockPos cell : BlockPos.betweenClosed(root.offset(-1, 0, -1), root.offset(1, 4, 1))) {
+                    level.setBlock(cell, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                }
+                level.setBlock(root.below(), Blocks.DIRT.defaultBlockState(), Block.UPDATE_ALL);
+                for (int y = 0; y < 3; y++) level.setBlock(root.above(y), Blocks.OAK_LOG.defaultBlockState(), Block.UPDATE_ALL);
+                level.setBlock(root.above(3), Blocks.OAK_LEAVES.defaultBlockState()
+                        .setValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT, true), Block.UPDATE_ALL);
+                level.setBlock(machinePos, ModBlocks.MACHINE_AUTOSAW.get().defaultBlockState(), Block.UPDATE_ALL);
+                var saw = (com.hbm.ntm.blockentity.AutosawBlockEntity) level.getBlockEntity(machinePos);
+                assertTrue(saw != null, "tree test uses a placed automatic saw");
+                var expected = new java.util.ArrayList<ItemStack>();
+                for (int y = 0; y < 4; y++) {
+                    BlockPos cell = root.above(y);
+                    expected.addAll(Block.getDrops(level.getBlockState(cell), level, cell, level.getBlockEntity(cell)));
+                }
+                assertTrue(count(expected, Blocks.OAK_LOG.asItem()) == 3
+                        && count(expected, net.minecraft.world.item.Items.DIAMOND) == 3,
+                        "current tree loot oracle contains all three logs and the exact leaf output");
+                if (overflow != 0) {
+                    for (int slot = 0; slot < 23; slot++) saw.getItems().setStackInSlot(slot, new ItemStack(Blocks.DIRT, 64));
+                    saw.getItems().setStackInSlot(23, new ItemStack(Blocks.OAK_LOG, 63));
+                }
+                var fell = saw.getClass().getDeclaredMethod("fellTree", net.minecraft.world.level.Level.class, BlockPos.class);
+                fell.setAccessible(true);
+                fell.invoke(saw, level, root.above());
+                assertTrue(level.getBlockState(root).is(Blocks.OAK_SAPLING),
+                        "harvesting the second trunk block replants the root without consuming a stored sapling");
+                for (int y = 1; y < 4; y++) assertTrue(level.isEmptyBlock(root.above(y)), "the complete selected tree is harvested");
+                assertTrue(level.getEntitiesOfClass(ItemEntity.class, harvestArea).isEmpty(), "tree loot never spills into the world");
+                var saved = saw.saveWithoutMetadata();
+                if (overflow != 0) {
+                    var pending = saved.getList("HarvestPending", net.minecraft.nbt.Tag.TAG_COMPOUND);
+                    int pendingCount = 0;
+                    for (int index = 0; index < pending.size(); index++) pendingCount += ItemStack.of(pending.getCompound(index)).getCount();
+                    assertTrue(pendingCount == 5, "one spare log space retains the remaining two logs and three leaf items as persistent overflow");
+                    // A later loot reload cannot change items already harvested and awaiting output space.
+                    var afterHarvestTables = new java.util.HashMap<>(changedTables);
+                    afterHarvestTables.put(leavesKey, net.minecraft.world.level.storage.loot.LootTable.EMPTY);
+                    tablesField.set(manager, java.util.Collections.unmodifiableMap(afterHarvestTables));
+                    saw.load(saved);
+                }
+                var bottom = saw.getCapability(net.minecraftforge.common.capabilities.ForgeCapabilities.ITEM_HANDLER,
+                        net.minecraft.core.Direction.DOWN).orElseThrow(IllegalStateException::new);
+                var exported = new java.util.ArrayList<ItemStack>();
+                for (int pass = 0; pass < 4; pass++) {
+                    for (int slot = 0; slot < bottom.getSlots(); slot++) {
+                        ItemStack stack = bottom.extractItem(slot, 64, false);
+                        if (!stack.isEmpty()) exported.add(stack);
+                    }
+                }
+                assertTrue(count(exported, Blocks.OAK_LOG.asItem()) == 3 + (overflow != 0 ? 63 : 0),
+                        "all three harvested logs survive storage and export exactly once");
+                assertTrue(count(exported, net.minecraft.world.item.Items.DIAMOND) == 3,
+                        "leaf loot survives overflow, save/load and a later loot-table change without rerolling");
+                assertTrue(count(exported, Blocks.DIRT.asItem()) == (overflow != 0 ? 23 * 64 : 0), "existing inventory is conserved");
+                assertTrue(count(exported, Blocks.OAK_SAPLING.asItem()) == 0
+                        && exported.stream().mapToInt(ItemStack::getCount).sum() == 6 + (overflow != 0 ? 23 * 64 + 63 : 0),
+                        "replanting preserves the full loot total without adding or consuming harvested items");
+                assertTrue(saw.getDrops().isEmpty(), "export drains both the 24 slots and saved overflow without duplicate leftovers");
+                assertTrue(level.getEntitiesOfClass(ItemEntity.class, harvestArea).isEmpty(), "overflow export creates no world items");
+                level.removeBlock(machinePos, false);
+            }
+        } finally {
+            tablesField.set(manager, previousTables);
+        }
         helper.succeed();
     }
 

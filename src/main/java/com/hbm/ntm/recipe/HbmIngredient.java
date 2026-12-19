@@ -421,7 +421,17 @@ public record HbmIngredient(Ingredient ingredient, int count, ItemStack exactSta
     }
 
     public void toNetwork(FriendlyByteBuf buffer) {
-        ingredient.toNetwork(buffer);
+        if (liveTagAlternatives() != null) {
+            // Vanilla serializes getItems(), whose cache can have been populated before
+            // datapack tags were bound. Send the same current members used by matching
+            // and JEI instead of freezing stale members or empty-tag barriers on clients.
+            // Count, NBT, metadata and container constraints travel separately below.
+            Ingredient.of(displayStacks().stream().map(stack -> new ItemStack(stack.getItem())))
+                    .toNetwork(buffer);
+        } else {
+            // Custom ingredients own their wire format and predicate.
+            ingredient.toNetwork(buffer);
+        }
         buffer.writeVarInt(count);
         buffer.writeBoolean(hasExactStack());
         if (hasExactStack()) {

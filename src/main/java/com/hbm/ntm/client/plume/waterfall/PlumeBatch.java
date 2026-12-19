@@ -2,7 +2,7 @@
  * Adapted from the text Forge port of Waterfall.
  * Copyright Waterfall contributors. SPDX-License-Identifier: CC-BY-NC-SA-4.0
  */
-package dev.txtext.plumes;
+package com.hbm.ntm.client.plume.waterfall;
 
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
@@ -39,15 +39,15 @@ import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GL30;
 import org.slf4j.Logger;
 
-import static dev.txtext.plumes.PlumeMaterial.Mode;
-import static dev.txtext.plumes.PlumeMaterial.Shader;
+import static com.hbm.ntm.client.plume.waterfall.PlumeMaterial.Mode;
+import static com.hbm.ntm.client.plume.waterfall.PlumeMaterial.Shader;
 
 /**
  * Render-thread batch. Supply model-to-view matrices with local +Z as the exhaust axis.
  * Draw into the caller's active target with intact opaque depth after cloud compositing.
  * No copies, GPU state changes or template loads occur for an empty batch.
  */
-@Mod.EventBusSubscriber(modid = WaterfallPlumes.ID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
+@Mod.EventBusSubscriber(modid = com.hbm.ntm.HbmNtm.MOD_ID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public final class PlumeBatch {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final EnumMap<Shader, ShaderInstance> SHADERS = new EnumMap<>(Shader.class);
@@ -96,7 +96,7 @@ public final class PlumeBatch {
         }
     }
 
-    @Mod.EventBusSubscriber(modid = WaterfallPlumes.ID, value = Dist.CLIENT)
+    @Mod.EventBusSubscriber(modid = com.hbm.ntm.HbmNtm.MOD_ID, value = Dist.CLIENT)
     public static final class ClientEvents {
         @SubscribeEvent
         public static void unload(LevelEvent.Unload event) {

@@ -4240,9 +4240,8 @@ public final class ModItems {
             HOT_SMITHING_ITEMS.stream()))).toList();
 
     // These legacy ItemSword subclasses inherited vanilla's combat tab.
-    public static final List<RegistryObject<Item>> VANILLA_COMBAT_ITEMS = Stream.concat(Stream.of(
-            STOPSIGN, SOPSIGN, CHERNOBYLSIGN, REER_GRAAR, WRENCH_FLIPPED, JETPACK_MODULAR),
-            JETPACK_PARTS.stream()).toList();
+    public static final List<RegistryObject<Item>> VANILLA_COMBAT_ITEMS = List.of(
+            STOPSIGN, SOPSIGN, CHERNOBYLSIGN, REER_GRAAR, WRENCH_FLIPPED);
 
     public static final List<RegistryObject<Item>> WEAPON_TAB_ITEMS = Stream.concat(Stream.of(
             BIG_SWORD,
@@ -4480,7 +4479,7 @@ public final class ModItems {
             GUN_DRILL
     ), WEAPON_MOD_CREATIVE_ITEMS.stream()).toList();
 
-    public static final List<RegistryObject<Item>> CONSUMABLE_TAB_ITEMS = Stream.of(
+    public static final List<RegistryObject<Item>> CONSUMABLE_TAB_ITEMS = Stream.concat(Stream.of(
             RBMK_TOOL,
             REACTOR_SENSOR,
             OIL_DETECTOR,
@@ -4835,6 +4834,7 @@ public final class ModItems {
             BLACK_DIAMOND,
             WD40,
             BOTTLED_CLOUD,
+            JETPACK_MODULAR,
             JETPACK_FLY,
             JETPACK_BREAK,
             JETPACK_VECTOR,
@@ -4882,7 +4882,7 @@ public final class ModItems {
             PADLOCK,
             PADLOCK_REINFORCED,
             SETTINGS_TOOL
-    ).toList();
+    ), JETPACK_PARTS.stream()).toList();
 
     public static final List<RegistryObject<Item>> CONTROL_FLUID_ITEMS = Stream.of(
             CANISTER_EMPTY,

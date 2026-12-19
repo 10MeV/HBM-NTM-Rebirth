@@ -16,8 +16,12 @@ public final class LegacyBarrelObjRenderer {
 
     public static void renderConnector(ResourceLocation barrelTexture, PoseStack poseStack, MultiBufferSource buffer,
             int packedLight, int packedOverlay, float yawRadians, float pitchRadians, float rollRadians) {
-        LegacyIsbrhObjRenderer.renderPartWithTexture(ObjBlockModels.BARREL, "Connector", barrelTexture, poseStack,
-                buffer, packedLight, packedOverlay, yawRadians, pitchRadians, rollRadians);
+        // Unlike RenderBarrel's body, RenderFluidBarrel binds a standalone texture:
+        // the connector's UVs belong to that texture, not an ISBRH block-icon sprite.
+        poseStack.pushPose();
+        LegacyObjTransforms.applyObjUtilRotation(poseStack, yawRadians, pitchRadians, rollRadians);
+        ObjBlockModels.BARREL.renderPart("Connector", barrelTexture, poseStack, buffer, packedLight, packedOverlay);
+        poseStack.popPose();
     }
 
     private LegacyBarrelObjRenderer() {

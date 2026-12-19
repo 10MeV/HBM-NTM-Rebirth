@@ -37,6 +37,82 @@ import net.minecraftforge.registries.RegistryObject;
 public final class RBMKFluidGameTests {
     private RBMKFluidGameTests() {}
 
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "autosawInventory", timeoutTicks = 100)
+    public static void autosawInventoryKeepsHarvestOverflowAndBottomExtractionLossless(GameTestHelper helper) throws Exception {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(3, 20, 3));
+        level.setBlock(pos, ModBlocks.MACHINE_AUTOSAW.get().defaultBlockState(), Block.UPDATE_ALL);
+        var saw = (com.hbm.ntm.blockentity.AutosawBlockEntity) level.getBlockEntity(pos);
+        var items = saw.getItems();
+        equal(24, items.getSlots(), "automatic saw has exactly 24 visible output slots");
+        for (Direction face : Direction.values()) {
+            check(saw.getCapability(ForgeCapabilities.ITEM_HANDLER, face).isPresent() == (face == Direction.DOWN), "only bottom exposes item automation");
+        }
+        check(!saw.getCapability(ForgeCapabilities.ITEM_HANDLER, null).isPresent(), "unsided access cannot bypass output face");
+        var bottom = saw.getCapability(ForgeCapabilities.ITEM_HANDLER, Direction.DOWN).orElseThrow(IllegalStateException::new);
+        equal(24, bottom.getSlots(), "bottom exposes all output slots");
+        equal(3, bottom.insertItem(0, new ItemStack(Items.DIAMOND, 3), false).getCount(), "output rejects insertion");
+        var cut = saw.getClass().getDeclaredMethod("tryCutBlock", net.minecraft.world.level.Level.class, BlockPos.class);
+        cut.setAccessible(true);
+        var target = pos.east(5).above();
+        level.setBlock(target.below(), Blocks.DIRT.defaultBlockState(), Block.UPDATE_ALL);
+        level.setBlock(target, Blocks.DANDELION.defaultBlockState(), Block.UPDATE_ALL);
+        check((boolean) cut.invoke(saw, level, target), "actual harvesting succeeds");
+        equal(1, java.util.stream.IntStream.range(0, 24).map(i -> items.getStackInSlot(i).is(Items.DANDELION) ? items.getStackInSlot(i).getCount() : 0).sum(), "flower table output enters inventory");
+        check(level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(target).inflate(2)).isEmpty(), "harvest does not spill items");
+        for (int slot = 0; slot < 24; slot++) items.setStackInSlot(slot, new ItemStack(Items.DIRT, 64));
+        level.setBlock(target, Blocks.DANDELION.defaultBlockState(), Block.UPDATE_ALL);
+        check(!(boolean) cut.invoke(saw, level, target) && level.getBlockState(target).is(Blocks.DANDELION), "full output retains next harvest target");
+        items.setStackInSlot(23, ItemStack.EMPTY);
+        check((boolean) cut.invoke(saw, level, target), "space allows harvesting again");
+
+        // A single already-started operation can have more output than its remaining space.
+        // Its exact products must survive save/reload and drain before a new operation starts.
+        var outputField = saw.getClass().getDeclaredField("outputs"); outputField.setAccessible(true);
+        var outputs = (com.hbm.ntm.util.HarvestOutputInventory) outputField.get(saw);
+        items.setStackInSlot(23, ItemStack.EMPTY);
+        outputs.addDrops(List.of(new ItemStack(Items.STICK, 65)));
+        check(outputs.hasPending(), "single operation overflow is retained");
+        var saved = saw.saveWithoutMetadata();
+        saw.load(saved);
+        check(outputs.hasPending(), "overflow survives NBT round trip");
+        check(!(boolean) cut.invoke(saw, level, target), "pending output prevents another harvest");
+        equal(64, bottom.extractItem(23, 64, true).getCount(), "simulation reports extractable stack");
+        equal(64, items.getStackInSlot(23).getCount(), "simulation does not mutate output");
+        equal(64, bottom.extractItem(23, 64, false).getCount(), "first stack extracts exactly once");
+        equal(1, bottom.extractItem(23, 64, false).getCount(), "pending last item refills freed slot");
+        check(!outputs.hasPending(), "pending output clears after recovery");
+        for (int slot = 0; slot < 24; slot++) items.setStackInSlot(slot, ItemStack.EMPTY);
+
+        // Check the real nested-neighbor path, rather than collecting nearby world items later.
+        var upper = target.above();
+        level.setBlock(target, Blocks.SUNFLOWER.defaultBlockState(), Block.UPDATE_CLIENTS);
+        level.setBlock(upper, Blocks.SUNFLOWER.defaultBlockState().setValue(net.minecraft.world.level.block.DoublePlantBlock.HALF,
+                net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER), Block.UPDATE_CLIENTS);
+        check((boolean) cut.invoke(saw, level, target), "double plant harvest succeeds");
+        check(level.isEmptyBlock(target) && level.isEmptyBlock(upper), "double plant neighbor removal completes");
+        check(level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(target).inflate(2)).isEmpty(), "neighbor removal cannot spill upper-half drops");
+        for (int slot = 0; slot < 24; slot++) items.setStackInSlot(slot, ItemStack.EMPTY);
+        items.setStackInSlot(0, new ItemStack(Items.STICK, 5));
+        level.setBlock(pos.below(2), Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
+        level.setBlock(pos.below(), Blocks.HOPPER.defaultBlockState(), Block.UPDATE_ALL);
+        helper.runAfterDelay(12, () -> {
+            var hopper = (net.minecraft.world.level.block.entity.HopperBlockEntity) level.getBlockEntity(pos.below());
+            int hopperCount = java.util.stream.IntStream.range(0, hopper.getContainerSize()).map(i -> hopper.getItem(i).is(Items.STICK) ? hopper.getItem(i).getCount() : 0).sum();
+            check(hopperCount > 0, "actual bottom hopper pulls from Forge output capability");
+            equal(5, hopperCount + items.getStackInSlot(0).getCount(), "hopper transfer conserves harvest");
+            saw.invalidateCaps(); saw.reviveCaps();
+            check(bottom.extractItem(0, 64, false).isEmpty(), "retired handler cannot extract after revival");
+            for (int slot = 0; slot < 24; slot++) items.setStackInSlot(slot, ItemStack.EMPTY);
+            items.setStackInSlot(0, new ItemStack(Items.NETHER_STAR, 7));
+            level.removeBlock(pos, false);
+            int recovered = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(pos).inflate(2)).stream()
+                    .filter(entity -> entity.getItem().is(Items.NETHER_STAR)).mapToInt(entity -> entity.getItem().getCount()).sum();
+            equal(7, recovered, "breaking machine releases inventory exactly once");
+            helper.succeed();
+        });
+    }
+
     @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "compressorUpgradeBugFix")
     public static void compressorUpgradeSlotsRejectOrdinaryClicksSwapsAndShiftButKeepExistingItemsRecoverable(GameTestHelper helper) {
         var level = helper.getLevel(); var player = FakePlayerFactory.getMinecraft(level); int index = 0;
@@ -5780,7 +5856,11 @@ public final class RBMKFluidGameTests {
                     }
                 }
                 for (Direction face : Direction.values()) {
-                    check(host.canConnectFluid(tank.getTankType(), face), "source default native connector accepts every real direction"); check(!host.getCapability(ForgeCapabilities.ITEM_HANDLER, face).isPresent() && !host.getCapability(ForgeCapabilities.ENERGY, face).isPresent(), "automatic plant workers have no item inventory or power interface");
+                    check(host.canConnectFluid(tank.getTankType(), face), "source default native connector accepts every real direction");
+                    check(host.getCapability(ForgeCapabilities.ITEM_HANDLER, face).isPresent()
+                            == (host instanceof com.hbm.ntm.blockentity.AutosawBlockEntity && face == Direction.DOWN),
+                            "only autosaw bottom exposes the new output inventory; thresher keeps world ejection");
+                    check(!host.getCapability(ForgeCapabilities.ENERGY, face).isPresent(), "automatic plant workers have no power interface");
                     tank.setFill(0); var supply = new HbmFluidTank(tank.getTankType(), 1000); supply.setFill(1000); var sender = new Tanks(supply);
                     check(HbmFluidUtil.tryProvideToPort(level, pos.relative(face), HbmFluidPortLayouts.adjacent(face.getOpposite()), tank.getTankType(), 0, sender), "real standard-sender direct path receives on every source connector face"); equal(100, tank.getFill(), "direct source input is capacity limited"); equal(900, supply.getFill(), "direct source debited exactly accepted100");
                     HbmFluidUtil.unsubscribeProviderFromNetwork(level, pos, face, tank.getTankType(), sender);
@@ -12369,7 +12449,7 @@ public final class RBMKFluidGameTests {
                 var fluids = List.of(HbmFluids.WOODOIL, HbmFluids.ETHANOL, HbmFluids.FISHOIL, HbmFluids.HEAVYOIL, HbmFluids.COALCREOSOTE);
                 try {
                     check(!saw.getCapability(ForgeCapabilities.FLUID_HANDLER, Direction.UP).isPresent(), "autosaw has no top fluid input");
-                    check(!saw.getCapability(ForgeCapabilities.ITEM_HANDLER, Direction.NORTH).isPresent(), "autosaw has no inventory interface");
+                    check(!saw.getCapability(ForgeCapabilities.ITEM_HANDLER, Direction.NORTH).isPresent(), "autosaw side has no inventory interface");
                     check(!saw.getCapability(ForgeCapabilities.ENERGY, Direction.NORTH).isPresent(), "autosaw has no energy interface");
                     for (FluidType type : fluids) {
                         var settings = new net.minecraft.nbt.CompoundTag();

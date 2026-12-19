@@ -1836,7 +1836,7 @@ public final class LegacyTileRenderPlans {
         double turn = prevYaw + (yaw - prevYaw) * partialTicks;
         double angle = AUTOSAW_DEFAULT_ANGLE - (prevPitch + (pitch - prevPitch) * partialTicks);
         double bladeSpin = lastSpin + (spin - lastSpin) * partialTicks;
-        double engine = on ? Math.sin((worldTime * 2.0D) % (Math.PI * 2.0D) + partialTicks) : 0.0D;
+        double engine = on ? Math.sin((worldTime * 2.0D) % (Math.PI * 2.0D) + partialTicks * 2.0D) : 0.0D;
         return autosawPlan(turn, angle, bladeSpin, engine);
     }
 
@@ -1860,7 +1860,7 @@ public final class LegacyTileRenderPlans {
             double spin, boolean on, long worldTime, float partialTicks) {
         double armAngle = THRESHER_DEFAULT_ANGLE - (prevAngle + (angle - prevAngle) * partialTicks);
         double wheelSpin = lastSpin + (spin - lastSpin) * partialTicks;
-        double engine = on ? Math.sin((worldTime * 2.0D) % (Math.PI * 2.0D) + partialTicks) : 0.0D;
+        double engine = on ? Math.sin((worldTime * 2.0D) % (Math.PI * 2.0D) + partialTicks * 2.0D) : 0.0D;
         return thresherPlan(armAngle, wheelSpin, engine);
     }
 

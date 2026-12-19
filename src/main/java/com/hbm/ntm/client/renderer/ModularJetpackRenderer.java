@@ -52,23 +52,64 @@ public final class ModularJetpackRenderer extends BlockEntityWithoutLevelRendere
     private static final ResourceLocation ROCKET = texture("rocket");
     private static final ResourceLocation BOMB = texture("bomb");
 
-    private static final ArrayDeque<PoseStack.Pose> GLIDER_POSES = new ArrayDeque<>();
+    private static final ArrayDeque<GlideScope> GLIDER_POSES = new ArrayDeque<>();
+    private static final ArrayDeque<GlideScope> FREE_GLIDER_POSES = new ArrayDeque<>();
     private static final Matrix4f RETICLE = new Matrix4f();
 
+    private static final class GlideScope {
+        private Player player;
+        private PoseStack stack;
+        private PoseStack.Pose pose;
+    }
+
+    private static void releaseGlide() {
+        GlideScope scope = GLIDER_POSES.pop();
+        scope.player = null;
+        scope.stack = null;
+        scope.pose = null;
+        FREE_GLIDER_POSES.push(scope);
+    }
+
     public static void beginGlide(Player player, PoseStack pose, float partial) {
+        // A canceled or failed render can omit Post. Never reuse its expired owner.
+        while (!GLIDER_POSES.isEmpty() && !GLIDER_POSES.peek().stack.poseStack.contains(GLIDER_POSES.peek().pose)) {
+            releaseGlide();
+        }
         if (!HbmPlayerProperties.isJetpackGliding(player) || !ModularJetpackItem.equipped(player)) return;
         if (RenderSystem.getProjectionMatrix().m33() != 0 && !HbmShaderCompatibilityDetector.isRenderingShadowPass()) return;
         // RenderPlayerEvent now starts at the feet. Keep the pivot one unit above that origin.
         pose.pushPose();
-        GLIDER_POSES.push(pose.last());
+        GlideScope scope = FREE_GLIDER_POSES.poll();
+        if (scope == null) scope = new GlideScope();
+        scope.player = player;
+        scope.stack = pose;
+        scope.pose = pose.last();
+        GLIDER_POSES.push(scope);
         JetpackExhaust.applyGlide(player, pose, partial);
     }
 
     public static void endGlide(PoseStack pose) {
-        if (GLIDER_POSES.peek() == pose.last()) {
-            GLIDER_POSES.pop();
+        GlideScope scope = GLIDER_POSES.peek();
+        if (scope != null && scope.stack == pose && scope.pose == pose.last()) {
+            releaseGlide();
             pose.popPose();
         }
+    }
+
+    private static boolean ownsGlide(Player player, PoseStack pose) {
+        GlideScope scope = GLIDER_POSES.peek();
+        // LivingEntityRenderer pushes its own child pose between Pre and setupRotations.
+        return scope != null && scope.player == player && scope.stack == pose && pose.poseStack.contains(scope.pose);
+    }
+
+    /** Only PlayerRenderer.setupRotations uses this filter; keep actual swim state and limb animation. */
+    public static float swimForBodyRotation(float original, Player player, PoseStack pose) {
+        return ownsGlide(player, pose) ? 0 : original;
+    }
+
+    /** The DIY pose already rotates the whole player, including the attached pack and its nozzles. */
+    public static boolean fallFlyingForBodyRotation(boolean original, Player player, PoseStack pose) {
+        return !ownsGlide(player, pose) && original;
     }
 
     /** RenderOverhead#renderJetpackCrosshairs. The weather pass already supplies the camera view. */

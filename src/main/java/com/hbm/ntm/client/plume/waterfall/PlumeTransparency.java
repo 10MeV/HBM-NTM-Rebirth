@@ -1,7 +1,7 @@
 /*
  * Waterfall Plumes for Forge. SPDX-License-Identifier: CC-BY-NC-SA-4.0
  */
-package dev.txtext.plumes;
+package com.hbm.ntm.client.plume.waterfall;
 
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;

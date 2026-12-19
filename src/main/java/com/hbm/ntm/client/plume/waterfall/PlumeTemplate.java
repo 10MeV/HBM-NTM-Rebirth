@@ -2,7 +2,7 @@
  * Adapted from the text Forge port of Waterfall.
  * Copyright Waterfall contributors. SPDX-License-Identifier: CC-BY-NC-SA-4.0
  */
-package dev.txtext.plumes;
+package com.hbm.ntm.client.plume.waterfall;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -16,7 +16,7 @@ import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
-import static dev.txtext.plumes.WaterfallConfig.*;
+import static com.hbm.ntm.client.plume.waterfall.WaterfallConfig.*;
 
 /** Compiled effect trees, shared on the render thread. Only evaluated values enter the draw queue. */
 final class PlumeTemplate {

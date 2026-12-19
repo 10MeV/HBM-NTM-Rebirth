@@ -17036,9 +17036,73 @@ public final class EnergyMk2GameTests {
                     "display sees new members after tag binding");
             assertTrue(input.displayStacks().stream().noneMatch(stack -> stack.is(Items.GOLD_INGOT)),
                     "display drops removed members after tag binding");
+            FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
+            try {
+                input.toNetwork(buffer);
+                HbmIngredient synced = HbmIngredient.fromNetwork(buffer);
+                assertTrue(synced.test(new ItemStack(Items.CLAY_BALL, 2)),
+                        "recipe sync sends newly bound members despite the primed ingredient cache");
+                assertTrue(!synced.test(new ItemStack(Items.GOLD_INGOT, 2)),
+                        "recipe sync drops removed cached members");
+            } finally {
+                buffer.release();
+            }
         } finally {
             registry.bindTags(original);
             Ingredient.invalidateAll();
+        }
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty")
+    public static void mediumThrusterRecipeSyncRecoversPreBindingTagCache(GameTestHelper helper) {
+        var registry = BuiltInRegistries.ITEM;
+        Map<TagKey<Item>, List<Holder<Item>>> original = registry.getTags().collect(
+                java.util.stream.Collectors.toMap(pair -> pair.getFirst(),
+                        pair -> pair.getSecond().stream().toList()));
+        var serializer = new GenericMachineRecipe.Serializer(GenericMachineRecipe.Machine.ARC_WELDER);
+        ResourceLocation id = new ResourceLocation(HbmNtm.MOD_ID, "arc_welder/thruster_medium");
+        GenericMachineRecipe recipe;
+        try (var stream = EnergyMk2GameTests.class.getResourceAsStream(
+                "/data/hbm_ntm_rebirth/recipes/arc_welder/thruster_medium.json")) {
+            assertTrue(stream != null, "medium thruster default recipe is published");
+            var empty = new HashMap<>(original);
+            for (String material : List.of("carbon", "graphite")) {
+                empty.put(TagKey.create(Registries.ITEM, new ResourceLocation("forge", "ingots/" + material)),
+                        List.of());
+            }
+            registry.bindTags(empty);
+            var json = com.google.gson.JsonParser.parseReader(new java.io.InputStreamReader(
+                    stream, java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
+            recipe = serializer.fromJson(id, json);
+            recipe.getItemInputs().get(2).ingredient().getItems();
+        } catch (java.io.IOException exception) {
+            throw new AssertionError("Cannot read published medium thruster recipe", exception);
+        } finally {
+            registry.bindTags(original);
+            Ingredient.invalidateAll();
+        }
+        FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
+        try {
+            serializer.toNetwork(buffer, recipe);
+            GenericMachineRecipe synced = serializer.fromNetwork(id, buffer);
+            assertTrue(synced != null, "full recipe decodes on a separate client");
+            var graphite = synced.getItemInputs().get(2);
+            Item item = com.hbm.ntm.util.HbmRegistryUtil.item(new ResourceLocation(HbmNtm.MOD_ID, "ingot_graphite"))
+                    .orElseThrow();
+            assertTrue(graphite.test(new ItemStack(item, 8)), "synced graphite input accepts the real eight ingots");
+            assertTrue(!graphite.test(new ItemStack(item, 7)), "sync retains input count");
+            assertEquals(1L, graphite.displayStacks().size(), "overlapping material aliases sync once");
+            assertTrue(synced.getItemInputs().stream().allMatch(input -> input.displayStacks().stream()
+                            .anyMatch(stack -> !stack.isEmpty() && !stack.is(Items.BARRIER))),
+                    "synced recipe retains real candidates for every JEI input");
+            assertEquals(100L, synced.getDuration(), "source duration survives sync");
+            assertEquals(2_000L, synced.getPower(), "source power survives sync");
+            assertTrue(synced.getItemOutputs().get(0).is(com.hbm.ntm.util.HbmRegistryUtil.item(
+                            new ResourceLocation(HbmNtm.MOD_ID, "thruster_medium")).orElseThrow()),
+                    "sync retains the medium thruster output");
+        } finally {
+            buffer.release();
         }
         helper.succeed();
     }

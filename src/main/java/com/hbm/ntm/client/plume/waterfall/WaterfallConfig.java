@@ -2,7 +2,7 @@
  * Adapted from Waterfall configuration, curves, modifiers and controller contracts.
  * Copyright Waterfall contributors. SPDX-License-Identifier: CC-BY-NC-SA-4.0
  */
-package dev.txtext.plumes;
+package com.hbm.ntm.client.plume.waterfall;
 
 import com.google.gson.*;
 import net.minecraft.client.Minecraft;
@@ -18,7 +18,7 @@ final class WaterfallConfig {
     static boolean stockAssets = true;
 
     static boolean bundled(String pack) {
-        return "mod_resources".equals(pack) || ("mod:" + WaterfallPlumes.ID).equals(pack);
+        return "mod_resources".equals(pack) || ("mod:" + com.hbm.ntm.HbmNtm.MOD_ID).equals(pack);
     }
 
     public static JsonObject read(String resource) throws IOException {

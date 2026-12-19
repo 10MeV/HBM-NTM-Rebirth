@@ -2,7 +2,7 @@
  * Adapted from the text Forge port of Waterfall.
  * Copyright Waterfall contributors. SPDX-License-Identifier: CC-BY-NC-SA-4.0
  */
-package dev.txtext.plumes;
+package com.hbm.ntm.client.plume.waterfall;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
@@ -21,7 +21,7 @@ import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL15;
 import org.lwjgl.system.MemoryUtil;
 
-import static dev.txtext.plumes.WaterfallConfig.array;
+import static com.hbm.ntm.client.plume.waterfall.WaterfallConfig.array;
 
 /** Geometry is shared by every template and nozzle, including the last uploaded skin. */
 final class PlumeMesh implements AutoCloseable {

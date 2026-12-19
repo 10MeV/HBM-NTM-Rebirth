@@ -22,4 +22,4 @@ Binary releases must identify or include the exact corresponding source revision
 
 Minecraft, Minecraft Forge, mappings, APIs, optional mods, tools, and other independent dependencies are not relicensed by this notice. They remain subject to their respective owners' terms.
 
-The optional Waterfall Plumes client renderer in `src/plumes/` is built as a separate mod and is excluded from the Rebirth JAR. Its renderer and assets retain [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). See [the Waterfall credits and changes](src/plumes/waterfall/NOTICE.md) before redistributing that mod.
+The built-in Waterfall-derived client renderer in `src/main/java/com/hbm/ntm/client/plume/waterfall/` and its `assets/waterfall_plumes/` resources retain [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). Their source, attribution, retained upstream documents and license are packaged in `META-INF/third_party_licenses/waterfall/`. See [the Waterfall credits and changes](third_party_licenses/waterfall/NOTICE.md) for the terms that apply to these covered portions. They are not relicensed under the HBM GNU licenses.

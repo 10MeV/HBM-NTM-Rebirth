@@ -18,11 +18,10 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 
 public class FluidBarrelRenderer implements BlockEntityRenderer<FluidBarrelBlockEntity> {
-    private static final ResourceLocation BARREL_PLASTIC = barrelSprite("barrel_plastic");
-    private static final ResourceLocation BARREL_CORRODED = barrelSprite("barrel_corroded");
-    private static final ResourceLocation BARREL_STEEL = barrelSprite("barrel_steel");
-    private static final ResourceLocation BARREL_TCALLOY = barrelSprite("barrel_tcalloy");
-    private static final ResourceLocation BARREL_ANTIMATTER = barrelSprite("barrel_antimatter");
+    private static final ResourceLocation BARREL_PLASTIC = barrelModelTexture("barrel_plastic");
+    private static final ResourceLocation BARREL_STEEL = barrelModelTexture("barrel_steel");
+    private static final ResourceLocation BARREL_TCALLOY = barrelModelTexture("barrel_tcalloy");
+    private static final ResourceLocation BARREL_ANTIMATTER = barrelModelTexture("barrel_antimatter");
 
     public FluidBarrelRenderer(BlockEntityRendererProvider.Context context) {
     }
@@ -94,14 +93,15 @@ public class FluidBarrelRenderer implements BlockEntityRenderer<FluidBarrelBlock
     private static ResourceLocation barrelTexture(FluidBarrelBlock.Variant variant) {
         return switch (variant) {
             case PLASTIC -> BARREL_PLASTIC;
-            case CORRODED -> BARREL_CORRODED;
+            // RenderFluidBarrel binds the steel connector texture for corroded barrels too.
+            case CORRODED -> BARREL_STEEL;
             case STEEL -> BARREL_STEEL;
             case TCALLOY -> BARREL_TCALLOY;
             case ANTIMATTER -> BARREL_ANTIMATTER;
         };
     }
 
-    private static ResourceLocation barrelSprite(String name) {
-        return new ResourceLocation(HbmNtm.MOD_ID, "block/legacy_blocks/" + name);
+    private static ResourceLocation barrelModelTexture(String name) {
+        return new ResourceLocation(HbmNtm.MOD_ID, "textures/block/" + name + ".png");
     }
 }

@@ -16,6 +16,7 @@ import com.hbm.ntm.particle.ParticleUtil;
 import com.hbm.ntm.fluid.HbmStandardFluidReceiver;
 import com.hbm.ntm.registry.ModBlockEntities;
 import com.hbm.ntm.sound.LegacyMachineAudioBridge;
+import com.hbm.ntm.util.HarvestOutputInventory;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -34,6 +35,9 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.BushBlock;
@@ -44,6 +48,11 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
+import net.minecraftforge.common.capabilities.Capability;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
+import net.minecraftforge.common.util.LazyOptional;
+import net.minecraftforge.items.IItemHandler;
+import net.minecraftforge.items.ItemStackHandler;
 
 public class AutosawBlockEntity extends HbmFluidNetworkBlockEntity
         implements HbmStandardFluidReceiver, LegacyLookOverlayProvider {
@@ -76,6 +85,8 @@ public class AutosawBlockEntity extends HbmFluidNetworkBlockEntity
             FluidPort.of(0, -1, 0, Direction.DOWN));
 
     private final HbmFluidTank tank;
+    private final HarvestOutputInventory outputs = new HarvestOutputInventory(this);
+    private LazyOptional<IItemHandler> bottomItems = LazyOptional.of(outputs::bottomHandler);
     private boolean suspended;
     private boolean on;
     private int forceSkip;
@@ -107,6 +118,7 @@ public class AutosawBlockEntity extends HbmFluidNetworkBlockEntity
             return;
         }
         HbmFluidNetworkBlockEntity.serverTick(level, pos, state, autosaw);
+        autosaw.outputs.flushPending();
         boolean oldOn = autosaw.on;
         int oldFill = autosaw.tank.getFill();
         if (autosaw.suspended || !autosaw.acceptsFuel(autosaw.tank.getTankType())) {
@@ -118,7 +130,9 @@ public class AutosawBlockEntity extends HbmFluidNetworkBlockEntity
             }
         }
         if (autosaw.on && !autosaw.suspended) {
-            autosaw.runSaw(level, pos);
+            try (var ignored = autosaw.outputs.capture(level)) {
+                autosaw.runSaw(level, pos);
+            }
         }
         autosaw.networkPackNT(20);
         if (oldOn != autosaw.on || oldFill != autosaw.tank.getFill()) {
@@ -145,9 +159,14 @@ public class AutosawBlockEntity extends HbmFluidNetworkBlockEntity
                 autosaw.pitch += Mth.wrapDegrees(autosaw.targetPitch - autosaw.pitch) / autosaw.turnProgress;
                 autosaw.turnProgress--;
             } else {
-                autosaw.yaw = autosaw.targetYaw;
+                // Keep the endpoint on the same angular branch as the three-tick approach.
+                autosaw.yaw += Mth.wrapDegrees(autosaw.targetYaw - autosaw.yaw);
                 autosaw.pitch = autosaw.targetPitch;
             }
+            float wrappedYaw = Mth.wrapDegrees(autosaw.yaw);
+            float yawShift = autosaw.yaw - wrappedYaw;
+            autosaw.yaw = wrappedYaw;
+            autosaw.lastYaw -= yawShift;
             if (autosaw.on) {
                 autosaw.spin += 15.0F;
                 if (autosaw.spin >= 360.0F) {
@@ -199,6 +218,35 @@ public class AutosawBlockEntity extends HbmFluidNetworkBlockEntity
         return tank;
     }
 
+    public ItemStackHandler getItems() {
+        return outputs.items();
+    }
+
+    public List<ItemStack> getDrops() {
+        return outputs.getDrops();
+    }
+
+    @Override
+    public void invalidateCaps() {
+        super.invalidateCaps();
+        outputs.retireHandlers();
+        bottomItems.invalidate();
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        bottomItems = LazyOptional.of(outputs::bottomHandler);
+    }
+
+    @Override
+    public <T> LazyOptional<T> getCapability(Capability<T> capability, @Nullable Direction side) {
+        if (capability == ForgeCapabilities.ITEM_HANDLER) {
+            return side == Direction.DOWN ? bottomItems.cast() : LazyOptional.empty();
+        }
+        return super.getCapability(capability, side);
+    }
+
     public boolean isOn() {
         return on;
     }
@@ -208,7 +256,7 @@ public class AutosawBlockEntity extends HbmFluidNetworkBlockEntity
     }
 
     public float getYaw(float partialTick) {
-        return lastYaw + (yaw - lastYaw) * partialTick;
+        return lastYaw + Mth.wrapDegrees(yaw - lastYaw) * partialTick;
     }
 
     public float getPitch(float partialTick) {
@@ -307,6 +355,7 @@ public class AutosawBlockEntity extends HbmFluidNetworkBlockEntity
     }
 
     private void runSaw(Level level, BlockPos pos) {
+        if (outputs.hasPending() || outputs.isFull()) return;
         lastYaw = yaw;
         lastPitch = pitch;
         lastSpin = spin;
@@ -314,6 +363,7 @@ public class AutosawBlockEntity extends HbmFluidNetworkBlockEntity
         AABB blade = new AABB(tip.x - 1.0D, tip.y - 0.25D, tip.z - 1.0D,
                 tip.x + 1.0D, tip.y + 0.25D, tip.z + 1.0D);
         for (LivingEntity living : level.getEntitiesOfClass(LivingEntity.class, blade)) {
+            if (outputs.hasPending() || outputs.isFull()) break;
             DamageSource source = level.damageSources().generic();
             if (EntityDamageUtil.attackEntityFromNt(living, source, 100.0F)) {
                 level.playSound(null, living.getX(), living.getY(), living.getZ(), SoundEvents.ZOMBIE_BREAK_WOODEN_DOOR,
@@ -323,6 +373,8 @@ public class AutosawBlockEntity extends HbmFluidNetworkBlockEntity
                         living.getY() + living.getBbHeight() * 0.5D, living.getZ(), count * 4, 0.1D);
             }
         }
+
+        if (outputs.hasPending() || outputs.isFull()) return;
 
         if (sawState == 0) {
             yaw += 1.0F;
@@ -364,6 +416,10 @@ public class AutosawBlockEntity extends HbmFluidNetworkBlockEntity
     }
 
     private Vec3 bladeTip(BlockPos pos) {
+        return bladeTip(pos, yaw, pitch);
+    }
+
+    private static Vec3 bladeTip(BlockPos pos, float yaw, float pitch) {
         Vec3 pivot = new Vec3(pos.getX() + 0.5D, pos.getY() + 1.75D, pos.getZ() + 0.5D);
         float armAngle = (80.0F - pitch) * Mth.DEG_TO_RAD;
         float turn = -yaw * Mth.DEG_TO_RAD;
@@ -371,6 +427,21 @@ public class AutosawBlockEntity extends HbmFluidNetworkBlockEntity
         Vec3 lowerArm = new Vec3(0.0D, 0.0D, -4.0D).xRot(-armAngle).yRot(turn);
         Vec3 armTip = new Vec3(0.0D, 0.0D, -2.0D).yRot(turn);
         return pivot.add(upperArm).add(lowerArm).add(armTip);
+    }
+
+    /** Use the same two-degree samples and blade footprint as actual cutting. */
+    private boolean canBladeReach(BlockPos machinePos, BlockPos target) {
+        for (float samplePitch = 0.0F; samplePitch <= 80.0F; samplePitch += 2.0F) {
+            Vec3 tip = bladeTip(machinePos, yaw, samplePitch);
+            if (Mth.floor(tip.y) != target.getY()) continue;
+            int x0 = Mth.floor(tip.x - 0.5D);
+            int x1 = Mth.floor(tip.x + 0.5D);
+            int z0 = Mth.floor(tip.z - 0.5D);
+            int z1 = Mth.floor(tip.z + 0.5D);
+            if ((target.getX() == x0 || target.getX() == x1)
+                    && (target.getZ() == z0 || target.getZ() == z1)) return true;
+        }
+        return false;
     }
 
     private boolean findTargetInSweep(Level level, BlockPos pos) {
@@ -387,7 +458,8 @@ public class AutosawBlockEntity extends HbmFluidNetworkBlockEntity
                 if (relAngle > CUT_ANGLE) {
                     continue;
                 }
-                if (isSawTarget(level.getBlockState(pos.offset(dx, 1, dz)))) {
+                BlockPos target = pos.offset(dx, 1, dz);
+                if (isSawTarget(level.getBlockState(target)) && canBladeReach(pos, target)) {
                     return true;
                 }
             }
@@ -409,13 +481,13 @@ public class AutosawBlockEntity extends HbmFluidNetworkBlockEntity
     }
 
     private boolean tryCutBlock(Level level, BlockPos pos) {
+        if (outputs.hasPending() || outputs.isFull()) return false;
         BlockState state = level.getBlockState(pos);
         if (state.isAir() || shouldIgnore(state)) {
             return false;
         }
         if (isMaterial(state, "plants") || isMaterial(state, "leaves")) {
-            cutCrop(level, pos, state);
-            return true;
+            return cutCrop(level, pos, state);
         }
         if (isMaterial(state, "wood")) {
             fellTree(level, pos);
@@ -452,13 +524,24 @@ public class AutosawBlockEntity extends HbmFluidNetworkBlockEntity
         return state.getBlock() instanceof LegacyTallPlantBlock plant && plant.shouldAutosawIgnore(state);
     }
 
-    private void cutCrop(Level level, BlockPos pos, BlockState state) {
-        level.levelEvent(2001, pos, Block.getId(state));
-        Block.dropResources(state, level, pos);
-        level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+    private boolean cutCrop(Level level, BlockPos pos, BlockState state) {
+        if (outputs.hasPending() || outputs.isFull()) return false;
+        try (var ignored = outputs.capture(level)) {
+            outputs.addDrops(harvestDrops(level, pos, state));
+            level.levelEvent(2001, pos, Block.getId(state));
+            level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+        }
+        return true;
+    }
+
+    private static List<ItemStack> harvestDrops(Level level, BlockPos pos, BlockState state) {
+        if (!(level instanceof ServerLevel serverLevel) || level.restoringBlockSnapshots
+                || !level.getGameRules().getBoolean(GameRules.RULE_DOBLOCKDROPS)) return List.of();
+        return Block.getDrops(state, serverLevel, pos, level.getBlockEntity(pos));
     }
 
     private void fellTree(Level level, BlockPos hit) {
+        if (outputs.hasPending() || outputs.isFull()) return;
         int sawY = hit.getY();
         BlockPos hitCol = columnKey(hit);
         Map<BlockPos, BlockPos> trunks = new HashMap<>();
@@ -520,22 +603,27 @@ public class AutosawBlockEntity extends HbmFluidNetworkBlockEntity
 
         Iterable<BlockPos> soundPositions = () -> blockOwner.entrySet().stream()
                 .filter(entry -> entry.getValue().equals(hitCol)).map(Map.Entry::getKey).iterator();
-        try (var ignored = com.hbm.ntm.sound.BlockBreakSoundBatch.begin(level, soundPositions)) {
+        try (var capture = outputs.capture(level);
+                var ignored = com.hbm.ntm.sound.BlockBreakSoundBatch.begin(level, soundPositions)) {
             for (Map.Entry<BlockPos, BlockPos> entry : blockOwner.entrySet()) {
                 if (!entry.getValue().equals(hitCol)) {
                     continue;
                 }
                 BlockPos pos = entry.getKey();
                 BlockState state = level.getBlockState(pos);
+                // Read each live block only when removing it. Neighbor updates may
+                // already have removed a later block, whose drops the scope caught.
+                if (state.isAir()) continue;
+                outputs.addDrops(harvestDrops(level, pos, state));
                 if (isMaterial(state, "wood") && isWithinWorkingArea(pos)) {
                     BlockState sapling = saplingForLog(state);
                     if (sapling != null && canPlaceSapling(level, pos, sapling)) {
-                        level.destroyBlock(pos, true);
+                        level.destroyBlock(pos, false);
                         level.setBlock(pos, sapling, Block.UPDATE_ALL);
                         continue;
                     }
                 }
-                level.destroyBlock(pos, true);
+                level.destroyBlock(pos, false);
             }
         }
     }
@@ -645,6 +733,7 @@ public class AutosawBlockEntity extends HbmFluidNetworkBlockEntity
     @Override
     protected void saveAdditional(CompoundTag tag) {
         super.saveAdditional(tag);
+        outputs.save(tag);
         tag.putBoolean("isSuspended", suspended);
         tag.putBoolean("isOn", on);
         tag.putInt("skip", forceSkip);
@@ -657,6 +746,7 @@ public class AutosawBlockEntity extends HbmFluidNetworkBlockEntity
     @Override
     public void load(CompoundTag tag) {
         super.load(tag);
+        outputs.load(tag);
         if (tag.contains("t") || tag.contains("t_type") || tag.contains("t_type_id")) {
             tank.readFromNbt(tag, "t");
         } else if (!tag.contains("hbm_fluids") && (tag.contains("tank") || tag.contains("tank_type"))) {

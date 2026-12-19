@@ -3,10 +3,9 @@ package com.hbm.ntm.client.plume;
 import com.hbm.ntm.client.render.LegacyMachineEffectPresenter;
 import com.hbm.ntm.client.render.shader.HbmShaderCompatibilityDetector;
 import com.mojang.blaze3d.vertex.PoseStack;
-import dev.txtext.plumes.PlumeBatch;
+import com.hbm.ntm.client.plume.waterfall.PlumeBatch;
 import net.minecraft.client.Minecraft;
 import net.minecraftforge.client.event.RenderLevelStageEvent;
-import net.minecraftforge.fml.ModList;
 import org.joml.Matrix4f;
 
 /**
@@ -17,7 +16,6 @@ import org.joml.Matrix4f;
 public final class PlumeLibrary {
     public enum Template { K13, K05, K06, M01, M03, M06, H05, H06, G01, G05 }
 
-    private static final boolean INSTALLED = ModList.get().isLoaded("waterfall_plumes");
     private static boolean collecting;
     private static boolean pending;
     private static boolean deferred;
@@ -38,7 +36,7 @@ public final class PlumeLibrary {
 
     public static void beginFrame() {
         clear();
-        collecting = INSTALLED && !HbmShaderCompatibilityDetector.isRenderingShadowPass();
+        collecting = !HbmShaderCompatibilityDetector.isRenderingShadowPass();
     }
 
     public static boolean collecting() {
@@ -86,7 +84,7 @@ public final class PlumeLibrary {
         pending = deferred = external = false;
     }
 
-    // Resolve the optional library only for a visible, running engine.
+    // Allocate the built-in renderer only for a visible, running engine.
     static final class Backend {
         static final PlumeBatch BATCH = new PlumeBatch();
         private static final Matrix4f POSE = new Matrix4f();

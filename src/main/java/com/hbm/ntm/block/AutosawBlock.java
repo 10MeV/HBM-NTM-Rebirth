@@ -91,6 +91,17 @@ public class AutosawBlock extends HorizontalMachineBlock implements EntityBlock,
         return true;
     }
 
+    @Override
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moving) {
+        if (!state.is(newState.getBlock()) && !level.isClientSide
+                && level.getBlockEntity(pos) instanceof AutosawBlockEntity autosaw) {
+            for (ItemStack stack : autosaw.getDrops()) {
+                net.minecraft.world.Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), stack);
+            }
+        }
+        super.onRemove(state, level, pos, newState, moving);
+    }
+
     @Nullable
     @Override
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {

@@ -786,6 +786,65 @@ public final class PollutionGameTests {
         });
     }
 
+    @GameTest(templateNamespace = HbmNtm.MOD_ID, template = "empty", batch = "pollutionEnvironment")
+    public static void lungDiseaseAudioKeepsThresholdsAndEstablishedDiseaseBehindMasks(GameTestHelper helper) {
+        configured(helper, () -> {
+            var level = helper.getLevel();
+            var player = new net.minecraftforge.common.util.FakePlayer(level,
+                    new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "LungAudio"));
+            player.gameMode.changeGameModeForPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+            player.tickCount = 201;
+            player.setPos(net.minecraft.world.phys.Vec3.atCenterOf(helper.absolutePos(new BlockPos(19, 3, 19))));
+            PollutionManager.setPollution(level, player.blockPosition(), PollutionType.SOOT, 0);
+            var sounds = new java.util.ArrayList<net.minecraftforge.event.PlayLevelSoundEvent.AtPosition>();
+            java.util.function.Consumer<net.minecraftforge.event.PlayLevelSoundEvent.AtPosition> listener = event -> {
+                if (event.getLevel() == level && event.getSound().value().getLocation().getPath().equals("player.cough")) {
+                    sounds.add(event);
+                }
+            };
+            net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(listener);
+            try {
+                int coalQuarter = com.hbm.ntm.player.HbmLivingProperties.MAX_BLACK_LUNG / 4;
+                int asbestosQuarter = com.hbm.ntm.player.HbmLivingProperties.MAX_ASBESTOS / 4;
+                player.setId((int) Math.floorMod(level.getGameTime(), 762L));
+                com.hbm.ntm.player.HbmLivingProperties.setBlackLung(player, coalQuarter + 1);
+                com.hbm.ntm.event.CommonForgeEvents.onLivingTick(new net.minecraftforge.event.entity.living.LivingEvent.LivingTickEvent(player));
+                equal(0, sounds.size(), "coal decay to exactly 25 percent stays quiet");
+                com.hbm.ntm.player.HbmLivingProperties.setBlackLung(player, coalQuarter + 2);
+                com.hbm.ntm.event.CommonForgeEvents.onLivingTick(new net.minecraftforge.event.entity.living.LivingEvent.LivingTickEvent(player));
+                equal(1, sounds.size(), "coal above 25 percent emits through the real living event");
+                com.hbm.ntm.player.HbmLivingProperties.setBlackLung(player, 0);
+                com.hbm.ntm.player.HbmLivingProperties.setAsbestos(player, asbestosQuarter);
+                com.hbm.ntm.event.CommonForgeEvents.onLivingTick(new net.minecraftforge.event.entity.living.LivingEvent.LivingTickEvent(player));
+                equal(1, sounds.size(), "asbestos exactly 25 percent stays quiet");
+                com.hbm.ntm.player.HbmLivingProperties.setAsbestos(player, asbestosQuarter + 1);
+                com.hbm.ntm.event.CommonForgeEvents.onLivingTick(new net.minecraftforge.event.entity.living.LivingEvent.LivingTickEvent(player));
+                equal(2, sounds.size(), "asbestos above 25 percent emits through the real living event");
+                player.setItemSlot(EquipmentSlot.HEAD, new ItemStack(ModItems.MASK_RAG.get()));
+                com.hbm.ntm.event.CommonForgeEvents.onLivingTick(new net.minecraftforge.event.entity.living.LivingEvent.LivingTickEvent(player));
+                equal(3, sounds.size(), "wearing a mask does not silence established asbestos disease");
+                com.hbm.ntm.player.HbmLivingProperties.setAsbestos(player, 0);
+                com.hbm.ntm.player.HbmLivingProperties.setBlackLung(player, coalQuarter * 2);
+                player.setId((int) Math.floorMod(level.getGameTime(), 525L));
+                com.hbm.ntm.event.CommonForgeEvents.onLivingTick(new net.minecraftforge.event.entity.living.LivingEvent.LivingTickEvent(player));
+                equal(4, sounds.size(), "wearing a mask does not silence established coal disease");
+                for (var sound : sounds) {
+                    check(sound.getSound().value() == com.hbm.ntm.registry.ModSounds.PLAYER_COUGH.get(), "registered cough event");
+                    check(sound.getSource() == net.minecraft.sounds.SoundSource.PLAYERS, "legacy player mixer category");
+                    check(sound.getNewVolume() == 1.0F && sound.getNewPitch() == 1.0F, "source cough volume and pitch");
+                    check(sound.getPosition().equals(player.position()), "cough originates at exact entity position");
+                }
+                player.gameMode.changeGameModeForPlayer(net.minecraft.world.level.GameType.CREATIVE);
+                com.hbm.ntm.event.CommonForgeEvents.onLivingTick(new net.minecraftforge.event.entity.living.LivingEvent.LivingTickEvent(player));
+                equal(4, sounds.size(), "creative mode does not cough");
+                equal(0, com.hbm.ntm.player.HbmLivingProperties.getBlackLung(player), "creative clears coal disease");
+                equal(0, com.hbm.ntm.player.HbmLivingProperties.getAsbestos(player), "creative clears asbestos disease");
+            } finally {
+                net.minecraftforge.common.MinecraftForge.EVENT_BUS.unregister(listener);
+            }
+        });
+    }
+
     private static void invokeLungDisease(net.minecraft.world.entity.LivingEntity entity) {
         try {
             Method lung = com.hbm.ntm.event.CommonForgeEvents.class.getDeclaredMethod("handleLungDisease",

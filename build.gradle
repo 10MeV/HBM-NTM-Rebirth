@@ -93,11 +93,6 @@ minecraft {
         }
 
         client {
-            mods {
-                waterfall_plumes {
-                    source sourceSets.plumes
-                }
-            }
             // Keep interactive development on run/, while allowing automated
             // client resource verification to avoid a user's active world and log.
             if (project.hasProperty('clientRunDir')) {
@@ -356,7 +351,6 @@ tasks.register('prepareEmbeddiumOculusProfile', Sync) {
     dependsOn publishReleaseJar
     from(configurations.renderCompatibilityMods)
     from(publishedReleaseJar)
-    from(tasks.named('publishPlumesJar'))
     into(layout.projectDirectory.dir('run-embeddium-oculus/mods'))
 }
 
